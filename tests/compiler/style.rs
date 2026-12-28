@@ -1,5 +1,6 @@
 //! The rules of `CLAUDE.md` for how Rust is laid out here, as far as a test can see them.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,6 +10,9 @@ const LONGEST_FILE: usize = 300;
 const LONGEST_FUNCTION: usize = 50;
 /// The most lines that may stand together without a blank one.
 const LONGEST_GROUP: usize = 12;
+
+/// The most Rust files that may lie side by side in a folder.
+const MOST_FILES: usize = 8;
 
 /// Every Rust file below a folder.
 fn files(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -92,6 +96,30 @@ fn broken(text: &str, is_test: bool) -> Vec<String> {
     found
 }
 
+/// The folders that hold too many files side by side, whatever the size of these.
+fn crowded(files: &[PathBuf]) -> Vec<String> {
+    let mut counts: BTreeMap<&Path, usize> = BTreeMap::new();
+    for file in files {
+        *counts.entry(file.parent().unwrap()).or_default() += 1;
+    }
+
+    counts
+        .into_iter()
+        .filter(|(_, count)| *count > MOST_FILES)
+        .map(|(folder, count)| format!("{}: {count} files side by side", folder.display()))
+        .collect()
+}
+
+#[test]
+fn a_crowded_folder_is_found() {
+    let files = |folder: &str, count: usize| -> Vec<PathBuf> {
+        (0..count).map(|at| Path::new(folder).join(format!("{at}.rs"))).collect()
+    };
+
+    assert_eq!(crowded(&files("a", 9)), ["a: 9 files side by side"]);
+    assert!(crowded(&[files("a", 8), files("a/b", 8)].concat()).is_empty());
+}
+
 #[test]
 fn the_rules_find_what_breaks_them() {
     let long = format!("//! x\n\n/// x\nfn f() {{\n{}}}\n", "    x();\n".repeat(13));
@@ -120,7 +148,7 @@ fn every_file_keeps_the_rules() {
         files(&root.join(folder), &mut all);
     }
 
-    let mut found = Vec::new();
+    let mut found = crowded(&all);
     for path in all {
         let is_test = path.ends_with("tests.rs");
         for one in broken(&fs::read_to_string(&path).unwrap(), is_test) {

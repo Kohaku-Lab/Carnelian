@@ -20,24 +20,30 @@ those above it in this table (`tests/compiler/layers.rs`).
 More about one of them: [parsing](parsing.md), [checking](checking.md), [lowering](lowering.md),
 [testing](testing.md).
 
-## The same three files in every stage
+## The same parts in every stage
 
-`syntax/tree`, `syntax/parser`, `syntax/writer`, `program`, `check`, `lower` and `backend/rust` are
-divided alike:
+`syntax/tree`, `syntax/parser`, `syntax/writer`, `program`, `check`, `lower`, `lower/forms` and
+`backend/rust` are divided alike:
 
-| File | About |
+| Part | About |
 |---|---|
-| `declarations.rs` | what stands at the left edge: functions, their parameters |
-| `statements.rs` | blocks and the lines in them |
-| `values.rs` | values, operators and calls |
+| `declarations` | what stands at the left edge: functions, their parameters |
+| `statements` | blocks and the lines in them |
+| `values` | values, operators and calls |
 
-A file that grows past one subject is split by subject, as `check/calls.rs` is.
+A part is a file for as long as it has one subject, and a folder of the same name after that. The
+files in it are named alike in every stage too: calls are in `values/calls.rs` of the parser and of
+the check. So the name of a thing in the language is enough to find it everywhere.
+
+Two limits keep it that way, and one does not stand in for the other. A long file is hard to read. A
+folder with many files is hard to search, however short they are; it hides which of them belong
+together. `tests/compiler/style.rs` holds both numbers.
 
 ## Adding something to the language
 
 1. Write a case in `tests/corpus/language/` and one in `tests/corpus/rejected/`.
 2. Add it to `docs/language/grammar.md`; the grammar test now fails.
-3. Follow it through the stages, in the file of the same name in each: tree, parser, writer,
+3. Follow it through the stages, in the part of the same name in each: tree, parser, writer,
    program, check, lower, backend. The compiler of Rust names each `match` that misses it.
 4. `CARNELIAN_BLESS=1 cargo test` writes the expected files. Read them before you keep them.
 5. Say in `docs/language/README.md` what a user can do now.

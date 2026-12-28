@@ -2,7 +2,6 @@
 
 mod cursor;
 mod declarations;
-mod recovery;
 mod statements;
 mod values;
 

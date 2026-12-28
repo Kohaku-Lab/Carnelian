@@ -56,8 +56,11 @@ They all say **what**. *How* and *why* live in `docs/internals/`, never in the c
 
 - A module is a folder. `mod.rs` holds its documentation, its declarations and what it exports;
   the logic is in the files beside it, declared private.
-- Every stage has the same files: `declarations.rs`, `statements.rs`, `values.rs`. Something new in
-  the language goes into the file of the same name in each (`docs/internals/README.md`).
+- Every stage has the same parts: `declarations`, `statements`, `values`. Something new in the
+  language goes into the part of the same name in each (`docs/internals/README.md`).
+- How long a file is and how many files a folder holds are two limits, and `style.rs` checks each.
+  A file with a second subject becomes a folder of its name. A folder that fills up gets folders
+  by subject; never `utils` or `misc`, and never a file before there is something in it.
 - Unit tests are in `<module>/tests.rs`.
 - A new crate only for other dependencies or another product; otherwise a module.
 - One path for each `use crate::...`; `tests/compiler/layers.rs` reads them.
