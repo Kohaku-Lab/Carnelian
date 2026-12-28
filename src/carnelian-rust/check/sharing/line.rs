@@ -13,22 +13,44 @@ impl Checker {
             // The parts of these are done one after the other, or get copies.
             let is_in_order = matches!(
                 one.kind,
-                ExprKind::Choice { .. }
-                    | ExprKind::Logic { .. }
-                    | ExprKind::Hold { .. }
-                    | ExprKind::Method { .. }
+                ExprKind::Choice { .. } | ExprKind::Logic { .. } | ExprKind::Hold { .. }
             );
 
-            if !is_in_order {
-                found.extend(conflict(&one.children()));
+            match &one.kind {
+                // What a method changes is found last, and has to be the same as before.
+                ExprKind::Method { method, of, args } if method.changes() => {
+                    found.extend(args.iter().any(|arg| moves(arg, of)).then_some(&**of));
+                }
+                _ if !is_in_order => found.extend(conflict(&one.children())),
+                _ => {}
             }
         });
 
         if let Some(place) = found.first() {
-            let message = "another part of this line changes this at the same time";
-            let wrong = Diagnostic::new(Kind::Type, place.span, message);
-            self.found.push(wrong.or("do one of them on a line before", "first = ..."));
+            self.not_settled(place);
         }
+    }
+
+    /// Checks that `value` does not lead `target`, to which it is added, to something else.
+    pub fn stays_there(&mut self, target: &Expr, value: &Expr) {
+        let (of, at) = match &target.kind {
+            ExprKind::Field { of, .. } => (of, None),
+            ExprKind::Index { of, at: key } | ExprKind::Entry { of, key } => (of, Some(key)),
+            _ => return,
+        };
+
+        let keys = at.into_iter().flat_map(|key| key.places());
+        let is_changed = keys.into_iter().any(|key| changes(value, key));
+        if is_changed || moves(value, of) {
+            self.not_settled(target);
+        }
+    }
+
+    /// Says that one part of a line changes what another one looks at.
+    fn not_settled(&mut self, place: &Expr) {
+        let message = "another part of this line changes this at the same time";
+        let wrong = Diagnostic::new(Kind::Type, place.span, message);
+        self.found.push(wrong.or("do one of them on a line before", "first = ..."));
     }
 }
 
@@ -61,6 +83,17 @@ fn seen(value: &Expr) -> Option<&Expr> {
         ExprKind::Slice { of, .. } => seen(of),
         _ => (value.is_place() && !value.ty.is_plain()).then_some(value),
     }
+}
+
+/// Whether working out `value` may lead `place` to something else: it changes what the place is in, or
+/// a number or key on the way.
+fn moves(value: &Expr, place: &Expr) -> bool {
+    let on_the_way = place.places();
+
+    value.changed_places().into_iter().any(|changed| {
+        let is_around = changed.holds(place) && !place.holds(changed);
+        is_around || on_the_way.iter().skip(1).any(|one| changed.overlaps(one))
+    })
 }
 
 /// Whether working out `value` changes `place`.

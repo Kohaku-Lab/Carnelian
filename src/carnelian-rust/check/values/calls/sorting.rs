@@ -6,7 +6,6 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Key, Sort};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::syntax::write_value;
 use crate::types::Type;
 
 /// How a sort is written.
@@ -27,7 +26,8 @@ impl Checker {
             return (ExprKind::Broken, Type::None);
         }
 
-        let sort = self.order(list, written, args, span);
+        let sort = self.order(list, args, span);
+        self.key_leaves(&sort, written);
         self.change(&sort.list, Change::Itself, written, sort.list.span);
         (ExprKind::Sort(Box::new(sort)), Type::None)
     }
@@ -42,17 +42,17 @@ impl Checker {
         };
 
         let list = self.as_list(value);
-        let sort = self.order(list, &write_value(value), args, call.span);
+        let sort = self.order(list, args, call.span);
         let ty = Type::List(Box::new(sort.ty.clone()));
         (ExprKind::Sorted(Box::new(sort)), ty)
     }
 
     /// A list, and what its order is.
-    fn order(&mut self, list: Expr, written: &str, args: &[tree::Arg], span: Span) -> Sort {
+    fn order(&mut self, list: Expr, args: &[tree::Arg], span: Span) -> Sort {
         let ty = self.need_list(&list, "this puts in order");
 
         let (key, reverse) = self.sort_args(args, &list, &ty);
-        self.key_leaves(&list, written, key.as_ref());
+        self.key_only_looks(key.as_ref());
         if args.iter().all(|arg| is_named(arg, "reverse")) {
             self.need_order(&ty, span, "say what to compare");
         }
@@ -118,17 +118,21 @@ impl Checker {
         }
     }
 
-    /// Checks that a key does not look at the list while it is being sorted.
-    fn key_leaves(&mut self, list: &Expr, written: &str, key: Option<&Key>) {
-        let Some(Key { value, .. }) = key else {
-            return;
-        };
-
-        if !value.changed_vars().is_empty() {
+    /// Checks that a key changes nothing.
+    fn key_only_looks(&mut self, key: Option<&Key>) {
+        if let Some(Key { value, .. }) = key.filter(|key| !key.value.changed_vars().is_empty()) {
             let message = "a key only looks at the items, and this changes something";
             self.wrong(Kind::Type, value.span, message);
         }
-        if list.root().is_some_and(|root| value.vars().contains(&root)) {
+    }
+
+    /// Checks that a key does not look at the list while that is being sorted.
+    fn key_leaves(&mut self, sort: &Sort, written: &str) {
+        let Some((Key { value, .. }, root)) = sort.key.as_ref().zip(sort.list.root()) else {
+            return;
+        };
+
+        if value.vars().contains(&root) {
             let message = format!("this looks at `{written}` while it is being sorted");
             self.wrong(Kind::Type, value.span, message);
         }

@@ -55,6 +55,7 @@ impl Checker {
         let mut lines = Vec::new();
         let target = self.found_once(target, &mut lines);
         let right = self.value(value);
+        self.stays_there(&target, &right);
         let (kind, ty) = self.calculated(op, target.clone(), right, span);
         if !target.ty.takes(&ty) {
             let message = format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);

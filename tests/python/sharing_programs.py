@@ -204,6 +204,62 @@ def run() -> int:
     p.a.append(1)
     return len(p.rows[0])
 """,
+    "a loop takes a name that is needed": """
+def run() -> int:
+    a = [1]
+    for a in [[2]]:
+        a.append(3)
+    return len(a)
+""",
+    "a line takes away what it changes": """
+def run() -> int:
+    a = [[1], [2]]
+    a[-1].append(a.pop()[0])
+    return len(a[0])
+""",
+    "a line takes away an entry that it changes": """
+def run() -> int:
+    a = {0: [1], 1: [2]}
+    a[1].append(a.pop(1)[0])
+    return len(a)
+""",
+    "a line changes the number of an item": """
+def run() -> int:
+    a = [[1], [2]]
+    at = [0, 1]
+    a[at[0]].append(at.pop(0))
+    return len(a[0])
+""",
+    "a list is added to a list that goes away": """
+def run() -> int:
+    a = [[1], [2]]
+    a[-1] += a.pop()
+    return a[0][0]
+""",
+    "a number is added in a list that goes away": """
+def run() -> int:
+    a = [[1], [2]]
+    a[-1][0] += a.pop()[0]
+    return a[0][0]
+""",
+    "a default changes the dict": """
+def change(mutable d: dict[str, int]) -> int:
+    d["a"] = 5
+    return 0
+
+def run() -> int:
+    d = {"a": 1}
+    return d.get("a", change(d))
+""",
+    "an argument is made of what the call changes": """
+def change(mutable u: list[list[int]], v: list[list[int]]) -> int:
+    u[0].append(1)
+    return len(v[0])
+
+def run() -> int:
+    u = [[0]]
+    return change(u, [u[0]])
+""",
 }
 
 # Ordinary programs, which do the same in both languages.
@@ -312,5 +368,22 @@ def run() -> int:
             work.append(row)
         n += len(row)
     return n
+""",
+    "one line that changes a list twice": """
+def run() -> int:
+    a = [1, 2, 3]
+    a.append(a.pop() + a.pop(0))
+    for i in range(2):
+        a.append(i)
+    for i in range(3):
+        a.append(i * a.pop(0))
+        a[0] += a.pop()
+    return sum(a)
+""",
+    "a key that looks at the list": """
+def run() -> int:
+    a = [3, 1, 2]
+    b = sorted(a, key=lambda x: x + len(a))
+    return b[0] * 10 + a[0]
 """,
 }

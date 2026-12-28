@@ -39,11 +39,32 @@ impl Checker {
             (items, lines)
         });
 
+        target.names().into_iter().for_each(|name| self.stays_hidden(name, span));
+
         let mut values = Vec::new();
         collect(&body, &mut values);
         self.items_alone(&items, &values);
         self.source_stays(&items, &body);
         StmtKind::For { each: Box::new(Each { items, source, conditions: Vec::new() }), body }
+    }
+
+    /// Checks that a name behind `for` had no value that is looked at after the loop at `span`, where
+    /// Python has the last item.
+    fn stays_hidden(&mut self, name: &tree::Name, span: Span) {
+        if !self.names.contains_key(&name.text) {
+            return;
+        }
+
+        let comes_again = |at: usize| {
+            let mut loops = self.loops.iter().map(|one| one.span);
+            loops.any(|around| (around.start..span.start).contains(&at))
+        };
+        let mut said = self.mentions.iter().filter(|mention| mention.name == name.text);
+        if said.any(|mention| mention.at >= span.end || comes_again(mention.at)) {
+            let message =
+                format!("`{}` has a value already, and Python would replace it", name.text);
+            self.wrong_type(name.span, message, "use another name", "for one in".to_owned());
+        }
     }
 
     /// The lines that give an item a variable of its own, where its name gets another value in a
