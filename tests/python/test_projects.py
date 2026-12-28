@@ -1,6 +1,7 @@
 """Whole projects that use Carnelian as a user does."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -68,7 +69,7 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     project = PROJECTS / "crate_user"
     tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
     assert tested.returncode == 0, tested.stdout + tested.stderr
-    assert "3 passed" in tested.stdout
+    assert "5 passed" in tested.stdout
 
     # The project says which crates there are.
     project = copy("crate_user", folder)
@@ -79,8 +80,54 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
-def test_a_wheel_is_built_and_used(folder: Path):
-    project = PROJECTS / "rust_python"
+LOOKS = """text = 'a' + 'b'
+    one = view(text)
+    if len(text) > 1:
+        text = 'c'
+    print(one.text())"""
+REFUSED = {
+    "print(for_good('a' + 'b'))": "it takes something that is there as long as the program",
+    "print(chosen())": "it is for types that the call does not say",
+    "print(Form().is_yes())": "it belongs to one form of a type that has several",
+    "print(view('a').forever())": "it belongs to one form of a type that has several",
+    "print(risky(1) or raise Missing())": "a `shop::edges::Local` stays in one thread",
+    LOOKS: "`one` still looks into `text`",
+}
+
+
+def test_what_rust_would_refuse_is_refused_before(folder: Path):
+    project = copy("crate_user", folder)
+    names = "Form, chosen, for_good, risky, view"
+    head = f"from rust.shop.edges import {names}\n\nclass Missing(Exception):\n    pass\n"
+
+    for body, why in REFUSED.items():
+        program = f"{head}\ndef f() raises Missing:\n    {body}\n"
+        (project / "src/edges.crn").write_text(program, encoding="utf-8")
+        checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
+        assert checked.returncode == 1, body
+        assert why in checked.stderr, checked.stderr
+
+
+def test_a_member_of_a_workspace_has_the_features_that_are_asked_for(folder: Path):
+    files = {
+        "Cargo.toml": "[workspace]\nresolver = '2'\nmembers = ['app', 'tool']\n",
+        "app/Cargo.toml": "[package]\nname = 'app'\nedition = '2021'\n[dependencies]\n"
+        "tool = {path = '../tool', features = ['extra']}\n",
+        "app/src/lib.rs": "",
+        "app/src/use.crn": "from rust.tool import extra\n\ndef f() -> int:\n    return extra()\n",
+        "tool/Cargo.toml": "[package]\nname = 'tool'\nedition = '2021'\n[features]\nextra = []\n",
+        "tool/src/lib.rs": '#[cfg(feature = "extra")]\npub fn extra() -> i64 {\n    7\n}\n',
+    }
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+
+    checked = run(sys.executable, "-m", "carnelian", "check", "src/use.crn", at=folder / "app")
+    assert checked.returncode == 0, checked.stderr
+
+
+def use_wheel(project: Path, folder: Path):
+    """Builds the wheel of a project, and runs the tests of the project with it."""
     built = run(sys.executable, "-m", "maturin", "build", "--out", folder / "made", at=project)
     assert built.returncode == 0, built.stdout + built.stderr
 
@@ -96,6 +143,10 @@ def test_a_wheel_is_built_and_used(folder: Path):
         PYTHONPATH=str(folder / "installed"),
     )
     assert "3 passed" in tested.stdout, tested.stdout + tested.stderr
+
+
+def test_a_wheel_is_built_and_used(folder: Path):
+    use_wheel(PROJECTS / "rust_python", folder)
 
 
 def test_the_stub_is_that_of_today():
@@ -159,3 +210,59 @@ def test_what_a_program_writes_comes_through_as_it_is(folder: Path):
     ran = subprocess.run(command, cwd=project, env=env, capture_output=True, check=False)
     assert ran.returncode == 7, ran.stderr
     assert ran.stdout == b'{"reason":"sold out"}\nA\xff\nB'
+
+
+def eject(name: str, folder: Path) -> Path:
+    """A project that has left Carnelian, without its `.crn` files."""
+    project = copy(name, folder)
+    left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+    assert left.returncode == 0, left.stderr
+
+    for program in project.rglob("*.crn"):
+        assert program.with_suffix(".rs").exists()
+        program.unlink()
+    files = [project / "Cargo.toml", *project.rglob("*.rs"), *project.rglob("*.pyi")]
+    said = [text for file in files if "carnelian" in (text := file.read_text(encoding="utf-8"))]
+    assert not said and not (project / "build.rs").exists()
+    return project
+
+
+@pytest.mark.parametrize(("name", "count"), [("rust_only", 2), ("crate_user", 5)])
+def test_a_project_goes_on_without_carnelian(name: str, count: int, folder: Path):
+    project = eject(name, folder)
+
+    # A stop names the line of the Rust now, before its message.
+    for test in (project / "tests").glob("*.rs"):
+        text = test.read_text(encoding="utf-8")
+        test.write_text(re.sub(r"src/\w+\.crn:\d+: ", "", text), encoding="utf-8")
+
+    tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+    assert f"{count} passed" in tested.stdout
+    assert "carnelian" not in (project / "Cargo.lock").read_text(encoding="utf-8")
+
+
+def test_a_wheel_is_built_without_carnelian(folder: Path):
+    use_wheel(eject("rust_python", folder), folder)
+
+
+def test_nothing_changes_when_a_project_cannot_leave(folder: Path):
+    project = copy("rust_only", folder)
+    files = {file: file.read_bytes() for file in project.rglob("*") if file.is_file()}
+    program = project / "src/rank.crn"
+
+    def refused(why: str):
+        left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+        assert left.returncode == 1
+        assert why in left.stderr and left.stderr.endswith("carnelian: nothing was changed\n")
+        now = {file: file.read_bytes() for file in project.rglob("*") if file.is_file()}
+        assert now.keys() == there.keys() and now == there
+
+    there = files | {program: files[program].replace(b"team, 0", b"team, xs")}
+    program.write_bytes(there[program])
+    refused("src/rank.crn:19:55: name:")
+
+    program.write_bytes(files[program])
+    there = files | {project / "src/rank.rs": b""}
+    (project / "src/rank.rs").write_bytes(b"")
+    refused("src/rank.rs is there already")

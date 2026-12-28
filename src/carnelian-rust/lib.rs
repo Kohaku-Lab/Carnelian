@@ -27,9 +27,10 @@ pub mod syntax;
 pub mod types;
 
 use backend::rust::Rust;
-pub use cargo::{build, Crates};
+pub use cargo::{build, eject, Crates};
 use diagnostics::Diagnostic;
 use lower::forms::Module;
+use program::Program;
 use source::SourceFile;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
@@ -73,6 +74,19 @@ pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
 
 /// What the backends write of a file, or everything that is wrong with it.
 pub fn forms(file: &SourceFile, crates: &mut Crates) -> Result<Module, Vec<Diagnostic>> {
+    program(file, crates).map(|program| lower::lower(&program, file, false))
+}
+
+/// The Rust that takes the place of a file for good, with its comments, or everything that is wrong with
+/// the file.
+pub fn replacement(file: &SourceFile, crates: &mut Crates) -> Result<Rust, Vec<Diagnostic>> {
+    let program = program(file, crates)?;
+    let rust = rust(&lower::lower(&program, file, true), file);
+    Ok(backend::rust::with_comments(rust, file))
+}
+
+/// The program of a file, or everything that is wrong with it.
+fn program(file: &SourceFile, crates: &mut Crates) -> Result<Program, Vec<Diagnostic>> {
     let (module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);
@@ -81,10 +95,10 @@ pub fn forms(file: &SourceFile, crates: &mut Crates) -> Result<Module, Vec<Diagn
     let names = module.imports.iter().filter_map(|import| import.path.first());
     names.for_each(|name| crates.look_into(&name.text));
     let (program, found) = check::check(&module, crates.apis());
-    if !found.is_empty() {
-        return Err(found);
+    match found.is_empty() {
+        true => Ok(program),
+        false => Err(found),
     }
-    Ok(lower::lower(&program, file))
 }
 
 /// Version of the crate and of the wheel.

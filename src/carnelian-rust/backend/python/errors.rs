@@ -8,7 +8,7 @@ pub fn errors(out: &mut Rust, one: &Binding) {
     for error in &one.errors {
         let doc = error.doc.as_ref().map_or(String::new(), |text| format!(", {text:?}"));
         let made = format!(
-            "\npyo3::create_exception!(carnelian, {}, pyo3::exceptions::PyException{doc});",
+            "\npyo3::create_exception!(python, {}, pyo3::exceptions::PyException{doc});",
             error.name
         );
         out.line(1, &made, Some(error.span));

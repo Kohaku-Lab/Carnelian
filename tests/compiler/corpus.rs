@@ -6,7 +6,7 @@ use std::{env, fs};
 
 use carnelian::diagnostics::render;
 use carnelian::source::SourceFile;
-use carnelian::{compile, stubs};
+use carnelian::{compile, replacement, stubs, Crates};
 
 /// The folders of the cases in a part of the corpus.
 fn cases(part: &str) -> Vec<PathBuf> {
@@ -68,18 +68,16 @@ regex = "1"
 debug = false
 "#;
 
-/// Builds `use.rs` around the Rust of each case, all in one project. A warning is an error.
-fn build(cases: &[PathBuf]) -> PathBuf {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("made");
+/// Builds programs, each a name and its Rust, as one project with this name. A warning is an error.
+fn build(project: &str, all: &[(String, String)]) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(project);
     let programs = folder.join("src/bin");
     let _ = fs::remove_dir_all(&programs);
     fs::create_dir_all(&programs).unwrap();
     fs::write(folder.join("Cargo.toml"), MANIFEST).unwrap();
 
-    for case in cases {
-        let rust = compile(&program(case)).unwrap().text;
-        let source = format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")));
-        fs::write(programs.join(format!("{}.rs", name(case))), source).unwrap();
+    for (name, rust) in all {
+        fs::write(programs.join(format!("{name}.rs")), rust).unwrap();
     }
 
     let built = Command::new(env!("CARGO"))
@@ -98,15 +96,33 @@ fn name(case: &Path) -> &str {
     case.file_name().unwrap().to_str().unwrap()
 }
 
-/// What the program of a case prints.
-fn run(case: &Path, folder: &Path) -> String {
-    let binary = folder.join(format!("{}{}", name(case), env::consts::EXE_SUFFIX));
+/// What the program with this name prints. It ends well, or `stops`.
+fn run(name: &str, folder: &Path, stops: bool) -> String {
+    let binary = folder.join(format!("{name}{}", env::consts::EXE_SUFFIX));
     let ran = Command::new(binary).output().unwrap();
 
     let said = String::from_utf8(ran.stdout).unwrap();
     let why = String::from_utf8_lossy(&ran.stderr);
-    assert!(ran.status.success(), "{}:\n{said}{why}", name(case));
+    assert_eq!(ran.status.success(), !stops, "{name}:\n{said}{why}");
     said.replace("\r\n", "\n")
+}
+
+/// The Rust that takes the place of a program for good.
+fn alone(file: &SourceFile) -> String {
+    let rust = replacement(file, &mut Crates::near(&file.name));
+    let rust = rust.unwrap_or_else(|_| panic!("{}", mistakes(file)));
+    assert_eq!(rust.text.lines().count(), rust.origins.len());
+    assert!(!rust.text.contains(".crn"), "{}", rust.text);
+    rust.text
+}
+
+/// A text without the lines of `.crn` files that its messages begin with.
+fn without_lines(text: &str) -> String {
+    let lines = text.lines().map(|line| match line.strip_prefix("main.crn:") {
+        Some(rest) => rest.split_once(": ").unwrap().1,
+        None => line,
+    });
+    lines.map(|line| format!("{line}\n")).collect()
 }
 
 #[test]
@@ -124,10 +140,55 @@ fn a_program_becomes_the_expected_rust() {
 #[test]
 fn the_rust_does_what_the_program_says() {
     let cases = cases("language");
-    let folder = build(&cases);
+    let programs = cases.iter().map(|case| {
+        let rust = compile(&program(case)).unwrap().text;
+        (name(case).to_owned(), format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs"))))
+    });
+    let folder = build("made", &programs.collect::<Vec<_>>());
 
     for case in &cases {
-        expect(&case.join("expected.txt"), &run(case, &folder));
+        expect(&case.join("expected.txt"), &run(name(case), &folder, false));
+    }
+}
+
+#[test]
+fn rust_that_stands_alone_does_the_same() {
+    let cases = cases("language");
+    let mut programs = Vec::new();
+    for case in &cases {
+        let rust = alone(&program(case));
+        let source = format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")));
+        programs.push((name(case).to_owned(), source));
+    }
+
+    // The topics of the examples, which have many comments.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/language");
+    let topics = fs::read_dir(root).unwrap().map(|entry| entry.unwrap().path());
+    let topics: Vec<PathBuf> = topics.filter(|topic| topic.join("expected.txt").exists()).collect();
+    let topics: Vec<PathBuf> = topics.into_iter().filter(|topic| name(topic) != "python").collect();
+    for topic in &topics {
+        let text = read(&topic.join(format!("{}.crn", name(topic))));
+        let rust = alone(&SourceFile::new("main.crn", &text));
+        let main = "fn main() {\n    made::main()\n}\n";
+        let source = format!("#[allow(dead_code)]\nmod made {{\n{rust}}}\n{main}");
+        programs.push((format!("topic_{}", name(topic)), source));
+    }
+
+    let folder = build("alone", &programs);
+    for case in &cases {
+        let wanted = without_lines(&read(&case.join("expected.txt")));
+        assert_eq!(run(name(case), &folder, false), wanted, "{}", name(case));
+    }
+    for topic in &topics {
+        let printed = run(&format!("topic_{}", name(topic)), &folder, name(topic) == "errors");
+        assert_eq!(printed, read(&topic.join("expected.txt")), "{}", name(topic));
+    }
+}
+
+#[test]
+fn comments_stay_where_they_say_something() {
+    for case in cases("ejected") {
+        expect(&case.join("expected.rs"), &alone(&program(&case)));
     }
 }
 

@@ -15,15 +15,20 @@ pub fn error(out: &mut Rust, one: &Struct) {
     let list = |form: fn(&str, &str) -> String| -> Vec<String> {
         one.fields.iter().map(|field| form(&field.name, &field.ty)).collect()
     };
-    let fields = list(|name, ty| format!("    pub {name}: {ty},\n")).concat();
     let params = list(|name, ty| format!("{name}: {ty}")).join(", ");
     let names = list(|name, _| format!("{name}, ")).concat();
 
+    // What it holds.
+    out.line(0, &format!("#[derive(Debug)]\n{public}struct {name} {{"), origin);
+    for field in &one.fields {
+        out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
+    }
+
+    out.line(1, &format!("cause: Option<{CAUSE}>,"), origin);
+
+    // What it does.
     let text = format!(
         "\
-#[derive(Debug)]
-{public}struct {name} {{
-{fields}    cause: Option<{CAUSE}>,
 }}
 
 impl {name} {{

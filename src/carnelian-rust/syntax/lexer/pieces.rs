@@ -8,9 +8,7 @@ impl Lexer<'_> {
     pub fn piece(&mut self) -> bool {
         // What stands between pieces.
         self.take_while(is_space);
-        if self.next() == Some('#') {
-            self.take_while(|one| one != '\n');
-        }
+        self.comment();
 
         match self.next() {
             None | Some('\n') => return self.line_end(),

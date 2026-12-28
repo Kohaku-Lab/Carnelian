@@ -1,0 +1,25 @@
+from rust.shop.edges import Local, maybe_most, most, risky, same, shorter, view
+
+
+def viewed(start: str) -> str:
+    text = start + "a"
+    first = view(text)
+    second = shorter(text)
+    text = "other"
+    return f"{first.text()} {second.text()} {text}"
+
+
+def too_many() -> int:
+    return most()
+
+
+def too_many_or_none() -> int:
+    return maybe_most() or 0
+
+
+def below_zero() -> int:
+    return same(-1)
+
+
+def risked(number: int) -> int raises Local:
+    return risky(number) or raise

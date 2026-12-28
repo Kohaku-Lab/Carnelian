@@ -41,6 +41,8 @@ pub struct RustType {
     pub is_clone: bool,
     /// Whether it is an error.
     pub is_error: bool,
+    /// Whether several threads can have it, as the cause of an error has to be.
+    pub is_shared: bool,
     /// Whether it looks into something else, so that it cannot outlive that.
     pub borrows: bool,
     /// What it gives when it is gone through.

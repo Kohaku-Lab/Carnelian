@@ -64,7 +64,7 @@ pub fn year(text: &str) -> Option<String> {
     if year.is_none() || month.is_none() {
         return None;
     }
-    Some(format!("{}/{} at {} to {}", year.as_ref().unwrap().as_str(), month.as_ref().unwrap().as_str(), year.as_ref().unwrap().start() as i64, month.as_ref().unwrap().end() as i64))
+    Some(format!("{}/{} at {} to {}", year.as_ref().unwrap().as_str(), month.as_ref().unwrap().as_str(), crn::count(year.as_ref().unwrap().start(), 33), crn::count(month.as_ref().unwrap().end(), 33)))
 }
 
 /// Matches any of these words.
@@ -79,7 +79,7 @@ pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
 pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
     let mut total = 0;
     for found in pattern.find_iter(text) {
-        total = (crn::int(total) + found.len() as i64).at(45);
+        total = (crn::int(total) + crn::count(found.len(), 45)).at(45);
     }
     total
 }
@@ -87,7 +87,7 @@ pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
 pub fn longest(pattern: &regex::Regex, text: &str) -> String {
     let mut best = "".to_owned();
     for (at, found) in (0_i64..).zip(pattern.find_iter(text)) {
-        if (found.len() as i64) > best.chars().count() as i64 {
+        if crn::count(found.len(), 52) > best.chars().count() as i64 {
             best = format!("{} ({at})", found.as_str());
         }
     }
@@ -149,7 +149,7 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
     for line in lines {
         let looked = format!("{line}.");
         for found in word.find_iter(&looked) {
-            if (found.start() as i64) > 0 {
+            if crn::count(found.start(), 110) > 0 {
                 return looked.clone();
             }
         }
@@ -161,6 +161,14 @@ mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
+    }
+
+    /// The count as an int, or a stop that names the line when it does not fit into one.
+    pub fn count(count: usize, line: u32) -> i64 {
+        match i64::try_from(count) {
+            Ok(number) => number,
+            Err(_) => panic!("main.crn:{line}: {count} does not fit into int"),
+        }
     }
 
     /// The number as an int of the size that is needed, if it is one of them.

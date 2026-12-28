@@ -16,7 +16,7 @@ fn main() {
     }
     println!("{:?}", top_names(&[], 1));
 
-    std::panic::set_hook(Box::new(|why| println!("{}", why.payload().downcast_ref::<String>().unwrap())));
+    std::panic::set_hook(Box::new(|why| println!("{}", why.payload_as_str().unwrap())));
     let users = [user("ann", f64::NAN, true), user("bob", 1.0, true)];
     println!("{}", std::panic::catch_unwind(|| top_names(&users, 1)).is_err());
 }

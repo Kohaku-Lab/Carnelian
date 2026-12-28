@@ -1,5 +1,7 @@
 //! Calls of functions and methods of crates.
 
+use std::ops::RangeInclusive;
+
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
@@ -8,8 +10,8 @@ use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, RustCall};
 use crate::source::Span;
 
-/// The largest number that fits into every int of a crate, whatever its size.
-const SMALL: i64 = 127;
+/// The numbers that fit into every int of a crate, whatever its size.
+const SMALL: RangeInclusive<i64> = 0..=127;
 
 impl Lowerer<'_> {
     /// A call, and how its result is held.
@@ -22,14 +24,14 @@ impl Lowerer<'_> {
             Some(of) => of.method(&name(&call.name), args),
             None => Expr::Call { function: call.name.clone(), args },
         };
-        given(made, &call.gives)
+        self.given(made, &call.gives, span)
     }
 
     /// An argument, as Rust wants it.
     fn rust_arg(&mut self, arg: &program::Expr, shape: &Shape, span: Span) -> Expr {
         match (shape, &arg.kind) {
             _ if shape.is_other_int() => match arg.kind {
-                ExprKind::Int(number) if number <= SMALL => Expr::Int(number),
+                ExprKind::Int(number) if SMALL.contains(&number) => Expr::Int(number),
                 _ => {
                     let args = vec![self.plain(arg), self.line(span)];
                     self.help(Helper::Fit, args)
@@ -39,25 +41,37 @@ impl Lowerer<'_> {
             _ => self.read(arg),
         }
     }
-}
 
-/// What a crate gives, as the language has it, and how it is held.
-pub fn given(made: Expr, shape: &Shape) -> (Expr, Rep) {
-    match shape {
-        _ if shape.is_other_int() => (made.cast("i64"), Rep::Plain),
-        Shape::Nothing | Shape::Bool | Shape::Float | Shape::Int(_) => (made, Rep::Plain),
-        Shape::Text | Shape::Items(_) => (made, Rep::Slice),
-        Shape::OwnText | Shape::List(_) | Shape::Type(_) => (made, Rep::New),
-        Shape::TypeRef(_) => (made, Rep::Ref),
+    /// What a crate gives at `span`, as the language has it, and how it is held.
+    pub fn given(&mut self, made: Expr, shape: &Shape, span: Span) -> (Expr, Rep) {
+        match shape {
+            Shape::Int(name) => (self.int_of(made, name, span), Rep::Plain),
+            Shape::Nothing | Shape::Bool | Shape::Float => (made, Rep::Plain),
+            Shape::Text | Shape::Items(_) => (made, Rep::Slice),
+            Shape::OwnText | Shape::List(_) | Shape::Type(_) => (made, Rep::New),
+            Shape::TypeRef(_) => (made, Rep::Ref),
 
-        Shape::Maybe(inner) if inner.is_other_int() => {
-            let value = Box::new(Expr::name("one").cast("i64"));
-            let closure = Expr::Closure { params: vec!["one".to_owned()], value };
-            (made.method("map", vec![closure]), Rep::Plain)
+            Shape::Maybe(inner) => match &**inner {
+                Shape::Int(name) if inner.is_other_int() => {
+                    let value = Box::new(self.int_of(Expr::name("one"), name, span));
+                    let closure = Expr::Closure { params: vec!["one".to_owned()], value };
+                    (made.method("map", vec![closure]), Rep::Plain)
+                }
+                Shape::Text | Shape::Items(_) | Shape::TypeRef(_) => (made, Rep::Inside),
+                _ => (made, Rep::New),
+            },
         }
-        Shape::Maybe(inner) => match **inner {
-            Shape::Text | Shape::Items(_) | Shape::TypeRef(_) => (made, Rep::Inside),
-            _ => (made, Rep::New),
-        },
+    }
+
+    /// An int of a crate as one of the language. Only a `usize` can be too large for that.
+    fn int_of(&mut self, number: Expr, name: &str, span: Span) -> Expr {
+        match name {
+            "i64" => number,
+            "usize" => {
+                let args = vec![number, self.line(span)];
+                self.help(Helper::Count, args)
+            }
+            _ => number.cast("i64"),
+        }
     }
 }

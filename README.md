@@ -162,7 +162,8 @@ Hello, Ann!
 365 366
 ```
 
-`carnelian check FILE.crn` says what is wrong with a file and does not run it.
+`carnelian check FILE.crn` says what is wrong with a file and does not run it. `carnelian eject` lets a project
+[go on without Carnelian](docs/language/README.md#leaving-again), with the Rust it became.
 
 To use a module from Rust, let `build.rs` turn the `.crn` files into Rust;
 [In a Cargo project](docs/language/README.md#in-a-cargo-project) says how. By hand it goes like this:

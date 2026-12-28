@@ -42,7 +42,7 @@ impl Checker {
             let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
             let default = Some(Default { value, written: "\"\"".to_owned() });
             let mode = Mode::Read;
-            params.push(Param { mode, name: "message".to_owned(), ty, default });
+            params.push(Param { mode, name: "message".to_owned(), ty, default, span: None });
             written.push("message: str".to_owned());
         }
 

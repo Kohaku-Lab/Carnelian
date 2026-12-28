@@ -71,8 +71,12 @@ impl Checker {
 
         frame.is_used = true;
         let how = frame.how.clone();
-        if matches!(how, Rescue::Pass) {
-            raises.iter().for_each(|error| self.goes_on(error, call.span));
+        match how {
+            Rescue::Pass => raises.iter().for_each(|error| self.goes_on(error, call.span)),
+            Rescue::Other(_) => {
+                raises.iter().for_each(|error| self.can_be_cause(error, call.span));
+            }
+            Rescue::Stop => {}
         }
 
         (ExprKind::Handled { call: Box::new(call), raises: raises.to_vec(), how }, ty)

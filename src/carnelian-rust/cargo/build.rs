@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
 use crate::cargo::crates::Crates;
-use crate::cargo::files::renew;
+use crate::cargo::files::{module_name, renew};
 use crate::cargo::messages::Map;
 use crate::diagnostics::render;
 use crate::source::SourceFile;
@@ -83,16 +83,4 @@ fn modules(programs: &[&PathBuf], made: &Path) -> io::Result<usize> {
     renew(made, &text)?;
     map.write(made)?;
     Ok(wrong)
-}
-
-/// The name of the module for a file.
-fn module_name(path: &Path) -> io::Result<String> {
-    let name = path.file_stem().unwrap_or_default().to_string_lossy();
-    let is_letter = |one: char| one.is_alphanumeric() || one == '_';
-
-    if name.starts_with(|one: char| one.is_numeric()) || !name.chars().all(is_letter) {
-        let message = format!("{} cannot be the name of a module", path.display());
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
-    }
-    Ok(crate::lower::name(&name))
 }

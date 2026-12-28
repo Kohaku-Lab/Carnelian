@@ -13,7 +13,8 @@ impl Lowerer<'_> {
         }
 
         let line = self.line(value.span);
-        self.calculation(value).method("at", vec![line])
+        let method = if self.stands_alone { "value" } else { "at" };
+        self.calculation(value).method(method, vec![line])
     }
 
     /// An int while it is being calculated.

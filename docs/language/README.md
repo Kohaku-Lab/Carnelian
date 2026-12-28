@@ -303,6 +303,13 @@ What is wrong with a program ends the build with the message of `carnelian check
 `rust:` body names a line of the Rust that was made; `carnelian cargo check`, and every other command of cargo
 behind `carnelian cargo`, names the line of the `.crn` file.
 
+### Leaving again
+
+`carnelian eject` lets a project go on without Carnelian. Each `.crn` file gets its Rust beside it as an `.rs` file,
+with its comments and formatted by rustfmt; `include!` becomes `pub mod`; `build.rs` and `Cargo.toml` lose what they
+said about Carnelian. What stops the program then names a line of the Rust. The `.crn` files stay, and nothing
+uses them. When something is wrong, nothing is changed.
+
 ## For Python
 
 `@python` above a function, a class or an error lets Python use it. The rest of the file stays with Rust.

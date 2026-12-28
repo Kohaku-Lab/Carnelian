@@ -20,6 +20,18 @@ line of the program is marked. A message about Rust that no `.crn` file made sta
 
 Behind the message that the build is over comes what the program writes. That goes on byte by byte, whatever it is.
 
+## Leaving
+
+`carnelian eject` works out every change first and writes only when all of them can be done (`cargo/eject/`). Rust that
+stands alone (`Module::stands_alone`) differs from other Rust in what it says about lines: the helpers get no number of
+a line. They have `#[track_caller]` instead, and Rust names the line that called them.
+
+The comments of the program come along (`backend/rust/comments.rs`). A comment stands above the first line of Rust that
+comes from the line below it. At the end of a declaration it stands below the last line of it.
+
+The files are changed as text, because a manifest and a `build.rs` are the user's, with comments and an order of their
+own. What does not look as expected is refused with a reason.
+
 ## Texts in Rust
 
 The lines below `rust:` lose the space that all of them have, and get that of the Rust around them. A line that begins

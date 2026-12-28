@@ -25,13 +25,8 @@ pub fn signature(doc: &Doc, inner: &Json, me: Option<(&str, &Json)>) -> Result<S
     }
 
     let inputs: Vec<&[Json]> = inputs.collect();
-    let params = inputs.iter().map(|one| {
-        let made = shape(doc, &one[1], path).map_err(|what| format!("it takes {what}"))?;
-        if matches!(&made, Shape::Maybe(inner) if inner.is_other_int()) {
-            return Err("it takes an `Option` of an int that is not `i64`".to_owned());
-        }
-        Ok((one[0].text().to_owned(), made))
-    });
+    let params =
+        inputs.iter().map(|one| Ok((one[0].text().to_owned(), taken(doc, &one[1], path)?)));
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
 
     // What it gives.
@@ -41,18 +36,41 @@ pub fn signature(doc: &Doc, inner: &Json, me: Option<(&str, &Json)>) -> Result<S
         None => (output, None),
     };
     let gives = shape(doc, output, path).map_err(|what| format!("it gives {what}"))?;
+    if has_choice(inner.get("generics")) {
+        return Err("it is for types that the call does not say".to_owned());
+    }
 
+    // What the result looks into. A lifetime without a name is that of `self`, or of all the others.
     let mut lifetimes = Vec::new();
     lifetimes_in(output, &mut lifetimes);
-    let lends = |ty: &Json| is_lent(ty, &lifetimes);
+    let is_elided = lifetimes.is_empty() || lifetimes.iter().any(|one| one == "'_");
+    let generics = me.map(|(_, block)| block.get("generics"));
+    outliving(generics.into_iter().chain([inner.get("generics")]), &mut lifetimes);
+    let lends = |ty: &Json| is_lent(ty, &lifetimes, is_elided && itself.is_none());
+
     Ok(Signature {
         is_method: itself.is_some(),
         lends: (0..inputs.len()).filter(|at| lends(&inputs[*at][1])).collect(),
-        lends_itself: itself.is_some_and(|one| lends(&one[1])) || is_elided(&lifetimes),
+        lends_itself: itself.is_some_and(|one| is_elided || lends(&one[1])),
         params,
         gives,
         raises,
     })
+}
+
+/// A parameter of this type, or why nothing can be given for it.
+fn taken(doc: &Doc, ty: &Json, path: Option<&str>) -> Result<Shape, String> {
+    let made = shape(doc, ty, path).map_err(|what| format!("it takes {what}"))?;
+    if matches!(&made, Shape::Maybe(inner) if inner.is_other_int()) {
+        return Err("it takes an `Option` of an int that is not `i64`".to_owned());
+    }
+
+    let mut lifetimes = Vec::new();
+    lifetimes_in(ty, &mut lifetimes);
+    match lifetimes.iter().any(|one| one == "'static") {
+        true => Err("it takes something that is there as long as the program".to_owned()),
+        false => Ok(made),
+    }
 }
 
 /// Whether a method only looks at its value.
@@ -96,14 +114,46 @@ fn lifetimes_in(ty: &Json, found: &mut Vec<String>) {
     ty.items().iter().for_each(|inner| lifetimes_in(inner, found));
 }
 
-/// Whether a parameter of this type is what a result with these lifetimes looks into.
-fn is_lent(ty: &Json, lifetimes: &[String]) -> bool {
-    let mut own = Vec::new();
-    lifetimes_in(ty, &mut own);
-    own.iter().any(|one| one != "'_" && one != "'static" && lifetimes.contains(one))
+/// Adds the lifetimes that last at least as long as one of these, because a result with the shorter one
+/// may look into what has the longer.
+fn outliving<'a>(generics: impl Iterator<Item = &'a Json>, lifetimes: &mut Vec<String>) {
+    let mut longer: Vec<(&str, &str)> = Vec::new();
+    for one in generics {
+        for param in one.get("params").items() {
+            let others = param.get("kind").get("lifetime").get("outlives").items();
+            longer.extend(others.iter().map(|other| (param.get("name").text(), other.text())));
+        }
+        for rule in one.get("where_predicates").items() {
+            let rule = rule.get("lifetime_predicate");
+            let others = rule.get("outlives").items();
+            longer.extend(others.iter().map(|other| (rule.get("lifetime").text(), other.text())));
+        }
+    }
+
+    // One may last longer than another that does.
+    for _ in 0..longer.len() {
+        for (long, short) in &longer {
+            let is_there = |name: &str| lifetimes.iter().any(|one| one == name);
+            if is_there(short) && !is_there(long) {
+                lifetimes.push((*long).to_owned());
+            }
+        }
+    }
 }
 
-/// Whether a result has a lifetime without a name, which is that of `self`.
-fn is_elided(lifetimes: &[String]) -> bool {
-    lifetimes.iter().any(|one| one == "'_")
+/// Whether a parameter of this type is what a result with these lifetimes looks into. With `is_elided`
+/// it may be any that has a lifetime without a name.
+fn is_lent(ty: &Json, lifetimes: &[String], is_elided: bool) -> bool {
+    let mut own = Vec::new();
+    lifetimes_in(ty, &mut own);
+    own.iter().any(|one| match one.as_str() {
+        "'_" => is_elided,
+        name => lifetimes.iter().any(|one| one == name),
+    })
+}
+
+/// Whether something is for several types or numbers, of which the program would have to choose one.
+pub fn has_choice(generics: &Json) -> bool {
+    let params = generics.get("params").items();
+    params.iter().any(|param| param.get("kind").only().0 != "lifetime")
 }

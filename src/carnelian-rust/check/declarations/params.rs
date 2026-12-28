@@ -51,7 +51,7 @@ impl Checker {
             self.mutable(param, &ty);
         }
 
-        Param { mode, name, ty, default }
+        Param { mode, name, ty, default, span: Some(param.name.span) }
     }
 
     /// Checks that a `mutable` parameter can be one.

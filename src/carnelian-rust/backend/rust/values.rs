@@ -21,6 +21,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Bool(one) => one.to_string(),
         Expr::Text(text) => format!("{text:?}"),
         Expr::Name(name) => name.clone(),
+        Expr::Line(line) => line.map_or(String::new(), |line| line.to_string()),
         Expr::Unit => "()".to_owned(),
 
         Expr::Borrow(inner) => prefixed("&", inner, around),
@@ -136,9 +137,10 @@ fn lines(body: &[Stmt], last: &Expr) -> String {
     format!("{{\n{}}}", inside.text)
 }
 
-/// Values with commas between them.
+/// Values with commas between them. The line of a file that nobody keeps is none of them.
 fn list(all: &[Expr]) -> String {
-    all.iter().map(|one| value(one, 0)).collect::<Vec<_>>().join(", ")
+    let all = all.iter().filter(|one| !matches!(one, Expr::Line(None)));
+    all.map(|one| value(one, 0)).collect::<Vec<_>>().join(", ")
 }
 
 /// `text`, with brackets when what is around it binds tighter than it does.

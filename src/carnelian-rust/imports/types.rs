@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::imports::api::RustType;
 use crate::imports::public::Doc;
 use crate::imports::shapes::{shape, Shape};
-use crate::imports::signatures::signature;
+use crate::imports::signatures::{has_choice, signature};
 use crate::imports::Json;
 
 /// A struct or an enum, which `inner` describes.
@@ -14,16 +14,20 @@ pub fn rust_type(doc: &Doc, path: &str, inner: &Json) -> RustType {
         path: path.to_owned(),
         is_clone: false,
         is_error: false,
+        is_shared: false,
         borrows: has_lifetime(inner),
         item: None,
         functions: BTreeMap::new(),
     };
 
+    let generics = inner.get("generics");
+    let mut shared = 0;
     for id in inner.get("impls").items() {
         let Some(one) = doc.item(id).map(|item| item.get("inner").get("impl")) else {
             continue;
         };
         if *one.get("trait") != Json::Null {
+            shared += usize::from(is_auto(one, "Send")) + usize::from(is_auto(one, "Sync"));
             implements(doc, one, &mut found);
             continue;
         }
@@ -37,11 +41,28 @@ pub fn rust_type(doc: &Doc, path: &str, inner: &Json) -> RustType {
                 continue;
             };
 
-            let made = signature(doc, inner, Some((path, one)));
+            // Those that only some of its forms have are not for every value.
+            let made = match has_choice(generics) || is_for_some(one) {
+                true => Err("it belongs to one form of a type that has several".to_owned()),
+                false => signature(doc, inner, Some((path, one))),
+            };
             found.functions.insert(item.get("name").text().to_owned(), made);
         }
     }
+    found.is_shared = shared == 2;
     found
+}
+
+/// Whether a block says that a type has this trait, which Rust finds out by itself.
+fn is_auto(one: &Json, name: &str) -> bool {
+    let path = one.get("trait").get("path").text();
+    path.rsplit("::").next() == Some(name) && !one.get("is_negative").is_true()
+}
+
+/// Whether a block of functions is only for values that last as long as the program.
+fn is_for_some(one: &Json) -> bool {
+    let args = one.get("for").get("resolved_path").get("args").get("angle_bracketed");
+    args.get("args").items().iter().any(|arg| arg.get("lifetime").text() == "'static")
 }
 
 /// Notes what a type can do because it implements a trait.

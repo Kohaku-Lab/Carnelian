@@ -3,6 +3,9 @@
 use crate::lower::forms::{Binding, Owns, PyClass, PyFunction, PyParam, Way};
 use crate::types::Type;
 
+/// The first line of a stub.
+pub const HEAD: &str = "# Made by Carnelian. Change the `.crn` files, and run `carnelian stubs`.\n";
+
 /// Stands before a name that has to be imported, until all of them are known.
 const IMPORTED: char = '\0';
 
@@ -29,8 +32,7 @@ pub fn stubs(all: &[Binding]) -> String {
         }
     }
 
-    let mut head =
-        "# Made by Carnelian. Change the `.crn` files, and run `carnelian stubs`.\n".to_owned();
+    let mut head = HEAD.to_owned();
     if !used.is_empty() {
         head += &format!("from collections.abc import {}\n", used.join(", "));
     }

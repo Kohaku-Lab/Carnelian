@@ -1,0 +1,387 @@
+// The first line of all.
+//! Prices of a shop.
+
+// What can be bought.
+// It has a name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item {
+    // Without the tax.
+    pub price: f64,
+    // how many there are
+    pub count: i64,
+}
+
+impl Item {
+    pub fn new(price: f64, count: i64) -> Self {
+        Self { price, count }
+    }
+
+    // All of them together.
+    pub fn value(&self) -> f64 {
+        // A comment above a line.
+        self.price * self.count as f64
+    }
+}
+
+#[derive(Debug)]
+pub struct NoPrice {
+    // What it was asked for.
+    pub name: String,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl NoPrice {
+    pub fn new(name: String) -> Self {
+        Self { name, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for NoPrice {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "NoPrice(name={:?})", self.name)
+    }
+}
+
+impl std::error::Error for NoPrice {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+// Between two declarations.
+pub fn sign(at: i64) -> String {
+    // What decides.
+    if at > 0 {
+        // above
+        "+".to_owned()
+    } else {
+        // below
+        "-".to_owned()
+    }
+}
+
+pub fn sum_of(items: &[Item]) -> f64 {
+    let mut total = 0.0;
+    for item in items {
+        total = total + item.value();
+    }
+    // At the end of a loop.
+    total
+    // At the end of a function.
+}
+
+pub fn written(names: &[String], at: i64) -> String {
+    let text = "# this is no comment".to_owned();
+    let mut names_of = Vec::new();
+    for name in names {
+        // as it is
+        names_of.push(name);
+    }
+    // The last word.
+    format!("{}{text}", *crn::item(&names_of, at))
+}
+
+pub fn own(count: i64) -> i64 {
+    // This belongs to Rust, and # that too.
+    count + 1
+}
+
+mod crn {
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    #[track_caller]
+    pub fn item<T>(all: &[T], at: i64) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("there is no item {at} in a list of {}", all.len()),
+        }
+    }
+}
+
+/// This file in Python: `python::add_to` puts it into an extension module.
+#[cfg(feature = "python")]
+pub mod python {
+    #[allow(unused_imports)]
+    use crn::ToPython as _;
+    #[allow(unused_imports)]
+    use pyo3::prelude::*;
+
+    /// Adds the classes, errors and functions of this file.
+    pub fn add_to(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
+        module.add_function(pyo3::wrap_pyfunction!(call_sign, module)?)?;
+        Ok(())
+    }
+
+    #[pyo3::pyfunction]
+    #[pyo3(name = "sign", signature = (at), text_signature = "(at)")]
+    fn call_sign(at: i64) -> pyo3::PyResult<String> {
+        crn::run(|| super::sign(at))
+    }
+    // The end.
+
+    /// What every binding needs.
+    #[allow(dead_code)]
+    mod crn {
+        use pyo3::prelude::*;
+        use pyo3::sync::PyOnceLock;
+        use pyo3::IntoPyObjectExt;
+        use std::cell::Cell;
+        use std::panic::{catch_unwind, set_hook, take_hook, AssertUnwindSafe};
+        use std::sync::Once;
+
+        /// How much of a value nobody else has. The rest are copies of what stays in Rust. To change one is
+        /// refused, because the change would be lost.
+        #[derive(Clone, Copy, PartialEq)]
+        pub enum Owns {
+            Nothing,
+            Outside,
+            All,
+        }
+
+        impl Owns {
+            /// What holds for the items of a list or a dict.
+            pub fn inside(self) -> Owns {
+                match self {
+                    Owns::All => Owns::All,
+                    _ => Owns::Nothing,
+                }
+            }
+        }
+
+        /// What can go over to Python.
+        pub trait ToPython {
+            /// The value for Python.
+            fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>>;
+        }
+
+        macro_rules! plain {
+            ($($ty:ty)*) => {$(
+                impl ToPython for $ty {
+                    fn to_python(&self, py: Python<'_>, _: Owns) -> PyResult<Py<PyAny>> {
+                        self.into_py_any(py)
+                    }
+                }
+            )*};
+        }
+        plain!(i64 f64 bool String);
+
+        impl<T: ToPython> ToPython for Vec<T> {
+            fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
+                let items = self.iter().map(|one| one.to_python(py, owns.inside()));
+                let items = items.collect::<PyResult<Vec<_>>>()?;
+                closed(py, "ListCopy", pyo3::types::PyList::new(py, items)?.into_any(), owns)
+            }
+        }
+
+        impl<T: ToPython> ToPython for Option<T> {
+            fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
+                match self {
+                    Some(one) => one.to_python(py, owns),
+                    None => Ok(py.None()),
+                }
+            }
+        }
+
+        /// A list or dict that Python may change, or one of the class `name` that refuses it.
+        pub fn closed(
+            py: Python<'_>,
+            name: &str,
+            value: Bound<'_, PyAny>,
+            owns: Owns,
+        ) -> PyResult<Py<PyAny>> {
+            static COPIES: PyOnceLock<Py<PyModule>> = PyOnceLock::new();
+            if owns != Owns::Nothing {
+                return Ok(value.unbind());
+            }
+
+            // The text stands as deep in this file as the Rust around it.
+            let copies = COPIES.get_or_try_init(py, || {
+                let code = py.import("textwrap")?.call_method1("dedent", (COPIES_IN_PYTHON,))?;
+                let code = std::ffi::CString::new(code.extract::<String>()?)?;
+                PyModule::from_code(py, &code, c"copies.py", c"copies").map(Bound::unbind)
+            })?;
+            Ok(copies.bind(py).getattr(name)?.call1((value,))?.unbind())
+        }
+
+        /// The classes of lists and dicts that refuse to change.
+        const COPIES_IN_PYTHON: &str = r#"
+        def refuse(self, *args, **named):
+            kind = type(self).__base__.__name__
+            raise TypeError(
+                f"this {kind} is a copy of what an object holds, which would not change; "
+                f"make one of your own with `{kind}(...)`, and give that to the object"
+            )
+
+
+        def closed(base, *names):
+            changes = dict.fromkeys(["__setitem__", "__delitem__", "clear", "pop", *names], refuse)
+            changes["refuse"] = refuse
+            changes["__reduce__"] = lambda self: (base, (base(self),))
+            return type(base.__name__.title() + "Copy", (base,), {"__slots__": (), **changes})
+
+
+        LISTS = ["append", "extend", "insert", "remove", "reverse", "sort", "__iadd__", "__imul__"]
+        ListCopy = closed(list, *LISTS)
+        DictCopy = closed(dict, "popitem", "setdefault", "update", "__ior__")
+        "#;
+
+        /// The error for changing an object that is a copy.
+        pub fn is_a_copy(name: &str) -> PyErr {
+            let message =
+                format!("this {name} is a copy of what another object holds, which would not change");
+            let repair = "make one of your own with `copy.copy(...)`, and give that to the object";
+            pyo3::exceptions::PyTypeError::new_err(format!("{message}; {repair}"))
+        }
+
+        /// The value of a list or dict that a function changes. One that is a copy refuses.
+        pub fn changing<'py, T: pyo3::conversion::FromPyObjectOwned<'py>>(
+            given: &Bound<'py, PyAny>,
+        ) -> PyResult<T> {
+            if let Ok(refuse) = given.getattr("refuse") {
+                refuse.call0()?;
+            }
+            given.extract::<T>().map_err(Into::into)
+        }
+
+        /// An argument with the object of Python that it comes from. A default has none.
+        pub struct Given<T> {
+            pub value: T,
+            object: Option<Py<PyAny>>,
+        }
+
+        impl<T> Given<T> {
+            /// The default of a parameter.
+            pub fn new(value: T) -> Self {
+                Self { value, object: None }
+            }
+
+            /// The object of Python.
+            pub fn object(&self) -> Option<&Py<PyAny>> {
+                self.object.as_ref()
+            }
+        }
+
+        impl<'a, 'py, T: pyo3::conversion::FromPyObjectOwned<'py>> FromPyObject<'a, 'py> for Given<T> {
+            type Error = PyErr;
+
+            fn extract(given: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+                let value = given.extract::<T>().map_err(Into::into)?;
+                Ok(Self { value, object: Some(given.to_owned().unbind()) })
+            }
+        }
+
+        /// Checks that an argument is not what the same call changes, and does not have it in it. In Rust these
+        /// would be two, and in Python they are one.
+        pub fn apart(given: Option<&Py<PyAny>>, changed: *mut pyo3::ffi::PyObject) -> PyResult<()> {
+            let is_one = given.is_some_and(|given| Python::attach(|py| holds_it(given.bind(py), changed)));
+            match is_one {
+                true => Err(is_twice()),
+                false => Ok(()),
+            }
+        }
+
+        /// The error for two arguments that are one, of which one changes.
+        pub fn is_twice() -> PyErr {
+            let message = "one argument is changed, and another one is the same or has it inside";
+            let repair = "give one of them as a copy";
+            pyo3::exceptions::PyValueError::new_err(format!("{message}; {repair}"))
+        }
+
+        /// Whether `given` is an object, or a list or dict that has it inside.
+        fn holds_it(given: &Bound<'_, PyAny>, object: *mut pyo3::ffi::PyObject) -> bool {
+            if given.as_ptr() == object {
+                return true;
+            }
+
+            let items = match given.cast::<pyo3::types::PyDict>() {
+                Ok(dict) => dict.values().into_any(),
+                Err(_) if given.is_instance_of::<pyo3::types::PyString>() => return false,
+                Err(_) => given.clone(),
+            };
+            let Ok(items) = items.try_iter() else {
+                return false;
+            };
+            items.flatten().any(|one| holds_it(&one, object))
+        }
+
+        /// Gives a list of Python the items that it has after a call.
+        pub fn list_changed<T: ToPython>(
+            list: &Bound<'_, pyo3::types::PyList>,
+            now: &Vec<T>,
+        ) -> PyResult<()> {
+            let now = now.to_python(list.py(), Owns::All)?;
+            list.set_slice(0, list.len(), now.bind(list.py()))
+        }
+
+        /// Puts a class or an error into the module, with the name that Python shows.
+        pub fn add_type(
+            module: &Bound<'_, PyModule>,
+            class: Bound<'_, pyo3::types::PyType>,
+            name: &str,
+        ) -> PyResult<()> {
+            class.setattr("__module__", module.name()?)?;
+            class.setattr("__name__", name)?;
+            class.setattr("__qualname__", name)?;
+            module.add(name, class)
+        }
+
+        thread_local!(static IS_RUNNING: Cell<bool> = const { Cell::new(false) });
+
+        /// Runs a function. When that stops, Python gets a RuntimeError, and nothing else is written.
+        pub fn run<T>(call: impl FnOnce() -> T) -> PyResult<T> {
+            static QUIET: Once = Once::new();
+            QUIET.call_once(|| {
+                let before = take_hook();
+                set_hook(Box::new(move |why| {
+                    if !IS_RUNNING.get() {
+                        before(why);
+                    }
+                }));
+            });
+
+            let was_running = IS_RUNNING.replace(true);
+            let ran = catch_unwind(AssertUnwindSafe(call));
+            IS_RUNNING.set(was_running);
+
+            ran.map_err(|why| {
+                let text = why.downcast_ref::<String>().cloned();
+                let text = text.or_else(|| why.downcast_ref::<&str>().map(|one| one.to_string()));
+                pyo3::exceptions::PyRuntimeError::new_err(text.unwrap_or_default())
+            })
+        }
+
+        /// Gives an exception one of the fields of its error.
+        pub fn holds(py: Python<'_>, error: &PyErr, name: &str, value: PyResult<Py<PyAny>>) {
+            let set = value.and_then(|value| error.value(py).setattr(name, value));
+            set.unwrap_or_else(|why| why.write_unraisable(py, None));
+        }
+
+        /// The exception for an error that Python has no class for.
+        pub fn other(error: &(dyn std::error::Error + 'static)) -> PyErr {
+            match error.downcast_ref::<std::io::Error>() {
+                Some(error) => std::io::Error::new(error.kind(), error.to_string()).into(),
+                None => pyo3::exceptions::PyException::new_err(error.to_string()),
+            }
+        }
+
+        /// `Name(field=value)`.
+        pub fn shown<const N: usize>(
+            py: Python<'_>,
+            name: &str,
+            fields: [(&str, Py<PyAny>); N],
+        ) -> PyResult<String> {
+            let mut parts = Vec::new();
+            for (field, value) in fields {
+                parts.push(format!("{field}={}", value.bind(py).repr()?));
+            }
+            Ok(format!("{name}({})", parts.join(", ")))
+        }
+    }
+}

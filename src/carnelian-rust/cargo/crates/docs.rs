@@ -26,13 +26,19 @@ pub fn api(package: &Package, project: &Path, known_as: &str) -> Result<Api, Mis
     }
 
     // rustc lets only a nightly write this, or whoever asks for it by this name.
+    let features = package.features.join(",");
+    let chosen = ["--no-default-features", "--features", &features];
+    let chosen = if package.is_member { &chosen[..] } else { &[] };
+
     let asked = cargo()
         .args(["rustdoc", "--quiet", "--lib", "-p", &package.id, "--target-dir"])
         .arg(&folder)
+        .args(chosen)
         .args(["--", "-Zunstable-options", "--output-format", "json"])
         .env("RUSTC_BOOTSTRAP", "1")
         .current_dir(project)
         .output();
+
     let asked = asked.map_err(|why| failed(name, &why.to_string()))?;
     if !asked.status.success() {
         return Err(failed(name, &String::from_utf8_lossy(&asked.stderr)));

@@ -18,6 +18,8 @@ pub struct Package {
     /// Its folder, when it comes from nowhere else.
     folder: Option<String>,
     pub features: Vec<String>,
+    /// Whether it is one of the workspace, for which cargo has to be told the features.
+    pub is_member: bool,
 }
 
 impl Package {
@@ -96,7 +98,9 @@ fn find(said: &Json, name: &str) -> Option<Package> {
     let library = targets.find(is_library)?.get("name").text();
     let features = node(id)?.get("features").items().iter();
 
+    let mut members = said.get("workspace_members").items().iter();
     Some(Package {
+        is_member: members.any(|one| one.text() == id),
         id: id.to_owned(),
         library: library.replace('-', "_"),
         name: package.get("name").text().to_owned(),

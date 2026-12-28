@@ -1,4 +1,6 @@
-use finder::{buying, words};
+use std::panic::catch_unwind;
+
+use finder::{buying, edges, words};
 
 #[test]
 fn regex_is_used_without_a_word_about_its_types() {
@@ -25,4 +27,23 @@ fn a_crate_with_another_name_is_used() {
 #[should_panic(expected = "src/buying.crn:10: 256 does not fit here")]
 fn a_number_that_does_not_fit_stops_at_its_line() {
     buying::stock(256);
+}
+
+#[test]
+fn what_a_value_looks_into_stays_as_it_was() {
+    assert_eq!(edges::viewed("t"), "ta ta other");
+    assert_eq!(edges::risked(0).unwrap_err().to_string(), "0 is wrong");
+}
+
+#[test]
+fn a_number_is_right_or_the_program_stops() {
+    let said = |call: fn() -> i64| {
+        let why = catch_unwind(call).unwrap_err();
+        why.downcast::<String>().unwrap().to_string()
+    };
+
+    let most = format!("{} does not fit into int", usize::MAX);
+    assert_eq!(said(edges::too_many), format!("src/edges.crn:13: {most}"));
+    assert_eq!(said(edges::too_many_or_none), format!("src/edges.crn:17: {most}"));
+    assert_eq!(said(edges::below_zero), "src/edges.crn:21: -1 does not fit here");
 }

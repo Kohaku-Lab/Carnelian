@@ -7,16 +7,17 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 47] = [
+const TABLE: [Row; 48] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
+    (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
     (Helper::Divide, "divide", include_str!("sources/numbers/floats/divide.rs")),
     (Helper::DivideInts, "divide_ints", include_str!("sources/numbers/ints/divide_ints.rs")),
     (Helper::Entry, "entry", include_str!("sources/dicts/entry.rs")),
     (Helper::EntryMut, "entry_mut", include_str!("sources/dicts/entry_mut.rs")),
     (Helper::Exact, "exact", include_str!("sources/numbers/floats/exact.rs")),
     (Helper::First, "first", include_str!("sources/lists/whole/first.rs")),
-    (Helper::Fit, "fit", include_str!("sources/numbers/ints/fit.rs")),
+    (Helper::Fit, "fit", include_str!("sources/numbers/ints/sizes/fit.rs")),
     (Helper::Fixed, "fixed", include_str!("sources/texts/writing/fixed.rs")),
     (Helper::FloatText, "float_text", include_str!("sources/texts/writing/float_text.rs")),
     (Helper::FloorDivide, "floor_divide", include_str!("sources/numbers/floats/floor_divide.rs")),

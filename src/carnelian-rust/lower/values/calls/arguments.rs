@@ -66,7 +66,10 @@ impl Lowerer<'_> {
 
         let mut lines = Vec::new();
         let given = given.into_iter().map(|one| {
-            if matches!(one, Expr::Name(_) | Expr::Int(_) | Expr::Float(_) | Expr::Bool(_)) {
+            if matches!(
+                one,
+                Expr::Name(_) | Expr::Line(_) | Expr::Int(_) | Expr::Float(_) | Expr::Bool(_)
+            ) {
                 return one;
             }
 

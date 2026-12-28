@@ -14,13 +14,26 @@ pub struct Lexer<'a> {
     /// How deep each block around this line is, from the outside in.
     pub depths: Vec<usize>,
     pub tokens: Vec<Token>,
+    /// What the program says to its reader alone, behind a `#`.
+    pub comments: Vec<Span>,
     pub found: Vec<Diagnostic>,
 }
 
 /// The tokens of `text`, which end with `End`, and what could not be read.
 pub fn lex(text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
-    let mut lexer =
-        Lexer { text, at: 0, open: 0, depths: vec![0], tokens: Vec::new(), found: Vec::new() };
+    let lexer = read(text);
+    (lexer.tokens, lexer.found)
+}
+
+/// Where the comments of `text` stand.
+pub fn comments(text: &str) -> Vec<Span> {
+    read(text).comments
+}
+
+/// Goes through `text` up to its end.
+fn read(text: &str) -> Lexer<'_> {
+    let (tokens, comments, found) = (Vec::new(), Vec::new(), Vec::new());
+    let mut lexer = Lexer { text, at: 0, open: 0, depths: vec![0], tokens, comments, found };
 
     while lexer.at < text.len() {
         lexer.line();
@@ -28,8 +41,7 @@ pub fn lex(text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
 
     lexer.close_blocks(0, lexer.at);
     lexer.push(Kind::End, lexer.at);
-
-    (lexer.tokens, lexer.found)
+    lexer
 }
 
 impl Lexer<'_> {
@@ -43,7 +55,7 @@ impl Lexer<'_> {
             return;
         }
         if matches!(self.next(), Some('\n' | '#')) {
-            self.take_while(|one| one != '\n');
+            self.comment();
             self.skip_line_end();
             return;
         }
@@ -54,6 +66,15 @@ impl Lexer<'_> {
         while self.piece() {}
         if is_rust {
             self.rust(space.len());
+        }
+    }
+
+    /// Steps over a comment, if one stands here.
+    pub fn comment(&mut self) {
+        let start = self.at;
+        if self.next() == Some('#') {
+            self.take_while(|one| one != '\n');
+            self.comments.push(Span::new(start, self.at));
         }
     }
 

@@ -9,4 +9,4 @@ mod functions;
 mod stubs;
 
 pub use binding::binding;
-pub use stubs::stubs;
+pub use stubs::{stubs, HEAD};

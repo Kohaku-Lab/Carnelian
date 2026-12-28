@@ -118,6 +118,19 @@ impl Checker {
         one.is_some_and(|one| one.is_error)
     }
 
+    /// Checks that an error with this name can be the cause of another one.
+    pub fn can_be_cause(&mut self, error: &str, span: Span) {
+        let path = self.taken_type(error).unwrap_or(error);
+        if self.type_at(path).is_none_or(|one| one.is_shared) {
+            return;
+        }
+
+        let message =
+            format!("a `{error}` stays in one thread, and cannot be the cause of another error");
+        let wrong = Diagnostic::new(Kind::Error, span, message).or("pass it on", "or raise");
+        self.found.push(wrong.or("end the program there", "or stop"));
+    }
+
     /// Says that an error of a crate, by its path, has no name here to pass it on under.
     pub fn error_without_name(&mut self, path: &str, span: Span) {
         let (module, name) = path.rsplit_once("::").unwrap_or(("", path));

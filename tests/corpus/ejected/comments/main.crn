@@ -1,0 +1,58 @@
+# The first line of all.
+"""Prices of a shop."""
+
+# What can be bought.
+# It has a name.
+class Item:
+    # Without the tax.
+    price: float
+    count: int = 1  # how many there are
+
+    # All of them together.
+    def value(self) -> float:
+        # A comment above a line.
+        return self.price * self.count
+
+
+# Between two declarations.
+
+@python
+def sign(at: int) -> str:
+    # What decides.
+    if at > 0:
+        return "+"  # above
+    else:
+        # below
+        return "-"
+
+
+class NoPrice(Exception):
+    # What it was asked for.
+    name: str
+
+
+def sum_of(items: list[Item]) -> float:
+    total = 0.0
+    for item in items:
+        total += item.value()
+        # At the end of a loop.
+    return total
+    # At the end of a function.
+
+
+def written(names: list[str], at: int) -> str:
+    text = "# this is no comment"
+    names_of = [
+        name  # as it is
+        for name in names
+    ]
+
+    # The last word.
+    return names_of[at] + text
+
+
+def own(count: int) -> int:
+    rust:
+        // This belongs to Rust, and # that too.
+        count + 1
+# The end.

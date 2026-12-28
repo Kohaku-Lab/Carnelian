@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
-use crate::lower::values::calls::given;
 use crate::lower::values::Rep;
 use crate::program::{self, Each, ExprKind, Source, VarId};
 
@@ -105,7 +104,7 @@ impl Lowerer<'_> {
         let next = walk.items.as_slice().first().copied();
         let pattern = self.item(walk, By::Value);
 
-        let (one, rep) = given(Expr::name("one"), item);
+        let (one, rep) = self.given(Expr::name("one"), item, of.span);
         if let (Some(next), Rep::Slice | Rep::Inside | Rep::Ref) = (next, rep) {
             self.reps[next] = rep;
         }

@@ -1,7 +1,6 @@
 //! What the command does with files.
 
-use std::fs;
-use std::io;
+use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
 use crate::cargo::{self, Crates, NoStart};
@@ -66,6 +65,21 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
         }
     }
     Ok(FAILED)
+}
+
+/// Lets the project in this folder stand without Carnelian.
+pub fn eject(to: &mut Streams) -> io::Result<i32> {
+    match cargo::eject(&env::current_dir()?)? {
+        Ok(said) => {
+            said.iter().try_for_each(|line| writeln!(to.out, "{line}"))?;
+            writeln!(to.out, "The `.crn` files are still there, and nothing uses them.")?;
+            Ok(DONE)
+        }
+        Err(why) => {
+            writeln!(to.err, "{why}\n\ncarnelian: nothing was changed")?;
+            Ok(WRONG)
+        }
+    }
 }
 
 /// Writes the stub of several files to `made`, or to the terminal.

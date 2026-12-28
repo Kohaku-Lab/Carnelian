@@ -12,15 +12,16 @@ use crate::source::SourceFile;
 pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let mut out = Rust::default();
 
-    let name = &file.name;
-    out.line(
-        0,
-        &format!("// Made by Carnelian from {name}. Change that file, not this one."),
-        None,
-    );
+    let name = (!module.stands_alone).then_some(file.name.as_str());
+    if let Some(name) = name {
+        let head = format!("// Made by Carnelian from {name}. Change that file, not this one.");
+        out.line(0, &head, None);
+    }
 
     if module.doc.is_some() {
-        out.line(0, "", None);
+        if name.is_some() {
+            out.line(0, "", None);
+        }
         doc(&mut out, 0, "//!", &module.doc, None);
     }
 
@@ -60,20 +61,20 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
 /// Writes a struct and its `new`.
 fn class(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
-    let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
     let names: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
     let params: Vec<String> =
         one.fields.iter().map(|field| format!("{}: {}", field.name, field.ty)).collect();
 
     // What it holds.
-    line(0, "#[derive(Clone, Debug, PartialEq)]");
-    line(0, &format!("{}struct {} {{", public(one.public), one.name));
+    out.line(0, "#[derive(Clone, Debug, PartialEq)]", origin);
+    out.line(0, &format!("{}struct {} {{", public(one.public), one.name), origin);
     for (field, param) in one.fields.iter().zip(&params) {
-        line(1, &format!("{}{param},", public(field.public)));
+        out.line(1, &format!("{}{param},", public(field.public)), Some(field.span));
     }
-    line(0, "}\n");
+    out.line(0, "}\n", origin);
 
     // How it is made.
+    let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
     line(0, &format!("impl {} {{", one.name));
     line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
     line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"));

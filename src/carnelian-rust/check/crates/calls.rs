@@ -158,14 +158,18 @@ impl Checker {
         let params = signature.params.iter().map(|(name, shape)| {
             let ty = known(shape)?;
             let mode = if shape.is_kept() { Mode::Take } else { Mode::Read };
-            Ok(Param { mode, name: name.clone(), ty, default: None })
+            Ok(Param { mode, name: name.clone(), ty, default: None, span: None })
         });
         let params = params.collect::<Result<Vec<Param>, String>>()?;
 
         let mut raises = Vec::new();
         if let Some(path) = &signature.raises {
-            if !self.type_at(path).is_some_and(|one| one.is_error) {
+            let error = self.type_at(path);
+            if !error.is_some_and(|one| one.is_error) {
                 return Err(format!("it fails with a `{path}`, which is no error of Rust"));
+            }
+            if error.is_some_and(|one| one.borrows) {
+                return Err(format!("it fails with a `{path}`, which looks into something else"));
             }
             raises.push(self.name_of(path));
         }

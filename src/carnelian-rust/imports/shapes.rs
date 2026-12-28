@@ -1,6 +1,7 @@
 //! Types of Rust that the language has something for.
 
 use crate::imports::public::Doc;
+use crate::imports::signatures::has_choice;
 use crate::imports::Json;
 
 /// The type of a parameter or of a result. The language says less, and Rust needs to know the rest.
@@ -106,7 +107,10 @@ fn named(doc: &Doc, inner: &Json, me: Option<&str>) -> Result<Shape, String> {
 
     // One of the crate.
     if let Some(path) = doc.paths.get(&inner.get("id").number()) {
-        return match types.is_empty() {
+        let item = doc.item(inner.get("id"));
+        let is_chosen =
+            item.is_some_and(|one| has_choice(one.get("inner").only().1.get("generics")));
+        return match types.is_empty() && !is_chosen {
             true => Ok(Shape::Type(path.clone())),
             false => Err(format!("`{name}` of another type")),
         };

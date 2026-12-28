@@ -11,7 +11,7 @@ fn main() {
     println!("{:?}", made::again(&[1, 2, 3]));
     println!("{} {:?}", made::mean(1.5, 2), made::same(&[1]));
 
-    std::panic::set_hook(Box::new(|why| println!("{}", why.payload().downcast_ref::<String>().unwrap())));
+    std::panic::set_hook(Box::new(|why| println!("{}", why.payload_as_str().unwrap())));
     for at in [0, 2, -3, 3, -4, i64::MIN] {
         println!("{at}: {:?}", std::panic::catch_unwind(|| made::item(&[7, 8, 9], at)).ok());
     }

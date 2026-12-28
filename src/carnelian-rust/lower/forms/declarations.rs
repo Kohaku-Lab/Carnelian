@@ -8,6 +8,8 @@ use crate::source::Span;
 /// A Rust file.
 #[derive(Clone, Debug)]
 pub struct Module {
+    /// Whether nobody keeps the `.crn` file, so that no message may name it.
+    pub stands_alone: bool,
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// Helpers whose types the file shows to others.
@@ -57,6 +59,7 @@ pub struct Field {
     pub public: bool,
     pub name: String,
     pub ty: String,
+    pub span: Span,
 }
 
 /// `fn name(params) -> gives { body }`.

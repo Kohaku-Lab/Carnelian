@@ -119,3 +119,90 @@ pub mod prices {
             .collect()
     }
 }
+
+pub mod edges {
+    //! Signatures at the edge of what a `.crn` file can call.
+
+    use std::fmt;
+    use std::rc::Rc;
+
+    /// A place in a text.
+    pub struct View<'a>(&'a str);
+
+    impl<'a> View<'a> {
+        pub fn text(&self) -> &str {
+            self.0
+        }
+    }
+
+    impl View<'static> {
+        pub fn forever(&self) -> bool {
+            true
+        }
+    }
+
+    /// The lifetime of the result has no name.
+    pub fn view(text: &str) -> View<'_> {
+        View(text)
+    }
+
+    /// The text lasts longer than the result says.
+    pub fn shorter<'a: 'b, 'b>(text: &'a str) -> View<'b> {
+        View(text)
+    }
+
+    pub fn most() -> usize {
+        usize::MAX
+    }
+
+    pub fn maybe_most() -> Option<usize> {
+        Some(usize::MAX)
+    }
+
+    pub fn same(number: u8) -> u8 {
+        number
+    }
+
+    pub fn for_good(text: &'static str) -> usize {
+        text.len()
+    }
+
+    pub fn chosen<T>() -> i64 {
+        1
+    }
+
+    /// A type with several forms.
+    pub struct Form<T = i64>(pub T);
+
+    impl Form<i64> {
+        pub fn new() -> Self {
+            Self(3)
+        }
+    }
+
+    impl Form<bool> {
+        pub fn is_yes(&self) -> bool {
+            self.0
+        }
+    }
+
+    /// An error that stays in its thread.
+    #[derive(Debug)]
+    pub struct Local(pub Rc<i64>);
+
+    impl fmt::Display for Local {
+        fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(out, "{} is wrong", self.0)
+        }
+    }
+
+    impl std::error::Error for Local {}
+
+    pub fn risky(number: i64) -> Result<i64, Local> {
+        if number > 0 {
+            Ok(number)
+        } else {
+            Err(Local(Rc::new(number)))
+        }
+    }
+}

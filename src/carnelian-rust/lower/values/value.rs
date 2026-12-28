@@ -181,6 +181,6 @@ impl Lowerer<'_> {
 
     /// The number of the line at `span`, for a message.
     pub fn line(&self, span: Span) -> Expr {
-        Expr::Int(self.file.place(span.start).line as i64)
+        Expr::Line((!self.stands_alone).then(|| self.file.place(span.start).line))
     }
 }

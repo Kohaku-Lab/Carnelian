@@ -7,6 +7,8 @@ pub enum Helper {
     Abs,
     /// Writes a bool as text.
     BoolText,
+    /// Gives a `usize` as an int of the language.
+    Count,
     /// Divides two floats.
     Divide,
     /// Divides two ints, as near as a float can be.

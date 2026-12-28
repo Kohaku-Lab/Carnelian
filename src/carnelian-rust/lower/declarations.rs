@@ -15,6 +15,8 @@ use crate::types::Type;
 /// What the lowering knows while it goes through a program.
 pub struct Lowerer<'a> {
     pub file: &'a SourceFile,
+    /// Whether nobody keeps that file, so that no message may name it.
+    pub stands_alone: bool,
     /// The helpers the program needs so far.
     pub helpers: BTreeSet<Helper>,
     /// What is known about the function at hand.
@@ -40,9 +42,9 @@ pub struct Lowerer<'a> {
     pub conversions: BTreeSet<((String, Vec<String>), String)>,
 }
 
-/// The Rust of a program that has no mistake.
-pub fn lower(program: &Program, file: &SourceFile) -> Module {
-    let mut lowerer = Lowerer::new(program, file);
+/// The Rust of a program that has no mistake. It `stands_alone` when nobody keeps the `.crn` file.
+pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
+    let mut lowerer = Lowerer::new(program, file, stands_alone);
     let mut structs: Vec<Struct> = program.classes.iter().map(|one| lowerer.class(one)).collect();
     let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
 
@@ -63,6 +65,7 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
 
     let python = lowerer.python(program);
     Module {
+        stands_alone,
         doc: program.doc.clone(),
         shows,
         structs,
@@ -75,7 +78,7 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
 
 impl<'a> Lowerer<'a> {
     /// What is known before the first line of a program.
-    fn new(program: &Program, file: &'a SourceFile) -> Self {
+    fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
         let fields = program.classes.iter().map(|class| {
             let types = class.fields.iter().map(|field| field.ty.clone());
             (class.name.clone(), types.collect())
@@ -83,6 +86,7 @@ impl<'a> Lowerer<'a> {
 
         Self {
             file,
+            stands_alone,
             helpers: BTreeSet::new(),
             plan: Plan::default(),
             reps: Vec::new(),
@@ -106,6 +110,7 @@ impl Lowerer<'_> {
             public: is_public(&field.name),
             name: name(&field.name),
             ty: owned(&field.ty),
+            span: field.span.unwrap_or(one.span),
         });
         let methods = one.methods.iter().map(|method| self.function(method, Some(&one.name)));
 

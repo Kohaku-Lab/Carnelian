@@ -11,6 +11,8 @@ pub enum Expr {
     Bool(bool),
     Text(String),
     Name(String),
+    /// The number of a line of the `.crn` file for a message, or nothing when nobody keeps that file.
+    Line(Option<usize>),
     /// `()`
     Unit,
     /// `Vec::new()`

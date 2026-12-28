@@ -32,7 +32,7 @@ fn main() {
     println!("{} {}", made::never().unwrap_err(), made::whole(-2.9));
 
     std::panic::set_hook(Box::new(|why| {
-        println!("{}", why.payload().downcast_ref::<String>().unwrap())
+        println!("{}", why.payload_as_str().unwrap())
     }));
     let words = path("words");
     println!("{}", std::panic::catch_unwind(|| made::port_or_stop(&words)).is_err());

@@ -85,6 +85,8 @@ pub struct Param {
     pub name: String,
     pub ty: Type,
     pub default: Option<Default>,
+    /// Where the program writes it, if it does.
+    pub span: Option<Span>,
 }
 
 /// The value when none is given.
