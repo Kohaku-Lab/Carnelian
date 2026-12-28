@@ -1,0 +1,113 @@
+//! What the crates offer that a file takes names from.
+
+mod docs;
+mod metadata;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::{env, fs, io};
+
+use crate::cargo::crates::metadata::{package, Package};
+use crate::cargo::files::renew;
+use crate::imports::{Apis, Missing};
+
+/// The crates that were looked into, for the files of one project.
+pub struct Crates {
+    /// The folder with the `Cargo.toml` that says which version of each crate is used.
+    project: Option<PathBuf>,
+    /// Whether a crate that this does not name is missing. Otherwise the newest one is taken.
+    is_strict: bool,
+    apis: Apis,
+    /// A line for the `Cargo.toml` of a program that uses each crate.
+    needs: BTreeMap<String, String>,
+}
+
+impl Crates {
+    /// The crates for a file that may be part of a project.
+    pub fn near(file: &str) -> Self {
+        let file = env::current_dir().unwrap_or_default().join(file);
+        let mut folders = file.ancestors().skip(1);
+        let project = folders.find(|folder| folder.join("Cargo.toml").is_file());
+        Self::new(project.map(Path::to_owned), false)
+    }
+
+    /// The crates of the project in a folder.
+    pub fn of(project: &Path) -> Self {
+        Self::new(Some(project.to_owned()), true)
+    }
+
+    /// No crate so far.
+    fn new(project: Option<PathBuf>, is_strict: bool) -> Self {
+        Self { project, is_strict, apis: Apis::new(), needs: BTreeMap::new() }
+    }
+
+    /// What was found.
+    pub fn apis(&self) -> &Apis {
+        &self.apis
+    }
+
+    /// The lines that a `Cargo.toml` needs for them.
+    pub fn needs(&self) -> String {
+        self.needs.values().map(|line| format!("{line}\n")).collect()
+    }
+
+    /// Looks into a crate, unless that was done.
+    pub fn look_into(&mut self, name: &str) {
+        if self.apis.contains_key(name) {
+            return;
+        }
+
+        let found = self.find(name).and_then(|(package, project)| {
+            self.needs.insert(name.to_owned(), package.need(name));
+            docs::api(&package, &project, name)
+        });
+        self.apis.insert(name.to_owned(), found);
+    }
+
+    /// The crate that a project means by a name, and the folder of the project.
+    fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
+        let own = self.project.as_ref().map(|folder| (package(folder, name), folder.clone()));
+        match own {
+            Some((Ok(Some(package)), folder)) => return Ok((package, folder)),
+            Some((Ok(None), _)) if self.is_strict => {
+                let message = format!("this project does not use the crate `{name}`");
+                let repair = Some(("add it", format!("cargo add {name}")));
+                return Err(Missing { message, repair });
+            }
+            Some((Err(why), _)) if self.is_strict => return Err(failed(name, &why)),
+            _ => {}
+        }
+
+        // The newest one.
+        let folder = loose(name).map_err(|why| failed(name, &why.to_string()))?;
+        match package(&folder, name) {
+            Ok(Some(package)) => Ok((package, folder)),
+            Ok(None) => Err(failed(name, "cargo does not know it")),
+            Err(why) => Err(failed(name, &why)),
+        }
+    }
+}
+
+/// A project that uses nothing but the newest version of a crate. Gives its folder.
+fn loose(name: &str) -> io::Result<PathBuf> {
+    let folder = cache().join("newest").join(name);
+    let manifest = format!(
+        "[package]\nname = \"newest\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
+         [workspace]\n\n[dependencies]\n{name} = \"*\"\n"
+    );
+
+    renew(&folder.join("Cargo.toml"), &manifest)?;
+    renew(&folder.join("src/lib.rs"), "")?;
+    fs::canonicalize(&folder).map(|_| folder)
+}
+
+/// The folder where what was found out about crates stays.
+fn cache() -> PathBuf {
+    env::temp_dir().join("carnelian-crates")
+}
+
+/// Why a crate could not be looked into.
+fn failed(name: &str, why: &str) -> Missing {
+    let message = format!("cannot look into the crate `{name}`: {}", why.trim());
+    Missing { message, repair: None }
+}

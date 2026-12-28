@@ -29,8 +29,14 @@ impl Checker {
         let ty = match Type::named(&name.text) {
             Some(ty) => ty,
             None if self.classes.contains(&name.text) => Type::Class(name.text.clone()),
+            None if self.taken_type(&name.text).is_some() => {
+                let ty = self.taken_type(&name.text).and_then(|path| self.rust_type(path));
+                ty.unwrap_or(Type::Broken)
+            }
+
             None => {
-                let known = self.classes.clone();
+                let known: Vec<String> =
+                    self.classes.iter().chain(self.taken.keys()).cloned().collect();
                 let names = Type::NAMES.into_iter().chain(known.iter().map(String::as_str));
                 let message = format!("there is no type `{}`", name.text);
                 self.unknown(name.span, message, &name.text, names);
@@ -52,7 +58,9 @@ impl Checker {
             return Type::List(Box::new(Type::Broken));
         };
 
-        Type::List(Box::new(self.type_of(item)))
+        let ty = self.type_of(item);
+        self.can_keep(&ty, item.name.span);
+        Type::List(Box::new(ty))
     }
 
     /// `dict[key, value]`.
@@ -64,8 +72,10 @@ impl Checker {
             return Type::Broken;
         };
 
+        let place = value.name.span;
         let (key, value) = (self.type_of(key), self.type_of(value));
         self.need_key(&key, span);
+        self.can_keep(&value, place);
         Type::Dict(Box::new(key), Box::new(value))
     }
 

@@ -19,6 +19,10 @@ pub struct Variable {
     pub has_alias: bool,
     /// Whether it changes after its first value.
     pub changes: bool,
+    /// The variables that its value looks into. It cannot outlive them.
+    pub looks_into: Vec<VarId>,
+    /// Whether something looks into it, so that it stays where it is.
+    pub is_lent: bool,
     /// For an item, what it is an item of, if that has a name.
     pub from: Option<Expr>,
 }
@@ -41,6 +45,16 @@ impl Variable {
     /// A variable with one name, which stands at `site`.
     pub fn new(name: &str, ty: Type, role: Role, site: usize) -> Self {
         let name = name.to_owned();
-        Self { name, ty, role, site, has_alias: false, changes: false, from: None }
+        Self {
+            name,
+            ty,
+            role,
+            site,
+            has_alias: false,
+            changes: false,
+            looks_into: Vec::new(),
+            is_lent: false,
+            from: None,
+        }
     }
 }

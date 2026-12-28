@@ -1,0 +1,6 @@
+True False
+2
+['tea', 'cups', 'milk']
+day 24 of month 12
+3
+*** with ***

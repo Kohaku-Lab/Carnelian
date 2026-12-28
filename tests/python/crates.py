@@ -19,6 +19,7 @@ edition = "2021"
 
 [dependencies]
 indexmap = "2"
+regex = "1"
 
 [profile.dev]
 debug = false

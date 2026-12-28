@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 
 use crate::backend::rust::Rust;
-use crate::cargo::{self, NoStart};
+use crate::cargo::{self, Crates, NoStart};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
@@ -36,7 +36,8 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
         return Ok(FAILED);
     };
 
-    let module = match crate::forms(&file) {
+    let mut crates = Crates::near(path);
+    let module = match crate::forms(&file, &mut crates) {
         Ok(module) => module,
         Err(found) => {
             say(&found, &file, to)?;
@@ -44,7 +45,7 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
         }
     };
 
-    let why = match cargo::start(path, &module, &crate::rust(&module, &file)) {
+    let why = match cargo::start(path, &module, &crate::rust(&module, &file), &crates) {
         Ok(code) => return Ok(code),
         Err(why) => why,
     };

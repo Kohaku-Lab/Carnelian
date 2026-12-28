@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::program;
+use crate::program::{self, ExprKind};
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -89,7 +89,10 @@ impl Lowerer<'_> {
         let does_something = value.does_something();
 
         let (mut lines, last) = apart(made);
+        let is_rust = matches!(value.kind, ExprKind::Rust(_));
+
         match last {
+            _ if is_rust && value.ty != Type::None => lines.push(StmtKind::Unused(last)),
             Expr::Unit => {}
             Expr::Try(_) => lines.push(StmtKind::Value(last)),
             Expr::Call { .. } | Expr::Method { .. } | Expr::Help { .. } | Expr::Format { .. }

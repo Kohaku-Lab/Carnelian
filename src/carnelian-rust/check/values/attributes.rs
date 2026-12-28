@@ -28,6 +28,9 @@ impl Checker {
     fn has_method(&self, of: &Type, name: &str) -> bool {
         let is_its = match of {
             Type::Class(class) => self.methods.contains_key(&(class.clone(), name.to_owned())),
+            Type::Rust(one) => {
+                self.type_at(&one.path).is_some_and(|one| one.functions.contains_key(name))
+            }
             _ => false,
         };
         is_its || Method::named(of, name).is_some()

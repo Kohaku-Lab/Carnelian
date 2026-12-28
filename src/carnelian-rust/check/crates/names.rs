@@ -1,0 +1,130 @@
+//! The names that a file takes from crates.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::imports::{Api, Item, Signature};
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::builtins::ERRORS;
+use crate::types::Type;
+
+/// The crates that every Rust program has.
+const STANDARD: [&str; 3] = ["alloc", "core", "std"];
+
+/// What a name from a crate means.
+#[derive(Clone, Debug)]
+pub enum Taken {
+    /// A type, by its path.
+    Type(String),
+    /// A function with its path, or why the language cannot call it.
+    Function(String, Result<Signature, String>),
+}
+
+impl Checker {
+    /// Notes the names of one import.
+    pub fn import(&mut self, import: &tree::Import) {
+        let Some(first) = import.path.first() else {
+            return;
+        };
+        if STANDARD.contains(&first.text.as_str()) {
+            let message = "what Rust brings along cannot be taken from here so far".to_owned();
+            let write = "rust:".to_owned();
+            return self.wrong_type(first.span, message, "use it in a function of Rust", write);
+        }
+
+        // The crate, unless nobody could read it.
+        let api = match self.apis.get(&first.text) {
+            Some(Ok(api)) => api.clone(),
+            Some(Err(missing)) => {
+                let wrong = Diagnostic::new(Kind::Name, first.span, missing.message.clone());
+                let wrong = match missing.repair.clone() {
+                    Some((means, write)) => wrong.or(means, write),
+                    None => wrong,
+                };
+                return self.found.push(wrong);
+            }
+
+            None => {
+                let message = format!("nobody looked into the crate `{}`", first.text);
+                return self.wrong(Kind::Name, first.span, message);
+            }
+        };
+
+        let path: Vec<&str> = import.path.iter().map(|name| name.text.as_str()).collect();
+        for one in &import.names {
+            if let Some(taken) = self.taken_from(&api, &path.join("::"), &one.name) {
+                self.name_taken(one.known_as(), taken);
+            }
+        }
+    }
+
+    /// What `name` is in the module `path` of a crate. When it is nothing to use, that is said.
+    fn taken_from(&mut self, api: &Api, path: &str, name: &tree::Name) -> Option<Taken> {
+        let (full, text) = (format!("{path}::{}", name.text), &name.text);
+
+        match api.items.get(&full) {
+            Some(Item::Type(one)) => Some(Taken::Type(one.path.clone())),
+            Some(Item::Function(signature)) => Some(Taken::Function(full, signature.clone())),
+            Some(Item::Other(what)) => {
+                let message = format!("`{text}` is {what}, and a file takes types and functions");
+                self.wrong(Kind::Name, name.span, message);
+                None
+            }
+
+            None => {
+                let inside = format!("{path}::");
+                let names = api.items.keys().filter_map(|key| key.strip_prefix(&inside));
+                let known = names.filter(|name| !name.contains("::"));
+                self.unknown(name.span, format!("`{path}` has no `{text}`"), text, known);
+                None
+            }
+        }
+    }
+
+    /// Lets a name mean something from a crate.
+    fn name_taken(&mut self, name: &tree::Name, taken: Taken) {
+        let text = name.text.as_str();
+        let is_of_the_language = Type::NAMES.contains(&text) || ERRORS.contains(&text);
+
+        if is_of_the_language || self.taken.contains_key(text) {
+            let message = match is_of_the_language {
+                true => format!("`{text}` is a type of the language"),
+                false => format!("there is another `{text}` above"),
+            };
+            let write = format!("{text} as Other");
+            return self.wrong_type(name.span, message, "give it another name", write);
+        }
+        self.taken.insert(text.to_owned(), taken);
+    }
+
+    /// The name that the file has for the type of a crate, or its path when it has none.
+    pub fn name_of(&self, path: &str) -> String {
+        let is_it = |taken: &Taken| matches!(taken, Taken::Type(one) if one == path);
+        let mut names = self.taken.iter().filter(|(_, taken)| is_it(taken));
+        names.next().map_or(path, |(name, _)| name).to_owned()
+    }
+
+    /// The path of the type of a crate that `name` means.
+    pub fn taken_type(&self, name: &str) -> Option<&str> {
+        match self.taken.get(name) {
+            Some(Taken::Type(path)) => Some(path),
+            _ => None,
+        }
+    }
+
+    /// Whether `name` is an error of a crate.
+    pub fn is_taken_error(&self, name: &str) -> bool {
+        let one = self.taken_type(name).and_then(|path| self.type_at(path));
+        one.is_some_and(|one| one.is_error)
+    }
+
+    /// Says that an error of a crate, by its path, has no name here to pass it on under.
+    pub fn error_without_name(&mut self, path: &str, span: Span) {
+        let (module, name) = path.rsplit_once("::").unwrap_or(("", path));
+        let message = format!("`{path}` goes to the caller, and has no name in this file");
+        let write = format!("from rust.{} import {name}", module.replace("::", "."));
+
+        let wrong = Diagnostic::new(Kind::Error, span, message).or("take it from the crate", write);
+        self.found.push(wrong.or("raise an error of your own", "or raise SomeError(...)"));
+    }
+}

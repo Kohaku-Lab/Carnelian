@@ -73,7 +73,7 @@ impl Lowerer<'_> {
         let differs = Sign::Comparison(Comparison::Differs);
 
         let holds = match inner {
-            Type::Class(_) => return self.plain(value).method("is_some", vec![]),
+            Type::Class(_) | Type::Rust(_) => return self.plain(value).method("is_some", vec![]),
             Type::Bool => one,
             Type::Int => Expr::binary(one, differs, Expr::Int(0)),
             Type::Float => Expr::binary(one, differs, Expr::Float(0.0)),

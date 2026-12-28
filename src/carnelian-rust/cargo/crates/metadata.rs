@@ -1,0 +1,107 @@
+//! Which version of a crate a project uses, as cargo says it.
+
+use std::env;
+use std::ffi::OsString;
+use std::path::Path;
+use std::process::Command;
+
+use crate::imports::Json;
+
+/// A crate in the version that a project uses.
+pub struct Package {
+    /// The id that cargo knows it by.
+    pub id: String,
+    /// The name of its library, as `use` says it.
+    pub library: String,
+    name: String,
+    version: String,
+    /// Its folder, when it comes from nowhere else.
+    folder: Option<String>,
+    pub features: Vec<String>,
+}
+
+impl Package {
+    /// The line of a `Cargo.toml` that asks for this very crate under a name.
+    pub fn need(&self, name: &str) -> String {
+        let from = match &self.folder {
+            Some(folder) => format!("path = {folder:?}"),
+            None => format!("version = \"={}\"", self.version),
+        };
+        format!(
+            "{name} = {{ package = {:?}, {from}, default-features = false, features = {:?} }}",
+            self.name, self.features
+        )
+    }
+}
+
+/// Cargo without what the environment says about the build around this one.
+pub fn cargo() -> Command {
+    let mut cargo = Command::new(env::var_os("CARGO").unwrap_or(OsString::from("cargo")));
+    let not_ours = [
+        "CARGO_BUILD_RUSTFLAGS",
+        "CARGO_BUILD_TARGET",
+        "CARGO_ENCODED_RUSTDOCFLAGS",
+        "CARGO_ENCODED_RUSTFLAGS",
+        "CARGO_MAKEFLAGS",
+        "CARGO_TARGET_DIR",
+        "MAKEFLAGS",
+        "RUSTDOCFLAGS",
+        "RUSTFLAGS",
+    ];
+
+    not_ours.iter().for_each(|name| {
+        cargo.env_remove(name);
+    });
+    cargo
+}
+
+/// The crate that the project in `folder` calls `name`, if it uses one. Otherwise what cargo says.
+pub fn package(folder: &Path, name: &str) -> Result<Option<Package>, String> {
+    let asked = cargo().args(["metadata", "--format-version", "1"]).current_dir(folder).output();
+    let asked = asked.map_err(|why| why.to_string())?;
+    if !asked.status.success() {
+        return Err(String::from_utf8_lossy(&asked.stderr).into_owned());
+    }
+
+    let said = Json::read(&String::from_utf8_lossy(&asked.stdout));
+    let said = said.ok_or("cargo writes in a form that nobody knows here")?;
+    Ok(find(&said, name))
+}
+
+/// The crate that the package at hand calls `name`, in what cargo says.
+fn find(said: &Json, name: &str) -> Option<Package> {
+    let resolve = said.get("resolve");
+    let nodes = resolve.get("nodes").items();
+    let node = |id: &str| nodes.iter().find(|node| node.get("id").text() == id);
+
+    // What only a test or a `build.rs` needs is not there for the program.
+    let root = node(resolve.get("root").text())?;
+    let is_there = |one: &&Json| {
+        let kinds = one.get("dep_kinds").items();
+        one.get("name").text() == name && kinds.iter().any(|kind| *kind.get("kind") == Json::Null)
+    };
+    let id = root.get("deps").items().iter().find(is_there)?.get("pkg").text();
+
+    let mut packages = said.get("packages").items().iter();
+    let package = packages.find(|one| one.get("id").text() == id)?;
+    let is_registry = package.get("source").text().starts_with("registry+");
+    let manifest = Path::new(package.get("manifest_path").text());
+    let folder = manifest.parent().map(|folder| folder.display().to_string());
+
+    // What it is called, and what of it is there.
+    let mut targets = package.get("targets").items().iter();
+    let is_library = |one: &&Json| {
+        one.get("kind").items().iter().any(|kind| !["bin", "custom-build"].contains(&kind.text()))
+    };
+    let library = targets.find(is_library)?.get("name").text();
+    let features = node(id)?.get("features").items().iter();
+
+    Some(Package {
+        id: id.to_owned(),
+        library: library.replace('-', "_"),
+        name: package.get("name").text().to_owned(),
+        version: package.get("version").text().to_owned(),
+        folder: folder.filter(|_| !is_registry),
+        features: features.map(|one| one.text().to_owned()).collect(),
+    })
+}

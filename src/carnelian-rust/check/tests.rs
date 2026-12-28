@@ -1,4 +1,5 @@
 use super::check;
+use crate::imports::Apis;
 use crate::source::SourceFile;
 use crate::syntax::parse;
 
@@ -23,7 +24,7 @@ fn mistakes(text: &str) -> Vec<Said> {
     let (module, found) = parse(&file);
     assert!(found.is_empty(), "{found:?}");
 
-    let (_, found) = check(&module);
+    let (_, found) = check(&module, &Apis::new());
     found
         .iter()
         .map(|one| {

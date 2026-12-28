@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
+use crate::cargo::crates::Crates;
 use crate::cargo::files::renew;
 use crate::cargo::messages::Map;
 use crate::diagnostics::render;
@@ -57,10 +58,13 @@ fn modules(programs: &[&PathBuf], made: &Path) -> io::Result<usize> {
     let mut map = Map::default();
     let mut wrong = 0;
 
+    // cargo runs a `build.rs` in the folder of its project.
+    let mut crates = Crates::of(&env::current_dir()?);
     for path in programs {
         let name = path.display().to_string().replace('\\', "/");
         let file = SourceFile::new(name, &fs::read_to_string(path)?);
-        let rust = match crate::compile(&file) {
+
+        let rust = match crate::compile_with(&file, &mut crates) {
             Ok(rust) => rust,
             Err(found) => {
                 found.iter().for_each(|one| eprintln!("{}", render(one, &file)));

@@ -95,7 +95,7 @@ impl Lowerer<'_> {
 fn is_there(condition: &program::Expr) -> Option<VarId> {
     let of = match &condition.kind {
         ExprKind::IsNone { of, is_not: true } => of,
-        ExprKind::Truth(of) if matches!(of.ty.bare(), Type::Class(_)) => of,
+        ExprKind::Truth(of) if matches!(of.ty.bare(), Type::Class(_) | Type::Rust(_)) => of,
         _ => return None,
     };
 

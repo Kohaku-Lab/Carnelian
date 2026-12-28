@@ -101,3 +101,18 @@ def test_a_deeper_line_of_rust_has_its_column(folder: Path):
     code, _, err = run(folder, program)
     assert code == 1
     assert "main.crn:4:26: rust: cannot find function `nope`" in err
+
+
+def test_a_file_alone_uses_the_newest_crate(folder: Path):
+    program = """
+from rust.regex import Regex
+
+def main():
+    word = Regex("[a-z]+") or stop
+    print([found.as_str() for found in word.find_iter("tea, 2 cups")])
+    print(Regex("(") or stop)
+"""
+    wrong = program.replace('print(Regex("(") or stop)', 'word = Regex("(") or stop')
+    code, out, err = run(folder, wrong)
+    assert (code, out) == (101, "['tea', 'cups']\n")
+    assert err.startswith("main.crn:7: regex parse error:")

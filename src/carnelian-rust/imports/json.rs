@@ -1,4 +1,4 @@
-//! Reading JSON, as far as cargo writes it.
+//! Reading JSON, as far as cargo and rustdoc write it.
 
 use std::collections::HashMap;
 use std::iter::Peekable;
@@ -30,6 +30,25 @@ impl Json {
             Json::Object(entries) => entries.get(name).unwrap_or(&Json::Null),
             _ => &Json::Null,
         }
+    }
+
+    /// The names and values that it has.
+    pub fn entries(&self) -> impl Iterator<Item = (&str, &Json)> {
+        let entries = match self {
+            Json::Object(entries) => Some(entries),
+            _ => None,
+        };
+        entries.into_iter().flatten().map(|(name, value)| (name.as_str(), value))
+    }
+
+    /// The one name that an object has, with its value. rustdoc says so which kind something is.
+    pub fn only(&self) -> (&str, &Json) {
+        self.entries().next().unwrap_or((self.text(), &Json::Null))
+    }
+
+    /// Whether it is `true`.
+    pub fn is_true(&self) -> bool {
+        *self == Json::Bool(true)
     }
 
     /// The text that it is, or an empty one.

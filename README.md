@@ -131,8 +131,9 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 | `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
 | `mutable`, `take`, `clone` | |
 | `rust:`, a function written in Rust | |
+| types and functions of [Rust crates](docs/language/README.md#rust-crates), by `from rust.regex import Regex` | the generic ones, and those that change a value |
 | modules beside `.rs` files in a Cargo project, by a line in `build.rs` | a module uses another one |
-| Rust calls a module, and Python does (`@python`) | a module uses Rust crates |
+| Rust calls a module, and Python does (`@python`) | |
 
 [The language](docs/language/README.md) describes all that works, and
 [the grammar](docs/language/grammar.md) is beside it. An `int` has 64 bits: a result that does not fit stops
@@ -183,11 +184,13 @@ The language, one topic in each file:
 | [Loops](examples/language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
 | [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
 | [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |
+| [None](examples/language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Classes](examples/language/classes/classes.crn) | fields, methods, objects in objects |
 | [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Python](examples/language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
 Whole programs, each with a Rust `main.rs` that uses it:

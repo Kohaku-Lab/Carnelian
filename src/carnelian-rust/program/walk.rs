@@ -40,6 +40,7 @@ impl Expr {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
             ExprKind::Leave(how) => how.error().into_iter().collect(),
+            ExprKind::Rust(call) => call.values(),
 
             _ => self.children_of_lists(),
         }
@@ -123,6 +124,7 @@ impl Expr {
                 one.kind,
                 ExprKind::Call { .. }
                     | ExprKind::CallMethod { .. }
+                    | ExprKind::Rust(_)
                     | ExprKind::Handled { .. }
                     | ExprKind::Leave(_)
                     | ExprKind::Sort(_)
@@ -170,7 +172,7 @@ impl Source {
     /// The values in it.
     pub fn values(&self) -> Vec<&Expr> {
         match self {
-            Source::List(of) | Source::Chars(of) => vec![of],
+            Source::List(of) | Source::Chars(of) | Source::Rust { of, .. } => vec![of],
             Source::Keys(of) | Source::Values(of) | Source::Items(of) => vec![of],
             Source::Range { from, to, step } => {
                 let ends = from.iter().chain([to]).chain(step);

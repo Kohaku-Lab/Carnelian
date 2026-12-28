@@ -22,7 +22,13 @@ impl Checker {
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
         let gives = match &function.gives {
-            Some(written) => self.type_of(written),
+            Some(written) => {
+                let gives = self.type_of(written);
+                if gives.foreign().is_some() {
+                    self.can_keep(&gives, written.name.span);
+                }
+                gives
+            }
             None => Type::None,
         };
 
@@ -67,6 +73,7 @@ impl Checker {
             }
         };
         self.gives_something(function, &body);
+        self.need_no_copy(&body);
 
         Function {
             name: function.name.text.clone(),

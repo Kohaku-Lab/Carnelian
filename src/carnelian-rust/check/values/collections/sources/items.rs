@@ -95,6 +95,9 @@ impl Checker {
         nodes: Nodes,
     ) -> VarId {
         let var = self.variable(&name.text, ty, Role::Item, name.span);
+        if let Some(from) = &from {
+            self.holds_on(var, from);
+        }
         self.vars[var].from = from;
         self.state.heap.vars[var] = nodes;
         self.name_var(name, var);

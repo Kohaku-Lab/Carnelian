@@ -1,0 +1,15 @@
+# A Rust project whose `.crn` files use crates: one from crates.io, and one beside it under another name.
+[package]
+name = "finder"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+regex = { version = "1", default-features = false, features = ["std"] }
+shop = { package = "corner-shop", path = "corner-shop" }
+
+[build-dependencies]
+carnelian = { path = "../../.." }

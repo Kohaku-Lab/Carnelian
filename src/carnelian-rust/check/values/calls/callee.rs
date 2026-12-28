@@ -18,7 +18,16 @@ impl Checker {
 
         let name = match &callee.kind {
             tree::ExprKind::Name(name) => name,
-            tree::ExprKind::Attribute { of, name } => return self.method(of, name, args, call),
+            tree::ExprKind::Attribute { of, name } => {
+                let path = match &of.kind {
+                    tree::ExprKind::Name(of) if self.meaning(of).is_none() => self.taken_type(of),
+                    _ => None,
+                };
+                return match path.map(str::to_owned) {
+                    Some(path) => self.call_of_type(&path, name, args, call),
+                    None => self.method(of, name, args, call),
+                };
+            }
 
             _ => {
                 self.wrong(Kind::Type, callee.span, "only a function can be called");
@@ -35,6 +44,10 @@ impl Checker {
         if let Some(head) = self.heads.get(name).cloned() {
             return self.call_of(name, &head, args, call);
         }
+        if let Some(taken) = self.taken.get(name).cloned() {
+            return self.call_taken(name, &taken, args, call);
+        }
+
         match Function::named(name) {
             Some(function) => self.builtin(function, args, call),
             None => {
@@ -99,7 +112,7 @@ impl Checker {
     }
 
     /// A call with what happens when it fails, and the variables that get their values before.
-    fn called(
+    pub fn called(
         &mut self,
         mut kind: ExprKind,
         head: &Head,
@@ -134,7 +147,7 @@ impl Checker {
 
     /// Says that there is no function with this name.
     fn no_function(&mut self, name: &str, span: Span) {
-        let known: Vec<String> = self.heads.keys().cloned().collect();
+        let known: Vec<String> = self.heads.keys().chain(self.taken.keys()).cloned().collect();
         let builtins = Function::ALL.iter().map(|(name, _)| *name);
         let names = known.iter().map(String::as_str).chain(builtins);
 

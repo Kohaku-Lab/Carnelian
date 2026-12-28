@@ -96,6 +96,10 @@ impl Checker {
             return;
         }
 
+        if error.contains("::") {
+            return self.error_without_name(error, span);
+        }
+
         let mut raises = self.raises.clone();
         raises.push(error.to_owned());
         let message = format!("`{error}` goes to the caller, and the function does not say so");

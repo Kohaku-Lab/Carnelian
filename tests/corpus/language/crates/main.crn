@@ -1,0 +1,112 @@
+"""Finds things in texts with the crate `regex`."""
+
+from rust.regex import Error as RegexError, Match, Regex, escape
+
+
+class NoNumber(Exception):
+    text: str
+
+
+def first_number(text: str) -> int raises NoNumber:
+    """The first number in a text."""
+    digits = Regex("[0-9]+") or stop
+    found = digits.find(text) or raise NoNumber(text)
+    return int(found.as_str()) or raise NoNumber(text)
+
+
+def words(text: str) -> list[str]:
+    word = Regex("[a-z]+") or stop
+    return [found.as_str() for found in word.find_iter(text)]
+
+
+def year(text: str) -> str | None:
+    """The year of a date such as `2026-12-29`."""
+    date = Regex("(?P<year>[0-9]{4})-([0-9]{2})-([0-9]{2})") or stop
+    parts = date.captures(text)
+    if parts is None:
+        return None
+
+    year = parts.name("year")
+    month = parts.get(2)
+    if year is None or month is None:
+        return None
+    return f"{year.as_str()}/{month.as_str()} at {year.start()} to {month.end()}"
+
+
+def pattern(words: list[str]) -> Regex raises RegexError:
+    """Matches any of these words."""
+    escaped = [escape(word) for word in words]
+    return Regex("|".join(escaped)) or raise
+
+
+def count(pattern: Regex, text: str) -> int:
+    total = 0
+    for found in pattern.find_iter(text):
+        total += found.len()
+    return total
+
+
+def longest(pattern: Regex, text: str) -> str:
+    best = ""
+    for at, found in enumerate(pattern.find_iter(text)):
+        if found.len() > len(best):
+            best = f"{found.as_str()} ({at})"
+    return best
+
+
+def shown(found: Match | None) -> str:
+    return found.as_str() if found is not None else "nothing"
+
+
+def later(pattern: Regex, text: str, at: int) -> str:
+    """What is found from the byte `at` on."""
+    line = text + "?"
+    found = pattern.find_at(line, at)
+    line = "!"
+    return shown(found) + line
+
+
+def pieces(text: str) -> list[str]:
+    comma = Regex(" *, *") or stop
+    return list(comma.split(text))
+
+
+def any_of(patterns: list[Regex], text: str) -> bool:
+    return any(one.is_match(text) for one in patterns)
+
+
+def tell(wrong: str) -> str raises RegexError:
+    made = pattern(["a.b", "c"]) or raise
+    both = [made, Regex(wrong) or raise]
+    return f"{count(made, 'a.b axb c')} {any_of(both, 'zz')} {longest(made, 'c a.b')}"
+
+
+def hidden(word: Regex, text: str) -> str:
+    """The text with stars for what is found. `replace_all` takes many kinds of things, so it is called in Rust."""
+    rust:
+        word.replace_all(text, "***").into_owned()
+
+
+def kept(word: Regex, start: str) -> list[str]:
+    """What is found, and the text that it looks into, which is kept before that is over."""
+    text = start + "!"
+    found = word.find(text)
+    out = [text]
+    if found is not None:
+        out.append(found.as_str())
+
+    again = found
+    text = "another"
+    out.append(text)
+    out.append(shown(again))
+    return out
+
+
+def first_line(word: Regex, lines: list[str]) -> str:
+    """The first line in which something is found, with a sign behind it."""
+    for line in lines:
+        looked = line + "."
+        for found in word.find_iter(looked):
+            if found.start() > 0:
+                return looked
+    return ""

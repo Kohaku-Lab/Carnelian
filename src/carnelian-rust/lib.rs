@@ -27,14 +27,19 @@ pub mod syntax;
 pub mod types;
 
 use backend::rust::Rust;
-pub use cargo::build;
+pub use cargo::{build, Crates};
 use diagnostics::Diagnostic;
 use lower::forms::Module;
 use source::SourceFile;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
 pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
-    forms(file).map(|module| rust(&module, file))
+    compile_with(file, &mut Crates::near(&file.name))
+}
+
+/// The same with the crates that its project uses.
+pub fn compile_with(file: &SourceFile, crates: &mut Crates) -> Result<Rust, Vec<Diagnostic>> {
+    forms(file, crates).map(|module| rust(&module, file))
 }
 
 /// The Rust of what a file became.
@@ -51,7 +56,7 @@ pub fn rust(module: &Module, file: &SourceFile) -> Rust {
 pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
     let (mut found, mut all) = (Vec::new(), Vec::new());
     for file in files {
-        match forms(file) {
+        match forms(file, &mut Crates::near(&file.name)) {
             Ok(module) => {
                 all.extend(module.python);
                 found.push(Vec::new());
@@ -67,12 +72,15 @@ pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
 }
 
 /// What the backends write of a file, or everything that is wrong with it.
-pub fn forms(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
+pub fn forms(file: &SourceFile, crates: &mut Crates) -> Result<Module, Vec<Diagnostic>> {
     let (module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);
     }
-    let (program, found) = check::check(&module);
+
+    let names = module.imports.iter().filter_map(|import| import.path.first());
+    names.for_each(|name| crates.look_into(&name.text));
+    let (program, found) = check::check(&module, crates.apis());
     if !found.is_empty() {
         return Err(found);
     }

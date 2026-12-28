@@ -41,6 +41,9 @@ impl Checker {
             written: write_value(value),
         });
 
+        if is_field {
+            self.can_be_field(&ty, param.ty.name.span);
+        }
         if is_field && mode != Mode::Read {
             let message = "a field can always change with its object, so it needs no word";
             self.wrong(Kind::Type, param.name.span, message);

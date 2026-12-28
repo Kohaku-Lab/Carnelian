@@ -228,6 +228,52 @@ def energy(data: list[float]) -> float:
   is a `&[f64]`, and a `mutable` list is a `&mut Vec<f64>`. With `raises` the Rust gives a `Result`.
 - What such a function gives is new, and what it takes as `mutable` counts as changed.
 
+## Rust crates
+
+A file takes types and functions from Rust crates at its top:
+
+```python
+from rust.regex import Error as RegexError, Regex
+
+
+def numbers(text: str) -> list[int] raises RegexError, ParseError:
+    number = Regex("[0-9]+") or raise
+    return [int(found.as_str()) or raise for found in number.find_iter(text)]
+```
+
+Nobody writes down what a crate offers: the compiler reads it from the crate, in the version that the project
+uses. A file outside of a project gets the newest version.
+
+| In Rust | Here |
+|---|---|
+| `Regex::new(text)` | `Regex(text)` |
+| `Type::function(x)` | `Type.function(x)` |
+| `value.method(x)` | `value.method(x)` |
+| `Result<T, E>` | gives a `T` and may raise an `E`, so it needs `or raise` or `or stop` |
+| `Option<T>` | `T \| None` |
+| an iterator | something for `for`, for a comprehension or for `list(...)` |
+| `usize`, `u8`, `i32` and the like | `int`; one that does not fit stops the program and names the line |
+| `&str`, `String` | `str` |
+| `&[T]`, `Vec<T>` | `list[T]` |
+
+- `from rust.regex.bytes import Regex as BytesRegex` goes into a module of the crate, and gives another name.
+- An error of a crate that goes to the caller needs a name here, as `RegexError` has above.
+- Two values of a crate cannot be compared or printed, and a class cannot hold one so far. A list can.
+- What counts places in a text, such as `found.start()`, counts bytes in Rust, and `len(text)` counts characters.
+
+Some values look into another one: a `Match` is a place in the text that was searched. It stays in the block where
+it was found, and cannot be kept in a list or given back. What you need of it can: `found.as_str()` is a text of its
+own. The text it looks into needs a name, and that name keeps its value until the `Match` is no longer needed.
+
+What the language has no words for yet is refused with the reason: functions that take any type of some kind, that
+change a value, or that are `async` or `unsafe`. Call such a one in a function with `rust:`:
+
+```python
+def hidden(pattern: Regex, text: str) -> str:
+    rust:
+        pattern.replace_all(text, "***").into_owned()
+```
+
 ## In a Cargo project
 
 `.crn` files stand beside the `.rs` files, and `build.rs` turns them into Rust. A module can move over one at a

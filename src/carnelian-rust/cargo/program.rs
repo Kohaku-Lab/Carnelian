@@ -4,6 +4,7 @@ use std::io;
 use std::process::Command;
 
 use crate::backend::rust::Rust;
+use crate::cargo::crates::Crates;
 use crate::cargo::project::Project;
 use crate::lower::forms::Module;
 
@@ -17,11 +18,11 @@ pub enum NoStart {
     Failed(io::Error),
 }
 
-/// Builds a file and runs its `main`. Gives the exit code.
-pub fn start(path: &str, module: &Module, rust: &Rust) -> Result<i32, NoStart> {
+/// Builds a file, which uses `crates`, and runs its `main`. Gives the exit code.
+pub fn start(path: &str, module: &Module, rust: &Rust, crates: &Crates) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
 
-    let project = Project::new(path, rust, &main).map_err(NoStart::Failed)?;
+    let project = Project::new(path, rust, &main, &crates.needs()).map_err(NoStart::Failed)?;
     let program = project.build().map_err(NoStart::Failed)?;
     let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;
 

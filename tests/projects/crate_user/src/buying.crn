@@ -1,0 +1,37 @@
+from rust.shop import Item, Shop, Trouble
+from rust.shop.prices import named, total
+
+
+class Empty(Exception):
+    pass
+
+
+def stock(count: int) -> list[Item]:
+    return [Item("tea", 2.5, count), Item("cup", 4, 1)]
+
+
+def bill(names: list[str]) -> float raises Trouble, Empty:
+    if not names:
+        raise Empty("nothing to buy")
+
+    shop = Shop.open(stock(3), None)
+    return total([shop.price(name) or raise for name in names])
+
+
+def told(note: str | None, count: int) -> str:
+    items = stock(count)
+    shop = Shop.open(items, note)
+    tea = shop.find("tea")
+    cup = shop.find("cup")
+
+    cheaper = "none"
+    if tea is not None and cup is not None:
+        cheaper = tea.name() if tea.is_cheaper(cup) else cup.name()
+    counts = [one + 1 for one in shop.counts()]
+    names = [item.name() for item in shop.items()]
+    place = shop.place("cup") or 0
+    return f"{shop.note()} {cheaper} {counts} {names} {place} {shop.place('pot')}"
+
+
+def names(given: list[str], other: str | None) -> list[str]:
+    return named(given, other)

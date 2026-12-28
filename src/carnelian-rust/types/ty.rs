@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::types::Foreign;
+
 /// What a value is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Type {
@@ -14,6 +16,8 @@ pub enum Type {
     Dict(Box<Type>, Box<Type>),
     /// A class of the program, by its name.
     Class(String),
+    /// A type of a Rust crate.
+    Rust(Box<Foreign>),
     /// A value of this type, or `None`.
     Maybe(Box<Type>),
     /// What a function gives that gives nothing.
@@ -52,6 +56,24 @@ impl Type {
         match self {
             Type::Maybe(inner) => inner,
             ty => ty,
+        }
+    }
+
+    /// The type of a crate that this is, or may be beside `None`.
+    pub fn foreign(&self) -> Option<&Foreign> {
+        match self.bare() {
+            Type::Rust(one) => Some(one),
+            _ => None,
+        }
+    }
+
+    /// The first type of a crate in it for which `is_it` holds.
+    pub fn foreign_in(&self, is_it: fn(&Foreign) -> bool) -> Option<&Foreign> {
+        match self {
+            Type::Rust(one) => Some(&**one).filter(|one| is_it(one)),
+            Type::List(inner) | Type::Maybe(inner) => inner.foreign_in(is_it),
+            Type::Dict(_, value) => value.foreign_in(is_it),
+            _ => None,
         }
     }
 
@@ -95,7 +117,7 @@ impl Type {
 
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
-        !matches!(self.bare(), Type::Str) && !self.can_change()
+        !matches!(self.bare(), Type::Str | Type::Rust(_)) && !self.can_change()
     }
 }
 
@@ -106,10 +128,13 @@ impl fmt::Display for Type {
             Type::Float => out.write_str("float"),
             Type::Bool => out.write_str("bool"),
             Type::Str => out.write_str("str"),
+
             Type::List(item) => write!(out, "list[{item}]"),
             Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
             Type::Class(name) => out.write_str(name),
+            Type::Rust(one) => out.write_str(one.name()),
             Type::Maybe(inner) => write!(out, "{inner} | None"),
+
             Type::None => out.write_str("None"),
             Type::Broken => out.write_str("?"),
         }

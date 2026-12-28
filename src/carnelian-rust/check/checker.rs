@@ -1,11 +1,13 @@
 //! What the check knows while it goes through a module.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::check::crates::Taken;
 use crate::check::flow::{Binding, Loop, Mention, State};
 use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
+use crate::imports::Apis;
 use crate::program::{Expr, ExprKind, Mode, Param, Role, Variable};
 use crate::source::Span;
 use crate::types::Type;
@@ -41,6 +43,12 @@ pub struct Checker {
     /// Those of them that are errors.
     pub errors: HashSet<String>,
     pub found: Vec<Diagnostic>,
+    /// The crates that the module takes names from.
+    pub apis: Apis,
+    /// What each name from a crate means.
+    pub taken: BTreeMap<String, Taken>,
+    /// Whether the next value is gone through.
+    pub is_source: bool,
     /// The functions and methods whose result may hold what they were given, by the class and the
     /// name of each.
     pub keeping: HashSet<(Option<String>, String)>,

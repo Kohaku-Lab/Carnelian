@@ -88,6 +88,11 @@ impl Checker {
             if !is_known && self.errors.contains(&error.text) {
                 self.is_marked(&error.text, error.span);
             }
+            if self.is_taken_error(&error.text) {
+                let message = format!("Python has nothing for the error `{}`", error.text);
+                let write = "or raise SomeError(...)".to_owned();
+                self.wrong_type(error.span, message, "raise one of your own", write);
+            }
         }
     }
 
@@ -118,6 +123,10 @@ impl Checker {
                 self.wrong(Kind::Type, span, message);
             }
             Type::Class(name) => self.is_marked(name, span),
+            Type::Rust(one) => {
+                let message = format!("Python has nothing for a `{}`", one.name());
+                self.wrong(Kind::Type, span, message);
+            }
             _ => {}
         }
     }

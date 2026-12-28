@@ -1,13 +1,16 @@
 //! What stands at the left edge of a file.
 
-use crate::syntax::tree::{Class, Function, Item, Mode, Module, Param, TypeName};
+use crate::syntax::tree::{Class, Function, Import, Item, Mode, Module, Param, TypeName};
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{quoted, value};
 
 /// The text of a file.
 pub fn write(module: &Module) -> String {
     let doc = module.doc.iter().map(|text| doc(text, 0));
-    let items: Vec<String> = doc.chain(module.items.iter().map(item)).collect();
+    let imports: String = module.imports.iter().map(import).collect();
+    let imports = (!imports.is_empty()).then_some(imports);
+
+    let items: Vec<String> = doc.chain(imports).chain(module.items.iter().map(item)).collect();
     items.join("\n\n")
 }
 
@@ -27,6 +30,18 @@ fn doc(text: &str, deep: usize) -> String {
 
     let end = if text.contains('\n') { format!("\n{space}") } else { String::new() };
     format!("{space}\"\"\"{}{end}\"\"\"\n", lines.collect::<Vec<String>>().join("\n"))
+}
+
+/// `from rust.path import names`, with its line end.
+fn import(one: &Import) -> String {
+    let path: Vec<&str> = one.path.iter().map(|name| name.text.as_str()).collect();
+    let names = one.names.iter().map(|one| match &one.alias {
+        Some(alias) => format!("{} as {}", one.name.text, alias.text),
+        None => one.name.text.clone(),
+    });
+
+    let names = names.collect::<Vec<String>>().join(", ");
+    format!("from rust.{} import {names}\n", path.join("."))
 }
 
 /// A declaration, with a line end behind its last line.

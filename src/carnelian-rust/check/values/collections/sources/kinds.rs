@@ -27,13 +27,14 @@ impl Checker {
                 tree::ExprKind::Attribute { of, name } if args.is_empty() => {
                     let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
                     if is_view && !self.is_in_class(of, &name.text) {
-                        return self.view(of, name);
+                        return self.view(of, name, source);
                     }
                 }
                 _ => {}
             }
         }
 
+        self.is_source = true;
         let of = self.value(source);
         self.gone_through_as(of)
     }
@@ -56,6 +57,15 @@ impl Checker {
 
     /// A value whose items are gone through.
     fn gone_through_as(&mut self, of: Expr) -> (Source, Part) {
+        if let Some(item) = self.item_shape(&of.ty).cloned() {
+            let owners = self.owners(&of);
+            self.pin(&owners);
+
+            let ty = self.type_of_shape(&item).unwrap_or(Type::Broken);
+            let part = Part::of(ty, &of);
+            return (Source::Rust { of, item }, part);
+        }
+
         let part = match &of.ty {
             Type::List(item) => Part::of((**item).clone(), &of),
             Type::Dict(key, _) => {
@@ -75,8 +85,13 @@ impl Checker {
     }
 
     /// `of.keys()`, `of.values()` or `of.items()`.
-    fn view(&mut self, of: &tree::Expr, name: &tree::Name) -> (Source, Part) {
+    fn view(&mut self, of: &tree::Expr, name: &tree::Name, call: &tree::Expr) -> (Source, Part) {
         let of = self.value(of);
+        if let Type::Rust(_) = of.ty {
+            let (kind, ty) = self.call_on_rust(of, name, &[], call);
+            return self.gone_through_as(Expr { kind, ty, span: call.span });
+        }
+
         let Type::Dict(key, value) = of.ty.clone() else {
             self.no_attribute(&of, name);
             return (Source::List(of), Part::new(Type::Broken));

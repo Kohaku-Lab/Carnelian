@@ -1,5 +1,7 @@
 //! What a module holds.
 
+use std::collections::BTreeMap;
+
 use crate::program::{Expr, Mode, Stmt, Variable};
 use crate::source::Span;
 use crate::types::Type;
@@ -9,6 +11,8 @@ use crate::types::Type;
 pub struct Program {
     /// The text that says what it is for.
     pub doc: Option<String>,
+    /// The types of crates that have a name here, with the path of each.
+    pub imports: BTreeMap<String, String>,
     pub classes: Vec<Class>,
     pub functions: Vec<Function>,
 }

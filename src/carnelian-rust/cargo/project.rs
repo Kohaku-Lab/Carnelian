@@ -18,8 +18,9 @@ pub struct Project {
 }
 
 impl Project {
-    /// The project for the file at `path`, with its Rust and the `main.rs` around that.
-    pub fn new(path: &str, rust: &Rust, main: &str) -> io::Result<Self> {
+    /// The project for the file at `path`, with its Rust and the `main.rs` around that. `needs` are the
+    /// lines about the crates that it uses.
+    pub fn new(path: &str, rust: &Rust, main: &str, needs: &str) -> io::Result<Self> {
         let path = fs::canonicalize(path)?;
         let mut hasher = DefaultHasher::new();
         path.hash(&mut hasher);
@@ -27,7 +28,7 @@ impl Project {
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
         let program = folder.join("src/program.rs");
-        renew(&folder.join("Cargo.toml"), &manifest(&name, &rust.text))?;
+        renew(&folder.join("Cargo.toml"), &manifest(&name, &rust.text, needs))?;
         renew(&program, &rust.text)?;
         renew(&folder.join("src/main.rs"), main)?;
 
@@ -70,8 +71,9 @@ impl Project {
 }
 
 /// The `Cargo.toml` of a project.
-fn manifest(name: &str, rust: &str) -> String {
-    let needs = if rust.contains("indexmap::") { "indexmap = \"2\"\n" } else { "" };
+fn manifest(name: &str, rust: &str, needs: &str) -> String {
+    let is_own = rust.contains("indexmap::") && !needs.contains("indexmap = ");
+    let own = if is_own { "indexmap = \"2\"\n" } else { "" };
 
     format!(
         "\
@@ -83,7 +85,7 @@ edition = \"2021\"
 [workspace]
 
 [dependencies]
-{needs}
+{own}{needs}
 [profile.dev]
 debug = false
 "

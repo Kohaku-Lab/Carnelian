@@ -17,6 +17,7 @@ pub fn owned(ty: &Type) -> String {
         }
 
         Type::Class(name) => type_name(name),
+        Type::Rust(one) => one.path.clone(),
         Type::Maybe(inner) => format!("Option<{}>", owned(inner)),
         Type::None => "()".to_owned(),
         Type::Broken => unreachable!("a program with a mistake is not lowered"),
@@ -29,6 +30,7 @@ pub fn read(ty: &Type) -> String {
         Type::Str => "&str".to_owned(),
         Type::Maybe(inner) if !inner.is_plain() => format!("Option<{}>", read(inner)),
         Type::List(item) => format!("&[{}]", owned(item)),
+        Type::Rust(one) => format!("&{}", one.path),
         ty if ty.can_change() => format!("&{}", owned(ty)),
         _ => owned(ty),
     }

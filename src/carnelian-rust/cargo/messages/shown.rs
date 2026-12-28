@@ -4,9 +4,9 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::cargo::messages::json::Json;
 use crate::cargo::messages::map::Map;
 use crate::diagnostics::{render, Diagnostic, Kind};
+use crate::imports::Json;
 use crate::source::{SourceFile, Span};
 
 /// What a line that cargo wrote becomes.

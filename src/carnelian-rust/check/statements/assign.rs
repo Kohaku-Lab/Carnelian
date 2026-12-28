@@ -109,6 +109,10 @@ impl Checker {
         if matches!(value.kind, ExprKind::Local(one) if one == var) {
             return StmtKind::Pass;
         }
+        if let Some(one) = ty.foreign().filter(|one| one.borrows) {
+            self.ends_here(one.name(), name.span);
+            return StmtKind::Pass;
+        }
 
         // Other names for this variable would change with it.
         self.lose(|alias| alias.place.root() == Some(var));
@@ -132,7 +136,8 @@ impl Checker {
         // The variable of the name is used again, unless something else means it too.
         if let Some(Expr { kind: ExprKind::Local(var), .. }) = before.map(|before| before.place) {
             let variable = &self.vars[var];
-            if variable.role == Role::Local && !variable.has_alias {
+            let looks = ty.foreign().is_some_and(|one| one.borrows);
+            if variable.role == Role::Local && !variable.has_alias && !looks {
                 match self.state.unset.remove(&var) {
                     true => self.vars[var].ty = ty,
                     false => self.vars[var].changes = true,
@@ -149,6 +154,11 @@ impl Checker {
 
     /// Puts a value into the variable of a name.
     fn fill(&mut self, name: &tree::Name, var: VarId, value: Expr, is_first: bool) -> StmtKind {
+        if !is_first {
+            self.no_longer_lent(var, name, value.span.end);
+        }
+        self.holds_on(var, &value);
+
         self.land(var, &value);
         self.replaced(&self.local(var, name.span), true);
         self.moved(var);

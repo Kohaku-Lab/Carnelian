@@ -1,6 +1,6 @@
 //! Classes and functions.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::lower::errors::{full_name, set_names};
 use crate::lower::forms::{Field, Function, Helper, Module, Param, Struct};
@@ -27,6 +27,8 @@ pub struct Lowerer<'a> {
     pub raises: Option<String>,
     /// Whether that type is for several errors.
     pub raises_several: bool,
+    /// The path of each type of a crate that has a name in the program.
+    pub imports: BTreeMap<String, String>,
     /// The types of the fields of each class.
     pub fields: HashMap<String, Vec<Type>>,
     /// The classes that the program writes as text.
@@ -88,6 +90,7 @@ impl<'a> Lowerer<'a> {
             raises: None,
 
             raises_several: false,
+            imports: program.imports.clone(),
             fields: fields.collect(),
             shown: BTreeSet::new(),
             sets: set_names(program),

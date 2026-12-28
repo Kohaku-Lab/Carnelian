@@ -9,7 +9,9 @@ text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
-module    = [ TEXT NEWLINE ] { class | function } ;
+module    = [ TEXT NEWLINE ] { import } { class | function } ;
+import    = "from" "rust" "." NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
+imported  = NAME [ "as" NAME ] ;
 mark      = "@" NAME NEWLINE ;
 class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;

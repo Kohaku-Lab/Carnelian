@@ -1,0 +1,9 @@
+"""What may be None is not used before the program asks."""
+
+
+def next_year(age: int | None) -> int:
+    return age + 1
+
+
+def shout(name: str | None) -> str:
+    return name.upper()

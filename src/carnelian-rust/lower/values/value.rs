@@ -37,6 +37,7 @@ impl Lowerer<'_> {
 
             ExprKind::Call { .. }
             | ExprKind::CallMethod { .. }
+            | ExprKind::Rust(_)
             | ExprKind::Make { .. }
             | ExprKind::Lend(_)
             | ExprKind::Give(_)
@@ -55,6 +56,7 @@ impl Lowerer<'_> {
             ExprKind::CallMethod { name, of, changes, args, .. } => {
                 (self.call_method(name, of, *changes, args), Rep::New)
             }
+            ExprKind::Rust(call) => self.rust_call(call, value.span),
             ExprKind::Make { class, args } => (self.make(class, args), Rep::New),
             ExprKind::Lend(place) => (self.lend(place), Rep::MutRef),
             ExprKind::Give(inner) => (self.owned(inner), Rep::New),

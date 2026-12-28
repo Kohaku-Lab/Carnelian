@@ -148,8 +148,8 @@ def test_an_error_ends_a_program_with_its_message():
 @pytest.mark.parametrize("topic", TOPICS, ids=name_of)
 def test_python_prints_the_same_for_a_topic(topic: Path):
     text = source(topic).read_text(encoding="utf-8")
-    can_run = " raises " not in text
-    assert can_run == (topic.name != "errors")
+    can_run = " raises " not in text and "from rust." not in text
+    assert can_run == (topic.name not in ["crates", "errors"])
 
     if can_run:
         said = io.StringIO()
@@ -179,7 +179,7 @@ def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
 
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
-    assert {"changes", "errors", "sharing"} <= {topic.name for topic in refused}
+    assert {"changes", "errors", "none", "sharing"} <= {topic.name for topic in refused}
 
     for topic in refused:
         ran = carnelian("check", "refused.crn", folder=topic)

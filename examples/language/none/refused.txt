@@ -1,0 +1,12 @@
+refused.crn:5:12: type: this may be None, and `+` works with a number
+  |
+5 |     return age + 1
+  |            ^^^
+  = ask for it: if age is not None:
+
+refused.crn:9:12: type: this may be None, which has no `upper`
+  |
+9 |     return name.upper()
+  |            ^^^^
+  = ask for it: if name is not None:
+

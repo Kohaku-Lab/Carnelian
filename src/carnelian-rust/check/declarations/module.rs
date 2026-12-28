@@ -2,12 +2,15 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::{Diagnostic, Kind};
+use crate::imports::Apis;
 use crate::program::Program;
 use crate::syntax::tree::{self, Item};
 
 /// The program of a tree, and everything that is wrong with it. It is whole only when nothing is.
-pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
-    let mut checker = Checker::default();
+/// `apis` says what the crates offer that it takes names from.
+pub fn check(module: &tree::Module, apis: &Apis) -> (Program, Vec<Diagnostic>) {
+    let mut checker = Checker { apis: apis.clone(), ..Checker::default() };
+    module.imports.iter().for_each(|import| checker.import(import));
 
     // The names of the classes, then what a call can find.
     for item in &module.items {
@@ -51,8 +54,13 @@ impl Checker {
 
     /// The classes and functions with what is in them.
     fn bodies(&mut self, module: &tree::Module, heads: &[Head]) -> Program {
-        let mut program =
-            Program { doc: module.doc.clone(), classes: Vec::new(), functions: Vec::new() };
+        let types = self.taken.keys().filter_map(|name| Some((name, self.taken_type(name)?)));
+        let mut program = Program {
+            doc: module.doc.clone(),
+            imports: types.map(|(name, path)| (name.clone(), path.to_owned())).collect(),
+            classes: Vec::new(),
+            functions: Vec::new(),
+        };
 
         for (item, head) in module.items.iter().zip(heads) {
             match item {
@@ -73,7 +81,7 @@ impl Checker {
         };
 
         let name = item.name();
-        if self.heads.contains_key(&name.text) {
+        if self.heads.contains_key(&name.text) || self.taken.contains_key(&name.text) {
             let message = format!("there is another `{}` above", name.text);
             self.wrong(Kind::Name, name.span, message);
         } else {

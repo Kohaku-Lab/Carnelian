@@ -14,10 +14,18 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
 
     let doc = parser.doc().unwrap_or(None);
 
-    // The declarations, one after the other.
-    let mut items = Vec::new();
+    // What it takes from others, and the declarations, one after the other.
+    let (mut imports, mut items) = (Vec::new(), Vec::new());
     while parser.here().kind != Kind::End {
         let start = parser.at;
+        if parser.is_import() {
+            match parser.import(!items.is_empty()) {
+                Ok(import) => imports.push(import),
+                Err(_) => parser.recover(start),
+            }
+            continue;
+        }
+
         match parser.declaration() {
             Ok(item) => items.push(item),
             Err(_) => parser.recover(start),
@@ -27,7 +35,7 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
     // The mistakes of the lexer and the parser, in the order of the file.
     parser.found.sort_by_key(|one| one.span.start);
 
-    (Module { doc, items }, parser.found)
+    (Module { doc, imports, items }, parser.found)
 }
 
 impl Parser {

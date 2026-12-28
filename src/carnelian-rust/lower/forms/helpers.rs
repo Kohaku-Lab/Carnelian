@@ -19,6 +19,8 @@ pub enum Helper {
     Exact,
     /// Gives the first of several values, in some order.
     First,
+    /// Gives an int as one of another size.
+    Fit,
     /// Writes a float with a number of digits behind the point.
     Fixed,
     /// Writes a float as text.

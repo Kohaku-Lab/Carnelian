@@ -20,16 +20,20 @@ carnelian run examples/language/functions/functions.crn
 | [Loops](language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
 | [Lists](language/lists/lists.crn) | comprehensions, slices, sorting, sums |
 | [Dicts](language/dicts/dicts.crn) | looking up, counting, grouping |
+| [None](language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Texts](language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Classes](language/classes/classes.crn) | fields, methods, objects in objects |
 | [Changes](language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Python](language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
-Changes, sharing and errors also have a `refused.crn`, with programs that are not compiled, and a
+None, changes, sharing and errors also have a `refused.crn`, with programs that are not compiled, and a
 `refused.txt` with the messages they get. `errors.crn` ends with an error on purpose, and `stopped.txt`
 holds what it says then.
+
+`crates.crn` uses the crate `regex`, which cargo loads the first time.
 
 `python.crn` has no `main`: `use.py` beside it is the Python that uses it, as an
 extension module with the name `shop`. [For Python](../docs/language/README.md#for-python) says how to

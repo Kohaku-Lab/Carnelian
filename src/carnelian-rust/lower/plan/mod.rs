@@ -21,6 +21,8 @@ pub struct Plan {
     views: HashSet<VarId>,
     names: Names,
     uses: Uses,
+    /// Whether something looks into each variable.
+    lent: Vec<bool>,
 }
 
 impl Plan {
@@ -33,6 +35,7 @@ impl Plan {
             views: views::views(function, &uses),
             names: Names::new(function),
             uses,
+            lent: function.vars.iter().map(|var| var.is_lent).collect(),
         }
     }
 
@@ -49,7 +52,9 @@ impl Plan {
     /// Whether nothing needs the variable `value` after this, so that it can be given away.
     pub fn is_last(&self, value: &Expr) -> bool {
         let is_seen = |root: VarId| self.uses.sources.contains(&root) && !self.views.is_empty();
-        self.uses.is_last(value) && !value.root().is_some_and(is_seen)
+        let is_lent = |root: VarId| self.lent[root];
+        let has_other_use = value.root().is_some_and(|root| is_seen(root) || is_lent(root));
+        self.uses.is_last(value) && !has_other_use
     }
 
     /// The name of a variable in Rust.

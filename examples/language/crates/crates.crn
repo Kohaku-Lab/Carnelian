@@ -1,0 +1,64 @@
+"""Using a crate of Rust: `regex`, which finds patterns in texts."""
+
+from rust.regex import Error as RegexError, Regex
+
+
+# `Regex(...)` makes a pattern. A wrong one is an error, as every `Result` of Rust is.
+def has_number(text: str) -> bool:
+    number = Regex("[0-9]+") or stop
+    return number.is_match(text)
+
+
+# What may not be there is `None`, as every `Option` of Rust is.
+def first_number(text: str) -> str:
+    number = Regex("[0-9]+") or stop
+    found = number.find(text)
+    if found is None:
+        return "no number"
+    return found.as_str()
+
+
+# What Rust goes through with an iterator, `for` goes through.
+def words(text: str) -> list[str]:
+    word = Regex("[A-Za-z]+") or stop
+    return [found.as_str() for found in word.find_iter(text)]
+
+
+# The parts in brackets, by their numbers. 0 is all of it.
+def day_and_month(text: str) -> str:
+    date = Regex("([0-9]+)/([0-9]+)") or stop
+    parts = date.captures(text)
+    if parts is None:
+        return "no date"
+
+    day = parts.get(1)
+    month = parts.get(2)
+    if day is None or month is None:
+        return "no date"
+    return f"day {day.as_str()} of month {month.as_str()}"
+
+
+# A type of a crate is a type like any other. The error of the crate has a name from the first lines.
+def pattern_of(words: list[str]) -> Regex raises RegexError:
+    return Regex("|".join(words)) or raise
+
+
+def count(pattern: Regex, text: str) -> int:
+    return len([found.start() for found in pattern.find_iter(text)])
+
+
+# `replace_all` takes many kinds of things, and Rust chooses by their types. It is called in Rust.
+def hidden(pattern: Regex, text: str) -> str:
+    rust:
+        pattern.replace_all(text, "***").into_owned()
+
+
+def main():
+    print(has_number("tea for 2"), has_number("tea"))
+    print(first_number("tea for 2 at 16"))
+    print(words("tea, 2 cups & milk"))
+    print(day_and_month("on 24/12 at home"))
+
+    drinks = pattern_of(["tea", "milk"]) or stop
+    print(count(drinks, "tea with milk, then tea"))
+    print(hidden(drinks, "tea with milk"))

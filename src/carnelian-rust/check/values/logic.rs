@@ -37,6 +37,7 @@ impl Checker {
             Type::Bool | Type::Broken => return value,
             Type::None => "this gives nothing, and here it has to be true or not".to_owned(),
             Type::Class(name) => format!("a `{name}` is always true"),
+            Type::Rust(one) => format!("a `{}` is always true", one.name()),
             _ => return Expr { kind: ExprKind::Truth(Box::new(value)), ty: Type::Bool, span },
         };
 
@@ -218,7 +219,10 @@ impl Checker {
             _ => (left, right),
         };
 
-        let is_same = left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
+        // Nobody knows whether two values of a crate are the same.
+        let is_rust = [&left.ty, &right.ty].iter().any(|ty| ty.foreign_in(|_| true).is_some());
+        let is_same =
+            !is_rust && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
         let fits = is_same && left.ty != Type::None && (is_equality || left.ty.has_order());
         if !fits {
             let (mark, left, right) = (op.mark(), &left.ty, &right.ty);
@@ -247,6 +251,12 @@ impl Checker {
                 return ExprKind::Broken;
             }
         };
+
+        if wanted.foreign_in(|_| true).is_some() {
+            let message = format!("nobody knows whether two of {wanted} are the same");
+            self.wrong(Kind::Type, item.span, message);
+            return ExprKind::Broken;
+        }
 
         let item = fitted(item, &wanted);
         if !wanted.takes(&item.ty) {

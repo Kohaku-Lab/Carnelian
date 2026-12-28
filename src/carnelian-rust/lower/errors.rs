@@ -7,15 +7,6 @@ use crate::lower::forms::{ErrorSet, Helper};
 use crate::lower::names::type_name;
 use crate::program::{is_public, Function, Program};
 
-/// The Rust type of an error.
-pub fn error_type(error: &str) -> String {
-    match error {
-        "IoError" => "std::io::Error".to_owned(),
-        "ParseError" => "ParseError".to_owned(),
-        _ => type_name(error),
-    }
-}
-
 /// `LoadPortError` for `load_port`, and `ShopAddError` for `Shop.add`.
 fn set_name(function: &str) -> String {
     let words = function.split(['_', '.']).map(|word| {
@@ -57,11 +48,20 @@ pub fn full_name(function: &str, class: Option<&str>) -> String {
 }
 
 impl Lowerer<'_> {
+    /// The Rust type of an error.
+    fn error_type(&self, error: &str) -> String {
+        match error {
+            "IoError" => "std::io::Error".to_owned(),
+            "ParseError" => "ParseError".to_owned(),
+            _ => self.imports.get(error).cloned().unwrap_or_else(|| type_name(error)),
+        }
+    }
+
     /// The type a function gives its errors in: the error itself, or one of its own for several.
     pub fn raised_type(&self, function: &str, raises: &[String]) -> Option<String> {
         match raises {
             [] => None,
-            [error] => Some(error_type(error)),
+            [error] => Some(self.error_type(error)),
             _ => self.sets.get(function).cloned(),
         }
     }
@@ -73,7 +73,7 @@ impl Lowerer<'_> {
         }
 
         let name = self.sets[&full_name(&function.name, class)].clone();
-        let errors = function.raises.iter().map(|error| (type_name(error), error_type(error)));
+        let errors = function.raises.iter().map(|error| (type_name(error), self.error_type(error)));
         let from = self.conversions.iter().filter(|(_, to)| *to == name);
         let from = from.map(|((from, raises), _)| {
             (self.sets[from].clone(), raises.iter().map(|error| type_name(error)).collect())

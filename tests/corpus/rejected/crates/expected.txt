@@ -1,0 +1,158 @@
+main.crn:1:62: name: `regex` has no `esacpe`
+  |
+1 | from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
+  |                                                              ^^^^^^
+  = the nearest name: escape
+
+main.crn:1:70: name: `bytes` is a module, and a file takes types and functions
+  |
+1 | from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
+  |                                                                      ^^^^^
+
+main.crn:2:30: type: there is another `Regex` above
+  |
+2 | from rust.regex.bytes import Regex
+  |                              ^^^^^
+  = give it another name: Regex as Other
+
+main.crn:3:11: type: what Rust brings along cannot be taken from here so far
+  |
+3 | from rust.std.collections import HashMap
+  |           ^^^
+  = use it in a function of Rust: rust:
+
+main.crn:7:11: type: a class cannot hold a `Regex` so far
+  |
+7 |     word: Regex
+  |           ^^^^^
+  = give it to the functions that need it: def f(it: Regex):
+
+main.crn:15:13: type: a `Match` looks into something else, and cannot be kept in a list or a dict
+   |
+15 |     found = [one for one in word.find_iter(text)]
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = keep what you need of each: [one.... for one in ...]
+
+main.crn:22:9: type: a `Match` looks into something else, and does not leave its block
+   |
+22 |         last = word.find(line)
+   |         ^^^^
+   = keep what you need of it: kept = ...
+
+main.crn:27:23: type: the result looks into this, which has no name that stays
+   |
+27 |     found = word.find(text.strip())
+   |                       ^^^^^^^^^^^^
+   = give it one on a line before: looked = ...
+
+main.crn:36:9: type: `found` still looks into `text`
+   |
+36 |         text = line
+   |         ^^^^
+   = use another name: other = ...
+
+main.crn:45:9: type: the loop still looks into `rest`
+   |
+45 |         rest = found.as_str()
+   |         ^^^^
+   = use another name: other = ...
+
+main.crn:49:43: type: a `Match` looks into something else, and nobody else can keep it
+   |
+49 | def given_back(word: Regex, text: str) -> Match | None:
+   |                                           ^^^^^
+
+main.crn:54:13: type: a `Matches` is only gone through, and once
+   |
+54 |     found = word.find_iter(text)
+   |             ^^^^^^^^^^^^^^^^^^^^
+   = go through it: for one in word.find_iter(text):
+
+main.crn:59:11: type: `replace_all` cannot be called from here: it takes a type that is chosen by the call
+   |
+59 |     print(word.replace_all(text, "x"))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = call it in a function that is written in Rust: rust:
+
+main.crn:63:12: error: `regex::Error` goes to the caller, and has no name in this file
+   |
+63 |     return Regex(text) or raise
+   |            ^^^^^^^^^^^
+   = take it from the crate:     from rust.regex import Error
+   = raise an error of your own: or raise SomeError(...)
+
+main.crn:67:12: error: this may raise `regex::Error`, and nothing says what happens then
+   |
+67 |     return Regex(text)
+   |            ^^^^^^^^^^^
+   = pass it on to the caller:   Regex(text) or raise
+   = raise an error of your own: Regex(text) or raise SomeError(...)
+   = end the program there:      Regex(text) or stop
+
+main.crn:71:12: type: `==` cannot compare Regex and Regex
+   |
+71 |     return a == b
+   |            ^^^^^^
+
+main.crn:75:11: type: Regex is not written as text
+   |
+75 |     print(word)
+   |           ^^^^
+
+main.crn:79:18: type: `is_match` is called on a value, and this is a type
+   |
+79 |     return Regex.is_match(text)
+   |                  ^^^^^^^^
+   = how it is written: x.is_match(...)
+
+main.crn:83:17: type: `new` is called on the type, and this is a value
+   |
+83 |     return word.new("a") or stop
+   |                 ^^^
+   = how it is written: Regex.new(...)
+
+main.crn:87:17: name: Regex has no `is_mach`
+   |
+87 |     return word.is_mach(text)
+   |                 ^^^^^^^
+   = the nearest name: is_match
+
+main.crn:91:12: type: `is_match` takes 1 value, and gets 2 values
+   |
+91 |     return word.is_match(text, 1)
+   |            ^^^^^^^^^^^^^^^^^^^^^^
+   = what it takes: is_match(haystack: str)
+
+main.crn:95:26: type: `haystack` is str, and this is int
+   |
+95 |     return word.is_match(3)
+   |                          ^
+
+main.crn:99:12: type: a `Match` is not made like this; the crate gives one
+   |
+99 |     return Match("a").end()
+   |            ^^^^^^^^^^
+
+main.crn:104:13: type: a `Captures` cannot be copied, and this would be a second
+    |
+104 |     parts = found or raise Missing()
+    |             ^^^^^
+    = use the name that it has: if x is not None:
+
+main.crn:104:28: error: `Missing` goes to the caller, and the function does not say so
+    |
+104 |     parts = found or raise Missing()
+    |                            ^^^^^^^^^
+    = say so in its first line: raises Missing
+
+main.crn:109:12: type: this may be None, which has no `end`
+    |
+109 |     return word.find(text).end()
+    |            ^^^^^^^^^^^^^^^
+    = give it a name before: one = ...
+    = ask for it:            if one is not None:
+
+main.crn:113:22: type: Python has nothing for a `Regex`
+    |
+113 | def for_python(word: Regex) -> int:
+    |                      ^^^^^

@@ -1,0 +1,12 @@
+Ok(12)
+Err(NoNumber { text: "none", cause: None }) NoNumber(text="none")
+["ab", "cd", "ef"]
+Some("2026/12 at 3 to 10") None
+2 e (0)
+e! nothing!
+["a", "b", "c"]
+4 True c (0)
+true
+b******ds
+["tea!", "e", "another", "e"] ["xyz!", "another", "nothing"]
+"be."

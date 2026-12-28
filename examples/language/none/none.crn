@@ -1,0 +1,62 @@
+"""Values that may not be there."""
+
+
+class User:
+    name: str
+    # `str | None` is a text, or `None`.
+    email: str | None = None
+
+
+# `-> User | None` says that there may be nobody to give back.
+def find(users: list[User], name: str) -> User | None:
+    for user in users:
+        if user.name == name:
+            return user
+    return None
+
+
+# Behind an `if ... is None` that returns, `user` is a `User`.
+def greeting(users: list[User], name: str) -> str:
+    user = find(users, name)
+    if user is None:
+        return f"Who is {name}?"
+    return f"Hello, {user.name}!"
+
+
+# A field gets a name of its own first, because it could change meanwhile.
+def address(user: User) -> str:
+    email = user.email
+    if email is not None:
+        return f"{user.name} <{email}>"
+    return user.name
+
+
+# `or` gives the second value when the first is None. So it does for 0 and for an empty text.
+def shown_email(user: User) -> str:
+    return user.email or "no email"
+
+
+# `None` alone does not say what else there may be, so the first line does.
+def highest(numbers: list[int]) -> int | None:
+    best: int | None = None
+    for n in numbers:
+        if best is None or n > best:
+            best = n
+    return best
+
+
+# A dict gives `None` for a key that is not there.
+def age_next_year(ages: dict[str, int], name: str) -> str:
+    age = ages.get(name)
+    return f"{age + 1}" if age is not None else "?"
+
+
+def main():
+    users = [User("Ann", "ann@example.org"), User("Bob")]
+    print(greeting(users, "Ann"))
+    print(greeting(users, "Eve"))
+    print([address(user) for user in users])
+    print([shown_email(user) for user in users])
+
+    print(highest([3, 9, 4]), highest([]))
+    print(age_next_year({"Ann": 41}, "Ann"), age_next_year({"Ann": 41}, "Bob"))

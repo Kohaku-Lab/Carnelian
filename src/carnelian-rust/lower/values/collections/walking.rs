@@ -2,8 +2,10 @@
 
 use std::collections::HashSet;
 
+use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::values::calls::given;
 use crate::lower::values::Rep;
 use crate::program::{self, Each, ExprKind, Source, VarId};
 
@@ -89,11 +91,33 @@ impl Lowerer<'_> {
                 }
             }
 
+            Source::Rust { of, item } => self.iterator(of, item, walk),
             Source::Keys(of) => self.part_of_dict(of, walk, ["keys", "keys", "keys"]),
             Source::Values(of) => {
                 self.part_of_dict(of, walk, ["values", "values_mut", "into_values"])
             }
             Source::Items(of) => self.entries_of(of, walk),
+        }
+    }
+
+    /// What an iterator of a crate gives, which is an `item` in Rust.
+    fn iterator(&mut self, of: &program::Expr, item: &Shape, walk: &mut Walk) -> (String, Expr) {
+        let next = walk.items.as_slice().first().copied();
+        let pattern = self.item(walk, By::Value);
+
+        let (one, rep) = given(Expr::name("one"), item);
+        if let (Some(next), Rep::Slice | Rep::Inside | Rep::Ref) = (next, rep) {
+            self.reps[next] = rep;
+        }
+
+        // An int of another size becomes one of the language.
+        let of = self.plain(of);
+        match one {
+            Expr::Name(_) => (pattern, of),
+            one => {
+                let (params, value) = (vec!["one".to_owned()], Box::new(one));
+                (pattern, of.method("map", vec![Expr::Closure { params, value }]))
+            }
         }
     }
 

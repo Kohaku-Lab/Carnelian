@@ -18,7 +18,7 @@ those above it in this table (`tests/compiler/layers.rs`).
 | `cli` | arguments | what the command says |
 
 More about one of them: [parsing](parsing.md), [checking](checking.md), [sharing](sharing.md),
-[lowering](lowering.md), [the binding for Python](python.md), [cargo](cargo.md),
+[lowering](lowering.md), [Rust crates](crates.md), [the binding for Python](python.md), [cargo](cargo.md),
 [testing](testing.md).
 
 ## The same parts in every stage

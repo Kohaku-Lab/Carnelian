@@ -31,6 +31,10 @@ impl Checker {
             }
         }
 
+        if let Type::Rust(_) = &of.ty {
+            return self.call_on_rust(of, name, args, call);
+        }
+
         match Method::named(&of.ty, &name.text) {
             Some(Method::Sort) => self.sort(of, &written, args, name.span),
             Some(method) if method.is_source() => {

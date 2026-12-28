@@ -3,6 +3,7 @@
 mod classes;
 mod docs;
 mod functions;
+mod imports;
 mod module;
 mod types;
 

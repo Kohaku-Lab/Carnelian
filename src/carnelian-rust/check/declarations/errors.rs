@@ -40,7 +40,8 @@ impl Checker {
 
     /// Whether a name is that of an error. If not, that is said.
     fn is_known_error(&mut self, name: &Name) -> bool {
-        if ERRORS.contains(&name.text.as_str()) || self.errors.contains(&name.text) {
+        let is_own = self.errors.contains(&name.text) || self.is_taken_error(&name.text);
+        if is_own || ERRORS.contains(&name.text.as_str()) {
             return true;
         }
 

@@ -64,6 +64,21 @@ def test_a_cargo_project_uses_modules():
     assert "2 passed" in tested.stdout
 
 
+def test_a_project_takes_what_it_needs_from_crates(folder: Path):
+    project = PROJECTS / "crate_user"
+    tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+    assert "3 passed" in tested.stdout
+
+    # The project says which crates there are.
+    project = copy("crate_user", folder)
+    change(project / "src/words.crn", "rust.regex", "rust.rand")
+    built = run("cargo", "check", "--quiet", at=project)
+    assert built.returncode != 0
+    assert "src/words.crn:3:11: name: this project does not use the crate `rand`" in built.stderr
+    assert "cargo add rand" in built.stderr
+
+
 def test_a_wheel_is_built_and_used(folder: Path):
     project = PROJECTS / "rust_python"
     built = run(sys.executable, "-m", "maturin", "build", "--out", folder / "made", at=project)

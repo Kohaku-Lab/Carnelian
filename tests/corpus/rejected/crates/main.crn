@@ -1,0 +1,114 @@
+from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
+from rust.regex.bytes import Regex
+from rust.std.collections import HashMap
+
+
+class Finder:
+    word: Regex
+
+
+class Missing(Exception):
+    pass
+
+
+def kept_in_a_list(word: Regex, text: str):
+    found = [one for one in word.find_iter(text)]
+    print(len(found))
+
+
+def leaves_its_block(word: Regex, lines: list[str]) -> int:
+    last: Match | None = None
+    for line in lines:
+        last = word.find(line)
+    return last.end() if last is not None else 0
+
+
+def looks_into_nothing(word: Regex, text: str) -> bool:
+    found = word.find(text.strip())
+    return found is not None
+
+
+def another_text(word: Regex, lines: list[str]) -> int:
+    text = "a"
+    total = 0
+    for line in lines:
+        found = word.find(text)
+        text = line
+        if found is not None:
+            total += found.end()
+    return total
+
+
+def another_text_in_the_loop(word: Regex, text: str) -> str:
+    rest = text + "!"
+    for found in word.find_iter(rest):
+        rest = found.as_str()
+    return rest
+
+
+def given_back(word: Regex, text: str) -> Match | None:
+    return word.find(text)
+
+
+def no_list(word: Regex, text: str):
+    found = word.find_iter(text)
+    print(len(found))
+
+
+def chosen_by_the_call(word: Regex, text: str):
+    print(word.replace_all(text, "x"))
+
+
+def error_without_a_name(text: str) -> Regex raises Missing:
+    return Regex(text) or raise
+
+
+def says_nothing(text: str) -> Regex:
+    return Regex(text)
+
+
+def not_the_same(a: Regex, b: Regex) -> bool:
+    return a == b
+
+
+def in_words(word: Regex):
+    print(word)
+
+
+def on_the_type(text: str) -> bool:
+    return Regex.is_match(text)
+
+
+def on_a_value(word: Regex) -> Regex:
+    return word.new("a") or stop
+
+
+def not_there(word: Regex, text: str) -> bool:
+    return word.is_mach(text)
+
+
+def too_much(word: Regex, text: str) -> bool:
+    return word.is_match(text, 1)
+
+
+def wrong_type(word: Regex) -> bool:
+    return word.is_match(3)
+
+
+def made_by_the_crate() -> int:
+    return Match("a").end()
+
+
+def a_second_one(word: Regex, text: str) -> int:
+    found = word.captures(text)
+    parts = found or raise Missing()
+    return parts.len()
+
+
+def may_be_none(word: Regex, text: str) -> int:
+    return word.find(text).end()
+
+
+@python
+def for_python(word: Regex) -> int:
+    return 1

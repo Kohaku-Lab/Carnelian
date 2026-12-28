@@ -1,6 +1,7 @@
 //! Values with their types.
 
-use crate::program::{Comparison, Logic, Op, VarId};
+use crate::imports::Shape;
+use crate::program::{Comparison, Logic, Op, RustCall, VarId};
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
@@ -65,6 +66,8 @@ pub enum ExprKind {
         function: String,
         args: Vec<Expr>,
     },
+    /// A call of a function or a method of a crate.
+    Rust(Box<RustCall>),
     /// A new object, with a value for each field.
     Make {
         class: String,
@@ -249,6 +252,11 @@ pub enum Source {
     Values(Expr),
     /// The keys of a dict with their values.
     Items(Expr),
+    /// What an iterator of a crate gives, which is an `item` in Rust.
+    Rust {
+        of: Expr,
+        item: Shape,
+    },
 }
 
 /// A list and its order.

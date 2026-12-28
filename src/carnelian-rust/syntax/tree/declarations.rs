@@ -8,7 +8,30 @@ use crate::syntax::tree::{Expr, Stmt};
 pub struct Module {
     /// The text that says what it is for.
     pub doc: Option<String>,
+    pub imports: Vec<Import>,
     pub items: Vec<Item>,
+}
+
+/// `from rust.path import names`.
+#[derive(Clone, Debug)]
+pub struct Import {
+    /// The crate, and the modules in it that lead to the names.
+    pub path: Vec<Name>,
+    pub names: Vec<Imported>,
+}
+
+/// `name as alias`.
+#[derive(Clone, Debug)]
+pub struct Imported {
+    pub name: Name,
+    pub alias: Option<Name>,
+}
+
+impl Imported {
+    /// The name that the file knows it by.
+    pub fn known_as(&self) -> &Name {
+        self.alias.as_ref().unwrap_or(&self.name)
+    }
 }
 
 /// One declaration.

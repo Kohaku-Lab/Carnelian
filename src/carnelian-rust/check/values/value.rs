@@ -74,7 +74,8 @@ impl Checker {
 
     /// A value with its type, where `wanted` tells an empty list what it holds.
     pub fn value_as(&mut self, value: &tree::Expr, wanted: Option<&Type>) -> Expr {
-        let span = value.span;
+        let (written, span) = (value, value.span);
+        let is_source = std::mem::take(&mut self.is_source);
         let inside = wanted.map(Type::bare);
 
         let (kind, ty) = match &value.kind {
@@ -118,7 +119,7 @@ impl Checker {
             }
         };
 
-        Expr { kind, ty, span }
+        self.in_its_place(Expr { kind, ty, span }, written, is_source)
     }
 
     /// What stands for a value that is wrong.
