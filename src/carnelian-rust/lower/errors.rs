@@ -1,9 +1,11 @@
 //! The Rust type of what a function raises.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{ErrorSet, Helper};
 use crate::lower::names::type_name;
-use crate::program::{is_public, Function};
+use crate::program::{is_public, Function, Program};
 
 /// The Rust type of an error.
 pub fn error_type(error: &str) -> String {
@@ -11,15 +13,6 @@ pub fn error_type(error: &str) -> String {
         "IoError" => "std::io::Error".to_owned(),
         "ParseError" => "ParseError".to_owned(),
         _ => type_name(error),
-    }
-}
-
-/// The type a function gives its errors in: the error itself, or one of its own for several.
-pub fn raised_type(function: &str, raises: &[String]) -> Option<String> {
-    match raises {
-        [] => None,
-        [error] => Some(error_type(error)),
-        _ => Some(set_name(function)),
     }
 }
 
@@ -35,6 +28,26 @@ fn set_name(function: &str) -> String {
     words.collect::<String>() + "Error"
 }
 
+/// The names of the types for the errors of each function that raises several. None of them is a name
+/// that the program has already.
+pub fn set_names(program: &Program) -> HashMap<String, String> {
+    let mut taken: HashSet<String> =
+        program.classes.iter().map(|class| type_name(&class.name)).collect();
+    let mut names = HashMap::new();
+
+    for (function, class) in program.all_functions() {
+        if function.raises.len() > 1 {
+            let full = full_name(&function.name, class);
+            let mut set = set_name(&full);
+            while !taken.insert(set.clone()) {
+                set.push('s');
+            }
+            names.insert(full, set);
+        }
+    }
+    names
+}
+
 /// The name of a function, with that of the class it belongs to.
 pub fn full_name(function: &str, class: Option<&str>) -> String {
     match class {
@@ -44,17 +57,26 @@ pub fn full_name(function: &str, class: Option<&str>) -> String {
 }
 
 impl Lowerer<'_> {
+    /// The type a function gives its errors in: the error itself, or one of its own for several.
+    pub fn raised_type(&self, function: &str, raises: &[String]) -> Option<String> {
+        match raises {
+            [] => None,
+            [error] => Some(error_type(error)),
+            _ => self.sets.get(function).cloned(),
+        }
+    }
+
     /// The type for the errors of a function that raises several.
     pub fn error_set(&self, function: &Function, class: Option<&str>) -> Option<ErrorSet> {
         if function.raises.len() < 2 {
             return None;
         }
 
-        let name = set_name(&full_name(&function.name, class));
+        let name = self.sets[&full_name(&function.name, class)].clone();
         let errors = function.raises.iter().map(|error| (type_name(error), error_type(error)));
         let from = self.conversions.iter().filter(|(_, to)| *to == name);
         let from = from.map(|((from, raises), _)| {
-            (set_name(from), raises.iter().map(|error| type_name(error)).collect())
+            (self.sets[from].clone(), raises.iter().map(|error| type_name(error)).collect())
         });
 
         Some(ErrorSet {
@@ -70,7 +92,7 @@ impl Lowerer<'_> {
     pub fn converts(&mut self, function: &str, raises: &[String]) {
         let to = self.raises.clone().unwrap_or_default();
 
-        if raises.len() > 1 && set_name(function) != to {
+        if raises.len() > 1 && self.sets[function] != to {
             self.conversions.insert(((function.to_owned(), raises.to_vec()), to));
         }
     }

@@ -73,6 +73,9 @@ something is stored.
 - A comprehension makes its list before the first turn, and adds one element in each.
 - `clone(x)` gives a new tree by its type.
 
+- A call changes, in what it was lent, only objects of the types that the function changes. Those are found
+  from the bodies too. So a method that only moves a number on does not disturb what the object holds.
+
 ## When a change is refused
 
 A change of a place that belongs to the variable `x`, with the nodes `N`:

@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Mode, Param};
+use crate::program::{Default, Expr, Mode, Param};
 use crate::syntax::tree;
+use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
@@ -35,7 +36,10 @@ impl Checker {
     fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
         let (name, mode) = (param.name.text.clone(), param.mode);
         let ty = self.type_of(&param.ty);
-        let default = param.default.as_ref().map(|value| self.default(&name, &ty, value));
+        let default = param.default.as_ref().map(|value| Default {
+            value: self.default(&name, &ty, value),
+            written: write_value(value),
+        });
 
         if is_field && mode != Mode::Read {
             let message = "a field can always change with its object, so it needs no word";

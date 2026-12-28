@@ -9,11 +9,12 @@ text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and
 
 ```ebnf
 module    = { class | function } ;
-class     = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
+mark      = "@" NAME NEWLINE ;
+class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;
 method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head block ;
 
-function  = "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head block ;
+function  = { mark } "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head block ;
 head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;

@@ -260,6 +260,41 @@ def run() -> int:
     u = [[0]]
     return change(u, [u[0]])
 """,
+    "a method changes an item through another function": """
+class Reader:
+    rows: list[list[int]]
+
+    def grow(mutable self):
+        add(self.rows)
+
+    def step(mutable self):
+        self.grow()
+
+def add(mutable rows: list[list[int]]):
+    for row in rows:
+        row.append(1)
+
+def run() -> int:
+    a = [0]
+    reader = Reader([a])
+    reader.step()
+    return len(a)
+""",
+    "a tree changes one of its children": """
+class Tree:
+    size: int
+    children: list[Tree] = []
+
+    def grow(mutable self):
+        for child in self.children:
+            child.size += 1
+
+def run() -> int:
+    child = Tree(1)
+    tree = Tree(2, [child])
+    tree.grow()
+    return child.size
+""",
 }
 
 # Ordinary programs, which do the same in both languages.
@@ -385,5 +420,73 @@ def run() -> int:
     a = [3, 1, 2]
     b = sorted(a, key=lambda x: x + len(a))
     return b[0] * 10 + a[0]
+""",
+    "a reader gives what it has and moves on": """
+class Word:
+    text: str
+    place: int
+
+class Reader:
+    words: list[Word]
+    at: int = 0
+
+    def next_word(mutable self) -> Word:
+        self.at += 1
+        return self.words[self.at - 1]
+
+    def pair(mutable self) -> str:
+        first = self.next_word()
+        second = self.next_word()
+        return first.text + second.text + str(self.at)
+
+def run() -> str:
+    reader = Reader([Word("a", 0), Word("b", 1)])
+    return reader.pair() + str(reader.at)
+""",
+    "an object that holds what the caller gave moves on": """
+class Reader:
+    names: list[str]
+    at: int = 0
+
+    def step(mutable self) -> str:
+        self.at += 1
+        return self.names[self.at - 1]
+
+def both(names: list[str]) -> str:
+    reader = Reader(names)
+    return reader.step() + reader.step()
+
+def run() -> str:
+    return both(["a", "b"])
+""",
+    "functions that take what they are given": """
+class Song:
+    title: str
+
+class Album:
+    songs: list[Song] = []
+
+    def add(mutable self, take song: Song):
+        self.songs.append(song)
+
+def keep(take songs: list[Song]) -> list[Song]:
+    return songs
+
+def again(take songs: list[Song]) -> int:
+    return len(keep(songs))
+
+def name(take title: str) -> str:
+    return title + "!"
+
+def read(songs: list[Song]) -> int:
+    return len(keep(songs)) + again(songs)
+
+def run() -> str:
+    songs = [Song("a")]
+    album = Album()
+    album.add(songs[0])
+    album.add(Song(name("b")))
+    total = len(keep([Song("c")])) + len(keep(songs)) + read(songs)
+    return name(album.songs[1].title) + str(total) + name(str(total))
 """,
 }

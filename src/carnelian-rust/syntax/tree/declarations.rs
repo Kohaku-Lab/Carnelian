@@ -17,6 +17,14 @@ pub enum Item {
 }
 
 impl Item {
+    /// The names behind an `@` above it.
+    pub fn marks(&self) -> &[Name] {
+        match self {
+            Item::Class(class) => &class.marks,
+            Item::Function(function) => &function.marks,
+        }
+    }
+
     /// The name it declares.
     pub fn name(&self) -> &Name {
         match self {
@@ -36,6 +44,8 @@ pub struct Name {
 /// `class name(base):` with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
+    /// The names behind an `@` above it.
+    pub marks: Vec<Name>,
     pub name: Name,
     pub base: Option<Name>,
     pub fields: Vec<Param>,
@@ -45,6 +55,8 @@ pub struct Class {
 /// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
+    /// The names behind an `@` above it.
+    pub marks: Vec<Name>,
     pub name: Name,
     /// The `self` of a method.
     pub receiver: Option<Receiver>,

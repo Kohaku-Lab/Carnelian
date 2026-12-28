@@ -1,0 +1,46 @@
+class Hidden:
+    size: int
+
+
+class Broken(Exception):
+    pass
+
+
+@python
+class Box:
+    size: int
+    inside: Hidden
+
+    def swap(mutable self, other: Hidden) -> Hidden:
+        return other
+
+    def _own(self, other: Hidden) -> int:
+        return other.size
+
+
+@python
+class Full(Exception):
+    size: int
+
+    def left(self) -> int:
+        return self.size
+
+
+@python
+def _inner() -> int:
+    return 1
+
+
+@pyton
+def twice(n: int) -> int:
+    return n * 2
+
+
+@python
+def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+    pass
+
+
+@python
+def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+    raise Broken()

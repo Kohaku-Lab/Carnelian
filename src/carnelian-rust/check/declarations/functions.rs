@@ -1,14 +1,24 @@
 //! Functions: their heads and their bodies.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::declarations::python::PYTHON;
 use crate::check::flow::{mentions, State};
 use crate::diagnostics::Kind;
-use crate::program::{Function, Mode, Role, Stmt, VarId};
+use crate::program::{Function, Keeps, Mode, Role, Stmt, VarId};
 use crate::syntax::tree;
 use crate::syntax::write_param;
 use crate::types::Type;
 
 impl Checker {
+    /// How much of what the function at hand gives may be something that it was given.
+    fn keeps(&self) -> Keeps {
+        match (self.returning.contains(&self.at), self.keeping.contains(&self.at)) {
+            (true, _) => Keeps::Itself,
+            (_, true) => Keeps::Inside,
+            _ => Keeps::Nothing,
+        }
+    }
+
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
         let gives = match &function.gives {
@@ -60,6 +70,8 @@ impl Checker {
 
         Function {
             name: function.name.text.clone(),
+            is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
+            keeps: self.keeps(),
             receiver: head.receiver,
             params: head.params,
             vars: std::mem::take(&mut self.vars),

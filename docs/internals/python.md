@@ -1,0 +1,59 @@
+# The binding for Python
+
+What is marked `@python` gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
+says what may go over, `lower/python.rs` decides how, and `backend/python/` writes it, together with the
+`.pyi` stub, from the same forms (`lower/forms/python.rs`). So the stub cannot say anything else than the
+binding does.
+
+## Why an object stays in Rust
+
+A class becomes a `pyclass` that holds the struct. A method call borrows it, whatever its size. The other way
+would be an object of Python that is turned into a struct for each call; then a lookup in a large index
+would cost as much as making the index.
+
+The price is that a field comes out as a copy. PyO3 alone gives a plain list there, and
+`user.tags.append("x")` does nothing without a word. Here such a copy refuses to change:
+
+- a list or dict is of a subclass whose changing methods raise (`ListCopy`, `DictCopy`), so it is still a
+  `list` for `isinstance`, `==` and `json`;
+- an object has a flag, `is_part`, which its setters and its `mutable` methods look at.
+
+`copy.copy(...)`, `list(...)` and `dict(...)` give one that can be changed.
+
+The stub says the same: a field that is a list is a `Sequence` to read and takes a list, so a type
+checker finds the `append` before anybody runs it.
+
+## How much of a result is new
+
+`best(users)` gives one of the users. In Python that is the same object, and here it is a copy of it. The
+check of sharing knows whether a result may be something that the function was given
+(`Checker::returning`), or may have something like that in it (`keeping`). From that comes `Owns`:
+
+| `Owns` | The result | What can be changed |
+|---|---|---|
+| `All` | is new | everything |
+| `Outside` | is a new list or dict with old things in it | the list, not what is in it |
+| `Nothing` | may be an argument, or a part of one | nothing |
+
+What goes in has no such mark. `Team(ann)` copies `ann`, and nobody can see from Rust that Python changes
+`ann` later. The language guide says so.
+
+## What changes in place
+
+A `mutable` object is borrowed. A `mutable` list or dict is copied to Rust, changed there, and its items are
+put back into the same list, also when the function raises. The objects in it would be others afterwards,
+so a list of objects cannot be `mutable` for Python.
+
+## Errors and stops
+
+`raised` finds out which error it has and makes its exception, with its fields, and does the same for the
+cause. A type for several errors is only a way to get to the one that it is.
+
+A stop is a panic in Rust. `crn::run` catches it and gives a `RuntimeError` with its text. Rust writes a line
+to the terminal before that can happen, so a hook keeps quiet while a function of the binding runs. Other
+panics are written as before.
+
+## Names
+
+Every function of the binding is called `call_...`, and those for fields `get_...` and `set_...`. A method of
+the user can be called `new`, `changed` or `set_name` without meeting one of ours.

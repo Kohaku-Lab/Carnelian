@@ -1,7 +1,6 @@
 //! Which argument is for which parameter.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::sharing::Change;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
 use crate::source::Span;
@@ -13,11 +12,12 @@ impl Checker {
     /// theirs before.
     pub fn arguments(
         &mut self,
-        name: &str,
+        key: &(Option<String>, String),
         head: &Head,
         args: &[tree::Arg],
         span: Span,
     ) -> (Vec<Expr>, Vec<(VarId, Expr)>) {
+        let name = key.1.as_str();
         let mut given: Vec<Option<Expr>> = vec![None; head.params.len()];
         let mut has_place = true;
         let mut order = Vec::new();
@@ -31,7 +31,7 @@ impl Checker {
             };
 
             let param = &head.params[at];
-            let value = self.argument(param, &arg.value);
+            let value = self.argument(key, param, &arg.value);
             order.push(at);
             if given[at].replace(value).is_some() {
                 has_place = false;
@@ -49,7 +49,12 @@ impl Checker {
     }
 
     /// The value for a parameter, as the call gives it.
-    fn argument(&mut self, param: &Param, arg: &tree::Expr) -> Expr {
+    fn argument(
+        &mut self,
+        key: &(Option<String>, String),
+        param: &Param,
+        arg: &tree::Expr,
+    ) -> Expr {
         if let tree::ExprKind::Generator(_) = arg.kind {
             let message = "this is only gone through once, and here a list is needed".to_owned();
             let write = format!("[{}]", write_value(arg));
@@ -69,7 +74,7 @@ impl Checker {
                 if !self.need_place(&value) {
                     return self.broken_at(span);
                 }
-                self.change(&value, Change::Anything, &write_value(arg), span);
+                self.change_by_call(key, &value, &write_value(arg), span);
                 ExprKind::Lend(Box::new(value))
             }
         };
@@ -156,7 +161,9 @@ impl Checker {
     fn with_defaults(&self, head: &Head, given: Vec<Option<Expr>>, span: Span) -> Vec<Expr> {
         let params = head.params.iter().zip(given);
         params
-            .map(|(param, value)| value.or_else(|| param.default.clone()))
+            .map(|(param, value)| {
+                value.or_else(|| param.default.as_ref().map(|default| default.value.clone()))
+            })
             .map(|value| value.unwrap_or_else(|| self.broken_at(span)))
             .collect()
     }

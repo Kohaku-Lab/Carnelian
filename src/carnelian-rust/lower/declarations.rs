@@ -1,10 +1,10 @@
 //! Classes and functions.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
-use crate::lower::errors::{full_name, raised_type};
+use crate::lower::errors::{full_name, set_names};
 use crate::lower::forms::{Field, Function, Helper, Module, Param, Struct};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{method_name, name, type_name};
 use crate::lower::plan::Plan;
 use crate::lower::types::{owned, param};
 use crate::lower::values::Rep;
@@ -25,6 +25,8 @@ pub struct Lowerer<'a> {
     pub raises: Option<String>,
     /// Whether that type is for several errors.
     pub raises_several: bool,
+    /// The types for the errors of the functions that raise several, by the names of these.
+    pub sets: HashMap<String, String>,
     /// The functions with several errors that are passed on, with these errors, and the types they
     /// turn into.
     pub conversions: BTreeSet<((String, Vec<String>), String)>,
@@ -39,19 +41,14 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
         reps: Vec::new(),
         raises: None,
         raises_several: false,
+        sets: set_names(program),
         conversions: BTreeSet::new(),
     };
 
     let structs = program.classes.iter().map(|one| lowerer.class(one)).collect();
     let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
 
-    // The functions and methods, each with the class it belongs to.
-    let methods = program
-        .classes
-        .iter()
-        .flat_map(|class| class.methods.iter().map(|method| (method, Some(class.name.as_str()))));
-    let all: Vec<(&program::Function, Option<&str>)> =
-        program.functions.iter().map(|one| (one, None)).chain(methods).collect();
+    let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
     // An error that a function shows has to have a name outside of the helpers.
@@ -61,7 +58,8 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
         shows.push("ParseError");
     }
 
-    Module { shows, structs, error_sets, functions, helpers: lowerer.helpers }
+    let python = lowerer.python(program);
+    Module { shows, structs, error_sets, functions, helpers: lowerer.helpers, python }
 }
 
 impl Lowerer<'_> {
@@ -89,7 +87,7 @@ impl Lowerer<'_> {
         self.plan = Plan::new(function);
         self.reps = function.vars.iter().map(rep).collect();
 
-        self.raises = raised_type(&full_name(&function.name, class), &function.raises);
+        self.raises = self.raised_type(&full_name(&function.name, class), &function.raises);
         self.raises_several = function.raises.len() > 1;
 
         let gives = match (&function.gives, &self.raises) {
@@ -104,7 +102,7 @@ impl Lowerer<'_> {
 
         Function {
             public: is_public(&function.name),
-            name: name(&function.name),
+            name: if class.is_some() { method_name(&function.name) } else { name(&function.name) },
             receiver: function.receiver.map(|mode| match mode {
                 Mode::Mutable => "&mut self",
                 Mode::Read | Mode::Take => "&self",

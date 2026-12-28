@@ -28,10 +28,41 @@ pub mod types;
 
 use backend::rust::Rust;
 use diagnostics::Diagnostic;
+use lower::forms::Module;
 use source::SourceFile;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
 pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
+    let module = forms(file)?;
+    let mut out = backend::rust::print(&module, file);
+
+    if let Some(one) = &module.python {
+        backend::python::binding(&mut out, one);
+    }
+    Ok(out)
+}
+
+/// The `.pyi` stub for what several `.crn` files show to Python, or what is wrong with each.
+pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
+    let (mut found, mut all) = (Vec::new(), Vec::new());
+    for file in files {
+        match forms(file) {
+            Ok(module) => {
+                all.extend(module.python);
+                found.push(Vec::new());
+            }
+            Err(wrong) => found.push(wrong),
+        }
+    }
+
+    match found.iter().all(Vec::is_empty) {
+        true => Ok(backend::python::stubs(&all)),
+        false => Err(found),
+    }
+}
+
+/// What the backends write of a file, or everything that is wrong with it.
+fn forms(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
     let (module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);
@@ -40,7 +71,7 @@ pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
     if !found.is_empty() {
         return Err(found);
     }
-    Ok(backend::rust::print(&lower::lower(&program, file), file))
+    Ok(lower::lower(&program, file))
 }
 
 /// Version of the crate and of the wheel.

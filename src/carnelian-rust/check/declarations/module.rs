@@ -21,15 +21,19 @@ pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
         }
     }
 
+    for (item, head) in module.items.iter().zip(&heads) {
+        checker.for_python(item, head);
+    }
+
     // What is in them. What a result may hold is known only after its function was read, so all of
     // them are read again until that says nothing new.
     let found = checker.found.len();
     let program = loop {
-        let known = (checker.keeping.len(), checker.storing.len());
+        let known = checker.known();
         checker.found.truncate(found);
 
         let program = checker.bodies(module, &heads);
-        if (checker.keeping.len(), checker.storing.len()) == known {
+        if checker.known() == known {
             break program;
         }
     };
@@ -39,6 +43,11 @@ pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
 }
 
 impl Checker {
+    /// How much is known about what functions do with what they are given.
+    fn known(&self) -> [usize; 3] {
+        [self.keeping.len(), self.storing.len(), self.changing.len()]
+    }
+
     /// The classes and functions with what is in them.
     fn bodies(&mut self, module: &tree::Module, heads: &[Head]) -> Program {
         let mut program = Program { classes: Vec::new(), functions: Vec::new() };

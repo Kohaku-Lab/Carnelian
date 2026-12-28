@@ -31,14 +31,23 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
 impl Parser {
     /// Reads one declaration.
     fn declaration(&mut self) -> Parsed<Item> {
+        let mut marks = Vec::new();
+        while self.eat_mark("@") {
+            marks.push(self.name("the mark")?);
+            self.end_line()?;
+        }
+
         if self.eat_word("def") {
-            return Ok(Item::Function(self.function()?));
+            return Ok(Item::Function(self.function(marks)?));
         }
         if self.eat_word("class") {
-            return Ok(Item::Class(self.class()?));
+            return Ok(Item::Class(self.class(marks)?));
         }
 
         match self.here().kind {
+            _ if !marks.is_empty() => {
+                self.fail_here("a mark stands above `def name(...):` or `class Name:`")
+            }
             Kind::Indent => self.fail_here("this line is deeper than the one above it"),
             _ => self.fail_here("a file is made of `def name(...):` and `class Name:`"),
         }

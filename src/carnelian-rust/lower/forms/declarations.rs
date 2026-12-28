@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::lower::forms::{Helper, Stmt};
+use crate::lower::forms::{Binding, Helper, Stmt};
 use crate::source::Span;
 
 /// A Rust file.
@@ -15,6 +15,8 @@ pub struct Module {
     pub functions: Vec<Function>,
     /// The helpers the functions call.
     pub helpers: BTreeSet<Helper>,
+    /// What Python may use, if it may use something.
+    pub python: Option<Binding>,
 }
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.

@@ -1,7 +1,7 @@
 //! Classes with their fields and methods.
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Class, Function, Param};
+use crate::syntax::tree::{Class, Function, Name, Param};
 
 /// What a line of a class is.
 enum Member {
@@ -11,8 +11,8 @@ enum Member {
 }
 
 impl Parser {
-    /// Reads a class behind its `class`.
-    pub fn class(&mut self) -> Parsed<Class> {
+    /// Reads a class behind its `class`. `marks` stand above it.
+    pub fn class(&mut self, marks: Vec<Name>) -> Parsed<Class> {
         let name = self.name("the class")?;
 
         let mut base = None;
@@ -21,7 +21,7 @@ impl Parser {
             self.need(")", "after the class it is a kind of")?;
         }
 
-        let mut class = Class { name, base, fields: Vec::new(), methods: Vec::new() };
+        let mut class = Class { marks, name, base, fields: Vec::new(), methods: Vec::new() };
         for line in self.block_of("the class", Self::member)? {
             match line {
                 Member::Field(field) => class.fields.push(field),
@@ -35,7 +35,7 @@ impl Parser {
     /// Reads a field, a method or `pass`.
     fn member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
-            return Ok(Member::Method(self.function()?));
+            return Ok(Member::Method(self.function(Vec::new())?));
         }
 
         let member = match self.eat_word("pass") {

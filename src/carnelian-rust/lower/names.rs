@@ -1,21 +1,34 @@
 //! Names of a program that mean something else in Rust.
 
 /// Words of Rust that are free in the language, and become names as `r#word`.
-const WORDS: [&str; 30] = [
+const WORDS: [&str; 31] = [
     "abstract", "become", "box", "const", "do", "dyn", "extern", "false", "final", "fn", "gen",
     "impl", "let", "loop", "macro", "mod", "move", "mut", "override", "priv", "pub", "ref",
-    "static", "true", "type", "typeof", "unsafe", "unsized", "use", "virtual",
+    "static", "true", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where",
 ];
 
 /// Words of Rust that cannot become names.
-const FIXED: [&str; 6] = ["self", "Self", "super", "crate", "where", "_"];
+const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "_"];
 
-/// Types that every Rust file knows, and the module of the helpers.
-const TYPES: [&str; 8] = ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn"];
+/// Types that every Rust file knows, and the modules that the compiler adds.
+const TYPES: [&str; 9] =
+    ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn", "python"];
+
+/// Methods that every struct has.
+const METHODS: [&str; 3] = ["because", "clone", "new"];
 
 /// The Rust name for the class `text`.
 pub fn type_name(text: &str) -> String {
     if TYPES.contains(&text) {
+        format!("{text}_")
+    } else {
+        name(text)
+    }
+}
+
+/// The Rust name for the method `text`.
+pub fn method_name(text: &str) -> String {
+    if METHODS.contains(&text) {
         format!("{text}_")
     } else {
         name(text)

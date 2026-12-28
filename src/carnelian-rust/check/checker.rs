@@ -36,14 +36,20 @@ pub struct Checker {
     pub methods: HashMap<(String, String), Head>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
+    /// Those of them that Python may use.
+    pub pythons: HashSet<String>,
     /// Those of them that are errors.
     pub errors: HashSet<String>,
     pub found: Vec<Diagnostic>,
     /// The functions and methods whose result may hold what they were given, by the class and the
     /// name of each.
     pub keeping: HashSet<(Option<String>, String)>,
+    /// Those of them where the result itself may be what was given.
+    pub returning: HashSet<(Option<String>, String)>,
     /// Those that may put something they were given into what they change.
     pub storing: HashSet<(Option<String>, String)>,
+    /// Each function that changes what it was lent, with a type of object that it changes there.
+    pub changing: HashSet<((Option<String>, String), Type)>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),
 

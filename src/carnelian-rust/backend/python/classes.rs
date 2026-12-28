@@ -1,0 +1,149 @@
+//! Classes: the object of Rust in one of Python.
+
+use crate::backend::python::functions::{function, signature};
+use crate::backend::rust::Rust;
+use crate::lower::forms::{PyClass, PyParam};
+
+/// Writes a class with its fields and methods, and how its objects go over.
+pub fn class(out: &mut Rust, one: &PyClass) {
+    let origin = Some(one.span);
+    let name = &one.name;
+
+    // The object. `is_part` says that somebody else holds what it is a copy of.
+    let holder = format!(
+        "\
+#[pyo3::pyclass(name = {name:?})]
+pub struct {name} {{
+    value: super::{name},
+    is_part: bool,
+}}"
+    );
+    out.line(0, "", None);
+    out.line(1, &holder, origin);
+
+    // Its methods in Python.
+    out.line(1, &format!("\n#[pyo3::pymethods]\nimpl {name} {{"), origin);
+    make(out, one);
+    for field in one.fields.iter().filter(|field| field.is_public) {
+        out.line(0, "", None);
+        property(out, field, one);
+    }
+    for method in &one.methods {
+        out.line(0, "", None);
+        function(out, method, Some(name));
+    }
+
+    out.line(0, "", None);
+    every_class(out, one);
+    out.line(1, "}", origin);
+
+    goes_over(out, one);
+}
+
+/// Writes how Python makes an object.
+fn make(out: &mut Rust, one: &PyClass) {
+    let origin = Some(one.span);
+    let params: Vec<String> =
+        one.fields.iter().map(|field| format!("{}: {}", field.name, field.rust)).collect();
+    let names: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
+
+    out.line(2, "#[new]", origin);
+    out.line(2, &signature(&one.fields, None), origin);
+    out.line(2, &format!("fn new({}) -> Self {{", params.join(", ")), origin);
+
+    let value = format!("super::{}::new({})", one.name, names.join(", "));
+    out.line(3, &format!("Self {{ value: {value}, is_part: false }}"), origin);
+    out.line(2, "}", origin);
+}
+
+/// Writes how Python reads and sets a field.
+fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
+    let (python, name, ty) = (field.python(), &field.name, &field.rust);
+
+    let text = format!(
+        "\
+#[getter({python})]
+fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
+    self.value.{name}.to_python(py, crn::Owns::Nothing)
+}}
+
+#[setter({python})]
+fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
+    self.changed()?.{name} = value;
+    Ok(())
+}}"
+    );
+    out.line(2, &text, Some(class.span));
+}
+
+/// Writes what every class has: `==`, `repr` and `copy.copy`.
+fn every_class(out: &mut Rust, one: &PyClass) {
+    let shown = one.fields.iter().filter(|field| field.is_public);
+    let shown = shown.map(|field| {
+        let name = field.python();
+        format!("({name:?}, self.get_{name}(py)?)")
+    });
+    let shown: Vec<String> = shown.collect();
+
+    let text = format!(
+        "\
+fn __eq__(&self, other: &Self) -> bool {{
+    self.value == other.value
+}}
+
+fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
+    crn::shown(py, {:?}, [{}])
+}}
+
+fn __copy__(&self) -> Self {{
+    Self {{ value: Clone::clone(&self.value), is_part: false }}
+}}
+
+fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {{
+    self.__copy__()
+}}",
+        one.name,
+        shown.join(", ")
+    );
+    out.line(2, &text, Some(one.span));
+}
+
+/// Writes how an object comes from Python and goes there.
+fn goes_over(out: &mut Rust, one: &PyClass) {
+    let name = &one.name;
+
+    let text = format!(
+        "\
+impl {name} {{
+    /// The object, to be changed.
+    fn changed(&mut self) -> pyo3::PyResult<&mut super::{name}> {{
+        match self.is_part {{
+            true => Err(crn::is_a_copy({name:?})),
+            false => Ok(&mut self.value),
+        }}
+    }}
+}}
+
+impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for super::{name} {{
+    type Error = pyo3::PyErr;
+
+    fn extract(given: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> pyo3::PyResult<Self> {{
+        Ok(Clone::clone(&given.cast::<{name}>()?.try_borrow()?.value))
+    }}
+}}
+
+impl crn::ToPython for super::{name} {{
+    fn to_python(
+        &self,
+        py: pyo3::Python<'_>,
+        owns: crn::Owns,
+    ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
+        let is_part = owns == crn::Owns::Nothing;
+        Ok(pyo3::Py::new(py, {name} {{ value: Clone::clone(self), is_part }})?.into_any())
+    }}
+}}"
+    );
+
+    out.line(0, "", None);
+    out.line(1, &text, Some(one.span));
+}

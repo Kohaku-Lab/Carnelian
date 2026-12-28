@@ -1,0 +1,33 @@
+class OrderError(Exception):
+    pass
+
+
+class SoldOut(Exception):
+    pass
+
+
+class New:
+    name: str
+
+    def new(self, where: str) -> str:
+        return self.name + where
+
+    def clone(self) -> str:
+        return self.name
+
+
+def order(n: int) -> int raises OrderError, SoldOut:
+    if n > 2:
+        raise OrderError("too many")
+    if n > 1:
+        raise SoldOut("none left")
+    return n
+
+
+def order_again(n: int) -> int raises OrderError, SoldOut:
+    return order(n) or raise
+
+
+def names(one: New) -> list[str]:
+    all = [one, one]
+    return [one.new("!"), one.clone(), all[0].name]

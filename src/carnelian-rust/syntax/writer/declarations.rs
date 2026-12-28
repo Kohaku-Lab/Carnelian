@@ -12,10 +12,13 @@ pub fn write(module: &Module) -> String {
 
 /// A declaration, with a line end behind its last line.
 fn item(one: &Item) -> String {
-    match one {
+    let marks: String = one.marks().iter().map(|mark| format!("@{}\n", mark.text)).collect();
+
+    let text = match one {
         Item::Class(one) => class(one),
         Item::Function(one) => function(one, 0),
-    }
+    };
+    marks + &text
 }
 
 /// A class with its fields and methods.

@@ -1,7 +1,6 @@
 //! What is called.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::sharing::Change;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, VarId};
 use crate::source::Span;
@@ -59,14 +58,15 @@ impl Checker {
             self.wrong(Kind::Type, call.span, message);
         }
 
-        let (args, waiting) = self.arguments(name, head, args, call.span);
+        let key = (None, name.to_owned());
+        let (args, waiting) = self.arguments(&key, head, args, call.span);
         let name = name.to_owned();
 
         let kind = if head.is_class {
             ExprKind::Make { class: name, args }
         } else {
             let all: Vec<&Expr> = args.iter().collect();
-            self.call_effects(&(None, name.clone()), &all, &head.gives, call.span);
+            self.call_effects(&key, &all, &head.gives, call.span);
             ExprKind::Call { function: name, args }
         };
         self.called(kind, head, waiting, call)
@@ -81,16 +81,16 @@ impl Checker {
         args: &[tree::Arg],
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let (args, waiting) = self.arguments(name, head, args, call.span);
+        let key = (Some(of.ty.to_string()), name.to_owned());
+        let (args, waiting) = self.arguments(&key, head, args, call.span);
         let changes = head.receiver == Some(Mode::Mutable);
 
         let mut object = of.clone();
         if changes && self.need_place(&of) {
-            self.change(&of, Change::Anything, written, of.span);
+            self.change_by_call(&key, &of, written, of.span);
             object.kind = ExprKind::Lend(Box::new(of.clone()));
         }
         let all: Vec<&Expr> = std::iter::once(&object).chain(&args).collect();
-        let key = (Some(of.ty.to_string()), name.to_owned());
         self.call_effects(&key, &all, &head.gives, call.span);
 
         let class = of.ty.to_string();

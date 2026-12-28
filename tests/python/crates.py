@@ -1,11 +1,13 @@
-"""Rust programs made from `.crn` files, all in one project."""
+"""Rust programs and extension modules made from `.crn` files."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 
 MANIFEST = """
 [package]
@@ -42,10 +44,22 @@ def build(name: str, programs: dict[str, str]) -> dict[str, Path]:
     for program, rust in programs.items():
         (sources / f"{program}.rs").write_text(rust, encoding="utf-8")
 
+    target = cargo_build(folder, "--keep-going")
+    suffix = ".exe" if os.name == "nt" else ""
+    return {program: target / f"{program}{suffix}" for program in programs}
+
+
+def cargo_build(folder: Path, *options: str) -> Path:
+    """Builds a project and gives the folder of what it made. A warning is an error."""
     target = folder / "target"
-    env = os.environ | {"RUSTFLAGS": "-Dwarnings", "CARGO_TARGET_DIR": str(target)}
+    env = os.environ | {
+        "RUSTFLAGS": "-Dwarnings",
+        "CARGO_TARGET_DIR": str(target),
+        "PYO3_PYTHON": sys.executable,
+    }
+
     built = subprocess.run(
-        ["cargo", "build", "--quiet", "--keep-going"],
+        ["cargo", "build", "--quiet", *options],
         cwd=folder,
         env=env,
         capture_output=True,
@@ -53,6 +67,54 @@ def build(name: str, programs: dict[str, str]) -> dict[str, Path]:
         check=False,
     )
     assert built.returncode == 0, built.stderr[:20000]
+    return target / "debug"
 
-    suffix = ".exe" if os.name == "nt" else ""
-    return {program: target / "debug" / f"{program}{suffix}" for program in programs}
+
+EXTENSION = """
+[lib]
+name = "{name}"
+crate-type = ["cdylib"]
+
+[features]
+python = ["dep:pyo3"]
+
+[dependencies.pyo3]
+version = "0.30"
+features = ["extension-module", "abi3-py310", "indexmap"]
+optional = true
+"""
+
+ENTRY = """
+#[cfg(feature = "python")]
+#[pyo3::pymodule]
+fn {name}(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {{
+    made::python::add_to(module)
+}}
+"""
+
+
+def build_extension(name: str, rust: str) -> ModuleType:
+    """Builds the Rust of a file as the extension module `name`, and imports it."""
+    folder = Path(tempfile.gettempdir()) / f"carnelian-{name}"
+    (folder / "src").mkdir(parents=True, exist_ok=True)
+
+    manifest = MANIFEST + EXTENSION.format(name=name)
+    (folder / "Cargo.toml").write_text(manifest, encoding="utf-8")
+    source = f"pub mod made {{\n{rust}}}\n{ENTRY.format(name=name)}"
+    (folder / "src" / "lib.rs").write_text(source, encoding="utf-8")
+
+    # Without its feature it is Rust alone, and with it Python can import it.
+    cargo_build(folder)
+    target = cargo_build(folder, "--features", "python")
+
+    library = {"nt": f"{name}.dll"}.get(os.name, f"lib{name}.so")
+    if sys.platform == "darwin":
+        library = f"lib{name}.dylib"
+    suffix = ".pyd" if os.name == "nt" else ".abi3.so"
+    place = Path(tempfile.mkdtemp()) / f"{name}{suffix}"
+    shutil.copy(target / library, place)
+
+    spec = importlib.util.spec_from_file_location(name, place)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module

@@ -184,3 +184,60 @@ and several become an `enum` named after the function, here `LoadPortError`.
 
 What a program does wrong is no error to handle: a number that does not fit or a place that is not in
 the list stops the program.
+
+## For Python
+
+`@python` above a function, a class or an error lets Python use it. The rest of the file stays with Rust.
+
+```python
+@python
+class User:
+    name: str
+    score: float
+    tags: list[str] = []
+
+
+@python
+def top_names(users: list[User], limit: int = 10) -> list[str]:
+    ...
+```
+
+`carnelian build` then adds a module `python` to the Rust, behind the feature `python` of the crate, so that
+Rust alone needs no Python. Its function `add_to` puts everything into an extension module:
+
+```toml
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+python = ["dep:pyo3"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310", "indexmap"], optional = true }
+```
+
+```rust
+mod users;
+
+#[cfg(feature = "python")]
+#[pyo3::pymodule]
+fn _rs(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
+    users::python::add_to(module)
+}
+```
+
+- `carnelian stubs users.crn -o _rs.pyi` writes what editors and type checkers read.
+- Defaults and named arguments work as in the language. Classes have `==`, `repr` and `copy.copy`.
+- An error becomes an exception with the same fields, and the first one is its `__cause__`. `ParseError` is
+  a `ValueError` and `IoError` an `OSError`. `or stop`, and everything else that stops a program, is a
+  `RuntimeError`.
+- `mutable` changes the object, list or dict of Python. Objects inside a list or a dict cannot be changed that
+  way; the compiler says so.
+- Every class that Python meets needs the mark too, and so does every error.
+
+An object lives in Rust, and Python holds it. Two things follow from that, and both are unlike Python:
+
+- What an object holds comes out as a copy: `user.tags`, or `team.lead`. The same goes for what a function
+  gives back of its arguments. Changing such a copy would be lost, so it is a `TypeError` that says what to
+  do instead: `user.tags = [*user.tags, "new"]`.
+- What goes in is copied too. After `team = Team(ann)`, a change of `ann` is not seen in `team`.

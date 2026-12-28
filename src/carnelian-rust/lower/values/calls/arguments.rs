@@ -20,7 +20,10 @@ impl Lowerer<'_> {
 
         let args = args.iter().zip(before).map(|(arg, is_before)| {
             if !is_before {
-                return self.read(arg);
+                return match &arg.kind {
+                    ExprKind::Give(_) => self.plain(arg),
+                    _ => self.read(arg),
+                };
             }
 
             let name = self.plan.fresh("arg");

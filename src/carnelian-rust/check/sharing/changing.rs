@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::Loop;
-use crate::check::sharing::{Nodes, Step};
+use crate::check::sharing::{Node, Nodes, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, Mode, Role, VarId};
 use crate::source::Span;
@@ -15,8 +15,6 @@ pub enum Change {
     Itself,
     /// An entry of a dict gets another value.
     Entry,
-    /// Anything may happen to it and to what is in it.
-    Anything,
 }
 
 /// Who else would see a change.
@@ -35,14 +33,46 @@ impl Checker {
             return;
         };
 
-        let mut changed = self.nodes(place);
-        if how == Change::Anything {
-            changed = self.state.heap.reach(&changed);
-        }
+        let changed = self.nodes(place);
+        self.changed(place, root, &changed, how, written, span);
+    }
 
-        if let Some(witness) = self.witness(root, &changed) {
+    /// Notes what the function `key` changes in `place`, which it was lent.
+    pub fn change_by_call(
+        &mut self,
+        key: &(Option<String>, String),
+        place: &Expr,
+        written: &str,
+        span: Span,
+    ) {
+        let Some(root) = place.root() else {
+            return;
+        };
+
+        let lent = self.nodes(place);
+        let mut changed = self.state.heap.reach(&lent);
+        changed.retain(|node| self.changing.contains(&(key.clone(), node.ty().clone())));
+        self.changed(place, root, &changed, Change::Itself, written, span);
+    }
+
+    /// Notes that these objects change, which are in `place`, a part of `root`.
+    fn changed(
+        &mut self,
+        place: &Expr,
+        root: VarId,
+        changed: &Nodes,
+        how: Change,
+        written: &str,
+        span: Span,
+    ) {
+        let is_lent = |node: &&Node| node.param().is_some_and(|var| self.is_lent(var));
+        let types: Vec<Type> =
+            changed.iter().filter(is_lent).map(|node| node.ty().clone()).collect();
+        self.changing.extend(types.into_iter().map(|ty| (self.at.clone(), ty)));
+
+        if let Some(witness) = self.witness(root, changed) {
             self.not_alone(&witness, root, place, written, span);
-        } else if let Some(wrong) = self.gone_through(root, &changed, how, written, span) {
+        } else if let Some(wrong) = self.gone_through(root, changed, how, written, span) {
             self.found.push(wrong);
         }
 
@@ -146,6 +176,11 @@ impl Checker {
             true => format!("own = [one for one in {written}]"),
             false => format!("own = clone({written})"),
         };
+        if let Witness::Var(other) = witness {
+            let name = &self.vars[*other].name;
+            let means = format!("give `{name}` a value of its own before");
+            wrong = wrong.or(&means, format!("{name} = clone({name})"));
+        }
         self.found.push(wrong.or("change one of your own", write));
     }
 

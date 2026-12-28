@@ -16,13 +16,15 @@ main.crn:24:5: type: `row` is also in `rows`, and both would change
    |
 24 |     row.sort()
    |     ^^^
-   = change one of your own: own = [one for one in row]
+   = give `rows` a value of its own before: rows = clone(rows)
+   = change one of your own:                own = [one for one in row]
 
 main.crn:36:5: type: `back` is also `given`, and both would change
    |
 36 |     back.sort()
    |     ^^^^
-   = change one of your own: own = [one for one in back]
+   = give `given` a value of its own before: given = clone(given)
+   = change one of your own:                 own = [one for one in back]
 
 main.crn:41:13: type: `rows` belongs to the caller, who would see the change
    |

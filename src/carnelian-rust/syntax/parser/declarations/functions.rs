@@ -2,11 +2,11 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Function, Mode, Param, Receiver};
+use crate::syntax::tree::{Function, Mode, Name, Param, Receiver};
 
 impl Parser {
-    /// Reads a function behind its `def`.
-    pub fn function(&mut self) -> Parsed<Function> {
+    /// Reads a function behind its `def`. `marks` stand above it.
+    pub fn function(&mut self, marks: Vec<Name>) -> Parsed<Function> {
         let name = self.name("the function")?;
 
         self.need("(", "after the name of the function")?;
@@ -25,7 +25,7 @@ impl Parser {
         }
 
         let body = self.block("the function")?;
-        Ok(Function { name, receiver, params, gives, raises, body })
+        Ok(Function { marks, name, receiver, params, gives, raises, body })
     }
 
     /// Reads `self` or `mutable self` and the comma behind it, if one stands here.

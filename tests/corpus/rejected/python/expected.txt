@@ -1,0 +1,62 @@
+main.crn:12:13: type: Python meets `Hidden` here, and may not use it
+   |
+12 |     inside: Hidden
+   |             ^^^^^^
+   = say so above the class: @python
+
+main.crn:14:35: type: Python meets `Hidden` here, and may not use it
+   |
+14 |     def swap(mutable self, other: Hidden) -> Hidden:
+   |                                   ^^^^^^
+   = say so above the class: @python
+
+main.crn:14:46: type: Python meets `Hidden` here, and may not use it
+   |
+14 |     def swap(mutable self, other: Hidden) -> Hidden:
+   |                                              ^^^^^^
+   = say so above the class: @python
+
+main.crn:25:9: type: Python cannot call the methods of an error
+   |
+25 |     def left(self) -> int:
+   |         ^^^^
+
+main.crn:30:5: name: `_inner` stays in its file, and `@python` shows it; a public name is `inner`
+   |
+30 | def _inner() -> int:
+   |     ^^^^^^
+
+main.crn:34:2: name: there is no `@pyton`
+   |
+34 | @pyton
+   |  ^^^^^
+   = the nearest name: python
+
+main.crn:40:18: type: Python would not see what changes inside of `boxes`
+   |
+40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+   |                  ^^^^^
+   = give the new one back: -> list[Box]:
+
+main.crn:40:44: type: Python would not see what changes inside of `rows`
+   |
+40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+   |                                            ^^^^
+   = give the new one back: -> list[list[int]]:
+
+main.crn:40:74: type: `Full` is an error, and Python can only catch it
+   |
+40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+   |                                                                          ^^^^
+
+main.crn:45:18: type: Python meets `Hidden` here, and may not use it
+   |
+45 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+   |                  ^^^^
+   = say so above the class: @python
+
+main.crn:45:46: type: Python meets `Broken` here, and may not use it
+   |
+45 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+   |                                              ^^^^^^
+   = say so above the class: @python

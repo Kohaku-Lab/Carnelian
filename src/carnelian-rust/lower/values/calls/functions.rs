@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{method_name, name, type_name};
 use crate::program;
 
 impl Lowerer<'_> {
@@ -25,7 +25,7 @@ impl Lowerer<'_> {
             true => self.place(of).expr,
             false => self.plain(of),
         };
-        block(lines, of.method(&name(method), args))
+        block(lines, of.method(&method_name(method), args))
     }
 
     /// `class(args)`.

@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
 
-use carnelian::compile;
 use carnelian::diagnostics::render;
 use carnelian::source::SourceFile;
+use carnelian::{compile, stubs};
 
 /// The folders of the cases in a part of the corpus.
 fn cases(part: &str) -> Vec<PathBuf> {
@@ -137,5 +137,14 @@ fn a_wrong_program_is_refused_with_its_repairs() {
 
         assert!(!said.is_empty(), "{} was not refused", case.display());
         expect(&case.join("expected.txt"), &said);
+    }
+}
+
+#[test]
+fn what_python_may_use_has_the_expected_stub() {
+    for case in cases("python") {
+        let stub = stubs(&[program(&case)]);
+        let stub = stub.unwrap_or_else(|_| panic!("{}", mistakes(&program(&case))));
+        expect(&case.join("expected.pyi"), &stub);
     }
 }

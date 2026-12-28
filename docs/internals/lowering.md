@@ -65,7 +65,8 @@ so the line stays as `let _ = crn::item(&rows, i, 3);`.
 ## Errors
 
 A function that raises gives a `Result`, and `or raise` becomes `?`. With several errors the type is an
-`enum` that belongs to the function, because its caller should be able to match on it. `From` turns
+`enum` that belongs to the function, because its caller should be able to match on it. It is named
+after the function, `LoadPortError`, or `LoadPortErrors` when a class has that name already. `From` turns
 each error into it, and also a smaller `enum` where a call passes one on (`Lowerer::conversions`).
 
 An error of the program has a field `cause` and a function `because`, which `or raise E(...)` calls:
@@ -84,7 +85,8 @@ that. It is a loop and no closure, so `or raise` works in it too.
 ## Names
 
 `type` and `fn` are names like any other in the language and words of Rust; they become `r#type` and
-`r#fn`. `self`, `super`, `crate` and `Self` cannot be written that way and get a `_` at the end.
+`r#fn`. `self`, `super`, `crate` and `Self` cannot be written that way and get a `_` at the end. So do the
+methods `new`, `clone` and `because`, which every struct or error has already.
 
 ## The last line
 

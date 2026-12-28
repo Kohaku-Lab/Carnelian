@@ -131,6 +131,9 @@ impl Checker {
             wrong = wrong.or_else(|| self.shared_default(&tree));
             self.keeping.insert(self.at.clone());
         }
+        if nodes.iter().any(|node| node.param().is_some()) {
+            self.returning.insert(self.at.clone());
+        }
         if let Some(message) = wrong {
             self.found.push(copy(Diagnostic::new(Kind::Type, value.span, message)));
         }

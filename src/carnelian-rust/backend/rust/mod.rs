@@ -5,7 +5,7 @@ mod errors;
 mod helpers;
 mod statements;
 mod text;
-mod values;
+pub mod values;
 
 pub use declarations::print;
 pub use text::Rust;

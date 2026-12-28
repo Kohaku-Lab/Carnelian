@@ -3,7 +3,7 @@
 use std::fmt;
 
 /// What a value is.
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Type {
     Int,
     Float,

@@ -6,6 +6,7 @@ mod declarations;
 mod errors;
 mod names;
 mod plan;
+mod python;
 mod statements;
 mod types;
 mod values;

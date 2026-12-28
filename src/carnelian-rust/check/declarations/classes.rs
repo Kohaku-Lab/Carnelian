@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
-use crate::program::{Class, Expr, ExprKind, Mode, Param};
+use crate::program::{Class, Default, Expr, ExprKind, Mode, Param};
 use crate::syntax::tree::{self, Item};
 use crate::syntax::write_param;
 use crate::types::builtins::ERRORS;
@@ -23,6 +23,9 @@ impl Checker {
             self.wrong(Kind::Name, name.span, message);
         }
         self.classes.insert(name.text.clone());
+        if self.is_python(item.marks(), name) {
+            self.pythons.insert(name.text.clone());
+        }
         if self.is_error(base.as_ref()) {
             self.errors.insert(name.text.clone());
         }
@@ -36,7 +39,8 @@ impl Checker {
 
         if is_error && params.is_empty() {
             let (ty, span) = (Type::Str, class.name.span);
-            let default = Some(Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span });
+            let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
+            let default = Some(Default { value, written: "\"\"".to_owned() });
             let mode = Mode::Read;
             params.push(Param { mode, name: "message".to_owned(), ty, default });
             written.push("message: str".to_owned());
@@ -108,7 +112,8 @@ impl Checker {
         }
 
         let (is_error, span) = (head.is_error, class.name.span);
-        Class { name, is_error, fields: head.params, methods, span }
+        let is_python = self.pythons.contains(&name);
+        Class { name, is_error, is_python, fields: head.params, methods, span }
     }
 
     /// Whether every object of a class would need another one of it inside.
