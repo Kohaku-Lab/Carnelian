@@ -1,0 +1,55 @@
+[build-system]
+# 1.9.2 is the first that writes License-Expression.
+requires = ["maturin>=1.9.2,<2"]
+build-backend = "maturin"
+
+[project]
+# `carnelian` on PyPI belongs to another project; the import name and the command are `carnelian`.
+name = "carnelian-lang"
+# maturin reads the version from the workspace in Cargo.toml.
+dynamic = ["version"]
+description = "A statically typed language that reads like Python and compiles to Rust"
+authors = [
+    { name = "Shih-Ying Yeh(KohakuBlueLeaf)", email = "apolloyeh0123@gmail.com" },
+]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Compilers",
+]
+
+[project.urls]
+Repository = "https://github.com/Kohaku-Lab/Carnelian"
+
+[project.optional-dependencies]
+dev = ["maturin>=1.9.2,<2", "pytest>=8", "ruff", "black"]
+
+[project.scripts]
+carnelian = "carnelian.__main__:main"
+
+[tool.maturin]
+manifest-path = "src/carnelian-binding/Cargo.toml"
+python-source = "src"
+module-name = "carnelian._rs"
+include = ["src/carnelian/**/*.pyi", "src/carnelian/py.typed"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "PLC0415"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]

@@ -1,0 +1,20 @@
+[package]
+name = "carnelian-binding"
+description = "The extension module carnelian._rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "_rs" # == python module path: carnelian/_rs
+path = "lib.rs"
+crate-type = ["cdylib"]
+# An extension module leaves Python's symbols open, so it cannot link as a test binary.
+test = false
+doctest = false
+
+[dependencies]
+carnelian = { path = "../.." }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }

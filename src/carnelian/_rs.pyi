@@ -1,0 +1,5 @@
+"""Type stub for the ``carnelian._rs`` extension module (built from src/carnelian-rust)."""
+
+VERSION: str
+
+def run(args: list[str]) -> int: ...

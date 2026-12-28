@@ -1,0 +1,39 @@
+[workspace]
+members = ["src/carnelian-binding"]
+default-members = ["."]
+# Projects that use Carnelian the way a user does; each is built on its own.
+exclude = ["tests/projects"]
+
+[workspace.package]
+# The one version of the crate and the wheel; pyproject.toml reads it (dynamic = ["version"]).
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Kohaku-Lab/Carnelian"
+
+[package]
+name = "carnelian"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A statically typed language that reads like Python and compiles to Rust"
+readme = "README.md"
+publish = false
+# Test targets are listed below; tests/ also holds the Python suite and whole projects.
+autotests = false
+autobins = false
+
+[lib]
+name = "carnelian"
+path = "src/carnelian-rust/lib.rs"
+
+[[bin]]
+name = "carnelian"
+path = "src/carnelian-rust/bin/carnelian.rs"
+
+[[test]]
+name = "layers"
+path = "tests/compiler/layers.rs"
+
+[dependencies]

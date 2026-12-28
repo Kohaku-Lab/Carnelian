@@ -1,0 +1,2 @@
+# Text is stored and checked out with LF on every platform; tests compare generated files with it.
+* text=auto eol=lf
