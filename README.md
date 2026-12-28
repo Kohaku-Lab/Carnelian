@@ -3,8 +3,8 @@
 A statically typed language that reads like Python and compiles to Rust. Somebody who does not know its
 rules can still read what a program does.
 
-**Status: early.** The compiler turns one file at a time into Rust that you can use in a Cargo project.
-Using a module from Python is planned and not there yet.
+**Status: early.** The compiler turns one file at a time into Rust that you can use in a Cargo project,
+and from Python with [`@python`](docs/language/README.md#for-python).
 
 ## A first example
 
@@ -131,7 +131,7 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 | `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
 | `mutable`, `take`, `clone` | |
 | one file at a time, from the command line | several files, and a `build.rs` that compiles them |
-| Rust calls a module | Python calls a module (`@python`), and a module uses Rust crates |
+| Rust calls a module, and Python does (`@python`) | a module uses Rust crates |
 
 [The language](docs/language/README.md) describes all that works, and
 [the grammar](docs/language/grammar.md) is beside it. An `int` has 64 bits: a result that does not fit stops
@@ -150,9 +150,9 @@ uv pip install -e ".[dev]"
 Then check an example, write its Rust, and run it:
 
 ```sh
-carnelian check examples/word_count/word_count.crn
-carnelian build examples/word_count/word_count.crn -o examples/word_count/word_count.rs
-cargo run --manifest-path examples/Cargo.toml --bin word_count
+carnelian check examples/programs/word_count/word_count.crn
+carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs
+cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
 ```
 
 In a project of your own, write the `.rs` file beside the others and declare it with `mod`. A module that
@@ -160,15 +160,35 @@ uses a `dict` needs the crate `indexmap`.
 
 ## Examples
 
-| Example | What it does |
+The language, one topic in each file:
+
+| Topic | What it shows |
 |---|---|
-| [Word count](examples/word_count/) | counts words and prints a report |
-| [Text table](examples/text_table/) | makes a Markdown table from text with commas |
-| [Heat](examples/heat/) | lets heat spread over a plate |
-| [Timetable](examples/timetable/) | gives the talks of a day their rooms |
-| [Inventory](examples/inventory/) | sells, fills up and reduces prices |
-| [Settings](examples/settings/) | reads and checks a file, with errors |
-| [Calculator](examples/calculator/) | works out formulas |
+| [Functions](examples/language/functions/functions.crn) | parameters, defaults, what comes back |
+| [Numbers](examples/language/numbers/numbers.crn) | `int`, `float`, division and rounding |
+| [Choices](examples/language/choices/choices.crn) | `if`, `and` and `or`, what counts as true |
+| [Loops](examples/language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
+| [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
+| [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |
+| [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
+| [Classes](examples/language/classes/classes.crn) | fields, methods, objects in objects |
+| [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable` |
+| [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
+| [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+
+Whole programs, each with a Rust `main.rs` that uses it:
+
+| Program | What it does |
+|---|---|
+| [Word count](examples/programs/word_count/) | counts words and prints a report |
+| [Text table](examples/programs/text_table/) | makes a Markdown table from text with commas |
+| [Heat](examples/programs/heat/) | lets heat spread over a plate |
+| [Timetable](examples/programs/timetable/) | gives the talks of a day their rooms |
+| [Inventory](examples/programs/inventory/) | sells, fills up and reduces prices |
+| [Settings](examples/programs/settings/) | reads and checks a file |
+| [Calculator](examples/programs/calculator/) | works out formulas |
+
+[The examples](examples/README.md) say how to run them.
 
 ## Layout
 
@@ -181,7 +201,7 @@ uses a `dict` needs the crate `indexmap`.
 | `tests/corpus/` | programs with what they must become, or the message they must give |
 | `docs/language/` | what a program can say, and the grammar |
 | `docs/internals/` | how the compiler works, and why |
-| `examples/` | whole programs, each with a Rust `main.rs` |
+| `examples/` | the language by topic, and whole programs |
 
 ## Development
 

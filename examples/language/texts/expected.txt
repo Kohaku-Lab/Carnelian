@@ -1,0 +1,8 @@
+Hello Ann, you have 3 new messages
+tea     |      4.50| 12.5%
+piano   | 12,000.00| 87.5%
+AKL
+my_first_story.txt
+True False
+4
+--------------------

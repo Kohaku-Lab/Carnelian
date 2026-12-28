@@ -1,0 +1,9 @@
+cake    3.00
+coffee  5.00
+cake    3.00
+cake costs 3.00
+tea is not for sale
+yes: 2
+no: 1
+3: one two
+5: three

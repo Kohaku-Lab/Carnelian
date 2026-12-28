@@ -1,0 +1,57 @@
+# Several values in a row.
+
+
+# A list from another one: take each item, and keep some.
+def squares_of_even(numbers: list[int]) -> list[int]:
+    return [number * number for number in numbers if number % 2 == 0]
+
+
+# `[0]` is the first item and `[-1]` the last.
+def ends(words: list[str]) -> str:
+    return f"{words[0]} ... {words[-1]}"
+
+
+# `[a:b]` gives a part as a new list, and never stops the program.
+def without_ends(numbers: list[int]) -> list[int]:
+    return numbers[1:-1]
+
+
+# `sorted` gives a new list. `key` says what to compare.
+def shortest_first(words: list[str]) -> list[str]:
+    return sorted(words, key=lambda word: len(word))
+
+
+# `sum`, `min`, `max`, `any` and `all` look at a whole list.
+def summary(numbers: list[int]) -> str:
+    has_negative = any(number < 0 for number in numbers)
+    return f"{sum(numbers)} {min(numbers)} {max(numbers)} {has_negative}"
+
+
+# An empty list needs its type. `append`, `insert` and `pop` change it.
+def queue() -> list[str]:
+    waiting: list[str] = []
+    waiting.append("Ann")
+    waiting.append("Bob")
+    waiting.insert(0, "Cid")
+    waiting.pop()
+    return waiting
+
+
+# A list can hold lists.
+def column(table: list[list[int]], at: int) -> list[int]:
+    return [row[at] for row in table]
+
+
+# Writes the numbers on one line.
+def show(numbers: list[int]):
+    print(f"[{', '.join([str(number) for number in numbers])}]")
+
+
+def main():
+    show(squares_of_even([1, 2, 3, 4]))
+    print(ends(["red", "green", "blue"]))
+    show(without_ends([1, 2, 3, 4]))
+    print(" ".join(shortest_first(["three", "one", "four"])))
+    print(summary([3, -1, 4]))
+    print(" ".join(queue()))
+    show(column([[1, 2], [3, 4]], 1))

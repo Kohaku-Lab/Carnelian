@@ -1,5 +1,7 @@
 """The examples and the README: they run, and they say what the compiler does today."""
 
+import contextlib
+import io
 import re
 import subprocess
 import sys
@@ -14,7 +16,8 @@ from crates import build, to_rust
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
-FOLDERS = sorted(path.parent for path in EXAMPLES.glob("*/main.rs"))
+TOPICS = sorted((EXAMPLES / "language").iterdir())
+PROGRAMS = sorted(path.parent for path in (EXAMPLES / "programs").glob("*/main.rs"))
 
 
 def word_count(program: SimpleNamespace) -> str:
@@ -79,10 +82,14 @@ def inventory(program: SimpleNamespace) -> str:
     return "\n".join([before, "", *said, "", shop.report()])
 
 
-# What `main.rs` does, for each example that Python can run.
+# What `main.rs` does, for each program that Python can run.
 IN_PYTHON: dict[str, Callable[[SimpleNamespace], str]] = {
     one.__name__: one for one in [word_count, text_table, heat, timetable, inventory]
 }
+
+
+def name_of(example: Path) -> str:
+    return example.name
 
 
 def source(example: Path) -> Path:
@@ -93,51 +100,92 @@ def expected(example: Path) -> str:
     return (example / "expected.txt").read_text(encoding="utf-8")
 
 
+def check(name: str, folder: Path) -> subprocess.CompletedProcess[str]:
+    """What the compiler says about a file, called from its folder."""
+    command = [sys.executable, "-m", "carnelian", "check", name]
+    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", check=False)
+
+
 @pytest.fixture(scope="module")
 def binaries() -> dict[str, Path]:
-    """The program of each example, with its module written into `main.rs`."""
+    """Each example as a program: a topic with its own `main`, the others with their `main.rs`."""
     programs = {}
-    for example in FOLDERS:
-        line = f"mod {example.name};\n"
-        main = (example / "main.rs").read_text(encoding="utf-8")
-        assert line in main
+    for topic in TOPICS:
+        module = f"mod made {{\n{to_rust(source(topic))}}}\n"
+        programs[topic.name] = module + "fn main() {\n    made::main()\n}\n"
 
-        module = f"mod {example.name} {{\n{to_rust(source(example))}}}\n"
-        programs[example.name] = main.replace(line, module)
+    for program in PROGRAMS:
+        line = f"mod {program.name};\n"
+        main = (program / "main.rs").read_text(encoding="utf-8")
+        assert line in main
+        module = f"mod {program.name} {{\n{to_rust(source(program))}}}\n"
+        programs[program.name] = main.replace(line, module)
     return build("examples", programs)
 
 
-@pytest.mark.parametrize("example", FOLDERS, ids=lambda example: example.name)
+@pytest.mark.parametrize("example", TOPICS + PROGRAMS, ids=name_of)
 def test_an_example_prints_what_it_should(example: Path, binaries: dict[str, Path]):
     ran = subprocess.run(
         [binaries[example.name]], capture_output=True, encoding="utf-8", check=False
     )
-    assert ran.returncode == 0, ran.stderr
     assert ran.stdout == expected(example)
 
+    # One that ends with an error on purpose says what it says then.
+    stopped = example / "stopped.txt"
+    if stopped.exists():
+        assert ran.returncode != 0
+        assert stopped.read_text(encoding="utf-8") in ran.stderr
+    else:
+        assert ran.returncode == 0, ran.stderr
 
-@pytest.mark.parametrize("example", FOLDERS, ids=lambda example: example.name)
-def test_python_gives_the_same_where_no_error_is_raised(example: Path):
-    text = source(example).read_text(encoding="utf-8")
+
+@pytest.mark.parametrize("topic", TOPICS, ids=name_of)
+def test_python_prints_the_same_for_a_topic(topic: Path):
+    text = source(topic).read_text(encoding="utf-8")
     can_run = " raises " not in text
-    assert can_run == (example.name in IN_PYTHON)
+    assert can_run == (topic.name != "errors")
 
     if can_run:
-        assert IN_PYTHON[example.name](as_python(text)) + "\n" == expected(example)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            as_python(text).main()
+        assert said.getvalue() == expected(topic)
+
+
+@pytest.mark.parametrize("program", PROGRAMS, ids=name_of)
+def test_python_gives_the_same_for_a_program(program: Path):
+    text = source(program).read_text(encoding="utf-8")
+    can_run = " raises " not in text
+    assert can_run == (program.name in IN_PYTHON)
+
+    if can_run:
+        assert IN_PYTHON[program.name](as_python(text)) + "\n" == expected(program)
+
+
+def test_what_is_refused_gets_its_message():
+    refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
+    assert {"changes", "errors", "sharing"} <= {topic.name for topic in refused}
+
+    for topic in refused:
+        ran = check("refused.crn", topic)
+        assert ran.returncode == 1
+        assert ran.stdout + ran.stderr == (topic / "refused.txt").read_text(encoding="utf-8")
 
 
 def test_every_example_is_listed():
-    names = [example.name for example in FOLDERS]
-    manifest = (EXAMPLES / "Cargo.toml").read_text(encoding="utf-8")
-    ignored = (EXAMPLES / ".gitignore").read_text(encoding="utf-8")
-    listed = (EXAMPLES / "README.md").read_text(encoding="utf-8")
-    front = (ROOT / "README.md").read_text(encoding="utf-8")
+    topics = [topic.name for topic in TOPICS]
+    programs = [program.name for program in PROGRAMS]
+    manifest = (EXAMPLES / "programs" / "Cargo.toml").read_text(encoding="utf-8")
+    ignored = (EXAMPLES / "programs" / ".gitignore").read_text(encoding="utf-8")
+    assert sorted(re.findall(r'path = "(\w+)/main.rs"', manifest)) == programs
+    assert sorted(re.findall(r"^/(\w+)/\1\.rs$", ignored, re.MULTILINE)) == programs
 
-    assert sorted(re.findall(r'path = "(\w+)/main.rs"', manifest)) == names
-    assert sorted(re.findall(r"^/(\w+)/\1\.rs$", ignored, re.MULTILINE)) == names
-    assert sorted(re.findall(r"\]\((\w+)/\)", listed)) == names
-    assert sorted(re.findall(r"\]\(examples/(\w+)/\)", front)) == names
-    assert all((example / "README.md").is_file() for example in FOLDERS)
+    for readme, start in [(EXAMPLES / "README.md", ""), (ROOT / "README.md", "examples/")]:
+        text = readme.read_text(encoding="utf-8")
+        found = re.findall(rf"\]\({start}language/(\w+)/\1\.crn\)", text)
+        assert sorted(found) == topics
+        assert sorted(re.findall(rf"\]\({start}programs/(\w+)/\)", text)) == programs
+    assert all((program / "README.md").is_file() for program in PROGRAMS)
 
 
 def readme_blocks(language: str) -> list[str]:
@@ -169,10 +217,7 @@ def test_the_readme_shows_real_messages(folder: Path):
 
     for program, message in zip(refused, messages, strict=True):
         (folder / "refused.crn").write_text(program, encoding="utf-8")
-        command = [sys.executable, "-m", "carnelian", "check", "refused.crn"]
-        ran = subprocess.run(
-            command, cwd=folder, capture_output=True, encoding="utf-8", check=False
-        )
+        ran = check("refused.crn", folder)
         assert ran.returncode == 1
         assert (ran.stdout + ran.stderr).strip() == message.strip()
 

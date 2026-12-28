@@ -1,0 +1,53 @@
+# Values that are found by a key.
+
+
+# `get` gives its second value where the key is not there.
+def count(words: list[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    return counts
+
+
+# `in` asks for a key, and `[key]` gives its value.
+def price_of(prices: dict[str, float], name: str) -> str:
+    if name not in prices:
+        return f"{name} is not for sale"
+    return f"{name} costs {prices[name]:.2f}"
+
+
+# `items()` goes through keys and values, in the order in which they came.
+def show(prices: dict[str, float]):
+    for name, price in prices.items():
+        print(f"{name:<6}{price:>6.2f}")
+
+
+# A dict from another one.
+def cheaper(prices: dict[str, float], limit: float) -> dict[str, float]:
+    return {name: price for name, price in prices.items() if price < limit}
+
+
+# A list for each key puts things into groups.
+def by_length(words: list[str]) -> dict[int, list[str]]:
+    groups: dict[int, list[str]] = {}
+    for word in words:
+        if len(word) not in groups:
+            groups[len(word)] = []
+        groups[len(word)].append(word)
+    return groups
+
+
+def main():
+    prices = {"tea": 4.5, "cake": 3.0}
+    prices["coffee"] = 5.0
+    del prices["tea"]
+
+    show(prices)
+    show(cheaper(prices, 4))
+    print(price_of(prices, "cake"))
+    print(price_of(prices, "tea"))
+
+    for word, times in count(["yes", "no", "yes"]).items():
+        print(f"{word}: {times}")
+    for length, words in by_length(["one", "two", "three"]).items():
+        print(f"{length}: {' '.join(words)}")

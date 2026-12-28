@@ -1,0 +1,59 @@
+# Doing something again and again.
+
+
+# `for` goes through a list.
+def total_length(words: list[str]) -> int:
+    total = 0
+    for word in words:
+        total += len(word)
+    return total
+
+
+# `range(n)` counts from 0 to below n, and `range(a, b, step)` from a to below b.
+def countdown(start: int) -> str:
+    text = ""
+    for number in range(start, 0, -1):
+        text += f"{number} "
+    return text + "go"
+
+
+# `enumerate` counts along, here from 1.
+def numbered(lines: list[str]):
+    for number, line in enumerate(lines, 1):
+        print(f"{number}. {line}")
+
+
+# `zip` goes through two lists at once.
+def results(names: list[str], points: list[int]):
+    for name, point in zip(names, points):
+        print(f"{name}: {point}")
+
+
+# `while` goes on as long as its condition is true.
+def halvings(number: int) -> int:
+    times = 0
+    while number > 1:
+        number //= 2
+        times += 1
+    return times
+
+
+# `continue` goes to the next one, and `break` ends the loop.
+def sum_until_zero(numbers: list[int]) -> int:
+    total = 0
+    for number in numbers:
+        if number < 0:
+            continue
+        if number == 0:
+            break
+        total += number
+    return total
+
+
+def main():
+    print(total_length(["one", "three"]))
+    print(countdown(3))
+    numbered(["mix", "bake"])
+    results(["Ann", "Bob"], [7, 9])
+    print(halvings(100))
+    print(sum_until_zero([4, -1, 5, 0, 8]))

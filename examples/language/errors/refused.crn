@@ -1,0 +1,20 @@
+# Each of these is refused. `errors.crn` has the ones that work.
+
+
+class OrderError(Exception):
+    pass
+
+
+# Nothing says what happens when the text is no number.
+def number_in(text: str) -> int:
+    return int(text)
+
+
+# The error goes to the caller, and the first line does not say so.
+def order_size(text: str) -> int:
+    return int(text) or raise OrderError("the size of the order is wrong")
+
+
+# Nothing here can fail, so there is nothing to pass on.
+def doubled(number: int) -> int raises OrderError:
+    return number * 2 or raise

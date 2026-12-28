@@ -1,0 +1,64 @@
+# When two names mean one list, and when each has its own.
+
+
+# `b = a` gives the same list a second name. A change is seen under both.
+def two_names() -> list[int]:
+    numbers = [3, 1, 2]
+    same = numbers
+    same.sort()
+    return numbers
+
+
+# An item of a list can get a name too.
+def first_row_cleared(size: int) -> list[list[int]]:
+    rows = [[1] * size, [2] * size]
+    first = rows[0]
+    first.clear()
+    return rows
+
+
+# `clone` copies a list with everything in it.
+def with_copy() -> list[list[int]]:
+    before = [[1], [2]]
+    after = clone(before)
+    after[0].append(9)
+    return before + after
+
+
+# A list that goes into another one and changes later needs a `clone`.
+def growing_rows(count: int) -> list[list[int]]:
+    rows: list[list[int]] = []
+    row: list[int] = []
+    for number in range(count):
+        row.append(number)
+        rows.append(clone(row))
+    return rows
+
+
+# A list that is new each time needs none.
+def separate_rows(count: int) -> list[list[int]]:
+    rows: list[list[int]] = []
+    for number in range(count):
+        row = [number]
+        row.append(number * number)
+        rows.append(row)
+    return rows
+
+
+# Writes each row on a line.
+def show(rows: list[list[int]]):
+    for row in rows:
+        print(f"[{', '.join([str(number) for number in row])}]")
+
+
+def main():
+    print("two names")
+    show([two_names()])
+    print("the first row cleared")
+    show(first_row_cleared(2))
+    print("before and after")
+    show(with_copy())
+    print("rows that grow")
+    show(growing_rows(3))
+    print("separate rows")
+    show(separate_rows(3))

@@ -1,0 +1,29 @@
+# Calculating with `int` and `float`.
+
+
+# `/` always gives a float; `//` and `%` give how often and what is left.
+def shared(sweets: int, children: int) -> str:
+    return f"{sweets / children} each, or {sweets // children} each and {sweets % children} left"
+
+
+# An int may stand where a float is wanted.
+def fahrenheit(celsius: float) -> float:
+    return celsius * 9 / 5 + 32
+
+
+# `int` leaves out what is behind the point, and `round` gives the nearest int.
+def whole(number: float) -> str:
+    return f"{number}: {int(number)} or {round(number)}"
+
+
+# `**` is a power.
+def with_interest(amount: float, rate: float, years: int) -> float:
+    return amount * (1 + rate) ** years
+
+
+def main():
+    print(shared(17, 5))
+    print(fahrenheit(20))
+    print(whole(2.75))
+    print(whole(-2.75))
+    print(f"{with_interest(1000, 0.03, 10):.2f}")

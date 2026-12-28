@@ -1,0 +1,18 @@
+two names
+[1, 2, 3]
+the first row cleared
+[]
+[2, 2]
+before and after
+[1]
+[2]
+[1, 9]
+[2]
+rows that grow
+[0]
+[0, 1]
+[0, 1, 2]
+separate rows
+[0, 0]
+[1, 1]
+[2, 4]

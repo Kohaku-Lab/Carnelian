@@ -1,0 +1,35 @@
+# How a function is written and called.
+
+
+# Each parameter has a type, and so has what comes back.
+def area(width: float, height: float) -> float:
+    return width * height
+
+
+# Without `->` a function gives nothing back.
+def greet(name: str):
+    print(f"Hello, {name}!")
+
+
+# A parameter with a default can be left out.
+def price(amount: float, tax: float = 0.05, discount: float = 0.0) -> float:
+    return amount * (1 - discount) * (1 + tax)
+
+
+# A name that begins with `_` stays inside this file.
+def _is_leap(year: int) -> bool:
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+
+# A function can use every other one, also one that stands further down.
+def days_in(year: int) -> int:
+    return 366 if _is_leap(year) else 365
+
+
+def main():
+    greet("Ann")
+    print(area(3, 2.5))
+    print(price(100))
+    print(price(100, 0.2))
+    print(price(100, discount=0.5))
+    print(days_in(2023), days_in(2024))

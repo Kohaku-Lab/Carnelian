@@ -1,0 +1,54 @@
+# What happens when something can go wrong.
+
+
+# An error is a class of the kind `Exception`. Without fields it holds a message.
+class OrderError(Exception):
+    pass
+
+
+# With fields it holds those.
+class SoldOut(Exception):
+    name: str
+    wanted: int
+
+
+# `raises` says which errors can come out, and `or raise` passes one on.
+def number_in(text: str) -> int raises ParseError:
+    return int(text) or raise
+
+
+# One `or raise` is enough for all calls before it.
+def total(first: str, second: str) -> int raises ParseError:
+    return int(first) + int(second) or raise
+
+
+# `raise` on a line of its own raises an error.
+def take_from_stock(name: str, stock: int, wanted: int) -> int raises SoldOut:
+    if wanted > stock:
+        raise SoldOut(name, wanted)
+    return stock - wanted
+
+
+# `or raise SomeError(...)` raises another error, with the first one as its cause.
+def order_size(text: str) -> int raises OrderError:
+    return int(text) or raise OrderError("the size of the order is wrong")
+
+
+# Where nothing can fail, `or raise` is for a value that counts as False.
+def required(name: str) -> str raises OrderError:
+    return name or raise OrderError("the order has no name")
+
+
+# A function that calls the others names every error that can come out.
+def receipt(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
+    size = order_size(text) or raise
+    left = take_from_stock(name, stock, size) or raise
+    return f"{size} x {required(name)}, {left} left" or raise
+
+
+# `or stop` ends the program when there is an error, as in the last line.
+def main():
+    print(number_in(" 42 ") or stop)
+    print(total("1", "2") or stop)
+    print(receipt("tea", "3", 10) or stop)
+    print(receipt("tea", "many", 10) or stop)

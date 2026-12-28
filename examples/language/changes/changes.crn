@@ -1,0 +1,58 @@
+# A function only looks at what it is given, unless it says `mutable`.
+
+
+class Player:
+    name: str
+    points: int = 0
+
+    # A method that changes its object says `mutable self`.
+    def win(mutable self, points: int):
+        self.points += points
+
+
+# Without a word before it, a parameter stays as it is.
+def best(scores: list[int]) -> int:
+    return max(scores)
+
+
+# `mutable`: the caller sees the change.
+def add_bonus(mutable scores: list[int], bonus: int):
+    for i in range(len(scores)):
+        scores[i] += bonus
+
+
+# A list of its own can be changed without the word; the caller keeps the old order.
+def highest_first(scores: list[int]) -> list[int]:
+    own = [score for score in scores]
+    own.sort(reverse=True)
+    return own
+
+
+# An object that comes from a `mutable` list can be changed too.
+def reward_all(mutable players: list[Player], points: int):
+    for player in players:
+        player.win(points)
+
+
+# A number or a text never changes, so the new one is given back.
+def doubled(points: int) -> int:
+    return points * 2
+
+
+# Writes the numbers on one line.
+def show(numbers: list[int]):
+    print(f"[{', '.join([str(number) for number in numbers])}]")
+
+
+def main():
+    scores = [3, 9, 5]
+    print(best(scores))
+    show(highest_first(scores))
+    show(scores)
+    add_bonus(scores, 10)
+    show(scores)
+
+    players = [Player("Ann"), Player("Bob", 4)]
+    reward_all(players, doubled(3))
+    for player in players:
+        print(f"{player.name} {player.points}")

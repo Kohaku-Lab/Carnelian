@@ -1,0 +1,47 @@
+# What a program does depends on a condition.
+
+
+# The first condition that is true decides.
+def size(count: int) -> str:
+    if count < 10:
+        return "small"
+    elif count < 100:
+        return "medium"
+    else:
+        return "large"
+
+
+# `a if condition else b` chooses one of two values.
+def items(count: int) -> str:
+    return f"{count} item" if count == 1 else f"{count} items"
+
+
+# Comparisons can stand in a row.
+def is_working_hour(hour: int) -> bool:
+    return 9 <= hour < 17
+
+
+# `and`, `or` and `not` join conditions.
+def can_enter(age: int, has_ticket: bool, is_closed: bool) -> bool:
+    return not is_closed and (has_ticket or age < 6)
+
+
+# An empty text or list and the number 0 count as False.
+def describe(names: list[str]) -> str:
+    if not names:
+        return "nobody"
+    return ", ".join(names)
+
+
+# `a or b` gives `b` where `a` counts as False.
+def shown_name(nickname: str, name: str) -> str:
+    return nickname or name
+
+
+def main():
+    print(size(5), size(50), size(500))
+    print(items(1), items(3))
+    print(is_working_hour(9), is_working_hour(17))
+    print(can_enter(4, False, False), can_enter(30, False, False), can_enter(30, True, True))
+    print(describe([]), describe(["Ann", "Bob"]))
+    print(shown_name("", "Robert"), shown_name("Bob", "Robert"))

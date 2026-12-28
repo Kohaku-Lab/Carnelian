@@ -1,7 +1,7 @@
-# Every example is a program: `cargo run --manifest-path examples/Cargo.toml --bin word_count`,
+# Every example is a program: `cargo run --manifest-path examples/programs/Cargo.toml --bin word_count`,
 # after `carnelian build` has written its module.
 [package]
-name = "examples"
+name = "programs"
 version = "0.0.0"
 edition = "2021"
 publish = false

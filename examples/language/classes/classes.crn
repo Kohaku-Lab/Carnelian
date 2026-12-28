@@ -1,0 +1,50 @@
+# Values that belong together, with what they can do.
+
+
+# A class lists its fields. `Point(1, 2)` makes one.
+class Point:
+    x: float
+    y: float
+
+
+# A field with a default can be left out. Each object gets a list of its own.
+class Song:
+    title: str
+    seconds: int = 180
+    tags: list[str] = []
+
+    # A method looks at its object through `self`.
+    def length(self) -> str:
+        return f"{self.seconds // 60}:{self.seconds % 60:02}"
+
+
+# An object can hold other objects.
+class Album:
+    name: str
+    songs: list[Song] = []
+
+    # `mutable self` says that a method changes its object.
+    def add(mutable self, song: Song):
+        self.songs.append(song)
+
+    # A method can use the other ones, and those of the objects it holds.
+    def show(self):
+        print(f"{self.name}, {len(self.songs)} songs")
+        for song in self.songs:
+            print(f"  {song.title} {song.length()}")
+
+
+# An object is given to a function like any other value.
+def distance(a: Point, b: Point) -> float:
+    return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
+
+
+def main():
+    print(distance(Point(0, 0), Point(3, 4)))
+
+    album = Album("Morning")
+    album.add(Song("Sunrise"))
+    album.add(Song("Coffee", seconds=125, tags=["short"]))
+    album.show()
+
+    print(Point(1, 2) == Point(1, 2))

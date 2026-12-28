@@ -1,0 +1,26 @@
+# Each of these is refused. `changes.crn` has the ones that work.
+
+
+# The list of the caller would change, and the first line does not say so.
+def add_bonus(scores: list[int], bonus: int):
+    for i in range(len(scores)):
+        scores[i] += bonus
+
+
+# Sorting changes a list too.
+def highest_first(scores: list[int]) -> list[int]:
+    scores.sort(reverse=True)
+    return scores
+
+
+# A number cannot be changed for the caller.
+def double(mutable points: int):
+    points *= 2
+
+
+class Player:
+    points: int = 0
+
+    # A method that changes its object has to say so.
+    def win(self, points: int):
+        self.points += points

@@ -1,0 +1,42 @@
+# Texts, and values written into them.
+
+
+# `{...}` in an `f` text writes a value.
+def greeting(name: str, messages: int) -> str:
+    return f"Hello {name}, you have {messages} new messages"
+
+
+# Behind the `:` stands how it looks: a width, the side, the digits.
+def bill_line(name: str, price: float, share: float) -> str:
+    return f"{name:<8}|{price:>10,.2f}|{share:>6.1%}"
+
+
+# `split` takes a text apart, and `join` puts one together.
+def initials(name: str) -> str:
+    return "".join([list(word)[0].upper() for word in name.split()])
+
+
+# `strip`, `lower` and `replace` give a new text; the old one stays.
+def file_name(title: str) -> str:
+    return title.strip().lower().replace(" ", "_") + ".txt"
+
+
+# `in`, `startswith` and `endswith` look into a text.
+def is_web_address(text: str) -> bool:
+    return text.startswith("https://") and "." in text and not text.endswith(".")
+
+
+# `for` goes through the characters.
+def count_vowels(text: str) -> int:
+    return len([letter for letter in text.lower() if letter in "aeiou"])
+
+
+def main():
+    print(greeting("Ann", 3))
+    print(bill_line("tea", 4.5, 0.125))
+    print(bill_line("piano", 12000, 0.875))
+    print(initials("ada king lovelace"))
+    print(file_name("  My First Story "))
+    print(is_web_address("https://example.org"), is_web_address("example"))
+    print(count_vowels("Carnelian"))
+    print("-" * 20)
