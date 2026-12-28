@@ -1,0 +1,14 @@
+main.crn:3:5: syntax: `rust:` is all that a function does, so it stands alone in one
+  |
+3 |     rust:
+  |     ^^^^
+
+main.crn:10:5: syntax: `rust:` is all that a function does, so it stands alone in one
+   |
+10 |     return n
+   |     ^^^^^^
+
+main.crn:14:10: syntax: `rust:` has no lines below it
+   |
+14 |     rust:
+   |          ^

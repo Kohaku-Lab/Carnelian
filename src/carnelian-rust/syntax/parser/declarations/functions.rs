@@ -26,7 +26,10 @@ impl Parser {
 
         self.begin_block("the function")?;
         let doc = self.doc()?;
-        let body = self.lines(Self::statement);
+        let body = match self.rust()? {
+            Some(rust) => vec![rust],
+            None => self.lines(Self::statement),
+        };
         Ok(Function { marks, name, receiver, params, gives, raises, doc, body })
     }
 

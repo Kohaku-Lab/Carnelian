@@ -37,3 +37,10 @@ main.crn:41:13: type: this gives nothing, and a list holds values
    |
 41 |     return [row.sort() for row in rows]
    |             ^^^^^^^^^^
+
+main.crn:52:13: type: `rows` holds something that is also `row`, and both would change
+   |
+52 |     by_rust(rows)
+   |             ^^^^
+   = give `row` a value of its own before: row = clone(row)
+   = change one of your own:               own = clone(rows)

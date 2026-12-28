@@ -33,6 +33,8 @@ pub enum StmtKind {
     For { pattern: String, source: Expr, body: Vec<Stmt> },
     /// `while condition { body }`, or `loop { body }`
     While { condition: Option<Expr>, body: Vec<Stmt> },
+    /// A line that the user wrote in Rust.
+    Rust(String),
     /// `if condition { body } else { otherwise }`
     If { condition: Expr, body: Vec<Stmt>, otherwise: Vec<Stmt> },
 }

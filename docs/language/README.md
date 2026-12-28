@@ -64,7 +64,7 @@ save a copy, and never changes what a program does.
 | Type | Values | In Rust |
 |---|---|---|
 | `int` | -9223372036854775808 to 9223372036854775807 | `i64` |
-| `float` | as in Python; an `int` may stand where a `float` is wanted | `f64` |
+| `float` | as in Python; an `int` may stand where a `float` is wanted, and becomes one: `1.0` | `f64` |
 | `bool` | `True`, `False` | `bool` |
 | `str` | text in `"` or `'`, or in `"""` on several lines | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
@@ -189,6 +189,21 @@ and several become an `enum` named after the function, here `LoadPortError`.
 
 What a program does wrong is no error to handle: a number that does not fit or a place that is not in
 the list stops the program.
+
+## Rust in a program
+
+A function can be written in Rust. Its first line says what it takes and gives, so a reader can skip the rest.
+
+```python
+def energy(data: list[float]) -> float:
+    """The sum of all squares."""
+    rust:
+        data.iter().map(|x| x * x).sum()
+```
+
+- `rust:` is all that a function does. The parameters have the types of Rust that the tables above name: `data`
+  is a `&[f64]`, and a `mutable` list is a `&mut Vec<f64>`. With `raises` the Rust gives a `Result`.
+- What such a function gives is new, and what it takes as `mutable` counts as changed.
 
 ## For Python
 

@@ -2,6 +2,7 @@
 
 use crate::program::{Each, Expr, ExprKind, VarId};
 use crate::source::Span;
+use crate::syntax::tree::RustLine;
 
 /// A line, and where it stands.
 #[derive(Clone, Debug)]
@@ -49,6 +50,8 @@ pub enum StmtKind {
     },
     /// A value nobody takes, such as a call.
     Value(Expr),
+    /// All that a function does, written in Rust.
+    Rust(Vec<RustLine>),
 }
 
 impl Stmt {
@@ -80,7 +83,7 @@ impl Stmt {
 
         match &self.kind {
             StmtKind::Break | StmtKind::Continue => true,
-            StmtKind::Return(_) | StmtKind::Raise(_) => true,
+            StmtKind::Return(_) | StmtKind::Raise(_) | StmtKind::Rust(_) => true,
             StmtKind::If { body, otherwise, .. } => ends(body) && ends(otherwise),
             StmtKind::While { condition, body } => {
                 matches!(condition.kind, ExprKind::Bool(true)) && !body.iter().any(Stmt::breaks)

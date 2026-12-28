@@ -55,4 +55,13 @@ pub enum StmtKind {
     },
     /// A value nobody takes, such as a call.
     Value(Expr),
+    /// `rust:` with the lines below it. It is all that a function does.
+    Rust(Vec<RustLine>),
+}
+
+/// A line of Rust in a program, without the space that all of them have.
+#[derive(Clone, Debug)]
+pub struct RustLine {
+    pub text: String,
+    pub span: Span,
 }

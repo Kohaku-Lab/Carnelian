@@ -50,7 +50,11 @@ impl Lexer<'_> {
 
         // A line that says something.
         self.indentation(start, &space);
+        let is_rust = self.is_rust();
         while self.piece() {}
+        if is_rust {
+            self.rust(space.len());
+        }
     }
 
     /// The next character.

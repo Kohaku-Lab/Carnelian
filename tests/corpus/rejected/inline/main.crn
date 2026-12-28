@@ -1,0 +1,23 @@
+def beside_other_lines(n: int) -> int:
+    m = n + 1
+    rust:
+        m
+
+
+def and_after(n: int) -> int:
+    rust:
+        n
+    return n
+
+
+def nothing_below() -> int:
+    rust:
+
+
+def shared(mutable rows: list[list[int]]):
+    rust:
+        rows[0].push(1);
+
+
+def fine(rust: int) -> int:
+    return rust

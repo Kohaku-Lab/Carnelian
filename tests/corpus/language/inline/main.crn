@@ -1,0 +1,40 @@
+class Point:
+    x: float
+    y: float
+
+
+class OutOfRange(Exception):
+    at: int
+
+
+def energy(data: list[float]) -> float:
+    """The sum of all squares."""
+    rust:
+        data.iter().map(|x| x * x).sum()
+
+
+def move_all(mutable points: list[Point], by: float):
+    rust:
+        // Rust keeps its comments and its empty lines.
+        for point in points {
+            point.x += by;
+
+            point.y -= by;
+        }
+
+
+def byte_at(text: str, at: int) -> int raises OutOfRange, ParseError:
+    rust:
+        let place = usize::try_from(at).map_err(|_| OutOfRange::new(at))?;
+        let quote = '"';
+        match text.as_bytes().get(place) {
+            Some(byte) if *byte != quote as u8 => Ok(i64::from(*byte)),
+            _ => Err(OutOfRange::new(at).into()),
+        }
+
+
+def moved(points: list[Point]) -> float:
+    own = clone(points)
+    move_all(own, 1.0)
+    first = own[0]
+    return energy([first.x, first.y])

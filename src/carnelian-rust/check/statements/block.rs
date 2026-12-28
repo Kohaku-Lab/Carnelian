@@ -30,6 +30,10 @@ impl Checker {
     fn statement(&mut self, line: &tree::Stmt) -> Vec<StmtKind> {
         match &line.kind {
             tree::StmtKind::Pass => vec![],
+            tree::StmtKind::Rust(lines) => {
+                self.changes_all_that_is_lent();
+                vec![StmtKind::Rust(lines.clone())]
+            }
             tree::StmtKind::Break => self.exit(StmtKind::Break, "break", line.span),
             tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
             tree::StmtKind::Return(value) => vec![self.returned(value.as_ref(), line.span)],

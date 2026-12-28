@@ -32,6 +32,12 @@ impl Lowerer<'_> {
 
         let mut block = Vec::new();
         for line in reached {
+            if let program::StmtKind::Rust(lines) = &line.kind {
+                let lines = lines.iter().map(|one| (StmtKind::Rust(one.text.clone()), one.span));
+                block.extend(lines.map(|(kind, span)| Stmt { kind, span }));
+                continue;
+            }
+
             let made = self.statement(line);
             block.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
         }
@@ -41,7 +47,7 @@ impl Lowerer<'_> {
     /// The lines of Rust for one line.
     fn statement(&mut self, line: &program::Stmt) -> Vec<StmtKind> {
         match &line.kind {
-            program::StmtKind::Pass => vec![],
+            program::StmtKind::Pass | program::StmtKind::Rust(_) => vec![],
             program::StmtKind::Break => vec![StmtKind::Break],
             program::StmtKind::Continue => vec![StmtKind::Continue],
             program::StmtKind::Value(value) => self.alone(value),

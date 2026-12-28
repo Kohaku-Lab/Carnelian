@@ -37,6 +37,29 @@ impl Checker {
         self.changed(place, root, &changed, how, written, span);
     }
 
+    /// Notes that the function at hand may change everything in what it is lent. Nobody knows what its
+    /// Rust does.
+    pub fn changes_all_that_is_lent(&mut self) {
+        let lent = self.lent().into_iter().map(|var| self.vars[var].ty.clone());
+        let mut open: Vec<Type> = lent.collect();
+
+        while let Some(ty) = open.pop() {
+            if !ty.can_change() || !self.changing.insert((self.at.clone(), ty.clone())) {
+                continue;
+            }
+
+            match ty {
+                Type::List(item) => open.push(*item),
+                Type::Dict(_, value) => open.push(*value),
+                Type::Class(name) => {
+                    let fields = self.heads.get(&name).map(|head| &head.params);
+                    open.extend(fields.into_iter().flatten().map(|field| field.ty.clone()));
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Notes what the function `key` changes in `place`, which it was lent.
     pub fn change_by_call(
         &mut self,

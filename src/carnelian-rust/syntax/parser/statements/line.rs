@@ -9,6 +9,9 @@ impl Parser {
     /// Reads one line of a function, with the block that belongs to it.
     pub fn statement(&mut self) -> Parsed<Stmt> {
         let start = self.here().span;
+        if self.misplaced_rust() {
+            return Ok(Stmt { kind: StmtKind::Pass, span: start });
+        }
 
         if let Some(kind) = self.flow()? {
             return Ok(Stmt { kind, span: start.to(self.behind()) });

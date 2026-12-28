@@ -23,6 +23,8 @@ pub enum Kind {
     FormatEnd,
     /// One of `MARKS`.
     Mark(&'static str),
+    /// The lines below `rust:`, as they are.
+    Rust(String),
     /// The end of a line that says something.
     Newline,
     /// The start of deeper lines.
@@ -111,6 +113,7 @@ impl Kind {
             Kind::FormatClose(_) => "`}`".to_owned(),
             Kind::Mark(mark) => format!("`{mark}`"),
 
+            Kind::Rust(_) => "Rust".to_owned(),
             Kind::Newline => "the end of the line".to_owned(),
             Kind::Indent => "a deeper line".to_owned(),
             Kind::Dedent => "the end of the block".to_owned(),

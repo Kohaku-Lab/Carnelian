@@ -39,3 +39,15 @@ def through_a_call():
 
 def of_an_item(rows: list[list[int]]) -> list[int]:
     return [row.sort() for row in rows]
+
+
+def by_rust(mutable rows: list[list[int]]):
+    rust:
+        rows[0].push(1);
+
+
+def seen_through_rust() -> int:
+    row = [1]
+    rows = [row]
+    by_rust(rows)
+    return len(row)

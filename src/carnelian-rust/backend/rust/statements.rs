@@ -71,6 +71,7 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::Break => "break;".to_owned(),
         StmtKind::Continue => "continue;".to_owned(),
 
+        StmtKind::Rust(text) => text.clone(),
         StmtKind::Last(last) => value(last, 0),
         StmtKind::Value(alone) => format!("{};", value(alone, 0)),
         StmtKind::Unused(alone) => format!("let _ = {};", value(alone, 0)),

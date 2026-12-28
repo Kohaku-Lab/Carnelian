@@ -35,6 +35,14 @@ fn statement(line: &Stmt, deep: usize) -> String {
             let (target, source) = (pattern(target), value(source, 0));
             format!("{space}for {target} in {source}:\n{}", block(body, deep + 1))
         }
+
+        StmtKind::Rust(lines) => {
+            let lines = lines.iter().map(|line| match line.text.is_empty() {
+                true => "\n".to_owned(),
+                false => format!("{space}    {}\n", line.text),
+            });
+            format!("{space}rust:\n{}", lines.collect::<String>())
+        }
         _ => format!("{space}{}\n", simple(line)),
     }
 }

@@ -161,6 +161,11 @@ impl Maker<'_> {
                 self.word(texts[at]);
             }
 
+            "RUST" => {
+                let space = "    ".repeat(self.blocks + 1);
+                self.text += &format!("{space}let c = '\"'; // :\n\n{space}  x\n");
+            }
+
             "NEWLINE" => self.text.push('\n'),
             "INDENT" => self.blocks += 1,
             "DEDENT" => self.blocks -= 1,
@@ -204,14 +209,16 @@ fn the_parser_reads_what_the_grammar_makes() {
 #[test]
 fn the_grammar_names_only_what_there_is() {
     let rules = rules();
-    let tokens = ["NAME", "INT", "FLOAT", "TEXT", "FORMAT", "NEWLINE", "INDENT", "DEDENT"];
+    let tokens = ["NAME", "INT", "FLOAT", "TEXT", "FORMAT", "RUST", "NEWLINE", "INDENT", "DEDENT"];
     let brackets = ["=", ";", "|", "(", ")", "[", "]", "{", "}"];
 
     for piece in pieces() {
         let known = match piece.strip_prefix('"') {
             Some(word) => {
                 let word = word.trim_end_matches('"');
-                word == "self" || KEYWORDS.contains(&word) || MARKS.contains(&word)
+                ["self", "rust"].contains(&word)
+                    || KEYWORDS.contains(&word)
+                    || MARKS.contains(&word)
             }
 
             None => {

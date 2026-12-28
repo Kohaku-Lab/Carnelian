@@ -6,7 +6,7 @@ mod values;
 mod walk;
 
 pub use declarations::{Class, Function, Item, Mode, Module, Name, Param, Receiver, TypeName};
-pub use statements::{Stmt, StmtKind};
+pub use statements::{RustLine, Stmt, StmtKind};
 pub use values::{
     Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,
     Logic, Op, Pattern, Rescue, NEGATE_BINDS,

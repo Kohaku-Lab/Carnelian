@@ -6,6 +6,7 @@ and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits and `
 or an exponent, both with `_` between the digits where that helps the reader. `TEXT` stands between
 `"` or `'` on one line, or between three of them on several, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it. `FORMAT` is such a
 text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for a brace.
+`RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
 module    = [ TEXT NEWLINE ] { class | function } ;
@@ -20,7 +21,7 @@ parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
 type      = NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
-body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] statement { statement } DEDENT ;
+body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
 statement = line NEWLINE | flow ;
 line      = "pass" | "break" | "continue" | "return" [ value ] | "raise" value | "del" value
