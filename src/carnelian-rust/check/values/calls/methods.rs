@@ -6,6 +6,7 @@ use crate::diagnostics::Kind;
 use crate::program::ExprKind;
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::write_value;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -17,10 +18,11 @@ impl Checker {
         name: &tree::Name,
         args: &[tree::Arg],
     ) -> (ExprKind, Type) {
+        let written = write_value(of);
         let of = self.value(of);
 
         match Method::named(&of.ty, &name.text) {
-            Some(Method::Sort) => self.sort(&of, args, name.span),
+            Some(Method::Sort) => self.sort(of, &written, args, name.span),
             None => {
                 self.no_attribute(&of, name);
                 self.not_called(args)

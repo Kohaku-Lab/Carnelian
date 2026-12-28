@@ -122,8 +122,7 @@ pub fn mean(a: f64, b: i64) -> f64 {
 }
 
 pub fn same(xs: &[i64]) -> Vec<i64> {
-    let ys = xs.to_vec();
-    ys
+    xs.to_vec()
 }
 
 pub fn item(numbers: &[i64], at: i64) -> i64 {

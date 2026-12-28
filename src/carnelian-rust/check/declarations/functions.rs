@@ -1,8 +1,8 @@
 //! Functions: their heads and their bodies.
 
-use crate::check::checker::{Checker, Head, Local};
+use crate::check::checker::{Checker, Head};
 use crate::check::sharing::Owner;
-use crate::program::{Function, Stmt};
+use crate::program::{Function, Role, Stmt};
 use crate::syntax::tree;
 use crate::syntax::write_param;
 use crate::types::Type;
@@ -25,13 +25,8 @@ impl Checker {
 
     /// A function with its body.
     pub fn function(&mut self, function: &tree::Function, head: Head) -> Function {
-        // The parameters are the only names it begins with.
         self.gives = head.gives.clone();
-        self.locals.clear();
-        for param in &head.params {
-            let local = Local { ty: param.ty.clone(), owner: Owner::Caller };
-            self.locals.insert(param.name.clone(), local);
-        }
+        self.open_function(function, &head);
 
         let body = self.block(&function.body);
         self.gives_something(function, &body);
@@ -39,9 +34,23 @@ impl Checker {
         Function {
             name: function.name.text.clone(),
             params: head.params,
+            vars: std::mem::take(&mut self.vars),
             gives: head.gives,
             body,
             span: function.name.span,
+        }
+    }
+
+    /// Takes the parameters as the only names.
+    fn open_function(&mut self, function: &tree::Function, head: &Head) {
+        self.vars.clear();
+        self.owners.clear();
+        self.names.clear();
+
+        for (param, written) in head.params.iter().zip(&function.params) {
+            let (name, ty) = (&param.name, param.ty.clone());
+            let var = self.variable(name, ty, Role::Param, Owner::of_the_caller());
+            self.name_var(name, var, written.name.span);
         }
     }
 

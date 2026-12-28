@@ -1,9 +1,7 @@
 //! Lists made from another list.
 
-use crate::lower::declarations::{Local, Lowerer};
+use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::lower::names::name;
-use crate::lower::values::Rep;
 use crate::program::Comprehension;
 use crate::types::Type;
 
@@ -21,8 +19,8 @@ impl Lowerer<'_> {
     /// The lines that build the list under the name `out`. A view holds references.
     pub fn build(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<StmtKind> {
         let source = self.read(&made.source);
-        let (pattern, local) = self.item(made);
-        let body = self.with_local(&made.name, local, |lowerer| lowerer.push(made, out, is_view));
+        let pattern = self.item(made);
+        let body = self.push(made, out, is_view);
 
         vec![
             StmtKind::Let { mutable: true, name: out.to_owned(), value: Expr::NoItems },
@@ -30,21 +28,18 @@ impl Lowerer<'_> {
         ]
     }
 
-    /// What `for` takes from the source, and the name that stands for it.
-    fn item(&self, made: &Comprehension) -> (String, Local) {
+    /// What `for` takes from the source.
+    fn item(&self, made: &Comprehension) -> String {
         let is_plain = matches!(&made.source.ty, Type::List(item) if item.is_plain());
-        let rust = name(&made.name);
+        let rust = self.plan.rust(made.item);
 
         let mut inside = std::iter::once(&made.element).chain(&made.conditions);
-        let is_used = inside.any(|one| one.names().contains(made.name.as_str()));
-        let pattern = match (is_used, is_plain || self.holds_references(&made.source)) {
+        let is_used = inside.any(|one| one.vars().contains(&made.item));
+        match (is_used, is_plain || self.holds_references(&made.source)) {
             (false, _) => "_".to_owned(),
             (true, true) => format!("&{rust}"),
-            (true, false) => rust.clone(),
-        };
-
-        let rep = if is_plain { Rep::Plain } else { Rep::Ref };
-        (pattern, Local { name: rust, rep, is_view: false })
+            (true, false) => rust,
+        }
     }
 
     /// The line that adds the element, inside its conditions.

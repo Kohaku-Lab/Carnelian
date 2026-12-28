@@ -1,7 +1,6 @@
 //! `xs.sort(key=..., reverse=...)`.
 
-use crate::check::checker::{Checker, Local};
-use crate::check::sharing::Owner;
+use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Key, Sort};
 use crate::source::Span;
@@ -12,34 +11,45 @@ use crate::types::Type;
 const FORM: &str = "xs.sort(key=lambda x: ..., reverse=True)";
 
 impl Checker {
-    /// A sort of the list `of`. `span` is where `sort` stands.
-    pub fn sort(&mut self, of: &Expr, args: &[tree::Arg], span: Span) -> (ExprKind, Type) {
-        let item = self.need_list(of, "`sort` works on");
+    /// A sort of the list `list`, which the program writes as `written`. `span` is where `sort`
+    /// stands.
+    pub fn sort(
+        &mut self,
+        list: Expr,
+        written: &str,
+        args: &[tree::Arg],
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let ty = self.need_list(&list, "`sort` works on");
 
-        let ExprKind::Local(list) = &of.kind else {
+        if !list.is_place() {
             let message = "only a list with a name can be sorted".to_owned();
-            self.wrong_type(of.span, message, "give it one first", "own = ...".to_owned());
+            self.wrong_type(list.span, message, "give it one first", "own = ...".to_owned());
             return (ExprKind::Broken, Type::None);
-        };
-        self.may_change(list, of.span);
+        }
+        self.may_change(&list, written, list.span);
 
-        let (key, reverse) = self.sort_args(args, &item);
-        self.key_leaves(list, key.as_ref());
+        let (key, reverse) = self.sort_args(args, &list, &ty);
+        self.key_leaves(&list, written, key.as_ref());
         if args.iter().all(|arg| is_named(arg, "reverse")) {
-            self.need_order(&item, span, "say what to compare");
+            self.need_order(&ty, span, "say what to compare");
         }
 
-        let sort = Sort { list: list.clone(), item, key, reverse };
-        (ExprKind::Sort(Box::new(sort)), Type::None)
+        (ExprKind::Sort(Box::new(Sort { list, ty, key, reverse })), Type::None)
     }
 
     /// The `key` and the `reverse` of a sort.
-    fn sort_args(&mut self, args: &[tree::Arg], item: &Type) -> (Option<Key>, Option<Expr>) {
+    fn sort_args(
+        &mut self,
+        args: &[tree::Arg],
+        list: &Expr,
+        item: &Type,
+    ) -> (Option<Key>, Option<Expr>) {
         let (mut key, mut reverse) = (None, None);
 
         for arg in args {
             if is_named(arg, "key") && key.is_none() {
-                key = self.key(&arg.value, item);
+                key = self.key(&arg.value, list, item);
             } else if is_named(arg, "reverse") && reverse.is_none() {
                 reverse = Some(self.reverse(&arg.value));
             } else {
@@ -52,19 +62,18 @@ impl Checker {
     }
 
     /// What to compare, unless that is wrong.
-    fn key(&mut self, value: &tree::Expr, item: &Type) -> Option<Key> {
+    fn key(&mut self, value: &tree::Expr, list: &Expr, item: &Type) -> Option<Key> {
         let Some((name, value)) = one_lambda(value) else {
             let message = "a `key` is a `lambda` for one item".to_owned();
             self.wrong_type(value.span, message, "how it is written", FORM.to_owned());
             return None;
         };
 
-        let owner = Owner::Shared("is an item of another list".to_owned());
-        let local = Local { ty: item.clone(), owner };
-        let value = self.with_local(name, local, |checker| checker.value(value));
+        let (item, value) =
+            self.with_item(name, item.clone(), list, |checker| checker.value(value));
 
         self.need_order(&value.ty, value.span, "compare something else");
-        Some(Key { name: name.to_owned(), value })
+        Some(Key { item, value })
     }
 
     /// Whether the order is turned around.
@@ -83,13 +92,13 @@ impl Checker {
     }
 
     /// Checks that a key does not look at the list while it is being sorted.
-    fn key_leaves(&mut self, list: &str, key: Option<&Key>) {
-        let Some(Key { name, value }) = key else {
+    fn key_leaves(&mut self, list: &Expr, written: &str, key: Option<&Key>) {
+        let Some(Key { value, .. }) = key else {
             return;
         };
 
-        if name != list && value.names().contains(list) {
-            let message = format!("this looks at `{list}` while it is being sorted");
+        if list.root().is_some_and(|root| value.vars().contains(&root)) {
+            let message = format!("this looks at `{written}` while it is being sorted");
             self.wrong(Kind::Type, value.span, message);
         }
     }
@@ -101,13 +110,13 @@ fn is_named(arg: &tree::Arg, name: &str) -> bool {
 }
 
 /// The parameter and the value of a `lambda` with one parameter.
-fn one_lambda(value: &tree::Expr) -> Option<(&str, &tree::Expr)> {
+fn one_lambda(value: &tree::Expr) -> Option<(&tree::Name, &tree::Expr)> {
     let tree::ExprKind::Lambda(lambda) = &value.kind else {
         return None;
     };
 
     match lambda.params.as_slice() {
-        [name] => Some((&name.text, &lambda.value)),
+        [name] => Some((name, &lambda.value)),
         _ => None,
     }
 }

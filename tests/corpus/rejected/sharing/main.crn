@@ -7,19 +7,23 @@ def of_the_caller(numbers: list[int]) -> list[int]:
     return numbers
 
 
-def two_names() -> list[int]:
-    a = [3, 1, 2]
-    b = a
-    b.sort()
-    return a
-
-
-def in_an_object(bag: Bag):
+def of_the_caller_by_another_name(bag: Bag):
     items = bag.items
     items.sort()
+
+
+def in_an_object():
     mine = [2, 1]
     made = Bag(mine)
     mine.sort()
+
+
+def in_a_list(numbers: list[int]):
+    row = [2, 1]
+    rows = [row, [3]]
+    row.sort()
+    first = rows[0]
+    first.sort()
 
 
 def same(numbers: list[int]) -> list[int]:
@@ -33,9 +37,5 @@ def through_a_call():
     given.sort()
 
 
-def fine() -> list[int]:
-    a = [3, 1]
-    b = [one for one in a]
-    b.sort()
-    a.sort()
-    return b
+def of_an_item(rows: list[list[int]]) -> list[int]:
+    return [row.sort() for row in rows]

@@ -1,6 +1,6 @@
 //! Values with their types.
 
-use crate::program::Op;
+use crate::program::{Op, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -19,8 +19,13 @@ pub enum ExprKind {
     Float(f64),
     Bool(bool),
     Text(String),
-    /// A parameter, or a name that was given a value.
-    Local(String),
+    Local(VarId),
+    /// `value`, held by a variable while `body` is worked out
+    Hold {
+        var: VarId,
+        value: Box<Expr>,
+        body: Box<Expr>,
+    },
     /// An int as a float.
     ToFloat(Box<Expr>),
     Negate(Box<Expr>),
@@ -61,11 +66,11 @@ pub enum ExprKind {
     Broken,
 }
 
-/// A list made from another: `element` for each `name` in `source` that meets the conditions.
+/// A list made from another: `element` for each `item` in `source` that meets the conditions.
 #[derive(Clone, Debug)]
 pub struct Comprehension {
     pub element: Expr,
-    pub name: String,
+    pub item: VarId,
     pub source: Expr,
     pub conditions: Vec<Expr>,
 }
@@ -73,17 +78,17 @@ pub struct Comprehension {
 /// A list that is put in order where it stands.
 #[derive(Clone, Debug)]
 pub struct Sort {
-    pub list: String,
+    pub list: Expr,
     /// The type of an item.
-    pub item: Type,
+    pub ty: Type,
     /// What to compare; without one, the items themselves.
     pub key: Option<Key>,
     pub reverse: Option<Expr>,
 }
 
-/// `value` for an item called `name`.
+/// `value` for an `item`.
 #[derive(Clone, Debug)]
 pub struct Key {
-    pub name: String,
+    pub item: VarId,
     pub value: Expr,
 }

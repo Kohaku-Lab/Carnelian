@@ -55,11 +55,14 @@ first. An empty list needs one: `xs: list[int] = []`.
   turns the order around. Items that are equal stay as they were. A `float` that is NaN has no order
   and stops the program.
 
-## Changing a list that something else has
+## Two names for one list
 
-`b = a` does not copy a list: in Python, sorting `b` sorts `a`. Here that is a compile error, and so
-is sorting a list that belongs to the caller or is part of an object. The way out is a list of your
-own:
+`b = a` gives a list a second name, as in Python: after `b.sort()` both are sorted. The same holds for
+a field, `items = bag.items`. A number or a text cannot change, so there is nothing to notice.
+
+A list that is in two *places* is something else. In Python, `Bag(mine)` holds the same list as `mine`;
+in Rust each place has its own. Nobody can tell until one of them changes, and then it is a compile
+error. So is a change to a list that belongs to the caller. The way out is a list of your own:
 
 ```python
 own = [one for one in numbers]

@@ -1,6 +1,6 @@
 //! The lines of a function.
 
-use crate::program::Expr;
+use crate::program::{Expr, VarId};
 use crate::source::Span;
 
 /// A line, and where it stands.
@@ -15,10 +15,11 @@ pub struct Stmt {
 pub enum StmtKind {
     Pass,
     Return(Option<Expr>),
-    /// A name gets a value, for the first time or again.
-    Assign {
-        name: String,
+    /// A variable gets a value.
+    Set {
+        var: VarId,
         value: Expr,
+        is_first: bool,
     },
     /// A value nobody takes, such as a call.
     Value(Expr),
@@ -30,7 +31,7 @@ impl Stmt {
         match &self.kind {
             StmtKind::Pass => None,
             StmtKind::Return(value) => value.as_ref(),
-            StmtKind::Assign { value, .. } | StmtKind::Value(value) => Some(value),
+            StmtKind::Set { value, .. } | StmtKind::Value(value) => Some(value),
         }
     }
 

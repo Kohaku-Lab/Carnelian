@@ -1,10 +1,8 @@
 //! The lines of a function.
 
-use crate::lower::declarations::{Local, Lowerer};
+use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::lower::names::name;
-use crate::lower::values::Rep;
-use crate::program::{self, ExprKind};
+use crate::program::{self, ExprKind, VarId};
 
 impl Lowerer<'_> {
     /// The lines of a function, up to the first that ends it.
@@ -29,7 +27,7 @@ impl Lowerer<'_> {
         match &line.kind {
             program::StmtKind::Pass => vec![],
             program::StmtKind::Value(value) => vec![self.alone(value)],
-            program::StmtKind::Assign { name, value } => self.assign(name, value),
+            program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
             program::StmtKind::Return(None) => vec![StmtKind::Return(None)],
             program::StmtKind::Return(Some(value)) => self.returned(value),
         }
@@ -57,36 +55,23 @@ impl Lowerer<'_> {
         vec![StmtKind::Return(Some(self.moved(value)))]
     }
 
-    /// `target = value`.
-    fn assign(&mut self, target: &str, value: &program::Expr) -> Vec<StmtKind> {
-        let is_view = self.plan.holds_references(target);
-        let is_first = self.declared.insert(target.to_owned());
-        let rust = name(target);
+    /// `var = value`.
+    fn set(&mut self, var: VarId, value: &program::Expr, is_first: bool) -> Vec<StmtKind> {
+        let name = self.plan.rust(var);
 
-        let lines = match &value.kind {
-            // A new list is built under its own name.
-            ExprKind::Comprehension(made) if is_first && self.is_unused(target, value) => {
-                self.build(made, &rust, is_view)
+        // A new list is built under its own name.
+        if let ExprKind::Comprehension(made) = &value.kind {
+            if is_first && !self.plan.says(value, &name) {
+                return self.build(made, &name, self.plan.is_view(var));
             }
+        }
 
-            _ => {
-                let (name, value) = (rust.clone(), self.owned(value));
-                let mutable = self.plan.changes(target);
-                vec![match is_first {
-                    true => StmtKind::Let { mutable, name, value },
-                    false => StmtKind::Assign { name, value },
-                }]
-            }
-        };
-
-        let rep = if value.ty.is_plain() { Rep::Plain } else { Rep::Place };
-        self.locals.insert(target.to_owned(), Local { name: rust, rep, is_view });
-        lines
-    }
-
-    /// Whether `target` means nothing yet, and `value` does not say it.
-    fn is_unused(&self, target: &str, value: &program::Expr) -> bool {
-        !self.plan.is_param(target) && !value.names().contains(target)
+        let value = self.owned(value);
+        let mutable = self.plan.changes(var);
+        vec![match is_first {
+            true => StmtKind::Let { mutable, name, value },
+            false => StmtKind::Assign { name, value },
+        }]
     }
 }
 
@@ -97,7 +82,12 @@ fn end_without_return(body: &mut Vec<Stmt>) {
     };
 
     body.pop();
-    if let Some(value) = value {
-        body.push(Stmt { kind: StmtKind::Last(value), span });
+    match value {
+        Some(Expr::Block { body: lines, value }) => {
+            body.extend(lines);
+            body.push(Stmt { kind: StmtKind::Last(*value), span });
+        }
+        Some(value) => body.push(Stmt { kind: StmtKind::Last(value), span }),
+        None => {}
     }
 }

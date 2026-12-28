@@ -1,47 +1,49 @@
-//! Which names change, and which lists can hold references instead of copies.
+//! Which variables change, which lists can hold references instead of copies, and what each variable
+//! is called in Rust.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use crate::program::{Comprehension, Expr, ExprKind, Function, StmtKind};
+use crate::lower::names::name;
+use crate::program::{Expr, ExprKind, Function, Role, StmtKind, VarId, Variable};
 
-/// What is known about the names of a function before it is lowered.
+/// What is known about the variables of a function before it is lowered.
 #[derive(Default)]
 pub struct Plan {
-    /// How often each name gets a value.
-    assigned: HashMap<String, usize>,
-    sorted: HashSet<String>,
-    params: HashSet<String>,
+    /// How often each variable gets a value.
+    assigned: Vec<usize>,
+    /// Those that are changed where they are.
+    changed: HashSet<VarId>,
     /// The lists that hold references.
-    views: HashSet<String>,
-    /// Every name in the function.
-    names: HashSet<String>,
+    views: HashSet<VarId>,
+    /// The name of each variable in Rust.
+    names: Vec<String>,
+    /// Every name that means something in the function.
+    taken: HashSet<String>,
 }
 
 impl Plan {
     /// The plan for a function.
     pub fn new(function: &Function) -> Self {
-        let mut plan = Plan::default();
-        plan.params.extend(function.params.iter().map(|param| param.name.clone()));
-        plan.names.extend(plan.params.iter().cloned());
+        let mut plan = Plan { assigned: vec![0; function.vars.len()], ..Plan::default() };
 
-        // What happens to the names.
+        // What happens to the variables.
         let mut copied = HashSet::new();
         for line in &function.body {
-            if let StmtKind::Assign { name, .. } = &line.kind {
-                *plan.assigned.entry(name.clone()).or_default() += 1;
-                plan.names.insert(name.clone());
+            if let StmtKind::Set { var, .. } = &line.kind {
+                plan.assigned[*var] += 1;
             }
             if let Some(value) = line.value() {
                 plan.see(value);
                 copies(value, false, &mut copied);
             }
         }
+        plan.name(&function.vars);
 
         // The lists that can hold references, from the first line on.
         for line in &function.body {
-            if let StmtKind::Assign { name, value } = &line.kind {
-                if !copied.contains(name) && plan.is_view(name, value) {
-                    plan.views.insert(name.clone());
+            if let StmtKind::Set { var, value, .. } = &line.kind {
+                if !copied.contains(var) && plan.can_be_view(*var, value) {
+                    plan.views.insert(*var);
                 }
             }
         }
@@ -49,71 +51,93 @@ impl Plan {
         plan
     }
 
-    /// Notes the names in a value, and what is sorted there.
+    /// Notes the functions in a value, and what is changed there.
     fn see(&mut self, value: &Expr) {
-        self.names.extend(value.names().into_iter().map(str::to_owned));
+        self.taken.extend(value.functions().into_iter().map(name));
 
         value.walk(&mut |one| {
             if let ExprKind::Sort(sort) = &one.kind {
-                self.sorted.insert(sort.list.clone());
+                self.changed.extend(sort.list.root());
             }
         });
     }
 
-    /// Whether the list `name`, made by `value`, can hold references to what it is made from.
-    fn is_view(&self, name: &str, value: &Expr) -> bool {
+    /// Finds a name for each variable. Two may have the same as long as no other name means one of
+    /// them: the later one hides the earlier, as it does in the program.
+    fn name(&mut self, vars: &[Variable]) {
+        self.taken.extend(vars.iter().map(|var| name(&var.name)));
+
+        for (at, var) in vars.iter().enumerate() {
+            let mut same = vars[..at].iter().filter(|other| other.name == var.name);
+            let is_hidden = same.any(|other| other.has_alias);
+            let is_needed = var.role == Role::Waiting;
+
+            let rust = match is_hidden || is_needed {
+                true => self.free(&name(&var.name)),
+                false => name(&var.name),
+            };
+            self.taken.insert(rust.clone());
+            self.names.push(rust);
+        }
+    }
+
+    /// Whether the list `var`, made by `value`, can hold references to what it is made from.
+    fn can_be_view(&self, var: VarId, value: &Expr) -> bool {
         let ExprKind::Comprehension(made) = &value.kind else {
             return false;
         };
-        let Comprehension { element, name: item, source, .. } = &**made;
 
-        let is_new = self.assigned[name] == 1 && !self.params.contains(name);
-        let is_part = !element.ty.is_plain() && element.root() == Some(item);
-        let stays = source.root().is_some_and(|root| self.views.contains(root) || self.stays(root));
+        let is_part = !made.element.ty.is_plain() && made.element.root() == Some(made.item);
+        let stays = made.source.root().is_some_and(|root| {
+            self.views.contains(&root) || self.assigned[root] <= 1 && !self.changed.contains(&root)
+        });
 
-        is_new && is_part && stays
+        self.assigned[var] == 1 && is_part && stays
     }
 
-    /// Whether a name keeps the value it has first.
-    fn stays(&self, name: &str) -> bool {
-        let first = usize::from(!self.params.contains(name));
-        let assigned = self.assigned.get(name).copied().unwrap_or(0);
-
-        assigned <= first && !self.sorted.contains(name)
+    /// Whether the list `var` holds references.
+    pub fn is_view(&self, var: VarId) -> bool {
+        self.views.contains(&var)
     }
 
-    /// Whether the list `name` holds references.
-    pub fn holds_references(&self, name: &str) -> bool {
-        self.views.contains(name)
+    /// Whether a variable changes after its first value.
+    pub fn changes(&self, var: VarId) -> bool {
+        self.assigned[var] > 1 || self.changed.contains(&var)
     }
 
-    /// Whether a name changes after its first value.
-    pub fn changes(&self, name: &str) -> bool {
-        self.assigned.get(name).is_some_and(|count| *count > 1) || self.sorted.contains(name)
+    /// The name of a variable in Rust.
+    pub fn rust(&self, var: VarId) -> String {
+        self.names[var].clone()
     }
 
-    /// Whether `name` is a parameter.
-    pub fn is_param(&self, name: &str) -> bool {
-        self.params.contains(name)
+    /// Gives a variable another name in Rust, and gives back the one it had.
+    pub fn rename(&mut self, var: VarId, rust: String) -> String {
+        std::mem::replace(&mut self.names[var], rust)
     }
 
     /// A name that begins with `wanted` and means nothing yet.
     pub fn free(&self, wanted: &str) -> String {
         let mut name = wanted.to_owned();
-        while self.names.contains(&name) {
+        while self.taken.contains(&name) {
             name.push('_');
         }
         name
     }
+
+    /// Whether a value says the name `rust`, of a variable or a function.
+    pub fn says(&self, value: &Expr, rust: &str) -> bool {
+        value.vars().into_iter().any(|var| self.names[var] == rust)
+            || value.functions().into_iter().any(|function| name(function) == rust)
+    }
 }
 
-/// Collects the names whose value is needed as a whole. `is_read` says that what is around `value`
-/// only looks at its items.
-fn copies(value: &Expr, is_read: bool, found: &mut HashSet<String>) {
+/// Collects the variables whose value is needed as a whole. `is_read` says that what is around
+/// `value` only looks at its items.
+fn copies(value: &Expr, is_read: bool, found: &mut HashSet<VarId>) {
     match &value.kind {
-        ExprKind::Local(name) => {
+        ExprKind::Local(var) => {
             if !is_read {
-                found.insert(name.clone());
+                found.insert(*var);
             }
         }
 
@@ -131,6 +155,11 @@ fn copies(value: &Expr, is_read: bool, found: &mut HashSet<String>) {
             copies(&one.source, true, found);
             copies(&one.element, false, found);
             one.conditions.iter().for_each(|condition| copies(condition, false, found));
+        }
+        ExprKind::Sort(one) => {
+            copies(&one.list, true, found);
+            let key = one.key.iter().map(|key| &key.value);
+            key.chain(&one.reverse).for_each(|inner| copies(inner, false, found));
         }
         _ => value.children().into_iter().for_each(|child| copies(child, false, found)),
     }

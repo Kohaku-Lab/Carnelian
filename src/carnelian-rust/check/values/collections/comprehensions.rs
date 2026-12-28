@@ -1,7 +1,6 @@
 //! Lists made from another list.
 
-use crate::check::checker::{Checker, Local};
-use crate::check::sharing::Owner;
+use crate::check::checker::Checker;
 use crate::check::values::collections::lists::item_of;
 use crate::program::{Comprehension, Expr, ExprKind};
 use crate::syntax::tree;
@@ -18,18 +17,16 @@ impl Checker {
         let ty = self.need_list(&source, "`for` goes through");
 
         // The name of each item is known only inside the brackets.
-        let name = one.name.text.clone();
-        let local = Local { ty, owner: Owner::Shared("is an item of another list".to_owned()) };
-        let (element, conditions) =
-            self.with_local(&name, local, |checker| checker.inside(one, item_of(wanted)));
+        let (item, (element, conditions)) =
+            self.with_item(&one.name, ty, &source, |checker| checker.element(one, item_of(wanted)));
 
         let ty = Type::List(Box::new(element.ty.clone()));
-        let made = Comprehension { element, name, source, conditions };
+        let made = Comprehension { element, item, source, conditions };
         (ExprKind::Comprehension(Box::new(made)), ty)
     }
 
     /// The element and the conditions.
-    fn inside(&mut self, one: &tree::Comprehension, wanted: Option<&Type>) -> (Expr, Vec<Expr>) {
+    fn element(&mut self, one: &tree::Comprehension, wanted: Option<&Type>) -> (Expr, Vec<Expr>) {
         let conditions = one.conditions.iter().map(|condition| {
             self.expected(condition, &Type::Bool, |given| {
                 format!("`if` needs True or False, and this is {given}")

@@ -1,0 +1,20 @@
+class Pair:
+    first: int
+    second: str
+
+
+def one(number: int) -> int:
+    return number + 1
+
+
+def text() -> str:
+    return "t"
+
+
+def written_order(numbers: list[int]) -> Pair:
+    # `text` is called first, as it is written.
+    return Pair(second=text(), first=one(numbers[0]))
+
+
+def nothing_to_wait_for(n: int) -> Pair:
+    return Pair(second="s", first=one(n))

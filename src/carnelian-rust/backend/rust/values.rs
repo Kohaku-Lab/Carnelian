@@ -71,8 +71,9 @@ fn receiver(on: &Expr) -> String {
 fn lines(body: &[Stmt], last: &Expr) -> String {
     let mut inside = Rust::default();
     block(&mut inside, 1, body);
+    inside.line(1, &value(last, 0), None);
 
-    format!("{{\n{}    {}\n}}", inside.text, value(last, 0))
+    format!("{{\n{}}}", inside.text)
 }
 
 /// Values with commas between them.

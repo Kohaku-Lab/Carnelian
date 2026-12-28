@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::program::{Expr, ExprKind};
+use crate::program::{Expr, ExprKind, VarId};
 
 impl Expr {
     /// The values right inside this one.
@@ -17,6 +17,7 @@ impl Expr {
             ExprKind::Arithmetic { left, right, .. } => vec![left, right],
             ExprKind::Call { args, .. } | ExprKind::Make { args, .. } => args.iter().collect(),
             ExprKind::Field { of, .. } => vec![of],
+            ExprKind::Hold { value, body, .. } => vec![value, body],
 
             ExprKind::List(items) => items.iter().collect(),
             ExprKind::Index { of, at } => vec![of, at],
@@ -31,7 +32,7 @@ impl Expr {
             }
             ExprKind::Sort(one) => {
                 let key = one.key.iter().map(|key| &key.value);
-                key.chain(&one.reverse).collect()
+                std::iter::once(&one.list).chain(key).chain(&one.reverse).collect()
             }
         }
     }
@@ -44,36 +45,54 @@ impl Expr {
         }
     }
 
-    /// Every name in it: of values, of functions, and of the items of a comprehension or a key.
-    pub fn names(&self) -> HashSet<&str> {
-        let mut names = HashSet::new();
+    /// The variables that are named in it, those of its own items among them.
+    pub fn vars(&self) -> HashSet<VarId> {
+        let mut vars = HashSet::new();
 
-        self.walk(&mut |one| {
-            names.extend(match &one.kind {
-                ExprKind::Local(name) | ExprKind::Call { function: name, .. } => {
-                    vec![name.as_str()]
-                }
-
-                ExprKind::Comprehension(one) => vec![one.name.as_str()],
-                ExprKind::Sort(one) => {
-                    let key = one.key.iter().map(|key| key.name.as_str());
-                    key.chain([one.list.as_str()]).collect()
-                }
-                _ => vec![],
-            });
+        self.walk(&mut |one| match &one.kind {
+            ExprKind::Local(var) | ExprKind::Hold { var, .. } => {
+                vars.insert(*var);
+            }
+            ExprKind::Comprehension(one) => {
+                vars.insert(one.item);
+            }
+            ExprKind::Sort(one) => vars.extend(one.key.as_ref().map(|key| key.item)),
+            _ => {}
         });
 
-        names
+        vars
     }
 
-    /// The name of the value this one is a part of, or is.
-    pub fn root(&self) -> Option<&str> {
+    /// The functions that are called in it.
+    pub fn functions(&self) -> HashSet<&str> {
+        let mut functions = HashSet::new();
+
+        self.walk(&mut |one| {
+            if let ExprKind::Call { function, .. } = &one.kind {
+                functions.insert(function.as_str());
+            }
+        });
+
+        functions
+    }
+
+    /// The variable that holds this value, or that this value is a part of.
+    pub fn root(&self) -> Option<VarId> {
         match &self.kind {
-            ExprKind::Local(name) => Some(name),
+            ExprKind::Local(var) => Some(*var),
             ExprKind::Field { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Slice { of, .. } => of.root(),
             _ => None,
+        }
+    }
+
+    /// Whether this is a variable or a field of one, which stays where it is.
+    pub fn is_place(&self) -> bool {
+        match &self.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Field { of, .. } => of.is_place(),
+            _ => false,
         }
     }
 }

@@ -32,8 +32,8 @@ impl Checker {
 
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
-        if let Some(local) = self.locals.get(name) {
-            return (ExprKind::Local(name.to_owned()), local.ty.clone());
+        if let Some(place) = self.names.get(name) {
+            return (place.kind.clone(), place.ty.clone());
         }
 
         if let Some(head) = self.heads.get(name) {
@@ -41,7 +41,7 @@ impl Checker {
             let message = format!("`{name}` is a {what}, and here a value is needed");
             self.wrong_type(span, message, "call it", format!("{name}(...)"));
         } else {
-            let known = self.locals.clone();
+            let known = self.names.clone();
             let message = format!("there is no `{name}` here");
             self.unknown(span, message, name, known.keys().map(String::as_str));
         }

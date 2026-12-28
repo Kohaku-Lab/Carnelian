@@ -54,7 +54,7 @@ impl Lowerer<'_> {
     /// Whether the items of a list are references.
     pub fn holds_references(&self, list: &program::Expr) -> bool {
         match &list.kind {
-            ExprKind::Local(name) => self.locals[name].is_view,
+            ExprKind::Local(var) => self.plan.is_view(*var),
             ExprKind::Slice { of, .. } => self.holds_references(of),
             _ => false,
         }

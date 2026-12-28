@@ -1,10 +1,10 @@
 //! Any value.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{name, type_name};
 use crate::lower::values::{Lowered, Rep};
-use crate::program::{self, ExprKind};
+use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
 
 impl Lowerer<'_> {
@@ -15,10 +15,8 @@ impl Lowerer<'_> {
             ExprKind::Float(number) => (Expr::Float(*number), Rep::Plain),
             ExprKind::Bool(one) => (Expr::Bool(*one), Rep::Plain),
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
-            ExprKind::Local(local) => {
-                let local = &self.locals[local];
-                (Expr::Name(local.name.clone()), local.rep)
-            }
+            ExprKind::Local(var) => (Expr::Name(self.plan.rust(*var)), self.reps[*var]),
+            ExprKind::Hold { var, value, body } => (self.hold(*var, value, body), Rep::New),
 
             ExprKind::ToFloat(inner) => (self.float_of(inner), Rep::Plain),
             ExprKind::Negate(_) | ExprKind::Arithmetic { .. } => {
@@ -66,6 +64,23 @@ impl Lowerer<'_> {
             (ExprKind::Local(_), Rep::Place) => made.expr,
             _ => made.owned(&value.ty),
         }
+    }
+
+    /// `{ let var = value; body }`.
+    fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
+        let (span, name) = (value.span, self.plan.rust(var));
+        let kind = StmtKind::Let { mutable: false, name, value: self.owned(value) };
+        let mut lines = vec![Stmt { kind, span }];
+
+        // One block is enough for several values.
+        let last = match self.owned(body) {
+            Expr::Block { body, value } => {
+                lines.extend(body);
+                value
+            }
+            last => Box::new(last),
+        };
+        Expr::Block { body: lines, value: last }
     }
 
     /// `function(args)`.

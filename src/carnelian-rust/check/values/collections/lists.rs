@@ -38,7 +38,7 @@ impl Checker {
         } else if !wanted.takes(&value.ty) {
             format!("the list holds {wanted}, and this is {}", value.ty)
         } else {
-            self.hold(&value, "is also in another list");
+            self.keep(&value, "in another list");
             return value;
         };
 

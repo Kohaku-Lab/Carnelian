@@ -2,21 +2,23 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
-use crate::program::Expr;
+use crate::program::{Expr, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 
 impl Checker {
-    /// A value for each parameter of `head`, in their order.
+    /// A value for each parameter of `head`, in their order, and the variables that have to get
+    /// theirs before.
     pub fn arguments(
         &mut self,
         name: &str,
         head: &Head,
         args: &[tree::Arg],
         span: Span,
-    ) -> Vec<Expr> {
+    ) -> (Vec<Expr>, Vec<(VarId, Expr)>) {
         let mut given: Vec<Option<Expr>> = vec![None; head.params.len()];
         let mut has_place = true;
+        let mut order = Vec::new();
 
         // The arguments, each at the place of its parameter.
         for (at, arg) in args.iter().enumerate() {
@@ -30,6 +32,7 @@ impl Checker {
             let value = self.expected(&arg.value, &param.ty, |given| {
                 format!("`{}` is {}, and this is {given}", param.name, param.ty)
             });
+            order.push(at);
             if given[at].replace(value).is_some() {
                 has_place = false;
                 let message = format!("`{}` is given twice", param.name);
@@ -40,7 +43,30 @@ impl Checker {
         if has_place {
             self.right_count(name, head, args.len(), &given, span);
         }
-        self.with_defaults(head, given, span)
+        let mut args = self.with_defaults(head, given, span);
+        let waiting = self.waiting(head, &order, &mut args);
+        (args, waiting)
+    }
+
+    /// Takes out the arguments that have to be worked out before the call, because `order`, the
+    /// one they were written in, is not that of the parameters.
+    fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
+        let does_something = |at: &&usize| !args[**at].functions().is_empty();
+        let active: Vec<usize> = order.iter().filter(does_something).copied().collect();
+        if active.is_sorted() {
+            return Vec::new();
+        }
+
+        let mut waiting = Vec::new();
+        for at in active {
+            let (ty, span) = (args[at].ty.clone(), args[at].span);
+            let owner = self.owner(&args[at]);
+            let var = self.variable(&head.params[at].name, ty, Role::Waiting, owner);
+
+            let local = self.local(var, span);
+            waiting.push((var, std::mem::replace(&mut args[at], local)));
+        }
+        waiting
     }
 
     /// The place of the parameter that an argument is for.

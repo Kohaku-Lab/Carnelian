@@ -53,6 +53,11 @@ impl Type {
         self.is_number() || matches!(self, Type::Bool | Type::Str)
     }
 
+    /// Whether a value can change while it stays the same one.
+    pub fn can_change(&self) -> bool {
+        matches!(self, Type::List(_) | Type::Class(_))
+    }
+
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         !matches!(self, Type::Str | Type::List(_) | Type::Class(_))

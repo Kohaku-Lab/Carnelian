@@ -1,8 +1,8 @@
 //! The lines of a function.
 
-use crate::check::checker::{Checker, Local};
+use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Stmt, StmtKind};
+use crate::program::{Expr, ExprKind, Role, Stmt, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -55,7 +55,8 @@ impl Checker {
         ty: Option<&tree::TypeName>,
         value: &tree::Expr,
     ) -> StmtKind {
-        let known = self.locals.get(&name.text).map(|local| local.ty.clone());
+        let before = self.names.get(&name.text).cloned();
+        let known = before.as_ref().map(|before| before.ty.clone());
         let said = ty.map(|written| self.type_of(written));
 
         if let (Some(known), Some(said)) = (&known, &said) {
@@ -67,11 +68,42 @@ impl Checker {
 
         let wanted = known.or(said);
         let value = self.assigned(&name.text, wanted.as_ref(), value);
-        let owner = self.owner(&name.text, &value);
+        if value.is_place() && !value.ty.is_plain() {
+            return self.alias(name, value);
+        }
 
         let ty = wanted.unwrap_or_else(|| value.ty.clone());
-        self.locals.insert(name.text.clone(), Local { ty, owner });
-        StmtKind::Assign { name: name.text.clone(), value }
+        self.set(name, ty, before, value)
+    }
+
+    /// Lets a name mean what `place` is. In Python they are one and the same, so no Rust is needed.
+    fn alias(&mut self, name: &tree::Name, place: Expr) -> StmtKind {
+        if let Some(root) = place.root() {
+            self.vars[root].has_alias |= self.vars[root].name != name.text;
+        }
+
+        self.names.insert(name.text.clone(), place);
+        StmtKind::Pass
+    }
+
+    /// Gives a name a value of its own. `before` is what the name means until then.
+    fn set(&mut self, name: &tree::Name, ty: Type, before: Option<Expr>, value: Expr) -> StmtKind {
+        let owner = self.owner(&value);
+        let with = format!("`{}`", name.text);
+        self.keep(&value, &with);
+
+        // The variable of the name is used again, unless something else means it too.
+        if let Some(Expr { kind: ExprKind::Local(var), .. }) = before {
+            let variable = &self.vars[var];
+            if variable.role == Role::Local && !variable.has_alias {
+                self.owners[var] = owner;
+                return StmtKind::Set { var, value, is_first: false };
+            }
+        }
+
+        let var = self.variable(&name.text, ty, Role::Local, owner);
+        self.name_var(&name.text, var, name.span);
+        StmtKind::Set { var, value, is_first: true }
     }
 
     /// The value a name gets. `wanted` is the type of the name, if it has one already.

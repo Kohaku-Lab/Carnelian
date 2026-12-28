@@ -4,32 +4,49 @@ main.crn:6:5: type: `numbers` belongs to the caller, and would change there too
   |     ^^^^^^^
   = change a list of your own: own = [one for one in numbers]
 
-main.crn:13:5: type: `b` is the same list as `a`, and both would change
+main.crn:12:5: type: `bag` belongs to the caller, and would change there too
    |
-13 |     b.sort()
-   |     ^
-   = change a list of your own: own = [one for one in b]
-
-main.crn:19:5: type: `items` is a part of another value, and both would change
-   |
-19 |     items.sort()
+12 |     items.sort()
    |     ^^^^^
    = change a list of your own: own = [one for one in items]
 
-main.crn:22:5: type: `mine` is also in a `Bag`, and both would change
+main.crn:18:5: type: `mine` is also in a `Bag`, and both would change
    |
-22 |     mine.sort()
+18 |     mine.sort()
    |     ^^^^
    = change a list of your own: own = [one for one in mine]
 
-main.crn:32:5: type: `back` may be a part of what `same` was given, and both would change
+main.crn:24:5: type: `row` is also in another list, and both would change
    |
-32 |     back.sort()
+24 |     row.sort()
+   |     ^^^
+   = change a list of your own: own = [one for one in row]
+
+main.crn:26:5: type: `first` is also in `rows`, and both would change
+   |
+26 |     first.sort()
+   |     ^^^^^
+   = change a list of your own: own = [one for one in first]
+
+main.crn:36:5: type: `back` is also perhaps in what `same` was given, and both would change
+   |
+36 |     back.sort()
    |     ^^^^
    = change a list of your own: own = [one for one in back]
 
-main.crn:33:5: type: `given` may be a part of what `same` gave, and both would change
+main.crn:37:5: type: `given` is also perhaps in what `same` gave, and both would change
    |
-33 |     given.sort()
+37 |     given.sort()
    |     ^^^^^
    = change a list of your own: own = [one for one in given]
+
+main.crn:41:13: type: `row` is an item of another list, and both would change
+   |
+41 |     return [row.sort() for row in rows]
+   |             ^^^
+   = change a list of your own: own = [one for one in row]
+
+main.crn:41:13: type: this gives nothing, and a list holds values
+   |
+41 |     return [row.sort() for row in rows]
+   |             ^^^^^^^^^^

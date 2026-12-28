@@ -5,3 +5,10 @@ mod statements;
 mod values;
 
 pub use declarations::{param as write_param, write};
+
+use crate::syntax::tree::Expr;
+
+/// The text of a value that stands alone.
+pub fn write_value(value: &Expr) -> String {
+    values::value(value, 0)
+}

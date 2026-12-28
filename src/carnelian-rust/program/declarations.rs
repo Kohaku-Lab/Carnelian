@@ -1,6 +1,6 @@
 //! What a module holds.
 
-use crate::program::{Expr, Stmt};
+use crate::program::{Expr, Stmt, Variable};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -25,6 +25,8 @@ pub struct Class {
 pub struct Function {
     pub name: String,
     pub params: Vec<Param>,
+    /// Its variables; those of the parameters come first.
+    pub vars: Vec<Variable>,
     pub gives: Type,
     pub body: Vec<Stmt>,
     /// Where its name stands.

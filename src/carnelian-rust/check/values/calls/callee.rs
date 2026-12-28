@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
-use crate::program::ExprKind;
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::builtins::Function;
@@ -26,7 +26,7 @@ impl Checker {
             }
         };
 
-        if self.locals.contains_key(name) {
+        if self.names.contains_key(name) {
             let message = format!("`{name}` is a value here, and only a function can be called");
             self.wrong(Kind::Type, callee.span, message);
             return self.not_called(args);
@@ -52,16 +52,23 @@ impl Checker {
         args: &[tree::Arg],
         span: Span,
     ) -> (ExprKind, Type) {
-        let args = self.arguments(name, head, args, span);
-        let name = name.to_owned();
+        let (args, waiting) = self.arguments(name, head, args, span);
+        let (name, ty) = (name.to_owned(), head.gives.clone());
 
-        if head.is_class {
-            args.iter().for_each(|arg| self.hold(arg, &format!("is also in a `{name}`")));
-            return (ExprKind::Make { class: name, args }, head.gives.clone());
-        }
+        let kind = if head.is_class {
+            args.iter().for_each(|arg| self.keep(arg, &format!("in a `{name}`")));
+            ExprKind::Make { class: name, args }
+        } else {
+            self.keep_args(&name, &args, &ty);
+            ExprKind::Call { function: name, args }
+        };
 
-        self.hold_args(&name, &args, &head.gives);
-        (ExprKind::Call { function: name, args }, head.gives.clone())
+        // Arguments that were written in another order are worked out in that order.
+        let call = waiting.into_iter().rev().fold(kind, |kind, (var, value)| {
+            let body = Box::new(Expr { kind, ty: ty.clone(), span });
+            ExprKind::Hold { var, value: Box::new(value), body }
+        });
+        (call, ty)
     }
 
     /// Says that there is no function with this name.
