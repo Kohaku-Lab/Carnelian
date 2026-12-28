@@ -1,0 +1,59 @@
+# What a shop has, what it is worth, and what is running out.
+
+
+class Item:
+    name: str
+    price: float
+    count: int = 0
+    tags: list[str] = []
+
+    def value(self) -> float:
+        return self.price * self.count
+
+    def label(self) -> str:
+        tags = f" ({', '.join(self.tags)})" if self.tags else ""
+        return f"{self.name:<8}{self.count:>4} x {self.price:>7.2f}{tags}"
+
+
+class Inventory:
+    items: list[Item] = []
+
+    def add(mutable self, take item: Item):
+        self.items.append(item)
+
+    def has(self, name: str) -> bool:
+        return any(item.name == name for item in self.items)
+
+    def sell(mutable self, name: str, count: int) -> bool:
+        for item in self.items:
+            if item.name == name and item.count >= count:
+                item.count -= count
+                return True
+        return False
+
+    def value(self) -> float:
+        return sum(item.value() for item in self.items)
+
+    def low(self, below: int = 5) -> list[str]:
+        return [item.name for item in self.items if item.count < below]
+
+    def report(self) -> str:
+        lines = [item.label() for item in self.items]
+        lines.append(f"{'total':<15}{self.value():>7.2f}")
+        return "\n".join(lines)
+
+
+# Fills up every item of which there is too little.
+def restock(mutable inventory: Inventory, below: int = 5, up_to: int = 20):
+    for item in inventory.items:
+        if item.count < below:
+            item.count = up_to
+
+
+# Takes a part off the price of every item with a tag.
+def reduce_prices(mutable items: list[Item], tag: str, part: float):
+    for item in items:
+        if tag not in item.tags:
+            continue
+        item.price *= 1 - part
+        item.tags.append("reduced")

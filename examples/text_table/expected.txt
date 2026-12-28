@@ -1,0 +1,7 @@
+| River   | Continent     | Length in km |
+|---------|---------------|--------------|
+| Nile    | Africa        |         6650 |
+| Amazon  | South America |         6400 |
+| Yangtze | Asia          |         6300 |
+| Danube  | Europe        |         2850 |
+| Unknown |               |              |

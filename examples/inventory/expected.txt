@@ -1,0 +1,14 @@
+tea       12 x    4.50 (drink)
+coffee     3 x    8.00 (drink, new)
+cup        7 x    6.25
+total           121.75
+
+sold 4 cups: true
+sold 9 coffees: false
+has milk: false
+low: coffee, cup
+
+tea       12 x    2.25 (drink, reduced)
+coffee    20 x    4.00 (drink, new, reduced)
+cup       20 x    6.25
+total           232.00

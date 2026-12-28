@@ -1,0 +1,9 @@
+1 + 2 * 3 = 7
+(1 + 2) * 3 = 9
+-2 ^ 2 + 2 ^ 3 ^ 2 = 508
+2 * pi * radius = 12.566370614359172
+1 / (radius - 2): this divides by zero
+2 * (3 + 4: a bracket is never closed
+2 +: something is missing at the end
+2 3: `3` is one too many
+2 * height: `height` is no value

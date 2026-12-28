@@ -1,0 +1,45 @@
+# Writes rows as a table for Markdown, with straight columns.
+
+
+def _column_count(rows: list[list[str]]) -> int:
+    return max([len(row) for row in rows])
+
+
+def _column_widths(rows: list[list[str]]) -> list[int]:
+    widths = [0] * _column_count(rows)
+    for row in rows:
+        for i, cell in enumerate(row):
+            widths[i] = max(widths[i], len(cell))
+    return widths
+
+
+def _is_number(cell: str) -> bool:
+    digits = cell.replace(".", "").replace(",", "")
+    return digits != "" and all(letter in "0123456789" for letter in digits)
+
+
+def _aligned(cell: str, width: int) -> str:
+    space = " " * (width - len(cell))
+    return space + cell if _is_number(cell) else cell + space
+
+
+def _line(row: list[str], widths: list[int]) -> str:
+    filled = row + [""] * (len(widths) - len(row))
+    cells = [_aligned(cell, width) for cell, width in zip(filled, widths)]
+    return f"| {' | '.join(cells)} |"
+
+
+# The rows below their header, with every column as wide as its widest cell.
+def table(header: list[str], rows: list[list[str]]) -> str:
+    widths = _column_widths([header] + rows)
+    rule = "-|-".join(["-" * width for width in widths])
+
+    lines = [_line(header, widths), f"|-{rule}-|"]
+    lines.extend([_line(row, widths) for row in rows])
+    return "\n".join(lines)
+
+
+# The cells of each line that is not empty.
+def cells(text: str, separator: str = ",") -> list[list[str]]:
+    lines = [line.strip() for line in text.split("\n")]
+    return [[cell.strip() for cell in line.split(separator)] for line in lines if line]

@@ -1,0 +1,65 @@
+# Gives the talks of a day their rooms, and adds up the time for each topic.
+
+
+class Talk:
+    title: str
+    topic: str
+    start: int
+    minutes: int = 30
+
+    def end(self) -> int:
+        return self.start + self.minutes
+
+
+class Room:
+    name: str
+    talks: list[Talk] = []
+
+    def is_free(self, start: int) -> bool:
+        return not self.talks or self.talks[-1].end() <= start
+
+
+def clock(minutes: int) -> str:
+    return f"{minutes // 60:02}:{minutes % 60:02}"
+
+
+# As few rooms as possible, so that no two talks in one room overlap.
+def assign_rooms(talks: list[Talk]) -> list[Room]:
+    rooms: list[Room] = []
+    for talk in sorted(talks, key=lambda talk: talk.start):
+        free = [i for i, room in enumerate(rooms) if room.is_free(talk.start)]
+        if free:
+            rooms[free[0]].talks.append(talk)
+        else:
+            rooms.append(Room(f"Room {len(rooms) + 1}", [talk]))
+    return rooms
+
+
+def by_topic(talks: list[Talk]) -> dict[str, list[Talk]]:
+    groups: dict[str, list[Talk]] = {}
+    for talk in talks:
+        if talk.topic not in groups:
+            groups[talk.topic] = []
+        groups[talk.topic].append(talk)
+    return groups
+
+
+def minutes_by_topic(talks: list[Talk]) -> dict[str, int]:
+    return {
+        topic: sum(talk.minutes for talk in group) for topic, group in by_topic(talks).items()
+    }
+
+
+def show_rooms(rooms: list[Room]) -> str:
+    lines: list[str] = []
+    for room in rooms:
+        lines.append(room.name)
+        for talk in room.talks:
+            lines.append(f"  {clock(talk.start)} - {clock(talk.end())}  {talk.title}")
+    return "\n".join(lines)
+
+
+def show_topics(talks: list[Talk]) -> str:
+    minutes = minutes_by_topic(talks)
+    topics = sorted(minutes, key=lambda topic: minutes[topic], reverse=True)
+    return "\n".join([f"{topic:<10}{minutes[topic]:>4} min" for topic in topics])

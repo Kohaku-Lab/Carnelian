@@ -1,0 +1,41 @@
+# Every example is a program: `cargo run --manifest-path examples/Cargo.toml --bin word_count`,
+# after `carnelian build` has written its module.
+[package]
+name = "examples"
+version = "0.0.0"
+edition = "2021"
+publish = false
+autobins = false
+
+[workspace]
+
+[dependencies]
+indexmap = "2"
+
+[[bin]]
+name = "word_count"
+path = "word_count/main.rs"
+
+[[bin]]
+name = "text_table"
+path = "text_table/main.rs"
+
+[[bin]]
+name = "heat"
+path = "heat/main.rs"
+
+[[bin]]
+name = "timetable"
+path = "timetable/main.rs"
+
+[[bin]]
+name = "inventory"
+path = "inventory/main.rs"
+
+[[bin]]
+name = "settings"
+path = "settings/main.rs"
+
+[[bin]]
+name = "calculator"
+path = "calculator/main.rs"

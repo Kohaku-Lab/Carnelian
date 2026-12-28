@@ -1,0 +1,14 @@
+19 words, 9 different
+is           4   21.1%
+the          4   21.1%
+cup          2   10.5%
+
+10 words, 6 different
+cup          2   20.0%
+hot          2   20.0%
+tea          2   20.0%
+too          2   20.0%
+not          1   10.0%
+
+tea: 2
+no words

@@ -23,6 +23,7 @@ include = ["/src/carnelian-rust/**", "/README.md", "/LICENSE"]
 # Test targets are listed below; tests/ also holds the Python suite and whole projects.
 autotests = false
 autobins = false
+autoexamples = false
 
 [lib]
 name = "carnelian"

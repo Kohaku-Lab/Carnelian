@@ -1,0 +1,11 @@
+Room 1
+  09:00 - 09:30  Welcome
+  09:30 - 10:30  Reading error messages
+  10:45 - 11:15  Questions
+Room 2
+  09:30 - 10:00  A parser by hand
+  10:00 - 10:45  Tables without tears
+
+tools       90 min
+general     60 min
+data        45 min

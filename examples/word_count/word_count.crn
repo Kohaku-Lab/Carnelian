@@ -1,0 +1,36 @@
+# Counts the words of a text and says which come most often.
+
+
+def words_in(text: str) -> list[str]:
+    plain = text.lower()
+    for mark in [".", ",", ";", ":", "!", "?"]:
+        plain = plain.replace(mark, " ")
+    return plain.split()
+
+
+def count_words(text: str, ignored: list[str] = []) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words_in(text):
+        if word not in ignored:
+            counts[word] = counts.get(word, 0) + 1
+    return counts
+
+
+# The words that come most often. Those that come equally often stand in the order of the alphabet.
+def most_common(counts: dict[str, int], limit: int = 10) -> list[str]:
+    words = sorted(counts)
+    words.sort(key=lambda word: counts[word], reverse=True)
+    return words[:limit]
+
+
+def report(text: str, ignored: list[str] = [], limit: int = 5) -> str:
+    counts = count_words(text, ignored)
+    if not counts:
+        return "no words"
+
+    total = sum(counts.values())
+    lines = [f"{total:,} words, {len(counts):,} different"]
+    for word in most_common(counts, limit):
+        share = counts[word] / total
+        lines.append(f"{word:<10}{counts[word]:>4}{share:>8.1%}")
+    return "\n".join(lines)

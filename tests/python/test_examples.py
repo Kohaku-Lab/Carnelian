@@ -1,0 +1,185 @@
+"""The examples and the README: they run, and they say what the compiler does today."""
+
+import re
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from as_python import as_python
+from crates import build, to_rust
+
+ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES = ROOT / "examples"
+FOLDERS = sorted(path.parent for path in EXAMPLES.glob("*/main.rs"))
+
+
+def word_count(program: SimpleNamespace) -> str:
+    text = "The tea is hot. The cup is not! Is the tea too hot, or is the cup too thin?"
+    ignored = ["the", "is", "or"]
+    counts = program.count_words(text, ignored)
+
+    parts = [program.report(text, [], 3), "", program.report(text, ignored), ""]
+    return "\n".join([*parts, f"tea: {counts['tea']}", program.report("...")])
+
+
+def text_table(program: SimpleNamespace) -> str:
+    rivers = """
+        Nile, Africa, 6650
+        Amazon, South America, 6400
+        Yangtze, Asia, 6300
+        Danube, Europe, 2850
+        Unknown
+    """
+    return program.table(["River", "Continent", "Length in km"], program.cells(rivers))
+
+
+def heat(program: SimpleNamespace) -> str:
+    start = program.plate(24, 9)
+    now = start
+    for _ in range(40):
+        now = program.spread(now)
+
+    steady = program.moments_until_steady(start)
+    parts = [program.picture(start), "", program.picture(now), ""]
+    return "\n".join([*parts, f"steady after {steady} moments"])
+
+
+def timetable(program: SimpleNamespace) -> str:
+    talks = [
+        program.Talk("Tables without tears", "data", 10 * 60, 45),
+        program.Talk("Welcome", "general", 9 * 60),
+        program.Talk("Reading error messages", "tools", 9 * 60 + 30, 60),
+        program.Talk("A parser by hand", "tools", 9 * 60 + 30),
+        program.Talk("Questions", "general", 10 * 60 + 45),
+    ]
+    rooms = program.show_rooms(program.assign_rooms(talks))
+    return "\n".join([rooms, "", program.show_topics(talks)])
+
+
+def inventory(program: SimpleNamespace) -> str:
+    shop = program.Inventory()
+    shop.add(program.Item("tea", 4.5, 12, ["drink"]))
+    shop.add(program.Item("coffee", 8.0, 3, ["drink", "new"]))
+    shop.add(program.Item("cup", 6.25, 7))
+    before = shop.report()
+
+    said = [
+        f"sold 4 cups: {str(shop.sell('cup', 4)).lower()}",
+        f"sold 9 coffees: {str(shop.sell('coffee', 9)).lower()}",
+        f"has milk: {str(shop.has('milk')).lower()}",
+        f"low: {', '.join(shop.low())}",
+    ]
+
+    program.restock(shop)
+    program.reduce_prices(shop.items, "drink", 0.5)
+    return "\n".join([before, "", *said, "", shop.report()])
+
+
+# What `main.rs` does, for each example that Python can run.
+IN_PYTHON: dict[str, Callable[[SimpleNamespace], str]] = {
+    one.__name__: one for one in [word_count, text_table, heat, timetable, inventory]
+}
+
+
+def source(example: Path) -> Path:
+    return example / f"{example.name}.crn"
+
+
+def expected(example: Path) -> str:
+    return (example / "expected.txt").read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def binaries() -> dict[str, Path]:
+    """The program of each example, with its module written into `main.rs`."""
+    programs = {}
+    for example in FOLDERS:
+        line = f"mod {example.name};\n"
+        main = (example / "main.rs").read_text(encoding="utf-8")
+        assert line in main
+
+        module = f"mod {example.name} {{\n{to_rust(source(example))}}}\n"
+        programs[example.name] = main.replace(line, module)
+    return build("examples", programs)
+
+
+@pytest.mark.parametrize("example", FOLDERS, ids=lambda example: example.name)
+def test_an_example_prints_what_it_should(example: Path, binaries: dict[str, Path]):
+    ran = subprocess.run(
+        [binaries[example.name]], capture_output=True, encoding="utf-8", check=False
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == expected(example)
+
+
+@pytest.mark.parametrize("example", FOLDERS, ids=lambda example: example.name)
+def test_python_gives_the_same_where_no_error_is_raised(example: Path):
+    text = source(example).read_text(encoding="utf-8")
+    can_run = " raises " not in text
+    assert can_run == (example.name in IN_PYTHON)
+
+    if can_run:
+        assert IN_PYTHON[example.name](as_python(text)) + "\n" == expected(example)
+
+
+def test_every_example_is_listed():
+    names = [example.name for example in FOLDERS]
+    manifest = (EXAMPLES / "Cargo.toml").read_text(encoding="utf-8")
+    ignored = (EXAMPLES / ".gitignore").read_text(encoding="utf-8")
+    listed = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    front = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert sorted(re.findall(r'path = "(\w+)/main.rs"', manifest)) == names
+    assert sorted(re.findall(r"^/(\w+)/\1\.rs$", ignored, re.MULTILINE)) == names
+    assert sorted(re.findall(r"\]\((\w+)/\)", listed)) == names
+    assert sorted(re.findall(r"\]\(examples/(\w+)/\)", front)) == names
+    assert all((example / "README.md").is_file() for example in FOLDERS)
+
+
+def readme_blocks(language: str) -> list[str]:
+    """The blocks of the README in a language."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+
+@pytest.fixture
+def folder() -> Iterator[Path]:
+    """An empty folder that is gone after the test."""
+    with tempfile.TemporaryDirectory() as made:
+        yield Path(made)
+
+
+def test_the_readme_shows_the_rust_it_becomes(folder: Path):
+    file = folder / "users.crn"
+    file.write_text(readme_blocks("python")[0], encoding="utf-8")
+
+    shown = readme_blocks("rust")[0]
+    assert shown.strip()
+    assert shown in to_rust(file)
+
+
+def test_the_readme_shows_real_messages(folder: Path):
+    refused = [block for block in readme_blocks("python") if block.startswith("# Refused")]
+    messages = readme_blocks("text")
+    assert refused
+
+    for program, message in zip(refused, messages, strict=True):
+        (folder / "refused.crn").write_text(program, encoding="utf-8")
+        command = [sys.executable, "-m", "carnelian", "check", "refused.crn"]
+        ran = subprocess.run(
+            command, cwd=folder, capture_output=True, encoding="utf-8", check=False
+        )
+        assert ran.returncode == 1
+        assert (ran.stdout + ran.stderr).strip() == message.strip()
+
+
+def test_the_other_programs_of_the_readme_compile(folder: Path):
+    for program in readme_blocks("python"):
+        if not program.startswith("# Refused"):
+            file = folder / "program.crn"
+            file.write_text(program, encoding="utf-8")
+            to_rust(file)

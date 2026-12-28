@@ -1,0 +1,70 @@
+# Reads the settings of a server from a file and checks them.
+
+
+class SettingsError(Exception):
+    pass
+
+
+class MissingSetting(Exception):
+    name: str
+
+
+class Server:
+    host: str
+    port: int
+    workers: int = 4
+    debug: bool = False
+
+
+# The settings of a text with a `name = value` on each line.
+def parse(text: str) -> dict[str, str] raises SettingsError:
+    values: dict[str, str] = {}
+    for number, line in enumerate(text.split("\n"), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+
+        parts = line.split("=")
+        if len(parts) != 2:
+            raise SettingsError(f"line {number} is not `name = value`: {line}")
+        values[parts[0].strip()] = parts[1].strip()
+    return values
+
+
+# The value of a name. An empty one counts as missing.
+def required(values: dict[str, str], name: str) -> str raises MissingSetting:
+    return values.get(name, "") or raise MissingSetting(name)
+
+
+# The server that the settings describe.
+def server(values: dict[str, str]) -> Server raises MissingSetting, SettingsError:
+    host = required(values, "host") or raise
+    port_text = required(values, "port") or raise
+    port = int(port_text) or raise SettingsError("the port is not a number")
+    if not 0 < port < 65536:
+        raise SettingsError(f"there is no port {port}")
+
+    workers = int(values.get("workers", "4")) or raise SettingsError("workers is not a number")
+    debug = values.get("debug", "no").lower() in ["yes", "true", "on"]
+    return Server(host, port, workers=workers, debug=debug)
+
+
+def load(path: str) -> Server raises MissingSetting, SettingsError:
+    text = read_text(path) or raise SettingsError(f"cannot read {path}")
+    return server(parse(text)) or raise
+
+
+def load_or_stop(path: str) -> Server:
+    return load(path) or stop
+
+
+def save(path: str, server: Server) raises IoError:
+    debug = "yes" if server.debug else "no"
+    lines = [
+        "# Written by the program.",
+        f"host = {server.host}",
+        f"port = {server.port}",
+        f"workers = {server.workers}",
+        f"debug = {debug}",
+    ]
+    write_text(path, "\n".join(lines) + "\n") or raise

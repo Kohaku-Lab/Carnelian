@@ -1,0 +1,9 @@
+# The module that `carnelian build` writes beside each `.crn` file
+/word_count/word_count.rs
+/text_table/text_table.rs
+/heat/heat.rs
+/timetable/timetable.rs
+/inventory/inventory.rs
+/settings/settings.rs
+/calculator/calculator.rs
+/Cargo.lock

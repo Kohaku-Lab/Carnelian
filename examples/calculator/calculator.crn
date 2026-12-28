@@ -1,0 +1,98 @@
+# Works out a formula such as `2 * pi * radius`.
+
+
+class CalculationError(Exception):
+    pass
+
+
+# Goes through the words of a formula. Each method reads as much as belongs to it.
+class Reader:
+    words: list[str]
+    names: dict[str, float]
+    at: int = 0
+
+    def next_is(self, choices: list[str]) -> bool:
+        return self.at < len(self.words) and self.words[self.at] in choices
+
+    def next_word(mutable self) -> str raises CalculationError:
+        if self.at == len(self.words):
+            raise CalculationError("something is missing at the end")
+        self.at += 1
+        return self.words[self.at - 1]
+
+    def sum(mutable self) -> float raises CalculationError:
+        total = self.product() or raise
+        while self.next_is(["+", "-"]):
+            sign = self.next_word() or raise
+            right = self.product() or raise
+            total = total + right if sign == "+" else total - right
+        return total
+
+    def product(mutable self) -> float raises CalculationError:
+        total = self.power() or raise
+        while self.next_is(["*", "/"]):
+            sign = self.next_word() or raise
+            right = self.power() or raise
+            if sign == "*":
+                total *= right
+            elif right != 0:
+                total /= right
+            else:
+                raise CalculationError("this divides by zero")
+        return total
+
+    def power(mutable self) -> float raises CalculationError:
+        if self.next_is(["-"]):
+            self.next_word() or raise
+            return -self.power() or raise
+
+        base = self.value() or raise
+        if not self.next_is(["^"]):
+            return base
+        self.next_word() or raise
+        return base ** self.power() or raise
+
+    def value(mutable self) -> float raises CalculationError:
+        word = self.next_word() or raise
+        if word == "(":
+            inner = self.sum() or raise
+            if not self.next_is([")"]):
+                raise CalculationError("a bracket is never closed")
+            self.next_word() or raise
+            return inner
+
+        if word in self.names:
+            return self.names[word]
+        if _kind(word.chars()[0]) != "number":
+            raise CalculationError(f"`{word}` is no value")
+        return float(word) or raise CalculationError(f"`{word}` is no number")
+
+
+def _kind(letter: str) -> str:
+    if letter in "0123456789.":
+        return "number"
+    if letter.lower() in "abcdefghijklmnopqrstuvwxyz_":
+        return "name"
+    return "sign"
+
+
+# The numbers, names and signs of a formula, without the space between them.
+def words_in(formula: str) -> list[str]:
+    words: list[str] = []
+    before = "sign"
+    for letter in formula:
+        kind = "space" if letter == " " else _kind(letter)
+        if kind == before and kind != "sign":
+            words[-1] += letter
+        else:
+            words.append(letter)
+        before = kind
+    return [word for word in words if word.strip()]
+
+
+def calculate(formula: str, names: dict[str, float]) -> float raises CalculationError:
+    reader = Reader(words_in(formula), clone(names))
+    result = reader.sum() or raise
+    if reader.at < len(reader.words):
+        raise CalculationError(f"`{reader.words[reader.at]}` is one too many")
+    return result
