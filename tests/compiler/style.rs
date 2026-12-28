@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// The most lines a file may have.
 const LONGEST_FILE: usize = 300;
@@ -172,4 +173,31 @@ fn every_file_keeps_the_rules() {
     }
 
     assert!(found.is_empty(), "\n{}", found.join("\n"));
+}
+
+#[test]
+fn git_ignores_no_file_of_the_project() {
+    let folders = ["src", "docs", "examples", "tests/compiler", "tests/corpus", "tests/python"];
+
+    let asked = Command::new("git")
+        .args(["ls-files", "--others", "--ignored", "--exclude-standard", "--"])
+        .args(folders)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(asked.status.success(), "{}", String::from_utf8_lossy(&asked.stderr));
+
+    // What Python and the install leave there is made, not written.
+    let ignored = String::from_utf8(asked.stdout).unwrap();
+    let is_made = |file: &&str| file.contains("__pycache__/") || file.contains("carnelian/_rs.");
+    let lost: Vec<&str> = ignored.lines().filter(|file| !is_made(file)).collect();
+    assert!(
+        lost.is_empty(),
+        "a clone would lack these:
+{}",
+        lost.join(
+            "
+"
+        )
+    );
 }
