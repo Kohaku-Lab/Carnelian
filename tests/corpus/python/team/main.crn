@@ -179,3 +179,8 @@ def total(numbers: list[int] | None = None, user: User | None = None, more: int 
 @python
 def raise_one(mutable user: User, other: User | None):
     user.score += other.score if other is not None else 1.0
+
+
+@python
+def scores(users: dict[str, User | None] | None = None) -> dict[str, User | None] | None:
+    return users

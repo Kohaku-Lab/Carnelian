@@ -33,6 +33,16 @@ impl Expr {
         }
     }
 
+    /// Whether Rust comes to this place without a call. Only then it can wait with a change until it
+    /// has everything that the change needs.
+    pub fn is_direct(&self) -> bool {
+        match &self.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Field { of, .. } => of.is_direct(),
+            _ => false,
+        }
+    }
+
     /// Whether this is a variable or a part of one, which can be changed there.
     pub fn is_place(&self) -> bool {
         match &self.kind {

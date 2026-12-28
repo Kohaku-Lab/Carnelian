@@ -94,7 +94,7 @@ fn needed_before(changed: Option<&program::Expr>, args: &[program::Expr]) -> Vec
 
         let by_method = changed.is_some_and(|of| {
             let is_seen = of.root().is_some_and(|root| vars.contains(&root));
-            is_seen && (!arg.ty.is_plain() || !of.is_steady())
+            is_seen && (!arg.ty.is_plain() || !of.is_direct())
         });
         by_others || by_method
     };

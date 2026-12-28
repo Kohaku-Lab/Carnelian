@@ -66,7 +66,7 @@ impl Lowerer<'_> {
     pub fn put(&mut self, place: &program::Expr, value: &program::Expr) -> Vec<StmtKind> {
         if let ExprKind::Entry { of, key } = &place.kind {
             let given = vec![self.owned(key), self.owned(value)];
-            let (lines, given) = self.before(of, &[key, value], given, of.is_steady());
+            let (lines, given) = self.before(of, &[key, value], given, of.is_direct());
 
             let insert = self.place(of).expr.method("insert", given);
             let lines = lines.into_iter().map(|line| line.kind);

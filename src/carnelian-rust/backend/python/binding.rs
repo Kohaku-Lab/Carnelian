@@ -92,7 +92,7 @@ fn has_dicts(one: &Binding) -> bool {
 /// Whether a type has a dict in it.
 fn has_dict(ty: &Type) -> bool {
     match ty {
-        Type::List(item) => has_dict(item),
+        Type::List(item) | Type::Maybe(item) => has_dict(item),
         Type::Dict(..) => true,
         _ => false,
     }

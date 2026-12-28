@@ -54,7 +54,7 @@ impl Lowerer<'_> {
         given: Vec<Expr>,
     ) -> Expr {
         let args: Vec<&program::Expr> = args.iter().collect();
-        let (lines, given) = self.before(of, &args, given, of.is_steady());
+        let (lines, given) = self.before(of, &args, given, of.is_direct());
 
         let of = self.place(of).expr;
         block(lines, of.method(method, given))

@@ -6,6 +6,7 @@ HEAD = """
 class Box:
     rows: list[list[int]] = []
     one: list[int] = []
+    other: list[int] | None = None
 
     def put(mutable self, row: list[int]):
         self.rows.append(row)
@@ -88,12 +89,28 @@ def fill(mutable box: Box, rows: list[list[int]], row: list[int]):
     box.rows += rows
 
 
+def found(rows: list[list[int]], n: int) -> list[int] | None:
+    return rows[n] if len(rows) > n else None
+
+
+def given(row: list[int] | None) -> list[int] | None:
+    return row
+
+
+def leave(mutable box: Box, row: list[int] | None):
+    box.other = row
+
+
 def shown(row: list[int]) -> str:
     return ",".join([str(n) for n in row])
 
 
 def all_shown(rows: list[list[int]]) -> str:
     return "/".join([shown(row) for row in rows])
+
+
+def maybe_shown(row: list[int] | None) -> str:
+    return "-" if row is None else shown(row)
 """
 
 
@@ -102,7 +119,13 @@ class Writer:
 
     def __init__(self, random: Random):
         self.random = random
-        self.names: dict[str, list[str]] = {"row": ["a"], "rows": ["r"], "box": ["x"], "d": ["d"]}
+        self.names: dict[str, list[str]] = {
+            "row": ["a"],
+            "rows": ["r"],
+            "box": ["x"],
+            "d": ["d"],
+            "maybe": ["m"],
+        }
         self.count = 0
         self.loops = 0
 
@@ -148,6 +171,8 @@ class Writer:
             f"{rows}.pop()",
             f"{box}.rows.pop(0)",
             f"{d}.pop('q')",
+            f"{self.one('maybe')} or [5]",
+            f"{self.one('maybe')} or {row}",
             "[3, 1]",
         ]
         if deep < 1:
@@ -173,6 +198,22 @@ class Writer:
                 f"both({rows}, {self.one('rows')})",
                 f"[{row} for _ in range(2)]",
                 f"[{row}[:] for _ in range(2)]",
+            ]
+        )
+
+    def maybe(self) -> str:
+        """A list of ints, or None."""
+        rows, box, maybe = (self.one(kind) for kind in ("rows", "box", "maybe"))
+        return self.random.choice(
+            [
+                maybe,
+                f"{box}.other",
+                f"found({rows}, {self.random.randint(0, 2)})",
+                f"given({maybe})",
+                f"given({self.row()})",
+                f"{self.one('d')}.get('q')",
+                f"{self.row()} if len({rows}) > 1 else None",
+                f"clone({maybe})",
             ]
         )
 
@@ -216,16 +257,19 @@ class Writer:
                 f"fill({box}, {self.rows()}, {self.row()})",
                 f"turn({rows})",
                 f"begin({rows})",
+                f"{box}.other = {self.maybe()}",
+                f"leave({box}, {self.maybe()})",
                 f"{rows}.pop()",
             ]
         )
 
     def assign(self) -> str:
         """A name that gets a value."""
-        kind = self.random.choice(["row", "row", "row", "rows", "rows", "box", "d"])
+        kind = self.random.choice(["row", "row", "row", "rows", "rows", "box", "d", "maybe"])
         value = {
             "row": self.row,
             "rows": self.rows,
+            "maybe": self.maybe,
             "box": lambda: self.random.choice(
                 [
                     self.one("box"),
@@ -304,8 +348,13 @@ class Writer:
         """An `if`, often with an `else`."""
         space = "    " * deep
         head = f"{space}if len({self.one('row')}) > {self.random.randint(0, 4)}:"
-
         lines = [head, *self.inner(deep)]
+
+        # A name that is asked for None is a list in the block below.
+        if self.random.random() < 0.5:
+            maybe = self.one("maybe")
+            asks = self.random.choice([f"{maybe} is not None", maybe, f"not {maybe} is None"])
+            lines = [f"{space}if {asks}:", *self.inner(deep, maybe)]
         if self.random.random() < 0.6:
             lines += [f"{space}else:", *self.inner(deep)]
         return lines
@@ -318,7 +367,9 @@ def function(name: str, random: Random) -> str:
     shown = [f"shown({row})" for row in writer.names["row"]]
     shown += [f"all_shown({rows})" for rows in writer.names["rows"]]
     shown += [f"all_shown({box}.rows) + '.' + shown({box}.one)" for box in writer.names["box"]]
+    shown += [f"maybe_shown({box}.other)" for box in writer.names["box"]]
     shown += [f"shown({d}['k'])" for d in writer.names["d"]]
+    shown += [f"maybe_shown({maybe})" for maybe in writer.names["maybe"]]
 
     # Not everything is looked at, so that some of it may be changed without anybody noticing.
     looked = [one for one in shown if random.random() < 0.6] or shown[:1]
@@ -328,6 +379,7 @@ def function(name: str, random: Random) -> str:
         "    r = [[5], [6, 4]]",
         "    x = Box([[8]], [9])",
         "    d = {'k': [0, 1]}",
+        "    m: list[int] | None = [3]",
         *body,
         "    return " + " + ';' + ".join(looked),
     ]

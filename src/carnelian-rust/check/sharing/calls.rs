@@ -79,7 +79,7 @@ impl Checker {
         let mut result = Nodes::from([new]);
         if self.keeping.contains(key) {
             self.spread(&result, pool);
-            result.extend(pool.iter().filter(|one| one.ty() == gives).cloned());
+            result.extend(pool.iter().filter(|one| one.ty() == gives.bare()).cloned());
         }
         self.state.heap.results.insert(site, result);
     }

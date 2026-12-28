@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Step};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, Mode, Role, VarId};
+use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
 
 impl Checker {
@@ -150,10 +150,16 @@ impl Checker {
         let vars = nodes.iter().filter_map(Node::param);
         let mut names = vars.map(|var| &self.vars[var].name);
         let name = names.find(|name| {
-            head.params.iter().any(|param| param.name == **name && param.default.is_some())
+            let mut params = head.params.iter().filter(|param| param.name == **name);
+            params.any(|param| param.default.as_ref().is_some_and(|one| !is_none(&one.value)))
         })?;
         Some(format!("all calls that do not give `{name}` would share this"))
     }
+}
+
+/// Whether a value is a `None` that stands there. Nothing can change in it.
+fn is_none(value: &Expr) -> bool {
+    matches!(value.kind, ExprKind::Nothing)
 }
 
 /// The repair for a value that must not be the same as another.

@@ -295,6 +295,41 @@ def run() -> int:
     tree.grow()
     return child.size
 """,
+    "a list that a function may give back": """
+def same(xs: list[int]) -> list[int] | None:
+    return xs
+
+def run() -> str:
+    xs = [1]
+    ys = same(xs)
+    xs.append(2)
+    return f"{ys}"
+""",
+    "an item that a function may find": """
+def first(rows: list[list[int]]) -> list[int] | None:
+    return rows[0] if rows else None
+
+def run() -> int:
+    rows = [[1]]
+    row = first(rows)
+    if row is not None:
+        rows[0].append(2)
+        return len(row)
+    return 0
+""",
+    "an object that a function may give back": """
+class User:
+    n: int
+
+def same(user: User) -> User | None:
+    return user
+
+def run() -> str:
+    user = User(1)
+    other = same(user)
+    user.n += 2
+    return f"{user} {other}"
+""",
 }
 
 # Ordinary programs, which do the same in both languages.
@@ -488,5 +523,36 @@ def run() -> str:
     album.add(Song(name("b")))
     total = len(keep([Song("c")])) + len(keep(songs)) + read(songs)
     return name(album.songs[1].title) + str(total) + name(str(total))
+""",
+    "only None as a value, and as a default": """
+class User:
+    n: int
+
+def echo(xs: list[int] | None = None) -> list[int] | None:
+    return xs
+
+def name(user: User | None = None) -> str:
+    return f"{user}"
+
+def run() -> str:
+    ages: dict[str, int | None] = {"a": None}
+    users: dict[str, User | None] = {"a": None, "b": None}
+    nobody: list[User | None] = [None]
+    users["b"] = User(1)
+    return f"{ages} {users} {nobody} {echo()} {echo([1])} {name()}"
+""",
+    "a list that may be None, changed by what is in it": """
+def run() -> str:
+    m: list[int] | None = [3]
+    if m is not None:
+        m.append(len(m))
+        m.append(m[0])
+        m.extend([n + 1 for n in m])
+        m += m
+        m.insert(len(m), m[1])
+        m[0] = m[1] + len(m)
+        m[1] += m[0]
+        m.pop(m[1] - m[1])
+    return f"{m}"
 """,
 }

@@ -197,6 +197,9 @@ def test_none_goes_both_ways(team: ModuleType):
     assert team.total() == 1.0
     assert team.total([1, 2], ann, None) == team.total(user=ann, numbers=(1, 1)) == 6.0
 
+    assert team.scores() is None
+    assert team.scores({"a": None, "b": ann}) == {"a": None, "b": ann}
+
     seat.user = None
     seat.notes = None
     assert seat == empty
