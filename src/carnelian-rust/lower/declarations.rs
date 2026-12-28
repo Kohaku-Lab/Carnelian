@@ -2,13 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::lower::borrowing::Plan;
-use crate::lower::errors::raised_type;
+use crate::lower::errors::{full_name, raised_type};
 use crate::lower::forms::{Field, Function, Helper, Module, Param, Struct};
 use crate::lower::names::{name, type_name};
-use crate::lower::types::{owned, read};
+use crate::lower::plan::Plan;
+use crate::lower::types::{owned, param};
 use crate::lower::values::Rep;
-use crate::program::{self, is_public, Program, Role, Variable};
+use crate::program::{self, is_public, Mode, Program, Role, Variable};
 use crate::source::SourceFile;
 use crate::types::Type;
 
@@ -42,13 +42,21 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
         conversions: BTreeSet::new(),
     };
 
-    let structs = program.classes.iter().map(class).collect();
-    let functions = program.functions.iter().map(|one| lowerer.function(one)).collect();
-    let error_sets = program.functions.iter().filter_map(|one| lowerer.error_set(one)).collect();
+    let structs = program.classes.iter().map(|one| lowerer.class(one)).collect();
+    let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
+
+    // The functions and methods, each with the class it belongs to.
+    let methods = program
+        .classes
+        .iter()
+        .flat_map(|class| class.methods.iter().map(|method| (method, Some(class.name.as_str()))));
+    let all: Vec<(&program::Function, Option<&str>)> =
+        program.functions.iter().map(|one| (one, None)).chain(methods).collect();
+    let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
     // An error that a function shows has to have a name outside of the helpers.
     let mut shows = Vec::new();
-    if program.functions.iter().any(|one| one.raises.iter().any(|error| error == "ParseError")) {
+    if all.iter().any(|(one, _)| one.raises.iter().any(|error| error == "ParseError")) {
         lowerer.needs(Helper::ParseError);
         shows.push("ParseError");
     }
@@ -57,25 +65,51 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
 }
 
 impl Lowerer<'_> {
-    /// A function with its body.
-    fn function(&mut self, function: &program::Function) -> Function {
+    /// A class with its methods.
+    fn class(&mut self, one: &program::Class) -> Struct {
+        let fields = one.fields.iter().map(|field| Field {
+            public: is_public(&field.name),
+            name: name(&field.name),
+            ty: owned(&field.ty),
+        });
+        let methods = one.methods.iter().map(|method| self.function(method, Some(&one.name)));
+
+        Struct {
+            public: is_public(&one.name),
+            name: type_name(&one.name),
+            fields: fields.collect(),
+            is_error: one.is_error,
+            methods: methods.collect(),
+            span: one.span,
+        }
+    }
+
+    /// A function with its body. A method belongs to `class`.
+    fn function(&mut self, function: &program::Function, class: Option<&str>) -> Function {
         self.plan = Plan::new(function);
         self.reps = function.vars.iter().map(rep).collect();
 
-        self.raises = raised_type(&function.name, &function.raises);
+        self.raises = raised_type(&full_name(&function.name, class), &function.raises);
         self.raises_several = function.raises.len() > 1;
 
-        let params = function.params.iter().map(param).collect();
         let gives = match (&function.gives, &self.raises) {
             (Type::None, None) => None,
             (ty, None) => Some(owned(ty)),
             (ty, Some(error)) => Some(format!("Result<{}, {error}>", owned(ty))),
         };
+        let params = function
+            .params
+            .iter()
+            .map(|one| Param { name: name(&one.name), ty: param(&one.ty, one.mode) });
 
         Function {
             public: is_public(&function.name),
             name: name(&function.name),
-            params,
+            receiver: function.receiver.map(|mode| match mode {
+                Mode::Mutable => "&mut self",
+                Mode::Read | Mode::Take => "&self",
+            }),
+            params: params.collect(),
             gives,
             body: self.body(&function.body),
             span: function.span,
@@ -85,33 +119,15 @@ impl Lowerer<'_> {
 
 /// How a variable is held.
 fn rep(var: &Variable) -> Rep {
+    if var.ty.is_plain() {
+        return Rep::Plain;
+    }
+
     match (&var.role, &var.ty) {
-        (_, ty) if ty.is_plain() => Rep::Plain,
-        (Role::Param, Type::Str | Type::List(_)) => Rep::Slice,
-        (Role::Param | Role::Item(_), _) => Rep::Ref,
-        (Role::Local, _) => Rep::Place,
+        (Role::Me(Mode::Mutable) | Role::Param(Mode::Mutable), _) => Rep::MutRef,
+        (Role::Param(Mode::Read), Type::Str | Type::List(_)) => Rep::Slice,
+        (Role::Me(_) | Role::Param(Mode::Read) | Role::Item, _) => Rep::Ref,
+        (Role::Param(Mode::Take) | Role::Local, _) => Rep::Place,
         (Role::Waiting, _) => Rep::New,
     }
-}
-
-/// A class.
-fn class(one: &program::Class) -> Struct {
-    let fields = one.fields.iter().map(|field| Field {
-        public: is_public(&field.name),
-        name: name(&field.name),
-        ty: owned(&field.ty),
-    });
-
-    Struct {
-        public: is_public(&one.name),
-        name: type_name(&one.name),
-        fields: fields.collect(),
-        is_error: one.is_error,
-        span: one.span,
-    }
-}
-
-/// A parameter.
-fn param(one: &program::Param) -> Param {
-    Param { name: name(&one.name), ty: read(&one.ty) }
 }

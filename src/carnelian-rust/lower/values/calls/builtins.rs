@@ -1,0 +1,166 @@
+//! Functions of the language.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Expr, Helper};
+use crate::lower::values::{text, Lowered, Rep};
+use crate::program;
+use crate::source::Span;
+use crate::types::builtins::Function;
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// `function(args)`.
+    pub fn builtin(
+        &mut self,
+        function: Function,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
+        match function {
+            Function::Print => return (self.printed(args), Rep::New),
+            Function::Min | Function::Max => return self.best(function, args, span),
+            Function::ReadText => return (self.with_texts(Helper::ReadText, args), Rep::New),
+            Function::WriteText => return (self.with_texts(Helper::WriteText, args), Rep::New),
+            _ => {}
+        }
+
+        let first = &args[0];
+        match function {
+            Function::Int => (self.int(args, span), Rep::Plain),
+            Function::Float => (self.float(args), Rep::Plain),
+            Function::Str => self.str(first),
+            Function::Len => (self.len(first), Rep::Plain),
+            Function::Clone => (self.owned(first), Rep::New),
+            _ => (self.number(function, first, span), Rep::Plain),
+        }
+    }
+
+    /// `int(value)`.
+    fn int(&mut self, args: &[program::Expr], span: Span) -> Expr {
+        match &args[0].ty {
+            Type::Int => self.plain(&args[0]),
+            Type::Bool => self.plain(&args[0]).cast("i64"),
+            Type::Float => {
+                let args = vec![self.plain(&args[0]), self.line(span)];
+                self.help(Helper::Whole, args)
+            }
+            _ => self.with_texts(Helper::ParseInt, args),
+        }
+    }
+
+    /// `float(value)`.
+    fn float(&mut self, args: &[program::Expr]) -> Expr {
+        match &args[0].ty {
+            Type::Float => self.plain(&args[0]),
+            Type::Bool => self.plain(&args[0]).cast("i64").cast("f64"),
+            Type::Int => self.float_of(&args[0]),
+            _ => self.with_texts(Helper::ParseFloat, args),
+        }
+    }
+
+    /// `str(value)`.
+    fn str(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        match &value.ty {
+            Type::Str => {
+                let Lowered { expr, rep } = self.value(value);
+                (expr, rep)
+            }
+            Type::Int => (self.plain(value).method("to_string", vec![]), Rep::New),
+            Type::Bool => (self.shown(value), Rep::Slice),
+            _ => (self.shown(value), Rep::New),
+        }
+    }
+
+    /// A function that makes one number of another, or of a list.
+    fn number(&mut self, function: Function, value: &program::Expr, span: Span) -> Expr {
+        let line = self.line(span);
+
+        match (function, &value.ty) {
+            (Function::Abs, Type::Int) => {
+                let args = vec![self.plain(value), line];
+                self.help(Helper::Abs, args)
+            }
+            (Function::Abs, _) => Expr::call("f64::abs", self.plain(value)),
+            (Function::Round, Type::Int) => self.plain(value),
+            (Function::Round, _) => {
+                let args = vec![self.plain(value), line];
+                self.help(Helper::Round, args)
+            }
+
+            (_, Type::List(item)) if **item == Type::Int => {
+                let args = vec![self.read(value), line];
+                self.help(Helper::Sum, args)
+            }
+            _ => {
+                let args = vec![self.read(value)];
+                self.help(Helper::SumFloats, args)
+            }
+        }
+    }
+
+    /// `min(...)` or `max(...)`.
+    fn best(&mut self, function: Function, args: &[program::Expr], span: Span) -> (Expr, Rep) {
+        let is_list = args.len() == 1;
+        let ty = match &args[0].ty {
+            Type::List(item) if is_list => (**item).clone(),
+            ty => ty.clone(),
+        };
+
+        // Rust has a function for two ints.
+        if let (Type::Int, false) = (&ty, is_list) {
+            let function = if function == Function::Min { "i64::min" } else { "i64::max" };
+            let best = args.iter().map(|arg| self.plain(arg)).reduce(|best, next| Expr::Call {
+                function: function.to_owned(),
+                args: vec![best, next],
+            });
+            return (best.unwrap_or(Expr::Unit), Rep::Plain);
+        }
+
+        let all = match is_list {
+            true => self.read(&args[0]),
+            false => {
+                let items = args.iter().map(|arg| match ty {
+                    Type::Str => text(self.value(arg)),
+                    _ => self.plain(arg),
+                });
+                Expr::Array(items.collect()).borrow()
+            }
+        };
+
+        // The first of them that nothing comes before.
+        let (a, b) = (self.plan.free("a"), self.plan.free("b"));
+        let rep = if ty.is_plain() { Rep::Plain } else { Rep::Ref };
+        let [left, right] = [&a, &b].map(|one| Lowered::new(Expr::name(one), rep));
+        let order = match function == Function::Min {
+            true => self.compare(&left, &right, &ty, span),
+            false => self.compare(&right, &left, &ty, span),
+        };
+
+        let params = [a, b].map(|name| if ty.is_plain() { format!("&{name}") } else { name });
+        let closure = Expr::Closure { params: params.to_vec(), value: Box::new(order) };
+        let line = self.line(span);
+        let first = self.help(Helper::First, vec![all, line, closure]);
+        match (ty.is_plain(), is_list) {
+            (true, _) => (first.deref(), Rep::Plain),
+            (false, true) => (first, Rep::Ref),
+            (false, false) => (first.deref(), Rep::Slice),
+        }
+    }
+
+    /// A call of a helper that reads texts.
+    fn with_texts(&mut self, helper: Helper, args: &[program::Expr]) -> Expr {
+        let args = args.iter().map(|one| self.read(one)).collect();
+        self.help(helper, args)
+    }
+
+    /// `len(of)`.
+    fn len(&mut self, of: &program::Expr) -> Expr {
+        let list = self.plain(of);
+
+        let count = match of.ty {
+            Type::Str => list.method("chars", vec![]).method("count", vec![]),
+            _ => list.method("len", vec![]),
+        };
+        count.cast("i64")
+    }
+}

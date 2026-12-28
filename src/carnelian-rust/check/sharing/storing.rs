@@ -1,0 +1,159 @@
+//! Values that get a place, and values that a function gives.
+
+use crate::check::checker::Checker;
+use crate::check::sharing::{Node, Nodes, Step};
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::program::{Expr, Mode, Role, VarId};
+use crate::source::Span;
+
+impl Checker {
+    /// Notes that a variable gets a value.
+    pub fn land(&mut self, var: VarId, value: &Expr) {
+        self.state.heap.vars[var] = self.nodes(value);
+    }
+
+    /// Notes that `value` is one step inside of `into` from now on.
+    pub fn store(&mut self, into: &Expr, step: &Step, value: &Expr) {
+        let parts = self.nodes(value);
+        self.store_nodes(into, step, &parts, &Nodes::new(), value.span);
+    }
+
+    /// Notes that everything in `list` is in the list `into` from now on.
+    pub fn store_items(&mut self, into: &Expr, list: &Expr) {
+        let from = self.nodes(list);
+        let parts = self.state.heap.step(&from, &Step::Item);
+        let often = self.state.heap.often_in(&from);
+        self.store_nodes(into, &Step::Item, &parts, &often, list.span);
+    }
+
+    /// Puts nodes one step inside of `into`. Those in `often` come more than once.
+    fn store_nodes(&mut self, into: &Expr, step: &Step, parts: &Nodes, often: &Nodes, span: Span) {
+        let targets = self.nodes(into);
+        if parts.is_empty() || targets.is_empty() {
+            return;
+        }
+
+        let heap = &mut self.state.heap;
+        if !heap.reach(parts).is_disjoint(&targets) {
+            let message = "this would put something into itself";
+            self.found.push(copy(Diagnostic::new(Kind::Type, span, message)));
+            return;
+        }
+
+        // A field of one object holds only what it got last.
+        if let (Step::Field(_), 1, Some(only)) = (step, targets.len(), targets.first()) {
+            if heap.is_one(only) {
+                heap.clear(only, step);
+            }
+        }
+
+        self.joins(&targets, parts);
+        let heap = &mut self.state.heap;
+        for target in &targets {
+            heap.add(target, step, parts);
+            heap.often.extend(often.iter().map(|one| (target.clone(), step.clone(), one.clone())));
+        }
+        self.lent_apart(&targets, parts, span);
+    }
+
+    /// Notes that `parts` come into every tree that has one of `targets`. What is in the same tree
+    /// already is there twice then.
+    pub fn joins(&mut self, targets: &Nodes, parts: &Nodes) {
+        let heap = &mut self.state.heap;
+        let trees = heap.vars.iter().chain(&heap.sources);
+        let trees = trees.filter(|roots| !heap.reach(roots).is_disjoint(targets));
+
+        let trees: Vec<Nodes> = trees.cloned().collect();
+        trees.iter().for_each(|roots| heap.overlap(roots, parts));
+    }
+
+    /// The variables for what the caller lent to be changed.
+    pub fn lent(&self) -> Vec<VarId> {
+        (0..self.vars.len()).filter(|var| self.is_lent(*var)).collect()
+    }
+
+    /// Whether the caller lent a variable to be changed.
+    pub fn is_lent(&self, var: VarId) -> bool {
+        matches!(self.vars[var].role, Role::Param(Mode::Mutable) | Role::Me(Mode::Mutable))
+    }
+
+    /// Checks what the caller can count on, after `parts` were put into `targets`.
+    pub fn lent_apart(&mut self, targets: &Nodes, parts: &Nodes, span: Span) {
+        let heap = &self.state.heap;
+        let lent: Vec<(VarId, Nodes)> =
+            self.lent().into_iter().map(|var| (var, heap.reach(&heap.vars[var]))).collect();
+        let stored = heap.reach(parts);
+        let mut wrong = None;
+
+        for (var, tree) in lent.iter().filter(|(_, tree)| !tree.is_disjoint(targets)) {
+            let is_new = |node: &&Node| node.param().is_none();
+            let mut others = lent.iter().filter(|(other, _)| other != var);
+            let is_shared =
+                others.any(|(_, other)| other.intersection(tree).any(|one| is_new(&one)));
+
+            if is_shared || !heap.doubled(&heap.vars[*var]).is_empty() {
+                let name = &self.vars[*var].name;
+                wrong =
+                    Some(format!("`{name}` may have this already, and the caller could not know"));
+            }
+            if stored.iter().any(|node| node.param().is_some()) {
+                self.storing.insert(self.at.clone());
+                wrong = wrong.or_else(|| self.shared_default(&stored));
+            }
+        }
+
+        if let Some(message) = wrong {
+            self.found.push(copy(Diagnostic::new(Kind::Type, span, message)));
+        }
+    }
+
+    /// Checks what a function gives, and notes whether that has something it was given.
+    pub fn give(&mut self, value: &Expr) {
+        let nodes = self.nodes(value);
+        let heap = &self.state.heap;
+        let tree = heap.reach(&nodes);
+        let mut wrong = None;
+
+        for var in self.lent() {
+            let mut both = heap.reach(&heap.vars[var]).into_iter().filter(|one| tree.contains(one));
+            if both.any(|node| node.param().is_none()) {
+                let name = &self.vars[var].name;
+                let message = format!("this is also in `{name}`, and the caller could not know");
+                wrong = Some(message);
+            }
+        }
+        if !heap.doubled(&nodes).is_empty() {
+            let message = "this may hold the same value twice, and the caller could not know";
+            wrong = Some(message.to_owned());
+        }
+
+        if tree.iter().any(|node| node.param().is_some()) {
+            wrong = wrong.or_else(|| self.shared_default(&tree));
+            self.keeping.insert(self.at.clone());
+        }
+        if let Some(message) = wrong {
+            self.found.push(copy(Diagnostic::new(Kind::Type, value.span, message)));
+        }
+    }
+
+    /// What is wrong when one of these is the default of a parameter, which all calls share.
+    fn shared_default(&self, nodes: &Nodes) -> Option<String> {
+        let (class, name) = &self.at;
+        let head = match class {
+            Some(class) => self.methods.get(&(class.clone(), name.clone())),
+            None => self.heads.get(name),
+        }?;
+
+        let vars = nodes.iter().filter_map(Node::param);
+        let mut names = vars.map(|var| &self.vars[var].name);
+        let name = names.find(|name| {
+            head.params.iter().any(|param| param.name == **name && param.default.is_some())
+        })?;
+        Some(format!("all calls that do not give `{name}` would share this"))
+    }
+}
+
+/// The repair for a value that must not be the same as another.
+pub fn copy(wrong: Diagnostic) -> Diagnostic {
+    wrong.or("put in a value of its own", "clone(...)")
+}

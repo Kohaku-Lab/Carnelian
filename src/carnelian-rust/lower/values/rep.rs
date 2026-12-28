@@ -16,6 +16,8 @@ pub enum Rep {
     Ref,
     /// `&str` or `&[T]`.
     Slice,
+    /// `&mut T`.
+    MutRef,
 }
 
 /// The Rust of a value, and how it is held.
@@ -35,17 +37,33 @@ impl Lowered {
     pub fn owned(self, ty: &Type) -> Expr {
         match (self.rep, ty) {
             (Rep::Plain | Rep::New, _) => self.expr,
-            (Rep::Place | Rep::Ref, _) => self.expr.method("clone", vec![]),
+            (Rep::Place | Rep::Ref | Rep::MutRef, _) => self.expr.method("clone", vec![]),
             (Rep::Slice, Type::List(_)) => self.expr.method("to_vec", vec![]),
             (Rep::Slice, _) => self.expr.method("to_owned", vec![]),
         }
     }
 
-    /// The value as one that is only looked at.
+    /// The value for a function that only looks at it.
     pub fn read(self) -> Expr {
         match self.rep {
             Rep::New | Rep::Place => self.expr.borrow(),
-            Rep::Plain | Rep::Ref | Rep::Slice => self.expr,
+            Rep::Plain | Rep::Ref | Rep::Slice | Rep::MutRef => self.expr,
         }
+    }
+
+    /// A reference to the value, for a comparison.
+    pub fn seen(self) -> Expr {
+        match self.rep {
+            Rep::MutRef => self.expr.deref().borrow(),
+            _ => self.read(),
+        }
+    }
+}
+
+/// A text as `&str`.
+pub fn text(value: Lowered) -> Expr {
+    match value.rep {
+        Rep::Slice => value.expr,
+        _ => value.expr.method("as_str", vec![]),
     }
 }

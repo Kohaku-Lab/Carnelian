@@ -4,6 +4,7 @@ mod atoms;
 mod attributes;
 mod calls;
 mod collections;
+mod formats;
 mod logic;
 mod operators;
 mod rescue;

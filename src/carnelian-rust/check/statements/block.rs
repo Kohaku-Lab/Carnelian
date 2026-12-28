@@ -1,0 +1,68 @@
+//! Blocks, and one line of them.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::program::{Stmt, StmtKind};
+use crate::source::Span;
+use crate::syntax::tree;
+
+impl Checker {
+    /// The lines of a block.
+    pub fn block(&mut self, lines: &[tree::Stmt]) -> Vec<Stmt> {
+        let mut block = Vec::new();
+
+        for line in lines {
+            self.line = line.span.start;
+            self.state.heap.results.clear();
+            let kinds = self.statement(line);
+
+            for kind in kinds {
+                let made = Stmt { kind, span: line.span };
+                made.values().into_iter().for_each(|value| self.settled(value));
+                block.push(made);
+            }
+        }
+
+        block
+    }
+
+    /// What one line becomes.
+    fn statement(&mut self, line: &tree::Stmt) -> Vec<StmtKind> {
+        match &line.kind {
+            tree::StmtKind::Pass => vec![],
+            tree::StmtKind::Break => self.exit(StmtKind::Break, "break", line.span),
+            tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
+            tree::StmtKind::Return(value) => vec![self.returned(value.as_ref(), line.span)],
+            tree::StmtKind::Raise(error) => vec![StmtKind::Raise(self.raising(error))],
+            tree::StmtKind::Value(value) => vec![StmtKind::Value(self.value(value))],
+
+            tree::StmtKind::Assign { name, ty, value } => {
+                vec![self.assign(name, ty.as_ref(), value)]
+            }
+            tree::StmtKind::Put { place, value } => self.put(place, value),
+            tree::StmtKind::Update { place, op, value } => {
+                self.update(place, *op, value, line.span)
+            }
+            tree::StmtKind::Delete(place) => self.delete(place),
+
+            tree::StmtKind::If { branches, otherwise } => self.branches(branches, otherwise),
+            tree::StmtKind::While { condition, body } => {
+                vec![self.while_loop(condition, body, line.span)]
+            }
+            tree::StmtKind::For { target, source, body } => {
+                vec![self.for_loop(target, source, body, line.span)]
+            }
+        }
+    }
+
+    /// `break` or `continue`, which `word` says.
+    fn exit(&mut self, kind: StmtKind, word: &str, span: Span) -> Vec<StmtKind> {
+        let state = self.state.clone();
+
+        match self.loops.last_mut() {
+            Some(around) => around.exits.push(state),
+            None => self.wrong(Kind::Syntax, span, format!("`{word}` stands in no loop")),
+        }
+        vec![kind]
+    }
+}

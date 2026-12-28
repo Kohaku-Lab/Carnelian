@@ -1,0 +1,42 @@
+class Shop:
+    names: list[str] = []
+
+    def add(self, name: str):
+        self.names.append(name)
+
+    def put(mutable self, name: str):
+        self.names.append(name)
+
+    def names(self) -> int:
+        return 1
+
+
+def not_said(shop: Shop):
+    shop.put("a")
+
+
+def a_number(mutable n: int):
+    n += 1
+
+
+def another_one(mutable xs: list[int]):
+    if len(xs) > 2:
+        xs = []
+
+
+def grow(mutable xs: list[int]) -> int:
+    xs.append(1)
+    return len(xs)
+
+
+def without_a_name() -> int:
+    return grow([1])
+
+
+def no_such_method(shop: Shop):
+    shop.ad("a")
+
+
+def at_the_same_time() -> int:
+    xs = [1]
+    return sum(xs + [grow(xs)])

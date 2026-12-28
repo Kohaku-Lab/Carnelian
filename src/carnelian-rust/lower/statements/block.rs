@@ -1,0 +1,114 @@
+//! Blocks, and one line of them.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::program;
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// The lines of a function.
+    pub fn body(&mut self, lines: &[program::Stmt]) -> Vec<Stmt> {
+        let mut body = self.block(lines);
+
+        // A function that may fail says at its end that it did not.
+        let is_over = lines.iter().any(program::Stmt::ends_block);
+        if let (false, Some(last)) = (is_over, lines.last()) {
+            if self.raises.is_some() {
+                let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
+                body.push(Stmt { kind, span: last.span });
+            }
+        }
+
+        end_without_return(&mut body);
+        body
+    }
+
+    /// The lines of a block, up to the first that ends it.
+    pub fn block(&mut self, lines: &[program::Stmt]) -> Vec<Stmt> {
+        let reached = match lines.iter().position(program::Stmt::ends_block) {
+            Some(end) => &lines[..=end],
+            None => lines,
+        };
+
+        let mut block = Vec::new();
+        for line in reached {
+            let made = self.statement(line);
+            block.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
+        }
+        block
+    }
+
+    /// The lines of Rust for one line.
+    fn statement(&mut self, line: &program::Stmt) -> Vec<StmtKind> {
+        match &line.kind {
+            program::StmtKind::Pass => vec![],
+            program::StmtKind::Break => vec![StmtKind::Break],
+            program::StmtKind::Continue => vec![StmtKind::Continue],
+            program::StmtKind::Value(value) => self.alone(value),
+            program::StmtKind::Return(value) => self.returned(value.as_ref()),
+            program::StmtKind::Raise(error) => {
+                vec![StmtKind::Return(Some(self.failed(error)))]
+            }
+
+            program::StmtKind::Declare(var) => self.declare(*var),
+            program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
+            program::StmtKind::Put { place, value } => self.put(place, value),
+            program::StmtKind::Delete(place) => self.delete(place),
+
+            program::StmtKind::If { condition, body, otherwise } => {
+                vec![self.branches(condition, body, otherwise)]
+            }
+            program::StmtKind::While { condition, body } => vec![self.while_loop(condition, body)],
+            program::StmtKind::For { each, body } => vec![self.for_loop(each, body)],
+        }
+    }
+
+    /// A value nobody takes.
+    fn alone(&mut self, value: &program::Expr) -> Vec<StmtKind> {
+        let made = self.plain(value);
+        let does_something = value.does_something();
+
+        let (mut lines, last) = apart(made);
+        match last {
+            Expr::Unit => {}
+            Expr::Try(_) => lines.push(StmtKind::Value(last)),
+            Expr::Call { .. } | Expr::Method { .. } | Expr::Help { .. } | Expr::Format { .. }
+                if does_something || value.ty == Type::None =>
+            {
+                lines.push(StmtKind::Value(last));
+            }
+            _ => lines.push(StmtKind::Unused(last)),
+        }
+        lines
+    }
+}
+
+/// The lines of a block and its value, or no lines and the value itself.
+pub fn apart(value: Expr) -> (Vec<StmtKind>, Expr) {
+    match value {
+        Expr::Block { body, value } => (body.into_iter().map(|line| line.kind).collect(), *value),
+        value => (vec![], value),
+    }
+}
+
+/// Writes a `return` on the last line the way Rust does: as the value of the block.
+fn end_without_return(body: &mut Vec<Stmt>) {
+    let Some(last) = body.last_mut() else {
+        return;
+    };
+
+    match &mut last.kind {
+        StmtKind::If { body, otherwise, .. } if !otherwise.is_empty() => {
+            end_without_return(body);
+            end_without_return(otherwise);
+        }
+
+        StmtKind::Return(value) => match value.take() {
+            Some(value) => last.kind = StmtKind::Last(value),
+            None => {
+                body.pop();
+            }
+        },
+        _ => {}
+    }
+}

@@ -3,13 +3,15 @@
 use std::fmt;
 
 /// What a value is.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Type {
     Int,
     Float,
     Bool,
     Str,
     List(Box<Type>),
+    /// Keys and their values.
+    Dict(Box<Type>, Box<Type>),
     /// A class of the program, by its name.
     Class(String),
     /// What a function gives that gives nothing.
@@ -21,7 +23,7 @@ pub enum Type {
 
 impl Type {
     /// The names of all types that no program has to declare.
-    pub const NAMES: [&'static str; 6] = ["int", "float", "bool", "str", "list", "None"];
+    pub const NAMES: [&'static str; 7] = ["int", "float", "bool", "str", "list", "dict", "None"];
 
     /// The type with this name, if it stands alone without brackets.
     pub fn named(name: &str) -> Option<Type> {
@@ -40,6 +42,9 @@ impl Type {
         match (self, given) {
             (Type::Broken, _) | (_, Type::Broken) => true,
             (Type::List(wanted), Type::List(given)) => wanted.takes(given),
+            (Type::Dict(key, value), Type::Dict(given_key, given)) => {
+                key.takes(given_key) && value.takes(given)
+            }
             _ => self == given,
         }
     }
@@ -56,12 +61,22 @@ impl Type {
 
     /// Whether a value can change while it stays the same one.
     pub fn can_change(&self) -> bool {
-        matches!(self, Type::List(_) | Type::Class(_))
+        matches!(self, Type::List(_) | Type::Dict(..) | Type::Class(_))
+    }
+
+    /// Whether it can be the key of a dict.
+    pub fn is_key(&self) -> bool {
+        matches!(self, Type::Int | Type::Bool | Type::Str | Type::Broken)
+    }
+
+    /// Whether it has a text that everybody writes the same way.
+    pub fn has_text(&self) -> bool {
+        matches!(self, Type::Int | Type::Float | Type::Bool | Type::Str | Type::Broken)
     }
 
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
-        !matches!(self, Type::Str | Type::List(_) | Type::Class(_))
+        !matches!(self, Type::Str) && !self.can_change()
     }
 }
 
@@ -73,6 +88,7 @@ impl fmt::Display for Type {
             Type::Bool => out.write_str("bool"),
             Type::Str => out.write_str("str"),
             Type::List(item) => write!(out, "list[{item}]"),
+            Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
             Type::Class(name) => out.write_str(name),
             Type::None => out.write_str("None"),
             Type::Broken => out.write_str("?"),

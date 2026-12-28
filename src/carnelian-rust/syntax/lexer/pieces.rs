@@ -14,6 +14,7 @@ impl Lexer<'_> {
 
         match self.next() {
             None | Some('\n') => return self.line_end(),
+            Some('f') if self.rest()[1..].starts_with(['"', '\'']) => self.formatted(),
             Some(one) if one.is_alphabetic() || one == '_' => self.word(),
             Some(one) if one.is_ascii_digit() => self.number(),
             Some(one) if one == '"' || one == '\'' => self.quoted(one),

@@ -22,21 +22,63 @@ impl Lowerer<'_> {
             ExprKind::Negate(_) | ExprKind::Arithmetic { .. } => {
                 (self.arithmetic(value), Rep::Plain)
             }
-            ExprKind::Call { function, args } => (self.call(function, args), Rep::New),
-            ExprKind::Make { class, args } => (self.make(class, args), Rep::New),
             ExprKind::Field { of, name } => (self.field(of, name), Rep::Place),
-
-            ExprKind::List(items) => (self.items(items, &value.ty), Rep::New),
             ExprKind::Index { of, at } => (self.index(of, at, value), Rep::Ref),
-            ExprKind::Slice { of, from, to } => {
-                (self.slice(of, from.as_deref(), to.as_deref()), Rep::Slice)
+            ExprKind::Entry { of, key } => {
+                let args = vec![self.read(of), self.key(key), self.line(value.span)];
+                let entry = self.help(Helper::Entry, args);
+                (if value.ty.is_plain() { entry.deref() } else { entry }, Rep::Ref)
             }
-            ExprKind::Comprehension(made) => (self.block(made), Rep::New),
-            ExprKind::Sort(sort) => (self.sort(sort, value.span), Rep::Plain),
+
+            ExprKind::Call { .. }
+            | ExprKind::CallMethod { .. }
+            | ExprKind::Make { .. }
+            | ExprKind::Lend(_)
+            | ExprKind::Give(_)
+            | ExprKind::Builtin { .. }
+            | ExprKind::Method { .. } => self.called(value),
             _ => self.decision(value),
         };
 
         Lowered::new(expr, if value.ty.is_plain() { Rep::Plain } else { rep })
+    }
+
+    /// Something that is called.
+    fn called(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        match &value.kind {
+            ExprKind::Call { function, args } => (self.call(function, args), Rep::New),
+            ExprKind::CallMethod { name, of, changes, args, .. } => {
+                (self.call_method(name, of, *changes, args), Rep::New)
+            }
+            ExprKind::Make { class, args } => (self.make(class, args), Rep::New),
+            ExprKind::Lend(place) => (self.lend(place), Rep::MutRef),
+            ExprKind::Give(inner) => (self.owned(inner), Rep::New),
+
+            ExprKind::Builtin { function, args } => self.builtin(*function, args, value.span),
+            ExprKind::Method { method, of, args } => self.method(*method, of, args, value.span),
+            _ => unreachable!("only calls come here"),
+        }
+    }
+
+    /// A list, a dict or a text that is made.
+    fn collection(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        match &value.kind {
+            ExprKind::List(items) => (self.items(items, &value.ty), Rep::New),
+            ExprKind::Dict(entries) => (self.entries(entries, &value.ty), Rep::New),
+            ExprKind::Slice { of, from, to } => {
+                (self.slice(of, from.as_deref(), to.as_deref()), Rep::Slice)
+            }
+            ExprKind::Join { .. } => (self.joined(value), Rep::New),
+            ExprKind::Repeat { of, times } => (self.repeated(of, times), Rep::New),
+            ExprKind::Format(pieces) => (self.formatted(pieces), Rep::New),
+
+            ExprKind::Comprehension(made) => (self.block_of(made), Rep::New),
+            ExprKind::DictComprehension(made) => (self.dict_of(made), Rep::New),
+            ExprKind::Test(test) => (self.test(test), Rep::Plain),
+            ExprKind::Sort(sort) => (self.sort(sort, value.span), Rep::Plain),
+            ExprKind::Sorted(sort) => (self.sorted(sort, value.span), Rep::New),
+            _ => unreachable!("a program with a mistake is not lowered"),
+        }
     }
 
     /// A value that depends on what is true, or on what can be had.
@@ -61,18 +103,19 @@ impl Lowerer<'_> {
                 (self.handled(call, raises, how, value.span), Rep::New)
             }
             ExprKind::Leave(how) => (self.leave(how, value.span), Rep::New),
-            ExprKind::Builtin { function, args } => {
-                (self.builtin(*function, args, value.span), Rep::New)
-            }
-            ExprKind::Method { method, of, args } => self.method(*method, of, args),
-
-            _ => unreachable!("a program with a mistake is not lowered"),
+            _ => self.collection(value),
         }
     }
 
     /// A value that can be kept.
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
-        self.value(value).owned(&value.ty)
+        let made = self.value(value);
+
+        // A variable that is not needed again can be given away.
+        match made.rep == Rep::Place && self.plan.is_last(value) {
+            true => made.expr,
+            false => made.owned(&value.ty),
+        }
     }
 
     /// A value that is only looked at.
@@ -85,20 +128,10 @@ impl Lowerer<'_> {
         self.value(value).expr
     }
 
-    /// A value that can be kept, from a name that is not needed again.
-    pub fn moved(&mut self, value: &program::Expr) -> Expr {
-        let made = self.value(value);
-
-        match (&value.kind, made.rep) {
-            (ExprKind::Local(_), Rep::Place) => made.expr,
-            _ => made.owned(&value.ty),
-        }
-    }
-
     /// `{ let var = value; body }`.
     fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
         let (span, name) = (value.span, self.plan.rust(var));
-        let kind = StmtKind::Let { mutable: false, name, value: self.owned(value) };
+        let kind = StmtKind::Let { mutable: false, name, value: Some(self.owned(value)) };
         let mut lines = vec![Stmt { kind, span }];
 
         // One block is enough for several values.

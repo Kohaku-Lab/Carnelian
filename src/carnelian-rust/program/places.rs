@@ -1,0 +1,107 @@
+//! Places: variables, and the parts of what they hold.
+
+use crate::program::{Expr, ExprKind, VarId};
+
+/// One step from a value to a part of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Step {
+    Field(String),
+    /// Some item or entry. Which one it is only the running program knows.
+    Item,
+}
+
+impl Expr {
+    /// The variable that holds this value, or that this value is a part of.
+    pub fn root(&self) -> Option<VarId> {
+        match &self.kind {
+            ExprKind::Local(var) => Some(*var),
+            ExprKind::Field { of, .. }
+            | ExprKind::Index { of, .. }
+            | ExprKind::Entry { of, .. }
+            | ExprKind::Slice { of, .. } => of.root(),
+            _ => None,
+        }
+    }
+
+    /// Whether this is a variable or a field of one, which stays where it is.
+    pub fn is_steady(&self) -> bool {
+        match &self.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Field { of, .. } => of.is_steady(),
+            _ => false,
+        }
+    }
+
+    /// Whether this is a variable or a part of one, which can be changed there.
+    pub fn is_place(&self) -> bool {
+        match &self.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Field { of, .. }
+            | ExprKind::Index { of, .. }
+            | ExprKind::Entry { of, .. } => of.is_place(),
+            _ => false,
+        }
+    }
+
+    /// Whether this is a place that stays the same as long as no variable in it changes.
+    pub fn is_fixed(&self) -> bool {
+        let is_known =
+            |at: &Expr| at.is_steady() || matches!(at.kind, ExprKind::Int(_) | ExprKind::Text(_));
+
+        match &self.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Field { of, .. } => of.is_fixed(),
+            ExprKind::Index { of, at } => of.is_fixed() && is_known(at),
+            ExprKind::Entry { of, key } => of.is_fixed() && is_known(key),
+            _ => false,
+        }
+    }
+
+    /// The steps from the variable to this place.
+    fn steps(&self) -> Vec<Step> {
+        let (of, step) = match &self.kind {
+            ExprKind::Field { of, name } => (of, Step::Field(name.clone())),
+            ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => (of, Step::Item),
+            ExprKind::Slice { of, .. } => return of.steps(),
+            _ => return Vec::new(),
+        };
+
+        let mut steps = of.steps();
+        steps.push(step);
+        steps
+    }
+
+    /// Whether `other` is this place or a part of it, as far as anybody can tell before.
+    pub fn holds(&self, other: &Expr) -> bool {
+        self.root().is_some()
+            && self.root() == other.root()
+            && other.steps().starts_with(&self.steps())
+    }
+
+    /// Whether a change of one of two places can be seen in the other.
+    pub fn overlaps(&self, other: &Expr) -> bool {
+        self.holds(other) || other.holds(self)
+    }
+
+    /// The places in this value, each as long as it was written.
+    pub fn places(&self) -> Vec<&Expr> {
+        if !self.is_place() {
+            return self.children().into_iter().flat_map(Expr::places).collect();
+        }
+
+        // The numbers and keys on the way are values of their own.
+        let mut places = vec![self];
+
+        let mut here = self;
+        loop {
+            let (of, inside) = match &here.kind {
+                ExprKind::Field { of, .. } => (of, None),
+                ExprKind::Index { of, at } => (of, Some(at)),
+                ExprKind::Entry { of, key } => (of, Some(key)),
+                _ => return places,
+            };
+            places.extend(inside.into_iter().flat_map(|one| one.places()));
+            here = of;
+        }
+    }
+}

@@ -63,7 +63,7 @@ impl Checker {
             return (ExprKind::Logic { op, left, right }, ty);
         }
 
-        self.held("value", left, |checker, value| {
+        self.once("value", left, |checker, value| {
             let span = value.span;
             let condition = Box::new(checker.truth(value.clone()));
             let (yes, no) = match op {
@@ -123,8 +123,8 @@ impl Checker {
             return self.compare(op, left, right, span);
         }
 
-        let (kind, _) = self.held("left", left, |checker, left| {
-            let (kind, ty) = checker.held("next", right, |checker, next| {
+        let (kind, _) = self.once("left", left, |checker, left| {
+            let (kind, ty) = checker.once("next", right, |checker, next| {
                 let first = checker.compare(op, left, next.clone(), span);
                 let others = checker.chain(next, rest, span);
                 let of_bool = |kind| Box::new(Expr { kind, ty: Type::Bool, span });
@@ -173,9 +173,11 @@ impl Checker {
     fn contained(&mut self, item: Expr, of: Expr) -> ExprKind {
         let wanted = match &of.ty {
             Type::List(item) => (**item).clone(),
+            Type::Dict(key, _) => (**key).clone(),
             Type::Str => Type::Str,
             other => {
-                let message = format!("`in` looks into a list or a str, and this is {other}");
+                let message =
+                    format!("`in` looks into a list, a dict or a str, and this is {other}");
                 self.wrong(Kind::Type, of.span, message);
                 return ExprKind::Broken;
             }
@@ -190,7 +192,7 @@ impl Checker {
             return ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
         }
 
-        let (kind, _) = self.held("item", item, |_, item| {
+        let (kind, _) = self.once("item", item, |_, item| {
             let span = item.span;
             let kind = ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
             Expr { kind, ty: Type::Bool, span }

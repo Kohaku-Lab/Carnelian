@@ -27,13 +27,13 @@ impl Parser {
 
     /// The operator that comes next.
     fn operator(&self) -> Option<Op> {
-        Op::ALL.into_iter().find(|op| self.is_mark(op.mark()))
+        Op::ALL.into_iter().find(|op| *op != Op::Power && self.is_mark(op.mark()))
     }
 
     /// Reads a value that may have a `-` before it.
     fn negated(&mut self) -> Parsed<Expr> {
         if !self.is_mark("-") {
-            return self.called();
+            return self.power();
         }
 
         let start = self.step();
@@ -41,5 +41,18 @@ impl Parser {
 
         let span = start.to(inner.span);
         Ok(Expr { kind: ExprKind::Negate(Box::new(inner)), span })
+    }
+
+    /// Reads a value that may have a power behind it. `a ** b ** c` is `a ** (b ** c)`.
+    fn power(&mut self) -> Parsed<Expr> {
+        let base = self.called()?;
+        if !self.eat_mark(Op::Power.mark()) {
+            return Ok(base);
+        }
+
+        let exponent = self.negated()?;
+        let span = base.span.to(exponent.span);
+        let (left, right) = (Box::new(base), Box::new(exponent));
+        Ok(Expr { kind: ExprKind::Binary { op: Op::Power, left, right }, span })
     }
 }

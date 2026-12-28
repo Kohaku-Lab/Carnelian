@@ -13,6 +13,14 @@ pub enum Kind {
     Float(String),
     /// What stands between quotes, with its escapes read.
     Text(String),
+    /// `f"`
+    FormatBegin,
+    /// `{` in such a text
+    FormatOpen,
+    /// `}` in such a text, with what stands behind the `:` before it
+    FormatClose(String),
+    /// The `"` at its end.
+    FormatEnd,
     /// One of `MARKS`.
     Mark(&'static str),
     /// The end of a line that says something.
@@ -40,12 +48,11 @@ pub const MARKS: [&str; 39] = [
 ];
 
 /// Every word that cannot be a name.
-pub const KEYWORDS: [&str; 46] = [
+pub const KEYWORDS: [&str; 45] = [
     "False",
     "None",
     "True",
     "and",
-    "any",
     "as",
     "assert",
     "async",
@@ -99,7 +106,9 @@ impl Kind {
     pub fn say(&self) -> String {
         match self {
             Kind::Word(text) | Kind::Int(text) | Kind::Float(text) => format!("`{text}`"),
-            Kind::Text(_) => "a text".to_owned(),
+            Kind::Text(_) | Kind::FormatBegin | Kind::FormatEnd => "a text".to_owned(),
+            Kind::FormatOpen => "`{`".to_owned(),
+            Kind::FormatClose(_) => "`}`".to_owned(),
             Kind::Mark(mark) => format!("`{mark}`"),
 
             Kind::Newline => "the end of the line".to_owned(),

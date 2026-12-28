@@ -4,21 +4,32 @@
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
 and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits and `FLOAT` has a point
 or an exponent, both with `_` between the digits where that helps the reader. `TEXT` stands between
-`"` or `'` on one line, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it.
+`"` or `'` on one line, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it. `FORMAT` is such a
+text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for a brace.
 
 ```ebnf
 module    = { class | function } ;
-class     = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT
-            ( "pass" NEWLINE | field { field } ) DEDENT ;
-field     = variable NEWLINE ;
-function  = "def" NAME "(" [ variable { "," variable } [ "," ] ] ")" [ "->" type ]
-            [ "raises" NAME { "," NAME } ] block ;
+class     = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
+member    = "pass" NEWLINE | variable NEWLINE | method ;
+method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head block ;
+
+function  = "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head block ;
+head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
+parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
 type      = NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
-statement = ( "pass" | "return" [ value ] | "raise" value | NAME [ ":" type ] "=" value | value )
-            NEWLINE ;
+statement = line NEWLINE | flow ;
+line      = "pass" | "break" | "continue" | "return" [ value ] | "raise" value | "del" value
+          | NAME [ ":" type ] "=" value | target "=" value | target update value | value ;
+target    = NAME | NAME "." NAME | NAME "[" value "]" ;
+update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" ;
+flow      = "if" value block { "elif" value block } [ "else" block ]
+          | "while" value block
+          | "for" names "in" value block ;
+names     = name { "," name } ;
+name      = NAME | "(" name "," name { "," name } ")" ;
 
 value     = either [ "if" either "else" value ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
@@ -28,18 +39,21 @@ inverse   = compared | "not" inverse ;
 compared  = sum { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) sum } ;
 
 sum       = term { ( "+" | "-" ) term } ;
-term      = factor { "*" factor } ;
-factor    = part | "-" factor ;
+term      = factor { ( "*" | "/" | "//" | "%" ) factor } ;
+factor    = power | "-" factor ;
+power     = part [ "**" factor ] ;
 
 part      = atom { call | "." NAME | place } ;
-call      = "(" [ arguments [ "," ] ] ")" ;
+call      = "(" [ arguments [ "," ] ] ")" | "(" value each ")" ;
 arguments = value { "," value } { "," named } | named { "," named } ;
 named     = NAME "=" value ;
 place     = "[" value "]" | "[" [ value ] ":" [ value ] "]" ;
 
-atom      = INT | FLOAT | TEXT | "True" | "False" | NAME | "(" value ")" | list ;
-list      = "[" [ value { "," value } [ "," ] ] "]"
-          | "[" value "for" NAME "in" either { "if" either } "]" ;
+atom      = INT | FLOAT | TEXT | FORMAT | "True" | "False" | NAME | "(" value ")" | list | dict ;
+list      = "[" [ value { "," value } [ "," ] ] "]" | "[" value each "]" ;
+dict      = "{" [ entry { "," entry } [ "," ] ] "}" | "{" entry each "}" ;
+entry     = value ":" value ;
+each      = "for" names "in" either { "if" either } ;
 ```
 
 `tests/compiler/grammar.rs` makes programs from these rules and gives them to the parser. Where a

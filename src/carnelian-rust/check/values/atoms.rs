@@ -32,18 +32,22 @@ impl Checker {
 
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
-        if let Some(place) = self.names.get(name) {
-            return (place.kind.clone(), place.ty.clone());
+        if let Some(place) = self.place_of(name, false) {
+            return (place.kind, place.ty);
         }
 
-        if let Some(head) = self.heads.get(name) {
+        if self.names.contains_key(name) || self.gone.contains(name) {
+            let message = format!("`{name}` has a value only on some of the ways that lead here");
+            self.wrong_type(span, message, "give it one before", format!("{name} = ..."));
+        } else if let Some(head) = self.heads.get(name) {
             let what = if head.is_class { "class" } else { "function" };
+
             let message = format!("`{name}` is a {what}, and here a value is needed");
             self.wrong_type(span, message, "call it", format!("{name}(...)"));
         } else {
-            let known = self.names.clone();
+            let known: Vec<String> = self.names.keys().cloned().collect();
             let message = format!("there is no `{name}` here");
-            self.unknown(span, message, name, known.keys().map(String::as_str));
+            self.unknown(span, message, name, known.iter().map(String::as_str));
         }
         self.broken()
     }

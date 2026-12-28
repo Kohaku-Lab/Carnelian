@@ -31,6 +31,104 @@ impl Lexer<'_> {
         self.push(Kind::Text(text), start);
     }
 
+    /// Reads `f"..."`: its texts, and the tokens of the values in it.
+    pub fn formatted(&mut self) {
+        let start = self.at;
+        let quote = self.rest().chars().nth(1).unwrap_or('"');
+        self.at += 2;
+        self.push(Kind::FormatBegin, start);
+
+        loop {
+            let text = self.at;
+            let read = self.plain_part(quote);
+            if !read.is_empty() {
+                self.push(Kind::Text(read), text);
+            }
+
+            let here = self.at;
+            match self.next() {
+                Some('{') => {
+                    self.at += 1;
+                    self.push(Kind::FormatOpen, here);
+                    if !self.value_part(here) && matches!(self.next(), None | Some('\n')) {
+                        return self.push(Kind::FormatEnd, self.at);
+                    }
+                }
+
+                Some(one) if one == quote => {
+                    self.at += 1;
+                    return self.push(Kind::FormatEnd, here);
+                }
+
+                _ => {
+                    self.wrong(start, format!("the text does not end; `{quote}` is missing"));
+                    return self.push(Kind::FormatEnd, here);
+                }
+            }
+        }
+    }
+
+    /// Reads the text up to a value or to the end. `{{` and `}}` stand for one brace.
+    fn plain_part(&mut self, quote: char) -> String {
+        let mut text = String::new();
+
+        while let Some(one) = self.next().filter(|one| *one != quote && *one != '\n') {
+            if one == '\\' {
+                text.extend(self.escaped());
+                continue;
+            }
+
+            let is_double = self.rest()[one.len_utf8()..].starts_with(one);
+            if one == '{' && !is_double {
+                break;
+            }
+            if one == '}' && !is_double {
+                self.wrong(self.at, "a `}` in such a text is written `}}`");
+            }
+
+            self.at += one.len_utf8() * if is_double && "{}".contains(one) { 2 } else { 1 };
+            text.push(one);
+        }
+
+        text
+    }
+
+    /// Reads the tokens of a value, and what stands behind its `:`. `start` is where its `{` is. Gives
+    /// whether it ends.
+    fn value_part(&mut self, start: usize) -> bool {
+        let around = self.open;
+        while !matches!(self.next(), None | Some('\n')) {
+            let is_over = self.open == around && matches!(self.next(), Some('}' | ':'));
+            if is_over || self.is_last_quote() || !self.piece() {
+                break;
+            }
+            self.take_while(|one| one == ' ');
+        }
+        self.open = around;
+
+        let here = self.at;
+        let mut spec = String::new();
+        if self.next() == Some(':') {
+            self.at += 1;
+            spec = self.take_while(|one| one != '}' && one != '\n');
+        }
+
+        let has_end = self.next() == Some('}');
+        match has_end {
+            true => self.at += 1,
+            false => self.wrong(start, "the value does not end; `}` is missing"),
+        }
+        self.push(Kind::FormatClose(spec), here);
+        has_end
+    }
+
+    /// Whether a quote is next that has no other one behind it on its line, and so ends a text.
+    fn is_last_quote(&self) -> bool {
+        let mut line = self.rest().lines().next().unwrap_or("").chars();
+        let first = line.next();
+        matches!(first, Some('"' | '\'')) && !line.any(|one| Some(one) == first)
+    }
+
     /// Reads a `\\` and the character it changes.
     fn escaped(&mut self) -> Option<char> {
         let start = self.at;

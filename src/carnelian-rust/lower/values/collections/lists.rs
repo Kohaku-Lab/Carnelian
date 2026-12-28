@@ -34,10 +34,19 @@ impl Lowerer<'_> {
         to: Option<&program::Expr>,
     ) -> Expr {
         let of = self.read(of);
-        let from = from.map_or(Expr::Int(0), |one| self.plain(one));
-        let to = to.map_or(Expr::Name("i64::MAX".to_owned()), |one| self.plain(one));
-
+        let (from, to) = self.ends(from, to);
         self.help(Helper::Slice, vec![of, from, to])
+    }
+
+    /// The numbers where a stretch begins and ends.
+    pub fn ends(
+        &mut self,
+        from: Option<&program::Expr>,
+        to: Option<&program::Expr>,
+    ) -> (Expr, Expr) {
+        let from = from.map_or(Expr::Int(0), |one| self.plain(one));
+        let to = to.map_or(Expr::name("i64::MAX"), |one| self.plain(one));
+        (from, to)
     }
 
     /// Whether the items of a list are references.

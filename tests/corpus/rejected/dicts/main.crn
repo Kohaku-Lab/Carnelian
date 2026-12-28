@@ -1,0 +1,27 @@
+def empty():
+    d = {}
+
+
+def wrong_key(d: dict[str, int]) -> int:
+    return d[1]
+
+
+def key_that_changes() -> dict[list[int], int]:
+    return {[1]: 2}
+
+
+def without_a_default(d: dict[str, int]) -> int:
+    return d.get("a")
+
+
+def two_kinds() -> dict[str, int]:
+    return {"a": 1, "b": "two"}
+
+
+def no_list(d: dict[str, int]) -> list[str]:
+    return d.keys()
+
+
+def not_an_entry(xs: list[int]):
+    own = xs[:]
+    del own[0]

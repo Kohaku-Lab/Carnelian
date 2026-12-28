@@ -3,9 +3,11 @@
 mod declarations;
 mod statements;
 mod values;
+mod walk;
 
-pub use declarations::{Class, Function, Item, Module, Name, Param, TypeName};
+pub use declarations::{Class, Function, Item, Mode, Module, Name, Param, Receiver, TypeName};
 pub use statements::{Stmt, StmtKind};
 pub use values::{
-    Arg, Comparison, Comprehension, Expr, ExprKind, Lambda, Logic, Op, Rescue, NEGATE_BINDS,
+    Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,
+    Logic, Op, Pattern, Rescue, NEGATE_BINDS,
 };

@@ -1,0 +1,104 @@
+//! Objects of which only the type is known.
+
+use crate::check::checker::Checker;
+use crate::check::sharing::{Node, Nodes, Step};
+use crate::program::{Mode, VarId};
+use crate::types::Type;
+
+impl Checker {
+    /// The steps from a value of this type to what can change in it, each with its type.
+    pub fn steps_of(&self, ty: &Type) -> Vec<(Step, Type)> {
+        let steps = match ty {
+            Type::List(item) => vec![(Step::Item, (**item).clone())],
+            Type::Dict(_, value) => vec![(Step::Item, (**value).clone())],
+            Type::Class(name) => {
+                let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+                fields.map(|one| (Step::Field(one.name.clone()), one.ty.clone())).collect()
+            }
+            _ => vec![],
+        };
+        steps.into_iter().filter(|(_, ty)| ty.can_change()).collect()
+    }
+
+    /// Adds an object, and one for everything that its type says is in it.
+    pub fn plant(&mut self, root: &Node) {
+        self.plant_below(root, &mut Vec::new());
+    }
+
+    /// The same for an object inside of `above`. A type that comes again leads back to where it was.
+    fn plant_below(&mut self, node: &Node, above: &mut Vec<Node>) {
+        self.state.heap.begin(node);
+        above.push(node.clone());
+
+        for (step, ty) in self.steps_of(node.ty()) {
+            let known = above.iter().position(|one| *one.ty() == ty);
+
+            let child = match known {
+                Some(at) => {
+                    self.state.heap.several.extend(above[at..].iter().cloned());
+                    above[at].clone()
+                }
+                None => {
+                    let child = node.child(&step, &ty);
+                    self.plant_below(&child, above);
+                    child
+                }
+            };
+
+            self.state.heap.put(node, &step, Nodes::from([child]));
+        }
+        above.pop();
+    }
+
+    /// Lets the variable of a parameter have what came in by it.
+    pub fn given(&mut self, var: VarId, mode: Mode) {
+        let ty = self.vars[var].ty.clone();
+        if !ty.can_change() {
+            return;
+        }
+
+        let root = Node::Given { var, path: Vec::new(), ty };
+        self.plant(&root);
+        let nodes = Nodes::from([root]);
+        if mode != Mode::Mutable {
+            let all = self.state.heap.reach(&nodes);
+            self.state.heap.caller.extend(all);
+        }
+        self.state.heap.vars[var] = nodes;
+    }
+
+    /// Lets everything in `mine` also have what is in `new` at the same step.
+    pub fn mix(&mut self, mine: &Nodes, new: &Node) {
+        let mut open = vec![(mine.clone(), new.clone())];
+        let mut seen = std::collections::BTreeSet::new();
+
+        while let Some((mine, new)) = open.pop() {
+            if !seen.insert((mine.clone(), new.clone())) {
+                continue;
+            }
+
+            for (step, _) in self.steps_of(new.ty()) {
+                let heap = &mut self.state.heap;
+                let children = heap.step(&Nodes::from([new.clone()]), &step);
+                let there = heap.step(&mine, &step);
+                mine.iter().for_each(|node| heap.put(node, &step, children.clone()));
+                open.extend(children.into_iter().map(|child| (there.clone(), child)));
+            }
+        }
+    }
+
+    /// Lets every place in the trees below `roots` also have what fits there by its type.
+    pub fn spread(&mut self, roots: &Nodes, pool: &Nodes) {
+        for node in self.state.heap.reach(roots) {
+            for (step, ty) in self.steps_of(node.ty()) {
+                let fits: Nodes = pool.iter().filter(|one| *one.ty() == ty).cloned().collect();
+
+                let heap = &mut self.state.heap;
+                let again: Vec<Node> = fits.intersection(&heap.twice).cloned().collect();
+                let again = again.into_iter().map(|one| (node.clone(), step.clone(), one));
+                heap.often.extend(again);
+                heap.put(&node, &step, fits);
+            }
+        }
+    }
+}

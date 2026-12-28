@@ -1,0 +1,191 @@
+//! Texts with values in them, and what is printed.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Expr, Helper, Sign};
+use crate::lower::statements::parts;
+use crate::program::{self, Op, Piece, Spec};
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// `f"..."`.
+    pub fn formatted(&mut self, pieces: &[Piece]) -> Expr {
+        let texts = pieces.iter().map(|piece| match piece {
+            Piece::Text(text) => Some(text.as_str()),
+            Piece::Value { .. } => None,
+        });
+        if let Some(texts) = texts.collect::<Option<Vec<&str>>>() {
+            return Expr::Text(texts.concat()).method("to_owned", vec![]);
+        }
+
+        let mut template = Template::default();
+        for piece in pieces {
+            match piece {
+                Piece::Text(text) => template.text(text),
+                Piece::Value { value, spec } => {
+                    let (value, spec) = self.with_spec(value, spec);
+                    template.value(value, &spec);
+                }
+            }
+        }
+        template.finish(false)
+    }
+
+    /// Texts or lists, one behind the other.
+    pub fn joined(&mut self, value: &program::Expr) -> Expr {
+        if let program::ExprKind::Join { left, right } = &value.kind {
+            if value.ty != Type::Str {
+                let args = vec![self.read(left), self.read(right)];
+                return self.help(Helper::Join, args);
+            }
+        }
+
+        let mut template = Template::default();
+        for part in parts(value) {
+            match &part.kind {
+                program::ExprKind::Text(text) => template.text(text),
+                _ => template.value(self.plain(part), ""),
+            }
+        }
+        template.finish(false)
+    }
+
+    /// A text or a list, several times behind each other.
+    pub fn repeated(&mut self, of: &program::Expr, times: &program::Expr) -> Expr {
+        if of.ty != Type::Str {
+            let args = vec![self.read(of), self.plain(times)];
+            return self.help(Helper::Repeat, args);
+        }
+
+        let times = match self.plain(times) {
+            Expr::Int(number) => Expr::Int(number.max(0)),
+            times => {
+                let args = vec![times, Expr::Int(0)];
+                Expr::Call { function: "i64::max".to_owned(), args }.cast("usize")
+            }
+        };
+        self.plain(of).method("repeat", vec![times])
+    }
+
+    /// `print(args)`.
+    pub fn printed(&mut self, args: &[program::Expr]) -> Expr {
+        let mut template = Template::default();
+
+        for (at, arg) in args.iter().enumerate() {
+            if at > 0 {
+                template.text(" ");
+            }
+
+            match &arg.kind {
+                program::ExprKind::Text(text) => template.text(text),
+                program::ExprKind::Format(pieces) => match self.formatted(pieces) {
+                    Expr::Format { template: inner, args, .. } => template.add(&inner, args),
+                    other => template.value(other, ""),
+                },
+                _ => template.value(self.shown(arg), ""),
+            }
+        }
+        template.finish(true)
+    }
+
+    /// A value that Rust writes the way Python does.
+    pub fn shown(&mut self, value: &program::Expr) -> Expr {
+        let plain = self.plain(value);
+
+        match value.ty {
+            Type::Float => self.help(Helper::FloatText, vec![plain]),
+            Type::Bool => self.help(Helper::BoolText, vec![plain]),
+            _ => plain,
+        }
+    }
+
+    /// A value and how Rust has to write it, for what stands behind its `:`.
+    fn with_spec(&mut self, value: &program::Expr, spec: &Spec) -> (Expr, String) {
+        let is_number = matches!(value.ty, Type::Int | Type::Float);
+        let is_plain_int = value.ty == Type::Int && spec.digits.is_none();
+
+        // The number itself.
+        let mut text = match spec.digits {
+            None => self.shown(value),
+            Some(digits) => {
+                let mut number = match value.ty {
+                    Type::Int => self.float_of(value),
+                    _ => self.plain(value),
+                };
+
+                if spec.is_percent {
+                    number = Expr::binary(number, Sign::Op(Op::Multiply), Expr::Float(100.0));
+                }
+                let args = vec![number, Expr::Int(digits as i64)];
+                self.help(Helper::Fixed, args)
+            }
+        };
+
+        if spec.is_grouped {
+            text = match is_plain_int {
+                true => text.method("to_string", vec![]).borrow(),
+                false => text.borrow(),
+            };
+            text = self.help(Helper::Grouped, vec![text]);
+        }
+        if spec.is_percent {
+            let args = vec![text];
+            text = Expr::Format { prints: false, template: "{}%".to_owned(), args };
+        }
+
+        // The width around it.
+        if spec.width == 0 {
+            return (text, String::new());
+        }
+
+        if spec.has_zeros {
+            if is_plain_int {
+                return (text, format!("0{}", spec.width));
+            }
+            let args = vec![text.borrow(), Expr::Int(spec.width as i64)];
+            return (self.help(Helper::Zeros, args), String::new());
+        }
+        let fill = spec.fill.map_or(String::new(), String::from);
+        let align = spec.align.unwrap_or(if is_number { '>' } else { '<' });
+        (text, format!("{fill}{align}{}", spec.width))
+    }
+}
+
+/// The first argument of `format!`, and the others.
+#[derive(Default)]
+struct Template {
+    text: String,
+    args: Vec<Expr>,
+}
+
+impl Template {
+    /// Adds a text as it is.
+    fn text(&mut self, text: &str) {
+        self.text += &text.replace('{', "{{").replace('}', "}}");
+    }
+
+    /// Adds a value. A name stands in the template itself.
+    fn value(&mut self, value: Expr, spec: &str) {
+        let mark = if spec.is_empty() { "" } else { ":" };
+
+        match value {
+            Expr::Name(name) if name != "self" && !name.starts_with("r#") => {
+                self.text += &format!("{{{name}{mark}{spec}}}");
+            }
+            value => {
+                self.text += &format!("{{{mark}{spec}}}");
+                self.args.push(value);
+            }
+        }
+    }
+
+    /// Adds what another template says.
+    fn add(&mut self, text: &str, args: Vec<Expr>) {
+        self.text += text;
+        self.args.extend(args);
+    }
+
+    /// The whole call.
+    fn finish(self, prints: bool) -> Expr {
+        Expr::Format { prints, template: self.text, args: self.args }
+    }
+}

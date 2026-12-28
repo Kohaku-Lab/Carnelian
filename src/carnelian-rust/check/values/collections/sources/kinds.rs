@@ -1,0 +1,147 @@
+//! The kinds of things that can be gone through.
+
+use crate::check::checker::Checker;
+use crate::check::values::collections::sources::Part;
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind, Source};
+use crate::syntax::tree;
+use crate::types::builtins::Function;
+use crate::types::Type;
+
+impl Checker {
+    /// What stands behind `in`, and what each item of it is.
+    pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
+        if let tree::ExprKind::Call { callee, args } = &source.kind {
+            let is_plain = args.iter().all(|arg| arg.name.is_none());
+
+            match &callee.kind {
+                tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
+                    match Function::named(name) {
+                        Some(Function::Range) => return self.range(source, args),
+                        Some(Function::Enumerate) => return self.enumerate(source, args),
+                        Some(Function::Zip) if args.len() > 1 => return self.zip(args),
+                        _ => {}
+                    }
+                }
+
+                tree::ExprKind::Attribute { of, name } if args.is_empty() => {
+                    let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
+                    if is_view && !self.is_in_class(of, &name.text) {
+                        return self.view(of, name);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        let of = self.value(source);
+        self.gone_through_as(of)
+    }
+
+    /// Whether a name still means the function of the language.
+    fn is_builtin(&self, name: &str) -> bool {
+        !self.names.contains_key(name) && !self.heads.contains_key(name)
+    }
+
+    /// Whether `of.name` may be a method of the program.
+    fn is_in_class(&self, of: &tree::Expr, name: &str) -> bool {
+        let is_dict = match &of.kind {
+            tree::ExprKind::Name(text) => {
+                self.place_of(text, true).is_some_and(|place| matches!(place.ty, Type::Dict(..)))
+            }
+            _ => false,
+        };
+        !is_dict && self.methods.keys().any(|(_, method)| method == name)
+    }
+
+    /// A value whose items are gone through.
+    fn gone_through_as(&mut self, of: Expr) -> (Source, Part) {
+        let part = match &of.ty {
+            Type::List(item) => Part::of((**item).clone(), &of),
+            Type::Dict(key, _) => {
+                let part = Part::key((**key).clone(), &of);
+                return (Source::Keys(of), part);
+            }
+            Type::Str => return (Source::Chars(of), Part::new(Type::Str)),
+
+            Type::Broken => Part::new(Type::Broken),
+            other => {
+                let message = format!("`for` goes through a list, a dict or a str, not {other}");
+                self.wrong(Kind::Type, of.span, message);
+                Part::new(Type::Broken)
+            }
+        };
+        (Source::List(of), part)
+    }
+
+    /// `of.keys()`, `of.values()` or `of.items()`.
+    fn view(&mut self, of: &tree::Expr, name: &tree::Name) -> (Source, Part) {
+        let of = self.value(of);
+        let Type::Dict(key, value) = of.ty.clone() else {
+            self.no_attribute(&of, name);
+            return (Source::List(of), Part::new(Type::Broken));
+        };
+
+        let (keys, values) = (Part::key(*key, &of), Part::of(*value, &of));
+        match name.text.as_str() {
+            "keys" => (Source::Keys(of), keys),
+            "values" => (Source::Values(of), values),
+            _ => (Source::Items(of), Part::Several(vec![keys, values])),
+        }
+    }
+
+    /// `range(to)`, `range(from, to)` or `range(from, to, step)`.
+    fn range(&mut self, call: &tree::Expr, args: &[tree::Arg]) -> (Source, Part) {
+        let numbers = args.iter().map(|arg| {
+            self.expected(&arg.value, &Type::Int, |given| {
+                format!("`range` counts with int, and this is {given}")
+            })
+        });
+        let mut numbers: Vec<Expr> = numbers.collect();
+
+        if numbers.is_empty() || numbers.len() > 3 {
+            let message = "`range` takes 1 to 3 values".to_owned();
+            let write = "range(from, to, step)".to_owned();
+            self.wrong_type(call.span, message, "what it takes", write);
+            numbers = vec![self.broken_at(call.span)];
+        }
+
+        let step = (numbers.len() == 3).then(|| numbers.remove(2));
+        if matches!(step, Some(Expr { kind: ExprKind::Int(0), .. })) {
+            self.wrong(Kind::Type, call.span, "with steps of 0 this never ends");
+        }
+        let from = (numbers.len() == 2).then(|| numbers.remove(0));
+        let to = numbers.remove(0);
+        let (from, step) = (from.map(Box::new), step.map(Box::new));
+        (Source::Range { from, to: Box::new(to), step }, Part::new(Type::Int))
+    }
+
+    /// `enumerate(xs)` or `enumerate(xs, from)`.
+    fn enumerate(&mut self, call: &tree::Expr, args: &[tree::Arg]) -> (Source, Part) {
+        let [of, rest @ ..] = args else {
+            let message = "`enumerate` takes something to go through".to_owned();
+            self.wrong_type(call.span, message, "what it takes", "enumerate(xs)".to_owned());
+            return (Source::Zip(vec![]), Part::new(Type::Broken));
+        };
+        let (of, part) = self.source(&of.value);
+
+        let from = rest.first().map(|from| {
+            self.expected(&from.value, &Type::Int, |given| {
+                format!("`enumerate` counts with int, and this is {given}")
+            })
+        });
+        if let [_, more, ..] = rest {
+            self.wrong(Kind::Type, more.value.span, "`enumerate` takes no more than 2 values");
+        }
+
+        let part = Part::Several(vec![Part::new(Type::Int), part]);
+        (Source::Enumerate { of: Box::new(of), from }, part)
+    }
+
+    /// `zip(xs, ys)`.
+    fn zip(&mut self, args: &[tree::Arg]) -> (Source, Part) {
+        let sources = args.iter().map(|arg| self.source(&arg.value));
+        let (sources, parts) = sources.unzip();
+        (Source::Zip(sources), Part::Several(parts))
+    }
+}

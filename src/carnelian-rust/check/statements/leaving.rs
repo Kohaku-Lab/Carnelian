@@ -1,0 +1,37 @@
+//! What a function gives.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::program::StmtKind;
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::Type;
+
+impl Checker {
+    /// A `return`, which gives what the function promises.
+    pub fn returned(&mut self, value: Option<&tree::Expr>, line: Span) -> StmtKind {
+        let gives = self.gives.clone();
+        let differs = |given: &Type| format!("the function gives {gives}, and this is {given}");
+
+        let Some(value) = value else {
+            if !gives.takes(&Type::None) {
+                self.wrong(Kind::Type, line, differs(&Type::None));
+            }
+            return StmtKind::Return(None);
+        };
+        if gives != Type::None {
+            let value = self.expected(value, &gives, differs);
+            self.give(&value);
+            return StmtKind::Return(Some(value));
+        }
+
+        let value = self.value(value);
+        let given = &value.ty;
+        if !gives.takes(given) {
+            let message = format!("this gives {given}, and the function gives nothing");
+            let write = format!("-> {given}:");
+            self.wrong_type(value.span, message, "say so in its first line", write);
+        }
+        StmtKind::Return(Some(value))
+    }
+}

@@ -9,6 +9,21 @@ impl Checker {
     /// `of[at]`.
     pub fn index(&mut self, of: &tree::Expr, at: &tree::Expr) -> (ExprKind, Type) {
         let of = self.value(of);
+        if let Type::Dict(..) = of.ty {
+            return self.at_key(of, at);
+        }
+
+        if of.ty == Type::Str {
+            let message = "a character has no number in a str".to_owned();
+            self.wrong_type(
+                of.span,
+                message,
+                "make a list of them first",
+                "text.chars()".to_owned(),
+            );
+            return self.broken();
+        }
+
         let item = self.need_list(&of, "an item is taken from");
         let at = self.place(at);
 

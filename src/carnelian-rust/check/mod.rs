@@ -2,6 +2,7 @@
 
 mod checker;
 mod declarations;
+mod flow;
 mod nearest;
 mod sharing;
 mod statements;

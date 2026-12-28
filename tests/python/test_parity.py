@@ -1,59 +1,43 @@
-"""One source, two languages: Python runs a `.crn` file as it is, and the Rust of it agrees."""
+"""One source, two languages: Python runs a `.crn` file, and the Rust of it agrees."""
 
 import runpy
 import subprocess
-import sys
-import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 from random import Random
 from types import SimpleNamespace
 
 import pytest
+from as_python import as_python
+from crates import build, to_rust
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus" / "parity"
+FOLDERS = sorted(CORPUS.iterdir())
 CASES = 2000
 
 
-def as_python(source: str) -> SimpleNamespace:
-    """The names of a program that Python runs. Classes get what the language gives them."""
-    names: dict[str, object] = {}
-    exec("from __future__ import annotations\n" + source, names)
-
-    classes = {name: dataclass(one) for name, one in names.items() if isinstance(one, type)}
-    return SimpleNamespace(**names | classes)
-
-
-def as_rust(case: Path, folder: Path) -> Path:
-    """The program of a case, built around its `use.rs`."""
-    command = [sys.executable, "-m", "carnelian", "build", str(case / "main.crn")]
-    made = subprocess.run(command, capture_output=True, encoding="utf-8", check=False)
-    assert made.returncode == 0, made.stderr
-
-    source, binary = folder / "main.rs", folder / "main.exe"
-    use = (case / "use.rs").read_text(encoding="utf-8")
-    source.write_text(f"mod made {{\n{made.stdout}}}\n{use}", encoding="utf-8")
-
-    rustc = ["rustc", "--edition=2021", "-Dwarnings", "-o", str(binary), str(source)]
-    built = subprocess.run(rustc, capture_output=True, encoding="utf-8", check=False)
-    assert built.returncode == 0, built.stderr
-    return binary
+@pytest.fixture(scope="module")
+def binaries() -> dict[str, Path]:
+    """The program of each case, built around its `use.rs`."""
+    programs = {}
+    for case in FOLDERS:
+        use = (case / "use.rs").read_text(encoding="utf-8")
+        programs[case.name] = f"mod made {{\n{to_rust(case / 'main.crn')}}}\n{use}"
+    return build("parity", programs)
 
 
-@pytest.mark.parametrize("case", sorted(CORPUS.iterdir()), ids=lambda case: case.name)
-def test_python_and_rust_give_the_same(case: Path):
+@pytest.mark.parametrize("case", FOLDERS, ids=lambda case: case.name)
+def test_python_and_rust_give_the_same(case: Path, binaries: dict[str, Path]):
     cases = SimpleNamespace(**runpy.run_path(str(case / "cases.py")))
     random = Random(case.name)
     lines = [cases.line(random) for _ in range(CASES)]
 
-    with tempfile.TemporaryDirectory() as folder:
-        ran = subprocess.run(
-            [as_rust(case, Path(folder))],
-            input="\n".join(lines),
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-        )
+    ran = subprocess.run(
+        [binaries[case.name]],
+        input="\n".join(lines),
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
     assert ran.returncode == 0, ran.stderr
 
     program = as_python((case / "main.crn").read_text(encoding="utf-8"))

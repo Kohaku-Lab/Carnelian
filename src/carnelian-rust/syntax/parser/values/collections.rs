@@ -1,7 +1,7 @@
-//! Lists, and parts of them.
+//! Lists and dicts, and parts of them.
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Comprehension, Expr, ExprKind};
+use crate::syntax::tree::{Comprehension, DictComprehension, Each, Expr, ExprKind};
 
 impl Parser {
     /// Reads `[a, b]` or `[a for name in source]`.
@@ -10,8 +10,8 @@ impl Parser {
         let mut items = self.list("]", Self::value)?;
 
         let kind = match items.pop() {
-            Some(element) if items.is_empty() && self.eat_word("for") => {
-                self.comprehension(element)?
+            Some(element) if items.is_empty() && self.is_word("for") => {
+                ExprKind::Comprehension(Box::new(self.comprehension(element)?))
             }
             last => {
                 items.extend(last);
@@ -23,9 +23,42 @@ impl Parser {
         Ok(Expr { kind, span: start.to(self.behind()) })
     }
 
-    /// Reads a comprehension behind its `for`.
-    fn comprehension(&mut self, element: Expr) -> Parsed<ExprKind> {
-        let name = self.name("each item")?;
+    /// Reads `{key: value}` or `{key: value for target in source}`.
+    pub fn dict_value(&mut self) -> Parsed<Expr> {
+        let start = self.step();
+        let mut entries = self.list("}", Self::entry)?;
+
+        let kind = match entries.pop() {
+            Some((key, value)) if entries.is_empty() && self.is_word("for") => {
+                let each = self.each()?;
+                ExprKind::DictComprehension(Box::new(DictComprehension { key, value, each }))
+            }
+            last => {
+                entries.extend(last);
+                ExprKind::Dict(entries)
+            }
+        };
+
+        self.need("}", "after the dict")?;
+        Ok(Expr { kind, span: start.to(self.behind()) })
+    }
+
+    /// Reads `key: value`.
+    fn entry(&mut self) -> Parsed<(Expr, Expr)> {
+        let key = self.value()?;
+        self.need(":", "between a key and its value")?;
+        Ok((key, self.value()?))
+    }
+
+    /// Reads the rest of a comprehension, from its `for` on.
+    pub fn comprehension(&mut self, element: Expr) -> Parsed<Comprehension> {
+        Ok(Comprehension { element, each: self.each()? })
+    }
+
+    /// Reads `for target in source if condition`.
+    fn each(&mut self) -> Parsed<Each> {
+        self.step();
+        let target = self.pattern()?;
 
         if !self.eat_word("in") {
             return self.fail_here("`in` is missing after the name for each item");
@@ -40,8 +73,7 @@ impl Parser {
             return self.fail_here("a list is built from one `for` so far");
         }
 
-        let comprehension = Comprehension { element, name, source, conditions };
-        Ok(ExprKind::Comprehension(Box::new(comprehension)))
+        Ok(Each { target, source, conditions })
     }
 
     /// Reads what stands in the square brackets behind `of`, and the closing one.

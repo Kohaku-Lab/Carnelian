@@ -1,0 +1,29 @@
+def ints(a: int, b: int) -> str:
+    small = b % 7
+    parts = [a // b, a % b, -a // b, a % -b, (a - b) // 3 * 2, a ** small, -a ** 2, (-3) ** small]
+    return " ".join([str(part) for part in parts])
+
+
+def floats(x: float, y: float) -> str:
+    parts = [x / y, x // y, x % y, -x // y, x * y - 0.1, abs(x), abs(y) ** 0.5, x ** 2, x + 1]
+    return " ".join([str(part) for part in parts])
+
+
+def mixed(a: int, b: int, x: float) -> str:
+    parts = [a / b, a * x, x - b, a + 0.5, float(a), 2 ** 0.5, a // 1.5]
+    counts = [round(x), int(x), round(a / 2), abs(a), min(a, b), max(a, b, 0)]
+    return " ".join([str(part) for part in parts]) + " " + " ".join([str(n) for n in counts])
+
+
+def lists(xs: list[float], ns: list[int]) -> str:
+    return f"{sum(xs)} {sum(ns)} {min(xs)} {max(xs)} {min(ns)} {max(ns)} {max(xs[0], float(ns[0]), 1.0)}"
+
+
+def written(a: int, x: float) -> str:
+    first = f"{x:.2f}|{x:10.3f}|{x:<8.1f}|{x:,.2f}|{x:.1%}|{x:09.2f}|{x:.0f}|{a:,}|{a:>12}|{a:<5}|"
+    return first + f"{a:05}|{a:*^9}|{a:.1f}|{str(a):>8}|{a > 0}|{x}|{a / 3}"
+
+
+def answer(a: int, b: int, x: float, y: float) -> str:
+    parts = [ints(a, b), floats(x, y), mixed(a, b, x), lists([x, y, 0.1, 0.2], [a, b]), written(a, x)]
+    return "|".join(parts)

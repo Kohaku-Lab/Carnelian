@@ -20,6 +20,8 @@ impl Parser {
 
             Kind::Mark("(") => return self.bracketed(),
             Kind::Mark("[") => return self.list_value(),
+            Kind::Mark("{") => return self.dict_value(),
+            Kind::FormatBegin => return self.formatted(),
             other => {
                 return self.fail_here(format!("a value is missing; here is {}", other.say()));
             }

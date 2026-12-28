@@ -40,7 +40,7 @@ impl Checker {
             tree::ExprKind::Name(name) => self.name(name, span),
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span),
-            tree::ExprKind::Binary { op, left, right } => self.arithmetic(*op, left, right),
+            tree::ExprKind::Binary { op, left, right } => self.binary(*op, left, right, span),
             tree::ExprKind::Not(_) => {
                 let not = self.condition(value);
                 (not.kind, not.ty)
@@ -58,7 +58,13 @@ impl Checker {
             tree::ExprKind::Index { of, at } => self.index(of, at),
             tree::ExprKind::Slice { of, from, to } => self.slice(of, from, to),
             tree::ExprKind::List(items) => self.list(items, wanted, span),
-            tree::ExprKind::Comprehension(one) => self.comprehension(one, wanted),
+            tree::ExprKind::Dict(entries) => self.dict(entries, wanted, span),
+            tree::ExprKind::Comprehension(one) | tree::ExprKind::Generator(one) => {
+                self.comprehension(one, wanted, span)
+            }
+            tree::ExprKind::DictComprehension(one) => self.dict_comprehension(one, wanted, span),
+            tree::ExprKind::Format(parts) => self.formatted(parts),
+
             tree::ExprKind::Lambda(_) => {
                 self.wrong(Kind::Type, span, "a `lambda` can only be the `key` of a sort");
                 self.broken()

@@ -1,0 +1,33 @@
+def words(text: str) -> str:
+    parts = text.split()
+    longest = max(parts) if parts else "none"
+    return f"{len(parts)} {longest} {'/'.join(parts)} {' '.join(sorted(parts))}"
+
+
+def cut(text: str) -> str:
+    out = ""
+    for part in text.split(","):
+        part = part.strip()
+        if part.startswith("a") or part.endswith("é"):
+            out += part.upper() + "!"
+        elif not part:
+            out += "-"
+        else:
+            out += part.lower() * 2
+    return out
+
+
+def letters(text: str) -> str:
+    chars = [c for c in text if c != " "]
+    chars.reverse()
+    return "".join(chars) + str(len(text)) + text.replace("a", "<{}>")
+
+
+def quoted(text: str, n: int) -> str:
+    line = "=" * n
+    same = text + line == line + text
+    return f"{line}{{{text}}}{same}" + "\\" + "'" + f"{text:>6}|{text:-<7}|{text:^5}"
+
+
+def answer(text: str, n: int) -> str:
+    return "|".join([words(text), cut(text), letters(text), quoted(text, n)])

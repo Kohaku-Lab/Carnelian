@@ -1,0 +1,44 @@
+def in_some_branches(n: int) -> str:
+    if n > 0:
+        word = "above"
+    return word
+
+
+def only_in_the_loop(xs: list[int]) -> int:
+    for x in xs:
+        last = x
+    return last
+
+
+def longer_meanwhile(xs: list[int]) -> list[int]:
+    own = xs[:]
+    for x in own:
+        own.append(x)
+    return own
+
+
+def keys_that_go() -> dict[str, int]:
+    d = {"a": 1}
+    for key in d:
+        del d[key]
+    return d
+
+
+def outside():
+    break
+
+
+def too_few_names(xs: list[int]):
+    for i in enumerate(xs):
+        print(i)
+
+
+def not_a_condition(xs: list[int]) -> int:
+    for x in 3:
+        print(x)
+    return len(xs)
+
+
+def without_a_value(n: int) -> int:
+    while n > 0:
+        return n

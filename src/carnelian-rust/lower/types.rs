@@ -1,6 +1,7 @@
 //! Types.
 
 use crate::lower::names::type_name;
+use crate::program::Mode;
 use crate::types::Type;
 
 /// The Rust type of a value somebody owns.
@@ -11,6 +12,10 @@ pub fn owned(ty: &Type) -> String {
         Type::Bool => "bool".to_owned(),
         Type::Str => "String".to_owned(),
         Type::List(item) => format!("Vec<{}>", owned(item)),
+        Type::Dict(key, value) => {
+            format!("indexmap::IndexMap<{}, {}>", owned(key), owned(value))
+        }
+
         Type::Class(name) => type_name(name),
         Type::None => "()".to_owned(),
         Type::Broken => unreachable!("a program with a mistake is not lowered"),
@@ -22,7 +27,16 @@ pub fn read(ty: &Type) -> String {
     match ty {
         Type::Str => "&str".to_owned(),
         Type::List(item) => format!("&[{}]", owned(item)),
-        Type::Class(name) => format!("&{}", type_name(name)),
+        ty if ty.can_change() => format!("&{}", owned(ty)),
         _ => owned(ty),
+    }
+}
+
+/// The Rust type of a parameter.
+pub fn param(ty: &Type, mode: Mode) -> String {
+    match mode {
+        Mode::Read => read(ty),
+        Mode::Mutable => format!("&mut {}", owned(ty)),
+        Mode::Take => owned(ty),
     }
 }

@@ -2,7 +2,8 @@
 
 use std::collections::HashSet;
 
-use crate::program::{Expr, ExprKind, Rescue, VarId};
+use crate::program::{Each, Expr, ExprKind, Piece, Rescue, Source, VarId};
+use crate::types::builtins::Function;
 
 impl Expr {
     /// The values right inside this one.
@@ -13,6 +14,7 @@ impl Expr {
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
+            ExprKind::Lend(inner) | ExprKind::Give(inner) => vec![inner],
             ExprKind::Field { of, .. } => vec![of],
 
             ExprKind::Arithmetic { left, right, .. }
@@ -27,7 +29,10 @@ impl Expr {
             | ExprKind::Make { args, .. }
             | ExprKind::Builtin { args, .. }
             | ExprKind::List(args) => args.iter().collect(),
-            ExprKind::Method { of, args, .. } => std::iter::once(&**of).chain(args).collect(),
+            ExprKind::Join { left, right } => vec![left, right],
+            ExprKind::Method { of, args, .. } | ExprKind::CallMethod { of, args, .. } => {
+                std::iter::once(&**of).chain(args).collect()
+            }
 
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
@@ -46,11 +51,19 @@ impl Expr {
                 std::iter::once(&**of).chain(ends).collect()
             }
             ExprKind::Comprehension(one) => {
-                let around = [&one.source, &one.element];
-                around.into_iter().chain(&one.conditions).collect()
+                one.each.values().into_iter().chain([&one.element]).collect()
+            }
+            ExprKind::DictComprehension(one) => {
+                one.each.values().into_iter().chain([&one.key, &one.value]).collect()
             }
 
-            ExprKind::Sort(one) => {
+            ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
+            ExprKind::Entry { of, key } => vec![of, key],
+            ExprKind::Test(one) => one.each.values().into_iter().chain([&one.condition]).collect(),
+            ExprKind::Format(pieces) => pieces.iter().filter_map(Piece::value).collect(),
+            ExprKind::Repeat { of, times } => vec![of, times],
+
+            ExprKind::Sort(one) | ExprKind::Sorted(one) => {
                 let key = one.key.iter().map(|key| &key.value);
                 std::iter::once(&one.list).chain(key).chain(&one.reverse).collect()
             }
@@ -74,10 +87,12 @@ impl Expr {
             ExprKind::Local(var) | ExprKind::Hold { var, .. } => {
                 vars.insert(*var);
             }
-            ExprKind::Comprehension(one) => {
-                vars.insert(one.item);
+            ExprKind::Comprehension(one) => vars.extend(&one.each.items),
+            ExprKind::DictComprehension(one) => vars.extend(&one.each.items),
+            ExprKind::Test(one) => vars.extend(&one.each.items),
+            ExprKind::Sort(one) | ExprKind::Sorted(one) => {
+                vars.extend(one.key.as_ref().map(|key| key.item))
             }
-            ExprKind::Sort(one) => vars.extend(one.key.as_ref().map(|key| key.item)),
             _ => {}
         });
 
@@ -104,30 +119,73 @@ impl Expr {
         self.walk(&mut |one| {
             found |= matches!(
                 one.kind,
-                ExprKind::Call { .. } | ExprKind::Handled { .. } | ExprKind::Sort(_)
-            );
+                ExprKind::Call { .. }
+                    | ExprKind::CallMethod { .. }
+                    | ExprKind::Handled { .. }
+                    | ExprKind::Leave(_)
+                    | ExprKind::Sort(_)
+                    | ExprKind::Builtin { function: Function::Print, .. }
+            ) || one.changed().is_some();
         });
 
         found
     }
 
-    /// The variable that holds this value, or that this value is a part of.
-    pub fn root(&self) -> Option<VarId> {
+    /// The place that this very value changes when it is worked out, without what is inside of it.
+    pub fn changed(&self) -> Option<&Expr> {
         match &self.kind {
-            ExprKind::Local(var) => Some(*var),
-            ExprKind::Field { of, .. }
-            | ExprKind::Index { of, .. }
-            | ExprKind::Slice { of, .. } => of.root(),
+            ExprKind::Lend(place) => Some(place),
+            ExprKind::CallMethod { of, changes: true, .. } => Some(of),
+            ExprKind::Method { method, of, .. } if method.changes() => Some(of),
+            ExprKind::Sort(sort) => Some(&sort.list),
             _ => None,
         }
     }
 
-    /// Whether this is a variable or a field of one, which stays where it is.
-    pub fn is_place(&self) -> bool {
-        match &self.kind {
-            ExprKind::Local(_) => true,
-            ExprKind::Field { of, .. } => of.is_place(),
-            _ => false,
+    /// The places that change when it is worked out.
+    pub fn changed_places(&self) -> Vec<&Expr> {
+        let mut places = Vec::new();
+        self.walk(&mut |one| places.extend(one.changed()));
+        places
+    }
+
+    /// The variables that change when it is worked out.
+    pub fn changed_vars(&self) -> HashSet<VarId> {
+        let mut vars = HashSet::new();
+        self.walk(&mut |one| vars.extend(one.changed().and_then(Expr::root)));
+        vars
+    }
+}
+
+impl Each {
+    /// The values in it, those of the source first.
+    pub fn values(&self) -> Vec<&Expr> {
+        self.source.values().into_iter().chain(&self.conditions).collect()
+    }
+}
+
+impl Source {
+    /// The values in it.
+    pub fn values(&self) -> Vec<&Expr> {
+        match self {
+            Source::List(of) | Source::Chars(of) => vec![of],
+            Source::Keys(of) | Source::Values(of) | Source::Items(of) => vec![of],
+            Source::Range { from, to, step } => {
+                let ends = from.iter().chain([to]).chain(step);
+                ends.map(|end| &**end).collect()
+            }
+            Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
+            Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
+        }
+    }
+}
+
+impl Piece {
+    /// The value in it, if it is no text.
+    fn value(&self) -> Option<&Expr> {
+        match self {
+            Piece::Text(_) => None,
+            Piece::Value { value, .. } => Some(value),
         }
     }
 }

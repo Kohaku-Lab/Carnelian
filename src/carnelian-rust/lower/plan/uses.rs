@@ -1,0 +1,148 @@
+//! Where each variable is used, and where for the last time.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind, VarId};
+
+/// The uses of the variables of a function.
+#[derive(Default)]
+pub struct Uses {
+    /// How often each variable gets a value.
+    pub assigned: HashMap<VarId, usize>,
+    /// The variables of lists that something is made from.
+    pub sources: HashSet<VarId>,
+    /// The uses after which nothing needs the variable, by where they are in memory.
+    last: HashSet<usize>,
+
+    /// The latest use of each variable so far, unless it may come again.
+    latest: HashMap<VarId, Option<usize>>,
+    /// The loops around each variable where it got its first value.
+    homes: HashMap<VarId, Vec<usize>>,
+    /// The loops around the line at hand.
+    loops: Vec<usize>,
+    count: usize,
+}
+
+/// Where a value is in memory. The program stays where it is while it is lowered.
+fn place(value: &Expr) -> usize {
+    std::ptr::from_ref(value) as usize
+}
+
+impl Uses {
+    /// Goes through a function.
+    pub fn new(function: &Function) -> Self {
+        let mut uses = Uses::default();
+        uses.block(&function.body);
+
+        uses.last = uses.latest.values().copied().flatten().collect();
+        uses
+    }
+
+    /// Whether nothing needs the variable `value` after this.
+    pub fn is_last(&self, value: &Expr) -> bool {
+        self.last.contains(&place(value))
+    }
+
+    /// Goes through the lines of a block.
+    fn block(&mut self, lines: &[Stmt]) {
+        for line in lines {
+            match &line.kind {
+                StmtKind::Declare(var) => {
+                    self.homes.insert(*var, self.loops.clone());
+                }
+
+                StmtKind::Set { var, is_first, .. } => {
+                    *self.assigned.entry(*var).or_default() += 1;
+                    if *is_first {
+                        self.homes.insert(*var, self.loops.clone());
+                    }
+                }
+                _ => {}
+            }
+
+            let is_loop = matches!(line.kind, StmtKind::While { .. } | StmtKind::For { .. });
+            let is_while = matches!(line.kind, StmtKind::While { .. });
+            if !is_while {
+                self.line(line);
+            }
+            if is_loop {
+                self.count += 1;
+                self.loops.push(self.count);
+            }
+
+            if is_while {
+                self.line(line);
+            }
+            line.blocks().into_iter().for_each(|block| self.block(block));
+            if is_loop {
+                self.loops.pop();
+            }
+        }
+    }
+
+    /// Notes the uses in one line.
+    fn line(&mut self, line: &Stmt) {
+        let leaves = matches!(line.kind, StmtKind::Return(_) | StmtKind::Raise(_));
+
+        let mut found: Vec<(VarId, usize, bool)> = Vec::new();
+        for value in line.values() {
+            collect(value, false, &mut found);
+            value.walk(&mut |one| {
+                if let ExprKind::Comprehension(made) = &one.kind {
+                    let sources = made.each.source.values();
+                    self.sources.extend(sources.into_iter().filter_map(Expr::root));
+                }
+            });
+        }
+
+        for (var, at, is_again) in &found {
+            let is_alone = found.iter().filter(|(other, ..)| other == var).count() == 1;
+            let is_home = match self.homes.get(var) {
+                Some(home) => *home == self.loops,
+                None => self.loops.is_empty(),
+            };
+
+            // What leaves the function comes last on its way, whatever stands below.
+            let is_free = is_alone && !is_again && (is_home || leaves);
+            if leaves && is_free {
+                self.last.insert(*at);
+                self.latest.insert(*var, Some(*at));
+            } else {
+                self.latest.insert(*var, is_free.then_some(*at));
+            }
+        }
+    }
+}
+
+/// Collects the variables in a value, each with its place and whether it may be used there again.
+fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool)>) {
+    if let ExprKind::Local(var) = value.kind {
+        found.push((var, place(value), is_again));
+        return;
+    }
+
+    let runs_often = matches!(
+        value.kind,
+        ExprKind::Comprehension(_)
+            | ExprKind::DictComprehension(_)
+            | ExprKind::Test(_)
+            | ExprKind::Sort(_)
+            | ExprKind::Sorted(_)
+            | ExprKind::Handled { .. }
+    );
+
+    for child in value.children() {
+        // The call before `or raise` runs once, and the error behind it in a function of its own.
+        let is_call =
+            matches!(&value.kind, ExprKind::Handled { call, .. } if std::ptr::eq(&**call, child));
+        collect(child, is_again || runs_often && !is_call, found);
+    }
+}
+
+/// Calls `see` with every value in these lines and in the blocks below them.
+pub fn every_value<'a>(lines: &'a [Stmt], see: &mut impl FnMut(&'a Expr)) {
+    for line in lines {
+        line.values().into_iter().for_each(&mut *see);
+        line.blocks().into_iter().for_each(|block| every_value(block, see));
+    }
+}

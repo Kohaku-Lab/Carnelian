@@ -19,6 +19,25 @@ pub enum Expr {
     NoItemsOf(String),
     /// `vec![items]`
     Items(Vec<Expr>),
+    /// `[items]`
+    Array(Vec<Expr>),
+    /// `IndexMap::new()`
+    NoEntries,
+    /// `IndexMap::<types>::new()`, `types` being those of a key and a value
+    NoEntriesOf(String),
+    /// `IndexMap::from([(key, value)])`
+    Entries(Vec<(Expr, Expr)>),
+    /// `from..to`, without an end if there is none
+    Range {
+        from: Box<Expr>,
+        to: Option<Box<Expr>>,
+    },
+    /// `format!(template, args)`, or `println!`
+    Format {
+        prints: bool,
+        template: String,
+        args: Vec<Expr>,
+    },
     /// `&value`
     Borrow(Box<Expr>),
     /// `&mut value`
@@ -57,7 +76,7 @@ pub enum Expr {
     /// `on.name(args)`
     Method {
         on: Box<Expr>,
-        name: &'static str,
+        name: String,
         args: Vec<Expr>,
     },
     /// `of.name`
@@ -94,9 +113,33 @@ impl Expr {
         Expr::Binary { sign, left: Box::new(left), right: Box::new(right) }
     }
 
+    /// The name of something.
+    pub fn name(name: &str) -> Expr {
+        Expr::Name(name.to_owned())
+    }
+
+    /// `*self`.
+    pub fn deref(self) -> Expr {
+        Expr::Deref(Box::new(self))
+    }
+
+    /// `self as ty`.
+    pub fn cast(self, ty: &'static str) -> Expr {
+        Expr::Cast { value: Box::new(self), ty }
+    }
+
     /// `function(arg)`.
     pub fn call(function: &str, arg: Expr) -> Expr {
         Expr::Call { function: function.to_owned(), args: vec![arg] }
+    }
+
+    /// Whether it is a name or a field of one, which costs nothing to find.
+    pub fn is_simple(&self) -> bool {
+        match self {
+            Expr::Name(_) => true,
+            Expr::Field { of, .. } => of.is_simple(),
+            _ => false,
+        }
     }
 
     /// `!self`, in the shortest way to say it.
@@ -114,7 +157,7 @@ impl Expr {
     }
 
     /// `self.name(args)`.
-    pub fn method(self, name: &'static str, args: Vec<Expr>) -> Expr {
-        Expr::Method { on: Box::new(self), name, args }
+    pub fn method(self, name: &str, args: Vec<Expr>) -> Expr {
+        Expr::Method { on: Box::new(self), name: name.to_owned(), args }
     }
 }

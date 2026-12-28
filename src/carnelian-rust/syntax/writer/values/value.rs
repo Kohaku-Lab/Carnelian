@@ -1,7 +1,10 @@
 //! Any value.
 
-use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, NEGATE_BINDS};
-use crate::syntax::writer::values::collections::{comprehension, list, slice};
+use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, Op, NEGATE_BINDS};
+use crate::syntax::writer::values::collections::{
+    comprehension, dict, dict_comprehension, list, slice,
+};
+use crate::syntax::writer::values::formats::formatted;
 use crate::syntax::writer::values::logic::logic;
 
 /// Tighter than any operator.
@@ -20,9 +23,14 @@ pub fn value(one: &Expr, around: u8) -> String {
             let inner = value(inner, NEGATE_BINDS);
             bracketed(format!("-{inner}"), NEGATE_BINDS, around)
         }
+
         ExprKind::Binary { op, left, right } => {
-            let left = value(left, op.binds());
-            let right = value(right, op.binds() + 1);
+            // A power belongs to what is behind it first, everything else to what is before it.
+            let (before, behind) = match op {
+                Op::Power => (op.binds() + 1, NEGATE_BINDS),
+                _ => (op.binds(), op.binds() + 1),
+            };
+            let (left, right) = (value(left, before), value(right, behind));
             bracketed(format!("{left} {} {right}", op.mark()), op.binds(), around)
         }
         ExprKind::Lambda(one) => bracketed(lambda(one), 0, around),
@@ -42,7 +50,11 @@ pub fn value(one: &Expr, around: u8) -> String {
 
         ExprKind::Slice { of, from, to } => slice(of, from.as_deref(), to.as_deref()),
         ExprKind::List(items) => list(items),
-        ExprKind::Comprehension(one) => comprehension(one),
+        ExprKind::Dict(entries) => dict(entries),
+        ExprKind::Comprehension(one) => format!("[{}]", comprehension(one)),
+        ExprKind::Generator(one) => comprehension(one),
+        ExprKind::DictComprehension(one) => dict_comprehension(one),
+        ExprKind::Format(parts) => formatted(parts),
     }
 }
 
@@ -64,8 +76,12 @@ fn lambda(one: &Lambda) -> String {
 
 /// A text in double quotes.
 fn quoted(text: &str) -> String {
-    let inner: String = text
-        .chars()
+    format!("\"{}\"", escaped(text))
+}
+
+/// A text with an escape for each character that cannot stand in one.
+pub fn escaped(text: &str) -> String {
+    text.chars()
         .map(|one| match one {
             '\n' => "\\n".to_owned(),
             '\t' => "\\t".to_owned(),
@@ -74,9 +90,7 @@ fn quoted(text: &str) -> String {
             '\\' | '"' => format!("\\{one}"),
             _ => one.to_string(),
         })
-        .collect();
-
-    format!("\"{inner}\"")
+        .collect()
 }
 
 /// `text`, with brackets when what is around it binds tighter than it does.

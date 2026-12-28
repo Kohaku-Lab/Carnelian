@@ -1,0 +1,30 @@
+def a_list_in_a_text(xs: list[int]) -> str:
+    return f"{xs}"
+
+
+def digits_of_a_text(name: str) -> str:
+    return f"{name:.2f}"
+
+
+def joined(n: int) -> str:
+    return "n = " + n
+
+
+def a_character(text: str) -> str:
+    return text[0]
+
+
+def many_of_one() -> list[list[int]]:
+    return [[1]] * 3
+
+
+def nothing_to_compare(xs: list[list[int]]) -> list[int]:
+    return max(xs)
+
+
+def no_sum(names: list[str]) -> str:
+    return sum(names)
+
+
+def round_what(n: float) -> int:
+    return round(n, 2)

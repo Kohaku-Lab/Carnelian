@@ -1,7 +1,14 @@
-//! Classes and their fields.
+//! Classes with their fields and methods.
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Class, Param};
+use crate::syntax::tree::{Class, Function, Param};
+
+/// What a line of a class is.
+enum Member {
+    Field(Param),
+    Method(Function),
+    Nothing,
+}
 
 impl Parser {
     /// Reads a class behind its `class`.
@@ -14,22 +21,29 @@ impl Parser {
             self.need(")", "after the class it is a kind of")?;
         }
 
-        let lines = self.block_of("the class", Self::field)?;
-        Ok(Class { name, base, fields: lines.into_iter().flatten().collect() })
+        let mut class = Class { name, base, fields: Vec::new(), methods: Vec::new() };
+        for line in self.block_of("the class", Self::member)? {
+            match line {
+                Member::Field(field) => class.fields.push(field),
+                Member::Method(method) => class.methods.push(method),
+                Member::Nothing => {}
+            }
+        }
+        Ok(class)
     }
 
-    /// Reads a line of a class: a field, or `pass`.
-    fn field(&mut self) -> Parsed<Option<Param>> {
-        if self.is_word("def") {
-            return self.fail_here("a class holds fields, `name: type`, and no functions yet");
+    /// Reads a field, a method or `pass`.
+    fn member(&mut self) -> Parsed<Member> {
+        if self.eat_word("def") {
+            return Ok(Member::Method(self.function()?));
         }
 
-        let field = match self.eat_word("pass") {
-            true => None,
-            false => Some(self.param("the field")?),
+        let member = match self.eat_word("pass") {
+            true => Member::Nothing,
+            false => Member::Field(self.param("the field")?),
         };
 
         self.end_line()?;
-        Ok(field)
+        Ok(member)
     }
 }

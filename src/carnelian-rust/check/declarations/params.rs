@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Param};
+use crate::program::{Expr, Mode, Param};
 use crate::syntax::tree;
 use crate::types::Type;
 
@@ -27,16 +27,38 @@ impl Checker {
             }
         }
 
-        written.iter().map(|one| self.param(one)).collect()
+        let is_field = what == "fields";
+        written.iter().map(|one| self.param(one, is_field)).collect()
     }
 
     /// A parameter or a field with its type and its default.
-    fn param(&mut self, param: &tree::Param) -> Param {
-        let name = param.name.text.clone();
+    fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
+        let (name, mode) = (param.name.text.clone(), param.mode);
         let ty = self.type_of(&param.ty);
         let default = param.default.as_ref().map(|value| self.default(&name, &ty, value));
 
-        Param { name, ty, default }
+        if is_field && mode != Mode::Read {
+            let message = "a field can always change with its object, so it needs no word";
+            self.wrong(Kind::Type, param.name.span, message);
+        } else if mode == Mode::Mutable {
+            self.mutable(param, &ty);
+        }
+
+        Param { mode, name, ty, default }
+    }
+
+    /// Checks that a `mutable` parameter can be one.
+    fn mutable(&mut self, param: &tree::Param, ty: &Type) {
+        let (name, span) = (&param.name.text, param.name.span);
+
+        if !ty.can_change() && *ty != Type::Broken {
+            let message =
+                format!("a value of type {ty} never changes; a name only gets another one");
+            self.wrong_type(span, message, "give the new one back", format!("-> {ty}:"));
+        } else if param.default.is_some() {
+            let message = format!("`{name}` is changed for the caller, and a default has none");
+            self.wrong(Kind::Type, span, message);
+        }
     }
 
     /// The value a parameter has when none is given.
@@ -58,6 +80,9 @@ fn is_written_out(value: &tree::Expr) -> bool {
         tree::ExprKind::Text(_) | tree::ExprKind::Bool(_) => true,
         tree::ExprKind::Negate(inner) => is_written_out(inner),
         tree::ExprKind::List(items) => items.iter().all(is_written_out),
+        tree::ExprKind::Dict(entries) => {
+            entries.iter().all(|(key, one)| is_written_out(key) && is_written_out(one))
+        }
         _ => false,
     }
 }

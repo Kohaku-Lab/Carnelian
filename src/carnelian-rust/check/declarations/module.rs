@@ -15,20 +15,45 @@ pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
     }
     let heads: Vec<Head> = module.items.iter().map(|item| checker.head(item)).collect();
 
-    // What is in them.
-    let mut program = Program { classes: Vec::new(), functions: Vec::new() };
-    for (item, head) in module.items.iter().zip(heads) {
-        match item {
-            Item::Class(class) => program.classes.push(checker.class(class, head)),
-            Item::Function(function) => program.functions.push(checker.function(function, head)),
+    for item in &module.items {
+        if let Item::Class(class) = item {
+            checker.method_heads(class);
         }
     }
+
+    // What is in them. What a result may hold is known only after its function was read, so all of
+    // them are read again until that says nothing new.
+    let found = checker.found.len();
+    let program = loop {
+        let known = (checker.keeping.len(), checker.storing.len());
+        checker.found.truncate(found);
+
+        let program = checker.bodies(module, &heads);
+        if (checker.keeping.len(), checker.storing.len()) == known {
+            break program;
+        }
+    };
 
     checker.found.sort_by_key(|one| one.span.start);
     (program, checker.found)
 }
 
 impl Checker {
+    /// The classes and functions with what is in them.
+    fn bodies(&mut self, module: &tree::Module, heads: &[Head]) -> Program {
+        let mut program = Program { classes: Vec::new(), functions: Vec::new() };
+
+        for (item, head) in module.items.iter().zip(heads) {
+            match item {
+                Item::Class(class) => program.classes.push(self.class(class, head.clone())),
+                Item::Function(function) => {
+                    program.functions.push(self.function(function, head.clone(), None));
+                }
+            }
+        }
+        program
+    }
+
     /// What a declaration takes and gives. Where two have one name, a use means the first.
     fn head(&mut self, item: &Item) -> Head {
         let head = match item {

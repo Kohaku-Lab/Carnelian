@@ -1,0 +1,63 @@
+//! Every helper: what it is called, and its Rust.
+
+use crate::lower::forms::Helper;
+
+/// A helper with its name in the module `crn`, and its Rust, in which `{FILE}` stands where the name
+/// of the `.crn` file belongs.
+type Row = (Helper, &'static str, &'static str);
+
+/// All of them.
+const TABLE: [Row; 44] = [
+    (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
+    (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
+    (Helper::Divide, "divide", include_str!("sources/numbers/floats/divide.rs")),
+    (Helper::DivideInts, "divide_ints", include_str!("sources/numbers/ints/divide_ints.rs")),
+    (Helper::Entry, "entry", include_str!("sources/dicts/entry.rs")),
+    (Helper::EntryMut, "entry_mut", include_str!("sources/dicts/entry_mut.rs")),
+    (Helper::Exact, "exact", include_str!("sources/numbers/floats/exact.rs")),
+    (Helper::First, "first", include_str!("sources/lists/whole/first.rs")),
+    (Helper::Fixed, "fixed", include_str!("sources/texts/writing/fixed.rs")),
+    (Helper::FloatText, "float_text", include_str!("sources/texts/writing/float_text.rs")),
+    (Helper::FloorDivide, "floor_divide", include_str!("sources/numbers/floats/floor_divide.rs")),
+    (Helper::Grouped, "grouped", include_str!("sources/texts/writing/grouped.rs")),
+    (Helper::Insert, "insert", include_str!("sources/lists/whole/insert.rs")),
+    (Helper::Int, "int", include_str!("sources/numbers/ints/int.rs")),
+    (Helper::IntDivide, "int_divide", include_str!("sources/numbers/ints/int_divide.rs")),
+    (Helper::IntPower, "int_power", include_str!("sources/numbers/ints/int_power.rs")),
+    (Helper::Item, "item", include_str!("sources/lists/parts/item.rs")),
+    (Helper::ItemMut, "item_mut", include_str!("sources/lists/parts/item_mut.rs")),
+    (Helper::Join, "join", include_str!("sources/lists/whole/join.rs")),
+    (Helper::Nothing, "nothing", include_str!("sources/stops/nothing.rs")),
+    (Helper::Order, "order", include_str!("sources/lists/whole/order.rs")),
+    (Helper::ParseError, "ParseError", include_str!("sources/texts/reading/parse_error.rs")),
+    (Helper::ParseFloat, "parse_float", include_str!("sources/texts/reading/parse_float.rs")),
+    (Helper::ParseInt, "parse_int", include_str!("sources/texts/reading/parse_int.rs")),
+    (Helper::Pop, "pop", include_str!("sources/lists/whole/pop.rs")),
+    (Helper::Power, "power", include_str!("sources/numbers/floats/power.rs")),
+    (Helper::Range, "range", include_str!("sources/numbers/ints/range.rs")),
+    (Helper::ReadText, "read_text", include_str!("sources/files/read_text.rs")),
+    (Helper::Remainder, "remainder", include_str!("sources/numbers/floats/remainder.rs")),
+    (Helper::Remove, "remove", include_str!("sources/dicts/remove.rs")),
+    (Helper::Repeat, "repeat", include_str!("sources/lists/whole/repeat.rs")),
+    (Helper::Round, "round", include_str!("sources/numbers/floats/round.rs")),
+    (Helper::Slice, "slice", include_str!("sources/lists/parts/slice.rs")),
+    (Helper::SliceMut, "slice_mut", include_str!("sources/lists/parts/slice_mut.rs")),
+    (Helper::SortByKeys, "sort_by_keys", include_str!("sources/lists/whole/sort_by_keys.rs")),
+    (Helper::Split, "split", include_str!("sources/texts/parts/split.rs")),
+    (Helper::SplitSpace, "split_space", include_str!("sources/texts/parts/split_space.rs")),
+    (Helper::Stop, "stop", include_str!("sources/stops/stop.rs")),
+    (Helper::Strip, "strip", include_str!("sources/texts/parts/strip.rs")),
+    (Helper::Sum, "sum", include_str!("sources/numbers/ints/sum.rs")),
+    (Helper::SumFloats, "sum_floats", include_str!("sources/numbers/floats/sum_floats.rs")),
+    (Helper::Whole, "whole", include_str!("sources/numbers/floats/whole.rs")),
+    (Helper::WriteText, "write_text", include_str!("sources/files/write_text.rs")),
+    (Helper::Zeros, "zeros", include_str!("sources/texts/writing/zeros.rs")),
+];
+
+/// The row of a helper.
+pub fn row(helper: Helper) -> Row {
+    match TABLE.iter().find(|(one, ..)| *one == helper) {
+        Some(row) => *row,
+        None => unreachable!("every helper has a row"),
+    }
+}

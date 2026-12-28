@@ -1,0 +1,47 @@
+//! Places that are changed.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Expr, Helper};
+use crate::lower::values::{text, Lowered, Rep};
+use crate::program::{self, ExprKind};
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// A place as Rust has to find it to change what is there.
+    pub fn place(&mut self, place: &program::Expr) -> Lowered {
+        match &place.kind {
+            ExprKind::Field { of, name } => {
+                let (of, name) = (self.place(of).expr, crate::lower::names::name(name));
+                Lowered::new(Expr::Field { of: Box::new(of), name }, Rep::Place)
+            }
+
+            ExprKind::Index { of, at } => {
+                let args = vec![self.lend(of), self.plain(at), self.line(place.span)];
+                Lowered::new(self.help(Helper::ItemMut, args), Rep::MutRef)
+            }
+            ExprKind::Entry { of, key } => {
+                let args = vec![self.lend(of), self.key(key), self.line(place.span)];
+                Lowered::new(self.help(Helper::EntryMut, args), Rep::MutRef)
+            }
+            _ => self.value(place),
+        }
+    }
+
+    /// `&mut place`.
+    pub fn lend(&mut self, place: &program::Expr) -> Expr {
+        let place = self.place(place);
+
+        match place.rep {
+            Rep::New | Rep::Place => Expr::BorrowMut(Box::new(place.expr)),
+            _ => place.expr,
+        }
+    }
+
+    /// A key, to look for it.
+    pub fn key(&mut self, key: &program::Expr) -> Expr {
+        match key.ty {
+            Type::Str => text(self.value(key)),
+            _ => self.plain(key).borrow(),
+        }
+    }
+}

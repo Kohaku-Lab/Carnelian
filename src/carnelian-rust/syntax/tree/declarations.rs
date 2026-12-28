@@ -33,18 +33,21 @@ pub struct Name {
     pub span: Span,
 }
 
-/// `class name(base):` and its fields.
+/// `class name(base):` with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
     pub name: Name,
     pub base: Option<Name>,
     pub fields: Vec<Param>,
+    pub methods: Vec<Function>,
 }
 
 /// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
     pub name: Name,
+    /// The `self` of a method.
+    pub receiver: Option<Receiver>,
     pub params: Vec<Param>,
     /// The type after `->`; without one the function gives nothing.
     pub gives: Option<TypeName>,
@@ -53,9 +56,29 @@ pub struct Function {
     pub body: Vec<Stmt>,
 }
 
+/// `self` or `mutable self`.
+#[derive(Clone, Debug)]
+pub struct Receiver {
+    pub mode: Mode,
+    pub span: Span,
+}
+
+/// What a function may do with what it is given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// Only look at it.
+    #[default]
+    Read,
+    /// `mutable`: change it, so that the caller sees it.
+    Mutable,
+    /// `take`: keep it.
+    Take,
+}
+
 /// `name: type = default`, a parameter or a field.
 #[derive(Clone, Debug)]
 pub struct Param {
+    pub mode: Mode,
     pub name: Name,
     pub ty: TypeName,
     pub default: Option<Expr>,

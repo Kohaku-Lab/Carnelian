@@ -8,7 +8,7 @@ const WORDS: [&str; 30] = [
 ];
 
 /// Words of Rust that cannot become names.
-const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "where"];
+const FIXED: [&str; 6] = ["self", "Self", "super", "crate", "where", "_"];
 
 /// Types that every Rust file knows, and the module of the helpers.
 const TYPES: [&str; 8] = ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn"];

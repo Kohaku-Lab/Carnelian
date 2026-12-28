@@ -2,19 +2,20 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::check::flow::{Binding, Loop, Mention, State};
 use crate::check::nearest::nearest;
-use crate::check::sharing::Owner;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, ExprKind, Param, Role, VarId, Variable};
+use crate::program::{Expr, ExprKind, Mode, Param, Role, Variable};
 use crate::source::Span;
-use crate::syntax::tree;
 use crate::types::Type;
 
 /// What a function takes and gives, or what a class holds.
 #[derive(Clone)]
 pub struct Head {
     pub params: Vec<Param>,
+    /// What a method may do with its `self`.
+    pub receiver: Option<Mode>,
     /// The parameters as they were written.
     pub written: Vec<String>,
     /// For a class, the class itself.
@@ -31,17 +32,48 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    /// The methods, by class and name.
+    pub methods: HashMap<(String, String), Head>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
     /// Those of them that are errors.
     pub errors: HashSet<String>,
+    pub found: Vec<Diagnostic>,
+    /// The functions and methods whose result may hold what they were given, by the class and the
+    /// name of each.
+    pub keeping: HashSet<(Option<String>, String)>,
+    /// Those that may put something they were given into what they change.
+    pub storing: HashSet<(Option<String>, String)>,
+    /// The class and the name of the function that is being checked.
+    pub at: (Option<String>, String),
+
     /// The variables of the function that is being checked.
     pub vars: Vec<Variable>,
-    /// Who holds what is in each of them.
-    pub owners: Vec<Owner>,
-    /// What each name means now: a variable, or a field of one.
-    pub names: HashMap<String, Expr>,
-    /// What that function has to give.
+    /// What each name means at this line.
+    pub names: HashMap<String, Binding>,
+    /// Names that had a value only in a block that is over.
+    pub gone: HashSet<String>,
+    /// What the names meant in each block around this one, from the outside in.
+    pub around: Vec<HashMap<String, Binding>>,
+    /// What else is known at this line.
+    pub state: State,
+    /// Where this line begins.
+    pub line: usize,
+    /// Every name that the function looks at.
+    pub mentions: Vec<Mention>,
+    /// How many blocks are around this line.
+    pub depth: usize,
+    /// The loops around this line, from the outside in.
+    pub loops: Vec<Loop>,
+
+    /// The names that mean what another name means, or a part of it.
+    pub aliases: Vec<Binding>,
+    /// Where names stand that need a variable of their own.
+    pub apart: HashSet<usize>,
+    /// Whether the function has to be checked again, because of what was found out on the way.
+    pub again: bool,
+
+    /// What the function has to give.
     pub gives: Type,
     /// The errors it may raise.
     pub raises: Vec<String>,
@@ -49,46 +81,9 @@ pub struct Checker {
     pub rescues: Vec<Frame>,
     /// Whether the next object that is made stands behind a `raise`.
     pub is_raising: bool,
-    pub found: Vec<Diagnostic>,
 }
 
 impl Checker {
-    /// Adds a variable to the function.
-    pub fn variable(&mut self, name: &str, ty: Type, role: Role, owner: Owner) -> VarId {
-        self.vars.push(Variable::new(name, ty, role));
-        self.owners.push(owner);
-        self.vars.len() - 1
-    }
-
-    /// Lets a name mean a variable.
-    pub fn name_var(&mut self, name: &str, var: VarId, span: Span) {
-        self.names.insert(name.to_owned(), self.local(var, span));
-    }
-
-    /// The value of a variable.
-    pub fn local(&self, var: VarId, span: Span) -> Expr {
-        Expr { kind: ExprKind::Local(var), ty: self.vars[var].ty.clone(), span }
-    }
-
-    /// Runs `inside` where `name` means an item of what `source` is, which is over after it.
-    pub fn with_item<T>(
-        &mut self,
-        name: &tree::Name,
-        ty: Type,
-        source: &Expr,
-        inside: impl FnOnce(&mut Self) -> T,
-    ) -> (VarId, T) {
-        let item = self.variable(&name.text, ty, Role::Item(source.root()), Owner::of_an_item());
-        let before = self.names.insert(name.text.clone(), self.local(item, name.span));
-        let result = inside(self);
-
-        match before {
-            Some(before) => self.names.insert(name.text.clone(), before),
-            None => self.names.remove(&name.text),
-        };
-        (item, result)
-    }
-
     /// Notes a mistake without a repair.
     pub fn wrong(&mut self, kind: Kind, span: Span, message: impl Into<String>) {
         self.found.push(Diagnostic::new(kind, span, message));
@@ -114,8 +109,9 @@ impl Checker {
             None => wrong,
         });
     }
+
     /// A value that is worked out once and then used by `body`. A variable is there already.
-    pub fn held(
+    pub fn once(
         &mut self,
         name: &str,
         value: Expr,
@@ -128,8 +124,8 @@ impl Checker {
         }
 
         let (ty, span) = (value.ty.clone(), value.span);
-        let owner = self.owner(&value);
-        let var = self.variable(name, ty, Role::Waiting, owner);
+        let var = self.variable(name, ty, Role::Waiting, span);
+        self.land(var, &value);
 
         let local = self.local(var, span);
         let body = body(self, local);

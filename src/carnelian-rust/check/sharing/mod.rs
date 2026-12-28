@@ -1,7 +1,12 @@
-//! Which values are one and the same, although they are in two places.
+//! Which objects a program can see from two sides.
 
-mod holding;
-mod owner;
-mod reach;
+mod calls;
+mod changing;
+mod heap;
+mod line;
+mod objects;
+mod storing;
+mod trees;
 
-pub use owner::{Hold, Owner};
+pub use changing::Change;
+pub use heap::{Heap, Node, Nodes, Site, Step};

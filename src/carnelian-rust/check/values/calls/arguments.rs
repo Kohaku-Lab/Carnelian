@@ -1,10 +1,12 @@
 //! Which argument is for which parameter.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::sharing::Change;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Role, VarId};
+use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::write_value;
 
 impl Checker {
     /// A value for each parameter of `head`, in their order, and the variables that have to get
@@ -29,9 +31,7 @@ impl Checker {
             };
 
             let param = &head.params[at];
-            let value = self.expected(&arg.value, &param.ty, |given| {
-                format!("`{}` is {}, and this is {given}", param.name, param.ty)
-            });
+            let value = self.argument(param, &arg.value);
             order.push(at);
             if given[at].replace(value).is_some() {
                 has_place = false;
@@ -48,10 +48,39 @@ impl Checker {
         (args, waiting)
     }
 
+    /// The value for a parameter, as the call gives it.
+    fn argument(&mut self, param: &Param, arg: &tree::Expr) -> Expr {
+        if let tree::ExprKind::Generator(_) = arg.kind {
+            let message = "this is only gone through once, and here a list is needed".to_owned();
+            let write = format!("[{}]", write_value(arg));
+            self.wrong_type(arg.span, message, "make it one", write);
+            return self.broken_at(arg.span);
+        }
+
+        let value = self.expected(arg, &param.ty, |given| {
+            format!("`{}` is {}, and this is {given}", param.name, param.ty)
+        });
+        let (ty, span) = (value.ty.clone(), value.span);
+
+        let kind = match param.mode {
+            Mode::Read => return value,
+            Mode::Take => ExprKind::Give(Box::new(value)),
+            Mode::Mutable => {
+                if !self.need_place(&value) {
+                    return self.broken_at(span);
+                }
+                self.change(&value, Change::Anything, &write_value(arg), span);
+                ExprKind::Lend(Box::new(value))
+            }
+        };
+        Expr { kind, ty, span }
+    }
+
     /// Takes out the arguments that have to be worked out before the call, because `order`, the
     /// one they were written in, is not that of the parameters.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
-        let active = order.iter().filter(|at| args[**at].does_something());
+        let is_active = |arg: &Expr| !matches!(arg.kind, ExprKind::Lend(_)) && arg.does_something();
+        let active = order.iter().filter(|at| is_active(&args[**at]));
         let active: Vec<usize> = active.copied().collect();
         if active.is_sorted() {
             return Vec::new();
@@ -59,12 +88,23 @@ impl Checker {
 
         let mut waiting = Vec::new();
         for at in active {
+            let is_given = matches!(args[at].kind, ExprKind::Give(_));
             let (ty, span) = (args[at].ty.clone(), args[at].span);
-            let owner = self.owner(&args[at]);
-            let var = self.variable(&head.params[at].name, ty, Role::Waiting, owner);
+            let value = match std::mem::replace(&mut args[at].kind, ExprKind::Broken) {
+                ExprKind::Give(inner) => *inner,
+                kind => Expr { kind, ty: ty.clone(), span },
+            };
+
+            let name = &head.params[at].name;
+            let var = self.variable(name, ty.clone(), Role::Waiting, span);
+            self.land(var, &value);
+            waiting.push((var, value));
 
             let local = self.local(var, span);
-            waiting.push((var, std::mem::replace(&mut args[at], local)));
+            args[at] = match is_given {
+                true => Expr { kind: ExprKind::Give(Box::new(local)), ty, span },
+                false => local,
+            };
         }
         waiting
     }

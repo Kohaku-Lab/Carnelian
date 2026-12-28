@@ -50,4 +50,4 @@ def taken_names(out: list[int], b: int) -> list[int]:
 
 def used_twice(name: str) -> list[Member]:
     first = Member(name, 1)
-    return [first, first, Member(name=name, age=first.age)]
+    return [first, clone(first), Member(name=name, age=first.age)]

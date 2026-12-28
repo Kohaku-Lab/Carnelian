@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{env, fs, process};
+use std::{env, fs};
 
 use carnelian::compile;
 use carnelian::diagnostics::render;
@@ -51,25 +51,60 @@ fn expect(path: &Path, made: &str) {
     assert!(read(path) == made, "{} differs; made:\n{made}", path.display());
 }
 
-/// Builds `use.rs` around the Rust of a case and gives what it prints. A warning is an error.
-fn run(case: &Path, folder: &Path) -> String {
-    let name = case.file_name().unwrap().to_str().unwrap();
-    let source = folder.join(format!("{name}.rs"));
-    let binary = folder.join(format!("{name}.exe"));
+/// The manifest of the project that holds the programs of all cases.
+const MANIFEST: &str = r#"
+[package]
+name = "made"
+version = "0.0.0"
+edition = "2021"
 
-    let rust = compile(&program(case)).unwrap().text;
-    fs::write(&source, format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")))).unwrap();
+[workspace]
 
-    let built = Command::new(env::var("RUSTC").unwrap_or("rustc".to_owned()))
-        .args(["--edition=2021", "-Dwarnings", "-Cdebuginfo=0", "-o"])
-        .args([&binary, &source])
+[dependencies]
+indexmap = "2"
+
+[profile.dev]
+debug = false
+"#;
+
+/// Builds `use.rs` around the Rust of each case, all in one project. A warning is an error.
+fn build(cases: &[PathBuf]) -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("made");
+    let programs = folder.join("src/bin");
+    let _ = fs::remove_dir_all(&programs);
+    fs::create_dir_all(&programs).unwrap();
+    fs::write(folder.join("Cargo.toml"), MANIFEST).unwrap();
+
+    for case in cases {
+        let rust = compile(&program(case)).unwrap().text;
+        let source = format!("mod made {{\n{rust}}}\n{}", read(&case.join("use.rs")));
+        fs::write(programs.join(format!("{}.rs", name(case))), source).unwrap();
+    }
+
+    let built = Command::new(env!("CARGO"))
+        .args(["build", "--quiet", "--keep-going"])
+        .env("RUSTFLAGS", "-Dwarnings")
+        .env("CARGO_TARGET_DIR", folder.join("target"))
+        .current_dir(&folder)
         .output()
         .unwrap();
-    assert!(built.status.success(), "{name}:\n{}", String::from_utf8_lossy(&built.stderr));
+    assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+    folder.join("target/debug")
+}
 
-    let ran = Command::new(&binary).output().unwrap();
+/// The name of a case.
+fn name(case: &Path) -> &str {
+    case.file_name().unwrap().to_str().unwrap()
+}
+
+/// What the program of a case prints.
+fn run(case: &Path, folder: &Path) -> String {
+    let binary = folder.join(format!("{}{}", name(case), env::consts::EXE_SUFFIX));
+    let ran = Command::new(binary).output().unwrap();
+
     let said = String::from_utf8(ran.stdout).unwrap();
-    assert!(ran.status.success(), "{name}:\n{said}{}", String::from_utf8_lossy(&ran.stderr));
+    let why = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{}:\n{said}{why}", name(case));
     said.replace("\r\n", "\n")
 }
 
@@ -87,15 +122,12 @@ fn a_program_becomes_the_expected_rust() {
 
 #[test]
 fn the_rust_does_what_the_program_says() {
-    let folder = env::temp_dir().join(format!("carnelian-corpus-{}", process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let cases = cases("language");
+    let folder = build(&cases);
 
-    for case in cases("language") {
-        let said = run(&case, &folder);
-        expect(&case.join("expected.txt"), &said);
+    for case in &cases {
+        expect(&case.join("expected.txt"), &run(case, &folder));
     }
-
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

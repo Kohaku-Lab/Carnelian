@@ -21,10 +21,14 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     for shown in &module.shows {
         out.line(0, &format!("\npub use crn::{shown};"), None);
     }
+
     for one in &module.structs {
         out.line(0, "", None);
         match one.is_error {
-            true => error(&mut out, one),
+            true => {
+                error(&mut out, one);
+                error_methods(&mut out, one);
+            }
             false => class(&mut out, one),
         }
     }
@@ -35,7 +39,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     }
     for one in &module.functions {
         out.line(0, "", None);
-        function(&mut out, one);
+        function(&mut out, 0, one);
     }
 
     helpers::write(&mut out, &module.helpers, name);
@@ -63,27 +67,47 @@ fn class(out: &mut Rust, one: &Struct) {
     line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
     line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"));
     line(1, "}");
-    line(0, "}");
+    for method in &one.methods {
+        out.line(0, "", None);
+        function(out, 1, method);
+    }
+    out.line(0, "}", origin);
 }
 
-/// Writes a function.
-fn function(out: &mut Rust, one: &Function) {
+/// Writes the methods of an error, which has other ones beside them.
+fn error_methods(out: &mut Rust, one: &Struct) {
+    if one.methods.is_empty() {
+        return;
+    }
+
+    out.line(0, &format!("\nimpl {} {{", one.name), Some(one.span));
+    for (at, method) in one.methods.iter().enumerate() {
+        if at > 0 {
+            out.line(0, "", None);
+        }
+        function(out, 1, method);
+    }
+    out.line(0, "}", Some(one.span));
+}
+
+/// Writes a function that stands `deep` steps from the left edge.
+fn function(out: &mut Rust, deep: usize, one: &Function) {
     let origin = Some(one.span);
     let head = head(one);
 
     if one.body.is_empty() {
-        return out.line(0, &format!("{head} {{}}"), origin);
+        return out.line(deep, &format!("{head} {{}}"), origin);
     }
 
-    out.line(0, &format!("{head} {{"), origin);
-    block(out, 1, &one.body);
-    out.line(0, "}", origin);
+    out.line(deep, &format!("{head} {{"), origin);
+    block(out, deep + 1, &one.body);
+    out.line(deep, "}", origin);
 }
 
 /// The first line of a function, up to its brace.
 fn head(one: &Function) -> String {
-    let params: Vec<String> =
-        one.params.iter().map(|param| format!("{}: {}", param.name, param.ty)).collect();
+    let params = one.params.iter().map(|param| format!("{}: {}", param.name, param.ty));
+    let params: Vec<String> = one.receiver.map(str::to_owned).into_iter().chain(params).collect();
     let gives = match &one.gives {
         Some(ty) => format!(" -> {ty}"),
         None => String::new(),

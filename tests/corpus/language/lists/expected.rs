@@ -113,7 +113,7 @@ pub fn team() -> Team {
     let young = Vec::<Member>::new();
     let members = vec![Member::new("b".to_owned(), 2, Vec::<String>::new()), Member::new("a".to_owned(), 1, vec!["x".to_owned(), "y\"".to_owned()])];
     let _ = young.len() as i64;
-    Team::new("t".to_owned(), members.clone())
+    Team::new("t".to_owned(), members)
 }
 
 pub fn mean(a: f64, b: i64) -> f64 {
@@ -130,31 +130,34 @@ pub fn item(numbers: &[i64], at: i64) -> i64 {
 }
 
 mod crn {
-    /// A number while it is being calculated, or nothing once a step did not fit.
-    pub struct Int(Option<i64>);
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
 
     /// Begins a calculation.
     pub fn int(number: i64) -> Int {
-        Int(Some(number))
+        Int(Ok(number))
     }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
 
     impl Int {
         /// The result, or a stop that names the line.
         pub fn at(self, line: u32) -> i64 {
             match self.0 {
-                Some(number) => number,
-                None => panic!("main.crn:{line}: the result does not fit into int"),
+                Ok(number) => number,
+                Err(why) => panic!("main.crn:{line}: {why}"),
             }
         }
     }
 
     macro_rules! steps {
-        ($($name:ident $step:ident $checked:ident;)*) => {$(
+        ($($name:ident $step:ident $with:expr;)*) => {$(
             impl std::ops::$name<Int> for Int {
                 type Output = Int;
 
                 fn $step(self, other: Int) -> Int {
-                    Int(self.0.zip(other.0).and_then(|(a, b)| a.$checked(b)))
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
                 }
             }
 
@@ -162,23 +165,23 @@ mod crn {
                 type Output = Int;
 
                 fn $step(self, other: i64) -> Int {
-                    Int(self.0.and_then(|a| a.$checked(other)))
+                    Int(self.0.and_then(|a| $with(a, other)))
                 }
             }
         )*};
     }
 
     steps! {
-        Add add checked_add;
-        Sub sub checked_sub;
-        Mul mul checked_mul;
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
     }
 
     impl std::ops::Neg for Int {
         type Output = Int;
 
         fn neg(self) -> Int {
-            Int(self.0.and_then(i64::checked_neg))
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
     }
 

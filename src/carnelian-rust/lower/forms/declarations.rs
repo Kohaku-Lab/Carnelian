@@ -25,6 +25,7 @@ pub struct Struct {
     pub fields: Vec<Field>,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
+    pub methods: Vec<Function>,
     pub span: Span,
 }
 
@@ -53,6 +54,8 @@ pub struct Field {
 pub struct Function {
     pub public: bool,
     pub name: String,
+    /// The `&self` or `&mut self` of a method.
+    pub receiver: Option<&'static str>,
     pub params: Vec<Param>,
     pub gives: Option<String>,
     pub body: Vec<Stmt>,

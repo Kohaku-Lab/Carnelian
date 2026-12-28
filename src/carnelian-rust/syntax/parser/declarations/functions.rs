@@ -2,7 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Function, Param};
+use crate::syntax::tree::{Function, Mode, Param, Receiver};
 
 impl Parser {
     /// Reads a function behind its `def`.
@@ -10,6 +10,7 @@ impl Parser {
         let name = self.name("the function")?;
 
         self.need("(", "after the name of the function")?;
+        let receiver = self.receiver();
         let params = self.list(")", |parser| parser.param("the parameter"))?;
         self.need(")", "after the parameters")?;
 
@@ -24,11 +25,38 @@ impl Parser {
         }
 
         let body = self.block("the function")?;
-        Ok(Function { name, params, gives, raises, body })
+        Ok(Function { name, receiver, params, gives, raises, body })
+    }
+
+    /// Reads `self` or `mutable self` and the comma behind it, if one stands here.
+    fn receiver(&mut self) -> Option<Receiver> {
+        let start = self.at;
+        let mode = self.mode();
+
+        if !self.eat_word("self") {
+            self.at = start;
+            return None;
+        }
+
+        let span = self.tokens[start].span.to(self.behind());
+        self.eat_mark(",");
+        Some(Receiver { mode, span })
+    }
+
+    /// Reads `mutable` or `take`, if one stands here.
+    fn mode(&mut self) -> Mode {
+        if self.eat_word("mutable") {
+            Mode::Mutable
+        } else if self.eat_word("take") {
+            Mode::Take
+        } else {
+            Mode::Read
+        }
     }
 
     /// Reads `name: type` or `name: type = default`. `what` is what it declares.
     pub fn param(&mut self, what: &str) -> Parsed<Param> {
+        let mode = self.mode();
         let name = self.name(what)?;
 
         if !self.eat_mark(":") {
@@ -42,6 +70,6 @@ impl Parser {
             true => Some(self.value()?),
             false => None,
         };
-        Ok(Param { name, ty, default })
+        Ok(Param { mode, name, ty, default })
     }
 }

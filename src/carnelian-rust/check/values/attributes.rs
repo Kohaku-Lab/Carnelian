@@ -15,13 +15,22 @@ impl Checker {
             return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
         }
 
-        if Method::named(&of.ty, &name.text).is_some() {
+        if self.has_method(&of.ty, &name.text) {
             let message = format!("`{}` is a method, and here a value is needed", name.text);
             self.wrong_type(name.span, message, "call it", format!("{}(...)", name.text));
         } else {
             self.no_attribute(&of, name);
         }
         self.broken()
+    }
+
+    /// Whether a type has a method with this name.
+    fn has_method(&self, of: &Type, name: &str) -> bool {
+        let is_its = match of {
+            Type::Class(class) => self.methods.contains_key(&(class.clone(), name.to_owned())),
+            _ => false,
+        };
+        is_its || Method::named(of, name).is_some()
     }
 
     /// The type of a field, if the class has it.
@@ -45,6 +54,8 @@ impl Checker {
         if let Type::Class(class) = &of.ty {
             let fields = self.heads.get(class).map_or(&[][..], |head| &head.params);
             known.extend(fields.iter().map(|field| field.name.clone()));
+            let methods = self.methods.keys().filter(|(of, _)| of == class);
+            known.extend(methods.map(|(_, name)| name.clone()));
         }
 
         let message = format!("{} has no `{}`", of.ty, name.text);

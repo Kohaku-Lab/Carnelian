@@ -35,7 +35,7 @@ impl Checker {
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
 
         if is_used || value.ty == Type::Broken {
-            return (value.kind, value.ty);
+            return self.passed_on(value, span);
         }
         if matches!(how, Rescue::Pass) {
             let message = "nothing here can fail, so there is nothing to pass on".to_owned();
@@ -48,7 +48,7 @@ impl Checker {
 
     /// `value` if it counts as true, and `how` otherwise.
     fn insisted(&mut self, value: Expr, how: Rescue) -> (ExprKind, Type) {
-        self.held("value", value, |checker, value| {
+        self.once("value", value, |checker, value| {
             let (ty, span) = (value.ty.clone(), value.span);
             let condition = Box::new(checker.truth(value.clone()));
 

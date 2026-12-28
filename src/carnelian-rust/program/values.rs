@@ -36,6 +36,19 @@ pub enum ExprKind {
         left: Box<Expr>,
         right: Box<Expr>,
     },
+    /// A value that a function gets to change: always a place.
+    Lend(Box<Expr>),
+    /// A value that a function gets to keep.
+    Give(Box<Expr>),
+    /// A call of a method of this module.
+    CallMethod {
+        class: String,
+        name: String,
+        of: Box<Expr>,
+        /// Whether it changes `of`.
+        changes: bool,
+        args: Vec<Expr>,
+    },
     /// A call of a function of this module.
     Call {
         function: String,
@@ -51,6 +64,22 @@ pub enum ExprKind {
         name: String,
     },
     List(Vec<Expr>),
+    Dict(Vec<(Expr, Expr)>),
+    /// The value of a dict for a key.
+    Entry {
+        of: Box<Expr>,
+        key: Box<Expr>,
+    },
+    /// A text or a list, several times behind each other.
+    Repeat {
+        of: Box<Expr>,
+        times: Box<Expr>,
+    },
+    /// Two texts or two lists, one behind the other.
+    Join {
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
     Index {
         of: Box<Expr>,
         at: Box<Expr>,
@@ -105,7 +134,14 @@ pub enum ExprKind {
         args: Vec<Expr>,
     },
     Comprehension(Box<Comprehension>),
+    DictComprehension(Box<DictComprehension>),
     Sort(Box<Sort>),
+    /// A new list in order.
+    Sorted(Box<Sort>),
+    /// Whether something holds for one item, or for all of them.
+    Test(Box<Test>),
+    /// A text with values in it.
+    Format(Vec<Piece>),
     /// Something that is wrong. A program with one is never lowered.
     Broken,
 }
@@ -121,16 +157,90 @@ pub enum Rescue {
     Stop,
 }
 
-/// A list made from another: `element` for each `item` in `source` that meets the conditions.
+/// A list with an `element` for each item.
 #[derive(Clone, Debug)]
 pub struct Comprehension {
     pub element: Expr,
-    pub item: VarId,
-    pub source: Expr,
+    pub each: Each,
+}
+
+/// A dict with a `key` and a `value` for each item.
+#[derive(Clone, Debug)]
+pub struct DictComprehension {
+    pub key: Expr,
+    pub value: Expr,
+    pub each: Each,
+}
+
+/// `condition` for the items, up to the first that decides.
+#[derive(Clone, Debug)]
+pub struct Test {
+    /// Whether it has to hold for all of them; otherwise one is enough.
+    pub is_all: bool,
+    pub condition: Expr,
+    pub each: Each,
+}
+
+/// A part of a text with values in it.
+#[derive(Clone, Debug)]
+pub enum Piece {
+    Text(String),
+    Value { value: Expr, spec: Spec },
+}
+
+/// How a value is written in a text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Spec {
+    /// What fills up the width.
+    pub fill: Option<char>,
+    /// `<`, `>` or `^`.
+    pub align: Option<char>,
+    pub width: usize,
+    /// Whether zeros fill it up, behind the sign.
+    pub has_zeros: bool,
+    /// Whether commas stand between the thousands.
+    pub is_grouped: bool,
+    /// How many digits stand behind the point.
+    pub digits: Option<usize>,
+    pub is_percent: bool,
+}
+
+/// What is gone through, and what each item is called.
+#[derive(Clone, Debug)]
+pub struct Each {
+    pub items: Vec<VarId>,
+    pub source: Source,
     pub conditions: Vec<Expr>,
 }
 
-/// A list that is put in order where it stands.
+/// What can be gone through.
+#[derive(Clone, Debug)]
+pub enum Source {
+    List(Expr),
+    /// `range(from, to, step)`
+    Range {
+        from: Option<Box<Expr>>,
+        to: Box<Expr>,
+        step: Option<Box<Expr>>,
+    },
+    /// The items of something with their numbers, from `from` on.
+    Enumerate {
+        of: Box<Source>,
+        from: Option<Expr>,
+    },
+    /// Several things side by side, up to the end of the shortest.
+    Zip(Vec<Source>),
+    /// The characters of a text.
+    Chars(Expr),
+    /// The keys of a dict.
+    Keys(Expr),
+    /// The values of a dict.
+    Values(Expr),
+    /// The keys of a dict with their values.
+    Items(Expr),
+}
+
+/// A list and its order.
 #[derive(Clone, Debug)]
 pub struct Sort {
     pub list: Expr,

@@ -1,0 +1,151 @@
+//! Methods of the language.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Expr, Helper};
+use crate::lower::values::calls::functions::block;
+use crate::lower::values::{text, Rep};
+use crate::program;
+use crate::source::Span;
+use crate::types::builtins::Method;
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// `of.method(args)`.
+    pub fn method(
+        &mut self,
+        method: Method,
+        of: &program::Expr,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
+        match method {
+            Method::Append => {
+                let item = self.owned(&args[0]);
+                (self.changed(of, args, "push", vec![item]), Rep::New)
+            }
+            Method::Clear => (self.changed(of, args, "clear", vec![]), Rep::New),
+            Method::Reverse => (self.changed(of, args, "reverse", vec![]), Rep::New),
+            Method::Extend => (self.extended(of, args), Rep::New),
+            Method::Insert => {
+                let given = vec![self.plain(&args[0]), self.owned(&args[1])];
+                (self.taken(Helper::Insert, of, args, given), Rep::New)
+            }
+
+            Method::Pop if matches!(of.ty, Type::Dict(..)) => {
+                (self.removed(of, &args[0], span), Rep::New)
+            }
+            Method::Pop => {
+                let at = args.first().map_or(Expr::Int(-1), |at| self.plain(at));
+                let given = vec![at, self.line(span)];
+                (self.taken(Helper::Pop, of, args, given), Rep::New)
+            }
+            Method::Get => (self.get(of, &args[0], &args[1]), Rep::New),
+            _ => self.of_text(method, of, args, span),
+        }
+    }
+
+    /// `of.method(given)`, which changes `of`. `args` is what the program gives.
+    fn changed(
+        &mut self,
+        of: &program::Expr,
+        args: &[program::Expr],
+        method: &str,
+        given: Vec<Expr>,
+    ) -> Expr {
+        let args: Vec<&program::Expr> = args.iter().collect();
+        let (lines, given) = self.before(of, &args, given, of.is_steady());
+
+        let of = self.place(of).expr;
+        block(lines, of.method(method, given))
+    }
+
+    /// `helper(of, given)`, which changes `of`.
+    fn taken(
+        &mut self,
+        helper: Helper,
+        of: &program::Expr,
+        args: &[program::Expr],
+        given: Vec<Expr>,
+    ) -> Expr {
+        let args: Vec<&program::Expr> = args.iter().collect();
+        let (lines, given) = self.before(of, &args, given, false);
+
+        let of = self.lend(of);
+        block(lines, self.help_with(helper, of, given))
+    }
+
+    /// A call of a helper with one argument and others.
+    fn help_with(&mut self, helper: Helper, first: Expr, others: Vec<Expr>) -> Expr {
+        self.help(helper, std::iter::once(first).chain(others).collect())
+    }
+
+    /// `of.extend(more)`.
+    fn extended(&mut self, of: &program::Expr, args: &[program::Expr]) -> Expr {
+        let more = &args[0];
+        let is_same = of.root().is_some_and(|root| more.vars().contains(&root));
+        let made = self.value(more);
+
+        let (method, more) = match made.rep {
+            Rep::New => ("extend", made.expr),
+            _ if is_same => ("extend", made.owned(&more.ty)),
+            _ => ("extend_from_slice", made.read()),
+        };
+        self.changed(of, args, method, vec![more])
+    }
+
+    /// `of.get(key, default)`.
+    fn get(&mut self, of: &program::Expr, key: &program::Expr, default: &program::Expr) -> Expr {
+        let value = self.plain(of).method("get", vec![self.key(key)]);
+        let copy = if default.ty.is_plain() { "copied" } else { "cloned" };
+        let default = self.owned(default);
+        value.method(copy, vec![]).method("unwrap_or", vec![default])
+    }
+
+    /// A method of a text.
+    fn of_text(
+        &mut self,
+        method: Method,
+        of: &program::Expr,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
+        if method == Method::Join {
+            let texts = self.plain(&args[0]);
+            return (texts.method("join", vec![text(self.value(of))]), Rep::New);
+        }
+        let args: Vec<Expr> = args.iter().map(|arg| text(self.value(arg))).collect();
+
+        match method {
+            Method::Strip => {
+                let of = self.read(of);
+                (self.help(Helper::Strip, vec![of]), Rep::Slice)
+            }
+
+            Method::Split => {
+                let mut all = vec![self.read(of)];
+                let helper = match args.is_empty() {
+                    true => Helper::SplitSpace,
+                    false => {
+                        all.extend(args);
+                        all.push(self.line(span));
+                        Helper::Split
+                    }
+                };
+                (self.help(helper, all), Rep::New)
+            }
+
+            Method::Chars => {
+                let each = vec![Expr::name("String::from")];
+                let chars = self.plain(of).method("chars", vec![]).method("map", each);
+                (chars.method("collect::<Vec<String>>", vec![]), Rep::New)
+            }
+
+            Method::Lower => (self.plain(of).method("to_lowercase", vec![]), Rep::New),
+            Method::Upper => (self.plain(of).method("to_uppercase", vec![]), Rep::New),
+            Method::Replace => (self.plain(of).method("replace", args), Rep::New),
+            Method::StartsWith => (self.plain(of).method("starts_with", args), Rep::Plain),
+            Method::EndsWith => (self.plain(of).method("ends_with", args), Rep::Plain),
+            _ => unreachable!("other methods have forms of their own"),
+        }
+    }
+}

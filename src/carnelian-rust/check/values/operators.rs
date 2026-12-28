@@ -15,35 +15,95 @@ impl Checker {
             return self.int(&format!("-{digits}"), span);
         }
 
+        let inner = self.value(inner);
         let inner = self.number(inner, "-");
         let ty = inner.ty.clone();
         (ExprKind::Negate(Box::new(inner)), ty)
     }
 
-    /// Two values with an operator between them. An int beside a float becomes one.
-    pub fn arithmetic(
+    /// Two values with an operator between them.
+    pub fn binary(
         &mut self,
         op: tree::Op,
         left: &tree::Expr,
         right: &tree::Expr,
+        span: Span,
     ) -> (ExprKind, Type) {
-        let left = self.number(left, op.mark());
-        let right = self.number(right, op.mark());
+        let left = self.value(left);
 
-        let ty = match (&left.ty, &right.ty) {
-            (Type::Broken, _) | (_, Type::Broken) => Type::Broken,
-            (Type::Int, Type::Int) => Type::Int,
+        // An empty list beside another holds the same.
+        let wanted = matches!(left.ty, Type::List(_)).then(|| left.ty.clone());
+        let right = self.value_as(right, wanted.as_ref());
+        self.calculated(op, left, right, span)
+    }
+
+    /// The result of an operator. An int beside a float becomes one.
+    pub fn calculated(
+        &mut self,
+        op: tree::Op,
+        left: Expr,
+        right: Expr,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let ty = match (op, &left.ty, &right.ty) {
+            (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
+
+            (tree::Op::Add, Type::Str | Type::List(_), _) => return self.joined(left, right, span),
+            (tree::Op::Multiply, Type::Str | Type::List(_), Type::Int) => {
+                return self.repeats(left, right)
+            }
+            (tree::Op::Multiply, Type::Int, Type::Str | Type::List(_)) => {
+                return self.repeats(right, left)
+            }
+
+            // The parts of a division stay ints, so that the result is as near as it can be.
+            (tree::Op::Divide, Type::Int, Type::Int) => Type::Float,
+            (_, Type::Int, Type::Int) => Type::Int,
             _ => Type::Float,
         };
-        let left = Box::new(fitted(left, &ty));
-        let right = Box::new(fitted(right, &ty));
 
+        let left = self.number(left, op.mark());
+        let right = self.number(right, op.mark());
+        if left.ty == Type::Broken || right.ty == Type::Broken {
+            return self.broken();
+        }
+
+        let is_of_ints = left.ty == Type::Int && right.ty == Type::Int;
+        let fit = |one| if is_of_ints { one } else { fitted(one, &ty) };
+        let (left, right) = (Box::new(fit(left)), Box::new(fit(right)));
         (ExprKind::Arithmetic { op, left, right }, ty)
     }
 
+    /// Two texts or two lists, one behind the other.
+    fn joined(&mut self, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
+        let ty = left.ty.clone();
+
+        if !ty.takes(&right.ty) {
+            let message = format!("`+` cannot join {ty} and {}", right.ty);
+            match ty == Type::Str && right.ty.has_text() {
+                true => self.wrong_type(span, message, "write it as text", "str(...)".to_owned()),
+                false => self.wrong(Kind::Type, span, message),
+            }
+            return self.broken();
+        }
+
+        (ExprKind::Join { left: Box::new(left), right: Box::new(right) }, ty)
+    }
+
+    /// A text or a list, several times behind each other.
+    fn repeats(&mut self, of: Expr, times: Expr) -> (ExprKind, Type) {
+        let ty = of.ty.clone();
+
+        if matches!(&ty, Type::List(item) if item.can_change()) {
+            let message = "every item would be one and the same".to_owned();
+            let write = "[... for _ in range(n)]".to_owned();
+            self.wrong_type(of.span, message, "make each of them anew", write);
+        }
+        (ExprKind::Repeat { of: Box::new(of), times: Box::new(times) }, ty)
+    }
+
     /// A value that has to be a number, because `mark` works with it.
-    fn number(&mut self, value: &tree::Expr, mark: &str) -> Expr {
-        let value = self.value(value);
+    fn number(&mut self, value: Expr, mark: &str) -> Expr {
         if value.ty.is_number() {
             return value;
         }

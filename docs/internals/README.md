@@ -17,8 +17,8 @@ those above it in this table (`tests/compiler/layers.rs`).
 | `cargo` | a project | a build, with errors at the line of the `.crn` file |
 | `cli` | arguments | what the command says |
 
-More about one of them: [parsing](parsing.md), [checking](checking.md), [lowering](lowering.md),
-[testing](testing.md).
+More about one of them: [parsing](parsing.md), [checking](checking.md), [sharing](sharing.md),
+[lowering](lowering.md), [testing](testing.md).
 
 ## The same parts in every stage
 
@@ -32,8 +32,8 @@ More about one of them: [parsing](parsing.md), [checking](checking.md), [lowerin
 | `values` | values, operators and calls |
 
 A part is a file for as long as it has one subject, and a folder of the same name after that. The
-files in it are named alike in every stage too: calls are in `values/calls.rs` of the parser and of
-the check. So the name of a thing in the language is enough to find it everywhere.
+files in it are named alike in every stage too: calls are in `values/calls` of the check and of
+`lower`. So the name of a thing in the language is enough to find it everywhere.
 
 Two limits keep it that way, and one does not stand in for the other. A long file is hard to read. A
 folder with many files is hard to search, however short they are; it hides which of them belong

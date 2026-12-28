@@ -1,0 +1,67 @@
+def count(words: list[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words:
+        if word in counts:
+            counts[word] += 1
+        else:
+            counts[word] = 1
+    return counts
+
+
+def by_length(words: list[str]) -> dict[int, list[str]]:
+    found: dict[int, list[str]] = {}
+    for word in words:
+        if len(word) not in found:
+            found[len(word)] = []
+        found[len(word)].append(word)
+    return found
+
+
+def shown(counts: dict[str, int]) -> str:
+    return " ".join([f"{key}={value}" for key, value in counts.items()])
+
+
+def changed(counts: dict[str, int]) -> str:
+    own = {key: value * 2 for key, value in counts.items() if key != "a"}
+    own["new"] = own.get("b", -1)
+    for key in [key for key in own]:
+        if own[key] > 4:
+            del own[key]
+    taken = own.pop("new") if "new" in own else 0
+    for key in own:
+        taken += own[key]
+    own["last"] = taken
+    own["b"] = 7
+    return shown(own)
+
+
+def nested(words: list[str]) -> str:
+    table = by_length(words)
+    for group in table.values():
+        group.sort()
+    for size, group in table.items():
+        group.append(str(size))
+    keys = sorted(table)
+    return ";".join([f"{key}:{'.'.join(table[key])}" for key in keys])
+
+
+def flags(numbers: list[int]) -> str:
+    seen = {True: 0, False: 0}
+    for n in numbers:
+        seen[n > 2] += n
+    squares = {n: n * n for n in numbers}
+    same = {n: n * n for n in sorted(numbers)} == squares
+    return f"{seen[True]} {seen[False]} {sum([v for v in squares.values()])} {len(squares)} {same}"
+
+
+def answer(numbers: list[int], text: str) -> str:
+    words = text.split()
+    counts = count(words)
+    parts = [shown(counts), changed(counts), nested(words), flags(numbers), str(bool_of(counts))]
+    return "|".join(parts)
+
+
+def bool_of(counts: dict[str, int]) -> int:
+    if not counts:
+        return 0
+    return max([value for value in counts.values()])

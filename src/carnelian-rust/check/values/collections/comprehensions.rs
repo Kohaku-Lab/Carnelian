@@ -1,36 +1,93 @@
-//! Lists made from another list.
+//! Lists and dicts made from something that is gone through.
 
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::item_of;
-use crate::program::{Comprehension, Expr, ExprKind};
+use crate::check::values::value::fitted;
+use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Test};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
-    /// `[element for name in source if condition]`.
+    /// `[element for target in source if condition]`.
     pub fn comprehension(
         &mut self,
         one: &tree::Comprehension,
         wanted: Option<&Type>,
+        span: Span,
     ) -> (ExprKind, Type) {
-        let source = self.value(&one.source);
-        let ty = self.need_list(&source, "`for` goes through");
-
-        // The name of each item is known only inside the brackets.
-        let (item, (element, conditions)) =
-            self.with_item(&one.name, ty, &source, |checker| checker.element(one, item_of(wanted)));
+        let wanted = item_of(wanted);
+        let (each, element) = self.each(&one.each, span, |checker| {
+            let element = checker.value_as(&one.element, wanted);
+            let item = wanted.cloned().unwrap_or_else(|| element.ty.clone());
+            let element = checker.item(element, &item);
+            checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
+            element
+        });
+        self.items_alone(&each.items, &[&element]);
 
         let ty = Type::List(Box::new(element.ty.clone()));
-        let made = Comprehension { element, item, source, conditions };
-        (ExprKind::Comprehension(Box::new(made)), ty)
+        self.collected(span, ty.clone());
+        (ExprKind::Comprehension(Box::new(Comprehension { element, each })), ty)
     }
 
-    /// The element and the conditions.
-    fn element(&mut self, one: &tree::Comprehension, wanted: Option<&Type>) -> (Expr, Vec<Expr>) {
-        let conditions = one.conditions.iter().map(|one| self.condition(one)).collect();
+    /// `{key: value for target in source if condition}`.
+    pub fn dict_comprehension(
+        &mut self,
+        one: &tree::DictComprehension,
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let wanted = match wanted {
+            Some(Type::Dict(key, value)) => Some((&**key, &**value)),
+            _ => None,
+        };
 
-        let element = self.value_as(&one.element, wanted);
-        let item = wanted.cloned().unwrap_or_else(|| element.ty.clone());
-        (self.item(element, &item), conditions)
+        let (each, (key, value)) = self.each(&one.each, span, |checker| {
+            let key = checker.value(&one.key);
+            let value = checker.value_as(&one.value, wanted.map(|(_, value)| value));
+            let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
+            checker.collect(span, dict_of(&key, &value), &value);
+            (key, value)
+        });
+        self.need_key(&key.ty, key.span);
+        self.items_alone(&each.items, &[&key, &value]);
+
+        let ty = dict_of(&key, &value);
+        self.collected(span, ty.clone());
+        (ExprKind::DictComprehension(Box::new(DictComprehension { key, value, each })), ty)
     }
+
+    /// Whether `one` holds for all of its items, or for one of them.
+    pub fn test(&mut self, is_all: bool, one: &tree::Comprehension, span: Span) -> ExprKind {
+        let (each, condition) =
+            self.each(&one.each, span, |checker| checker.condition(&one.element));
+        self.items_alone(&each.items, &[&condition]);
+
+        ExprKind::Test(Box::new(Test { is_all, condition, each }))
+    }
+
+    /// `for target in source if condition`, and what `inside` makes of each item.
+    fn each<T>(
+        &mut self,
+        each: &tree::Each,
+        span: Span,
+        inside: impl Fn(&mut Self) -> T,
+    ) -> (Each, T) {
+        let (source, part) = self.source(&each.source);
+
+        let (items, conditions, made) = self.repeated(part.places(), span, |checker| {
+            let items = checker.items(&each.target, &part);
+            let conditions: Vec<Expr> =
+                each.conditions.iter().map(|one| checker.condition(one)).collect();
+            (items, conditions, inside(checker))
+        });
+
+        (Each { items, source, conditions }, made)
+    }
+}
+
+/// The type of a dict with this key and this value.
+fn dict_of(key: &Expr, value: &Expr) -> Type {
+    Type::Dict(Box::new(key.ty.clone()), Box::new(value.ty.clone()))
 }

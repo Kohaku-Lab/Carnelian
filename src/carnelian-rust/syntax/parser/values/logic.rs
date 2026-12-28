@@ -63,8 +63,8 @@ impl Parser {
 
         let has_error = match &self.here().kind {
             Kind::Word(word) => !is_keyword(word) || BEGINS.contains(&word.as_str()),
-            Kind::Int(_) | Kind::Float(_) | Kind::Text(_) => true,
-            Kind::Mark(mark) => ["(", "[", "-"].contains(mark),
+            Kind::Int(_) | Kind::Float(_) | Kind::Text(_) | Kind::FormatBegin => true,
+            Kind::Mark(mark) => ["(", "[", "{", "-"].contains(mark),
             _ => false,
         };
         Ok(Some(match has_error {

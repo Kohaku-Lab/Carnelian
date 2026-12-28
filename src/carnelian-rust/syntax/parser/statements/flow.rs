@@ -1,0 +1,71 @@
+//! Lines with a block below them: `if`, `while` and `for`.
+
+use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::tree::{Pattern, StmtKind};
+
+impl Parser {
+    /// Reads `if`, `while` or `for` with its blocks, if one stands here.
+    pub fn flow(&mut self) -> Parsed<Option<StmtKind>> {
+        if self.eat_word("if") {
+            return self.branches().map(Some);
+        }
+
+        if self.eat_word("while") {
+            let condition = self.value()?;
+            let body = self.block("`while`")?;
+            return Ok(Some(StmtKind::While { condition, body }));
+        }
+
+        if self.eat_word("for") {
+            let target = self.pattern()?;
+            if !self.eat_word("in") {
+                return self.fail_here("`in` is missing after the name for each item");
+            }
+
+            let source = self.value()?;
+            let body = self.block("`for`")?;
+            return Ok(Some(StmtKind::For { target, source, body }));
+        }
+
+        Ok(None)
+    }
+
+    /// Reads the rest of an `if`, with every `elif` and `else`.
+    fn branches(&mut self) -> Parsed<StmtKind> {
+        let mut branches = vec![(self.value()?, self.block("`if`")?)];
+        while self.eat_word("elif") {
+            branches.push((self.value()?, self.block("`elif`")?));
+        }
+
+        let otherwise = match self.eat_word("else") {
+            true => self.block("`else`")?,
+            false => Vec::new(),
+        };
+        Ok(StmtKind::If { branches, otherwise })
+    }
+
+    /// Reads the names behind `for`.
+    pub fn pattern(&mut self) -> Parsed<Pattern> {
+        let first = self.pattern_part()?;
+        if !self.is_mark(",") {
+            return Ok(first);
+        }
+
+        let mut parts = vec![first];
+        while self.eat_mark(",") {
+            parts.push(self.pattern_part()?);
+        }
+        Ok(Pattern::Several(parts))
+    }
+
+    /// Reads a name, or several in brackets.
+    fn pattern_part(&mut self) -> Parsed<Pattern> {
+        if !self.eat_mark("(") {
+            return Ok(Pattern::Name(self.name("each item")?));
+        }
+
+        let inner = self.pattern()?;
+        self.need(")", "after the names")?;
+        Ok(inner)
+    }
+}

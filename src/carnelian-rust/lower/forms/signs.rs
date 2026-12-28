@@ -14,6 +14,7 @@ impl Sign {
     /// The sign as Rust writes it.
     pub fn text(self) -> &'static str {
         match self {
+            Sign::Op(Op::FloorDivide) => "/",
             Sign::Op(op) => op.mark(),
             Sign::Comparison(comparison) => comparison.mark(),
             Sign::Logic(Logic::And) => "&&",

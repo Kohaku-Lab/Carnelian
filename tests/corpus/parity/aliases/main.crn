@@ -32,7 +32,7 @@ def part_of_an_object(numbers: list[int]) -> list[list[int]]:
     items = bag.items
     same = items
     same.sort()
-    return [bag.items, items]
+    return [clone(bag.items), items]
 
 
 def hidden_by_an_item(numbers: list[int]) -> list[int]:

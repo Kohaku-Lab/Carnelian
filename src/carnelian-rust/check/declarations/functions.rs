@@ -1,8 +1,9 @@
 //! Functions: their heads and their bodies.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::sharing::Owner;
-use crate::program::{Function, Role, Stmt};
+use crate::check::flow::{mentions, State};
+use crate::diagnostics::Kind;
+use crate::program::{Function, Mode, Role, Stmt, VarId};
 use crate::syntax::tree;
 use crate::syntax::write_param;
 use crate::types::Type;
@@ -17,6 +18,7 @@ impl Checker {
 
         Head {
             params: self.params(&function.params, "parameters"),
+            receiver: None,
             written: function.params.iter().map(write_param).collect(),
             gives,
             raises: self.raised(&function.raises),
@@ -25,17 +27,40 @@ impl Checker {
         }
     }
 
-    /// A function with its body.
-    pub fn function(&mut self, function: &tree::Function, head: Head) -> Function {
+    /// A function with its body. A method belongs to `class`.
+    pub fn function(
+        &mut self,
+        function: &tree::Function,
+        head: Head,
+        class: Option<&str>,
+    ) -> Function {
+        if let (None, Some(receiver)) = (class, &function.receiver) {
+            self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
+        }
+
+        self.at = (class.map(str::to_owned), function.name.text.clone());
         self.gives = head.gives.clone();
         self.raises = head.raises.clone();
-        self.open_function(function, &head);
+        self.mentions = mentions(&function.body);
+        self.apart.clear();
 
-        let body = self.block(&function.body);
+        // What is found out on the way can change what was read before.
+        let found = self.found.len();
+        let body = loop {
+            self.found.truncate(found);
+            self.again = false;
+
+            let mut lines = self.open_function(function, &head, class);
+            lines.extend(self.block(&function.body));
+            if !self.again {
+                break lines;
+            }
+        };
         self.gives_something(function, &body);
 
         Function {
             name: function.name.text.clone(),
+            receiver: head.receiver,
             params: head.params,
             vars: std::mem::take(&mut self.vars),
             gives: head.gives,
@@ -45,17 +70,44 @@ impl Checker {
         }
     }
 
-    /// Takes the parameters as the only names.
-    fn open_function(&mut self, function: &tree::Function, head: &Head) {
+    /// Takes `self` and the parameters as the only names. Gives the lines for those that need a
+    /// variable of their own.
+    fn open_function(
+        &mut self,
+        function: &tree::Function,
+        head: &Head,
+        class: Option<&str>,
+    ) -> Vec<Stmt> {
         self.vars.clear();
-        self.owners.clear();
         self.names.clear();
+        self.gone.clear();
+        self.aliases.clear();
+        self.state = State::default();
 
-        for (param, written) in head.params.iter().zip(&function.params) {
-            let (name, ty) = (&param.name, param.ty.clone());
-            let var = self.variable(name, ty, Role::Param, Owner::of_the_caller());
-            self.name_var(name, var, written.name.span);
+        if let (Some(class), Some(mode)) = (class, head.receiver) {
+            let name = tree::Name { text: "self".to_owned(), span: function.name.span };
+            self.parameter(&name, Type::Class(class.to_owned()), Role::Me(mode), mode);
         }
+
+        let mut lines = Vec::new();
+        for (param, written) in head.params.iter().zip(&function.params) {
+            let (name, mode) = (&written.name, param.mode);
+            let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
+
+            if self.apart.contains(&name.span.start) {
+                let kind = self.own_copy(name, var);
+                lines.push(Stmt { kind, span: name.span });
+            }
+        }
+        lines
+    }
+
+    /// A variable for something that the function is given.
+    fn parameter(&mut self, name: &tree::Name, ty: Type, role: Role, mode: Mode) -> VarId {
+        let var = self.variable(&name.text, ty, role, name.span);
+        self.given(var, mode);
+        self.name_var(name, var);
+        var
     }
 
     /// Checks that a function cannot end without the value it promises.

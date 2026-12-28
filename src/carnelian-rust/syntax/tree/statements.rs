@@ -1,7 +1,7 @@
 //! The lines of a function.
 
 use crate::source::Span;
-use crate::syntax::tree::{Expr, Name, TypeName};
+use crate::syntax::tree::{Expr, Name, Op, Pattern, TypeName};
 
 /// A line, and where it stands.
 #[derive(Clone, Debug)]
@@ -14,6 +14,8 @@ pub struct Stmt {
 #[derive(Clone, Debug)]
 pub enum StmtKind {
     Pass,
+    Break,
+    Continue,
     Return(Option<Expr>),
     /// `raise error`
     Raise(Expr),
@@ -22,6 +24,34 @@ pub enum StmtKind {
         name: Name,
         ty: Option<TypeName>,
         value: Expr,
+    },
+    /// `place = value`, where the place is a part of something
+    Put {
+        place: Expr,
+        value: Expr,
+    },
+    /// `place op= value`
+    Update {
+        place: Expr,
+        op: Op,
+        value: Expr,
+    },
+    /// `del place`
+    Delete(Expr),
+    /// `if` with every `elif`, and the lines of `else`
+    If {
+        branches: Vec<(Expr, Vec<Stmt>)>,
+        otherwise: Vec<Stmt>,
+    },
+    While {
+        condition: Expr,
+        body: Vec<Stmt>,
+    },
+    /// `for target in source:`
+    For {
+        target: Pattern,
+        source: Expr,
+        body: Vec<Stmt>,
     },
     /// A value nobody takes, such as a call.
     Value(Expr),

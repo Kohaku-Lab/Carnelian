@@ -23,10 +23,6 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Name(name) => name.clone(),
         Expr::Unit => "()".to_owned(),
 
-        Expr::NoItems => "Vec::new()".to_owned(),
-        Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
-        Expr::Items(items) => format!("vec![{}]", list(items)),
-
         Expr::Borrow(inner) => prefixed("&", inner, around),
         Expr::BorrowMut(inner) => prefixed("&mut ", inner, around),
         Expr::Not(inner) => prefixed("!", inner, around),
@@ -46,6 +42,35 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),
         Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
+        _ => longer(one, around),
+    }
+}
+
+/// The text of a value that is made of several others.
+fn longer(one: &Expr, around: u8) -> String {
+    match one {
+        Expr::NoItems => "Vec::new()".to_owned(),
+        Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
+        Expr::Items(items) => format!("vec![{}]", list(items)),
+
+        Expr::Array(items) => format!("[{}]", list(items)),
+        Expr::NoEntries => "indexmap::IndexMap::new()".to_owned(),
+        Expr::NoEntriesOf(types) => format!("indexmap::IndexMap::<{types}>::new()"),
+        Expr::Entries(entries) => {
+            let entries =
+                entries.iter().map(|(key, one)| format!("({}, {})", value(key, 0), value(one, 0)));
+            format!("indexmap::IndexMap::from([{}])", entries.collect::<Vec<_>>().join(", "))
+        }
+
+        Expr::Range { from, to } => {
+            let to = to.as_ref().map_or(String::new(), |to| value(to, 1));
+            bracketed(format!("{}..{to}", value(from, 1)), 0, around)
+        }
+        Expr::Format { prints, template, args } => {
+            let name = if *prints { "println" } else { "format" };
+            let args: String = args.iter().map(|arg| format!(", {}", value(arg, 0))).collect();
+            format!("{name}!({template:?}{args})")
+        }
 
         Expr::Closure { params, value: inner } => {
             bracketed(format!("|{}| {}", params.join(", "), value(inner, 0)), 0, around)
@@ -60,6 +85,7 @@ pub fn value(one: &Expr, around: u8) -> String {
             bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
         }
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
+        _ => unreachable!("the other values are short"),
     }
 }
 

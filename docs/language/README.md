@@ -25,8 +25,35 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 
 ## Classes
 
-A class holds fields. `User("ann", 1.5)` makes one, with the defaults where a value is missing. In
-Rust it is a `struct` with a function `new`.
+A class holds fields and has methods. `User("ann", 1.5)` makes an object, with the defaults where a
+value is missing; each object gets defaults of its own. In Rust it is a `struct` with a function `new`.
+
+```python
+class Item:
+    name: str
+    count: int = 0
+
+    def add(mutable self, n: int):
+        self.count += n
+
+    def label(self) -> str:
+        return f"{self.name}: {self.count}"
+```
+
+## What a function changes
+
+A parameter is only looked at. A function that changes what it is given says `mutable`, and so does a
+method that changes its object. The caller sees the change, as in Python.
+
+```python
+def restock(mutable items: list[Item], n: int):
+    for item in items:
+        item.add(n)
+```
+
+Without the word it is a compile error that offers it. A number or a text never changes, so it cannot be
+`mutable`; give the new one back instead. `take` says that a function keeps what it is given. It can
+save a copy, and never changes what a program does.
 
 ## Types
 
@@ -37,16 +64,33 @@ Rust it is a `struct` with a function `new`.
 | `bool` | `True`, `False` | `bool` |
 | `str` | text in `"` or `'` | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
+| `dict[K, V]` | `{"a": 1}`; a key is `int`, `str` or `bool` | `IndexMap<K, V>` |
 
-A result of `+`, `-` or `*` that does not fit into `int` stops the program and names the line.
-`int(1.9)` leaves out what is behind the point, and `float(n)` makes a float.
+## Numbers
+
+`+`, `-`, `*`, `/`, `//`, `%` and `**` give what they give in Python: `7 / 2` is `3.5`, and `-7 // 2` is
+`-4`. A result that does not fit into `int` stops the program and names the line, and so does a division
+by zero or an int to a power below 0. `int(1.9)` leaves out what is behind the point, `round(x)` gives the
+nearest int, and `float(n)` makes a float.
+
+## Lines that decide
+
+`if`, `elif`, `else`, `while`, `for`, `break`, `continue` and `pass` are those of Python.
+
+- `for` goes through a list, the characters of a text, the keys of a dict, `d.items()`, `d.values()`,
+  `range(...)`, `enumerate(xs)` and `zip(xs, ys)`. These can stand in each other:
+  `for i, (a, b) in enumerate(zip(xs, ys)):`.
+- A name that gets its first value in every branch has one after the `if`. One that gets it in only some
+  has none, and using it is a compile error.
+- A loop cannot make longer or shorter what it goes through. `for x in xs[:]` goes through a list of
+  its own.
 
 ## What is true
 
 - `==`, `!=`, `<`, `<=`, `>`, `>=` compare values of one type, and an int with a float as they are,
   without rounding. `0 <= a < 3` works as in Python. `is` does not exist.
-- `x in xs` looks into a list, `"a" in text` into a text; `not in` turns it around.
-- `0`, `0.0`, `""` and `[]` count as False. An object is always true, so asking is an error.
+- `x in xs` looks into a list, `key in d` into a dict, `"a" in text` into a text; `not in` turns it around.
+- `0`, `0.0`, `""`, `[]` and `{}` count as False. An object is always true, so asking is an error.
 - `and`, `or` and `not` work as in Python. `a or b` gives one of both, so both have the same type.
 - `a if condition else b` chooses.
 
@@ -61,23 +105,51 @@ first. An empty list needs one: `xs: list[int] = []`.
 - `xs[0]` and `xs[-1]` give an item, or stop the program when there is none. `xs[1:]`, `xs[:-1]` and
   `xs[a:b]` give a new list and never stop.
 - `len(xs)` counts the items; `len(text)` counts characters.
+- `append`, `extend`, `insert`, `pop`, `clear` and `reverse` change a list, and so do `xs[0] = x` and
+  `xs += ys`. `xs + ys` and `xs * 2` give a new one.
+- `list(...)` and `sorted(...)` make a new list of anything that `for` goes through.
 - `xs.sort()` puts a list in order, `key=lambda u: u.score` says what to compare, and `reverse=True`
-  turns the order around. Items that are equal stay as they were. A `float` that is NaN has no order
-  and stops the program.
+  turns the order around. `sorted` takes the same. Items that are equal stay as they were. A `float`
+  that is NaN has no order and stops the program.
+
+## Dicts
+
+- `{"a": 1}` makes a dict, and `{u.name: u.score for u in users}` makes one from a list.
+  Its keys stay in the order in which they came.
+- `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
+  second value then, which has to be written.
+- `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
+
+## Texts
+
+- `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
+  `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
+- `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes a number or a bool as text.
+- There are `split`, `join`, `strip`, `lower`, `upper`, `replace`, `startswith`, `endswith` and `chars`.
+  A character has no number in a text: `text.chars()` gives a list of them.
+- `print(a, b)` writes a line.
+
+## Several values
+
+`sum`, `min`, `max`, `any` and `all` take a list or a comprehension without its brackets:
+`any(u.active for u in users)`. `min` and `max` also take several values.
 
 ## Two names for one list
 
-`b = a` gives a list a second name, as in Python: after `b.sort()` both are sorted. The same holds for
-a field, `items = bag.items`. A number or a text cannot change, so there is nothing to notice.
+`b = a` gives a list a second name, as in Python: after `b.sort()` both are sorted. The same holds for a
+field, `items = bag.items`, and for an item, `row = rows[0]`. A number or a text cannot change, so there is
+nothing to notice.
 
-A list that is in two *places* is something else. In Python, `Bag(mine)` holds the same list as `mine`;
-in Rust each place has its own. Nobody can tell until one of them changes, and then it is a compile
-error. So is a change to a list that belongs to the caller. The way out is a list of your own:
+A list that is in two *places* is something else. In Python, `rows.append(row)` puts the same list into
+`rows` that is `row`; in Rust each place has its own. Nobody can tell until one of them changes while the
+other is still used, and then it is a compile error. The way out is a value of your own:
 
 ```python
-own = [one for one in numbers]
-own.sort()
+rows.append(clone(row))
+row.append(1)
 ```
+
+`clone(x)` copies `x` with everything in it.
 
 ## Errors
 

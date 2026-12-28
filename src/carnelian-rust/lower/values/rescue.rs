@@ -1,6 +1,7 @@
 //! What happens when a value cannot be had.
 
 use crate::lower::declarations::Lowerer;
+use crate::lower::errors::full_name;
 use crate::lower::forms::{Expr, Helper};
 use crate::program::{self, ExprKind, Rescue};
 use crate::source::Span;
@@ -18,8 +19,12 @@ impl Lowerer<'_> {
 
         match how {
             Rescue::Pass => {
-                if let ExprKind::Call { function, .. } = &call.kind {
-                    self.converts(function, raises);
+                match &call.kind {
+                    ExprKind::Call { function, .. } => self.converts(function, raises),
+                    ExprKind::CallMethod { class, name, .. } => {
+                        self.converts(&full_name(name, Some(class)), raises);
+                    }
+                    _ => {}
                 }
                 Expr::Try(Box::new(made))
             }

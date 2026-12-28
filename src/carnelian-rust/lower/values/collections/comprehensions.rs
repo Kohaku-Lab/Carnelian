@@ -1,61 +1,124 @@
-//! Lists made from another list.
+//! What is made by going through something.
+
+use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::program::Comprehension;
-use crate::types::Type;
+use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
+use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Test};
+use crate::source::Span;
 
 impl Lowerer<'_> {
     /// The list as one value.
-    pub fn block(&mut self, made: &Comprehension) -> Expr {
+    pub fn block_of(&mut self, made: &Comprehension) -> Expr {
         let out = self.plan.free("out");
         let lines = self.build(made, &out, false);
-
-        let span = made.element.span;
-        let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
-        Expr::Block { body, value: Box::new(Expr::Name(out)) }
+        in_a_block(lines, Expr::Name(out), made.element.span)
     }
 
     /// The lines that build the list under the name `out`. A view holds references.
     pub fn build(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<StmtKind> {
-        let source = self.read(&made.source);
-        let pattern = self.item(made);
-        let body = self.push(made, out, is_view);
+        let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
 
-        vec![
-            StmtKind::Let { mutable: true, name: out.to_owned(), value: Expr::NoItems },
-            StmtKind::For { pattern, source, body },
-        ]
-    }
-
-    /// What `for` takes from the source.
-    fn item(&self, made: &Comprehension) -> String {
-        let is_plain = matches!(&made.source.ty, Type::List(item) if item.is_plain());
-        let rust = self.plan.rust(made.item);
-
-        let mut inside = std::iter::once(&made.element).chain(&made.conditions);
-        let is_used = inside.any(|one| one.vars().contains(&made.item));
-        match (is_used, is_plain || self.holds_references(&made.source)) {
-            (false, _) => "_".to_owned(),
-            (true, true) => format!("&{rust}"),
-            (true, false) => rust,
-        }
-    }
-
-    /// The line that adds the element, inside its conditions.
-    fn push(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<Stmt> {
         let element = match is_view {
             true => self.read(&made.element),
             false => self.owned(&made.element),
         };
-        let push = Expr::Name(out.to_owned()).method("push", vec![element]);
-        let mut body = vec![Stmt { kind: StmtKind::Value(push), span: made.element.span }];
+        let push = StmtKind::Value(Expr::name(out).method("push", vec![element]));
 
-        for condition in made.conditions.iter().rev() {
-            let kind = StmtKind::If { condition: self.plain(condition), body };
-            body = vec![Stmt { kind, span: condition.span }];
+        let line = Stmt { kind: push, span: made.element.span };
+        let body = self.when(&made.each.conditions, vec![line]);
+        vec![new(out, Expr::NoItems), StmtKind::For { pattern, source, body }]
+    }
+
+    /// The dict as one value.
+    pub fn dict_of(&mut self, made: &DictComprehension) -> Expr {
+        let (out, span) = (self.plan.free("out"), made.key.span);
+        let (pattern, source) = self.walk_for(&made.each, &[&made.key, &made.value]);
+
+        let entry = vec![self.owned(&made.key), self.owned(&made.value)];
+        let insert = StmtKind::Value(Expr::name(&out).method("insert", entry));
+
+        let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
+        let lines = vec![new(&out, Expr::NoEntries), StmtKind::For { pattern, source, body }];
+        in_a_block(lines, Expr::Name(out), span)
+    }
+
+    /// Whether something holds for one item, or for all of them.
+    pub fn test(&mut self, test: &Test) -> Expr {
+        let mut can_leave = false;
+        let values = test.each.conditions.iter().chain([&test.condition]);
+        for value in values {
+            value.walk(&mut |one| {
+                can_leave |= matches!(one.kind, ExprKind::Handled { .. } | ExprKind::Leave(_));
+            });
+        }
+        match can_leave {
+            true => self.test_by_lines(test),
+            false => self.test_by_closure(test),
+        }
+    }
+
+    /// `source.any(|item| condition)`, or `all`.
+    fn test_by_closure(&mut self, test: &Test) -> Expr {
+        let (used, changed) = seen(&test.each, &[&test.condition]);
+        let (pattern, source) = self.walk_chained(&test.each, &used, &changed);
+
+        let mut value = self.plain(&test.condition);
+        for condition in test.each.conditions.iter().rev() {
+            let condition = self.plain(condition);
+            value = match test.is_all {
+                true => Expr::binary(condition.turned(), Sign::Logic(Logic::Or), value),
+                false => Expr::binary(condition, Sign::Logic(Logic::And), value),
+            };
         }
 
-        body
+        let closure = Expr::Closure { params: vec![pattern], value: Box::new(value) };
+        source.method(if test.is_all { "all" } else { "any" }, vec![closure])
     }
+
+    /// The same as a loop, which can leave the function.
+    fn test_by_lines(&mut self, test: &Test) -> Expr {
+        let (found, span) = (self.plan.free("found"), test.condition.span);
+        let (pattern, source) = self.walk_for(&test.each, &[&test.condition]);
+
+        let mut condition = self.plain(&test.condition);
+        if test.is_all {
+            condition = condition.turned();
+        }
+        let line = |kind| Stmt { kind, span };
+        let decided =
+            StmtKind::Assign { place: Expr::name(&found), value: Expr::Bool(!test.is_all) };
+        let body = vec![line(decided), line(StmtKind::Break)];
+        let decide = line(StmtKind::If { condition, body, otherwise: Vec::new() });
+
+        let body = self.when(&test.each.conditions, vec![decide]);
+        let begin = new(&found, Expr::Bool(test.is_all));
+        let lines = vec![begin, StmtKind::For { pattern, source, body }];
+        in_a_block(lines, Expr::Name(found), span)
+    }
+
+    /// The head of the loop for `each`, inside of which these values are worked out.
+    fn walk_for(&mut self, each: &Each, values: &[&program::Expr]) -> (String, Expr) {
+        let (used, changed) = seen(each, values);
+        self.walk(each, &used, &changed)
+    }
+}
+
+/// `let mut name = value;`
+fn new(name: &str, value: Expr) -> StmtKind {
+    StmtKind::Let { mutable: true, name: name.to_owned(), value: Some(value) }
+}
+
+/// `{ lines value }`
+fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr {
+    let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+    Expr::Block { body, value: Box::new(value) }
+}
+
+/// The variables that these values and the conditions look at, and the places they change.
+fn seen(each: &Each, values: &[&program::Expr]) -> (HashSet<program::VarId>, Vec<program::Expr>) {
+    let all = || each.conditions.iter().chain(values.iter().copied());
+    let used = all().flat_map(program::Expr::vars).collect();
+    let changed = all().flat_map(program::Expr::changed_places).cloned().collect();
+    (used, changed)
 }

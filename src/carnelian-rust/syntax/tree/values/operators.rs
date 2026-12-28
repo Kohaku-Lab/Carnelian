@@ -6,6 +6,10 @@ pub enum Op {
     Add,
     Subtract,
     Multiply,
+    Divide,
+    FloorDivide,
+    Remainder,
+    Power,
 }
 
 /// How tightly the `-` before a value binds, on the scale of `Op::binds`.
@@ -13,7 +17,15 @@ pub const NEGATE_BINDS: u8 = 30;
 
 impl Op {
     /// Every operator.
-    pub const ALL: [Op; 3] = [Op::Add, Op::Subtract, Op::Multiply];
+    pub const ALL: [Op; 7] = [
+        Op::Add,
+        Op::Subtract,
+        Op::Multiply,
+        Op::Divide,
+        Op::FloorDivide,
+        Op::Remainder,
+        Op::Power,
+    ];
 
     /// The operator as it is written.
     pub fn mark(self) -> &'static str {
@@ -21,6 +33,23 @@ impl Op {
             Op::Add => "+",
             Op::Subtract => "-",
             Op::Multiply => "*",
+            Op::Divide => "/",
+            Op::FloorDivide => "//",
+            Op::Remainder => "%",
+            Op::Power => "**",
+        }
+    }
+
+    /// The mark that changes a place by it, such as `+=`.
+    pub fn update_mark(self) -> &'static str {
+        match self {
+            Op::Add => "+=",
+            Op::Subtract => "-=",
+            Op::Multiply => "*=",
+            Op::Divide => "/=",
+            Op::FloorDivide => "//=",
+            Op::Remainder => "%=",
+            Op::Power => "**=",
         }
     }
 
@@ -28,7 +57,8 @@ impl Op {
     pub fn binds(self) -> u8 {
         match self {
             Op::Add | Op::Subtract => 10,
-            Op::Multiply => 20,
+            Op::Multiply | Op::Divide | Op::FloorDivide | Op::Remainder => 20,
+            Op::Power => 40,
         }
     }
 }

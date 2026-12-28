@@ -70,7 +70,14 @@ pub enum ExprKind {
         to: Option<Box<Expr>>,
     },
     List(Vec<Expr>),
+    /// `{key: value}`
+    Dict(Vec<(Expr, Expr)>),
     Comprehension(Box<Comprehension>),
+    DictComprehension(Box<DictComprehension>),
+    /// `element for target in source`, as the only argument of a call
+    Generator(Box<Comprehension>),
+    /// `f"..."`
+    Format(Vec<FormatPart>),
     Lambda(Box<Lambda>),
 }
 
@@ -81,13 +88,46 @@ pub struct Arg {
     pub value: Expr,
 }
 
-/// `[element for name in source if condition]`
+/// `[element for target in source if condition]`
 #[derive(Clone, Debug)]
 pub struct Comprehension {
     pub element: Expr,
-    pub name: Name,
+    pub each: Each,
+}
+
+/// `{key: value for target in source if condition}`
+#[derive(Clone, Debug)]
+pub struct DictComprehension {
+    pub key: Expr,
+    pub value: Expr,
+    pub each: Each,
+}
+
+/// `for target in source if condition`
+#[derive(Clone, Debug)]
+pub struct Each {
+    pub target: Pattern,
     pub source: Expr,
     pub conditions: Vec<Expr>,
+}
+
+/// The names behind `for`.
+#[derive(Clone, Debug)]
+pub enum Pattern {
+    Name(Name),
+    /// `a, b`
+    Several(Vec<Pattern>),
+}
+
+/// A piece of `f"..."`.
+#[derive(Clone, Debug)]
+pub enum FormatPart {
+    Text(String),
+    /// `{value:spec}`
+    Value {
+        value: Expr,
+        spec: String,
+    },
 }
 
 /// `lambda params: value`

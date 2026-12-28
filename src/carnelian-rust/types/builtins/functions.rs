@@ -1,0 +1,87 @@
+//! Functions of the language.
+
+/// A function that no program has to declare.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Function {
+    /// `abs(x)`
+    Abs,
+    /// `all(xs)`
+    All,
+    /// `any(xs)`
+    Any,
+    /// `clone(x)`
+    Clone,
+    /// `enumerate(xs)`
+    Enumerate,
+    /// `float(x)`
+    Float,
+    /// `int(x)`
+    Int,
+    /// `len(xs)`
+    Len,
+    /// `list(xs)`
+    List,
+    /// `max(a, b)`, `max(xs)`
+    Max,
+    /// `min(a, b)`, `min(xs)`
+    Min,
+    /// `print(a, b)`
+    Print,
+    /// `range(from, to, step)`
+    Range,
+    /// `read_text(path)`
+    ReadText,
+    /// `round(x)`
+    Round,
+    /// `sorted(xs, key=..., reverse=...)`
+    Sorted,
+    /// `str(x)`
+    Str,
+    /// `sum(xs)`
+    Sum,
+    /// `write_text(path, text)`
+    WriteText,
+    /// `zip(xs, ys)`
+    Zip,
+}
+
+impl Function {
+    /// All of them, by their names.
+    pub const ALL: [(&'static str, Function); 20] = [
+        ("abs", Function::Abs),
+        ("all", Function::All),
+        ("any", Function::Any),
+        ("clone", Function::Clone),
+        ("enumerate", Function::Enumerate),
+        ("float", Function::Float),
+        ("int", Function::Int),
+        ("len", Function::Len),
+        ("list", Function::List),
+        ("max", Function::Max),
+        ("min", Function::Min),
+        ("print", Function::Print),
+        ("range", Function::Range),
+        ("read_text", Function::ReadText),
+        ("round", Function::Round),
+        ("sorted", Function::Sorted),
+        ("str", Function::Str),
+        ("sum", Function::Sum),
+        ("write_text", Function::WriteText),
+        ("zip", Function::Zip),
+    ];
+
+    /// The one with this name.
+    pub fn named(name: &str) -> Option<Function> {
+        Function::ALL.iter().find(|(one, _)| *one == name).map(|(_, function)| *function)
+    }
+
+    /// Its name.
+    pub fn name(self) -> &'static str {
+        Function::ALL.iter().find(|(_, one)| *one == self).map_or("", |(name, _)| name)
+    }
+
+    /// Whether it gives something that can only be gone through.
+    pub fn is_source(self) -> bool {
+        matches!(self, Function::Enumerate | Function::Range | Function::Zip)
+    }
+}

@@ -38,7 +38,6 @@ impl Checker {
         } else if !wanted.takes(&value.ty) {
             format!("the list holds {wanted}, and this is {}", value.ty)
         } else {
-            self.keep(&value, "in another list");
             return value;
         };
 
@@ -68,7 +67,7 @@ pub fn item_of(list: Option<&Type>) -> Option<&Type> {
 }
 
 /// The type of all items: that of the first, or float where ints and floats stand together.
-fn common(items: &[Expr]) -> Option<Type> {
+pub fn common(items: &[Expr]) -> Option<Type> {
     let numbers = items.iter().all(|one| one.ty.is_number());
     if numbers && items.iter().any(|one| one.ty == Type::Float) {
         return Some(Type::Float);

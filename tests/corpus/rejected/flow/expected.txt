@@ -1,0 +1,45 @@
+main.crn:4:12: type: `word` has a value only on some of the ways that lead here
+  |
+4 |     return word
+  |            ^^^^
+  = give it one before: word = ...
+
+main.crn:10:12: type: `last` has a value only on some of the ways that lead here
+   |
+10 |     return last
+   |            ^^^^
+   = give it one before: last = ...
+
+main.crn:16:9: type: this changes `own` while a loop goes through it
+   |
+16 |         own.append(x)
+   |         ^^^
+   = go through a list of its own: in xs[:]:
+
+main.crn:23:13: type: this changes `d` while a loop goes through it
+   |
+23 |         del d[key]
+   |             ^^^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:28:5: syntax: `break` stands in no loop
+   |
+28 |     break
+   |     ^^^^^
+
+main.crn:32:9: type: each item is 2 values here
+   |
+32 |     for i in enumerate(xs):
+   |         ^
+   = a name for each: for a, b in
+
+main.crn:37:14: type: `for` goes through a list, a dict or a str, not int
+   |
+37 |     for x in 3:
+   |              ^
+
+main.crn:42:5: type: `without_a_value` can end without giving int
+   |
+42 | def without_a_value(n: int) -> int:
+   |     ^^^^^^^^^^^^^^^
+   = give it on the last line: return ...

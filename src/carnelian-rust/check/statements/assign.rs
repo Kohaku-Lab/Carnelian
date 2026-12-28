@@ -1,0 +1,158 @@
+//! Names that get a value.
+
+use crate::check::checker::Checker;
+use crate::check::flow::Binding;
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind, Mode, Role, StmtKind, VarId};
+use crate::syntax::tree;
+use crate::types::Type;
+
+impl Checker {
+    /// `name: ty = value`.
+    pub fn assign(
+        &mut self,
+        name: &tree::Name,
+        ty: Option<&tree::TypeName>,
+        value: &tree::Expr,
+    ) -> StmtKind {
+        let before = self.names.get(&name.text).cloned();
+        let known = self.type_of_name(&name.text);
+        let said = ty.map(|written| self.type_of(written));
+
+        if let (Some(known), Some(said)) = (&known, &said) {
+            if !known.takes(said) {
+                let message = format!("`{}` is {known} already", name.text);
+                self.wrong(Kind::Type, name.span, message);
+            }
+        }
+
+        let wanted = known.or(said);
+        let value = self.assigned(&name.text, wanted.as_ref(), value);
+        let ty = wanted.unwrap_or_else(|| value.ty.clone());
+
+        // A name from an outer block keeps its variable, which is needed after this block.
+        if let Some(outer) = before.as_ref().filter(|before| before.depth < self.depth) {
+            return self.set_outer(name, outer, ty, value);
+        }
+
+        let is_apart = self.apart.contains(&name.span.start);
+        let is_there = value.is_steady() || value.is_fixed() && value.ty.can_change();
+        if is_there && !value.ty.is_plain() && !is_apart {
+            self.alias(name, value.clone());
+
+            // An item may not be there, and the program stops here then.
+            return match value.is_steady() {
+                true => StmtKind::Pass,
+                false => StmtKind::Value(value),
+            };
+        }
+        self.set_here(name, before, ty, value)
+    }
+
+    /// The type a name has, unless it has no value yet.
+    fn type_of_name(&self, name: &str) -> Option<Type> {
+        let place = self.place_of(name, true)?;
+        (place.ty != Type::Broken).then_some(place.ty)
+    }
+
+    /// What a name means. Without `even_unset` it needs a value by now.
+    pub fn place_of(&self, name: &str, even_unset: bool) -> Option<Expr> {
+        let binding = match even_unset {
+            true => self.names.get(name),
+            false => self.meaning(name),
+        };
+
+        let mut place = binding?.place.clone();
+        if let ExprKind::Local(var) = place.kind {
+            place.ty = self.vars[var].ty.clone();
+        }
+        Some(place)
+    }
+
+    /// Gives a value to a name that means something since `before`, in a block around this one.
+    fn set_outer(
+        &mut self,
+        name: &tree::Name,
+        before: &Binding,
+        ty: Type,
+        value: Expr,
+    ) -> StmtKind {
+        let ExprKind::Local(var) = before.place.kind else {
+            self.set_apart(before.site);
+            return StmtKind::Pass;
+        };
+
+        if matches!(self.vars[var].role, Role::Param(Mode::Mutable) | Role::Me(_)) {
+            let message = format!("`{}` is what the caller gave, on every way", name.text);
+            self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());
+            return StmtKind::Pass;
+        }
+        if self.vars[var].role != Role::Local || self.vars[var].site != before.site {
+            self.set_apart(before.site);
+            return StmtKind::Pass;
+        }
+
+        if matches!(value.kind, ExprKind::Local(one) if one == var) {
+            return StmtKind::Pass;
+        }
+
+        // Other names for this variable would change with it.
+        self.lose(|alias| alias.place.root() == Some(var));
+
+        if self.state.unset.remove(&var) {
+            self.vars[var].ty = ty;
+        } else {
+            self.vars[var].changes = true;
+        }
+        self.fill(name, var, value, false)
+    }
+
+    /// Gives a value to a name that is new, or has its meaning since `before` in this block.
+    fn set_here(
+        &mut self,
+        name: &tree::Name,
+        before: Option<Binding>,
+        ty: Type,
+        value: Expr,
+    ) -> StmtKind {
+        // The variable of the name is used again, unless something else means it too.
+        if let Some(Expr { kind: ExprKind::Local(var), .. }) = before.map(|before| before.place) {
+            let variable = &self.vars[var];
+            if variable.role == Role::Local && !variable.has_alias {
+                match self.state.unset.remove(&var) {
+                    true => self.vars[var].ty = ty,
+                    false => self.vars[var].changes = true,
+                }
+                return self.fill(name, var, value, false);
+            }
+        }
+
+        let var = self.variable(&name.text, ty, Role::Local, name.span);
+        let line = self.fill(name, var, value, true);
+        self.name_var(name, var);
+        line
+    }
+
+    /// Puts a value into the variable of a name.
+    fn fill(&mut self, name: &tree::Name, var: VarId, value: Expr, is_first: bool) -> StmtKind {
+        self.land(var, &value);
+        self.replaced(&self.local(var, name.span), true);
+        self.moved(var);
+
+        StmtKind::Set { var, value, is_first }
+    }
+
+    /// The value a name gets. `wanted` is the type of the name, if it has one already.
+    fn assigned(&mut self, name: &str, wanted: Option<&Type>, value: &tree::Expr) -> Expr {
+        let Some(wanted) = wanted else {
+            let value = self.value(value);
+            if value.ty == Type::None {
+                let message = format!("this gives nothing, and `{name}` needs a value");
+                self.wrong(Kind::Type, value.span, message);
+            }
+            return value;
+        };
+
+        self.expected(value, wanted, |given| format!("`{name}` is {wanted}, and this is {given}"))
+    }
+}

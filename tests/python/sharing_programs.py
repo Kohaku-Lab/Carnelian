@@ -1,0 +1,316 @@
+"""Small programs in which something is seen from two sides, or only looks like it."""
+
+# Two sides would show different things in Rust, so the compiler has to refuse these.
+REFUSED = {
+    "a new list goes to two places": """
+def put(mutable rows: list[list[int]]) -> list[int]:
+    a = [0]
+    rows.append(a)
+    return a
+
+def run() -> int:
+    r: list[list[int]] = []
+    b = put(r)
+    b.append(1)
+    return len(r[0])
+""",
+    "a new list changes after it was lent out": """
+def put(mutable rows: list[list[int]]):
+    a = [0]
+    rows.append(a)
+    a.append(1)
+
+def run() -> int:
+    r: list[list[int]] = []
+    put(r)
+    return len(r[0])
+""",
+    "two arguments have something in common": """
+def change(mutable u: list[list[int]], v: list[list[int]]) -> int:
+    u[0].append(1)
+    return len(v[0])
+
+def run() -> int:
+    a = [0]
+    r = [a]
+    s = [a]
+    return change(r, s)
+""",
+    "one argument has something twice": """
+def change(mutable u: list[list[int]]) -> int:
+    u[0].append(1)
+    return len(u[1])
+
+def run() -> int:
+    a = [0]
+    r = [a, a]
+    return change(r)
+""",
+    "an item that was there before": """
+def run() -> int:
+    a = [0]
+    rows = [a, a]
+    for i, row in enumerate(rows):
+        if i == 1:
+            row.append(1)
+    return len(rows[0])
+""",
+    "an item that comes again": """
+def run() -> int:
+    n = 0
+    a = [0]
+    rows = [a, a]
+    for row in rows:
+        row.append(1)
+        n += len(row)
+    return n
+""",
+    "pop leaves the same one there": """
+def run() -> int:
+    a = [0]
+    r = [a, a]
+    x = r.pop()
+    x.append(1)
+    return len(r[0])
+""",
+    "pop leaves something in common": """
+def run() -> int:
+    a = [0]
+    r = [[a], [a]]
+    x = r.pop()
+    x[0].append(1)
+    return len(r[0][0])
+""",
+    "two lists side by side": """
+def run() -> int:
+    r = [[0]]
+    t = r[:]
+    n = 0
+    for x, y in zip(r, t):
+        x.append(1)
+        n += len(y)
+    return n
+""",
+    "one of two objects gets another field": """
+class Box:
+    xs: list[int]
+
+def run() -> int:
+    a = [0]
+    boxes = [Box(a), Box([2])]
+    boxes[1].xs = [3]
+    a.append(1)
+    return len(boxes[0].xs)
+""",
+    "continue leads to the next turn": """
+def run() -> int:
+    a = [0]
+    out: list[list[int]] = []
+    for i in range(2):
+        if i == 0:
+            out.append(a)
+            continue
+        a.append(1)
+        break
+    return len(out[0])
+""",
+    "a comprehension holds one list twice": """
+def run() -> int:
+    a = [0]
+    out = [a for _ in range(2)]
+    out[0].append(1)
+    return len(out[1])
+""",
+    "a default is given back": """
+def same(xs: list[int] = []) -> list[int]:
+    return xs
+
+def run() -> int:
+    a = same()
+    a.append(1)
+    return len(same())
+""",
+    "a tree goes into itself": """
+class Tree:
+    children: list[Tree] = []
+
+def run() -> int:
+    t = Tree()
+    t.children.append(t)
+    return len(t.children[0].children)
+""",
+    "a value is kept on a line that changes it": """
+def grow(mutable xs: list[int]) -> int:
+    xs.append(1)
+    return 0
+
+def count(rows: list[list[int]], n: int) -> int:
+    return len(rows[0]) + n
+
+def run() -> int:
+    a = [0]
+    return count([a], grow(a))
+""",
+    "a call moves something": """
+class Two:
+    left: list[list[int]] = []
+    right: list[list[int]] = []
+
+    def move(mutable self):
+        self.right.append(self.left.pop())
+
+def run() -> int:
+    a = [0]
+    two = Two([a])
+    two.move()
+    two.right[0].append(1)
+    return len(a)
+""",
+    "a loop goes through what it changes elsewhere": """
+def run() -> int:
+    r = [[0], [1]]
+    s = [r[1]]
+    n = 0
+    for row in r:
+        s[0].append(1)
+        n += len(row)
+    return n
+""",
+    "a call puts it there through another call": """
+def put(mutable r: list[list[int]], a: list[int]):
+    r.append(a)
+
+def bridge(mutable r: list[list[int]], a: list[int]):
+    put(r, a)
+
+def run() -> int:
+    r: list[list[int]] = []
+    a = [0]
+    bridge(r, a)
+    a.append(1)
+    return len(r[0])
+""",
+    "a call puts one field into another": """
+class Pair:
+    rows: list[list[int]]
+    a: list[int]
+
+def put(mutable r: list[list[int]], a: list[int]):
+    r.append(a)
+
+def run() -> int:
+    p = Pair([], [0])
+    put(p.rows, p.a)
+    p.a.append(1)
+    return len(p.rows[0])
+""",
+}
+
+# Ordinary programs, which do the same in both languages.
+ACCEPTED = {
+    "a list that shares nothing any more": """
+def run() -> int:
+    a = [0]
+    r = [a, [2]]
+    scratch = [a, a]
+    n = len(scratch)
+    r[0].append(1)
+    return n + len(r[0])
+""",
+    "one field grows while another is gone through": """
+class Pair:
+    src: list[list[int]]
+    dst: list[list[int]]
+
+    def fill(mutable self):
+        for row in self.src:
+            self.dst.append([len(row)])
+
+def run() -> int:
+    pair = Pair([[1], [2, 3]], [])
+    pair.fill()
+    pair.fill()
+    pair.dst[1].append(7)
+    return len(pair.dst) + len(pair.dst[1]) + len(pair.src)
+""",
+    "a list turns around": """
+def run() -> int:
+    r = [[0], [1, 2]]
+    n = 0
+    for i in range(5):
+        x = r.pop()
+        x.append(i)
+        n = n * 3 + len(x)
+        r.insert(0, x)
+    return n + len(r[0])
+""",
+    "new objects in a loop": """
+class Item:
+    name: str
+    tags: list[str] = []
+
+def run() -> str:
+    items: list[Item] = []
+    for i in range(3):
+        item = Item(str(i))
+        item.tags.append("new")
+        items.append(item)
+    for item in items:
+        item.tags.append(item.name)
+    items[0].tags.append("first")
+    return " ".join([",".join(item.tags) for item in items])
+""",
+    "groups in a dict": """
+class Entry:
+    kind: str
+    total: int = 0
+
+def run() -> str:
+    entries = [Entry("a"), Entry("b"), Entry("a")]
+    groups: dict[str, list[Entry]] = {}
+    for entry in entries:
+        entry.total += 1
+        if entry.kind not in groups:
+            groups[entry.kind] = []
+        groups[entry.kind].append(entry)
+    return " ".join([f"{kind}{len(group)}" for kind, group in groups.items()])
+""",
+    "rows of rows": """
+def run() -> int:
+    grid = [[0 for _ in range(3)] for _ in range(2)]
+    for y in range(2):
+        for x in range(3):
+            grid[y][x] += x * y
+    grid[0].append(9)
+    return sum(grid[1]) + len(grid[0])
+""",
+    "a tree of new trees": """
+class Tree:
+    size: int
+    children: list[Tree] = []
+
+    def total(self) -> int:
+        return self.size + sum([child.total() for child in self.children])
+
+def run() -> int:
+    tree = Tree(1)
+    for i in range(3):
+        child = Tree(i)
+        child.children.append(Tree(i * 10))
+        tree.children.append(child)
+    tree.children[1].size = 5
+    return tree.total()
+""",
+    "work that is taken from a list": """
+def run() -> int:
+    work = [[3], [1, 2]]
+    n = 0
+    while work:
+        row = work.pop()
+        if len(row) < 4:
+            row.append(1)
+            work.append(row)
+        n += len(row)
+    return n
+""",
+}

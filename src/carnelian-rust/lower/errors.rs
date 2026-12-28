@@ -23,9 +23,9 @@ pub fn raised_type(function: &str, raises: &[String]) -> Option<String> {
     }
 }
 
-/// `LoadPortError` for `load_port`.
+/// `LoadPortError` for `load_port`, and `ShopAddError` for `Shop.add`.
 fn set_name(function: &str) -> String {
-    let words = function.split('_').map(|word| {
+    let words = function.split(['_', '.']).map(|word| {
         let mut letters = word.chars();
         letters.next().map_or(String::new(), |first| {
             first.to_uppercase().collect::<String>() + letters.as_str()
@@ -35,14 +35,22 @@ fn set_name(function: &str) -> String {
     words.collect::<String>() + "Error"
 }
 
+/// The name of a function, with that of the class it belongs to.
+pub fn full_name(function: &str, class: Option<&str>) -> String {
+    match class {
+        Some(class) => format!("{class}.{function}"),
+        None => function.to_owned(),
+    }
+}
+
 impl Lowerer<'_> {
     /// The type for the errors of a function that raises several.
-    pub fn error_set(&self, function: &Function) -> Option<ErrorSet> {
+    pub fn error_set(&self, function: &Function, class: Option<&str>) -> Option<ErrorSet> {
         if function.raises.len() < 2 {
             return None;
         }
 
-        let name = set_name(&function.name);
+        let name = set_name(&full_name(&function.name, class));
         let errors = function.raises.iter().map(|error| (type_name(error), error_type(error)));
         let from = self.conversions.iter().filter(|(_, to)| *to == name);
         let from = from.map(|((from, raises), _)| {
@@ -50,7 +58,7 @@ impl Lowerer<'_> {
         });
 
         Some(ErrorSet {
-            public: is_public(&function.name),
+            public: is_public(&function.name) && class.is_none_or(is_public),
             name: name.clone(),
             errors: errors.collect(),
             from: from.collect(),

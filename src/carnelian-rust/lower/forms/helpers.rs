@@ -3,12 +3,44 @@
 /// A function or a type the compiler adds to a file that needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Helper {
+    /// Gives an int without its sign.
+    Abs,
+    /// Writes a bool as text.
+    BoolText,
+    /// Divides two floats.
+    Divide,
+    /// Divides two ints, as near as a float can be.
+    DivideInts,
+    /// Gives the value for a key.
+    Entry,
+    /// Gives the value for a key, to change it.
+    EntryMut,
     /// Compares an int with a float as they are, without rounding.
     Exact,
+    /// Gives the first of several values, in some order.
+    First,
+    /// Writes a float with a number of digits behind the point.
+    Fixed,
+    /// Writes a float as text.
+    FloatText,
+    /// Divides two floats and rounds down.
+    FloorDivide,
+    /// Puts commas between the thousands.
+    Grouped,
+    /// Puts an item into a list.
+    Insert,
     /// Begins a calculation that notices when a number does not fit.
     Int,
+    /// Lets such a calculation divide.
+    IntDivide,
+    /// Lets such a calculation have powers.
+    IntPower,
     /// Gives an item of a list, counted from either end.
     Item,
+    /// Gives an item of a list, to change it.
+    ItemMut,
+    /// Makes one list of two.
+    Join,
     /// Stops because a value is empty.
     Nothing,
     /// Compares two floats.
@@ -19,20 +51,46 @@ pub enum Helper {
     ParseFloat,
     /// Reads an int from a text.
     ParseInt,
+    /// Takes an item out of a list.
+    Pop,
+    /// Multiplies a float by itself.
+    Power,
+    /// Counts with steps.
+    Range,
     /// Reads a file.
     ReadText,
+    /// Gives what is left when two floats are divided.
+    Remainder,
+    /// Takes an entry out of a dict.
+    Remove,
+    /// Makes a list of one that comes several times.
+    Repeat,
+    /// Rounds a float to an int.
+    Round,
     /// Gives a stretch of a list, counted from either end.
     Slice,
+    /// Gives a stretch of a list, to change its items.
+    SliceMut,
     /// Puts a list in the order of keys that were worked out before.
     SortByKeys,
+    /// Cuts a text at every place where another stands.
+    Split,
+    /// Cuts a text where there is space.
+    SplitSpace,
     /// Gives a value, or stops with the error that is there instead.
     Stop,
     /// Takes the space off both ends of a text.
     Strip,
+    /// Adds up ints.
+    Sum,
+    /// Adds up floats.
+    SumFloats,
     /// Gives a float without what is behind its point.
     Whole,
     /// Writes a file.
     WriteText,
+    /// Fills up a number with zeros.
+    Zeros,
 }
 
 impl Helper {

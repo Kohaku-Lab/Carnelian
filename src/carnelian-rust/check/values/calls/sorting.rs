@@ -1,10 +1,12 @@
 //! `xs.sort(key=..., reverse=...)`.
 
 use crate::check::checker::Checker;
+use crate::check::sharing::{Change, Step};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Key, Sort};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::write_value;
 use crate::types::Type;
 
 /// How a sort is written.
@@ -20,14 +22,34 @@ impl Checker {
         args: &[tree::Arg],
         span: Span,
     ) -> (ExprKind, Type) {
-        let ty = self.need_list(&list, "`sort` works on");
-
-        if !list.is_place() {
-            let message = "only a list with a name can be sorted".to_owned();
-            self.wrong_type(list.span, message, "give it one first", "own = ...".to_owned());
+        if !self.need_place(&list) {
+            self.not_called(args);
             return (ExprKind::Broken, Type::None);
         }
-        self.may_change(&list, written, list.span);
+
+        let sort = self.order(list, written, args, span);
+        self.change(&sort.list, Change::Itself, written, sort.list.span);
+        (ExprKind::Sort(Box::new(sort)), Type::None)
+    }
+
+    /// `sorted(xs, key=..., reverse=...)`.
+    pub fn sorted(&mut self, args: &[tree::Arg], call: &tree::Expr) -> (ExprKind, Type) {
+        let [tree::Arg { name: None, value }, args @ ..] = args else {
+            let message = "`sorted` takes a list first".to_owned();
+            let write = "sorted(xs, key=lambda x: ...)".to_owned();
+            self.wrong_type(call.span, message, "how it is written", write);
+            return self.not_called(args);
+        };
+
+        let list = self.as_list(value);
+        let sort = self.order(list, &write_value(value), args, call.span);
+        let ty = Type::List(Box::new(sort.ty.clone()));
+        (ExprKind::Sorted(Box::new(sort)), ty)
+    }
+
+    /// A list, and what its order is.
+    fn order(&mut self, list: Expr, written: &str, args: &[tree::Arg], span: Span) -> Sort {
+        let ty = self.need_list(&list, "this puts in order");
 
         let (key, reverse) = self.sort_args(args, &list, &ty);
         self.key_leaves(&list, written, key.as_ref());
@@ -35,7 +57,7 @@ impl Checker {
             self.need_order(&ty, span, "say what to compare");
         }
 
-        (ExprKind::Sort(Box::new(Sort { list, ty, key, reverse })), Type::None)
+        Sort { list, ty, key, reverse }
     }
 
     /// The `key` and the `reverse` of a sort.
@@ -69,8 +91,13 @@ impl Checker {
             return None;
         };
 
-        let (item, value) =
-            self.with_item(name, item.clone(), list, |checker| checker.value(value));
+        let from = Some(list.clone());
+        let lists = self.nodes(list);
+        let items = self.state.heap.step(&lists, &Step::Item);
+        let (item, value) = self.nested(|checker| {
+            let item = checker.item_var(name, item.clone(), from, items);
+            (item, checker.value(value))
+        });
 
         self.need_order(&value.ty, value.span, "compare something else");
         Some(Key { item, value })
@@ -84,7 +111,7 @@ impl Checker {
     }
 
     /// Checks that values of a type can be put in order.
-    fn need_order(&mut self, ty: &Type, span: Span, means: &str) {
+    pub fn need_order(&mut self, ty: &Type, span: Span, means: &str) {
         if !ty.has_order() {
             let message = format!("{ty} has no order");
             self.wrong_type(span, message, means, "key=lambda x: ...".to_owned());
@@ -97,6 +124,10 @@ impl Checker {
             return;
         };
 
+        if !value.changed_vars().is_empty() {
+            let message = "a key only looks at the items, and this changes something";
+            self.wrong(Kind::Type, value.span, message);
+        }
         if list.root().is_some_and(|root| value.vars().contains(&root)) {
             let message = format!("this looks at `{written}` while it is being sorted");
             self.wrong(Kind::Type, value.span, message);

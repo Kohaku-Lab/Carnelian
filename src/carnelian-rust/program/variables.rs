@@ -1,8 +1,9 @@
 //! The variables of a function.
 
+use crate::program::{Expr, Mode};
 use crate::types::Type;
 
-/// Which variable of a function. The parameters come first, in their order.
+/// Which variable of a function. `self` comes first, then the parameters in their order.
 pub type VarId = usize;
 
 /// Something in a function that holds a value. Several names can mean the same one.
@@ -12,25 +13,34 @@ pub struct Variable {
     pub name: String,
     pub ty: Type,
     pub role: Role,
+    /// Where its name stands.
+    pub site: usize,
     /// Whether another name means it, or a part of it, too.
     pub has_alias: bool,
+    /// Whether it changes after its first value.
+    pub changes: bool,
+    /// For an item, what it is an item of, if that has a name.
+    pub from: Option<Expr>,
 }
 
 /// What a variable is there for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
-    Param,
+    /// `self`.
+    Me(Mode),
+    Param(Mode),
     /// A name that was given a value.
     Local,
-    /// An item of a list that is gone through, and the variable that list belongs to.
-    Item(Option<VarId>),
+    /// Something that is gone through one by one.
+    Item,
     /// A value that waits to be used once.
     Waiting,
 }
 
 impl Variable {
-    /// A variable with one name.
-    pub fn new(name: &str, ty: Type, role: Role) -> Self {
-        Self { name: name.to_owned(), ty, role, has_alias: false }
+    /// A variable with one name, which stands at `site`.
+    pub fn new(name: &str, ty: Type, role: Role, site: usize) -> Self {
+        let name = name.to_owned();
+        Self { name, ty, role, site, has_alias: false, changes: false, from: None }
     }
 }

@@ -1,28 +1,42 @@
-//! Methods of the language.
+//! Methods: those of the program, and those of the language.
 
 use crate::check::checker::Checker;
+use crate::check::sharing::{Change, Step};
 use crate::check::values::calls::arguments::many;
+use crate::check::values::calls::forms::form;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Checker {
-    /// `of.name(args)`.
+    /// `of.name(args)`, which is `call`.
     pub fn method(
         &mut self,
         of: &tree::Expr,
         name: &tree::Name,
         args: &[tree::Arg],
+        call: &tree::Expr,
     ) -> (ExprKind, Type) {
         let written = write_value(of);
         let of = self.value(of);
 
+        if let Type::Class(class) = &of.ty {
+            let key = (class.clone(), name.text.clone());
+            if let Some(head) = self.methods.get(&key).cloned() {
+                return self.call_method((of, &written), &name.text, &head, args, call);
+            }
+        }
+
         match Method::named(&of.ty, &name.text) {
             Some(Method::Sort) => self.sort(of, &written, args, name.span),
-            Some(Method::Strip) => (self.method_alone(Method::Strip, of, args, name), Type::Str),
+            Some(method) if method.is_source() => {
+                self.only_a_source(call, &format!("{written}.{}", name.text))
+            }
+            Some(method) => self.of_the_language(method, (of, &written), name, args, call.span),
             None => {
                 self.no_attribute(&of, name);
                 self.not_called(args)
@@ -30,20 +44,74 @@ impl Checker {
         }
     }
 
-    /// A method that takes nothing.
-    fn method_alone(
+    /// A method of the language.
+    fn of_the_language(
         &mut self,
         method: Method,
-        of: Expr,
-        args: &[tree::Arg],
+        (of, written): (Expr, &str),
         name: &tree::Name,
-    ) -> ExprKind {
-        if !args.is_empty() {
-            let message = format!("`{}` takes nothing, and gets {}", name.text, many(args.len()));
-            self.wrong(Kind::Type, name.span, message);
+        args: &[tree::Arg],
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let form = form(method, &of.ty, args.len());
+        if form.takes.len() != args.len() || args.iter().any(|arg| arg.name.is_some()) {
+            let (wanted, given) = (many(form.takes.len()), many(args.len()));
+            let message = format!("`{}` takes {wanted}, and gets {given}", name.text);
+            self.wrong_type(name.span, message, "how it is written", form.written.to_owned());
             self.not_called(args);
+            return (ExprKind::Broken, form.gives);
         }
 
-        ExprKind::Method { method, of: Box::new(of), args: Vec::new() }
+        let args = args.iter().zip(&form.takes).map(|(arg, ty)| {
+            // A list may come from anything that is gone through.
+            let is_source = matches!(
+                arg.value.kind,
+                tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
+            );
+            if is_source && matches!(ty, Type::List(_)) && method != Method::Append {
+                let list = self.as_list(&arg.value);
+                return self.fits(list, ty, &name.text);
+            }
+
+            self.expected(&arg.value, ty, |given| {
+                format!("`{}` takes {ty} here, and this is {given}", name.text)
+            })
+        });
+        let args: Vec<Expr> = args.collect();
+
+        if method.changes() && self.need_place(&of) {
+            self.change(&of, Change::Itself, written, of.span);
+            match (method, args.last()) {
+                (Method::Append | Method::Insert, Some(item)) => self.store(&of, &Step::Item, item),
+                (Method::Extend, Some(items)) => self.store_items(&of, items),
+                (Method::Pop, _) if form.gives.can_change() => self.take_out(&of, span),
+                _ => {}
+            }
+        }
+        (ExprKind::Method { method, of: Box::new(of), args }, form.gives)
+    }
+
+    /// A list that a method takes, where `ty` is needed.
+    fn fits(&mut self, list: Expr, ty: &Type, name: &str) -> Expr {
+        if ty.takes(&list.ty) {
+            return list;
+        }
+
+        let message = format!("`{name}` takes {ty} here, and this is {}", list.ty);
+        self.wrong(Kind::Type, list.span, message);
+        self.broken_at(list.span)
+    }
+
+    /// `target += value`, where the target is a list.
+    pub fn extended(&mut self, target: Expr, place: &tree::Expr, value: &tree::Expr) -> Expr {
+        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
+        let value =
+            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
+
+        self.change(&target, Change::Itself, &written, span);
+        self.store_items(&target, &value);
+        let (method, of) = (Method::Extend, Box::new(target));
+        let kind = ExprKind::Method { method, of, args: vec![value] };
+        Expr { kind, ty: Type::None, span }
     }
 }

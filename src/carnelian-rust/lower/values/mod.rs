@@ -4,8 +4,9 @@ mod calls;
 mod collections;
 mod logic;
 mod operators;
+mod places;
 mod rep;
 mod rescue;
 mod value;
 
-pub use rep::{Lowered, Rep};
+pub use rep::{text, Lowered, Rep};

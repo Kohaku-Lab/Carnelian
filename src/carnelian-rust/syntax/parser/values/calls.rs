@@ -30,7 +30,16 @@ impl Parser {
 
     /// Reads the arguments of a call and the closing bracket.
     fn args(&mut self) -> Parsed<Vec<Arg>> {
-        let args = self.list(")", Self::arg)?;
+        let mut args = self.list(")", Self::arg)?;
+
+        // `f(a for b in c)` stands for a list without its brackets.
+        if args.len() == 1 && args[0].name.is_none() && self.is_word("for") {
+            let element = args.remove(0).value;
+            let start = element.span;
+            let kind = ExprKind::Generator(Box::new(self.comprehension(element)?));
+            let value = Expr { kind, span: start.to(self.behind()) };
+            args.push(Arg { name: None, value });
+        }
         self.need(")", "after the arguments")?;
 
         // After the first name, every argument needs one.

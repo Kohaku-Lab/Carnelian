@@ -1,0 +1,107 @@
+//! Blocks: what is known inside of them, and after them.
+
+use crate::check::checker::Checker;
+use crate::check::flow::{Gone, Loop, State};
+use crate::check::sharing::Nodes;
+use crate::program::Stmt;
+use crate::source::Span;
+
+impl Checker {
+    /// Reads a block inside the one at hand. Names that get their first value there are gone after
+    /// it.
+    pub fn nested<T>(&mut self, inside: impl FnOnce(&mut Self) -> T) -> T {
+        self.around.push(self.names.clone());
+        self.depth += 1;
+        let result = inside(self);
+        self.depth -= 1;
+
+        let names = self.around.pop().unwrap_or_default();
+        let inner = std::mem::replace(&mut self.names, names);
+        let gone = inner.into_keys().filter(|name| !self.names.contains_key(name));
+        self.gone.extend(gone);
+        result
+    }
+
+    /// Reads one of several ways from the same line. Gives what is known at its end, unless that is
+    /// never reached.
+    pub fn way(
+        &mut self,
+        start: &State,
+        inside: impl FnOnce(&mut Self) -> Vec<Stmt>,
+    ) -> (Vec<Stmt>, Option<State>) {
+        let mut start = start.clone();
+        start.heap.vars.resize(self.vars.len(), Nodes::new());
+
+        self.state = start;
+        let lines = self.nested(inside);
+        let is_over = lines.iter().any(Stmt::ends_block);
+        (lines, (!is_over).then(|| self.state.clone()))
+    }
+
+    /// Goes on where these ways meet.
+    pub fn meet(&mut self, ways: impl IntoIterator<Item = Option<State>>) {
+        let mut met: Option<State> = None;
+
+        for way in ways.into_iter().flatten() {
+            match &mut met {
+                Some(met) => met.meet(&way),
+                None => met = Some(way),
+            }
+        }
+
+        // The ways that are over know nothing of later variables, which are gone anyway.
+        if let Some(mut met) = met {
+            met.heap.vars.resize(self.vars.len(), Nodes::new());
+            self.state = met;
+        }
+    }
+
+    /// Reads the body of the loop at `span`, which goes through `places`. What is known at its end
+    /// holds at its start too, so it is read again until that says nothing new.
+    pub fn repeated<T>(
+        &mut self,
+        places: Vec<Gone>,
+        span: Span,
+        body: impl Fn(&mut Self) -> T,
+    ) -> T {
+        let (vars, found, aliases) = (self.vars.len(), self.found.len(), self.aliases.len());
+        let base = self.state.heap.sources.len();
+        for gone in &places {
+            let nodes = self.nodes(&gone.place);
+            self.state.heap.sources.push(nodes);
+        }
+
+        loop {
+            let start = self.state.clone();
+            let (items, from, exits) = (Vec::new(), Vec::new(), Vec::new());
+            let places = places.clone();
+            self.loops.push(Loop { span, items, places, base, from, exits });
+
+            let result = self.nested(|checker| body(checker));
+            let exits = self.loops.pop().map_or(Vec::new(), |one| one.exits);
+
+            // Where the body begins again.
+            let mut end = start.clone();
+            for mut way in exits.into_iter().chain([self.state.clone()]) {
+                way.cut(vars);
+                end.meet(&way);
+            }
+            end.heap.age(|site| site.is_in(span));
+            end.heap.clean();
+
+            // Where the loop is over.
+            if end == start || self.again {
+                end.heap.leave(|site| site.is_in(span));
+                end.heap.sources.truncate(base);
+                end.heap.vars.resize(self.vars.len(), Nodes::new());
+                self.state = end;
+                return result;
+            }
+
+            self.vars.truncate(vars);
+            self.found.truncate(found);
+            self.aliases.truncate(aliases);
+            self.state = end;
+        }
+    }
+}

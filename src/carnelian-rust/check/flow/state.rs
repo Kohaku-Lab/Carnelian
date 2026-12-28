@@ -1,0 +1,54 @@
+//! What the check knows at one line, and what it knows where two ways meet.
+
+use std::collections::HashSet;
+
+use crate::check::sharing::Heap;
+use crate::program::{Expr, VarId};
+use crate::source::Span;
+
+/// What is known at a line.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct State {
+    /// The objects, and which variables have them.
+    pub heap: Heap,
+    /// The variables that have no value yet.
+    pub unset: HashSet<VarId>,
+}
+
+/// A loop, while its body is read.
+pub struct Loop {
+    /// Where it stands, with its body.
+    pub span: Span,
+    /// The variables for what it goes through.
+    pub items: Vec<VarId>,
+    /// What it goes through.
+    pub places: Vec<Gone>,
+    /// Where the first of that is among what all loops go through.
+    pub base: usize,
+    /// Its items, each with where that is what it comes from.
+    pub from: Vec<(VarId, usize)>,
+    /// What is known at each `break` and `continue`.
+    pub exits: Vec<State>,
+}
+
+/// Something that a loop goes through.
+#[derive(Clone, Debug)]
+pub struct Gone {
+    pub place: Expr,
+    /// Whether only the keys of a dict are looked at.
+    pub is_keys: bool,
+}
+
+impl State {
+    /// What is known where this way and `other` meet: what may be so on one of them may be so.
+    pub fn meet(&mut self, other: &State) {
+        self.heap.meet(&other.heap);
+        self.unset.extend(&other.unset);
+    }
+
+    /// Forgets the variables from `count` on.
+    pub fn cut(&mut self, count: usize) {
+        self.heap.vars.truncate(count);
+        self.unset.retain(|var| *var < count);
+    }
+}

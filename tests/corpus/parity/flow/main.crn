@@ -1,0 +1,87 @@
+def sign(n: int) -> str:
+    if n > 0:
+        word = "above"
+    elif n < 0:
+        word = "below"
+    else:
+        word = "zero"
+    return word
+
+
+def steps(n: int) -> int:
+    count = 0
+    while n != 1:
+        if n % 2 == 0:
+            n = n // 2
+        else:
+            n = 3 * n + 1
+        count += 1
+    return count
+
+
+def primes(limit: int) -> list[int]:
+    found: list[int] = []
+    for n in range(2, limit):
+        is_prime = True
+        for p in found:
+            if p * p > n:
+                break
+            if n % p == 0:
+                is_prime = False
+                break
+        if is_prime:
+            found.append(n)
+    return found
+
+
+def ranges(a: int, b: int, step: int) -> list[int]:
+    out: list[int] = []
+    for i in range(a, b, step):
+        if i == 3:
+            continue
+        out.append(i)
+    for i, n in enumerate(out[:]):
+        if i % 2 == 1:
+            out.append(n * i)
+    return out + [i for i in range(a)] + [i for i in range(b, a)]
+
+
+def pairs(xs: list[int], text: str) -> str:
+    out = ""
+    for i, (x, letter) in enumerate(zip(xs, text), 1):
+        out += f"{i}{letter}{x} "
+    for letter in text:
+        if letter == "b":
+            letter = "B"
+        out = out + letter + "."
+    return out
+
+
+def until(xs: list[int], limit: int) -> int:
+    total = 0
+    at = 0
+    while True:
+        if at >= len(xs):
+            return total
+        total += xs[at]
+        if total > limit:
+            return at
+        at += 1
+
+
+def swap(a: list[int], b: list[int], n: int) -> list[int]:
+    first = a
+    second = b
+    for _ in range(n):
+        keep = first
+        first = second
+        second = keep
+    return first[:2] + second
+
+
+def answer(xs: list[int], text: str, a: int, b: int, step: int) -> str:
+    parts = [sign(a), str(steps(abs(b) + 1)), pairs(xs, text), str(until(xs, a))]
+    lists = [primes(b * 3), ranges(a, b, step), swap(xs, [a, b], abs(a))]
+    for one in lists:
+        parts.append(",".join([str(n) for n in one]))
+    return "|".join(parts)

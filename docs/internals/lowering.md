@@ -10,7 +10,8 @@ user wrote it.
 A helper is Rust that the compiler adds to a file that needs it, in a module `crn` at its end. There
 is no crate to depend on, and a file that was made stands alone after `eject`. The module keeps the
 names of helpers apart from those of the user. Their source is in `backend/rust/helpers/sources/`,
-with `{FILE}` where the name of the `.crn` file belongs.
+with `{FILE}` where the name of the `.crn` file belongs. The one exception is `indexmap`, because Rust
+has no dict that keeps its order: a file with a dict needs that crate.
 
 ## Arithmetic
 
@@ -34,8 +35,11 @@ at all; `crn::order` stops instead.
 object, or a reference. A parameter needs a reference and a field needs a value of its own, and `Rep`
 knows what each costs. A copy is made only where something that belongs elsewhere has to be kept.
 
-A comprehension such as `[u for u in users if u.active]` would copy every user. `borrowing.rs` looks
-at the whole function first and lets the list hold references when
+`lower/plan/` looks at the whole function first. It knows the last use of each variable, where the value
+can be given away instead of copied.
+
+A comprehension such as `[u for u in users if u.active]` would copy every user. The plan lets the list
+hold references when
 
 - its element is the item or a part of it,
 - the list is only gone through, counted, sorted, sliced or indexed, and is never given away as a
@@ -43,6 +47,15 @@ at the whole function first and lets the list hold references when
 - the list it comes from is not changed anywhere in the function.
 
 Otherwise the items are copied once, where the list is built. The result is the same either way.
+
+## Changes
+
+Rust lends something to one side only while it is changed. Where an argument looks at what the same call
+changes, it gets a line and a name (`arg`) before the call. A loop that changes something in the list it
+goes through, and does not look at that, goes through a copy.
+
+`row = rows[i]` is a name for a place and makes no variable. Python stops there when the item is missing,
+so the line stays as `let _ = crn::item(&rows, i, 3);`.
 
 ## Comprehensions
 

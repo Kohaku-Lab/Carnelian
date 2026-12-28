@@ -1,0 +1,93 @@
+class Item:
+    name: str
+    count: int
+    tags: list[str] = []
+
+    def add(mutable self, n: int) -> int:
+        self.count += n
+        return self.count
+
+    def label(self) -> str:
+        return f"{self.name}:{self.count}[{'+'.join(self.tags)}]"
+
+
+class Shop:
+    items: list[Item] = []
+    sold: dict[str, int] = {}
+
+    def has(self, name: str) -> bool:
+        return any(item.name == name for item in self.items)
+
+    def put(mutable self, name: str, count: int):
+        for item in self.items:
+            if item.name == name:
+                item.add(count)
+                return
+        self.items.append(Item(name, count))
+
+    def sell(mutable self, name: str, count: int) -> bool:
+        for at in range(len(self.items)):
+            item = self.items[at]
+            if item.name == name and item.count >= count:
+                item.count -= count
+                item.tags.append(str(count))
+                self.sold[name] = self.sold.get(name, 0) + count
+                if item.count == 0:
+                    self.items.pop(at)
+                return True
+        return False
+
+    def text(self) -> str:
+        items = " ".join([item.label() for item in self.items])
+        sold = ",".join([f"{name}={count}" for name, count in self.sold.items()])
+        return f"{items}/{sold}"
+
+
+def restock(mutable shop: Shop, n: int):
+    for item in shop.items:
+        item.count += n
+        if item.count % 2 == 0:
+            item.tags.insert(0, "even")
+    shop.items.sort(key=lambda item: item.count, reverse=True)
+
+
+def shift(mutable xs: list[int], by: int) -> int:
+    for i in range(len(xs)):
+        xs[i] += by * i
+    xs.insert(-1, by)
+    xs.extend(xs[:2])
+    xs.reverse()
+    last = xs.pop() if xs else 0
+    if len(xs) > 2:
+        xs[-1] = xs[0] * 2
+    return last
+
+
+def grid(n: int, m: int) -> list[list[int]]:
+    rows = [[i * j for j in range(m)] for i in range(n)]
+    for row in rows:
+        row.append(len(row))
+        for i in range(len(row)):
+            row[i] += 1
+    for i in range(n):
+        row = rows[i]
+        row[0] = -i
+        rows[i][-1] *= 2
+    return rows
+
+
+def answer(xs: list[int], names: str, by: int) -> str:
+    shop = Shop()
+    out: list[str] = []
+    for name, n in zip(names, xs):
+        if n > 0:
+            shop.put(name, n)
+        else:
+            out.append(str(shop.sell(name, -n)) + str(shop.has(name)))
+    restock(shop, by)
+    own = xs[:]
+    out.append(str(shift(own, by)))
+    out.append(" ".join([str(x) for x in own]))
+    for row in grid(len(names) % 4, 3):
+        out.append(",".join([str(x) for x in row]))
+    return shop.text() + "|" + "|".join(out)

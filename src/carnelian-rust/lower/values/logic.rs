@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
-use crate::lower::values::{Lowered, Rep};
+use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison};
 use crate::types::Type;
 
@@ -47,7 +47,7 @@ impl Lowerer<'_> {
                 }
             }
             (ty, _) if ty.is_plain() => Expr::binary(self.plain(left), sign, self.plain(right)),
-            _ => Expr::binary(self.read(left), sign, self.read(right)),
+            _ => Expr::binary(self.value(left).seen(), sign, self.value(right).seen()),
         }
     }
 
@@ -58,12 +58,17 @@ impl Lowerer<'_> {
             return self.plain(of).method("contains", vec![item]);
         }
 
+        if let Type::Dict(..) = of.ty {
+            let key = self.key(item);
+            return self.plain(of).method("contains_key", vec![key]);
+        }
+
         let list = self.plain(of);
         match &item.ty {
             Type::Str | Type::List(_) => {
                 let one = self.plan.free("one");
                 let equal = Sign::Comparison(Comparison::Equal);
-                let value = Expr::binary(Expr::Name(one.clone()), equal, self.read(item));
+                let value = Expr::binary(Expr::Name(one.clone()), equal, self.value(item).seen());
                 let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
                 list.method("iter", vec![]).method("any", vec![closure])
             }
@@ -78,13 +83,5 @@ fn are_equal_as_they_are(left: &Lowered, right: &Lowered) -> bool {
     match (left.rep, right.rep) {
         (Rep::Ref, other) => matches!(other, Rep::Ref | Rep::Slice),
         (_, other) => other != Rep::Ref,
-    }
-}
-
-/// A text as `&str`.
-fn text(value: Lowered) -> Expr {
-    match value.rep {
-        Rep::Slice => value.expr,
-        _ => value.expr.method("as_str", vec![]),
     }
 }

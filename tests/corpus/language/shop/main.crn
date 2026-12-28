@@ -1,0 +1,36 @@
+class Item:
+    name: str
+    count: int = 0
+
+    def add(mutable self, n: int):
+        self.count += n
+
+    def label(self) -> str:
+        return f"{self.name}: {self.count}"
+
+
+def restock(mutable items: list[Item], n: int):
+    for item in items:
+        if item.count < n:
+            item.add(n)
+
+
+def count(words: list[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    return counts
+
+
+def first_above(xs: list[int], limit: int) -> int:
+    at = 0
+    while at < len(xs):
+        if xs[at] > limit:
+            break
+        at += 1
+    return at
+
+
+def report(items: list[Item]) -> str:
+    lines = [f"{i:>2} {item.label()}" for i, item in enumerate(items, 1)]
+    return "\n".join(lines)

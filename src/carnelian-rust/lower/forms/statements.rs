@@ -15,18 +15,24 @@ pub struct Stmt {
 pub enum StmtKind {
     /// `return value;`
     Return(Option<Expr>),
+    /// `break;`
+    Break,
+    /// `continue;`
+    Continue,
     /// `value`, as the value of the block.
     Last(Expr),
     /// `value;`
     Value(Expr),
     /// `let _ = value;`
     Unused(Expr),
-    /// `let mut name = value;`
-    Let { mutable: bool, name: String, value: Expr },
-    /// `name = value;`
-    Assign { name: String, value: Expr },
+    /// `let mut name = value;`, or without a value that comes later
+    Let { mutable: bool, name: String, value: Option<Expr> },
+    /// `place = value;`
+    Assign { place: Expr, value: Expr },
     /// `for pattern in source { body }`
     For { pattern: String, source: Expr, body: Vec<Stmt> },
-    /// `if condition { body }`
-    If { condition: Expr, body: Vec<Stmt> },
+    /// `while condition { body }`, or `loop { body }`
+    While { condition: Option<Expr>, body: Vec<Stmt> },
+    /// `if condition { body } else { otherwise }`
+    If { condition: Expr, body: Vec<Stmt>, otherwise: Vec<Stmt> },
 }
