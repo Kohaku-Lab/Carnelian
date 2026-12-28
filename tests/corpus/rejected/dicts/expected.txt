@@ -19,11 +19,12 @@ main.crn:10:12: type: a key is int, str or bool, and this is list[int]
 10 |     return {[1]: 2}
    |            ^^^^^^^^
 
-main.crn:14:14: type: `get` takes 2 values, and gets 1 value
+main.crn:14:12: type: this may be None, and here int is needed
    |
 14 |     return d.get("a")
-   |              ^^^
-   = how it is written: d.get(key, default)
+   |            ^^^^^^^^^^
+   = give it a name before: one = ...
+   = ask for it:            if one is not None:
 
 main.crn:18:26: type: the dict holds int, and this is str
    |

@@ -11,6 +11,9 @@ impl Lowerer<'_> {
     pub fn items(&mut self, items: &[program::Expr], ty: &Type) -> Expr {
         match ty {
             Type::List(item) if items.is_empty() => Expr::NoItemsOf(owned(item)),
+            Type::List(item) if items.iter().all(|one| matches!(one.kind, ExprKind::Nothing)) => {
+                Expr::Items(items.iter().map(|_| self.typed_none(item)).collect())
+            }
             _ => Expr::Items(items.iter().map(|one| self.owned(one)).collect()),
         }
     }

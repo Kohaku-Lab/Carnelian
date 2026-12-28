@@ -1,6 +1,7 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
 use crate::check::checker::Checker;
+use crate::check::values::value::known;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Rescue};
 use crate::source::Span;
@@ -49,8 +50,9 @@ impl Checker {
     /// `value` if it counts as true, and `how` otherwise.
     fn insisted(&mut self, value: Expr, how: Rescue) -> (ExprKind, Type) {
         self.once("value", value, |checker, value| {
-            let (ty, span) = (value.ty.clone(), value.span);
             let condition = Box::new(checker.truth(value.clone()));
+            let value = known(value);
+            let (ty, span) = (value.ty.clone(), value.span);
 
             let no = Box::new(Expr { kind: ExprKind::Leave(how), ty: ty.clone(), span });
             let kind = ExprKind::Choice { condition, yes: Box::new(value), no };

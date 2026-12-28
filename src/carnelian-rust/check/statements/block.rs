@@ -38,6 +38,7 @@ impl Checker {
             tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
             tree::StmtKind::Return(value) => vec![self.returned(value.as_ref(), line.span)],
             tree::StmtKind::Raise(error) => vec![StmtKind::Raise(self.raising(error))],
+            tree::StmtKind::Value(value) if matches!(value.kind, tree::ExprKind::None) => vec![],
             tree::StmtKind::Value(value) => vec![StmtKind::Value(self.value(value))],
 
             tree::StmtKind::Assign { name, ty, value } => {

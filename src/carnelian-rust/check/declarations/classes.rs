@@ -98,7 +98,11 @@ impl Checker {
         let name = class.name.text.clone();
 
         if self.holds_itself(&name) {
-            let message = format!("a `{name}` would hold a `{name}`, and that one another");
+            let is_maybe = head.params.iter().any(|field| matches!(field.ty, Type::Maybe(_)));
+            let message = match is_maybe {
+                true => format!("a `{name}` cannot hold a `{name} | None` so far"),
+                false => format!("a `{name}` would hold a `{name}`, and that one another"),
+            };
             let write = format!("list[{name}]");
             self.wrong_type(class.name.span, message, "hold any number of them", write);
         }
@@ -124,7 +128,7 @@ impl Checker {
 
         while let Some(name) = open.pop() {
             for field in self.heads.get(name).map_or(&[][..], |head| &head.params) {
-                match &field.ty {
+                match field.ty.bare() {
                     Type::Class(inner) if inner == class => return true,
                     Type::Class(inner) if seen.insert(inner) => open.push(inner),
                     _ => {}

@@ -86,6 +86,8 @@ pub enum Way {
     Text,
     /// As a value of its own that is only read.
     Look,
+    /// As a value of its own or `None`, that is only read.
+    Maybe,
     /// As the object that Python has, to be read.
     Object,
     /// As the object that Python has, to be changed.

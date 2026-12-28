@@ -120,3 +120,17 @@ fn a_text_in_rust_has_an_end() {
     let fine = "def f():\n    rust:\n        let a: &'static str; '\"'; '\\''; // \"\n\n\ndef g():\n    pass\n";
     assert_eq!(mistakes(fine).0, []);
 }
+
+#[test]
+fn a_type_has_none_beside_it_and_no_other() {
+    let message = "a value has one type, and may be `None` instead";
+    for ty in ["int | str", "int | None | str"] {
+        let found = mistakes(&format!("def f(x: {ty}):\n    pass\n")).0;
+        assert_eq!(found[0].1, message, "{ty}");
+    }
+
+    let message = "`None` stands behind another type; what gives nothing says nothing";
+    for text in ["def f(x: None | int):", "def f() -> None:"] {
+        assert_eq!(mistakes(&format!("{text}\n    pass\n")).0[0].1, message, "{text}");
+    }
+}

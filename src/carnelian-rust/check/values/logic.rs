@@ -1,7 +1,7 @@
 //! What is true: conditions, comparisons and choices.
 
 use crate::check::checker::Checker;
-use crate::check::values::value::fitted;
+use crate::check::values::value::{fitted, known};
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Logic};
 use crate::source::Span;
@@ -14,9 +14,11 @@ impl Checker {
         let kind = match &value.kind {
             tree::ExprKind::Not(inner) => ExprKind::Not(Box::new(self.condition(inner))),
             tree::ExprKind::Logic { op, left, right } => {
-                let left = Box::new(self.condition(left));
-                let right = Box::new(self.condition(right));
-                ExprKind::Logic { op: *op, left, right }
+                let first = Box::new(self.condition(left));
+                let is_and = *op == Logic::And;
+
+                let right = self.supposing(left, is_and, |checker| checker.condition(right));
+                ExprKind::Logic { op: *op, left: first, right: Box::new(right) }
             }
             _ => {
                 let value = self.value(value);
@@ -51,11 +53,18 @@ impl Checker {
         wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
         let word = if op == Logic::And { "and" } else { "or" };
+        let asked = left;
         let left = self.value_as(left, wanted);
+        if op == Logic::Or && matches!(left.ty, Type::Maybe(_)) {
+            return self.or_else(asked, left, right);
+        }
+
         let left = fitted(left, wanted.unwrap_or(&Type::Broken));
         let ty = left.ty.clone();
-        let right = self.expected(right, &ty, |given| {
-            format!("`{word}` gives one of both, and they are {ty} and {given}")
+        let right = self.supposing(asked, op == Logic::And, |checker| {
+            checker.expected(right, &ty, |given| {
+                format!("`{word}` gives one of both, and they are {ty} and {given}")
+            })
         });
 
         if ty == Type::Bool || ty == Type::Broken {
@@ -74,6 +83,29 @@ impl Checker {
         })
     }
 
+    /// `left or right`, where `left`, which is `asked`, may be `None`. It is not when it is given.
+    fn or_else(&mut self, asked: &tree::Expr, left: Expr, right: &tree::Expr) -> (ExprKind, Type) {
+        let (whole, inner) = (left.ty.clone(), left.ty.bare().clone());
+        let is_none = matches!(right.kind, tree::ExprKind::None);
+        let wanted = if is_none { &whole } else { &inner };
+
+        let right = self.supposing(asked, false, |checker| checker.value_as(right, Some(wanted)));
+        let right = fitted(right, &inner);
+        let ty = if inner.takes(&right.ty) { inner } else { whole };
+        if !ty.takes(&right.ty) {
+            let message = format!("`or` gives one of both, and they are {ty} and {}", right.ty);
+            self.wrong(Kind::Type, right.span, message);
+        }
+
+        self.once("value", left, |checker, value| {
+            let span = value.span;
+            let condition = Box::new(checker.truth(value.clone()));
+            let yes = if ty == value.ty { value } else { known(value) };
+            let kind = ExprKind::Choice { condition, yes: Box::new(yes), no: Box::new(right) };
+            Expr { kind, ty, span }
+        })
+    }
+
     /// `yes if condition else no`.
     pub fn choice(
         &mut self,
@@ -82,13 +114,30 @@ impl Checker {
         no: &tree::Expr,
         wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
-        let condition = Box::new(self.condition(condition));
-        let yes = self.value_as(yes, wanted);
-        let yes = fitted(yes, wanted.unwrap_or(&Type::Broken));
+        let (asked, condition) = (condition, Box::new(self.condition(condition)));
 
+        // A `None` on one side takes its type from the other.
+        let is_none = |one: &tree::Expr| matches!(one.kind, tree::ExprKind::None);
+        let other = (wanted.is_none() && is_none(yes)).then(|| {
+            let found = self.found.len();
+            let other = self.supposing(asked, false, |checker| checker.value(no));
+            self.found.truncate(found);
+            other.ty.or_none()
+        });
+        let wanted = wanted.or(other.as_ref());
+
+        let yes = self.supposing(asked, true, |checker| checker.value_as(yes, wanted));
+        let mut ty = wanted.unwrap_or(&yes.ty).clone();
+        if wanted.is_none() && is_none(no) {
+            ty = ty.or_none();
+        }
+        let yes = fitted(yes, &ty);
         let ty = yes.ty.clone();
-        let no = self.expected(no, &ty, |given| {
-            format!("this is one of both, and they are {ty} and {given}")
+
+        let no = self.supposing(asked, false, |checker| {
+            checker.expected(no, &ty, |given| {
+                format!("this is one of both, and they are {ty} and {given}")
+            })
         });
         (ExprKind::Choice { condition, yes: Box::new(yes), no: Box::new(no) }, ty)
     }
@@ -153,6 +202,22 @@ impl Checker {
         }
 
         let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
+        if is_equality && [&left, &right].iter().any(|one| matches!(one.kind, ExprKind::Nothing)) {
+            let write = if op == Comparison::Equal { "x is None" } else { "x is not None" };
+            let message = "`None` is asked for with `is`".to_owned();
+            self.wrong_type(span, message, "ask for it", write.to_owned());
+            return ExprKind::Broken;
+        }
+
+        // One that may be `None` is equal to a value when it is that value.
+        let may_be = [&left.ty, &right.ty].into_iter().find(|ty| matches!(ty, Type::Maybe(_)));
+        let (left, right) = match may_be.cloned() {
+            Some(ty) if is_equality && left.ty.bare() == right.ty.bare() => {
+                (fitted(left, &ty), fitted(right, &ty))
+            }
+            _ => (left, right),
+        };
+
         let is_same = left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
         let fits = is_same && left.ty != Type::None && (is_equality || left.ty.has_order());
         if !fits {

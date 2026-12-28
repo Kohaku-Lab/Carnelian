@@ -48,6 +48,16 @@ hold references when
 
 Otherwise the items are copied once, where the list is built. The result is the same either way.
 
+## None
+
+`T | None` is an `Option`, and `Option<&T>` where it is only read. The check has put a value that is not `None` into
+a node of its own (`ExprKind::Known`), so nothing here has to work out again what is known.
+
+Where a condition asks for a variable, the lines behind it have a variable of the same name for the value:
+`if let Some(age) = age { ... }`, or `let Some(age) = age else { ... };` where the asking block leaves
+(`lower/statements/asked.rs`). That needs lines that look at nothing but the value and do not change it. Everywhere
+else the value is taken out where it is used, with `unwrap`, which the check has shown to be safe.
+
 ## Changes
 
 Rust lends something to one side only while it is changed. Where an argument looks at what the same call

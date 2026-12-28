@@ -37,6 +37,9 @@ pub fn value(one: &Expr, around: u8) -> String {
         }
 
         Expr::Try(inner) => format!("{}?", value(inner, DOT)),
+        Expr::IsSome { name, value: given } => {
+            format!("let Some({name}) = {}", value(given, 0))
+        }
         Expr::Return(inner) => bracketed(format!("return {}", value(inner, 0)), 0, around),
         Expr::Call { function, args } => format!("{function}({})", list(args)),
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),

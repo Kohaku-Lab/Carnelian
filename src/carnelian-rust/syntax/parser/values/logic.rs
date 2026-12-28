@@ -2,12 +2,13 @@
 //! binds least, and each reads the next one inside.
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
+use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::{is_keyword, Kind};
 use crate::syntax::tree::{Comparison, Expr, ExprKind, Logic, Rescue};
 
 /// The keywords a value can begin with.
-const BEGINS: [&str; 4] = ["True", "False", "lambda", "not"];
+const BEGINS: [&str; 5] = ["None", "True", "False", "lambda", "not"];
 
 impl Parser {
     /// Reads a value.
@@ -104,6 +105,9 @@ impl Parser {
     /// Reads values with comparisons between them.
     fn compared(&mut self) -> Parsed<Expr> {
         let first = self.sum()?;
+        if self.is_word("is") {
+            return self.is_none(first);
+        }
 
         let mut rest = Vec::new();
         while let Some(comparison) = self.comparison()? {
@@ -117,6 +121,25 @@ impl Parser {
         Ok(Expr { kind: ExprKind::Compare { first: Box::new(first), rest }, span })
     }
 
+    /// Reads `is None` or `is not None` behind a value.
+    fn is_none(&mut self, of: Expr) -> Parsed<Expr> {
+        let word = self.step();
+        let is_not = self.eat_word("not");
+        if !self.is_word("None") {
+            return self.no_place(word);
+        }
+
+        let span = of.span.to(self.step());
+        Ok(Expr { kind: ExprKind::IsNone { of: Box::new(of), is_not }, span })
+    }
+
+    /// Says that `is`, which stands at `span`, is only for `None`.
+    fn no_place<T>(&mut self, span: Span) -> Parsed<T> {
+        let message = "`is` asks for the same place, and a value has no place here";
+        let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+        self.fail(wrong.or("compare the values", "=="))
+    }
+
     /// Reads a comparison, if one comes next.
     fn comparison(&mut self) -> Parsed<Option<Comparison>> {
         if let Some(one) = Comparison::MARKS.into_iter().find(|one| self.is_mark(one.mark())) {
@@ -125,9 +148,8 @@ impl Parser {
         }
 
         if self.is_word("is") {
-            let message = "`is` asks for the same place, and a value has no place here";
-            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
-            return self.fail(wrong.or("compare the values", "=="));
+            let span = self.here().span;
+            return self.no_place(span);
         }
 
         if self.eat_word("in") {

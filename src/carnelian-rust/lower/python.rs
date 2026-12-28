@@ -115,6 +115,10 @@ fn without_types(value: Expr) -> Expr {
     match value {
         Expr::NoItemsOf(_) => Expr::NoItems,
         Expr::NoEntriesOf(_) => Expr::NoEntries,
+
+        Expr::Call { function, args } if function == "Some" => {
+            Expr::Call { function, args: args.into_iter().map(without_types).collect() }
+        }
         Expr::Items(items) => Expr::Items(items.into_iter().map(without_types).collect()),
         Expr::Entries(entries) => {
             let entries = entries.into_iter().map(|(key, one)| (key, without_types(one)));
@@ -152,6 +156,7 @@ fn meet(params: &mut [PyParam], itself: Option<&str>) {
 /// Whether a list or dict of Python of type `ty` may be the object of type `changed`, or have it in it.
 fn may_hold(ty: &Type, changed: &Type) -> bool {
     let inside = match ty {
+        Type::Maybe(inner) => return **inner == *changed || may_hold(inner, changed),
         Type::List(item) => item,
         Type::Dict(_, value) => value,
         _ => return false,
@@ -163,6 +168,7 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
 fn way(param: &Param) -> Way {
     match (param.mode, &param.ty) {
         (Mode::Read, Type::Str) => Way::Text,
+        (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,
         (Mode::Read, Type::List(_) | Type::Dict(..)) => Way::Look,
         (Mode::Read, Type::Class(_)) => Way::Object,
 
@@ -181,6 +187,7 @@ fn outside(ty: &Type) -> String {
             format!("indexmap::IndexMap<{}, {}>", outside(key), outside(value))
         }
         Type::Class(name) => format!("super::{}", type_name(name)),
+        Type::Maybe(inner) => format!("Option<{}>", outside(inner)),
         ty => owned(ty),
     }
 }

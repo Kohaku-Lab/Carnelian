@@ -1,0 +1,84 @@
+class User:
+    name: str
+    boss: str | None = None
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+
+class Point:
+    x: int
+
+
+def no_question(age: int | None) -> int:
+    return age + 1
+
+
+def a_field_is_not_known(user: User) -> int:
+    if user.boss is not None:
+        return len(user.boss.upper())
+    return 0
+
+
+def only_on_one_way(name: str | None, long: bool) -> str:
+    if long or name is not None:
+        return name
+    return name.upper()
+
+
+def gone_again(name: str | None) -> str:
+    if name is None:
+        return ""
+    name = find("a")
+    return name
+
+
+def in_a_loop(names: list[str | None]) -> str:
+    last: str | None = "a"
+    out = ""
+    for name in names:
+        out += last
+        last = name
+    return out
+
+
+def find(text: str) -> str | None:
+    if text == "":
+        return None
+
+
+def no_type():
+    x = None
+    print(x)
+
+
+def equals(x: int | None) -> bool:
+    return x == None
+
+
+def never(x: int) -> bool:
+    return x is None
+
+
+def changed(mutable point: Point | None):
+    pass
+
+
+def given_on(points: list[Point]) -> int:
+    lead: Point | None = points[0]
+    if lead is not None:
+        lead.x = 3
+    return points[0].x
+
+
+def shared() -> int:
+    point = Point(1)
+    other: Point | None = point
+    point.x = 2
+    return other.x if other is not None else 0
+
+
+def width(x: int | None) -> str:
+    return f"{x:>5}"

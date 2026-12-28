@@ -110,7 +110,7 @@ impl Checker {
     /// Checks that Python may use every class in a type.
     fn goes_to_python(&mut self, ty: &Type, span: Span) {
         match ty {
-            Type::List(item) => self.goes_to_python(item, span),
+            Type::List(item) | Type::Maybe(item) => self.goes_to_python(item, span),
             Type::Dict(_, value) => self.goes_to_python(value, span),
 
             Type::Class(name) if self.errors.contains(name) => {

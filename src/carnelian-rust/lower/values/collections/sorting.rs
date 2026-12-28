@@ -20,7 +20,8 @@ impl Lowerer<'_> {
     pub fn sorted(&mut self, sort: &Sort, span: Span) -> Expr {
         let name = self.plan.fresh("own");
         let value = self.owned(&sort.list);
-        let kind = StmtKind::Let { mutable: true, name: name.clone(), value: Some(value) };
+        let kind =
+            StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(value) };
 
         let own = Lowered::new(Expr::name(&name), Rep::Place);
         let sorted = self.in_order(sort, own, false, span);
@@ -67,9 +68,12 @@ impl Lowerer<'_> {
         // The keys.
         let value = self.owned(&key.value);
         let push = Expr::Name(keys.clone()).method("push", vec![value]);
+        let (name, value) = (keys.clone(), Some(Expr::NoItems));
+        let begin = StmtKind::Let { mutable: true, name, ty: None, value };
+
         let line = |kind| Stmt { kind, span };
         let body = vec![
-            line(StmtKind::Let { mutable: true, name: keys.clone(), value: Some(Expr::NoItems) }),
+            line(begin),
             line(StmtKind::For {
                 pattern,
                 source: list.expr.clone().method("iter", vec![]),

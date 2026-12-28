@@ -1,0 +1,119 @@
+class User:
+    name: str
+    age: int | None = None
+    tags: list[str] | None = None
+
+
+class Team:
+    users: list[User] = []
+    lead: User | None = None
+
+
+def find(users: list[User], name: str) -> User | None:
+    for user in users:
+        if user.name == name:
+            return user
+    return None
+
+
+def first(xs: list[int], least: int) -> int | None:
+    found: int | None = None
+    for x in xs:
+        if found is None and x >= least:
+            found = x
+    return found
+
+
+def describe(user: User | None, text: str | None, numbers: list[int] | None = None) -> str:
+    if user is None:
+        return f"nobody {text} {numbers}"
+
+    age = user.age
+    shown = str(age + 1) if age is not None else "?"
+    count = len(numbers) if numbers is not None else -1
+    if text is not None and text != "":
+        shown += text.upper()
+    return f"{user.name} {shown} {count}"
+
+
+def older(user: User) -> User:
+    age = user.age
+    if age is None:
+        return User(user.name, 0, ["new"])
+    return User(user.name, age + 1, user.tags)
+
+
+def lead_changes(mutable team: Team, name: str) -> int:
+    lead = team.lead
+    if lead is None:
+        return 0
+    lead.name = name
+    tags = lead.tags
+    if tags is not None:
+        tags.append(name)
+        return len(tags)
+    return -1
+
+
+def values(xs: list[int | None]) -> str:
+    known = [x for x in xs if x is not None]
+    zeros = [x or 7 for x in xs]
+    both = [x for x in xs if not (x is None or x < 0)]
+    return f"{known} {zeros} {both} {xs} {None in xs} {3 in xs}"
+
+
+def loops(xs: list[int]) -> str:
+    seen: dict[int, str] = {}
+    last: int | None = None
+    total = 0
+    for x in xs:
+        if last is not None:
+            total += x - last
+        before = seen.get(x)
+        if before is not None:
+            seen[x] = before + "+"
+        else:
+            seen[x] = str(x)
+        last = x if x % 2 == 0 else None
+
+    left = first(xs, 0)
+    while left is not None:
+        total += left
+        left = left - 3 if left > 3 else None
+    return f"{seen} {last} {total}"
+
+
+def compared(a: int | None, b: int | None, text: str | None) -> str:
+    same = a == b
+    is_three = a == 3
+    is_a = text == "a"
+    is_true = "yes" if a else "no"
+    any_text = text or "none"
+    return f"{same} {is_three} {is_a} {is_true} {any_text} {a is None or a > 2}"
+
+
+def answer(xs: list[int], text: str) -> str:
+    users = [User("ann", first(xs, 2)), User("bob", tags=["x"]), User("eve", 0)]
+    found = find(users, text)
+    team = Team(clone(users), clone(find(users, "bob")))
+    size = lead_changes(team, "z")
+    empty = Team()
+    none = lead_changes(empty, "z")
+
+    maybe = [None if x > 3 else x for x in xs]
+    a = maybe[0] if maybe else None
+    names = {user.name: user.age for user in users}
+    parts = [
+        describe(found, text, xs),
+        describe(find(users, "bob"), None),
+        describe(None, text),
+        str(older(users[0])),
+        str(older(users[1])),
+        f"{team} {size} {none}",
+        values(maybe),
+        loops(xs),
+        compared(a, first(xs, 3), text),
+        compared(None, None, None),
+        f"{names} {names.get(text)} {found}",
+    ]
+    return "|".join(parts)

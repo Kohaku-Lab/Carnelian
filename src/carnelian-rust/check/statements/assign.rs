@@ -30,6 +30,20 @@ impl Checker {
         let value = self.assigned(&name.text, wanted.as_ref(), value);
         let ty = wanted.unwrap_or_else(|| value.ty.clone());
 
+        let has_value = matches!(value.kind, ExprKind::Some(_));
+        let line = self.let_name(name, before, ty, value);
+        self.gets(&name.text, has_value);
+        line
+    }
+
+    /// Lets a name have a value, which meant something `before`.
+    fn let_name(
+        &mut self,
+        name: &tree::Name,
+        before: Option<Binding>,
+        ty: Type,
+        value: Expr,
+    ) -> StmtKind {
         // A name from an outer block keeps its variable, which is needed after this block.
         if let Some(outer) = before.as_ref().filter(|before| before.depth < self.depth) {
             return self.set_outer(name, outer, ty, value);
@@ -146,6 +160,13 @@ impl Checker {
     fn assigned(&mut self, name: &str, wanted: Option<&Type>, value: &tree::Expr) -> Expr {
         let Some(wanted) = wanted else {
             let value = self.value(value);
+            if matches!(value.kind, ExprKind::Nothing) {
+                let message = format!("nothing says what `{name}` is when it is not None");
+                let write = format!("{name}: int | None = None");
+                self.wrong_type(value.span, message, "say its type", write);
+                return self.broken_at(value.span);
+            }
+
             if value.ty == Type::None {
                 let message = format!("this gives nothing, and `{name}` needs a value");
                 self.wrong(Kind::Type, value.span, message);

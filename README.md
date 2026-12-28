@@ -126,7 +126,7 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 |---|---|
 | functions with defaults and named arguments | constants and other code outside of functions |
 | classes with fields and methods | inheritance, traits, enums, `match` |
-| `int`, `float`, `bool`, `str`, `list`, `dict` | `set`, `tuple`, `T \| None`, generic functions |
+| `int`, `float`, `bool`, `str`, `list`, `dict`, `T \| None` | `set`, `tuple`, generic functions |
 | comprehensions, slices, sorting, f-strings | several names in one `=` |
 | `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
 | `mutable`, `take`, `clone` | |

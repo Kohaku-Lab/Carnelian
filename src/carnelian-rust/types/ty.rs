@@ -14,6 +14,8 @@ pub enum Type {
     Dict(Box<Type>, Box<Type>),
     /// A class of the program, by its name.
     Class(String),
+    /// A value of this type, or `None`.
+    Maybe(Box<Type>),
     /// What a function gives that gives nothing.
     #[default]
     None,
@@ -37,6 +39,22 @@ impl Type {
         }
     }
 
+    /// This type, or `None` beside it.
+    pub fn or_none(self) -> Type {
+        match self {
+            Type::Maybe(_) | Type::Broken => self,
+            ty => Type::Maybe(Box::new(ty)),
+        }
+    }
+
+    /// The type of a value that is not `None`.
+    pub fn bare(&self) -> &Type {
+        match self {
+            Type::Maybe(inner) => inner,
+            ty => ty,
+        }
+    }
+
     /// Whether a value of type `given` may stand where this type is wanted.
     pub fn takes(&self, given: &Type) -> bool {
         match (self, given) {
@@ -45,6 +63,7 @@ impl Type {
             (Type::Dict(key, value), Type::Dict(given_key, given)) => {
                 key.takes(given_key) && value.takes(given)
             }
+            (Type::Maybe(wanted), Type::Maybe(given)) => wanted.takes(given),
             _ => self == given,
         }
     }
@@ -61,7 +80,7 @@ impl Type {
 
     /// Whether a value can change while it stays the same one.
     pub fn can_change(&self) -> bool {
-        matches!(self, Type::List(_) | Type::Dict(..) | Type::Class(_))
+        matches!(self.bare(), Type::List(_) | Type::Dict(..) | Type::Class(_))
     }
 
     /// Whether it can be the key of a dict.
@@ -76,7 +95,7 @@ impl Type {
 
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
-        !matches!(self, Type::Str) && !self.can_change()
+        !matches!(self.bare(), Type::Str) && !self.can_change()
     }
 }
 
@@ -90,6 +109,7 @@ impl fmt::Display for Type {
             Type::List(item) => write!(out, "list[{item}]"),
             Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
             Type::Class(name) => out.write_str(name),
+            Type::Maybe(inner) => write!(out, "{inner} | None"),
             Type::None => out.write_str("None"),
             Type::Broken => out.write_str("?"),
         }

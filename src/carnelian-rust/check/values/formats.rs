@@ -37,6 +37,7 @@ impl Checker {
     /// Whether a value of this type can be written as text. An error is raised, and not written.
     fn can_show(&self, ty: &Type) -> bool {
         match ty {
+            Type::Maybe(inner) => self.can_show(inner),
             Type::List(item) => self.can_show(item),
             Type::Dict(_, value) => self.can_show(value),
             Type::Class(name) => !self.errors.contains(name),
@@ -51,7 +52,7 @@ impl Checker {
             (_, Type::Broken) => true,
             (None, _) => false,
             (Some(spec), Type::Int | Type::Float) => !spec.has_zeros || spec.align.is_none(),
-            (_, ty) if ty.can_change() => written.is_empty(),
+            (_, ty) if ty.can_change() || *ty.bare() != *ty => written.is_empty(),
             (Some(spec), _) => {
                 !spec.has_zeros && !spec.is_grouped && !spec.is_percent && spec.digits.is_none()
             }
@@ -60,7 +61,7 @@ impl Checker {
         if !is_right {
             let message = format!("`{written}` does not say how to write {}", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
-            if value.ty.can_change() {
+            if value.ty.can_change() || *value.ty.bare() != value.ty {
                 self.found.push(wrong.or("make a text of it first", "str(...)"));
                 return Spec::default();
             }

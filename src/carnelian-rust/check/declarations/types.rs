@@ -9,6 +9,15 @@ use crate::types::Type;
 impl Checker {
     /// The type that was written.
     pub fn type_of(&mut self, written: &tree::TypeName) -> Type {
+        let ty = self.bare_type(written);
+        match written.or_none {
+            true => ty.or_none(),
+            false => ty,
+        }
+    }
+
+    /// The type that was written, without `| None` behind it.
+    fn bare_type(&mut self, written: &tree::TypeName) -> Type {
         let name = &written.name;
         if name.text == "list" {
             return self.list_type(written);

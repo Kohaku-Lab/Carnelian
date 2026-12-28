@@ -15,6 +15,7 @@ pub fn value(one: &Expr, around: u8) -> String {
     match &one.kind {
         ExprKind::Int(digits) | ExprKind::Float(digits) => digits.clone(),
         ExprKind::Text(text) => quoted(text),
+        ExprKind::None => "None".to_owned(),
         ExprKind::Bool(true) => "True".to_owned(),
         ExprKind::Bool(false) => "False".to_owned(),
         ExprKind::Name(name) => name.clone(),
@@ -45,6 +46,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Not(_)
         | ExprKind::Logic { .. }
         | ExprKind::Compare { .. }
+        | ExprKind::IsNone { .. }
         | ExprKind::Choice { .. }
         | ExprKind::Rescue { .. } => logic(one, around),
 

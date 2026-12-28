@@ -6,6 +6,8 @@ use crate::lower::names::name;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
+use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// A value, held in the way that costs nothing.
@@ -15,6 +17,9 @@ impl Lowerer<'_> {
             ExprKind::Float(number) => (Expr::Float(*number), Rep::Plain),
             ExprKind::Bool(one) => (Expr::Bool(*one), Rep::Plain),
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
+            ExprKind::Nothing => (Expr::name("None"), Rep::New),
+            ExprKind::Some(inner) => (Expr::call("Some", self.owned(inner)), Rep::New),
+            ExprKind::Known(inner) => self.known(inner, &value.ty),
             ExprKind::Local(var) => (Expr::Name(self.plan.rust(*var)), self.reps[*var]),
             ExprKind::Hold { var, value, body } => (self.hold(*var, value, body), Rep::New),
 
@@ -86,6 +91,10 @@ impl Lowerer<'_> {
         match &value.kind {
             ExprKind::Contains { of, item } => (self.contains(of, item), Rep::Plain),
             ExprKind::Truth(inner) => (self.truth(inner), Rep::Plain),
+            ExprKind::IsNone { of, is_not } => {
+                let method = if *is_not { "is_some" } else { "is_none" };
+                (self.plain(of).method(method, vec![]), Rep::Plain)
+            }
             ExprKind::Not(inner) => (self.plain(inner).turned(), Rep::Plain),
             ExprKind::Logic { op, left, right } => {
                 let (left, right) = (self.plain(left), self.plain(right));
@@ -94,8 +103,12 @@ impl Lowerer<'_> {
 
             ExprKind::Compare { op, left, right } => (self.compared(*op, left, right), Rep::Plain),
             ExprKind::Choice { condition, yes, no } => {
-                let condition = Box::new(self.plain(condition));
-                let (yes, no) = (Box::new(self.owned(yes)), Box::new(self.owned(no)));
+                let (condition, yes) = match self.yes_if_some(condition, yes) {
+                    Some(asked) => asked,
+                    None => (self.plain(condition), self.owned(yes)),
+                };
+                let (condition, yes) = (Box::new(condition), Box::new(yes));
+                let no = Box::new(self.owned(no));
                 (Expr::Choose { condition, yes, no }, Rep::New)
             }
 
@@ -109,6 +122,11 @@ impl Lowerer<'_> {
 
     /// A value that can be kept.
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
+        if let ExprKind::Method { method: Method::Get, of, args } = &value.kind {
+            if args.len() == 1 && !value.ty.is_plain() {
+                return self.found_copy(of, &args[0]);
+            }
+        }
         let made = self.value(value);
 
         // A variable that is not needed again can be given away.
@@ -120,6 +138,9 @@ impl Lowerer<'_> {
 
     /// A value that is only looked at.
     pub fn read(&mut self, value: &program::Expr) -> Expr {
+        if let (Type::Maybe(inner), false) = (&value.ty, value.ty.is_plain()) {
+            return self.read_maybe(value, inner);
+        }
         self.value(value).read()
     }
 
@@ -131,7 +152,7 @@ impl Lowerer<'_> {
     /// `{ let var = value; body }`.
     fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
         let (span, name) = (value.span, self.plan.rust(var));
-        let kind = StmtKind::Let { mutable: false, name, value: Some(self.owned(value)) };
+        let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(self.owned(value)) };
         let mut lines = vec![Stmt { kind, span }];
 
         // One block is enough for several values.

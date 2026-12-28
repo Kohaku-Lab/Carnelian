@@ -27,6 +27,17 @@ pub enum ExprKind {
         value: Box<Expr>,
         body: Box<Expr>,
     },
+    /// `None`
+    Nothing,
+    /// A value where it could be `None`.
+    Some(Box<Expr>),
+    /// A value that could be `None`, where it is not.
+    Known(Box<Expr>),
+    /// `of is None`, or `of is not None`
+    IsNone {
+        of: Box<Expr>,
+        is_not: bool,
+    },
     /// An int as a float.
     ToFloat(Box<Expr>),
     Negate(Box<Expr>),

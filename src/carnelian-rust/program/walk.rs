@@ -11,11 +11,13 @@ impl Expr {
         match &self.kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => vec![],
             ExprKind::Text(_) | ExprKind::Local(_) | ExprKind::Broken => vec![],
+            ExprKind::Nothing => vec![],
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Lend(inner) | ExprKind::Give(inner) => vec![inner],
-            ExprKind::Field { of, .. } => vec![of],
+            ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
+            ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
 
             ExprKind::Arithmetic { left, right, .. }
             | ExprKind::Logic { left, right, .. }

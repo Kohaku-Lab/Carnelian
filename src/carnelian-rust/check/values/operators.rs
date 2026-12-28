@@ -78,6 +78,10 @@ impl Checker {
     fn joined(&mut self, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
         let ty = left.ty.clone();
 
+        if let Some(one) = [&left, &right].into_iter().find(|one| *one.ty.bare() != one.ty) {
+            self.may_be_none(&one.clone(), &format!("and `+` joins it to {}", ty.bare()));
+            return self.broken();
+        }
         if !ty.takes(&right.ty) {
             let message = format!("`+` cannot join {ty} and {}", right.ty);
             match ty == Type::Str && right.ty.has_text() {
@@ -108,8 +112,14 @@ impl Checker {
             return value;
         }
 
-        let message = format!("`{mark}` works with int and float, and this is {}", value.ty);
-        self.wrong(Kind::Type, value.span, message);
+        match value.ty.bare().is_number() {
+            true => self.may_be_none(&value, &format!("and `{mark}` works with a number")),
+            false => {
+                let ty = &value.ty;
+                let message = format!("`{mark}` works with int and float, and this is {ty}");
+                self.wrong(Kind::Type, value.span, message);
+            }
+        }
         self.broken_at(value.span)
     }
 }

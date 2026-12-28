@@ -15,6 +15,11 @@ impl Lowerer<'_> {
                 Lowered::new(Expr::Field { of: Box::new(of), name }, Rep::Place)
             }
 
+            ExprKind::Known(of) => {
+                let inside = self.place(of).expr.method("as_mut", vec![]);
+                Lowered::new(inside.method("unwrap", vec![]), Rep::MutRef)
+            }
+
             ExprKind::Index { of, at } => {
                 let args = vec![self.lend(of), self.plain(at), self.line(place.span)];
                 Lowered::new(self.help(Helper::ItemMut, args), Rep::MutRef)

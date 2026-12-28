@@ -108,4 +108,6 @@ pub struct TypeName {
     pub name: Name,
     /// The types in its brackets.
     pub args: Vec<TypeName>,
+    /// Whether `| None` stands behind it.
+    pub or_none: bool,
 }

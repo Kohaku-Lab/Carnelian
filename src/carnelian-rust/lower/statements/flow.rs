@@ -15,8 +15,11 @@ impl Lowerer<'_> {
         body: &[program::Stmt],
         otherwise: &[program::Stmt],
     ) -> StmtKind {
-        let condition = self.plain(condition);
-        let (body, otherwise) = (self.block(body), self.block(otherwise));
+        let (condition, body) = match self.if_some(condition, body) {
+            Some(asked) => asked,
+            None => (self.plain(condition), self.block(body)),
+        };
+        let otherwise = self.block(otherwise);
         StmtKind::If { condition, body, otherwise }
     }
 
@@ -52,7 +55,7 @@ impl Lowerer<'_> {
     }
 
     /// The places that these lines change, or give another value.
-    fn changed_in(&self, lines: &[program::Stmt]) -> Vec<program::Expr> {
+    pub fn changed_in(&self, lines: &[program::Stmt]) -> Vec<program::Expr> {
         let mut found = Vec::new();
 
         for line in lines {

@@ -50,7 +50,7 @@ impl Site {
 impl Node {
     /// Something new that is made at `site`.
     pub fn made(site: Site, ty: Type) -> Node {
-        Node::Made { site, path: Vec::new(), ty, old: false }
+        Node::Made { site, path: Vec::new(), ty: ty.bare().clone(), old: false }
     }
 
     /// What is one step inside of this one, when nobody knows more than its type.

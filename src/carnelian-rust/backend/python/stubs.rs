@@ -88,7 +88,7 @@ fn class(one: &PyClass) -> String {
 fn field(one: &PyParam) -> String {
     let (name, ty) = (one.python(), read(&one.ty));
 
-    match one.ty {
+    match one.ty.bare() {
         Type::List(_) | Type::Dict(..) => format!(
             "    @property
     def {name}(self) -> {ty}: ...
@@ -129,6 +129,10 @@ fn params(all: &[PyParam], me: Option<&str>) -> String {
 /// The type of an argument.
 fn taken(one: &PyParam) -> String {
     match (one.way, &one.ty) {
+        (_, Type::Maybe(inner)) => match &**inner {
+            Type::List(item) => format!("{IMPORTED}Sequence[{item}] | None"),
+            ty => format!("{ty} | None"),
+        },
         (Way::ChangedList, ty) => ty.to_string(),
         (_, Type::List(item)) => format!("{IMPORTED}Sequence[{item}]"),
         (_, ty) => ty.to_string(),
@@ -140,6 +144,7 @@ fn read(ty: &Type) -> String {
     match ty {
         Type::List(item) => format!("{IMPORTED}Sequence[{}]", read(item)),
         Type::Dict(key, value) => format!("{IMPORTED}Mapping[{key}, {}]", read(value)),
+        Type::Maybe(inner) => format!("{} | None", read(inner)),
         ty => ty.to_string(),
     }
 }
@@ -149,6 +154,7 @@ fn outside(ty: &Type) -> String {
     match ty {
         Type::List(item) => format!("list[{}]", read(item)),
         Type::Dict(key, value) => format!("dict[{key}, {}]", read(value)),
+        Type::Maybe(inner) => format!("{} | None", outside(inner)),
         ty => ty.to_string(),
     }
 }

@@ -28,6 +28,11 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             (format!("while {} {{", value(condition, 0)), body)
         }
         StmtKind::While { condition: None, body } => ("loop {".to_owned(), body),
+        StmtKind::LetSome { name, value: given, otherwise } => {
+            out.line(deep, &format!("let Some({name}) = {} else {{", value(given, 0)), origin);
+            block(out, deep + 1, otherwise);
+            return out.line(deep, "};", origin);
+        }
         StmtKind::RustInText(text) => return out.line(0, text, origin),
         _ => return out.line(deep, &simple(&line.kind), origin),
     };
@@ -77,16 +82,19 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::Value(alone) => format!("{};", value(alone, 0)),
         StmtKind::Unused(alone) => format!("let _ = {};", value(alone, 0)),
 
-        StmtKind::Let { mutable, name, value: given } => {
+        StmtKind::Let { mutable, name, ty, value: given } => {
             let word = if *mutable { "let mut" } else { "let" };
+            let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {ty}"));
+
             match given {
-                Some(given) => format!("{word} {name} = {};", value(given, 0)),
-                None => format!("{word} {name};"),
+                Some(given) => format!("{word} {name}{ty} = {};", value(given, 0)),
+                None => format!("{word} {name}{ty};"),
             }
         }
         StmtKind::Assign { place, value: given } => {
             format!("{} = {};", value(place, 0), value(given, 0))
         }
         StmtKind::If { .. } | StmtKind::For { .. } | StmtKind::While { .. } => String::new(),
+        StmtKind::LetSome { .. } => String::new(),
     }
 }

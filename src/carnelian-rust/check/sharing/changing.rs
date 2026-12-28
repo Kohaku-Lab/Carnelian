@@ -44,6 +44,7 @@ impl Checker {
         let mut open: Vec<Type> = lent.collect();
 
         while let Some(ty) = open.pop() {
+            let ty = ty.bare().clone();
             if !ty.can_change() || !self.changing.insert((self.at.clone(), ty.clone())) {
                 continue;
             }

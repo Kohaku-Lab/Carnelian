@@ -1,6 +1,7 @@
 //! Numbers and names.
 
 use crate::check::checker::Checker;
+use crate::check::values::value::known;
 use crate::diagnostics::Kind;
 use crate::program::ExprKind;
 use crate::source::Span;
@@ -32,7 +33,11 @@ impl Checker {
 
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
-        if let Some(place) = self.place_of(name, false) {
+        if let Some(mut place) = self.place_of(name, false) {
+            if self.is_known(name) {
+                place.span = span;
+                place = known(place);
+            }
             return (place.kind, place.ty);
         }
 

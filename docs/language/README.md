@@ -69,6 +69,7 @@ save a copy, and never changes what a program does.
 | `str` | text in `"` or `'`, or in `"""` on several lines | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
 | `dict[K, V]` | `{"a": 1}`; a key is `int`, `str` or `bool` | `IndexMap<K, V>` |
+| `T \| None` | a `T`, or `None` | `Option<T>`, `Option<&T>` as a parameter |
 
 ## Numbers
 
@@ -103,6 +104,28 @@ nearest int, and `float(n)` makes a float.
 `x = 1` gives a name a value, and `x: float = 1` says the type too. A name keeps the type it has
 first. An empty list needs one: `xs: list[int] = []`.
 
+## None
+
+`User | None` says that there may be no user. Only then can a value be `None`, and nobody can use it before the
+program asks:
+
+```python
+def greet(user: User | None) -> str:
+    if user is None:
+        return "Hello, whoever you are"
+    return f"Hello, {user.name}"
+```
+
+- `if x is not None:`, `if x:`, `a if x is not None else b`, `while`, `and`, `or` and the `if` of a comprehension
+  all count. After an `if x is None:` that leaves, the lines behind it know too.
+- What is known belongs to a name. A field can get another value in any call, so it gets a name first:
+  `boss = user.boss`, and then `if boss is not None:`.
+- `x or 0` gives the second value for `None`, and also for whatever else counts as false, as in Python.
+  `x or raise Missing("x")` and `x or stop` work the same way.
+- `None` alone does not say what else there may be, so the first line does: `best: int | None = None`.
+- A parameter that may be `None` cannot be `mutable` so far, and a class cannot have a field of its own type
+  beside `None`; a list of them can be empty.
+
 ## Lists
 
 - `[u.name for u in users if u.active]` makes a list from another.
@@ -121,7 +144,7 @@ first. An empty list needs one: `xs: list[int] = []`.
 - `{"a": 1}` makes a dict, and `{u.name: u.score for u in users}` makes one from a list.
   Its keys stay in the order in which they came.
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
-  second value then, which has to be written.
+  second value then, and `d.get(key)` gives `None`.
 - `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
 
 ## Texts

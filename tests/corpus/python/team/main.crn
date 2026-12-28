@@ -153,3 +153,29 @@ class Option(Exception):
 @python
 def no_option() raises Option:
     raise Option()
+
+
+@python
+class Seat:
+    user: User | None = None
+    notes: list[str] | None = None
+
+
+@python
+def seated(seats: list[Seat], name: str | None = None) -> User | None:
+    for seat in seats:
+        user = seat.user
+        if user is not None and (name is None or user.name == name):
+            return user
+    return None
+
+
+@python
+def total(numbers: list[int] | None = None, user: User | None = None, more: int | None = 1) -> float:
+    points = user.score if user is not None else 0.0
+    return sum(numbers or []) + points + (more or 0)
+
+
+@python
+def raise_one(mutable user: User, other: User | None):
+    user.score += other.score if other is not None else 1.0

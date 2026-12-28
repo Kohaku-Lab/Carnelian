@@ -31,7 +31,8 @@ impl Lowerer<'_> {
         };
 
         let mut block = Vec::new();
-        for line in reached {
+        let mut asked = Vec::new();
+        for (at, line) in reached.iter().enumerate() {
             if let program::StmtKind::Rust(lines) = &line.kind {
                 block.extend(lines.iter().map(|one| {
                     let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
@@ -40,9 +41,20 @@ impl Lowerer<'_> {
                 continue;
             }
 
+            if let Some((kind, var)) = self.some_or_leave(line, &reached[at + 1..]) {
+                block.push(Stmt { kind, span: line.span });
+                asked.push(var);
+                continue;
+            }
+
             let made = self.statement(line);
             block.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
         }
+
+        // The name means the whole variable again behind the block.
+        asked.iter().for_each(|var| {
+            self.asked.remove(var);
+        });
         block
     }
 

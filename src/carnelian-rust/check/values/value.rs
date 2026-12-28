@@ -1,7 +1,7 @@
 //! Any value.
 
 use crate::check::checker::Checker;
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -23,14 +23,59 @@ impl Checker {
         let value = fitted(self.value_as(value, Some(wanted)), wanted);
 
         if !wanted.takes(&value.ty) {
-            self.wrong(Kind::Type, value.span, differs(&value.ty));
+            match wanted.takes(value.ty.bare()) {
+                true => self.may_be_none(&value, &format!("and here {wanted} is needed")),
+                false => self.wrong(Kind::Type, value.span, differs(&value.ty)),
+            }
         }
         value
+    }
+
+    /// Says that a value may be `None`, which does not fit for the reason `why`.
+    pub fn may_be_none(&mut self, value: &Expr, why: &str) {
+        let name = match &value.kind {
+            ExprKind::Local(var) => self.vars[*var].name.clone(),
+            ExprKind::Field { name, .. } => name.clone(),
+            _ => "one".to_owned(),
+        };
+
+        // Only a name can be asked, because nobody else gives it another value.
+        let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
+        if !matches!(value.kind, ExprKind::Local(_)) {
+            wrong = wrong.or("give it a name before", format!("{name} = ..."));
+        }
+        let wrong = wrong.or("ask for it", format!("if {name} is not None:"));
+        self.found.push(wrong);
+    }
+
+    /// `of is None`, or `of is not None`.
+    fn is_none(&mut self, of: &tree::Expr, is_not: bool) -> (ExprKind, Type) {
+        // It may be asked again where it is known.
+        let of = match self.value(of) {
+            Expr { kind: ExprKind::Known(inner), .. } => *inner,
+            of => of,
+        };
+
+        match &of.ty {
+            Type::Maybe(_) => (ExprKind::IsNone { of: Box::new(of), is_not }, Type::Bool),
+            Type::Broken => self.broken(),
+            ty => {
+                self.wrong(Kind::Type, of.span, format!("this is {ty}, and never None"));
+                self.broken()
+            }
+        }
+    }
+
+    /// `None`, where `wanted` says what else it may be.
+    fn nothing(&self, wanted: Option<&Type>) -> (ExprKind, Type) {
+        let ty = wanted.filter(|ty| matches!(ty, Type::Maybe(_)));
+        (ExprKind::Nothing, ty.cloned().unwrap_or(Type::None))
     }
 
     /// A value with its type, where `wanted` tells an empty list what it holds.
     pub fn value_as(&mut self, value: &tree::Expr, wanted: Option<&Type>) -> Expr {
         let span = value.span;
+        let inside = wanted.map(Type::bare);
 
         let (kind, ty) = match &value.kind {
             tree::ExprKind::Int(digits) => self.int(digits, span),
@@ -38,6 +83,8 @@ impl Checker {
             tree::ExprKind::Text(text) => (ExprKind::Text(text.clone()), Type::Str),
             tree::ExprKind::Bool(one) => (ExprKind::Bool(*one), Type::Bool),
             tree::ExprKind::Name(name) => self.name(name, span),
+            tree::ExprKind::None => self.nothing(wanted),
+            tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span),
             tree::ExprKind::Binary { op, left, right } => self.binary(*op, left, right, span),
@@ -57,12 +104,12 @@ impl Checker {
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
             tree::ExprKind::Slice { of, from, to } => self.slice(of, from, to),
-            tree::ExprKind::List(items) => self.list(items, wanted, span),
-            tree::ExprKind::Dict(entries) => self.dict(entries, wanted, span),
+            tree::ExprKind::List(items) => self.list(items, inside, span),
+            tree::ExprKind::Dict(entries) => self.dict(entries, inside, span),
             tree::ExprKind::Comprehension(one) | tree::ExprKind::Generator(one) => {
-                self.comprehension(one, wanted, span)
+                self.comprehension(one, inside, span)
             }
-            tree::ExprKind::DictComprehension(one) => self.dict_comprehension(one, wanted, span),
+            tree::ExprKind::DictComprehension(one) => self.dict_comprehension(one, inside, span),
             tree::ExprKind::Format(parts) => self.formatted(parts),
 
             tree::ExprKind::Lambda(_) => {
@@ -85,12 +132,39 @@ impl Checker {
     }
 }
 
-/// The value as `wanted`, where an int stands for a float.
+/// The value as `wanted`, where an int stands for a float, and any value for one that may be `None`.
 pub fn fitted(value: Expr, wanted: &Type) -> Expr {
+    if let Type::Maybe(inner) = wanted {
+        if matches!(value.kind, ExprKind::Nothing) {
+            return Expr { ty: wanted.clone(), ..value };
+        }
+
+        let value = match value.ty {
+            Type::Maybe(_) | Type::None | Type::Broken => return value,
+            _ => fitted(value, inner),
+        };
+        if !inner.takes(&value.ty) {
+            return value;
+        }
+
+        let span = value.span;
+        return Expr { kind: ExprKind::Some(Box::new(value)), ty: wanted.clone(), span };
+    }
+
     if *wanted != Type::Float || value.ty != Type::Int {
         return value;
     }
 
     let span = value.span;
     Expr { kind: ExprKind::ToFloat(Box::new(value)), ty: Type::Float, span }
+}
+
+/// The value where it is not `None`.
+pub fn known(value: Expr) -> Expr {
+    let Type::Maybe(inner) = &value.ty else {
+        return value;
+    };
+
+    let (ty, span) = ((**inner).clone(), value.span);
+    Expr { kind: ExprKind::Known(Box::new(value)), ty, span }
 }

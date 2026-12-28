@@ -25,8 +25,10 @@ pub enum StmtKind {
     Value(Expr),
     /// `let _ = value;`
     Unused(Expr),
-    /// `let mut name = value;`, or without a value that comes later
-    Let { mutable: bool, name: String, value: Option<Expr> },
+    /// `let mut name: ty = value;`, or without a value that comes later
+    Let { mutable: bool, name: String, ty: Option<String>, value: Option<Expr> },
+    /// `let Some(name) = value else { otherwise };`
+    LetSome { name: String, value: Expr, otherwise: Vec<Stmt> },
     /// `place = value;`
     Assign { place: Expr, value: Expr },
     /// `for pattern in source { body }`

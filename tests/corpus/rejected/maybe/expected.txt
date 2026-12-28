@@ -1,0 +1,90 @@
+main.crn:6:7: type: a `Node` cannot hold a `Node | None` so far
+  |
+6 | class Node:
+  |       ^^^^
+  = hold any number of them: list[Node]
+
+main.crn:16:12: type: this may be None, and `+` works with a number
+   |
+16 |     return age + 1
+   |            ^^^
+   = ask for it: if age is not None:
+
+main.crn:21:20: type: this may be None, which has no `upper`
+   |
+21 |         return len(user.boss.upper())
+   |                    ^^^^^^^^^
+   = give it a name before: boss = ...
+   = ask for it:            if boss is not None:
+
+main.crn:27:16: type: this may be None, and here str is needed
+   |
+27 |         return name
+   |                ^^^^
+   = ask for it: if name is not None:
+
+main.crn:28:12: type: this may be None, which has no `upper`
+   |
+28 |     return name.upper()
+   |            ^^^^
+   = ask for it: if name is not None:
+
+main.crn:35:12: type: this may be None, and here str is needed
+   |
+35 |     return name
+   |            ^^^^
+   = ask for it: if name is not None:
+
+main.crn:42:16: type: this may be None, and `+` joins it to str
+   |
+42 |         out += last
+   |                ^^^^
+   = ask for it: if last is not None:
+
+main.crn:47:5: type: `find` can end without giving str | None
+   |
+47 | def find(text: str) -> str | None:
+   |     ^^^^
+   = give it on the last line: return ...
+
+main.crn:53:9: type: nothing says what `x` is when it is not None
+   |
+53 |     x = None
+   |         ^^^^
+   = say its type: x: int | None = None
+
+main.crn:58:12: type: `None` is asked for with `is`
+   |
+58 |     return x == None
+   |            ^^^^^^^^^
+   = ask for it: x is None
+
+main.crn:62:12: type: this is int, and never None
+   |
+62 |     return x is None
+   |            ^
+
+main.crn:65:21: type: `point` may be None, and cannot be `mutable` so far
+   |
+65 | def changed(mutable point: Point | None):
+   |                     ^^^^^
+   = ask for it before the call: mutable point: Point
+
+main.crn:72:9: type: `lead` belongs to the caller, who would see the change
+   |
+72 |         lead.x = 3
+   |         ^^^^^^
+   = change one of your own: own = clone(lead)
+
+main.crn:79:5: type: `point` is also `other`, and both would change
+   |
+79 |     point.x = 2
+   |     ^^^^^^^
+   = give `other` a value of its own before: other = clone(other)
+   = change one of your own:                 own = clone(point)
+
+main.crn:84:15: type: `>5` does not say how to write int | None
+   |
+84 |     return f"{x:>5}"
+   |               ^
+   = make a text of it first: str(...)

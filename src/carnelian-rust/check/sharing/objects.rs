@@ -26,10 +26,13 @@ impl Checker {
             ExprKind::Field { of, name } => self.part(of, &Step::Field(name.clone())),
             ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
 
-            ExprKind::Lend(inner) | ExprKind::Give(inner) => self.nodes(inner),
+            ExprKind::Lend(inner)
+            | ExprKind::Give(inner)
+            | ExprKind::Some(inner)
+            | ExprKind::Known(inner) => self.nodes(inner),
             ExprKind::Hold { body, .. } => self.nodes(body),
             ExprKind::Handled { call, .. } => self.nodes(call),
-            ExprKind::Leave(_) | ExprKind::Broken => Nodes::new(),
+            ExprKind::Leave(_) | ExprKind::Nothing | ExprKind::Broken => Nodes::new(),
 
             ExprKind::Choice { yes, no, .. } => {
                 let (mut all, no) = (self.nodes(yes), self.nodes(no));

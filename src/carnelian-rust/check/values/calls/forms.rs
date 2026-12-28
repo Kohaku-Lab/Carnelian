@@ -14,7 +14,7 @@ pub struct Form {
 pub fn form(method: Method, of: &Type, count: usize) -> Form {
     let (takes, gives, written) = match of {
         Type::List(item) => of_list(method, of, item, count),
-        Type::Dict(key, value) => of_dict(method, key, value),
+        Type::Dict(key, value) => of_dict(method, key, value, count),
         _ => of_text(method, count),
     };
     Form { takes, gives, written }
@@ -41,10 +41,16 @@ fn of_list(
 }
 
 /// The form of a method of a dict.
-fn of_dict(method: Method, key: &Type, value: &Type) -> (Vec<Type>, Type, &'static str) {
+fn of_dict(
+    method: Method,
+    key: &Type,
+    value: &Type,
+    count: usize,
+) -> (Vec<Type>, Type, &'static str) {
     let (key, value) = (key.clone(), value.clone());
 
     match method {
+        Method::Get if count == 1 => (vec![key], value.or_none(), "d.get(key)"),
         Method::Get => (vec![key, value.clone()], value, "d.get(key, default)"),
         Method::Pop => (vec![key], value, "d.pop(key)"),
         _ => (vec![], Type::None, "d.clear()"),

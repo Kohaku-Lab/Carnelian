@@ -44,7 +44,11 @@ fn can_refer(value: &Expr, vars: &[Variable], uses: &Uses, views: &HashSet<VarId
         return false;
     };
 
-    let is_item = made.element.is_place() && made.element.root() == Some(*item);
+    // What could be `None` is taken out of an `Option`, and no reference to the item itself.
+    let mut is_asked = false;
+    made.element.walk(&mut |one| is_asked |= matches!(one.kind, ExprKind::Known(_)));
+
+    let is_item = !is_asked && made.element.is_place() && made.element.root() == Some(*item);
     let is_part = !made.element.ty.is_plain() && is_item;
     let stays = source.root().is_some_and(|root| {
         let is_once = uses.assigned.get(&root).is_none_or(|count| *count == 1);

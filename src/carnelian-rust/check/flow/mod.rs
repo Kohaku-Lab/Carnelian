@@ -1,6 +1,7 @@
 //! What is known at a line, on every way that leads there.
 
 mod blocks;
+mod known;
 mod live;
 mod names;
 mod state;

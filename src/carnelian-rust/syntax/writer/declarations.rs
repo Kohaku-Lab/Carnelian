@@ -100,9 +100,10 @@ pub fn param(one: &Param) -> String {
 /// A type with the types in its brackets.
 pub fn type_name(one: &TypeName) -> String {
     let args: Vec<String> = one.args.iter().map(type_name).collect();
+    let or_none = if one.or_none { " | None" } else { "" };
 
     match args.is_empty() {
-        true => one.name.text.clone(),
-        false => format!("{}[{}]", one.name.text, args.join(", ")),
+        true => format!("{}{or_none}", one.name.text),
+        false => format!("{}[{}]{or_none}", one.name.text, args.join(", ")),
     }
 }

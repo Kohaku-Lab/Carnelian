@@ -8,7 +8,7 @@ use crate::types::Type;
 impl Checker {
     /// The steps from a value of this type to what can change in it, each with its type.
     pub fn steps_of(&self, ty: &Type) -> Vec<(Step, Type)> {
-        let steps = match ty {
+        let steps = match ty.bare() {
             Type::List(item) => vec![(Step::Item, (**item).clone())],
             Type::Dict(_, value) => vec![(Step::Item, (**value).clone())],
             Type::Class(name) => {
@@ -17,7 +17,8 @@ impl Checker {
             }
             _ => vec![],
         };
-        steps.into_iter().filter(|(_, ty)| ty.can_change()).collect()
+        let steps = steps.into_iter().filter(|(_, ty)| ty.can_change());
+        steps.map(|(step, ty)| (step, ty.bare().clone())).collect()
     }
 
     /// Adds an object, and one for everything that its type says is in it.
@@ -57,7 +58,7 @@ impl Checker {
             return;
         }
 
-        let root = Node::Given { var, path: Vec::new(), ty };
+        let root = Node::Given { var, path: Vec::new(), ty: ty.bare().clone() };
         self.plant(&root);
         let nodes = Nodes::from([root]);
         if mode != Mode::Mutable {

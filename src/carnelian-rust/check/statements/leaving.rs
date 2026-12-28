@@ -25,6 +25,10 @@ impl Checker {
             return StmtKind::Return(Some(value));
         }
 
+        if matches!(value.kind, tree::ExprKind::None) {
+            return StmtKind::Return(None);
+        }
+
         let value = self.value(value);
         let given = &value.ty;
         if !gives.takes(given) {

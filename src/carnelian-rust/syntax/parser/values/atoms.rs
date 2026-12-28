@@ -16,6 +16,7 @@ impl Parser {
 
             Kind::Word(text) if text == "True" => ExprKind::Bool(true),
             Kind::Word(text) if text == "False" => ExprKind::Bool(false),
+            Kind::Word(text) if text == "None" => ExprKind::None,
             Kind::Word(text) if !is_keyword(&text) => ExprKind::Name(text),
 
             Kind::Mark("(") => return self.bracketed(),

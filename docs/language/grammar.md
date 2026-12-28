@@ -19,7 +19,7 @@ function  = { mark } "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" 
 head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
-type      = NAME [ "[" type { "," type } [ "," ] "]" ] ;
+type      = NAME [ "[" type { "," type } [ "," ] "]" ] [ "|" "None" ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
@@ -39,7 +39,7 @@ lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
 either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
-compared  = sum { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) sum } ;
+compared  = sum ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) sum } | "is" [ "not" ] "None" ) ;
 
 sum       = term { ( "+" | "-" ) term } ;
 term      = factor { ( "*" | "/" | "//" | "%" ) factor } ;
@@ -52,7 +52,7 @@ arguments = value { "," value } { "," named } | named { "," named } ;
 named     = NAME "=" value ;
 place     = "[" value "]" | "[" [ value ] ":" [ value ] "]" ;
 
-atom      = INT | FLOAT | TEXT | FORMAT | "True" | "False" | NAME | "(" value ")" | list | dict ;
+atom      = INT | FLOAT | TEXT | FORMAT | "True" | "False" | "None" | NAME | "(" value ")" | list | dict ;
 list      = "[" [ value { "," value } [ "," ] ] "]" | "[" value each "]" ;
 dict      = "{" [ entry { "," entry } [ "," ] ] "}" | "{" entry each "}" ;
 entry     = value ":" value ;

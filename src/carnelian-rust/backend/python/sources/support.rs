@@ -51,6 +51,15 @@ impl<T: ToPython> ToPython for Vec<T> {
     }
 }
 
+impl<T: ToPython> ToPython for Option<T> {
+    fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
+        match self {
+            Some(one) => one.to_python(py, owns),
+            None => Ok(py.None()),
+        }
+    }
+}
+
 /// A list or dict that Python may change, or one of the class `name` that refuses it.
 pub fn closed(
     py: Python<'_>,

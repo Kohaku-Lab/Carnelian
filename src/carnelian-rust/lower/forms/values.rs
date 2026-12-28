@@ -46,6 +46,11 @@ pub enum Expr {
     Deref(Box<Expr>),
     /// `!value`
     Not(Box<Expr>),
+    /// `let Some(name) = value`, where a condition stands
+    IsSome {
+        name: String,
+        value: Box<Expr>,
+    },
     /// `value?`
     Try(Box<Expr>),
     /// `return value`, where a value would stand

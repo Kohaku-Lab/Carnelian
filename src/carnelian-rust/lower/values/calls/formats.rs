@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::statements::parts;
+use crate::lower::values::Rep;
 use crate::program::{self, Op, Piece, Spec};
 use crate::types::Type;
 
@@ -89,6 +90,17 @@ impl Lowerer<'_> {
 
     /// A value that Rust writes the way Python does.
     pub fn shown(&mut self, value: &program::Expr) -> Expr {
+        if let Type::Maybe(inner) = &value.ty {
+            if **inner == Type::Str {
+                let none = Expr::Text("None".to_owned());
+                return self.read(value).method("unwrap_or", vec![none]);
+            }
+
+            self.is_shown(inner);
+            let made = self.value(value);
+            let value = if made.rep == Rep::Ref { made.expr } else { made.expr.borrow() };
+            return self.help(Helper::Repr, vec![value]);
+        }
         if value.ty.can_change() {
             self.is_shown(&value.ty);
             let args = vec![self.read(value)];
@@ -106,7 +118,7 @@ impl Lowerer<'_> {
     /// Notes what a value of this type needs to be written.
     fn is_shown(&mut self, ty: &Type) {
         match ty {
-            Type::List(item) => self.is_shown(item),
+            Type::List(item) | Type::Maybe(item) => self.is_shown(item),
             Type::Dict(_, value) => {
                 self.needs(Helper::ReprDict);
                 self.is_shown(value);

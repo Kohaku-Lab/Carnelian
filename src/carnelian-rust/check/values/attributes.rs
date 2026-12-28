@@ -48,6 +48,9 @@ impl Checker {
         if of.ty == Type::Broken {
             return;
         }
+        if let Type::Maybe(_) = of.ty {
+            return self.may_be_none(of, &format!("which has no `{}`", name.text));
+        }
 
         let methods = Method::of(&of.ty).iter().map(|(name, _)| name.to_string());
         let mut known: Vec<String> = methods.collect();

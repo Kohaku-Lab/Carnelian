@@ -14,6 +14,7 @@ impl Lowerer<'_> {
         match &value.ty {
             Type::Int => Expr::binary(self.plain(value), differs, Expr::Int(0)),
             Type::Float => Expr::binary(self.plain(value), differs, Expr::Float(0.0)),
+            Type::Maybe(inner) => self.truth_inside(value, inner),
             _ => self.plain(value).method("is_empty", vec![]).turned(),
         }
     }
@@ -38,6 +39,7 @@ impl Lowerer<'_> {
                 Expr::binary(Expr::Float(0.0), sign, self.help(Helper::Exact, args))
             }
 
+            (Type::Maybe(_), _) => Expr::binary(self.read(left), sign, self.read(right)),
             (Type::Str, _) => {
                 let (left, right) = (self.value(left), self.value(right));
                 let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
@@ -64,6 +66,7 @@ impl Lowerer<'_> {
         }
 
         let list = self.plain(of);
+
         match &item.ty {
             Type::Str | Type::List(_) => {
                 let one = self.plan.free("one");
@@ -73,6 +76,7 @@ impl Lowerer<'_> {
                 list.method("iter", vec![]).method("any", vec![closure])
             }
             ty if ty.is_plain() => list.method("contains", vec![self.plain(item).borrow()]),
+            Type::Maybe(_) => list.method("contains", vec![self.owned(item).borrow()]),
             _ => list.method("contains", vec![self.read(item)]),
         }
     }

@@ -106,7 +106,7 @@ impl Lowerer<'_> {
 
 /// `let mut name = value;`
 fn new(name: &str, value: Expr) -> StmtKind {
-    StmtKind::Let { mutable: true, name: name.to_owned(), value: Some(value) }
+    StmtKind::Let { mutable: true, name: name.to_owned(), ty: None, value: Some(value) }
 }
 
 /// `{ lines value }`

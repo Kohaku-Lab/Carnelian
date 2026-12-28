@@ -2,6 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
@@ -11,7 +12,7 @@ impl Lowerer<'_> {
     /// A variable that gets its value later.
     pub fn declare(&mut self, var: VarId) -> Vec<StmtKind> {
         let (mutable, name) = (self.plan.changes(var), self.plan.rust(var));
-        vec![StmtKind::Let { mutable, name, value: None }]
+        vec![StmtKind::Let { mutable, name, ty: None, value: None }]
     }
 
     /// `var = value`.
@@ -30,10 +31,13 @@ impl Lowerer<'_> {
             }
         }
 
+        // Rust learns nothing from a `None` alone.
+        let is_none = matches!(value.kind, ExprKind::Nothing);
+        let ty = is_none.then(|| owned(&value.ty));
         let value = self.owned(value);
         let mutable = self.plan.changes(var);
         vec![match is_first {
-            true => StmtKind::Let { mutable, name, value: Some(value) },
+            true => StmtKind::Let { mutable, name, ty, value: Some(value) },
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
     }

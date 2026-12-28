@@ -44,18 +44,25 @@ impl Checker {
         branches: &[(tree::Expr, Vec<tree::Stmt>)],
         otherwise: &[tree::Stmt],
     ) -> Option<StmtKind> {
-        let ((condition, body), others) = branches.split_first()?;
-        self.line = condition.span.start;
-        let condition = self.condition(condition);
+        let ((asked, body), others) = branches.split_first()?;
+        self.line = asked.span.start;
+        let condition = self.condition(asked);
 
         let start = self.state.clone();
-        let (body, first) = self.way(&start, |checker| checker.block(body));
-        let (otherwise, second) = self.way(&start, |checker| match others {
-            [] => checker.block(otherwise),
-            [(next, _), ..] => {
-                let span = next.span;
-                let kind = checker.branch(others, otherwise);
-                kind.into_iter().map(|kind| Stmt { kind, span }).collect()
+        let (body, first) = self.way(&start, |checker| {
+            checker.assume(asked, true);
+            checker.block(body)
+        });
+        let (otherwise, second) = self.way(&start, |checker| {
+            checker.assume(asked, false);
+
+            match others {
+                [] => checker.block(otherwise),
+                [(next, _), ..] => {
+                    let span = next.span;
+                    let kind = checker.branch(others, otherwise);
+                    kind.into_iter().map(|kind| Stmt { kind, span }).collect()
+                }
             }
         });
         self.meet([first, second]);

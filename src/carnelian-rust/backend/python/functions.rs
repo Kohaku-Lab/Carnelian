@@ -96,8 +96,10 @@ fn taken(param: &PyParam) -> String {
     let class = rust.trim_start_matches("super::");
 
     match param.way {
-        Way::Value | Way::Look if param.is_kept() => format!("{name}: crn::Given<{rust}>"),
-        Way::Value | Way::Look => format!("{name}: {rust}"),
+        Way::Value | Way::Look | Way::Maybe if param.is_kept() => {
+            format!("{name}: crn::Given<{rust}>")
+        }
+        Way::Value | Way::Look | Way::Maybe => format!("{name}: {rust}"),
         Way::Text => format!("{name}: &str"),
         Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
         Way::ChangedObject => format!("mut {name}: pyo3::PyRefMut<'_, {class}>"),
@@ -152,6 +154,16 @@ fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
         Way::Value if param.is_kept() => format!("{}.value", param.name),
         Way::Look if param.is_kept() => format!("&{}.value", param.name),
+
+        Way::Maybe => {
+            let value = if param.is_kept() { ".value" } else { "" };
+            let method = match param.ty.bare() {
+                Type::Str | Type::List(_) => "as_deref",
+                _ => "as_ref",
+            };
+            format!("{}{value}.{method}()", param.name)
+        }
+
         Way::Value | Way::Text | Way::ChangedObject => param.name.clone(),
         Way::Look => format!("&{}", param.name),
         Way::Object => format!("&{}.value", param.name),
@@ -184,7 +196,7 @@ fn now(one: &PyFunction, param: &PyParam) -> String {
 /// Whether a type has a class in it.
 fn has_class(ty: &Type) -> bool {
     match ty {
-        Type::List(item) => has_class(item),
+        Type::List(item) | Type::Maybe(item) => has_class(item),
         Type::Dict(_, value) => has_class(value),
         ty => matches!(ty, Type::Class(_)),
     }

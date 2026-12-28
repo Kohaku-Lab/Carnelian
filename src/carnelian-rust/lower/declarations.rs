@@ -8,7 +8,7 @@ use crate::lower::names::{method_name, name, type_name};
 use crate::lower::plan::Plan;
 use crate::lower::types::{owned, param};
 use crate::lower::values::Rep;
-use crate::program::{self, is_public, Mode, Program, Role, Variable};
+use crate::program::{self, is_public, Mode, Program, Role, VarId, Variable};
 use crate::source::SourceFile;
 use crate::types::Type;
 
@@ -21,6 +21,8 @@ pub struct Lowerer<'a> {
     pub plan: Plan,
     /// How each of its variables is held.
     pub reps: Vec<Rep>,
+    /// The variables whose names mean the value in them, which is not `None`, and how that is held.
+    pub asked: HashMap<VarId, Rep>,
     /// The type of what the function raises, if it raises something.
     pub raises: Option<String>,
     /// Whether that type is for several errors.
@@ -82,6 +84,7 @@ impl<'a> Lowerer<'a> {
             helpers: BTreeSet::new(),
             plan: Plan::default(),
             reps: Vec::new(),
+            asked: HashMap::new(),
             raises: None,
 
             raises_several: false,
@@ -160,6 +163,7 @@ fn rep(var: &Variable) -> Rep {
 
     match (&var.role, &var.ty) {
         (Role::Me(Mode::Mutable) | Role::Param(Mode::Mutable), _) => Rep::MutRef,
+        (Role::Param(Mode::Read), Type::Maybe(_)) => Rep::Inside,
         (Role::Param(Mode::Read), Type::Str | Type::List(_)) => Rep::Slice,
         (Role::Me(_) | Role::Param(Mode::Read) | Role::Item, _) => Rep::Ref,
         (Role::Param(Mode::Take) | Role::Local, _) => Rep::Place,

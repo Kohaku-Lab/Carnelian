@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::calls::functions::block;
-use crate::lower::values::{text, Rep};
+use crate::lower::values::{look_inside, text, Rep};
 use crate::program;
 use crate::source::Span;
 use crate::types::builtins::Method;
@@ -39,6 +39,7 @@ impl Lowerer<'_> {
                 let given = vec![at, self.line(span)];
                 (self.taken(Helper::Pop, of, args, given), Rep::New)
             }
+            Method::Get if args.len() == 1 => (self.found(of, &args[0]), Rep::Inside),
             Method::Get => (self.get(of, &args[0], &args[1]), Rep::New),
             _ => self.of_text(method, of, args, span),
         }
@@ -91,6 +92,41 @@ impl Lowerer<'_> {
             _ => ("extend_from_slice", made.read()),
         };
         self.changed(of, args, method, vec![more])
+    }
+
+    /// `of.get(key)`.
+    fn found(&mut self, of: &program::Expr, key: &program::Expr) -> Expr {
+        let found = self.plain(of).method("get", vec![self.key(key)]);
+        let Type::Dict(_, value) = &of.ty else {
+            unreachable!("only a dict has a value for a key");
+        };
+
+        match &**value {
+            Type::Maybe(inner) if inner.is_plain() => {
+                found.method("copied", vec![]).method("flatten", vec![])
+            }
+            Type::Maybe(inner) => {
+                let one = self.plan.free("one");
+                let value = Box::new(look_inside(Expr::Name(one.clone()), inner));
+                found.method("and_then", vec![Expr::Closure { params: vec![one], value }])
+            }
+
+            ty if ty.is_plain() => found.method("copied", vec![]),
+            Type::Str => found.method("map", vec![Expr::name("String::as_str")]),
+            Type::List(_) => found.method("map", vec![Expr::name("Vec::as_slice")]),
+            _ => found,
+        }
+    }
+
+    /// `of.get(key)`, to be kept.
+    pub fn found_copy(&mut self, of: &program::Expr, key: &program::Expr) -> Expr {
+        let copy = self.plain(of).method("get", vec![self.key(key)]).method("cloned", vec![]);
+        match &of.ty {
+            Type::Dict(_, value) if matches!(**value, Type::Maybe(_)) => {
+                copy.method("flatten", vec![])
+            }
+            _ => copy,
+        }
     }
 
     /// `of.get(key, default)`.

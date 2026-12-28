@@ -55,7 +55,11 @@ impl Checker {
     fn mutable(&mut self, param: &tree::Param, ty: &Type) {
         let (name, span) = (&param.name.text, param.name.span);
 
-        if !ty.can_change() && *ty != Type::Broken {
+        if let Type::Maybe(inner) = ty {
+            let message = format!("`{name}` may be None, and cannot be `mutable` so far");
+            let write = format!("mutable {name}: {inner}");
+            self.wrong_type(span, message, "ask for it before the call", write);
+        } else if !ty.can_change() && *ty != Type::Broken {
             let message =
                 format!("a value of type {ty} never changes; a name only gets another one");
             self.wrong_type(span, message, "give the new one back", format!("-> {ty}:"));
@@ -81,7 +85,7 @@ impl Checker {
 fn is_written_out(value: &tree::Expr) -> bool {
     match &value.kind {
         tree::ExprKind::Int(_) | tree::ExprKind::Float(_) => true,
-        tree::ExprKind::Text(_) | tree::ExprKind::Bool(_) => true,
+        tree::ExprKind::Text(_) | tree::ExprKind::Bool(_) | tree::ExprKind::None => true,
         tree::ExprKind::Negate(inner) => is_written_out(inner),
         tree::ExprKind::List(items) => items.iter().all(is_written_out),
         tree::ExprKind::Dict(entries) => {

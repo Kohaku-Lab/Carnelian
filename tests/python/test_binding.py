@@ -185,6 +185,33 @@ def test_names_that_mean_something_in_rust(team: ModuleType):
     assert refused(lambda: team.add_to(2, where="y"), team.Missing).name == "y"
 
 
+def test_none_goes_both_ways(team: ModuleType):
+    ann = team.User("ann", 3)
+    empty, seat = team.Seat(), team.Seat(ann, notes=["x"])
+    assert (empty.user, empty.notes, seat.notes) == (None, None, ["x"])
+    assert repr(empty) == "Seat(user=None, notes=None)"
+
+    assert team.seated([empty]) is None
+    assert team.seated([empty, seat]) == team.seated([seat], name="ann") == ann
+    assert team.seated([seat], "bob") is None
+    assert team.total() == 1.0
+    assert team.total([1, 2], ann, None) == team.total(user=ann, numbers=(1, 1)) == 6.0
+
+    seat.user = None
+    seat.notes = None
+    assert seat == empty
+    refused(lambda: team.total(numbers=3), TypeError)
+
+    # What comes out is a copy here too, and nothing that changes is there twice.
+    seat.user, seat.notes = ann, []
+    refused(lambda: seat.notes.append("y"), TypeError)
+    refused(lambda: setattr(seat.user, "score", 1), TypeError)
+    refused(lambda: team.raise_one(ann, ann), ValueError)
+    team.raise_one(ann, None)
+    team.raise_one(ann, copy.copy(ann))
+    assert ann.score == 8.0
+
+
 def test_docs_come_along(team: ModuleType):
     assert inspect.getdoc(team.User) == 'Somebody with "points".\n\nAnd a second paragraph.'
     assert team.top_names.__doc__ == "The names of those with the most points."

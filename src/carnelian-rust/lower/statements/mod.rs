@@ -1,5 +1,6 @@
 //! The lines of a function.
 
+mod asked;
 mod assign;
 mod block;
 mod flow;

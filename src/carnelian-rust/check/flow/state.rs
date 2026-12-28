@@ -1,6 +1,6 @@
 //! What the check knows at one line, and what it knows where two ways meet.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use crate::check::sharing::Heap;
 use crate::program::{Expr, VarId};
@@ -13,6 +13,8 @@ pub struct State {
     pub heap: Heap,
     /// The variables that have no value yet.
     pub unset: HashSet<VarId>,
+    /// The names that are not `None`, each with where it got its meaning.
+    pub known: BTreeSet<(String, usize)>,
 }
 
 /// A loop, while its body is read.
@@ -40,10 +42,12 @@ pub struct Gone {
 }
 
 impl State {
-    /// What is known where this way and `other` meet: what may be so on one of them may be so.
+    /// What is known where this way and `other` meet: what may be so on one of them may be so, and
+    /// what is sure is so on both.
     pub fn meet(&mut self, other: &State) {
         self.heap.meet(&other.heap);
         self.unset.extend(&other.unset);
+        self.known.retain(|name| other.known.contains(name));
     }
 
     /// Forgets the variables from `count` on.

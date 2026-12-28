@@ -16,7 +16,9 @@ impl Checker {
     ) -> StmtKind {
         let (condition, body) = self.repeated(Vec::new(), span, |checker| {
             checker.line = condition.span.start;
-            (checker.condition(condition), checker.block(body))
+            let asked = checker.condition(condition);
+            checker.assume(condition, true);
+            (asked, checker.block(body))
         });
 
         StmtKind::While { condition, body }

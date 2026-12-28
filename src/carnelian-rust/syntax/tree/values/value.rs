@@ -19,6 +19,7 @@ pub enum ExprKind {
     Float(String),
     Text(String),
     Bool(bool),
+    None,
     Name(String),
     Negate(Box<Expr>),
     Binary {
@@ -37,6 +38,11 @@ pub enum ExprKind {
     Compare {
         first: Box<Expr>,
         rest: Vec<(Comparison, Expr)>,
+    },
+    /// `of is None`, or `of is not None`
+    IsNone {
+        of: Box<Expr>,
+        is_not: bool,
     },
     /// `yes if condition else no`
     Choice {

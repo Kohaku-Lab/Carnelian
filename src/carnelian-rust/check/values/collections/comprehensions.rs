@@ -78,8 +78,11 @@ impl Checker {
 
         let (items, conditions, made) = self.repeated(part.places(), span, |checker| {
             let items = checker.items(&each.target, &part);
-            let conditions: Vec<Expr> =
-                each.conditions.iter().map(|one| checker.condition(one)).collect();
+            let mut conditions: Vec<Expr> = Vec::new();
+            for one in &each.conditions {
+                conditions.push(checker.condition(one));
+                checker.assume(one, true);
+            }
             (items, conditions, inside(checker))
         });
 

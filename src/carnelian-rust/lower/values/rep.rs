@@ -18,6 +18,8 @@ pub enum Rep {
     Slice,
     /// `&mut T`.
     MutRef,
+    /// `Option<&T>`, where `T` is what a parameter that is only read would have.
+    Inside,
 }
 
 /// The Rust of a value, and how it is held.
@@ -38,6 +40,11 @@ impl Lowered {
         match (self.rep, ty) {
             (Rep::Plain | Rep::New, _) => self.expr,
             (Rep::Place | Rep::Ref | Rep::MutRef, _) => self.expr.method("clone", vec![]),
+            (Rep::Inside, ty) => match ty.bare() {
+                Type::Str => self.expr.method("map", vec![Expr::name("str::to_owned")]),
+                Type::List(_) => self.expr.method("map", vec![Expr::name("<[_]>::to_vec")]),
+                _ => self.expr.method("cloned", vec![]),
+            },
             (Rep::Slice, Type::List(_)) => self.expr.method("to_vec", vec![]),
             (Rep::Slice, _) => self.expr.method("to_owned", vec![]),
         }
@@ -47,7 +54,7 @@ impl Lowered {
     pub fn read(self) -> Expr {
         match self.rep {
             Rep::New | Rep::Place => self.expr.borrow(),
-            Rep::Plain | Rep::Ref | Rep::Slice | Rep::MutRef => self.expr,
+            Rep::Plain | Rep::Ref | Rep::Slice | Rep::MutRef | Rep::Inside => self.expr,
         }
     }
 

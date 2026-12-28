@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::lower::values::look_inside;
 use crate::program::{self, ExprKind, VarId};
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// The arguments of a call. `changed` is what a method is called on and changes. Rust lends
@@ -28,15 +30,15 @@ impl Lowerer<'_> {
 
             let name = self.plan.fresh("arg");
             let value = Some(self.owned(arg));
-            let kind = StmtKind::Let { mutable: false, name: name.clone(), value };
+            let kind = StmtKind::Let { mutable: false, name: name.clone(), ty: None, value };
             lines.push(Stmt { kind, span: arg.span });
 
             let is_given = arg.ty.is_plain() || matches!(arg.kind, ExprKind::Give(_));
             let name = Expr::Name(name);
-            if is_given {
-                name
-            } else {
-                name.borrow()
+            match &arg.ty {
+                _ if is_given => name,
+                Type::Maybe(inner) => look_inside(name, inner),
+                _ => name.borrow(),
             }
         });
         let args = args.collect();
@@ -69,7 +71,8 @@ impl Lowerer<'_> {
             }
 
             let name = self.plan.fresh("arg");
-            let kind = StmtKind::Let { mutable: false, name: name.clone(), value: Some(one) };
+            let kind =
+                StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(one) };
             lines.push(Stmt { kind, span: of.span });
             Expr::Name(name)
         });
