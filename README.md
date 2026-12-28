@@ -3,8 +3,8 @@
 A statically typed language that reads like Python and compiles to Rust. Somebody who does not know its
 rules can still read what a program does.
 
-**Status: early.** The compiler turns one file at a time into Rust that you can use in a Cargo project,
-and from Python with [`@python`](docs/language/README.md#for-python).
+**Status: early.** `.crn` files work [beside the `.rs` files of a Cargo project](docs/language/README.md#in-a-cargo-project),
+and Python can use them with [`@python`](docs/language/README.md#for-python). Each file stands alone so far.
 
 ## A first example
 
@@ -130,7 +130,8 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 | comprehensions, slices, sorting, f-strings | several names in one `=` |
 | `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
 | `mutable`, `take`, `clone` | |
-| one file at a time, from the command line | several files, and a `build.rs` that compiles them |
+| `rust:`, a function written in Rust | |
+| modules beside `.rs` files in a Cargo project, by a line in `build.rs` | a module uses another one |
 | Rust calls a module, and Python does (`@python`) | a module uses Rust crates |
 
 [The language](docs/language/README.md) describes all that works, and
@@ -162,14 +163,13 @@ Hello, Ann!
 
 `carnelian check FILE.crn` says what is wrong with a file and does not run it.
 
-To use a module from Rust, write its `.rs` file beside the others and declare it with `mod`:
+To use a module from Rust, let `build.rs` turn the `.crn` files into Rust;
+[In a Cargo project](docs/language/README.md#in-a-cargo-project) says how. By hand it goes like this:
 
 ```sh
 carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs
 cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
 ```
-
-A module that uses a `dict` needs the crate `indexmap`.
 
 ## Examples
 

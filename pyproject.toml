@@ -43,13 +43,13 @@ include = ["src/carnelian/**/*.pyi", "src/carnelian/py.typed"]
 line-length = 100
 target-version = ["py310"]
 # What the compiler writes stays as it is.
-extend-exclude = 'tests/corpus/.*\.pyi$'
+extend-exclude = 'tests/(corpus|projects)/.*\.pyi$'
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
 src = ["src", "tests"]
-extend-exclude = ["tests/corpus/**/*.pyi"]
+extend-exclude = ["tests/corpus/**/*.pyi", "tests/projects/**/*.pyi"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "PLC0415"]

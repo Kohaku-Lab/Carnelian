@@ -12,3 +12,4 @@ mod types;
 mod values;
 
 pub use declarations::lower;
+pub use names::name;

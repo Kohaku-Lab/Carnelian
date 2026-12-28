@@ -1,0 +1,23 @@
+# A Python package with a part in Rust, in which some modules are written in Carnelian.
+[package]
+name = "leaderboard"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+name = "_rs"
+path = "src/leaderboard-rust/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+python = ["dep:pyo3"]
+
+[dependencies]
+indexmap = "2"
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310", "indexmap"], optional = true }
+
+[build-dependencies]
+carnelian = { path = "../../.." }

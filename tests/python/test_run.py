@@ -72,3 +72,20 @@ def test_a_wrong_program_is_not_run(folder: Path):
     code, out, err = run(folder, "def main():\n    print(x)\n")
     assert (code, out) == (1, "")
     assert "main.crn:2:11" in err
+
+
+def test_rust_in_a_program_is_wrong_at_its_line(folder: Path):
+    program = """
+def half(n: int) -> int:
+    rust:
+        let two = 2;
+
+        n / tow
+
+def main():
+    print(half(4))
+"""
+    code, out, err = run(folder, program)
+    assert (code, out) == (1, "")
+    assert "main.crn:6:13: rust: cannot find value `tow` in this scope" in err
+    assert "6 |         n / tow\n  |             ^^^" in err

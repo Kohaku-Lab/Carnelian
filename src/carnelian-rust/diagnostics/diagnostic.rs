@@ -9,6 +9,9 @@ pub enum Kind {
     Name,
     Type,
     Error,
+    /// What rustc says about Rust in a program.
+    Rust,
+    Warning,
 }
 
 impl Kind {
@@ -19,6 +22,8 @@ impl Kind {
             Kind::Name => "name",
             Kind::Type => "type",
             Kind::Error => "error",
+            Kind::Rust => "rust",
+            Kind::Warning => "warning",
         }
     }
 }

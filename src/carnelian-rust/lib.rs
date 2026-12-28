@@ -27,6 +27,7 @@ pub mod syntax;
 pub mod types;
 
 use backend::rust::Rust;
+pub use cargo::build;
 use diagnostics::Diagnostic;
 use lower::forms::Module;
 use source::SourceFile;

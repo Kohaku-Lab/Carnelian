@@ -44,7 +44,7 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
         }
     };
 
-    let why = match cargo::start(path, &module, &crate::rust(&module, &file).text) {
+    let why = match cargo::start(path, &module, &crate::rust(&module, &file)) {
         Ok(code) => return Ok(code),
         Err(why) => why,
     };
@@ -54,9 +54,14 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
     match why {
         NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
         NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
-        NoStart::Broken(said) => {
-            let whose = "a mistake of Carnelian and not of the program";
-            writeln!(to.err, "carnelian: the Rust of {name} does not compile, {whose}\n\n{said}")?;
+        NoStart::Broken { said, is_own: true } => {
+            write!(to.err, "{said}")?;
+            return Ok(WRONG);
+        }
+
+        NoStart::Broken { said, .. } => {
+            let whose = "which can be a mistake of Carnelian";
+            writeln!(to.err, "{said}carnelian: the Rust of {name} does not compile, {whose}")?;
         }
     }
     Ok(FAILED)

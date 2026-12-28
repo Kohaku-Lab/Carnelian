@@ -1,0 +1,14 @@
+# A Rust project in which some modules are written in Carnelian.
+[package]
+name = "leaderboard"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+indexmap = "2"
+
+[build-dependencies]
+carnelian = { path = "../../.." }

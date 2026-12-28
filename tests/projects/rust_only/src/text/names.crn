@@ -1,0 +1,2 @@
+def joined(names: list[str], between: str) -> str:
+    return between.join(names) if names else "nobody"

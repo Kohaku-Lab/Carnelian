@@ -2,9 +2,13 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs, io};
+
+use crate::backend::rust::Rust;
+use crate::cargo::files::renew;
+use crate::cargo::messages::{shown, Map, Shown};
 
 /// A project in the folder for things that may be deleted. The same file gets the same one again, so
 /// that cargo builds only what is new.
@@ -15,35 +19,53 @@ pub struct Project {
 
 impl Project {
     /// The project for the file at `path`, with its Rust and the `main.rs` around that.
-    pub fn new(path: &str, rust: &str, main: &str) -> io::Result<Self> {
+    pub fn new(path: &str, rust: &Rust, main: &str) -> io::Result<Self> {
+        let path = fs::canonicalize(path)?;
         let mut hasher = DefaultHasher::new();
-        fs::canonicalize(path)?.hash(&mut hasher);
+        path.hash(&mut hasher);
         let name = format!("program_{:016x}", hasher.finish());
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
-        fs::create_dir_all(folder.join("src"))?;
-        renew(&folder.join("Cargo.toml"), &manifest(&name, rust))?;
-        renew(&folder.join("src/program.rs"), rust)?;
+        let program = folder.join("src/program.rs");
+        renew(&folder.join("Cargo.toml"), &manifest(&name, &rust.text))?;
+        renew(&program, &rust.text)?;
         renew(&folder.join("src/main.rs"), main)?;
+
+        // Where its lines come from.
+        let mut map = Map::default();
+        map.add(&path.display().to_string(), rust);
+        map.write(&program)?;
 
         Ok(Self { folder, name })
     }
 
-    /// Builds it, and gives the program or what cargo said.
-    pub fn build(&self) -> io::Result<Result<PathBuf, String>> {
+    /// Builds it. Gives the program, or what rustc says and whether that is about Rust of the user.
+    pub fn build(&self) -> io::Result<Result<PathBuf, (String, bool)>> {
         let target = self.folder.with_file_name("target");
         let built = Command::new("cargo")
-            .args(["build", "--quiet", "--target-dir"])
+            .args(["build", "--quiet", "--message-format=json", "--target-dir"])
             .arg(&target)
             .current_dir(&self.folder)
             .env_remove("CARGO_BUILD_TARGET")
             .output()?;
 
-        if !built.status.success() {
-            return Ok(Err(String::from_utf8_lossy(&built.stderr).into_owned()));
+        if built.status.success() {
+            let program = format!("{}{}", self.name, env::consts::EXE_SUFFIX);
+            return Ok(Ok(target.join("debug").join(program)));
         }
-        let program = format!("{}{}", self.name, env::consts::EXE_SUFFIX);
-        Ok(Ok(target.join("debug").join(program)))
+
+        // What rustc says, or cargo when that did not come so far.
+        let (mut said, mut is_own) = (String::new(), true);
+        for line in String::from_utf8_lossy(&built.stdout).lines() {
+            if let Shown::Message { text, is_own: own } = shown(line, &self.folder) {
+                said += &format!("{text}\n");
+                is_own &= own;
+            }
+        }
+        if said.is_empty() {
+            (said, is_own) = (String::from_utf8_lossy(&built.stderr).into_owned(), false);
+        }
+        Ok(Err((said, is_own)))
     }
 }
 
@@ -66,12 +88,4 @@ edition = \"2021\"
 debug = false
 "
     )
-}
-
-/// Writes a file, unless it says that already. Cargo builds again what is newer than before.
-fn renew(path: &Path, text: &str) -> io::Result<()> {
-    match fs::read_to_string(path) {
-        Ok(there) if there == text => Ok(()),
-        _ => fs::write(path, text),
-    }
 }

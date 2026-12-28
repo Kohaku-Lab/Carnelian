@@ -3,6 +3,7 @@
 use std::io;
 use std::process::Command;
 
+use crate::backend::rust::Rust;
 use crate::cargo::project::Project;
 use crate::lower::forms::Module;
 
@@ -10,18 +11,19 @@ use crate::lower::forms::Module;
 pub enum NoStart {
     /// It has no `main` that can be called.
     NoMain,
-    /// Its Rust is wrong, which is a mistake of the compiler. Cargo said this.
-    Broken(String),
+    /// Its Rust is wrong, and rustc said this. `is_own` says that the user wrote that Rust.
+    Broken { said: String, is_own: bool },
     /// Something else stood in the way.
     Failed(io::Error),
 }
 
 /// Builds a file and runs its `main`. Gives the exit code.
-pub fn start(path: &str, module: &Module, rust: &str) -> Result<i32, NoStart> {
+pub fn start(path: &str, module: &Module, rust: &Rust) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
 
     let project = Project::new(path, rust, &main).map_err(NoStart::Failed)?;
-    let program = project.build().map_err(NoStart::Failed)?.map_err(NoStart::Broken)?;
+    let program = project.build().map_err(NoStart::Failed)?;
+    let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;
 
     let status = Command::new(program).status().map_err(NoStart::Failed)?;
     Ok(status.code().unwrap_or(1))

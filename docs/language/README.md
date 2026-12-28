@@ -205,6 +205,35 @@ def energy(data: list[float]) -> float:
   is a `&[f64]`, and a `mutable` list is a `&mut Vec<f64>`. With `raises` the Rust gives a `Result`.
 - What such a function gives is new, and what it takes as `mutable` counts as changed.
 
+## In a Cargo project
+
+`.crn` files stand beside the `.rs` files, and `build.rs` turns them into Rust. A module can move over one at a
+time:
+
+```toml
+[build-dependencies]
+carnelian = "0.1"
+```
+
+```rust
+// build.rs
+fn main() {
+    carnelian::build("src");
+}
+```
+
+```rust
+// lib.rs: a `pub mod` for each `.crn` file in the folder
+include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
+```
+
+`src/rank.crn` is then `crate::rank`, as `src/rank.rs` was. A folder below has a line of its own in its
+`mod.rs`, with its path: `"/text/carnelian.rs"`. A file with a `dict` needs the crate `indexmap`.
+
+What is wrong with a program ends the build with the message of `carnelian check`. An error that rustc finds in a
+`rust:` body names a line of the Rust that was made; `carnelian cargo check`, and every other command of cargo
+behind `carnelian cargo`, names the line of the `.crn` file.
+
 ## For Python
 
 `@python` above a function, a class or an error lets Python use it. The rest of the file stays with Rust.
@@ -227,6 +256,7 @@ Rust alone needs no Python. Its function `add_to` puts everything into an extens
 
 ```toml
 [lib]
+name = "_rs"
 crate-type = ["cdylib", "rlib"]
 
 [features]
@@ -237,14 +267,15 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310", "indexm
 ```
 
 ```rust
-mod users;
-
 #[cfg(feature = "python")]
 #[pyo3::pymodule]
 fn _rs(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
     users::python::add_to(module)
 }
 ```
+
+With maturin, `features = ["python"]` in `[tool.maturin]` makes the wheel. `tests/projects/rust_python/` is a
+whole package that is built this way.
 
 - `carnelian stubs users.crn -o _rs.pyi` writes what editors and type checkers read.
 - Defaults and named arguments work as in the language. Classes have `==`, `repr` and `copy.copy`.
