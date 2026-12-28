@@ -175,22 +175,24 @@ fn every_file_keeps_the_rules() {
     assert!(found.is_empty(), "\n{}", found.join("\n"));
 }
 
-#[test]
-fn git_ignores_no_file_of_the_project() {
+/// The files that git leaves out, among those that somebody may have written.
+fn ignored() -> String {
     let folders = ["src", "docs", "examples", "tests/compiler", "tests/corpus", "tests/python"];
+    let mut git = Command::new("git");
+    git.args(["ls-files", "--others", "--ignored", "--exclude-standard", "--"]).args(folders);
 
-    let asked = Command::new("git")
-        .args(["ls-files", "--others", "--ignored", "--exclude-standard", "--"])
-        .args(folders)
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .output()
-        .unwrap();
+    let asked = git.current_dir(env!("CARGO_MANIFEST_DIR")).output().unwrap();
     assert!(asked.status.success(), "{}", String::from_utf8_lossy(&asked.stderr));
+    String::from_utf8(asked.stdout).unwrap()
+}
 
+#[test]
+fn a_clone_has_every_file() {
     // What Python and the install leave there is made, not written.
-    let ignored = String::from_utf8(asked.stdout).unwrap();
+    let ignored = ignored();
     let is_made = |file: &&str| file.contains("__pycache__/") || file.contains("carnelian/_rs.");
     let lost: Vec<&str> = ignored.lines().filter(|file| !is_made(file)).collect();
+
     assert!(
         lost.is_empty(),
         "a clone would lack these:
