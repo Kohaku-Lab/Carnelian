@@ -2,12 +2,31 @@
 
 use crate::syntax::tree::{Class, Function, Item, Mode, Module, Param, TypeName};
 use crate::syntax::writer::statements::block;
-use crate::syntax::writer::values::value;
+use crate::syntax::writer::values::{quoted, value};
 
 /// The text of a file.
 pub fn write(module: &Module) -> String {
-    let items: Vec<String> = module.items.iter().map(item).collect();
+    let doc = module.doc.iter().map(|text| doc(text, 0));
+    let items: Vec<String> = doc.chain(module.items.iter().map(item)).collect();
     items.join("\n\n")
+}
+
+/// What says what a declaration is for, `deep` steps from the left edge.
+fn doc(text: &str, deep: usize) -> String {
+    let space = "    ".repeat(deep);
+    let is_plain = |one: char| one == '\n' || !one.is_control() && one != '\\' && one != '"';
+
+    // Three quotes, where nothing in it needs a backslash.
+    if !text.chars().all(is_plain) {
+        return format!("{space}{}\n", quoted(text));
+    }
+    let lines = text.lines().enumerate().map(|(at, line)| match at == 0 || line.is_empty() {
+        true => line.to_owned(),
+        false => format!("{space}{line}"),
+    });
+
+    let end = if text.contains('\n') { format!("\n{space}") } else { String::new() };
+    format!("{space}\"\"\"{}{end}\"\"\"\n", lines.collect::<Vec<String>>().join("\n"))
 }
 
 /// A declaration, with a line end behind its last line.
@@ -30,7 +49,8 @@ fn class(one: &Class) -> String {
 
     let fields: String = one.fields.iter().map(|field| format!("    {}\n", param(field))).collect();
     let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
-    let parts = [fields, methods.join("\n")];
+    let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
+    let parts = [doc, fields, methods.join("\n")];
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
 
     let body = if parts.is_empty() { "    pass\n".to_owned() } else { parts.join("\n") };
@@ -54,7 +74,8 @@ fn function(one: &Function, deep: usize) -> String {
     };
 
     let (space, params) = ("    ".repeat(deep), params.join(", "));
-    format!("{space}def {name}({params}){gives}{raises}:\n{}", block(&one.body, deep + 1))
+    let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
+    format!("{space}def {name}({params}){gives}{raises}:\n{doc}{}", block(&one.body, deep + 1))
 }
 
 /// The word before a parameter, with the space behind it.

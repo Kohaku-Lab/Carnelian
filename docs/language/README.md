@@ -23,6 +23,10 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 - A name that begins with `_` stays inside its file; every other function, class and field is public
   in Rust. Rust has no defaults, so a caller there gives every value.
 
+- A text on the first line says what a function does, as in Python. It is there in Rust as `///`, and in Python
+  as `__doc__`. A class and a whole file can have one too. `#` begins a comment that stays here.
+- `carnelian run FILE.crn` runs the function `main()` of a file.
+
 ## Classes
 
 A class holds fields and has methods. `User("ann", 1.5)` makes an object, with the defaults where a
@@ -62,7 +66,7 @@ save a copy, and never changes what a program does.
 | `int` | -9223372036854775808 to 9223372036854775807 | `i64` |
 | `float` | as in Python; an `int` may stand where a `float` is wanted | `f64` |
 | `bool` | `True`, `False` | `bool` |
-| `str` | text in `"` or `'` | `String`, `&str` as a parameter |
+| `str` | text in `"` or `'`, or in `"""` on several lines | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
 | `dict[K, V]` | `{"a": 1}`; a key is `int`, `str` or `bool` | `IndexMap<K, V>` |
 

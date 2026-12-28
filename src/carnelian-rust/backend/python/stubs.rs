@@ -37,16 +37,34 @@ pub fn stubs(all: &[Binding]) -> String {
     format!("{head}\n{written}")
 }
 
+/// The lines of a text that says what something is for.
+fn doc(text: &Option<String>, deep: usize) -> String {
+    let Some(text) = text else {
+        return String::new();
+    };
+
+    let space = "    ".repeat(deep);
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+    let lines: Vec<String> = text.lines().map(|line| format!("{space}{line}")).collect();
+    let end = if lines.len() > 1 { format!("\n{space}") } else { String::new() };
+    format!("{space}\"\"\"{}{end}\"\"\"\n", lines.join("\n").trim_start())
+        .replace(&format!("\n{space}\n"), "\n\n")
+}
+
+/// `head:` and the lines below it, or `head: ...` when there are none.
+fn block(head: &str, lines: &str) -> String {
+    match lines.is_empty() {
+        true => format!("{head}: ...\n"),
+        false => format!("{head}:\n{lines}"),
+    }
+}
+
 /// An exception with its fields.
 fn error(one: &PyClass) -> String {
     let fields = one.fields.iter().filter(|field| field.is_public);
     let fields: String =
         fields.map(|field| format!("    {}: {}\n", field.python(), read(&field.ty))).collect();
-
-    match fields.is_empty() {
-        true => format!("class {}(Exception): ...\n", one.python),
-        false => format!("class {}(Exception):\n{fields}", one.python),
-    }
+    block(&format!("class {}(Exception)", one.python), &(doc(&one.doc, 1) + &fields))
 }
 
 /// A class with its fields and methods.
@@ -56,13 +74,14 @@ fn class(one: &PyClass) -> String {
     while one.fields.iter().any(|field| field.python() == me) {
         me.insert(0, '_');
     }
+
     let params = params(&one.fields, Some(&me));
     let make = format!("    def __new__({params}) -> {}: ...\n", one.python);
     let same = "    def __eq__(self, other: object) -> bool: ...\n".to_owned();
     let methods = one.methods.iter().map(|method| function(method, Some("self")));
 
     let parts: String = fields.chain([make, same]).chain(methods).collect();
-    format!("class {}:\n{parts}", one.python)
+    format!("class {}:\n{}{parts}", one.python, doc(&one.doc, 1))
 }
 
 /// A field. A list or a dict in it is only looked at, and changes when it gets another one.
@@ -91,7 +110,8 @@ fn function(one: &PyFunction, me: Option<&str>) -> String {
         Owns::All => one.gives.to_string(),
     };
 
-    format!("{deep}def {}({}) -> {gives}: ...\n", one.name, params(&one.params, me))
+    let head = format!("{deep}def {}({}) -> {gives}", one.name, params(&one.params, me));
+    block(&head, &doc(&one.doc, if me.is_some() { 2 } else { 1 }))
 }
 
 /// The parameters with their types and defaults, behind `me`.

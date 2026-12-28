@@ -1,0 +1,74 @@
+"""`carnelian run`, which builds a file and runs its `main`."""
+
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def folder() -> Iterator[Path]:
+    """An empty folder that is gone after the test."""
+    with tempfile.TemporaryDirectory() as made:
+        yield Path(made)
+
+
+def run(folder: Path, program: str, given: str = "") -> tuple[int, str, str]:
+    """The exit code of a program, and what it writes."""
+    (folder / "main.crn").write_text(program, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "main.crn"],
+        cwd=folder,
+        input=given,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    return ran.returncode, ran.stdout, ran.stderr
+
+
+def test_a_program_runs_where_it_is_started(folder: Path):
+    (folder / "words.txt").write_text("tea cup tea", encoding="utf-8")
+    program = """
+def main():
+    counts: dict[str, int] = {}
+    for word in (read_text("words.txt") or stop).split():
+        counts[word] = counts.get(word, 0) + 1
+    print(counts)
+
+def unused(_a: int) -> int:
+    return 1
+"""
+    assert run(folder, program) == (0, "{'tea': 2, 'cup': 1}\n", "")
+
+
+def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
+    program = "def main():\n    xs = [1]\n    print(xs[0])\n    print(xs[3])\n"
+    said = "main.crn:4: there is no item 3 in a list of 1\n"
+    assert run(folder, program) == (101, "1\n", said)
+
+
+def test_an_error_that_comes_out_is_said_with_its_cause(folder: Path):
+    program = """
+class NoNumber(Exception):
+    pass
+
+def main() raises NoNumber:
+    print(int("x") or raise NoNumber("this is no number"))
+"""
+    assert run(folder, program) == (1, "", 'this is no number: "x" is no int\n')
+
+
+def test_a_file_without_main_is_not_run(folder: Path):
+    said = "carnelian: main.crn has no `def main():` to run\n"
+    assert run(folder, "def other():\n    pass\n") == (2, "", said)
+    assert run(folder, "def main(n: int):\n    pass\n") == (2, "", said)
+
+
+def test_a_wrong_program_is_not_run(folder: Path):
+    code, out, err = run(folder, "def main():\n    print(x)\n")
+    assert (code, out) == (1, "")
+    assert "main.crn:2:11" in err

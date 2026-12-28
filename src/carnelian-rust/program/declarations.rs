@@ -7,6 +7,8 @@ use crate::types::Type;
 /// A whole module.
 #[derive(Clone, Debug)]
 pub struct Program {
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     pub classes: Vec<Class>,
     pub functions: Vec<Function>,
 }
@@ -26,6 +28,8 @@ impl Program {
 #[derive(Clone, Debug)]
 pub struct Class {
     pub name: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     /// Whether it can be raised.
     pub is_error: bool,
     /// Whether Python may use it.
@@ -40,6 +44,8 @@ pub struct Class {
 #[derive(Clone, Debug)]
 pub struct Function {
     pub name: String,
+    /// The text that says what it does.
+    pub doc: Option<String>,
     /// Whether Python may call it.
     pub is_python: bool,
     /// How much of what it gives may be something that it was given.

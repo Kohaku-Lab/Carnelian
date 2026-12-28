@@ -75,7 +75,7 @@ fn lambda(one: &Lambda) -> String {
 }
 
 /// A text in double quotes.
-fn quoted(text: &str) -> String {
+pub fn quoted(text: &str) -> String {
     format!("\"{}\"", escaped(text))
 }
 

@@ -1,6 +1,6 @@
 @python
 class ConfigError(Exception):
-    pass
+    """The config is wrong."""
 
 
 @python
@@ -11,6 +11,11 @@ class Missing(Exception):
 
 @python
 class User:
+    """Somebody with "points".
+
+    And a second paragraph.
+    """
+
     name: str
     score: float
     active: bool = True
@@ -20,6 +25,7 @@ class User:
         return before + self.name
 
     def rename(mutable self, name: str):
+        """Gives another name."""
         self.name = name
 
 
@@ -32,6 +38,7 @@ class Team:
 
 @python
 def top_names(users: list[User], limit: int = 10) -> list[str]:
+    """The names of those with the most points."""
     active = [u for u in users if u.active]
     active.sort(key=lambda u: u.score, reverse=True)
     return [u.name for u in active[:limit]]

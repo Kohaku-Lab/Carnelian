@@ -4,8 +4,8 @@ use std::fs;
 use std::io;
 
 use crate::backend::rust::Rust;
+use crate::cargo::{self, NoStart};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
-use crate::compile;
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
 
@@ -28,6 +28,38 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
         Ok(rust) => write(&rust.text, made, to),
         Err(code) => Ok(code),
     }
+}
+
+/// Runs a file that has a `main`, and gives its exit code.
+pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
+    let Some(file) = read(path, to)? else {
+        return Ok(FAILED);
+    };
+
+    let module = match crate::forms(&file) {
+        Ok(module) => module,
+        Err(found) => {
+            say(&found, &file, to)?;
+            return Ok(WRONG);
+        }
+    };
+
+    let why = match cargo::start(path, &module, &crate::rust(&module, &file).text) {
+        Ok(code) => return Ok(code),
+        Err(why) => why,
+    };
+
+    // What went wrong.
+    let name = &file.name;
+    match why {
+        NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
+        NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
+        NoStart::Broken(said) => {
+            let whose = "a mistake of Carnelian and not of the program";
+            writeln!(to.err, "carnelian: the Rust of {name} does not compile, {whose}\n\n{said}")?;
+        }
+    }
+    Ok(FAILED)
 }
 
 /// Writes the stub of several files to `made`, or to the terminal.
@@ -92,7 +124,7 @@ fn rust_of(path: &str, to: &mut Streams) -> io::Result<Result<Rust, i32>> {
         return Ok(Err(FAILED));
     };
 
-    match compile(&file) {
+    match crate::compile(&file) {
         Ok(rust) => Ok(Ok(rust)),
         Err(found) => {
             say(&found, &file, to)?;

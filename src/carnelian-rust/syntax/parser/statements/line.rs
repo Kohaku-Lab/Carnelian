@@ -58,6 +58,11 @@ impl Parser {
             self.step();
             return Ok(StmtKind::Update { place: target, op, value: self.value()? });
         }
+        if self.is_mark(",") {
+            let message = "a line gives a value to one name";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("write a line for each", "first = ..."));
+        }
         if !self.is_mark("=") && !self.is_mark(":") {
             return Ok(StmtKind::Value(target));
         }

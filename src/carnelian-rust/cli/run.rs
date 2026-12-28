@@ -2,11 +2,12 @@
 
 use std::io::{self, Write};
 
-use crate::cli::files::{build, check, stubs};
+use crate::cli::files::{build, check, start, stubs};
 
 /// Every way to call the command.
 const USAGE: &str = "\
 usage: carnelian check FILE...                 say what is wrong
+       carnelian run FILE                      run its `def main():`
        carnelian build FILE [-o OUT.rs]        write the Rust it becomes
        carnelian stubs FILE... [-o OUT.pyi]    write what Python can use of them
        carnelian --help | --version";
@@ -38,6 +39,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
             return stubs(files, Some(made), &mut to)
         }
         ["stubs", files @ ..] if !files.is_empty() => return stubs(files, None, &mut to),
+        ["run", file] => return start(file, &mut to),
         ["build", file] => return build(file, None, &mut to),
         ["build", file, "-o", made] => return build(file, Some(made), &mut to),
 

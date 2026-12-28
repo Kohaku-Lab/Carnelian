@@ -70,8 +70,10 @@ impl Checker {
 
         Function {
             name: function.name.text.clone(),
+            doc: function.doc.clone(),
             is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
             keeps: self.keeps(),
+
             receiver: head.receiver,
             params: head.params,
             vars: std::mem::take(&mut self.vars),

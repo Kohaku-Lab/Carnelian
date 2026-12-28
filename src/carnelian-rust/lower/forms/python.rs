@@ -21,6 +21,8 @@ pub struct PyClass {
     pub name: String,
     /// Its name in Python.
     pub python: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     pub fields: Vec<PyParam>,
     pub methods: Vec<PyFunction>,
     pub span: Span,
@@ -32,6 +34,8 @@ pub struct PyFunction {
     /// Its name in Python.
     pub name: String,
     pub rust: String,
+    /// The text that says what it does.
+    pub doc: Option<String>,
     /// Whether a method changes its object.
     pub changes: bool,
     /// Whether that object could be in one of the arguments.

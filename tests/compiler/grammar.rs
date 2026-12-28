@@ -150,7 +150,7 @@ impl Maker<'_> {
                 self.word(numbers[at]);
             }
             "TEXT" => {
-                let texts = [r#""a""#, r#"'b "c"'"#, r#""\n\\""#];
+                let texts = [r#""a""#, r#"'b "c"'"#, r#""\n\\""#, "\"\"\"a\n\n  b\"\"\""];
                 let at = self.pick(texts.len());
                 self.word(texts[at]);
             }

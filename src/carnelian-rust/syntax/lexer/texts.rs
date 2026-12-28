@@ -7,6 +7,10 @@ impl Lexer<'_> {
     /// Reads a text that begins with `quote` and ends with the same.
     pub fn quoted(&mut self, quote: char) {
         let start = self.at;
+        if self.rest().starts_with(&quote.to_string().repeat(3)) {
+            return self.long(quote);
+        }
+
         let mut text = String::new();
         self.at += 1;
 
@@ -31,10 +35,42 @@ impl Lexer<'_> {
         self.push(Kind::Text(text), start);
     }
 
+    /// Reads a text between three quotes, which may have several lines.
+    fn long(&mut self, quote: char) {
+        let start = self.at;
+        let mark = quote.to_string().repeat(3);
+        let mut text = String::new();
+        self.at += mark.len();
+
+        while !self.rest().starts_with(&mark) {
+            match self.next() {
+                None => {
+                    return self.wrong(start, format!("the text does not end; `{mark}` is missing"))
+                }
+
+                // A backslash at the end of a line joins it to the next one.
+                Some('\\') if self.rest()[1..].starts_with('\n') => self.at += 2,
+                Some('\\') => text.extend(self.escaped()),
+                Some(one) => {
+                    self.at += one.len_utf8();
+                    text.push(one);
+                }
+            }
+        }
+
+        self.at += mark.len();
+        self.push(Kind::Text(text), start);
+    }
+
     /// Reads `f"..."`: its texts, and the tokens of the values in it.
     pub fn formatted(&mut self) {
         let start = self.at;
         let quote = self.rest().chars().nth(1).unwrap_or('"');
+        if self.rest()[1..].starts_with(&quote.to_string().repeat(3)) {
+            self.at += 1;
+            self.long(quote);
+            return self.wrong(start, "a text with values in it stands on one line");
+        }
         self.at += 2;
         self.push(Kind::FormatBegin, start);
 

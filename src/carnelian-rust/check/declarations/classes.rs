@@ -113,7 +113,8 @@ impl Checker {
 
         let (is_error, span) = (head.is_error, class.name.span);
         let is_python = self.pythons.contains(&name);
-        Class { name, is_error, is_python, fields: head.params, methods, span }
+        let doc = class.doc.clone();
+        Class { name, doc, is_error, is_python, fields: head.params, methods, span }
     }
 
     /// Whether every object of a class would need another one of it inside.

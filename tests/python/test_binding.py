@@ -185,6 +185,18 @@ def test_names_that_mean_something_in_rust(team: ModuleType):
     assert refused(lambda: team.add_to(2, where="y"), team.Missing).name == "y"
 
 
+def test_docs_come_along(team: ModuleType):
+    assert inspect.getdoc(team.User) == 'Somebody with "points".\n\nAnd a second paragraph.'
+    assert team.top_names.__doc__ == "The names of those with the most points."
+    assert (team.ConfigError.__doc__, team.best.__doc__) == ("The config is wrong.", None)
+    assert team.User.rename.__doc__ == "Gives another name."
+
+    stub = ast.parse((TEAM / "expected.pyi").read_text(encoding="utf-8"))
+    docs = {one.name: ast.get_docstring(one) for one in stub.body if hasattr(one, "name")}
+    for name in ["User", "top_names", "ConfigError"]:
+        assert docs[name] == inspect.getdoc(getattr(team, name))
+
+
 def test_a_class_keeps_its_name_in_python(team: ModuleType):
     assert repr(team.Box(1)) == "Box(size=1, inside=[])"
     error = refused(team.no_option, team.Option)

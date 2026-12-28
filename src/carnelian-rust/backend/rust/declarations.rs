@@ -1,5 +1,6 @@
 //! A file, its types and its functions.
 
+use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set};
 use crate::backend::rust::helpers;
 use crate::backend::rust::statements::block;
@@ -18,12 +19,18 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         None,
     );
 
+    if module.doc.is_some() {
+        out.line(0, "", None);
+        doc(&mut out, 0, "//!", &module.doc, None);
+    }
+
     for shown in &module.shows {
         out.line(0, &format!("\npub use crn::{shown};"), None);
     }
 
     for one in &module.structs {
         out.line(0, "", None);
+        doc(&mut out, 0, "///", &one.doc, Some(one.span));
         match one.is_error {
             true => {
                 error(&mut out, one);
@@ -118,6 +125,7 @@ fn error_methods(out: &mut Rust, one: &Struct) {
 fn function(out: &mut Rust, deep: usize, one: &Function) {
     let origin = Some(one.span);
     let head = head(one);
+    doc(out, deep, "///", &one.doc, origin);
 
     if one.body.is_empty() {
         return out.line(deep, &format!("{head} {{}}"), origin);

@@ -2,6 +2,7 @@
 from collections.abc import Mapping, Sequence as _Sequence
 
 class ConfigError(Exception):
+    """The config is wrong."""
     message: str
 
 class Missing(Exception):
@@ -12,6 +13,10 @@ class Option(Exception):
     message: str
 
 class User:
+    """Somebody with \"points\".
+
+    And a second paragraph.
+    """
     name: str
     score: float
     active: bool
@@ -22,7 +27,8 @@ class User:
     def __new__(cls, name: str, score: float, active: bool = True, tags: _Sequence[str] = []) -> User: ...
     def __eq__(self, other: object) -> bool: ...
     def label(self, before: str = "<") -> str: ...
-    def rename(self, name: str) -> None: ...
+    def rename(self, name: str) -> None:
+        """Gives another name."""
 
 class Team:
     lead: User
@@ -52,7 +58,8 @@ class Sequence:
     def __new__(_cls, cls: int) -> Sequence: ...
     def __eq__(self, other: object) -> bool: ...
 
-def top_names(users: _Sequence[User], limit: int = 10) -> list[str]: ...
+def top_names(users: _Sequence[User], limit: int = 10) -> list[str]:
+    """The names of those with the most points."""
 
 def best(users: _Sequence[User]) -> User: ...
 

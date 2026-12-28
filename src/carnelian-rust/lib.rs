@@ -33,13 +33,17 @@ use source::SourceFile;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
 pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
-    let module = forms(file)?;
-    let mut out = backend::rust::print(&module, file);
+    forms(file).map(|module| rust(&module, file))
+}
+
+/// The Rust of what a file became.
+pub fn rust(module: &Module, file: &SourceFile) -> Rust {
+    let mut out = backend::rust::print(module, file);
 
     if let Some(one) = &module.python {
         backend::python::binding(&mut out, one);
     }
-    Ok(out)
+    out
 }
 
 /// The `.pyi` stub for what several `.crn` files show to Python, or what is wrong with each.
@@ -62,7 +66,7 @@ pub fn stubs(files: &[SourceFile]) -> Result<String, Vec<Vec<Diagnostic>>> {
 }
 
 /// What the backends write of a file, or everything that is wrong with it.
-fn forms(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
+pub fn forms(file: &SourceFile) -> Result<Module, Vec<Diagnostic>> {
     let (module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);

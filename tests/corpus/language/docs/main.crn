@@ -1,0 +1,46 @@
+"""Words of a text.
+
+Used by the report.
+"""
+
+
+class Word:
+    """A word and how often it comes."""
+
+    text: str
+    count: int = 1
+
+    def more(mutable self):
+        """Counts it once more."""
+        self.count += 1
+
+
+class NoWords(Exception):
+    """The text has nothing in it."""
+
+
+def words(text: str) -> list[Word] raises NoWords:
+    """The words of a text, in their order.
+
+    For example:
+
+        words("a b")
+
+    ```
+    one | two
+    ```
+    """
+    found = [Word(part) for part in text.split()]
+    if not found:
+        raise NoWords()
+    return found
+
+
+def poem() -> str:
+    return """Roses are red,
+  violets are "blue".
+"""
+
+
+def nothing():
+    """Does nothing yet."""

@@ -200,3 +200,27 @@ fn comments_blank_lines_and_open_brackets_change_nothing() {
 fn a_file_may_end_without_a_line_end() {
     assert_eq!(again("def f():\n    pass"), "def f():\n    pass\n");
 }
+
+#[test]
+fn a_text_on_the_first_line_says_what_it_is_for() {
+    let text = lines(&["\"\"\"A file.\"\"\"", "", "", "def f():", "    '''Does nothing.'''"]);
+    let written =
+        lines(&["\"\"\"A file.\"\"\"", "", "", "def f():", "    \"\"\"Does nothing.\"\"\""]);
+    assert_eq!(again(&text), written);
+}
+
+#[test]
+fn such_a_text_loses_the_space_that_its_lines_share() {
+    let doc = ["    \"\"\"", "    Several lines.", "", "        deeper", "    \"\"\""];
+    let text = lines(&[&["class A:"], &doc[..], &["    size: int"]].concat());
+
+    let doc = ["    \"\"\"Several lines.", "", "        deeper", "    \"\"\"", ""];
+    let written = lines(&[&["class A:"], &doc[..], &["    size: int"]].concat());
+    assert_eq!(again(&text), written);
+}
+
+#[test]
+fn a_text_between_three_quotes_has_several_lines() {
+    let text = "\"\"\"a \"b\"\n  c\\\n d\"\"\"";
+    assert_eq!(value_again(text), r#""a \"b\"\n  c d""#);
+}

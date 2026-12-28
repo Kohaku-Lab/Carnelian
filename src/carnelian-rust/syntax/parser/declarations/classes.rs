@@ -21,8 +21,10 @@ impl Parser {
             self.need(")", "after the class it is a kind of")?;
         }
 
-        let mut class = Class { marks, name, base, fields: Vec::new(), methods: Vec::new() };
-        for line in self.block_of("the class", Self::member)? {
+        self.begin_block("the class")?;
+        let doc = self.doc()?;
+        let mut class = Class { marks, name, base, doc, fields: Vec::new(), methods: Vec::new() };
+        for line in self.lines(Self::member) {
             match line {
                 Member::Field(field) => class.fields.push(field),
                 Member::Method(method) => class.methods.push(method),

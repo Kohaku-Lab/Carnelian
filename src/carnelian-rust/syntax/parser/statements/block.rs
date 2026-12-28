@@ -6,18 +6,14 @@ use crate::syntax::token::Kind;
 use crate::syntax::tree::Stmt;
 
 impl Parser {
-    /// Reads the block of a function.
+    /// Reads the `:` at the end of a line and the deeper lines below it, which belong to `what`.
     pub fn block(&mut self, what: &str) -> Parsed<Vec<Stmt>> {
-        self.block_of(what, Self::statement)
+        self.begin_block(what)?;
+        Ok(self.lines(Self::statement))
     }
 
-    /// Reads the `:` at the end of a line and the deeper lines below it, which belong to `what`.
-    /// `one` reads a line.
-    pub fn block_of<T>(
-        &mut self,
-        what: &str,
-        one: impl FnMut(&mut Self) -> Parsed<T>,
-    ) -> Parsed<Vec<T>> {
+    /// Reads the `:` at the end of a line, and goes to the first of the deeper lines below it.
+    pub fn begin_block(&mut self, what: &str) -> Parsed<()> {
         self.need(":", "at the end of the line")?;
         let colon = self.behind();
         self.end_line()?;
@@ -28,11 +24,11 @@ impl Parser {
             return self.fail(wrong.or("indent what belongs to it, or do nothing", "    pass"));
         }
 
-        Ok(self.lines(one))
+        Ok(())
     }
 
-    /// Reads lines up to the end of the block, without those that are wrong.
-    fn lines<T>(&mut self, mut one: impl FnMut(&mut Self) -> Parsed<T>) -> Vec<T> {
+    /// Reads lines up to the end of the block, without those that are wrong. `one` reads a line.
+    pub fn lines<T>(&mut self, mut one: impl FnMut(&mut Self) -> Parsed<T>) -> Vec<T> {
         let mut lines = Vec::new();
 
         while !self.eat(&Kind::Dedent) && self.here().kind != Kind::End {

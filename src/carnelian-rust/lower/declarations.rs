@@ -58,7 +58,15 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
     }
 
     let python = lowerer.python(program);
-    Module { shows, structs, error_sets, functions, helpers: lowerer.helpers, python }
+    Module {
+        doc: program.doc.clone(),
+        shows,
+        structs,
+        error_sets,
+        functions,
+        helpers: lowerer.helpers,
+        python,
+    }
 }
 
 impl<'a> Lowerer<'a> {
@@ -99,6 +107,7 @@ impl Lowerer<'_> {
             public: is_public(&one.name),
             name: type_name(&one.name),
             written: one.name.clone(),
+            doc: one.doc.clone(),
             fields: fields.collect(),
             is_error: one.is_error,
             is_shown: false,
@@ -128,12 +137,15 @@ impl Lowerer<'_> {
         Function {
             public: is_public(&function.name),
             name: if class.is_some() { method_name(&function.name) } else { name(&function.name) },
+            doc: function.doc.clone(),
             receiver: function.receiver.map(|mode| match mode {
                 Mode::Mutable => "&mut self",
                 Mode::Read | Mode::Take => "&self",
             }),
             params: params.collect(),
+
             gives,
+            raises: self.raises.is_some(),
             body: self.body(&function.body),
             span: function.span,
         }

@@ -1,7 +1,7 @@
 //! Classes: the object of Rust in one of Python.
 
 use crate::backend::python::functions::{function, signature};
-use crate::backend::rust::Rust;
+use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{PyClass, PyParam};
 
 /// Writes a class with its fields and methods, and how its objects go over.
@@ -19,7 +19,9 @@ pub struct {name} {{
 }}",
         one.python
     );
+
     out.line(0, "", None);
+    doc(out, 1, "///", &one.doc, origin);
     out.line(1, &holder, origin);
 
     // Its methods in Python.

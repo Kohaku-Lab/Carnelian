@@ -8,6 +8,8 @@ use crate::source::Span;
 /// A Rust file.
 #[derive(Clone, Debug)]
 pub struct Module {
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     /// Helpers whose types the file shows to others.
     pub shows: Vec<&'static str>,
     pub structs: Vec<Struct>,
@@ -26,6 +28,8 @@ pub struct Struct {
     pub name: String,
     /// Its name in the program.
     pub written: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     pub fields: Vec<Field>,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
@@ -60,10 +64,14 @@ pub struct Field {
 pub struct Function {
     pub public: bool,
     pub name: String,
+    /// The text that says what it does.
+    pub doc: Option<String>,
     /// The `&self` or `&mut self` of a method.
     pub receiver: Option<&'static str>,
     pub params: Vec<Param>,
     pub gives: Option<String>,
+    /// Whether what it gives is a `Result`.
+    pub raises: bool,
     pub body: Vec<Stmt>,
     pub span: Span,
 }

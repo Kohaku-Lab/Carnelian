@@ -82,6 +82,11 @@ crn::ParseError`.
 calls something is therefore worked out before, into a list of keys, and `crn::sort_by_keys` sorts by
 that. It is a loop and no closure, so `or raise` works in it too.
 
+## Texts that say what something is for
+
+`"""..."""` on the first line becomes `///`, and rustdoc reads that as Markdown. It takes lines that stand deep
+for Rust and runs them as a test, so these get a fence that says `text` (`backend/rust/docs.rs`).
+
 ## Names
 
 `type` and `fn` are names like any other in the language and words of Rust; they become `r#type` and

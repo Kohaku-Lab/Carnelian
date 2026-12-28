@@ -44,13 +44,15 @@ pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
 
 impl Checker {
     /// How much is known about what functions do with what they are given.
-    fn known(&self) -> [usize; 3] {
-        [self.keeping.len(), self.storing.len(), self.changing.len()]
+    fn known(&self) -> [usize; 4] {
+        let [keeping, returning] = [self.keeping.len(), self.returning.len()];
+        [keeping, returning, self.storing.len(), self.changing.len()]
     }
 
     /// The classes and functions with what is in them.
     fn bodies(&mut self, module: &tree::Module, heads: &[Head]) -> Program {
-        let mut program = Program { classes: Vec::new(), functions: Vec::new() };
+        let mut program =
+            Program { doc: module.doc.clone(), classes: Vec::new(), functions: Vec::new() };
 
         for (item, head) in module.items.iter().zip(heads) {
             match item {

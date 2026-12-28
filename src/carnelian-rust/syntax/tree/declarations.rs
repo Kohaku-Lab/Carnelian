@@ -6,6 +6,8 @@ use crate::syntax::tree::{Expr, Stmt};
 /// A whole file.
 #[derive(Clone, Debug)]
 pub struct Module {
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     pub items: Vec<Item>,
 }
 
@@ -48,6 +50,8 @@ pub struct Class {
     pub marks: Vec<Name>,
     pub name: Name,
     pub base: Option<Name>,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
     pub fields: Vec<Param>,
     pub methods: Vec<Function>,
 }
@@ -65,6 +69,8 @@ pub struct Function {
     pub gives: Option<TypeName>,
     /// The errors after `raises`.
     pub raises: Vec<Name>,
+    /// The text that says what it does.
+    pub doc: Option<String>,
     pub body: Vec<Stmt>,
 }
 

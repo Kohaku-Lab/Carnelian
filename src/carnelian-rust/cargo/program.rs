@@ -1,0 +1,47 @@
+//! Running a file that has a `main`.
+
+use std::io;
+use std::process::Command;
+
+use crate::cargo::project::Project;
+use crate::lower::forms::Module;
+
+/// Why a program did not start.
+pub enum NoStart {
+    /// It has no `main` that can be called.
+    NoMain,
+    /// Its Rust is wrong, which is a mistake of the compiler. Cargo said this.
+    Broken(String),
+    /// Something else stood in the way.
+    Failed(io::Error),
+}
+
+/// Builds a file and runs its `main`. Gives the exit code.
+pub fn start(path: &str, module: &Module, rust: &str) -> Result<i32, NoStart> {
+    let main = main_of(module).ok_or(NoStart::NoMain)?;
+
+    let project = Project::new(path, rust, &main).map_err(NoStart::Failed)?;
+    let program = project.build().map_err(NoStart::Failed)?.map_err(NoStart::Broken)?;
+
+    let status = Command::new(program).status().map_err(NoStart::Failed)?;
+    Ok(status.code().unwrap_or(1))
+}
+
+/// The `main.rs` that calls the `main` of a module, if it has one that takes nothing.
+fn main_of(module: &Module) -> Option<String> {
+    let main = module.functions.iter().find(|one| one.name == "main" && one.public)?;
+    if !main.params.is_empty() {
+        return None;
+    }
+
+    let call = match main.raises {
+        true => RAISING.split_once("\n\n").map_or("", |(_, call)| call).trim(),
+        false => "program::main();",
+    };
+    Some(MAIN.replace("{CALL}", call))
+}
+
+/// The program around a module, with `{CALL}` where the call of its `main` belongs.
+const MAIN: &str = include_str!("sources/main.rs");
+/// The call of a `main` that may raise an error.
+const RAISING: &str = include_str!("sources/raising.rs");

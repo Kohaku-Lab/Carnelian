@@ -44,6 +44,7 @@ impl Lowerer<'_> {
         PyClass {
             name: type_name(&one.name),
             python: one.name.clone(),
+            doc: one.doc.clone(),
             fields,
             methods: methods.collect(),
             span: one.span,
@@ -71,6 +72,7 @@ impl Lowerer<'_> {
 
         PyFunction {
             name: one.name.clone(),
+            doc: one.doc.clone(),
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,

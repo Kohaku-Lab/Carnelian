@@ -4,22 +4,23 @@
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
 and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits and `FLOAT` has a point
 or an exponent, both with `_` between the digits where that helps the reader. `TEXT` stands between
-`"` or `'` on one line, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it. `FORMAT` is such a
+`"` or `'` on one line, or between three of them on several, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it. `FORMAT` is such a
 text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for a brace.
 
 ```ebnf
-module    = { class | function } ;
+module    = [ TEXT NEWLINE ] { class | function } ;
 mark      = "@" NAME NEWLINE ;
-class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
+class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;
-method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head block ;
+method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head body ;
 
-function  = { mark } "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head block ;
+function  = { mark } "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
 head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
 type      = NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
+body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] statement { statement } DEDENT ;
 block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
 statement = line NEWLINE | flow ;
 line      = "pass" | "break" | "continue" | "return" [ value ] | "raise" value | "del" value

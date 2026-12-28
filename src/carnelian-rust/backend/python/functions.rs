@@ -1,7 +1,7 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
 use crate::backend::rust::values::value;
-use crate::backend::rust::Rust;
+use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
 use crate::types::Type;
 
@@ -9,9 +9,10 @@ use crate::types::Type;
 pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     let origin = Some(one.span);
     let deep = if class.is_some() { 2 } else { 1 };
-    let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
 
     // Its head.
+    doc(out, deep, "///", &one.doc, origin);
+    let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
     if class.is_none() {
         line(deep, "#[pyo3::pyfunction]");
     }

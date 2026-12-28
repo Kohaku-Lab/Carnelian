@@ -24,8 +24,10 @@ impl Parser {
             raises = self.list(":", |parser| parser.name("the error"))?;
         }
 
-        let body = self.block("the function")?;
-        Ok(Function { marks, name, receiver, params, gives, raises, body })
+        self.begin_block("the function")?;
+        let doc = self.doc()?;
+        let body = self.lines(Self::statement);
+        Ok(Function { marks, name, receiver, params, gives, raises, doc, body })
     }
 
     /// Reads `self` or `mutable self` and the comma behind it, if one stands here.
