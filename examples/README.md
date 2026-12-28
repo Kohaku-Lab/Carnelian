@@ -15,13 +15,16 @@ One file for each topic, in reading order. Each function shows one thing, the li
 | [Dicts](language/dicts/dicts.crn) | looking up, counting, grouping |
 | [Texts](language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Classes](language/classes/classes.crn) | fields, methods, objects in objects |
-| [Changes](language/changes/changes.crn) | what a function may change: `mutable` |
+| [Changes](language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Python](language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
 Changes, sharing and errors also have a `refused.crn`, with programs that are not compiled, and a
 `refused.txt` with the messages they get. `errors.crn` ends with an error on purpose, and `stopped.txt`
-holds what it says then.
+holds what it says then. `python.crn` has no `main`: `use.py` beside it is the Python that uses it, as an
+extension module with the name `shop`. [For Python](../docs/language/README.md#for-python) says how to
+build one.
 
 `carnelian check` and `carnelian build` take these files like any other:
 

@@ -1,0 +1,50 @@
+# What Python can use. `use.py` beside this file does.
+
+
+# An error becomes an exception with the same fields.
+@python
+class SoldOut(Exception):
+    name: str
+    left: int
+
+
+# A class is made and used as in Python, with its defaults and its methods.
+@python
+class Item:
+    name: str
+    price: float
+    count: int = 1
+    tags: list[str] = []
+
+    def label(self) -> str:
+        return f"{self.name}: {self.count} x {self.price:.2f}"
+
+    # `mutable self` changes the object that Python holds.
+    def sell(mutable self, count: int) raises SoldOut:
+        if count > self.count:
+            raise SoldOut(self.name, self.count)
+        self.count -= count
+
+
+# Without the mark, a function stays with Rust.
+def reduced(amount: float, discount: float) -> float:
+    return amount * (1 - discount)
+
+
+# A function takes lists and objects of Python.
+@python
+def total(items: list[Item], discount: float = 0.0) -> float:
+    return reduced(sum(item.price * item.count for item in items), discount)
+
+
+# `mutable` changes the list that Python gave.
+@python
+def add_tag(mutable tags: list[str], tag: str):
+    if tag not in tags:
+        tags.append(tag)
+
+
+# `ParseError` is a `ValueError` in Python.
+@python
+def price_in(text: str) -> float raises ParseError:
+    return float(text.replace("$", "")) or raise

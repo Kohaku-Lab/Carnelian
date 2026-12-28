@@ -172,9 +172,10 @@ The language, one topic in each file:
 | [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |
 | [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
 | [Classes](examples/language/classes/classes.crn) | fields, methods, objects in objects |
-| [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable` |
+| [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Python](examples/language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
 Whole programs, each with a Rust `main.rs` that uses it:
 

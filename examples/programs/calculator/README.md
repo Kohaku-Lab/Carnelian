@@ -4,5 +4,4 @@ Works out formulas with `+ - * / ^`, brackets and names, and says what is wrong 
 
 - `sum`, `product`, `power` and `value` call each other, one for each level of what binds more tightly.
 - Every method that reads on says `mutable self`; `next_is` only looks.
-- `clone(names)` gives the reader names of its own. It is changed while it reads, and what belongs to the
-  caller must not change with it.
+- A `Token` knows its place in the formula, so a message can say where something is wrong.

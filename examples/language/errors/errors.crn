@@ -40,7 +40,7 @@ def required(name: str) -> str raises OrderError:
 
 
 # A function that calls the others names every error that can come out.
-def receipt(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
+def order(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
     size = order_size(text) or raise
     left = take_from_stock(name, stock, size) or raise
     return f"{size} x {required(name)}, {left} left" or raise
@@ -50,5 +50,5 @@ def receipt(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
 def main():
     print(number_in(" 42 ") or stop)
     print(total("1", "2") or stop)
-    print(receipt("tea", "3", 10) or stop)
-    print(receipt("tea", "many", 10) or stop)
+    print(order("tea", "3", 10) or stop)
+    print(order("tea", "many", 10) or stop)

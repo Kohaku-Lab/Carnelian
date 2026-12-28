@@ -1,0 +1,8 @@
+tea: 3 x 4.50
+16.5 8.25
+Item(name='tea', price=4.5, count=1, tags=[])
+['hot', 'new']
+only 1 of tea left
+"cheap" is no float
+this list is a copy of what an object holds, which would not change; make one of your own with `list(...)`, and give that to the object
+['hot']

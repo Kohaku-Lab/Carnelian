@@ -3,6 +3,7 @@
 import contextlib
 import io
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -12,11 +13,12 @@ from types import SimpleNamespace
 
 import pytest
 from as_python import as_python
-from crates import build, to_rust
+from crates import build, build_extension, to_rust
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
-TOPICS = sorted((EXAMPLES / "language").iterdir())
+PYTHON = EXAMPLES / "language" / "python"
+TOPICS = sorted(path for path in (EXAMPLES / "language").iterdir() if path != PYTHON)
 PROGRAMS = sorted(path.parent for path in (EXAMPLES / "programs").glob("*/main.rs"))
 
 
@@ -162,6 +164,15 @@ def test_python_gives_the_same_for_a_program(program: Path):
         assert IN_PYTHON[program.name](as_python(text)) + "\n" == expected(program)
 
 
+def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setitem(sys.modules, "shop", build_extension("shop", to_rust(source(PYTHON))))
+
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        runpy.run_path(str(PYTHON / "use.py"))
+    assert said.getvalue() == expected(PYTHON)
+
+
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
     assert {"changes", "errors", "sharing"} <= {topic.name for topic in refused}
@@ -173,7 +184,7 @@ def test_what_is_refused_gets_its_message():
 
 
 def test_every_example_is_listed():
-    topics = [topic.name for topic in TOPICS]
+    topics = sorted(topic.name for topic in [*TOPICS, PYTHON])
     programs = [program.name for program in PROGRAMS]
     manifest = (EXAMPLES / "programs" / "Cargo.toml").read_text(encoding="utf-8")
     ignored = (EXAMPLES / "programs" / ".gitignore").read_text(encoding="utf-8")

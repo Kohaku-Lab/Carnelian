@@ -23,8 +23,8 @@ class Album:
     name: str
     songs: list[Song] = []
 
-    # `mutable self` says that a method changes its object.
-    def add(mutable self, song: Song):
+    # `mutable self` says that a method changes its object, and `take` that it keeps the song.
+    def add(mutable self, take song: Song):
         self.songs.append(song)
 
     # A method can use the other ones, and those of the objects it holds.
