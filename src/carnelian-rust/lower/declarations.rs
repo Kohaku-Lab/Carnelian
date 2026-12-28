@@ -25,6 +25,10 @@ pub struct Lowerer<'a> {
     pub raises: Option<String>,
     /// Whether that type is for several errors.
     pub raises_several: bool,
+    /// The types of the fields of each class.
+    pub fields: HashMap<String, Vec<Type>>,
+    /// The classes that the program writes as text.
+    pub shown: BTreeSet<String>,
     /// The types for the errors of the functions that raise several, by the names of these.
     pub sets: HashMap<String, String>,
     /// The functions with several errors that are passed on, with these errors, and the types they
@@ -34,22 +38,17 @@ pub struct Lowerer<'a> {
 
 /// The Rust of a program that has no mistake.
 pub fn lower(program: &Program, file: &SourceFile) -> Module {
-    let mut lowerer = Lowerer {
-        file,
-        helpers: BTreeSet::new(),
-        plan: Plan::default(),
-        reps: Vec::new(),
-        raises: None,
-        raises_several: false,
-        sets: set_names(program),
-        conversions: BTreeSet::new(),
-    };
-
-    let structs = program.classes.iter().map(|one| lowerer.class(one)).collect();
+    let mut lowerer = Lowerer::new(program, file);
+    let mut structs: Vec<Struct> = program.classes.iter().map(|one| lowerer.class(one)).collect();
     let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
 
     let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
+
+    // Every line is known now, and so is what is written as text.
+    for (one, class) in structs.iter_mut().zip(&program.classes) {
+        one.is_shown = lowerer.shown.contains(&class.name);
+    }
 
     // An error that a function shows has to have a name outside of the helpers.
     let mut shows = Vec::new();
@@ -60,6 +59,30 @@ pub fn lower(program: &Program, file: &SourceFile) -> Module {
 
     let python = lowerer.python(program);
     Module { shows, structs, error_sets, functions, helpers: lowerer.helpers, python }
+}
+
+impl<'a> Lowerer<'a> {
+    /// What is known before the first line of a program.
+    fn new(program: &Program, file: &'a SourceFile) -> Self {
+        let fields = program.classes.iter().map(|class| {
+            let types = class.fields.iter().map(|field| field.ty.clone());
+            (class.name.clone(), types.collect())
+        });
+
+        Self {
+            file,
+            helpers: BTreeSet::new(),
+            plan: Plan::default(),
+            reps: Vec::new(),
+            raises: None,
+
+            raises_several: false,
+            fields: fields.collect(),
+            shown: BTreeSet::new(),
+            sets: set_names(program),
+            conversions: BTreeSet::new(),
+        }
+    }
 }
 
 impl Lowerer<'_> {
@@ -75,8 +98,10 @@ impl Lowerer<'_> {
         Struct {
             public: is_public(&one.name),
             name: type_name(&one.name),
+            written: one.name.clone(),
             fields: fields.collect(),
             is_error: one.is_error,
+            is_shown: false,
             methods: methods.collect(),
             span: one.span,
         }

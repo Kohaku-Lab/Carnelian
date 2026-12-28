@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
+use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
@@ -37,7 +38,14 @@ impl Checker {
         from: &Option<Box<tree::Expr>>,
         to: &Option<Box<tree::Expr>>,
     ) -> (ExprKind, Type) {
+        let written = write_value(of);
         let of = self.value(of);
+        if of.ty == Type::Str {
+            let message = "a slice is taken from a list, and this is str".to_owned();
+            let write = format!("list({written})[...]");
+            self.wrong_type(of.span, message, "take it from the characters", write);
+            return self.broken();
+        }
         let item = self.need_list(&of, "a slice is taken from");
 
         let from = from.as_ref().map(|one| Box::new(self.place(one)));

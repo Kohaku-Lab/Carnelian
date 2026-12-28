@@ -11,6 +11,9 @@ use crate::types::Type;
 /// The mark above what Python may use.
 pub const PYTHON: &str = "python";
 
+/// What every exception of Python has.
+const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
+
 impl Checker {
     /// Whether the marks above `name` say that Python may use it. Others are not known.
     pub fn is_python(&mut self, marks: &[Name], name: &Name) -> bool {
@@ -48,6 +51,12 @@ impl Checker {
     fn class_for_python(&mut self, class: &Class, head: &Head) {
         for (field, param) in class.fields.iter().zip(&head.params) {
             self.goes_to_python(&param.ty, field.ty.name.span);
+
+            if head.is_error && EXCEPTION.contains(&param.name.as_str()) {
+                let message =
+                    format!("every exception of Python has a `{}` of its own", param.name);
+                self.wrong(Kind::Name, field.name.span, message);
+            }
         }
 
         for method in class.methods.iter().filter(|method| is_public(&method.name.text)) {

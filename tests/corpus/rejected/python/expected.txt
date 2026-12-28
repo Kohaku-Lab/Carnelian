@@ -16,47 +16,52 @@ main.crn:14:46: type: Python meets `Hidden` here, and may not use it
    |                                              ^^^^^^
    = say so above the class: @python
 
-main.crn:25:9: type: Python cannot call the methods of an error
+main.crn:24:5: name: every exception of Python has a `args` of its own
    |
-25 |     def left(self) -> int:
+24 |     args: int
+   |     ^^^^
+
+main.crn:26:9: type: Python cannot call the methods of an error
+   |
+26 |     def left(self) -> int:
    |         ^^^^
 
-main.crn:30:5: name: `_inner` stays in its file, and `@python` shows it; a public name is `inner`
+main.crn:31:5: name: `_inner` stays in its file, and `@python` shows it; a public name is `inner`
    |
-30 | def _inner() -> int:
+31 | def _inner() -> int:
    |     ^^^^^^
 
-main.crn:34:2: name: there is no `@pyton`
+main.crn:35:2: name: there is no `@pyton`
    |
-34 | @pyton
+35 | @pyton
    |  ^^^^^
    = the nearest name: python
 
-main.crn:40:18: type: Python would not see what changes inside of `boxes`
+main.crn:41:18: type: Python would not see what changes inside of `boxes`
    |
-40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                  ^^^^^
    = give the new one back: -> list[Box]:
 
-main.crn:40:44: type: Python would not see what changes inside of `rows`
+main.crn:41:44: type: Python would not see what changes inside of `rows`
    |
-40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                                            ^^^^
    = give the new one back: -> list[list[int]]:
 
-main.crn:40:74: type: `Full` is an error, and Python can only catch it
+main.crn:41:74: type: `Full` is an error, and Python can only catch it
    |
-40 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                                                                          ^^^^
 
-main.crn:45:18: type: Python meets `Hidden` here, and may not use it
+main.crn:46:18: type: Python meets `Hidden` here, and may not use it
    |
-45 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+46 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
    |                  ^^^^
    = say so above the class: @python
 
-main.crn:45:46: type: Python meets `Broken` here, and may not use it
+main.crn:46:46: type: Python meets `Broken` here, and may not use it
    |
-45 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+46 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
    |                                              ^^^^^^
    = say so above the class: @python

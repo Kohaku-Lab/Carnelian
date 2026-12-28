@@ -57,7 +57,7 @@ impl std::error::Error for {name} {{
 
 /// The line that shows an error: its message, or its name and what it holds.
 fn shown(one: &Struct) -> String {
-    let name = &one.name;
+    let name = &one.written;
     if one.fields.len() == 1 && one.fields[0].name == "message" {
         return format!(
             "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"

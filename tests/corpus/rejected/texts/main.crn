@@ -1,5 +1,18 @@
-def a_list_in_a_text(xs: list[int]) -> str:
-    return f"{xs}"
+def a_wide_list(xs: list[int]) -> str:
+    return f"{xs:>10}"
+
+
+def the_first_letters(name: str) -> str:
+    return "".join(name[:2])
+
+
+class Lost(Exception):
+    pass
+
+
+def an_error() -> str:
+    lost = Lost("away")
+    return str([lost])
 
 
 def digits_of_a_text(name: str) -> str:

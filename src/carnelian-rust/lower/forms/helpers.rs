@@ -65,6 +65,10 @@ pub enum Helper {
     Remove,
     /// Makes a list of one that comes several times.
     Repeat,
+    /// Writes a list or an object as text.
+    Repr,
+    /// Writes a dict as text.
+    ReprDict,
     /// Rounds a float to an int.
     Round,
     /// Gives a stretch of a list, counted from either end.
@@ -98,6 +102,8 @@ impl Helper {
     pub fn needs(self) -> &'static [Helper] {
         match self {
             Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
+            Helper::Repr => &[Helper::BoolText, Helper::FloatText],
+            Helper::ReprDict => &[Helper::Repr],
             _ => &[],
         }
     }

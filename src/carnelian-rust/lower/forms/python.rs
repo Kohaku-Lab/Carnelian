@@ -17,8 +17,10 @@ pub struct Binding {
 /// A class with what Python sees of it.
 #[derive(Clone, Debug)]
 pub struct PyClass {
-    /// Its name in Rust, which is that in Python too.
+    /// Its name in Rust.
     pub name: String,
+    /// Its name in Python.
+    pub python: String,
     pub fields: Vec<PyParam>,
     pub methods: Vec<PyFunction>,
     pub span: Span,
@@ -32,6 +34,8 @@ pub struct PyFunction {
     pub rust: String,
     /// Whether a method changes its object.
     pub changes: bool,
+    /// Whether that object could be in one of the arguments.
+    pub meets_itself: bool,
     pub params: Vec<PyParam>,
     pub gives: Type,
     /// The Rust type of what it gives.
@@ -54,6 +58,9 @@ pub struct PyParam {
     pub rust: String,
     pub way: Way,
     pub default: Option<PyDefault>,
+    /// The parameters before the call that change what could also be in this one. `self` is the object of a
+    /// method.
+    pub meets: Vec<String>,
     /// Whether it is a field that others may use.
     pub is_public: bool,
 }
@@ -85,6 +92,13 @@ pub enum Way {
     ChangedDict,
 }
 
+impl Way {
+    /// Whether the call changes a list or a dict of Python.
+    pub fn is_changed(self) -> bool {
+        matches!(self, Way::ChangedList | Way::ChangedDict)
+    }
+}
+
 /// How much of a result nobody else has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owns {
@@ -95,6 +109,11 @@ pub enum Owns {
 }
 
 impl PyParam {
+    /// Whether the object of Python is needed beside its value.
+    pub fn is_kept(&self) -> bool {
+        !self.meets.is_empty() && !self.way.is_changed()
+    }
+
     /// Its name in Python.
     pub fn python(&self) -> &str {
         self.name.trim_start_matches("r#")

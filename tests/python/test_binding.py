@@ -95,6 +95,38 @@ def test_a_change_that_would_be_lost_is_refused(team: ModuleType):
     strong.append(ann)
 
 
+def test_a_copy_is_not_given_to_be_changed(team: ModuleType):
+    group = team.Team(team.User("ann", 3), points={"a": 1})
+    refused(lambda: team.count(group.points, ["a"]), TypeError)
+    refused(lambda: team.promote(team.Team(group.lead).lead), TypeError)
+    assert group.points == {"a": 1}
+
+
+def test_what_changes_is_not_there_twice(team: ModuleType):
+    numbers, ann = [1, 2], team.User("ann", 3)
+
+    refused(lambda: team.move_all(numbers, numbers), ValueError)
+    refused(lambda: team.move_all(numbers, [], numbers), ValueError)
+    refused(lambda: team.move_all([], numbers, more=numbers), ValueError)
+    refused(lambda: team.raise_all(ann, [ann]), ValueError)
+    refused(lambda: team.raise_all(ann, [], {"a": [ann]}), ValueError)
+    assert (numbers, ann.score) == ([1, 2], 3.0)
+
+    into = [0]
+    assert team.move_all(into, numbers) == 1
+    assert (into, numbers) == ([0, 1, 2], [])
+    assert team.raise_all(ann, [copy.copy(ann)], {"a": []}) == 2
+
+    box = team.Box(2)
+    refused(lambda: box.take_in(1, [box]), ValueError)
+    box.take_in(2, [team.Box(5)], given=3)
+    assert box.size == 32
+
+    xs = []
+    team.put_now(xs, xs_now=4, me=1)
+    assert xs == [5]
+
+
 def test_a_copy_can_be_used_as_what_it_is(team: ModuleType):
     ann = team.User("ann", 3, tags=["x"])
     group = team.Team(ann, points={"a": 1})
@@ -153,6 +185,12 @@ def test_names_that_mean_something_in_rust(team: ModuleType):
     assert refused(lambda: team.add_to(2, where="y"), team.Missing).name == "y"
 
 
+def test_a_class_keeps_its_name_in_python(team: ModuleType):
+    assert repr(team.Box(1)) == "Box(size=1, inside=[])"
+    error = refused(team.no_option, team.Option)
+    assert (type(error).__name__, str(error)) == ("Option", "Option")
+
+
 def test_wrong_arguments_are_type_errors(team: ModuleType):
     refused(lambda: team.top_names([3]), TypeError)
     refused(lambda: team.halves("12"), TypeError)
@@ -162,9 +200,18 @@ def test_wrong_arguments_are_type_errors(team: ModuleType):
     assert team.halves([1, 2.5]) == [0.5, 1.25]
 
 
+def test_the_stub_knows_which_part_is_new(team: ModuleType):
+    rows = team.wrapped([1], team.Sequence(cls=2))
+    rows.append([3])
+    refused(lambda: rows[0].append(4), TypeError)
+    assert "-> list[_Sequence[int]]:" in (TEAM / "expected.pyi").read_text(encoding="utf-8")
+
+
 def names(function: ast.FunctionDef) -> list[str]:
     """The parameters of a function in the stub, without the object of a method."""
-    return [one.arg for one in function.args.args if one.arg not in ("self", "cls")]
+    params = [one.arg for one in function.args.args]
+    is_method = bool(params) and params[0] in ("self", "cls", "_cls")
+    return params[1:] if is_method else params
 
 
 def test_the_stub_says_what_the_module_has(team: ModuleType):

@@ -21,6 +21,7 @@ class Box:
 @python
 class Full(Exception):
     size: int
+    args: int
 
     def left(self) -> int:
         return self.size

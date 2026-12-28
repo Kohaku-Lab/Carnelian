@@ -84,6 +84,7 @@ def refuse(self, *args, **named):
 
 def closed(base, *names):
     changes = dict.fromkeys(["__setitem__", "__delitem__", "clear", "pop", *names], refuse)
+    changes["refuse"] = refuse
     changes["__reduce__"] = lambda self: (base, (base(self),))
     return type(base.__name__.title() + "Copy", (base,), {"__slots__": (), **changes})
 
@@ -101,6 +102,77 @@ pub fn is_a_copy(name: &str) -> PyErr {
     pyo3::exceptions::PyTypeError::new_err(format!("{message}; {repair}"))
 }
 
+/// The value of a list or dict that a function changes. One that is a copy refuses.
+pub fn changing<'py, T: pyo3::conversion::FromPyObjectOwned<'py>>(
+    given: &Bound<'py, PyAny>,
+) -> PyResult<T> {
+    if let Ok(refuse) = given.getattr("refuse") {
+        refuse.call0()?;
+    }
+    given.extract::<T>().map_err(Into::into)
+}
+
+/// An argument with the object of Python that it comes from. A default has none.
+pub struct Given<T> {
+    pub value: T,
+    object: Option<Py<PyAny>>,
+}
+
+impl<T> Given<T> {
+    /// The default of a parameter.
+    pub fn new(value: T) -> Self {
+        Self { value, object: None }
+    }
+
+    /// The object of Python.
+    pub fn object(&self) -> Option<&Py<PyAny>> {
+        self.object.as_ref()
+    }
+}
+
+impl<'a, 'py, T: pyo3::conversion::FromPyObjectOwned<'py>> FromPyObject<'a, 'py> for Given<T> {
+    type Error = PyErr;
+
+    fn extract(given: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let value = given.extract::<T>().map_err(Into::into)?;
+        Ok(Self { value, object: Some(given.to_owned().unbind()) })
+    }
+}
+
+/// Checks that an argument is not what the same call changes, and does not have it in it. In Rust these
+/// would be two, and in Python they are one.
+pub fn apart(given: Option<&Py<PyAny>>, changed: *mut pyo3::ffi::PyObject) -> PyResult<()> {
+    let is_one = given.is_some_and(|given| Python::attach(|py| holds_it(given.bind(py), changed)));
+    match is_one {
+        true => Err(is_twice()),
+        false => Ok(()),
+    }
+}
+
+/// The error for two arguments that are one, of which one changes.
+pub fn is_twice() -> PyErr {
+    let message = "one argument is changed, and another one is the same or has it inside";
+    let repair = "give one of them as a copy";
+    pyo3::exceptions::PyValueError::new_err(format!("{message}; {repair}"))
+}
+
+/// Whether `given` is an object, or a list or dict that has it inside.
+fn holds_it(given: &Bound<'_, PyAny>, object: *mut pyo3::ffi::PyObject) -> bool {
+    if given.as_ptr() == object {
+        return true;
+    }
+
+    let items = match given.cast::<pyo3::types::PyDict>() {
+        Ok(dict) => dict.values().into_any(),
+        Err(_) if given.is_instance_of::<pyo3::types::PyString>() => return false,
+        Err(_) => given.clone(),
+    };
+    let Ok(items) = items.try_iter() else {
+        return false;
+    };
+    items.flatten().any(|one| holds_it(&one, object))
+}
+
 /// Gives a list of Python the items that it has after a call.
 pub fn list_changed<T: ToPython>(
     list: &Bound<'_, pyo3::types::PyList>,
@@ -110,13 +182,16 @@ pub fn list_changed<T: ToPython>(
     list.set_slice(0, list.len(), now.bind(list.py()))
 }
 
-/// Puts a class or an error into the module, under whose name Python shows it.
+/// Puts a class or an error into the module, with the name that Python shows.
 pub fn add_type(
     module: &Bound<'_, PyModule>,
     class: Bound<'_, pyo3::types::PyType>,
+    name: &str,
 ) -> PyResult<()> {
     class.setattr("__module__", module.name()?)?;
-    module.add(class.name()?, class)
+    class.setattr("__name__", name)?;
+    class.setattr("__qualname__", name)?;
+    module.add(name, class)
 }
 
 thread_local!(static IS_RUNNING: Cell<bool> = const { Cell::new(false) });

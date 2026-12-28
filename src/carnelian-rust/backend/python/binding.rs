@@ -55,9 +55,13 @@ fn add_to(out: &mut Rust, one: &Binding) {
     out.line(1, head, None);
 
     for class in one.classes.iter().chain(&one.errors) {
-        let line = format!("crn::add_type(module, module.py().get_type::<{}>())?;", class.name);
+        let line = format!(
+            "crn::add_type(module, module.py().get_type::<{}>(), {:?})?;",
+            class.name, class.python
+        );
         out.line(2, &line, Some(class.span));
     }
+
     for function in &one.functions {
         let line = format!(
             "module.add_function(pyo3::wrap_pyfunction!(call_{}, module)?)?;",

@@ -24,9 +24,13 @@ pub struct Module {
 pub struct Struct {
     pub public: bool,
     pub name: String,
+    /// Its name in the program.
+    pub written: String,
     pub fields: Vec<Field>,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
+    /// Whether the program writes one as text.
+    pub is_shown: bool,
     pub methods: Vec<Function>,
     pub span: Span,
 }

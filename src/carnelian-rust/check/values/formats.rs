@@ -24,18 +24,24 @@ impl Checker {
 
     /// Checks that a value can be written as text.
     pub fn need_text(&mut self, value: &Expr) {
-        if value.ty.has_text() {
-            return;
+        if !self.can_show(&value.ty) {
+            let message = format!("{} is not written as text", value.ty);
+            let wrong = Diagnostic::new(Kind::Type, value.span, message);
+            self.found.push(match &value.ty {
+                Type::Class(_) => wrong.or("write a field of it", "x.message"),
+                _ => wrong,
+            });
         }
+    }
 
-        let message =
-            format!("only a number, a bool or a str is written as text, not {}", value.ty);
-        let wrong = Diagnostic::new(Kind::Type, value.span, message);
-        self.found.push(match &value.ty {
-            Type::List(_) => wrong.or("join the items", "\", \".join(str(x) for x in xs)"),
-            Type::Class(_) => wrong.or("write a field of it", "x.name"),
-            _ => wrong,
-        });
+    /// Whether a value of this type can be written as text. An error is raised, and not written.
+    fn can_show(&self, ty: &Type) -> bool {
+        match ty {
+            Type::List(item) => self.can_show(item),
+            Type::Dict(_, value) => self.can_show(value),
+            Type::Class(name) => !self.errors.contains(name),
+            ty => ty.has_text(),
+        }
     }
 
     /// What stands behind the `:` of a value. When it does not fit the value, that is said.
@@ -45,6 +51,7 @@ impl Checker {
             (_, Type::Broken) => true,
             (None, _) => false,
             (Some(spec), Type::Int | Type::Float) => !spec.has_zeros || spec.align.is_none(),
+            (_, ty) if ty.can_change() => written.is_empty(),
             (Some(spec), _) => {
                 !spec.has_zeros && !spec.is_grouped && !spec.is_percent && spec.digits.is_none()
             }
@@ -53,6 +60,11 @@ impl Checker {
         if !is_right {
             let message = format!("`{written}` does not say how to write {}", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
+            if value.ty.can_change() {
+                self.found.push(wrong.or("make a text of it first", "str(...)"));
+                return Spec::default();
+            }
+
             let wrong = wrong.or("two digits behind the point", ":.2f");
             self.found.push(wrong.or("ten wide, to the right", ":>10"));
         }

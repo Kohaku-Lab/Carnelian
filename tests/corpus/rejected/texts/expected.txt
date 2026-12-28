@@ -1,47 +1,63 @@
-main.crn:2:15: type: only a number, a bool or a str is written as text, not list[int]
+main.crn:2:15: type: `>10` does not say how to write list[int]
   |
-2 |     return f"{xs}"
+2 |     return f"{xs:>10}"
   |               ^^
-  = join the items: ", ".join(str(x) for x in xs)
+  = make a text of it first: str(...)
 
-main.crn:6:15: type: `.2f` does not say how to write str
+main.crn:6:20: type: a slice is taken from a list, and this is str
   |
-6 |     return f"{name:.2f}"
-  |               ^^^^
-  = two digits behind the point: :.2f
-  = ten wide, to the right:      :>10
+6 |     return "".join(name[:2])
+  |                    ^^^^
+  = take it from the characters: list(name)[...]
 
-main.crn:10:12: type: `+` cannot join str and int
+main.crn:14:12: type: a `Lost` can only be made to be raised
    |
-10 |     return "n = " + n
+14 |     lost = Lost("away")
+   |            ^^^^^^^^^^^^
+
+main.crn:15:16: type: list[Lost] is not written as text
+   |
+15 |     return str([lost])
+   |                ^^^^^^
+
+main.crn:19:15: type: `.2f` does not say how to write str
+   |
+19 |     return f"{name:.2f}"
+   |               ^^^^
+   = two digits behind the point: :.2f
+   = ten wide, to the right:      :>10
+
+main.crn:23:12: type: `+` cannot join str and int
+   |
+23 |     return "n = " + n
    |            ^^^^^^^^^^
    = write it as text: str(...)
 
-main.crn:14:12: type: a character has no number in a str
+main.crn:27:12: type: a character has no number in a str
    |
-14 |     return text[0]
+27 |     return text[0]
    |            ^^^^
    = make a list of them first: text.chars()
 
-main.crn:18:12: type: every item would be one and the same
+main.crn:31:12: type: every item would be one and the same
    |
-18 |     return [[1]] * 3
+31 |     return [[1]] * 3
    |            ^^^^^
    = make each of them anew: [... for _ in range(n)]
 
-main.crn:22:12: type: list[int] has no order
+main.crn:35:12: type: list[int] has no order
    |
-22 |     return max(xs)
+35 |     return max(xs)
    |            ^^^^^^^
    = sort them by something first: key=lambda x: ...
 
-main.crn:26:16: type: `sum` adds up a list of int or float, and this is list[str]
+main.crn:39:16: type: `sum` adds up a list of int or float, and this is list[str]
    |
-26 |     return sum(names)
+39 |     return sum(names)
    |                ^^^^^
 
-main.crn:30:12: type: `round` takes 1 value, and gets 2 values
+main.crn:43:12: type: `round` takes 1 value, and gets 2 values
    |
-30 |     return round(n, 2)
+43 |     return round(n, 2)
    |            ^^^^^^^^^^^
    = what it takes: round(x)

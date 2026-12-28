@@ -31,6 +31,10 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
             }
             false => class(&mut out, one),
         }
+
+        if one.is_shown {
+            shown(&mut out, one);
+        }
     }
 
     for one in &module.error_sets {
@@ -72,6 +76,26 @@ fn class(out: &mut Rust, one: &Struct) {
         function(out, 1, method);
     }
     out.line(0, "}", origin);
+}
+
+/// Writes how an object is written as text, which is how the program makes it.
+fn shown(out: &mut Rust, one: &Struct) {
+    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
+
+    line(0, &format!("\nimpl crn::Repr for {} {{", one.name));
+    line(1, "fn write(&self, out: &mut String) {");
+    line(2, &format!("*out += \"{}(\";", one.written));
+
+    for (at, field) in one.fields.iter().enumerate() {
+        let before = if at > 0 { ", " } else { "" };
+        let name = field.name.trim_start_matches("r#");
+        line(2, &format!("*out += \"{before}{name}=\";"));
+        line(2, &format!("crn::Repr::write(&self.{}, out);", field.name));
+    }
+
+    line(2, "*out += \")\";");
+    line(1, "}");
+    line(0, "}");
 }
 
 /// Writes the methods of an error, which has other ones beside them.

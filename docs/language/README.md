@@ -124,10 +124,11 @@ first. An empty list needs one: `xs: list[int] = []`.
 
 - `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
-- `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes a number or a bool as text.
+- `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes any value as text.
 - There are `split`, `join`, `strip`, `lower`, `upper`, `replace`, `startswith`, `endswith` and `chars`.
   A character has no number in a text: `text.chars()` gives a list of them.
-- `print(a, b)` writes a line.
+- `print(a, b)` writes a line. A list, a dict and an object look as they do in Python: `[1, 2]`,
+  `{'tea': 4.5}`, `Item(name='tea', count=3)`.
 
 ## Several values
 
@@ -241,3 +242,6 @@ An object lives in Rust, and Python holds it. Two things follow from that, and b
   gives back of its arguments. Changing such a copy would be lost, so it is a `TypeError` that says what to
   do instead: `user.tags = [*user.tags, "new"]`.
 - What goes in is copied too. After `team = Team(ann)`, a change of `ann` is not seen in `team`.
+
+For the same reason a call that changes a list or an object does not take it a second time in another
+argument; that is a `ValueError`.

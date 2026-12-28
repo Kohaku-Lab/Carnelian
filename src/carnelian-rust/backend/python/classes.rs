@@ -12,11 +12,12 @@ pub fn class(out: &mut Rust, one: &PyClass) {
     // The object. `is_part` says that somebody else holds what it is a copy of.
     let holder = format!(
         "\
-#[pyo3::pyclass(name = {name:?})]
+#[pyo3::pyclass(name = {:?})]
 pub struct {name} {{
     value: super::{name},
     is_part: bool,
-}}"
+}}",
+        one.python
     );
     out.line(0, "", None);
     out.line(1, &holder, origin);
@@ -102,7 +103,7 @@ fn __copy__(&self) -> Self {{
 fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {{
     self.__copy__()
 }}",
-        one.name,
+        one.python,
         shown.join(", ")
     );
     out.line(2, &text, Some(one.span));
@@ -110,7 +111,7 @@ fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {{
 
 /// Writes how an object comes from Python and goes there.
 fn goes_over(out: &mut Rust, one: &PyClass) {
-    let name = &one.name;
+    let (name, python) = (&one.name, &one.python);
 
     let text = format!(
         "\
@@ -118,7 +119,7 @@ impl {name} {{
     /// The object, to be changed.
     fn changed(&mut self) -> pyo3::PyResult<&mut super::{name}> {{
         match self.is_part {{
-            true => Err(crn::is_a_copy({name:?})),
+            true => Err(crn::is_a_copy({python:?})),
             false => Ok(&mut self.value),
         }}
     }}
@@ -128,7 +129,8 @@ impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for super::{name} {{
     type Error = pyo3::PyErr;
 
     fn extract(given: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> pyo3::PyResult<Self> {{
-        Ok(Clone::clone(&given.cast::<{name}>()?.try_borrow()?.value))
+        let object = given.cast::<{name}>()?.try_borrow().map_err(|_| crn::is_twice())?;
+        Ok(Clone::clone(&object.value))
     }}
 }}
 

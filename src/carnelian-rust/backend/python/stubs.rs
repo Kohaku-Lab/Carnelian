@@ -3,6 +3,9 @@
 use crate::lower::forms::{Binding, Owns, PyClass, PyFunction, PyParam, Way};
 use crate::types::Type;
 
+/// Stands before a name that has to be imported, until all of them are known.
+const IMPORTED: char = '\0';
+
 /// The stub for what several files show to Python.
 pub fn stubs(all: &[Binding]) -> String {
     let mut parts = Vec::new();
@@ -13,15 +16,25 @@ pub fn stubs(all: &[Binding]) -> String {
     }
     let body = parts.join("\n");
 
-    // Only the names that stand in it.
-    let used = ["Mapping", "Sequence"].into_iter();
-    let used: Vec<&str> = used.filter(|name| body.contains(&format!("{name}["))).collect();
+    // Only the names that stand in it. A class of the program may be called like one of them.
+    let is_taken = |name: &str| body.contains(&format!("class {name}:"));
+    let mut used = Vec::new();
+    let mut written = body.clone();
+    for name in ["Mapping", "Sequence"] {
+        let marked = format!("{IMPORTED}{name}");
+        if body.contains(&marked) {
+            let own = if is_taken(name) { format!("_{name}") } else { name.to_owned() };
+            used.push(if is_taken(name) { format!("{name} as {own}") } else { own.clone() });
+            written = written.replace(&marked, &own);
+        }
+    }
+
     let mut head =
         "# Made by Carnelian. Change the `.crn` files, and run `carnelian stubs`.\n".to_owned();
     if !used.is_empty() {
         head += &format!("from collections.abc import {}\n", used.join(", "));
     }
-    format!("{head}\n{body}")
+    format!("{head}\n{written}")
 }
 
 /// An exception with its fields.
@@ -31,21 +44,25 @@ fn error(one: &PyClass) -> String {
         fields.map(|field| format!("    {}: {}\n", field.python(), read(&field.ty))).collect();
 
     match fields.is_empty() {
-        true => format!("class {}(Exception): ...\n", one.name),
-        false => format!("class {}(Exception):\n{fields}", one.name),
+        true => format!("class {}(Exception): ...\n", one.python),
+        false => format!("class {}(Exception):\n{fields}", one.python),
     }
 }
 
 /// A class with its fields and methods.
 fn class(one: &PyClass) -> String {
     let fields = one.fields.iter().filter(|field| field.is_public).map(field);
-    let params = params(&one.fields, Some("cls"));
-    let make = format!("    def __new__({params}) -> {}: ...\n", one.name);
+    let mut me = "cls".to_owned();
+    while one.fields.iter().any(|field| field.python() == me) {
+        me.insert(0, '_');
+    }
+    let params = params(&one.fields, Some(&me));
+    let make = format!("    def __new__({params}) -> {}: ...\n", one.python);
     let same = "    def __eq__(self, other: object) -> bool: ...\n".to_owned();
     let methods = one.methods.iter().map(|method| function(method, Some("self")));
 
     let parts: String = fields.chain([make, same]).chain(methods).collect();
-    format!("class {}:\n{parts}", one.name)
+    format!("class {}:\n{parts}", one.python)
 }
 
 /// A field. A list or a dict in it is only looked at, and changes when it gets another one.
@@ -70,7 +87,8 @@ fn function(one: &PyFunction, me: Option<&str>) -> String {
     let deep = if me.is_some() { "    " } else { "" };
     let gives = match one.owns {
         Owns::Nothing => read(&one.gives),
-        _ => one.gives.to_string(),
+        Owns::Outside => outside(&one.gives),
+        Owns::All => one.gives.to_string(),
     };
 
     format!("{deep}def {}({}) -> {gives}: ...\n", one.name, params(&one.params, me))
@@ -92,7 +110,7 @@ fn params(all: &[PyParam], me: Option<&str>) -> String {
 fn taken(one: &PyParam) -> String {
     match (one.way, &one.ty) {
         (Way::ChangedList, ty) => ty.to_string(),
-        (_, Type::List(item)) => format!("Sequence[{item}]"),
+        (_, Type::List(item)) => format!("{IMPORTED}Sequence[{item}]"),
         (_, ty) => ty.to_string(),
     }
 }
@@ -100,8 +118,17 @@ fn taken(one: &PyParam) -> String {
 /// The type of what can only be looked at.
 fn read(ty: &Type) -> String {
     match ty {
-        Type::List(item) => format!("Sequence[{}]", read(item)),
-        Type::Dict(key, value) => format!("Mapping[{key}, {}]", read(value)),
+        Type::List(item) => format!("{IMPORTED}Sequence[{}]", read(item)),
+        Type::Dict(key, value) => format!("{IMPORTED}Mapping[{key}, {}]", read(value)),
+        ty => ty.to_string(),
+    }
+}
+
+/// The type of a new list or dict with things in it that can only be looked at.
+fn outside(ty: &Type) -> String {
+    match ty {
+        Type::List(item) => format!("list[{}]", read(item)),
+        Type::Dict(key, value) => format!("dict[{key}, {}]", read(value)),
         ty => ty.to_string(),
     }
 }

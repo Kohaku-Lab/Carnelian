@@ -96,3 +96,53 @@ def halves(numbers: list[float]) -> list[float]:
 
 def _half(number: float) -> float:
     return number / 2
+
+
+# A call that changes something, and looks at what may be the same.
+@python
+def move_all(mutable to: list[int], mutable rest: list[int], more: list[int] = [7]) -> int:
+    to.extend(rest)
+    rest.clear()
+    return len(more)
+
+
+@python
+def raise_all(mutable user: User, others: list[User], rows: dict[str, list[User]] = {}) -> int:
+    user.score += 1.0
+    return len(others) + len(rows)
+
+
+@python
+class Box:
+    size: int
+    inside: list[Box] = []
+
+    def take_in(mutable self, me: int, boxes: list[Box], given: int = 1):
+        for box in boxes:
+            self.size += box.size * me * given
+
+
+@python
+def put_now(mutable xs: list[int], xs_now: int, me: int = 0):
+    xs.append(xs_now + me)
+
+
+# Names that the stub needs itself.
+@python
+class Sequence:
+    cls: int
+
+
+@python
+def wrapped(numbers: list[int], one: Sequence) -> list[list[int]]:
+    return [numbers, [one.cls]]
+
+
+@python
+class Option(Exception):
+    pass
+
+
+@python
+def no_option() raises Option:
+    raise Option()

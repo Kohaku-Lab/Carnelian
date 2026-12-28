@@ -89,12 +89,34 @@ impl Lowerer<'_> {
 
     /// A value that Rust writes the way Python does.
     pub fn shown(&mut self, value: &program::Expr) -> Expr {
-        let plain = self.plain(value);
+        if value.ty.can_change() {
+            self.is_shown(&value.ty);
+            let args = vec![self.read(value)];
+            return self.help(Helper::Repr, args);
+        }
 
+        let plain = self.plain(value);
         match value.ty {
             Type::Float => self.help(Helper::FloatText, vec![plain]),
             Type::Bool => self.help(Helper::BoolText, vec![plain]),
             _ => plain,
+        }
+    }
+
+    /// Notes what a value of this type needs to be written.
+    fn is_shown(&mut self, ty: &Type) {
+        match ty {
+            Type::List(item) => self.is_shown(item),
+            Type::Dict(_, value) => {
+                self.needs(Helper::ReprDict);
+                self.is_shown(value);
+            }
+
+            Type::Class(name) if self.shown.insert(name.clone()) => {
+                let fields = self.fields.get(name).cloned().unwrap_or_default();
+                fields.iter().for_each(|field| self.is_shown(field));
+            }
+            _ => {}
         }
     }
 

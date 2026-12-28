@@ -41,13 +41,21 @@ impl Lowerer<'_> {
         let methods = one.methods.iter().filter(|method| is_public(&method.name) && !one.is_error);
         let methods = methods.map(|method| self.python_function(method, Some(&one.name)));
 
-        PyClass { name: type_name(&one.name), fields, methods: methods.collect(), span: one.span }
+        PyClass {
+            name: type_name(&one.name),
+            python: one.name.clone(),
+            fields,
+            methods: methods.collect(),
+            span: one.span,
+        }
     }
 
     /// A function, or a method of `class`.
     fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
         let params = one.params.iter().map(|param| self.python_param(param, way(param)));
-        let params = params.collect();
+        let mut params: Vec<PyParam> = params.collect();
+        let itself = class.filter(|_| one.receiver == Some(Mode::Mutable));
+        meet(&mut params, itself);
 
         let is_several = one.raises.len() > 1;
         let raised = self.raised_type(&full_name(&one.name, class), &one.raises);
@@ -59,12 +67,15 @@ impl Lowerer<'_> {
             Keeps::Inside => Owns::Outside,
             Keeps::Itself => Owns::Nothing,
         };
+        let meets_itself = params.iter().any(|param| param.meets.iter().any(|one| one == "self"));
 
         PyFunction {
             name: one.name.clone(),
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
             changes: one.receiver == Some(Mode::Mutable),
+            meets_itself,
             params,
+
             gives: one.gives.clone(),
             gives_rust: outside(&one.gives),
             owns,
@@ -90,6 +101,7 @@ impl Lowerer<'_> {
             rust: outside(&one.ty),
             way,
             default,
+            meets: Vec::new(),
             is_public: true,
         }
     }
@@ -108,6 +120,41 @@ fn without_types(value: Expr) -> Expr {
         }
         value => value,
     }
+}
+
+/// Notes which arguments could be the same as one that changes, or have it in them. `itself` is the
+/// class of a method that changes its object.
+fn meet(params: &mut [PyParam], itself: Option<&str>) {
+    let changed = params
+        .iter()
+        .enumerate()
+        .filter(|(_, param)| param.way.is_changed() || param.way == Way::ChangedObject);
+    let changed: Vec<(usize, String, Type)> =
+        changed.map(|(at, param)| (at, param.name.clone(), param.ty.clone())).collect();
+
+    for (at, param) in params.iter_mut().enumerate() {
+        // Of two that both change, the second looks at the first.
+        let others = changed.iter().filter(|(other, _, ty)| {
+            let is_first = param.way.is_changed() && *other > at;
+            *other != at && !is_first && may_hold(&param.ty, ty)
+        });
+        param.meets = others.map(|(_, name, _)| name.clone()).collect();
+
+        let class = itself.map(|name| Type::Class(name.to_owned()));
+        if class.is_some_and(|class| may_hold(&param.ty, &class)) {
+            param.meets.push("self".to_owned());
+        }
+    }
+}
+
+/// Whether a list or dict of Python of type `ty` may be the object of type `changed`, or have it in it.
+fn may_hold(ty: &Type, changed: &Type) -> bool {
+    let inside = match ty {
+        Type::List(item) => item,
+        Type::Dict(_, value) => value,
+        _ => return false,
+    };
+    ty == changed || **inside == *changed || may_hold(inside, changed)
 }
 
 /// How Python gives an argument.

@@ -1,0 +1,38 @@
+class Box:
+    title: str
+    length: float
+    tags: list[str] = []
+
+
+class Album:
+    songs: list[Box] = []
+    plays: dict[str, int] = {}
+    best: dict[int, Box] = {}
+
+
+def texts(text: str) -> str:
+    words = text.split(",")
+    places = {word: at for at, word in enumerate(words)}
+    longer = [word for word in words if len(word) > 1]
+    return f"{words} {places} {longer} {[words, longer]}" + str([word == "a" for word in words])
+
+
+def numbers(ints: list[int], floats: list[float]) -> str:
+    table = {n: [x * n for x in floats] for n in ints}
+    return str(ints) + str(floats) + f"{table}{ {True: 1.0} }"
+
+
+def objects(text: str, n: int) -> str:
+    album = Album()
+    empty = str(album)
+    for word in text.split(","):
+        song = Box(word, n / 4, tags=[word, "x"])
+        album.songs.append(clone(song))
+        album.plays[word] = n
+        album.best[n] = song
+    return f"{empty} {album} {album.songs[0]}"
+
+
+def answer(text: str, n: int) -> str:
+    some = [n, -n, n * 10]
+    return "|".join([texts(text), numbers(some, [n / 3, float(n)]), objects(text, n)])

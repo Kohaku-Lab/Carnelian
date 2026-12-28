@@ -44,6 +44,9 @@ A `mutable` object is borrowed. A `mutable` list or dict is copied to Rust, chan
 put back into the same list, also when the function raises. The objects in it would be others afterwards,
 so a list of objects cannot be `mutable` for Python.
 
+Two arguments that are one object in Python are two in Rust. Where the types allow it (`may_hold`), the
+binding keeps the object of Python beside its value (`crn::Given`) and looks before the call (`crn::apart`).
+
 ## Errors and stops
 
 `raised` finds out which error it has and makes its exception, with its fields, and does the same for the
