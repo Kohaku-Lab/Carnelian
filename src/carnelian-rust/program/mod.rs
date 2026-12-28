@@ -3,8 +3,9 @@
 mod declarations;
 mod statements;
 mod values;
+mod walk;
 
 pub use crate::syntax::tree::Op;
-pub use declarations::{Function, Param, Program};
+pub use declarations::{is_public, Class, Function, Param, Program};
 pub use statements::{Stmt, StmtKind};
-pub use values::{Expr, ExprKind};
+pub use values::{Comprehension, Expr, ExprKind, Key, Sort};

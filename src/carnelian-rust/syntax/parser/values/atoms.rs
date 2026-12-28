@@ -5,14 +5,21 @@ use crate::syntax::token::{is_keyword, Kind, Token};
 use crate::syntax::tree::{Expr, ExprKind};
 
 impl Parser {
-    /// Reads a value without operators: a number, a name or something in brackets.
+    /// Reads a number, a text, a name or something in brackets.
     pub fn atom(&mut self) -> Parsed<Expr> {
         let Token { kind, span } = self.here().clone();
 
         let kind = match kind {
             Kind::Int(digits) => ExprKind::Int(digits),
+            Kind::Float(digits) => ExprKind::Float(digits),
+            Kind::Text(text) => ExprKind::Text(text),
+
+            Kind::Word(text) if text == "True" => ExprKind::Bool(true),
+            Kind::Word(text) if text == "False" => ExprKind::Bool(false),
             Kind::Word(text) if !is_keyword(&text) => ExprKind::Name(text),
+
             Kind::Mark("(") => return self.bracketed(),
+            Kind::Mark("[") => return self.list_value(),
             other => {
                 return self.fail_here(format!("a value is missing; here is {}", other.say()));
             }

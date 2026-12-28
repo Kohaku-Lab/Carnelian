@@ -1,21 +1,58 @@
 //! What stands right behind a value.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Expr, ExprKind};
+use crate::syntax::token::{is_keyword, Kind};
+use crate::syntax::tree::{Arg, Expr, ExprKind};
 
 impl Parser {
-    /// Reads a value and the calls behind it.
+    /// Reads a value and the calls, attributes and square brackets behind it.
     pub fn called(&mut self) -> Parsed<Expr> {
         let mut value = self.atom()?;
 
-        while self.eat_mark("(") {
-            let args = self.list(")", Self::value)?;
-            self.need(")", "after the arguments")?;
+        loop {
+            let start = value.span;
+            let of = Box::new(value.clone());
 
-            let span = value.span.to(self.behind());
-            value = Expr { kind: ExprKind::Call { callee: Box::new(value), args }, span };
+            let kind = if self.eat_mark("(") {
+                ExprKind::Call { callee: of, args: self.args()? }
+            } else if self.eat_mark(".") {
+                ExprKind::Attribute { of, name: self.name("the attribute")? }
+            } else if self.eat_mark("[") {
+                self.subscript(of)?
+            } else {
+                return Ok(value);
+            };
+
+            value = Expr { kind, span: start.to(self.behind()) };
+        }
+    }
+
+    /// Reads the arguments of a call and the closing bracket.
+    fn args(&mut self) -> Parsed<Vec<Arg>> {
+        let args = self.list(")", Self::arg)?;
+        self.need(")", "after the arguments")?;
+
+        // After the first name, every argument needs one.
+        let named = args.iter().skip_while(|arg| arg.name.is_none());
+        if let Some(late) = named.clone().find(|arg| arg.name.is_none()) {
+            let message = "this comes after an argument with a name, and has none";
+            return self.fail(Diagnostic::new(Wrong::Syntax, late.value.span, message));
         }
 
-        Ok(value)
+        Ok(args)
+    }
+
+    /// Reads `value` or `name=value`.
+    fn arg(&mut self) -> Parsed<Arg> {
+        let is_named = matches!(&self.here().kind, Kind::Word(word) if !is_keyword(word))
+            && self.tokens[self.at + 1].kind == Kind::Mark("=");
+        if !is_named {
+            return Ok(Arg { name: None, value: self.value()? });
+        }
+
+        let name = self.name("the argument")?;
+        self.step();
+        Ok(Arg { name: Some(name), value: self.value()? })
     }
 }

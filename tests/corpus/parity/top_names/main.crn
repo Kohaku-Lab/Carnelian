@@ -1,0 +1,10 @@
+class User:
+    name: str
+    score: float
+    active: bool = True
+
+
+def top_names(users: list[User], limit: int = 10) -> list[str]:
+    active = [u for u in users if u.active]
+    active.sort(key=lambda u: u.score, reverse=True)
+    return [u.name for u in active[:limit]]

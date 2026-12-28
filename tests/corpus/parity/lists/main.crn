@@ -1,0 +1,27 @@
+class Pair:
+    key: int
+    name: str
+
+
+def part(numbers: list[int], start: int, end: int) -> list[int]:
+    return numbers[start:end]
+
+
+def item(numbers: list[int], at: int) -> int:
+    return numbers[at] * 2 - numbers[-1]
+
+
+def ordered(pairs: list[Pair], reverse: bool) -> list[str]:
+    own = [pair for pair in pairs]
+    own.sort(key=lambda pair: pair.key * pair.key - 3, reverse=reverse)
+    return [pair.name for pair in own]
+
+
+def names(pairs: list[Pair]) -> list[str]:
+    names = [pair.name for pair in pairs]
+    names.sort()
+    return names
+
+
+def mean(a: float, b: int) -> float:
+    return (a + b) * 0.1 - b

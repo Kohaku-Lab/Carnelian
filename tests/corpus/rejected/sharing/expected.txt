@@ -1,0 +1,35 @@
+main.crn:6:5: type: `numbers` belongs to the caller, and would change there too
+  |
+6 |     numbers.sort()
+  |     ^^^^^^^
+  = change a list of your own: own = [one for one in numbers]
+
+main.crn:13:5: type: `b` is the same list as `a`, and both would change
+   |
+13 |     b.sort()
+   |     ^
+   = change a list of your own: own = [one for one in b]
+
+main.crn:19:5: type: `items` is a part of another value, and both would change
+   |
+19 |     items.sort()
+   |     ^^^^^
+   = change a list of your own: own = [one for one in items]
+
+main.crn:22:5: type: `mine` is also in a `Bag`, and both would change
+   |
+22 |     mine.sort()
+   |     ^^^^
+   = change a list of your own: own = [one for one in mine]
+
+main.crn:32:5: type: `back` may be a part of what `same` was given, and both would change
+   |
+32 |     back.sort()
+   |     ^^^^
+   = change a list of your own: own = [one for one in back]
+
+main.crn:33:5: type: `given` may be a part of what `same` gave, and both would change
+   |
+33 |     given.sort()
+   |     ^^^^^
+   = change a list of your own: own = [one for one in given]

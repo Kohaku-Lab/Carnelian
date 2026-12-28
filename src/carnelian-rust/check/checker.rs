@@ -1,26 +1,40 @@
 //! What the check knows while it goes through a module.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::check::nearest::nearest;
+use crate::check::sharing::Owner;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::Param;
 use crate::source::Span;
 use crate::types::Type;
 
-/// What a function takes and gives.
+/// What a function takes and gives, or what a class holds.
 #[derive(Clone)]
 pub struct Head {
     pub params: Vec<Param>,
+    /// The parameters as they were written.
+    pub written: Vec<String>,
+    /// For a class, the class itself.
     pub gives: Type,
+    pub is_class: bool,
+}
+
+/// A name inside a function.
+#[derive(Clone)]
+pub struct Local {
+    pub ty: Type,
+    pub owner: Owner,
 }
 
 /// The names that are known, and what is wrong so far.
 pub struct Checker {
-    /// The functions of the module.
+    /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
+    /// The names of the classes, which are known before their heads are.
+    pub classes: HashSet<String>,
     /// The names inside the function that is being checked.
-    pub locals: HashMap<String, Type>,
+    pub locals: HashMap<String, Local>,
     /// What that function has to give.
     pub gives: Type,
     pub found: Vec<Diagnostic>,
@@ -29,7 +43,30 @@ pub struct Checker {
 impl Checker {
     /// A check that knows nothing yet.
     pub fn new() -> Self {
-        Self { heads: HashMap::new(), locals: HashMap::new(), gives: Type::None, found: Vec::new() }
+        Self {
+            heads: HashMap::new(),
+            classes: HashSet::new(),
+            locals: HashMap::new(),
+            gives: Type::None,
+            found: Vec::new(),
+        }
+    }
+
+    /// Runs `inside` with one more name, which is gone after it.
+    pub fn with_local<T>(
+        &mut self,
+        name: &str,
+        local: Local,
+        inside: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let before = self.locals.insert(name.to_owned(), local);
+        let result = inside(self);
+
+        match before {
+            Some(before) => self.locals.insert(name.to_owned(), before),
+            None => self.locals.remove(name),
+        };
+        result
     }
 
     /// Notes a mistake without a repair.

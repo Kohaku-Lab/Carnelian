@@ -4,6 +4,6 @@ mod declarations;
 mod statements;
 mod values;
 
-pub use declarations::{Function, Module, Name, Param, TypeName};
+pub use declarations::{Class, Function, Item, Module, Name, Param, TypeName};
 pub use statements::{Stmt, StmtKind};
-pub use values::{Expr, ExprKind, Op, NEGATE_BINDS};
+pub use values::{Arg, Comprehension, Expr, ExprKind, Lambda, Op, NEGATE_BINDS};

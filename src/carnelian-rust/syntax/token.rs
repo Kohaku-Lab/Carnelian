@@ -9,6 +9,10 @@ pub enum Kind {
     Word(String),
     /// A whole number, without its underscores.
     Int(String),
+    /// A number with a point or an exponent, without its underscores.
+    Float(String),
+    /// What stands between quotes, with its escapes read.
+    Text(String),
     /// One of `MARKS`.
     Mark(&'static str),
     /// The end of a line that says something.
@@ -94,7 +98,8 @@ impl Kind {
     /// The piece as a message names it.
     pub fn say(&self) -> String {
         match self {
-            Kind::Word(text) | Kind::Int(text) => format!("`{text}`"),
+            Kind::Word(text) | Kind::Int(text) | Kind::Float(text) => format!("`{text}`"),
+            Kind::Text(_) => "a text".to_owned(),
             Kind::Mark(mark) => format!("`{mark}`"),
 
             Kind::Newline => "the end of the line".to_owned(),

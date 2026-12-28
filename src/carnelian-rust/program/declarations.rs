@@ -1,13 +1,23 @@
 //! What a module holds.
 
-use crate::program::Stmt;
+use crate::program::{Expr, Stmt};
 use crate::source::Span;
 use crate::types::Type;
 
 /// A whole module.
 #[derive(Clone, Debug)]
 pub struct Program {
+    pub classes: Vec<Class>,
     pub functions: Vec<Function>,
+}
+
+/// A class and its fields.
+#[derive(Clone, Debug)]
+pub struct Class {
+    pub name: String,
+    pub fields: Vec<Param>,
+    /// Where its name stands.
+    pub span: Span,
 }
 
 /// A function and its body.
@@ -21,16 +31,16 @@ pub struct Function {
     pub span: Span,
 }
 
-/// What a function takes under a name.
+/// What a function takes, or a class holds, under a name.
 #[derive(Clone, Debug)]
 pub struct Param {
     pub name: String,
     pub ty: Type,
+    /// The value when none is given.
+    pub default: Option<Expr>,
 }
 
-impl Function {
-    /// Whether other modules may use it.
-    pub fn is_public(&self) -> bool {
-        !self.name.starts_with('_')
-    }
+/// Whether other modules may use what has this name.
+pub fn is_public(name: &str) -> bool {
+    !name.starts_with('_')
 }

@@ -18,6 +18,9 @@ const LAYERS: [&str; 11] = [
     "cli",
 ];
 
+/// Folders of Rust that the compiler writes into files, and does not consist of.
+const WRITTEN: [&str; 1] = ["sources"];
+
 /// The folder of the compiler.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/carnelian-rust")
@@ -101,6 +104,11 @@ fn every_module_uses_only_what_lies_below_it() {
         walk(&root().join(&layer), &mut folders, &mut files);
 
         for folder in folders {
+            let name = folder.file_name().unwrap().to_str().unwrap();
+            if WRITTEN.contains(&name) {
+                continue;
+            }
+
             assert!(folder.join("mod.rs").is_file(), "{} has no mod.rs", folder.display());
         }
 

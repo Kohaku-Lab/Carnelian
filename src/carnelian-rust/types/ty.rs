@@ -6,6 +6,12 @@ use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
     Int,
+    Float,
+    Bool,
+    Str,
+    List(Box<Type>),
+    /// A class of the program, by its name.
+    Class(String),
     /// What a function gives that gives nothing.
     None,
     /// The type of something that is wrong already. It fits everywhere.
@@ -13,13 +19,16 @@ pub enum Type {
 }
 
 impl Type {
-    /// The names of all types a program can write.
-    pub const NAMES: [&'static str; 2] = ["int", "None"];
+    /// The names of all types that no program has to declare.
+    pub const NAMES: [&'static str; 6] = ["int", "float", "bool", "str", "list", "None"];
 
-    /// The type with this name.
+    /// The type with this name, if it stands alone without brackets.
     pub fn named(name: &str) -> Option<Type> {
         match name {
             "int" => Some(Type::Int),
+            "float" => Some(Type::Float),
+            "bool" => Some(Type::Bool),
+            "str" => Some(Type::Str),
             "None" => Some(Type::None),
             _ => None,
         }
@@ -27,16 +36,40 @@ impl Type {
 
     /// Whether a value of type `given` may stand where this type is wanted.
     pub fn takes(&self, given: &Type) -> bool {
-        self == given || *self == Type::Broken || *given == Type::Broken
+        match (self, given) {
+            (Type::Broken, _) | (_, Type::Broken) => true,
+            (Type::List(wanted), Type::List(given)) => wanted.takes(given),
+            _ => self == given,
+        }
+    }
+
+    /// Whether arithmetic works with it.
+    pub fn is_number(&self) -> bool {
+        matches!(self, Type::Int | Type::Float | Type::Broken)
+    }
+
+    /// Whether two of them can be put in order.
+    pub fn has_order(&self) -> bool {
+        self.is_number() || matches!(self, Type::Bool | Type::Str)
+    }
+
+    /// Whether a value is so small that using it twice costs nothing.
+    pub fn is_plain(&self) -> bool {
+        !matches!(self, Type::Str | Type::List(_) | Type::Class(_))
     }
 }
 
 impl fmt::Display for Type {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str(match self {
-            Type::Int => "int",
-            Type::None => "None",
-            Type::Broken => "?",
-        })
+        match self {
+            Type::Int => out.write_str("int"),
+            Type::Float => out.write_str("float"),
+            Type::Bool => out.write_str("bool"),
+            Type::Str => out.write_str("str"),
+            Type::List(item) => write!(out, "list[{item}]"),
+            Type::Class(name) => out.write_str(name),
+            Type::None => out.write_str("None"),
+            Type::Broken => out.write_str("?"),
+        }
     }
 }

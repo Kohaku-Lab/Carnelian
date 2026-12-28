@@ -16,6 +16,7 @@ impl Lexer<'_> {
             None | Some('\n') => return self.line_end(),
             Some(one) if one.is_alphabetic() || one == '_' => self.word(),
             Some(one) if one.is_ascii_digit() => self.number(),
+            Some(one) if one == '"' || one == '\'' => self.quoted(one),
             Some(one) => self.mark(one),
         }
         true
@@ -48,11 +49,42 @@ def ",
         self.push(Kind::Word(word), start);
     }
 
-    /// Reads a whole number.
+    /// Reads a number.
     fn number(&mut self) {
         let start = self.at;
-        let digits = self.take_while(|one| one.is_ascii_digit() || one == '_');
-        self.push(Kind::Int(digits.replace('_', "")), start);
+        self.digits();
+
+        let point = self.rest().strip_prefix('.').is_some_and(begins_with_digit);
+        if point {
+            self.at += 1;
+            self.digits();
+        }
+        let exponent = self.exponent();
+
+        let written = self.text[start..self.at].replace('_', "");
+        let kind = if point || exponent { Kind::Float(written) } else { Kind::Int(written) };
+        self.push(kind, start);
+    }
+
+    /// Steps over digits and the underscores between them.
+    fn digits(&mut self) {
+        self.take_while(|one| one.is_ascii_digit() || one == '_');
+    }
+
+    /// Steps over an exponent such as `e-3`, if one stands here.
+    fn exponent(&mut self) -> bool {
+        let Some(after) = self.rest().strip_prefix(['e', 'E']) else {
+            return false;
+        };
+
+        let digits = after.strip_prefix(['+', '-']).unwrap_or(after);
+        if !begins_with_digit(digits) {
+            return false;
+        }
+
+        self.at = self.text.len() - digits.len();
+        self.digits();
+        true
     }
 
     /// Reads an operator or a bracket, which begins with `first`.
@@ -73,4 +105,9 @@ def ",
         self.at += mark.len();
         self.push(Kind::Mark(mark), start);
     }
+}
+
+/// Whether a text begins with a digit.
+fn begins_with_digit(text: &str) -> bool {
+    text.starts_with(|one: char| one.is_ascii_digit())
 }

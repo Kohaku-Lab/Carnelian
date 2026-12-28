@@ -4,4 +4,4 @@ mod declarations;
 mod statements;
 mod values;
 
-pub use declarations::write;
+pub use declarations::{param as write_param, write};

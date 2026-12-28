@@ -1,12 +1,29 @@
 //! What stands at the left edge of a file.
 
 use crate::source::Span;
-use crate::syntax::tree::Stmt;
+use crate::syntax::tree::{Expr, Stmt};
 
 /// A whole file.
 #[derive(Clone, Debug)]
 pub struct Module {
-    pub functions: Vec<Function>,
+    pub items: Vec<Item>,
+}
+
+/// One declaration.
+#[derive(Clone, Debug)]
+pub enum Item {
+    Class(Class),
+    Function(Function),
+}
+
+impl Item {
+    /// The name it declares.
+    pub fn name(&self) -> &Name {
+        match self {
+            Item::Class(class) => &class.name,
+            Item::Function(function) => &function.name,
+        }
+    }
 }
 
 /// A name, and where it was written.
@@ -14,6 +31,13 @@ pub struct Module {
 pub struct Name {
     pub text: String,
     pub span: Span,
+}
+
+/// `class name:` and its fields.
+#[derive(Clone, Debug)]
+pub struct Class {
+    pub name: Name,
+    pub fields: Vec<Param>,
 }
 
 /// `def name(params) -> gives:` and its body.
@@ -26,15 +50,18 @@ pub struct Function {
     pub body: Vec<Stmt>,
 }
 
-/// `name: type` in the head of a function.
+/// `name: type = default`, a parameter or a field.
 #[derive(Clone, Debug)]
 pub struct Param {
     pub name: Name,
     pub ty: TypeName,
+    pub default: Option<Expr>,
 }
 
-/// A type as it was written.
+/// A type as it was written, such as `list[int]`.
 #[derive(Clone, Debug)]
 pub struct TypeName {
     pub name: Name,
+    /// The types in its brackets.
+    pub args: Vec<TypeName>,
 }

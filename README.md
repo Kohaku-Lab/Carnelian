@@ -3,9 +3,9 @@
 A statically typed language that reads like Python and compiles to Rust. A module written in it
 is used from Rust and from Python alike, beside the `.rs` files that are already there.
 
-**Status: the first step.** `carnelian build` turns functions over `int` into Rust, and
-`carnelian check` says what is wrong with them. [The language](docs/language/README.md) lists what
-works today.
+**Status: early.** `carnelian build` turns functions and classes over numbers, texts and lists into
+Rust, and `carnelian check` says what is wrong with them. [The language](docs/language/README.md)
+lists what works today.
 
 This is how it is meant to read once more of it is there:
 

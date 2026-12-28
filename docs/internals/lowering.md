@@ -5,18 +5,49 @@ them are a small part of Rust, with the span of the `.crn` file on each line. Th
 spans for each line it writes (`Rust::origins`), so that an error of rustc can be shown where the
 user wrote it.
 
+## Helpers
+
+A helper is Rust that the compiler adds to a file that needs it, in a module `crn` at its end. There
+is no crate to depend on, and a file that was made stands alone after `eject`. The module keeps the
+names of helpers apart from those of the user. Their source is in `backend/rust/helpers/sources/`,
+with `{FILE}` where the name of the `.crn` file belongs.
+
 ## Arithmetic
 
 Rust wraps around in a release build when a number does not fit, and the language promises to stop.
-So `a + b` becomes `crn::fits(a.checked_add(b), 2)`, in every build. `2` is the line in the `.crn`
-file.
-
-`fits` is a helper: a function that the compiler adds to the file that needs it, in a module `crn` at
-its end. There is no crate to depend on, and a file that was made stands alone after `eject`. The
-module keeps the names of helpers apart from those of the user.
+`(a + b) * 2` becomes `((crn::int(a) + b) * 2).at(3)`, in every build. `crn::int` begins a number that
+turns into nothing once a step does not fit, and `at` gives the result or stops at line 3 of the
+`.crn` file. The formula stays readable, however long it is. Floats need none of this.
 
 A method call on a bare number needs its type, or Rust does not know which number it is:
-`1_i64.checked_add(x)`.
+`1_i64.cmp(&x)`.
+
+## Order
+
+Floats are compared with `partial_cmp`, for which `-0.0` and `0.0` are equal as they are in Python.
+`total_cmp` would put one before the other. NaN has no order, and Python then gives a list in no order
+at all; `crn::order` stops instead.
+
+## Copies
+
+`Rep` says how a value is held: a plain number, something new, a place that belongs to a name or an
+object, or a reference. A parameter needs a reference and a field needs a value of its own, and `Rep`
+knows what each costs. A copy is made only where something that belongs elsewhere has to be kept.
+
+A comprehension such as `[u for u in users if u.active]` would copy every user. `borrowing.rs` looks
+at the whole function first and lets the list hold references when
+
+- its element is the item or a part of it,
+- the list is only gone through, counted, sorted, sliced or indexed, and is never given away as a
+  whole, and
+- the list it comes from is not changed anywhere in the function.
+
+Otherwise the items are copied once, where the list is built. The result is the same either way.
+
+## Comprehensions
+
+`x = [...]` becomes a `let` and a `for`, as people write Rust. Inside another value it becomes a block
+`{ ... }` in its place, so that what stands before it is still done before it.
 
 ## Names
 

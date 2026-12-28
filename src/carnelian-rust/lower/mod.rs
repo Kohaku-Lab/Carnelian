@@ -2,6 +2,7 @@
 
 pub mod forms;
 
+mod borrowing;
 mod declarations;
 mod names;
 mod statements;

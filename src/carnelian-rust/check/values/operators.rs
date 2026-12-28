@@ -1,6 +1,7 @@
 //! Operators and what they work with.
 
 use crate::check::checker::Checker;
+use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -15,31 +16,40 @@ impl Checker {
         }
 
         let inner = self.number(inner, "-");
-        (ExprKind::Negate(Box::new(inner)), Type::Int)
+        let ty = inner.ty.clone();
+        (ExprKind::Negate(Box::new(inner)), ty)
     }
 
-    /// Two values with an operator between them.
+    /// Two values with an operator between them. An int beside a float becomes one.
     pub fn arithmetic(
         &mut self,
         op: tree::Op,
         left: &tree::Expr,
         right: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let left = Box::new(self.number(left, op.mark()));
-        let right = Box::new(self.number(right, op.mark()));
+        let left = self.number(left, op.mark());
+        let right = self.number(right, op.mark());
 
-        (ExprKind::Arithmetic { op, left, right }, Type::Int)
+        let ty = match (&left.ty, &right.ty) {
+            (Type::Broken, _) | (_, Type::Broken) => Type::Broken,
+            (Type::Int, Type::Int) => Type::Int,
+            _ => Type::Float,
+        };
+        let left = Box::new(fitted(left, &ty));
+        let right = Box::new(fitted(right, &ty));
+
+        (ExprKind::Arithmetic { op, left, right }, ty)
     }
 
     /// A value that has to be a number, because `mark` works with it.
     fn number(&mut self, value: &tree::Expr, mark: &str) -> Expr {
         let value = self.value(value);
-
-        if !Type::Int.takes(&value.ty) {
-            let message = format!("`{mark}` works with int, and this is {}", value.ty);
-            self.wrong(Kind::Type, value.span, message);
+        if value.ty.is_number() {
+            return value;
         }
 
-        value
+        let message = format!("`{mark}` works with int and float, and this is {}", value.ty);
+        self.wrong(Kind::Type, value.span, message);
+        self.broken_at(value.span)
     }
 }

@@ -144,6 +144,17 @@ impl Maker<'_> {
                 self.word(&number);
             }
 
+            "FLOAT" => {
+                let numbers = ["1.5", "0.25", "2e3"];
+                let at = self.pick(numbers.len());
+                self.word(numbers[at]);
+            }
+            "TEXT" => {
+                let texts = [r#""a""#, r#"'b "c"'"#, r#""\n\\""#];
+                let at = self.pick(texts.len());
+                self.word(texts[at]);
+            }
+
             "NEWLINE" => self.text.push('\n'),
             "INDENT" => self.blocks += 1,
             "DEDENT" => self.blocks -= 1,
@@ -187,7 +198,7 @@ fn the_parser_reads_what_the_grammar_makes() {
 #[test]
 fn the_grammar_names_only_what_there_is() {
     let rules = rules();
-    let tokens = ["NAME", "INT", "NEWLINE", "INDENT", "DEDENT"];
+    let tokens = ["NAME", "INT", "FLOAT", "TEXT", "NEWLINE", "INDENT", "DEDENT"];
     let brackets = ["=", ";", "|", "(", ")", "[", "]", "{", "}"];
 
     for piece in pieces() {

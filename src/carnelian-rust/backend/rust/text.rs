@@ -11,14 +11,16 @@ pub struct Rust {
 }
 
 impl Rust {
-    /// Adds a line that stands `deep` steps from the left edge.
+    /// Adds a text that stands `deep` steps from the left edge. It may have several lines.
     pub fn line(&mut self, deep: usize, text: &str, origin: Option<Span>) {
-        if !text.is_empty() {
-            self.text += &"    ".repeat(deep);
-            self.text += text;
-        }
+        for line in text.split('\n') {
+            if !line.is_empty() {
+                self.text += &"    ".repeat(deep);
+                self.text += line;
+            }
 
-        self.text.push('\n');
-        self.origins.push(origin);
+            self.text.push('\n');
+            self.origins.push(origin);
+        }
     }
 }

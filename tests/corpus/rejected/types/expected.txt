@@ -9,7 +9,7 @@ main.crn:7:22: type: `count` is int, and this is None
 7 |     return total(名稱, log(1)) + log(2)
   |                        ^^^^^^
 
-main.crn:7:32: type: `+` works with int, and this is None
+main.crn:7:32: type: `+` works with int and float, and this is None
   |
 7 |     return total(名稱, log(1)) + log(2)
   |                                  ^^^^^^
@@ -26,7 +26,7 @@ main.crn:14:5: type: `unfinished` can end without giving int
    |     ^^^^^^^^^^
    = give it on the last line: return ...
 
-main.crn:15:5: type: `total` takes 2 values, and gets 1 value
+main.crn:15:5: type: `total` also needs `count`
    |
 15 |     total(number)
    |     ^^^^^^^^^^^^^

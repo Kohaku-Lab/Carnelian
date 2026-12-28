@@ -13,7 +13,7 @@ fn mistakes(text: &str) -> (Vec<(usize, String)>, Vec<String>) {
 
     let said =
         found.into_iter().map(|one| (file.place(one.span.start).line, one.message)).collect();
-    let read = module.functions.into_iter().map(|one| one.name.text).collect();
+    let read = module.items.iter().map(|one| one.name().text.clone()).collect();
     (said, read)
 }
 
@@ -44,6 +44,70 @@ fn a_file_in_its_own_form_stays_as_it_is() {
     ]);
 
     assert_eq!(again(&text), text);
+}
+
+#[test]
+fn classes_lists_and_lambdas_stay_as_they_are() {
+    let classes = lines(&[
+        "class User:",
+        "    name: str",
+        "    score: float = -1.5",
+        "    tags: list[list[str]] = []",
+        "",
+        "",
+        "class Nothing:",
+        "    pass",
+    ]);
+
+    let function = lines(&[
+        "",
+        "",
+        "def top(users: list[User], limit: int = 10) -> list[str]:",
+        "    active: list[User] = [u for u in users if u.active if u.old]",
+        "    active.sort(key=lambda u: u.score * 2e-3, reverse=True)",
+        "    first = User(\"a \\\"b\\\"\\n\", 1.0).name",
+        "    return [u.name for u in active[:limit]]",
+    ]);
+
+    let text = classes + &function;
+    assert_eq!(again(&text), text);
+}
+
+#[test]
+fn a_number_ends_where_a_name_or_a_dot_begins() {
+    assert_eq!(value_again("1.5e3 + 1_000 * 2E-1"), "1.5e3 + 1000 * 2E-1");
+    assert_eq!(value_again("xs[1].e2"), "xs[1].e2");
+    assert_eq!(value_again("1 .x"), "1.x");
+}
+
+#[test]
+fn parts_of_a_list_keep_their_ends() {
+    for text in ["xs[1:2]", "xs[:2]", "xs[1:]", "xs[:]", "xs[-1]", "xs[a + 1:][0]"] {
+        assert_eq!(value_again(text), text);
+    }
+}
+
+#[test]
+fn a_text_in_either_quotes_is_the_same() {
+    assert_eq!(value_again(r#"'a "b" \'c\'\\'"#), r#""a \"b\" 'c'\\""#);
+}
+
+#[test]
+fn a_text_and_its_escapes_are_whole() {
+    let first = |text: &str| mistakes(&format!("def f():\n    x = {text}\n")).0.remove(0).1;
+
+    assert_eq!(first("\"abc"), "the text does not end; `\"` is missing");
+    assert_eq!(first(r#""\q""#), r"`\q` means nothing; a backslash is `\\`");
+}
+
+#[test]
+fn what_is_not_there_yet_is_said() {
+    let first = |line: &str| mistakes(&format!("def f():\n    {line}\n")).0.remove(0).1;
+
+    assert_eq!(first("xs[1:2:3]"), "a slice has a start and an end, and no step yet");
+    assert_eq!(first("[a for a in b for c in d]"), "a list is built from one `for` so far");
+    assert_eq!(first("a.b = 1"), "only a name can be given a value");
+    assert_eq!(first("f(a=1, 2)"), "this comes after an argument with a name, and has none");
 }
 
 #[test]

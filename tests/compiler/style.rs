@@ -45,15 +45,17 @@ fn is_described(lines: &[&str], at: usize) -> bool {
     above.next().is_some_and(|line| line.starts_with("///"))
 }
 
-/// The lines between the head of the function at `at` and its last brace.
+/// The lines between the head of the function at `at`, which may have several, and its last brace.
 fn body<'a>(lines: &'a [&'a str], at: usize) -> &'a [&'a str] {
     let deep = depth(lines[at]);
-    let is_edge = |line: &&str| depth(line) == deep && line.trim_start().starts_with(['}', ')']);
+    let is_edge = |line: &&str| depth(line) == deep && !line.trim().is_empty();
 
-    let Some(end) = lines[at..].iter().position(|line| is_edge(line) && line.ends_with('}')) else {
-        return &[];
-    };
-    &lines[at + 1..at + end]
+    let start = lines[at..].iter().position(|line| is_edge(line) && line.ends_with('{'));
+    let end = lines[at..].iter().position(|line| is_edge(line) && line.trim() == "}");
+    match (start, end) {
+        (Some(start), Some(end)) if start < end => &lines[at + start + 1..at + end],
+        _ => &[],
+    }
 }
 
 /// Everything in a file that breaks a rule.
@@ -68,16 +70,20 @@ fn broken(text: &str, is_test: bool) -> Vec<String> {
         found.push(format!("{}: the file is too long", lines.len()));
     }
 
-    let mut in_trait_impl = false;
+    let mut trait_impl = None;
     for (at, line) in lines.iter().enumerate() {
         // What a trait describes is not described again.
-        if depth(line) == 0 && !line.is_empty() {
-            in_trait_impl = line.starts_with("impl") && line.contains(" for ");
+        if trait_impl.is_some_and(|deep| depth(line) <= deep && !line.is_empty()) {
+            trait_impl = None;
         }
+        if line.trim_start().starts_with("impl") && line.contains(" for ") {
+            trait_impl = Some(depth(line));
+        }
+
         let Some(word) = declares(line) else { continue };
         let is_case = at > 0 && lines[at - 1].trim() == "#[test]";
 
-        if !in_trait_impl && !is_case && !is_described(&lines, at) {
+        if trait_impl.is_none() && !is_case && !is_described(&lines, at) {
             found.push(format!("{}: this {word} is not described", at + 1));
         }
         if word == "fn" {

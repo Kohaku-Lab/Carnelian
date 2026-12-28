@@ -6,6 +6,10 @@ use crate::syntax::tree::{Expr, ExprKind, Op, NEGATE_BINDS};
 impl Parser {
     /// Reads a value.
     pub fn value(&mut self) -> Parsed<Expr> {
+        if self.is_word("lambda") {
+            return self.lambda();
+        }
+
         self.binary(0)
     }
 

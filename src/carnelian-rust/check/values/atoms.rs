@@ -19,14 +19,26 @@ impl Checker {
         self.broken()
     }
 
+    /// The number with a point or an exponent that these digits write.
+    pub fn float(&mut self, digits: &str, span: Span) -> (ExprKind, Type) {
+        match digits.parse::<f64>() {
+            Ok(number) if number.is_finite() => (ExprKind::Float(number), Type::Float),
+            _ => {
+                self.wrong(Kind::Type, span, "this does not fit into float");
+                self.broken()
+            }
+        }
+    }
+
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
-        if let Some(ty) = self.locals.get(name) {
-            return (ExprKind::Local(name.to_owned()), ty.clone());
+        if let Some(local) = self.locals.get(name) {
+            return (ExprKind::Local(name.to_owned()), local.ty.clone());
         }
 
-        if self.heads.contains_key(name) {
-            let message = format!("`{name}` is a function, and here a value is needed");
+        if let Some(head) = self.heads.get(name) {
+            let what = if head.is_class { "class" } else { "function" };
+            let message = format!("`{name}` is a {what}, and here a value is needed");
             self.wrong_type(span, message, "call it", format!("{name}(...)"));
         } else {
             let known = self.locals.clone();

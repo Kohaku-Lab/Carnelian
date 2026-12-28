@@ -3,6 +3,7 @@
 mod checker;
 mod declarations;
 mod nearest;
+mod sharing;
 mod statements;
 mod values;
 

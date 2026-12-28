@@ -88,7 +88,7 @@ fn a_function_gives_what_it_says() {
 
 #[test]
 fn a_call_gives_what_the_function_takes() {
-    let message = "`add` takes 2 values, and gets 1 value";
+    let message = "`add` also needs `b`";
     assert_eq!(mistake("return add(1)"), said("add(1)", message, "add(a: int, b: int)"));
 
     let message = "`b` is int, and this is None";
@@ -108,10 +108,10 @@ fn only_a_function_is_called() {
 
 #[test]
 fn arithmetic_is_done_with_numbers() {
-    let message = "`+` works with int, and this is None";
+    let message = "`+` works with int and float, and this is None";
     assert_eq!(mistake("return 1 + nothing()"), said("nothing()", message, ""));
 
-    let message = "`-` works with int, and this is None";
+    let message = "`-` works with int and float, and this is None";
     assert_eq!(mistake("return -nothing()"), said("nothing()", message, ""));
 }
 
@@ -134,5 +134,5 @@ fn a_name_stands_for_one_thing() {
     let found = mistakes("def f(a: int, a: int):\n    pass\n\ndef f():\n    pass\n");
 
     let messages: Vec<&str> = found.iter().map(|one| one.message.as_str()).collect();
-    assert_eq!(messages, ["there are two parameters `a`", "there are two functions `f`"]);
+    assert_eq!(messages, ["there are two parameters `a`", "there is another `f` above"]);
 }

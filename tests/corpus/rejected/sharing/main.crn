@@ -1,0 +1,41 @@
+class Bag:
+    items: list[int]
+
+
+def of_the_caller(numbers: list[int]) -> list[int]:
+    numbers.sort()
+    return numbers
+
+
+def two_names() -> list[int]:
+    a = [3, 1, 2]
+    b = a
+    b.sort()
+    return a
+
+
+def in_an_object(bag: Bag):
+    items = bag.items
+    items.sort()
+    mine = [2, 1]
+    made = Bag(mine)
+    mine.sort()
+
+
+def same(numbers: list[int]) -> list[int]:
+    return numbers
+
+
+def through_a_call():
+    given = [2, 1]
+    back = same(given)
+    back.sort()
+    given.sort()
+
+
+def fine() -> list[int]:
+    a = [3, 1]
+    b = [one for one in a]
+    b.sort()
+    a.sort()
+    return b

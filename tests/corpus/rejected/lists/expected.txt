@@ -1,0 +1,112 @@
+main.crn:3:16: type: `age` is int, and this is str
+  |
+3 |     age: int = "old"
+  |                ^^^^^
+
+main.crn:4:5: type: `dept` comes after one with a default, and has none
+  |
+4 |     dept: str
+  |     ^^^^
+
+main.crn:7:7: type: a `Loop` would hold a `Loop`, and that one another
+  |
+7 | class Loop:
+  |       ^^^^
+  = hold any number of them: list[Loop]
+
+main.crn:11:37: type: a list says what it holds
+   |
+11 | def lists(users: list[User], names: list) -> list[int]:
+   |                                     ^^^^
+   = one type: list[int]
+
+main.crn:12:13: type: nothing says what this list holds
+   |
+12 |     empty = []
+   |             ^^
+   = say it with the name: xs: list[int] = []
+
+main.crn:13:17: type: the list holds int, and this is str
+   |
+13 |     mixed = [1, "a"]
+   |                 ^^^
+
+main.crn:14:13: type: an item is taken from a list, and this is str
+   |
+14 |     first = "text"[0]
+   |             ^^^^^^
+
+main.crn:15:32: type: `if` needs True or False, and this is int
+   |
+15 |     old = [u for u in users if u.age]
+   |                                ^^^^^
+
+main.crn:16:9: type: User has no order
+   |
+16 |     old.sort()
+   |         ^^^^
+   = say what to compare: key=lambda x: ...
+
+main.crn:17:30: name: User has no `nme`
+   |
+17 |     old.sort(key=lambda u: u.nme)
+   |                              ^^^
+   = the nearest name: name
+
+main.crn:18:28: type: this looks at `old` while it is being sorted
+   |
+18 |     old.sort(key=lambda u: len(old))
+   |                            ^^^^^^^^
+
+main.crn:19:14: type: `sort` takes one `key` and one `reverse`
+   |
+19 |     old.sort(lambda u: u.age)
+   |              ^^^^^^^^^^^^^^^
+   = how it is written: xs.sort(key=lambda x: ..., reverse=True)
+
+main.crn:20:5: type: only a list with a name can be sorted
+   |
+20 |     users[:1].sort()
+   |     ^^^^^^^^^
+   = give it one first: own = ...
+
+main.crn:21:13: type: the list holds int, and this is str
+   |
+21 |     return [u.name for u in users]
+   |             ^^^^^^
+
+main.crn:25:25: name: `User` takes no `nam`
+   |
+25 |     made = User("a", 1, nam="b")
+   |                         ^^^
+   = the nearest name: name
+
+main.crn:26:35: type: `name` is given twice
+   |
+26 |     made = User("a", 1, "b", name="c")
+   |                                   ^^^
+
+main.crn:27:12: type: `made` is User, and this is int
+   |
+27 |     made = 1
+   |            ^
+
+main.crn:28:15: type: this gives nothing, and `nothing` needs a value
+   |
+28 |     nothing = calls(user)
+   |               ^^^^^^^^^^^
+
+main.crn:29:10: name: User has no `sort`
+   |
+29 |     user.sort
+   |          ^^^^
+
+main.crn:30:9: type: `len` counts a list or a str, and this is int
+   |
+30 |     len(user.age)
+   |         ^^^^^^^^
+
+main.crn:31:5: type: a `lambda` can only be the `key` of a sort
+   |
+31 |     lambda a: a
+   |     ^^^^^^^^^^^

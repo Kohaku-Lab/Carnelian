@@ -10,6 +10,18 @@ const WORDS: [&str; 30] = [
 /// Words of Rust that cannot become names.
 const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "where"];
 
+/// Types that every Rust file knows, and the module of the helpers.
+const TYPES: [&str; 8] = ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn"];
+
+/// The Rust name for the class `text`.
+pub fn type_name(text: &str) -> String {
+    if TYPES.contains(&text) {
+        format!("{text}_")
+    } else {
+        name(text)
+    }
+}
+
 /// The Rust name for `text`.
 pub fn name(text: &str) -> String {
     if FIXED.contains(&text) {

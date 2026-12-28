@@ -1,4 +1,6 @@
-//! Types, function signatures and the built-in functions.
+//! Types, and what the language brings along.
+
+pub mod builtins;
 
 mod ty;
 

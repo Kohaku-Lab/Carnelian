@@ -1,0 +1,46 @@
+//! A whole file.
+
+use crate::diagnostics::Diagnostic;
+use crate::source::SourceFile;
+use crate::syntax::lexer::lex;
+use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{Item, Module};
+
+/// The tree of a file, and everything that is wrong with its form.
+pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
+    let (tokens, found) = lex(&file.text);
+    let mut parser = Parser { tokens, at: 0, found };
+
+    // The declarations, one after the other.
+    let mut items = Vec::new();
+    while parser.here().kind != Kind::End {
+        let start = parser.at;
+        match parser.declaration() {
+            Ok(item) => items.push(item),
+            Err(_) => parser.recover(start),
+        }
+    }
+
+    // The mistakes of the lexer and the parser, in the order of the file.
+    parser.found.sort_by_key(|one| one.span.start);
+
+    (Module { items }, parser.found)
+}
+
+impl Parser {
+    /// Reads one declaration.
+    fn declaration(&mut self) -> Parsed<Item> {
+        if self.eat_word("def") {
+            return Ok(Item::Function(self.function()?));
+        }
+        if self.eat_word("class") {
+            return Ok(Item::Class(self.class()?));
+        }
+
+        match self.here().kind {
+            Kind::Indent => self.fail_here("this line is deeper than the one above it"),
+            _ => self.fail_here("a file is made of `def name(...):` and `class Name:`"),
+        }
+    }
+}

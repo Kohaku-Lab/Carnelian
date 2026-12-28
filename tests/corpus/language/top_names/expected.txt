@@ -1,0 +1,9 @@
+10: ["bob", "dan", "ann", "eve", "fay"]
+2: ["bob", "dan"]
+0: []
+-1: ["bob", "dan", "ann", "eve"]
+-100: []
+9223372036854775807: ["bob", "dan", "ann", "eve", "fay"]
+[]
+main.crn:9: NaN has no order
+true

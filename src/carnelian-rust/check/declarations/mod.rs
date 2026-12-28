@@ -1,7 +1,9 @@
 //! What stands at the left edge of a file.
 
+mod classes;
 mod functions;
 mod module;
+mod params;
 mod types;
 
 pub use module::check;

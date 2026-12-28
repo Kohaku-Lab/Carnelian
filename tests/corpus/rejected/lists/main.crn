@@ -1,0 +1,31 @@
+class User:
+    name: str
+    age: int = "old"
+    dept: str
+
+
+class Loop:
+    next: Loop
+
+
+def lists(users: list[User], names: list) -> list[int]:
+    empty = []
+    mixed = [1, "a"]
+    first = "text"[0]
+    old = [u for u in users if u.age]
+    old.sort()
+    old.sort(key=lambda u: u.nme)
+    old.sort(key=lambda u: len(old))
+    old.sort(lambda u: u.age)
+    users[:1].sort()
+    return [u.name for u in users]
+
+
+def calls(user: User):
+    made = User("a", 1, nam="b")
+    made = User("a", 1, "b", name="c")
+    made = 1
+    nothing = calls(user)
+    user.sort
+    len(user.age)
+    lambda a: a

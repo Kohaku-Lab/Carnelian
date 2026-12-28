@@ -1,0 +1,53 @@
+class Member:
+    name: str
+    age: int
+
+
+class Team:
+    members: list[Member]
+
+
+def source_changes() -> list[int]:
+    rows = [[2], [1]]
+    before = [row for row in rows]
+    rows.sort(key=lambda row: row[0])
+    return before[0]
+
+
+def source_is_replaced() -> list[int]:
+    rows = [[2], [1]]
+    before = [row for row in rows]
+    rows = [[3]]
+    return [before[0][0], rows[0][0]]
+
+
+def size(members: list[Member]) -> int:
+    return len(members)
+
+
+def passed(team: Team) -> int:
+    members = [m for m in team.members]
+    return size(members) + size([m for m in members])
+
+
+def nested(teams: list[Team]) -> list[list[str]]:
+    return [[m.name for m in t.members] for t in teams]
+
+
+def part_of_a_view(team: Team) -> list[str]:
+    members = [m for m in team.members]
+    names = [m.name for m in members[1:]]
+    members.sort(key=lambda m: m.age)
+    return [name for name in names]
+
+
+def taken_names(out: list[int], b: int) -> list[int]:
+    a = 2
+    own = [out for out in out]
+    own.sort(key=lambda out: out * a - b)
+    return [x + a for x in own]
+
+
+def used_twice(name: str) -> list[Member]:
+    first = Member(name, 1)
+    return [first, first, Member(name=name, age=first.age)]

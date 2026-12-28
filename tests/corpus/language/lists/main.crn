@@ -1,0 +1,71 @@
+class Team:
+    name: str
+    members: list[Member] = []
+
+
+class Member:
+    name: str
+    age: int
+    _notes: list[str] = []
+
+
+def ages(team: Team) -> list[int]:
+    ages = [m.age for m in team.members]
+    ages.sort()
+    return ages
+
+
+def by_name(teams: list[Team], reverse: bool = False) -> list[Member]:
+    # The members are copied once, where the list is given back.
+    first = [m for m in teams[0].members]
+    first.sort(key=lambda m: m.name, reverse=reverse)
+    return first
+
+
+def names(team: Team) -> list[str]:
+    all = [m.name for m in team.members]
+    all.sort()
+    last = [name for name in all[-2:]]
+    last.sort(reverse=True)
+    return [name for name in last]
+
+
+def pairs(numbers: list[int]) -> list[list[int]]:
+    return [[n, -n * 2, len(numbers)] for n in numbers if True]
+
+
+def flat(rows: list[list[int]]) -> list[int]:
+    own = [row for row in rows]
+    own.sort(key=lambda row: row[0] - row[-1])
+    return own[0]
+
+
+def again(numbers: list[int]) -> list[int]:
+    numbers = [n + 1 for n in numbers]
+    numbers = [n * 2 for n in numbers[1:]]
+    zeros = [0 for n in numbers]
+    count = len(zeros)
+    count = count + len("名字")
+    numbers.sort(key=lambda n: 1)
+    return [n + count for n in numbers]
+
+
+def team() -> Team:
+    young: list[Member] = []
+    members = [Member("b", 2), Member(age=1, name="a", _notes=["x", 'y"'])]
+    len(young)
+    return Team("t", members=members)
+
+
+def mean(a: float, b: int) -> float:
+    half = 0.5
+    return (a + b) * half - 1
+
+
+def same(xs: list[int]) -> list[int]:
+    ys = xs
+    return ys
+
+
+def item(numbers: list[int], at: int) -> int:
+    return numbers[at]

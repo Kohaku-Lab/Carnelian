@@ -4,4 +4,4 @@ mod operators;
 mod value;
 
 pub use operators::{Op, NEGATE_BINDS};
-pub use value::{Expr, ExprKind};
+pub use value::{Arg, Comprehension, Expr, ExprKind, Lambda};

@@ -9,7 +9,7 @@ mod writer;
 
 pub use parser::parse;
 pub use token::{KEYWORDS, MARKS};
-pub use writer::write;
+pub use writer::{write, write_param};
 
 #[cfg(test)]
 mod tests;
