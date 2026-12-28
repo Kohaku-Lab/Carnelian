@@ -1,2 +1,17 @@
 def joined(names: list[str], between: str) -> str:
+    """Names on one line. None of this is Rust, and none of it is run as a test:\r
+
+    ~~~
+    print(123)
+    ```
+    ~~~
+
+    ````
+    joined(["a", "b"], ", ")
+    ````
+
+        ```
+        a, b
+        ```
+    """
     return between.join(names) if names else "nobody"

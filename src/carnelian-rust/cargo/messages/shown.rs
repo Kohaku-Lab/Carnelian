@@ -16,6 +16,8 @@ pub enum Shown {
     Other,
     /// It is one that says nothing to a user.
     Nothing,
+    /// The build is over. What comes behind it is from the program.
+    Finished,
     /// A message for the terminal. `is_own` says that it is about Rust that the user wrote.
     Message { text: String, is_own: bool },
 }
@@ -26,8 +28,10 @@ pub fn shown(line: &str, folder: &Path) -> Shown {
     else {
         return Shown::Other;
     };
-    if message.get("reason").text() != "compiler-message" {
-        return Shown::Nothing;
+    match message.get("reason").text() {
+        "compiler-message" => {}
+        "build-finished" => return Shown::Finished,
+        _ => return Shown::Nothing,
     }
 
     let said = message.get("message");
@@ -86,10 +90,11 @@ fn exact(span: &Json, origin: Span, file: &SourceFile) -> Option<Span> {
         return None;
     }
 
-    // Both begin at their first word.
-    let margin = line.chars().count() - line.trim_start().chars().count();
+    // Both have the same words, and may have another space before them.
+    let space = |text: &str| text.chars().take_while(|one| one.is_whitespace()).count();
+    let (margin, own) = (space(line), space(written));
     let offset = |column: usize| {
-        let far = (column.max(1) - 1).saturating_sub(margin);
+        let far = (column.max(1) - 1 + own).saturating_sub(margin);
         written.char_indices().nth(far).map_or(written.len(), |(at, _)| at)
     };
     let start = offset(span.get("column_start").number());

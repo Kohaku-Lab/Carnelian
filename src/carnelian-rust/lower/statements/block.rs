@@ -33,8 +33,10 @@ impl Lowerer<'_> {
         let mut block = Vec::new();
         for line in reached {
             if let program::StmtKind::Rust(lines) = &line.kind {
-                let lines = lines.iter().map(|one| (StmtKind::Rust(one.text.clone()), one.span));
-                block.extend(lines.map(|(kind, span)| Stmt { kind, span }));
+                block.extend(lines.iter().map(|one| {
+                    let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
+                    Stmt { kind: kind(one.text.clone()), span: one.span }
+                }));
                 continue;
             }
 

@@ -122,3 +122,25 @@ def test_a_new_file_is_seen(folder: Path):
     change(project / "src/lib.rs", "mod storage;", "mod storage;\npub use more::two;")
     checked = run("cargo", "check", "-q", at=project)
     assert checked.returncode == 0, checked.stderr
+
+
+WRITES = """
+use std::io::Write;
+
+fn main() {
+    println!("{}", r#"{"reason":"sold out"}"#);
+    std::io::stdout().write_all(&[65, 255, 10, 66]).unwrap();
+    std::process::exit(7);
+}
+"""
+
+
+def test_what_a_program_writes_comes_through_as_it_is(folder: Path):
+    project = copy("rust_only", folder)
+    (project / "src/main.rs").write_text(WRITES, encoding="utf-8")
+
+    env = os.environ | {"CARGO_TARGET_DIR": str(TARGET / "rust_only")}
+    command = [sys.executable, "-m", "carnelian", "cargo", "run", "-q"]
+    ran = subprocess.run(command, cwd=project, env=env, capture_output=True, check=False)
+    assert ran.returncode == 7, ran.stderr
+    assert ran.stdout == b'{"reason":"sold out"}\nA\xff\nB'

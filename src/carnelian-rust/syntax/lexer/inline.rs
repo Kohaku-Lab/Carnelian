@@ -1,6 +1,7 @@
 //! Rust below a line `rust:`.
 
 use crate::syntax::lexer::scan::Lexer;
+use crate::syntax::lexer::verbatim::Texts;
 use crate::syntax::token::Kind;
 
 impl Lexer<'_> {
@@ -16,18 +17,24 @@ impl Lexer<'_> {
     pub fn rust(&mut self, deep: usize) {
         let start = self.at;
         let (mut at, mut end) = (start, start);
+        let mut texts = Texts::new();
 
         for line in self.rest().split_inclusive('\n') {
             let is_blank = line.trim().is_empty();
             let depth = line.len() - line.trim_start().len();
-            if !is_blank && depth <= deep {
+            if !is_blank && !texts.is_open() && depth <= deep {
                 break;
             }
+            texts.pass(line);
 
             at += line.len();
             if !is_blank {
                 end = at;
             }
+        }
+
+        if texts.is_open() {
+            self.wrong(start, "a text in this Rust does not end");
         }
 
         // The empty lines at the end say nothing.

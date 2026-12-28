@@ -28,6 +28,7 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             (format!("while {} {{", value(condition, 0)), body)
         }
         StmtKind::While { condition: None, body } => ("loop {".to_owned(), body),
+        StmtKind::RustInText(text) => return out.line(0, text, origin),
         _ => return out.line(deep, &simple(&line.kind), origin),
     };
 
@@ -71,7 +72,7 @@ fn simple(line: &StmtKind) -> String {
         StmtKind::Break => "break;".to_owned(),
         StmtKind::Continue => "continue;".to_owned(),
 
-        StmtKind::Rust(text) => text.clone(),
+        StmtKind::Rust(text) | StmtKind::RustInText(text) => text.clone(),
         StmtKind::Last(last) => value(last, 0),
         StmtKind::Value(alone) => format!("{};", value(alone, 0)),
         StmtKind::Unused(alone) => format!("let _ = {};", value(alone, 0)),

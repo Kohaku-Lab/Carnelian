@@ -37,8 +37,8 @@ fn statement(line: &Stmt, deep: usize) -> String {
         }
 
         StmtKind::Rust(lines) => {
-            let lines = lines.iter().map(|line| match line.text.is_empty() {
-                true => "\n".to_owned(),
+            let lines = lines.iter().map(|line| match line.text.is_empty() || line.in_text {
+                true => format!("{}\n", line.text),
                 false => format!("{space}    {}\n", line.text),
             });
             format!("{space}rust:\n{}", lines.collect::<String>())

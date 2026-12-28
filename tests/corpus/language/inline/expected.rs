@@ -111,6 +111,19 @@ pub fn moved(points: &[Point]) -> f64 {
     energy(&vec![crn::item(&own, 0, 40).x, crn::item(&own, 0, 40).y])
 }
 
+/// A text of Rust keeps every space, also at the end of a line.
+pub fn as_written() -> String {
+    let marks = ['"', '\'', '\\'];
+    let raw = r#"a "   
+  b
+c
+            d"#;
+    /* " */ // "
+    let joined = "d \
+            e";
+    format!("{raw}|{joined}|{}", marks.len())
+}
+
 mod crn {
     /// An item, counted from the end when `at` is negative, or a stop that names the line.
     pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {

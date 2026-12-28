@@ -63,5 +63,7 @@ pub enum StmtKind {
 #[derive(Clone, Debug)]
 pub struct RustLine {
     pub text: String,
+    /// Whether it begins inside of a text of Rust. Then it has all of its space.
+    pub in_text: bool,
     pub span: Span,
 }

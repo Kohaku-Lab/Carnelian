@@ -89,3 +89,15 @@ def main():
     assert (code, out) == (1, "")
     assert "main.crn:6:13: rust: cannot find value `tow` in this scope" in err
     assert "6 |         n / tow\n  |             ^^^" in err
+
+
+def test_a_deeper_line_of_rust_has_its_column(folder: Path):
+    program = """def main():
+    rust:
+        if true {
+            let _ = "早"; nope();
+        }
+"""
+    code, _, err = run(folder, program)
+    assert code == 1
+    assert "main.crn:4:26: rust: cannot find function `nope`" in err

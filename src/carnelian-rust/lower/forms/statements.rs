@@ -35,6 +35,8 @@ pub enum StmtKind {
     While { condition: Option<Expr>, body: Vec<Stmt> },
     /// A line that the user wrote in Rust.
     Rust(String),
+    /// Such a line that begins inside of a text, with all of its space.
+    RustInText(String),
     /// `if condition { body } else { otherwise }`
     If { condition: Expr, body: Vec<Stmt>, otherwise: Vec<Stmt> },
 }

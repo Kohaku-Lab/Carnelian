@@ -1,7 +1,7 @@
 //! `carnelian cargo ...`: cargo, with the errors of rustc at the line of the `.crn` file.
 
 use std::io::{self, BufRead, BufReader, IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::cargo::messages::{shown, Shown};
@@ -35,17 +35,47 @@ pub fn cargo(args: &[&str], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
     // Paths in a message begin where the workspace does.
     let folder = workspace(args)?;
     if let Some(said) = child.stdout.take() {
-        for line in BufReader::new(said).lines() {
-            let line = line?;
-
-            match shown(&line, &folder) {
-                Shown::Other => writeln!(out, "{line}")?,
-                Shown::Nothing => {}
-                Shown::Message { text, .. } => writeln!(err, "{}", text.trim_end())?,
-            }
-        }
+        let mut said = BufReader::new(said);
+        messages(&mut said, &folder, out, err)?;
+        pass_on(&mut said, out)?;
     }
     Ok(child.wait()?.code().unwrap_or(1))
+}
+
+/// Shows what cargo says, up to the end of the build.
+fn messages(
+    said: &mut impl BufRead,
+    folder: &Path,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> io::Result<()> {
+    let mut line = Vec::new();
+
+    while said.read_until(b'\n', &mut line)? > 0 {
+        match shown(&String::from_utf8_lossy(&line), folder) {
+            Shown::Finished => return Ok(()),
+            Shown::Nothing => {}
+            Shown::Other => out.write_all(&line)?,
+            Shown::Message { text, .. } => writeln!(err, "{}", text.trim_end())?,
+        }
+        line.clear();
+    }
+    Ok(())
+}
+
+/// Gives on what the program writes, byte by byte, and as soon as it does.
+fn pass_on(said: &mut impl BufRead, out: &mut dyn Write) -> io::Result<()> {
+    loop {
+        let some = said.fill_buf()?;
+        if some.is_empty() {
+            return Ok(());
+        }
+
+        out.write_all(some)?;
+        out.flush()?;
+        let count = some.len();
+        said.consume(count);
+    }
 }
 
 /// The folder of the workspace that cargo works in.

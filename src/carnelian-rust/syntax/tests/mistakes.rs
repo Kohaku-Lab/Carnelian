@@ -110,3 +110,13 @@ fn a_line_that_python_knows_and_this_does_not_yet() {
     let formatted = first("def f() -> str:\n    return f\"\"\"a\"\"\"\n");
     assert_eq!(formatted, "a text with values in it stands on one line");
 }
+
+#[test]
+fn a_text_in_rust_has_an_end() {
+    let found = mistakes("def f():\n    rust:\n        \"a\n\ndef g():\n    pass\n").0;
+    assert_eq!(found[0].1, "a text in this Rust does not end");
+
+    // These quotes begin no text.
+    let fine = "def f():\n    rust:\n        let a: &'static str; '\"'; '\\''; // \"\n\n\ndef g():\n    pass\n";
+    assert_eq!(mistakes(fine).0, []);
+}

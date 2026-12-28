@@ -18,4 +18,12 @@ message names, and shows it as one of our own.
 A line below `rust:` is the same in both files, so the column is exact (`exact`). For any other line the whole
 line of the program is marked. A message about Rust that no `.crn` file made stays as rustc wrote it.
 
+Behind the message that the build is over comes what the program writes. That goes on byte by byte, whatever it is.
+
+## Texts in Rust
+
+The lines below `rust:` lose the space that all of them have, and get that of the Rust around them. A line that begins
+inside of a text of Rust keeps every space, because the program would say something else without it. So the lexer
+follows the texts and comments of Rust (`syntax/lexer/verbatim.rs`), and nothing else of it.
+
 `carnelian run` goes the same way, with a small project in the folder for temporary files.

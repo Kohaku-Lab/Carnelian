@@ -38,3 +38,17 @@ def moved(points: list[Point]) -> float:
     move_all(own, 1.0)
     first = own[0]
     return energy([first.x, first.y])
+
+
+def as_written() -> str:
+    """A text of Rust keeps every space, also at the end of a line."""
+    rust:
+        let marks = ['"', '\'', '\\'];
+        let raw = r#"a "   
+  b
+c
+            d"#;
+        /* " */ // "
+        let joined = "d \
+            e";
+        format!("{raw}|{joined}|{}", marks.len())

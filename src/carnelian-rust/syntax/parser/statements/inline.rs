@@ -2,6 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::Span;
+use crate::syntax::lexer::Texts;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
 use crate::syntax::tree::{RustLine, Stmt, StmtKind};
@@ -67,18 +68,35 @@ impl Parser {
     }
 }
 
-/// The lines of a text that begins at `start`, without the space that all of them have.
+/// The lines of a text that begins at `start`, without the space that all of them have. A line that
+/// begins inside of a text of Rust stays as it is.
 fn lines(text: &str, start: usize) -> Vec<RustLine> {
+    let whole: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut texts = Texts::new();
+    let in_text = whole.iter().map(|line| {
+        let is_open = texts.is_open();
+        texts.pass(line);
+        is_open
+    });
+    let in_text: Vec<bool> = in_text.collect();
+
+    // The space that all lines have.
     let depth = |line: &str| line.len() - line.trim_start().len();
-    let margin = text.lines().filter(|line| !line.trim().is_empty()).map(depth).min();
-    let margin = margin.unwrap_or(0);
+    let code =
+        whole.iter().zip(&in_text).filter(|(line, in_text)| !**in_text && !line.trim().is_empty());
+    let margin = code.map(|(line, _)| depth(line)).min().unwrap_or(0);
 
     let mut at = start;
-    let lines = text.split_inclusive('\n').map(|whole| {
-        let line = whole.get(margin..).unwrap_or("").trim_end();
-        let begin = at + whole.len().min(margin);
+    let lines = whole.iter().zip(in_text).map(|(whole, in_text)| {
+        let line = whole.strip_suffix('\n').unwrap_or(whole);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let is_blank = !in_text && line.trim().is_empty();
+
+        let from = if in_text { 0 } else { line.len().min(margin) };
+        let line = if is_blank { "" } else { &line[from..] };
+        let begin = at + from;
         at += whole.len();
-        RustLine { text: line.to_owned(), span: Span::new(begin, begin + line.len()) }
+        RustLine { text: line.to_owned(), in_text, span: Span::new(begin, begin + line.len()) }
     });
     lines.collect()
 }
