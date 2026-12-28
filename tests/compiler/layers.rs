@@ -104,8 +104,8 @@ fn every_module_uses_only_what_lies_below_it() {
         walk(&root().join(&layer), &mut folders, &mut files);
 
         for folder in folders {
-            let name = folder.file_name().unwrap().to_str().unwrap();
-            if WRITTEN.contains(&name) {
+            let mut names = folder.iter().map(|name| name.to_str().unwrap());
+            if names.any(|name| WRITTEN.contains(&name)) {
                 continue;
             }
 

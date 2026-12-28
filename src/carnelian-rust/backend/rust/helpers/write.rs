@@ -8,20 +8,44 @@ use crate::lower::forms::Helper;
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> &'static str {
     match helper {
+        Helper::Exact => "crn::exact",
         Helper::Int => "crn::int",
         Helper::Item => "crn::item",
+        Helper::Nothing => "crn::nothing",
         Helper::Order => "crn::order",
+        Helper::ParseError => "crn::ParseError",
+        Helper::ParseFloat => "crn::parse_float",
+        Helper::ParseInt => "crn::parse_int",
+
+        Helper::ReadText => "crn::read_text",
         Helper::Slice => "crn::slice",
+        Helper::SortByKeys => "crn::sort_by_keys",
+        Helper::Stop => "crn::stop",
+        Helper::Strip => "crn::strip",
+        Helper::Whole => "crn::whole",
+        Helper::WriteText => "crn::write_text",
     }
 }
 
 /// The Rust of a helper, with `{FILE}` where the name of the `.crn` file belongs.
 fn source(helper: Helper) -> &'static str {
     match helper {
-        Helper::Int => include_str!("sources/int.rs"),
-        Helper::Item => include_str!("sources/item.rs"),
-        Helper::Order => include_str!("sources/order.rs"),
-        Helper::Slice => include_str!("sources/slice.rs"),
+        Helper::Exact => include_str!("sources/numbers/exact.rs"),
+        Helper::Int => include_str!("sources/numbers/int.rs"),
+        Helper::Item => include_str!("sources/lists/item.rs"),
+        Helper::Nothing => include_str!("sources/stops/nothing.rs"),
+        Helper::Order => include_str!("sources/lists/order.rs"),
+        Helper::ParseError => include_str!("sources/texts/parse_error.rs"),
+        Helper::ParseFloat => include_str!("sources/texts/parse_float.rs"),
+        Helper::ParseInt => include_str!("sources/texts/parse_int.rs"),
+
+        Helper::ReadText => include_str!("sources/files/read_text.rs"),
+        Helper::Slice => include_str!("sources/lists/slice.rs"),
+        Helper::SortByKeys => include_str!("sources/lists/sort_by_keys.rs"),
+        Helper::Stop => include_str!("sources/stops/stop.rs"),
+        Helper::Strip => include_str!("sources/texts/strip.rs"),
+        Helper::Whole => include_str!("sources/numbers/whole.rs"),
+        Helper::WriteText => include_str!("sources/files/write_text.rs"),
     }
 }
 

@@ -1,0 +1,141 @@
+//! Errors, and types for one of several.
+
+use crate::backend::rust::declarations::public;
+use crate::backend::rust::text::Rust;
+use crate::lower::forms::{ErrorSet, Struct};
+
+/// The type of what caused an error.
+const CAUSE: &str = "Box<dyn std::error::Error + Send + Sync>";
+
+/// Writes an error: what it holds, how it is made, and how it is shown.
+pub fn error(out: &mut Rust, one: &Struct) {
+    let origin = Some(one.span);
+    let (public, name) = (public(one.public), &one.name);
+
+    let list = |form: fn(&str, &str) -> String| -> Vec<String> {
+        one.fields.iter().map(|field| form(&field.name, &field.ty)).collect()
+    };
+    let fields = list(|name, ty| format!("    pub {name}: {ty},\n")).concat();
+    let params = list(|name, ty| format!("{name}: {ty}")).join(", ");
+    let names = list(|name, _| format!("{name}, ")).concat();
+
+    let text = format!(
+        "\
+#[derive(Debug)]
+{public}struct {name} {{
+{fields}    cause: Option<{CAUSE}>,
+}}
+
+impl {name} {{
+    pub fn new({params}) -> Self {{
+        Self {{ {names}cause: None }}
+    }}
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<{CAUSE}>) -> Self {{
+        self.cause = Some(cause.into());
+        self
+    }}
+}}
+
+impl std::fmt::Display for {name} {{
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {{
+        {}
+    }}
+}}
+
+impl std::error::Error for {name} {{
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {{
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }}
+}}",
+        shown(one)
+    );
+    out.line(0, &text, origin);
+}
+
+/// The line that shows an error: its message, or its name and what it holds.
+fn shown(one: &Struct) -> String {
+    let name = &one.name;
+    if one.fields.len() == 1 && one.fields[0].name == "message" {
+        return format!(
+            "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"
+        );
+    }
+
+    let holds: Vec<String> =
+        one.fields.iter().map(|field| format!("{}={{:?}}", field.name)).collect();
+    let values: String = one.fields.iter().map(|field| format!(", self.{}", field.name)).collect();
+    format!("write!(out, \"{name}({})\"{values})", holds.join(", "))
+}
+
+/// Writes a type that is one of several errors.
+pub fn error_set(out: &mut Rust, one: &ErrorSet) {
+    let origin = Some(one.span);
+    let name = &one.name;
+    let each = |form: &dyn Fn(&str, &str) -> String| -> String {
+        one.errors.iter().map(|(error, ty)| form(error, ty)).collect()
+    };
+
+    let cases = each(&|error, ty| format!("    {error}({ty}),\n"));
+    let shown =
+        each(&|error, _| format!("            {name}::{error}(error) => error.fmt(out),\n"));
+    let sources =
+        each(&|error, _| format!("            {name}::{error}(error) => error.source(),\n"));
+
+    let text = format!(
+        "\
+#[derive(Debug)]
+{}enum {name} {{
+{cases}}}
+
+impl std::fmt::Display for {name} {{
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {{
+        match self {{
+{shown}        }}
+    }}
+}}
+
+impl std::error::Error for {name} {{
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {{
+        match self {{
+{sources}        }}
+    }}
+}}",
+        public(one.public)
+    );
+    out.line(0, &text, origin);
+
+    conversions(out, one);
+}
+
+/// Writes how the errors, and smaller sets of them, turn into this type.
+fn conversions(out: &mut Rust, one: &ErrorSet) {
+    let origin = Some(one.span);
+    let name = &one.name;
+
+    for (error, ty) in &one.errors {
+        out.line(0, &format!("\n{}", from(ty, name, &format!("{name}::{error}(error)"))), origin);
+    }
+
+    for (other, errors) in &one.from {
+        let case =
+            |error| format!("            {other}::{error}(error) => {name}::{error}(error),\n");
+        let cases: String = errors.iter().map(case).collect();
+        let value = format!("match error {{\n{cases}        }}");
+        out.line(0, &format!("\n{}", from(other, name, &value)), origin);
+    }
+}
+
+/// `impl From<other> for name`, which gives `value` for an `error`.
+fn from(other: &str, name: &str, value: &str) -> String {
+    format!(
+        "\
+impl From<{other}> for {name} {{
+    fn from(error: {other}) -> Self {{
+        {value}
+    }}
+}}"
+    )
+}

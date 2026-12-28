@@ -1,0 +1,47 @@
+class ConfigError(Exception):
+    pass
+
+
+class NotFound(Exception):
+    name: str
+    tried: int = 1
+
+
+def load_port(path: str) -> int raises ConfigError, ParseError:
+    text = read_text(path) or raise ConfigError("cannot read the config")
+    return int(text.strip()) or raise
+
+
+def port_or_stop(path: str) -> int:
+    return load_port(path) or stop
+
+
+def save(path: str, text: str) raises IoError:
+    write_text(path, text) or raise
+
+
+def numbers(texts: list[str]) -> list[int] raises ParseError:
+    return [int(text) * 2 for text in texts] or raise
+
+
+def by_number(texts: list[str]) -> list[str] raises ParseError:
+    own = [text for text in texts]
+    own.sort(key=lambda text: int(text), reverse=True) or raise
+    return own
+
+
+def named(name: str) -> str raises NotFound:
+    return name or raise NotFound(name, tried=2)
+
+
+def everything(path: str, more: str) -> float raises NotFound, ParseError, ConfigError:
+    # One `or raise` is for every call before it.
+    return load_port(path) + float(more) * len(named(more)) or raise
+
+
+def never() raises ConfigError:
+    raise ConfigError()
+
+
+def whole(number: float) -> int:
+    return int(number) + int(True)

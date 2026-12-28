@@ -27,12 +27,7 @@ impl Checker {
 
     /// The element and the conditions.
     fn element(&mut self, one: &tree::Comprehension, wanted: Option<&Type>) -> (Expr, Vec<Expr>) {
-        let conditions = one.conditions.iter().map(|condition| {
-            self.expected(condition, &Type::Bool, |given| {
-                format!("`if` needs True or False, and this is {given}")
-            })
-        });
-        let conditions = conditions.collect();
+        let conditions = one.conditions.iter().map(|one| self.condition(one)).collect();
 
         let element = self.value_as(&one.element, wanted);
         let item = wanted.cloned().unwrap_or_else(|| element.ty.clone());

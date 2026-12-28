@@ -1,7 +1,7 @@
 //! Arithmetic.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, Sign};
 use crate::program::{self, ExprKind};
 use crate::types::Type;
 
@@ -39,7 +39,7 @@ impl Lowerer<'_> {
                     true => self.calculation(right),
                     false => self.plain(right),
                 });
-                Expr::Binary { op: *op, left, right }
+                Expr::Binary { sign: Sign::Op(*op), left, right }
             }
 
             ExprKind::Negate(inner) => Expr::Negate(Box::new(first(self, inner))),

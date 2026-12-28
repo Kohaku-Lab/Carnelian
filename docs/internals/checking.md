@@ -59,3 +59,19 @@ A key that looks at the list it sorts is refused. Python shows it an empty list.
 
 `f(b=one(), a=two())` calls `one` first. Where the order of the arguments is not that of the parameters
 and more than one of them calls something, `ExprKind::Hold` gives each a variable before the call.
+
+## Handling errors
+
+`or raise` stands behind a value and is for every call in it. The check keeps a stack of them
+(`Checker::rescues`), and a call that may fail takes the innermost. When there is none, that is the
+mistake. After the value was read the check knows whether a call has used it. If none has, the value is
+tested for being true instead, and a bare `or raise` has nothing to pass on.
+
+The error behind `or raise` is made only when something fails, in a closure of Rust. So nothing in it
+may fail itself or call a function; that belongs on a line before.
+
+## Values that are worked out once
+
+`a or b` needs `a` twice: to look at it and to give it. `Checker::held` gives such a value a variable
+of its own (`ExprKind::Hold`), unless it has one. Everything after the check sees only simple forms:
+`or` is a choice, and `a < b < c` is two comparisons with `&&` between them.

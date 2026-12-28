@@ -4,5 +4,9 @@ mod atoms;
 mod attributes;
 mod calls;
 mod collections;
+mod logic;
 mod operators;
+mod rescue;
 mod value;
+
+pub use rescue::Frame;

@@ -19,13 +19,16 @@ impl Checker {
             params: self.params(&function.params, "parameters"),
             written: function.params.iter().map(write_param).collect(),
             gives,
+            raises: self.raised(&function.raises),
             is_class: false,
+            is_error: false,
         }
     }
 
     /// A function with its body.
     pub fn function(&mut self, function: &tree::Function, head: Head) -> Function {
         self.gives = head.gives.clone();
+        self.raises = head.raises.clone();
         self.open_function(function, &head);
 
         let body = self.block(&function.body);
@@ -36,6 +39,7 @@ impl Checker {
             params: head.params,
             vars: std::mem::take(&mut self.vars),
             gives: head.gives,
+            raises: head.raises,
             body,
             span: function.name.span,
         }

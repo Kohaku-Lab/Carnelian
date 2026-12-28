@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::lower::borrowing::Plan;
+use crate::lower::errors::raised_type;
 use crate::lower::forms::{Field, Function, Helper, Module, Param, Struct};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::{owned, read};
@@ -20,17 +21,39 @@ pub struct Lowerer<'a> {
     pub plan: Plan,
     /// How each of its variables is held.
     pub reps: Vec<Rep>,
+    /// The type of what the function raises, if it raises something.
+    pub raises: Option<String>,
+    /// Whether that type is for several errors.
+    pub raises_several: bool,
+    /// The functions with several errors that are passed on, with these errors, and the types they
+    /// turn into.
+    pub conversions: BTreeSet<((String, Vec<String>), String)>,
 }
 
 /// The Rust of a program that has no mistake.
 pub fn lower(program: &Program, file: &SourceFile) -> Module {
-    let mut lowerer =
-        Lowerer { file, helpers: BTreeSet::new(), plan: Plan::default(), reps: Vec::new() };
+    let mut lowerer = Lowerer {
+        file,
+        helpers: BTreeSet::new(),
+        plan: Plan::default(),
+        reps: Vec::new(),
+        raises: None,
+        raises_several: false,
+        conversions: BTreeSet::new(),
+    };
 
     let structs = program.classes.iter().map(class).collect();
     let functions = program.functions.iter().map(|one| lowerer.function(one)).collect();
+    let error_sets = program.functions.iter().filter_map(|one| lowerer.error_set(one)).collect();
 
-    Module { structs, functions, helpers: lowerer.helpers }
+    // An error that a function shows has to have a name outside of the helpers.
+    let mut shows = Vec::new();
+    if program.functions.iter().any(|one| one.raises.iter().any(|error| error == "ParseError")) {
+        lowerer.needs(Helper::ParseError);
+        shows.push("ParseError");
+    }
+
+    Module { shows, structs, error_sets, functions, helpers: lowerer.helpers }
 }
 
 impl Lowerer<'_> {
@@ -39,10 +62,14 @@ impl Lowerer<'_> {
         self.plan = Plan::new(function);
         self.reps = function.vars.iter().map(rep).collect();
 
+        self.raises = raised_type(&function.name, &function.raises);
+        self.raises_several = function.raises.len() > 1;
+
         let params = function.params.iter().map(param).collect();
-        let gives = match &function.gives {
-            Type::None => None,
-            ty => Some(owned(ty)),
+        let gives = match (&function.gives, &self.raises) {
+            (Type::None, None) => None,
+            (ty, None) => Some(owned(ty)),
+            (ty, Some(error)) => Some(format!("Result<{}, {error}>", owned(ty))),
         };
 
         Function {
@@ -79,6 +106,7 @@ fn class(one: &program::Class) -> Struct {
         public: is_public(&one.name),
         name: type_name(&one.name),
         fields: fields.collect(),
+        is_error: one.is_error,
         span: one.span,
     }
 }

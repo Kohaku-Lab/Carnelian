@@ -3,7 +3,7 @@
 use crate::backend::rust::helpers::path;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Expr, Stmt};
+use crate::lower::forms::{Expr, Sign, Stmt};
 
 /// How tightly `as` binds, on the scale of `Op::binds`.
 const CAST: u8 = 25;
@@ -21,22 +21,27 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Bool(one) => one.to_string(),
         Expr::Text(text) => format!("{text:?}"),
         Expr::Name(name) => name.clone(),
+        Expr::Unit => "()".to_owned(),
 
         Expr::NoItems => "Vec::new()".to_owned(),
         Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
         Expr::Items(items) => format!("vec![{}]", list(items)),
 
         Expr::Borrow(inner) => prefixed("&", inner, around),
+        Expr::BorrowMut(inner) => prefixed("&mut ", inner, around),
+        Expr::Not(inner) => prefixed("!", inner, around),
         Expr::Deref(inner) => prefixed("*", inner, around),
         Expr::Negate(inner) => prefixed("-", inner, around),
         Expr::Cast { value: inner, ty } => {
             bracketed(format!("{} as {ty}", value(inner, CAST)), CAST, around)
         }
-        Expr::Binary { op, left, right } => {
-            let (left, right) = (value(left, op.binds()), value(right, op.binds() + 1));
-            bracketed(format!("{left} {} {right}", op.mark()), op.binds(), around)
+        Expr::Binary { sign, left, right } => {
+            let text = format!("{} {} {}", before(left, *sign), sign.text(), after(right, *sign));
+            bracketed(text, sign.binds(), around)
         }
 
+        Expr::Try(inner) => format!("{}?", value(inner, DOT)),
+        Expr::Return(inner) => bracketed(format!("return {}", value(inner, 0)), 0, around),
         Expr::Call { function, args } => format!("{function}({})", list(args)),
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),
         Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
@@ -45,11 +50,37 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Closure { params, value: inner } => {
             bracketed(format!("|{}| {}", params.join(", "), value(inner, 0)), 0, around)
         }
+
         Expr::Choose { condition, yes, no } => {
-            let (condition, yes, no) = (value(condition, 0), value(yes, 0), value(no, 0));
-            bracketed(format!("if {condition} {{ {yes} }} else {{ {no} }}"), 0, around)
+            let no = match &**no {
+                Expr::Choose { .. } => value(no, 0),
+                _ => format!("{{ {} }}", value(no, 0)),
+            };
+            let (condition, yes) = (value(condition, 0), value(yes, 0));
+            bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
         }
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
+    }
+}
+
+/// The value before a sign. Rust would read the `<` behind a type as the start of its brackets.
+fn before(left: &Expr, sign: Sign) -> String {
+    match left {
+        Expr::Cast { .. } if matches!(sign, Sign::Comparison(_)) => format!("({})", value(left, 0)),
+        _ => value(left, closer(sign)),
+    }
+}
+
+/// The value behind a sign.
+fn after(right: &Expr, sign: Sign) -> String {
+    value(right, sign.binds() + 1)
+}
+
+/// How tightly the value before a sign has to bind. Comparisons cannot follow each other.
+fn closer(sign: Sign) -> u8 {
+    match sign {
+        Sign::Comparison(_) => sign.binds() + 1,
+        _ => sign.binds(),
     }
 }
 

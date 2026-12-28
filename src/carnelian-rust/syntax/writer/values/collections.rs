@@ -12,8 +12,8 @@ pub fn list(items: &[Expr]) -> String {
 /// `[element for name in source if condition]`.
 pub fn comprehension(one: &Comprehension) -> String {
     let conditions: String =
-        one.conditions.iter().map(|condition| format!(" if {}", value(condition, 0))).collect();
-    let (element, source) = (value(&one.element, 0), value(&one.source, 0));
+        one.conditions.iter().map(|condition| format!(" if {}", value(condition, 2))).collect();
+    let (element, source) = (value(&one.element, 0), value(&one.source, 2));
 
     format!("[{element} for {} in {source}{conditions}]", one.name.text)
 }

@@ -7,9 +7,15 @@ impl Parser {
     /// Reads a class behind its `class`.
     pub fn class(&mut self) -> Parsed<Class> {
         let name = self.name("the class")?;
-        let lines = self.block_of("the class", Self::field)?;
 
-        Ok(Class { name, fields: lines.into_iter().flatten().collect() })
+        let mut base = None;
+        if self.eat_mark("(") {
+            base = Some(self.name("the class it is a kind of")?);
+            self.need(")", "after the class it is a kind of")?;
+        }
+
+        let lines = self.block_of("the class", Self::field)?;
+        Ok(Class { name, base, fields: lines.into_iter().flatten().collect() })
     }
 
     /// Reads a line of a class: a field, or `pass`.

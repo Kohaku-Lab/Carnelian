@@ -1,7 +1,7 @@
 //! Any value.
 
 use crate::source::Span;
-use crate::syntax::tree::{Name, Op};
+use crate::syntax::tree::{Comparison, Logic, Name, Op, Rescue};
 
 /// A value, and where it stands.
 #[derive(Clone, Debug)]
@@ -25,6 +25,29 @@ pub enum ExprKind {
         op: Op,
         left: Box<Expr>,
         right: Box<Expr>,
+    },
+    Not(Box<Expr>),
+    /// `left and right`, `left or right`
+    Logic {
+        op: Logic,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+    /// `first < second < third`
+    Compare {
+        first: Box<Expr>,
+        rest: Vec<(Comparison, Expr)>,
+    },
+    /// `yes if condition else no`
+    Choice {
+        condition: Box<Expr>,
+        yes: Box<Expr>,
+        no: Box<Expr>,
+    },
+    /// `value or raise`, `value or stop`
+    Rescue {
+        value: Box<Expr>,
+        how: Rescue,
     },
     Call {
         callee: Box<Expr>,

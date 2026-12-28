@@ -75,6 +75,10 @@ impl Parser {
             return Ok(StmtKind::Return(value));
         }
 
+        if self.eat_word("raise") {
+            return Ok(StmtKind::Raise(self.value()?));
+        }
+
         let value = self.value()?;
         if self.is_mark("=") || self.is_mark(":") {
             return self.assign(value);

@@ -25,7 +25,12 @@ fn class(one: &Class) -> String {
         false => one.fields.iter().map(|field| format!("    {}\n", param(field))).collect(),
     };
 
-    format!("class {}:\n{fields}", one.name.text)
+    let base = match &one.base {
+        Some(base) => format!("({})", base.text),
+        None => String::new(),
+    };
+
+    format!("class {}{base}:\n{fields}", one.name.text)
 }
 
 /// A function with its body.
@@ -37,7 +42,13 @@ fn function(one: &Function) -> String {
         None => String::new(),
     };
 
-    format!("def {name}({}){gives}:\n{}", params.join(", "), block(&one.body, 1))
+    let errors: Vec<&str> = one.raises.iter().map(|error| error.text.as_str()).collect();
+    let raises = match errors.is_empty() {
+        true => String::new(),
+        false => format!(" raises {}", errors.join(", ")),
+    };
+
+    format!("def {name}({}){gives}{raises}:\n{}", params.join(", "), block(&one.body, 1))
 }
 
 /// `name: type = default`.

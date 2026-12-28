@@ -36,10 +36,10 @@ main.crn:14:13: type: an item is taken from a list, and this is str
 14 |     first = "text"[0]
    |             ^^^^^^
 
-main.crn:15:32: type: `if` needs True or False, and this is int
+main.crn:15:32: type: a `User` is always true
    |
-15 |     old = [u for u in users if u.age]
-   |                                ^^^^^
+15 |     old = [u for u in users if u]
+   |                                ^
 
 main.crn:16:9: type: User has no order
    |

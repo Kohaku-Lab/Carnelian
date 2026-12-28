@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::program::{self, ExprKind, VarId};
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// The lines of a function, up to the first that ends it.
@@ -18,6 +19,15 @@ impl Lowerer<'_> {
             body.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
         }
 
+        // A function that may fail says at its end that it did not.
+        let ends = lines.iter().any(program::Stmt::ends_block);
+        if let (false, Some(last)) = (ends, lines.last()) {
+            if self.raises.is_some() {
+                let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
+                body.push(Stmt { kind, span: last.span });
+            }
+        }
+
         end_without_return(&mut body);
         body
     }
@@ -26,33 +36,67 @@ impl Lowerer<'_> {
     fn statement(&mut self, line: &program::Stmt) -> Vec<StmtKind> {
         match &line.kind {
             program::StmtKind::Pass => vec![],
-            program::StmtKind::Value(value) => vec![self.alone(value)],
+            program::StmtKind::Value(value) => self.alone(value),
             program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
+            program::StmtKind::Raise(error) => {
+                vec![StmtKind::Return(Some(self.failed(error)))]
+            }
+
+            program::StmtKind::Return(None) if self.raises.is_some() => {
+                vec![StmtKind::Return(Some(self.well(Expr::Unit)))]
+            }
             program::StmtKind::Return(None) => vec![StmtKind::Return(None)],
             program::StmtKind::Return(Some(value)) => self.returned(value),
         }
     }
 
     /// A value nobody takes.
-    fn alone(&mut self, value: &program::Expr) -> StmtKind {
+    fn alone(&mut self, value: &program::Expr) -> Vec<StmtKind> {
         let made = self.plain(value);
 
-        match value.kind {
-            ExprKind::Call { .. } | ExprKind::Sort(_) => StmtKind::Value(made),
-            _ => StmtKind::Unused(made),
+        match (made, &value.ty) {
+            // Lines that give nothing stand by themselves.
+            (Expr::Block { body, value }, Type::None) => {
+                let mut lines: Vec<StmtKind> = body.into_iter().map(|line| line.kind).collect();
+                if !matches!(&*value, Expr::Unit) {
+                    lines.push(StmtKind::Value(*value));
+                }
+                lines
+            }
+
+            (made @ (Expr::Call { .. } | Expr::Method { .. } | Expr::Help { .. }), Type::None) => {
+                vec![StmtKind::Value(made)]
+            }
+            (made @ (Expr::Try(_) | Expr::Call { .. }), _) => vec![StmtKind::Value(made)],
+            (made, _) => vec![StmtKind::Unused(made)],
         }
     }
 
     /// `return value`.
     fn returned(&mut self, value: &program::Expr) -> Vec<StmtKind> {
-        if let ExprKind::Comprehension(made) = &value.kind {
-            let out = self.plan.free("out");
-            let mut lines = self.build(made, &out, false);
-            lines.push(StmtKind::Return(Some(Expr::Name(out))));
-            return lines;
-        }
+        let (mut lines, value) = match &value.kind {
+            ExprKind::Comprehension(made) => {
+                let out = self.plan.free("out");
+                (self.build(made, &out, false), Expr::Name(out))
+            }
+            _ => match self.moved(value) {
+                Expr::Block { body, value } => {
+                    (body.into_iter().map(|line| line.kind).collect(), *value)
+                }
+                value => (vec![], value),
+            },
+        };
 
-        vec![StmtKind::Return(Some(self.moved(value)))]
+        lines.push(StmtKind::Return(Some(self.well(value))));
+        lines
+    }
+
+    /// A value as the result of the function, which says that nothing failed if it could.
+    fn well(&self, value: Expr) -> Expr {
+        match self.raises {
+            Some(_) => Expr::call("Ok", value),
+            None => value,
+        }
     }
 
     /// `var = value`.
@@ -82,12 +126,7 @@ fn end_without_return(body: &mut Vec<Stmt>) {
     };
 
     body.pop();
-    match value {
-        Some(Expr::Block { body: lines, value }) => {
-            body.extend(lines);
-            body.push(Stmt { kind: StmtKind::Last(*value), span });
-        }
-        Some(value) => body.push(Stmt { kind: StmtKind::Last(value), span }),
-        None => {}
+    if let Some(value) = value {
+        body.push(Stmt { kind: StmtKind::Last(value), span });
     }
 }

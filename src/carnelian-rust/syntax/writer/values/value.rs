@@ -2,6 +2,7 @@
 
 use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, NEGATE_BINDS};
 use crate::syntax::writer::values::collections::{comprehension, list, slice};
+use crate::syntax::writer::values::logic::logic;
 
 /// Tighter than any operator.
 pub const TIGHTEST: u8 = u8::MAX;
@@ -32,6 +33,12 @@ pub fn value(one: &Expr, around: u8) -> String {
         }
         ExprKind::Attribute { of, name } => format!("{}.{}", value(of, TIGHTEST), name.text),
         ExprKind::Index { of, at } => format!("{}[{}]", value(of, TIGHTEST), value(at, 0)),
+
+        ExprKind::Not(_)
+        | ExprKind::Logic { .. }
+        | ExprKind::Compare { .. }
+        | ExprKind::Choice { .. }
+        | ExprKind::Rescue { .. } => logic(one, around),
 
         ExprKind::Slice { of, from, to } => slice(of, from.as_deref(), to.as_deref()),
         ExprKind::List(items) => list(items),
@@ -73,7 +80,7 @@ fn quoted(text: &str) -> String {
 }
 
 /// `text`, with brackets when what is around it binds tighter than it does.
-fn bracketed(text: String, binds: u8, around: u8) -> String {
+pub fn bracketed(text: String, binds: u8, around: u8) -> String {
     if binds < around {
         format!("({text})")
     } else {

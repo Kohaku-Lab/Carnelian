@@ -19,6 +19,7 @@ impl Checker {
             tree::StmtKind::Pass => StmtKind::Pass,
             tree::StmtKind::Value(value) => StmtKind::Value(self.value(value)),
             tree::StmtKind::Return(value) => self.returned(value.as_ref(), line.span),
+            tree::StmtKind::Raise(error) => StmtKind::Raise(self.raising(error)),
             tree::StmtKind::Assign { name, ty, value } => self.assign(name, ty.as_ref(), value),
         }
     }

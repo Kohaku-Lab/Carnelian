@@ -39,6 +39,16 @@ Rust it is a `struct` with a function `new`.
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
 
 A result of `+`, `-` or `*` that does not fit into `int` stops the program and names the line.
+`int(1.9)` leaves out what is behind the point, and `float(n)` makes a float.
+
+## What is true
+
+- `==`, `!=`, `<`, `<=`, `>`, `>=` compare values of one type, and an int with a float as they are,
+  without rounding. `0 <= a < 3` works as in Python. `is` does not exist.
+- `x in xs` looks into a list, `"a" in text` into a text; `not in` turns it around.
+- `0`, `0.0`, `""` and `[]` count as False. An object is always true, so asking is an error.
+- `and`, `or` and `not` work as in Python. `a or b` gives one of both, so both have the same type.
+- `a if condition else b` chooses.
 
 ## Names
 
@@ -68,3 +78,37 @@ error. So is a change to a list that belongs to the caller. The way out is a lis
 own = [one for one in numbers]
 own.sort()
 ```
+
+## Errors
+
+```python
+class ConfigError(Exception):
+    pass
+
+
+def load_port(path: str) -> int raises ConfigError, ParseError:
+    text = read_text(path) or raise ConfigError("cannot read the config")
+    return int(text.strip()) or raise
+```
+
+A function says in its first line which errors it `raises`. Whoever calls it says what happens then,
+or the program is not compiled:
+
+| | |
+|---|---|
+| `load(path) or raise` | the error goes on to the caller |
+| `load(path) or raise ConfigError("...")` | this error goes to the caller, and the first is its cause |
+| `load(path) or stop` | the program ends and names the line, the error and its causes |
+
+- One of these is for every call before it: `int(a) + int(b) or raise`.
+- Where nothing can fail, it is for a value that counts as False: `name or raise NotFound()`.
+- `raise ConfigError("...")` on a line of its own raises one.
+- `class E(Exception):` is an error. Without fields it holds a message; with fields it holds those.
+- `int(text)` and `float(text)` raise `ParseError`. `read_text(path)` and `write_text(path, text)`
+  raise `IoError`.
+
+In Rust such a function gives a `Result`. One error stands for itself, `IoError` is `std::io::Error`,
+and several become an `enum` named after the function, here `LoadPortError`.
+
+What a program does wrong is no error to handle: a number that does not fit or a place that is not in
+the list stops the program.

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::program::{Expr, ExprKind, VarId};
+use crate::program::{Expr, ExprKind, Rescue, VarId};
 
 impl Expr {
     /// The values right inside this one.
@@ -11,29 +11,50 @@ impl Expr {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => vec![],
             ExprKind::Text(_) | ExprKind::Local(_) | ExprKind::Broken => vec![],
 
-            ExprKind::ToFloat(inner) | ExprKind::Negate(inner) | ExprKind::Len(inner) => {
-                vec![inner]
-            }
-            ExprKind::Arithmetic { left, right, .. } => vec![left, right],
-            ExprKind::Call { args, .. } | ExprKind::Make { args, .. } => args.iter().collect(),
+            ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
+            ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Field { of, .. } => vec![of],
-            ExprKind::Hold { value, body, .. } => vec![value, body],
 
-            ExprKind::List(items) => items.iter().collect(),
+            ExprKind::Arithmetic { left, right, .. }
+            | ExprKind::Logic { left, right, .. }
+            | ExprKind::Compare { left, right, .. } => vec![left, right],
             ExprKind::Index { of, at } => vec![of, at],
+            ExprKind::Contains { of, item } => vec![item, of],
+            ExprKind::Hold { value, body, .. } => vec![value, body],
+            ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
+
+            ExprKind::Call { args, .. }
+            | ExprKind::Make { args, .. }
+            | ExprKind::Builtin { args, .. }
+            | ExprKind::List(args) => args.iter().collect(),
+            ExprKind::Method { of, args, .. } => std::iter::once(&**of).chain(args).collect(),
+
+            ExprKind::Handled { call, how, .. } => {
+                std::iter::once(&**call).chain(how.error()).collect()
+            }
+            ExprKind::Leave(how) => how.error().into_iter().collect(),
+
+            _ => self.children_of_lists(),
+        }
+    }
+
+    /// The values right inside one that works on a list.
+    fn children_of_lists(&self) -> Vec<&Expr> {
+        match &self.kind {
             ExprKind::Slice { of, from, to } => {
                 let ends = from.iter().chain(to).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()
             }
-
             ExprKind::Comprehension(one) => {
                 let around = [&one.source, &one.element];
                 around.into_iter().chain(&one.conditions).collect()
             }
+
             ExprKind::Sort(one) => {
                 let key = one.key.iter().map(|key| &key.value);
                 std::iter::once(&one.list).chain(key).chain(&one.reverse).collect()
             }
+            _ => vec![],
         }
     }
 
@@ -76,6 +97,20 @@ impl Expr {
         functions
     }
 
+    /// Whether working it out may do more than give a value, or take long.
+    pub fn does_something(&self) -> bool {
+        let mut found = false;
+
+        self.walk(&mut |one| {
+            found |= matches!(
+                one.kind,
+                ExprKind::Call { .. } | ExprKind::Handled { .. } | ExprKind::Sort(_)
+            );
+        });
+
+        found
+    }
+
     /// The variable that holds this value, or that this value is a part of.
     pub fn root(&self) -> Option<VarId> {
         match &self.kind {
@@ -93,6 +128,16 @@ impl Expr {
             ExprKind::Local(_) => true,
             ExprKind::Field { of, .. } => of.is_place(),
             _ => false,
+        }
+    }
+}
+
+impl Rescue {
+    /// The error that is made, if there is one.
+    pub fn error(&self) -> Option<&Expr> {
+        match self {
+            Rescue::Other(error) => Some(error),
+            Rescue::Pass | Rescue::Stop => None,
         }
     }
 }

@@ -1,8 +1,8 @@
 //! Any value.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{name, type_name};
+use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
+use crate::lower::names::name;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
@@ -31,14 +31,43 @@ impl Lowerer<'_> {
             ExprKind::Slice { of, from, to } => {
                 (self.slice(of, from.as_deref(), to.as_deref()), Rep::Slice)
             }
-            ExprKind::Len(of) => (self.len(of), Rep::Plain),
-
             ExprKind::Comprehension(made) => (self.block(made), Rep::New),
             ExprKind::Sort(sort) => (self.sort(sort, value.span), Rep::Plain),
-            ExprKind::Broken => unreachable!("a program with a mistake is not lowered"),
+            _ => self.decision(value),
         };
 
         Lowered::new(expr, if value.ty.is_plain() { Rep::Plain } else { rep })
+    }
+
+    /// A value that depends on what is true, or on what can be had.
+    fn decision(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        match &value.kind {
+            ExprKind::Contains { of, item } => (self.contains(of, item), Rep::Plain),
+            ExprKind::Truth(inner) => (self.truth(inner), Rep::Plain),
+            ExprKind::Not(inner) => (self.plain(inner).turned(), Rep::Plain),
+            ExprKind::Logic { op, left, right } => {
+                let (left, right) = (self.plain(left), self.plain(right));
+                (Expr::binary(left, Sign::Logic(*op), right), Rep::Plain)
+            }
+
+            ExprKind::Compare { op, left, right } => (self.compared(*op, left, right), Rep::Plain),
+            ExprKind::Choice { condition, yes, no } => {
+                let condition = Box::new(self.plain(condition));
+                let (yes, no) = (Box::new(self.owned(yes)), Box::new(self.owned(no)));
+                (Expr::Choose { condition, yes, no }, Rep::New)
+            }
+
+            ExprKind::Handled { call, raises, how } => {
+                (self.handled(call, raises, how, value.span), Rep::New)
+            }
+            ExprKind::Leave(how) => (self.leave(how, value.span), Rep::New),
+            ExprKind::Builtin { function, args } => {
+                (self.builtin(*function, args, value.span), Rep::New)
+            }
+            ExprKind::Method { method, of, args } => self.method(*method, of, args),
+
+            _ => unreachable!("a program with a mistake is not lowered"),
+        }
     }
 
     /// A value that can be kept.
@@ -83,18 +112,6 @@ impl Lowerer<'_> {
         Expr::Block { body: lines, value: last }
     }
 
-    /// `function(args)`.
-    fn call(&mut self, function: &str, args: &[program::Expr]) -> Expr {
-        let args = args.iter().map(|one| self.read(one)).collect();
-        Expr::Call { function: name(function), args }
-    }
-
-    /// `class(args)`.
-    fn make(&mut self, class: &str, args: &[program::Expr]) -> Expr {
-        let args = args.iter().map(|one| self.owned(one)).collect();
-        Expr::Call { function: format!("{}::new", type_name(class)), args }
-    }
-
     /// `of.field`.
     fn field(&mut self, of: &program::Expr, field: &str) -> Expr {
         Expr::Field { of: Box::new(self.plain(of)), name: name(field) }
@@ -102,7 +119,7 @@ impl Lowerer<'_> {
 
     /// A call of a helper, which the file then needs.
     pub fn help(&mut self, helper: Helper, args: Vec<Expr>) -> Expr {
-        self.helpers.insert(helper);
+        self.needs(helper);
         Expr::Help { helper, args }
     }
 

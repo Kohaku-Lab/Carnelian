@@ -1,0 +1,144 @@
+//! What is true, choices, and what to do when a value cannot be had. The first function reads what
+//! binds least, and each reads the next one inside.
+
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
+use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::{is_keyword, Kind};
+use crate::syntax::tree::{Comparison, Expr, ExprKind, Logic, Rescue};
+
+/// The keywords a value can begin with.
+const BEGINS: [&str; 4] = ["True", "False", "lambda", "not"];
+
+impl Parser {
+    /// Reads a value.
+    pub fn value(&mut self) -> Parsed<Expr> {
+        if self.is_word("lambda") {
+            return self.lambda();
+        }
+
+        let yes = self.either()?;
+        if !self.eat_word("if") {
+            return Ok(yes);
+        }
+
+        let condition = Box::new(self.either()?);
+        if !self.eat_word("else") {
+            return self.fail_here("`else` is missing: `a if condition else b`");
+        }
+        let no = Box::new(self.value()?);
+
+        let span = yes.span.to(no.span);
+        Ok(Expr { kind: ExprKind::Choice { condition, yes: Box::new(yes), no }, span })
+    }
+
+    /// Reads values with `or` between them. It stops before an `if`.
+    pub fn either(&mut self) -> Parsed<Expr> {
+        let mut left = self.both()?;
+
+        while self.eat_word("or") {
+            let start = left.span;
+            let value = Box::new(left);
+
+            let kind = match self.rescue()? {
+                Some(how) => ExprKind::Rescue { value, how },
+                None => {
+                    let right = Box::new(self.both()?);
+                    ExprKind::Logic { op: Logic::Or, left: value, right }
+                }
+            };
+            left = Expr { kind, span: start.to(self.behind()) };
+        }
+
+        Ok(left)
+    }
+
+    /// Reads `raise`, `raise error` or `stop`, if one stands behind an `or`.
+    fn rescue(&mut self) -> Parsed<Option<Rescue>> {
+        if self.eat_word("stop") {
+            return Ok(Some(Rescue::Stop));
+        }
+        if !self.eat_word("raise") {
+            return Ok(None);
+        }
+
+        let has_error = match &self.here().kind {
+            Kind::Word(word) => !is_keyword(word) || BEGINS.contains(&word.as_str()),
+            Kind::Int(_) | Kind::Float(_) | Kind::Text(_) => true,
+            Kind::Mark(mark) => ["(", "[", "-"].contains(mark),
+            _ => false,
+        };
+        Ok(Some(match has_error {
+            true => Rescue::Other(Box::new(self.called()?)),
+            false => Rescue::Pass,
+        }))
+    }
+
+    /// Reads values with `and` between them.
+    fn both(&mut self) -> Parsed<Expr> {
+        let mut left = self.inverse()?;
+
+        while self.eat_word("and") {
+            let right = self.inverse()?;
+            let span = left.span.to(right.span);
+
+            let (left_, right) = (Box::new(left), Box::new(right));
+            left = Expr { kind: ExprKind::Logic { op: Logic::And, left: left_, right }, span };
+        }
+
+        Ok(left)
+    }
+
+    /// Reads a value that may have `not` before it.
+    fn inverse(&mut self) -> Parsed<Expr> {
+        if !self.is_word("not") {
+            return self.compared();
+        }
+
+        let start = self.step();
+        let inner = self.inverse()?;
+
+        let span = start.to(inner.span);
+        Ok(Expr { kind: ExprKind::Not(Box::new(inner)), span })
+    }
+
+    /// Reads values with comparisons between them.
+    fn compared(&mut self) -> Parsed<Expr> {
+        let first = self.sum()?;
+
+        let mut rest = Vec::new();
+        while let Some(comparison) = self.comparison()? {
+            rest.push((comparison, self.sum()?));
+        }
+
+        let Some((_, last)) = rest.last() else {
+            return Ok(first);
+        };
+        let span = first.span.to(last.span);
+        Ok(Expr { kind: ExprKind::Compare { first: Box::new(first), rest }, span })
+    }
+
+    /// Reads a comparison, if one comes next.
+    fn comparison(&mut self) -> Parsed<Option<Comparison>> {
+        if let Some(one) = Comparison::MARKS.into_iter().find(|one| self.is_mark(one.mark())) {
+            self.step();
+            return Ok(Some(one));
+        }
+
+        if self.is_word("is") {
+            let message = "`is` asks for the same place, and a value has no place here";
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
+            return self.fail(wrong.or("compare the values", "=="));
+        }
+
+        if self.eat_word("in") {
+            return Ok(Some(Comparison::In));
+        }
+        if self.eat_word("not") {
+            if !self.eat_word("in") {
+                return self.fail_here("`in` is missing: `a not in b`");
+            }
+            return Ok(Some(Comparison::NotIn));
+        }
+        Ok(None)
+    }
+}

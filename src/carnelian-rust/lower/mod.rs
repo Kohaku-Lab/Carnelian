@@ -4,6 +4,7 @@ pub mod forms;
 
 mod borrowing;
 mod declarations;
+mod errors;
 mod names;
 mod statements;
 mod types;

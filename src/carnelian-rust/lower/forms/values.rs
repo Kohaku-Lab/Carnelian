@@ -1,7 +1,7 @@
 //! Values.
 
-use crate::lower::forms::{Helper, Stmt};
-use crate::program::Op;
+use crate::lower::forms::{Helper, Sign, Stmt};
+use crate::program::Comparison;
 
 /// A value.
 #[derive(Clone, Debug)]
@@ -11,6 +11,8 @@ pub enum Expr {
     Bool(bool),
     Text(String),
     Name(String),
+    /// `()`
+    Unit,
     /// `Vec::new()`
     NoItems,
     /// `Vec::<ty>::new()`, `ty` being the type of an item
@@ -19,8 +21,16 @@ pub enum Expr {
     Items(Vec<Expr>),
     /// `&value`
     Borrow(Box<Expr>),
+    /// `&mut value`
+    BorrowMut(Box<Expr>),
     /// `*value`
     Deref(Box<Expr>),
+    /// `!value`
+    Not(Box<Expr>),
+    /// `value?`
+    Try(Box<Expr>),
+    /// `return value`, where a value would stand
+    Return(Box<Expr>),
     /// `-value`
     Negate(Box<Expr>),
     /// `value as ty`
@@ -28,9 +38,9 @@ pub enum Expr {
         value: Box<Expr>,
         ty: &'static str,
     },
-    /// `left op right`
+    /// `left sign right`
     Binary {
-        op: Op,
+        sign: Sign,
         left: Box<Expr>,
         right: Box<Expr>,
     },
@@ -77,6 +87,30 @@ impl Expr {
     /// `&self`.
     pub fn borrow(self) -> Expr {
         Expr::Borrow(Box::new(self))
+    }
+
+    /// `left sign right`.
+    pub fn binary(left: Expr, sign: Sign, right: Expr) -> Expr {
+        Expr::Binary { sign, left: Box::new(left), right: Box::new(right) }
+    }
+
+    /// `function(arg)`.
+    pub fn call(function: &str, arg: Expr) -> Expr {
+        Expr::Call { function: function.to_owned(), args: vec![arg] }
+    }
+
+    /// `!self`, in the shortest way to say it.
+    pub fn turned(self) -> Expr {
+        match self {
+            Expr::Not(inner) => *inner,
+            Expr::Binary { sign: Sign::Comparison(Comparison::Equal), left, right } => {
+                Expr::Binary { sign: Sign::Comparison(Comparison::Differs), left, right }
+            }
+            Expr::Binary { sign: Sign::Comparison(Comparison::Differs), left, right } => {
+                Expr::Binary { sign: Sign::Comparison(Comparison::Equal), left, right }
+            }
+            other => Expr::Not(Box::new(other)),
+        }
     }
 
     /// `self.name(args)`.

@@ -16,6 +16,7 @@ fn statement(line: &Stmt) -> String {
         StmtKind::Pass => "pass".to_owned(),
         StmtKind::Return(None) => "return".to_owned(),
         StmtKind::Return(Some(given)) => format!("return {}", value(given, 0)),
+        StmtKind::Raise(error) => format!("raise {}", value(error, 0)),
         StmtKind::Value(alone) => value(alone, 0),
 
         StmtKind::Assign { name, ty, value: given } => {

@@ -21,9 +21,9 @@ pub fn text() -> String {
 }
 
 pub fn written_order(numbers: &[i64]) -> Pair {
-    let second_ = text();
-    let first_ = one(*crn::item(numbers, 0, 16));
-    Pair::new(first_, second_)
+    let second = text();
+    let first = one(*crn::item(numbers, 0, 16));
+    Pair::new(first, second)
 }
 
 pub fn nothing_to_wait_for(n: i64) -> Pair {

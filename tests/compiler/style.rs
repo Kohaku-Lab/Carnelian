@@ -71,7 +71,16 @@ fn broken(text: &str, is_test: bool) -> Vec<String> {
     }
 
     let mut trait_impl = None;
+    let mut in_text = false;
     for (at, line) in lines.iter().enumerate() {
+        // Rust in a text is written, and does not belong to this file.
+        if line.trim() == "\"\\" {
+            in_text = true;
+        } else if in_text {
+            in_text = !line.contains("}\"");
+            continue;
+        }
+
         // What a trait describes is not described again.
         if trait_impl.is_some_and(|deep| depth(line) <= deep && !line.is_empty()) {
             trait_impl = None;

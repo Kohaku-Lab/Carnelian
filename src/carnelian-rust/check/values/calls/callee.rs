@@ -5,17 +5,17 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::write_value;
 use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
-    /// A call of `callee`.
-    pub fn call(
-        &mut self,
-        callee: &tree::Expr,
-        args: &[tree::Arg],
-        span: Span,
-    ) -> (ExprKind, Type) {
+    /// A call.
+    pub fn call(&mut self, call: &tree::Expr) -> (ExprKind, Type) {
+        let tree::ExprKind::Call { callee, args } = &call.kind else {
+            return self.broken();
+        };
+
         let name = match &callee.kind {
             tree::ExprKind::Name(name) => name,
             tree::ExprKind::Attribute { of, name } => return self.method(of, name, args),
@@ -33,10 +33,10 @@ impl Checker {
         }
 
         if let Some(head) = self.heads.get(name).cloned() {
-            return self.call_of(name, &head, args, span);
+            return self.call_of(name, &head, args, call);
         }
         match Function::named(name) {
-            Some(Function::Len) => self.len(args, span),
+            Some(function) => self.builtin(function, args, call),
             None => {
                 self.no_function(name, callee.span);
                 self.not_called(args)
@@ -50,18 +50,29 @@ impl Checker {
         name: &str,
         head: &Head,
         args: &[tree::Arg],
-        span: Span,
+        call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        let is_raising = std::mem::take(&mut self.is_raising);
+        if head.is_error && !is_raising {
+            let message = format!("a `{name}` can only be made to be raised");
+            self.wrong(Kind::Type, call.span, message);
+        }
+
+        let span = call.span;
         let (args, waiting) = self.arguments(name, head, args, span);
         let (name, ty) = (name.to_owned(), head.gives.clone());
-
-        let kind = if head.is_class {
+        let mut kind = if head.is_class {
             args.iter().for_each(|arg| self.keep(arg, &format!("in a `{name}`")));
             ExprKind::Make { class: name, args }
         } else {
             self.keep_args(&name, &args, &ty);
             ExprKind::Call { function: name, args }
         };
+
+        if !head.raises.is_empty() {
+            let made = Expr { kind, ty: ty.clone(), span };
+            (kind, _) = self.handled(made, &head.raises, &write_value(call));
+        }
 
         // Arguments that were written in another order are worked out in that order.
         let call = waiting.into_iter().rev().fold(kind, |kind, (var, value)| {
@@ -74,7 +85,8 @@ impl Checker {
     /// Says that there is no function with this name.
     fn no_function(&mut self, name: &str, span: Span) {
         let known: Vec<String> = self.heads.keys().cloned().collect();
-        let names = known.iter().map(String::as_str).chain(Function::NAMES);
+        let builtins = Function::ALL.iter().map(|(name, _)| *name);
+        let names = known.iter().map(String::as_str).chain(builtins);
 
         self.unknown(span, format!("there is no function `{name}`"), name, names);
     }

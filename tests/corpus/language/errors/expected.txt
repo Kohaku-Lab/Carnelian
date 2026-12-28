@@ -1,0 +1,25 @@
+true
+8080
+"many" is no int | true
+cannot read the config | true | true
+[2, 4, -6]
+"" is no int
+"1__0" is no int
+"_1" is no int
+"1_" is no int
+"0x1" is no int
+"1.0" is no int
+"- 1" is no int
+"9223372036854775808" does not fit into int
+["10", "9", "8"]
+"x" is no int
+a | NotFound(name="", tried=2)
+8084.5
+"\"\" is no float"
+"\"many\" is no int"
+"cannot read the config"
+ConfigError -1
+main.crn:16: "many" is no int
+true
+main.crn:47: 10000000000000000000 does not fit into int
+true

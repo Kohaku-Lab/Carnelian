@@ -49,6 +49,25 @@ Otherwise the items are copied once, where the list is built. The result is the 
 `x = [...]` becomes a `let` and a `for`, as people write Rust. Inside another value it becomes a block
 `{ ... }` in its place, so that what stands before it is still done before it.
 
+## Errors
+
+A function that raises gives a `Result`, and `or raise` becomes `?`. With several errors the type is an
+`enum` that belongs to the function, because its caller should be able to match on it. `From` turns
+each error into it, and also a smaller `enum` where a call passes one on (`Lowerer::conversions`).
+
+An error of the program has a field `cause` and a function `because`, which `or raise E(...)` calls:
+`read(path).map_err(|cause| E::new(...).because(cause))?`. `source` gives the cause to whoever asks in
+Rust.
+
+`ParseError` is a helper, and a function may show it to others, so the file has `pub use
+crn::ParseError`.
+
+## Keys that do something
+
+`sort` asks for a key as often as it compares. Python works out each key once, and in order. A key that
+calls something is therefore worked out before, into a list of keys, and `crn::sort_by_keys` sorts by
+that. It is a loop and no closure, so `or raise` works in it too.
+
 ## Names
 
 `type` and `fn` are names like any other in the language and words of Rust; they become `r#type` and

@@ -1,0 +1,81 @@
+main.crn:9:11: type: a class can only be a kind of Exception so far
+  |
+9 | class Odd(Plain):
+  |           ^^^^^
+
+main.crn:14:12: error: this may raise `IoError`, and nothing says what happens then
+   |
+14 |     return read_text(path)
+   |            ^^^^^^^^^^^^^^^
+   = pass it on to the caller:   read_text(path) or raise
+   = raise an error of your own: read_text(path) or raise SomeError(...)
+   = end the program there:      read_text(path) or stop
+
+main.crn:18:16: error: `IoError` goes to the caller, and the function does not say so
+   |
+18 |     return int(load(path) or raise) or stop
+   |                ^^^^^^^^^^
+   = say so in its first line: raises IoError
+
+main.crn:22:12: type: nothing here can fail, so there is nothing to pass on
+   |
+22 |     return number or raise
+   |            ^^^^^^^^^^^^^^^
+   = raise an error of your own: or raise SomeError(...)
+
+main.crn:25:44: name: `ConfigError` is there twice
+   |
+25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
+   |                                            ^^^^^^^^^^^
+
+main.crn:25:57: type: `Plain` is no error, and only an error is raised
+   |
+25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
+   |                                                         ^^^^^
+   = make it one: class Plain(Exception):
+
+main.crn:25:64: name: there is no error `ConfgError`
+   |
+25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
+   |                                                                ^^^^^^^^^^
+   = the nearest name: ConfigError
+
+main.crn:26:13: type: a `ConfigError` can only be made to be raised
+   |
+26 |     error = ConfigError("a")
+   |             ^^^^^^^^^^^^^^^^
+
+main.crn:27:11: type: only a new error of your own can be raised
+   |
+27 |     raise Plain("a")
+   |           ^^^^^^^^^^
+   = make one: raise SomeError(...)
+
+main.crn:28:11: type: only a new error of your own can be raised
+   |
+28 |     raise "text"
+   |           ^^^^^^
+   = make one: raise SomeError(...)
+
+main.crn:32:23: error: `IoError` goes to the caller, and the function does not say so
+   |
+32 |     raise ConfigError(load(path) or raise)
+   |                       ^^^^^^^^^^
+   = say so in its first line: raises ConfigError, IoError
+
+main.crn:36:32: type: work this out on a line of its own, before something can fail
+   |
+36 |     return load(path) or raise ConfigError(load("b") or stop)
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:40:11: error: `ConfigError` goes to the caller, and the function does not say so
+   |
+40 |     raise ConfigError()
+   |           ^^^^^^^^^^^^^
+   = say so in its first line: raises ConfigError
+
+main.crn:43:5: type: `without_a_value` can end without giving int
+   |
+43 | def without_a_value(path: str) -> int raises IoError:
+   |     ^^^^^^^^^^^^^^^
+   = give it on the last line: return ...

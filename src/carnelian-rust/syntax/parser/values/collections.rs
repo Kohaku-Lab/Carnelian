@@ -30,11 +30,11 @@ impl Parser {
         if !self.eat_word("in") {
             return self.fail_here("`in` is missing after the name for each item");
         }
-        let source = self.value()?;
+        let source = self.either()?;
 
         let mut conditions = Vec::new();
         while self.eat_word("if") {
-            conditions.push(self.value()?);
+            conditions.push(self.either()?);
         }
         if self.is_word("for") {
             return self.fail_here("a list is built from one `for` so far");

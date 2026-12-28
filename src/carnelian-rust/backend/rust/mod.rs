@@ -1,6 +1,7 @@
 //! Readable Rust source, and what each of its lines comes from.
 
 mod declarations;
+mod errors;
 mod helpers;
 mod statements;
 mod text;

@@ -7,7 +7,7 @@ use crate::syntax::tree::{self, Item};
 
 /// The program of a tree, and everything that is wrong with it. It is whole only when nothing is.
 pub fn check(module: &tree::Module) -> (Program, Vec<Diagnostic>) {
-    let mut checker = Checker::new();
+    let mut checker = Checker::default();
 
     // The names of the classes, then what a call can find.
     for item in &module.items {

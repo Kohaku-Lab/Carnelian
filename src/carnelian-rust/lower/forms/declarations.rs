@@ -8,7 +8,10 @@ use crate::source::Span;
 /// A Rust file.
 #[derive(Clone, Debug)]
 pub struct Module {
+    /// Helpers whose types the file shows to others.
+    pub shows: Vec<&'static str>,
     pub structs: Vec<Struct>,
+    pub error_sets: Vec<ErrorSet>,
     pub functions: Vec<Function>,
     /// The helpers the functions call.
     pub helpers: BTreeSet<Helper>,
@@ -20,6 +23,20 @@ pub struct Struct {
     pub public: bool,
     pub name: String,
     pub fields: Vec<Field>,
+    /// Whether it is an error, which has a cause and can be shown.
+    pub is_error: bool,
+    pub span: Span,
+}
+
+/// `enum name`, one of several errors that a function gives.
+#[derive(Clone, Debug)]
+pub struct ErrorSet {
+    pub public: bool,
+    pub name: String,
+    /// The name and the type of each.
+    pub errors: Vec<(String, String)>,
+    /// Smaller sets that turn into this one, with the names of their errors.
+    pub from: Vec<(String, Vec<String>)>,
     pub span: Span,
 }
 

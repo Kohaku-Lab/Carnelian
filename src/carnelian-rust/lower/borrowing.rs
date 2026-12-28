@@ -4,7 +4,8 @@
 use std::collections::HashSet;
 
 use crate::lower::names::name;
-use crate::program::{Expr, ExprKind, Function, Role, StmtKind, VarId, Variable};
+use crate::program::{self, Expr, ExprKind, Role, StmtKind, VarId, Variable};
+use crate::types::builtins::Function;
 
 /// What is known about the variables of a function before it is lowered.
 #[derive(Default)]
@@ -23,7 +24,7 @@ pub struct Plan {
 
 impl Plan {
     /// The plan for a function.
-    pub fn new(function: &Function) -> Self {
+    pub fn new(function: &program::Function) -> Self {
         let mut plan = Plan { assigned: vec![0; function.vars.len()], ..Plan::default() };
 
         // What happens to the variables.
@@ -65,17 +66,20 @@ impl Plan {
     /// Finds a name for each variable. Two may have the same as long as no other name means one of
     /// them: the later one hides the earlier, as it does in the program.
     fn name(&mut self, vars: &[Variable]) {
+        // A value that waits is needed only inside of its own block, but hides what is around it.
+        let is_named = |var: &&Variable| var.role != Role::Waiting;
+        let mut hidden = self.taken.clone();
+        hidden.extend(vars.iter().filter(is_named).map(|var| name(&var.name)));
         self.taken.extend(vars.iter().map(|var| name(&var.name)));
 
         for (at, var) in vars.iter().enumerate() {
             let mut same = vars[..at].iter().filter(|other| other.name == var.name);
-            let is_hidden = same.any(|other| other.has_alias);
-            let is_needed = var.role == Role::Waiting;
-
-            let rust = match is_hidden || is_needed {
-                true => self.free(&name(&var.name)),
-                false => name(&var.name),
+            let rust = match var.role {
+                Role::Waiting => free(&name(&var.name), &hidden),
+                _ if same.any(|other| other.has_alias) => self.free(&name(&var.name)),
+                _ => name(&var.name),
             };
+
             self.taken.insert(rust.clone());
             self.names.push(rust);
         }
@@ -117,11 +121,7 @@ impl Plan {
 
     /// A name that begins with `wanted` and means nothing yet.
     pub fn free(&self, wanted: &str) -> String {
-        let mut name = wanted.to_owned();
-        while self.taken.contains(&name) {
-            name.push('_');
-        }
-        name
+        free(wanted, &self.taken)
     }
 
     /// Whether a value says the name `rust`, of a variable or a function.
@@ -129,6 +129,15 @@ impl Plan {
         value.vars().into_iter().any(|var| self.names[var] == rust)
             || value.functions().into_iter().any(|function| name(function) == rust)
     }
+}
+
+/// A name that begins with `wanted` and is not among those that are taken.
+fn free(wanted: &str, taken: &HashSet<String>) -> String {
+    let mut name = wanted.to_owned();
+    while taken.contains(&name) {
+        name.push('_');
+    }
+    name
 }
 
 /// Collects the variables whose value is needed as a whole. `is_read` says that what is around
@@ -141,7 +150,11 @@ fn copies(value: &Expr, is_read: bool, found: &mut HashSet<VarId>) {
             }
         }
 
-        ExprKind::Len(of) => copies(of, true, found),
+        ExprKind::Truth(of) => copies(of, true, found),
+        ExprKind::Builtin { function: Function::Len, args } => {
+            args.iter().for_each(|arg| copies(arg, true, found));
+        }
+
         ExprKind::Index { of, at } => {
             copies(of, true, found);
             copies(at, false, found);

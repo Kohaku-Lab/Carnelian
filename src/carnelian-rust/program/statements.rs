@@ -15,6 +15,8 @@ pub struct Stmt {
 pub enum StmtKind {
     Pass,
     Return(Option<Expr>),
+    /// The error goes to the caller.
+    Raise(Expr),
     /// A variable gets a value.
     Set {
         var: VarId,
@@ -31,12 +33,14 @@ impl Stmt {
         match &self.kind {
             StmtKind::Pass => None,
             StmtKind::Return(value) => value.as_ref(),
-            StmtKind::Set { value, .. } | StmtKind::Value(value) => Some(value),
+            StmtKind::Set { value, .. } | StmtKind::Raise(value) | StmtKind::Value(value) => {
+                Some(value)
+            }
         }
     }
 
     /// Whether the line after this one is never reached.
     pub fn ends_block(&self) -> bool {
-        matches!(self.kind, StmtKind::Return(_))
+        matches!(self.kind, StmtKind::Return(_) | StmtKind::Raise(_))
     }
 }

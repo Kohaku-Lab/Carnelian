@@ -3,13 +3,21 @@
 A statically typed language that reads like Python and compiles to Rust. A module written in it
 is used from Rust and from Python alike, beside the `.rs` files that are already there.
 
-**Status: early.** `carnelian build` turns functions and classes over numbers, texts and lists into
-Rust, and `carnelian check` says what is wrong with them. [The language](docs/language/README.md)
+**Status: early.** `carnelian build` turns functions, classes and errors over numbers, texts and lists
+into Rust, and `carnelian check` says what is wrong with them. [The language](docs/language/README.md)
 lists what works today.
 
-This is how it is meant to read once more of it is there:
+This is how it reads:
 
 ```python
+class User:
+    name: str
+    score: float
+    active: bool = True
+
+class ConfigError(Exception):
+    pass
+
 def top_names(users: list[User], limit: int = 10) -> list[str]:
     active = [u for u in users if u.active]
     active.sort(key=lambda u: u.score, reverse=True)

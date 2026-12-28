@@ -15,6 +15,8 @@ pub struct Stmt {
 pub enum StmtKind {
     Pass,
     Return(Option<Expr>),
+    /// `raise error`
+    Raise(Expr),
     /// `name: ty = value`
     Assign {
         name: Name,

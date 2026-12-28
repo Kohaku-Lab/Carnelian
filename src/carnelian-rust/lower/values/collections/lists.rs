@@ -40,17 +40,6 @@ impl Lowerer<'_> {
         self.help(Helper::Slice, vec![of, from, to])
     }
 
-    /// `len(of)`.
-    pub fn len(&mut self, of: &program::Expr) -> Expr {
-        let list = self.plain(of);
-
-        let count = match of.ty {
-            Type::Str => list.method("chars", vec![]).method("count", vec![]),
-            _ => list.method("len", vec![]),
-        };
-        Expr::Cast { value: Box::new(count), ty: "i64" }
-    }
-
     /// Whether the items of a list are references.
     pub fn holds_references(&self, list: &program::Expr) -> bool {
         match &list.kind {

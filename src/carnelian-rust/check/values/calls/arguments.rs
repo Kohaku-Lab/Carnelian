@@ -51,8 +51,8 @@ impl Checker {
     /// Takes out the arguments that have to be worked out before the call, because `order`, the
     /// one they were written in, is not that of the parameters.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
-        let does_something = |at: &&usize| !args[**at].functions().is_empty();
-        let active: Vec<usize> = order.iter().filter(does_something).copied().collect();
+        let active = order.iter().filter(|at| args[**at].does_something());
+        let active: Vec<usize> = active.copied().collect();
         if active.is_sorted() {
             return Vec::new();
         }

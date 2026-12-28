@@ -74,6 +74,49 @@ fn classes_lists_and_lambdas_stay_as_they_are() {
 }
 
 #[test]
+fn errors_stay_as_they_are() {
+    let class = "class ConfigError(Exception):\n    pass\n\n\n";
+    let functions = lines(&[
+        "def load(path: str) -> int raises ConfigError, ParseError:",
+        "    text = read(path) or raise ConfigError(\"no\")",
+        "    raise ConfigError(path)",
+        "    return int(text) + 1 or raise",
+        "",
+        "",
+        "def check() raises ConfigError:",
+        "    (load(\"a\") or stop) + 1",
+    ]);
+
+    let text = class.to_owned() + &functions;
+    assert_eq!(again(&text), text);
+}
+
+/// Values that need the brackets they have, and no others.
+const LOGIC: [&str; 12] = [
+    "not a == b and c or d",
+    "(not a) == b",
+    "(a or b) and c",
+    "a < b <= c != d",
+    "(a < b) < c",
+    "a in b and c not in d",
+    "-a + 1 > b * 2",
+    "a if b or c else d if e else f",
+    "(a if b else c) or d",
+    "f(x) or raise or stop",
+    "[a if b else c for a in b or c if d or e if (f if g else h)]",
+    "(lambda: a) or b",
+];
+
+#[test]
+fn logic_binds_as_in_python() {
+    for text in LOGIC {
+        assert_eq!(value_again(text), text);
+    }
+
+    assert_eq!(value_again("(a and b) or (c == (d))"), "a and b or c == d");
+}
+
+#[test]
 fn a_number_ends_where_a_name_or_a_dot_begins() {
     assert_eq!(value_again("1.5e3 + 1_000 * 2E-1"), "1.5e3 + 1000 * 2E-1");
     assert_eq!(value_again("xs[1].e2"), "xs[1].e2");
@@ -107,6 +150,7 @@ fn what_is_not_there_yet_is_said() {
     assert_eq!(first("xs[1:2:3]"), "a slice has a start and an end, and no step yet");
     assert_eq!(first("[a for a in b for c in d]"), "a list is built from one `for` so far");
     assert_eq!(first("a.b = 1"), "only a name can be given a value");
+    assert_eq!(first("a is b"), "`is` asks for the same place, and a value has no place here");
     assert_eq!(first("f(a=1, 2)"), "this comes after an argument with a name, and has none");
 }
 

@@ -41,7 +41,18 @@ impl Checker {
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span),
             tree::ExprKind::Binary { op, left, right } => self.arithmetic(*op, left, right),
-            tree::ExprKind::Call { callee, args } => self.call(callee, args, span),
+            tree::ExprKind::Not(_) => {
+                let not = self.condition(value);
+                (not.kind, not.ty)
+            }
+            tree::ExprKind::Logic { op, left, right } => self.logic(*op, left, right, wanted),
+            tree::ExprKind::Compare { first, rest } => self.compared(first, rest, span),
+            tree::ExprKind::Choice { condition, yes, no } => {
+                self.choice(condition, yes, no, wanted)
+            }
+            tree::ExprKind::Rescue { value, how } => self.rescued(value, how, wanted, span),
+
+            tree::ExprKind::Call { .. } => self.call(value),
             tree::ExprKind::Attribute { of, name } => self.field(of, name),
 
             tree::ExprKind::Index { of, at } => self.index(of, at),

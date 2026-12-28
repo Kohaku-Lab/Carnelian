@@ -33,20 +33,23 @@ pub struct Name {
     pub span: Span,
 }
 
-/// `class name:` and its fields.
+/// `class name(base):` and its fields.
 #[derive(Clone, Debug)]
 pub struct Class {
     pub name: Name,
+    pub base: Option<Name>,
     pub fields: Vec<Param>,
 }
 
-/// `def name(params) -> gives:` and its body.
+/// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
     pub name: Name,
     pub params: Vec<Param>,
     /// The type after `->`; without one the function gives nothing.
     pub gives: Option<TypeName>,
+    /// The errors after `raises`.
+    pub raises: Vec<Name>,
     pub body: Vec<Stmt>,
 }
 

@@ -3,7 +3,7 @@
 use std::fmt;
 
 /// What a value is.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Type {
     Int,
     Float,
@@ -13,6 +13,7 @@ pub enum Type {
     /// A class of the program, by its name.
     Class(String),
     /// What a function gives that gives nothing.
+    #[default]
     None,
     /// The type of something that is wrong already. It fits everywhere.
     Broken,

@@ -1,5 +1,6 @@
 //! A file, its types and its functions.
 
+use crate::backend::rust::errors::{error, error_set};
 use crate::backend::rust::helpers;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
@@ -17,9 +18,20 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         None,
     );
 
+    for shown in &module.shows {
+        out.line(0, &format!("\npub use crn::{shown};"), None);
+    }
     for one in &module.structs {
         out.line(0, "", None);
-        class(&mut out, one);
+        match one.is_error {
+            true => error(&mut out, one),
+            false => class(&mut out, one),
+        }
+    }
+
+    for one in &module.error_sets {
+        out.line(0, "", None);
+        error_set(&mut out, one);
     }
     for one in &module.functions {
         out.line(0, "", None);
@@ -81,7 +93,7 @@ fn head(one: &Function) -> String {
 }
 
 /// The word before something that other modules may use.
-fn public(is_public: bool) -> &'static str {
+pub fn public(is_public: bool) -> &'static str {
     if is_public {
         "pub "
     } else {

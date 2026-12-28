@@ -18,8 +18,13 @@ impl Parser {
             false => None,
         };
 
+        let mut raises = Vec::new();
+        if self.eat_word("raises") {
+            raises = self.list(":", |parser| parser.name("the error"))?;
+        }
+
         let body = self.block("the function")?;
-        Ok(Function { name, params, gives, body })
+        Ok(Function { name, params, gives, raises, body })
     }
 
     /// Reads `name: type` or `name: type = default`. `what` is what it declares.

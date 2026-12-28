@@ -1,0 +1,44 @@
+class ConfigError(Exception):
+    pass
+
+
+class Plain:
+    name: str
+
+
+class Odd(Plain):
+    name: str
+
+
+def load(path: str) -> str raises IoError:
+    return read_text(path)
+
+
+def silent(path: str) -> int:
+    return int(load(path) or raise) or stop
+
+
+def nothing_to_pass(number: int) -> int raises ConfigError:
+    return number or raise
+
+
+def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
+    error = ConfigError("a")
+    raise Plain("a")
+    raise "text"
+
+
+def says_less(path: str) -> int raises ConfigError:
+    raise ConfigError(load(path) or raise)
+
+
+def too_much(path: str) -> str raises ConfigError:
+    return load(path) or raise ConfigError(load("b") or stop)
+
+
+def not_said():
+    raise ConfigError()
+
+
+def without_a_value(path: str) -> int raises IoError:
+    text = load(path) or raise

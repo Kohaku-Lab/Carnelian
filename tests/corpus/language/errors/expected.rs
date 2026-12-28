@@ -1,0 +1,358 @@
+// Made by Carnelian from main.crn. Change that file, not this one.
+
+pub use crn::ParseError;
+
+#[derive(Debug)]
+pub struct ConfigError {
+    pub message: String,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl ConfigError {
+    pub fn new(message: String) -> Self {
+        Self { message, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(if self.message.is_empty() { "ConfigError" } else { &self.message })
+    }
+}
+
+impl std::error::Error for ConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+#[derive(Debug)]
+pub struct NotFound {
+    pub name: String,
+    pub tried: i64,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl NotFound {
+    pub fn new(name: String, tried: i64) -> Self {
+        Self { name, tried, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for NotFound {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "NotFound(name={:?}, tried={:?})", self.name, self.tried)
+    }
+}
+
+impl std::error::Error for NotFound {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+#[derive(Debug)]
+pub enum LoadPortError {
+    ConfigError(ConfigError),
+    ParseError(ParseError),
+}
+
+impl std::fmt::Display for LoadPortError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadPortError::ConfigError(error) => error.fmt(out),
+            LoadPortError::ParseError(error) => error.fmt(out),
+        }
+    }
+}
+
+impl std::error::Error for LoadPortError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            LoadPortError::ConfigError(error) => error.source(),
+            LoadPortError::ParseError(error) => error.source(),
+        }
+    }
+}
+
+impl From<ConfigError> for LoadPortError {
+    fn from(error: ConfigError) -> Self {
+        LoadPortError::ConfigError(error)
+    }
+}
+
+impl From<ParseError> for LoadPortError {
+    fn from(error: ParseError) -> Self {
+        LoadPortError::ParseError(error)
+    }
+}
+
+#[derive(Debug)]
+pub enum EverythingError {
+    NotFound(NotFound),
+    ParseError(ParseError),
+    ConfigError(ConfigError),
+}
+
+impl std::fmt::Display for EverythingError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EverythingError::NotFound(error) => error.fmt(out),
+            EverythingError::ParseError(error) => error.fmt(out),
+            EverythingError::ConfigError(error) => error.fmt(out),
+        }
+    }
+}
+
+impl std::error::Error for EverythingError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            EverythingError::NotFound(error) => error.source(),
+            EverythingError::ParseError(error) => error.source(),
+            EverythingError::ConfigError(error) => error.source(),
+        }
+    }
+}
+
+impl From<NotFound> for EverythingError {
+    fn from(error: NotFound) -> Self {
+        EverythingError::NotFound(error)
+    }
+}
+
+impl From<ParseError> for EverythingError {
+    fn from(error: ParseError) -> Self {
+        EverythingError::ParseError(error)
+    }
+}
+
+impl From<ConfigError> for EverythingError {
+    fn from(error: ConfigError) -> Self {
+        EverythingError::ConfigError(error)
+    }
+}
+
+impl From<LoadPortError> for EverythingError {
+    fn from(error: LoadPortError) -> Self {
+        match error {
+            LoadPortError::ConfigError(error) => EverythingError::ConfigError(error),
+            LoadPortError::ParseError(error) => EverythingError::ParseError(error),
+        }
+    }
+}
+
+pub fn load_port(path: &str) -> Result<i64, LoadPortError> {
+    let text = crn::read_text(path).map_err(|cause| ConfigError::new("cannot read the config".to_owned()).because(cause))?;
+    Ok(crn::parse_int(crn::strip(&text))?)
+}
+
+pub fn port_or_stop(path: &str) -> i64 {
+    crn::stop(load_port(path), 16)
+}
+
+pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
+    crn::write_text(path, text)?;
+    Ok(())
+}
+
+pub fn numbers(texts: &[String]) -> Result<Vec<i64>, ParseError> {
+    let mut out = Vec::new();
+    for text in texts {
+        out.push((crn::int(crn::parse_int(text)?) * 2).at(24));
+    }
+    Ok(out)
+}
+
+pub fn by_number(texts: &[String]) -> Result<Vec<String>, ParseError> {
+    let mut own = Vec::new();
+    for text in texts {
+        own.push(text.clone());
+    }
+    let mut keys = Vec::new();
+    for text in &own {
+        keys.push(crn::parse_int(text)?);
+    }
+    crn::sort_by_keys(&mut own, keys, |&a, &b| b.cmp(&a));
+    Ok(own)
+}
+
+pub fn named(name: &str) -> Result<String, NotFound> {
+    Ok(if !name.is_empty() { name.to_owned() } else { return Err(NotFound::new(name.to_owned(), 2)) })
+}
+
+pub fn everything(path: &str, more: &str) -> Result<f64, EverythingError> {
+    Ok(load_port(path)? as f64 + crn::parse_float(more)? * named(more)?.chars().count() as i64 as f64)
+}
+
+pub fn never() -> Result<(), ConfigError> {
+    Err(ConfigError::new("".to_owned()))
+}
+
+pub fn whole(number: f64) -> i64 {
+    (crn::int(crn::whole(number, 47)) + true as i64).at(47)
+}
+
+mod crn {
+    /// A number while it is being calculated, or nothing once a step did not fit.
+    pub struct Int(Option<i64>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Some(number))
+    }
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Some(number) => number,
+                None => panic!("main.crn:{line}: the result does not fit into int"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $checked:ident;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.zip(other.0).and_then(|(a, b)| a.$checked(b)))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| a.$checked(other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add checked_add;
+        Sub sub checked_sub;
+        Mul mul checked_mul;
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(i64::checked_neg))
+        }
+    }
+
+    /// A text could not be read as what it should be.
+    #[derive(Debug)]
+    pub struct ParseError {
+        pub message: String,
+    }
+
+    impl std::fmt::Display for ParseError {
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            out.write_str(&self.message)
+        }
+    }
+
+    impl std::error::Error for ParseError {}
+
+    /// The float in a text, which may have space around it, a sign, and `_` between digits.
+    pub fn parse_float(text: &str) -> Result<f64, ParseError> {
+        let word = strip(text);
+
+        let letters: Vec<char> = word.chars().collect();
+        let is_digit = |at: usize| letters.get(at).is_some_and(char::is_ascii_digit);
+        let is_right = |at: usize| at > 0 && is_digit(at - 1) && is_digit(at + 1);
+        let marks_are_right = (0..letters.len()).all(|at| letters[at] != '_' || is_right(at));
+
+        match word.replace('_', "").parse() {
+            Ok(number) if marks_are_right => Ok(number),
+            _ => Err(ParseError { message: format!("{text:?} is no float") }),
+        }
+    }
+
+    /// The int in a text, which may have space around it, a sign, and `_` between digits.
+    pub fn parse_int(text: &str) -> Result<i64, ParseError> {
+        let word = strip(text);
+        let digits = word.strip_prefix(['+', '-']).unwrap_or(word);
+
+        let is_int = digits.split('_').all(|part| {
+            !part.is_empty() && part.bytes().all(|one| one.is_ascii_digit())
+        });
+        if !is_int {
+            return Err(ParseError { message: format!("{text:?} is no int") });
+        }
+
+        let number = word.replace('_', "").parse();
+        number.map_err(|_| ParseError { message: format!("{text:?} does not fit into int") })
+    }
+
+    /// The text of a file, with `\n` for every line end.
+    pub fn read_text(path: &str) -> std::io::Result<String> {
+        let text = std::fs::read_to_string(path)?;
+        Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
+    }
+
+    /// Puts a list in the order of its keys. Items with equal keys stay as they were.
+    pub fn sort_by_keys<T, K>(
+        all: &mut Vec<T>,
+        keys: Vec<K>,
+        order: impl Fn(&K, &K) -> std::cmp::Ordering,
+    ) {
+        let mut pairs: Vec<(K, T)> = keys.into_iter().zip(all.drain(..)).collect();
+        pairs.sort_by(|a, b| order(&a.0, &b.0));
+        all.extend(pairs.into_iter().map(|pair| pair.1));
+    }
+
+    /// The value, or a stop that names the line, the error and what caused it.
+    pub fn stop<T, E: std::error::Error>(result: Result<T, E>, line: u32) -> T {
+        let error = match result {
+            Ok(value) => return value,
+            Err(error) => error,
+        };
+
+        let mut said = error.to_string();
+        let mut cause = error.source();
+        while let Some(one) = cause {
+            said += &format!(": {one}");
+            cause = one.source();
+        }
+        panic!("main.crn:{line}: {said}")
+    }
+
+    /// A text without the space at both ends.
+    pub fn strip(text: &str) -> &str {
+        text.trim_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one))
+    }
+
+    /// A float without what is behind its point, or a stop that names the line.
+    pub fn whole(number: f64, line: u32) -> i64 {
+        let ends = -9223372036854775808.0..9223372036854775808.0;
+        if !ends.contains(&number) {
+            panic!("main.crn:{line}: {number} does not fit into int");
+        }
+        number as i64
+    }
+
+    /// Writes a file, which has only this text then.
+    pub fn write_text(path: &str, text: &str) -> std::io::Result<()> {
+        std::fs::write(path, text)
+    }
+}

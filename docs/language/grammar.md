@@ -8,17 +8,25 @@ or an exponent, both with `_` between the digits where that helps the reader. `T
 
 ```ebnf
 module    = { class | function } ;
-class     = "class" NAME ":" NEWLINE INDENT ( "pass" NEWLINE | field { field } ) DEDENT ;
+class     = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT
+            ( "pass" NEWLINE | field { field } ) DEDENT ;
 field     = variable NEWLINE ;
-function  = "def" NAME "(" [ variable { "," variable } [ "," ] ] ")" [ "->" type ] block ;
+function  = "def" NAME "(" [ variable { "," variable } [ "," ] ] ")" [ "->" type ]
+            [ "raises" NAME { "," NAME } ] block ;
 variable  = NAME ":" type [ "=" value ] ;
 type      = NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
-statement = ( "pass" | "return" [ value ] | NAME [ ":" type ] "=" value | value ) NEWLINE ;
+statement = ( "pass" | "return" [ value ] | "raise" value | NAME [ ":" type ] "=" value | value )
+            NEWLINE ;
 
-value     = sum | lambda ;
+value     = either [ "if" either "else" value ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
+either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
+both      = inverse { "and" inverse } ;
+inverse   = compared | "not" inverse ;
+compared  = sum { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) sum } ;
+
 sum       = term { ( "+" | "-" ) term } ;
 term      = factor { "*" factor } ;
 factor    = part | "-" factor ;
@@ -31,7 +39,7 @@ place     = "[" value "]" | "[" [ value ] ":" [ value ] "]" ;
 
 atom      = INT | FLOAT | TEXT | "True" | "False" | NAME | "(" value ")" | list ;
 list      = "[" [ value { "," value } [ "," ] ] "]"
-          | "[" value "for" NAME "in" value { "if" value } "]" ;
+          | "[" value "for" NAME "in" either { "if" either } "]" ;
 ```
 
 `tests/compiler/grammar.rs` makes programs from these rules and gives them to the parser. Where a

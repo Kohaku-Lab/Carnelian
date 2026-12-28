@@ -40,7 +40,7 @@ impl Checker {
             return;
         }
 
-        let methods = Method::names(&of.ty).iter().map(|name| name.to_string());
+        let methods = Method::of(&of.ty).iter().map(|(name, _)| name.to_string());
         let mut known: Vec<String> = methods.collect();
         if let Type::Class(class) = &of.ty {
             let fields = self.heads.get(class).map_or(&[][..], |head| &head.params);

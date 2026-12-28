@@ -8,6 +8,7 @@ pub enum Kind {
     Syntax,
     Name,
     Type,
+    Error,
 }
 
 impl Kind {
@@ -17,6 +18,7 @@ impl Kind {
             Kind::Syntax => "syntax",
             Kind::Name => "name",
             Kind::Type => "type",
+            Kind::Error => "error",
         }
     }
 }

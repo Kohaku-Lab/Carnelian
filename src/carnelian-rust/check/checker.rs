@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::check::nearest::nearest;
 use crate::check::sharing::Owner;
+use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Param, Role, VarId, Variable};
 use crate::source::Span;
@@ -18,15 +19,22 @@ pub struct Head {
     pub written: Vec<String>,
     /// For a class, the class itself.
     pub gives: Type,
+    /// The names of the errors it may raise.
+    pub raises: Vec<String>,
     pub is_class: bool,
+    /// Whether it is a class that can be raised.
+    pub is_error: bool,
 }
 
 /// The names that are known, and what is wrong so far.
+#[derive(Default)]
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
+    /// Those of them that are errors.
+    pub errors: HashSet<String>,
     /// The variables of the function that is being checked.
     pub vars: Vec<Variable>,
     /// Who holds what is in each of them.
@@ -35,23 +43,16 @@ pub struct Checker {
     pub names: HashMap<String, Expr>,
     /// What that function has to give.
     pub gives: Type,
+    /// The errors it may raise.
+    pub raises: Vec<String>,
+    /// What `or raise` and `or stop` around the value at hand say, from the outside in.
+    pub rescues: Vec<Frame>,
+    /// Whether the next object that is made stands behind a `raise`.
+    pub is_raising: bool,
     pub found: Vec<Diagnostic>,
 }
 
 impl Checker {
-    /// A check that knows nothing yet.
-    pub fn new() -> Self {
-        Self {
-            heads: HashMap::new(),
-            classes: HashSet::new(),
-            vars: Vec::new(),
-            owners: Vec::new(),
-            names: HashMap::new(),
-            gives: Type::None,
-            found: Vec::new(),
-        }
-    }
-
     /// Adds a variable to the function.
     pub fn variable(&mut self, name: &str, ty: Type, role: Role, owner: Owner) -> VarId {
         self.vars.push(Variable::new(name, ty, role));
@@ -112,5 +113,27 @@ impl Checker {
             Some(near) => wrong.or("the nearest name", near),
             None => wrong,
         });
+    }
+    /// A value that is worked out once and then used by `body`. A variable is there already.
+    pub fn held(
+        &mut self,
+        name: &str,
+        value: Expr,
+        body: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> (ExprKind, Type) {
+        let is_there = matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_));
+        if is_there {
+            let body = body(self, value);
+            return (body.kind, body.ty);
+        }
+
+        let (ty, span) = (value.ty.clone(), value.span);
+        let owner = self.owner(&value);
+        let var = self.variable(name, ty, Role::Waiting, owner);
+
+        let local = self.local(var, span);
+        let body = body(self, local);
+        let ty = body.ty.clone();
+        (ExprKind::Hold { var, value: Box::new(value), body: Box::new(body) }, ty)
     }
 }
