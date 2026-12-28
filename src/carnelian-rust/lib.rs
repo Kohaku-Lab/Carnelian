@@ -26,5 +26,22 @@ pub mod source;
 pub mod syntax;
 pub mod types;
 
+use backend::rust::Rust;
+use diagnostics::Diagnostic;
+use source::SourceFile;
+
+/// The Rust of a `.crn` file, or everything that is wrong with it.
+pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
+    let (module, found) = syntax::parse(file);
+    if !found.is_empty() {
+        return Err(found);
+    }
+    let (program, found) = check::check(&module);
+    if !found.is_empty() {
+        return Err(found);
+    }
+    Ok(backend::rust::print(&lower::lower(&program, file), file))
+}
+
 /// Version of the crate and of the wheel.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -1,0 +1,52 @@
+//! What a stage says about a program that is wrong.
+
+use crate::source::Span;
+
+/// The sort of mistake.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Syntax,
+    Name,
+    Type,
+}
+
+impl Kind {
+    /// The word the user sees for it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Syntax => "syntax",
+            Kind::Name => "name",
+            Kind::Type => "type",
+        }
+    }
+}
+
+/// One way out: what it means, and what to write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Repair {
+    pub means: String,
+    pub write: String,
+}
+
+/// One mistake in a program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub kind: Kind,
+    pub span: Span,
+    pub message: String,
+    /// The first one is the one to take in most cases.
+    pub repairs: Vec<Repair>,
+}
+
+impl Diagnostic {
+    /// A mistake without a repair.
+    pub fn new(kind: Kind, span: Span, message: impl Into<String>) -> Self {
+        Self { kind, span, message: message.into(), repairs: Vec::new() }
+    }
+
+    /// The same mistake with one more repair to choose.
+    pub fn or(mut self, means: impl Into<String>, write: impl Into<String>) -> Self {
+        self.repairs.push(Repair { means: means.into(), write: write.into() });
+        self
+    }
+}

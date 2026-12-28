@@ -1,0 +1,106 @@
+//! The smallest pieces of a program.
+
+use crate::source::Span;
+
+/// What a piece is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A name or a keyword.
+    Word(String),
+    /// A whole number, without its underscores.
+    Int(String),
+    /// One of `MARKS`.
+    Mark(&'static str),
+    /// The end of a line that says something.
+    Newline,
+    /// The start of deeper lines.
+    Indent,
+    /// The end of deeper lines.
+    Dedent,
+    /// The end of the file.
+    End,
+}
+
+/// A piece, and where it stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Token {
+    pub kind: Kind,
+    pub span: Span,
+}
+
+/// Every operator and bracket; a longer one stands before those it begins with.
+pub const MARKS: [&str; 39] = [
+    "**=", "//=", "...", "->", "**", "//", "==", "!=", "<=", ">=", "<<", ">>", ":=", "+=", "-=",
+    "*=", "/=", "%=", "(", ")", "[", "]", "{", "}", ",", ":", ".", "+", "-", "*", "/", "%", "<",
+    ">", "=", "|", "@", "&", ";",
+];
+
+/// Every word that cannot be a name.
+pub const KEYWORDS: [&str; 46] = [
+    "False",
+    "None",
+    "True",
+    "and",
+    "any",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "case",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "enum",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "implement",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "match",
+    "mutable",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "raises",
+    "return",
+    "stop",
+    "struct",
+    "take",
+    "trait",
+    "try",
+    "while",
+    "with",
+    "yield",
+];
+
+/// Whether `word` belongs to the language.
+pub fn is_keyword(word: &str) -> bool {
+    KEYWORDS.contains(&word)
+}
+
+impl Kind {
+    /// The piece as a message names it.
+    pub fn say(&self) -> String {
+        match self {
+            Kind::Word(text) | Kind::Int(text) => format!("`{text}`"),
+            Kind::Mark(mark) => format!("`{mark}`"),
+
+            Kind::Newline => "the end of the line".to_owned(),
+            Kind::Indent => "a deeper line".to_owned(),
+            Kind::Dedent => "the end of the block".to_owned(),
+            Kind::End => "the end of the file".to_owned(),
+        }
+    }
+}

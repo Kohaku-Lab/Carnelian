@@ -1,0 +1,26 @@
+main.crn:1:18: syntax: the parameter `a` has no type
+  |
+1 | def missing_type(a, b: int) -> int:
+  |                  ^
+  = say what it is: a: int
+
+main.crn:5:33: syntax: `:` is missing at the end of the line
+  |
+5 | def missing_colon(a: int) -> int
+  |                                 ^
+
+main.crn:10:15: syntax: a value is missing; here is the end of the line
+   |
+10 |     return a +
+   |               ^
+
+main.crn:11:14: syntax: `)` is missing after the value in brackets
+   |
+11 |     return (a
+   |              ^
+
+main.crn:14:13: syntax: the function has no lines below it
+   |
+14 | def empty():
+   |             ^
+   = indent what belongs to it, or do nothing:     pass

@@ -1,2 +1,13 @@
-//! Tree to program, and every rule on the way: names, types, unhandled failures, missing cases,
-//! and values that are changed while another name still uses them.
+//! Tree to program, and every rule on the way.
+
+mod calls;
+mod checker;
+mod declarations;
+mod nearest;
+mod statements;
+mod values;
+
+pub use declarations::check;
+
+#[cfg(test)]
+mod tests;

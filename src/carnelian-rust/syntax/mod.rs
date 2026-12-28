@@ -1,3 +1,15 @@
-//! Text to tree and back: indentation, tokens, the syntax tree, the parser and the writer.
-//!
-//! The body of a `rust:` block passes through as it was written.
+//! Text to tree and back: tokens, the syntax tree, the parser and the writer.
+
+pub mod tree;
+
+mod lexer;
+mod parser;
+mod token;
+mod writer;
+
+pub use parser::parse;
+pub use token::{KEYWORDS, MARKS};
+pub use writer::write;
+
+#[cfg(test)]
+mod tests;

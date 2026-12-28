@@ -1,0 +1,14 @@
+def missing_type(a, b: int) -> int:
+    return a + b
+
+
+def missing_colon(a: int) -> int
+    return a
+
+
+def missing_value(a: int) -> int:
+    return a +
+    return (a
+
+
+def empty():

@@ -2,18 +2,45 @@
 
 use std::io::{self, Write};
 
-const USAGE: &str = "usage: carnelian [--help | --version]";
+use crate::cli::files::{build, check};
+
+/// Every way to call the command.
+const USAGE: &str = "\
+usage: carnelian check FILE...             say what is wrong
+       carnelian build FILE [-o OUT.rs]    write the Rust it becomes
+       carnelian --help | --version";
+
+/// All went well.
+pub const DONE: i32 = 0;
+/// A program is wrong.
+pub const WRONG: i32 = 1;
+/// The command could not do what was asked.
+pub const FAILED: i32 = 2;
+
+/// Where the command writes.
+pub struct Streams<'a> {
+    pub out: &'a mut dyn Write,
+    pub err: &'a mut dyn Write,
+}
 
 /// Runs the command on `args`, without the program name, and gives its exit code.
 pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<i32> {
+    let mut to = Streams { out, err };
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+
     match args.as_slice() {
-        [] | ["--help"] => writeln!(out, "{USAGE}")?,
-        ["--version"] => writeln!(out, "carnelian {}", crate::VERSION)?,
-        [first, ..] => {
-            writeln!(err, "carnelian: cannot do `{first}`\n{USAGE}")?;
-            return Ok(2);
+        [] | ["--help"] => writeln!(to.out, "{USAGE}")?,
+        ["--version"] => writeln!(to.out, "carnelian {}", crate::VERSION)?,
+
+        ["check", files @ ..] if !files.is_empty() => return check(files, &mut to),
+        ["build", file] => return build(file, None, &mut to),
+        ["build", file, "-o", made] => return build(file, Some(made), &mut to),
+
+        _ => {
+            writeln!(to.err, "carnelian: cannot do `{}`\n{USAGE}", args.join(" "))?;
+            return Ok(FAILED);
         }
     }
-    Ok(0)
+
+    Ok(DONE)
 }

@@ -3,10 +3,11 @@
 A statically typed language that reads like Python and compiles to Rust. A module written in it
 is used from Rust and from Python alike, beside the `.rs` files that are already there.
 
-**Status: the skeleton.** The command, the crate and the Python package build; the compiler does
-not translate anything yet.
+**Status: the first step.** `carnelian build` turns functions over `int` into Rust, and
+`carnelian check` says what is wrong with them. [The language](docs/language/README.md) lists what
+works today.
 
-This is how it is meant to read:
+This is how it is meant to read once more of it is there:
 
 ```python
 def top_names(users: list[User], limit: int = 10) -> list[str]:
@@ -29,7 +30,9 @@ def load_port(path: str) -> int raises ConfigError, ParseError:
 | `tests/compiler/`, `tests/python/` | tests of the crate and of the package |
 | `tests/corpus/` | programs with what they must become, or the message they must give |
 | `tests/projects/` | whole projects that use Carnelian from Rust and from Python |
-| `examples/`, `docs/`, `editors/`, `scripts/` | as they say |
+| `docs/language/` | what a program can say, and the grammar |
+| `docs/internals/` | how the compiler works, and why |
+| `examples/`, `editors/`, `scripts/` | as they say |
 
 ## Development
 

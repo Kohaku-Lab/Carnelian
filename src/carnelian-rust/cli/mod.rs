@@ -1,5 +1,6 @@
 //! The `carnelian` command. The binary and `python -m carnelian` both run this.
 
+mod files;
 mod run;
 
 pub use run::run;

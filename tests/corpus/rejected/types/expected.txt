@@ -1,0 +1,33 @@
+main.crn:2:20: name: there is no `cuont` here
+  |
+2 |     return price * cuont
+  |                    ^^^^^
+  = the nearest name: count
+
+main.crn:7:22: type: `count` is int, and this is None
+  |
+7 |     return total(名稱, log(1)) + log(2)
+  |                        ^^^^^^
+
+main.crn:7:32: type: `+` works with int, and this is None
+  |
+7 |     return total(名稱, log(1)) + log(2)
+  |                                  ^^^^^^
+
+main.crn:11:12: type: this gives int, and the function gives nothing
+   |
+11 |     return number
+   |            ^^^^^^
+   = say so in its first line: -> int:
+
+main.crn:14:5: type: `unfinished` can end without giving int
+   |
+14 | def unfinished(number: int) -> int:
+   |     ^^^^^^^^^^
+   = give it on the last line: return ...
+
+main.crn:15:5: type: `total` takes 2 values, and gets 1 value
+   |
+15 |     total(number)
+   |     ^^^^^^^^^^^^^
+   = what it takes: total(price: int, count: int)

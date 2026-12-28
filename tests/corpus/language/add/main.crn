@@ -1,0 +1,19 @@
+def add(a: int, b: int) -> int:
+    return a + b
+
+
+def area(width: int, height: int) -> int:
+    # Rust knows `box` and `type`; here they are names like any other.
+    return _twice(width) * (height - 1) + add(-width, 3)
+
+
+def _twice(type: int) -> int:
+    return type * 2
+
+
+def nothing(count: int):
+    add(count, 1)
+
+
+def lowest() -> int:
+    return -9223372036854775808

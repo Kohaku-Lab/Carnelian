@@ -1,6 +1,5 @@
-# Run with: cargo fmt
+# Run with: cargo fmt --all
 
 edition = "2021"
 max_width = 100
-fn_call_width = 80
-struct_lit_width = 80
+use_small_heuristics = "Max"

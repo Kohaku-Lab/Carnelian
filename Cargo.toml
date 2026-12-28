@@ -33,7 +33,19 @@ name = "carnelian"
 path = "src/carnelian-rust/bin/carnelian.rs"
 
 [[test]]
+name = "corpus"
+path = "tests/compiler/corpus.rs"
+
+[[test]]
+name = "grammar"
+path = "tests/compiler/grammar.rs"
+
+[[test]]
 name = "layers"
 path = "tests/compiler/layers.rs"
+
+[[test]]
+name = "style"
+path = "tests/compiler/style.rs"
 
 [dependencies]

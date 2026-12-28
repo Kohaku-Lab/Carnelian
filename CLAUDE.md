@@ -41,10 +41,23 @@ ruff check src tests
 The install builds the extension; repeat it after a change of the Rust source. The version
 lives in `Cargo.toml` alone.
 
+## Comments, docstrings and blank lines
+
+They all say **what**. *How* and *why* live in `docs/internals/`, never in the code.
+
+- Every file, function and type says in a sentence what it is for (`//!`, `///`, docstrings).
+- A blank line stands between the steps of a function. Where a step needs a name, a short comment
+  above it says what this part does.
+- A field or a case gets a line only when its name does not say it.
+- `tests/compiler/style.rs` finds what is not described, functions without paragraphs, and files
+  and functions that are too long.
+
 ## Rust
 
 - A module is a folder. `mod.rs` holds its documentation, its declarations and what it exports;
   the logic is in the files beside it, declared private.
+- Every stage has the same files: `declarations.rs`, `statements.rs`, `values.rs`. Something new in
+  the language goes into the file of the same name in each (`docs/internals/README.md`).
 - Unit tests are in `<module>/tests.rs`.
 - A new crate only for other dependencies or another product; otherwise a module.
 - One path for each `use crate::...`; `tests/compiler/layers.rs` reads them.
@@ -59,6 +72,7 @@ lives in `Cargo.toml` alone.
 
 - Behaviour asserts, and a failing program beside every rule. A check that cannot fail on a broken
   compiler is not a check.
-- Comments and docs say what is there, not how it came to be.
+- Docs say what is there, not how it came to be.
+- What changes the grammar changes `docs/language/grammar.md`; a test makes programs from it.
 - Code, comments and docs are in English.
 - Do not commit unless asked.

@@ -1,0 +1,6 @@
+5 31
+true
+main.crn:2: the result does not fit into int
+true
+main.crn:11: the result does not fit into int
+true

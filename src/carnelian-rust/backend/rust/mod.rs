@@ -1,1 +1,10 @@
-//! Readable Rust source, and the map from its lines to the `.crn` file.
+//! Readable Rust source, and what each of its lines comes from.
+
+mod declarations;
+mod helpers;
+mod statements;
+mod text;
+mod values;
+
+pub use declarations::print;
+pub use text::Rust;

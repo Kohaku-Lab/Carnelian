@@ -1,0 +1,15 @@
+def total(price: int, count: int) -> int:
+    return price * cuont
+
+
+def report(名稱: int) -> int:
+    log(名稱)
+    return total(名稱, log(1)) + log(2)
+
+
+def log(number: int):
+    return number
+
+
+def unfinished(number: int) -> int:
+    total(number)

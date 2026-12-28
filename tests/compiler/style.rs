@@ -1,0 +1,132 @@
+//! The rules of `CLAUDE.md` for how Rust is laid out here, as far as a test can see them.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The most lines a file may have.
+const LONGEST_FILE: usize = 300;
+/// The most lines the body of a function may have.
+const LONGEST_FUNCTION: usize = 50;
+/// The most lines that may stand together without a blank one.
+const LONGEST_GROUP: usize = 12;
+
+/// Every Rust file below a folder.
+fn files(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files(&path, found);
+        } else if path.extension().is_some_and(|end| end == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// How deep a line stands.
+fn depth(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+/// The first word of a line that declares something, without `pub` and the like.
+fn declares(line: &str) -> Option<&str> {
+    let line = line.trim_start().trim_start_matches("pub ").trim_start_matches("pub(crate) ");
+    let word = line.split([' ', '<']).next()?;
+    ["fn", "struct", "enum", "trait", "const", "type"].contains(&word).then_some(word)
+}
+
+/// Whether the declaration at `at` has a `///` above it, past its attributes.
+fn is_described(lines: &[&str], at: usize) -> bool {
+    let above = lines[..at].iter().rev().map(|line| line.trim_start());
+    let mut above = above.skip_while(|line| line.starts_with("#[") || line.starts_with(")]"));
+    above.next().is_some_and(|line| line.starts_with("///"))
+}
+
+/// The lines between the head of the function at `at` and its last brace.
+fn body<'a>(lines: &'a [&'a str], at: usize) -> &'a [&'a str] {
+    let deep = depth(lines[at]);
+    let is_edge = |line: &&str| depth(line) == deep && line.trim_start().starts_with(['}', ')']);
+
+    let Some(end) = lines[at..].iter().position(|line| is_edge(line) && line.ends_with('}')) else {
+        return &[];
+    };
+    &lines[at + 1..at + end]
+}
+
+/// Everything in a file that breaks a rule.
+fn broken(text: &str, is_test: bool) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut found = Vec::new();
+
+    if !is_test && !text.starts_with("//!") {
+        found.push("1: the file does not say what it is for".to_owned());
+    }
+    if lines.len() > LONGEST_FILE {
+        found.push(format!("{}: the file is too long", lines.len()));
+    }
+
+    let mut in_trait_impl = false;
+    for (at, line) in lines.iter().enumerate() {
+        // What a trait describes is not described again.
+        if depth(line) == 0 && !line.is_empty() {
+            in_trait_impl = line.starts_with("impl") && line.contains(" for ");
+        }
+        let Some(word) = declares(line) else { continue };
+        let is_case = at > 0 && lines[at - 1].trim() == "#[test]";
+
+        if !in_trait_impl && !is_case && !is_described(&lines, at) {
+            found.push(format!("{}: this {word} is not described", at + 1));
+        }
+        if word == "fn" {
+            let body = body(&lines, at);
+            let group = body.split(|line| line.trim().is_empty()).map(<[_]>::len).max();
+
+            if body.len() > LONGEST_FUNCTION {
+                found.push(format!("{}: the function is too long", at + 1));
+            }
+            if group.unwrap_or(0) > LONGEST_GROUP {
+                found.push(format!("{}: the function has no paragraphs", at + 1));
+            }
+        }
+    }
+
+    found
+}
+
+#[test]
+fn the_rules_find_what_breaks_them() {
+    let long = format!("//! x\n\n/// x\nfn f() {{\n{}}}\n", "    x();\n".repeat(13));
+    assert_eq!(broken(&long, false), ["4: the function has no paragraphs"]);
+
+    let bare =
+        "use x;\n\nstruct A;\n\n/// x\n#[derive(X)]\npub enum B {}\n\nimpl A {\n    fn f() {}\n}\n";
+    assert_eq!(
+        broken(bare, false),
+        [
+            "1: the file does not say what it is for",
+            "3: this struct is not described",
+            "10: this fn is not described",
+        ]
+    );
+
+    let free = "//! x\n\nimpl X for A {\n    fn f() {}\n}\n\n#[test]\nfn g() {}\n";
+    assert!(broken(free, false).is_empty());
+}
+
+#[test]
+fn every_file_keeps_the_rules() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = Vec::new();
+    for folder in ["src/carnelian-rust", "src/carnelian-binding", "tests/compiler"] {
+        files(&root.join(folder), &mut all);
+    }
+
+    let mut found = Vec::new();
+    for path in all {
+        let is_test = path.ends_with("tests.rs");
+        for one in broken(&fs::read_to_string(&path).unwrap(), is_test) {
+            found.push(format!("{}:{one}", path.strip_prefix(root).unwrap().display()));
+        }
+    }
+
+    assert!(found.is_empty(), "\n{}", found.join("\n"));
+}
