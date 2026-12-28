@@ -1,4 +1,4 @@
-# Doing something again and again.
+"""Doing something again and again."""
 
 
 # `for` goes through a list.

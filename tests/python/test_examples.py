@@ -102,9 +102,9 @@ def expected(example: Path) -> str:
     return (example / "expected.txt").read_text(encoding="utf-8")
 
 
-def check(name: str, folder: Path) -> subprocess.CompletedProcess[str]:
-    """What the compiler says about a file, called from its folder."""
-    command = [sys.executable, "-m", "carnelian", "check", name]
+def carnelian(*args: str, folder: Path) -> subprocess.CompletedProcess[str]:
+    """What the command says, called from a folder."""
+    command = [sys.executable, "-m", "carnelian", *args]
     return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", check=False)
 
 
@@ -132,13 +132,17 @@ def test_an_example_prints_what_it_should(example: Path, binaries: dict[str, Pat
     )
     assert ran.stdout == expected(example)
 
-    # One that ends with an error on purpose says what it says then.
-    stopped = example / "stopped.txt"
-    if stopped.exists():
-        assert ran.returncode != 0
-        assert stopped.read_text(encoding="utf-8") in ran.stderr
-    else:
-        assert ran.returncode == 0, ran.stderr
+    # `stopped.txt` belongs to one that ends with an error on purpose.
+    stops = (example / "stopped.txt").exists()
+    assert (ran.returncode != 0) == stops, ran.stderr
+
+
+def test_an_error_ends_a_program_with_its_message():
+    errors = EXAMPLES / "language" / "errors"
+    ran = carnelian("run", "errors.crn", folder=errors)
+    assert ran.returncode != 0
+    assert ran.stdout == expected(errors)
+    assert ran.stderr == (errors / "stopped.txt").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("topic", TOPICS, ids=name_of)
@@ -178,7 +182,7 @@ def test_what_is_refused_gets_its_message():
     assert {"changes", "errors", "sharing"} <= {topic.name for topic in refused}
 
     for topic in refused:
-        ran = check("refused.crn", topic)
+        ran = carnelian("check", "refused.crn", folder=topic)
         assert ran.returncode == 1
         assert ran.stdout + ran.stderr == (topic / "refused.txt").read_text(encoding="utf-8")
 
@@ -228,9 +232,15 @@ def test_the_readme_shows_real_messages(folder: Path):
 
     for program, message in zip(refused, messages, strict=True):
         (folder / "refused.crn").write_text(program, encoding="utf-8")
-        ran = check("refused.crn", folder)
+        ran = carnelian("check", "refused.crn", folder=folder)
         assert ran.returncode == 1
         assert (ran.stdout + ran.stderr).strip() == message.strip()
+
+
+def test_the_readme_shows_what_a_run_prints():
+    first, _, output = readme_blocks("console")[0].partition("\n")
+    ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=ROOT)
+    assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
 def test_the_other_programs_of_the_readme_compile(folder: Path):

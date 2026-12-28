@@ -4,6 +4,7 @@ from shop import Item, SoldOut, add_tag, price_in, total
 
 tea = Item("tea", price_in("$4.50"), count=3)
 cake = Item("cake", 3)
+print(Item.__doc__)
 print(tea.label())
 print(total([tea, cake]), total([tea, cake], discount=0.5))
 

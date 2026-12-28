@@ -127,7 +127,7 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 | functions with defaults and named arguments | constants and other code outside of functions |
 | classes with fields and methods | inheritance, traits, enums, `match` |
 | `int`, `float`, `bool`, `str`, `list`, `dict` | `set`, `tuple`, `T \| None`, generic functions |
-| comprehensions, slices, sorting, f-strings | several names in one `=`, docstrings |
+| comprehensions, slices, sorting, f-strings | several names in one `=` |
 | `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
 | `mutable`, `take`, `clone` | |
 | one file at a time, from the command line | several files, and a `build.rs` that compiles them |
@@ -147,16 +147,29 @@ source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
 ```
 
-Then check an example, write its Rust, and run it:
+Then run an example. `carnelian run` runs the function `main()` of a file:
+
+```console
+$ carnelian run examples/language/functions/functions.crn
+Hello, Ann!
+7.5
+105.0
+120.0
+52.5
+45 40
+365 366
+```
+
+`carnelian check FILE.crn` says what is wrong with a file and does not run it.
+
+To use a module from Rust, write its `.rs` file beside the others and declare it with `mod`:
 
 ```sh
-carnelian check examples/programs/word_count/word_count.crn
 carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs
 cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
 ```
 
-In a project of your own, write the `.rs` file beside the others and declare it with `mod`. A module that
-uses a `dict` needs the crate `indexmap`.
+A module that uses a `dict` needs the crate `indexmap`.
 
 ## Examples
 
@@ -189,7 +202,7 @@ Whole programs, each with a Rust `main.rs` that uses it:
 | [Settings](examples/programs/settings/) | reads and checks a file |
 | [Calculator](examples/programs/calculator/) | works out formulas |
 
-[The examples](examples/README.md) say how to run them.
+[The examples](examples/README.md) say more about them.
 
 ## Layout
 

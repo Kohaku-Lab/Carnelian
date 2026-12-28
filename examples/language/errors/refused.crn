@@ -1,4 +1,4 @@
-# Each of these is refused. `errors.crn` has the ones that work.
+"""Each of these is refused. `errors.crn` has the ones that work."""
 
 
 class OrderError(Exception):

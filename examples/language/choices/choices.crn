@@ -1,4 +1,4 @@
-# What a program does depends on a condition.
+"""What a program does depends on a condition."""
 
 
 # The first condition that is true decides.

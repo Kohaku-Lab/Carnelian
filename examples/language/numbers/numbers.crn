@@ -1,4 +1,4 @@
-# Calculating with `int` and `float`.
+"""Calculating with `int` and `float`."""
 
 
 # `/` always gives a float; `//` and `%` give how often and what is left.

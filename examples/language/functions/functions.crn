@@ -1,4 +1,4 @@
-# How a function is written and called.
+"""How a function is written and called."""
 
 
 # Each parameter has a type, and so has what comes back.
@@ -14,6 +14,12 @@ def greet(name: str):
 # A parameter with a default can be left out.
 def price(amount: float, tax: float = 0.05, discount: float = 0.0) -> float:
     return amount * (1 - discount) * (1 + tax)
+
+
+# A text on the first line says what a function does. Rust and Python show it to whoever uses it.
+def rounded_up(minutes: int, step: int = 15) -> int:
+    """The next full step, such as 45 for 32 minutes."""
+    return (minutes + step - 1) // step * step
 
 
 # A name that begins with `_` stays inside this file.
@@ -32,4 +38,5 @@ def main():
     print(price(100))
     print(price(100, 0.2))
     print(price(100, discount=0.5))
+    print(rounded_up(32), rounded_up(32, step=20))
     print(days_in(2023), days_in(2024))

@@ -1,4 +1,4 @@
-# Gives the talks of a day their rooms, and adds up the time for each topic.
+"""Gives the talks of a day their rooms, and adds up the time for each topic."""
 
 
 class Talk:
@@ -23,8 +23,8 @@ def clock(minutes: int) -> str:
     return f"{minutes // 60:02}:{minutes % 60:02}"
 
 
-# As few rooms as possible, so that no two talks in one room overlap.
 def assign_rooms(talks: list[Talk]) -> list[Room]:
+    """As few rooms as possible, so that no two talks in one room overlap."""
     rooms: list[Room] = []
     for talk in sorted(talks, key=lambda talk: talk.start):
         free = [i for i, room in enumerate(rooms) if room.is_free(talk.start)]

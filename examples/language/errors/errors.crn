@@ -1,4 +1,4 @@
-# What happens when something can go wrong.
+"""What happens when something can go wrong."""
 
 
 # An error is a class of the kind `Exception`. Without fields it holds a message.
@@ -42,8 +42,8 @@ def required(name: str) -> str raises OrderError:
 # A function that calls the others names every error that can come out.
 def order(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
     size = order_size(text) or raise
-    left = take_from_stock(name, stock, size) or raise
-    return f"{size} x {required(name)}, {left} left" or raise
+    left = take_from_stock(required(name), stock, size) or raise
+    return f"{size} x {name}, {left} left"
 
 
 # `or stop` ends the program when there is an error, as in the last line.

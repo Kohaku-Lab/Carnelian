@@ -1,4 +1,4 @@
-# Texts, and values written into them.
+"""Texts, and values written into them."""
 
 
 # `{...}` in an `f` text writes a value.

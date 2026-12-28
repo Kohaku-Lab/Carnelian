@@ -1,4 +1,4 @@
-# Several values in a row.
+"""Several values in a row."""
 
 
 # A list from another one: take each item, and keep some.
@@ -42,16 +42,11 @@ def column(table: list[list[int]], at: int) -> list[int]:
     return [row[at] for row in table]
 
 
-# Writes the numbers on one line.
-def show(numbers: list[int]):
-    print(f"[{', '.join([str(number) for number in numbers])}]")
-
-
 def main():
-    show(squares_of_even([1, 2, 3, 4]))
+    print(squares_of_even([1, 2, 3, 4]))
     print(ends(["red", "green", "blue"]))
-    show(without_ends([1, 2, 3, 4]))
-    print(" ".join(shortest_first(["three", "one", "four"])))
+    print(without_ends([1, 2, 3, 4]))
+    print(shortest_first(["three", "one", "four"]))
     print(summary([3, -1, 4]))
-    print(" ".join(queue()))
-    show(column([[1, 2], [3, 4]], 1))
+    print(queue())
+    print(column([[1, 2], [3, 4]], 1))

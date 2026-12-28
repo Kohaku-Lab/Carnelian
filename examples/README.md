@@ -3,7 +3,14 @@
 ## Language
 
 One file for each topic, in reading order. Each function shows one thing, the line above it says what, and
-`main` prints what comes out. `expected.txt` beside it holds that output.
+`main` prints what comes out. With `carnelian` installed as the [README](../README.md) says, and in the main
+folder of the repository:
+
+```sh
+carnelian run examples/language/functions/functions.crn
+```
+
+`expected.txt` beside each file holds what it prints.
 
 | Topic | What it shows |
 |---|---|
@@ -22,15 +29,11 @@ One file for each topic, in reading order. Each function shows one thing, the li
 
 Changes, sharing and errors also have a `refused.crn`, with programs that are not compiled, and a
 `refused.txt` with the messages they get. `errors.crn` ends with an error on purpose, and `stopped.txt`
-holds what it says then. `python.crn` has no `main`: `use.py` beside it is the Python that uses it, as an
+holds what it says then.
+
+`python.crn` has no `main`: `use.py` beside it is the Python that uses it, as an
 extension module with the name `shop`. [For Python](../docs/language/README.md#for-python) says how to
 build one.
-
-`carnelian check` and `carnelian build` take these files like any other:
-
-```sh
-carnelian build examples/language/loops/loops.crn
-```
 
 ## Programs
 
@@ -47,8 +50,7 @@ it, and what the program prints.
 | [Settings](programs/settings/) | reads and checks a file | errors with causes, files |
 | [Calculator](programs/calculator/) | works out formulas | methods that call each other and raise errors |
 
-To run one, in the main folder of the repository and with `carnelian` installed as the
-[README](../README.md) says:
+To run one:
 
 ```sh
 carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs

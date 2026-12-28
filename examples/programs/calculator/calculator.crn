@@ -1,12 +1,13 @@
-# Works out a formula such as `2 * pi * radius`.
+"""Works out a formula such as `2 * pi * radius`."""
 
 
 class CalculationError(Exception):
     pass
 
 
-# A number, a name or a sign, and the place of its first letter, counted from 1.
 class Token:
+    """A number, a name or a sign, and the place of its first letter, counted from 1."""
+
     text: str
     place: int
 
@@ -14,8 +15,9 @@ class Token:
         return f"`{self.text}` at {self.place}"
 
 
-# Goes through the tokens of a formula. Each method reads as much as belongs to it.
 class Reader:
+    """Goes through the tokens of a formula. Each method reads as much as belongs to it."""
+
     tokens: list[Token]
     names: dict[str, float]
     at: int = 0
@@ -89,8 +91,8 @@ def _kind(letter: str) -> str:
     return "space" if letter == " " else "sign"
 
 
-# The numbers, names and signs of a formula, without the space between them.
 def tokens_in(formula: str) -> list[Token]:
+    """The numbers, names and signs of a formula, without the space between them."""
     tokens: list[Token] = []
     before = "space"
     for place, letter in enumerate(formula, 1):

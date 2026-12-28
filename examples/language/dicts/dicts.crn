@@ -1,4 +1,4 @@
-# Values that are found by a key.
+"""Values that are found by a key."""
 
 
 # `get` gives its second value where the key is not there.
@@ -17,7 +17,7 @@ def price_of(prices: dict[str, float], name: str) -> str:
 
 
 # `items()` goes through keys and values, in the order in which they came.
-def show(prices: dict[str, float]):
+def price_list(prices: dict[str, float]):
     for name, price in prices.items():
         print(f"{name:<6}{price:>6.2f}")
 
@@ -42,12 +42,10 @@ def main():
     prices["coffee"] = 5.0
     del prices["tea"]
 
-    show(prices)
-    show(cheaper(prices, 4))
+    print(prices)
+    price_list(prices)
+    print(cheaper(prices, 4))
     print(price_of(prices, "cake"))
     print(price_of(prices, "tea"))
-
-    for word, times in count(["yes", "no", "yes"]).items():
-        print(f"{word}: {times}")
-    for length, words in by_length(["one", "two", "three"]).items():
-        print(f"{length}: {' '.join(words)}")
+    print(count(["yes", "no", "yes"]))
+    print(by_length(["one", "two", "three"]))

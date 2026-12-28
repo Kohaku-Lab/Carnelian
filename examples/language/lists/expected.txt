@@ -1,7 +1,7 @@
 [4, 16]
 red ... blue
 [2, 3]
-one four three
+['one', 'four', 'three']
 6 -1 4 True
-Cid Ann
+['Cid', 'Ann']
 [2, 4]

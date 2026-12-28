@@ -1,7 +1,7 @@
-# Values that belong together, with what they can do.
+"""Values that belong together, with what they can do."""
 
 
-# A class lists its fields. `Point(1, 2)` makes one.
+# A class lists its fields. `Point(1.0, 2.0)` makes one.
 class Point:
     x: float
     y: float
@@ -47,4 +47,4 @@ def main():
     album.add(Song("Coffee", seconds=125, tags=["short"]))
     album.show()
 
-    print(Point(1, 2) == Point(1, 2))
+    print(Point(1.0, 2.0), Point(1.0, 2.0) == Point(1.0, 2.0))

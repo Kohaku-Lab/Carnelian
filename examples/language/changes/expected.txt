@@ -1,7 +1,4 @@
-9
-[9, 5, 3]
-[3, 9, 5]
+9 [9, 5, 3] [3, 9, 5]
 [13, 19, 15]
-Ann 6
-Bob 10
-Cid Ann Bob
+[Player(name='Ann', points=6), Player(name='Bob', points=10)]
+['Cid', 'Ann', 'Bob']

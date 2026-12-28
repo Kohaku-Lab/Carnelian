@@ -1,4 +1,4 @@
-# What Python can use. `use.py` beside this file does.
+"""What Python can use. `use.py` beside this file does."""
 
 
 # An error becomes an exception with the same fields.
@@ -8,9 +8,11 @@ class SoldOut(Exception):
     left: int
 
 
-# A class is made and used as in Python, with its defaults and its methods.
+# A class is made and used as in Python, with its defaults, its methods and its text.
 @python
 class Item:
+    """Something that a shop sells."""
+
     name: str
     price: float
     count: int = 1

@@ -1,4 +1,4 @@
-# Each of these is refused. `sharing.crn` has the ones that work.
+"""Each of these is refused. `sharing.crn` has the ones that work."""
 
 
 # `row` is in `rows` each time. In Python, all rows would be one list that grows.

@@ -1,4 +1,4 @@
-# Writes rows as a table for Markdown, with straight columns.
+"""Writes rows as a table for Markdown, with straight columns."""
 
 
 def _column_count(rows: list[list[str]]) -> int:
@@ -29,8 +29,8 @@ def _line(row: list[str], widths: list[int]) -> str:
     return f"| {' | '.join(cells)} |"
 
 
-# The rows below their header, with every column as wide as its widest cell.
 def table(header: list[str], rows: list[list[str]]) -> str:
+    """The rows below their header, with every column as wide as its widest cell."""
     widths = _column_widths([header] + rows)
     rule = "-|-".join(["-" * width for width in widths])
 
@@ -39,7 +39,7 @@ def table(header: list[str], rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-# The cells of each line that is not empty.
 def cells(text: str, separator: str = ",") -> list[list[str]]:
+    """The cells of each line that is not empty."""
     lines = [line.strip() for line in text.split("\n")]
     return [[cell.strip() for cell in line.split(separator)] for line in lines if line]

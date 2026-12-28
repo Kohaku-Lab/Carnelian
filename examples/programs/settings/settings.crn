@@ -1,4 +1,4 @@
-# Reads the settings of a server from a file and checks them.
+"""Reads the settings of a server from a file and checks them."""
 
 
 class SettingsError(Exception):
@@ -16,8 +16,8 @@ class Server:
     debug: bool = False
 
 
-# The settings of a text with a `name = value` on each line.
 def parse(text: str) -> dict[str, str] raises SettingsError:
+    """The settings of a text with a `name = value` on each line."""
     values: dict[str, str] = {}
     for number, line in enumerate(text.split("\n"), 1):
         line = line.strip()
@@ -31,13 +31,13 @@ def parse(text: str) -> dict[str, str] raises SettingsError:
     return values
 
 
-# The value of a name. An empty one counts as missing.
 def required(values: dict[str, str], name: str) -> str raises MissingSetting:
+    """The value of a name. An empty one counts as missing."""
     return values.get(name, "") or raise MissingSetting(name)
 
 
-# The server that the settings describe.
 def server(values: dict[str, str]) -> Server raises MissingSetting, SettingsError:
+    """The server that the settings describe."""
     host = required(values, "host") or raise
     port_text = required(values, "port") or raise
     port = int(port_text) or raise SettingsError("the port is not a number")
