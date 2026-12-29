@@ -64,7 +64,9 @@ impl Lowerer<'_> {
 
         let variants = variants.collect();
         let mut methods = self.methods(&one.methods, &one.name);
-        let abilities = self.abilities(&one.name, &[], &mut methods, &one.kept, one.says, one.span);
+        let mut abilities =
+            self.abilities(&one.name, &[], &mut methods, &one.kept, one.says, one.span);
+        abilities.is_plain = one.ty.is_plain();
         let methods = methods.into_iter().map(|(_, method)| method).collect();
 
         // What Rust can do with every value of it.

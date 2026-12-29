@@ -132,6 +132,7 @@ impl Lowerer<'_> {
             contracts,
             span,
 
+            is_plain: false,
             says_equal: says.equal,
             is_error: self.errors.contains(name),
             says_hash: says.hash && generics.is_empty(),

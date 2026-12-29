@@ -143,12 +143,12 @@ impl Clone for Box<dyn {name}> {{
 }
 
 /// Writes the order of a type that says which of two comes first.
-fn ordered(out: &mut Rust, one: &Abilities) {
+fn ordered(out: &mut Rust, one: &Abilities, read: &str) {
     let text = format!(
         "\
 impl PartialOrd for {} {{
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {{
-        Some(match (self.is_less(other), other.is_less(self)) {{
+        Some(match (self.is_less({read}other), other.is_less({read}self)) {{
             (true, _) => std::cmp::Ordering::Less,
             (_, true) => std::cmp::Ordering::Greater,
             _ => std::cmp::Ordering::Equal,
@@ -156,11 +156,11 @@ impl PartialOrd for {} {{
     }}
 
     fn lt(&self, other: &Self) -> bool {{
-        self.is_less(other)
+        self.is_less({read}other)
     }}
 
     fn gt(&self, other: &Self) -> bool {{
-        other.is_less(self)
+        other.is_less({read}self)
     }}",
         one.name
     );
@@ -169,13 +169,13 @@ impl PartialOrd for {} {{
 
     // What `<=` and `>=` do for a type that says so itself.
     let more = [
-        ("fn le(&self, other: &Self) -> bool {", "self.is_at_most(other)"),
-        ("fn ge(&self, other: &Self) -> bool {", "other.is_at_most(self)"),
+        ("fn le(&self, other: &Self) -> bool {", format!("self.is_at_most({read}other)")),
+        ("fn ge(&self, other: &Self) -> bool {", format!("other.is_at_most({read}self)")),
     ];
     for (head, line) in more.into_iter().filter(|_| one.says_at_most) {
         out.line(0, "", None);
         out.line(1, head, Some(one.span));
-        out.line(2, line, Some(one.span));
+        out.line(2, &line, Some(one.span));
         out.line(1, "}", Some(one.span));
     }
     out.line(0, "}", Some(one.span));
@@ -208,8 +208,10 @@ pub fn abilities(
 
     let mut has = |of: &str, lines: [&str; 2]| one_method(out, one, of, lines);
 
+    let read = if one.is_plain { "*" } else { "" };
     if one.says_equal {
-        has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", "self.equals(other)"]);
+        let call = format!("self.equals({read}other)");
+        has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", &call]);
     }
     if one.says_hash {
         out.line(0, &format!("\nimpl Eq for {} {{}}", one.name), origin);
@@ -218,7 +220,7 @@ pub fn abilities(
     }
 
     if one.says_less {
-        ordered(out, one);
+        ordered(out, one, read);
     }
     let mut has = |of: &str, lines: [&str; 2]| one_method(out, one, of, lines);
     if one.says_text && !one.is_error {

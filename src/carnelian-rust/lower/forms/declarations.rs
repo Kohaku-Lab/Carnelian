@@ -119,7 +119,9 @@ pub struct Abilities {
     pub holds: String,
     /// The traits of the program, each with the methods that are for it.
     pub contracts: Vec<(String, Vec<Function>)>,
-    /// Whether the program says when two are equal, and how one is written.
+    /// Whether comparison methods take their second argument by value.
+    pub is_plain: bool,
+    /// Whether the program says when two are equal.
     pub says_equal: bool,
     /// Whether it is an error, which every error of Rust can write.
     pub is_error: bool,

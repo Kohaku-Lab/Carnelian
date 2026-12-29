@@ -96,6 +96,50 @@ def run(folder: Path, **files: str) -> tuple[int, str, str]:
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_plain_enum_comparisons_take_the_other_value(folder: Path):
+    """Checks both direct calls and trait comparisons of an imported enum."""
+    levels = """
+enum Level:
+    Debug
+    Info
+    Error
+
+    def rank(self) -> int:
+        match self:
+            case Level.Debug | Level.Info: return 1
+            case Level.Error: return 2
+
+    def __eq__(self, other: Level) -> bool:
+        return self.rank() == other.rank()
+
+    def __lt__(self, other: Level) -> bool:
+        return self.rank() < other.rank()
+
+    def __le__(self, other: Level) -> bool:
+        return self.rank() <= other.rank()
+
+    def __add__(self, other: Level) -> int:
+        return self.rank() + other.rank()
+"""
+    main = """
+from .levels import Level
+
+def main():
+    a, b, c = Level.Debug, Level.Info, Level.Error
+    print(a == b, a != c, a < c, c > b, a <= b, c >= a, a + c)
+    print([a] == [b], c in [a, b])
+"""
+    assert run(folder, levels=levels, main=main) == (
+        0,
+        "True True True True True True 3\nTrue False\n",
+        "",
+    )
+
+    bad = levels.replace("other: Level", "other: int")
+    code, _, why = run(folder, main=bad + "\ndef main():\n    pass\n")
+    assert code != 0 and "def __eq__(self, other: Level) -> bool:" in why, why
+
+
 def test_a_program_of_several_files_runs(folder: Path):
     files = {"shop": SHOP, "kv__store": STORE, "names": NAMES, "main": MAIN}
     assert run(folder, **files) == (0, PRINTED, "")
