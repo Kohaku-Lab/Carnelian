@@ -187,7 +187,7 @@ impl Source {
     pub fn may_fail(&self) -> bool {
         match self {
             Source::Rust { fails, .. } => fails.is_some(),
-            Source::Enumerate { of, .. } => of.may_fail(),
+            Source::Enumerate { of, .. } | Source::Reversed(of) => of.may_fail(),
             Source::Zip(parts) => parts.iter().any(Source::may_fail),
             _ => false,
         }
@@ -211,6 +211,7 @@ impl Source {
                 let ends = from.iter().chain([to]).chain(step);
                 ends.map(|end| &**end).collect()
             }
+            Source::Reversed(of) => of.values(),
             Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
             Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
         }

@@ -164,7 +164,7 @@ nearest int, and `float(n)` makes a float.
 `if`, `elif`, `else`, `while`, `for`, `break`, `continue` and `pass` are those of Python.
 
 - `for` goes through a list, the characters of a text, the keys of a dict, `d.items()`, `d.values()`,
-  `range(...)`, `enumerate(xs)`, `enumerate(xs, start=1)` and `zip(xs, ys)`, and an object that has `__iter__`. These can stand in each other:
+  `range(...)`, `reversed(xs)`, `enumerate(xs)`, `enumerate(xs, start=1)` and `zip(xs, ys)`, and an object that has `__iter__`. These can stand in each other:
   `for i, (a, b) in enumerate(zip(xs, ys)):`.
 - A name that gets its first value in every branch has one after the `if`. One that gets it in only some
   has none, and using it is a compile error.
@@ -609,6 +609,12 @@ carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
 
 Rust uses them like a `HashMap` and a `HashSet`. With the feature `indexmap` they turn into those of that crate, and back:
 `IndexMap::from(dict)`.
+
+- A `.crn` file takes types from other crates and from other `.crn` files, and not from an `.rs` file of its own crate. A type
+  that both need stands in a `.crn` file, and Rust takes it from there: `pub use rank::Place;`.
+- A class whose fields all have a default has `Default` in Rust, too.
+- A function that a parameter is, such as `wanted: (User) -> bool`, is an `impl Fn(&User) -> bool` where it is only called.
+  In a method of a trait, and where it is passed on, it is a `&dyn Fn(&User) -> bool`.
 
 What is wrong with a program ends the build with the message of `carnelian check`. An error that rustc finds in a
 `rust:` body names a line of the Rust that was made; `carnelian cargo check`, and every other command of cargo

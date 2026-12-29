@@ -37,6 +37,8 @@ pub enum Function {
     ReadBytes,
     /// `read_text(path)`
     ReadText,
+    /// `reversed(xs)`
+    Reversed,
     /// `round(x)`
     Round,
     /// `set(xs)`
@@ -57,7 +59,7 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 25] = [
+    pub const ALL: [(&'static str, Function); 26] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
@@ -75,6 +77,7 @@ impl Function {
         ("range", Function::Range),
         ("read_bytes", Function::ReadBytes),
         ("read_text", Function::ReadText),
+        ("reversed", Function::Reversed),
         ("round", Function::Round),
         ("set", Function::Set),
         ("sorted", Function::Sorted),
@@ -97,6 +100,6 @@ impl Function {
 
     /// Whether it gives something that can only be gone through.
     pub fn is_source(self) -> bool {
-        matches!(self, Function::Enumerate | Function::Range | Function::Zip)
+        matches!(self, Function::Enumerate | Function::Range | Function::Reversed | Function::Zip)
     }
 }

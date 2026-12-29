@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Field, Function, Struct};
+use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
 use crate::program::{self, is_public, VarId};
@@ -27,6 +27,7 @@ impl Lowerer<'_> {
 
         let fields = fields.collect();
 
+        let defaults = self.defaults(one);
         let maker = one.maker.as_ref().map(|maker| {
             let made = self.function(&at_once(maker), Some(&one.name));
             let gives = made.gives.map(|gives| match gives.strip_prefix("Result<") {
@@ -50,6 +51,7 @@ impl Lowerer<'_> {
             doc: one.doc.clone(),
             fields,
             maker,
+            defaults,
             can: can(one.is_equal && !one.says.equal, &one.derives),
             abilities,
 
@@ -58,6 +60,19 @@ impl Lowerer<'_> {
             methods: methods.into_iter().map(|(_, method)| method).collect(),
             span: one.span,
         }
+    }
+
+    /// What each field of a class begins with, if the program can make one without a word. Then Rust can, too.
+    fn defaults(&mut self, one: &program::Class) -> Option<Vec<Expr>> {
+        if one.maker.is_some() || one.is_error || !one.generics.is_empty() {
+            return None;
+        }
+
+        let hidden = one.hidden();
+        let shown = one.fields.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
+        let values = shown.map(|(_, field)| Some(self.owned(&field.default.as_ref()?.value)));
+        let values: Option<Vec<Expr>> = values.collect();
+        values.filter(|all| !all.is_empty())
     }
 
     /// Methods of a type, each with the trait that it is for.

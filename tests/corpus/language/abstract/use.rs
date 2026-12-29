@@ -23,7 +23,7 @@ fn main() {
     stack.push("b");
     println!("{:?} {:?} {:?}", stack.top(), largest(&[2.5, 1.0]), largest::<u8>(&[]));
     let factor = 3;
-    println!("{:?}", changed(&[1_u8, 2], &|one| u32::from(*one) * factor));
+    println!("{:?}", changed(&[1_u8, 2], |one| u32::from(*one) * factor));
 
     // What Python writes with special names has the names of Rust.
     let mut counter = Counter::new(" words ");

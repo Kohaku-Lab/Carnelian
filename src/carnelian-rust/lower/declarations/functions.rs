@@ -21,10 +21,7 @@ impl Lowerer<'_> {
             (ty, Some(error)) => Some(format!("Result<{}, {error}>", owned(ty))),
         };
         self.result.clone_from(&gives);
-        let params = function
-            .params
-            .iter()
-            .map(|one| Param { name: name(&one.name), ty: param(&one.ty, one.mode) });
+        let params = self.params(function, class);
 
         Function {
             public: is_public(&function.name) || is_special(&function.name),
@@ -36,7 +33,7 @@ impl Lowerer<'_> {
                 Mode::Mutable => "&mut self",
                 Mode::Read | Mode::Take => "&self",
             }),
-            params: params.collect(),
+            params,
 
             gives,
             raises: self.raises.is_some(),
@@ -45,6 +42,25 @@ impl Lowerer<'_> {
             body: self.body(&function.body),
             span: function.span,
         }
+    }
+
+    /// What a function takes.
+    fn params(&self, function: &program::Function, class: Option<&str>) -> Vec<Param> {
+        let is_free = class.is_none_or(|class| !self.has_traits.contains(class));
+        let first = usize::from(function.receiver.is_some());
+
+        // A trait needs one type for all functions, and so does one that is passed on.
+        let params = function.params.iter().enumerate().map(|(at, one)| {
+            let ty = param(&one.ty, one.mode);
+            let ty = match ty.strip_prefix("&dyn Fn(") {
+                Some(rest) if is_free && self.plan.told.is_only_called(first + at) => {
+                    format!("impl Fn({rest}")
+                }
+                _ => ty,
+            };
+            Param { name: name(&one.name), ty }
+        });
+        params.collect()
     }
 
     /// Notes what is known about a function before its first line.

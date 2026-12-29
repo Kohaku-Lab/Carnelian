@@ -42,3 +42,43 @@ def not_a_condition(xs: list[int]) -> int:
 def without_a_value(n: int) -> int:
     while n > 0:
         return n
+
+
+def goes_on_behind_the_change(xs: list[int]) -> int:
+    own = xs[:]
+    for x in own:
+        if x > 1:
+            own.pop(0)
+            if x > 5:
+                continue
+        return x
+    return 0
+
+
+def goes_on_after_an_error(xs: list[str]) -> int:
+    own = xs[:]
+    for x in own:
+        try:
+            own.pop(0)
+            return int(x) or raise
+        except ParseError:
+            pass
+    return 0
+
+
+class Seat:
+    row: int = 0
+
+
+def item_and_list(seats: list[Seat]):
+    own = clone(seats)
+    for one in own:
+        own.pop(0)
+        one.row = 7
+        return
+
+
+def backwards(xs: set[int]) -> int:
+    for x in reversed(xs):
+        return x
+    return 0

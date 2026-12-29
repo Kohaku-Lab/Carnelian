@@ -13,7 +13,9 @@ impl Checker {
     pub fn block(&mut self, lines: &[tree::Stmt]) -> Vec<Stmt> {
         let mut block = Vec::new();
 
-        for line in lines {
+        for (at, line) in lines.iter().enumerate() {
+            let before: Vec<bool> = self.loops.iter().map(|one| one.is_ending).collect();
+            self.ends_loops(&lines[at..]);
             self.line = line.span.start;
             self.state.heap.results.clear();
             if !line.blocks().is_empty() {
@@ -26,9 +28,34 @@ impl Checker {
                 made.values().into_iter().for_each(|value| self.settled(value));
                 block.push(made);
             }
+            self.loops.iter_mut().zip(before).for_each(|(one, before)| one.is_ending = before);
         }
 
         block
+    }
+
+    /// Notes which loops are over behind the first of these lines, whatever happens in it.
+    fn ends_loops(&mut self, lines: &[tree::Stmt]) {
+        // An error may stay in the loop, and an inner function leaves none.
+        if !self.tries.is_empty() || !self.inside.is_empty() {
+            return;
+        }
+
+        for line in lines {
+            match line.kind {
+                tree::StmtKind::Return(_) | tree::StmtKind::Raise { .. } => {
+                    self.loops.iter_mut().for_each(|one| one.is_ending = true);
+                    return;
+                }
+
+                tree::StmtKind::Break => {
+                    self.loops.iter_mut().rev().take(1).for_each(|one| one.is_ending = true);
+                    return;
+                }
+                _ if goes_on(line) => return,
+                _ => {}
+            }
+        }
     }
 
     /// What one line becomes.
@@ -116,4 +143,10 @@ impl Checker {
         }
         vec![kind]
     }
+}
+
+/// Whether a loop may begin its next turn in this line, or one below it.
+fn goes_on(line: &tree::Stmt) -> bool {
+    matches!(line.kind, tree::StmtKind::Continue)
+        || line.blocks().into_iter().flatten().any(goes_on)
 }

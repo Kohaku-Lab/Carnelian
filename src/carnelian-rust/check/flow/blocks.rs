@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::flow::{Gone, Loop, State};
 use crate::check::sharing::{Heap, Nodes};
+use crate::diagnostics::Diagnostic;
 use crate::program::{Expr, ExprKind, Stmt, VarId};
 use crate::source::Span;
 
@@ -63,6 +64,21 @@ impl Checker {
         }
     }
 
+    /// Leaves the body of the loop at hand. Gives what is known at each `break` and `continue`.
+    fn end_of_turn(&mut self) -> Vec<State> {
+        let Some(around) = self.loops.pop() else {
+            return Vec::new();
+        };
+
+        // The change of the item may have been told of at the same place.
+        if around.items.iter().any(|item| self.vars[*item].changes) {
+            let is_new = |one: &Diagnostic| self.found.iter().all(|known| known.span != one.span);
+            let wrong: Vec<Diagnostic> = around.put_off.into_iter().filter(is_new).collect();
+            self.found.extend(wrong);
+        }
+        around.exits
+    }
+
     /// Reads the body of the loop at `span`, which goes through `places`. What is known at its end
     /// holds at its start too, so it is read again until that says nothing new.
     pub fn repeated<T>(
@@ -87,10 +103,11 @@ impl Checker {
             let start = self.state.clone();
             let (items, from, exits) = (Vec::new(), Vec::new(), Vec::new());
             let places = places.clone();
-            self.loops.push(Loop { span, items, places, base, from, exits });
+            let (is_ending, put_off) = (false, Vec::new());
+            self.loops.push(Loop { span, items, places, base, from, exits, is_ending, put_off });
 
             let result = self.nested(|checker| body(checker));
-            let exits = self.loops.pop().map_or(Vec::new(), |one| one.exits);
+            let exits = self.end_of_turn();
 
             // Where the body begins again.
             let mut ways: Vec<State> = exits.into_iter().chain([self.state.clone()]).collect();

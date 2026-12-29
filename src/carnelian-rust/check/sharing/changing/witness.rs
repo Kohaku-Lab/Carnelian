@@ -79,8 +79,14 @@ impl Checker {
             false => format!("own = clone({written})"),
         };
 
-        if let Witness::Var(other) = witness {
-            let name = &self.vars[*other].name;
+        // `self` cannot be given another value.
+        let other = match witness {
+            Witness::Var(other) => Some(&self.vars[*other]),
+            _ => None,
+        };
+
+        if let Some(other) = other.filter(|one| !matches!(one.role, Role::Me(_))) {
+            let name = &other.name;
             let means = format!("give `{name}` a value of its own before");
             wrong = wrong.or(&means, format!("{name} = clone({name})"));
         }

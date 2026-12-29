@@ -14,6 +14,10 @@ pub struct Told {
     uses: HashMap<VarId, Vec<(Span, usize)>>,
     /// The loop in which each variable got its first value.
     homes: HashMap<VarId, usize>,
+    /// How often each variable is called, outside of functions that are values.
+    calls: HashMap<VarId, usize>,
+    /// How many of these functions are around the value at hand.
+    deep: usize,
     /// The values in loops, by where they are in memory.
     repeated: HashSet<usize>,
     count: usize,
@@ -47,6 +51,12 @@ impl Told {
     pub fn next(&self, var: VarId, here: Span) -> Option<Span> {
         let behind = |(span, _): &(Span, usize)| (span.start >= here.end).then_some(*span);
         self.uses.get(&var)?.iter().filter_map(behind).min_by_key(|span| span.start)
+    }
+
+    /// Whether all that is done with a function is to call it.
+    pub fn is_only_called(&self, var: VarId) -> bool {
+        let calls = self.calls.get(&var).copied().unwrap_or(0);
+        calls > 0 && self.uses.get(&var).is_some_and(|uses| uses.len() == calls)
     }
 
     /// Every other place where it is used.
@@ -113,6 +123,12 @@ impl Told {
             self.uses.entry(var).or_default().push((value.span, inside));
         }
 
+        if let ExprKind::CallValue { of, .. } = &value.kind {
+            if let (ExprKind::Local(var), 0) = (&of.kind, self.deep) {
+                *self.calls.entry(*var).or_default() += 1;
+            }
+        }
+
         match &value.kind {
             ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
                 self.each(&one.each, &[&one.element], inside);
@@ -134,8 +150,10 @@ impl Told {
             ExprKind::Closure(one) => {
                 let below = self.another();
                 one.looks.iter().for_each(|value| self.value(value, inside));
+                self.deep += 1;
                 self.block(&one.body, below);
                 one.value.iter().for_each(|value| self.value(value, below));
+                self.deep -= 1;
             }
             _ => value.children().into_iter().for_each(|value| self.value(value, inside)),
         }

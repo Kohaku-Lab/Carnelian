@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use crate::check::sharing::Heap;
+use crate::diagnostics::Diagnostic;
 use crate::program::{Expr, VarId};
 use crate::source::Span;
 
@@ -31,6 +32,10 @@ pub struct Loop {
     pub from: Vec<(VarId, usize)>,
     /// What is known at each `break` and `continue`.
     pub exits: Vec<State>,
+    /// Whether the line at hand is only read when the loop is over behind it.
+    pub is_ending: bool,
+    /// What is wrong with a change on such a line, should an item of the loop change, too.
+    pub put_off: Vec<Diagnostic>,
 }
 
 /// Something that a loop goes through.

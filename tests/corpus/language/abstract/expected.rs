@@ -194,7 +194,7 @@ pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
 }
 
 /// Every item, changed.
-pub fn changed<T: Clone, U: Clone>(items: &[T], change: &dyn Fn(&T) -> U) -> Vec<U> {
+pub fn changed<T: Clone, U: Clone>(items: &[T], change: impl Fn(&T) -> U) -> Vec<U> {
     let mut out = Vec::new();
     for item in items {
         out.push(change(item));

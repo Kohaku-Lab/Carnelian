@@ -6,42 +6,15 @@ use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
 use crate::imports::Shape;
 use crate::program::{Expr, ExprKind, Source};
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
     /// What stands behind `in`, and what each item of it is.
     pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
-        if let tree::ExprKind::Call { callee, args } = &source.kind {
-            let is_plain = args.iter().all(|arg| arg.name.is_none());
-            let has_start = args.get(1).and_then(|arg| arg.name.as_ref());
-            let has_start = has_start.is_some_and(|name| name.text == "start") && args.len() == 2;
-
-            match &callee.kind {
-                tree::ExprKind::Name(name) if self.is_builtin(name) && has_start => {
-                    if let Some(Function::Enumerate) = Function::named(name) {
-                        return self.enumerate(source, args);
-                    }
-                }
-
-                tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
-                    match Function::named(name) {
-                        Some(Function::Range) => return self.range(source, args),
-                        Some(Function::Enumerate) => return self.enumerate(source, args),
-                        Some(Function::Zip) if args.len() > 1 => return self.zip(args),
-                        _ => {}
-                    }
-                }
-
-                tree::ExprKind::Attribute { of, name } if args.is_empty() => {
-                    let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
-                    if is_view && !self.is_in_class(of, &name.text) {
-                        return self.view(of, name, source);
-                    }
-                }
-                _ => {}
-            }
+        if let Some(known) = self.known_source(source) {
+            return known;
         }
 
         self.is_source = true;
@@ -63,6 +36,42 @@ impl Checker {
             }
             made => (made, part),
         }
+    }
+
+    /// The same for a function of the language that only gives something to go through.
+    fn known_source(&mut self, source: &tree::Expr) -> Option<(Source, Part)> {
+        if let tree::ExprKind::Call { callee, args } = &source.kind {
+            let is_plain = args.iter().all(|arg| arg.name.is_none());
+            let has_start = args.get(1).and_then(|arg| arg.name.as_ref());
+            let has_start = has_start.is_some_and(|name| name.text == "start") && args.len() == 2;
+
+            match &callee.kind {
+                tree::ExprKind::Name(name) if self.is_builtin(name) && has_start => {
+                    if let Some(Function::Enumerate) = Function::named(name) {
+                        return Some(self.enumerate(source, args));
+                    }
+                }
+
+                tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
+                    match Function::named(name) {
+                        Some(Function::Range) => return Some(self.range(source, args)),
+                        Some(Function::Enumerate) => return Some(self.enumerate(source, args)),
+                        Some(Function::Reversed) => return Some(self.reversed(source, args)),
+                        Some(Function::Zip) if args.len() > 1 => return Some(self.zip(args)),
+                        _ => {}
+                    }
+                }
+
+                tree::ExprKind::Attribute { of, name } if args.is_empty() => {
+                    let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
+                    if is_view && !self.is_in_class(of, &name.text) {
+                        return Some(self.view(of, name, source));
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Whether a name still means the function of the language.
@@ -220,6 +229,28 @@ impl Checker {
 
         let part = Part::Several(vec![Part::new(Type::Int), part]);
         (Source::Enumerate { of: Box::new(of), from }, part)
+    }
+
+    /// `reversed(xs)`, for a list or a range.
+    fn reversed(&mut self, call: &tree::Expr, args: &[tree::Arg]) -> (Source, Part) {
+        let [of] = args else {
+            let message = "`reversed` takes one list or range".to_owned();
+            self.wrong_type(call.span, message, "what it takes", "reversed(xs)".to_owned());
+            return (Source::Zip(vec![]), Part::new(Type::Broken));
+        };
+        let (source, part) = self.source(&of.value);
+
+        let is_right = match &source {
+            Source::List(_) | Source::Range { step: None, .. } => true,
+            Source::Zip(parts) => parts.is_empty(),
+            _ => false,
+        };
+        if !is_right {
+            let message = "`reversed` goes through a list, or a range with steps of 1".to_owned();
+            let write = format!("reversed(list({}))", write_value(&of.value));
+            self.wrong_type(of.value.span, message, "make a list of it", write);
+        }
+        (Source::Reversed(Box::new(source)), part)
     }
 
     /// `zip(xs, ys)`.

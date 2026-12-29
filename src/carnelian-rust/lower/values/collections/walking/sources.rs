@@ -57,6 +57,11 @@ impl Lowerer<'_> {
                 let numbers = Expr::Range { from: Box::new(typed(from)), to: None };
                 (format!("({number}, {pattern})"), numbers.method("zip", vec![of]))
             }
+
+            Source::Reversed(of) => {
+                let (pattern, of) = self.source(of, walk, true);
+                (pattern, of.method("rev", vec![]))
+            }
             Source::Zip(parts) => {
                 let parts = parts.iter().map(|part| self.source(part, walk, true));
                 let zipped = parts.reduce(|(pattern, all), (next, part)| {

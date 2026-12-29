@@ -227,7 +227,7 @@
     "calls": {
       "patterns": [
         {
-          "match": "(?<!\\.)\\b(abs|all|any|clone|enumerate|hash|len|max|min|open|print|range|read_bytes|read_text|round|sorted|sum|write_bytes|write_text|zip)(?=\\()",
+          "match": "(?<!\\.)\\b(abs|all|any|clone|enumerate|hash|len|max|min|open|print|range|read_bytes|read_text|reversed|round|sorted|sum|write_bytes|write_text|zip)(?=\\()",
           "name": "support.function.builtin.carnelian"
         },
         { "match": "\\b[a-z_]\\w*(?=\\()", "name": "entity.name.function.call.carnelian" },

@@ -84,6 +84,9 @@ pub struct Lowerer<'a> {
     /// What the error of each `except` around is called.
     pub causes: Vec<String>,
 
+    /// The types with methods that a trait asks for, the traits themselves, and classes with others of their kind.
+    pub has_traits: HashSet<String>,
+
     /// A value that is known by now, by where it is in memory, and what stands for it.
     pub instead: Option<(usize, Lowered)>,
 
@@ -139,6 +142,7 @@ impl<'a> Lowerer<'a> {
             count_of_loops: 0,
             unset: Vec::new(),
             causes: Vec::new(),
+            has_traits: with_traits(program),
             instead: None,
             copies: Vec::new(),
             clones: 0,
@@ -177,4 +181,14 @@ fn far(program: &Program) -> HashMap<(String, String), String> {
         one.methods.iter().map(move |method| ((one.key.clone(), method.name.clone()), name.clone()))
     });
     near.chain(own).collect()
+}
+
+/// The names of all types whose methods stand in a trait, too.
+fn with_traits(program: &Program) -> HashSet<String> {
+    let classes = program.classes.iter();
+    let kinds = classes.clone().filter_map(|one| Some([one.name.clone(), one.parent.clone()?]));
+    let kept = classes.filter(|one| !one.kept.is_empty()).map(|one| one.name.clone());
+    let traits = program.traits.iter().map(|one| one.name.clone());
+    let added = program.added.iter().map(|one| one.key.clone());
+    kinds.flatten().chain(kept).chain(traits).chain(added).collect()
 }

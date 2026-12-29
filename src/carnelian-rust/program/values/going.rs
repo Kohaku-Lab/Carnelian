@@ -61,6 +61,8 @@ pub enum Source {
         of: Box<Source>,
         from: Option<Expr>,
     },
+    /// The items of a list or of a range from the last to the first.
+    Reversed(Box<Source>),
     /// Several things side by side, up to the end of the shortest.
     Zip(Vec<Source>),
     /// The characters of a text.
