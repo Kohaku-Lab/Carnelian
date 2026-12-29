@@ -1,0 +1,502 @@
+"""Reads and writes RFC 8259 JSON values."""
+
+
+MAX_DEPTH = 128
+SPACES = [" ", "\t", "\n", "\r"]
+DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+CONTROL_ESCAPES = {
+    "\x00": "\\u0000",
+    "\x01": "\\u0001",
+    "\x02": "\\u0002",
+    "\x03": "\\u0003",
+    "\x04": "\\u0004",
+    "\x05": "\\u0005",
+    "\x06": "\\u0006",
+    "\x07": "\\u0007",
+    "\x08": "\\b",
+    "\x09": "\\t",
+    "\x0a": "\\n",
+    "\x0b": "\\u000b",
+    "\x0c": "\\f",
+    "\x0d": "\\r",
+    "\x0e": "\\u000e",
+    "\x0f": "\\u000f",
+    "\x10": "\\u0010",
+    "\x11": "\\u0011",
+    "\x12": "\\u0012",
+    "\x13": "\\u0013",
+    "\x14": "\\u0014",
+    "\x15": "\\u0015",
+    "\x16": "\\u0016",
+    "\x17": "\\u0017",
+    "\x18": "\\u0018",
+    "\x19": "\\u0019",
+    "\x1a": "\\u001a",
+    "\x1b": "\\u001b",
+    "\x1c": "\\u001c",
+    "\x1d": "\\u001d",
+    "\x1e": "\\u001e",
+    "\x1f": "\\u001f",
+}
+
+
+enum Json:
+    """A value represented by JSON."""
+
+    Null
+    Bool(value: bool)
+    Number(value: float)
+    Text(value: str)
+    List(items: list[Json])
+    Object(fields: dict[str, Json])
+
+    def is_null(self) -> bool:
+        """Whether this value is JSON null."""
+        match self:
+            case Json.Null:
+                return True
+            case _:
+                return False
+
+    def as_bool(self) -> bool | None:
+        """The boolean value, or None for another JSON kind."""
+        match self:
+            case Json.Bool(value):
+                return value
+            case _:
+                return None
+
+    def as_float(self) -> float | None:
+        """The number value, or None for another JSON kind."""
+        match self:
+            case Json.Number(value):
+                return value
+            case _:
+                return None
+
+    def as_int(self) -> int | None:
+        """The whole number value, or None when this is not one."""
+        match self:
+            case Json.Number(value):
+                if value == round(value):
+                    return int(value)
+                return None
+            case _:
+                return None
+
+    def as_str(self) -> str | None:
+        """The text value, or None for another JSON kind."""
+        match self:
+            case Json.Text(value):
+                return value
+            case _:
+                return None
+
+    def as_list(self) -> list[Json] | None:
+        """The list value, or None for another JSON kind."""
+        match self:
+            case Json.List(items):
+                return clone(items)
+            case _:
+                return None
+
+    def as_object(self) -> dict[str, Json] | None:
+        """The object value, or None for another JSON kind."""
+        match self:
+            case Json.Object(fields):
+                return clone(fields)
+            case _:
+                return None
+
+    def get(self, key: str) -> Json | None:
+        """The value under an object key, or None when it is absent."""
+        match self:
+            case Json.Object(fields):
+                return clone(fields.get(key))
+            case _:
+                return None
+
+    def at(self, index: int) -> Json | None:
+        """The value at a list index, or None when it is absent."""
+        match self:
+            case Json.List(items):
+                if 0 <= index < len(items):
+                    return clone(items[index])
+                return None
+            case _:
+                return None
+
+    def to_json(self, indent: int = 0) -> str:
+        """Writes this value as compact or indented JSON."""
+        return _written(self, indent, 0)
+
+
+def stringify(value: Json, indent: int = 0) -> str:
+    """Writes a JSON value as compact or indented JSON."""
+    return value.to_json(indent)
+
+
+class JsonError(Exception):
+    """What went wrong while reading JSON, with its line and column."""
+
+    line: int
+    column: int
+    message: str
+
+
+class Reader:
+    """Reads one JSON value from a sequence of characters."""
+
+    letters: list[str]
+    at: int = 0
+
+    def next(self) -> str:
+        """The next character, or an empty string at the end."""
+        if self.at < len(self.letters):
+            return self.letters[self.at]
+        return ""
+
+    def line(self) -> int:
+        """The one-based line at the current position."""
+        line = 1
+        for index in range(self.at):
+            if self.letters[index] == "\n":
+                line += 1
+        return line
+
+    def column(self) -> int:
+        """The one-based column at the current position."""
+        column = 1
+        index = self.at - 1
+        while index >= 0 and self.letters[index] != "\n":
+            column += 1
+            index -= 1
+        return column
+
+    def skip_spaces(mutable self):
+        """Moves past JSON whitespace."""
+        while self.next() in SPACES:
+            self.at += 1
+
+    def need(mutable self, word: str) raises JsonError:
+        """Consumes a literal word or raises an error."""
+        for letter in word.chars():
+            if self.next() != letter:
+                raise JsonError(self.line(), self.column(), f"`{word}` is missing")
+            self.at += 1
+
+    def value(mutable self, depth: int = 0) -> Json raises JsonError:
+        """Reads the next JSON value."""
+        self.skip_spaces()
+        if depth > MAX_DEPTH:
+            raise JsonError(self.line(), self.column(), "maximum nesting depth exceeded")
+
+        match self.next():
+            case "":
+                raise JsonError(self.line(), self.column(), "a value is missing")
+            case "n":
+                self.need("null") or raise
+                return Json.Null
+            case "t":
+                self.need("true") or raise
+                return Json.Bool(True)
+            case "f":
+                self.need("false") or raise
+                return Json.Bool(False)
+            case "\"":
+                return Json.Text(self.text()) or raise
+            case "[":
+                return self.items(depth) or raise
+            case "{":
+                return self.object(depth) or raise
+            case "-" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9":
+                return self.number() or raise
+            case _:
+                raise JsonError(self.line(), self.column(), "a value is missing")
+
+    def number(mutable self) -> Json raises JsonError:
+        """Reads a JSON number with its required grammar."""
+        begin = self.at
+        if self.next() == "-":
+            self.at += 1
+
+        if self.next() == "0":
+            self.at += 1
+            if self.next() in DIGITS:
+                raise JsonError(self.line(), self.column(), "leading zero is not allowed")
+        elif self.next() in ["1", "2", "3", "4", "5", "6", "7", "8", "9"]:
+            while self.next() in DIGITS:
+                self.at += 1
+        else:
+            raise JsonError(self.line(), self.column(), "a digit is missing")
+
+        if self.next() == ".":
+            self.at += 1
+            if self.next() not in DIGITS:
+                raise JsonError(self.line(), self.column(), "a digit is missing after the decimal point")
+            while self.next() in DIGITS:
+                self.at += 1
+
+        if self.next() in ["e", "E"]:
+            self.at += 1
+            if self.next() in ["+", "-"]:
+                self.at += 1
+            if self.next() not in DIGITS:
+                raise JsonError(self.line(), self.column(), "a digit is missing in the exponent")
+            while self.next() in DIGITS:
+                self.at += 1
+
+        parsed = 0.0
+        try:
+            parsed = float("".join(self.letters[begin:self.at]))
+        except ParseError:
+            raise JsonError(self.line(), self.column(), "the number is not valid")
+        return Json.Number(parsed)
+
+    def text(mutable self) -> str raises JsonError:
+        """Reads a quoted JSON string and its escapes."""
+        self.need("\"") or raise
+        found: list[str] = []
+        while True:
+            letter = self.next()
+            if letter == "":
+                raise JsonError(self.line(), self.column(), "the text has no end")
+            self.at += 1
+            match letter:
+                case "\"":
+                    return "".join(found)
+                case "\\":
+                    found.append(self.escape()) or raise
+                case _:
+                    if letter in CONTROL_ESCAPES:
+                        raise JsonError(self.line(), self.column(), "an unescaped control character is not allowed")
+                    found.append(letter)
+
+    def escape(mutable self) -> str raises JsonError:
+        """Reads the character after a JSON backslash."""
+        letter = self.next()
+        if letter == "":
+            raise JsonError(self.line(), self.column(), "the escape has no character")
+        self.at += 1
+        match letter:
+            case "\"" | "\\" | "/":
+                return letter
+            case "b":
+                return "\x08"
+            case "f":
+                return "\x0c"
+            case "n":
+                return "\n"
+            case "r":
+                return "\r"
+            case "t":
+                return "\t"
+            case "u":
+                return self.unicode_escape() or raise
+            case _:
+                raise JsonError(self.line(), self.column(), "unknown escape")
+
+    def unicode_escape(mutable self) -> str raises JsonError:
+        """Reads a Unicode escape, including a UTF-16 surrogate pair."""
+        first = self.hex4() or raise
+        if 0xD800 <= first <= 0xDBFF:
+            if self.next() != "\\":
+                raise JsonError(self.line(), self.column(), "a low surrogate is missing")
+            self.at += 1
+            if self.next() != "u":
+                raise JsonError(self.line(), self.column(), "a low surrogate is missing")
+            self.at += 1
+            second = self.hex4() or raise
+            if not 0xDC00 <= second <= 0xDFFF:
+                raise JsonError(self.line(), self.column(), "an invalid low surrogate")
+            code = 0x10000 + (first - 0xD800) * 0x400 + second - 0xDC00
+            return _codepoint(code) or raise
+        if 0xDC00 <= first <= 0xDFFF:
+            raise JsonError(self.line(), self.column(), "an unexpected low surrogate")
+        return _codepoint(first) or raise
+
+    def hex4(mutable self) -> int raises JsonError:
+        """Reads exactly four hexadecimal digits."""
+        value = 0
+        for _ in range(4):
+            digit = _hex_value(self.next())
+            if digit is None:
+                raise JsonError(self.line(), self.column(), "four hexadecimal digits are required")
+            value = value * 16 + digit
+            self.at += 1
+        return value
+
+    def number_or_value(mutable self, depth: int) -> Json raises JsonError:
+        """Reads a value after a collection separator."""
+        return self.value(depth) or raise
+
+    def items(mutable self, depth: int) -> Json raises JsonError:
+        """Reads an array."""
+        self.need("[") or raise
+        items: list[Json] = []
+        self.skip_spaces()
+        if self.next() == "]":
+            self.at += 1
+            return Json.List(items)
+
+        while True:
+            items.append(self.number_or_value(depth + 1)) or raise
+            self.skip_spaces()
+            if self.next() == "]":
+                self.at += 1
+                return Json.List(items)
+            if self.next() != ",":
+                raise JsonError(self.line(), self.column(), "`,` or `]` is missing")
+            self.at += 1
+            self.skip_spaces()
+            if self.next() == "]":
+                raise JsonError(self.line(), self.column(), "a value is missing after the comma")
+
+    def object(mutable self, depth: int) -> Json raises JsonError:
+        """Reads an object."""
+        self.need("{") or raise
+        fields: dict[str, Json] = {}
+        self.skip_spaces()
+        if self.next() == "}":
+            self.at += 1
+            return Json.Object(fields)
+
+        while True:
+            self.skip_spaces()
+            if self.next() != "\"":
+                raise JsonError(self.line(), self.column(), "an object key must be a string")
+            key = self.text() or raise
+            self.skip_spaces()
+            if self.next() != ":":
+                raise JsonError(self.line(), self.column(), "`:` is missing")
+            self.at += 1
+            fields[key] = self.number_or_value(depth + 1) or raise
+            self.skip_spaces()
+            if self.next() == "}":
+                self.at += 1
+                return Json.Object(fields)
+            if self.next() != ",":
+                raise JsonError(self.line(), self.column(), "`,` or `}` is missing")
+            self.at += 1
+            self.skip_spaces()
+            if self.next() == "}":
+                raise JsonError(self.line(), self.column(), "a member is missing after the comma")
+
+
+def parse(text: str) -> Json raises JsonError:
+    """Parses one complete RFC 8259 JSON text."""
+    reader = Reader(text.chars())
+    value = reader.value() or raise
+    reader.skip_spaces()
+    if reader.at != len(reader.letters):
+        raise JsonError(reader.line(), reader.column(), "there is something behind the value")
+    return value
+
+
+def _hex_value(letter: str) -> int | None:
+    """The value of one hexadecimal digit, or None."""
+    if letter == "0":
+        return 0
+    if letter == "1":
+        return 1
+    if letter == "2":
+        return 2
+    if letter == "3":
+        return 3
+    if letter == "4":
+        return 4
+    if letter == "5":
+        return 5
+    if letter == "6":
+        return 6
+    if letter == "7":
+        return 7
+    if letter == "8":
+        return 8
+    if letter == "9":
+        return 9
+    if letter == "a" or letter == "A":
+        return 10
+    if letter == "b" or letter == "B":
+        return 11
+    if letter == "c" or letter == "C":
+        return 12
+    if letter == "d" or letter == "D":
+        return 13
+    if letter == "e" or letter == "E":
+        return 14
+    if letter == "f" or letter == "F":
+        return 15
+    return None
+
+
+def _codepoint(code: int) -> str raises JsonError:
+    """Makes one Unicode scalar value from its UTF-8 bytes."""
+    if code < 0x80:
+        raw = [code]
+    elif code < 0x800:
+        raw = [0xC0 | (code >> 6), 0x80 | (code & 0x3F)]
+    elif code < 0x10000:
+        raw = [0xE0 | (code >> 12), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F)]
+    else:
+        raw = [0xF0 | (code >> 18), 0x80 | ((code >> 12) & 0x3F), 0x80 | ((code >> 6) & 0x3F), 0x80 | (code & 0x3F)]
+    try:
+        return bytes(raw).decode()
+    except ParseError:
+        raise JsonError(1, 1, "the Unicode escape is not valid")
+
+
+def _quoted(value: str) -> str:
+    """Quotes and escapes a JSON string."""
+    found = ""
+    for letter in value.chars():
+        if letter == "\"":
+            found += "\\\""
+        elif letter == "\\":
+            found += "\\\\"
+        elif letter in CONTROL_ESCAPES:
+            found += CONTROL_ESCAPES[letter]
+        else:
+            found += letter
+    return "\"" + found + "\""
+
+
+def _number(value: float) -> str:
+    """Writes a finite JSON number, mapping non-finite values to null."""
+    shown = str(value).lower()
+    if value != value or shown in ["inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"]:
+        return "null"
+    if abs(value) < 1e15 and value == round(value):
+        return str(round(value))
+    return str(value)
+
+
+def _written(value: Json, indent: int, deep: int) -> str:
+    """Writes one JSON value at a nesting level."""
+    match value:
+        case Json.Null:
+            return "null"
+        case Json.Bool(value):
+            return "true" if value else "false"
+        case Json.Number(value):
+            return _number(value)
+        case Json.Text(value):
+            return _quoted(value)
+        case Json.List(items):
+            lines = [_written(item, indent, deep + 1) for item in items]
+            return _between("[", lines, "]", indent, deep)
+        case Json.Object(fields):
+            separator = ": " if indent > 0 else ":"
+            lines = [_quoted(key) + separator + _written(item, indent, deep + 1) for key, item in fields.items()]
+            return _between("{", lines, "}", indent, deep)
+
+
+def _between(first: str, lines: list[str], last: str, indent: int, deep: int) -> str:
+    """Places collection values compactly or on indented lines."""
+    if len(lines) == 0:
+        return first + last
+    if indent <= 0:
+        return first + ",".join(lines) + last
+    space = " " * (indent * (deep + 1))
+    inside = ",\n".join([space + line for line in lines])
+    return first + "\n" + inside + "\n" + " " * (indent * deep) + last
