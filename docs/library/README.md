@@ -568,3 +568,23 @@ need an offset.
 Subtract two dates or two datetimes for a `TimeDelta`. `+` shifts forward and `earlier(delta)` shifts backward.
 A date uses the whole days of the span: `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` stays on January 2,
 while adding `-TimeDelta(hours=1)` uses the normalized day count of `-1` and gives January 1.
+
+### `std.signal`
+
+| Name | What it does |
+|---|---|
+| `watch_interrupt()` | starts the cooperative `SIGINT` or Ctrl+C handler for the rest of the process; repeated calls are safe |
+| `interrupted()` | whether the handler has received an interrupt |
+| `clear_interrupt()` | resets the interrupt flag |
+| `InterruptGuard` | a `with` guard that watches while its block runs and restores the previous handler when it ends |
+
+The handler only stores a boolean in an atomic value, so programs should poll `interrupted()` in
+their own loops and perform cleanup in `with` blocks or `finally` clauses. Leaving a guard does not
+clear `interrupted()`. The previous handler is restored only when the last active guard ends and
+only when `watch_interrupt()` has not been called. Installation is infallible in Carnelian and is a
+no-op on platforms without a supported console signal handler.
+
+On Unix this zero-dependency module calls the C `signal(SIGINT, ...)` interface. The handler is
+reinstalled after each interrupt to cover one-shot SysV implementations. Hosts with `SA_RESTART` or
+`SA_SIGINFO` policies can have platform-specific signal behavior, and a host that needs full
+`sigaction` control should install its own handler before running Carnelian.
