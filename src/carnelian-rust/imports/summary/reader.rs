@@ -24,6 +24,15 @@ pub fn read(text: &str) -> Api {
     api
 }
 
+/// How many lifetimes a type declares.
+fn lifetimes(word: &str) -> Option<usize> {
+    match word {
+        "owns" => Some(0),
+        "borrows" => Some(1),
+        count => count.parse().ok(),
+    }
+}
+
 /// Reads one line. `last` is the type or the trait that functions belong to.
 fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
     let mut words = line.split_whitespace();
@@ -33,11 +42,11 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
         "path" => drop(api.known_as.insert(name, words.next()?.to_owned())),
         "derive" => drop(api.derives.insert(name, words.next()?.to_owned())),
         "type" => {
-            let borrows = words.next()? == "borrows";
+            let lifetimes = lifetimes(words.next()?)?;
             let open = many(&mut words, |words| words.next().map(str::to_owned))?;
             let (functions, fields) = (BTreeMap::new(), BTreeMap::new());
             let path = name.clone();
-            let one = RustType { path, open, borrows, functions, fields, data: None };
+            let one = RustType { path, open, lifetimes, functions, fields, data: None };
             last.clone_from(&name);
             api.items.insert(name, Item::Type(one));
         }
@@ -143,7 +152,9 @@ fn open(words: &mut SplitWhitespace) -> Option<Vec<Open>> {
 
 /// What a function takes and gives.
 fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
-    let receiver = match words.next()? {
+    let word = words.next()?;
+    let is_async = word == "async";
+    let receiver = match if is_async { words.next()? } else { word } {
         "looks" => Some(Receiver::Looks),
         "changes" => Some(Receiver::Changes),
         "uses" => Some(Receiver::UsesUp),
@@ -157,7 +168,18 @@ fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
     let raises = path(words)?;
     let lends = many(words, |words| words.next()?.parse().ok())?;
     let lends_itself = words.next()? == "lends";
-    Some(Signature { receiver, generics, open, params, gives, raises, lends, lends_itself })
+
+    Some(Signature {
+        is_async,
+        receiver,
+        generics,
+        open,
+        params,
+        gives,
+        raises,
+        lends,
+        lends_itself,
+    })
 }
 
 /// A path, or nothing for `-`.

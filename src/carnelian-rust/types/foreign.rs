@@ -13,6 +13,8 @@ pub struct Foreign {
     pub args: Vec<Type>,
     /// Whether a value looks into something else, and cannot outlive that.
     pub borrows: bool,
+    /// The lifetimes Rust requires in an async function signature.
+    pub lifetimes: usize,
     /// Whether its values can be copied.
     pub is_clone: bool,
     /// Whether Rust copies them by itself.

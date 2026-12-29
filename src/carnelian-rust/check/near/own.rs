@@ -22,7 +22,7 @@ impl Exports {
             api.impls.iter().any(|one| one.of == of && is_it(&one.target))
         };
         let types = api.items.iter().filter_map(|(path, item)| match item {
-            Item::Type(one) if !one.borrows && *path == one.path => {
+            Item::Type(one) if one.lifetimes == 0 && *path == one.path => {
                 Some((path, one.data.as_ref()?))
             }
             _ => None,

@@ -262,6 +262,7 @@ pub fn traits_said(ty: &Type) -> Vec<String> {
 /// What `From` takes and gives, for the type at `path`.
 fn from(path: &str, source: Shape) -> Signature {
     Signature {
+        is_async: false,
         receiver: None,
         generics: Vec::new(),
         open: Vec::new(),

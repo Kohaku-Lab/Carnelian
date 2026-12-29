@@ -1,5 +1,6 @@
 //! What rustdoc wrote, item by item.
 
+mod futures;
 mod seen;
 
 use std::collections::{BTreeMap, HashMap};
@@ -12,6 +13,7 @@ use crate::imports::rustdoc::signatures::signature;
 use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
+pub use futures::awaited;
 pub use seen::{is_unstable, shown_whole};
 
 /// The text that marks what stands in for a `.crn` file while the project is looked into.
@@ -93,7 +95,7 @@ impl<'a> Doc<'a> {
         let standard = self.docs.standard.and_then(|api| api.items.get(&path));
         let is_known = ["Option", "Result", "String", "Vec"];
         match standard {
-            Some(Item::Type(one)) => one.borrows,
+            Some(Item::Type(one)) => one.lifetimes > 0,
             _ => !is_known.contains(&path.rsplit("::").next().unwrap_or(&path)),
         }
     }

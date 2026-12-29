@@ -26,6 +26,7 @@ impl Expr {
                     *is_async
                 }
                 ExprKind::CallStatic(call) => call.is_async,
+                ExprKind::Rust(call) => call.is_async,
                 _ => false,
             };
         });

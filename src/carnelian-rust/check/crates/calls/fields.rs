@@ -30,6 +30,7 @@ impl Checker {
         let known = open.into_iter().zip(one.args).collect();
 
         let signature = Signature {
+            is_async: false,
             receiver: Some(Receiver::Looks),
             generics: Vec::new(),
             open: Vec::new(),

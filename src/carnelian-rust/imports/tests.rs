@@ -51,7 +51,7 @@ fn a_type_knows_what_it_can_do() {
     let api = api();
     let known = |path: &str| {
         let is_clone = has(&api, path, "std::clone::Clone");
-        (is_clone, has(&api, path, "std::error::Error"), type_of(&api, path).borrows)
+        (is_clone, has(&api, path, "std::error::Error"), type_of(&api, path).lifetimes > 0)
     };
 
     assert_eq!(known("small::Finder"), (true, false, false));

@@ -20,7 +20,7 @@ pub fn write(api: &Api) -> String {
     for (path, item) in &api.items {
         match item {
             Item::Type(one) => {
-                let borrows = if one.borrows { "borrows" } else { "owns" };
+                let borrows = lifetimes(one.lifetimes);
                 lines.push(format!("type {path} {borrows} {}", counted(&one.open)));
                 let field = |(name, one): (&String, &Shape)| format!("field {name} {}", shape(one));
                 lines.extend(one.fields.iter().map(field));
@@ -82,7 +82,7 @@ fn written(one: &Signature) -> String {
     let lends: Vec<String> = one.lends.iter().map(ToString::to_string).collect();
 
     let parts = [
-        receiver.to_owned(),
+        if one.is_async { format!("async {receiver}") } else { receiver.to_owned() },
         counted(&one.generics),
         open(&one.open),
         counted(&params),
@@ -92,6 +92,15 @@ fn written(one: &Signature) -> String {
         if one.lends_itself { "lends".to_owned() } else { "-".to_owned() },
     ];
     parts.join(" ")
+}
+
+/// The lifetime parameters before the type parameters.
+fn lifetimes(count: usize) -> String {
+    match count {
+        0 => "owns".to_owned(),
+        1 => "borrows".to_owned(),
+        n => n.to_string(),
+    }
 }
 
 /// The open types, each with its traits.

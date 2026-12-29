@@ -58,6 +58,7 @@ impl Lowerer<'_> {
             }
         };
 
+        let made = if call.is_async { made.awaited() } else { made };
         match call.raises {
             true => (made, Rep::New),
             false => self.given(made, &call.gives, span),

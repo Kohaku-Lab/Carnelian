@@ -169,6 +169,7 @@ impl Checker {
         let of = Expr { kind: ExprKind::Give(Box::new(of)), ty, span: at };
 
         let kind = ExprKind::Rust(Box::new(RustCall {
+            is_async: false,
             name: RustName::OfFile(what),
             of: Some(of),
             args: Vec::new(),
@@ -202,6 +203,7 @@ impl Checker {
 /// A function that takes nothing.
 fn signature(receiver: Option<Receiver>, gives: Shape) -> Signature {
     Signature {
+        is_async: false,
         receiver,
         generics: Vec::new(),
         open: Vec::new(),

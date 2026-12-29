@@ -130,7 +130,7 @@ impl Checker {
             Receiver::Changes => Mode::Mutable,
             Receiver::UsesUp => return None,
         };
-        if !sig.generics.is_empty() || !sig.open.is_empty() {
+        if sig.is_async || !sig.generics.is_empty() || !sig.open.is_empty() {
             return None;
         }
 

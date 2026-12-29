@@ -42,8 +42,14 @@ impl Checker {
             return None;
         }
 
-        let made =
-            Foreign { path: one.path.clone(), args, borrows: one.borrows, ..Foreign::default() };
+        let made = Foreign {
+            path: one.path.clone(),
+            args,
+            borrows: one.lifetimes > 0,
+            lifetimes: one.lifetimes,
+            ..Foreign::default()
+        };
+
         let ty = Type::Rust(Box::new(made.clone()));
         let is_changed = |of: &Signature| of.receiver == Some(Receiver::Changes);
         let own = one.functions.values().flatten().any(is_changed);
@@ -163,6 +169,7 @@ impl Checker {
         let generics =
             open.map(|one| TypeParam { name: marked(&one.name), ..TypeParam::default() });
         Ok(Head {
+            is_async: signature.is_async,
             written: params.iter().map(|one| format!("{}: {}", one.name, one.ty)).collect(),
             params,
             generics: generics.collect(),
@@ -230,7 +237,7 @@ impl Checker {
         let ty = self.type_at(path);
 
         if let Some(ty) =
-            ty.filter(|one| !one.open.is_empty() && !one.borrows && self.stoppable_error(one))
+            ty.filter(|one| !one.open.is_empty() && one.lifetimes == 0 && self.stoppable_error(one))
         {
             if self.stops_here() {
                 return Ok(());
@@ -245,7 +252,7 @@ impl Checker {
             .filter(|one| one.open.is_empty())
             .and_then(|one| self.rust_type(&one.path, Vec::new()));
         match (ty, is_error) {
-            (Some(one), _) if one.borrows => {
+            (Some(one), _) if one.lifetimes > 0 => {
                 Err(format!("it fails with a `{path}`, which looks into something else"))
             }
             (_, Some(ty)) if self.has_rust_trait(&ty, "std::error::Error") => Ok(()),

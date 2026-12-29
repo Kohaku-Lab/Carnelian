@@ -12,6 +12,15 @@ JSON. `imports` is the only module that knows this form.
 | names, types and calls | `check/crates/` |
 | the call in Rust | `lower/values/calls/crates.rs` |
 
+## Waiting for calls
+
+An `async fn` already describes the awaited value in its signature. For `impl Future`,
+`imports/rustdoc/docs/futures.rs` reads the `Output` constraint. For a concrete named future
+such as `tokio::time::Sleep`, it reads the `Future` implementation on that type. It checks the
+trait path, not just the name. The result then follows the same type and error checks as a
+synchronous call. The generated `.await` comes before `?` and before conversions of Rust values.
+Async Rust signatures spell out lifetime arguments such as `ReadHalf<'_>`.
+
 ## Where the JSON comes from
 
 rustdoc writes JSON only on a nightly, or when `RUSTC_BOOTSTRAP` is set. It is set for this one command, which builds

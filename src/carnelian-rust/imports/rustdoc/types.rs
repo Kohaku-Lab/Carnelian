@@ -24,7 +24,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
     let mut found = RustType {
         path: path.to_owned(),
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
-        borrows: params.iter().any(|one| is_kind(&one, "lifetime")),
+        lifetimes: params.iter().filter(|one| is_kind(one, "lifetime")).count(),
         functions: BTreeMap::new(),
         fields: BTreeMap::new(),
         data: None,

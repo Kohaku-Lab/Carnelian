@@ -1,0 +1,35 @@
+"""Read three inventory summaries, one request at a time."""
+
+from rust.reqwest import Client, Error as HttpError
+from rust.serde import Deserialize
+from rust.std.time import Duration
+from rust.tokio.time import sleep
+from std.env import args
+
+
+@derive(Deserialize)
+class Stock:
+    item: str
+    available: int
+
+
+async def fetch(client: Client, url: str) -> Stock raises HttpError:
+    reply = await client.get(url).send() or raise
+    checked = reply.error_for_status() or raise
+    return await checked.json[Stock]() or raise
+
+
+async def restock(mutable rows: list[Stock], client: Client, url: str) raises HttpError:
+    row = await fetch(client, url) or raise
+    rows.append(row)
+
+
+async def main():
+    client = Client()
+    base = args()[0]
+    rows: list[Stock] = []
+    for item in ["tea", "coffee", "milk"]:
+        await restock(rows, client, base + "/" + item) or stop
+        print(rows[-1].item, rows[-1].available)
+        await sleep(Duration.from_millis(1))
+    print("total", sum([row.available for row in rows]))

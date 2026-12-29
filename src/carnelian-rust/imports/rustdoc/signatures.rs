@@ -1,7 +1,7 @@
 //! What functions take and give.
 
 use crate::imports::rustdoc::aliases::{resolved, result, types_of, Parts};
-use crate::imports::rustdoc::docs::Doc;
+use crate::imports::rustdoc::docs::{awaited, Doc};
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Json, Receiver, Shape, Signature};
@@ -44,7 +44,8 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
         return Err("nothing says which form of its type is meant".to_owned());
     }
 
-    let (value, gives, raises) = given(doc, sig.get("output"), &scope)?;
+    let (is_async, output) = awaited(doc, inner);
+    let (value, gives, raises) = given(doc, &output, &scope)?;
     is_of_receiver(&gives, receiver)?;
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
     let (lends, lends_itself) = lent(doc, &value, itself, &inputs, around);
@@ -61,7 +62,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     }
 
     let open = needed(&scope, &params, &gives, block.is_some());
-    Ok(Signature { receiver, generics, open, params, gives, raises, lends, lends_itself })
+    Ok(Signature { is_async, receiver, generics, open, params, gives, raises, lends, lends_itself })
 }
 
 /// Checks that a part of something is one of what the function is called on.
@@ -115,7 +116,6 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
 fn can_be_called(item: &Json, header: &Json) -> Result<(), String> {
     let why = match () {
         () if header.get("is_unsafe").is_true() => "it is `unsafe`",
-        () if header.get("is_async").is_true() => "it is `async`",
         () if *item.get("deprecation") != Json::Null => "its crate says that it is outdated",
         () => return Ok(()),
     };

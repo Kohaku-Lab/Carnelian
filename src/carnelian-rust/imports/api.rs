@@ -68,8 +68,8 @@ pub struct RustType {
     pub path: String,
     /// The names of the types that it leaves open, such as the `W` of `BufWriter<W>`.
     pub open: Vec<String>,
-    /// Whether it looks into something else, so that it cannot outlive that.
-    pub borrows: bool,
+    /// The lifetime parameters before its type parameters.
+    pub lifetimes: usize,
     /// Its functions and methods, or why the language cannot call them.
     pub functions: BTreeMap<String, Callable>,
     /// The fields that everybody can read, as they are lent.
@@ -129,6 +129,8 @@ pub enum Receiver {
 /// What a function takes and gives.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Signature {
+    /// Whether the call must be awaited to get its result.
+    pub is_async: bool,
     /// Nothing when it is called on the type.
     pub receiver: Option<Receiver>,
     /// The names in its own brackets, in the order of Rust.

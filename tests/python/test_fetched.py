@@ -1,0 +1,70 @@
+"""A synchronous Rust host calls the async Carnelian HTTP client on loopback only."""
+
+import json
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from crates import environment
+
+PROJECT = Path(__file__).resolve().parents[1] / "projects" / "fetched"
+
+
+class Inventory(BaseHTTPRequestHandler):
+    """A local shop that can fail on its second item."""
+
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        """Serve stock counts or inject a status, syntax or type error."""
+        self.server.seen.append(self.path)
+        _, case, item = self.path.split("/")
+        count = {"tea": 7, "coffee": 4, "milk": 2}[item]
+        status = 200
+        if item == "coffee":
+            if case == "status":
+                status = 503
+            if case == "type":
+                count = "four"
+        body = json.dumps({"item": item, "available": count}).encode()
+        if case == "syntax" and item == "coffee":
+            body = b'{"item":'
+
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_fetched():
+    """Verify both the client's response and the exact order of requests."""
+    env = environment() | {"NO_PROXY": "*", "no_proxy": "*"}
+    cases = {"ok": "", "status": "503", "type": "invalid type", "syntax": "EOF"}
+    with ThreadingHTTPServer(("127.0.0.1", 0), Inventory) as http:
+        thread = Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for case, error in cases.items():
+                http.seen = []
+                base = f"http://127.0.0.1:{http.server_port}/{case}"
+                ran = subprocess.run(
+                    ["cargo", "run", "--quiet", "--", base],
+                    cwd=PROJECT,
+                    env=env,
+                    encoding="utf-8",
+                    capture_output=True,
+                    timeout=300,
+                )
+                items = ["tea", "coffee"] if error else ["tea", "coffee", "milk"]
+                assert http.seen == [f"/{case}/{item}" for item in items], ran.stderr
+                if error:
+                    assert ran.returncode != 0 and error in ran.stderr, ran.stderr
+                    assert ran.stdout == "tea 7\n"
+                else:
+                    assert ran.returncode == 0, ran.stderr
+                    assert ran.stdout == "tea 7\ncoffee 4\nmilk 2\ntotal 13\n"
+        finally:
+            http.shutdown()
+            thread.join()

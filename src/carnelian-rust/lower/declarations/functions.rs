@@ -10,6 +10,20 @@ use crate::lower::values::Rep;
 use crate::program::{self, is_public, Lent, Mode, Role, Variable};
 use crate::types::{short, Type};
 
+/// The anonymous lifetime arguments required by Rust in an async signature.
+fn explicit_lifetimes(mut ty: Type) -> Type {
+    if let Type::Rust(of) = &mut ty {
+        let lifetime = || {
+            Type::Param(Box::new(crate::types::TypeParam {
+                name: "'_".to_owned(),
+                ..Default::default()
+            }))
+        };
+        of.args.splice(0..0, std::iter::repeat_with(lifetime).take(of.lifetimes));
+    }
+    ty
+}
+
 /// What stands before the body of a function.
 struct Head {
     receiver: Option<&'static str>,
@@ -125,7 +139,12 @@ impl Lowerer<'_> {
 
         // A trait needs one type for all functions, and so does one that is passed on.
         let params = function.params.iter().enumerate().map(|(at, one)| {
-            let ty = param(&one.ty, one.mode);
+            let ty = if function.is_async && one.ty.foreign_in(|of| of.lifetimes > 0).is_some() {
+                param(&one.ty.mapped(&mut explicit_lifetimes), one.mode)
+            } else {
+                param(&one.ty, one.mode)
+            };
+
             let ty = match ty.strip_prefix("&dyn Fn(") {
                 Some(rest) if is_free && self.plan.told.is_only_called(first + at) => {
                     format!("impl Fn({rest}")

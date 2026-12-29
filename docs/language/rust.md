@@ -300,23 +300,34 @@ several produce an enum such as `LoadPortError` for `load_port`.
   A stored `(int) -> int` uses `std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>`.
 - Rust can convert a `Dict` or `Set` to and from the `indexmap` crate with the `indexmap` feature.
 
+## Async calls
+
+Use `await` for an `async fn`, a function returning `impl Future<Output = T>`, or a concrete
+future such as the one returned by `tokio::time::sleep`. The value of `await` is the result of
+the call. If that result is a `Result`, handle the error as usual.
+
+The [inventory client](../../tests/projects/fetched/src/fetched.crn) uses
+`reply = await client.get(url).send() or raise`, checks the HTTP status, then reads
+`await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`
+and `tokio` with `rt,time,net`. The loop waits for each shop before contacting the next one.
+
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,666 of 2,778 public functions (60%). All accepted calls compiled
+In a survey of 15 crates, the compiler accepted 1,771 of 2,778 public functions (64%). All accepted calls compiled
 with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
 for future crate releases. See [how crate signatures are read](../internals/crates.md).
 
 | Crate | Public | Callable | Crate | Public | Callable |
 |---|---:|---:|---|---:|---:|
 | `semver` | 13 | 100% | `uuid` | 103 | 55% |
-| `regex` | 141 | 92% | `tokio` | 791 | 56% |
+| `regex` | 141 | 92% | `tokio` | 791 | 68% |
 | `walkdir` | 27 | 81% | `serde_json` | 112 | 61% |
 | `chrono` | 345 | 76% | `rand` | 28 | 43% |
 | `csv` | 130 | 78% | `rayon` | 22 | 32% |
 | `clap` | 489 | 68% | `itertools` | 80 | 25% |
 | `url` | 58 | 67% | `ndarray` | 300 | 24% |
-| `reqwest` | 139 | 64% | | | |
+| `reqwest` | 139 | 68% | | | |
 
-For APIs with unsupported bounds, specialized types or asynchronous calls, write a [Rust body](#rust-in-a-program).
+For APIs with unsupported bounds or specialized types, write a [Rust body](#rust-in-a-program).
 
 [The language](README.md) · [Functions and types](abstractions.md) · [For Python](python.md)
