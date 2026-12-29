@@ -28,6 +28,11 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// Whether another checked file requires an `any` trait from the file at `path`.
+    pub fn needs_any(&self, path: &Path) -> bool {
+        self.any_needed.contains_key(&norm_path(path))
+    }
+
     /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
     pub fn note_program(&mut self, program: &Program, here: &Path) {
         let all = || program.classes.iter().chain(&program.others);

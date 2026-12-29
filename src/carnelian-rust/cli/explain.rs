@@ -6,7 +6,7 @@ use crate::cargo::{Crates, Shared};
 use crate::cli::files::{read, say};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic, Kind};
-use crate::lower::forms::{Copy, Scan, Why};
+use crate::lower::forms::{Copy, Module, Scan, Why};
 use crate::source::SourceFile;
 
 /// The longest value that a message repeats.
@@ -31,12 +31,22 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             }
         };
 
-        let mut notes: Vec<(usize, Diagnostic)> =
-            module.copies.iter().map(|one| (one.span.start, told(one, &file))).collect();
-        notes.extend(module.scans.iter().map(|one| (one.span.start, scanned(one, &file))));
-        notes.sort_by_key(|(start, _)| *start);
-        for (_, note) in notes {
-            writeln!(to.out, "{}", render(&note, &file))?;
+        let mut notes: Vec<(usize, &SourceFile, Diagnostic)> = module
+            .copies
+            .iter()
+            .map(|one| {
+                let (origin, note) = told(one, &module, &file);
+                (one.span.start, origin, note)
+            })
+            .collect();
+        notes.extend(module.scans.iter().map(|one| {
+            let (origin, note) = scanned(one, &module, &file);
+            (one.span.start, origin, note)
+        }));
+
+        notes.sort_by_key(|(start, _, _)| *start);
+        for (_, origin, note) in notes {
+            writeln!(to.out, "{}", render(&note, origin))?;
         }
 
         all += module.copies.len();
@@ -72,30 +82,40 @@ fn summary(all: usize, repeated: usize, asked: usize, scans: usize) -> String {
 }
 
 /// A text index that walks characters from the start, as a message for a user.
-fn scanned(one: &Scan, file: &SourceFile) -> Diagnostic {
-    let what = short(&file.text[one.span.start..one.span.end]);
+fn scanned<'a>(
+    one: &Scan,
+    module: &'a Module,
+    file: &'a SourceFile,
+) -> (&'a SourceFile, Diagnostic) {
+    let (origin, span) = module.resolve_span(one.span, file);
+    let what = short(&origin.text[span.start..span.end]);
     let often = if one.is_repeated { ", each time the loop comes here" } else { "" };
     let message = format!("`{what}` counts characters from the start{often}");
-    Diagnostic::new(Kind::Scan, one.span, message)
+    let note = Diagnostic::new(Kind::Scan, span, message)
         .or("why", "UTF-8 characters have different widths, so indexing walks from byte 0")
-        .or("to avoid it", "for ch in text: or text.chars()")
+        .or("to avoid it", "for ch in text: or text.chars()");
+    (origin, note)
 }
 
 /// A copy, as the message for a user.
-fn told(one: &Copy, file: &SourceFile) -> Diagnostic {
-    let what = short(&file.text[one.span.start..one.span.end]);
+fn told<'a>(one: &Copy, module: &'a Module, file: &'a SourceFile) -> (&'a SourceFile, Diagnostic) {
+    let (origin, span) = module.resolve_span(one.span, file);
+    let what = short(&origin.text[span.start..span.end]);
     let often = if one.is_repeated { ", each time the loop comes here" } else { "" };
     let message = format!("`{what}` is copied{often}");
 
-    let line_of = |at: usize| file.place(at).line;
+    let line_of = |at| {
+        let (source, orig) = module.resolve_span(at, file);
+        source.place(orig.start).line
+    };
     let why = match &one.why {
         Why::PartOf(of) => format!("it is in `{}`, which keeps it", short(of)),
         Why::ItemOf(Some(of)) => format!("it is an item of `{}`, which keeps it", short(of)),
         Why::ItemOf(None) => "it is an item of what the loop goes through".to_owned(),
         Why::Lent(..) => "it belongs to whoever calls this".to_owned(),
 
-        Why::NeededAt(name, at) => match line_of(at.start) {
-            line if line == line_of(one.span.start) => format!("this line needs `{name}` again"),
+        Why::NeededAt(name, at) => match line_of(*at) {
+            line if line == line_of(one.span) => format!("this line needs `{name}` again"),
             line => format!("line {line} needs `{name}` again"),
         },
         Why::NeededAgain(name) => format!("the next turn of the loop needs `{name}` again"),
@@ -106,11 +126,12 @@ fn told(one: &Copy, file: &SourceFile) -> Diagnostic {
         Why::Kept => "something else keeps it".to_owned(),
     };
 
-    let told = Diagnostic::new(Kind::Copy, one.span, message).or("why", why);
-    match &one.why {
+    let told = Diagnostic::new(Kind::Copy, span, message).or("why", why);
+    let note = match &one.why {
         Why::Lent(name, Some(ty)) => told.or("to get it instead", format!("take {name}: {ty}")),
         _ => told,
-    }
+    };
+    (origin, note)
 }
 
 /// The beginning of a value, when it is long.

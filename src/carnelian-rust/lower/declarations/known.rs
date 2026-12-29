@@ -5,14 +5,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::check::methods_name;
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
-use crate::lower::forms::{Copy, Helper, Scan, StmtKind};
+use crate::lower::forms::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
 use crate::lower::named::variants_of;
 use crate::lower::names::type_name;
 use crate::lower::plan::Plan;
 use crate::lower::python::long_ones;
 use crate::lower::values::{Lowered, Rep};
-use crate::program::{self, Class, Param, Program, VarId};
-use crate::source::SourceFile;
+use crate::program::{self, Class, CopiedSpan, Param, Program, VarId};
+use crate::source::{SourceFile, Span};
 use crate::types::Type;
 
 /// What the lowering knows while it goes through a program.
@@ -98,9 +98,28 @@ pub struct Lowerer<'a> {
     pub copies: Vec<Copy>,
     pub scans: Vec<Scan>,
     pub clones: usize,
+    /// Shifted span ranges for code copied from ancestor classes in other files.
+    pub copied: Vec<CopiedSpan>,
 }
 
 impl<'a> Lowerer<'a> {
+    /// Resolves a span to its original source file and span, accounting for copied ancestor methods.
+    pub fn resolve_span(&self, span: Span) -> (&SourceFile, Span) {
+        self.copied.iter().find_map(|entry| entry.resolve(span)).unwrap_or((self.file, span))
+    }
+
+    /// Where a runtime stop at `span` points, for a helper call.
+    pub fn line(&self, span: Span) -> Expr {
+        if self.stands_alone {
+            return Expr::Line(None);
+        }
+        if !self.copied.is_empty() {
+            let (file, orig) = self.resolve_span(span);
+            return Expr::Line(Some(LineAt::From(file.name.clone(), file.place(orig.start).line)));
+        }
+        Expr::Line(Some(LineAt::Same(self.file.place(span.start).line)))
+    }
+
     /// What is known before the first line of a program.
     pub fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
         Self {
@@ -151,6 +170,7 @@ impl<'a> Lowerer<'a> {
             copies: Vec::new(),
             scans: Vec::new(),
             clones: 0,
+            copied: program.copied.clone(),
         }
     }
 }

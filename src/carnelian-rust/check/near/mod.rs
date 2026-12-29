@@ -8,7 +8,7 @@ mod own;
 mod private;
 mod types;
 
-pub use blueprint::{check_blocked_fields, is_blocked_method, respan_class, Blueprint};
+pub use blueprint::{check_blocked_fields, is_blocked_method, shift_class, Blueprint, BUILTIN};
 pub use exports::{Exports, Near};
 pub use moving::moved;
 pub use names::near_path;

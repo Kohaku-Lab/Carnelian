@@ -3,7 +3,7 @@
 use crate::backend::rust::helpers::path;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Expr, Sign, Stmt};
+use crate::lower::forms::{Expr, LineAt, Sign, Stmt};
 
 /// How tightly `as` binds, on the scale of `Op::binds`.
 const CAST: u8 = 25;
@@ -21,7 +21,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Text(text) => literal(text),
         Expr::Bytes(bytes) => format!("b\"{}\"", bytes.escape_ascii()),
         Expr::Name(name) => name.clone(),
-        Expr::Line(line) => line.map_or(String::new(), |line| line.to_string()),
+        Expr::Line(line) => line_at(line.as_ref()),
         Expr::Unit => "()".to_owned(),
 
         Expr::Borrow(inner) => prefixed("&", inner, around),
@@ -59,6 +59,15 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
         _ => longer(one, around),
+    }
+}
+
+/// Where a runtime stop points, as an argument to a helper in `mod crn`.
+fn line_at(line: Option<&LineAt>) -> String {
+    match line {
+        None => String::new(),
+        Some(LineAt::Same(number)) => number.to_string(),
+        Some(LineAt::From(file, number)) => format!("crn::At({file:?}, {number})"),
     }
 }
 

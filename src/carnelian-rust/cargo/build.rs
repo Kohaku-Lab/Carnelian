@@ -56,9 +56,7 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
     // cargo runs a `build.rs` in the folder of its project.
     let mut crates = Crates::of(&env::current_dir()?);
     if env::var_os(LOOKS).is_some() {
-        for (made, programs) in &groups {
-            write_stand_ins(programs, made, shared, &mut crates)?;
-        }
+        write_all_stand_ins(&groups, shared, &mut crates)?;
         return Ok(0);
     }
 
@@ -115,21 +113,68 @@ fn collect_folders(
     Ok(())
 }
 
-/// Writes stand-in modules when cargo inspects a project's own Rust types.
-fn write_stand_ins(
-    programs: &[PathBuf],
-    made: &Path,
+/// Writes stand-in modules across all folders when cargo inspects a project's own Rust types.
+fn write_all_stand_ins(
+    groups: &[(PathBuf, Vec<PathBuf>)],
     shared: &mut Shared,
     crates: &mut Crates,
 ) -> io::Result<()> {
-    let mut text = String::new();
+    let mut loaded = Vec::new();
+    for (made, programs) in groups {
+        loaded.push((made, load_stand_in_group(programs, shared, crates)?));
+    }
+
+    // Any ancestor file whose `Any*` trait a trait-bearing file needs must compile in full too.
+    for (_, entries) in &mut loaded {
+        for (path, file, checked) in entries {
+            if checked.is_none() && shared.needs_any(path) {
+                if let Ok(program) = crate::program(file, crates) {
+                    shared.note_program(&program, path);
+                    *checked = Some(program);
+                }
+            }
+        }
+    }
+
+    for (made, entries) in loaded {
+        write_stand_in_group(made, entries, shared)?;
+    }
+    Ok(())
+}
+
+/// Reads a folder's `.crn` files and checks those that declare a trait.
+fn load_stand_in_group(
+    programs: &[PathBuf],
+    shared: &mut Shared,
+    crates: &mut Crates,
+) -> io::Result<Vec<(PathBuf, SourceFile, Option<crate::program::Program>)>> {
+    let mut entries = Vec::new();
     for path in programs {
         let name = path.display().to_string().replace('\\', "/");
         let file = SourceFile::new(name, &fs::read_to_string(path)?);
         // rustc compares each `impl` of a trait with it, so names are not enough for one.
-        let whole = has_trait(&file).then(|| shared.compile(&file, crates, false).ok());
-        let rust = whole.flatten().map_or_else(|| stand_in(&file), |rust| rust.text);
-        text += &format!("pub mod {} {{\n{rust}}}\n", module_name(path)?);
+        let checked = has_trait(&file).then(|| crate::program(&file, crates).ok()).flatten();
+        if let Some(program) = &checked {
+            shared.note_program(program, path);
+        }
+        entries.push((path.clone(), file, checked));
+    }
+    Ok(entries)
+}
+
+/// Writes full Rust for checked stand-in entries and lightweight stand-ins for the rest.
+fn write_stand_in_group(
+    made: &Path,
+    entries: Vec<(PathBuf, SourceFile, Option<crate::program::Program>)>,
+    shared: &mut Shared,
+) -> io::Result<()> {
+    let mut text = String::new();
+    for (path, file, checked) in entries {
+        let rust = match checked {
+            Some(mut program) => shared.lower_compile(&mut program, &file, false).text,
+            None => stand_in(&file),
+        };
+        text += &format!("pub mod {} {{\n{rust}}}\n", module_name(&path)?);
     }
     renew(made, &text)?;
     Map::default().write(made)

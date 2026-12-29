@@ -1,13 +1,16 @@
 //! A module: first what each function takes and each class holds, then what is in the functions.
 
+use std::sync::Arc;
+
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::{held, joined, kinds, makers, shown, ABOVE};
 use crate::check::declarations::Contract;
-use crate::check::near::{Exports, Near};
+use crate::check::near::{Exports, Near, BUILTIN};
 use crate::check::special::says_a_number;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::Program;
+use crate::program::{CopiedSpan, Program};
+use crate::source::SourceFile;
 use crate::syntax::tree::{self, Item, Origin};
 use crate::types::Type;
 
@@ -16,6 +19,7 @@ use crate::types::Type;
 /// this file offers, too.
 pub fn check(
     module: &tree::Module,
+    file: &SourceFile,
     apis: &Apis,
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
@@ -63,18 +67,21 @@ pub fn check(
     };
 
     checker.keeps_word(&program);
-    plainly(&mut checker.found);
-    let exports = checker.exports();
+    plainly(&mut checker.found, &checker.copied_spans);
+    let exports = checker.exports(Arc::new(file.clone()));
     (program, checker.found, exports)
 }
 
 /// Puts mistakes in their order. The lines of a class above stand in the ones below it, too, where its names
 /// begin with `above.`: these are said as they were written, and once.
-fn plainly(found: &mut Vec<Diagnostic>) {
+fn plainly(found: &mut Vec<Diagnostic>, copied: &[CopiedSpan]) {
     for one in found.iter_mut() {
+        if let Some(entry) = copied.iter().find(|entry| entry.resolve(one.span).is_some()) {
+            one.span = entry.class_span;
+        }
         let repairs = one.repairs.iter_mut().flat_map(|one| [&mut one.means, &mut one.write]);
         for text in repairs.chain([&mut one.message]) {
-            *text = without_above(text);
+            *text = without_above(text).replace(BUILTIN, "");
         }
     }
     found.sort_by_key(|one| one.span.start);
@@ -207,6 +214,7 @@ impl Checker {
             other_enums: self.other_enums(),
             brought: self.brought(),
             any_classes: self.any_classes.clone(),
+            copied: self.copied_spans.clone(),
             ..Program::default()
         };
 

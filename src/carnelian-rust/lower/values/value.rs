@@ -6,7 +6,6 @@ use crate::lower::names::name;
 use crate::lower::plan::place;
 use crate::lower::values::{Hold, Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
-use crate::source::Span;
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -286,10 +285,5 @@ impl Lowerer<'_> {
     pub fn help(&mut self, helper: Helper, args: Vec<Expr>) -> Expr {
         self.needs(helper);
         Expr::Help { helper, args }
-    }
-
-    /// The number of the line at `span`, for a message.
-    pub fn line(&self, span: Span) -> Expr {
-        Expr::Line((!self.stands_alone).then(|| self.file.place(span.start).line))
     }
 }

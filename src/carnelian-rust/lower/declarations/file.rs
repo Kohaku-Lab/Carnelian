@@ -57,16 +57,29 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         clones: lowerer.clones,
         copies,
         scans,
+        copied: lowerer.copied,
     }
 }
 
-/// Names the parent of each local and imported class from this file.
+/// Names the nearest visible parent of each local and imported class from this file.
 fn parents(program: &Program) -> BTreeMap<String, String> {
-    program
-        .classes
-        .iter()
-        .chain(&program.others)
-        .filter_map(|class| Some((type_name(&class.name), type_name(class.parent.as_ref()?))))
+    let all: Vec<&program::Class> = program.classes.iter().chain(&program.others).collect();
+    let visible =
+        |name: &str| !name.contains("::") || program::is_public(crate::types::short(name));
+
+    all.iter()
+        .filter_map(|class| {
+            let mut next = class.parent.as_deref();
+
+            while let Some(name) = next {
+                if visible(name) {
+                    return Some((type_name(&class.name), type_name(name)));
+                }
+                next =
+                    all.iter().find(|one| one.name == name).and_then(|one| one.parent.as_deref());
+            }
+            None
+        })
         .collect()
 }
 

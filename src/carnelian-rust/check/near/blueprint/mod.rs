@@ -1,31 +1,39 @@
 //! Blueprints of classes exported so classes in other files can inherit from them.
 
 mod move_tree;
+mod names;
 mod qualify;
 mod respan;
 mod values;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::check::checker::Checker;
+use crate::source::SourceFile;
 use crate::syntax::tree::Class;
 use crate::types::short;
 
 pub use move_tree::moved_blueprint;
 pub use qualify::blueprint;
-pub use respan::respan_class;
+pub use respan::shift_class;
 
 /// Prefix for names declared in the defining file before another file moves them.
 pub const OWN: &str = "self::";
+
+/// Prefix for built-in functions and types so a subclass file cannot shadow them.
+pub const BUILTIN: &str = "builtin::";
 
 /// A class ready to be flattened into a subclass in another file.
 #[derive(Clone)]
 pub struct Blueprint {
     /// The pre-flattened class with non-local references qualified.
     pub class: Class,
+    /// Original source file where this class was defined.
+    pub source: Arc<SourceFile>,
     /// Methods that cannot be copied into another file, and why.
     pub blocked: BTreeMap<String, String>,
-    /// Field defaults that cannot be copied into another file, and why.
+    /// Field defaults, field types, or base traits that cannot cross files, and why.
     pub blocked_defaults: BTreeMap<String, String>,
 }
 

@@ -157,27 +157,83 @@ fn apart(function: &mut Function, prefix: &str) {
 /// The names that lines give a value.
 fn names_in(lines: &[Stmt], found: &mut BTreeSet<String>) {
     for line in lines {
-        if let StmtKind::Assign { name, .. } = &line.kind {
-            found.insert(name.text.clone());
+        match &line.kind {
+            StmtKind::Assign { name, .. } => {
+                found.insert(name.text.clone());
+            }
+            StmtKind::For { target, .. } => {
+                target.names().into_iter().for_each(|n| {
+                    found.insert(n.text.clone());
+                });
+            }
+
+            StmtKind::With { items, .. } => {
+                items.iter().filter_map(|i| i.name.as_ref()).for_each(|n| {
+                    found.insert(n.text.clone());
+                });
+            }
+            StmtKind::Try { handlers, .. } => {
+                handlers.iter().filter_map(|h| h.name.as_ref()).for_each(|n| {
+                    found.insert(n.text.clone());
+                });
+            }
+            _ => {}
         }
+
         line.blocks().into_iter().for_each(|block| names_in(block, found));
     }
 }
 
 /// The same change where a name gets its value.
 fn renamed(lines: &mut [Stmt], own: &BTreeSet<String>, prefix: &str) {
-    for line in lines {
-        match &mut line.kind {
-            StmtKind::Assign { name, .. } if own.contains(&name.text) => {
-                name.text = format!("{prefix}{}", name.text);
-            }
+    /// Renames bound declaration names inside an inlined `__init__`.
+    struct Rename<'a>(&'a BTreeSet<String>, &'a str);
 
-            StmtKind::If { branches, otherwise } => {
-                branches.iter_mut().for_each(|(_, body)| renamed(body, own, prefix));
-                renamed(otherwise, own, prefix);
+    impl crate::syntax::tree::VisitMut for Rename<'_> {
+        fn stmt(&mut self, stmt: &mut Stmt) {
+            match &mut stmt.kind {
+                StmtKind::Assign { name, .. } if self.0.contains(&name.text) => {
+                    name.text = format!("{}{}", self.1, name.text);
+                }
+                StmtKind::For { target, .. } => rename_pattern(target, self.0, self.1),
+
+                StmtKind::With { items, .. } => {
+                    for name in items.iter_mut().filter_map(|i| i.name.as_mut()) {
+                        if self.0.contains(&name.text) {
+                            name.text = format!("{}{}", self.1, name.text);
+                        }
+                    }
+                }
+
+                StmtKind::Try { handlers, .. } => {
+                    for name in handlers.iter_mut().filter_map(|h| h.name.as_mut()) {
+                        if self.0.contains(&name.text) {
+                            name.text = format!("{}{}", self.1, name.text);
+                        }
+                    }
+                }
+                _ => {}
             }
-            StmtKind::While { body, .. } | StmtKind::For { body, .. } => renamed(body, own, prefix),
-            _ => {}
+        }
+    }
+
+    let mut visitor = Rename(own, prefix);
+    lines.iter_mut().for_each(|line| crate::syntax::tree::visit_stmt(line, &mut visitor));
+}
+
+/// Renames matching names in a `for` target pattern.
+fn rename_pattern(
+    pattern: &mut crate::syntax::tree::Pattern,
+    own: &BTreeSet<String>,
+    prefix: &str,
+) {
+    match pattern {
+        crate::syntax::tree::Pattern::Name(name) if own.contains(&name.text) => {
+            name.text = format!("{prefix}{}", name.text);
+        }
+        crate::syntax::tree::Pattern::Name(_) => {}
+        crate::syntax::tree::Pattern::Several(parts) => {
+            parts.iter_mut().for_each(|p| rename_pattern(p, own, prefix));
         }
     }
 }

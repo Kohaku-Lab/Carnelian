@@ -12,9 +12,27 @@ pub fn path(helper: Helper) -> String {
     format!("crn::{name}")
 }
 
+/// File and line passed to helpers when a module holds code copied from another file.
+const AT_PLACE: &str = "\
+/// File and line of a runtime stop.
+#[derive(Copy, Clone)]
+pub struct At(pub &'static str, pub u32);
+impl std::fmt::Display for At {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, \"{}:{}\", self.0, self.1)
+    }
+}
+";
+
 /// Writes the helpers a file needs. `name` is the `.crn` file that a stop names. Without one it names the
 /// line of the Rust that called the helper.
-pub fn write(out: &mut Rust, needed: &BTreeSet<Helper>, name: Option<&str>, for_tests: bool) {
+pub fn write(
+    out: &mut Rust,
+    needed: &BTreeSet<Helper>,
+    name: Option<&str>,
+    has_copied: bool,
+    for_tests: bool,
+) {
     if needed.is_empty() {
         return;
     }
@@ -22,21 +40,34 @@ pub fn write(out: &mut Rust, needed: &BTreeSet<Helper>, name: Option<&str>, for_
     // The name stands inside a text that has braces of its own.
     let name =
         name.map(|name| name.escape_debug().to_string().replace('{', "{{").replace('}', "}}"));
-    let sources = needed.iter().map(|helper| {
-        let (_, _, source) = row(*helper);
-        let source = without_head(source);
-        match &name {
-            Some(name) => source.replace("{FILE}", name),
-            None => without_line(&source),
-        }
-    });
-    let sources: Vec<String> = sources.collect();
+
+    let mut sources: Vec<String> = needed
+        .iter()
+        .map(|helper| {
+            let (_, _, source) = row(*helper);
+            let source = without_head(source);
+            match &name {
+                Some(_) if has_copied => with_at(&source),
+                Some(name) => source.replace("{FILE}", name),
+                None => without_line(&source),
+            }
+        })
+        .collect();
+
+    if has_copied && name.is_some() && sources.iter().any(|source| source.contains("line: At")) {
+        sources.insert(0, AT_PLACE.to_owned());
+    }
 
     // What only a test calls is not there otherwise.
     let mark = if for_tests { "#[allow(dead_code)]\n" } else { "" };
     out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, sources.join("\n").trim_end(), None);
     out.line(0, "}", None);
+}
+
+/// Rewrites a helper so each call passes its own file name and line number.
+fn with_at(source: &str) -> String {
+    source.replace("line: u32", "line: At").replace("{FILE}:{line}: ", "{line}: ")
 }
 
 /// The Rust of a helper without the line that says what the file is for.

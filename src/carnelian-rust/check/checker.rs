@@ -1,6 +1,7 @@
 //! What the check knows while it goes through a module.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::check::crates::Taken;
 use crate::check::declarations::Contract;
@@ -11,10 +12,13 @@ use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{Const, Expr, ExprKind, Mode, Param, Role, VarId, Variable};
-use crate::source::Span;
+use crate::program::{Const, CopiedSpan, Expr, ExprKind, Mode, Param, Role, VarId, Variable};
+use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
+
+/// Base byte offset for spans copied from foreign parent classes (larger than any file, below `FAR`).
+const COPIED_BASE: usize = 1 << 28;
 
 /// Whether a function gives a value of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -85,6 +89,10 @@ pub struct Checker {
     pub any_classes: BTreeSet<String>,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
     pub above_methods: HashSet<(String, String)>,
+    /// Origin map for spans shifted from foreign parent classes.
+    pub copied_spans: Vec<CopiedSpan>,
+    /// Next unused byte offset for a shifted foreign class copy.
+    pub next_copied: usize,
     /// The types that the file gives another name, as they are written, and those of these that are
     /// being looked up.
     pub written_types: HashMap<String, tree::TypeName>,
@@ -201,6 +209,25 @@ pub struct Checker {
 }
 
 impl Checker {
+    /// Reserves a distinct shifted span range for one foreign ancestor copy and returns its offset.
+    pub fn allocate_copied(&mut self, source: Arc<SourceFile>, class_span: Span) -> usize {
+        if self.next_copied < COPIED_BASE {
+            self.next_copied = COPIED_BASE;
+        }
+        let offset = self.next_copied;
+        let len = source.text.len();
+        self.next_copied += len + 64;
+        self.copied_spans.push(CopiedSpan { offset, len, source, class_span });
+        offset
+    }
+
+    /// Whether `span` belongs to a foreign class copied into this file.
+    pub fn is_copied_span(&self, span: Span) -> bool {
+        self.copied_spans
+            .iter()
+            .any(|one| span.start >= one.offset && span.start <= one.offset + one.len)
+    }
+
     /// Notes a mistake without a repair.
     pub fn wrong(&mut self, kind: Kind, span: Span, message: impl Into<String>) {
         self.found.push(Diagnostic::new(kind, span, message));

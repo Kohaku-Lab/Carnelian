@@ -55,9 +55,20 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     module.shown_enums.iter().for_each(|one| variants_shown(&mut out, one));
 
     let has_tests = module.functions.iter().any(|one| one.is_test);
-    helpers::write(&mut out, &module.helpers, name, has_tests);
+    helpers::write(&mut out, &module.helpers, name, !module.copied.is_empty(), has_tests);
     super::library::write(&mut out, &module.library);
+    remap_origins(&mut out, module);
     out
+}
+
+/// Maps shifted spans from copied ancestor methods back to their subclass declaration spans.
+fn remap_origins(out: &mut Rust, module: &Module) {
+    if module.copied.is_empty() {
+        return;
+    }
+    for origin in &mut out.origins {
+        *origin = origin.map(|span| module.own_span(span));
+    }
 }
 
 /// Writes the scalar wrapper and its ordinary text.

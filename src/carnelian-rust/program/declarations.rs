@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{Expr, Mode, Stmt, Variable};
+use crate::program::{CopiedSpan, Expr, Mode, Stmt, Variable};
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
@@ -30,6 +30,8 @@ pub struct Program {
     pub distinct: Vec<(String, Type)>,
     /// The classes of this file that need a trait for `any`, because this or another file uses it.
     pub any_classes: BTreeSet<String>,
+    /// Shifted span ranges for code copied from ancestor classes in other files.
+    pub copied: Vec<CopiedSpan>,
     pub consts: Vec<Const>,
     pub traits: Vec<Trait>,
     pub added: Vec<Added>,

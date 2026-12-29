@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lower::forms::{Binding, Copy, Expr, Helper, Scan, Stmt};
+use crate::program::CopiedSpan;
 use crate::source::{SourceFile, Span};
 
 /// A standard module, or the Rust path to the file that already defines it.
@@ -51,6 +52,23 @@ pub struct Module {
     /// Text indices that walk UTF-8 characters from the start.
     pub scans: Vec<Scan>,
     pub clones: usize,
+    /// Shifted span ranges for code copied from ancestor classes in other files.
+    pub copied: Vec<CopiedSpan>,
+}
+
+impl Module {
+    /// Resolves a span to its original source file and span, accounting for copied ancestor methods.
+    pub fn resolve_span<'a>(&'a self, span: Span, file: &'a SourceFile) -> (&'a SourceFile, Span) {
+        self.copied.iter().find_map(|entry| entry.resolve(span)).unwrap_or((file, span))
+    }
+
+    /// Maps a shifted span back to the subclass name span in this file, leaving own spans untouched.
+    pub fn own_span(&self, span: Span) -> Span {
+        self.copied
+            .iter()
+            .find(|entry| entry.resolve(span).is_some())
+            .map_or(span, |entry| entry.class_span)
+    }
 }
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.

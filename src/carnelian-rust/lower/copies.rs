@@ -126,7 +126,10 @@ impl Lowerer<'_> {
         let name = one.name.clone();
 
         // The next place, or another one in the same line.
-        let line = |span: Span| self.file.place(span.start).line;
+        let line = |span: Span| {
+            let (file, orig) = self.resolve_span(span);
+            file.place(orig.start).line
+        };
         let beside = || {
             let others = self.plan.told.others(var, here);
             others.into_iter().find(|span| line(*span) == line(here))
@@ -152,6 +155,7 @@ impl Lowerer<'_> {
 
     /// How the program writes a value.
     pub fn written(&self, value: &program::Expr) -> String {
-        self.file.text[value.span.start..value.span.end].to_owned()
+        let (file, span) = self.resolve_span(value.span);
+        file.text[span.start..span.end].to_owned()
     }
 }

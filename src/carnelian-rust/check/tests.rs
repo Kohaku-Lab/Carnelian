@@ -24,7 +24,7 @@ fn mistakes(text: &str) -> Vec<Said> {
     let (module, found) = parse(&file);
     assert!(found.is_empty(), "{found:?}");
 
-    let (_, found, _) = check(&module, &Apis::new(), &Near::new());
+    let (_, found, _) = check(&module, &file, &Apis::new(), &Near::new());
     found
         .iter()
         .map(|one| {

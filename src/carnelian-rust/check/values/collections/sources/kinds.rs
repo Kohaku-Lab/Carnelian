@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::crates::Written;
+use crate::check::near::BUILTIN;
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
 use crate::imports::Shape;
@@ -46,24 +47,21 @@ impl Checker {
             let has_start = has_start.is_some_and(|name| name.text == "start") && args.len() == 2;
 
             match &callee.kind {
-                tree::ExprKind::Name(name) if self.is_builtin(name) && has_start => {
-                    if let Some(Function::Enumerate) = Function::named(name) {
+                tree::ExprKind::Name(name) if has_start => {
+                    if let Some(Function::Enumerate) = self.builtin_function(name) {
                         return Some(self.enumerate(source, args));
                     }
                 }
 
-                tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
-                    match Function::named(name) {
-                        Some(Function::Map | Function::Filter) => {
-                            return Some(self.applied(source, args, name == "filter"));
-                        }
-                        Some(Function::Range) => return Some(self.range(source, args)),
-                        Some(Function::Enumerate) => return Some(self.enumerate(source, args)),
-                        Some(Function::Reversed) => return Some(self.reversed(source, args)),
-                        Some(Function::Zip) if args.len() > 1 => return Some(self.zip(args)),
-                        _ => {}
-                    }
-                }
+                tree::ExprKind::Name(name) if is_plain => match self.builtin_function(name) {
+                    Some(Function::Map) => return Some(self.applied(source, args, false)),
+                    Some(Function::Filter) => return Some(self.applied(source, args, true)),
+                    Some(Function::Range) => return Some(self.range(source, args)),
+                    Some(Function::Enumerate) => return Some(self.enumerate(source, args)),
+                    Some(Function::Reversed) => return Some(self.reversed(source, args)),
+                    Some(Function::Zip) if args.len() > 1 => return Some(self.zip(args)),
+                    _ => {}
+                },
 
                 tree::ExprKind::Attribute { of, name } if args.is_empty() => {
                     let is_view = ["items", "keys", "values"].contains(&name.text.as_str());
@@ -75,6 +73,13 @@ impl Checker {
             }
         }
         None
+    }
+
+    /// The language function a call name refers to, when it is not shadowed.
+    fn builtin_function(&self, name: &str) -> Option<Function> {
+        let own = name.strip_prefix(BUILTIN);
+        let bare = own.unwrap_or(name);
+        (own.is_some() || self.is_builtin(bare)).then(|| Function::named(bare)).flatten()
     }
 
     /// Whether a name still means the function of the language.
@@ -103,7 +108,8 @@ impl Checker {
 
             tree::ExprKind::Call { callee, args } => match (&callee.kind, args.as_slice()) {
                 (tree::ExprKind::Name(name), [only])
-                    if name == "clone" && self.is_builtin(name) =>
+                    if name.strip_prefix(BUILTIN) == Some("clone")
+                        || (name == "clone" && self.is_builtin(name)) =>
                 {
                     self.seen_type_of(&only.value)
                 }

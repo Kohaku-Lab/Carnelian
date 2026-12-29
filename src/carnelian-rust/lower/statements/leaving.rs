@@ -48,7 +48,10 @@ impl Lowerer<'_> {
     ) -> StmtKind {
         let place = match self.stands_alone {
             true => String::new(),
-            false => format!("{}:{}: ", self.file.name, self.file.place(span.start).line),
+            false => {
+                let (file, orig) = self.resolve_span(span);
+                format!("{}:{}: ", file.name, file.place(orig.start).line)
+            }
         };
         let escaped = |text: &str| text.replace('{', "{{").replace('}', "}}");
 

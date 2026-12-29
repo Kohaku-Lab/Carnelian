@@ -1,11 +1,14 @@
 //! What the command does with files.
 
+use std::path::Path;
 use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
 use crate::cargo::{self, Crates, NoStart, Shared};
+use crate::cli::nearby::note_nearby_subclasses;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
+use crate::program::is_public;
 use crate::source::SourceFile;
 use crate::syntax::{self, NoLayout};
 
@@ -68,10 +71,26 @@ pub fn format(files: &[&str], is_check: bool, to: &mut Streams) -> io::Result<i3
 
 /// Writes the Rust of a file to `made`, or to the terminal.
 pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32> {
-    match rust_of(file, to)? {
-        Ok(rust) => write(&rust.text, made, to),
-        Err(code) => Ok(code),
+    let Some(source) = read(file, to)? else {
+        return Ok(FAILED);
+    };
+    let mut crates = Crates::near(&source.name);
+    let mut program = match crate::program(&source, &mut crates) {
+        Ok(program) => program,
+        Err(found) => {
+            say(&found, &source, to)?;
+            return Ok(WRONG);
+        }
+    };
+
+    let mut shared = Shared::default();
+    shared.note_program(&program, Path::new(&source.name));
+    if program.classes.iter().any(|class| is_public(&class.name)) {
+        note_nearby_subclasses(Path::new(&source.name), &mut crates, &mut shared);
     }
+
+    let rust = shared.lower_compile(&mut program, &source, false);
+    write(&rust.text, made, to)
 }
 
 /// Runs a file that has a `main` with these arguments, and gives its exit code.

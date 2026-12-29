@@ -134,7 +134,7 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         near.insert(path, offered);
     }
 
-    let (mut program, found, exports) = check::check(&module, crates.apis(), &near);
+    let (mut program, found, exports) = check::check(&module, file, crates.apis(), &near);
     program.sets = sets;
     program.library = library;
     match found.is_empty() {

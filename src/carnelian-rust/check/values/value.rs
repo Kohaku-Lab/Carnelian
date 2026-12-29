@@ -1,6 +1,7 @@
 //! Any value.
 
 use crate::check::checker::Checker;
+use crate::check::near::BUILTIN;
 use crate::check::values::calls::{widened, written_in};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
@@ -229,9 +230,11 @@ impl Checker {
 /// Whether a value is `u8(...)`, or the same for another size.
 fn makes_a_size(value: &tree::Expr) -> bool {
     match &value.kind {
-        tree::ExprKind::Call { callee, .. } => {
-            matches!(&callee.kind, tree::ExprKind::Name(name) if Size::named(name).is_some())
-        }
+        tree::ExprKind::Call { callee, .. } => matches!(
+            &callee.kind,
+            tree::ExprKind::Name(name)
+                if Size::named(name.strip_prefix(BUILTIN).unwrap_or(name)).is_some()
+        ),
         _ => false,
     }
 }

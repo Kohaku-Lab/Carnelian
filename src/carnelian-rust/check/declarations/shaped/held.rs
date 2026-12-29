@@ -3,7 +3,6 @@
 //! The value gets the name `with.held`, which no program can write. It ends behind the lines, however they
 //! are left. What the program says for a value that cannot be had is also for one that cannot end.
 
-use crate::check::declarations::shaped::rewrite::blocks;
 use crate::source::Span;
 use crate::syntax::tree::{
     Arg, Expr, ExprKind, Function, Item, Name, Rescue, Stmt, StmtKind, WithItem,
@@ -90,7 +89,7 @@ fn without_itself(lines: &mut [Stmt]) {
             line.kind = StmtKind::Return(None);
         }
         if !matches!(line.kind, StmtKind::Function(_)) {
-            blocks(line).into_iter().for_each(without_itself);
+            line.blocks_mut().into_iter().for_each(|block| without_itself(block));
         }
     }
 }

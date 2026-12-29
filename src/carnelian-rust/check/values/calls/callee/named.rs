@@ -3,6 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::crates::Written;
 use crate::check::declarations::{Choice, NEW};
+use crate::check::near::BUILTIN;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -37,6 +38,20 @@ impl Checker {
             }
         };
 
+        if let Some(builtin) = name.strip_prefix(BUILTIN) {
+            return self.call_of_language(builtin, callee, args, wanted, call);
+        }
+        self.call_named(name, callee, written)
+    }
+
+    /// Resolves a call whose callee is a plain name.
+    fn call_named(
+        &mut self,
+        name: &str,
+        callee: &tree::Expr,
+        written: Written,
+    ) -> (ExprKind, Type) {
+        let Written { args, brackets, wanted, call } = written;
         if self.meaning(name).is_some() {
             return self.call_of_value(name, callee, args, call);
         }

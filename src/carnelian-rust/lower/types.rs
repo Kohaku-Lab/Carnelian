@@ -51,7 +51,10 @@ pub fn owned(ty: &Type) -> String {
 /// The name of the trait behind `any of`. A class has one of its own.
 pub fn any_name(of: &str, is_class: bool) -> String {
     match is_class {
-        true => path(of, |text| format!("Any{text}")),
+        true => path(of, |text| match text.strip_prefix('_') {
+            Some(rest) => format!("_Any{rest}"),
+            None => format!("Any{text}"),
+        }),
         false => type_name(of),
     }
 }

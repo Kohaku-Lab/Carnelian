@@ -462,3 +462,327 @@ def test_constants_of_other_files_stand_in_texts(folder: Path):
     code, out, said = run(folder, names=names, main=main)
     assert code == 0, said
     assert out.splitlines() == ["rate=44100   tone 0.50 'tone' RATE=44100", "44100 tone"]
+
+
+def test_inherited_methods_preserve_distinct_spans(folder: Path):
+    base = """
+class Log:
+    rows: list[list[int]]
+    count: int = 0
+
+    def push(mutable self, x: int):
+        row = self.rows[0]
+        row.append(x)
+        self.count += 1
+
+class Shop:
+    names: list[str]
+    sold: list[str]
+
+    def __init__(self):
+        self.names = []
+        self.sold = []
+
+class Report:
+    tag: str = "ok"
+
+    def render(self) -> str:
+        def line(name, times):
+            return f"{name}: {times}"
+        return line(self.tag, 3)
+"""
+    main = """
+from .base import Log, Shop, Report
+
+class Big(Log):
+    pass
+
+class Local(Shop):
+    def __init__(self):
+        super().__init__()
+
+class Full(Report):
+    pass
+
+def main():
+    b = Big([[1]])
+    b.push(5)
+    s = Local()
+    s.names.append("a")
+    s.sold.append("b")
+    print(b.rows, b.count)
+    print(s.names, s.sold)
+    print(Full().render())
+"""
+    assert run(folder, base=base, main=main) == (0, "[[1, 5]] 1\n['a'] ['b']\nok: 3\n", "")
+
+    explain = subprocess.run(
+        [sys.executable, "-m", "carnelian", "explain", "main.crn"],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert explain.returncode == 0, explain.stderr
+
+
+def test_inherited_method_private_access_is_refused(folder: Path):
+    base = """
+class Animal:
+    _age: int = 1
+
+    def older(self, other: Animal) -> bool:
+        return self._age > other._age
+"""
+    bad_main = """
+from .base import Animal
+
+class Dog(Animal):
+    pass
+
+def main():
+    print(Dog().older(Animal()))
+"""
+    code, _, said = run(folder, base=base, main=bad_main)
+    assert code == 1
+    assert "cannot inherit `older` from `Animal` because it accesses `_age`" in said
+
+    ok_main = """
+from .base import Animal
+
+class Dog(Animal):
+    def older(self, other: Animal) -> bool:
+        return False
+
+def main():
+    print(Dog().older(Animal()))
+"""
+    assert run(folder, base=base, main=ok_main) == (0, "False\n", "")
+
+
+def test_private_middle_ancestor_flattens_without_collision(folder: Path):
+    base = """
+class _Root:
+    def kind(self) -> str:
+        return "base-root"
+
+class Mid(_Root):
+    pass
+"""
+    main_same = """
+from .base import Mid
+
+class _Root:
+    def kind(self) -> str:
+        return "main-root"
+
+class Leaf(Mid):
+    pass
+
+def main():
+    print(Leaf().kind())
+"""
+    assert run(folder, base=base, main=main_same) == (0, "base-root\n", "")
+
+    main_plain = """
+from .base import Mid
+
+class Leaf(Mid):
+    pass
+
+def main():
+    print(Leaf().kind())
+"""
+    assert run(folder, base=base, main=main_plain) == (0, "base-root\n", "")
+
+
+def test_inherited_branch_locals_and_inner_fn_not_shadowed(folder: Path):
+    base = """
+def total() -> int:
+    return 99
+
+class Calc:
+    def pick(self, flag: bool, k: int) -> int:
+        if flag:
+            total = 1
+        else:
+            total = 2
+        def bump(x: int) -> int:
+            return total + x
+        match k:
+            case 0:
+                extra = 10
+            case _:
+                extra = 20
+        return bump(extra)
+"""
+    main = """
+from .base import Calc
+
+class Sub(Calc):
+    pass
+
+def main():
+    print(Sub().pick(True, 0), Sub().pick(False, 1))
+"""
+    assert run(folder, base=base, main=main) == (0, "11 22\n", "")
+
+
+def test_three_file_inheritance_preserves_type_aliases_and_distinct(folder: Path):
+    file_a = """
+type Scores = list[int]
+type EventNo = distinct u64
+
+class A:
+    def best(self, xs: Scores, n: EventNo) -> int:
+        return xs[0] + int(n)
+"""
+    file_b = """
+from .a import A
+
+class B(A):
+    pass
+"""
+    main = """
+from .a import EventNo
+from .b import B
+
+class C(B):
+    pass
+
+def main():
+    print(C().best([3, 4], EventNo(5)))
+"""
+    assert run(folder, a=file_a, b=file_b, main=main) == (0, "8\n", "")
+
+
+def test_inherited_generic_method_trait_bound(folder: Path):
+    base = """
+trait Named:
+    def label(self) -> str
+
+class Item(Named):
+    text: str
+
+    def label(self) -> str:
+        return self.text
+
+class Box:
+    def show[T: Named](self, x: T) -> str:
+        return x.label()
+"""
+    main = """
+from .base import Box, Item
+
+class Sub(Box):
+    pass
+
+def main():
+    print(Sub().show(Item("hi")))
+"""
+    assert run(folder, base=base, main=main) == (0, "hi\n", "")
+
+
+def test_inherited_builtins_not_shadowed_by_subclass_file(folder: Path):
+    base = """
+class Base:
+    a: int
+    b: int
+
+    def top(self) -> int:
+        return max(self.a, self.b)
+
+    def count(self) -> int:
+        total = 0
+        for i in range(self.a):
+            total += i
+        return total
+
+    def doubled(self) -> list[int]:
+        return list(map(lambda x: x * 2, range(self.a)))
+
+    def byte(self) -> u8:
+        return u8(self.a)
+"""
+    main = """
+from .base import Base
+
+def max(x: int, y: int) -> int:
+    return 0
+
+def range(n: int) -> list[int]:
+    return [999]
+
+def map(x: int) -> int:
+    return 0
+
+class Sub(Base):
+    pass
+
+def main():
+    s = Sub(3, 7)
+    print(s.top(), s.count(), s.doubled(), int(s.byte()))
+"""
+    assert run(folder, base=base, main=main) == (0, "7 3 [0, 2, 4] 3\n", "")
+
+
+def test_inherited_method_stop_and_assert_name_parent_file(folder: Path):
+    base = """
+class Base:
+    xs: list[int]
+    n: int
+
+    def first(self) -> int:
+        return self.xs[0]
+
+    def positive(self):
+        assert self.n > 0
+"""
+    main_stop = """
+from .base import Base
+
+class Sub(Base):
+    pass
+
+def main():
+    print(Sub([], 1).first())
+"""
+    code, _, said = run(folder, base=base, main=main_stop)
+    assert (code, said) == (101, "base.crn:6: there is no item 0 in a list of 0\n")
+
+    main_assert = """
+from .base import Base
+
+class Sub(Base):
+    pass
+
+def main():
+    Sub([1], 0).positive()
+"""
+    code, _, said = run(folder, base=base, main=main_assert)
+    assert code == 101
+    assert said.startswith("base.crn:9:")
+
+
+def test_inherited_method_with_expanded_step_unpack_and_bind(folder: Path):
+    base = """
+def n() -> int:
+    return 999
+
+class Ops:
+    def work(self, xs: list[int]) -> list[int]:
+        first, *rest = [0, *xs]
+        if (n := len(rest)) > 1:
+            return [first, n, *rest[::2]]
+        return [first]
+"""
+    main = """
+from .base import Ops
+
+class Sub(Ops):
+    pass
+
+def main():
+    print(Sub().work([10, 20, 30, 40]))
+"""
+    assert run(folder, base=base, main=main) == (0, "[0, 4, 10, 30]\n", "")

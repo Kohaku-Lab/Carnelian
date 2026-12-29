@@ -9,7 +9,7 @@ use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::with_lines_above;
 use crate::check::declarations::shaped::making::INIT;
 use crate::check::declarations::shaped::rewrite::{rewritten, uses_super};
-use crate::check::near::{check_blocked_fields, is_blocked_method, respan_class};
+use crate::check::near::{check_blocked_fields, is_blocked_method, shift_class};
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{Class, Expr, ExprKind, Function, Item, Name, TypeName};
@@ -37,8 +37,9 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
         checker.parents.insert(class.name.text.clone(), parent.name.text.clone());
         let mut owned: Vec<Class> = line.into_iter().cloned().collect();
         for one in &mut owned {
-            if one.name.text.contains("::") {
-                respan_class(one, class.name.span);
+            if let Some(bp) = checker.blueprints.get(&one.name.text) {
+                let offset = checker.allocate_copied(bp.source.clone(), class.name.span);
+                shift_class(one, offset);
             }
         }
         let refs: Vec<&Class> = owned.iter().collect();

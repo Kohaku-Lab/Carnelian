@@ -3,6 +3,13 @@
 use crate::lower::forms::{Helper, Sign, Stmt};
 use crate::program::Comparison;
 
+/// Where a runtime stop points: a line in the current file, or a file and line from another.
+#[derive(Clone, Debug)]
+pub enum LineAt {
+    Same(usize),
+    From(String, usize),
+}
+
 /// A value.
 #[derive(Clone, Debug)]
 pub enum Expr {
@@ -13,8 +20,8 @@ pub enum Expr {
     /// `b"..."`
     Bytes(Vec<u8>),
     Name(String),
-    /// The number of a line of the `.crn` file for a message, or nothing when nobody keeps that file.
-    Line(Option<usize>),
+    /// Where a stop message points, or nothing when nobody keeps the `.crn` file.
+    Line(Option<LineAt>),
     /// `()`
     Unit,
     /// `Vec::new()`

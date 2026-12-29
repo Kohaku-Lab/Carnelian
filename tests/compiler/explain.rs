@@ -118,7 +118,7 @@ fn differences(module: &Module, file: &SourceFile) -> Vec<String> {
     let name = &file.name;
     let made = made(module, file);
     let said: Vec<BTreeSet<usize>> =
-        module.copies.iter().map(|one| lines(file, one.span)).collect();
+        module.copies.iter().map(|one| lines(file, module.own_span(one.span))).collect();
     let mut wrong = Vec::new();
 
     for (line, at) in &made {

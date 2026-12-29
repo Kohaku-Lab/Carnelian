@@ -172,10 +172,11 @@ impl Checker {
                 continue;
             };
 
-            // What is wrong in the method of another class was said there.
+            // What is wrong in a same-file copied method was said on the parent.
+            // Errors in foreign copied methods only happen here and must be kept.
             let found = self.found.len();
             let mut made = self.function(method, head, Some(of));
-            if method.is_copy {
+            if method.is_copy && !self.is_copied_span(method.name.span) {
                 self.found.truncate(found);
             }
             made.contract = self.contract_of(of, &method.name.text);

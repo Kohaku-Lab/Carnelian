@@ -1,14 +1,28 @@
-//! Going through what was written.
+//! Going through what was written, reading or mutating every node.
+
+mod expr;
+mod mutate;
 
 use crate::source::Span;
 use crate::syntax::tree::{
     Each, Expr, ExprKind, FormatPart, Name, Pattern, Rescue, Stmt, StmtKind,
 };
 
+pub use expr::visit_expr;
+pub use mutate::{visit_class, visit_function, visit_stmt, VisitMut};
+
 impl Expr {
     /// The values right inside this one.
     pub fn children(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Text(_)
+            | ExprKind::Bytes(_)
+            | ExprKind::Bool(_)
+            | ExprKind::None
+            | ExprKind::Name(_) => vec![],
+
             ExprKind::Bind { name: _, value } => vec![value],
             ExprKind::Negate(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
@@ -20,14 +34,28 @@ impl Expr {
             }
 
             ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
-            ExprKind::Rescue { value, how: Rescue::Other(error) } => vec![value, error],
-            ExprKind::Rescue { value, .. } => vec![value],
+            ExprKind::Rescue { value, how } => match how {
+                Rescue::Other(error) => vec![value, error],
+                Rescue::Pass | Rescue::Stop => vec![value],
+            },
             ExprKind::Call { callee, args } => {
                 std::iter::once(&**callee).chain(args.iter().map(|arg| &arg.value)).collect()
             }
             ExprKind::Lambda(one) => vec![&one.value],
 
-            _ => self.children_of_lists(),
+            ExprKind::Index { .. }
+            | ExprKind::Slice { .. }
+            | ExprKind::List(_)
+            | ExprKind::Tuple(_)
+            | ExprKind::Set(_)
+            | ExprKind::Expanded { .. } => self.children_of_lists(),
+
+            ExprKind::Dict(_)
+            | ExprKind::Comprehension(_)
+            | ExprKind::Generator(_)
+            | ExprKind::SetComprehension(_)
+            | ExprKind::DictComprehension(_)
+            | ExprKind::Format(_) => self.children_of_lists(),
         }
     }
 
@@ -43,7 +71,7 @@ impl Expr {
             ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
                 items.iter().collect()
             }
-            ExprKind::Expanded { parts, dict: _ } => parts.iter().map(|(_, part)| part).collect(),
+            ExprKind::Expanded { dict: _, parts } => parts.iter().map(|(_, part)| part).collect(),
             ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
 
             ExprKind::Comprehension(one)
@@ -56,7 +84,7 @@ impl Expr {
             }
 
             ExprKind::Format(parts) => parts.iter().filter_map(FormatPart::value).collect(),
-            _ => vec![],
+            _ => unreachable!("non-collection handled in children"),
         }
     }
 
@@ -79,7 +107,7 @@ impl Expr {
 
 impl Each {
     /// The values in it.
-    fn values(&self) -> Vec<&Expr> {
+    pub fn values(&self) -> Vec<&Expr> {
         std::iter::successors(Some(self), |each| each.next.as_deref())
             .flat_map(|each| std::iter::once(&each.source).chain(&each.conditions))
             .collect()
@@ -100,14 +128,16 @@ impl Stmt {
     /// The values right in this line, without those in its blocks.
     pub fn values(&self) -> Vec<&Expr> {
         match &self.kind {
-            StmtKind::Return(Some(value)) => vec![value],
+            StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Rust(_) => vec![],
+            StmtKind::Return(value) => value.iter().collect(),
             StmtKind::Raise { error, cause } => std::iter::once(error).chain(cause).collect(),
-            StmtKind::Assign { value, .. } | StmtKind::Value(value) => vec![value],
+            StmtKind::Assign { value, .. } | StmtKind::Value(value) | StmtKind::Delete(value) => {
+                vec![value]
+            }
             StmtKind::Put { place, value } | StmtKind::Update { place, value, .. } => {
                 vec![place, value]
             }
 
-            StmtKind::Delete(place) => vec![place],
             StmtKind::Unpack { target, rest: _, value } => {
                 let is_name = |one: &&Expr| matches!(one.kind, ExprKind::Name(_));
                 let places = target.leaves().into_iter().filter(|one| !is_name(one));
@@ -125,7 +155,7 @@ impl Stmt {
                 let guards = arms.iter().filter_map(|arm| arm.guard.as_ref());
                 std::iter::once(subject).chain(guards).collect()
             }
-            _ => vec![],
+            StmtKind::Try { .. } | StmtKind::Function(_) => vec![],
         }
     }
 
@@ -136,10 +166,11 @@ impl Stmt {
                 let bodies = branches.iter().map(|(_, body)| body.as_slice());
                 bodies.chain([otherwise.as_slice()]).collect()
             }
+            StmtKind::While { body, .. }
+            | StmtKind::For { body, .. }
+            | StmtKind::With { body, .. } => vec![body],
 
-            StmtKind::While { body, .. } | StmtKind::For { body, .. } => vec![body],
             StmtKind::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
-            StmtKind::With { body, .. } => vec![body],
             StmtKind::Try { body, handlers, otherwise, finally } => {
                 let caught = handlers.iter().map(|one| one.body.as_slice());
                 std::iter::once(body.as_slice())
@@ -147,7 +178,41 @@ impl Stmt {
                     .chain([otherwise.as_slice(), finally.as_slice()])
                     .collect()
             }
-            _ => vec![],
+
+            StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Return(_) => vec![],
+            StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
+            StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
+            StmtKind::Assert { .. }
+            | StmtKind::Function(_)
+            | StmtKind::Value(_)
+            | StmtKind::Rust(_) => vec![],
+        }
+    }
+
+    /// The blocks below this line, for changing them.
+    pub fn blocks_mut(&mut self) -> Vec<&mut Vec<Stmt>> {
+        match &mut self.kind {
+            StmtKind::If { branches, otherwise } => {
+                let bodies = branches.iter_mut().map(|(_, body)| body);
+                bodies.chain([otherwise]).collect()
+            }
+            StmtKind::While { body, .. }
+            | StmtKind::For { body, .. }
+            | StmtKind::With { body, .. } => vec![body],
+
+            StmtKind::Match { arms, .. } => arms.iter_mut().map(|arm| &mut arm.body).collect(),
+            StmtKind::Try { body, handlers, otherwise, finally } => {
+                let caught = handlers.iter_mut().map(|one| &mut one.body);
+                std::iter::once(body).chain(caught).chain([otherwise, finally]).collect()
+            }
+
+            StmtKind::Pass | StmtKind::Break | StmtKind::Continue | StmtKind::Return(_) => vec![],
+            StmtKind::Raise { .. } | StmtKind::Assign { .. } | StmtKind::Put { .. } => vec![],
+            StmtKind::Unpack { .. } | StmtKind::Update { .. } | StmtKind::Delete(_) => vec![],
+            StmtKind::Assert { .. }
+            | StmtKind::Function(_)
+            | StmtKind::Value(_)
+            | StmtKind::Rust(_) => vec![],
         }
     }
 }

@@ -83,3 +83,50 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     }
     assert_eq!(run(), expected);
 }
+
+#[test]
+fn single_file_build_emits_any_trait_for_nearby_subclass() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_any_trait");
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+
+    fs::write(folder.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
+    let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    pass\n";
+    fs::write(folder.join("dogs.crn"), dogs).unwrap();
+
+    let rust = output(&folder, env!("CARGO_BIN_EXE_carnelian"), &["build", "animals.crn"]);
+    assert!(rust.contains("pub trait AnyAnimal"), "missing AnyAnimal in:\n{rust}");
+}
+
+#[test]
+fn stand_in_pass_compiles_ancestor_of_trait_bearing_subclass() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("stand_in_inherit");
+    let src = folder.join("src");
+    let _ = fs::remove_dir_all(&src);
+    fs::create_dir_all(&src).unwrap();
+
+    let root = env!("CARGO_MANIFEST_DIR");
+    let manifest = format!(
+        "[package]\nname = \"stand_in_inherit\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
+         [workspace]\n\n[build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
+    );
+    fs::write(folder.join("Cargo.toml"), manifest).unwrap();
+    fs::write(folder.join("build.rs"), "fn main() {\n    carnelian::build(\"src\");\n}\n").unwrap();
+
+    let lib = "#[derive(Clone, Debug)]\npub struct Tag { pub id: i64 }\n\
+               impl Tag { pub fn make(id: i64) -> Self { Self { id } } }\n\
+               include!(concat!(env!(\"OUT_DIR\"), \"/carnelian.rs\"));\n";
+    fs::write(src.join("lib.rs"), lib).unwrap();
+    fs::write(src.join("main.rs"), "fn main() { stand_in_inherit::app::main() }\n").unwrap();
+
+    fs::write(src.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
+    let dogs = "from .animals import Animal\n\ntrait Bark:\n    def bark(self) -> str\n\n\
+                class Dog(Animal, Bark):\n    def bark(self) -> str:\n        return self.name\n";
+    fs::write(src.join("dogs.crn"), dogs).unwrap();
+    let app = "from rust.crate import Tag\nfrom .dogs import Dog\n\n\
+               def main():\n    t = Tag.make(7)\n    print(Dog(\"Rex\").bark(), t.id)\n";
+    fs::write(src.join("app.crn"), app).unwrap();
+
+    let ran = output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
+    assert_eq!(ran, "Rex 7\n");
+}
