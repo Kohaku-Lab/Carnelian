@@ -37,7 +37,7 @@ impl Checker {
             | ExprKind::Give(inner)
             | ExprKind::Some(inner)
             | ExprKind::AsAny(inner)
-            | ExprKind::Open(inner)
+            | ExprKind::Open { value: inner, optional: _ }
             | ExprKind::Known(inner) => self.nodes(inner),
             ExprKind::Hold { body, .. } => self.nodes(body),
             ExprKind::Handled { call, .. } => self.nodes(call),

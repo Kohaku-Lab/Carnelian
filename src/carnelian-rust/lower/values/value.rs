@@ -50,7 +50,7 @@ impl Lowerer<'_> {
             | ExprKind::CallMethod { .. }
             | ExprKind::Fields { .. }
             | ExprKind::Unit
-            | ExprKind::Open(_)
+            | ExprKind::Open { .. }
             | ExprKind::AsAny(_)
             | ExprKind::Closure(_)
             | ExprKind::CallValue { .. } => self.called(value),
@@ -141,7 +141,7 @@ impl Lowerer<'_> {
             }
             ExprKind::Fields { class, args } => (self.of_fields(class, args), Rep::New),
             ExprKind::Unit => (Expr::Unit, Rep::Plain),
-            ExprKind::Open(inner) => (self.opened(inner), Rep::Ref),
+            ExprKind::Open { value, optional } => (self.opened(value, *optional), Rep::Ref),
             ExprKind::AsAny(inner) => (self.as_any(inner, &value.ty), Rep::New),
             ExprKind::Closure(one) => (self.closure(one), Rep::New),
             ExprKind::CallValue { of, args } => (self.call_value(of, args), Rep::New),
@@ -251,8 +251,8 @@ impl Lowerer<'_> {
 
     /// A value that is only looked at.
     pub fn read(&mut self, value: &program::Expr) -> Expr {
-        if let ExprKind::Open(inner) = &value.kind {
-            return self.opened(inner);
+        if let ExprKind::Open { value, optional } = &value.kind {
+            return self.opened(value, *optional);
         }
         if let (Type::Maybe(inner), false) = (&value.ty, value.ty.is_plain()) {
             return self.read_maybe(value, inner);

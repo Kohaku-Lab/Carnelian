@@ -20,7 +20,7 @@ impl Expr {
             ExprKind::Part { of, .. } => vec![of],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Lend(inner) | ExprKind::Give(inner) => vec![inner],
-            ExprKind::AsAny(inner) | ExprKind::Open(inner) => vec![inner],
+            ExprKind::AsAny(inner) | ExprKind::Open { value: inner, optional: _ } => vec![inner],
             ExprKind::Closure(one) => one.looks.iter().collect(),
             ExprKind::CallValue { of, args } => std::iter::once(&**of).chain(args).collect(),
             ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],

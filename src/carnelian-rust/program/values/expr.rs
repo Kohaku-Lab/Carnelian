@@ -77,8 +77,11 @@ pub enum ExprKind {
     Unit,
     /// A value as any of several types.
     AsAny(Box<Expr>),
-    /// A value that goes where a type was left open.
-    Open(Box<Expr>),
+    /// A value for an open parameter, declared as `T | None` when `optional` is true and `T` otherwise.
+    Open {
+        value: Box<Expr>,
+        optional: bool,
+    },
     /// A function that is a value.
     Closure(Box<Closure>),
     /// A call of such a function.

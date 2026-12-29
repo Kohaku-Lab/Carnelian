@@ -14,7 +14,13 @@ impl Shown for i64 {}
 impl Shown for f64 {}
 impl Shown for bool {}
 impl<T: Repr> Shown for Vec<T> {}
-impl<T: Repr> Shown for Option<T> {}
+
+impl<T: Shown> Shown for Option<T> {
+    /// The text of the value itself, or None when there is no value.
+    fn shown(&self) -> String {
+        self.as_ref().map_or_else(|| "None".to_owned(), Shown::shown)
+    }
+}
 
 impl Shown for String {
     fn shown(&self) -> String {

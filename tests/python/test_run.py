@@ -149,6 +149,41 @@ def main():
     assert code == 1 and "`value` is int, and this is None" in said
 
 
+def test_generic_parameter_can_stand_for_an_optional_type(folder: Path):
+    """Lends the whole option to a plain T and the inside only to T | None."""
+    program = """
+def show[T: Shown](value: T) -> str:
+    return str(value)
+
+def same[T](value: T) -> T:
+    return value
+
+def each[T: Shown](values: list[T]) -> list[str]:
+    return [str(one) for one in values]
+
+def report(n: int | None, text: str | None):
+    print(show(n), show(text), same(n), same(text))
+
+def main():
+    report(7, "tea")
+    report(None, None)
+    numbers: list[int | None] = [7, None]
+    print(each(numbers), same(numbers))
+    labels: list[str | None] = ["tea", None]
+    print(each(labels), show(labels))
+"""
+    code, said, why = run(folder, program)
+    assert (code, said) == (
+        0,
+        "7 tea 7 tea\nNone None None None\n"
+        "['7', 'None'] [7, None]\n['tea', 'None'] ['tea', None]\n",
+    ), why
+
+    wrong = program.replace("each(numbers)", "each[int](numbers)")
+    code, _, why = run(folder, wrong)
+    assert code == 1 and "list[int]" in why and "list[int | None]" in why, why
+
+
 def test_a_file_alone_uses_the_newest_crate(folder: Path):
     program = """
 from rust.regex import Regex

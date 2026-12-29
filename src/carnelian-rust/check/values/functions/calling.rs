@@ -32,7 +32,7 @@ impl Checker {
             let value = self.expected(&arg.value, &taken.ty, |given| {
                 format!("`{name}` takes {} here, and this is {given}", taken.ty)
             });
-            opened(value, taken.is_open)
+            opened(value, taken.is_open, false)
         });
         let args: Vec<Expr> = args.collect();
         if let tree::ExprKind::Call { callee, .. } = &call.kind {
@@ -123,7 +123,7 @@ impl Checker {
         let span = value.span;
         let (kind, ty) = self.passed_by(wanted, span, |checker, args| {
             let args = args.into_iter().zip(&given.takes);
-            let args = args.map(|(arg, taken)| opened(arg, taken.is_open)).collect();
+            let args = args.map(|(arg, taken)| opened(arg, taken.is_open, false)).collect();
             checker.called_value(value, args, given.gives.clone(), span).0
         });
         Expr { kind, ty, span }
@@ -185,10 +185,10 @@ impl Checker {
 }
 
 /// The value where a type is open, so that even a small one is lent.
-pub fn opened(value: Expr, is_open: bool) -> Expr {
+pub fn opened(value: Expr, is_open: bool, optional: bool) -> Expr {
     if !is_open || value.ty == Type::Broken {
         return value;
     }
     let (ty, span) = (value.ty.clone(), value.span);
-    Expr { kind: ExprKind::Open(Box::new(value)), ty, span }
+    Expr { kind: ExprKind::Open { value: Box::new(value), optional }, ty, span }
 }

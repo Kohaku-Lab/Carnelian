@@ -126,7 +126,7 @@ impl Lowerer<'_> {
         let of = match (changes, &of.kind) {
             (true, _) => self.lend(of),
             (_, program::ExprKind::Int(number)) => sized(Expr::Int(*number)).borrow(),
-            _ => self.opened(of),
+            _ => self.opened(of, false),
         };
 
         block(lines, Expr::Call { function, args: [vec![of], args].concat() })

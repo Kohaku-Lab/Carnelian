@@ -159,7 +159,7 @@ impl Checker {
         };
         let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
-            Mode::Read => return opened(value, param.is_open),
+            Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
             Mode::Take => {
                 self.hands_on(&value, span.end);
                 ExprKind::Give(Box::new(value))

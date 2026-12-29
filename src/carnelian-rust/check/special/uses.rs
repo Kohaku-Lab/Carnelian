@@ -38,7 +38,7 @@ impl Checker {
                 let message = format!("`{name}` takes {} here, and this is {}", param.ty, arg.ty);
                 self.wrong(Kind::Type, arg.span, message);
             }
-            opened(arg, param.is_open)
+            opened(arg, param.is_open, matches!(param.ty, Type::Maybe(_)))
         });
         let args: Vec<Expr> = args.collect();
 

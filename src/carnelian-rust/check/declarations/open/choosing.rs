@@ -139,8 +139,10 @@ impl Checker {
             return matches!(item, Type::Int | Type::Float | Type::Bool | Type::Str);
         }
 
-        !matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes)
-            && self.can_show(ty)
+        !matches!(
+            ty.bare(),
+            Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes
+        ) && self.can_show(ty)
     }
 
     /// The types that a call writes in brackets behind the name.

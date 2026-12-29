@@ -9,9 +9,13 @@ use crate::program::{self, ExprKind};
 use crate::types::Type;
 
 impl Lowerer<'_> {
-    /// `&value` with the very type of the value, where a type was left open.
-    pub fn opened(&mut self, value: &program::Expr) -> Expr {
-        if let Type::Maybe(inner) = &value.ty {
+    /// A reference to the whole value for `T`, or to the part inside `Some` for `T | None`.
+    pub fn opened(&mut self, value: &program::Expr, optional: bool) -> Expr {
+        if self.has_open_text {
+            self.is_shown(&value.ty);
+        }
+
+        if let (true, Type::Maybe(inner)) = (optional, &value.ty) {
             if matches!(value.kind, ExprKind::Nothing) {
                 return Expr::Name(format!("None::<&{}>", owned(inner)));
             }
@@ -24,13 +28,13 @@ impl Lowerer<'_> {
             };
         }
 
-        if self.has_open_text {
-            self.is_shown(&value.ty);
+        if matches!(value.kind, ExprKind::Nothing) {
+            return self.typed_none(&value.ty).borrow();
         }
 
         let made = self.value(value);
         match made.rep {
-            Rep::Slice => self.kept(made, value).borrow(),
+            Rep::Slice | Rep::Inside => self.kept(made, value).borrow(),
             Rep::Plain => match made.expr {
                 Expr::Deref(inner) => *inner,
                 expr => expr.borrow(),
