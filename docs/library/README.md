@@ -414,17 +414,27 @@ A `Duration` is never negative. Taking the longer one from the shorter one stops
 
 ### `std.datetime`
 
+`today_utc()` gives today's date in UTC. For tomorrow, use `today_utc() + TimeDelta(days=1)`.
+
 | Name | What it does |
 |---|---|
-| `Date(year, month, day)` | a calendar day for years 1 to 9999: `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `to_ordinal()`, `isoformat()`, `strftime`, `replace`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
-| `today()`, `from_ordinal`, `from_iso_calendar` | makes a `Date` from today in UTC, an ordinal, or an ISO week date |
-| `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `<=`, `==`, `str` |
-| `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
-| `now_utc()`, `from_timestamp` | makes a `DateTime` from the UTC clock or a Unix timestamp (default offset `0`, UTC) |
+| `Date(year, month, day)` | a calendar day in years 1 to 9999 |
+| `from_ordinal(ordinal)`, `from_iso_calendar(year, week, weekday)` | a date from an ordinal or ISO week date |
+| `DateTime(year, month, day, hour=0, minute=0, second=0, microsecond=0, offset_minutes=None)` | a date and time with an optional UTC offset |
+| `now_utc()`, `from_timestamp(seconds, offset_minutes=0)` | a `DateTime` from the clock or a Unix timestamp |
+| `TimeDelta(days=0, seconds=0, microseconds=0, milliseconds=0, minutes=0, hours=0, weeks=0)` | a signed span with `total_seconds()` and `abs()` |
+| `replace_offset(offset_minutes)` | keeps the clock reading: `12:00+00:00` with `480` becomes `12:00+08:00` |
+| `to_offset(offset_minutes)` | keeps the instant: `12:00+00:00` with `480` becomes `20:00+08:00` |
 | `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it (with offset minutes in `00`–`59`), or raises `DateTimeError` |
 | `strptime(text, format)` | reads a `DateTime` using `%Y %m %d %H %M %S %f %z %j %y %a %A %b %B %p %I %%`, or raises `DateTimeError` |
 | `DateTimeError` | a text that is not a valid date, time, offset, or format |
 
-`-` gives the difference between two `Date` or two `DateTime` values as a `TimeDelta`, while `+` shifts by a `TimeDelta`. To shift backward, use `day.earlier(delta)` or `day + -delta`; on a `Date`, `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` subtracts whole `delta.days` (giving `2024-01-02`, as in Python's `date - timedelta`), whereas `Date(2024, 1, 2) + -TimeDelta(hours=1)` negates the span first (giving `2024-01-01`).
+Both types are dict keys and support `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `isoformat()`,
+`strftime(format)` and `replace(year=..., month=..., day=...)`. `Date` adds `to_ordinal()`. `DateTime` adds `date()`,
+`timestamp()` and a separator for `isoformat(sep="T")`. Offsets are fixed minutes, not named time zones.
+Comparing or subtracting two times requires both to have an offset or both to omit it. `timestamp()` and `to_offset`
+need an offset.
 
-Use `TimeDelta` for calendar arithmetic and signed differences; use `Duration` in `std.time` for non-negative measurements and sleeps. Comparing or subtracting a `DateTime` with an offset and one without stops the program, as does calling `to_offset` or `timestamp` on one without an offset. Only fixed UTC offsets in minutes are supported; named time zones such as `Asia/Taipei` need the IANA time zone database and are not included.
+Subtract two dates or two datetimes for a `TimeDelta`. `+` shifts forward and `earlier(delta)` shifts backward.
+A date uses the whole days of the span: `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` stays on January 2,
+while adding `-TimeDelta(hours=1)` uses the normalized day count of `-1` and gives January 1.

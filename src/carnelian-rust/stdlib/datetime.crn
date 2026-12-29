@@ -406,7 +406,7 @@ class Date:
         return self.isoformat()
 
 
-def today() -> Date:
+def today_utc() -> Date:
     """Today's date in UTC."""
     secs, _ = _utc_now_parts()
     return from_ordinal(_EPOCH_ORDINAL + secs // _SECS_PER_DAY)
@@ -530,7 +530,7 @@ class DateTime:
             self.offset_minutes,
         )
 
-    def with_offset(self, offset_minutes: int | None) -> DateTime:
+    def replace_offset(self, offset_minutes: int | None) -> DateTime:
         """A datetime with the same wall-clock fields and a new UTC offset (or None)."""
         return DateTime(
             self.year,
