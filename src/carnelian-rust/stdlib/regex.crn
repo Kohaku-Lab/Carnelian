@@ -1,140 +1,132 @@
-"""Regular expressions backed by Rust's `regex` crate.
-
-Patterns use the syntax of Rust's `regex` crate. Replacement strings support `$1` and `${name}`
-expansion, and `$$` writes a literal dollar sign.
-"""
+"""Regular expressions with character positions in the searched text."""
 
 from rust.regex import Match as RustMatch, Regex as RustRegex
 
 
 class RegexError(Exception):
-    """An invalid regular expression pattern, with the diagnostic from Rust's `regex` crate."""
+    """An invalid regular expression pattern."""
 
 
 class Match:
-    """A regular expression match with character positions in the searched text."""
+    """The matched text and its half-open range of character positions."""
 
     text: str
     start: int
     end: int
 
-    def __eq__(self, other: Match) -> bool:
-        """Whether two matches have the same text and character positions."""
-        return self.text == other.text and self.start == other.start and self.end == other.end
-
     def __str__(self) -> str:
-        """The matched text and its half-open character range."""
+        """The matched text followed by its range."""
         return f"{self.text}[{self.start}:{self.end}]"
 
 
 class Regex:
-    """A compiled regular expression backed by Rust's linear-time `regex` engine."""
+    """A compiled pattern for repeated searches."""
 
     _regex: RustRegex
 
-    def __init__(self, pattern: str) raises RegexError:
-        """Compile a pattern, or raise `RegexError` when it is invalid."""
-        self._regex = _compile(pattern) or raise
-
-    def pattern(self) -> str:
-        """The pattern used to compile this regular expression."""
-        rust:
-            self._regex.as_str().to_owned()
+    def __init__(self, pattern: str):
+        """Compiles the pattern or stops if it is invalid."""
+        self._regex = _compile(pattern) or stop
 
     def is_match(self, text: str) -> bool:
-        """Whether the pattern matches anywhere in `text`."""
+        """Whether the pattern matches anywhere in the text."""
         return self._regex.is_match(text)
 
     def find(self, text: str) -> Match | None:
-        """The first match in `text`, or `None` when there is no match."""
+        """The first match, or None."""
         found = self._regex.find(text)
         if found is None:
             return None
-        return _make_match(text, found)
+        return _make_match(found, text, 0, 0)
 
     def find_all(self, text: str) -> list[Match]:
-        """All non-overlapping matches in `text`, from left to right."""
+        """All non-overlapping matches from left to right."""
         rust:
             let mut byte_at = 0;
             let mut char_at = 0;
             self._regex.find_iter(text).map(|found| {
-                char_at += text[byte_at..found.start()].chars().count() as i64;
-                byte_at = found.end();
-                let start = char_at;
-                char_at += found.as_str().chars().count() as i64;
-                _make_match_at(&found, start)
+                let result = _make_match(&found, text, byte_at, char_at);
+                byte_at = found.end() as i64;
+                char_at = result.end;
+                result
             }).collect()
 
-    def replace(self, text: str, replacement: str) -> str:
-        """Replace the first match, expanding `$1`, `${name}` and `$$` in `replacement`."""
+    def replace_first(self, text: str, replacement: str) -> str:
+        """Replaces the first match, expanding capture references."""
         rust:
             self._regex.replace(text, replacement).into_owned()
 
     def replace_all(self, text: str, replacement: str) -> str:
-        """Replace every match, expanding `$1`, `${name}` and `$$` in `replacement`."""
+        """Replaces every match, expanding capture references."""
         rust:
             self._regex.replace_all(text, replacement).into_owned()
 
     def split(self, text: str) -> list[str]:
-        """Split `text` around every match of the pattern."""
+        """Splits text around every match."""
         rust:
             self._regex.split(text).map(str::to_owned).collect()
 
 
-def _compile(pattern: str) -> RustRegex raises RegexError:
-    """Compile a Rust regular expression and translate its error into `RegexError`."""
+def _make_match(found: RustMatch, text: str, byte_at: int, char_at: int) -> Match:
+    """Counts characters from the end of the preceding match."""
     rust:
-        match ::regex::Regex::new(pattern) {
-            Ok(regex) => Ok(regex),
-            Err(error) => Err(RegexError::new(error.to_string())),
+        let start = char_at + text[byte_at as usize..found.start()].chars().count() as i64;
+        let end = start + found.as_str().chars().count() as i64;
+        Match::new(found.as_str().to_owned(), start, end)
+
+
+def _compile(pattern: str) -> RustRegex raises RegexError:
+    """Reuses the last sixteen patterns compiled on this thread."""
+    rust:
+        thread_local! {
+            static RECENT: std::cell::RefCell<Vec<::regex::Regex>> = const { std::cell::RefCell::new(Vec::new()) };
         }
 
+        RECENT.with_borrow_mut(|recent| {
+            if let Some(found) = recent.iter().rev().find(|re| re.as_str() == pattern) {
+                return Ok(found.clone());
+            }
 
-def _make_match(text: str, found: RustMatch) -> Match:
-    """Turn a Rust match with byte offsets into one with character offsets."""
+            let compiled = ::regex::Regex::new(pattern).map_err(|e| RegexError::new(e.to_string()))?;
+            if recent.len() == 16 {
+                recent.remove(0);
+            }
+            recent.push(compiled.clone());
+            Ok(compiled)
+        })
+
+
+def parse_regex(text: str) -> Regex raises RegexError:
+    """Compiles a pattern supplied by a user or raises RegexError."""
     rust:
-        let start = text[..found.start()].chars().count() as i64;
-        let end = start + found.as_str().chars().count() as i64;
-        Match::new(found.as_str().to_owned(), start, end)
+        _compile(text).map(|_regex| Regex { _regex })
 
 
-def _make_match_at(found: RustMatch, start: int) -> Match:
-    """Turn a Rust match with a known character start into one with character offsets."""
-    rust:
-        let end = start + found.as_str().chars().count() as i64;
-        Match::new(found.as_str().to_owned(), start, end)
+def is_match(pattern: str, text: str) -> bool:
+    """Whether the pattern matches anywhere in the text."""
+    return Regex(pattern).is_match(text)
 
 
-def compile(pattern: str) -> Regex raises RegexError:
-    """Compile `pattern`, or raise `RegexError` when it is invalid."""
-    return Regex(pattern) or raise
+def find(pattern: str, text: str) -> Match | None:
+    """The first match, or None."""
+    return Regex(pattern).find(text)
 
 
-def is_match(pattern: str, text: str) -> bool raises RegexError:
-    """Whether `pattern` matches anywhere in `text`, or raise `RegexError`."""
-    return compile(pattern).is_match(text) or raise
+def find_all(pattern: str, text: str) -> list[Match]:
+    """All non-overlapping matches from left to right."""
+    return Regex(pattern).find_all(text)
 
 
-def find(pattern: str, text: str) -> Match | None raises RegexError:
-    """The first match of `pattern` in `text`, or `None`, or raise `RegexError`."""
-    return compile(pattern).find(text) or raise
+def replace_first(pattern: str, text: str, replacement: str) -> str:
+    """Replaces the first match, expanding capture references."""
+    return Regex(pattern).replace_first(text, replacement)
 
 
-def find_all(pattern: str, text: str) -> list[Match] raises RegexError:
-    """All non-overlapping matches of `pattern` in `text`, or raise `RegexError`."""
-    return compile(pattern).find_all(text) or raise
+def replace_all(pattern: str, text: str, replacement: str) -> str:
+    """Replaces every match, expanding capture references."""
+    return Regex(pattern).replace_all(text, replacement)
 
 
-def replace(pattern: str, text: str, replacement: str) -> str raises RegexError:
-    """Replace the first match, expanding capture references, or raise `RegexError`."""
-    return compile(pattern).replace(text, replacement) or raise
-
-
-def replace_all(pattern: str, text: str, replacement: str) -> str raises RegexError:
-    """Replace every match, expanding capture references, or raise `RegexError`."""
-    return compile(pattern).replace_all(text, replacement) or raise
-
-
-def split(pattern: str, text: str) -> list[str] raises RegexError:
-    """Split `text` at every match of `pattern`, or raise `RegexError`."""
-    return compile(pattern).split(text) or raise
+def split(pattern: str, text: str) -> list[str]:
+    """Splits text around every match."""
+    return Regex(pattern).split(text)

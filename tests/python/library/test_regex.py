@@ -2,32 +2,40 @@
 
 import re
 
-from programs import lines
+from programs import lines, run
 
 REGEX = r"""
-from std.regex import RegexError, find, find_all, is_match, replace, replace_all, split
+from std.regex import find, find_all, is_match, replace_first, replace_all, split
 
 
-def main() raises RegexError:
+def main():
     for pattern, text in CASES:
-        print(is_match(pattern, text) or raise)
-        found = find(pattern, text) or raise
+        print(is_match(pattern, text))
+        found = find(pattern, text)
         if found is None:
             print("None")
         else:
             print(found.text)
             print(found.start)
             print(found.end)
-        founds = find_all(pattern, text) or raise
+        founds = find_all(pattern, text)
         print([one.text for one in founds])
         print([one.start for one in founds])
         print([one.end for one in founds])
     for pattern, text, replacement, _ in REPLACEMENTS:
-        print(replace(pattern, text, replacement) or raise)
-        print(replace_all(pattern, text, replacement) or raise)
+        print(replace_first(pattern, text, replacement))
+        print(replace_all(pattern, text, replacement))
     for pattern, text in SPLITS:
-        print(split(pattern, text) or raise)
+        print(split(pattern, text))
 """
+
+
+def test_invalid_program_pattern_stops(folder):
+    """A malformed pattern in the program stops with the regex diagnostic."""
+    program = folder / "bad_pattern.crn"
+    program.write_text('from std.regex import find\n\ndef main():\n    find("[", "abc")\n')
+    code, _, why = run(program)
+    assert code != 0 and "unclosed character class" in why, why
 
 
 def test_regex_is_as_python_re(folder):

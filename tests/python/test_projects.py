@@ -597,11 +597,11 @@ carnelian = {{ path = "{ROOT.as_posix()}" }}
             'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\n', encoding="utf-8"
         )
         (project / "src" / "regex.crn").write_text(
-            """from std.regex import RegexError, is_match
+            """from std.regex import is_match
 
 
-def main() raises RegexError:
-    print(is_match("a+", "aaa") or raise)
+def main():
+    print(is_match("a+", "aaa"))
 """,
             encoding="utf-8",
         )
