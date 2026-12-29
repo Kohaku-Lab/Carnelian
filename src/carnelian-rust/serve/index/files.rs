@@ -19,6 +19,8 @@ pub struct Page {
     pub file: SourceFile,
     pub symbols: Vec<Symbol>,
     pub imports: Vec<Import>,
+    pub exports: Vec<String>,
+    pub checked: bool,
     pub tokens: Vec<Token>,
     pub typed: Types,
     pub diagnostics: Vec<Diagnostic>,
@@ -42,7 +44,20 @@ impl Page {
         let imports = module.imports.clone();
         let tokens = lex(&file.text).0;
         let typed = Types::default();
-        (Self { uri, file, symbols, imports, tokens, typed, diagnostics }, module)
+        let names = module.exports.iter().flat_map(|e| &e.names);
+        let exports = names.map(|name| name.text.clone()).collect();
+        let page = Self {
+            uri,
+            file,
+            symbols,
+            imports,
+            exports,
+            checked: false,
+            tokens,
+            typed,
+            diagnostics,
+        };
+        (page, module)
     }
 
     /// Check the file against the exact versions currently in the editor.
@@ -62,6 +77,7 @@ impl Page {
         let symbols = self.symbols.iter().flat_map(|s| std::iter::once(s).chain(&s.members));
         let scopes = symbols.map(|s| (s.name.span.start, s.extent)).collect();
         self.typed.add(&self.file, &program, &scopes);
+        self.checked = true;
     }
 
     /// The source path behind a relative or standard import.

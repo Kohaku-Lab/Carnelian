@@ -71,6 +71,12 @@ impl Documents {
         self.analysis().query(method, address, params).unwrap_or(Json::Null)
     }
 
+    /// Plan a checked rename against open buffers and the surrounding workspace.
+    pub fn rename(&mut self, address: &str, params: &Json, prepare: bool) -> Result<Json, String> {
+        let roots = self.roots.clone();
+        self.analysis().rename(address, params, prepare, &roots)
+    }
+
     /// The text of a file, and the same as it is laid out. A file with a mistake has none.
     pub fn laid_out(&self, address: &str) -> Option<(&str, String)> {
         let text = self.texts.get(address)?;

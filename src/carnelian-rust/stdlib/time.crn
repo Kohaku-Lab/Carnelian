@@ -60,8 +60,22 @@ class Duration:
         return self._nanos == other._nanos
 
     def __str__(self) -> str:
-        """The nanoseconds, as in `1500ns`."""
+        """The time in the largest unit that fits, as in `1.5ms`."""
+        if self._nanos >= 1_000_000_000:
+            return _written(self._nanos / 1_000_000_000, "s")
+        if self._nanos >= 1_000_000:
+            return _written(self._nanos / 1_000_000, "ms")
+        if self._nanos >= 1_000:
+            return _written(self._nanos / 1_000, "us")
         return f"{self._nanos}ns"
+
+
+def _written(value: float, unit: str) -> str:
+    """A number with at most three decimals, and its unit."""
+    text = f"{value:.3f}"
+    while text.endswith("0"):
+        text = text[:-1]
+    return text.removesuffix(".") + unit
 
 
 def seconds(value: float) -> Duration:

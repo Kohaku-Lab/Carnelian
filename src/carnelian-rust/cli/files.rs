@@ -4,7 +4,7 @@ use std::path::Path;
 use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
-use crate::cargo::{self, Crates, NoStart, Shared};
+use crate::cargo::{self, Crates, Makes, NoStart, Shared};
 use crate::cli::nearby::note_nearby_subclasses;
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
@@ -93,8 +93,8 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     write(&rust.text, made, to)
 }
 
-/// Runs a file that has a `main` with these arguments, and gives its exit code.
-pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
+/// Runs a file that has a `main` with these arguments, built as `makes` says. Gives its exit code.
+pub fn start(path: &str, args: &[&str], makes: Makes, to: &mut Streams) -> io::Result<i32> {
     let Some(file) = read(path, to)? else {
         return Ok(FAILED);
     };
@@ -105,7 +105,7 @@ pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
     };
 
     let rust = crate::rust(&module, &file);
-    let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args) {
+    let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args, makes) {
         Ok(code) => return Ok(code),
         Err(why) => why,
     };

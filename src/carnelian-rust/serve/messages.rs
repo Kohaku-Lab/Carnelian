@@ -59,10 +59,12 @@ pub fn answer(id: &Json, result: Json) -> Json {
 
 /// Says that the request with this `id` is nothing that this server does.
 pub fn unknown(id: &Json, method: &str) -> Json {
-    let why = object([
-        ("code", Json::Number(-32601.0)),
-        ("message", text(format!("this server does not know `{method}`"))),
-    ]);
+    failure(id, -32601, format!("this server does not know `{method}`"))
+}
+
+/// Return a protocol error with a message for the editor.
+pub fn failure(id: &Json, code: i32, message: String) -> Json {
+    let why = object([("code", Json::Number(code.into())), ("message", text(message))]);
     object([("jsonrpc", text("2.0")), ("id", id.clone()), ("error", why)])
 }
 

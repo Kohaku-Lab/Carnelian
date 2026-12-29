@@ -278,6 +278,7 @@ pub fn shape_of(ty: &Type) -> Shape {
         Type::Tuple(parts) => Shape::Tuple(parts.iter().map(shape_of).collect()),
         Type::Rust(one) => Shape::Type(one.path.clone(), one.args.iter().map(shape_of).collect()),
         Type::Function(one) => Shape::Function(Box::new(Closure {
+            bounds: Default::default(),
             takes: one.takes.iter().map(|one| shape_of(&one.ty)).collect(),
             gives: shape_of(&one.gives),
             raises: None,

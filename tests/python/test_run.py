@@ -17,11 +17,11 @@ def folder() -> Iterator[Path]:
         yield Path(made)
 
 
-def run(folder: Path, program: str, given: str = "") -> tuple[int, str, str]:
-    """The exit code of a program, and what it writes."""
+def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, str, str]:
+    """The exit code of a program that is run with these flags, and what it writes."""
     (folder / "main.crn").write_text(program, encoding="utf-8")
     ran = subprocess.run(
-        [sys.executable, "-m", "carnelian", "run", "main.crn"],
+        [sys.executable, "-m", "carnelian", "run", *flags, "main.crn"],
         cwd=folder,
         input=given,
         capture_output=True,
@@ -198,6 +198,23 @@ def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     program = "def main():\n    xs = [1]\n    print(xs[0])\n    print(xs[3])\n"
     said = "main.crn:4: there is no item 3 in a list of 1\n"
     assert run(folder, program) == (101, "1\n", said)
+
+
+def test_a_program_that_is_built_to_be_fast_stops_at_the_same_places(folder: Path):
+    program = """
+def main():
+    largest = 9_223_372_036_854_775_807
+    print(optimized())
+    print(largest + 1)
+
+def optimized() -> bool:
+    rust:
+        !cfg!(debug_assertions)
+"""
+    said = "main.crn:5: the result does not fit into int"
+    assert run(folder, program)[1] == "False\n"
+    code, wrote, why = run(folder, program, "", "--release")
+    assert (code, wrote) == (101, "True\n") and said in why
 
 
 def test_a_multi_frame_stop_shows_a_traceback(folder: Path):

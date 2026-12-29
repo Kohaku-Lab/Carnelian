@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::str::SplitWhitespace;
 
 use crate::imports::{
-    Api, Callable, Closure, Impl, Item, Open, Receiver, RustType, Shape, Signature,
+    Api, Bounds, CallKind, Callable, Closure, Impl, Item, Open, Receiver, RustType, Shape,
+    Signature,
 };
 
 /// The API that a text is for. It comes from `write`, so a line in another form is left out.
@@ -165,6 +166,24 @@ fn path(words: &mut SplitWhitespace) -> Option<Option<String>> {
     Some((word != "-").then(|| word.to_owned()))
 }
 
+/// The requirements on a function passed to Rust.
+fn callback(word: &str) -> Option<Bounds> {
+    let mut parts = word.split('+');
+    let kind = match parts.next()? {
+        "fn" => CallKind::Fn,
+        "fnmut" => CallKind::FnMut,
+        "fnonce" => CallKind::FnOnce,
+        _ => return None,
+    };
+
+    Some(Bounds {
+        kind,
+        is_static: parts.clone().any(|part| part == "static"),
+        send: parts.clone().any(|part| part == "send"),
+        sync: parts.any(|part| part == "sync"),
+    })
+}
+
 /// A shape: a word, and what belongs to it.
 fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
     let name = |words: &mut SplitWhitespace| words.next().map(str::to_owned);
@@ -199,10 +218,10 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "open" => Shape::Open(name(words)?),
         "openref" => Shape::OpenRef(name(words)?),
         "seen" => Shape::Seen(Box::new(shape(words)?)),
-        "fn" => {
+        word => {
+            let bounds = callback(word)?;
             let (takes, gives) = (many(words, shape)?, shape(words)?);
-            Shape::Function(Box::new(Closure { takes, gives, raises: path(words)? }))
+            Shape::Function(Box::new(Closure { bounds, takes, gives, raises: path(words)? }))
         }
-        _ => return None,
     })
 }

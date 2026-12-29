@@ -22,8 +22,8 @@ pub enum NoStart {
     Failed(io::Error),
 }
 
-/// Builds the file at `path`, which uses `crates` and the files in `others`, and runs its `main`. Gives
-/// the exit code.
+/// Builds the file at `path` as `makes` says, which uses `crates` and the files in `others`, and runs
+/// its `main`. Gives the exit code.
 pub fn start(
     path: &str,
     module: &Module,
@@ -31,6 +31,7 @@ pub fn start(
     others: &[(PathBuf, Rust)],
     crates: &Crates,
     args: &[&str],
+    makes: Makes,
 ) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
     if crates.used_project() {
@@ -41,7 +42,7 @@ pub fn start(
     let main = main.replace("program::main()", &format!("{}::main()", all.ways[Path::new(path)]));
 
     let whole = fs::canonicalize(path).map_err(NoStart::Failed)?;
-    let project = Project::of(&[whole], Makes::Program);
+    let project = Project::of(&[whole], makes);
     project.write(&all, &main, &crates.needs()).map_err(NoStart::Failed)?;
     let program = project.build("").map_err(NoStart::Failed)?;
     let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;

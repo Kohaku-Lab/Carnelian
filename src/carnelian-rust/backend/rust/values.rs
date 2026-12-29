@@ -93,12 +93,15 @@ fn of_items(one: &Expr) -> String {
     match one {
         Expr::Invoke { function, args } => format!("({})({})", value(function, 0), list(args)),
         Expr::Stored { function, ty } => {
-            let moved = if matches!(**function, Expr::Closure { .. } | Expr::Function { .. }) {
-                "move "
-            } else {
-                ""
-            };
-            format!("std::sync::Arc::new({moved}{}) as {ty}", value(function, 0))
+            let mut text = value(function, 0);
+            if matches!(**function, Expr::Closure { .. } | Expr::Function { .. }) {
+                text.insert_str(0, "move ");
+            }
+
+            match ty {
+                Some(ty) => format!("std::sync::Arc::new({text}) as {ty}"),
+                None => text,
+            }
         }
 
         Expr::NoItems => "Vec::new()".to_owned(),

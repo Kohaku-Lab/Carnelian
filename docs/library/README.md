@@ -566,7 +566,7 @@ messages to Python's `logging`.
 | `Instant()` | reads a monotonic clock; `elapsed()` and `duration_since(earlier)` give a `Duration` |
 | `seconds(value)` | a duration rounded to the nearest nanosecond |
 | `milliseconds(value)`, `microseconds(value)`, `nanoseconds(value)` | a duration from an integer count |
-| `Duration(nanos)` | a non-negative span; supports `+`, `-`, `<`, `<=`, `==` and `is_zero()` |
+| `Duration(nanos)` | a non-negative span; supports `+`, `-`, `<`, `<=`, `==` and `is_zero()`, and prints as `1.5ms` |
 | `total_seconds()` | seconds including the fraction |
 | `whole_seconds()`, `whole_milliseconds()`, `whole_microseconds()`, `whole_nanoseconds()` | whole units, dropping any fraction |
 | `saturating_sub(other)` | subtracts `other`, giving `Duration(0)` where `-` would go negative and stop |

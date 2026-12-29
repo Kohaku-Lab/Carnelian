@@ -18,4 +18,4 @@ pub use crates::ONLY_THERE;
 pub use eject::eject;
 pub use near::{Found, Offered};
 pub(crate) use running::Shared;
-pub use running::{extension, start, Extension, NoStart};
+pub use running::{extension, start, Extension, Makes, NoStart};

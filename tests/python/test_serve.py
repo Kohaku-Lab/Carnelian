@@ -51,6 +51,18 @@ class Editor:
             "result"
         ]
 
+    def refused(self, row: int, column: int, new: str | None = None) -> str:
+        """The reason for a refused rename or preparation request."""
+        method = "prepareRename" if new is None else "rename"
+        answer = self.ask(
+            "textDocument/" + method,
+            textDocument={"uri": self.address("main.crn")},
+            position={"line": row, "character": column},
+            newName=new,
+        )
+        assert answer["error"]["code"] == -32803 and "result" not in answer
+        return answer["error"]["message"]
+
     def address(self, name: str) -> str:
         """The address of a file."""
         return (self.folder / name).as_uri()
@@ -303,7 +315,7 @@ def test_references_follow_imports_and_live_buffers(editor: Editor):
     refs = editor.at("references", 0, 5, context={"includeDeclaration": False})
     assert {one["uri"] for one in refs} == {editor.address("orders.crn")}
     assert {one["range"]["start"]["line"] for one in refs} == {0, 3}
-    assert editor.at("prepareRename", 0, 5) is None
+    assert editor.at("prepareRename", 0, 5)["start"] == {"line": 0, "character": 4}
 
 
 def test_each_aliased_import_keeps_its_own_identity(editor: Editor):
@@ -346,16 +358,11 @@ def two() -> int:
     assert len(editor.at("documentHighlight", 1, 6)) == 3
     assert editor.at("prepareRename", 1, 6)["start"] == {"line": 1, "character": 4}
     for invalid in ("n", "one", "return", "two words", "1x"):
-        assert editor.at("rename", 1, 6, newName=invalid) is None
-    assert editor.at("prepareRename", 0, 8) is None
+        assert invalid in editor.refused(1, 6, invalid)
+    assert editor.at("prepareRename", 0, 8)["start"] == {"line": 0, "character": 8}
 
     changes = editor.at("rename", 3, 12, newName="answer")["changes"]
-    lines = source.splitlines(True)
-    for edit in changes[editor.address("main.crn")]:
-        start, end = edit["range"]["start"], edit["range"]["end"]
-        row, col = start["line"], start["character"]
-        lines[row] = lines[row][:col] + edit["newText"] + lines[row][end["character"] :]
-    changed = "".join(lines)
+    changed = renamed_sources(editor, {"main.crn": source}, changes)["main.crn"]
     assert changed.count("answer") == 3 and changed.count("result") == 4
     editor.write("main.crn", changed)
     assert editor.wrong("main.crn") == [[]]
@@ -365,14 +372,149 @@ def test_rename_refuses_an_unchecked_use(editor: Editor):
     """Decline a partial rename if the same function still contains an error."""
     editor.open("main.crn", "def main():\n    price = 1\n    print(price + unknown)\n")
     assert editor.wrong("main.crn")[0]
-    assert editor.at("prepareRename", 1, 5) is None
-    assert editor.at("rename", 1, 5, newName="cost") is None
+    assert "errors" in editor.refused(1, 5)
+    assert "errors" in editor.refused(1, 5, "cost")
 
     editor.write(
         "main.crn", "def main():\n    price = 1\n    print(price + unknown)\n\ndef bad(:\n"
     )
     assert editor.wrong("main.crn")[0]
-    assert editor.at("prepareRename", 1, 5) is None
+    assert "errors" in editor.refused(1, 5)
+
+
+def renamed_sources(editor: Editor, sources: dict[str, str], changes: dict) -> dict[str, str]:
+    """Apply a workspace edit to the ASCII examples in reverse source order."""
+    result = {}
+    for name, source in sources.items():
+        lines = source.splitlines(True)
+        edits = changes.get(editor.address(name), [])
+        for edit in reversed(edits):
+            start, end = edit["range"]["start"], edit["range"]["end"]
+            row, col = start["line"], start["character"]
+            lines[row] = lines[row][:col] + edit["newText"] + lines[row][end["character"] :]
+        result[name] = "".join(lines)
+    return result
+
+
+def generated(folder: Path, sources: dict[str, str]) -> dict[str, str]:
+    """Check every changed source and collect the Rust of the entire project."""
+    for name, source in sources.items():
+        (folder / name).write_text(source, encoding="utf-8")
+    cli = [sys.executable, "-m", "carnelian"]
+    result = {}
+    for name in sources:
+        subprocess.run([*cli, "check", name], cwd=folder, check=True)
+        result[name] = subprocess.check_output([*cli, "build", name], cwd=folder, encoding="utf-8")
+    return result
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("invoice", "bill"),
+        ("units", "quantity"),
+        ("Cart", "Basket"),
+        ("subtotal", "amount"),
+        ("charged", "payable"),
+    ],
+)
+def test_workspace_rename_changes_only_the_selected_name(editor: Editor, old: str, new: str):
+    """Rename definitions, keyword arguments, fields and overriding methods in three files."""
+    source = """class Cart:
+    subtotal: int
+
+    def charged(self) -> int:
+        return self.subtotal
+
+
+def invoice(units: int) -> int:
+    return Cart(subtotal=units).charged()
+
+
+def single() -> int:
+    return invoice(units=1)
+"""
+    caller = """from .main import Cart, invoice
+
+
+class Discounted(Cart):
+    def charged(self) -> int:
+        return super().charged() - 1
+
+
+def price() -> int:
+    order = Discounted(subtotal=5)
+    return order.charged() + invoice(units=order.subtotal)
+"""
+    alias = """from .main import invoice as order
+
+
+def checkout() -> int:
+    return order(units=3)
+"""
+    sources = {"main.crn": source, "caller.crn": caller, "alias.crn": alias}
+    before = generated(editor.folder, sources)
+    editor.open("main.crn", source)
+    assert editor.wrong("main.crn") == [[]]
+    row, col = next(
+        (i, line.index(old)) for i, line in enumerate(source.splitlines()) if old in line
+    )
+    assert editor.at("prepareRename", row, col)["start"]["line"] == row
+    edit = editor.at("rename", row, col, newName=new)
+    changed = renamed_sources(editor, sources, edit["changes"])
+    assert changed == {name: body.replace(old, new) for name, body in sources.items()}
+    after = generated(editor.folder, changed)
+    # Class names also appear in lower case in the generated dispatch methods.
+    for name, rust in before.items():
+        expected = rust.replace(old, new).replace(old.lower(), new.lower())
+        assert after[name] == expected
+
+
+@pytest.mark.parametrize(
+    ("filename", "other", "reason"),
+    [
+        ("client.rs", "fn main() { crate::main::invoice(1); }", "Rust"),
+        (
+            "client.crn",
+            "from .main import invoice\n\ndef price() -> int:\n    return missing\n",
+            "check",
+        ),
+    ],
+)
+def test_external_rename_blockers(editor: Editor, filename: str, other: str, reason: str):
+    """Report unchecked callers or hand-written Rust rather than returning partial edits."""
+    (editor.folder / filename).write_text(other, encoding="utf-8")
+    editor.open("main.crn", "def invoice(units: int) -> int:\n    return units\n")
+    assert editor.wrong("main.crn") == [[]]
+    assert reason in editor.refused(0, 5)
+    assert reason in editor.refused(0, 5, "bill")
+
+
+def test_export_and_inline_rust_block_renames(editor: Editor):
+    """Do not change a Python API or a name used inside a Rust body."""
+    source = "def invoice(units: int) -> int:\n    return units\n"
+    editor.open("main.crn", "export invoice to python\n\n" + source)
+    assert editor.wrong("main.crn") == [[]]
+    assert "Python" in editor.refused(2, 5, "bill")
+    assert "Python" in editor.refused(2, 14, "amount")
+    editor.write("main.crn", source + "\ndef call() -> int:\n    rust:\n        invoice(1)\n")
+    assert editor.wrong("main.crn") == [[]]
+    assert "rust:" in editor.refused(0, 5, "bill")
+
+    editor.write("main.crn", 'def show(units: int):\n    rust:\n        println!("{units}");\n')
+    assert editor.wrong("main.crn") == [[]]
+    assert "rust:" in editor.refused(0, 11, "amount")
+
+
+def test_rust_spellings_block_method_rename(editor: Editor):
+    """Rust sees clone_ rather than clone, and can already be using the proposed name."""
+    client = editor.folder / "client.rs"
+    client.write_text("fn read(c: &Cart) { c.clone_(); }", encoding="utf-8")
+    editor.open("main.crn", "class Cart:\n    def clone(self) -> int:\n        return 1\n")
+    assert editor.wrong("main.crn") == [[]]
+    assert "clone_" in editor.refused(1, 10)
+    client.write_text("fn read(c: &Cart) { c.count(); }", encoding="utf-8")
+    assert "count" in editor.refused(1, 10, "count")
 
 
 def test_a_file_is_laid_out(editor: Editor):

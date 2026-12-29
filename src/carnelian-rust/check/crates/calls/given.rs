@@ -4,6 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::crates::traits::{shape_of, with_types};
 use crate::diagnostics::Kind;
 use crate::imports::{Open, Shape, Signature, PATH_LIKE};
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::types::{Chosen, Type};
 
@@ -47,6 +48,25 @@ impl Checker {
             shape => with_types(shape, chosen),
         });
         shapes.collect()
+    }
+
+    /// A callback that can cross threads borrows only values that are safe to share.
+    pub fn check_thread_callbacks(&mut self, args: &[Expr], takes: &[Shape]) {
+        for (arg, shape) in args.iter().zip(takes) {
+            let Shape::Function(one) = shape else { continue };
+            if one.bounds.is_static || !(one.bounds.send || one.bounds.sync) {
+                continue;
+            }
+
+            let ExprKind::Closure(closure) = &arg.kind else { continue };
+            for capture in &closure.looks {
+                if !self.has_rust_trait(&capture.ty, "std::marker::Sync") {
+                    let message =
+                        format!("a callback shared across threads cannot borrow {}", capture.ty);
+                    self.wrong(Kind::Type, arg.span, message);
+                }
+            }
+        }
     }
 
     /// How a value of the type `ty` is given for an open type, or what it is not.

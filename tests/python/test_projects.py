@@ -301,6 +301,9 @@ LOOKS = """text = 'a' + 'b'
     if len(text) > 1:
         text = 'c'
     print(one.text())"""
+CHANGED_TITLE = '''title = "tea"
+    printer = Printer(lambda n: title)
+    title = "milk"'''
 REFUSED = {
     "print(for_good('a' + 'b'))": "it takes something that is there as long as the program",
     "print(chosen())": "it is for types that the call does not say",
@@ -310,13 +313,16 @@ REFUSED = {
     LOOKS: "`one` still looks into `text`",
     "print(join_words(once(12)))": "does not have the required `std::iter::Iterator::Item`",
     "print(joined(once(12)))": "it requires `Borrow` of a specific type",
+    CHANGED_TITLE: "a stored function needs a value that stays the same",
 }
 
 
 def test_what_rust_would_refuse_is_refused_before(folder: Path):
     project = copy("crate_user", folder)
     names = "Form, chosen, for_good, risky, view"
-    head = f"from rust.shop.edges import {names}\nfrom rust.shop import join_words, joined\n"
+    head = (
+        f"from rust.shop.edges import {names}\nfrom rust.shop import Printer, join_words, joined\n"
+    )
     head += "from rust.std.iter import once\n\nclass Missing(Exception):\n    pass\n"
 
     for body, why in REFUSED.items():

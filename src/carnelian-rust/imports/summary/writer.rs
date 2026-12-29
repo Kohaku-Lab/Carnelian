@@ -1,6 +1,6 @@
 //! From an API to its text. Each line begins with a word that says what it is.
 
-use crate::imports::{Api, Callable, Item, Open, Receiver, Shape, Signature};
+use crate::imports::{Api, Bounds, CallKind, Callable, Item, Open, Receiver, Shape, Signature};
 
 /// The whole text.
 pub fn write(api: &Api) -> String {
@@ -109,6 +109,20 @@ fn open(all: &[Open]) -> String {
     counted(&all)
 }
 
+/// The callback trait followed by lifetime and thread requirements.
+fn callback(bounds: Bounds) -> String {
+    let kind = match bounds.kind {
+        CallKind::Fn => "fn",
+        CallKind::FnMut => "fnmut",
+        CallKind::FnOnce => "fnonce",
+    };
+    let mut parts = vec![kind];
+    parts.extend(bounds.is_static.then_some("static"));
+    parts.extend(bounds.send.then_some("send"));
+    parts.extend(bounds.sync.then_some("sync"));
+    parts.join("+")
+}
+
 /// A shape: a word, and what belongs to it.
 fn shape(one: &Shape) -> String {
     let word = |word: &str, inner: &Shape| format!("{word} {}", shape(inner));
@@ -146,7 +160,7 @@ fn shape(one: &Shape) -> String {
         Shape::Seen(inner) => word("seen", inner),
         Shape::Function(one) => {
             let raises = one.raises.as_deref().unwrap_or("-");
-            format!("{} {} {raises}", many("fn", &one.takes), shape(&one.gives))
+            format!("{} {} {raises}", many(&callback(one.bounds), &one.takes), shape(&one.gives))
         }
     }
 }

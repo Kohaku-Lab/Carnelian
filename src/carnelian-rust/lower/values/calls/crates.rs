@@ -123,7 +123,10 @@ impl Lowerer<'_> {
                 ExprKind::Bytes(_) => self.plain(inner),
                 _ => self.read_exactly(inner),
             }),
-            Shape::Function(_) => self.plain(inner),
+
+            Shape::Function(one) if one.bounds.is_static => self.retained(inner, one.takes.len()),
+            Shape::Function(_) if matches!(inner.kind, ExprKind::Closure(_)) => self.plain(inner),
+            Shape::Function(_) => self.borrowed_callback(inner),
 
             Shape::Seen(one) if matches!(**one, Shape::OwnText | Shape::OwnBytes) => {
                 self.owned(inner).borrow()

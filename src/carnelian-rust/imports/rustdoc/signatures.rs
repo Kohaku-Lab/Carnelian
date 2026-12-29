@@ -99,6 +99,10 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
         return Err(A_PART.to_owned());
     }
 
+    if gives.has(&|one| matches!(one, Shape::Function(f) if f.bounds.send || f.bounds.sync || f.bounds.is_static)) {
+        return Err("its return type contains the callback itself".to_owned());
+    }
+
     let is_deep = |one: &Shape| one.parts().iter().any(|part| part.has(&|one| *one == Shape::Path));
     let whole = if let Shape::Maybe(whole) = &gives { whole } else { &gives };
     if is_deep(whole) || !is_simple(&gives) {

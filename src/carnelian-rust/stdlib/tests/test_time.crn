@@ -39,7 +39,9 @@ def check_duration_operations():
     assert one < two
     assert one <= two and two >= one and one <= milliseconds(1) and one >= milliseconds(1)
     assert one == milliseconds(1)
-    assert str(one) == "1000000ns"
+    assert str(one) == "1ms" and str(one - one) == "0ns" and str(microseconds(1500)) == "1.5ms"
+    assert str(seconds(3.1023785)) == "3.102s" and str(milliseconds(600_000)) == "600s"
+    assert str(nanoseconds(1_250)) == "1.25us" and str(nanoseconds(999)) == "999ns"
 
 
 def check_monotonic_clock():

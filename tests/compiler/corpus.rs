@@ -273,12 +273,12 @@ fn a_standard_type_is_shared_across_files_and_survives_eject() {
     let cli = |args: &[&str]| output(&folder, env!("CARGO_BIN_EXE_carnelian"), args);
     let run = || output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
     assert_eq!(cli(&["check", "src/app.crn"]), "");
-    assert_eq!(cli(&["run", "src/app.crn"]), "8000000ns .\n");
-    assert_eq!(run(), "8000000ns .\n");
+    assert_eq!(cli(&["run", "src/app.crn"]), "8ms .\n");
+    assert_eq!(run(), "8ms .\n");
 
     cli(&["eject"]);
     assert!(!read(&folder.join("Cargo.toml")).contains("carnelian"));
     fs::remove_file(src.join("app.crn")).unwrap();
     fs::remove_file(src.join("std/time.crn")).unwrap();
-    assert_eq!(run(), "8000000ns .\n");
+    assert_eq!(run(), "8ms .\n");
 }

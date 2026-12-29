@@ -49,6 +49,7 @@ impl Checker {
         known.extend(called.known.clone());
 
         let takes = self.shapes_given(&signature, &known, called.name, span);
+        self.check_thread_callbacks(&args, &takes);
         let gives = with_types(&signature.gives, &known);
         self.gives_no_part(&gives, &chosen.gives, called.name, span);
         let chosen = Head { gives: only_lent(&gives, &chosen.gives), ..chosen };

@@ -1,0 +1,18 @@
+"""Print receipts after the sale has ended."""
+
+from rust.shop import Printer, after_sale
+
+
+def named(product: str) -> Printer:
+    return Printer(lambda count: f"{count} x {product}")
+
+
+def formatter(product: str) -> (int) -> str:
+    return lambda count: f"{product}: {count}"
+
+
+def reused(product: str) -> str:
+    after_sale(lambda: None)
+    label = formatter(product)
+    printer = Printer(label)
+    return printer.line(2) + " / " + label(4)

@@ -596,8 +596,17 @@ impl Duration {
         self._nanos == other._nanos
     }
 
-    /// The nanoseconds, as in `1500ns`.
+    /// The time in the largest unit that fits, as in `1.5ms`.
     pub fn text(&self) -> String {
+        if self._nanos >= 1000000000 {
+            return _written(crn::divide_ints(self._nanos, 1000000000, 65), "s");
+        }
+        if self._nanos >= 1000000 {
+            return _written(crn::divide_ints(self._nanos, 1000000, 67), "ms");
+        }
+        if self._nanos >= 1000 {
+            return _written(crn::divide_ints(self._nanos, 1000, 69), "us");
+        }
         format!("{}ns", self._nanos)
     }
 }
@@ -659,7 +668,7 @@ impl Instant {
 
     /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(113), 0))
+        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(127), 0))
     }
 
     /// Whether it is the earlier one.
@@ -710,22 +719,31 @@ impl PartialOrd for Instant {
     }
 }
 
+/// A number with at most three decimals, and its unit.
+fn _written(value: f64, unit: &str) -> String {
+    let mut text = format!("{}", crn::fixed(value, 3));
+    while text.ends_with("0") {
+        text = crn::text_slice(&text, 0, -1).to_owned();
+    }
+    format!("{}{unit}", crn::remove_suffix(&text, "."))
+}
+
 /// A non-negative number of seconds, rounded to the nearest nanosecond.
 pub fn seconds(value: f64) -> Duration {
-    assert!(value >= 0.0, "std/time.crn:69: a duration is never negative");
-    let whole = crn::whole(value, 70);
-    let fraction = crn::round((value - whole as f64) * 1000000000.0, 71);
-    Duration::new((crn::int(whole) * 1000000000 + fraction).at(72))
+    assert!(value >= 0.0, "std/time.crn:83: a duration is never negative");
+    let whole = crn::whole(value, 84);
+    let fraction = crn::round((value - whole as f64) * 1000000000.0, 85);
+    Duration::new((crn::int(whole) * 1000000000 + fraction).at(86))
 }
 
 /// A span of whole milliseconds.
 pub fn milliseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000000).at(77))
+    Duration::new((crn::int(value) * 1000000).at(91))
 }
 
 /// A span of whole microseconds.
 pub fn microseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000).at(82))
+    Duration::new((crn::int(value) * 1000).at(96))
 }
 
 /// A span of nanoseconds.
@@ -761,17 +779,17 @@ fn _unix_nanos() -> i64 {
 
 /// The whole seconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000000).at(151)
+    (crn::int(_unix_nanos()) / 1000000000).at(165)
 }
 
 /// The whole milliseconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp_millis() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000).at(156)
+    (crn::int(_unix_nanos()) / 1000000).at(170)
 }
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
 pub fn unix_timestamp_float() -> f64 {
-    crn::divide_ints(_unix_nanos(), 1000000000, 161)
+    crn::divide_ints(_unix_nanos(), 1000000000, 175)
 }
 
 mod crn {
@@ -795,6 +813,11 @@ mod crn {
 
         let size = digits as f64 * f64::from_bits(u64::from(1023 - shift) << 52);
         if (a < 0) == (b < 0) { size } else { -size }
+    }
+
+    /// A float with this many digits behind the point.
+    pub fn fixed(number: f64, digits: usize) -> String {
+        if number.is_nan() { "nan".to_owned() } else { format!("{number:.digits$}") }
     }
 
     /// A number while it is being calculated, or why there is none.
@@ -875,6 +898,11 @@ mod crn {
         Rem rem rest;
     }
 
+    /// The text without a trailing suffix, once.
+    pub fn remove_suffix<'a>(text: &'a str, suffix: &str) -> &'a str {
+        text.strip_suffix(suffix).unwrap_or(text)
+    }
+
     /// The nearest int, the even one of two, or a stop that names the line when it does not fit.
     pub fn round(number: f64, line: u32) -> i64 {
         let ends = -9223372036854775808.0..9223372036854775808.0;
@@ -882,6 +910,22 @@ mod crn {
             panic!("std/time.crn:{line}: {number} does not fit into int");
         }
         number.round_ties_even() as i64
+    }
+
+    /// The characters from `from` up to `to`, counted from the end when negative.
+    pub fn text_slice(text: &str, from: i64, to: i64) -> &str {
+        let count = text.chars().count() as i64;
+        let place = |at: i64| {
+            let at = if at < 0 { at + count } else { at };
+            at.clamp(0, count) as usize
+        };
+
+        let (start, end) = (place(from), place(to));
+        if start >= end {
+            return "";
+        }
+        let byte = |at: usize| text.char_indices().nth(at).map_or(text.len(), |(byte, _)| byte);
+        &text[byte(start)..byte(end)]
     }
 
     /// A float without what is behind its point, or a stop that names the line.

@@ -167,6 +167,20 @@ def main():
 In a Cargo project, enable `derive` on `clap` and `serde`. Pass `tea 3` to print `{"item":"tea","count":3}`.
 To read a value, derive `Deserialize` and call `from_str[Order](text) or stop`.
 
+### Callbacks a crate keeps
+
+A crate can call a function after the code that made it returns. Here each worker gets its name when it starts:
+
+```python
+from rust.tokio.runtime import Builder
+
+
+def name_workers(mutable builder: Builder, prefix: str):
+    builder.thread_name_fn(lambda: prefix + "-io")
+```
+
+The callback keeps `prefix`. As with a [stored function](abstractions.md), use values that stay the same.
+
 ## Rust in a program
 
 A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.
@@ -285,20 +299,20 @@ several produce an enum such as `LoadPortError` for `load_port`.
 
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,636 of 2,778 public functions (59%). All accepted calls compiled
+In a survey of 15 crates, the compiler accepted 1,666 of 2,778 public functions (60%). All accepted calls compiled
 with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
 for future crate releases. See [how crate signatures are read](../internals/crates.md).
 
 | Crate | Public | Callable | Crate | Public | Callable |
 |---|---:|---:|---|---:|---:|
 | `semver` | 13 | 100% | `uuid` | 103 | 55% |
-| `regex` | 141 | 92% | `tokio` | 791 | 54% |
-| `walkdir` | 27 | 78% | `serde_json` | 112 | 51% |
+| `regex` | 141 | 92% | `tokio` | 791 | 56% |
+| `walkdir` | 27 | 81% | `serde_json` | 112 | 61% |
 | `chrono` | 345 | 76% | `rand` | 28 | 43% |
-| `csv` | 130 | 75% | `rayon` | 22 | 32% |
+| `csv` | 130 | 78% | `rayon` | 22 | 32% |
 | `clap` | 489 | 68% | `itertools` | 80 | 25% |
 | `url` | 58 | 67% | `ndarray` | 300 | 24% |
-| `reqwest` | 139 | 62% | | | |
+| `reqwest` | 139 | 64% | | | |
 
 For APIs with unsupported bounds, specialized types or asynchronous calls, write a [Rust body](#rust-in-a-program).
 

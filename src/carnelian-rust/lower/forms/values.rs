@@ -141,10 +141,10 @@ pub enum Expr {
         function: Box<Expr>,
         args: Vec<Expr>,
     },
-    /// An owned closure coerced to its common callable type.
+    /// A closure that owns its captures, optionally shared in an Arc.
     Stored {
         function: Box<Expr>,
-        ty: String,
+        ty: Option<String>,
     },
     /// A call of a helper.
     Help {
