@@ -87,6 +87,10 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("a name in a condition gets a value", () => {
+  assert.equal(scope("if (n := len(xs)) > 3:", ":="), "keyword.operator.assignment");
+});
+
 test("stars in collection literals are operators", () => {
   assert.equal(scope("head, *tail = xs", "*"), "keyword.operator.arithmetic");
   assert.equal(scope("[0, *xs]", "*"), "keyword.operator.arithmetic");

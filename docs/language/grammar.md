@@ -101,7 +101,7 @@ named     = NAME "=" value ;
 place     = "[" values "]" | "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 
 atom      = INT | FLOAT | TEXT | BYTES | FORMAT | "True" | "False" | "None" | NAME | "(" value ")"
-          | tuple | list | dict | set ;
+          | tuple | list | dict | set | "(" NAME ":=" value ")" ;
 tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
 list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value each "]" ;
 list-part = [ "*" ] value ;

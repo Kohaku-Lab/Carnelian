@@ -9,6 +9,7 @@ impl Expr {
     /// The values right inside this one.
     pub fn children(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Bind { name: _, value } => vec![value],
             ExprKind::Negate(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => vec![of],
             ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {

@@ -20,6 +20,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Bool(true) => "True".to_owned(),
         ExprKind::Bool(false) => "False".to_owned(),
         ExprKind::Name(name) => name.clone(),
+        ExprKind::Bind { name, value: given } => format!("({} := {})", name.text, value(given, 0)),
 
         ExprKind::Negate(inner) => {
             let inner = value(inner, NEGATE_BINDS);

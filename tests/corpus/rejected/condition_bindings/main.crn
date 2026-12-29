@@ -1,0 +1,23 @@
+"""Conditional or reordered assignments need their own lines."""
+
+
+def later(ready: bool):
+    if ready and (n := 1):
+        pass
+
+
+def second(x: int):
+    if x > (n := 2):
+        pass
+
+
+def outside() -> int:
+    return (n := 3)
+
+
+def not_always(flag: bool) -> int:
+    if flag:
+        pass
+    elif (n := 3):
+        pass
+    return n

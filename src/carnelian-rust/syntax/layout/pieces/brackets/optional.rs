@@ -268,6 +268,10 @@ fn wrap(leaves: &mut Vec<Leaf>, start: usize, end: usize) {
 
 /// Whether a pair of brackets is there for the reader alone.
 fn is_needless(pair: &[Leaf]) -> bool {
+    if pair.get(2).is_some_and(|leaf| leaf.is(":=")) {
+        return false;
+    }
+
     let inside = Line { leaves: pair[1..pair.len() - 1].to_vec(), ..Line::default() };
     let has_notes = pair[..pair.len() - 1].iter().any(|leaf| !leaf.notes.is_empty());
     let is_one = inside.breaks().iter().all(|well| *well < COMMA);

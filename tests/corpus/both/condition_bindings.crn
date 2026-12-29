@@ -1,0 +1,27 @@
+"""Bindings that run just before their test, and only when the test runs."""
+
+
+def counted(items: list[int]) -> int:
+    print("counted")
+    return len(items)
+
+
+def describe(xs: list[int]):
+    if (n := counted(xs)) > 3 and n < 10:
+        print("several", n)
+    elif (one := counted(xs)) == 1:
+        print("one", one)
+    else:
+        print("other", n)
+    print("after", n)
+
+
+def main():
+    describe([1, 2, 3, 4])
+    describe([7])
+    describe([])
+    if (total := 2):
+        print(total)
+    if not (total := total - 2):
+        print(total)
+    print(total)

@@ -23,6 +23,11 @@ pub enum ExprKind {
     Bool(bool),
     None,
     Name(String),
+    /// `(name := value)` at the beginning of a condition.
+    Bind {
+        name: Name,
+        value: Box<Expr>,
+    },
     Negate(Box<Expr>),
     Binary {
         op: Op,

@@ -1,6 +1,10 @@
 left,right=1,2
 
 def f():
+    if(n:=len(xs))>3:
+        print(n)
+    if (n:=len(xs)):
+        print(n)
     first,* rest,last=xs
     earlier=[0,* xs,2]
     entries={** d,'x':1}

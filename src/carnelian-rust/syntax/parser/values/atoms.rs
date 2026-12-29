@@ -36,6 +36,15 @@ impl Parser {
     /// Reads a value in brackets, or a tuple; its place includes them.
     fn bracketed(&mut self) -> Parsed<Expr> {
         let start = self.step();
+        if self.tokens.get(self.at + 1).is_some_and(|token| token.kind == Kind::Mark(":=")) {
+            let name = self.name("the value of this condition")?;
+            self.step();
+            let value = Box::new(self.value()?);
+            self.need(")", "after the value that gets the name")?;
+            let kind = ExprKind::Bind { name, value };
+            return Ok(Expr { kind, span: start.to(self.behind()) });
+        }
+
         let mut all = self.list(")", Self::value)?;
         let is_open = self.tokens[self.at - 1].kind == Kind::Mark(",");
         self.need(")", "after the value in brackets")?;

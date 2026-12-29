@@ -1,0 +1,23 @@
+main.crn:5:18: type: `:=` must be the first value tested by `if` or `elif`
+  |
+5 |     if ready and (n := 1):
+  |                  ^^^^^^^^
+  = give it a line of its own: n = 1
+
+main.crn:10:12: type: `:=` must be the first value tested by `if` or `elif`
+   |
+10 |     if x > (n := 2):
+   |            ^^^^^^^^
+   = give it a line of its own: n = 2
+
+main.crn:15:12: type: `:=` must be the first value tested by `if` or `elif`
+   |
+15 |     return (n := 3)
+   |            ^^^^^^^^
+   = give it a line of its own: n = 3
+
+main.crn:23:12: type: `n` has a value only on some of the ways that lead here
+   |
+23 |     return n
+   |            ^
+   = give it one before: n = ...

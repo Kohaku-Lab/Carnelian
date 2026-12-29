@@ -191,6 +191,14 @@ impl Checker {
                 let not = self.condition(value);
                 (not.kind, not.ty)
             }
+
+            tree::ExprKind::Bind { name, value } => {
+                let message = "`:=` must be the first value tested by `if` or `elif`".to_owned();
+                let line = format!("{} = {}", name.text, crate::syntax::write_value(value));
+                self.wrong_type(span, message, "give it a line of its own", line);
+                self.broken()
+            }
+
             tree::ExprKind::List(items) => self.list(items, inside, span),
             tree::ExprKind::Expanded { dict, parts } => self.expanded(*dict, parts, inside, span),
             tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),

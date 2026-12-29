@@ -100,12 +100,50 @@ fn in_lines(lines: &mut Vec<Stmt>, count: &mut usize) {
     let mut made = Vec::new();
     for mut line in std::mem::take(lines) {
         below(&mut line, count);
+        if let StmtKind::If { branches, otherwise } = &mut line.kind {
+            made.extend(bindings(branches, otherwise));
+        }
         match line.kind {
             StmtKind::With { items, body } => made.extend(opened(&items, body, line.span, count)),
             _ => made.push(line),
         }
     }
     *lines = made;
+}
+
+/// Puts a condition's assignment just before its test, within the preceding `else` for `elif`.
+fn bindings(branches: &mut Vec<(Expr, Vec<Stmt>)>, otherwise: &mut Vec<Stmt>) -> Option<Stmt> {
+    for at in (0..branches.len()).rev() {
+        let condition = &mut branches[at].0;
+        let span = condition.span;
+        let Some(assignment) = binding(condition) else { continue };
+        if at == 0 {
+            return Some(assignment);
+        }
+
+        let branches = branches.split_off(at);
+        let kind = StmtKind::If { branches, otherwise: std::mem::take(otherwise) };
+        *otherwise = vec![assignment, Stmt { kind, span }];
+    }
+    None
+}
+
+/// Replaces the first unconditional binding by its name and gives the assignment that defines it.
+fn binding(condition: &mut Expr) -> Option<Stmt> {
+    let (name, value) = match &mut condition.kind {
+        ExprKind::Bind { name, value } => (name.clone(), (**value).clone()),
+        ExprKind::Not(one) | ExprKind::Negate(one) => return binding(one),
+        ExprKind::Compare { first, rest: _ } => return binding(first),
+        ExprKind::IsNone { of, is_not: _ } => return binding(of),
+        ExprKind::Logic { left, right: _, op: _ } | ExprKind::Binary { left, right: _, op: _ } => {
+            return binding(left)
+        }
+        _ => return None,
+    };
+
+    condition.kind = ExprKind::Name(name.text.clone());
+    let kind = StmtKind::Assign { name, ty: None, value };
+    Some(Stmt { kind, span: condition.span })
 }
 
 /// The same for the blocks below a line.

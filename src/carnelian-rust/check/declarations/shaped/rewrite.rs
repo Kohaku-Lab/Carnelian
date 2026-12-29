@@ -97,6 +97,7 @@ fn in_value(value: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
     let mut one = |value: &mut Expr| in_value(value, change);
 
     match &mut value.kind {
+        ExprKind::Bind { name: _, value } => one(value),
         ExprKind::Negate(inner) | ExprKind::Not(inner) => one(inner),
         ExprKind::Attribute { of, .. } | ExprKind::IsNone { of, .. } => one(of),
         ExprKind::Binary { left, right, .. } | ExprKind::Logic { left, right, .. } => {
