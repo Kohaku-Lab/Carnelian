@@ -24,7 +24,9 @@ def joined(n: int) -> str:
 
 
 def a_character(text: str) -> str:
-    return text[0]
+    text[0] = "x"
+    del text[0]
+    return text.find(1) + text.ljust("a") + text.splitlines(keep=True)
 
 
 def many_of_one() -> list[list[int]]:

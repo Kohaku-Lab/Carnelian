@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::check::methods_name;
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
-use crate::lower::forms::{Copy, Helper, StmtKind};
+use crate::lower::forms::{Copy, Helper, Scan, StmtKind};
 use crate::lower::named::variants_of;
 use crate::lower::names::type_name;
 use crate::lower::plan::Plan;
@@ -94,8 +94,9 @@ pub struct Lowerer<'a> {
     /// A value that is known by now, by where it is in memory, and what stands for it.
     pub instead: Option<(usize, Lowered)>,
 
-    /// What was copied so far, and how often the program asked for it.
+    /// What was copied so far, text indices that walk from the start, and how often the program asked for it.
     pub copies: Vec<Copy>,
+    pub scans: Vec<Scan>,
     pub clones: usize,
 }
 
@@ -146,7 +147,9 @@ impl<'a> Lowerer<'a> {
             causes: Vec::new(),
             has_traits: with_traits(program),
             instead: None,
+
             copies: Vec::new(),
+            scans: Vec::new(),
             clones: 0,
         }
     }

@@ -89,6 +89,11 @@ impl Lowerer<'_> {
                 (Expr::Field { of, name: at.to_string() }, Rep::Place)
             }
 
+            ExprKind::Index { of, at } if of.ty == Type::Str => {
+                self.note_scan(value);
+                let args = vec![self.read(of), self.plain(at), self.line(value.span)];
+                (self.help(Helper::CharAt, args), Rep::Slice)
+            }
             ExprKind::Index { of, at } if of.ty == Type::Bytes => {
                 let args = vec![self.read(of), self.plain(at), self.line(value.span)];
                 let one = self.help(Helper::Item, args).deref();

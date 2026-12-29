@@ -21,19 +21,14 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
 
     // What follows is about other files, too, whose copies are not those of this one.
-    let copies = lowerer.copies_so_far();
+    let (copies, scans) = (lowerer.copies_so_far(), lowerer.scans_so_far());
     let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
     // Every line is known now, and so is what is written as text.
-    for (one, class) in structs.iter_mut().zip(&program.classes) {
-        one.is_shown = lowerer.shown.contains(&class.name);
-    }
-    for (one, written) in enums.iter_mut().zip(&program.enums) {
-        one.is_shown = lowerer.shown.contains(&written.name);
-    }
-
+    mark_shown(&mut structs, &mut enums, program, &lowerer);
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
+    let (distinct, python) = (scalars(&mut lowerer, program), lowerer.python(program));
 
     Module {
         stands_alone,
@@ -41,10 +36,10 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         doc: program.doc.clone(),
         shows: lowerer.shows(program),
         uses: lowerer.uses.iter().cloned().collect(),
-
-        distinct: scalars(&mut lowerer, program),
-        python: lowerer.python(program),
+        distinct,
+        python,
         shown_distinct: lowerer.shown_distinct,
+
         consts,
         contracts,
         added,
@@ -60,6 +55,22 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         helpers: lowerer.helpers,
         clones: lowerer.clones,
         copies,
+        scans,
+    }
+}
+
+/// Marks the structs and enums that the program writes as text.
+fn mark_shown(
+    structs: &mut [Struct],
+    enums: &mut [Enum],
+    program: &Program,
+    lowerer: &Lowerer<'_>,
+) {
+    for (one, class) in structs.iter_mut().zip(&program.classes) {
+        one.is_shown = lowerer.shown.contains(&class.name);
+    }
+    for (one, written) in enums.iter_mut().zip(&program.enums) {
+        one.is_shown = lowerer.shown.contains(&written.name);
     }
 }
 

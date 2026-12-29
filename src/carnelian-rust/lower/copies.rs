@@ -1,7 +1,7 @@
 //! Copies: where a value has to be made a second time, and the notes about it for `carnelian explain`.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Copy, Expr, Why};
+use crate::lower::forms::{Copy, Expr, Scan, Why};
 use crate::lower::values::Lowered;
 use crate::program::{self, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
@@ -31,6 +31,22 @@ impl Lowerer<'_> {
         let mut copies = std::mem::take(&mut self.copies);
         copies.sort_by_key(|one| one.span.start);
         copies
+    }
+
+    /// Text indices that walk characters from the start, in the order of the lines.
+    pub fn scans_so_far(&mut self) -> Vec<Scan> {
+        let mut scans = std::mem::take(&mut self.scans);
+        scans.sort_by_key(|one| one.span.start);
+        scans
+    }
+
+    /// Notes that indexing a text counts characters from the start.
+    pub fn note_scan(&mut self, value: &program::Expr) {
+        let is_repeated = self.plan.told.is_repeated(value);
+        let one = Scan { span: value.span, is_repeated };
+        if !self.scans.contains(&one) {
+            self.scans.push(one);
+        }
     }
 
     /// `clone(value)`. The program asks for this copy, so it is only counted.

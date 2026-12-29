@@ -31,84 +31,78 @@ main.crn:13:17: type: the list holds int, and this is str
 13 |     mixed = [1, "a"]
    |                 ^^^
 
-main.crn:14:13: type: a character has no number in a str
+main.crn:14:32: type: a `User` is always true
    |
-14 |     first = "text"[0]
-   |             ^^^^^^
-   = make a list of them first: text.chars()
-
-main.crn:15:32: type: a `User` is always true
-   |
-15 |     old = [u for u in users if u]
+14 |     old = [u for u in users if u]
    |                                ^
 
-main.crn:16:9: type: User has no order
+main.crn:15:9: type: User has no order
    |
-16 |     old.sort()
+15 |     old.sort()
    |         ^^^^
    = say what to compare: key=lambda x: ...
 
-main.crn:17:30: name: User has no `nme`
+main.crn:16:30: name: User has no `nme`
    |
-17 |     old.sort(key=lambda u: u.nme)
+16 |     old.sort(key=lambda u: u.nme)
    |                              ^^^
    = the nearest name: name
 
-main.crn:18:28: type: this looks at `old` while it is being sorted
+main.crn:17:28: type: this looks at `old` while it is being sorted
    |
-18 |     old.sort(key=lambda u: len(old))
+17 |     old.sort(key=lambda u: len(old))
    |                            ^^^^^^^^
 
-main.crn:19:14: type: `sort` takes one `key` and one `reverse`
+main.crn:18:14: type: `sort` takes one `key` and one `reverse`
    |
-19 |     old.sort(lambda u: u.age)
+18 |     old.sort(lambda u: u.age)
    |              ^^^^^^^^^^^^^^^
    = how it is written: xs.sort(key=lambda x: ..., reverse=True)
 
-main.crn:20:5: type: this has no name, so nobody would see the change
+main.crn:19:5: type: this has no name, so nobody would see the change
    |
-20 |     users[:1].sort()
+19 |     users[:1].sort()
    |     ^^^^^^^^^
    = give it one first: own = ...
 
-main.crn:21:13: type: the list holds int, and this is str
+main.crn:20:13: type: the list holds int, and this is str
    |
-21 |     return [u.name for u in users]
+20 |     return [u.name for u in users]
    |             ^^^^^^
 
-main.crn:25:25: name: `User` takes no `nam`
+main.crn:24:25: name: `User` takes no `nam`
    |
-25 |     made = User("a", 1, nam="b")
+24 |     made = User("a", 1, nam="b")
    |                         ^^^
    = the nearest name: name
 
-main.crn:26:35: type: `name` is given twice
+main.crn:25:35: type: `name` is given twice
    |
-26 |     made = User("a", 1, "b", name="c")
+25 |     made = User("a", 1, "b", name="c")
    |                                   ^^^
 
-main.crn:27:12: type: `made` is User, and this is int
+main.crn:26:12: type: `made` is User, and this is int
    |
-27 |     made = 1
+26 |     made = 1
    |            ^
 
-main.crn:28:15: type: this gives nothing, and `nothing` needs a value
+main.crn:27:15: type: this gives nothing, and `nothing` needs a value
    |
-28 |     nothing = calls(user)
+27 |     nothing = calls(user)
    |               ^^^^^^^^^^^
 
-main.crn:29:10: name: User has no `sort`
+main.crn:28:10: name: User has no `sort`
    |
-29 |     user.sort
+28 |     user.sort
    |          ^^^^
 
-main.crn:30:9: type: `len` counts a list, a dict, a set or a str, and this is int
+main.crn:29:9: type: `len` counts a list, a dict, a set or a str, and this is int
    |
-30 |     len(user.age)
+29 |     len(user.age)
    |         ^^^^^^^^
 
-main.crn:31:5: type: nothing says what this `lambda` takes
+main.crn:30:5: type: nothing says what this `lambda` takes
    |
-31 |     lambda a: a
+30 |     lambda a: a
    |     ^^^^^^^^^^^
    = make it a function: def f(x: int) -> int:

@@ -89,9 +89,10 @@ impl Lowerer<'_> {
         from: Option<&program::Expr>,
         to: Option<&program::Expr>,
     ) -> Expr {
+        let helper = if of.ty == Type::Str { Helper::TextSlice } else { Helper::Slice };
         let of = self.read(of);
         let (from, to) = self.ends(from, to);
-        self.help(Helper::Slice, vec![of, from, to])
+        self.help(helper, vec![of, from, to])
     }
 
     /// The numbers where a stretch begins and ends.

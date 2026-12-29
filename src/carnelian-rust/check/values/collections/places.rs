@@ -3,7 +3,6 @@
 use crate::check::checker::Checker;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
-use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
@@ -19,14 +18,8 @@ impl Checker {
         }
 
         if of.ty == Type::Str {
-            let message = "a character has no number in a str".to_owned();
-            self.wrong_type(
-                of.span,
-                message,
-                "make a list of them first",
-                "text.chars()".to_owned(),
-            );
-            return self.broken();
+            let at = self.place(at);
+            return (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, Type::Str);
         }
 
         if let Type::Tuple(parts) = of.ty.clone() {
@@ -49,16 +42,10 @@ impl Checker {
         from: &Option<Box<tree::Expr>>,
         to: &Option<Box<tree::Expr>>,
     ) -> (ExprKind, Type) {
-        let written = write_value(of);
         let of = self.value(of);
-        if of.ty == Type::Str {
-            let message = "a slice is taken from a list, and this is str".to_owned();
-            let write = format!("list({written})[...]");
-            self.wrong_type(of.span, message, "take it from the characters", write);
-            return self.broken();
-        }
         let ty = match of.ty {
             Type::Bytes => Type::Bytes,
+            Type::Str => Type::Str,
             _ => Type::List(Box::new(self.need_list(&of, "a slice is taken from"))),
         };
 

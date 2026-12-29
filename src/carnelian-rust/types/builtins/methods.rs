@@ -45,24 +45,54 @@ pub enum Method {
 
     /// `text.encode()`
     Encode,
+    /// `text.capitalize()`
+    Capitalize,
+    /// `text.center(width, fill)`
+    Center,
     /// `text.chars()`
     Chars,
+    /// `text.count(sub, start, end)` / `xs.count(x)`
+    Count,
     /// `text.endswith(end)`
     EndsWith,
+    /// `text.find(sub, start, end)`
+    Find,
+    /// `text.index(sub, start, end)` / `xs.index(x)`
+    Index,
+    /// `text.isalpha()`
+    IsAlpha,
+    /// `text.isdigit()`
+    IsDigit,
+    /// `text.isspace()`
+    IsSpace,
     /// `text.join(texts)`
     Join,
+    /// `text.ljust(width, fill)`
+    Ljust,
     /// `text.lower()`
     Lower,
+    /// `text.removeprefix(prefix)`
+    RemovePrefix,
+    /// `text.removesuffix(suffix)`
+    RemoveSuffix,
     /// `text.replace(old, new)`
     Replace,
+    /// `text.rjust(width, fill)`
+    Rjust,
     /// `text.split()`, `text.split(between)`
     Split,
+    /// `text.splitlines(keepends)`
+    SplitLines,
     /// `text.startswith(start)`
     StartsWith,
     /// `text.strip()`
     Strip,
+    /// `text.title()`
+    Title,
     /// `text.upper()`
     Upper,
+    /// `text.zfill(width)`
+    Zfill,
 }
 
 /// The methods of a list.
@@ -99,17 +129,32 @@ const OF_SETS: [(&str, Method); 5] = [
 const OF_BYTES: [(&str, Method); 2] = [("decode", Method::Decode), ("hex", Method::Hex)];
 
 /// The methods of a text.
-const OF_TEXTS: [(&str, Method); 10] = [
+const OF_TEXTS: [(&str, Method); 25] = [
+    ("capitalize", Method::Capitalize),
+    ("center", Method::Center),
     ("chars", Method::Chars),
+    ("count", Method::Count),
     ("encode", Method::Encode),
     ("endswith", Method::EndsWith),
+    ("find", Method::Find),
+    ("index", Method::Index),
+    ("isalpha", Method::IsAlpha),
+    ("isdigit", Method::IsDigit),
+    ("isspace", Method::IsSpace),
     ("join", Method::Join),
+    ("ljust", Method::Ljust),
     ("lower", Method::Lower),
+    ("removeprefix", Method::RemovePrefix),
+    ("removesuffix", Method::RemoveSuffix),
     ("replace", Method::Replace),
+    ("rjust", Method::Rjust),
     ("split", Method::Split),
+    ("splitlines", Method::SplitLines),
     ("startswith", Method::StartsWith),
     ("strip", Method::Strip),
+    ("title", Method::Title),
     ("upper", Method::Upper),
+    ("zfill", Method::Zfill),
 ];
 
 impl Method {

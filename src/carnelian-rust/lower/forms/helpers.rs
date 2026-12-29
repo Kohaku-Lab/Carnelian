@@ -17,6 +17,12 @@ pub enum Helper {
     /// Standard input and output with a prompt or line ending.
     Input,
     PrintWith,
+    /// Uppercases the first character of a text and lowercases the rest.
+    Capitalize,
+    /// Centers a text within a character width.
+    Center,
+    /// One character of a text by index.
+    CharAt,
     /// Writes what is still waiting, and closes a file.
     Chars,
     Close,
@@ -62,6 +68,12 @@ pub enum Helper {
     IntDivide,
     /// Lets such a calculation have powers.
     IntPower,
+    /// Checks whether a text has only alphabetic characters.
+    IsAlpha,
+    /// Checks whether a text has only digit characters.
+    IsDigit,
+    /// Checks whether a text has only whitespace characters.
+    IsSpace,
     /// Gives an item of a list, counted from either end.
     Item,
     /// Gives an item of a list, to change it.
@@ -70,6 +82,8 @@ pub enum Helper {
     Join,
     /// Goes through a file line by line.
     Lines,
+    /// Left-aligns a text within a character width.
+    Ljust,
     /// Stops because a value is empty.
     Nothing,
     /// Opens a file to read it.
@@ -102,6 +116,10 @@ pub enum Helper {
     Remove,
     /// Takes something out of a set.
     RemoveMember,
+    /// Removes a leading prefix from a text, once.
+    RemovePrefix,
+    /// Removes a trailing suffix from a text, once.
+    RemoveSuffix,
     /// Makes a list of one that comes several times.
     Repeat,
     /// Writes a list or an object as text.
@@ -114,6 +132,8 @@ pub enum Helper {
     ReprSized,
     /// Writes a tuple as text.
     ReprTuple,
+    /// Right-aligns a text within a character width.
+    Rjust,
     /// Gives one of several pieces of a text.
     Piece,
     /// Gives a key of a dict a value that is made of the one before.
@@ -132,6 +152,8 @@ pub enum Helper {
     SortByKeys,
     /// Cuts a text at every place where another stands.
     Split,
+    /// Cuts a text at every Unicode line boundary.
+    SplitLines,
     /// Cuts a text where there is space.
     SplitSpace,
     /// Gives a value, or stops with the error that is there instead.
@@ -142,6 +164,16 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
+    /// Counts non-overlapping substring occurrences in a text.
+    TextCount,
+    /// Finds a substring in a text by character index.
+    TextFind,
+    /// Finds a required substring in a text by character index.
+    TextIndex,
+    /// Slices characters from a text.
+    TextSlice,
+    /// Converts a text to title case.
+    Title,
     /// An integer sum as the terms arrive.
     Total,
     /// A compensated sum as the terms arrive.
@@ -158,6 +190,8 @@ pub enum Helper {
     Write,
     /// Writes a file.
     WriteText,
+    /// Pads a text on the left with zeros.
+    Zfill,
     /// Fills up a number with zeros.
     Zeros,
 }
@@ -167,6 +201,7 @@ impl Helper {
     pub fn needs(self) -> &'static [Helper] {
         match self {
             Helper::SplitSpace => &[Helper::Words],
+            Helper::TextIndex => &[Helper::TextFind],
             Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {

@@ -125,10 +125,14 @@ impl Checker {
         let ExprKind::Entry { of, .. } = &target.kind else {
             if target.ty != Type::Broken {
                 let message = "only an entry of a dict can be deleted".to_owned();
-                let (means, write) = match target.kind {
+                let (means, write) = match &target.kind {
+                    ExprKind::Index { of, .. } if of.ty == Type::Str => {
+                        ("make a new text instead", "text[:at] + text[at + 1:]")
+                    }
                     ExprKind::Index { .. } => ("take it out of the list", "xs.pop(at)"),
                     _ => ("how it is written", "del d[key]"),
                 };
+
                 self.wrong_type(place.span, message, means, write.to_owned());
             }
             return vec![];
@@ -145,14 +149,18 @@ impl Checker {
 
         let is_fixed = match &target.kind {
             ExprKind::Part { .. } => true,
-            ExprKind::Index { of, .. } => of.ty == Type::Bytes,
+            ExprKind::Index { of, .. } => matches!(of.ty, Type::Bytes | Type::Str),
             _ => false,
         };
 
         if target.ty != Type::Broken && (is_fixed || !target.is_place()) {
             let message = match (&target.kind, &target.ty) {
                 (ExprKind::Part { .. }, _) => "a tuple never changes; make a new one",
+                (ExprKind::Index { of, .. }, _) if of.ty == Type::Str => {
+                    "a str never changes; make a new one"
+                }
                 (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
+
                 (ExprKind::Const(_) | ExprKind::Rust(_), _) => {
                     self.need_place(&target);
                     return self.broken_at(place.span);

@@ -1,5 +1,7 @@
 //! Methods of the language.
 
+mod texts;
+
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Why};
 use crate::lower::values::calls::functions::block;
@@ -96,7 +98,7 @@ impl Lowerer<'_> {
     }
 
     /// `of.method(given)`, which changes `of`. `args` is what the program gives.
-    fn changed(
+    pub(super) fn changed(
         &mut self,
         of: &program::Expr,
         args: &[program::Expr],
@@ -111,7 +113,7 @@ impl Lowerer<'_> {
     }
 
     /// `helper(of, given)`, which changes `of`.
-    fn taken(
+    pub(super) fn taken(
         &mut self,
         helper: Helper,
         of: &program::Expr,
@@ -193,56 +195,5 @@ impl Lowerer<'_> {
         let copy = if default.ty.is_plain() { "copied" } else { "cloned" };
         let default = self.owned(default);
         value.method(copy, vec![]).method("unwrap_or", vec![default])
-    }
-
-    /// A method of a text.
-    fn of_text(
-        &mut self,
-        method: Method,
-        of: &program::Expr,
-        args: &[program::Expr],
-        span: Span,
-    ) -> (Expr, Rep) {
-        if method == Method::Join {
-            if let program::ExprKind::Comprehension(made) = &args[0].kind {
-                return (self.join_texts(of, made, span), Rep::New);
-            }
-            let texts = self.looked_through(&args[0]);
-            return (texts.method("join", vec![text(self.value(of))]), Rep::New);
-        }
-        let args: Vec<Expr> = args.iter().map(|arg| text(self.value(arg))).collect();
-
-        match method {
-            Method::Strip => {
-                let of = self.read(of);
-                (self.help(Helper::Strip, vec![of]), Rep::Slice)
-            }
-
-            Method::Split => {
-                let mut all = vec![self.read(of)];
-                let helper = match args.is_empty() {
-                    true => Helper::SplitSpace,
-                    false => {
-                        all.extend(args);
-                        all.push(self.line(span));
-                        Helper::Split
-                    }
-                };
-                (self.help(helper, all), Rep::New)
-            }
-
-            Method::Chars => {
-                let each = vec![Expr::name("String::from")];
-                let chars = self.plain(of).method("chars", vec![]).method("map", each);
-                (chars.method("collect::<Vec<String>>", vec![]), Rep::New)
-            }
-
-            Method::Lower => (self.plain(of).method("to_lowercase", vec![]), Rep::New),
-            Method::Upper => (self.plain(of).method("to_uppercase", vec![]), Rep::New),
-            Method::Replace => (self.plain(of).method("replace", args), Rep::New),
-            Method::StartsWith => (self.plain(of).method("starts_with", args), Rep::Plain),
-            Method::EndsWith => (self.plain(of).method("ends_with", args), Rep::Plain),
-            _ => unreachable!("other methods have forms of their own"),
-        }
     }
 }

@@ -11,7 +11,6 @@ class Loop:
 def lists(users: list[User], names: list) -> list[int]:
     empty = []
     mixed = [1, "a"]
-    first = "text"[0]
     old = [u for u in users if u]
     old.sort()
     old.sort(key=lambda u: u.nme)

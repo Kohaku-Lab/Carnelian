@@ -26,7 +26,7 @@ const COPIES: [&str; 8] = [
 
 #[test]
 fn it_says_what_is_copied_and_why() {
-    for name in ["copies", "nothing"] {
+    for name in ["copies", "nothing", "scans"] {
         let folder = Path::new(ROOT).join("tests/corpus/explain").join(name);
         let path = folder.join("main.crn").to_string_lossy().replace('\\', "/");
         let (mut out, mut err) = (Vec::new(), Vec::new());

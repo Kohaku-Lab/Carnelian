@@ -13,6 +13,14 @@ pub struct Copy {
     pub is_repeated: bool,
 }
 
+/// A text index that walks characters from the start.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scan {
+    pub span: Span,
+    /// Whether a loop comes there again and again.
+    pub is_repeated: bool,
+}
+
 /// Why a value cannot be given away. The names are as the program writes them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Why {

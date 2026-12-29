@@ -1,0 +1,50 @@
+"""Text methods, character indexing, and character slicing match Python."""
+
+
+def check_index_and_slice():
+    sample = "café🚀漢a"
+    print(sample[0], sample[3], sample[4], sample[5], sample[-1], sample[-2])
+    print(sample[1:5], sample[:4], sample[4:], sample[-3:-1], sample[5:2], sample[-100:100])
+    print("".find(""), "abc"[1:1], [ch for ch in sample[2:6]])
+
+
+def check_search():
+    text = "café café!"
+    print(text.find("é"), text.find("é", 4), text.find("é", 0, 3), text.find("z"))
+    print(text.find("", 0), text.find("", 10), text.find("", 11), text.find("é", -5, -1))
+    print(text.index("café"), text.index("café", 1), text.index("é", -4))
+    print(text.count("é"), text.count("é", 4), text.count("é", 0, 4), "aaa".count("aa"))
+    print("abc".count(""), "abc".count("", 3), "abc".count("", 5), "".count(""))
+
+
+def check_predicates():
+    samples = ["", "0123", "²³", "½", "Ⅳ", "abc", "café漢字", "abc1", " \t\n\r\x0b\x0c\x1f", " a "]
+    for one in samples:
+        print(one.isdigit(), one.isalpha(), one.isspace())
+
+
+def check_case_and_lines():
+    for one in ["", "hello WORLD", "ßAB", "123abc", "they're bill's UK", "a漢b", "straße"]:
+        print(one.capitalize(), "|", one.title())
+    for raw in ["", "\n", "a\nb\n", "a\r\nb\rc\r\r\nd", "a\x0bb\x0cc\u2028d\u2029e"]:
+        print(raw.splitlines(), raw.splitlines(True), raw.splitlines(keepends=True))
+
+
+def check_prefix_suffix_and_pad():
+    print("foobar".removeprefix("foo"), "foobar".removeprefix("baz"), "foobar".removeprefix(""))
+    print("foobar".removesuffix("bar"), "foobar".removesuffix("baz"), "foobar".removesuffix(""))
+    for one in ["", "42", "-42", "+42", "-", "é", "12345"]:
+        print(one.zfill(5), one.zfill(0), one.zfill(-2))
+    for one in ["", "a", "ab", "café"]:
+        print([one.ljust(w, "*") for w in range(7)])
+        print([one.rjust(w, "*") for w in range(7)])
+        print([one.center(w, "*") for w in range(8)])
+    print("hi".ljust(5), "|", "hi".rjust(5), "|", "hi".center(5))
+
+
+def main():
+    check_index_and_slice()
+    check_search()
+    check_predicates()
+    check_case_and_lines()
+    check_prefix_suffix_and_pad()

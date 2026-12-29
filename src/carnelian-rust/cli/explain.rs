@@ -6,15 +6,15 @@ use crate::cargo::{Crates, Shared};
 use crate::cli::files::{read, say};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic, Kind};
-use crate::lower::forms::{Copy, Why};
+use crate::lower::forms::{Copy, Scan, Why};
 use crate::source::SourceFile;
 
 /// The longest value that a message repeats.
 const LONGEST: usize = 40;
 
-/// Tells of every copy in the files, and how many there are.
+/// Tells of every copy and linear text scan in the files, and how many there are.
 pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
-    let (mut worst, mut all, mut repeated, mut asked) = (DONE, 0, 0, 0);
+    let (mut worst, mut all, mut repeated, mut asked, mut scans) = (DONE, 0, 0, 0, 0);
 
     for path in files {
         let Some(file) = read(path, to)? else {
@@ -31,20 +31,26 @@ pub fn explain(files: &[&str], to: &mut Streams) -> io::Result<i32> {
             }
         };
 
-        for one in &module.copies {
-            writeln!(to.out, "{}", render(&told(one, &file), &file))?;
+        let mut notes: Vec<(usize, Diagnostic)> =
+            module.copies.iter().map(|one| (one.span.start, told(one, &file))).collect();
+        notes.extend(module.scans.iter().map(|one| (one.span.start, scanned(one, &file))));
+        notes.sort_by_key(|(start, _)| *start);
+        for (_, note) in notes {
+            writeln!(to.out, "{}", render(&note, &file))?;
         }
+
         all += module.copies.len();
         repeated += module.copies.iter().filter(|one| one.is_repeated).count();
         asked += module.clones;
+        scans += module.scans.len();
     }
 
-    writeln!(to.out, "{}", summary(all, repeated, asked))?;
+    writeln!(to.out, "{}", summary(all, repeated, asked, scans))?;
     Ok(worst)
 }
 
 /// A line with the numbers.
-fn summary(all: usize, repeated: usize, asked: usize) -> String {
+fn summary(all: usize, repeated: usize, asked: usize, scans: usize) -> String {
     let mut text = match all {
         0 => "nothing is copied".to_owned(),
         1 => "1 value is copied".to_owned(),
@@ -53,10 +59,26 @@ fn summary(all: usize, repeated: usize, asked: usize) -> String {
     if repeated > 0 {
         text += &format!(", {repeated} of them in a loop");
     }
+
     if asked > 0 {
         text += &format!("; the program asks for {asked} more with `clone`");
     }
+    if scans == 1 {
+        text += "; 1 text index counts from the start";
+    } else if scans > 1 {
+        text += &format!("; {scans} text indices count from the start");
+    }
     text
+}
+
+/// A text index that walks characters from the start, as a message for a user.
+fn scanned(one: &Scan, file: &SourceFile) -> Diagnostic {
+    let what = short(&file.text[one.span.start..one.span.end]);
+    let often = if one.is_repeated { ", each time the loop comes here" } else { "" };
+    let message = format!("`{what}` counts characters from the start{often}");
+    Diagnostic::new(Kind::Scan, one.span, message)
+        .or("why", "UTF-8 characters have different widths, so indexing walks from byte 0")
+        .or("to avoid it", "for ch in text: or text.chars()")
 }
 
 /// A copy, as the message for a user.

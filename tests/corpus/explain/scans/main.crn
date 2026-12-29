@@ -1,0 +1,9 @@
+"""Text indexing counts UTF-8 characters from the start."""
+
+
+def first_and_all(text: str) -> list[str]:
+    first = text[0]
+    found: list[str] = [first]
+    for at in range(len(text)):
+        found.append(text[at])
+    return found

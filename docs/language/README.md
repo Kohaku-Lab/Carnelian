@@ -296,8 +296,11 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
 - In `r"\S+"` a backslash is a letter like any other, which patterns and paths of Windows need.
 - `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes any value as text.
-- There are `split`, `join`, `strip`, `lower`, `upper`, `replace`, `startswith`, `endswith` and `chars`.
-  A character has no number in a text: `text.chars()` gives a list of them.
+- There are `split`, `splitlines`, `join`, `strip`, `lower`, `upper`, `title`, `capitalize`, `replace`,
+  `startswith`, `endswith`, `removeprefix`, `removesuffix`, `find`, `index`, `count`, `zfill`, `ljust`, `rjust`,
+  `center`, `isdigit`, `isalpha`, `isspace` and `chars`.
+- `text[0]` and `text[1:3]` count characters (not bytes), as in Python; `carnelian explain` notes that indexing a text
+  walks UTF-8 characters from the start.
 - `ord("é")` gives `233` and `chr(233)` gives `"é"`. `ord` also accepts one byte; `chr` requires a Unicode scalar.
 - `input()` and `input("Name: ")` read one line without its line end and raise `IoError` on failure or at end of input.
 - `print(a, b)` writes a line. `print(a, b, sep=", ", end="!")` changes the separator and the ending. A list, a dict and an object look as they do in Python: `[1, 2]`,

@@ -14,6 +14,8 @@ pub enum Kind {
     Warning,
     /// What a program copies, which is no mistake.
     Copy,
+    /// A text index that walks characters from the start, which is no mistake.
+    Scan,
 }
 
 impl Kind {
@@ -27,6 +29,7 @@ impl Kind {
             Kind::Rust => "rust",
             Kind::Warning => "warning",
             Kind::Copy => "copy",
+            Kind::Scan => "scan",
         }
     }
 }

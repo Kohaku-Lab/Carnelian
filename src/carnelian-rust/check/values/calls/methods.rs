@@ -63,31 +63,9 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let form = form(method, &of.ty, args.len());
-        if form.takes.len() != args.len() || args.iter().any(|arg| arg.name.is_some()) {
-            let (wanted, given) = (many(form.takes.len()), many(args.len()));
-            let message = format!("`{}` takes {wanted}, and gets {given}", name.text);
-            self.wrong_type(name.span, message, "how it is written", form.written.to_owned());
-            self.not_called(args);
+        let Some(args) = self.method_args(method, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
-        }
-
-        let args = args.iter().zip(&form.takes).map(|(arg, ty)| {
-            // A list may come from anything that is gone through.
-            let is_source = matches!(
-                arg.value.kind,
-                tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
-            );
-            let is_whole = matches!(method, Method::Append | Method::Insert);
-            if is_source && matches!(ty, Type::List(_)) && !is_whole {
-                let list = self.as_list(&arg.value);
-                return self.fits(list, ty, &name.text);
-            }
-
-            self.expected(&arg.value, ty, |given| {
-                format!("`{}` takes {ty} here, and this is {given}", name.text)
-            })
-        });
-        let args: Vec<Expr> = args.collect();
+        };
 
         if method.changes() && self.need_place(&of) {
             self.change(&of, Change::Itself, written, of.span);
@@ -109,6 +87,49 @@ impl Checker {
         // Not all bytes are a text.
         let made = Expr { kind, ty: form.gives, span };
         self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
+    }
+
+    /// Checks argument count, names, and types for a method of the language.
+    fn method_args(
+        &mut self,
+        method: Method,
+        form: &crate::check::values::calls::forms::Form,
+        name: &tree::Name,
+        args: &[tree::Arg],
+    ) -> Option<Vec<Expr>> {
+        let bad_name = args.iter().find_map(|arg| {
+            let label = arg.name.as_ref()?;
+            (!(method == Method::SplitLines && label.text == "keepends")).then_some(label)
+        });
+
+        if form.takes.len() != args.len() || bad_name.is_some() {
+            let (wanted, given) = (many(form.takes.len()), many(args.len()));
+            let message = match bad_name {
+                Some(label) => format!("`{}` takes no `{}`", name.text, label.text),
+                None => format!("`{}` takes {wanted}, and gets {given}", name.text),
+            };
+            self.wrong_type(name.span, message, "how it is written", form.written.to_owned());
+            self.not_called(args);
+            return None;
+        }
+
+        let checked = args.iter().zip(&form.takes).map(|(arg, ty)| {
+            // A list may come from anything that is gone through.
+            let is_source = matches!(
+                arg.value.kind,
+                tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
+            );
+            let is_whole = matches!(method, Method::Append | Method::Insert);
+            if is_source && matches!(ty, Type::List(_)) && !is_whole {
+                let list = self.as_list(&arg.value);
+                return self.fits(list, ty, &name.text);
+            }
+
+            self.expected(&arg.value, ty, |given| {
+                format!("`{}` takes {ty} here, and this is {given}", name.text)
+            })
+        });
+        Some(checked.collect())
     }
 
     /// A list that a method takes, where `ty` is needed.
