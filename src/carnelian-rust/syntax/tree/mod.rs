@@ -19,4 +19,7 @@ pub use values::{
     Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,
     Logic, Op, Pattern, Rescue, NEGATE_BINDS,
 };
-pub use walk::{visit_class, visit_expr, visit_function, visit_stmt, VisitMut};
+pub use walk::{
+    visit_case, visit_class, visit_expr, visit_function, visit_pattern, visit_stmt, visit_type,
+    VisitMut,
+};

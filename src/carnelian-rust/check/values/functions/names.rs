@@ -1,6 +1,6 @@
 //! The names that lines give a value. In a function in another one they are its own.
 
-use crate::syntax::tree::{Case, CaseKind, ExprKind, Stmt, StmtKind};
+use crate::syntax::tree::{Case, CaseKind, Expr, Stmt, StmtKind};
 
 /// Every name that gets a value in these lines and in the blocks below them.
 pub fn given_in(lines: &[Stmt]) -> Vec<String> {
@@ -10,10 +10,7 @@ pub fn given_in(lines: &[Stmt]) -> Vec<String> {
         match &line.kind {
             StmtKind::Assign { name, .. } => found.push(name.text.clone()),
             StmtKind::Unpack { target, rest: _, value: _ } => {
-                found.extend(target.leaves().into_iter().filter_map(|one| match &one.kind {
-                    ExprKind::Name(name) => Some(name.clone()),
-                    _ => None,
-                }));
+                found.extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
             }
 
             StmtKind::For { target, .. } => {

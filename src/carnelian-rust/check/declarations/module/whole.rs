@@ -23,8 +23,7 @@ pub fn check(
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let own_source = Arc::new(file.clone());
-    let mut checker =
-        Checker { apis: apis.clone(), own_source: Some(own_source.clone()), ..Checker::default() };
+    let mut checker = Checker { apis: apis.clone(), own_source, ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
@@ -54,7 +53,7 @@ pub fn check(
     checker.decorators(module);
     checker.keeps_word(&program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
-    let exports = checker.exports(own_source);
+    let exports = checker.exports();
     (program, checker.found, exports)
 }
 

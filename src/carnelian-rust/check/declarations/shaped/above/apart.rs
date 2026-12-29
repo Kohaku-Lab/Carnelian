@@ -23,13 +23,8 @@ impl VisitMut for Given {
     }
 
     fn stmt(&mut self, line: &mut Stmt) {
-        let StmtKind::Unpack { target, .. } = &line.kind else {
-            return;
-        };
-        for one in target.leaves() {
-            if let ExprKind::Name(text) = &one.kind {
-                self.0.insert(text.clone());
-            }
+        if let StmtKind::Unpack { target, .. } = &line.kind {
+            self.0.extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
         }
     }
 }

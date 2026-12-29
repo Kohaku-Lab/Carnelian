@@ -134,9 +134,7 @@ fn needed_above(
             continue;
         };
 
-        let reason =
-            checker.blueprints.get(&one.name.text).and_then(|bp| bp.blocked.get(&called)).cloned();
-        if let Some(reason) = reason {
+        if let Some(reason) = checker.blocked(&one.name.text, &called) {
             let parent = short(&one.name.text);
             let message =
                 format!("cannot call `super().{called}` of `{parent}` because it {reason}");
@@ -199,7 +197,7 @@ fn with_super(checker: &mut Checker, mut method: Function, line: &[&Class]) -> F
         let ExprKind::Attribute { of, name } = &mut one.kind else {
             return;
         };
-        if !is_super(of) {
+        if !of.is_super() {
             return;
         }
 
@@ -227,14 +225,4 @@ fn replace_class_type(ty: &mut TypeName, parent: &str, child: &str) {
         ty.name.text = child.to_owned();
     }
     ty.args.iter_mut().for_each(|arg| replace_class_type(arg, parent, child));
-}
-
-/// Whether a value is `super()`.
-pub fn is_super(value: &Expr) -> bool {
-    match &value.kind {
-        ExprKind::Call { callee, args } => {
-            args.is_empty() && matches!(&callee.kind, ExprKind::Name(name) if name == "super")
-        }
-        _ => false,
-    }
 }

@@ -94,7 +94,7 @@ pub struct Checker {
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
     pub above_methods: HashSet<(String, String)>,
     /// Source file currently being checked.
-    pub own_source: Option<Arc<SourceFile>>,
+    pub own_source: Arc<SourceFile>,
     /// Origin map for spans shifted from foreign parent classes.
     pub copied_spans: Vec<CopiedSpan>,
     /// Next unused byte offset for a shifted foreign class copy.

@@ -10,6 +10,24 @@ pub struct Expr {
     pub span: Span,
 }
 
+impl Expr {
+    /// The name, if the value is nothing but one.
+    pub fn name(&self) -> Option<&str> {
+        match &self.kind {
+            ExprKind::Name(name) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Whether this is `super()`.
+    pub fn is_super(&self) -> bool {
+        match &self.kind {
+            ExprKind::Call { callee, args } => args.is_empty() && callee.name() == Some("super"),
+            _ => false,
+        }
+    }
+}
+
 /// How a value is written.
 #[derive(Clone, Debug)]
 pub enum ExprKind {

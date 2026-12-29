@@ -1,6 +1,7 @@
 //! Runtime tests for a missing value, an enum variant or a concrete type behind `any`.
 
 use crate::check::checker::Checker;
+use crate::check::near::bare_builtin;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -59,7 +60,7 @@ impl Checker {
         let full = self.full(name);
         let ty = self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, span));
 
-        let target = if let Some(ty) = self.builtin_type_named(name).or(ty) {
+        let target = if let Some(ty) = Type::named(bare_builtin(name)).or(ty) {
             ty
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
             self.own_type(&full)

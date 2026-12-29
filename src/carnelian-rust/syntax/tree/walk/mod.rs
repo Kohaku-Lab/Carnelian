@@ -8,8 +8,8 @@ use crate::syntax::tree::{
     Each, Expr, ExprKind, FormatPart, Name, Pattern, Rescue, Stmt, StmtKind,
 };
 
-pub use expr::visit_expr;
-pub use mutate::{visit_class, visit_function, visit_stmt, VisitMut};
+pub use expr::{visit_case, visit_expr, visit_pattern};
+pub use mutate::{visit_class, visit_function, visit_stmt, visit_type, VisitMut};
 
 impl Expr {
     /// The values right inside this one.
