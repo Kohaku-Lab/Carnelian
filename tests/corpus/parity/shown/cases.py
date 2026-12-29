@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 
 SOME = "ab,,'\"\\\n\t\r\0\x7f\x85\xa0\xad\u0301\u200b\u2028\u3000\ufeff\ue000名é{}😀\U000e0001"
+# Marks and fillers that Python writes as they are.
+SOME += "\u0488\u0903\u115f\u180b\ufe0f\uff9e\U000e0100"
 
 
 def lines() -> list[str]:

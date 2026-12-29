@@ -62,7 +62,7 @@ macro_rules! plain {
     ($($ty:ty)*) => {$(
         impl FromPython for $ty {
             fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
-                Ok(given.extract::<$ty>()?)
+                given.extract::<$ty>()
             }
         }
 

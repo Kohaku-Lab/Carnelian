@@ -294,6 +294,7 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
 
 - `f"{name!r}"` includes quotes and escapes around a text. `f"{name=}"` includes `name=` and then its representation;
   spaces inside the braces are kept. A format after `=` uses the ordinary value unless you write `!r` too.
+  What cannot be seen is escaped as in Python. A character that Unicode has not assigned yet is written as it is.
 - `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
 - In `r"\S+"` a backslash is a letter like any other, which patterns and paths of Windows need.

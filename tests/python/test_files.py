@@ -449,3 +449,16 @@ def test_cross_file_inheritance_refuses_invalid_cases(
     code, _, said = run(folder, base=base, main=main)
     assert code == 1
     assert expected in said
+
+
+def test_constants_of_other_files_stand_in_texts(folder: Path):
+    names = 'RATE = 44100\nTITLE = "tone"\nPART = 0.5\n'
+    main = (
+        "from .names import PART, RATE, TITLE\n"
+        "def main():\n"
+        '    print(f"rate={RATE} {TITLE:>6} {PART:.2f} {TITLE!r} {RATE=}")\n'
+        "    print(RATE, TITLE)\n"
+    )
+    code, out, said = run(folder, names=names, main=main)
+    assert code == 0, said
+    assert out.splitlines() == ["rate=44100   tone 0.50 'tone' RATE=44100", "44100 tone"]

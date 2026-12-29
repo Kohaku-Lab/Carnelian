@@ -271,12 +271,12 @@ impl Template {
         self.text += &text.replace('{', "{{").replace('}', "}}");
     }
 
-    /// Adds a value. A name stands in the template itself.
+    /// Adds a value. A name stands in the template itself, but not one with a path.
     fn value(&mut self, value: Expr, spec: &str) {
         let mark = if spec.is_empty() { "" } else { ":" };
 
         match value {
-            Expr::Name(name) if name != "self" && !name.starts_with("r#") => {
+            Expr::Name(name) if name != "self" && !name.contains(['#', ':']) => {
                 self.text += &format!("{{{name}{mark}{spec}}}");
             }
             value => {
