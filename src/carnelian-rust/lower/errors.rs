@@ -51,7 +51,9 @@ pub fn set_names(program: &Program) -> HashMap<String, String> {
         let Some(of) = owner(program, function, class) else {
             continue;
         };
-        let above = full_name(&function.name, Some(&of));
+
+        let wanted = function.above_of.as_deref().unwrap_or(&function.name);
+        let above = full_name(wanted, Some(&of));
         let set = names.get(&above).or_else(|| program.sets.get(&above)).cloned();
         if let Some(set) = set {
             names.insert(full_name(&function.name, class), set);
@@ -66,14 +68,22 @@ fn owner(program: &Program, function: &Function, class: Option<&str>) -> Option<
         return Some(of.clone()).filter(|of| Some(of.as_str()) != class);
     }
 
+    let wanted = function.above_of.as_deref().unwrap_or(&function.name);
     let mut found = None;
     let mut here = class.map(str::to_owned);
+    let classes = || program.classes.iter().chain(&program.others);
+
     while let Some(name) = here {
-        let class = program.classes.iter().find(|one| one.name == name)?;
+        let Some(class) = classes().find(|one| one.name == name) else {
+            break;
+        };
         here = class.parent.clone();
-        let above = here.as_ref()?;
-        let above = program.classes.iter().find(|one| one.name == *above)?;
-        if above.methods.iter().any(|one| one.name == function.name) {
+
+        let Some(above) = here.as_ref().and_then(|name| classes().find(|one| one.name == *name))
+        else {
+            break;
+        };
+        if above.methods.iter().any(|one| one.name == wanted) {
             found = Some(above.name.clone());
         }
     }

@@ -6,6 +6,7 @@ use crate::check::crates::Taken;
 use crate::check::declarations::Contract;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::{Binding, Entered, Loop, Mention, State};
+use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
@@ -76,6 +77,14 @@ pub struct Checker {
     pub entering: HashMap<String, bool>,
     /// The class that each class is a kind of, if it is one.
     pub parents: HashMap<String, String>,
+    /// Inheritable class blueprints from other files, by full name.
+    pub blueprints: BTreeMap<String, Blueprint>,
+    /// Pre-flattened classes of this file, kept so `exports()` can qualify and export them.
+    pub own_blueprints: Vec<tree::Class>,
+    /// Classes of this file used with `any Class`.
+    pub any_classes: BTreeSet<String>,
+    /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
+    pub above_methods: HashSet<(String, String)>,
     /// The types that the file gives another name, as they are written, and those of these that are
     /// being looked up.
     pub written_types: HashMap<String, tree::TypeName>,

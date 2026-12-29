@@ -60,6 +60,12 @@ main.crn:73:9: name: `Typed` has no field `other`
    |         ^^^^^^^^^^
    = say it above, with its type: other: int
 
+main.crn:84:22: type: `Point` is a struct, and nothing is a kind of it
+   |
+84 | def alone(point: any Point) -> int:
+   |                      ^^^^^
+   = write the class alone: Point
+
 main.crn:89:18: type: `gate` is Gate, and this is Strict
    |
 89 |     print(passes(Strict(1, 2)))
@@ -89,3 +95,31 @@ main.crn:104:5: type: `rows` is only looked at here, since any Rows is any of se
 104 |     one.rows.append(2)
     |     ^^^^^^^^
     = change it in a method: def set_rows(mutable self, rows: list[int]):
+
+main.crn:111:28: type: nothing else is a kind of `_Private`
+    |
+111 | def alone_private(one: any _Private) -> int:
+    |                            ^^^^^^^^
+    = write the class alone: _Private
+
+main.crn:119:7: type: `Boxed` leaves a type open, and nothing is a kind of it
+    |
+119 | class ChildBox(Boxed):
+    |       ^^^^^^^^
+    = have one, and call it: boxed: Boxed[...]
+
+main.crn:123:24: type: `Boxed` leaves a type open, and nothing is a kind of it
+    |
+123 | def any_boxed(one: any Boxed) -> int:
+    |                        ^^^^^
+    = write the class alone: Boxed
+
+main.crn:136:16: name: `_pin` stays in this file, and `any Vault` may be a kind from another
+    |
+136 |     return one._pin + one._code()
+    |                ^^^^
+
+main.crn:136:27: name: `_code` stays in this file, and `any Vault` may be a kind from another
+    |
+136 |     return one._pin + one._code()
+    |                           ^^^^^

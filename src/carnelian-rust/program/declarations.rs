@@ -28,6 +28,8 @@ pub struct Program {
     pub brought: BTreeMap<(String, String), String>,
     /// Distinct scalars with the types of their values.
     pub distinct: Vec<(String, Type)>,
+    /// The classes of this file that need a trait for `any`, because this or another file uses it.
+    pub any_classes: BTreeSet<String>,
     pub consts: Vec<Const>,
     pub traits: Vec<Trait>,
     pub added: Vec<Added>,
@@ -197,6 +199,8 @@ pub struct Function {
     pub gives_itself: bool,
     /// Whether it is that of another class, and may be there without anybody calling it.
     pub is_spare: bool,
+    /// The original method name when this is an internal copy made for a `super()` call.
+    pub above_of: Option<String>,
     /// The trait of the program that a method is for.
     pub contract: Option<String>,
     /// What a method may do with its `self`.

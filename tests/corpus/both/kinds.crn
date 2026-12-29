@@ -74,6 +74,38 @@ class Timer(Meter):
             self.label = "none"
 
 
+class Step:
+    tag: str
+
+    def __init__(self, x: str):
+        self.tag = x
+
+    def show(self) -> str:
+        return self.tag
+
+
+class MidStep(Step):
+    count: int
+
+    def __init__(self, x: int):
+        super().__init__(f"n={x}")
+        self.count = x
+
+    def show(self) -> str:
+        return f"{super().show()}:{self.count}"
+
+
+class LeafStep(MidStep):
+    flag: bool
+
+    def __init__(self, x: bool):
+        super().__init__(1 if x else 0)
+        self.flag = x
+
+    def show(self) -> str:
+        return f"leaf:{self.tag}:{self.count}:{self.flag}"
+
+
 def tried(gate: any Gate, values: list[int]) -> list[bool]:
     return [gate.passes(value) for value in values]
 
@@ -104,3 +136,7 @@ def main():
     timer = Timer("run")
     timer.add(5)
     print(timer.unit, timer.count, timer.label, Timer("").label)
+
+    leaf = LeafStep(True)
+    steps: list[any Step] = [Step("a"), MidStep(2), leaf]
+    print([one.show() for one in steps])

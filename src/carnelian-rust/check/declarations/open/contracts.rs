@@ -132,7 +132,8 @@ impl Checker {
                 let own = self.methods.get(&of_type(&of.text)).cloned();
                 if let (Some(above), Some(own)) = (above, own) {
                     if !is_the_same(&above, &own, &Type::Broken) {
-                        let message = format!("`{parent}` has another `{}`", method.name.text);
+                        let message =
+                            format!("`{}` has another `{}`", short(&parent), method.name.text);
                         let write = "take and give the same, or use another name".to_owned();
                         self.wrong(Kind::Type, method.name.span, format!("{message}: {write}"));
                     }
@@ -156,8 +157,7 @@ impl Checker {
         }
     }
 
-    /// Checks that a method for a trait of another file shares nothing that the trait does not know of. The
-    /// files that use the trait were read without this one.
+    /// Checks that a method for a trait or parent class of another file shares nothing unknown there.
     pub fn keeps_word(&mut self, program: &Program) {
         let classes = program.classes.iter().map(|one| (&one.name, &one.methods));
         let enums = program.enums.iter().map(|one| (&one.name, &one.methods));
@@ -165,35 +165,53 @@ impl Checker {
 
         for (of, methods) in classes.chain(enums) {
             for method in methods {
-                let Some(contract) = method.contract.as_ref().filter(|one| one.contains("::"))
-                else {
-                    continue;
-                };
+                let mut targets: Vec<String> =
+                    method.contract.iter().filter(|one| one.contains("::")).cloned().collect();
+                let mut above = self.parents.get(of).map(String::as_str);
 
-                let key = (Some(of.clone()), method.name.clone());
-                let is_known = |these: &HashSet<(Option<String>, String)>| {
-                    these.iter().any(|(class, name)| {
-                        let class = class.as_deref().unwrap_or_default();
-                        let has_it = self.kept.get(class).is_some_and(|all| all.contains(contract));
-                        *name == method.name
-                            && class.contains("::")
-                            && (has_it || class == contract)
-                    })
-                };
+                while let Some(parent) = above {
+                    let key = (parent.to_owned(), method.name.clone());
+                    if parent.contains("::") && self.methods.contains_key(&key) {
+                        targets.push(parent.to_owned());
+                    }
+                    above = self.parents.get(parent).map(String::as_str);
+                }
 
-                if self.keeping.contains(&key) && !is_known(&self.keeping) {
-                    wrong.push((method.span, "gives something that it was given or has"));
-                } else if self.storing.contains(&key) && !is_known(&self.storing) {
-                    wrong.push((method.span, "keeps something that it was given"));
-                } else if self.changes_unknown(&key, contract).is_some() {
-                    wrong.push((method.span, "changes something that another one may have kept"));
+                if let Some(what) =
+                    targets.iter().find_map(|target| self.breaks_word(of, &method.name, target))
+                {
+                    wrong.push((method.span, what));
                 }
             }
         }
 
         for (span, what) in wrong {
-            let message = format!("this {what}, and the file with the trait does not know that");
+            let message = format!("this {what}, and the other file does not know that");
             self.wrong_type(span, message, "use a copy", "clone(...)".to_owned());
+        }
+    }
+
+    /// What a method shares that a foreign trait or parent class `target` does not know about.
+    fn breaks_word(&self, of: &str, method: &str, target: &str) -> Option<&'static str> {
+        let key = (Some(of.to_owned()), method.to_owned());
+        let is_known = |these: &HashSet<(Option<String>, String)>| {
+            these.iter().any(|(class, name)| {
+                let class = class.as_deref().unwrap_or_default();
+                let has_it = self.kept.get(class).is_some_and(|all| all.contains(target));
+                *name == method
+                    && class.contains("::")
+                    && (has_it || class == target || self.is_kind_of(class, target))
+            })
+        };
+
+        if self.keeping.contains(&key) && !is_known(&self.keeping) {
+            Some("gives something that it was given or has")
+        } else if self.storing.contains(&key) && !is_known(&self.storing) {
+            Some("keeps something that it was given")
+        } else if self.changes_unknown(&key, target).is_some() {
+            Some("changes something that another one may have kept")
+        } else {
+            None
         }
     }
 

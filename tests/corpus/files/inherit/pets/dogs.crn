@@ -1,0 +1,24 @@
+"""First-hop subclasses in a nested folder."""
+
+from ..animals import Animal as BaseAnimal, Base
+
+
+class Dog(BaseAnimal):
+    breed: str = "mutt"
+
+    def speak(self) -> str:
+        return f"{super().speak()} woof"
+
+    def fetch(self) -> str:
+        return f"{self.name} fetches"
+
+
+class Mid(Base):
+    count: int
+
+    def __init__(self, x: int):
+        super().__init__(f"n={x}")
+        self.count = x
+
+    def chain(self) -> str:
+        return f"{super().chain()}:{self.count}"

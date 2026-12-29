@@ -143,6 +143,8 @@ pub struct Added {
 #[derive(Clone, Debug)]
 pub struct Kinds {
     pub public: bool,
+    /// Whether this file defines the trait itself, or only implements one from another file.
+    pub defines: bool,
     pub name: String,
     /// The name of the class.
     pub of: String,

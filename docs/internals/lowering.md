@@ -177,7 +177,9 @@ every type with `Clone` has, and `Box<dyn Shape>` is `Clone` by it. Its method h
 `boxed_shape`, since a type may have several.
 
 `any Ticket`, for a class, is a trait `AnyTicket` that the compiler makes, with the methods of the class and one for
-each field that is read.
+each field that is read. Across files, the trait stands once in the file of the base class, and each file with a
+subclass writes only `impl ...::AnyTicket for Sub`. Multi-file builds check all files before lowering (`Shared` in
+`cargo/running/together.rs`) so base files emit `Any<Class>` whenever another file subclasses it or uses `any`.
 
 `implement int:` needs a trait in Rust, `IntMethods`, and a call names it: `IntMethods::is_even(&n)`. So it cannot be
 mistaken for a method that Rust has.

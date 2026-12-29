@@ -198,10 +198,25 @@ fn far(program: &Program) -> HashMap<(String, String), String> {
 
 /// The names of all types whose methods stand in a trait, too.
 fn with_traits(program: &Program) -> HashSet<String> {
-    let classes = program.classes.iter();
-    let kinds = classes.clone().filter_map(|one| Some([one.name.clone(), one.parent.clone()?]));
-    let kept = classes.filter(|one| !one.kept.is_empty()).map(|one| one.name.clone());
-    let traits = program.traits.iter().map(|one| one.name.clone());
-    let added = program.added.iter().map(|one| one.key.clone());
-    kinds.flatten().chain(kept).chain(traits).chain(added).collect()
+    let mut found: HashSet<String> = program.any_classes.iter().cloned().collect();
+    for one in &program.classes {
+        if !one.kept.is_empty() {
+            found.insert(one.name.clone());
+        }
+        if one.parent.is_some() {
+            found.insert(one.name.clone());
+        }
+
+        let mut parent = one.parent.as_deref();
+        while let Some(name) = parent {
+            found.insert(name.to_owned());
+            parent = classes(program)
+                .find(|class| class.name == name)
+                .and_then(|class| class.parent.as_deref());
+        }
+    }
+
+    found.extend(program.traits.iter().map(|one| one.name.clone()));
+    found.extend(program.added.iter().map(|one| one.key.clone()));
+    found
 }

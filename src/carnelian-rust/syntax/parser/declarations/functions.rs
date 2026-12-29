@@ -58,6 +58,7 @@ impl Parser {
             gives_itself: false,
             is_added: false,
             is_copy: false,
+            above_of: None,
         })
     }
 

@@ -1,0 +1,8 @@
+Mimi(3): ...
+Rex(4): ... WOOF
+Pip(3): YIP ... woof
+['Mimi says ...', 'Rex says ... woof', 'Pip says yip']
+['...', '... woof', 'yip']
+['Mimi', 'Rex', 'Pip']
+['Rex fetches', 'Pip fetches']
+n=1 1 True n=1:1:True

@@ -81,26 +81,9 @@ pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
     };
 
     let mut crates = Crates::near(path);
-    let mut shared = Shared::default();
-    let module = match shared.forms(&file, &mut crates, false) {
-        Ok(module) => module,
-        Err(found) => {
-            say(&found, &file, to)?;
-            return Ok(WRONG);
-        }
+    let Some((module, others)) = compile_with_used(&file, &mut crates, to)? else {
+        return Ok(WRONG);
     };
-
-    // The Rust of the other files that it takes names from, which nothing is wrong with.
-    let mut others = Vec::new();
-    for (path, other) in crates.files.used.clone() {
-        match shared.compile(&other, &mut crates, false) {
-            Ok(rust) => others.push((path, rust)),
-            Err(found) => {
-                say(&found, &other, to)?;
-                return Ok(WRONG);
-            }
-        }
-    }
 
     let rust = crate::rust(&module, &file);
     let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args) {
@@ -125,6 +108,49 @@ pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
         }
     }
     Ok(FAILED)
+}
+
+/// The lowered entry module and the compiled Rust of every imported local file.
+type Compiled = (crate::lower::forms::Module, Vec<(std::path::PathBuf, Rust)>);
+
+/// Checks and lowers the entry file and every local file it imports.
+fn compile_with_used(
+    file: &SourceFile,
+    crates: &mut Crates,
+    to: &mut Streams,
+) -> io::Result<Option<Compiled>> {
+    let mut shared = Shared::default();
+    let mut main_program = match crate::program(file, crates) {
+        Ok(program) => program,
+        Err(found) => {
+            say(&found, file, to)?;
+            return Ok(None);
+        }
+    };
+    shared.note_program(&main_program, std::path::Path::new(&file.name));
+
+    // Check all imported files first so cross-file `any` traits are known before lowering.
+    let mut checked = Vec::new();
+    for (path, other) in crates.files.used.clone() {
+        match crate::program(&other, crates) {
+            Ok(program) => {
+                shared.note_program(&program, &path);
+                checked.push((path, other, program));
+            }
+
+            Err(found) => {
+                say(&found, &other, to)?;
+                return Ok(None);
+            }
+        }
+    }
+
+    let module = shared.lower_module(&mut main_program, file, false);
+    let others: Vec<_> = checked
+        .into_iter()
+        .map(|(path, other, mut program)| (path, shared.lower_compile(&mut program, &other, false)))
+        .collect();
+    Ok(Some((module, others)))
 }
 
 /// Lets the project in this folder stand without Carnelian.

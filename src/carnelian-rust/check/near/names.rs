@@ -53,6 +53,8 @@ impl Checker {
         self.kept.extend(one.kept);
 
         self.parents.extend(one.parents);
+        self.blueprints.extend(one.blueprints);
+        self.near_types.extend(one.types);
         self.entering.extend(one.entering);
         self.errors.extend(one.errors);
         self.pythons.extend(one.pythons);

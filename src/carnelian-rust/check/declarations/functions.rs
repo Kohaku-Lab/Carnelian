@@ -126,12 +126,14 @@ impl Checker {
             is_test: self.is_in_test,
             is_python: class.is_none() && function.exported.is_some(),
             releases: function.releases,
+
             keeps: self.keeps(),
             generics: head.generics,
             contract: None,
             gives_itself: function.gives_itself,
             is_spare: function.is_copy && !function.is_added
                 || function.gives_itself && function.body.len() == 1,
+            above_of: function.above_of.clone(),
 
             receiver: head.receiver,
             params: head.params,

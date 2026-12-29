@@ -50,56 +50,106 @@ pub fn build(folder: impl AsRef<Path>) {
 
 /// Writes the Rust for a folder to `out`, and that for each folder in it. Gives the number of mistakes.
 fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> {
-    let mut paths: Vec<PathBuf> =
-        fs::read_dir(folder)?.map(|one| Ok(one?.path())).collect::<io::Result<_>>()?;
-    paths.sort();
+    let mut groups = Vec::new();
+    collect_folders(folder, out, &mut groups)?;
 
-    let is_program = |path: &&PathBuf| path.extension().is_some_and(|end| end == "crn");
-    let programs: Vec<&PathBuf> = paths.iter().filter(is_program).collect();
-    let mut wrong = modules(&programs, &out.join(MADE), shared)?;
+    // cargo runs a `build.rs` in the folder of its project.
+    let mut crates = Crates::of(&env::current_dir()?);
+    if env::var_os(LOOKS).is_some() {
+        for (made, programs) in &groups {
+            write_stand_ins(programs, made, shared, &mut crates)?;
+        }
+        return Ok(0);
+    }
 
-    for inner in paths.iter().filter(|path| path.is_dir()) {
-        wrong += folders(inner, &out.join(inner.file_name().unwrap_or_default()), shared)?;
+    // Check every file first so cross-file `any` traits are known before lowering.
+    let mut checked = Vec::new();
+    let mut wrong = 0;
+    for (made, programs) in groups {
+        let mut ready = Vec::new();
+        for path in programs {
+            let name = path.display().to_string().replace('\\', "/");
+            let file = SourceFile::new(name, &fs::read_to_string(&path)?);
+
+            match crate::program(&file, &mut crates) {
+                Ok(program) => {
+                    shared.note_program(&program, &path);
+                    ready.push((path, file, program));
+                }
+
+                Err(found) => {
+                    found.iter().for_each(|one| eprintln!("{}", render(one, &file)));
+                    wrong += found.len();
+                }
+            }
+        }
+        checked.push((made, ready));
+    }
+
+    for (made, ready) in checked {
+        write_modules(ready, &made, shared)?;
     }
     Ok(wrong)
 }
 
-/// Writes a module for each file to `made`. Gives the number of mistakes, which are said.
-fn modules(programs: &[&PathBuf], made: &Path, shared: &mut Shared) -> io::Result<usize> {
-    let mut text = String::new();
-    let mut map = Map::default();
-    let mut wrong = 0;
+/// Collects `.crn` files for each folder and its subfolders in order.
+fn collect_folders(
+    folder: &Path,
+    out: &Path,
+    groups: &mut Vec<(PathBuf, Vec<PathBuf>)>,
+) -> io::Result<()> {
+    let mut paths: Vec<PathBuf> =
+        fs::read_dir(folder)?.map(|one| Ok(one?.path())).collect::<io::Result<_>>()?;
+    paths.sort();
 
-    // cargo runs a `build.rs` in the folder of its project.
-    let mut crates = Crates::of(&env::current_dir()?);
+    let programs: Vec<PathBuf> = paths
+        .iter()
+        .filter(|path| path.extension().is_some_and(|end| end == "crn"))
+        .cloned()
+        .collect();
+    groups.push((out.join(MADE), programs));
+
+    for inner in paths.iter().filter(|path| path.is_dir()) {
+        collect_folders(inner, &out.join(inner.file_name().unwrap_or_default()), groups)?;
+    }
+    Ok(())
+}
+
+/// Writes stand-in modules when cargo inspects a project's own Rust types.
+fn write_stand_ins(
+    programs: &[PathBuf],
+    made: &Path,
+    shared: &mut Shared,
+    crates: &mut Crates,
+) -> io::Result<()> {
+    let mut text = String::new();
     for path in programs {
         let name = path.display().to_string().replace('\\', "/");
         let file = SourceFile::new(name, &fs::read_to_string(path)?);
-        if env::var_os(LOOKS).is_some() {
-            // rustc compares each `impl` of a trait with it, so names are not enough for one.
-            let whole = has_trait(&file).then(|| shared.compile(&file, &mut crates, false).ok());
-            let rust = whole.flatten().map_or_else(|| stand_in(&file), |rust| rust.text);
-            text += &format!("pub mod {} {{\n{rust}}}\n", module_name(path)?);
-            continue;
-        }
+        // rustc compares each `impl` of a trait with it, so names are not enough for one.
+        let whole = has_trait(&file).then(|| shared.compile(&file, crates, false).ok());
+        let rust = whole.flatten().map_or_else(|| stand_in(&file), |rust| rust.text);
+        text += &format!("pub mod {} {{\n{rust}}}\n", module_name(path)?);
+    }
+    renew(made, &text)?;
+    Map::default().write(made)
+}
 
-        let rust = match shared.compile(&file, &mut crates, false) {
-            Ok(rust) => rust,
-            Err(found) => {
-                found.iter().for_each(|one| eprintln!("{}", render(one, &file)));
-                wrong += found.len();
-                continue;
-            }
-        };
-
-        // The module, and where its lines come from.
-        text += &format!("pub mod {} {{\n{}}}\n", module_name(path)?, rust.text);
+/// Lowers and writes a folder's checked modules to `made`.
+fn write_modules(
+    ready: Vec<(PathBuf, SourceFile, crate::program::Program)>,
+    made: &Path,
+    shared: &mut Shared,
+) -> io::Result<()> {
+    let mut text = String::new();
+    let mut map = Map::default();
+    for (path, file, mut program) in ready {
+        let rust = shared.lower_compile(&mut program, &file, false);
+        text += &format!("pub mod {} {{\n{}}}\n", module_name(&path)?, rust.text);
         map.skip();
-        map.add(&fs::canonicalize(path)?.display().to_string(), &rust);
+        map.add(&fs::canonicalize(&path)?.display().to_string(), &rust);
         map.skip();
     }
-
     renew(made, &text)?;
-    map.write(made)?;
-    Ok(wrong)
+    map.write(made)
 }

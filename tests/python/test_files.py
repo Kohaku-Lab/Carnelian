@@ -277,3 +277,175 @@ def test_a_test_of_another_file_is_no_function(folder: Path):
     code, _, said = run(folder, private=PRIVATE, main=main)
     assert code == 1
     assert "`test_foo` is a test, which is only there when tests run" in said
+
+
+BASE_RICH = """
+type Scores = list[int]
+
+BONUS = 10
+
+enum Mood:
+    Calm
+    Loud
+
+class Bad(Exception):
+    why: str
+
+class Empty(Exception):
+    pass
+
+class Speaker:
+    name: str
+    mood: Mood = Mood.Calm
+
+    def total(self, xs: Scores) -> int:
+        extra = BONUS if self.mood == Mood.Loud else 0
+        return sum(xs) + extra
+
+    def load(self, text: str) -> int raises Bad, Empty:
+        if not text:
+            raise Empty()
+        if text == "x":
+            raise Bad("x")
+        return len(text)
+"""
+
+CHILD_RICH = """
+from .base import Speaker, Mood, Bad, Empty
+
+class LoudSpeaker(Speaker):
+    def load(self, text: str) -> int raises Bad, Empty:
+        if text == "boom":
+            raise Bad("boom")
+        return super().load(text) + 1 or raise
+"""
+
+MAIN_RICH = """
+from .base import Speaker, Mood, Bad, Empty
+from .child import LoudSpeaker
+
+def check(s: any Speaker, text: str) -> int raises Bad, Empty:
+    return s.load(text) or raise
+
+def main():
+    a = Speaker("a", Mood.Loud)
+    b = LoudSpeaker("b")
+    print(a.total([1, 2]), b.total([1, 2]))
+    speakers: list[any Speaker] = [a, b]
+    for one in speakers:
+        for t in ["hi", "", "x", "boom"]:
+            try:
+                print(check(one, t))
+            except Bad as e:
+                print("bad", e.why)
+            except Empty:
+                print("empty")
+"""
+
+
+def test_cross_file_inheritance_with_aliases_enums_consts_and_errors(folder: Path):
+    expected = "13 3\n2\nempty\nbad x\n4\n3\nempty\nbad x\nbad boom\n"
+    assert run(folder, base=BASE_RICH, child=CHILD_RICH, main=MAIN_RICH) == (0, expected, "")
+
+
+def test_overriding_blocked_method_allows_cross_file_inheritance(folder: Path):
+    base = """
+def _secret() -> int:
+    return 42
+
+class Base:
+    x: int
+
+    def ok(self) -> int:
+        return self.x
+
+    def hidden(self) -> int:
+        return _secret() + self.x
+"""
+    main = """
+from .base import Base
+
+class Sub(Base):
+    def hidden(self) -> int:
+        return self.x + 1
+
+def main():
+    s = Sub(5)
+    print(s.ok(), s.hidden())
+"""
+    assert run(folder, base=base, main=main) == (0, "5 6\n", "")
+
+
+@pytest.mark.parametrize(
+    ("base", "main", "expected"),
+    [
+        (
+            "struct Point:\n    x: int\n",
+            "from .base import Point\nclass Sub(Point):\n    y: int\ndef main():\n    pass\n",
+            "`Point` is a struct, and nothing is a kind of it",
+        ),
+        (
+            "class Boom(Exception):\n    msg: str\n",
+            "from .base import Boom\nclass Sub(Boom):\n    code: int\ndef main():\n    pass\n",
+            "an error is a kind of no other class so far",
+        ),
+        (
+            "class Box[T]:\n    item: T\n",
+            "from .base import Box\nclass Sub(Box):\n    y: int\ndef main():\n    pass\n",
+            "`Box` leaves a type open, and nothing is a kind of it",
+        ),
+        (
+            "class Base:\n    x: int\n    def f(self) -> int:\n        return self.x\n",
+            "from .base import Base\n"
+            "class Sub(Base):\n    def f(self, y: int) -> int:\n        return y\n"
+            "def main():\n    pass\n",
+            "`Base` has another `f`: take and give the same, or use another name",
+        ),
+        (
+            "def _helper() -> int:\n    return 1\n"
+            "class Base:\n    x: int\n    def f(self) -> int:\n        return _helper()\n",
+            "from .base import Base\nclass Sub(Base):\n    y: int\ndef main():\n    pass\n",
+            "cannot inherit `f` from `Base` because it uses `_helper`, which stays in its file",
+        ),
+        (
+            "def _helper() -> int:\n    return 1\n"
+            "class Base:\n    x: int\n    def f(self) -> int:\n        return _helper()\n",
+            "from .base import Base\n"
+            "class Sub(Base):\n    def f(self) -> int:\n        return super().f()\n"
+            "def main():\n    pass\n",
+            "cannot call `super().f` of `Base` because it uses `_helper`, which stays in its file",
+        ),
+        (
+            "class Base:\n    x: int\n"
+            "    def f(self) -> int:\n        rust:\n            return self.x;\n",
+            "from .base import Base\nclass Sub(Base):\n    y: int\ndef main():\n    pass\n",
+            "cannot inherit `f` from `Base` because it has a `rust:` body",
+        ),
+        (
+            "class Base:\n    x: int\n",
+            "from .base import Base\nexport Sub to python\n"
+            "class Sub(Base):\n    y: int\ndef main():\n    pass\n",
+            "Python does not get `Sub` so far, which is a kind of another",
+        ),
+        (
+            "class Base:\n    def f(self, xs: list[int]) -> list[int]:\n        return []\n",
+            "from .base import Base\nclass Sub(Base):\n"
+            "    def f(self, xs: list[int]) -> list[int]:\n        return xs\n"
+            "def main():\n    pass\n",
+            "and the other file does not know that",
+        ),
+        (
+            "class Base:\n    x: int\n    _secret: int = 1\n",
+            "from .base import Base\n"
+            "def peek(b: any Base) -> int:\n    return b._secret\n"
+            "def main():\n    pass\n",
+            "`_secret` stays in its file, because it begins with `_`",
+        ),
+    ],
+)
+def test_cross_file_inheritance_refuses_invalid_cases(
+    folder: Path, base: str, main: str, expected: str
+):
+    code, _, said = run(folder, base=base, main=main)
+    assert code == 1
+    assert expected in said

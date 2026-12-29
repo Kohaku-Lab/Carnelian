@@ -35,6 +35,14 @@ pub fn check(
     shown(&mut checker, &mut items, &module.exports);
     let mut items = joined(&mut checker, items);
     held(&mut items);
+
+    checker.own_blueprints = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Class(class) => Some(class.clone()),
+            _ => None,
+        })
+        .collect();
     kinds(&mut checker, &mut items);
     makers(&mut checker, &mut items);
     let module = &tree::Module { items, ..module.clone() };
@@ -66,11 +74,27 @@ fn plainly(found: &mut Vec<Diagnostic>) {
     for one in found.iter_mut() {
         let repairs = one.repairs.iter_mut().flat_map(|one| [&mut one.means, &mut one.write]);
         for text in repairs.chain([&mut one.message]) {
-            *text = text.replace(ABOVE, "");
+            *text = without_above(text);
         }
     }
     found.sort_by_key(|one| one.span.start);
     found.dedup_by(|one, first| one.span == first.span && one.message == first.message);
+}
+
+/// Removes `above.` and `above.0.` prefixes from a diagnostic text.
+fn without_above(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(ABOVE) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + ABOVE.len()..];
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && rest.as_bytes().get(digits) == Some(&b'.') {
+            rest = &rest[digits + 1..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 impl Checker {
@@ -182,6 +206,7 @@ impl Checker {
             others: self.others(),
             other_enums: self.other_enums(),
             brought: self.brought(),
+            any_classes: self.any_classes.clone(),
             ..Program::default()
         };
 

@@ -60,7 +60,7 @@ pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Exten
 /// The Rust of all files that belong together. One that this file does not need may be wrong, and is left out.
 fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<Made>, String> {
     let all = linked(path, root).map_err(|why| format!("cannot read {}: {why}", path.display()))?;
-    let (mut made, mut wrong) = (Vec::new(), String::new());
+    let (mut checked, mut wrong) = (Vec::new(), String::new());
     let mut shared = Shared::default();
 
     for one in all {
@@ -71,15 +71,10 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
             }
         }
 
-        match shared.forms(&one.file, crates, false) {
-            Ok(module) => {
-                let rust = crate::rust(&module, &one.file);
-                made.push(Made {
-                    path: one.path,
-                    rust,
-                    is_open: module.python.is_some(),
-                    doc: module.doc,
-                });
+        match crate::program(&one.file, crates) {
+            Ok(program) => {
+                shared.note_program(&program, &one.path);
+                checked.push((one, program));
             }
 
             Err(found) if one.is_needed => {
@@ -90,6 +85,15 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
             Err(_) => {}
         }
     }
+
+    let made = checked
+        .into_iter()
+        .map(|(one, mut program)| {
+            let module = shared.lower_module(&mut program, &one.file, false);
+            let rust = crate::rust(&module, &one.file);
+            Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc }
+        })
+        .collect();
 
     match wrong.is_empty() {
         true => Ok(made),

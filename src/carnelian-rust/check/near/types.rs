@@ -1,7 +1,7 @@
 //! The classes and enums of other files, as the program of this one has them.
 
-use crate::check::checker::Checker;
-use crate::program::{Class, Enum, Variant};
+use crate::check::checker::{Checker, Head};
+use crate::program::{Class, Enum, Function, Keeps, Variant};
 use crate::source::Span;
 
 impl Checker {
@@ -23,7 +23,7 @@ impl Checker {
 
             fields: head.params.clone(),
             maker: None,
-            methods: Vec::new(),
+            methods: self.other_methods(name),
             is_equal: self.has_equal_when_chosen(name),
             says: self.says(name),
             span: Span::default(),
@@ -32,6 +32,42 @@ impl Checker {
         let mut made: Vec<Class> = made.collect();
         made.sort_by(|one, other| one.name.cmp(&other.name));
         made
+    }
+
+    /// The method signatures of a class from another file, sorted by name.
+    fn other_methods(&self, class: &str) -> Vec<Function> {
+        let mut found: Vec<(&str, &Head)> = self
+            .methods
+            .iter()
+            .filter_map(|((of, method), head)| (of == class).then_some((method.as_str(), head)))
+            .collect();
+        found.sort_by_key(|(one, _)| *one);
+
+        found
+            .into_iter()
+            .map(|(name, head)| Function {
+                name: name.to_owned(),
+                doc: None,
+                is_test: false,
+                is_python: false,
+                releases: None,
+
+                keeps: Keeps::Nothing,
+                generics: head.generics.clone(),
+                gives_itself: false,
+                is_spare: false,
+                above_of: None,
+
+                contract: self.contract_of(class, name),
+                receiver: head.receiver,
+                params: head.params.clone(),
+                vars: Vec::new(),
+                gives: head.gives.clone(),
+                raises: head.raises.clone(),
+                body: Vec::new(),
+                span: Span::default(),
+            })
+            .collect()
     }
 
     /// The enums of other files that are known here.

@@ -1,0 +1,34 @@
+"""Exercises cross-file inheritance, overrides, super(), and any."""
+
+from .animals import Animal, Named, announce
+from .pets.dogs import Dog
+from .pets.puppies import Leaf, Puppy
+
+
+def all_speak(xs: list[any Animal]) -> list[str]:
+    return [one.speak() for one in xs]
+
+
+def all_labels(xs: list[any Named]) -> list[str]:
+    return [one.label() for one in xs]
+
+
+def all_fetch(xs: list[any Dog]) -> list[str]:
+    return [one.fetch() for one in xs]
+
+
+def main():
+    cat = Animal("Mimi", 3)
+    dog = Dog("Rex", 4, "collie")
+    pup = Puppy("Pip")
+    pup.grow(2)
+    print(cat.describe())
+    print(dog.describe())
+    print(pup.describe(), pup.loud_dog())
+    group: list[any Animal] = [cat, dog, pup]
+    print([announce(one) for one in group])
+    print(all_speak(group))
+    print(all_labels([cat, dog, pup]))
+    print(all_fetch([dog, pup]))
+    leaf = Leaf(True)
+    print(leaf.tag, leaf.count, leaf.flag, leaf.chain())

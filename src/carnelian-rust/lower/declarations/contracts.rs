@@ -11,7 +11,7 @@ use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::{any_name, owned};
 use crate::program::{self, is_public, Class, Program, Says};
 use crate::source::Span;
-use crate::types::TypeParam;
+use crate::types::{short, TypeParam};
 
 impl Lowerer<'_> {
     /// `<T: Clone + PartialOrd>`, or nothing.
@@ -149,40 +149,62 @@ impl Lowerer<'_> {
 
     /// What every kind of a class can do, for the classes of which the program may say `any`.
     pub fn kinds(&mut self, program: &Program) -> Vec<Kinds> {
-        let has_kinds = |one: &&Class| {
-            let mut others = program.classes.iter();
-            others.any(|other| other.parent.as_ref() == Some(&one.name))
+        let is_own_parent = |one: &&Class| {
+            let has_sub =
+                program.classes.iter().any(|other| other.parent.as_ref() == Some(&one.name));
+            has_sub || program.any_classes.contains(&one.name)
         };
-        let above: Vec<&Class> = program.classes.iter().filter(has_kinds).collect();
+        let own = program.classes.iter().filter(is_own_parent).map(|one| (one, true));
 
-        let made = above.into_iter().map(|one| {
-            let kinds = program.classes.iter().filter(|other| is_kind(program, other, &one.name));
-            let kinds = kinds.map(|class| (type_name(&class.name), class.span)).collect();
+        let is_far_parent = |one: &&Class| {
+            is_public(short(&one.name))
+                && program.classes.iter().any(|local| is_kind(program, local, &one.name))
+        };
+        let far = program.others.iter().filter(is_far_parent).map(|one| (one, false));
 
-            let methods = one.methods.iter();
-            let methods =
-                methods.filter(|method| method.contract.is_none() && method.generics.is_empty());
-            let methods = methods.map(|method| self.method_of_trait(method, &one.name));
-            let methods = methods.collect();
+        own.chain(far).map(|(one, defines)| self.one_kinds(program, one, defines)).collect()
+    }
 
-            let fields = one.fields.iter().map(|field| {
+    /// The `Any<Class>` trait (if `defines`) and `impl`s for local subclasses of `one`.
+    fn one_kinds(&mut self, program: &Program, one: &Class, defines: bool) -> Kinds {
+        let kinds = program.classes.iter().filter(|other| is_kind(program, other, &one.name));
+        let kinds = kinds.map(|class| (type_name(&class.name), class.span)).collect();
+        let public = is_public(short(&one.name));
+
+        let methods = one
+            .methods
+            .iter()
+            .filter(|method| {
+                method.above_of.is_none()
+                    && method.contract.is_none()
+                    && method.generics.is_empty()
+                    && (!public || is_public(&method.name) || method.name.starts_with("__"))
+            })
+            .map(|method| self.method_of_trait(method, &one.name))
+            .collect();
+
+        let fields = one
+            .fields
+            .iter()
+            .filter(|field| !public || is_public(&field.name))
+            .map(|field| {
                 let is_plain = field.ty.is_plain();
                 let sign = if is_plain { "" } else { "&" };
                 (name(&field.name), format!("{sign}{}", owned(&field.ty)), is_plain)
-            });
+            })
+            .collect();
 
-            Kinds {
-                public: is_public(&one.name),
-                name: any_name(&one.name, true),
-                of: type_name(&one.name),
-                above: one.kept.iter().map(|of| type_name(of)).collect(),
-                fields: fields.collect(),
-                methods,
-                kinds,
-                span: one.span,
-            }
-        });
-        made.collect()
+        Kinds {
+            defines,
+            public,
+            name: any_name(&one.name, true),
+            of: type_name(&one.name),
+            above: one.kept.iter().map(|of| type_name(of)).collect(),
+            fields,
+            methods,
+            kinds,
+            span: one.span,
+        }
     }
 }
 
@@ -202,7 +224,9 @@ fn is_kind(program: &Program, class: &Class, of: &str) -> bool {
             return true;
         }
         let parent = one.parent.as_ref();
-        here = parent.and_then(|name| program.classes.iter().find(|class| class.name == *name));
+        here = parent.and_then(|name| {
+            program.classes.iter().chain(&program.others).find(|class| class.name == *name)
+        });
     }
     false
 }

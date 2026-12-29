@@ -18,6 +18,19 @@ impl Checker {
         if is_private && own.is_some_and(is_far) {
             self.is_kept_there(&name.text, name.span);
         }
+
+        if is_private {
+            if let Type::Any(class, true) = of.bare() {
+                if is_public(short(class)) && !is_far(class) {
+                    let message = format!(
+                        "`{}` stays in this file, and `any {}` may be a kind from another",
+                        name.text,
+                        short(class)
+                    );
+                    self.wrong(Kind::Name, name.span, message);
+                }
+            }
+        }
     }
 
     /// Checks that a call from another file gives a new object nothing that stays in the file of its class.

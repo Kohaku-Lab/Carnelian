@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{is_far, Contract};
+use crate::check::near::blueprint::{blueprint, moved_blueprint, Blueprint};
 use crate::check::near::moving::{moved, moved_const, moved_head, moved_key, moved_type};
 use crate::program::Const;
 use crate::types::{Named, Type, TypeParam};
@@ -28,6 +29,8 @@ pub struct Exports {
     pub traits: HashMap<String, Contract>,
     pub kept: HashMap<String, BTreeSet<String>>,
     pub parents: HashMap<String, String>,
+    /// Inheritable class blueprints, keyed by full name in this file.
+    pub blueprints: BTreeMap<String, Blueprint>,
     pub entering: HashMap<String, bool>,
     pub errors: HashSet<String>,
     pub pythons: HashSet<String>,
@@ -49,6 +52,9 @@ impl Checker {
     /// The methods that others know. What a type of the language gets without a trait stays in its file.
     fn shown_methods(&self) -> HashMap<(String, String), Head> {
         let is_shown = |(class, method): &(String, String)| {
+            if self.above_methods.contains(&(class.clone(), method.clone())) {
+                return false;
+            }
             let kept = self.kept.get(class).into_iter().flatten();
             let of_trait = |of: &String| self.methods.contains_key(&(of.clone(), method.clone()));
             !is_far(class) || kept.into_iter().any(of_trait)
@@ -68,6 +74,11 @@ impl Checker {
         let types = types.collect();
         self.found.truncate(found);
 
+        let mut blueprints = self.blueprints.clone();
+        for class in &self.own_blueprints {
+            blueprints.insert(class.name.text.clone(), blueprint(self, class));
+        }
+
         Exports {
             heads: self.heads.clone(),
             methods: self.shown_methods(),
@@ -78,6 +89,7 @@ impl Checker {
             traits: self.traits.clone(),
             kept: self.kept.clone(),
             parents: self.parents.clone(),
+            blueprints,
             entering: self.entering.clone(),
 
             errors: self.errors.clone(),
@@ -140,6 +152,12 @@ impl Exports {
             kept: kept.map(|(text, all)| (name(text), all.iter().map(name).collect())).collect(),
             entering: renamed(path, &self.entering, |one| *one),
             parents: renamed(path, &self.parents, name),
+
+            blueprints: self
+                .blueprints
+                .iter()
+                .map(|(text, one)| (moved(path, text), moved_blueprint(path, one)))
+                .collect(),
             errors: names(&self.errors),
             pythons: names(&self.pythons),
 

@@ -183,8 +183,10 @@ class Reduced(Ticket):
 - `ticket: Ticket` takes a ticket and nothing else. `ticket: any Ticket` takes every kind of it. Its fields can be
   looked at then; a method changes them.
 - A class is a kind of one class. What several share beside that is a trait: `class Reduced(Ticket, Printed)`.
-- The class above stands in the same file. An error is a kind of `Exception` alone, and Python does not get a
-  class that is a kind of another so far.
+- A class can also be a kind of one imported from another file (`from .animals import Animal`), across as many files as
+  needed. Methods inherited from another file cannot use names that stay in that file (starting with `_`) or a `rust:`
+  body; override such a method, or make the helper public. An error is a kind of `Exception` alone, and Python does not
+  get a class that is a kind of another so far.
 
 In Rust each kind is a `struct` of its own that has everything. `any Ticket` is a trait, `AnyTicket`.
 

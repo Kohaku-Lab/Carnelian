@@ -39,6 +39,10 @@ name = "corpus"
 path = "tests/compiler/corpus.rs"
 
 [[test]]
+name = "files"
+path = "tests/compiler/files.rs"
+
+[[test]]
 name = "explain"
 path = "tests/compiler/explain.rs"
 

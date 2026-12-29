@@ -2,12 +2,12 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind};
+use crate::program::{is_public, Expr, ExprKind};
 use crate::syntax::tree::TypeName;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 impl Checker {
-    /// `any name`, for a trait or for a class with others that are a kind of it.
+    /// `any name`, for a trait or for a class that others may be a kind of.
     pub fn any_type(&mut self, written: &TypeName) -> Type {
         let name = &written.name;
         let full = self.full(&name.text);
@@ -25,18 +25,46 @@ impl Checker {
             self.trait_named(written);
             return Type::Broken;
         }
-        if !self.parents.values().any(|parent| *parent == full) {
-            let message = format!("nothing else is a kind of `{}`", name.text);
-            self.wrong_type(name.span, message, "write the class alone", name.text.clone());
+        if !self.can_be_any(&full, name) {
             return Type::Broken;
         }
+        self.any_classes.insert(full.clone());
+        Type::Any(full, true)
+    }
 
-        if self.errors.contains(&full) {
+    /// Checks that a class can stand behind `any`.
+    fn can_be_any(&mut self, full: &str, name: &crate::syntax::tree::Name) -> bool {
+        if self.errors.contains(full) {
             let message = format!("`{}` is an error, and is only raised and caught", name.text);
             self.wrong(Kind::Type, name.span, message);
-            return Type::Broken;
+            return false;
         }
-        Type::Any(full, true)
+
+        let why = if self.is_struct_class(full) {
+            Some(format!("`{}` is a struct, and nothing is a kind of it", name.text))
+        } else if self.open_classes.get(full).is_some_and(|open| !open.is_empty()) {
+            Some(format!("`{}` leaves a type open, and nothing is a kind of it", name.text))
+        } else if full.contains("::") && !self.blueprints.contains_key(full) {
+            Some(format!("`{}` is of Rust, and nothing is a kind of it", name.text))
+        } else if !is_public(short(full)) && !self.parents.values().any(|parent| parent == full) {
+            Some(format!("nothing else is a kind of `{}`", name.text))
+        } else {
+            None
+        };
+
+        if let Some(message) = why {
+            self.wrong_type(name.span, message, "write the class alone", name.text.clone());
+            return false;
+        }
+        true
+    }
+
+    /// Whether a class is a struct.
+    fn is_struct_class(&self, full: &str) -> bool {
+        match full.contains("::") {
+            true => self.blueprints.get(full).is_some_and(|one| one.class.is_struct),
+            false => self.own_blueprints.iter().any(|one| one.name.text == full && one.is_struct),
+        }
     }
 
     /// Whether a class is another one, or a kind of it.

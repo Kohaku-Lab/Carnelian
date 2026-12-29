@@ -109,19 +109,22 @@ fn stubs(project: &Path) -> io::Result<Vec<Change>> {
 fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, String>> {
     let mut crates = Crates::of(project);
     let mut shared = Shared::default();
-    let (mut changes, mut wrong) = (Vec::new(), Vec::new());
+    let (mut checked, mut changes, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
 
     for path in below(&project.join(folder), "crn")? {
         let path = path.strip_prefix(project).unwrap_or(&path).to_owned();
         let file = SourceFile::new(shown(&path), &fs::read_to_string(project.join(&path))?);
-        let rust = match shared.compile(&file, &mut crates, true) {
-            Ok(rust) => rust.text,
-            Err(found) => {
-                wrong.extend(found.iter().map(|one| render(one, &file)));
-                continue;
+        match crate::program(&file, &mut crates) {
+            Ok(program) => {
+                shared.note_program(&program, &path);
+                checked.push((path, file, program));
             }
-        };
+            Err(found) => wrong.extend(found.iter().map(|one| render(one, &file))),
+        }
+    }
 
+    for (path, file, mut program) in checked {
+        let rust = shared.lower_compile(&mut program, &file, true).text;
         let name = module_name(&path)?;
         let to = path.with_file_name(format!("{}.rs", name.trim_start_matches("r#")));
         if project.join(&to).exists() {

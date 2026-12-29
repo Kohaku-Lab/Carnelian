@@ -146,9 +146,11 @@ made (`ExprKind::Narrowed`), or digits that fit.
 
 ## Other files
 
-A file is checked alone, with what the others offer (`check/near/exports.rs`): heads, types, constants, and what each
-function keeps, gives back and changes. All names in it get the path that leads there from here (`moved`), and that is
-also how Rust names them: `super::shop::Item`. So a class has one name in a file, whichever way it came.
+A file is checked alone, with what the others offer (`check/near/exports.rs`): heads, types, constants, class
+blueprints (`check/near/blueprint/`), and what each function keeps, gives back and changes. All names in it get the
+path that leads there from here (`moved`), and that is also how Rust names them: `super::shop::Item`. So a class has
+one name in a file, whichever way it came. A subclass in another file flattens the blueprint of each ancestor above it
+as if it stood in the same file.
 
 `lib.rs` looks into a file when another one needs it, and keeps what it found. Files that need each other in a circle
 are refused, because each would have to be known first.

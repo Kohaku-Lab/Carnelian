@@ -12,16 +12,22 @@ use crate::check::declarations::shaped::rewrite::rewritten;
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Class, Expr, ExprKind, Function, Name, Param, Stmt, StmtKind};
+use crate::types::short;
 
 /// What the names of such lines begin with.
 pub const ABOVE: &str = "above.";
 
 /// The lines of an `__init__` with those of the classes above in the place of `super().__init__(...)`.
-pub fn with_lines_above(checker: &mut Checker, lines: Vec<Stmt>, line: &[&Class]) -> Vec<Stmt> {
+pub fn with_lines_above(
+    checker: &mut Checker,
+    lines: Vec<Stmt>,
+    line: &[&Class],
+    depth: usize,
+) -> Vec<Stmt> {
     let mut made = Vec::new();
     for one in lines {
         match called_above(&one) {
-            Some(args) => made.extend(lines_above(checker, &args, one.span, line)),
+            Some(args) => made.extend(lines_above(checker, &args, one.span, line, depth)),
             None => made.push(one),
         }
     }
@@ -40,7 +46,13 @@ fn called_above(line: &Stmt) -> Option<Vec<Arg>> {
 }
 
 /// What the nearest class above does with these arguments.
-fn lines_above(checker: &mut Checker, args: &[Arg], span: Span, line: &[&Class]) -> Vec<Stmt> {
+fn lines_above(
+    checker: &mut Checker,
+    args: &[Arg],
+    span: Span,
+    line: &[&Class],
+    depth: usize,
+) -> Vec<Stmt> {
     let Some((class, rest)) = line.split_first() else {
         checker.wrong(Kind::Type, span, "there is no class above this one");
         return Vec::new();
@@ -57,10 +69,20 @@ fn lines_above(checker: &mut Checker, args: &[Arg], span: Span, line: &[&Class])
         return Vec::new();
     };
 
-    let mut made = given(checker, args, &init.params, ABOVE, span);
+    let reason =
+        checker.blueprints.get(&line[at].name.text).and_then(|bp| bp.blocked.get(INIT)).cloned();
+    if let Some(reason) = reason {
+        let parent = short(&line[at].name.text);
+        let message = format!("cannot call `super().__init__` of `{parent}` because it {reason}");
+        checker.wrong(Kind::Type, span, message);
+        return Vec::new();
+    }
+
+    let prefix = format!("{ABOVE}{depth}.");
+    let mut made = given(checker, args, &init.params, &prefix, span);
     let mut init = Function { is_copy: true, ..init.clone() };
-    apart(&mut init);
-    made.extend(with_lines_above(checker, init.body, &line[at + 1..]));
+    apart(&mut init, &prefix);
+    made.extend(with_lines_above(checker, init.body, &line[at + 1..], depth + 1));
     made
 }
 
@@ -117,7 +139,7 @@ fn set(param: &Param, value: Expr, before: &str) -> Stmt {
 }
 
 /// Gives the names of a function another beginning, so that none means one of the function below.
-fn apart(function: &mut Function) {
+fn apart(function: &mut Function, prefix: &str) {
     let mut own: BTreeSet<String> =
         function.params.iter().map(|one| one.name.text.clone()).collect();
     names_in(&function.body, &mut own);
@@ -125,11 +147,11 @@ fn apart(function: &mut Function) {
     rewritten(&mut function.body, &mut |one| {
         if let ExprKind::Name(name) = &mut one.kind {
             if own.contains(name) {
-                *name = format!("{ABOVE}{name}");
+                *name = format!("{prefix}{name}");
             }
         }
     });
-    renamed(&mut function.body, &own);
+    renamed(&mut function.body, &own, prefix);
 }
 
 /// The names that lines give a value.
@@ -143,18 +165,18 @@ fn names_in(lines: &[Stmt], found: &mut BTreeSet<String>) {
 }
 
 /// The same change where a name gets its value.
-fn renamed(lines: &mut [Stmt], own: &BTreeSet<String>) {
+fn renamed(lines: &mut [Stmt], own: &BTreeSet<String>, prefix: &str) {
     for line in lines {
         match &mut line.kind {
             StmtKind::Assign { name, .. } if own.contains(&name.text) => {
-                name.text = format!("{ABOVE}{}", name.text);
+                name.text = format!("{prefix}{}", name.text);
             }
 
             StmtKind::If { branches, otherwise } => {
-                branches.iter_mut().for_each(|(_, body)| renamed(body, own));
-                renamed(otherwise, own);
+                branches.iter_mut().for_each(|(_, body)| renamed(body, own, prefix));
+                renamed(otherwise, own, prefix);
             }
-            StmtKind::While { body, .. } | StmtKind::For { body, .. } => renamed(body, own),
+            StmtKind::While { body, .. } | StmtKind::For { body, .. } => renamed(body, own, prefix),
             _ => {}
         }
     }

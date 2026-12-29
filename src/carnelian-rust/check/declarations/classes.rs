@@ -79,10 +79,14 @@ impl Checker {
                 let message = format!("`{}` has another `{}`", of.text, name.text);
                 self.wrong(Kind::Name, name.span, message);
             }
+
             let mut head = self.function_head(method);
             head.receiver = self.receiver(method);
             self.is_special(of, method, &head);
             self.raises_nothing(method);
+            if method.is_added && method.is_copy {
+                self.above_methods.insert(key.clone());
+            }
             self.methods.entry(key).or_insert(head);
         }
     }
@@ -181,7 +185,7 @@ impl Checker {
     }
 
     /// The trait of the program that a method of a type is for, if it is for one.
-    fn contract_of(&self, of: &str, method: &str) -> Option<String> {
+    pub fn contract_of(&self, of: &str, method: &str) -> Option<String> {
         let mut kept = self.kept.get(of)?.iter();
         kept.find(|name| self.methods.contains_key(&((*name).clone(), method.to_owned()))).cloned()
     }

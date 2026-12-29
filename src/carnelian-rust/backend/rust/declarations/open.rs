@@ -54,21 +54,25 @@ pub fn added(out: &mut Rust, one: &Added) {
 
 /// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
 pub fn kinds(out: &mut Rust, one: &Kinds) {
-    let origin = Some(one.span);
-    let (word, name) = (public(one.public), &one.name);
-    let above: String = one.above.iter().map(|above| format!("{above} + ")).collect();
-    out.line(0, &format!("\n/// What every kind of `{}` can do.", one.of), origin);
-    let head_line = format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
-    out.line(0, &head_line, origin);
+    let name = &one.name;
+    if one.defines {
+        let origin = Some(one.span);
+        let word = public(one.public);
+        let above: String = one.above.iter().map(|above| format!("{above} + ")).collect();
+        out.line(0, &format!("\n/// What every kind of `{}` can do.", one.of), origin);
+        let head_line =
+            format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
+        out.line(0, &head_line, origin);
 
-    for (field, ty, _) in &one.fields {
-        out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
+        for (field, ty, _) in &one.fields {
+            out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
+        }
+        for method in &one.methods {
+            out.line(1, &format!("{};", head(method)), Some(method.span));
+        }
+        out.line(0, "}", origin);
+        copied(out, name, word, one.span);
     }
-    for method in &one.methods {
-        out.line(1, &format!("{};", head(method)), Some(method.span));
-    }
-    out.line(0, "}", origin);
-    copied(out, name, word, one.span);
 
     for (kind, span) in &one.kinds {
         out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(*span));

@@ -218,6 +218,8 @@ pub struct Function {
     pub is_added: bool,
     /// Whether it is that of another class, which this one has too.
     pub is_copy: bool,
+    /// The original method name when this is a `super()` copy from a class above.
+    pub above_of: Option<String>,
 }
 
 /// `self` or `mutable self`.

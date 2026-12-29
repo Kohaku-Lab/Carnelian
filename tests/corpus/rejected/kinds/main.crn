@@ -102,3 +102,35 @@ def by_alias(mutable one: any Rows):
     rows = one.rows
     rows.append(1)
     one.rows.append(2)
+
+
+class _Private:
+    x: int
+
+
+def alone_private(one: any _Private) -> int:
+    return one.x
+
+
+class Boxed[T]:
+    item: T
+
+
+class ChildBox(Boxed):
+    extra: int
+
+
+def any_boxed(one: any Boxed) -> int:
+    return 1
+
+
+class Vault:
+    label: str
+    _pin: int = 7
+
+    def _code(self) -> int:
+        return self._pin
+
+
+def leak_private(one: any Vault) -> int:
+    return one._pin + one._code()

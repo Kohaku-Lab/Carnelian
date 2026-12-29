@@ -1,7 +1,8 @@
 //! The files of a program in one file of Rust, each as a module where its folder says.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::{fs, io};
 
 use crate::backend::rust::Rust;
@@ -12,27 +13,74 @@ use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::lower::forms::{Module, Standard};
 use crate::lower::{lower, name};
+use crate::program::{is_public, Program};
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
+use crate::types::short;
 
-/// The first file that defines each standard module in a project.
+/// The first file that defines each standard module in a project, and cross-file `any` traits needed.
 #[derive(Default)]
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
+    any_needed: BTreeMap<PathBuf, BTreeSet<String>>,
+    std_any_needed: BTreeMap<String, BTreeSet<String>>,
     pub library: Library,
 }
 
 impl Shared {
-    /// Lowers a file, referring to standard modules already written by their Rust paths.
-    pub fn forms(
+    /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
+    pub fn note_program(&mut self, program: &Program, here: &Path) {
+        let all = || program.classes.iter().chain(&program.others);
+        for class in all() {
+            let mut parent = class.parent.as_deref();
+            while let Some(name) = parent {
+                if name.contains("::") && is_public(short(name)) {
+                    self.note_any(here, name);
+                }
+                parent = all().find(|one| one.name == name).and_then(|one| one.parent.as_deref());
+            }
+        }
+
+        for name in &program.any_classes {
+            if name.contains("::") && is_public(short(name)) {
+                self.note_any(here, name);
+            }
+        }
+    }
+
+    /// Maps a qualified foreign class path to its defining file or standard module.
+    fn note_any(&mut self, here: &Path, full: &str) {
+        if let Some(rest) = full.strip_prefix(&format!("{ROOT}::")) {
+            if let Some((module, class)) = rest.rsplit_once("::") {
+                let key = module.replace("::", "/");
+                self.std_any_needed.entry(key).or_default().insert(class.to_owned());
+            }
+            return;
+        }
+        if let Some((path, class)) = resolve_near(here, full) {
+            self.any_needed.entry(path).or_default().insert(class);
+        }
+    }
+
+    /// Lowers a checked program, referring to shared standard modules by their Rust paths.
+    pub fn lower_module(
         &mut self,
+        program: &mut Program,
         file: &SourceFile,
-        crates: &mut Crates,
         stands_alone: bool,
-    ) -> Result<Module, Vec<Diagnostic>> {
-        let mut program = crate::program(file, crates)?;
+    ) -> Module {
         let here = Path::new(&file.name);
+        self.note_program(program, here);
+        if let Some(extra) = self.any_needed.get(&norm_path(here)) {
+            program.any_classes.extend(extra.iter().cloned());
+        }
+
         let mut shared = BTreeMap::new();
+        for (key, entry) in &mut program.library {
+            if let Some(extra) = self.std_any_needed.get(key) {
+                Arc::make_mut(entry).0.any_classes.extend(extra.iter().cloned());
+            }
+        }
 
         program.library.retain(|key, _| {
             if let Some(owner) = self.owners.get(key) {
@@ -45,9 +93,37 @@ impl Shared {
             true
         });
 
-        let mut module = lower(&program, file, stands_alone);
+        let mut module = lower(program, file, stands_alone);
         module.library.extend(shared);
-        Ok(module)
+        module
+    }
+
+    /// Lowers and prints a checked program to Rust.
+    pub fn lower_compile(
+        &mut self,
+        program: &mut Program,
+        file: &SourceFile,
+        stands_alone: bool,
+    ) -> Rust {
+        let module = self.lower_module(program, file, stands_alone);
+        let rust = crate::rust(&module, file);
+        self.library.add(&rust.text);
+
+        match stands_alone {
+            true => crate::backend::rust::with_comments(rust, file),
+            false => rust,
+        }
+    }
+
+    /// Lowers a file, referring to standard modules already written by their Rust paths.
+    pub fn forms(
+        &mut self,
+        file: &SourceFile,
+        crates: &mut Crates,
+        stands_alone: bool,
+    ) -> Result<Module, Vec<Diagnostic>> {
+        let mut program = crate::program(file, crates)?;
+        Ok(self.lower_module(&mut program, file, stands_alone))
     }
 
     /// The Rust of one file among the files of a project.
@@ -57,15 +133,50 @@ impl Shared {
         crates: &mut Crates,
         stands_alone: bool,
     ) -> Result<Rust, Vec<Diagnostic>> {
-        let module = self.forms(file, crates, stands_alone)?;
-        let rust = crate::rust(&module, file);
-        self.library.add(&rust.text);
-
-        Ok(match stands_alone {
-            true => crate::backend::rust::with_comments(rust, file),
-            false => rust,
-        })
+        let mut program = crate::program(file, crates)?;
+        Ok(self.lower_compile(&mut program, file, stands_alone))
     }
+}
+
+/// Resolves a `super::...::Class` path relative to `here` into its normalized `.crn` path and class name.
+fn resolve_near(here: &Path, full: &str) -> Option<(PathBuf, String)> {
+    let parts: Vec<&str> = full.split("::").collect();
+    let (&class, module) = parts.split_last()?;
+    let ups = module.iter().take_while(|part| **part == "super").count();
+    if ups == 0 || ups == module.len() {
+        return None;
+    }
+
+    let mut folder = here.parent().unwrap_or(Path::new("")).to_owned();
+    for _ in 0..(ups - 1) {
+        if !folder.pop() {
+            folder.push("..");
+        }
+    }
+
+    for part in &module[ups..] {
+        folder.push(part);
+    }
+    folder.set_extension("crn");
+    Some((norm_path(&folder), class.to_owned()))
+}
+
+/// Normalizes a path lexically so `.` and `..` segments match across callers.
+fn norm_path(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// The Rust path from a file to another file of the same program.

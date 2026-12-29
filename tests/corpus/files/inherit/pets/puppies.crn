@@ -1,0 +1,22 @@
+"""Second-hop subclasses across three files."""
+
+from .dogs import Dog, Mid
+
+
+class Puppy(Dog):
+    def speak(self) -> str:
+        return "yip"
+
+    def loud_dog(self) -> str:
+        return super().speak()
+
+
+class Leaf(Mid):
+    flag: bool
+
+    def __init__(self, x: bool):
+        super().__init__(1 if x else 0)
+        self.flag = x
+
+    def chain(self) -> str:
+        return f"{super().chain()}:{self.flag}"

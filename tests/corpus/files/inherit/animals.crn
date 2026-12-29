@@ -1,0 +1,40 @@
+"""Base classes and a trait shared across files."""
+
+
+trait Named:
+    def label(self) -> str
+
+
+def shout(text: str) -> str:
+    return text.upper()
+
+
+class Animal(Named):
+    name: str
+    age: int = 1
+
+    def speak(self) -> str:
+        return "..."
+
+    def describe(self) -> str:
+        return f"{self.name}({self.age}): {shout(self.speak())}"
+
+    def label(self) -> str:
+        return self.name
+
+    def grow(mutable self, by: int):
+        self.age += by
+
+
+def announce(one: any Animal) -> str:
+    return f"{one.name} says {one.speak()}"
+
+
+class Base:
+    tag: str
+
+    def __init__(self, x: str):
+        self.tag = x
+
+    def chain(self) -> str:
+        return self.tag

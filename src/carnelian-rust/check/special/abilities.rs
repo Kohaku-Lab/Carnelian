@@ -157,15 +157,17 @@ impl Checker {
         }
     }
 
-    /// Checks that the class above is one of this file.
+    /// Checks that the class above is a Carnelian class, not a Rust struct from a project module.
     fn is_of_near(&mut self, one: &Class) {
         let above = one.bases.iter().filter(|base| self.is_a_class(base));
 
-        let far =
-            above.map(|base| base.name.clone()).find(|name| self.full(&name.text).contains("::"));
+        let far = above.map(|base| base.name.clone()).find(|name| {
+            let full = self.full(&name.text);
+            full.contains("::") && !self.blueprints.contains_key(&full)
+        });
+
         if let Some(far) = far {
-            let message =
-                format!("`{}` is of another file, and nothing here is a kind of it", far.text);
+            let message = format!("`{}` is of Rust, and nothing here is a kind of it", far.text);
             self.wrong_type(
                 far.span,
                 message,
