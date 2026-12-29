@@ -131,6 +131,8 @@ pub enum ExprKind {
         args: Vec<Expr>,
     },
     Dict(Vec<(Expr, Expr)>),
+    /// A fresh list or dict made from successive collections of the same type.
+    Spread(Vec<Expr>),
     /// The value of a dict for a key.
     Entry {
         of: Box<Expr>,

@@ -192,6 +192,7 @@ impl Checker {
                 (not.kind, not.ty)
             }
             tree::ExprKind::List(items) => self.list(items, inside, span),
+            tree::ExprKind::Expanded { dict, parts } => self.expanded(*dict, parts, inside, span),
             tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),
             tree::ExprKind::Set(items) => self.set(items, inside, span),
             tree::ExprKind::SetComprehension(one) => self.set_comprehension(one, inside, span),

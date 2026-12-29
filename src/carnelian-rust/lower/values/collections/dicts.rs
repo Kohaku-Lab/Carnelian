@@ -1,9 +1,11 @@
 //! Dicts and sets.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
+use crate::lower::forms::{Expr, StmtKind};
 use crate::lower::types::owned;
+use crate::lower::values::collections::comprehensions::{in_a_block, new};
 use crate::program::{self, ExprKind};
+use crate::source::Span;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -22,6 +24,36 @@ impl Lowerer<'_> {
 
         let entries = entries.iter().map(|(key, value)| (self.owned(key), self.owned(value)));
         Expr::Entries(entries.collect())
+    }
+
+    /// Adds entries and collections to a fresh list or dict in their written order.
+    pub fn spread(&mut self, parts: &[program::Expr], ty: &Type, span: Span) -> Expr {
+        let name = self.plan.free("out");
+        let initial = match ty {
+            Type::List(_) => self.items(&[], ty),
+            _ => self.entries(&[], ty),
+        };
+        let mut lines = vec![new(&name, initial)];
+        let add = |method, args| StmtKind::Value(Expr::name(&name).method(method, args));
+
+        for part in parts {
+            match &part.kind {
+                ExprKind::List(items) => {
+                    for item in items {
+                        lines.push(add("push", vec![self.owned(item)]));
+                    }
+                }
+
+                ExprKind::Dict(entries) => {
+                    for (key, item) in entries {
+                        lines.push(add("insert", vec![self.owned(key), self.owned(item)]));
+                    }
+                }
+                _ => lines.push(add("extend", vec![self.owned(part)])),
+            }
+        }
+
+        in_a_block(lines, Expr::Name(name), span)
     }
 
     /// `{a, b}`, a set of type `ty`.

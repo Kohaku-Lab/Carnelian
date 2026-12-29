@@ -114,6 +114,7 @@ impl Checker {
             // A new list of what is in another.
             ExprKind::Slice { of, .. } => self.items_from(&node, &[&**of]),
             ExprKind::Sorted(sort) => self.items_from(&node, &[&sort.list]),
+            ExprKind::Spread(parts) => self.items_from(&node, &parts.iter().collect::<Vec<_>>()),
             ExprKind::Join { left, right } | ExprKind::Arithmetic { left, right, .. } => {
                 self.items_from(&node, &[&**left, &**right]);
             }
@@ -197,7 +198,11 @@ impl Checker {
     /// Fills a new list with the items of others, each of which may be several.
     pub fn new_from(&mut self, node: &Node, lists: &[Nodes]) {
         let heap = &self.state.heap;
-        let parts = lists.iter().map(|list| (Step::Item, heap.step(list, &Step::Item))).collect();
+        let mut parts: Vec<_> =
+            lists.iter().map(|list| (Step::Item, heap.step(list, &Step::Item))).collect();
+        if matches!(node.ty(), Type::Dict(key, _) if key.can_change()) {
+            parts.extend(lists.iter().map(|list| (Step::Key, heap.step(list, &Step::Key))));
+        }
         let often: Vec<Nodes> = lists.iter().map(|list| heap.often_in(list)).collect();
 
         self.fill_new(node, parts);
@@ -273,7 +278,7 @@ fn part_of(kind: &ExprKind) -> usize {
         | ExprKind::DictComprehension(_) => COLLECTED,
         ExprKind::Slice { .. } => 3,
         ExprKind::Sorted(_) => 4,
-        ExprKind::Join { .. } => 5,
+        ExprKind::Join { .. } | ExprKind::Spread(_) => 5,
 
         ExprKind::Make { .. } => 6,
         ExprKind::List(_) => 7,
@@ -287,13 +292,7 @@ fn part_of(kind: &ExprKind) -> usize {
 
 /// Whether an object is noted where it is read. Without that nobody knows what is in it.
 fn is_noted(kind: &ExprKind) -> bool {
-    matches!(
-        kind,
-        ExprKind::Call { .. }
-            | ExprKind::CallMethod { .. }
-            | ExprKind::CallValue { .. }
-            | ExprKind::Method { method: Method::Pop, .. }
-            | ExprKind::Comprehension(_)
-            | ExprKind::DictComprehension(_)
-    )
+    matches!(part_of(kind), CALL | COLLECTED)
+        && !matches!(kind, ExprKind::SetComprehension(_))
+        && !matches!(kind, ExprKind::Method { method, .. } if *method != Method::Pop)
 }

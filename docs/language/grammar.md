@@ -101,8 +101,10 @@ place     = "[" values "]" | "[" [ value ] ":" [ value ] "]" ;
 atom      = INT | FLOAT | TEXT | BYTES | FORMAT | "True" | "False" | "None" | NAME | "(" value ")"
           | tuple | list | dict | set ;
 tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
-list      = "[" [ value { "," value } [ "," ] ] "]" | "[" value each "]" ;
-dict      = "{" [ entry { "," entry } [ "," ] ] "}" | "{" entry each "}" ;
+list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value each "]" ;
+list-part = [ "*" ] value ;
+dict      = "{" [ dict-part { "," dict-part } [ "," ] ] "}" | "{" entry each "}" ;
+dict-part = "**" value | entry ;
 set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = clause { clause } ;

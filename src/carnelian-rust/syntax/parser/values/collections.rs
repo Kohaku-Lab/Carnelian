@@ -8,26 +8,42 @@ impl Parser {
     /// Reads `[a, b]` or `[a for name in source]`.
     pub fn list_value(&mut self) -> Parsed<Expr> {
         let start = self.step();
-        let mut items = self.list("]", Self::value)?;
+        let mut items = self.list("]", Self::list_item)?;
 
-        let kind = match items.pop() {
-            Some(element) if items.is_empty() && self.is_word("for") => {
-                ExprKind::Comprehension(Box::new(self.comprehension(element)?))
+        let kind = if items.iter().any(|(star, _)| *star) {
+            if self.is_word("for") {
+                return self
+                    .fail_here("a comprehension needs one item before `for`; leave out `*`");
             }
-            last => {
-                items.extend(last);
-                ExprKind::List(items)
-            }
+
+            let parts = items.into_iter().map(|(star, item)| {
+                let span = item.span;
+                let part =
+                    if star { item } else { Expr { kind: ExprKind::List(vec![item]), span } };
+                (star, part)
+            });
+
+            ExprKind::Expanded { dict: false, parts: parts.collect() }
+        } else if items.len() == 1 && self.is_word("for") {
+            let element = items.remove(0).1;
+            ExprKind::Comprehension(Box::new(self.comprehension(element)?))
+        } else {
+            ExprKind::List(items.into_iter().map(|(_, one)| one).collect())
         };
 
         self.need("]", "after the list")?;
         Ok(Expr { kind, span: start.to(self.behind()) })
     }
 
+    /// Reads one list item or `*items`.
+    fn list_item(&mut self) -> Parsed<(bool, Expr)> {
+        Ok((self.eat_mark("*"), self.value()?))
+    }
+
     /// Reads `{key: value}` or `{key: value for target in source}`, or the same for a set.
     pub fn dict_value(&mut self) -> Parsed<Expr> {
         let start = self.step();
-        if !self.is_mark("}") {
+        if !self.is_mark("}") && !self.is_mark("**") {
             let at = self.at;
             let first = self.value()?;
             if !self.is_mark(":") {
@@ -35,8 +51,30 @@ impl Parser {
             }
             self.at = at;
         }
-        let mut entries = self.list("}", Self::entry)?;
 
+        let entries = self.list("}", Self::entry)?;
+        if entries.iter().any(|(key, _)| key.is_none()) {
+            if self.is_word("for") {
+                return self
+                    .fail_here("a dict comprehension needs `key: value` before `for`, not `**`");
+            }
+
+            let parts = entries.into_iter().map(|(key, value)| match key {
+                None => (true, value),
+                Some(key) => {
+                    let span = key.span.to(value.span);
+                    let kind = ExprKind::Dict(vec![(key, value)]);
+                    (false, Expr { kind, span })
+                }
+            });
+
+            self.need("}", "after the dict")?;
+            let kind = ExprKind::Expanded { dict: true, parts: parts.collect() };
+            return Ok(Expr { kind, span: start.to(self.behind()) });
+        }
+
+        let mut entries: Vec<_> =
+            entries.into_iter().filter_map(|(key, value)| key.map(|key| (key, value))).collect();
         let kind = match entries.pop() {
             Some((key, value)) if entries.is_empty() && self.is_word("for") => {
                 let each = self.each(1)?;
@@ -69,10 +107,13 @@ impl Parser {
     }
 
     /// Reads `key: value`.
-    fn entry(&mut self) -> Parsed<(Expr, Expr)> {
+    fn entry(&mut self) -> Parsed<(Option<Expr>, Expr)> {
+        if self.eat_mark("**") {
+            return Ok((None, self.value()?));
+        }
         let key = self.value()?;
         self.need(":", "between a key and its value")?;
-        Ok((key, self.value()?))
+        Ok((Some(key), self.value()?))
     }
 
     /// Reads the rest of a comprehension, from its `for` on.

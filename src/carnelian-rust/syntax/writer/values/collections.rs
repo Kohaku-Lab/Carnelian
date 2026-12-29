@@ -8,6 +8,20 @@ pub fn list(items: &[Expr]) -> String {
     format!("[{}]", with_commas(items))
 }
 
+/// A list with `*items` or a dict with `**entries` among ordinary values.
+pub fn expanded(dict: bool, parts: &[(bool, Expr)]) -> String {
+    let (open, star, close) = if dict { ("{", "**", "}") } else { ("[", "*", "]") };
+    let parts = parts.iter().map(|(spread, part)| {
+        let text = value(part, 0);
+        if *spread {
+            format!("{star}{text}")
+        } else {
+            text[1..text.len() - 1].to_owned()
+        }
+    });
+    format!("{open}{}{close}", parts.collect::<Vec<_>>().join(", "))
+}
+
 /// `a, b`.
 pub fn with_commas(items: &[Expr]) -> String {
     items.iter().map(|one| value(one, 0)).collect::<Vec<String>>().join(", ")

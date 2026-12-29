@@ -78,6 +78,11 @@ pub enum ExprKind {
         to: Option<Box<Expr>>,
     },
     List(Vec<Expr>),
+    /// A list or dict whose parts are single entries or whole collections marked with stars.
+    Expanded {
+        dict: bool,
+        parts: Vec<(bool, Expr)>,
+    },
     /// `(a, b)`
     Tuple(Vec<Expr>),
     /// `{a, b}`

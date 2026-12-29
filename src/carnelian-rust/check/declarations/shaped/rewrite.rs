@@ -146,6 +146,7 @@ fn in_items(value: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
             items.iter_mut().for_each(one);
         }
 
+        ExprKind::Expanded { parts, .. } => parts.iter_mut().for_each(|(_, part)| one(part)),
         ExprKind::Dict(entries) => entries.iter_mut().for_each(|(key, value)| {
             one(key);
             one(value);

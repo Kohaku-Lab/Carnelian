@@ -40,9 +40,11 @@ impl Expr {
             | ExprKind::Fields { args, .. }
             | ExprKind::Builtin { args, .. }
             | ExprKind::Variant { args, .. }
+            | ExprKind::Spread(args)
             | ExprKind::Set(args)
             | ExprKind::Tuple(args)
             | ExprKind::List(args) => args.iter().collect(),
+
             ExprKind::Join { left, right } => vec![left, right],
             ExprKind::Method { of, args, .. } | ExprKind::CallMethod { of, args, .. } => {
                 std::iter::once(&**of).chain(args).collect()

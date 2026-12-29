@@ -42,7 +42,9 @@ impl Expr {
             ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
                 items.iter().collect()
             }
+            ExprKind::Expanded { parts, .. } => parts.iter().map(|(_, part)| part).collect(),
             ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
+
             ExprKind::Comprehension(one)
             | ExprKind::Generator(one)
             | ExprKind::SetComprehension(one) => {

@@ -2,7 +2,7 @@
 
 use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, Op, NEGATE_BINDS};
 use crate::syntax::writer::values::collections::{
-    comprehension, dict, dict_comprehension, list, slice, with_commas,
+    comprehension, dict, dict_comprehension, expanded, list, slice, with_commas,
 };
 use crate::syntax::writer::values::formats::formatted;
 use crate::syntax::writer::values::logic::logic;
@@ -45,6 +45,7 @@ pub fn value(one: &Expr, around: u8) -> String {
 
         ExprKind::Slice { of, from, to } => slice(of, from.as_deref(), to.as_deref()),
         ExprKind::List(items) => list(items),
+        ExprKind::Expanded { dict, parts } => expanded(*dict, parts),
         ExprKind::Set(items) => format!("{{{}}}", with_commas(items)),
         ExprKind::Tuple(items) if items.len() == 1 => format!("({},)", with_commas(items)),
         ExprKind::Tuple(items) => format!("({})", with_commas(items)),

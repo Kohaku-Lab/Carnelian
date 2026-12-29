@@ -250,6 +250,7 @@ def greet(user: User | None) -> str:
 
 ## Lists
 
+- `[0, *xs, 10]` puts all the items of `xs` between `0` and `10`. `[*xs]` makes a new list.
 - `[u.name for u in users if u.active]` makes a list from another.
 - `[x for row in rows if row for x in row if x > 0]` goes through each nonempty row, then its positive items.
   Up to 16 `for` clauses can follow each other in a list, set, dict or generator. Each `if` applies before the next `for`.
@@ -265,6 +266,8 @@ def greet(user: User | None) -> str:
 
 ## Dicts
 
+- `{**prices, "tea": 3}` makes a new dict from all the entries of `prices` and then sets `tea` to `3`.
+  A repeated key keeps its place and takes its last value.
 - `{"a": 1}` makes a dict, and `{u.name: u.score for u in users}` makes one from a list.
   Its keys stay in the order in which they came.
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the

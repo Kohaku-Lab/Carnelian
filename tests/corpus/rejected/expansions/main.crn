@@ -1,0 +1,17 @@
+"""A spread must give compatible items or entries."""
+
+
+def incompatible(words: list[str]) -> list[int]:
+    return [0, *words]
+
+
+def not_entries(xs: list[int]) -> dict[str, int]:
+    return {**xs, "x": 1}
+
+
+def wrong_keys(entries: dict[int, int]) -> dict[str, int]:
+    return {"x": 1, **entries}
+
+
+def not_items(n: int) -> list[int]:
+    return [*n]

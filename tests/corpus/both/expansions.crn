@@ -1,0 +1,25 @@
+"""List and dict expansion in order, with a fresh outer collection."""
+
+
+def numbers(n: int) -> list[int]:
+    print(n)
+    return [n, -n]
+
+
+def main():
+    xs = [1, 2]
+    ys = [0, *xs, *xs, 3]
+    print(ys)
+    zs = [*xs]
+    zs.append(4)
+    print(xs, zs)
+    print([*numbers(2), 0, *numbers(3)])
+    print([*range(3), *[], 4])
+    a = {"x": 0, "y": 1}
+    b = {"q": 2, "x": 3}
+    print({**a, "x": 1})
+    print({"first": 0, **a, "x": 7, **b, **{}})
+    copy = {**a}
+    copy["x"] = 8
+    print(a, copy)
+    print([*"abc", "end"])

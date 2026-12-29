@@ -87,6 +87,11 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("stars in collection literals are operators", () => {
+  assert.equal(scope("[0, *xs]", "*"), "keyword.operator.arithmetic");
+  assert.equal(scope('{**a, "x": 1}', "**"), "keyword.operator.arithmetic");
+});
+
 test("every loop in a comprehension is a keyword", () => {
   const [line] = pieces("[x for row in rows if row for x in row]");
   const heads = line.filter((part) => part.text === "for");
