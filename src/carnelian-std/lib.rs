@@ -10,6 +10,8 @@ mod set;
 pub mod log;
 #[cfg(feature = "random")]
 pub mod random;
+#[cfg(feature = "sync")]
+pub mod sync;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;

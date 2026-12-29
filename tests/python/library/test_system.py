@@ -208,3 +208,21 @@ def test_secrets_matches_python(folder: Path):
     ]
     wanted += [str(secrets.compare_digest(left, right)) for left, right in pairs]
     assert lines(folder, SECRETS, sizes=sizes, pairs=pairs) == wanted
+
+
+SYNC = """
+from std.sync import AtomicBool, AtomicInt, ChannelError, bounded_int_channel
+
+
+def main() raises ChannelError:
+    boolean = AtomicBool(True)
+    number = AtomicInt()
+    number.store(4)
+    sender, receiver = bounded_int_channel(1)
+    print(boolean.load(), number.fetch_add(2), sender.try_send(9) or raise, receiver.recv())
+"""
+
+
+def test_sync_atomics_and_channels(folder: Path):
+    """Runs synchronization atomics and channels through the command line."""
+    assert lines(folder, SYNC) == ["True 4 True 9"]

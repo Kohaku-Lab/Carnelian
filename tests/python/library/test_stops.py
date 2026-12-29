@@ -71,6 +71,9 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    "float(bad_capacity_zero())": "at least 1",
+    "float(bad_capacity_negative())": "at least 1",
+    "float(bad_timeout() or raise)": "never negative",
 }
 
 
@@ -90,10 +93,31 @@ from std.statistics import correlation, linear_regression, mean, median, median_
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import from_secs
+from std.sync import ChannelError, bounded_int_channel, unbounded_int_channel
 from std.uuid import Uuid
 
 
-def main():
+def bad_capacity_zero() -> int:
+    '''Makes a channel with an invalid zero capacity.'''
+    bounded_int_channel(0)
+    return 0
+
+
+def bad_capacity_negative() -> int:
+    '''Makes a channel with an invalid negative capacity.'''
+    bounded_int_channel(-1)
+    return 0
+
+
+def bad_timeout() -> int raises ChannelError:
+    '''Requests a negative channel timeout.'''
+    value = unbounded_int_channel()[1].recv_timeout_ms(-1) or raise
+    if value is None:
+        return 0
+    return value
+
+
+def main() raises ChannelError:
     nothing: list[int] = []
     no_args: list[str] = []
     match int(var("CASE") or "") or stop:

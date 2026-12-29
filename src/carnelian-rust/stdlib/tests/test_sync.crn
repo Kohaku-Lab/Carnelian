@@ -1,0 +1,131 @@
+"""Runnable checks for atomics and integer channels."""
+
+from std.sync import (
+    AtomicBool,
+    AtomicInt,
+    ChannelError,
+    bounded_int_channel,
+    unbounded_int_channel,
+)
+
+
+def check_atomic_bool():
+    """Checks boolean atomic operations and shared handles."""
+    value = AtomicBool()
+    assert not value.load()
+    assert not value.swap(True)
+    assert value.load()
+    assert value.compare_exchange(True, False)
+    assert not value.compare_exchange(True, True)
+    shared = value.clone_handle()
+    shared.store(True)
+    assert value.load()
+
+    original = AtomicBool(True)
+    assert original.load()
+
+
+def check_atomic_int():
+    """Checks integer atomic operations and shared handles."""
+    value = AtomicInt(4)
+    assert value.load() == 4
+    assert value.fetch_add(3) == 4
+    assert value.load() == 7
+    assert value.fetch_sub(2) == 7
+    assert value.swap(10) == 5
+    assert not value.compare_exchange(5, 11)
+    assert value.compare_exchange(10, 11)
+    shared = value.clone_handle()
+    assert shared.fetch_add(1) == 11
+    assert value.load() == 12
+
+    value.store(20)
+    assert value.load() == 20
+
+    wrapping = AtomicInt(9_223_372_036_854_775_807)
+    assert wrapping.fetch_add(1) == 9_223_372_036_854_775_807
+    assert wrapping.load() == -9_223_372_036_854_775_807 - 1
+    assert wrapping.fetch_sub(1) == -9_223_372_036_854_775_807 - 1
+    assert wrapping.load() == 9_223_372_036_854_775_807
+
+
+def check_unbounded_channel() raises ChannelError:
+    """Checks sending, receiving, timeout, and closing an unbounded channel."""
+    sender, receiver = unbounded_int_channel()
+    sender_clone = sender.clone_handle()
+    sender.send(7) or raise
+    sender_clone.send(8) or raise
+    assert (receiver.try_recv() or raise) == 7
+    assert (receiver.try_recv() or raise) == 8
+    assert (receiver.try_recv() or raise) is None
+    assert (receiver.recv_timeout_ms(1) or raise) is None
+    sender.close()
+    try:
+        sender.send(8)
+        assert False
+    except ChannelError:
+        pass
+    try:
+        receiver.try_recv()
+        assert False
+    except ChannelError:
+        pass
+
+
+def check_bounded_channel() raises ChannelError:
+    """Checks immediate capacity and closing a bounded channel."""
+    sender, receiver = bounded_int_channel(1)
+    assert sender.try_send(1) or raise
+    assert not (sender.try_send(2) or raise)
+    assert receiver.recv() == 1
+    sender.send(2) or raise
+    assert receiver.recv() == 2
+    sender.close()
+    try:
+        receiver.try_recv()
+        assert False
+    except ChannelError:
+        pass
+
+
+def check_receiver_close() raises ChannelError:
+    """Checks that a receiver closes every handle and wakes channel users."""
+    sender, receiver = unbounded_int_channel()
+    clone = receiver.clone_handle()
+    receiver.close()
+    try:
+        sender.try_send(1)
+        assert False
+    except ChannelError:
+        pass
+    try:
+        clone.try_recv()
+        assert False
+    except ChannelError:
+        pass
+
+
+def check_timeout_and_drain() raises ChannelError:
+    """Checks timeout results and buffered values after close."""
+    sender, receiver = bounded_int_channel(2)
+    assert (receiver.recv_timeout_ms(0) or raise) is None
+    sender.send(4) or raise
+    sender.send(5) or raise
+    sender.close()
+    assert receiver.recv() == 4
+    assert receiver.recv() == 5
+    try:
+        receiver.recv_timeout_ms(0)
+        assert False
+    except ChannelError:
+        pass
+
+
+def main() raises ChannelError:
+    """Runs every synchronization check."""
+    check_atomic_bool()
+    check_atomic_int()
+    check_unbounded_channel() or raise
+    check_bounded_channel() or raise
+    check_receiver_close() or raise
+    check_timeout_and_drain() or raise

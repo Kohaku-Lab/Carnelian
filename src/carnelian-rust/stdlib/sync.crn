@@ -1,0 +1,193 @@
+"""Thread-safe atomics and integer channels backed by the standard library."""
+
+
+class ChannelError(Exception):
+    """An operation failed because an integer channel is closed or invalid."""
+
+
+class AtomicBool:
+    """A boolean shared safely by cloned handles."""
+
+    _handle: int
+
+    def __init__(self, value: bool = False):
+        """Creates an atomic boolean with this value."""
+        self._handle = _new_bool(value)
+
+    def load(self) -> bool:
+        """Reads the current value."""
+        rust:
+            carnelian_std::sync::bool_load(self._handle)
+
+    def store(self, value: bool):
+        """Replaces the current value."""
+        rust:
+            carnelian_std::sync::bool_store(self._handle, value);
+
+    def swap(self, value: bool) -> bool:
+        """Replaces the value and gives the old one."""
+        rust:
+            carnelian_std::sync::bool_swap(self._handle, value)
+
+    def compare_exchange(self, current: bool, new: bool) -> bool:
+        """Stores `new` only when the value is `current`, and says whether it changed."""
+        rust:
+            carnelian_std::sync::bool_compare_exchange(self._handle, current, new)
+
+    def clone_handle(self) -> AtomicBool:
+        """Makes another handle to the same atomic value."""
+        rust:
+            AtomicBool { _handle: carnelian_std::sync::bool_clone(self._handle) }
+
+
+class AtomicInt:
+    """A signed 64-bit integer shared safely by cloned handles."""
+
+    _handle: int
+
+    def __init__(self, value: int = 0):
+        """Creates an atomic integer with this value."""
+        self._handle = _new_int(value)
+
+    def load(self) -> int:
+        """Reads the current value."""
+        rust:
+            carnelian_std::sync::int_load(self._handle)
+
+    def store(self, value: int):
+        """Replaces the current value."""
+        rust:
+            carnelian_std::sync::int_store(self._handle, value);
+
+    def fetch_add(self, delta: int) -> int:
+        """Adds `delta` and gives the value from before the addition."""
+        rust:
+            carnelian_std::sync::int_fetch_add(self._handle, delta)
+
+    def fetch_sub(self, delta: int) -> int:
+        """Subtracts `delta` and gives the value from before the subtraction."""
+        rust:
+            carnelian_std::sync::int_fetch_sub(self._handle, delta)
+
+    def swap(self, value: int) -> int:
+        """Replaces the value and gives the old one."""
+        rust:
+            carnelian_std::sync::int_swap(self._handle, value)
+
+    def compare_exchange(self, current: int, new: int) -> bool:
+        """Stores `new` only when the value is `current`, and says whether it changed."""
+        rust:
+            carnelian_std::sync::int_compare_exchange(self._handle, current, new)
+
+    def clone_handle(self) -> AtomicInt:
+        """Makes another handle to the same atomic value."""
+        rust:
+            AtomicInt { _handle: carnelian_std::sync::int_clone(self._handle) }
+
+
+class IntSender:
+    """A sending handle for a thread-safe integer channel."""
+
+    _handle: int
+
+    def send(self, value: int) raises ChannelError:
+        """Sends a value, waiting for room and raising when the channel is closed."""
+        rust:
+            match carnelian_std::sync::send(self._handle, value) {
+                Ok(()) => Ok(()),
+                Err(_) => Err(ChannelError { message: "channel is closed".to_owned(), cause: None }),
+            }
+
+    def try_send(self, value: int) -> bool raises ChannelError:
+        """Sends immediately, giving `False` when bounded storage is full."""
+        rust:
+            match carnelian_std::sync::try_send(self._handle, value) {
+                Ok(sent) => Ok(sent),
+                Err(_) => Err(ChannelError { message: "channel is closed".to_owned(), cause: None }),
+            }
+
+    def close(self):
+        """Closes the channel for every handle and wakes blocked senders and receivers."""
+        rust:
+            carnelian_std::sync::close(self._handle);
+
+    def clone_handle(self) -> IntSender:
+        """Makes another sending handle for the same channel."""
+        rust:
+            IntSender { _handle: carnelian_std::sync::clone_handle(self._handle) }
+
+
+class IntReceiver:
+    """A receiving handle for a thread-safe integer channel."""
+
+    _handle: int
+
+    def recv(self) -> int | None:
+        """Waits for a value, or gives `None` after closure and drainage."""
+        rust:
+            carnelian_std::sync::recv(self._handle)
+
+    def try_recv(self) -> int | None raises ChannelError:
+        """Receives immediately, raising only when a closed channel is drained."""
+        rust:
+            match carnelian_std::sync::try_recv(self._handle) {
+                Ok(value) => Ok(value),
+                Err(_) => Err(ChannelError { message: "channel is closed".to_owned(), cause: None }),
+            }
+
+    def recv_timeout_ms(self, milliseconds: int) -> int | None raises ChannelError:
+        """Waits up to `milliseconds`, giving `None` on an open timeout."""
+        assert milliseconds >= 0, "timeout is never negative"
+        return self._recv_timeout_ms(milliseconds) or raise
+
+    def _recv_timeout_ms(self, milliseconds: int) -> int | None raises ChannelError:
+        """Performs the checked timeout receive in Rust."""
+        rust:
+            let milliseconds = u64::try_from(milliseconds).expect("timeout is never negative");
+            match carnelian_std::sync::recv_timeout(self._handle, milliseconds) {
+                Ok(value) => Ok(value),
+                Err(_) => Err(ChannelError { message: "channel is closed".to_owned(), cause: None }),
+            }
+
+    def close(self):
+        """Closes the channel for every handle and wakes blocked senders and receivers."""
+        rust:
+            carnelian_std::sync::close(self._handle);
+
+    def clone_handle(self) -> IntReceiver:
+        """Makes another receiving handle for the same channel."""
+        rust:
+            IntReceiver { _handle: carnelian_std::sync::clone_handle(self._handle) }
+
+
+def unbounded_int_channel() -> tuple[IntSender, IntReceiver]:
+    """Makes an unbounded integer channel."""
+    rust:
+        let handle = carnelian_std::sync::unbounded();
+        (IntSender { _handle: handle }, IntReceiver { _handle: handle })
+
+
+def _new_bool(value: bool) -> int:
+    """Allocates an atomic boolean handle in Rust."""
+    rust:
+        carnelian_std::sync::bool_new(value)
+
+
+def _new_int(value: int) -> int:
+    """Allocates an atomic integer handle in Rust."""
+    rust:
+        carnelian_std::sync::int_new(value)
+
+
+def bounded_int_channel(capacity: int) -> tuple[IntSender, IntReceiver]:
+    """Makes an integer channel with room for at least one queued value."""
+    assert capacity > 0, "channel capacity must be at least 1"
+    return _bounded_int_channel(capacity)
+
+
+def _bounded_int_channel(capacity: int) -> tuple[IntSender, IntReceiver]:
+    """Performs the checked bounded channel construction in Rust."""
+    rust:
+        let capacity = usize::try_from(capacity).expect("channel capacity must fit usize");
+        let handle = carnelian_std::sync::bounded(capacity);
+        (IntSender { _handle: handle }, IntReceiver { _handle: handle })

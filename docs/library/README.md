@@ -226,6 +226,23 @@ or an empty list stops the program.
 
 ## The system
 
+### `std.sync`
+
+| Name | What it does |
+|---|---|
+| `AtomicBool` | A shareable atomic boolean with `load`, `store`, `swap`, `compare_exchange` and `clone_handle`. |
+| `AtomicInt` | A shareable atomic signed 64-bit integer with `load`, `store`, `fetch_add`, `fetch_sub`, `swap`, `compare_exchange` and `clone_handle`. |
+| `ChannelError` | The error raised when a channel operation uses a closed or unknown channel. |
+| `IntSender`, `IntReceiver` | Sending and receiving handles with blocking, non-blocking, timeout and `close` operations. |
+| `unbounded_int_channel`, `bounded_int_channel` | Makes an unbounded or capacity-limited `tuple[IntSender, IntReceiver]`. |
+
+`fetch_add` and `fetch_sub` wrap around signed 64-bit limits. A channel `close()` applies to every handle,
+wakes blocked senders and receivers, and lets receivers drain values already queued. `try_send` gives `False`
+for a full bounded channel and raises `ChannelError` after closure. `try_recv` and `recv_timeout_ms` distinguish
+an open empty or timed-out channel from a closed and drained channel by raising `ChannelError` in the latter case.
+`bounded_int_channel` requires a capacity of at least one. Cargo projects that use this module need
+`carnelian-std = { ..., features = ["sync"] }`.
+
 ### `std.fs`
 
 | Name | What it does |
