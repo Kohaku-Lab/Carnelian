@@ -71,6 +71,9 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    "_bad_isolation() or stop": "isolation_level",
+    "_bad_fetchmany() or stop": "fetch size cannot be negative",
+    "_bad_arraysize()": "arraysize cannot be negative",
 }
 
 
@@ -86,11 +89,31 @@ from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
+from std.sqlite import SqliteError, connect
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import from_secs
 from std.uuid import Uuid
+
+
+def _bad_isolation() -> float raises SqliteError:
+    connect(":memory:", isolation_level="BOGUS") or raise
+    return 0.0
+
+
+def _bad_fetchmany() -> float raises SqliteError:
+    conn = connect(":memory:") or raise
+    cur = conn.execute("select 1") or raise
+    len(cur.fetchmany(-1) or raise)
+    return 0.0
+
+
+def _bad_arraysize() -> float:
+    conn = connect(":memory:") or stop
+    cur = conn.execute("select 1") or stop
+    cur.set_arraysize(-1)
+    return 0.0
 
 
 def main():

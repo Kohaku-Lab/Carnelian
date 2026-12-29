@@ -1,0 +1,644 @@
+"""SQLite connections, cursors, rows, values, and errors."""
+
+from rust.carnelian_std.sqlite import CursorHandle, Handle, RawError
+
+
+enum ErrorKind:
+    """The Python-compatible category of a SQLite error."""
+
+    Operational
+    Integrity
+    Programming
+    Interface
+    Data
+    Internal
+    NotSupported
+    Database
+    Warning
+
+
+class SqliteError(Exception):
+    """A SQLite operation that could not be completed."""
+
+    kind: ErrorKind
+    code: int
+    extended_code: int
+    message: str
+
+
+_ISOLATION_MSG = "isolation_level must be '', 'DEFERRED', 'IMMEDIATE', or 'EXCLUSIVE'"
+
+
+def _valid_isolation(level: str | None) -> bool:
+    """Whether a public isolation level is accepted by SQLite."""
+    return level is None or level == "" or level.upper() in ["DEFERRED", "IMMEDIATE", "EXCLUSIVE"]
+
+
+def _quote_text(text: str) -> str:
+    """Quotes text in the same readable form as Rust strings."""
+    rust:
+        format!("{text:?}")
+
+
+def _same_column(left: str, right: str) -> bool:
+    """ASCII case-insensitive column-name comparison matching SQLite."""
+    rust:
+        left.eq_ignore_ascii_case(right)
+
+
+def _error(take error: RawError) -> SqliteError:
+    """Converts a runtime SQLite error into a `SqliteError`."""
+    rust:
+        use carnelian_std::sqlite::ErrorKind as RawKind;
+
+        SqliteError {
+            kind: match error.kind {
+                RawKind::Operational => ErrorKind::Operational,
+                RawKind::Integrity => ErrorKind::Integrity,
+                RawKind::Programming => ErrorKind::Programming,
+                RawKind::Interface => ErrorKind::Interface,
+                RawKind::Data => ErrorKind::Data,
+                RawKind::Internal => ErrorKind::Internal,
+                RawKind::NotSupported => ErrorKind::NotSupported,
+                RawKind::Database => ErrorKind::Database,
+                RawKind::Warning => ErrorKind::Warning,
+            },
+            code: error.code,
+            extended_code: error.extended_code,
+            message: error.message,
+            cause: None,
+        }
+
+
+enum Value:
+    """A SQLite value, including its storage class."""
+
+    Null
+    Int(value: int)
+    Float(value: float)
+    Text(value: str)
+    Blob(value: bytes)
+
+    def __repr__(self) -> str:
+        """A readable value representation."""
+        match self:
+            case Value.Null:
+                return "Value.Null"
+            case Value.Int(value):
+                return f"Value.Int({value})"
+            case Value.Float(value):
+                return f"Value.Float({value})"
+            case Value.Text(value):
+                return f"Value.Text({_quote_text(value)})"
+            case Value.Blob(value):
+                return f"Value.Blob({value.hex()})"
+
+    def is_null(self) -> bool:
+        """Whether this is SQL NULL."""
+        return self == Value.Null
+
+    def as_int(self) -> int | None:
+        """The integer, or None for another storage class."""
+        match self:
+            case Value.Int(value):
+                return value
+            case _:
+                return None
+
+    def as_float(self) -> float | None:
+        """The number as a float, or None for another storage class."""
+        match self:
+            case Value.Int(value):
+                return float(value)
+            case Value.Float(value):
+                return value
+            case _:
+                return None
+
+    def as_str(self) -> str | None:
+        """The text, or None for another storage class."""
+        match self:
+            case Value.Text(value):
+                return value
+            case _:
+                return None
+
+    def as_bytes(self) -> bytes | None:
+        """A copy of the blob, or None for another storage class."""
+        match self:
+            case Value.Blob(value):
+                return clone(value)
+            case _:
+                return None
+
+    def as_bool(self) -> bool | None:
+        """The truth of an integer, or None for another storage class."""
+        match self:
+            case Value.Int(value):
+                return value != 0
+            case _:
+                return None
+
+    def __str__(self) -> str:
+        """A clean display form."""
+        match self:
+            case Value.Null:
+                return "None"
+            case Value.Int(value):
+                return str(value)
+            case Value.Float(value):
+                return str(value)
+            case Value.Text(value):
+                return value
+            case Value.Blob(value):
+                return value.hex()
+
+
+class Row:
+    """A fetched row with named and positional access."""
+
+    _columns: list[str]
+    _values: list[Value]
+
+    def keys(self) -> list[str]:
+        """The column names."""
+        return clone(self._columns)
+
+    def values(self) -> list[Value]:
+        """The values in column order."""
+        return clone(self._values)
+
+    def get(self, name: str) -> Value | None:
+        """The first ASCII case-insensitive column with this name."""
+        for at, column in enumerate(self._columns):
+            if _same_column(column, name):
+                return clone(self._values[at])
+        return None
+
+    def to_dict(self) -> dict[str, Value]:
+        """The columns and values as an ordered dictionary."""
+        result: dict[str, Value] = {}
+        for at, column in enumerate(self._columns):
+            result[column] = clone(self._values[at])
+        return result
+
+    def __len__(self) -> int:
+        """The number of columns."""
+        return len(self._values)
+
+    def __getitem__(self, index: int) -> Value:
+        """A value by position, allowing negative positions."""
+        at = index if index >= 0 else len(self._values) + index
+        assert 0 <= at < len(self._values), "row index out of range"
+        return clone(self._values[at])
+
+    def __iter__(self) -> list[Value]:
+        """The values in column order."""
+        return clone(self._values)
+
+    def __eq__(self, other: Row) -> bool:
+        """Whether names and values are equal."""
+        return self._columns == other._columns and self._values == other._values
+
+    def __repr__(self) -> str:
+        """A readable row representation."""
+        return "Row(" + ", ".join([str(value) for value in self._values]) + ")"
+
+    def __str__(self) -> str:
+        """The row representation."""
+        return self.__repr__()
+
+
+class Cursor:
+    """A SQLite cursor whose execute results are buffered eagerly."""
+
+    _handle: CursorHandle
+
+    def execute(mutable self, sql: str, parameters: list[Value] = []) -> Cursor raises SqliteError:
+        """Executes one positional statement, eagerly buffering all result rows."""
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let raw: Vec<RawValue> = parameters
+                .iter()
+                .map(|value| match value {
+                    Value::Null => RawValue::Null,
+                    Value::Int { value } => RawValue::Int(*value),
+                    Value::Float { value } => RawValue::Float(*value),
+                    Value::Text { value } => RawValue::Text(value.clone()),
+                    Value::Blob { value } => RawValue::Blob(value.clone()),
+                })
+                .collect();
+            self._handle.execute(sql, &raw).map_err(_error)?;
+            Ok(self.clone())
+
+    def execute_named(
+        mutable self,
+        sql: str,
+        parameters: dict[str, Value],
+    ) -> Cursor raises SqliteError:
+        """Executes one named-parameter statement and returns this cursor."""
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let values: Vec<(String, RawValue)> = parameters
+                .iter()
+                .map(|(name, value)| {
+                    let raw = match value {
+                        Value::Null => RawValue::Null,
+                        Value::Int { value } => RawValue::Int(*value),
+                        Value::Float { value } => RawValue::Float(*value),
+                        Value::Text { value } => RawValue::Text(value.clone()),
+                        Value::Blob { value } => RawValue::Blob(value.clone()),
+                    };
+                    (name.clone(), raw)
+                })
+                .collect();
+            self._handle.execute_named(sql, &values).map_err(_error)?;
+            Ok(self.clone())
+
+    def executemany(
+        mutable self,
+        sql: str,
+        seq_of_parameters: list[list[Value]],
+    ) -> Cursor raises SqliteError:
+        """Executes one DML statement for every positional batch."""
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let batches: Vec<Vec<RawValue>> = seq_of_parameters
+                .iter()
+                .map(|parameters| {
+                    parameters
+                        .iter()
+                        .map(|value| match value {
+                            Value::Null => RawValue::Null,
+                            Value::Int { value } => RawValue::Int(*value),
+                            Value::Float { value } => RawValue::Float(*value),
+                            Value::Text { value } => RawValue::Text(value.clone()),
+                            Value::Blob { value } => RawValue::Blob(value.clone()),
+                        })
+                        .collect()
+                })
+                .collect();
+            self._handle.executemany(sql, &batches).map_err(_error)?;
+            Ok(self.clone())
+
+    def executemany_named(
+        mutable self,
+        sql: str,
+        seq_of_parameters: list[dict[str, Value]],
+    ) -> Cursor raises SqliteError:
+        """Executes one DML statement for every named batch."""
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let batches: Vec<Vec<(String, RawValue)>> = seq_of_parameters
+                .iter()
+                .map(|parameters| {
+                    parameters
+                        .iter()
+                        .map(|(name, value)| {
+                            let raw = match value {
+                                Value::Null => RawValue::Null,
+                                Value::Int { value } => RawValue::Int(*value),
+                                Value::Float { value } => RawValue::Float(*value),
+                                Value::Text { value } => RawValue::Text(value.clone()),
+                                Value::Blob { value } => RawValue::Blob(value.clone()),
+                            };
+                            (name.clone(), raw)
+                        })
+                        .collect()
+                })
+                .collect();
+            self._handle.executemany_named(sql, &batches).map_err(_error)?;
+            Ok(self.clone())
+
+    def executescript(mutable self, sql_script: str) -> Cursor raises SqliteError:
+        """Executes a script and returns this cursor."""
+        rust:
+            self._handle.executescript(sql_script).map_err(_error)?;
+            Ok(self.clone())
+
+    def fetchone(mutable self) -> Row | None raises SqliteError:
+        """Fetches the next row, or None."""
+        rows = self._fetchmany(1) or raise
+        return rows[0] if len(rows) > 0 else None
+
+    def _fetchmany(mutable self, amount: int) -> list[Row] raises SqliteError:
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let rows = self._handle.fetchmany(amount as usize).map_err(_error)?;
+            Ok(rows
+                .into_iter()
+                .map(|row| Row {
+                    _columns: row.columns,
+                    _values: row
+                        .values
+                        .into_iter()
+                        .map(|value| match value {
+                            RawValue::Null => Value::Null,
+                            RawValue::Int(value) => Value::Int { value },
+                            RawValue::Float(value) => Value::Float { value },
+                            RawValue::Text(value) => Value::Text { value },
+                            RawValue::Blob(value) => Value::Blob { value },
+                        })
+                        .collect(),
+                })
+                .collect())
+
+    def fetchmany(mutable self, size: int | None = None) -> list[Row] raises SqliteError:
+        """Fetches up to a requested number of rows."""
+        amount = self.arraysize() if size is None else size
+        assert amount >= 0, "fetch size cannot be negative"
+        return self._fetchmany(amount) or raise
+
+    def fetchall(mutable self) -> list[Row] raises SqliteError:
+        """Fetches all remaining rows."""
+        rust:
+            use carnelian_std::sqlite::RawValue;
+
+            let rows = self._handle.fetchall().map_err(_error)?;
+            Ok(rows
+                .into_iter()
+                .map(|row| Row {
+                    _columns: row.columns,
+                    _values: row
+                        .values
+                        .into_iter()
+                        .map(|value| match value {
+                            RawValue::Null => Value::Null,
+                            RawValue::Int(value) => Value::Int { value },
+                            RawValue::Float(value) => Value::Float { value },
+                            RawValue::Text(value) => Value::Text { value },
+                            RawValue::Blob(value) => Value::Blob { value },
+                        })
+                        .collect(),
+                })
+                .collect())
+
+    def close(mutable self):
+        """Closes this cursor."""
+        rust:
+            self._handle.close();
+
+    def is_closed(self) -> bool:
+        """Whether this cursor is closed."""
+        rust:
+            self._handle.is_closed()
+
+    def connection(self) -> Connection:
+        """The connection that made this cursor."""
+        rust:
+            Connection { _handle: self._handle.connection() }
+
+    def description(self) -> list[str] | None:
+        """The names returned by the last query."""
+        rust:
+            self._handle.description()
+
+    def rowcount(self) -> int:
+        """The number changed by the last statement."""
+        rust:
+            self._handle.rowcount()
+
+    def lastrowid(self) -> int | None:
+        """The last inserted row id."""
+        rust:
+            self._handle.lastrowid()
+
+    def arraysize(self) -> int:
+        """The default fetch size."""
+        rust:
+            self._handle.arraysize()
+
+    def _set_arraysize(mutable self, size: int):
+        rust:
+            self._handle.set_arraysize(size as usize);
+
+    def set_arraysize(mutable self, size: int):
+        """Sets the default fetch size."""
+        assert size >= 0, "arraysize cannot be negative"
+        self._set_arraysize(size)
+
+    def _drain(mutable self) -> list[Row] raises SqliteError:
+        """Drains remaining rows."""
+        return self.fetchall() or raise
+
+    def __iter__(self) -> list[Row]:
+        """Drains remaining rows without raising after close."""
+        own = clone(self)
+        return own._drain() or stop
+
+    def __enter__(mutable self) -> Cursor:
+        """Enters a cursor context."""
+        return self
+
+    def __exit__(mutable self):
+        """Closes a cursor context."""
+        self.close()
+
+    def __eq__(self, other: Cursor) -> bool:
+        """Whether both cursors share state."""
+        rust:
+            self._handle == other._handle
+
+    def __repr__(self) -> str:
+        """A readable cursor representation."""
+        return "Cursor(closed)" if self.is_closed() else "Cursor(open)"
+
+
+class Connection:
+    """A SQLite connection.
+
+    A `with connect(...)` block closes the connection on exit and rolls back
+    any uncommitted transaction; call `commit()` explicitly to persist writes.
+    """
+
+    _handle: Handle
+
+    def cursor(mutable self) -> Cursor raises SqliteError:
+        """Makes a cursor."""
+        rust:
+            let handle = self._handle.cursor().map_err(_error)?;
+            Ok(Cursor { _handle: handle })
+
+    def execute(mutable self, sql: str, parameters: list[Value] = []) -> Cursor raises SqliteError:
+        """Makes a cursor and executes a positional statement."""
+        cursor = self.cursor() or raise
+        return cursor.execute(sql, parameters) or raise
+
+    def execute_named(
+        mutable self,
+        sql: str,
+        parameters: dict[str, Value],
+    ) -> Cursor raises SqliteError:
+        """Makes a cursor and executes a named statement."""
+        cursor = self.cursor() or raise
+        return cursor.execute_named(sql, parameters) or raise
+
+    def executemany(
+        mutable self,
+        sql: str,
+        seq_of_parameters: list[list[Value]],
+    ) -> Cursor raises SqliteError:
+        """Makes a cursor and executes positional batches."""
+        cursor = self.cursor() or raise
+        return cursor.executemany(sql, seq_of_parameters) or raise
+
+    def executemany_named(
+        mutable self,
+        sql: str,
+        seq_of_parameters: list[dict[str, Value]],
+    ) -> Cursor raises SqliteError:
+        """Makes a cursor and executes named batches."""
+        cursor = self.cursor() or raise
+        return cursor.executemany_named(sql, seq_of_parameters) or raise
+
+    def executescript(mutable self, sql_script: str) -> Cursor raises SqliteError:
+        """Makes a cursor and executes a script."""
+        cursor = self.cursor() or raise
+        return cursor.executescript(sql_script) or raise
+
+    def commit(mutable self) raises SqliteError:
+        """Commits the active transaction."""
+        rust:
+            self._handle.commit().map_err(_error)
+
+    def rollback(mutable self) raises SqliteError:
+        """Rolls back the active transaction."""
+        rust:
+            self._handle.rollback().map_err(_error)
+
+    def close(mutable self):
+        """Closes this connection."""
+        rust:
+            self._handle.close();
+
+    def is_closed(self) -> bool:
+        """Whether this connection is closed."""
+        rust:
+            self._handle.is_closed()
+
+    def in_transaction(self) -> bool raises SqliteError:
+        """Whether a transaction is active."""
+        rust:
+            self._handle.in_transaction().map_err(_error)
+
+    def total_changes(self) -> int raises SqliteError:
+        """The total number of changed rows."""
+        rust:
+            self._handle.total_changes().map_err(_error)
+
+    def changes(self) -> int raises SqliteError:
+        """The number changed by the last statement."""
+        rust:
+            self._handle.changes().map_err(_error)
+
+    def isolation_level(self) -> str | None raises SqliteError:
+        """The configured transaction mode."""
+        rust:
+            self._handle.isolation_level().map_err(_error)
+
+    def _set_isolation_level(mutable self, level: str | None) raises SqliteError:
+        rust:
+            self._handle.set_isolation_level(level.as_deref()).map_err(_error)
+
+    def set_isolation_level(mutable self, level: str | None) raises SqliteError:
+        """Changes the transaction mode."""
+        assert _valid_isolation(level), _ISOLATION_MSG
+        self._set_isolation_level(level) or raise
+
+    def set_busy_timeout(mutable self, timeout: float) raises SqliteError:
+        """Sets the busy timeout in seconds."""
+        rust:
+            self._handle.set_busy_timeout(timeout).map_err(_error)
+
+    def iterdump(self) -> list[str] raises SqliteError:
+        """Returns SQL statements recreating this database."""
+        rust:
+            self._handle.iterdump().map_err(_error)
+
+    def backup(
+        self,
+        mutable target: Connection,
+        pages: int = -1,
+        name: str = "main",
+        sleep: float = 0.25,
+    ) raises SqliteError:
+        """Copies this database into another connection."""
+        rust:
+            self._handle.backup(&target._handle, pages, name, sleep).map_err(_error)
+
+    def interrupt(self):
+        """Interrupts a running operation."""
+        rust:
+            self._handle.interrupt();
+
+    def __enter__(mutable self) -> Connection:
+        """Enters a connection context."""
+        return self
+
+    def __exit__(mutable self):
+        """Closes the connection, rolling back any uncommitted transaction."""
+        self.close()
+
+    def __eq__(self, other: Connection) -> bool:
+        """Whether both wrappers share a connection."""
+        rust:
+            self._handle == other._handle
+
+    def __repr__(self) -> str:
+        """A readable connection representation."""
+        return "Connection(closed)" if self.is_closed() else "Connection(open)"
+
+
+def _connect(
+    database: str,
+    timeout: float,
+    isolation_level: str | None,
+    uri: bool,
+) -> Connection raises SqliteError:
+    rust:
+        let handle = carnelian_std::sqlite::connect(
+            database,
+            timeout,
+            isolation_level.as_deref(),
+            uri,
+        )
+        .map_err(_error)?;
+        Ok(Connection { _handle: handle })
+
+
+def connect(
+    database: str,
+    timeout: float = 5.0,
+    isolation_level: str | None = "",
+    uri: bool = False,
+) -> Connection raises SqliteError:
+    """Opens a SQLite database.
+
+    A `with connect(...)` block closes the connection on exit and rolls back
+    any uncommitted transaction; call `commit()` explicitly to persist writes.
+    """
+    assert _valid_isolation(isolation_level), _ISOLATION_MSG
+    return _connect(database, timeout, isolation_level, uri) or raise
+
+
+def complete_statement(sql: str) -> bool:
+    """Whether SQL contains one complete statement."""
+    rust:
+        carnelian_std::sqlite::complete_statement(sql)
+
+
+def sqlite_version() -> str:
+    """The SQLite library version."""
+    rust:
+        carnelian_std::sqlite::sqlite_version()
+
+
+def sqlite_version_info() -> tuple[int, int, int]:
+    """The SQLite library version as three numbers."""
+    rust:
+        carnelian_std::sqlite::sqlite_version_info()

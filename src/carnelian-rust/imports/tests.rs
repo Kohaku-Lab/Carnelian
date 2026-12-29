@@ -141,3 +141,19 @@ fn a_crate_may_show_another_one_as_its_own() {
     assert!(matches!(api.items["front::Thing"], Item::Type(_)));
     assert_eq!(api.known_as["back::deep::Thing"], "front::Thing");
 }
+
+#[test]
+fn library_exposes_opaque_sqlite_handles() {
+    let api = Api::library();
+    for path in [
+        "carnelian_std::sqlite::Handle",
+        "carnelian_std::sqlite::CursorHandle",
+        "carnelian_std::sqlite::RawError",
+    ] {
+        assert!(matches!(api.items.get(path), Some(Item::Type(_))));
+        let target = Shape::Type(path.into(), vec![]);
+        let has = |of: &str| api.impls.iter().any(|one| one.of == of && one.target == target);
+        assert!(has("std::clone::Clone") && has("std::fmt::Debug"));
+        assert!(has("std::cmp::PartialEq") && has("std::cmp::Eq"));
+    }
+}

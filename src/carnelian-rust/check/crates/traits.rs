@@ -4,7 +4,7 @@ use std::iter::once;
 
 use crate::check::checker::Checker;
 use crate::check::crates::calls::only_lent;
-use crate::imports::{Api, Closure, Impl, Open, Shape, PATH_LIKE, STANDARD};
+use crate::imports::{Api, Closure, Impl, Open, Shape, LIBRARY, PATH_LIKE, STANDARD};
 use crate::types::{Chosen, Foreign, Type};
 
 /// The trait that every value of a program has, unless something of a crate is in it.
@@ -19,15 +19,18 @@ pub const UNSIZED: &str = "?Sized";
 impl Checker {
     /// What a crate offers, or what Rust brings along.
     pub fn api(&self, name: &str) -> Option<&Api> {
-        match name {
-            STANDARD => Some(Api::standard()),
-            _ => self.apis.get(name)?.as_ref().ok(),
-        }
+        self.apis
+            .get(name)
+            .and_then(|one| one.as_ref().ok())
+            .or_else(|| (name == STANDARD).then(Api::standard))
+            .or_else(|| (name == LIBRARY).then(Api::library))
     }
 
     /// Everything that is known about crates here.
     fn all_apis(&self) -> impl Iterator<Item = &Api> {
-        once(Api::standard()).chain(self.apis.values().filter_map(|one| one.as_ref().ok()))
+        once(Api::standard())
+            .chain(self.apis.values().filter_map(|one| one.as_ref().ok()))
+            .chain(once(Api::library()))
     }
 
     /// Whether a value of this type, as somebody owns it, has a trait of Rust.

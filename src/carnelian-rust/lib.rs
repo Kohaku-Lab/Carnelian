@@ -38,6 +38,7 @@ pub use cargo::{build, eject, Crates};
 use cargo::{Found, Offered};
 use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
+use imports::{Api, Apis, LIBRARY};
 use lower::forms::Module;
 use program::{Library, Program};
 use source::SourceFile;
@@ -105,6 +106,7 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         return Err(found);
     }
 
+    let is_std = crates.files.standard().is_some();
     if let Some(key) = crates.files.standard() {
         for import in &mut module.imports {
             stdlib::absolute(key, import).map_err(|wrong| vec![wrong])?;
@@ -116,7 +118,11 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
     let (mut near, mut sets) = (Near::new(), BTreeMap::new());
     for import in &module.imports {
         let Some(path) = near_path(import) else {
-            import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
+            import.path.first().into_iter().for_each(|name| {
+                if !(is_std && name.text == LIBRARY) {
+                    crates.look_into(&name.text);
+                }
+            });
             continue;
         };
 
@@ -134,13 +140,24 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         near.insert(path, offered);
     }
 
-    let (mut program, found, exports) = check::check(&module, crates.apis(), &near);
+    let std_apis = standard_apis(crates, is_std);
+    let apis = std_apis.as_ref().unwrap_or_else(|| crates.apis());
+    let (mut program, found, exports) = check::check(&module, apis, &near);
     program.sets = sets;
     program.library = library;
     match found.is_empty() {
         true => Ok((program, exports)),
         false => Err(found),
     }
+}
+
+/// Adds the embedded standard-library API while checking a standard-library file.
+fn standard_apis(crates: &Crates, is_std: bool) -> Option<Apis> {
+    is_std.then(|| {
+        let mut apis = crates.apis().clone();
+        apis.insert(LIBRARY.to_owned(), Ok(Api::library().clone()));
+        apis
+    })
 }
 
 /// What the file offers that an import in `file` is about, or why it cannot be used.

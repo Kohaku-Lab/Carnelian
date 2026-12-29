@@ -64,6 +64,46 @@ values may stand in each other.
 `delimiter=";"` and `quote="'"` choose other characters. A line ends with `\n` or `\r\n`; what is written has `\r\n`, as in
 Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).decode()` keeps it.
 
+### `std.sqlite`
+
+| Name | What it does |
+|---|---|
+| `connect(database, timeout=5.0, isolation_level="", uri=False)` | opens a SQLite database |
+| `complete_statement(sql)`, `sqlite_version()`, `sqlite_version_info()` | checks SQL completeness and reports the SQLite version |
+| `Connection` | `cursor`, `execute`, `execute_named`, `executemany`, `executemany_named`, `executescript`, `commit`, `rollback`, `close`, `is_closed`, `in_transaction`, `total_changes`, `changes`, `isolation_level`, `set_isolation_level`, `set_busy_timeout`, `iterdump`, `backup`, and `interrupt` |
+| `Cursor` | `execute`, `execute_named`, `executemany`, `executemany_named`, `executescript`, `fetchone`, `fetchmany`, `fetchall`, `close`, `is_closed`, `connection`, `description`, `rowcount`, `lastrowid`, `arraysize`, and `set_arraysize` |
+| `Row` | `keys`, `values`, `get`, `to_dict`, `len`, `row[0]`, `row[-1]`, and iteration |
+| `Value` | `Null`, `Int`, `Float`, `Text`, `Blob`, `is_null`, `as_int`, `as_float`, `as_str`, `as_bytes`, and `as_bool` |
+| `ErrorKind`, `SqliteError` | error categories and `kind`, `code`, `extended_code`, and `message` |
+
+```python
+from std.sqlite import Value, connect
+
+
+def main():
+    with (connect(":memory:") or stop) as conn:
+        conn.execute("create table people (id integer primary key, name text)") or stop
+        conn.execute("insert into people(name) values (?)", [Value.Text("Ada")]) or stop
+        cur = conn.execute_named(
+            "select id, name from people where id = :id", {"id": Value.Int(1)}
+        ) or stop
+        row = cur.fetchone() or stop
+        if row is not None:
+            print(row[0], row[1])
+        conn.commit() or stop
+```
+
+Parameters are typed `Value` objects, and positional methods (`execute`, `executemany`) are separate from named methods
+(`execute_named`, `executemany_named`). A `with connect(...)` block closes the connection and rolls back uncommitted
+writes on exit, so call `conn.commit()` explicitly (unlike Python's `sqlite3`, which commits on success and leaves its
+connection open).
+
+`in_transaction()`, `description()`, `rowcount()`, `lastrowid()`, `isolation_level()`, `arraysize()`, and
+`set_arraysize(...)` are methods here even though Python exposes attributes or setters. `execute()` buffers all result
+rows eagerly. Use `row.get("name")` for ASCII case-insensitive column lookup matching SQLite, and `row[0]` or `row[-1]`
+for positional access. Standalone Cargo and `carnelian eject` projects need `features = ["sqlite"]` on `carnelian-std`;
+`carnelian run` enables it automatically.
+
 ### `std.encoding`
 
 | Name | What it does |

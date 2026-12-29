@@ -13,6 +13,8 @@ pub type Apis = BTreeMap<String, Result<Api, Missing>>;
 
 /// The name of what Rust brings along.
 pub const STANDARD: &str = "std";
+/// The name of Carnelian's standard library crate.
+pub const LIBRARY: &str = "carnelian_std";
 
 /// Why nobody knows what a crate offers.
 #[derive(Clone, Debug)]
@@ -159,8 +161,49 @@ impl Api {
         API.get_or_init(|| summary::read(summary::STANDARD))
     }
 
+    /// The opaque types that Carnelian's standard library gives to embedded modules.
+    pub fn library() -> &'static Api {
+        static API: OnceLock<Api> = OnceLock::new();
+        API.get_or_init(build_library)
+    }
+
     /// The same as text, for `summary/standard.txt`.
     pub fn summary(&self) -> String {
         summary::write(self)
     }
+}
+
+/// Builds the opaque handle API exposed only to embedded standard-library modules.
+fn build_library() -> Api {
+    let paths = [
+        "carnelian_std::sqlite::Handle",
+        "carnelian_std::sqlite::CursorHandle",
+        "carnelian_std::sqlite::RawError",
+    ];
+    let traits = ["std::clone::Clone", "std::fmt::Debug", "std::cmp::PartialEq", "std::cmp::Eq"];
+    let mut api = Api::default();
+
+    for path in paths {
+        api.items.insert(
+            path.to_owned(),
+            Item::Type(RustType {
+                path: path.to_owned(),
+                open: Vec::new(),
+                borrows: false,
+                functions: BTreeMap::new(),
+                fields: BTreeMap::new(),
+                data: None,
+            }),
+        );
+
+        for of in traits {
+            api.impls.push(Impl {
+                of: of.to_owned(),
+                target: Shape::Type(path.to_owned(), Vec::new()),
+                open: Vec::new(),
+                item: None,
+            });
+        }
+    }
+    api
 }

@@ -58,4 +58,8 @@ path = "tests/compiler/layers.rs"
 name = "style"
 path = "tests/compiler/style.rs"
 
+[[test]]
+name = "sqlite"
+path = "tests/compiler/sqlite.rs"
+
 [dependencies]

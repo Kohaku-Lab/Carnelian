@@ -1,0 +1,293 @@
+"""Runnable checks for the standard SQLite module."""
+
+from std.fs import exists, remove_file, temp_dir
+from std.math import infinity, isinf
+from std.sqlite import (
+    ErrorKind,
+    SqliteError,
+    Value,
+    complete_statement,
+    connect,
+    sqlite_version,
+    sqlite_version_info,
+)
+from std.time import unix_timestamp_millis
+
+
+def check_version_and_complete():
+    assert sqlite_version() != ""
+    major, minor, patch = sqlite_version_info()
+    assert major >= 3 and minor >= 0 and patch >= 0
+    assert complete_statement("select 1;")
+    assert not complete_statement("select 1")
+    assert not complete_statement("select ';'")
+    assert not complete_statement("-- comment\n")
+    assert not complete_statement("create trigger t after insert on x begin select 1;")
+    assert complete_statement("create trigger t after insert on x begin select 1; end;")
+
+
+def check_values_and_rows():
+    assert Value.Null.is_null() and str(Value.Null) == "None"
+    assert Value.Int(4).as_int() == 4 and Value.Int(4).as_float() == 4.0
+    assert Value.Int(1).as_bool() == True and Value.Float(2.5).as_float() == 2.5
+    assert Value.Text("hello").as_str() == "hello"
+    assert Value.Blob(b"abc").as_bytes() == b"abc"
+    assert str(Value.Int(4)) == "4" and str(Value.Float(2.5)) == "2.5"
+    assert str(Value.Text("hello")) == "hello" and str(Value.Blob(b"abc")) == "616263"
+    assert str([Value.Int(4), Value.Blob(b"abc")]) == "[Value.Int(4), Value.Blob(616263)]"
+
+    conn = connect(":memory:") or stop
+    cur = conn.execute("select 1 as ID, 'x' as name, 2 as Ä") or stop
+    row = cur.fetchone() or stop
+    assert row is not None
+    assert row.keys() == ["ID", "name", "Ä"]
+    assert row.values() == [Value.Int(1), Value.Text("x"), Value.Int(2)]
+    assert row.get("id") == Value.Int(1) and row.get("ID") == Value.Int(1)
+    assert row.get("Ä") == Value.Int(2) and row.get("ä") is None
+    assert row.get("missing") is None
+    assert row[0] == Value.Int(1) and row[-1] == Value.Int(2)
+    assert len(row) == 3
+    assert row.to_dict() == {"ID": Value.Int(1), "name": Value.Text("x"), "Ä": Value.Int(2)}
+    assert str(row) == "Row(1, x, 2)"
+    assert str([row]) == "[Row(1, x, 2)]"
+    conn.close()
+
+
+def check_queries_and_fetching():
+    conn = connect(":memory:", timeout=3000000.0) or stop
+    fk_cur = conn.execute("pragma foreign_keys") or stop
+    fk = fk_cur.fetchall() or stop
+    assert fk[0][0] == Value.Int(0)
+
+    ddl = "create table items (id integer primary key, name text, amount real, data blob)"
+    conn.execute(ddl) or stop
+    batches = [
+        [Value.Text("a"), Value.Float(1.5), Value.Blob(b"x")],
+        [Value.Text("b"), Value.Int(2), Value.Null],
+    ]
+    insert_sql = "insert into items(name, amount, data) values (?, ?, ?)"
+    cur = conn.executemany(insert_sql, batches) or stop
+    assert cur.rowcount() == 2 and cur.lastrowid() is None
+
+    cur = conn.execute("select id as ID, name, amount, data from items order by id") or stop
+    assert cur.description() == ["ID", "name", "amount", "data"]
+    first = cur.fetchone() or stop
+    assert first is not None and first[1] == Value.Text("a") and first[3] == Value.Blob(b"x")
+    cur.set_arraysize(1)
+    batch = cur.fetchmany() or stop
+    assert len(batch) == 1 and batch[0][1] == Value.Text("b") and batch[0][3] == Value.Null
+    remaining = cur.fetchall() or stop
+    assert len(remaining) == 0
+
+    cur = conn.execute("select id from items order by id") or stop
+    rows = [row for row in cur]
+    assert len(rows) == 2 and rows[0][0] == Value.Int(1) and rows[1][0] == Value.Int(2)
+
+    qmark_cur = conn.execute("select ?1", [Value.Int(11)]) or stop
+    qmark = qmark_cur.fetchall() or stop
+    assert qmark[0][0] == Value.Int(11)
+
+    named_cur = conn.execute_named("select :v", {"v": Value.Int(9)}) or stop
+    named = named_cur.fetchall() or stop
+    assert named[0][0] == Value.Int(9)
+
+    semi = conn.execute(";") or stop
+    semi_rows = semi.fetchall() or stop
+    assert semi.rowcount() == -1 and len(semi_rows) == 0
+
+    named_batches = [{"name": Value.Text("c")}]
+    conn.executemany_named("insert into items(name) values (:name)", named_batches) or stop
+    conn.executescript("insert into items(name) values ('d');") or stop
+    total = conn.total_changes() or stop
+    changed = conn.changes() or stop
+    assert total == 4 and changed == 1
+    conn.close()
+
+
+def check_cursor_edge_cases():
+    conn = connect(":memory:") or stop
+    conn.execute("create table t (id integer primary key, v text)") or stop
+    conn.execute("create table log (x integer)") or stop
+    trigger = "create trigger tr after insert on t begin insert into log values (new.id); end"
+    conn.execute(trigger) or stop
+
+    cur = conn.cursor() or stop
+    cur.execute("insert into t(v) values ('a') returning id") or stop
+    assert cur.rowcount() == 1
+    returned = cur.fetchall() or stop
+    assert len(returned) == 1 and returned[0][0] == Value.Int(1)
+    assert cur.lastrowid() == 1
+
+    cur.executemany("insert into t(v) values (?)", [[Value.Text("b")], [Value.Text("c")]]) or stop
+    assert cur.rowcount() == 2 and cur.lastrowid() == 1
+
+    cur.executemany("insert into t(v) values (?) returning id", [[Value.Text("d")]]) or stop
+    assert cur.rowcount() == 1
+
+    cur.executemany("create table if not exists z (x integer)", [[]]) or stop
+    assert cur.rowcount() == -1
+
+    cur.execute("select 1 union all select 2") or stop
+    one = cur.fetchone() or stop
+    assert one is not None and one[0] == Value.Int(1)
+    cur.executescript("create table u (x integer);") or stop
+    assert cur.rowcount() == -1
+    assert cur.description() is not None
+    rest = cur.fetchall() or stop
+    assert len(rest) == 1 and rest[0][0] == Value.Int(2)
+    conn.close()
+
+
+def check_transactions_and_isolation():
+    conn = connect(":memory:") or stop
+    assert (conn.isolation_level() or stop) == ""
+    conn.execute("create table t (x integer)") or stop
+    conn.execute("insert into t values (1)") or stop
+    assert conn.in_transaction() or stop
+    conn.rollback() or stop
+    assert not (conn.in_transaction() or stop)
+    conn.set_isolation_level(None) or stop
+    conn.execute("insert into t values (2)") or stop
+    assert not (conn.in_transaction() or stop)
+    conn.close()
+
+    with (connect(":memory:") or stop) as own:
+        with (own.cursor() or stop) as cur:
+            cur.execute("select 1") or stop
+
+
+def check_backup_dump_and_files():
+    source = connect(":memory:") or stop
+    source.execute("create table sqlitedata (id integer primary key autoincrement, x text)") or stop
+    source.execute("insert into sqlitedata(x) values ('a')") or stop
+    gen_ddl = "create table g (a integer, b integer generated always as (a * 2) stored, c real)"
+    source.execute(gen_ddl) or stop
+    gen_vals = [Value.Int(3), Value.Float(infinity()), Value.Int(4), Value.Float(-infinity())]
+    source.execute("insert into g(a, c) values (?, ?), (?, ?)", gen_vals) or stop
+    source.commit() or stop
+
+    target = connect(":memory:") or stop
+    source.backup(target) or stop
+    copied_cur = target.execute("select x from sqlitedata") or stop
+    copied = copied_cur.fetchall() or stop
+    assert len(copied) == 1 and copied[0][0] == Value.Text("a")
+
+    paged = connect(":memory:") or stop
+    source.backup(paged, pages=1, sleep=0.0) or stop
+    paged_cur = paged.execute("select x from sqlitedata") or stop
+    paged_rows = paged_cur.fetchall() or stop
+    assert len(paged_rows) == 1 and paged_rows[0][0] == Value.Text("a")
+
+    dump = source.iterdump() or stop
+    restored = connect(":memory:") or stop
+    restored.executescript("\n".join(dump)) or stop
+    r_data_cur = restored.execute("select x from sqlitedata") or stop
+    r_data = r_data_cur.fetchall() or stop
+    assert len(r_data) == 1 and r_data[0][0] == Value.Text("a")
+    r_gen_cur = restored.execute("select a, b, c from g order by a") or stop
+    r_gen = r_gen_cur.fetchall() or stop
+    assert len(r_gen) == 2 and r_gen[0][0] == Value.Int(3) and r_gen[0][1] == Value.Int(6)
+    c0 = r_gen[0][2].as_float()
+    c1 = r_gen[1][2].as_float()
+    assert c0 is not None and isinf(c0) and c0 > 0.0
+    assert c1 is not None and isinf(c1) and c1 < 0.0
+
+    source.close()
+    target.close()
+    paged.close()
+    restored.close()
+
+    folder = temp_dir() or stop
+    stamp = unix_timestamp_millis()
+    path = f"{folder}/carnelian-sqlite-{stamp}-{sqlite_version_info()[2]}.db"
+    if exists(path):
+        remove_file(path) or stop
+    with (connect(path, uri=False) or stop) as init_conn:
+        init_conn.execute("create table t (x integer)") or stop
+        init_conn.execute("insert into t values (3)") or stop
+        init_conn.commit() or stop
+
+    with (connect(path, uri=False) or stop) as rollback_conn:
+        rollback_conn.execute("insert into t values (99)") or stop
+
+    reopened = connect(path, uri=False) or stop
+    reopened_cur = reopened.execute("select x from t order by x") or stop
+    reopened_rows = reopened_cur.fetchall() or stop
+    assert len(reopened_rows) == 1 and reopened_rows[0][0] == Value.Int(3)
+    reopened.close()
+    remove_file(path) or stop
+
+
+def check_errors_and_handles():
+    conn = connect(":memory:") or stop
+    cur = conn.execute("select 1") or stop
+    assert cur.connection() == conn
+
+    failed_syntax = False
+    try:
+        cur.execute("selec 1")
+    except SqliteError as err:
+        no_offset = "at offset" not in err.message
+        failed_syntax = err.kind == ErrorKind.Operational and err.code == 1 and no_offset
+    assert failed_syntax
+    cleared = cur.fetchall() or stop
+    assert len(cleared) == 0 and cur.description() is None and cur.rowcount() == -1
+
+    conn.execute("create table typed (id integer primary key, value text unique)") or stop
+    conn.execute("insert into typed values (1, 'x')") or stop
+
+    failed_unique = False
+    try:
+        conn.execute("insert into typed values (2, 'x')")
+    except SqliteError as err:
+        failed_unique = err.kind == ErrorKind.Integrity
+    assert failed_unique
+
+    failed_type = False
+    try:
+        conn.execute("insert into typed values ('abc', 'y')")
+    except SqliteError as err:
+        failed_type = err.kind == ErrorKind.Integrity
+    assert failed_type
+
+    failed_named = False
+    try:
+        conn.execute("select :name", [Value.Int(1)])
+    except SqliteError as err:
+        failed_named = err.kind == ErrorKind.Programming
+    assert failed_named
+
+    cur.close()
+    failed_closed_cur = False
+    try:
+        cur.execute("select 1")
+    except SqliteError as err:
+        failed_closed_cur = err.kind == ErrorKind.Programming
+    assert failed_closed_cur
+
+    conn.interrupt()
+    conn.close()
+    failed_closed_conn = False
+    try:
+        conn.cursor()
+    except SqliteError as err:
+        failed_closed_conn = err.kind == ErrorKind.Programming
+    assert failed_closed_conn
+
+    failed_closed_iso = False
+    try:
+        conn.isolation_level()
+    except SqliteError as err:
+        failed_closed_iso = err.kind == ErrorKind.Programming
+    assert failed_closed_iso
+
+
+def main():
+    """Checks SQLite values, rows, queries, transactions, backups, dumps, and errors."""
+    check_version_and_complete()
+    check_values_and_rows()
+    check_queries_and_fetching()
+    check_cursor_edge_cases()
+    check_transactions_and_isolation()
+    check_backup_dump_and_files()
+    check_errors_and_handles()

@@ -29,6 +29,11 @@ that feature's name. Its `rust:` body calls the module by its path, such as `car
 The first lowercase name after `carnelian_std::` asks for the feature. `Dict` and `Set` need no feature. Write the
 path directly, not through an alias or a grouped `use`.
 
+When a library module also holds opaque runtime types in Carnelian fields or helper signatures, it may import them
+with `from rust.carnelian_std...`. `imports::Api::library()` lists those opaque types and their Rust traits. Only
+embedded standard library modules receive `Api::library()` during checking; user code cannot reach those internal
+types through it and resolves `from rust.carnelian_std ...` against the project's real crate dependency instead.
+
 `cargo/library/` collects these paths from the Rust of all the files, including the library modules that they use.
 `Texts` of the lexer skips texts and comments. For `run` and Python imports the dependency goes into the temporary
 project, whose manifest is part of its cache key. For `build` and `eject`, only when the crate is needed, cargo is
