@@ -44,7 +44,7 @@ impl Checker {
 
         let changes = head.receiver == Some(Mode::Mutable);
         let mut object = of.clone();
-        if changes && self.need_place(of) {
+        if changes && self.method_receiver(of, &head.gives) {
             self.change_by_call(&key, of, "this", of.span);
             object.kind = ExprKind::Lend(Box::new(of.clone()));
         }

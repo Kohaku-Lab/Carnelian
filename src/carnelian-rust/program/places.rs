@@ -1,7 +1,7 @@
 //! Places: variables, and the parts of what they hold.
 
 use crate::program::{Expr, ExprKind, VarId};
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 
 /// One step from a value to a part of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,6 +68,20 @@ impl Expr {
         match &self.kind {
             ExprKind::Local(_) => true,
             ExprKind::Field { of, .. } | ExprKind::Part { of, .. } => of.is_direct(),
+            _ => false,
+        }
+    }
+
+    /// Whether this expression makes an object or returns one of its own, not a view.
+    pub fn is_temporary(&self) -> bool {
+        match &self.kind {
+            ExprKind::Make { .. }
+            | ExprKind::Variant { .. }
+            | ExprKind::Builtin { function: Function::Clone, .. }
+            | ExprKind::Call { lent: None, .. }
+            | ExprKind::CallMethod { lent: None, .. } => true,
+            ExprKind::Hold { body, .. } => body.is_temporary(),
+            ExprKind::Handled { call, .. } => call.is_temporary(),
             _ => false,
         }
     }

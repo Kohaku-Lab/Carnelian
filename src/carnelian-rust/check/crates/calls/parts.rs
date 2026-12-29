@@ -37,10 +37,19 @@ impl Checker {
 
     /// Checks a line that is only a value. One that changes something new does nothing.
     pub fn part_alone(&mut self, value: &Expr) {
-        let ExprKind::Rust(call) = &value.kind else {
-            return;
+        let lost = match &value.kind {
+            ExprKind::Hold { body, .. } => return self.part_alone(body),
+            ExprKind::Handled { call, .. } => return self.part_alone(call),
+            ExprKind::CallMethod { of, changes: true, .. } => {
+                value.ty != crate::types::Type::None && of.is_temporary()
+            }
+            ExprKind::Rust(call) => {
+                call.gives_part() && whole(call).is_some_and(|one| !one.is_place())
+            }
+            _ => false,
         };
-        if call.gives_part() && whole(call).is_some_and(|one| !one.is_place()) {
+
+        if lost {
             let message = "this has no name, so nobody would see the change".to_owned();
             self.wrong_type(value.span, message, "give it one first", "own = ...".to_owned());
         }

@@ -91,7 +91,7 @@ impl Checker {
         let changes = head.receiver == Some(Mode::Mutable);
 
         let mut object = of.clone();
-        if changes && self.need_place(&of) {
+        if changes && self.method_receiver(&of, &head.gives) {
             self.change_by_call(&key, &of, written, of.span);
             object.kind = ExprKind::Lend(Box::new(of.clone()));
         }
@@ -128,6 +128,29 @@ impl Checker {
             ExprKind::Hold { var, value: Box::new(value), body }
         });
         (call, ty)
+    }
+
+    /// A method can use a fresh receiver while computing a result.
+    pub fn method_receiver(&mut self, of: &Expr, gives: &Type) -> bool {
+        if *gives == Type::None || !of.is_temporary() {
+            return self.need_place(of);
+        }
+
+        let objects = self.nodes(of);
+        let heap = &self.state.heap;
+        let changed = heap.reach(&objects);
+        let shared = heap
+            .vars
+            .iter()
+            .chain(&heap.sources)
+            .any(|vars| !heap.reach(vars).is_disjoint(&changed));
+
+        if shared || !heap.caller.is_disjoint(&changed) || heap.is_doubled(&objects, &changed) {
+            let message = "this temporary may share what the method changes".to_owned();
+            self.wrong_type(of.span, message, "change a copy", "clone(...)".to_owned());
+            return false;
+        }
+        true
     }
 
     /// Whether a value that is to be changed has a place. If not, that is said.

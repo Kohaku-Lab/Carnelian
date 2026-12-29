@@ -154,6 +154,10 @@ Without the word it is a compile error that offers it. A number or a text never 
 `mutable`; give the new one back instead. `take` says that a function keeps what it is given. It can
 save a copy, and never changes what a program does.
 
+A method that changes a new object can be called directly if you use its result, as in
+`roll = Rng(42).inclusive(1, 6)`. If you need the changed object instead, give it a name before the call.
+A `mutable` argument to a function still needs a name or a place inside a named value.
+
 ## Types
 
 | Type | Values | In Rust |

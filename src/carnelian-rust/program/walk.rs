@@ -170,7 +170,7 @@ impl Expr {
     pub fn changed(&self) -> Option<&Expr> {
         match &self.kind {
             ExprKind::Lend(place) => Some(place),
-            ExprKind::CallMethod { of, changes: true, .. } => Some(of),
+            ExprKind::CallMethod { of, changes: true, .. } if of.is_place() => Some(of),
             ExprKind::Method { method, of, .. } if method.changes() => Some(of),
             ExprKind::Sort(sort) => Some(&sort.list),
             _ => None,

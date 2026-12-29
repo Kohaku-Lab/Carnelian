@@ -31,6 +31,73 @@ def run(folder: Path, program: str, given: str = "") -> tuple[int, str, str]:
     return ran.returncode, ran.stdout, ran.stderr
 
 
+COUNTER = """
+class Counter:
+    value: int
+
+    def add(mutable self, n: int = 1) -> int:
+        self.value += n
+        return self.value
+
+    def clear(mutable self):
+        self.value = 0
+
+
+def start() -> Counter:
+    return Counter(10)
+"""
+
+
+def test_a_new_object_can_change_to_give_a_result(folder: Path):
+    """Read a changing method's result on a constructor, a factory and a copy."""
+    program = "from std.random import Rng, rng_from_seed\n" + COUNTER + """
+def main():
+    count = Counter(4)
+    print(Counter(3).add(), start().add(2), clone(count).add(), count.value)
+    assert Counter(2).add() == 3
+    rng = Rng(42)
+    print(Rng(42).inclusive(1, 6) == rng.inclusive(1, 6))
+    rng = rng_from_seed(42)
+    print(rng_from_seed(42).inclusive(1, 6) == rng.inclusive(1, 6))
+"""
+    assert run(folder, program) == (0, "4 12 5 4\nTrue\nTrue\n", "")
+
+
+def test_a_change_still_needs_someone_to_see_it(folder: Path):
+    """Discarded changes, mutable arguments and changes through views need a place."""
+    program = COUNTER + """
+class Box:
+    row: list[int]
+
+    def first(self) -> view list[int]:
+        return self.row
+
+    def put(mutable self) -> int:
+        self.row.append(1)
+        return len(self.row)
+
+
+def grow(mutable xs: list[int]) -> int:
+    xs.append(1)
+    return len(xs)
+
+
+def main():
+    Counter(1).add()
+    start().clear()
+    users = [2, 1]
+    users[:1].sort()
+    box = Box([1])
+    box.first().append(3)
+    print(grow([1]))
+    print(Box(users).put(), users)
+"""
+    code, _, said = run(folder, program)
+    assert code == 1
+    assert said.count("this has no name, so nobody would see the change") == 5, said
+    assert "this temporary may share what the method changes" in said
+
+
 def test_assert_false_stops_a_branch(folder: Path):
     """An impossible branch needs no return and contributes no None to the next line."""
     program = """def matched(value: int | None) -> int:
