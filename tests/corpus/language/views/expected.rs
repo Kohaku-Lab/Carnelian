@@ -35,7 +35,7 @@ impl std::error::Error for Empty {
 }
 
 /// Something that waits for its turn.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Event {
     pub name: String,
     pub tags: Vec<String>,
@@ -49,7 +49,7 @@ impl Event {
 }
 
 /// What waits, in its order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Queue {
     pub events: Vec<Event>,
     pub names: carnelian_std::Dict<String, Event>,

@@ -6,6 +6,3 @@ mod tests;
 include!(concat!(env!("OUT_DIR"), "/creature/queue/carnelian.rs"));
 
 pub use waiting::{JoinLimits, Queue, QueuedEvent};
-
-impl Eq for QueuedEvent {}
-impl Copy for JoinLimits {}

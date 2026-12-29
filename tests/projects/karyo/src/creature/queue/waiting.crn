@@ -26,6 +26,7 @@ class QueuedEvent:
         return self.when in [When.OwnTurn, When.First] or self.kind == EventKind.Startup
 
 
+@derive(Copy)
 class JoinLimits:
     """What a running turn may take now."""
 

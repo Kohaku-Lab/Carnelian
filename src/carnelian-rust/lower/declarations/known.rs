@@ -66,6 +66,7 @@ pub struct Lowerer<'a> {
     pub above: HashMap<String, BTreeSet<String>>,
     /// The classes and enums that the program writes as text.
     pub shown: BTreeSet<String>,
+    /// The new types that it writes as text.
     pub shown_distinct: BTreeSet<String>,
     /// The types for the errors of the functions that raise several, by the names of these.
     pub sets: HashMap<String, String>,
@@ -101,10 +102,6 @@ pub struct Lowerer<'a> {
 impl<'a> Lowerer<'a> {
     /// What is known before the first line of a program.
     pub fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
-        let mut functions = program.all_functions();
-        let has_open_text = functions.any(|(one, _)| one.generics.iter().any(|one| one.can.text));
-        let errors = classes(program).filter(|class| class.is_error);
-
         Self {
             file,
             stands_alone,
@@ -128,11 +125,11 @@ impl<'a> Lowerer<'a> {
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),
-            has_open_text,
+            has_open_text: writes_open_text(program),
 
             fields: of_fields(program, |field| field.ty.clone()),
             variants: variants_of(program).into_iter().collect(),
-            errors: errors.map(|class| class.name.clone()).collect(),
+            errors: errors(program),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
             shown: BTreeSet::new(),
             shown_distinct: BTreeSet::new(),
@@ -158,6 +155,17 @@ impl<'a> Lowerer<'a> {
 /// The classes of a file, and those that it knows from others.
 fn classes(program: &Program) -> impl Iterator<Item = &Class> {
     program.classes.iter().chain(&program.others)
+}
+
+/// The names of the classes that are errors.
+fn errors(program: &Program) -> HashSet<String> {
+    classes(program).filter(|class| class.is_error).map(|class| class.name.clone()).collect()
+}
+
+/// Whether a function writes values of a type that is chosen later.
+fn writes_open_text(program: &Program) -> bool {
+    let mut functions = program.all_functions();
+    functions.any(|(one, _)| one.generics.iter().any(|one| one.can.text))
 }
 
 /// The names of the methods without a trait that the classes above this one have.
