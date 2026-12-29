@@ -47,19 +47,21 @@ def check_percentile_and_deviation():
     assert isclose(stats.stdev_ms, 15.811388300841896, rel_tol=1e-14)
 
 
-def _work():
+def _work() -> int:
     """Do enough arithmetic to represent real measured work."""
     total = 0
     for number in range(100):
         total += number * number
-    assert total == 328350
+    return total
 
 
 def check_measure():
     """Warmups run before recorded work and recorded count is preserved."""
-    stats = measure(3, 2, _work)
+    assert _work() == 328350
+    stats = measure(3, _work, warmup=2)
     assert stats.runs == 3
     assert stats.min_ms >= 0.0 and stats.max_ms >= stats.min_ms
+    assert measure(1, lambda: "tea").runs == 1
 
 
 def check_speedup_and_text():

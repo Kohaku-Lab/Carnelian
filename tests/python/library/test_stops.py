@@ -95,9 +95,9 @@ STOPS = {
     "summarize([1.0, nan()])": "finite and non-negative",
     "summarize([infinity()])": "finite and non-negative",
     "summarize([-infinity()])": "finite and non-negative",
-    "measure(0, 0, work)": "runs must be above 0",
-    "measure(-1, 0, work)": "runs must be above 0",
-    "measure(1, -1, work)": "warmup must not be negative",
+    "measure(0, work)": "runs must be above 0",
+    "measure(-1, work)": "runs must be above 0",
+    "measure(1, work, warmup=-1)": "warmup must not be negative",
     "speedup(0.0, 1.0)": "baseline must be finite and above 0",
     "speedup(-1.0, 1.0)": "baseline must be finite and above 0",
     "speedup(1.0, 0.0)": "candidate must be finite and above 0",
@@ -133,8 +133,8 @@ from std.time import from_secs
 from std.uuid import Uuid
 
 
-def work():
-    pass
+def work() -> int:
+    return 1
 
 
 def main():

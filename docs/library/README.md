@@ -230,13 +230,18 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 |---|---|
 | `Stats` | stores `runs`, `min_ms`, `median_ms`, `mean_ms`, `p95_ms`, `max_ms` and `stdev_ms` |
 | `summarize(samples)` | computes summary statistics for non-empty, finite, non-negative millisecond samples |
-| `measure(runs, warmup, work)` | runs `warmup` calls, measures `runs` calls with `std.time.Instant`, and returns `Stats` |
+| `measure(runs, work, warmup=1)` | makes `warmup` untimed calls, times `runs` calls with `std.time.Instant` and returns `Stats` |
 | `speedup(baseline_ms, candidate_ms)` | divides a positive baseline duration by a positive candidate duration |
+
+`measure(100, work)` calls `work()` once to warm up and 100 more times for the measurements. Use `warmup=0` to skip
+the first call. Give back what the function works out, or Rust may leave the work out. Even if the work only writes
+a file, return a number such as the byte count. The timer passes each result to `std::hint::black_box` before
+stopping the clock. This discourages optimization but cannot prevent every shortcut. Measure an optimized build.
 
 `Stats.summary()` gives a one-line text description. `str(stats)` gives the same text, and `stats == other` compares
 all seven fields. The median averages the two middle sorted values without overflowing. The 95th percentile uses the
 exact index `19 * (n - 1) / 20` and linearly interpolates between adjacent values. `stdev_ms` is the sample standard
-deviation and is `0.0` for one sample. `warmup` is required by `measure`; use `0` when no warmup is wanted.
+deviation and is `0.0` for one sample.
 
 The program stops for empty, negative or non-finite samples, non-positive `runs`, negative `warmup`, non-positive or
 non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too large for a float.
