@@ -72,7 +72,7 @@ fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
 
 /// Whether PyO3 can give the result to Python without more.
 fn goes_as_it_is(one: &PyFunction) -> bool {
-    let is_ours = |ty: &Type| ty.key().is_some() || matches!(ty, Type::Set(_));
+    let is_ours = |ty: &Type| ty.key().is_some() || matches!(ty, Type::Dict(..) | Type::Set(_));
     one.owns == Owns::All && !one.gives.has(&is_ours) && one.name != "__iter__"
 }
 
