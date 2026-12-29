@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.9.2,<2"]
+build-backend = "maturin"
+
+[project]
+name = "{{PACKAGE}}"
+dynamic = ["version"]
+requires-python = ">=3.10"
+
+[tool.maturin]
+python-source = "src"
+module-name = "{{IDENT}}._rs"
+features = ["python"]

@@ -1,0 +1,11 @@
+[package]
+name = "{{PACKAGE}}"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Dict and Set that keep insertion order, plus optional stdlib crates.
+carnelian-std = {{SOURCE}}
+
+[build-dependencies]
+carnelian = {{SOURCE}}

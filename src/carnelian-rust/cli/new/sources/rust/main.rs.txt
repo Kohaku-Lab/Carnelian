@@ -1,0 +1,8 @@
+//! Entry point for `{{PACKAGE}}`.
+
+include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
+
+fn main() {
+    carnelian_tracebacks::install();
+    {{MODULE}}::main();
+}

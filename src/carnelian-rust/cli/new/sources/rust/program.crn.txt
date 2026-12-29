@@ -1,0 +1,14 @@
+"""Entry point for {{PACKAGE}}."""
+
+
+def greet(name: str) -> str:
+    """Returns a greeting."""
+    return f"Hello, {name}!"
+
+
+def main():
+    print(greet("{{PACKAGE}}"))
+
+
+def test_greet():
+    assert greet("world") == "Hello, world!"

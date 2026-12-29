@@ -1,0 +1,20 @@
+[package]
+name = "{{PACKAGE}}"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "_rs"
+path = "src/{{PACKAGE}}-rust/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+python = ["dep:pyo3"]
+
+[dependencies]
+# Dict and Set that keep insertion order, plus optional stdlib crates.
+carnelian-std = {{SOURCE}}
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
+
+[build-dependencies]
+carnelian = {{SOURCE}}

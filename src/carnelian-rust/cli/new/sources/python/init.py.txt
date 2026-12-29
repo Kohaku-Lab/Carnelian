@@ -1,0 +1,5 @@
+"""Python package for {{PACKAGE}}."""
+
+from {{IDENT}}._rs import greet
+
+__all__ = ["greet"]

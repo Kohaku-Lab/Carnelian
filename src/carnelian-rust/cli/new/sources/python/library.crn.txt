@@ -1,0 +1,12 @@
+"""Core functions for {{PACKAGE}}."""
+
+export greet to python
+
+
+def greet(name: str) -> str:
+    """Returns a greeting."""
+    return f"Hello, {name}!"
+
+
+def test_greet():
+    assert greet("world") == "Hello, world!"
