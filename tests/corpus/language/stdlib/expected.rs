@@ -5,7 +5,7 @@ pub fn doubled(one: &__crn_std::time::Duration) -> __crn_std::time::Duration {
 }
 
 pub fn main() {
-    let std = doubled(&__crn_std::time::from_millis(1250));
+    let std = doubled(&__crn_std::time::milliseconds(1250));
     println!("{} {} {}", std.text(), crn::bool_text(std.equals(&__crn_std::time::Duration::new(2500000000))), __crn_std::encoding::url::percent_encode("a b"));
     let failed = 'tried1: {
         println!("{}", match __crn_std::encoding::url::percent_decode("a%20b") {
@@ -537,27 +537,27 @@ impl Duration {
     }
 
     /// The whole seconds.
-    pub fn as_secs(&self) -> i64 {
+    pub fn whole_seconds(&self) -> i64 {
         (crn::int(self._nanos) / 1000000000).at(16)
     }
 
     /// The seconds with their fraction.
-    pub fn as_secs_float(&self) -> f64 {
+    pub fn total_seconds(&self) -> f64 {
         crn::divide_ints(self._nanos, 1000000000, 20)
     }
 
     /// The whole milliseconds.
-    pub fn as_millis(&self) -> i64 {
+    pub fn whole_milliseconds(&self) -> i64 {
         (crn::int(self._nanos) / 1000000).at(24)
     }
 
     /// The whole microseconds.
-    pub fn as_micros(&self) -> i64 {
+    pub fn whole_microseconds(&self) -> i64 {
         (crn::int(self._nanos) / 1000).at(28)
     }
 
     /// The nanoseconds.
-    pub fn as_nanos(&self) -> i64 {
+    pub fn whole_nanoseconds(&self) -> i64 {
         self._nanos
     }
 
@@ -566,7 +566,7 @@ impl Duration {
         self._nanos == 0
     }
 
-    /// What is left without `other`, or nothing when that is longer.
+    /// What is left without `other`, or a zero duration when that is longer.
     pub fn saturating_sub(&self, other: &Duration) -> Duration {
         Duration::new(i64::max((crn::int(self._nanos) - other._nanos).at(40), 0))
     }
@@ -657,9 +657,9 @@ impl Instant {
         Instant::new().duration_since(self)
     }
 
-    /// The time from an earlier moment to this one, or nothing when that is the later one.
+    /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(115), 0))
+        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(113), 0))
     }
 
     /// Whether it is the earlier one.
@@ -710,29 +710,27 @@ impl PartialOrd for Instant {
     }
 }
 
-/// A span of whole seconds.
-pub fn from_secs(seconds: i64) -> Duration {
-    Duration::new((crn::int(seconds) * 1000000000).at(69))
+/// A non-negative number of seconds, rounded to the nearest nanosecond.
+pub fn seconds(value: f64) -> Duration {
+    assert!(value >= 0.0, "std/time.crn:69: a duration is never negative");
+    let whole = crn::whole(value, 70);
+    let fraction = crn::round((value - whole as f64) * 1000000000.0, 71);
+    Duration::new((crn::int(whole) * 1000000000 + fraction).at(72))
 }
 
 /// A span of whole milliseconds.
-pub fn from_millis(milliseconds: i64) -> Duration {
-    Duration::new((crn::int(milliseconds) * 1000000).at(74))
+pub fn milliseconds(value: i64) -> Duration {
+    Duration::new((crn::int(value) * 1000000).at(77))
 }
 
 /// A span of whole microseconds.
-pub fn from_micros(microseconds: i64) -> Duration {
-    Duration::new((crn::int(microseconds) * 1000).at(79))
+pub fn microseconds(value: i64) -> Duration {
+    Duration::new((crn::int(value) * 1000).at(82))
 }
 
 /// A span of nanoseconds.
-pub fn from_nanos(nanoseconds: i64) -> Duration {
-    Duration::new(nanoseconds)
-}
-
-/// A span of seconds with a fraction. What is no number or does not fit stops the program.
-pub fn from_secs_float(seconds: f64) -> Duration {
-    Duration::new(crn::round(seconds * 1000000000.0, 89))
+pub fn nanoseconds(value: i64) -> Duration {
+    Duration::new(value)
 }
 
 /// The nanoseconds since this was asked for the first time, on a clock that nobody sets.
@@ -743,13 +741,13 @@ fn _nanos_now() -> i64 {
 }
 
 /// Waits for seconds with a fraction. A negative number stops the program.
-pub fn sleep(seconds: f64) {
-    sleep_duration(&from_secs_float(seconds));
+pub fn sleep(value: f64) {
+    sleep_duration(&seconds(value));
 }
 
 /// Waits for a span of time.
 pub fn sleep_duration(duration: &Duration) {
-    std::thread::sleep(std::time::Duration::from_nanos(duration.as_nanos().unsigned_abs()));
+    std::thread::sleep(std::time::Duration::from_nanos(duration.whole_nanoseconds().unsigned_abs()));
 }
 
 /// The nanoseconds since the beginning of 1970 in UTC. A clock that is set to before that gives less than 0.
@@ -763,17 +761,17 @@ fn _unix_nanos() -> i64 {
 
 /// The whole seconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000000).at(153)
+    (crn::int(_unix_nanos()) / 1000000000).at(151)
 }
 
 /// The whole milliseconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp_millis() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000).at(158)
+    (crn::int(_unix_nanos()) / 1000000).at(156)
 }
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
 pub fn unix_timestamp_float() -> f64 {
-    crn::divide_ints(_unix_nanos(), 1000000000, 163)
+    crn::divide_ints(_unix_nanos(), 1000000000, 161)
 }
 
 mod crn {
@@ -884,6 +882,15 @@ mod crn {
             panic!("std/time.crn:{line}: {number} does not fit into int");
         }
         number.round_ties_even() as i64
+    }
+
+    /// A float without what is behind its point, or a stop that names the line.
+    pub fn whole(number: f64, line: u32) -> i64 {
+        let ends = -9223372036854775808.0..9223372036854775808.0;
+        if !ends.contains(&number) {
+            panic!("std/time.crn:{line}: {number} does not fit into int");
+        }
+        number as i64
     }
 }
 use super::super::__crn_std;

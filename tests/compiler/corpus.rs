@@ -260,8 +260,8 @@ fn a_standard_type_is_shared_across_files_and_survives_eject() {
     fs::write(src.join("main.rs"), main).unwrap();
     fs::write(src.join("std/mod.rs"), include("std/")).unwrap();
 
-    let local = "from std.time import Duration, from_millis\n\n\
-                 def current() -> Duration:\n    return from_millis(4)\n";
+    let local = "from std.time import Duration, milliseconds\n\n\
+                 def current() -> Duration:\n    return milliseconds(4)\n";
     let app = "from .std.time import current\nfrom std.encoding.url import percent_decode\n\
                from std.time import Duration\n\n\
                def twice(one: Duration) -> Duration:\n    return one + one\n\n\

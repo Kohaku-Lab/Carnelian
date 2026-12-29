@@ -73,7 +73,7 @@ def measure[T](runs: int, work: () -> T, warmup: int = 1) -> Stats:
     for _ in range(runs):
         started = Instant()
         _run(work)
-        samples.append(started.elapsed().as_nanos() / 1_000_000.0)
+        samples.append(started.elapsed().whole_nanoseconds() / 1_000_000.0)
     return summarize(samples)
 
 

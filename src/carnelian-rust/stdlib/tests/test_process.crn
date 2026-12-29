@@ -170,7 +170,7 @@ def check_timeout(py: str):
         except IoError:
             assert False, "slow program should raise TimeoutError, not IoError"
 
-        assert started.elapsed().as_secs_float() < 3.0
+        assert started.elapsed().total_seconds() < 3.0
         assert not exists(marker)
     finally:
         remove_dir_all(folder) or stop
@@ -188,7 +188,7 @@ def check_timeout(py: str):
         assert error.timeout == 0.35
     except IoError:
         assert False, "grandchild timeout should raise TimeoutError, not IoError"
-    assert grandchild_started.elapsed().as_secs_float() < 1.2
+    assert grandchild_started.elapsed().total_seconds() < 1.2
 
 
 def check_large_streams_no_deadlock(py: str):

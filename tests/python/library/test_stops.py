@@ -27,8 +27,8 @@ STOPS = {
     "float(floor(nan()))": "",
     "float(factorial(-1))": "no factorial",
     "float(factorial(21))": "",
-    "from_secs(-1).as_secs_float()": "never negative",
-    "(from_secs(1) - from_secs(2)).as_secs_float()": "never negative",
+    "seconds(-1).total_seconds()": "never negative",
+    "(seconds(1) - seconds(2)).total_seconds()": "never negative",
     "float(len(chunked([1], 0)))": "at least one item",
     "float(choice(rng_from_seed(1), nothing))": "nothing to choose from",
     "float(len(sample(rng_from_seed(1), [1], 2)))": "at most all",
@@ -129,7 +129,7 @@ from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
-from std.time import from_secs
+from std.time import seconds
 from std.uuid import Uuid
 
 

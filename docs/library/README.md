@@ -402,15 +402,20 @@ messages to Python's `logging`.
 
 ### `std.time`
 
+`seconds(0.25)` gives the same duration as `milliseconds(250)`. To time work, save `start = Instant()` and read
+`start.elapsed().total_seconds()` afterwards.
+
 | Name | What it does |
 |---|---|
-| `Instant()` | this moment, for measuring: `elapsed()`, `duration_since(earlier)` |
-| `Duration(nanos)` | a span of time: `as_secs()`, `as_secs_float()`, `as_millis()`, `+`, `-`, `<`, `<=` |
-| `from_secs`, `from_millis`, `from_micros`, `from_nanos`, `from_secs_float` | makes one |
-| `sleep(seconds)`, `sleep_duration(duration)` | waits |
-| `unix_timestamp`, `unix_timestamp_millis`, `unix_timestamp_float` | the time since the beginning of 1970 |
-
-A `Duration` is never negative. Taking the longer one from the shorter one stops the program, and `saturating_sub` gives nothing. Use `Duration` for measuring elapsed time and waiting; use `TimeDelta` in `std.datetime` for signed calendar differences.
+| `Instant()` | reads a monotonic clock; `elapsed()` and `duration_since(earlier)` give a `Duration` |
+| `seconds(value)` | a duration rounded to the nearest nanosecond |
+| `milliseconds(value)`, `microseconds(value)`, `nanoseconds(value)` | a duration from an integer count |
+| `Duration(nanos)` | a non-negative span; supports `+`, `-`, `<`, `<=`, `==` and `is_zero()` |
+| `total_seconds()` | seconds including the fraction |
+| `whole_seconds()`, `whole_milliseconds()`, `whole_microseconds()`, `whole_nanoseconds()` | whole units, dropping any fraction |
+| `saturating_sub(other)` | subtracts `other`, giving `Duration(0)` where `-` would go negative and stop |
+| `sleep(value)`, `sleep_duration(duration)` | waits for a number of seconds or a duration |
+| `unix_timestamp()`, `unix_timestamp_millis()`, `unix_timestamp_float()` | whole seconds, milliseconds or fractional seconds since 1970-01-01 UTC |
 
 ### `std.datetime`
 

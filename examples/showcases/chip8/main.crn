@@ -3,7 +3,7 @@
 from std.cli import CliError, Parsed, Parser
 from std.env import args
 from std.io import flush_stdout, write_stdout
-from std.time import Duration, Instant, from_nanos, sleep_duration
+from std.time import Duration, Instant, nanoseconds, sleep_duration
 from std.encoding.hex import encode_upper
 
 from .cpu import Cpu, RomError, boot
@@ -45,9 +45,9 @@ def selected(given: Parsed) -> tuple[bool, str | None, int] raises CliError:
 
 def pace(start: Instant):
     """Sleep until the next 60 Hz deadline."""
-    period = from_nanos(16_666_667)
+    period = nanoseconds(16_666_667)
     elapsed = start.elapsed()
-    slot = Duration(elapsed.as_nanos() % period.as_nanos())
+    slot = Duration(elapsed.whole_nanoseconds() % period.whole_nanoseconds())
     sleep_duration(period.saturating_sub(slot))
 
 

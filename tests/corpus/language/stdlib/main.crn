@@ -1,5 +1,5 @@
 from std.encoding.url import UrlError, percent_decode as read, percent_encode
-from std.time import Duration, Duration as Span, from_millis
+from std.time import Duration, Duration as Span, milliseconds
 
 
 def doubled(one: Duration) -> Span:
@@ -7,7 +7,7 @@ def doubled(one: Duration) -> Span:
 
 
 def main():
-    std = doubled(from_millis(1250))
+    std = doubled(milliseconds(1250))
     print(std, std == Span(2_500_000_000), percent_encode("a b"))
     try:
         print(read("a%20b"))
