@@ -1,0 +1,185 @@
+"""Runnable tests for the regular expression standard library."""
+
+from std.regex import (
+    Regex,
+    RegexError,
+    compile,
+    find,
+    find_all,
+    is_match,
+    replace,
+    replace_all,
+    split,
+)
+
+
+def _is(pattern: str, text: str) -> bool:
+    """Checks a known-valid pattern without exposing its compile error to assertions."""
+    return (compile(pattern) or stop).is_match(text)
+
+
+def _check_matching_operators() raises RegexError:
+    """Checks literals, repetition, alternation, groups, classes, and anchors."""
+    assert _is(r"a.b", "a-b")
+    assert _is(r"a.*b", "a---b")
+    assert _is(r"a+b", "aaab")
+    assert _is(r"colou?r", "color")
+    assert _is(r"colou?r", "colour")
+    assert _is(r"a{2,3}", "c aaa d")
+    assert _is(r"cat|dog", "a dog")
+    assert _is(r"(cat|dog)s", "dogs")
+    assert _is(r"[a-z]+", "abc")
+    assert _is(r"[^0-9]+", "abc")
+    assert _is(r"\d+", "room 42")
+    assert _is(r"\w+", "word_42")
+    assert _is(r"\s", "a b")
+    assert _is(r"\D+", "abc")
+    assert _is(r"\W", "a-b")
+    assert _is(r"\S+", "word")
+    assert _is(r"^start", "start here")
+    assert _is(r"end$", "the end")
+    assert _is(r"\.", "a.b")
+    assert not _is(r"^cat$", "a cat")
+
+
+def _check_positions_and_unicode() raises RegexError:
+    """Checks owned matches, equality, and character positions in multibyte text."""
+    text = "é🙂abcé"
+    one = (find(r"🙂a+", text) or raise) or stop
+    assert one.text == "🙂a"
+    assert one.start == 1
+    assert one.end == 3
+    assert "".join(list(text)[one.start : one.end]) == one.text
+    assert str(one) == "🙂a[1:3]"
+    same = (find(r"🙂a+", text) or raise) or stop
+    other = (find(r"é", text) or raise) or stop
+    assert one == same
+    assert one != other
+    all_matches = find_all(r"é", text) or raise
+    assert [found.text for found in all_matches] == ["é", "é"]
+    assert [found.start for found in all_matches] == [0, 5]
+    assert [found.end for found in all_matches] == [1, 6]
+    for found in all_matches:
+        assert "".join(list(text)[found.start : found.end]) == found.text
+
+
+def _check_compiled_methods() raises RegexError:
+    """Checks methods, empty matches, and capture replacement expansion."""
+    expression = compile(r"(ab)+") or stop
+    assert expression.pattern() == r"(ab)+"
+    assert expression.is_match("xxababyy")
+    found = expression.find("xxababyy")
+    assert found is not None
+    assert found.text == "abab"
+    assert expression.find("none") is None
+    assert [found.text for found in expression.find_all("ab abab")] == ["ab", "abab"]
+    assert expression.replace("ab ab", "X") == "X ab"
+    assert expression.replace_all("ab ab", "X") == "X X"
+    grouped = compile(r"(a)(b)") or stop
+    assert grouped.replace("ab", "$2$1") == "ba"
+    assert grouped.replace_all("ab ab", "$$") == "$ $"
+    named = compile(r"(?P<k>a)") or stop
+    assert named.replace("a", "${k}") == "a"
+    assert (compile(r",") or stop).split("a,b,,c") == ["a", "b", "", "c"]
+
+    empty = (find(r"", "") or raise) or stop
+    assert (compile(r"") or stop).find_all("") == [empty]
+    assert [(found.start, found.end) for found in (compile(r"") or stop).find_all("ab")] == [
+        (0, 0),
+        (1, 1),
+        (2, 2),
+    ]
+    assert [
+        (found.text, found.start, found.end) for found in (compile(r"a*") or stop).find_all("aba")
+    ] == [
+        ("a", 0, 1),
+        ("a", 2, 3),
+    ]
+    assert [(found.start, found.end) for found in (compile(r"^") or stop).find_all("abc")] == [
+        (0, 0)
+    ]
+    assert [(found.start, found.end) for found in (compile(r"$") or stop).find_all("abc")] == [
+        (3, 3)
+    ]
+
+
+def _check_convenience_functions() raises RegexError:
+    """Checks top-level matching, replacement, splitting, and empty input helpers."""
+    one = (find(r"[0-9]+", "id 42") or raise) or stop
+    assert one.text == "42"
+    assert [found.text for found in find_all(r"[0-9]+", "1 and 22") or raise] == ["1", "22"]
+    assert is_match(r"[0-9]+", "id 42") or raise
+    assert not (is_match(r"[0-9]+", "nothing") or raise)
+    assert (replace(r"cat", "cat cat", "dog") or raise) == "dog cat"
+    assert (replace_all(r"cat", "cat cat", "dog") or raise) == "dog dog"
+    assert (split(r"\s+", "a  b\tc") or raise) == ["a", "b", "c"]
+    missing = find(r"z", "abc") or raise
+    assert missing is None
+    assert (find_all(r"z", "abc") or raise) == []
+    assert (replace(r"z", "abc", "x") or raise) == "abc"
+    assert (replace_all(r"z", "abc", "x") or raise) == "abc"
+    assert (split(r"z", "abc") or raise) == ["abc"]
+    missing = find(r"z", "") or raise
+    assert missing is None
+    assert (find_all(r"z", "") or raise) == []
+    assert (replace(r"z", "", "x") or raise) == ""
+    assert (replace_all(r"z", "", "x") or raise) == ""
+    assert (split(r"z", "") or raise) == [""]
+    large = "ab" * 3000
+    many = find_all(r"a", large) or raise
+    assert len(many) == 3000
+    assert many[0].start == 0 and many[-1].start == 5998
+
+
+def _check_invalid_patterns() raises RegexError:
+    """Checks that invalid patterns become the public `RegexError`."""
+    for pattern in ["(", "[", r"\k"]:
+        try:
+            Regex(pattern)
+            assert False, "expected RegexError from Regex"
+        except RegexError as error:
+            assert error.message != ""
+        try:
+            compile(pattern)
+            assert False, "expected RegexError from compile"
+        except RegexError:
+            pass
+        try:
+            is_match(pattern, "text")
+            assert False, "expected RegexError from is_match"
+        except RegexError:
+            pass
+        try:
+            find(pattern, "text")
+            assert False, "expected RegexError from find"
+        except RegexError:
+            pass
+        try:
+            find_all(pattern, "text")
+            assert False, "expected RegexError from find_all"
+        except RegexError:
+            pass
+        try:
+            replace(pattern, "text", "x")
+            assert False, "expected RegexError from replace"
+        except RegexError:
+            pass
+        try:
+            replace_all(pattern, "text", "x")
+            assert False, "expected RegexError from replace_all"
+        except RegexError:
+            pass
+        try:
+            split(pattern, "text")
+            assert False, "expected RegexError from split"
+        except RegexError:
+            pass
+
+
+def main() raises RegexError:
+    """Runs every regular expression assertion."""
+    _check_matching_operators() or raise
+    _check_positions_and_unicode() or raise
+    _check_compiled_methods() or raise
+    _check_convenience_functions() or raise
+    _check_invalid_patterns() or raise

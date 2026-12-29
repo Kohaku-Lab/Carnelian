@@ -116,6 +116,22 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 | `upper_first`, `title_case`, `reverse_chars` | other letters, or the same from the end |
 | `is_whitespace`, `is_ascii_digit`, `is_ascii_alpha`, `is_ascii_alnum` | what a text consists of |
 
+### `std.regex`
+
+| Name | What it does |
+|---|---|
+| `Regex` | a compiled regular expression backed by Rust's linear-time `regex` crate |
+| `RegexError` | an invalid pattern, with the diagnostic from Rust's `regex` crate |
+| `Match` | matched `text`, with `start` and `end` character indices and equality and display methods |
+| `compile`, `is_match`, `find`, `find_all` | compile a pattern, ask whether it matches, or get the first or all matches |
+| `replace`, `replace_all` | replace the first or every match, with `$1`, `${name}` and `$$` expansion |
+| `split` | split text around every match |
+
+`Regex` also provides `pattern`, `is_match`, `find`, `find_all`, `replace`, `replace_all` and `split` methods. Match positions
+count Unicode characters like Carnelian `str` indexing, and `end` is exclusive. Cargo projects using `std.regex` must add the Rust
+crate to `Cargo.toml`, for example with `cargo add regex`. Replacement strings expand `$1` and `${name}` capture references, while `$$`
+writes a literal dollar sign.
+
 ### `std.seq`
 
 | Name | What it does |
