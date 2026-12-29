@@ -2,7 +2,7 @@
 
 from std.env import variable
 from std.fs import exists, mkdir_all, real_path, remove_dir_all, temp_dir
-from std.process import Output, ProcessError, TimeoutError, run
+from std.process import Output, ProcessError, TimeoutError, output_of, run
 from std.time import Instant
 
 
@@ -219,10 +219,23 @@ def check_large_streams_no_deadlock(py: str):
     assert early.stdout == b""
 
 
+def check_output_of(py: str):
+    """Checks the final newline and a failed command's exit code."""
+    assert (output_of([py, "-c", "print('ready')"]) or stop) == "ready\n"
+    try:
+        output_of([py, "-c", "raise SystemExit(7)"])
+        assert False, "nonzero exit status"
+    except ProcessError as error:
+        assert error.code == 7
+    except Exception:
+        assert False, "expected a process error"
+
+
 def main():
     """Runs all process tests."""
     py = _find_python()
     check_cargo()
+    check_output_of(py)
     check_args_without_shell(py)
     check_input_and_outputs(py)
     check_cwd_and_env(py)
