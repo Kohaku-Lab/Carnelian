@@ -35,7 +35,8 @@ def main():
 ```
 
 `main()` is the entry point. `carnelian check shop.crn` checks the file without running it.
-For command-line arguments, `from std.env import args` gives you `args()`.
+For command-line arguments, `from std.env import args` gives you `args()`. Both `carnelian run shop.crn tea`
+and `carnelian run shop.crn -- tea` give `["tea"]`. To pass `--` itself first, write `-- --`.
 
 ## Functions
 

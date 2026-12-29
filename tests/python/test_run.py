@@ -217,6 +217,16 @@ def optimized() -> bool:
     assert (code, wrote) == (101, "True\n") and said in why
 
 
+def test_run_skips_only_one_initial_separator(folder: Path):
+    """Program flags and later separators pass through unchanged."""
+    program = "from std.env import args\n\n\ndef main():\n    print(args())\n"
+    (folder / "main.crn").write_text(program, encoding="utf-8")
+    command = [sys.executable, "-m", "carnelian", "run", "main.crn"]
+    for args in [["--flag", "--"], ["--", "--flag", "--"], ["--", "--", "--flag"]]:
+        text = subprocess.check_output(command + args, cwd=folder, encoding="utf-8")
+        assert text.strip() == str(args[-2:])
+
+
 def test_a_multi_frame_stop_shows_a_traceback(folder: Path):
     """Multi-frame stops list Carnelian callers outermost-first and fold deep recursion."""
     program = """class Shop:

@@ -12,7 +12,7 @@ use crate::serve::serve;
 const USAGE: &str = "\
 usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian check FILE...                 say what is wrong
-       carnelian run FILE [ARGUMENTS...]       run its `def main():`
+       carnelian run FILE [--] [ARGUMENTS...]  run its `def main():`
        carnelian run --release FILE ...        build it to be fast, then run it
        carnelian build FILE [-o OUT.rs]        write the Rust it becomes
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files

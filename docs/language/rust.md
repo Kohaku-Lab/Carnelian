@@ -37,6 +37,9 @@ def numbers(text: str) -> list[int] raises RegexError, ParseError:
 The compiler reads signatures from the version Cargo selects for the project. A standalone file uses the latest
 version. To import from a submodule, write `from rust.regex.bytes import Regex as BytesRegex`.
 
+Some items require a Cargo feature. For `reqwest::blocking::Client` and `response.json[Order]()`,
+run `cargo add reqwest --features blocking,json`.
+
 | Rust API | Carnelian call or value |
 |---|---|
 | `Regex::new(text)` | `Regex(text)` |

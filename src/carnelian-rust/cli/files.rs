@@ -105,6 +105,7 @@ pub fn start(path: &str, args: &[&str], makes: Makes, to: &mut Streams) -> io::R
     };
 
     let rust = crate::rust(&module, &file);
+    let args = args.strip_prefix(&["--"]).unwrap_or(args);
     let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args, makes) {
         Ok(code) => return Ok(code),
         Err(why) => why,
