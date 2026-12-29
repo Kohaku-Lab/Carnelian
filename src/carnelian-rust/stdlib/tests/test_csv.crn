@@ -110,7 +110,9 @@ def _check_uneven_rows():
     assert text == "a,b\r\n,2\r\n"
 
 
-def _expect_error(text: str, line: int, column: int, reason: str, delimiter: str = ",", quote: str = '"'):
+def _expect_error(
+    text: str, line: int, column: int, reason: str, delimiter: str = ",", quote: str = '"'
+):
     """Checks the location and cause of a rejected CSV input."""
     try:
         parse_rows(text, delimiter, quote)

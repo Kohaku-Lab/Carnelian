@@ -7,7 +7,7 @@ use std::path::Path;
 
 use carnelian::source::SourceFile;
 use carnelian::syntax::tree::Op;
-use carnelian::syntax::{parse, write, KEYWORDS, MARKS};
+use carnelian::syntax::{format, parse, write, NoLayout, KEYWORDS, MARKS};
 
 /// How many programs are made.
 const PROGRAMS: u64 = 2000;
@@ -202,6 +202,37 @@ fn the_parser_reads_what_the_grammar_makes() {
         let (module, _) = parse(&SourceFile::new("written.crn", &written));
         assert_eq!(write(&module), written, "from\n{text}");
     }
+}
+
+#[test]
+fn what_the_grammar_makes_is_laid_out() {
+    let rules = rules();
+    let mut wrong = Vec::new();
+
+    // They are far longer than what anybody writes, so a part of them is enough.
+    for seed in (0..PROGRAMS).step_by(10) {
+        let mut maker = Maker { rules: &rules, seed, text: String::new(), blocks: 0 };
+        maker.named("module", 0);
+
+        let text = maker.text;
+        match format(&SourceFile::new("made.crn", &text)) {
+            Err(NoLayout::Changed(before, after)) => {
+                wrong.push(format!("{before}\n  is then\n{after}"));
+            }
+            Err(why) => wrong.push(format!("{why:?} for\n{text}")),
+
+            Ok(made) => {
+                let again = format(&SourceFile::new("again.crn", &made)).ok();
+                if again.as_ref() != Some(&made) {
+                    wrong.push(format!("not the same twice:\n{made}\nand\n{again:?}"));
+                }
+            }
+        }
+    }
+
+    wrong.sort_by_key(String::len);
+    let some: Vec<&str> = wrong.iter().take(12).map(String::as_str).collect();
+    assert!(wrong.is_empty(), "{} programs; the shortest:\n{}", wrong.len(), some.join("\n----\n"));
 }
 
 /// The words that say something only where they stand, and are names elsewhere.

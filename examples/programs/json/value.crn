@@ -40,7 +40,7 @@ enum Json:
 def quoted(text: str) -> str:
     """A text in quotes, with a backslash before what would end it."""
     written = text
-    for one, code in [("\\", "\\\\"), ("\"", "\\\""), ("\n", "\\n"), ("\t", "\\t")]:
+    for one, code in [("\\", "\\\\"), ('"', '\\"'), ("\n", "\\n"), ("\t", "\\t")]:
         written = written.replace(one, code)
     return f"\"{written}\""
 

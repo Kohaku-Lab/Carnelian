@@ -45,10 +45,18 @@ impl Parser {
             return self.fail_here("`import` and names are missing here");
         }
 
-        // What.
+        // What. Between brackets the names may stand on several lines, with a comma behind the last one.
+        let has_brackets = self.eat_mark("(");
         let mut names = vec![self.imported()?];
         while self.eat_mark(",") {
+            if has_brackets && self.is_mark(")") {
+                break;
+            }
             names.push(self.imported()?);
+        }
+
+        if has_brackets {
+            self.need(")", "after the names")?;
         }
         self.end_line()?;
         Ok(Import { origin, path, names })

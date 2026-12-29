@@ -3,7 +3,7 @@
 use std::io::{self, Write};
 
 use crate::cargo::cargo;
-use crate::cli::files::{build, check, eject, start, stubs};
+use crate::cli::files::{build, check, eject, format, start, stubs};
 use crate::serve::serve;
 
 /// Every way to call the command.
@@ -14,6 +14,7 @@ usage: carnelian check FILE...                 say what is wrong
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files
        carnelian eject                         keep the Rust of a project, without Carnelian
        carnelian stubs FILE... [-o OUT.pyi]    write what Python can use of them
+       carnelian format [--check] FILE...      lay out files, or say which ones are not
        carnelian serve                         tell an editor what is wrong, while somebody writes
        carnelian --help | --version";
 
@@ -45,6 +46,11 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
         }
 
         ["stubs", files @ ..] if !files.is_empty() => return stubs(files, None, &mut to),
+        ["format", "--check", files @ ..] if !files.is_empty() => {
+            return format(files, true, &mut to)
+        }
+        ["format", files @ ..] if !files.is_empty() => return format(files, false, &mut to),
+
         ["cargo", args @ ..] => return cargo(args, to.out, to.err),
         ["eject"] => return eject(&mut to),
         ["serve"] => {

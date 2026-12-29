@@ -73,7 +73,10 @@ def main():
 
     print(Counter("the cup and the tea and the pot".split()).most_common(2))
     print(in_order([(2, "eat"), (1, "wash"), (3, "go")]))
-    print([len(team) for team in teams(["Ann", "Bo", "Cid"], 7)], teams(["Ann", "Bo"], 1) == teams(["Ann", "Bo"], 1))
+    print(
+        [len(team) for team in teams(["Ann", "Bo", "Cid"], 7)],
+        teams(["Ann", "Bo"], 1) == teams(["Ann", "Bo"], 1),
+    )
 
     print(encode_query([("q", "tea & milk"), ("page", "2")]))
     for line in wrap_words("Modules that come with the compiler need nothing else.", 24):

@@ -2,7 +2,7 @@
 
 from .value import Json
 
-ESCAPES = {"n": "\n", "t": "\t", "\"": "\"", "\\": "\\", "/": "/"}
+ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "/": "/"}
 IN_NUMBERS = {"-", "+", ".", "e", "E", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
 SPACES = {" ", "\n", "\t", "\r"}
 
@@ -57,7 +57,7 @@ class Reader:
             case "f":
                 self.need("false") or raise
                 return Json.Bool(False)
-            case "\"":
+            case '"':
                 return Json.Text(self.text()) or raise
             case "[":
                 return self.items() or raise
@@ -72,12 +72,12 @@ class Reader:
             self.at += 1
 
         try:
-            return Json.Number(float("".join(self.letters[begin:self.at])))
+            return Json.Number(float("".join(self.letters[begin : self.at])))
         except ParseError:
             raise JsonError("a value is missing", begin)
 
     def text(mutable self) -> str raises JsonError:
-        self.need("\"") or raise
+        self.need('"') or raise
         found: list[str] = []
         while True:
             letter = self.next()
@@ -85,7 +85,7 @@ class Reader:
             match letter:
                 case "":
                     raise JsonError("the text has no end", self.at - 1)
-                case "\"":
+                case '"':
                     return "".join(found)
                 case "\\":
                     meant = ESCAPES.get(self.next())

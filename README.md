@@ -405,6 +405,7 @@ True
 | `carnelian cargo ...` | runs cargo, with errors at the line of the `.crn` file |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |
+| `carnelian format FILE.crn` | lays a file out, as Black does it for Python; with `--check` it says which ones would change |
 | `carnelian serve` | tells an editor what is wrong, while you write |
 
 ### From Python
@@ -425,8 +426,8 @@ That needs cargo, so it is for your own machine. Others get a wheel, [built with
 ### In an editor
 
 The extension for VS Code in [`editors/vscode`](editors/vscode/README.md) has the colors, and shows each mistake at its place
-with the words that repair it, before the file is saved. Any other editor that speaks the Language Server Protocol can start
-`carnelian serve` itself.
+with the words that repair it, before the file is saved. It lays a file out, too. Any other editor that speaks the Language
+Server Protocol can start `carnelian serve` itself.
 
 ## Examples
 

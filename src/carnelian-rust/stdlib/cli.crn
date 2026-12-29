@@ -176,8 +176,13 @@ class Parser:
         self._options.append(_Option(name, short, help))
 
     def option(
-        mutable self, name: str, short: str = "", help: str = "", default: str | None = None,
-        required: bool = False, multiple: bool = False,
+        mutable self,
+        name: str,
+        short: str = "",
+        help: str = "",
+        default: str | None = None,
+        required: bool = False,
+        multiple: bool = False,
     ):
         """Add a value option. Only the last value is kept unless multiple is true.
 
@@ -187,7 +192,11 @@ class Parser:
         self._options.append(_Option(name, short, help, True, default, required, multiple))
 
     def positional(
-        mutable self, name: str, help: str = "", required: bool = True, multiple: bool = False,
+        mutable self,
+        name: str,
+        help: str = "",
+        required: bool = True,
+        multiple: bool = False,
     ):
         """Add a positional argument in declaration order, optionally taking many words."""
         self._declare(name, "", "positional")
@@ -230,7 +239,7 @@ class Parser:
             attached = last and len(parts) > 1
             spec = self._find(spelling) or raise
             if spec.takes_value and not last:
-                self._keep(spec, "".join(token.chars()[index + 2:]), parsed)
+                self._keep(spec, "".join(token.chars()[index + 2 :]), parsed)
                 return at + 1
             if not spec.takes_value:
                 if attached:
@@ -305,7 +314,7 @@ class Parser:
         while at < len(argv):
             word = argv[at]
             if word == "--":
-                parsed._rest = argv[at + 1:]
+                parsed._rest = argv[at + 1 :]
                 words.extend(parsed._rest)
                 break
             if _looks_like_option(word):

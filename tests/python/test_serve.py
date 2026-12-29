@@ -135,3 +135,23 @@ def test_what_is_no_file_is_left_alone(editor: Editor):
     editor.open("main.crn", "def main(:\n")
     [[one]] = editor.wrong("main.crn")
     assert one["code"] == "syntax"
+
+
+def test_a_file_is_laid_out(editor: Editor):
+    editor.open("shop.crn", "x=1\n")
+    assert editor.wrong("shop.crn") == [[]]
+    document = {"uri": editor.address("shop.crn")}
+    options = {"tabSize": 4, "insertSpaces": True}
+    answer = editor.ask("textDocument/formatting", textDocument=document, options=options)
+    [edit] = answer["result"]
+    assert edit["newText"] == "x = 1\n"
+    assert edit["range"] == {
+        "start": {"line": 0, "character": 0},
+        "end": {"line": 2, "character": 0},
+    }
+
+    # A file with a mistake is left alone.
+    editor.write("shop.crn", "def f(:\n")
+    editor.wrong("shop.crn")
+    answer = editor.ask("textDocument/formatting", textDocument=document, options=options)
+    assert answer["result"] is None

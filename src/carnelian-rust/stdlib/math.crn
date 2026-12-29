@@ -145,7 +145,7 @@ def cbrt(value: float) -> float:
 
 def pow(value: float, exponent: float) -> float:
     """`value ** exponent`."""
-    return value ** exponent
+    return value**exponent
 
 
 def exp(value: float) -> float:
@@ -161,7 +161,7 @@ def _exp(value: float) -> float:
 
 def exp2(value: float) -> float:
     """`2.0 ** value`."""
-    return 2.0 ** value
+    return 2.0**value
 
 
 def log(value: float) -> float:

@@ -14,9 +14,12 @@ def must_reject(text: str) -> bool:
 
 def check_round_trip():
     """Reads and writes every JSON value kind."""
-    source = "{\"name\":\"Ann\",\"active\":true,\"count\":3,\"missing\":null,\"items\":[1,-2.5e+2]}"
+    source = '{"name":"Ann","active":true,"count":3,"missing":null,"items":[1,-2.5e+2]}'
     value = parse(source) or stop
-    assert stringify(value) == "{\"name\":\"Ann\",\"active\":true,\"count\":3,\"missing\":null,\"items\":[1,-250.0]}"
+    assert (
+        stringify(value)
+        == '{"name":"Ann","active":true,"count":3,"missing":null,"items":[1,-250.0]}'
+    )
     again = parse(stringify(value)) or stop
     assert again == value
 
@@ -35,11 +38,11 @@ def check_round_trip():
 
 def check_unicode_and_escapes():
     """Reads ordinary Unicode, JSON escapes and UTF-16 surrogate pairs."""
-    value = parse("\"\\u0041 \\u00e9 \\uD83D\\uDE00\"") or stop
+    value = parse('"\\u0041 \\u00e9 \\uD83D\\uDE00"') or stop
     assert value.as_str() == "A é 😀"
-    escaped = parse("\"quote: \\\" slash: \\\\ line: \\n tab: \\t\"") or stop
-    assert escaped.as_str() == "quote: \" slash: \\ line: \n tab: \t"
-    assert stringify(Json.Text("\x00\x08\n\r\t")) == "\"\\u0000\\b\\n\\r\\t\""
+    escaped = parse('"quote: \\" slash: \\\\ line: \\n tab: \\t"') or stop
+    assert escaped.as_str() == 'quote: " slash: \\ line: \n tab: \t'
+    assert stringify(Json.Text("\x00\x08\n\r\t")) == '"\\u0000\\b\\n\\r\\t"'
 
 
 def check_exponents_and_numbers():
@@ -56,10 +59,10 @@ def check_exponents_and_numbers():
 def check_pretty_printing():
     """Uses the requested indentation and keeps compact output compact."""
     value = Json.Object({"a": Json.List([Json.Int(1), Json.Bool(True)]), "empty": Json.Object({})})
-    assert stringify(value) == "{\"a\":[1,true],\"empty\":{}}"
-    assert stringify(value, 2) == "{\n  \"a\": [\n    1,\n    true\n  ],\n  \"empty\": {}\n}"
-    assert stringify(value, 0) == "{\n\"a\": [\n1,\ntrue\n],\n\"empty\": {}\n}"
-    assert value.to_json(4) == "{\n    \"a\": [\n        1,\n        true\n    ],\n    \"empty\": {}\n}"
+    assert stringify(value) == '{"a":[1,true],"empty":{}}'
+    assert stringify(value, 2) == '{\n  "a": [\n    1,\n    true\n  ],\n  "empty": {}\n}'
+    assert stringify(value, 0) == '{\n"a": [\n1,\ntrue\n],\n"empty": {}\n}'
+    assert value.to_json(4) == '{\n    "a": [\n        1,\n        true\n    ],\n    "empty": {}\n}'
 
 
 def check_depth_limit():
@@ -81,29 +84,34 @@ def check_malformed_rfc8259_inputs():
         "[1,]",
         "[1 2]",
         "[1",
-        "{\"a\":1,}",
-        "{\"a\" 1}",
+        '{"a":1,}',
+        '{"a" 1}',
         "{1:2}",
-        "{\"a\":}",
-        "{\"a\":1",
-        "\"unterminated",
-        "\"\\x\"",
-        "\"\\u12\"",
-        "\"\\uD83D\"",
-        "\"\\uDE00\"",
-        "\"a\nb\"",
+        '{"a":}',
+        '{"a":1',
+        '"unterminated',
+        '"\\x"',
+        '"\\u12"',
+        '"\\uD83D"',
+        '"\\uDE00"',
+        '"a\nb"',
         "1 2",
         "[] []",
         "[true false]",
-        "{\"a\":1} trailing",
+        '{"a":1} trailing',
     ]:
         assert must_reject(text)
 
 
-
 def check_every_digit():
     """Keeps whole numbers as they are, and gives floats that read back the same."""
-    for text in ["9007199254740993", "-9223372036854775808", "9223372036854775807", "0", "1000000000000000"]:
+    for text in [
+        "9007199254740993",
+        "-9223372036854775808",
+        "9223372036854775807",
+        "0",
+        "1000000000000000",
+    ]:
         value = parse(text) or stop
         assert value.as_int() == int(text) or stop
         assert stringify(value) == text
@@ -142,13 +150,13 @@ def location(text: str) -> tuple[int, int]:
 
 def check_error_location():
     """Reports the line and the column where the wrong character stands."""
-    assert location("{\n  \"a\" 1}") == (2, 7)
-    assert location("\"a\nb\"") == (1, 3)
-    assert location("[1, \"é☕\\x\"]") == (1, 9)
+    assert location('{\n  "a" 1}') == (2, 7)
+    assert location('"a\nb"') == (1, 3)
+    assert location('[1, "é☕\\x"]') == (1, 9)
     assert location("[1,\n 02]") == (2, 3)
     assert location("[1, 1e400]") == (1, 5)
     assert location("[1, 2") == (1, 6)
-    assert location("\"\\ud83d\\u0041\"") == (1, 14)
+    assert location('"\\ud83d\\u0041"') == (1, 14)
     assert location("true x") == (1, 6)
 
 

@@ -203,7 +203,7 @@ class Counter[T: Key]:
         """The items with their counts, the largest one first, or only the first `limit` of them."""
         ranked = self.items()
         ranked.sort(key=lambda pair: pair[1], reverse=True)
-        return ranked if limit is None else ranked[:max(limit, 0)]
+        return ranked if limit is None else ranked[: max(limit, 0)]
 
     def __getitem__(self, item: T) -> int:
         """How often an item was there, which is 0 for one that never was."""

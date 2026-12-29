@@ -43,3 +43,29 @@ ends on any text.
 
 The writer gives one text for each tree. Reading and writing a file twice has to give the same text,
 which is how the tests see a tree without comparing trees.
+
+## The layout
+
+`carnelian format` (`syntax/layout/`) begins with tokens and not with the tree, because the tree knows no comments and not how a number or
+a text was written.
+
+- `pieces/` makes a row of each line: its tokens, the comments behind them, the spaces between them, and how well the line can end at each.
+  Around a value stand brackets with an empty text; one that has to be split gets them written.
+- `splitting/` makes several lines of one that is too long. It does what Black does, step by step, so somebody who knows
+  Black finds nothing new; its license is beside the code. `or raise` and `or stop` count as `or`.
+- `blanks.rs` counts the empty lines, `rust.rs` moves the lines of `rust:` as a block and changes nothing in them.
+
+A comma that the first pass adds can ask the next one for other lines. So there are two passes at once, as in Black, and a file that was
+laid out stays as it is.
+
+What came out is parsed again. When its tree or its comments differ, nothing is written, and the command says that this is a
+mistake of the compiler.
+
+It is unlike Black in three things:
+
+- A `with` keeps its brackets, which Carnelian needs there.
+- A long type behind `->` is split in its own `[...]`. Black puts brackets around it, and `(int)` is a function in Carnelian.
+- `a**b` counts as wide as it is written, where Black counts it with spaces.
+
+The grammar test lays out programs that it makes, and `tests/compiler/layout.rs` every program of the repository: the Rust has to
+stay the same, and a second time must change nothing. `tests/python/test_format.py` compares with Black itself.

@@ -1,7 +1,17 @@
 """Runnable checks for the environment and standard I/O modules."""
 
 from std.env import args, arch, cwd, environ, home_dir, os_name, program, raw_args, set_cwd, var
-from std.io import eprint, flush_stderr, flush_stdout, prompt, read_line, read_stdin, read_stdin_bytes, write_stderr, write_stdout
+from std.io import (
+    eprint,
+    flush_stderr,
+    flush_stdout,
+    prompt,
+    read_line,
+    read_stdin,
+    read_stdin_bytes,
+    write_stderr,
+    write_stdout,
+)
 
 
 def check_environment():

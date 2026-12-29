@@ -7,7 +7,7 @@ def chunked[T](items: list[T], size: int) -> list[list[T]]:
     chunks: list[list[T]] = []
     start = 0
     while start < len(items):
-        chunks.append(items[start:start + size])
+        chunks.append(items[start : start + size])
         start += size
     return clone(chunks)
 
@@ -21,7 +21,7 @@ def windowed[T](items: list[T], size: int, step: int = 1) -> list[list[T]]:
     assert step > 0, "the next window begins behind this one"
     windows: list[list[T]] = []
     for start in range(0, len(items) - size + 1, step):
-        windows.append(items[start:start + size])
+        windows.append(items[start : start + size])
     return clone(windows)
 
 

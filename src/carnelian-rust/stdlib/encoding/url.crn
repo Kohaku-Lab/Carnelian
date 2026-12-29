@@ -18,7 +18,7 @@ def percent_encode(text: str) -> str:
         if _stays(byte):
             made.append(byte)
         else:
-            made.extend([_PERCENT, _DIGITS[byte >> 4], _DIGITS[byte & 0x0f]])
+            made.extend([_PERCENT, _DIGITS[byte >> 4], _DIGITS[byte & 0x0F]])
     return bytes(made).decode() or stop
 
 

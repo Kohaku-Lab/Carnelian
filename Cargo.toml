@@ -43,6 +43,10 @@ name = "grammar"
 path = "tests/compiler/grammar.rs"
 
 [[test]]
+name = "layout"
+path = "tests/compiler/layout.rs"
+
+[[test]]
 name = "layers"
 path = "tests/compiler/layers.rs"
 

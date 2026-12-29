@@ -7,6 +7,7 @@ use crate::cargo::{self, Crates, NoStart, Shared};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
+use crate::syntax::{self, NoLayout};
 
 /// Says everything that is wrong with the files.
 pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
@@ -18,6 +19,50 @@ pub fn check(files: &[&str], to: &mut Streams) -> io::Result<i32> {
         }
     }
 
+    Ok(worst)
+}
+
+/// Lays out the files. With `is_check` it says which ones would change, and changes none.
+pub fn format(files: &[&str], is_check: bool, to: &mut Streams) -> io::Result<i32> {
+    let mut worst = DONE;
+    for path in files {
+        let Some(file) = read(path, to)? else {
+            worst = FAILED;
+            continue;
+        };
+
+        let made = match syntax::format(&file) {
+            Ok(made) => made,
+            Err(NoLayout::Wrong(found)) => {
+                say(&found, &file, to)?;
+                worst = worst.max(WRONG);
+                continue;
+            }
+
+            Err(NoLayout::Changed(before, after)) => {
+                let whose = "which is a mistake of Carnelian; it was left as it is";
+                writeln!(to.err, "carnelian: {path} would say something else then, {whose}")?;
+                writeln!(to.err, "    {}\n    {}", before.trim(), after.trim())?;
+                worst = FAILED;
+                continue;
+            }
+        };
+
+        if made == file.text {
+            continue;
+        }
+
+        if is_check {
+            writeln!(to.out, "{path} would change")?;
+            worst = worst.max(WRONG);
+        } else {
+            // The line ends stay as they were.
+            let is_windows = fs::read_to_string(path)?.contains("\r\n");
+            let made = if is_windows { made.replace('\n', "\r\n") } else { made };
+            fs::write(path, made)?;
+            writeln!(to.out, "{path}")?;
+        }
+    }
     Ok(worst)
 }
 

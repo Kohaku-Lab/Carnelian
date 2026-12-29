@@ -46,9 +46,9 @@ def _written(data: bytes, letters: bytes, padded: bool) -> str:
         text.append(letters[first >> 2])
         text.append(letters[(first & 0x03) << 4 | second >> 4])
         if count > 1:
-            text.append(letters[(second & 0x0f) << 2 | third >> 6])
+            text.append(letters[(second & 0x0F) << 2 | third >> 6])
         if count > 2:
-            text.append(letters[third & 0x3f])
+            text.append(letters[third & 0x3F])
 
         if padded:
             text.extend([_FILL] * (3 - count))
@@ -71,12 +71,12 @@ def _read(text: str, letters: bytes, padded: bool) -> bytes raises EncodingError
 
         data.append(first << 2 | second >> 4)
         if count > 2:
-            data.append((second & 0x0f) << 4 | third >> 2)
+            data.append((second & 0x0F) << 4 | third >> 2)
         if count > 3:
             data.append((third & 0x03) << 6 | fourth)
 
         # Bits that belong to no byte are 0, or two texts would stand for the same.
-        if count == 2 and second & 0x0f != 0 or count == 3 and third & 0x03 != 0:
+        if count == 2 and second & 0x0F != 0 or count == 3 and third & 0x03 != 0:
             raise EncodingError("the last letter stands for more than the last byte")
 
     return bytes(data)
@@ -92,7 +92,7 @@ def _values(text: bytes, letters: bytes, padded: bool) -> list[int] raises Encod
 
     places = {letter: value for value, letter in enumerate(letters)}
     values: list[int] = []
-    for letter in text[:len(text) - fills]:
+    for letter in text[: len(text) - fills]:
         value = places.get(letter)
         if value is None:
             raise EncodingError("this is no letter of Base64")

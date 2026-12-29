@@ -30,7 +30,9 @@ enum _State:
     AfterCR
 
 
-def parse_rows(text: str, delimiter: str = ",", quote: str = '"') -> list[list[str]] raises CsvError:
+def parse_rows(
+    text: str, delimiter: str = ",", quote: str = '"'
+) -> list[list[str]] raises CsvError:
     """Reads LF or CRLF records, preserving line breaks inside quoted fields.
     A blank line is a row without fields, as in Python. An empty text holds no rows.
     Delimiter and quote must be distinct characters other than CR or LF.
@@ -41,7 +43,9 @@ def parse_rows(text: str, delimiter: str = ",", quote: str = '"') -> list[list[s
     return rows
 
 
-def _read(text: str, delimiter: str, quote: str) -> tuple[list[list[str]], list[int]] raises CsvError:
+def _read(
+    text: str, delimiter: str, quote: str
+) -> tuple[list[list[str]], list[int]] raises CsvError:
     """Reads the rows of a text, and the line where each begins."""
     _validate(delimiter, quote) or raise
     rows: list[list[str]] = []
@@ -109,7 +113,9 @@ def _read(text: str, delimiter: str, quote: str) -> tuple[list[list[str]], list[
     return rows, starts
 
 
-def parse_dicts(text: str, delimiter: str = ",", quote: str = '"') -> list[dict[str, str]] raises CsvError:
+def parse_dicts(
+    text: str, delimiter: str = ",", quote: str = '"'
+) -> list[dict[str, str]] raises CsvError:
     """Uses the first row as keys. Blank lines are left out, and missing fields are empty.
     A row with more fields than the first one is an error. For repeated headers the last column wins.
     """
@@ -153,7 +159,9 @@ def write_rows(rows: list[list[str]], delimiter: str = ",", quote: str = '"') ->
     return text
 
 
-def write_dicts(headers: list[str], rows: list[dict[str, str]], delimiter: str = ",", quote: str = '"') -> str:
+def write_dicts(
+    headers: list[str], rows: list[dict[str, str]], delimiter: str = ",", quote: str = '"'
+) -> str:
     """Writes the header and each record in header order, leaving missing keys empty.
     A key outside of the headers and invalid delimiter or quote settings stop the program.
     """

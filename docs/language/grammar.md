@@ -13,7 +13,8 @@ a brace.
 
 ```ebnf
 module    = [ TEXT NEWLINE ] { import } { export } { class | enum | function | constant | alias | trait | implement } ;
-import    = "from" ( "rust" "." | "std" "." | "." { "." } ) NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
+import    = "from" ( "rust" "." | "std" "." | "." { "." } ) NAME { "." NAME } "import" ( names-taken | "(" names-taken [ "," ] ")" ) NEWLINE ;
+names-taken = imported { "," imported } ;
 imported  = NAME [ "as" NAME ] ;
 export    = "export" NAME { "," NAME } "to" "python" [ "(" "release_gil" "=" ( "True" | "False" ) ")" ] NEWLINE ;
 derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
@@ -71,7 +72,7 @@ part-case = "None" | "True" | "False" | TEXT | BYTES | [ "-" ] ( INT | FLOAT ) |
           | "[" [ piece { "," piece } [ "," ] ] "]" | "(" case ")" | "(" case "," [ piece { "," piece } ] ")" ;
 parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," NAME "=" case } ] ")" ;
 names     = name { "," name } ;
-name      = NAME | "(" name "," name { "," name } ")" ;
+name      = NAME | "(" name "," name { "," name } [ "," ] ")" ;
 
 value     = either [ "if" either "else" value ] | lambda ;
 lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;

@@ -1,0 +1,22 @@
+from rust.regex import Regex
+
+export read, Wrong to python
+
+
+class Wrong(Exception):
+    line: int
+
+
+def read(path: str, least: int = 1) -> list[str] raises Wrong, IoError:
+    with (open(path) or raise) as file:
+        lines = [line or raise for line in file.lines()]
+    pattern = Regex(r"^\d+ the text that is behind the number") or raise Wrong(
+        some_function_with_a_long_name(least), 1
+    )
+    return lines
+
+
+def fast(a: int) -> int:
+    rust:
+        let  b = a ;
+        b+1

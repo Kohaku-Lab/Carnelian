@@ -128,7 +128,9 @@ def center(text: str, width: int, fill: str = " ") -> str:
 def indent(text: str, prefix: str, skip_blank: bool = True) -> str:
     """The text with `prefix` before each line. Lines of nothing but spaces go without."""
     lines = split_lines(text, keep_ends=True)
-    return "".join([line if skip_blank and trim_start(line) == "" else prefix + line for line in lines])
+    return "".join(
+        [line if skip_blank and trim_start(line) == "" else prefix + line for line in lines]
+    )
 
 
 def dedent(text: str) -> str:
@@ -176,7 +178,7 @@ def wrap_words(text: str, width: int) -> list[str]:
         if line != "":
             lines.append(line)
         letters = word.chars()
-        parts = ["".join(letters[at:at + width]) for at in range(0, len(letters), width)]
+        parts = ["".join(letters[at : at + width]) for at in range(0, len(letters), width)]
         lines.extend(parts[:-1])
         line = parts[-1]
 

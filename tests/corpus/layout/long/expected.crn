@@ -1,0 +1,49 @@
+def best_of(
+    customers: list[int], names: dict[str, list[int]], at_least_so_many: int, but_no_more: int
+) -> dict[str, int]:
+    found = {
+        name: sum([n for n in names[name] if n > at_least_so_many])
+        for name in names
+        if len(names[name]) < but_no_more
+    }
+    text = (
+        "all of them, one behind the other: "
+        + ", ".join(sorted(names))
+        + " and that is all there is to say"
+    )
+    size = (
+        len(customers) + at_least_so_many * but_no_more
+        if len(customers) > at_least_so_many
+        else but_no_more - 1234567
+    )
+    found["the best customer of the whole year"] = (
+        max(customers) - min(customers) + size + len(text)
+    )  # so much
+    if (
+        len(customers) > at_least_so_many
+        and len(customers) < but_no_more
+        or size == 0
+        and not customers
+        and text
+    ):
+        return {
+            "first": customers[0],
+            "second": customers[1],
+            "the size of all of them together": size,
+            "x": 1,
+        }
+    for name, (first, second) in zip(
+        sorted(names), zip(customers, [one * 2 for one in customers if one > 0])
+    ):
+        pass
+    return dict_of(
+        found,
+        customers,
+        [
+            1,
+            2,
+        ],
+        but_no_more=but_no_more,
+        at_least_so_many=at_least_so_many,
+        more=0,
+    )

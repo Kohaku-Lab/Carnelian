@@ -1,6 +1,25 @@
 """Runnable examples for the generic sequence functions."""
 
-from std.seq import bisect_left, bisect_right, chunked, count_where, dedup, drop_while, find, find_index, flatten, fold, frequencies, grouped, interleave, partition, reversed, take_while, unique, windowed
+from std.seq import (
+    bisect_left,
+    bisect_right,
+    chunked,
+    count_where,
+    dedup,
+    drop_while,
+    find,
+    find_index,
+    flatten,
+    fold,
+    frequencies,
+    grouped,
+    interleave,
+    partition,
+    reversed,
+    take_while,
+    unique,
+    windowed,
+)
 
 
 class Entry:
@@ -54,7 +73,11 @@ def main():
     assert dedup(words) == words
     assert len(dedup[int]([])) == 0
     assert grouped(numbers, lambda number: number % 2) == {1: [1, 3, 5], 0: [2, 4]}
-    assert grouped(entries, lambda entry: entry.score // 3) == {1: [entries[0]], 2: [entries[1]], 3: [entries[2]]}
+    assert grouped(entries, lambda entry: entry.score // 3) == {
+        1: [entries[0]],
+        2: [entries[1]],
+        3: [entries[2]],
+    }
     assert len(grouped[int, int]([], identity)) == 0
     assert frequencies(["tea", "milk", "tea", "tea", "milk"]) == {"tea": 3, "milk": 2}
     assert len(frequencies[int]([])) == 0

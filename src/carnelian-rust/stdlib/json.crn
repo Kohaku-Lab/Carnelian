@@ -163,15 +163,15 @@ class _Reader:
 
     def line(self) -> int:
         """The number of this line."""
-        return 1 + sum(1 for byte in self.data[:self.at] if byte == _LINE)
+        return 1 + sum(1 for byte in self.data[: self.at] if byte == _LINE)
 
     def column(self) -> int:
         """The number of the character on its line. Only the first byte of one counts."""
         column = 1
-        for byte in self.data[:self.at]:
+        for byte in self.data[: self.at]:
             if byte == _LINE:
                 column = 1
-            elif byte & 0xc0 != 0x80:
+            elif byte & 0xC0 != 0x80:
                 column += 1
         return column
 
@@ -190,7 +190,7 @@ class _Reader:
     def word(mutable self, word: str, value: Json) -> Json raises JsonError:
         """Goes behind a word, which stands for a value."""
         end = self.at + len(word)
-        if self.data[self.at:end] != word.encode():
+        if self.data[self.at : end] != word.encode():
             raise JsonError(self.line(), self.column(), f"`{word}` is missing")
         self.at = end
         return clone(value)
@@ -199,7 +199,9 @@ class _Reader:
         """Reads a value that stands in `deep` others."""
         self.skip_spaces()
         if deep > _DEEPEST:
-            raise JsonError(self.line(), self.column(), f"more than {_DEEPEST} values stand in each other")
+            raise JsonError(
+                self.line(), self.column(), f"more than {_DEEPEST} values stand in each other"
+            )
 
         byte = self.next()
         if byte == _QUOTE:
@@ -249,7 +251,7 @@ class _Reader:
                 self.takes(_MINUS)
             self.digits() or raise
 
-        text = self.data[begin:self.at].decode() or stop
+        text = self.data[begin : self.at].decode() or stop
         end = self.at
         self.at = begin
         if is_whole:
@@ -276,7 +278,11 @@ class _Reader:
             if self.at == len(self.data):
                 raise JsonError(self.line(), self.column(), "the text has no end")
             if byte < _SPACE:
-                raise JsonError(self.line(), self.column(), "a control character has to be written with a backslash")
+                raise JsonError(
+                    self.line(),
+                    self.column(),
+                    "a control character has to be written with a backslash",
+                )
             if byte == _BACKSLASH:
                 found.extend(self.escape() or raise)
             else:
@@ -300,17 +306,21 @@ class _Reader:
     def code(mutable self) -> int raises JsonError:
         """Reads `u0041` behind a backslash, or two of these for a character that needs both."""
         first = self.half() or raise
-        if 0xdc00 <= first <= 0xdfff:
-            raise JsonError(self.line(), self.column(), "this is the second half of a character, without the first")
-        if not 0xd800 <= first <= 0xdbff:
+        if 0xDC00 <= first <= 0xDFFF:
+            raise JsonError(
+                self.line(),
+                self.column(),
+                "this is the second half of a character, without the first",
+            )
+        if not 0xD800 <= first <= 0xDBFF:
             return first
 
         if not self.takes(_BACKSLASH) or self.next() != 117:
             raise JsonError(self.line(), self.column(), "the second half of a character is missing")
         second = self.half() or raise
-        if not 0xdc00 <= second <= 0xdfff:
+        if not 0xDC00 <= second <= 0xDFFF:
             raise JsonError(self.line(), self.column(), "the second half of a character is missing")
-        return 0x10000 + (first - 0xd800) * 0x400 + second - 0xdc00
+        return 0x10000 + (first - 0xD800) * 0x400 + second - 0xDC00
 
     def half(mutable self) -> int raises JsonError:
         """Reads the `u` and four hexadecimal digits."""
@@ -351,7 +361,9 @@ class _Reader:
         while True:
             self.skip_spaces()
             if self.next() != _QUOTE:
-                raise JsonError(self.line(), self.column(), "the name of a field is missing, which is a text")
+                raise JsonError(
+                    self.line(), self.column(), "the name of a field is missing, which is a text"
+                )
             key = self.text() or raise
             self.skip_spaces()
             if not self.takes(_COLON):
@@ -370,10 +382,15 @@ def _bytes_of(code: int) -> list[int]:
     if code < 0x80:
         return [code]
     if code < 0x800:
-        return [0xc0 | code >> 6, 0x80 | code & 0x3f]
+        return [0xC0 | code >> 6, 0x80 | code & 0x3F]
     if code < 0x10000:
-        return [0xe0 | code >> 12, 0x80 | code >> 6 & 0x3f, 0x80 | code & 0x3f]
-    return [0xf0 | code >> 18, 0x80 | code >> 12 & 0x3f, 0x80 | code >> 6 & 0x3f, 0x80 | code & 0x3f]
+        return [0xE0 | code >> 12, 0x80 | code >> 6 & 0x3F, 0x80 | code & 0x3F]
+    return [
+        0xF0 | code >> 18,
+        0x80 | code >> 12 & 0x3F,
+        0x80 | code >> 6 & 0x3F,
+        0x80 | code & 0x3F,
+    ]
 
 
 def _quoted(text: str) -> str:
@@ -384,7 +401,7 @@ def _quoted(text: str) -> str:
         if letter is not None:
             made.extend([_BACKSLASH, letter])
         elif byte < _SPACE:
-            made.extend([_BACKSLASH, 117, _ZERO, _ZERO, _DIGITS[byte >> 4], _DIGITS[byte & 0x0f]])
+            made.extend([_BACKSLASH, 117, _ZERO, _ZERO, _DIGITS[byte >> 4], _DIGITS[byte & 0x0F]])
         elif byte == _QUOTE or byte == _BACKSLASH:
             made.extend([_BACKSLASH, byte])
         else:
@@ -408,10 +425,15 @@ def _written(value: Json, indent: int | None, deep: int) -> str:
         case Json.Text(value):
             return _quoted(value)
         case Json.List(items):
-            return _between("[", [_written(item, indent, deep + 1) for item in items], "]", indent, deep)
+            return _between(
+                "[", [_written(item, indent, deep + 1) for item in items], "]", indent, deep
+            )
         case Json.Object(fields):
             colon = ":" if indent is None else ": "
-            lines = [_quoted(key) + colon + _written(item, indent, deep + 1) for key, item in fields.items()]
+            lines = [
+                _quoted(key) + colon + _written(item, indent, deep + 1)
+                for key, item in fields.items()
+            ]
             return _between("{", lines, "}", indent, deep)
 
 

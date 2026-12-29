@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::source::SourceFile;
+use crate::syntax::format;
 
 /// Every open file, by the address that the editor has for it.
 #[derive(Default)]
@@ -42,6 +43,15 @@ impl Documents {
         let made = catch_unwind(AssertUnwindSafe(|| crate::compile_with(&file, &mut crates)));
         let found = made.ok()?.err().unwrap_or_default();
         Some((file, found))
+    }
+
+    /// The text of a file, and the same as it is laid out. A file with a mistake has none.
+    pub fn laid_out(&self, address: &str) -> Option<(&str, String)> {
+        let text = self.texts.get(address)?;
+        let file = SourceFile::new(address, text);
+        let made = catch_unwind(AssertUnwindSafe(|| format(&file))).ok()?.ok()?;
+        let made = if text.contains("\r\n") { made.replace('\n', "\r\n") } else { made };
+        Some((text, made))
     }
 
     /// Every open file by its path.

@@ -1,7 +1,37 @@
 """Runnable checks for the standard mathematical functions."""
 
-from std.math import E, PI, TAU, acos, asin, atan, atan2, cbrt, ceil, clamp, copysign, cos, cosh, degrees, exp
-from std.math import exp2, factorial, floor, gcd, hypot, infinity, isclose, isfinite, isinf, isnan, lcm, log, log10
+from std.math import (
+    E,
+    PI,
+    TAU,
+    acos,
+    asin,
+    atan,
+    atan2,
+    cbrt,
+    ceil,
+    clamp,
+    copysign,
+    cos,
+    cosh,
+    degrees,
+    exp,
+)
+from std.math import (
+    exp2,
+    factorial,
+    floor,
+    gcd,
+    hypot,
+    infinity,
+    isclose,
+    isfinite,
+    isinf,
+    isnan,
+    lcm,
+    log,
+    log10,
+)
 from std.math import log2, log_base, nan, pow, radians, round_to, sin, sinh, sqrt, tan, tanh, trunc
 
 
@@ -91,10 +121,20 @@ def check_integer_math():
 def check_like_python():
     """The results that Python gives for the same calls."""
     assert [floor(-0.5), ceil(-0.5), trunc(-0.5), trunc(0.5)] == [-1, 0, 0, 0]
-    assert [round_to(2.675, 2), round_to(2.5, 0), round_to(3.5, 0), round_to(0.125, 2)] == [2.67, 2.0, 4.0, 0.12]
+    assert [round_to(2.675, 2), round_to(2.5, 0), round_to(3.5, 0), round_to(0.125, 2)] == [
+        2.67,
+        2.0,
+        4.0,
+        0.12,
+    ]
     assert [round_to(1e300, 10), round_to(0.5, 400), round_to(-1.005, 2)] == [1e300, 0.5, -1.0]
     assert [round_to(15.0, -1), round_to(25.0, -1), round_to(-1250.0, -2)] == [20.0, 20.0, -1200.0]
-    assert [round_to(5.0, -1), round_to(5.1, -1), round_to(50.0, -2), round_to(99.0, -2)] == [0.0, 10.0, 0.0, 100.0]
+    assert [round_to(5.0, -1), round_to(5.1, -1), round_to(50.0, -2), round_to(99.0, -2)] == [
+        0.0,
+        10.0,
+        0.0,
+        100.0,
+    ]
     assert [round_to(1.0, -3), round_to(96.0, -1), round_to(0.0, -5)] == [0.0, 100.0, 0.0]
     assert isnan(round_to(nan(), 2)) and round_to(infinity(), -2) == infinity()
 

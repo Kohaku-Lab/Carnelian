@@ -1,12 +1,14 @@
-//! Text to tree and back: tokens, the syntax tree, the parser and the writer.
+//! Text to tree and back: tokens, the syntax tree, the parser, the writer, and how a program is laid out.
 
 pub mod tree;
 
+mod layout;
 mod lexer;
 mod parser;
 mod token;
 mod writer;
 
+pub use layout::{format, NoLayout};
 pub use lexer::comments;
 pub use parser::parse;
 pub use token::{KEYWORDS, MARKS};

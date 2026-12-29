@@ -47,12 +47,14 @@ def chart(days: list[Day], width: int) -> str:
 def as_json(days: list[Day]) -> str:
     """The same for another program."""
     towns = [
-        Json.Object({
-            "town": Json.Text(one.town),
-            "mean": Json.Float(one.mean),
-            "range": Json.List([Json.Float(one.coldest), Json.Float(one.warmest)]),
-            "rain": Json.Float(one.rain),
-        })
+        Json.Object(
+            {
+                "town": Json.Text(one.town),
+                "mean": Json.Float(one.mean),
+                "range": Json.List([Json.Float(one.coldest), Json.Float(one.warmest)]),
+                "rain": Json.Float(one.rain),
+            }
+        )
         for one in summaries(days)
     ]
     return Json.List(towns).to_json(indent=2)

@@ -14,6 +14,8 @@ A file is checked as `carnelian check` does it. The repairs stand under the mess
 columns in units of UTF-16, as the protocol has it (`serve/places.rs`). If the compiler panics, the file keeps the mistakes it
 had, and the server goes on.
 
+A file is laid out as `carnelian format` does it, from what is in the editor. One with a mistake stays as it is.
+
 `tests/python/test_serve.py` talks to the real command.
 
 ## VS Code

@@ -62,6 +62,10 @@ impl Parser {
 
         let mut parts = vec![first];
         while self.eat_mark(",") {
+            // Between brackets a comma may stand behind the last one.
+            if self.is_mark(")") {
+                break;
+            }
             parts.push(self.pattern_part()?);
         }
         Ok(Pattern::Several(parts))

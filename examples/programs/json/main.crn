@@ -36,7 +36,7 @@ def main():
     again = read(order.written()) or stop
     print(again == order)
 
-    for text in ["[1, 2", "{\"a\" 1}", "[tea]", "\"\\x\"", "1 2"]:
+    for text in ["[1, 2", '{"a" 1}', "[tea]", '"\\x"', "1 2"]:
         try:
             print(read(text).written())
         except JsonError as error:

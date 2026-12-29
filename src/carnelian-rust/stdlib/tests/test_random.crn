@@ -83,7 +83,7 @@ def check_fixed_values():
     """A seed gives the same values in every version: those of SplitMix64."""
     rng = rng_from_seed(0)
     first = rng.next_int()
-    assert first == 0x7110541cbd8ee6d7
+    assert first == 0x7110541CBD8EE6D7
     rng = rng_from_seed(0)
     data = rng.bytes(9)
     assert data.hex() == "afcd1d7b39a820e2f4", data.hex()

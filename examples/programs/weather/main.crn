@@ -21,7 +21,11 @@ SAMPLE = """date,town,degrees,rain
 def parser() -> Parser:
     """What the program understands."""
     parser = Parser("weather", "Tells what is in a table of measurements.")
-    parser.positional("table", "a CSV file with date, town, degrees and rain; without one, a sample", required=False)
+    parser.positional(
+        "table",
+        "a CSV file with date, town, degrees and rain; without one, a sample",
+        required=False,
+    )
     parser.option("town", "t", "only this town, and it may be there more than once", multiple=True)
     parser.option("width", "w", "how wide the longest bar is", default="20")
     parser.flag("json", "j", "write JSON")
@@ -63,7 +67,13 @@ def main():
         return
 
     # Without arguments it shows what it can do.
-    for argv in [[], ["-w", "8", "--town", "Rome"], ["-jt", "Oslo"], ["--twon", "Rome"], ["--help"]]:
+    for argv in [
+        [],
+        ["-w", "8", "--town", "Rome"],
+        ["-jt", "Oslo"],
+        ["--twon", "Rome"],
+        ["--help"],
+    ]:
         print("$ weather", " ".join(argv))
         print(told(argv))
         print()

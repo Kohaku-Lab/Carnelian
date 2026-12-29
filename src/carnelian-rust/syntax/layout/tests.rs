@@ -1,0 +1,37 @@
+use super::{format, NoLayout};
+use crate::source::SourceFile;
+
+/// A program as it is laid out, which has to stay so.
+fn laid_out(text: &str) -> String {
+    let once = format(&SourceFile::new("test.crn", text)).unwrap();
+    let twice = format(&SourceFile::new("test.crn", &once)).unwrap();
+    assert_eq!(once, twice);
+    once
+}
+
+#[test]
+fn spaces_are_where_they_belong() {
+    let text = "def f( a:int,b : list[ int ]=[ ] )->int raises  Bad,Worse:\n  x=a+-b[ 0 ]*2**a  #note\n  return g(x,key =x)[1 :len( b )]\n";
+    let made = "def f(a: int, b: list[int] = []) -> int raises Bad, Worse:\n    x = a + -b[0] * 2**a  # note\n    return g(x, key=x)[1 : len(b)]\n";
+    assert_eq!(laid_out(text), made);
+}
+
+#[test]
+fn a_block_has_lines_of_its_own_and_a_value_does_not() {
+    let text = "def f(a: int) -> int:\n    if a: return 1\n    else: pass\n    return match a:\n        case 1: 2\n        case _: 3\n";
+    let made = "def f(a: int) -> int:\n    if a:\n        return 1\n    else:\n        pass\n    return match a:\n        case 1: 2\n        case _: 3\n";
+    assert_eq!(laid_out(text), made);
+}
+
+#[test]
+fn rust_and_comments_stay() {
+    let text = "def f() -> int:\n  rust:\n      let a = \"\n x\";\n\n        a.len()  // b\n\n\n# one\n#two\ndef g():\n  pass\n  # inside\n# outside\n";
+    let made = "def f() -> int:\n    rust:\n        let a = \"\n x\";\n\n          a.len()  // b\n\n\n# one\n# two\ndef g():\n    pass\n    # inside\n\n\n# outside\n";
+    assert_eq!(laid_out(text), made);
+}
+
+#[test]
+fn a_program_with_a_mistake_is_left_alone() {
+    let wrong = format(&SourceFile::new("test.crn", "def f(:\n"));
+    assert!(matches!(wrong, Err(NoLayout::Wrong(found)) if !found.is_empty()));
+}

@@ -45,9 +45,7 @@ def by_topic(talks: list[Talk]) -> dict[str, list[Talk]]:
 
 
 def minutes_by_topic(talks: list[Talk]) -> dict[str, int]:
-    return {
-        topic: sum(talk.minutes for talk in group) for topic, group in by_topic(talks).items()
-    }
+    return {topic: sum(talk.minutes for talk in group) for topic, group in by_topic(talks).items()}
 
 
 def show_rooms(rooms: list[Room]) -> str:

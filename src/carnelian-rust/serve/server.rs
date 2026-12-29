@@ -79,11 +79,17 @@ impl<W: Write> Server<'_, W> {
                     self.documents.put(address, change.get("text").text());
                 }
             }
+
             "textDocument/didClose" => {
                 self.documents.close(address);
                 self.tell(address, Vec::new())?;
             }
             "textDocument/didSave" => {}
+            "textDocument/formatting" => {
+                let made = self.documents.laid_out(address);
+                let edits = made.map_or(Json::Null, |(text, made)| Json::List(edits(text, &made)));
+                return write(self.to, &answer(id, edits));
+            }
 
             _ if *id != Json::Null && !method.is_empty() => {
                 return write(self.to, &unknown(id, method));
@@ -112,6 +118,18 @@ impl<W: Write> Server<'_, W> {
     }
 }
 
+/// What an editor does to a text so that it becomes another one: nothing, or all of it anew.
+fn edits(old: &str, new: &str) -> Vec<Json> {
+    if old == new {
+        return Vec::new();
+    }
+    let at = |line: usize| {
+        object([("line", Json::Number(line as f64)), ("character", Json::Number(0.0))])
+    };
+    let all = object([("start", at(0)), ("end", at(old.split('\n').count()))]);
+    vec![object([("range", all), ("newText", text(new))])]
+}
+
 /// What this server can do.
 fn abilities() -> Json {
     // Files are told of when they are opened and closed, and come as a whole when they change.
@@ -120,7 +138,12 @@ fn abilities() -> Json {
         ("change", Json::Number(1.0)),
         ("save", Json::Bool(true)),
     ]);
-    let all = object([("textDocumentSync", files), ("positionEncoding", text("utf-16"))]);
+
+    let all = object([
+        ("textDocumentSync", files),
+        ("positionEncoding", text("utf-16")),
+        ("documentFormattingProvider", Json::Bool(true)),
+    ]);
     let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
     object([("capabilities", all), ("serverInfo", who)])
 }

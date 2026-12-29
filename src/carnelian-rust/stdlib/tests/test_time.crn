@@ -1,6 +1,15 @@
 """Runnable checks for the standard time module."""
 
-from std.time import Duration, Instant, from_micros, from_millis, from_nanos, from_secs, from_secs_float, sleep
+from std.time import (
+    Duration,
+    Instant,
+    from_micros,
+    from_millis,
+    from_nanos,
+    from_secs,
+    from_secs_float,
+    sleep,
+)
 from std.time import sleep_duration, unix_timestamp, unix_timestamp_float, unix_timestamp_millis
 
 

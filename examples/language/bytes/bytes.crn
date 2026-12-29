@@ -16,7 +16,7 @@ def checksum(data: bytes) -> int:
 
 # `&` and `>>` look at the bits of a number, `|` and `<<` put them together.
 def parts_of(color: int) -> tuple[int, int, int]:
-    return color >> 16 & 0xff, color >> 8 & 0xff, color & 0xff
+    return color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF
 
 
 def color_of(red: int, green: int, blue: int) -> int:
@@ -42,7 +42,7 @@ def main():
 
     data = b"\x89PNG" + bytes([13, 10])
     print(len(data), data[0], data[1:4].hex(), data.hex())
-    print(checksum(data), 0x0a in data)
+    print(checksum(data), 0x0A in data)
 
-    print(parts_of(0xff8800), color_of(255, 136, 0) == 0xff8800)
+    print(parts_of(0xFF8800), color_of(255, 136, 0) == 0xFF8800)
     print(gray(2, 2, 250), gray(2, 1, 250).brighter(10))

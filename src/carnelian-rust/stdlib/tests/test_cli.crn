@@ -159,7 +159,10 @@ def _check_help():
     assert parser.help_text() == "\n".join(lines), parser.help_text()
 
     bare = Parser("tool")
-    assert bare.help_text() == "Usage: tool [options]\n\nOptions:\n  -h, --help  Show this help message."
+    assert (
+        bare.help_text()
+        == "Usage: tool [options]\n\nOptions:\n  -h, --help  Show this help message."
+    )
 
 
 def _check_numbers():

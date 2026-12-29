@@ -1,6 +1,5 @@
 """Runnable tests for the standard encoding modules."""
 
-
 from std.encoding.base64 import EncodingError, decode, decode_url, encode, encode_url
 from std.encoding.hex import HexError, decode as decode_hex, encode as encode_hex, encode_upper
 from std.encoding.url import UrlError, encode_query, parse_query, percent_decode, percent_encode
@@ -46,7 +45,20 @@ def check_base64_url_and_unicode() raises EncodingError:
 
 # Checks Base64 malformed inputs and non-zero trailing bits.
 def check_base64_errors():
-    for text in ["A", "AA?=", "AA=A", "A===", "AB==", "Zg", "Zg=", "Zm8", "====", "-_8=", "Zm9v\n", "Zé=="]:
+    for text in [
+        "A",
+        "AA?=",
+        "AA=A",
+        "A===",
+        "AB==",
+        "Zg",
+        "Zg=",
+        "Zm8",
+        "====",
+        "-_8=",
+        "Zm9v\n",
+        "Zé==",
+    ]:
         failed = False
         try:
             decode(text)
