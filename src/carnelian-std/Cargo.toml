@@ -11,7 +11,7 @@ name = "carnelian_std"
 path = "lib.rs"
 
 [features]
-log = ["dep:log"]
+log = ["dep:log", "log/kv"]
 random = ["dep:getrandom"]
 hashlib = [
     "dep:blake2", "dep:blake3", "dep:crc32fast", "dep:digest", "dep:hmac",

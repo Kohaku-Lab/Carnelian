@@ -1,6 +1,19 @@
 """Messages and levels for comparison with the logging module of Python."""
 
-from std.logging import DEBUG, ERROR, INFO, OFF, WARNING, debug, error, info, set_level, warning
+from std.logging import (
+    DEBUG,
+    ERROR,
+    INFO,
+    OFF,
+    WARNING,
+    Logger,
+    debug,
+    error,
+    info,
+    set_level,
+    warning,
+)
+from std.logging import is_enabled, level, parse_level
 
 
 def check_messages():
@@ -20,7 +33,72 @@ def check_levels():
         check_messages()
 
 
+def check_parsing():
+    """Checks case-insensitive names and the initial threshold."""
+    assert level() == WARNING
+    assert not is_enabled(INFO) and is_enabled(WARNING)
+    assert parse_level("debug") == DEBUG
+    assert parse_level("DEBUG") == DEBUG
+    assert parse_level("InFo") == INFO
+    assert parse_level("warn") == WARNING
+    assert parse_level("warning") == WARNING
+    assert parse_level("WARNING") == WARNING
+    assert parse_level("err") == ERROR
+    assert parse_level("eRrOr") == ERROR
+    assert parse_level("off") == OFF
+    assert parse_level("") is None
+    assert parse_level("quiet") is None
+
+
+def check_formatting():
+    """Checks field order, escaping, and replacement for an individual event."""
+    logger = Logger("worker", DEBUG, {"service": "jobs"}).with_field("attempt", "1")
+    assert logger.level() == DEBUG
+    assert logger.format_record(INFO, "started") == "INFO worker: started service=jobs attempt=1"
+    assert logger.format_record(INFO, "ready", {"detail": "two words", "service": "batch"}) == (
+        'INFO worker: ready service=batch attempt=1 detail="two words"'
+    )
+    assert logger.format_record(ERROR, 'bad "input"', {"line": "a\nb"}) == (
+        'ERROR worker: bad "input" service=jobs attempt=1 line="a\\nb"'
+    )
+    assert logger.format_record(INFO, "") == "INFO worker: service=jobs attempt=1"
+    assert logger.format_record(INFO, "line\r\ntab\tbell\x1bzero\x00del\x7f\\") == (
+        "INFO worker: line\\r\\ntab\\tbell\\x1Bzero\\x00del\\x7F\\ service=jobs attempt=1"
+    )
+    assert logger.format_record(INFO, "forged\n[ERROR] fake") == (
+        "INFO worker: forged\\n[ERROR] fake service=jobs attempt=1"
+    )
+    fields = {"": "empty", "a=b": "equals", 'a"b': "quote", "a\\b": "slash", "ctrl\x00": "\x1b\x7f"}
+    assert Logger().format_record(INFO, "message", fields) == (
+        'INFO root: message ""=empty "a=b"=equals "a\\"b"=quote "a\\\\b"=slash "ctrl\\x00"="\\x1B\\x7F"'
+    )
+
+
+def check_copying():
+    """Checks that derived loggers and caller dictionaries are independent."""
+    original = {"service": "jobs"}
+    parent = Logger("copy", fields=original)
+    original["service"] = "changed"
+    child = parent.with_fields({"region": "west"})
+    grandchild = child.with_field("service", "batch")
+    assert parent.format_record(INFO, "parent") == "INFO copy: parent service=jobs"
+    assert child.format_record(INFO, "child") == "INFO copy: child service=jobs region=west"
+    assert (
+        grandchild.format_record(INFO, "grandchild")
+        == "INFO copy: grandchild service=batch region=west"
+    )
+
+    assert parent.level() is None
+    child.set_level(DEBUG)
+    assert child.is_enabled(DEBUG) and not parent.is_enabled(DEBUG)
+    child.set_level(None)
+    assert not child.is_enabled(DEBUG)
+
+
 def main():
     """Reports at the initial threshold and at every explicit one."""
+    check_parsing()
+    check_formatting()
+    check_copying()
     check_messages()
     check_levels()

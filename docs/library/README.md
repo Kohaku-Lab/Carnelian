@@ -350,38 +350,45 @@ def main() raises CliError:
         print(text.upper() if given.flag("loud") else text)
 ```
 
-### `std.log`
-
-| Name | What it does |
-|---|---|
-| `Level` | `Debug`, `Info`, `Warn` and `Error` severities, with upper-case `name` and `str` representations |
-| `parse_level` | reads a case-insensitive `debug`, `info`, `warn` or `warning`, `err` or `error`, or gives `None` |
-| `set_level`, `level`, `is_enabled` | configures and checks the process-wide minimum severity, which starts at `Level.Info` |
-| `log`, `debug`, `info`, `warn`, `error` | writes one structured record to standard error, with optional string fields |
-| `Logger` | a named logger with `set_level`, `level`, `is_enabled`, timestamps, bound fields, `with_field`, `with_fields`, `format_record`, and severity methods |
-
-Records use `[LEVEL] message key=value`. A logger adds `[name]`, and timestamps add Unix seconds with milliseconds.
-Field keys and values that are empty or contain whitespace, `=`, quotes, backslashes or ASCII control characters are quoted
-and escaped. Messages and names escape backslashes, line breaks, tabs and ASCII control characters, and a name escapes `]`.
-An empty message has no extra space, so a record can be `[INFO]` or `[INFO] key=value`.
-
-`std.log` is a structured logger with typed `Level`, reusable `Logger` values, a default `Level.Info`, and no Cargo feature.
-It is separate from [`std.logging`](#stdlogging), which is a Python-style `logging` shim. `std.logging` integrates with Rust's
-`log` crate when `features = ["log"]` is enabled, starts at `WARNING`, and has an independent global threshold.
-
 ### `std.logging`
 
 | Name | What it does |
 |---|---|
-| `debug`, `info`, `warning`, `error` | send a message, as in `warning("sold out", module="shop.stock")`; the module defaults to `"root"` |
-| `set_level(level)` | chooses the lowest level for standard error, initially `WARNING` |
-| `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF` | from all messages to none |
+| `debug`, `info`, `warning`, `error` | send a message with `module="root"` and `fields={}` by default |
+| `log(level, message, module="root", fields={})` | send a message at the given severity |
+| `set_level(level)`, `level()` | set or read the lowest level for standard error, initially `WARNING` |
+| `is_enabled(level, module="root")` | whether this message would reach the current destination |
+| `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF` | from all messages to none; `OFF` is a threshold only |
+| `parse_level(text)` | one of the five levels by name, ignoring case, or `None`; also accepts `warn` and `err` |
+| `Logger(name="root", level=None, fields={})` | a logger with a name, a local threshold and fields for every message |
 
-Standard error gets a line such as `2026-12-30 05:12:33.123Z WARNING shop.stock: sold out`. The time is UTC.
+```python
+from std.logging import Logger, warning
+
+
+def stock(item: str):
+    warning("stock check", module="shop")
+    shop = Logger("shop.stock", fields={"item": item})
+    shop.warning("sold out", fields={"count": "0"})
+```
+
+For `stock("green tea")`, the second line on standard error looks like
+`2026-12-30 05:12:33.123Z WARNING shop.stock: sold out item="green tea" count=0`. The time is UTC.
+Names and messages escape line breaks and control characters, leaving backslashes alone. Field keys and values
+are strings. Empty strings and those with whitespace, controls, `=`, `"` or `\` are quoted, with quotes and
+backslashes escaped inside them.
+
+A `Logger` has the same logging methods without `module`. Its `level()` is the local threshold; `set_level(None)`
+returns to the global one. `with_field(key, value)` and `with_fields(fields)` give independent loggers. Fields on
+an individual message override bound fields without changing their order. `format_record(level, message, fields={})`
+gives the line without the time, even for messages that would be filtered out.
+
 A Cargo project needs `features = ["log"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
 
 When a Rust host enables `log`, its logger and filters alone decide what to write. The module is both the target and
-the module path. `set_level` changes only the output to standard error. No logger is installed or replaced.
+the module path. The host receives the original message in `Record::args()` and unescaped fields in
+`Record::key_values()`; the host chooses how to format them. Both global and local thresholds apply only to
+standard error. No logger is installed or replaced.
 The `log` crate does not distinguish a host that sets its maximum level to `Off` from a program with no logger. In
 either case messages go to standard error; `set_level(OFF)` silences them. Importing from Python does not send
 messages to Python's `logging`.

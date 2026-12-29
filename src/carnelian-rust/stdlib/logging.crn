@@ -1,4 +1,4 @@
-"""Messages for the host's Rust logger or for standard error."""
+"""Messages and structured fields for the host's Rust logger or for standard error."""
 
 DEBUG = 10
 INFO = 20
@@ -7,15 +7,42 @@ ERROR = 40
 OFF = 100
 
 
-def set_level(level: int):
-    """Chooses the lowest level for standard error, initially WARNING. OFF silences it."""
-    assert level in [
+def parse_level(text: str) -> int | None:
+    """Reads a level name without regard to letter case, or gives None."""
+    match text.lower():
+        case "debug":
+            return DEBUG
+        case "info":
+            return INFO
+        case "warn" | "warning":
+            return WARNING
+        case "error" | "err":
+            return ERROR
+        case "off":
+            return OFF
+        case _:
+            return None
+
+
+def _threshold(value: int):
+    """Checks a minimum severity for standard error."""
+    assert value in [
         DEBUG,
         INFO,
         WARNING,
         ERROR,
         OFF,
     ], "expected DEBUG, INFO, WARNING, ERROR or OFF"
+
+
+def _severity(value: int):
+    """Checks the severity of one record."""
+    assert value in [DEBUG, INFO, WARNING, ERROR], "expected DEBUG, INFO, WARNING or ERROR"
+
+
+def set_level(level: int):
+    """Chooses the lowest level for standard error, initially WARNING. OFF silences it."""
+    _threshold(level)
     _set_level(level)
 
 
@@ -25,27 +52,126 @@ def _set_level(level: int):
         carnelian_std::log::set_level(level);
 
 
-def _emit(level: int, message: str, module: str):
-    """Sends a message with its level and module to the program's log."""
+def level() -> int:
+    """The default minimum level for standard error."""
     rust:
-        carnelian_std::log::emit(level, message, module);
+        carnelian_std::log::level()
 
 
-def debug(message: str, module: str = "root"):
+def _enabled(level: int, module: str, minimum: int | None) -> bool:
+    """Whether the current destination accepts a record."""
+    rust:
+        carnelian_std::log::is_enabled(level, module, minimum)
+
+
+def is_enabled(level: int, module: str = "root") -> bool:
+    """Whether a message at this level would reach standard error or the host."""
+    _severity(level)
+    return _enabled(level, module, None)
+
+
+def _emit(level: int, message: str, module: str, fields: dict[str, str], minimum: int | None):
+    """Sends a record to the program's log."""
+    rust:
+        carnelian_std::log::emit(level, message, module, fields, minimum);
+
+
+def log(level: int, message: str, module: str = "root", fields: dict[str, str] = {}):
+    """Reports a message with its severity, module and optional fields."""
+    _severity(level)
+    _emit(level, message, module, fields, None)
+
+
+def debug(message: str, module: str = "root", fields: dict[str, str] = {}):
     """Reports a detail of what the program is doing."""
-    _emit(DEBUG, message, module)
+    _emit(DEBUG, message, module, fields, None)
 
 
-def info(message: str, module: str = "root"):
+def info(message: str, module: str = "root", fields: dict[str, str] = {}):
     """Reports an ordinary event."""
-    _emit(INFO, message, module)
+    _emit(INFO, message, module, fields, None)
 
 
-def warning(message: str, module: str = "root"):
+def warning(message: str, module: str = "root", fields: dict[str, str] = {}):
     """Reports a problem that the program can work around."""
-    _emit(WARNING, message, module)
+    _emit(WARNING, message, module, fields, None)
 
 
-def error(message: str, module: str = "root"):
+def error(message: str, module: str = "root", fields: dict[str, str] = {}):
     """Reports an error without stopping the program."""
-    _emit(ERROR, message, module)
+    _emit(ERROR, message, module, fields, None)
+
+
+def _format(level: int, message: str, module: str, fields: dict[str, str]) -> str:
+    """The record as it appears on standard error, without the time."""
+    rust:
+        carnelian_std::log::format_record(level, message, module, fields)
+
+
+class Logger:
+    """A named logger with a local threshold for standard error and bound fields."""
+
+    name: str
+    _minimum: int | None
+    fields: dict[str, str]
+
+    def __init__(self, name: str = "root", level: int | None = None, fields: dict[str, str] = {}):
+        """Makes a logger with the given name, minimum level and fields."""
+        if level is not None:
+            _threshold(level)
+
+        self.name = name
+        self._minimum = level
+        self.fields = clone(fields)
+
+    def with_field(self, key: str, value: str) -> Logger:
+        """Gives a logger with one additional or replaced bound field."""
+        return self.with_fields({key: value})
+
+    def with_fields(self, fields: dict[str, str]) -> Logger:
+        """Gives a logger with additional or replaced bound fields."""
+        return Logger(self.name, self._minimum, self.fields | fields)
+
+    def set_level(mutable self, level: int | None):
+        """Sets or clears this logger's local minimum severity."""
+        if level is not None:
+            _threshold(level)
+        self._minimum = level
+
+    def level(self) -> int | None:
+        """The local minimum severity, or None for the global level."""
+        return self._minimum
+
+    def is_enabled(self, level: int) -> bool:
+        """Whether this logger would deliver a record at this level."""
+        _severity(level)
+        return _enabled(level, self.name, self._minimum)
+
+    def format_record(self, level: int, message: str, fields: dict[str, str] = {}) -> str:
+        """The line without a timestamp, filtering or output."""
+        _severity(level)
+        return _format(level, message, self.name, self.fields | fields)
+
+    def log(self, level: int, message: str, fields: dict[str, str] = {}):
+        """Reports a message with this logger's name and fields."""
+        _severity(level)
+        if fields:
+            _emit(level, message, self.name, self.fields | fields, self._minimum)
+        else:
+            _emit(level, message, self.name, self.fields, self._minimum)
+
+    def debug(self, message: str, fields: dict[str, str] = {}):
+        """Reports a detail of what the program is doing."""
+        self.log(DEBUG, message, fields)
+
+    def info(self, message: str, fields: dict[str, str] = {}):
+        """Reports an ordinary event."""
+        self.log(INFO, message, fields)
+
+    def warning(self, message: str, fields: dict[str, str] = {}):
+        """Reports a problem that the program can work around."""
+        self.log(WARNING, message, fields)
+
+    def error(self, message: str, fields: dict[str, str] = {}):
+        """Reports an error without stopping the program."""
+        self.log(ERROR, message, fields)

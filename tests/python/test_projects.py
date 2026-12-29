@@ -106,7 +106,8 @@ def test_the_dependency_and_its_features_in_a_project(folder: Path):
     assert check.returncode == 0, check.stderr
 
 
-LOGGING = """from std.logging import OFF, debug, error, info, set_level, warning
+LOGGING = r"""from std.logging import INFO, OFF, Logger, debug, error, info, warning
+from std.logging import is_enabled, set_level
 
 
 def quiet():
@@ -118,9 +119,16 @@ def report():
     info("starting", module="shop")
     warning("missing", module="ignored")
     error("failure")
+
+
+def structured():
+    events = Logger("shop", OFF, fields={"stage": "start", "region": "west"})
+    assert events.is_enabled(INFO)
+    assert not is_enabled(INFO, "ignored")
+    events.info("message\nnext", {"stage": "finish", "a\nb": "C:\\temp\n\t"})
 """
 
-HOST = """
+HOST = r"""
 struct Host;
 
 impl log::Log for Host {
@@ -130,6 +138,16 @@ impl log::Log for Host {
 
     fn log(&self, event: &log::Record) {
         assert_eq!(event.module_path(), Some(event.target()));
+        let fields = event.key_values();
+        if fields.count() != 0 {
+            assert_eq!(fields.count(), 3);
+            assert_eq!(event.args().to_string(), "message\nnext");
+            assert_eq!(fields.get("region".into()).unwrap().to_string(), "west");
+            assert_eq!(fields.get("stage".into()).unwrap().to_string(), "finish");
+            assert_eq!(fields.get("a\nb".into()).unwrap().to_string(), "C:\\temp\n\t");
+            println!("fields received");
+            return;
+        }
         println!("{} {}: {}", event.level(), event.target(), event.args());
     }
 
@@ -145,6 +163,7 @@ fn main() {
 
     log::set_max_level(log::LevelFilter::Info);
     leaderboard::events::report();
+    leaderboard::events::structured();
 }
 """
 
@@ -158,7 +177,7 @@ def test_a_rust_logger_controls_the_log_but_not_standard_error(folder: Path):
 
     ran = run("cargo", "run", "--quiet", at=project)
     assert ran.returncode == 0, ran.stderr
-    assert ran.stdout == "INFO shop: starting\nERROR root: failure\n"
+    assert ran.stdout == "INFO shop: starting\nERROR root: failure\nfields received\n"
     assert re.sub(r"^\S+ \S+Z ", "", ran.stderr, flags=re.MULTILINE) == (
         "WARNING ignored: missing\nERROR root: failure\n"
     )
