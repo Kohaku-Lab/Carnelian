@@ -1,19 +1,25 @@
 """Lists of small numbers, and places in them from far before to far behind."""
 
 import struct
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 LETTERS = "aZ0é名"
 
 
-def line(random: Random) -> str:
-    """Numbers, a start, an end, a place that is there, whether to reverse, and a float."""
-    numbers = [random.randint(-5, 5) for _ in range(random.randint(1, random.choice([8, 60])))]
-    place = random.randint(-len(numbers), len(numbers) - 1)
-    ends = [random.randint(-70, 70), random.randint(-11, 11)]
-    rest = [*ends, place, random.randint(0, 1), random.uniform(-1e6, 1e6)]
-    return " ".join([",".join(map(str, numbers)), *map(str, rest)])
+def lines() -> list[str]:
+    """Numbers, a start, an end, a place that is there, whether to reverse, and a float.
+
+    Rust puts up to 20 items in order in another way than more of them."""
+    found = []
+    for count in [1, 2, 7, 45]:
+        numbers = ",".join(str(at * 7 % 11 - 5) for at in range(count))
+        places = {-count, -1, 0, count - 1}
+        every = product([-70, -3, 0, 2, 70], [-11, -1, 0, 3, 11], sorted(places), [0, 1])
+        for at, one in enumerate(every):
+            number = [0.1, -1e6 / 3, 123456.789][at % 3]
+            found.append(" ".join([numbers, *map(str, one), str(number)]))
+    return found
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

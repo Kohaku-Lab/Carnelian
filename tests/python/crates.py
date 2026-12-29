@@ -1,4 +1,8 @@
-"""Rust programs and extension modules made from `.crn` files."""
+"""Rust programs and extension modules made from `.crn` files.
+
+All of them are built in one folder, so that each crate that they use is built once, and only what
+changed is built again the next time.
+"""
 
 import importlib.util
 import os
@@ -9,11 +13,12 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
+TARGET = Path(tempfile.gettempdir()) / "carnelian-tests"
 LIBRARY = (Path(__file__).resolve().parents[2] / "src" / "carnelian-std").as_posix()
 
 MANIFEST = f"""
 [package]
-name = "made"
+name = "made-NAME"
 version = "0.0.0"
 edition = "2021"
 
@@ -36,41 +41,53 @@ def to_rust(source: Path) -> str:
     return made.stdout
 
 
+def renew(file: Path, text: str):
+    """Writes a file, unless it has this text already: cargo builds again what is newer."""
+    if not file.exists() or file.read_text(encoding="utf-8") != text:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+
 def build(name: str, programs: dict[str, str]) -> dict[str, Path]:
     """Builds programs, given as Rust, and gives the binary of each. A warning is an error."""
-    folder = Path(tempfile.gettempdir()) / f"carnelian-{name}"
+    folder = TARGET / name
     sources = folder / "src" / "bin"
-    shutil.rmtree(sources, ignore_errors=True)
-    sources.mkdir(parents=True)
+    renew(folder / "Cargo.toml", MANIFEST.replace("NAME", name))
 
-    (folder / "Cargo.toml").write_text(MANIFEST, encoding="utf-8")
+    # All that is built lies in one folder, where another test may have a program of the same name.
+    files = {program: f"{name}-{program}" for program in programs}
     for program, rust in programs.items():
-        (sources / f"{program}.rs").write_text(rust, encoding="utf-8")
+        renew(sources / f"{files[program]}.rs", rust)
+    for old in sources.glob("*.rs"):
+        if old.stem not in files.values():
+            old.unlink()
 
     target = cargo_build(folder, "--keep-going")
     suffix = ".exe" if os.name == "nt" else ""
-    return {program: target / f"{program}{suffix}" for program in programs}
+    return {program: target / f"{file}{suffix}" for program, file in files.items()}
+
+
+def environment() -> dict[str, str]:
+    """What cargo is told in every test. With other flags it would build the same crates again."""
+    return os.environ | {
+        "RUSTFLAGS": "-Dwarnings",
+        "CARGO_TARGET_DIR": str(TARGET / "target"),
+        "PYO3_PYTHON": sys.executable,
+    }
 
 
 def cargo_build(folder: Path, *options: str) -> Path:
     """Builds a project and gives the folder of what it made. A warning is an error."""
-    target = folder / "target"
-    env = os.environ | {
-        "RUSTFLAGS": "-Dwarnings",
-        "CARGO_TARGET_DIR": str(target),
-        "PYO3_PYTHON": sys.executable,
-    }
-
     built = subprocess.run(
         ["cargo", "build", "--quiet", *options],
         cwd=folder,
-        env=env,
+        env=environment(),
         capture_output=True,
         encoding="utf-8",
         check=False,
     )
     assert built.returncode == 0, built.stderr[:20000]
-    return target / ("release" if "--release" in options else "debug")
+    return TARGET / "target" / ("release" if "--release" in options else "debug")
 
 
 EXTENSION = """
@@ -96,24 +113,24 @@ fn {name}(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()>
 """
 
 
+def build_without_python(name: str):
+    """Builds the Rust of an extension as a project has it that asks for no feature."""
+    cargo_build(TARGET / name)
+
+
 def build_extension(name: str, rust: str, is_fast: bool = False, **others: str) -> ModuleType:
     """Builds the Rust of a file as the extension module `name`, and imports it.
 
     `others` are the files beside it. One that `is_fast` takes longer to build.
     """
-    folder = Path(tempfile.gettempdir()) / f"carnelian-{name}"
-    (folder / "src").mkdir(parents=True, exist_ok=True)
-
-    manifest = MANIFEST + EXTENSION.format(name=name)
-    (folder / "Cargo.toml").write_text(manifest, encoding="utf-8")
+    folder = TARGET / name
+    renew(folder / "Cargo.toml", MANIFEST.replace("NAME", name) + EXTENSION.format(name=name))
     beside = "".join(f"pub mod {one} {{\n{text}}}\n" for one, text in others.items())
     calls = "".join(f"    {one}::python::add_to(module)?;\n" for one in others)
     entry = ENTRY.format(name=name, others=calls)
     source = f"pub mod made {{\n{rust}}}\n{beside}{entry}"
-    (folder / "src" / "lib.rs").write_text(source, encoding="utf-8")
+    renew(folder / "src" / "lib.rs", source)
 
-    # Without its feature it is Rust alone, and with it Python can import it.
-    cargo_build(folder)
     options = ["--release"] if is_fast else []
     target = cargo_build(folder, "--features", "python", *options)
 

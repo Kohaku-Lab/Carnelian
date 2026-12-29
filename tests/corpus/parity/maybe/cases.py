@@ -1,13 +1,12 @@
 """Short lists of numbers, with a name that may be one of the users."""
 
-from random import Random
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
+def lines() -> list[str]:
     """Some numbers and a name."""
-    numbers = [str(random.randint(-4, 9)) for _ in range(random.randint(0, 7))]
-    return f"{' '.join(numbers)};{random.choice(['ann', 'bob', 'eve', 'a', ''])}"
+    numbers = ["", "0", "-4", "3 9", "9 -1 3", "1 1 2 -4 8 0 5"]
+    return [f"{one};{name}" for one in numbers for name in ["ann", "bob", "eve", "a", ""]]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

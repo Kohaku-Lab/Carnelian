@@ -9,7 +9,7 @@
 | `tests/compiler/style.rs` | files and functions keep the rules of `CLAUDE.md` |
 | `tests/corpus/explain/`, `tests/corpus/layout/` | what `carnelian explain` says, and what `carnelian format` makes |
 | `tests/corpus/both/` | Python and the Rust of a program print the same |
-| `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for 2,000 random cases |
+| `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for every line of its `cases.py` |
 | `tests/corpus/python/` | the stub, and in `test_binding.py` the extension module that Python imports |
 | `tests/projects/` | whole projects as a user has them: a Cargo project, and a package that becomes a wheel |
 | `tests/speed/` | how long a program takes, next to Python; run by hand |
@@ -24,10 +24,15 @@ equal ones in place even where it does not promise to.
 
 ## Sharing
 
-`test_sharing.py` has programs that must be refused, and ordinary ones that must not be. A rule like that
-has more cases than anybody thinks of, so `test_random_programs.py` writes functions that put lists into
-lists, give them names and change them. What the compiler lets through has to do the same as in Python.
-`CARNELIAN_SEED` and `CARNELIAN_COUNT` make others, and more of them; do that after every change of
-`check/sharing/`.
+`test_sharing.py` has programs that must be refused, and ordinary ones that must not be. A program that was let through or refused by
+mistake becomes one more of them.
+
+## How much is tested
+
+Each feature has a test for what it does and one for what it refuses. Where several things meet, the test goes through their
+combinations one by one. Nothing is random: what fails today fails tomorrow.
+
+`cargo test` takes half a minute, and is for every commit. `pytest` builds and imports what Python gets. All that its tests build lies in one
+folder for temporary files, `carnelian-tests`, so that a crate such as PyO3 is built once.
 
 `style.rs` and `layers.rs` have a test of their own that feeds them code which breaks each rule.

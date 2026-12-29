@@ -1,15 +1,18 @@
 """Things that are put into a shop, and sold when the number is below 0."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
-    """Numbers, a letter for each, and one more number."""
-    count = random.randint(0, 9)
-    numbers = ",".join(str(random.randint(-4, 6)) for _ in range(count))
-    names = "".join(random.choice("abc") for _ in range(count))
-    return ";".join([numbers, names, str(random.randint(-3, 3))])
+def lines() -> list[str]:
+    """Up to three numbers, a letter for each, and one more number."""
+    return [
+        ";".join([",".join(map(str, numbers)), names[:count], str(by)])
+        for count in range(4)
+        for numbers in product([-3, 0, 4], repeat=count)
+        for names in ["abc", "aab", "aaa"]
+        for by in [-1, 0, 2]
+    ]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

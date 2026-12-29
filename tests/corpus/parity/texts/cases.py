@@ -1,13 +1,13 @@
 """Texts with space and commas, some of their letters outside of ASCII."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
-    """A text and a number."""
-    text = "".join(random.choice("aBé名  ,") for _ in range(random.randint(0, 9)))
-    return f"{text};{random.randint(-1, 4)}"
+def lines() -> list[str]:
+    """Every text of up to four of these letters, and a number."""
+    texts = ["".join(text) for count in range(5) for text in product("Bé ,", repeat=count)]
+    return [f"{text};{at % 6 - 1}" for at, text in enumerate([*texts, "aBé名  ,x", ",,名 "])]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

@@ -42,7 +42,7 @@ def names(users: list[User], least: float) -> list[str]:
   function. A [trait](#traits) says what something kept can do. It cannot raise an error or take something `mutable`
   so far, and a `def` in a function cannot call itself.
 
-In Rust, `test` is a `&dyn Fn(&User) -> bool`.
+In Rust, `test` is an `impl Fn(&User) -> bool`.
 
 ## Types that are left open
 

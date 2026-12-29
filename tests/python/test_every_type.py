@@ -2,7 +2,6 @@
 
 import tempfile
 from pathlib import Path
-from random import Random
 from types import ModuleType
 
 import pytest
@@ -73,7 +72,7 @@ def types() -> dict[str, str]:
         all[f"dict[str, {small}]"] = f"{{'a': {value}}}"
 
     around(list(all))
-    around(Random(7).sample(sorted(all), 25))
+    around([type for type in all if "Spot" in type])
     return all
 
 

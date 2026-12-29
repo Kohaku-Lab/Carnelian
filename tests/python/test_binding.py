@@ -12,7 +12,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from crates import build_extension, to_rust
+from crates import build_extension, build_without_python, to_rust
 
 TEAM = Path(__file__).resolve().parents[1] / "corpus" / "python" / "team"
 
@@ -27,6 +27,10 @@ def refused(call: Callable[[], object], error: type[Exception]) -> Exception:
     with pytest.raises(error) as raised:
         call()
     return raised.value
+
+
+def test_rust_alone_needs_no_python(team: ModuleType):
+    build_without_python(team.__name__)
 
 
 def test_defaults_and_named_arguments(team: ModuleType):

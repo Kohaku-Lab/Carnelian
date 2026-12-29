@@ -336,7 +336,7 @@ In Rust these are what a Rust programmer would write, and Rust can use and imple
 ```rust
 pub trait Discount: std::fmt::Debug + DiscountCopy + 'static {
 pub fn best_price(price: f64, discounts: &[Box<dyn Discount>]) -> f64 {
-pub fn top<T: Clone>(items: &[T], count: i64, score: &dyn Fn(&T) -> f64) -> Vec<T> {
+pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<T> {
 ```
 
 [Functions, types and what they share](docs/language/abstractions.md) has all of it.

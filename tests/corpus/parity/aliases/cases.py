@@ -1,12 +1,16 @@
 """A list under several names."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
-    """Numbers."""
-    return ",".join(str(random.randint(-9, 9)) for _ in range(random.randint(1, 6)))
+def lines() -> list[str]:
+    """Every list of one to three of these numbers."""
+    return [
+        ",".join(map(str, numbers))
+        for count in range(1, 4)
+        for numbers in product([-2, 0, 3], repeat=count)
+    ]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

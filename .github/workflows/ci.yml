@@ -1,0 +1,68 @@
+name: CI
+
+# All tests on every system. Somebody starts it: before a release, and after a change that systems may see differently.
+on:
+  workflow_dispatch:
+    inputs:
+      machines:
+        description: Where to test
+        type: choice
+        options: [all, ubuntu-latest, windows-latest, macos-latest]
+        default: all
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.machines }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: Style and the extension for VS Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.97.1'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - run: pip install black==26.12.0 ruff
+      - run: black --check src tests
+      - run: ruff check src tests
+      - run: npm ci && npm test
+        working-directory: editors/vscode
+
+  tests:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.machines == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || format('["{0}"]', inputs.machines)) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.97.1'
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: cargo test --locked --all-features
+      - run: pip install ".[dev]"
+      - run: pytest --durations=15

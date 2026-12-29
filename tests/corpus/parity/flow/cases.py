@@ -1,15 +1,15 @@
 """A few numbers, a text, and where to count from and to."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
+def lines() -> list[str]:
     """Numbers, a text, and three numbers of which the last is not 0."""
-    numbers = ",".join(str(random.randint(-5, 9)) for _ in range(random.randint(0, 6)))
-    text = "".join(random.choice("ab") for _ in range(random.randint(0, 6)))
-    ends = [random.randint(-9, 12), random.randint(-9, 12), random.choice([-3, -1, 1, 2])]
-    return ";".join([numbers, text, *map(str, ends)])
+    numbers = ["", "0", "-5,9,3", "2,2,-1,0,7,4"]
+    ends = ["-9", "0", "3", "12"]
+    every = product(numbers, ["", "a", "abba"], ends, ends, ["-3", "-1", "1", "2"])
+    return [";".join(one) for one in every]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

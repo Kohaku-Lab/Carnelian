@@ -1,5 +1,6 @@
 """What is seen from two sides is refused, and what only looks like it does as in Python."""
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,13 +21,27 @@ def written(text: str) -> Path:
     return source
 
 
-@pytest.mark.parametrize("name", REFUSED)
-def test_what_two_sides_would_see_is_refused(name: str):
-    command = [sys.executable, "-m", "carnelian", "check", str(written(REFUSED[name]))]
-    said = subprocess.run(command, capture_output=True, encoding="utf-8", check=False)
+@pytest.fixture(scope="module")
+def messages() -> dict[str, str]:
+    """What the compiler says about each program that it has to refuse."""
+    files = {f"p{at}.crn": name for at, name in enumerate(REFUSED)}
+    with tempfile.TemporaryDirectory() as folder:
+        for file, name in files.items():
+            (Path(folder) / file).write_text(REFUSED[name], encoding="utf-8")
+        command = [sys.executable, "-m", "carnelian", "check", *files]
+        said = subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8").stderr
 
-    assert said.returncode != 0, "it is let through"
-    assert "\n   = " in said.stderr or "\n  = " in said.stderr, "it offers no repair"
+    # Each message begins with its file.
+    found = dict.fromkeys(REFUSED, "")
+    for message in re.split(r"^(?=p\d+\.crn:)", said, flags=re.MULTILINE)[1:]:
+        found[files[message.partition(":")[0]]] += message
+    return found
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_what_two_sides_would_see_is_refused(name: str, messages: dict[str, str]):
+    assert messages[name], "it is let through"
+    assert re.search(r"^ += ", messages[name], re.MULTILINE), "it offers no repair"
 
 
 def test_ordinary_programs_do_the_same_as_in_python():

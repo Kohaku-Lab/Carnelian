@@ -1,19 +1,22 @@
 """Small numbers, and texts of a few letters, so that many of them are equal or empty."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 FLOATS = ["0.0", "-0.0", "0.5", "1.0", "2.0", "-1.5", "nan", "inf", "-inf"]
 LARGE = [2**53, 2**53 + 1, 2**63 - 1, -(2**63)]
 
 
-def line(random: Random) -> str:
-    """Three ints, a float, a text and numbers."""
-    ints = [random.choice([random.randint(-2, 4), random.choice(LARGE)]) for _ in range(3)]
-    number = random.choice([random.choice(FLOATS), str(float(random.choice(LARGE)))])
-    text = "".join(random.choice("ab") for _ in range(random.randint(0, 2)))
-    numbers = [str(random.randint(0, 5)) for _ in range(random.randint(0, 4))]
-    return ";".join([*map(str, ints), number, text, ",".join(numbers)])
+def lines() -> list[str]:
+    """Three ints, a float, a text and numbers: every pair of ints with every float."""
+    ints = [-1, 0, 3, *LARGE]
+    every = product(ints, ints, [*FLOATS, str(float(2**53))])
+    return [
+        ";".join(
+            [str(a), str(b), str(at % 4), x, ["", "a", "ab"][at % 3], ["", "0", "3,1"][at % 5 % 3]]
+        )
+        for at, (a, b, x) in enumerate(every)
+    ]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

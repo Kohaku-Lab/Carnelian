@@ -192,9 +192,10 @@ errors and changes are the matter of the same code. A loop over a file borrows i
 
 ## Functions that are values
 
-A parameter is a `&dyn Fn(&T) -> U`, which can be given on as it is. A generic `F: Fn` would need a type for each, and
-the head of a function would no longer say what it takes. Where a
-closure would only hand its arguments on, the function is given by its name.
+A parameter that is only called is an `impl Fn(&T) -> U`, which Rust can call with a function as it stands. One that is
+passed on is a `&dyn Fn(&T) -> U`, since a function that passes its own to itself would need a type for each time, and
+so is one in a method that a trait has, too. Where a closure would only hand its arguments on, the
+function is given by its name.
 
 ## Files that need each other
 

@@ -1,14 +1,17 @@
 """Numbers, and a text of a few short words."""
 
-from random import Random
+from itertools import product
 from types import SimpleNamespace
 
 
-def line(random: Random) -> str:
-    """Numbers and words."""
-    numbers = ",".join(str(random.randint(0, 5)) for _ in range(random.randint(0, 6)))
-    words = ["".join(random.choice("ab") for _ in range(random.randint(1, 3))) for _ in range(8)]
-    return ";".join([numbers, " ".join(words[: random.randint(0, 8)])])
+def lines() -> list[str]:
+    """Numbers with every text of up to three of these words."""
+    return [
+        f"{numbers};{' '.join(words)}"
+        for numbers in ["", "0", "3,3", "5,0,5,1"]
+        for count in range(4)
+        for words in product(["a", "ab", "b"], repeat=count)
+    ]
 
 
 def answer(program: SimpleNamespace, line: str) -> str:

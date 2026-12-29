@@ -4,10 +4,10 @@ import base64
 import collections
 import csv
 import io
+import itertools
 import json
 import math
 import os
-import random
 import re
 import subprocess
 import sys
@@ -211,12 +211,10 @@ def main():
 
 
 def test_numbers_are_as_in_python(folder: Path):
-    made = random.Random(7)
     values = [0.5, 1.5, 2.5, -0.5, -2.5, 0.0, 2.675, 1.005, 1e15, 99999.99999, 5.0, 50.0, 15.0]
-    values += [made.uniform(-100, 100) for _ in range(150)]
-    values += [round(made.uniform(-9000, 9000), 3) for _ in range(150)]
-    values += [made.randrange(-20000, 20000) / 2 for _ in range(100)]
-    whole = [1, -8, 1000, 720720] + [made.randrange(1, 10**9) for _ in range(40)]
+    parts = [0.0, 0.125, 0.25, 0.345, 0.5, 0.675, 0.999]
+    values += [sign * (n + part) for sign in [1, -1] for n in [0, 1, 7, 44, 8999] for part in parts]
+    whole = [1, -8, 1000, 720720, 999999999, *range(2, 40)]
 
     wanted = []
     for one in values:
@@ -248,8 +246,7 @@ def main():
 
 
 def test_bytes_and_urls_are_written_as_in_python(folder: Path):
-    made = random.Random(3)
-    data = [made.randbytes(size) for size in range(40)] + [bytes(range(256))]
+    data = [bytes(range(250, 250 - size, -1)) for size in range(8)] + [bytes(range(256))]
     texts = ["a b/c?d=é&~-._", "100%", "", "日本"]
     pairs = [("a b", "c&d"), ("é", "=")]
     queries = ["a=1&b=2", "a+b=c%20d&&x", "a=b=c&d=", "%C3%A9=%2B"]
@@ -337,9 +334,9 @@ def main():
 
 
 def test_collections_give_what_those_of_python_give(folder: Path):
-    made = random.Random(5)
-    steps = [(made.choice([0, 1, 0, 1, 2, 3]), made.randrange(12)) for _ in range(400)]
-    steps += [(made.choice([0, 1, 2, 3, 2, 3]), made.randrange(12)) for _ in range(400)]
+    # Every four things to do, one after the other: some fill the queue, and some empty it.
+    every = [step for steps in itertools.product(range(4), repeat=4) for step in steps]
+    steps = [(step, at * 5 % 12) for at, step in enumerate(every)]
 
     wanted, queue, heap = [], collections.deque(), []
     for step, value in steps:

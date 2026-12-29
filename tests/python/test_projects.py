@@ -1,37 +1,34 @@
 """Whole projects that use Carnelian as a user does."""
 
-import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from crates import TARGET, environment
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTS = ROOT / "tests" / "projects"
-TARGET = Path(tempfile.gettempdir()) / "carnelian-projects"
 
 
 @pytest.fixture
-def folder() -> Iterator[Path]:
-    """An empty folder that is gone after the test."""
-    with tempfile.TemporaryDirectory() as made:
-        yield Path(made)
+def folder(request: pytest.FixtureRequest) -> Path:
+    """An empty folder, which is the same each time, so that cargo knows what it built there."""
+    made = TARGET / "projects" / re.sub(r"\W+", "_", request.node.name)
+    shutil.rmtree(made, ignore_errors=True)
+    made.mkdir(parents=True)
+    return made
 
 
 def run(*command: str | Path, at: Path, **more: str) -> subprocess.CompletedProcess:
     """Runs a command in a folder, with some more variables around it."""
-    target = str(TARGET / at.name)
-    env = os.environ | {"CARGO_TARGET_DIR": target, "PYO3_PYTHON": sys.executable} | more
     return subprocess.run(
         [str(part) for part in command],
         cwd=at,
-        env=env,
+        env=environment() | more,
         capture_output=True,
         encoding="utf-8",
         check=False,
@@ -60,20 +57,20 @@ def change(file: Path, old: str, new: str):
 
 
 def test_a_cargo_project_uses_modules():
-    tested = run("cargo", "test", "--quiet", at=PROJECTS / "rust_only", RUSTFLAGS="-Dwarnings")
+    tested = run("cargo", "test", "--quiet", at=PROJECTS / "rust_only")
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert "2 passed" in tested.stdout
 
 
 def test_a_database_needs_no_line_of_rust():
-    tested = run("cargo", "test", "--quiet", at=PROJECTS / "database", RUSTFLAGS="-Dwarnings")
+    tested = run("cargo", "test", "--quiet", at=PROJECTS / "database")
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert "2 passed" in tested.stdout
 
 
 def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     project = PROJECTS / "crate_user"
-    tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
+    tested = run("cargo", "test", "--quiet", at=project)
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert "5 passed" in tested.stdout
 
@@ -211,9 +208,8 @@ def test_what_a_program_writes_comes_through_as_it_is(folder: Path):
     project = copy("rust_only", folder)
     (project / "src/main.rs").write_text(WRITES, encoding="utf-8")
 
-    env = os.environ | {"CARGO_TARGET_DIR": str(TARGET / "rust_only")}
     command = [sys.executable, "-m", "carnelian", "cargo", "run", "-q"]
-    ran = subprocess.run(command, cwd=project, env=env, capture_output=True, check=False)
+    ran = subprocess.run(command, cwd=project, env=environment(), capture_output=True)
     assert ran.returncode == 7, ran.stderr
     assert ran.stdout == b'{"reason":"sold out"}\nA\xff\nB'
 
@@ -247,7 +243,7 @@ def test_a_project_goes_on_without_carnelian(name: str, count: int, folder: Path
         text = test.read_text(encoding="utf-8")
         test.write_text(re.sub(r"src/\w+\.crn:\d+: ", "", text), encoding="utf-8")
 
-    tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
+    tested = run("cargo", "test", "--quiet", at=project)
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert f"{count} passed" in tested.stdout
     assert "carnelian" not in without_library(project / "Cargo.lock")

@@ -1,17 +1,18 @@
 """Users with few different scores, so that many of them are equal."""
 
-from random import Random
 from types import SimpleNamespace
 
 SCORES = ["-0.0", "0.0", "1.5", "-2.25", "1e300", "inf"]
 
 
-def line(random: Random) -> str:
+def lines() -> list[str]:
     """A limit, and users as `name,score,active`."""
-    limit = random.choice([random.randint(-70, 70), 2**63 - 1, -(2**63)])
-    count = random.randint(0, random.choice([5, 60]))
-    users = [f"u{at},{random.choice(SCORES)},{random.randint(0, 1)}" for at in range(count)]
-    return " ".join([str(limit), *users])
+    found = []
+    for count in [0, 1, 5, 60]:
+        users = [f"u{at},{SCORES[at * 5 % 6]},{int(at % 3 > 0)}" for at in range(count)]
+        for limit in [-70, -4, -1, 0, 1, 3, 70, 2**63 - 1, -(2**63)]:
+            found.append(" ".join([str(limit), *users]))
+    return found
 
 
 def answer(program: SimpleNamespace, line: str) -> str:
