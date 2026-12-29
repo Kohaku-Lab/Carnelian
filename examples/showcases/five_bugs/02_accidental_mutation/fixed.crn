@@ -1,0 +1,11 @@
+"""Pick the top three scores for the podium."""
+
+
+def podium(scores: list[int]) -> list[int]:
+    return sorted(scores, reverse=True)[:3]
+
+
+def main():
+    rounds = [17, 42, 8, 31]
+    print("Podium:", podium(rounds))
+    print("Round history:", rounds)

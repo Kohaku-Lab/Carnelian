@@ -1,0 +1,11 @@
+"""Assign guests to two rows of booths."""
+
+
+def main():
+    rows: list[list[str]] = []
+    row = ["open", "open"]
+    rows.append(row)
+    row[1] = "Ada"
+    rows.append(row)
+    print("Front booths:", rows[0])
+    print("Back booths:", rows[1])

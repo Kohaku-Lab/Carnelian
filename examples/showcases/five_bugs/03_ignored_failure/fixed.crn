@@ -1,0 +1,11 @@
+"""Parse the worker count from a JSON configuration setting."""
+
+from std.json import JsonError, parse
+
+
+def workers(setting: str) -> int raises JsonError:
+    return (parse(setting) or raise).as_int() or 2
+
+
+def main() raises JsonError:
+    print("Night shift workers:", workers("2") or raise)
