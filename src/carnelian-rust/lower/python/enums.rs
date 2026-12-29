@@ -1,10 +1,10 @@
 //! Enums as Python sees them, and what it knows from the bindings of other files.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{PyEnum, PyFunction, PyNear, PyVariant, Way};
-use crate::lower::names::type_name;
+use crate::lower::forms::{PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
+use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
-use crate::program::{is_public, Enum, Program};
+use crate::program::{is_public, Const, Enum, Program};
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -32,11 +32,43 @@ impl Lowerer<'_> {
             python: one.name.clone(),
             doc: one.doc.clone(),
             is_key: one.ty.is_key(),
+            consts: python_consts(&one.name, &one.consts),
             variants,
             methods,
             span: one.span,
         }
     }
+}
+
+/// Public class or enum constants as Python sees them.
+pub fn python_consts(owner: &str, all: &[Const]) -> Vec<PyConst> {
+    let owner = type_name(owner);
+    all.iter().filter(|one| is_public(&one.name)).map(|one| python_const(&owner, one)).collect()
+}
+
+/// One class or enum constant as a PyO3 expression returning `PyResult<Py<PyAny>>`.
+fn python_const(owner: &str, one: &Const) -> PyConst {
+    let ty = &one.value.ty;
+    let rust_expr = match ty {
+        Type::Str => format!(
+            "Ok(pyo3::types::PyString::new(py, super::{owner}::{}).into_any().unbind())",
+            name(&one.name)
+        ),
+        Type::Bytes => format!(
+            "Ok(pyo3::types::PyBytes::new(py, super::{owner}::{}).into_any().unbind())",
+            name(&one.name)
+        ),
+
+        ty if ty.is_plain() => {
+            format!("super::{owner}::{}.to_python(py, crn::Owns::Nothing)", name(&one.name))
+        }
+        _ => format!(
+            "super::{owner}::{}().to_python(py, crn::Owns::Nothing)",
+            name(&one.name.to_lowercase())
+        ),
+    };
+
+    PyConst { python: one.name.clone(), rust_expr, ty: ty.clone(), span: one.span }
 }
 
 /// The types of other files that this one may show to Python.

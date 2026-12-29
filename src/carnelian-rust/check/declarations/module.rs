@@ -164,6 +164,8 @@ impl Checker {
                 self.constant(one);
             }
         }
+        self.all_class_constants(&module.items);
+
         let heads: Vec<Option<Head>> = module.items.iter().map(|item| self.head(item)).collect();
 
         for item in &module.items {

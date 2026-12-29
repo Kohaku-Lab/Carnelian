@@ -61,6 +61,12 @@ pub fn visit_class(class: &mut Class, visit: &mut impl VisitMut) {
         visit_type(base, visit);
     }
 
+    for one in &mut class.consts {
+        visit.name(&mut one.name);
+        one.others.iter_mut().for_each(|n| visit.name(n));
+        one.ty.iter_mut().for_each(|t| visit_type(t, visit));
+        visit_expr(&mut one.value, visit);
+    }
     class.fields.iter_mut().for_each(|f| visit_param(f, visit));
     class.methods.iter_mut().for_each(|m| visit_function(m, visit));
     class.maker.iter_mut().for_each(|m| visit_function(m, visit));

@@ -321,3 +321,19 @@ def test_the_stub_says_what_the_module_has(team: ModuleType):
             assert names(methods["__new__"]) == list(
                 inspect.signature(getattr(team, name)).parameters
             )
+
+
+def test_class_and_enum_constants_go_over_to_python():
+    """Public class and enum constants become Python class attributes; private ones stay hidden."""
+    module = build_extension("class_consts", to_rust(TEAM.parent / "class_consts" / "main.crn"))
+    shop = module.Shop("corner")
+    assert module.Shop.LIMIT == 10 and shop.LIMIT == 10
+    assert module.Shop.default_port == 8080
+    assert module.Shop.PREFIX == "shop:" and module.Shop.MAGIC == b"SH"
+    assert module.Shop.TAGS == ["a", "b"] and shop.tag_count() == 2
+    assert not hasattr(module.Shop, "_SECRET")
+
+    assert module.Color.LIMIT == 3 and module.Color.NAMES == ["red", "green", "blue"]
+    assert module.Color.Red.LIMIT == 3 and module.Color.Red != module.Color.Green
+    assert not hasattr(module.Color, "_HIDDEN")
+    assert module.capped(20) == 10 and module.capped(4) == 4

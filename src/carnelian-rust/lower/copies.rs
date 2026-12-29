@@ -106,7 +106,7 @@ impl Lowerer<'_> {
             ExprKind::Known(inner) => self.why(inner),
             ExprKind::Local(var) => self.why_not(*var, value.span),
 
-            ExprKind::Const(_) => Why::Constant,
+            ExprKind::Const(_) | ExprKind::ClassConst { .. } => Why::Constant,
             ExprKind::Method { method: Method::Get, of, .. } => Why::PartOf(self.written(of)),
 
             // The first of several in some order is an item of the list as it was.

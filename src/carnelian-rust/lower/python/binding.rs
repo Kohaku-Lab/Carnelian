@@ -9,7 +9,7 @@ use crate::lower::forms::{
 };
 use crate::lower::names::{method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shown};
-use crate::lower::python::enums::{from_near, outside};
+use crate::lower::python::enums::{from_near, outside, python_consts};
 use crate::lower::values::kept;
 use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::types::Type;
@@ -88,10 +88,13 @@ impl Lowerer<'_> {
             methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
         }
 
+        let consts = if one.is_error { Vec::new() } else { python_consts(&one.name, &one.consts) };
+
         PyClass {
             name: type_name(&one.name),
             python: one.name.clone(),
             doc: one.doc.clone(),
+            consts,
             fields,
             maker,
             is_equal: one.is_equal,

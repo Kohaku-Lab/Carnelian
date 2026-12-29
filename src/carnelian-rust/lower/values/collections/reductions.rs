@@ -74,7 +74,10 @@ impl Lowerer<'_> {
         let separator = match &of.kind {
             ExprKind::Text(text) if text.is_empty() => None,
             ExprKind::Text(text) => Some(Expr::Text(text.clone())),
-            ExprKind::Local(_) | ExprKind::Const(_) => Some(self.read(of)),
+            ExprKind::Local(_) | ExprKind::Const(_) | ExprKind::ClassConst { .. } => {
+                Some(self.read(of))
+            }
+
             _ => {
                 let name = self.plan.free("separator");
                 let value = Some(self.owned(of));
@@ -87,6 +90,7 @@ impl Lowerer<'_> {
         lines.push(new(&out, empty));
         let append = |text| StmtKind::Value(Expr::name(&out).method("push_str", vec![text]));
         let mut body = Vec::new();
+
         if let Some(text) = separator {
             let first = self.plan.free("first");
             lines.push(new(&first, Expr::Bool(true)));

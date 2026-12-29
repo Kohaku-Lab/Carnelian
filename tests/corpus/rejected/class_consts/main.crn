@@ -1,0 +1,37 @@
+class Shop:
+    LIMIT = 10
+    count = 0
+    TAGS = ["a", "b"]
+    EMPTY = []
+    MAP = {}
+    ITEMS = set()
+    NOTHING = None
+    OTHER: ClassVar[int] = 1
+    name: str = "s"
+
+    def bump(mutable self):
+        self.count += 1
+        self.count = 2
+
+
+class Child(Shop):
+    LIMIT = "ten"
+
+
+class Collide:
+    TAGS = ["a"]
+
+    def tags(self) -> int:
+        return 1
+
+
+def mutations(mutable shop: Shop, one: any Shop):
+    Shop.LIMIT = 20
+    shop.count = 3
+    Shop.TAGS.append("c")
+    own = Shop.TAGS
+    own.append("d")
+    s = Shop(LIMIT=20)
+    print(one.LIMIT)
+    print(Shop.name)
+    print(Shop.MISSING)

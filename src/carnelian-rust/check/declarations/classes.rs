@@ -151,6 +151,7 @@ impl Checker {
         let kept = self.kept.get(&name).cloned().unwrap_or_default();
         let parent = self.parents.get(&name).cloned();
         let (is_equal, says) = (self.has_equal_when_chosen(&name), self.says(&name));
+        let consts = self.consts_of(&name, &class.consts);
 
         Class {
             name,
@@ -163,6 +164,7 @@ impl Checker {
             kept,
             parent,
 
+            consts,
             fields: head.params,
             maker,
             methods,

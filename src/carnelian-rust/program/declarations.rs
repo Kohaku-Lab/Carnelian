@@ -136,6 +136,7 @@ pub struct Enum {
     /// Whether two of them can be compared.
     pub is_equal: bool,
     pub says: Says,
+    pub consts: Vec<Const>,
     pub variants: Vec<Variant>,
     pub methods: Vec<Function>,
     /// What a type has to know about its values.
@@ -172,6 +173,7 @@ pub struct Class {
     pub kept: BTreeSet<String>,
     /// The class that it is a kind of.
     pub parent: Option<String>,
+    pub consts: Vec<Const>,
     pub fields: Vec<Param>,
     /// What makes one, if the class says that itself.
     pub maker: Option<Function>,

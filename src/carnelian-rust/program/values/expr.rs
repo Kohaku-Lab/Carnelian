@@ -26,6 +26,11 @@ pub enum ExprKind {
     Bytes(Vec<u8>),
     /// A value that the file gives a name.
     Const(String),
+    /// A constant that belongs to a class or an enum.
+    ClassConst {
+        of: String,
+        name: String,
+    },
     Local(VarId),
     /// `value`, held by a variable while `body` is worked out
     Hold {

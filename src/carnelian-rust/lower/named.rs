@@ -30,6 +30,15 @@ impl Lowerer<'_> {
         }
     }
 
+    /// A constant of a class or an enum; container constants become lowercased associated methods.
+    pub fn class_constant(&mut self, one: &program::Const) -> Const {
+        let mut made = self.constant(one);
+        if made.is_made {
+            made.name = name(&one.name.to_lowercase());
+        }
+        made
+    }
+
     /// The value of a name of the whole file.
     pub fn named_value(&self, text: &str, ty: &Type) -> (Expr, Rep) {
         let made = Expr::Name(crate::lower::names::path(text, name));
@@ -40,29 +49,25 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The value of a constant belonging to a class or an enum.
+    pub fn class_const_value(&self, of: &str, which: &str, ty: &Type) -> (Expr, Rep) {
+        let owner = type_name(of);
+        match ty {
+            Type::Str | Type::Bytes => {
+                (Expr::Name(format!("{owner}::{}", name(which))), Rep::Slice)
+            }
+            ty if ty.is_plain() => (Expr::Name(format!("{owner}::{}", name(which))), Rep::Plain),
+            _ => {
+                let function = format!("{owner}::{}", name(&which.to_lowercase()));
+                (Expr::Call { function, args: Vec::new() }, Rep::Ref)
+            }
+        }
+    }
+
     /// An enum with its methods.
     pub fn enumeration(&mut self, one: &program::Enum) -> Enum {
-        let variants = one.variants.iter().map(|variant| {
-            let fields = variant.parts.iter().map(|part| Field {
-                public: false,
-                name: name(&part.name),
-                ty: match part.ty == one.ty {
-                    true => format!("Box<{}>", owned(&part.ty)),
-                    false => owned(&part.ty),
-                },
-                value: None,
-                span: part.span.unwrap_or(variant.span),
-            });
-
-            Variant {
-                name: type_name(&variant.name),
-                written: variant.name.clone(),
-                fields: fields.collect(),
-                span: variant.span,
-            }
-        });
-
-        let variants = variants.collect();
+        let variants = enum_variants(one);
+        let consts = one.consts.iter().map(|item| self.class_constant(item)).collect();
         let mut methods = self.methods(&one.methods, &one.name);
         let mut abilities =
             self.abilities(&one.name, &[], &mut methods, &one.kept, one.says, one.span);
@@ -87,6 +92,8 @@ impl Lowerer<'_> {
             doc: one.doc.clone(),
             can: self.derivable(&one.name, is_equal, &asked),
             abilities,
+
+            consts,
             variants,
             is_shown: false,
             methods,
@@ -107,6 +114,27 @@ impl Lowerer<'_> {
         let fields = fields.collect();
         Expr::Record { name: format!("{}::{}", type_name(of), type_name(which)), fields }
     }
+}
+
+/// The variants of an enum with their lowered fields.
+fn enum_variants(one: &program::Enum) -> Vec<Variant> {
+    let part = |part: &Param, span| Field {
+        public: false,
+        name: name(&part.name),
+        ty: if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) },
+        value: None,
+        span: part.span.unwrap_or(span),
+    };
+
+    one.variants
+        .iter()
+        .map(|variant| Variant {
+            name: type_name(&variant.name),
+            written: variant.name.clone(),
+            fields: variant.parts.iter().map(|one| part(one, variant.span)).collect(),
+            span: variant.span,
+        })
+        .collect()
 }
 
 /// The parts of every variant, by the names of its enum and its own.

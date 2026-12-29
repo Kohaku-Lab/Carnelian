@@ -67,6 +67,11 @@ impl Checker {
             value.span = Span::new(at, at + 1);
             self.consts.entry(name).or_insert(value);
         }
+        for (key, mut value) in one.class_consts {
+            let at = FAR + self.consts.len() + self.class_consts.len() + 1;
+            value.span = Span::new(at, at + 1);
+            self.class_consts.entry(key).or_insert(value);
+        }
 
         self.keeping.extend(one.keeping);
         self.returning.extend(one.returning);

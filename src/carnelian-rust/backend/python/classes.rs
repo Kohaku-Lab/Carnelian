@@ -2,7 +2,7 @@
 
 use crate::backend::python::functions::{around, call, function, given, signature, taken};
 use crate::backend::rust::{doc, Rust};
-use crate::lower::forms::{PyClass, PyFunction, PyParam};
+use crate::lower::forms::{PyClass, PyConst, PyFunction, PyParam};
 
 /// Writes a class with its fields and methods, and how its objects go over.
 pub fn class(out: &mut Rust, one: &PyClass) {
@@ -27,6 +27,7 @@ pub struct {name} {{
     // Its methods in Python.
     out.line(1, &format!("\n#[pyo3::pymethods]\nimpl {name} {{"), origin);
     make(out, one);
+    class_attrs(out, &one.consts);
     for field in one.fields.iter().filter(|field| field.is_public) {
         out.line(0, "", None);
         property(out, field, one);
@@ -41,6 +42,24 @@ pub struct {name} {{
     out.line(1, "}", origin);
 
     goes_over(out, one);
+}
+
+/// Writes `#[classattr]` getters for public class or enum constants.
+pub fn class_attrs(out: &mut Rust, consts: &[PyConst]) {
+    for (at, one) in consts.iter().enumerate() {
+        out.line(0, "", None);
+
+        let text = format!(
+            "\
+#[classattr]
+#[pyo3(name = {:?})]
+fn __crn_const_{at}(py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
+    {}
+}}",
+            one.python, one.rust_expr
+        );
+        out.line(2, &text, Some(one.span));
+    }
 }
 
 /// Writes how Python makes an object.

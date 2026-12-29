@@ -113,7 +113,13 @@ impl Lowerer<'_> {
                 }
                 _ => ty,
             };
-            Param { name: name(&one.name), ty }
+
+            let raw = name(&one.name);
+            let var = first + at;
+            let unused =
+                !function.body.is_empty() && !self.plan.has_rust() && !self.plan.is_used(var);
+            let param_name = if unused && !raw.starts_with('_') { format!("_{raw}") } else { raw };
+            Param { name: param_name, ty }
         });
         params.collect()
     }

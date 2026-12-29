@@ -101,6 +101,7 @@ impl Checker {
             }
             Item::Class(class) => {
                 self.fields_show_none(name);
+                self.consts_show_none(name, &class.consts);
                 self.methods_show_none(name, &class.methods);
             }
 
@@ -110,6 +111,7 @@ impl Checker {
                 for (variant, (_, head)) in one.variants.iter().zip(&heads) {
                     self.head_shows_none(&variant.name, head);
                 }
+                self.consts_show_none(name, &one.consts);
                 self.methods_show_none(name, &one.methods);
             }
 
@@ -144,6 +146,15 @@ impl Checker {
                 false => &class.text,
             };
             self.type_shows_none(&Name { text: name.clone(), span }, &field.ty);
+        }
+    }
+
+    /// The same for the public constants of a class or an enum.
+    fn consts_show_none(&mut self, of: &Name, consts: &[crate::syntax::tree::Const]) {
+        for one in consts.iter().filter(|one| is_public(&one.name.text)) {
+            let key = (of.text.clone(), one.name.text.clone());
+            let ty = self.class_consts.get(&key).map(|found| found.value.ty.clone());
+            ty.iter().for_each(|ty| self.type_shows_none(&one.name, ty));
         }
     }
 

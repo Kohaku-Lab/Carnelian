@@ -136,7 +136,7 @@ impl Checker {
     }
 
     /// The same value, where numbers and texts are worked out now.
-    fn folded(&mut self, mut value: Expr) -> Expr {
+    pub(super) fn folded(&mut self, mut value: Expr) -> Expr {
         match &mut value.kind {
             ExprKind::List(all) | ExprKind::Set(all) | ExprKind::Tuple(all) => {
                 *all = std::mem::take(all).into_iter().map(|one| self.folded(one)).collect();
@@ -160,7 +160,7 @@ impl Checker {
                 }
             }
 
-            ExprKind::Const(_) | ExprKind::Broken => {}
+            ExprKind::Const(_) | ExprKind::ClassConst { .. } | ExprKind::Broken => {}
             _ => match self.worked_out(&value) {
                 Some(kind) => value.kind = kind,
                 None if self.is_refused(&value) => {}
@@ -180,6 +180,10 @@ impl Checker {
             ExprKind::Const(name) => {
                 self.consts.get(name).is_some_and(|one| self.is_refused(&one.value))
             }
+            ExprKind::ClassConst { of, name } => self
+                .class_consts
+                .get(&(of.clone(), name.clone()))
+                .is_some_and(|one| self.is_refused(&one.value)),
             _ => false,
         };
         is_so || value.children().into_iter().any(|one| self.is_refused(one))
@@ -206,6 +210,9 @@ impl Checker {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => value.kind.clone(),
             ExprKind::Text(_) | ExprKind::Bytes(_) | ExprKind::Nothing => value.kind.clone(),
             ExprKind::Const(name) => self.worked_out(&self.consts.get(name)?.value)?,
+            ExprKind::ClassConst { of, name } => {
+                self.worked_out(&self.class_consts.get(&(of.clone(), name.clone()))?.value)?
+            }
 
             ExprKind::ToFloat(inner) => ExprKind::Float(self.as_float(inner)?),
             ExprKind::Widened(inner) => self.worked_out(inner)?,

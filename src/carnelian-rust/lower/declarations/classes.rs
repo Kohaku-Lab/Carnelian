@@ -40,6 +40,7 @@ impl Lowerer<'_> {
             Function { public: true, gives, ..made }
         });
 
+        let consts = one.consts.iter().map(|item| self.class_constant(item)).collect();
         let mut methods = self.methods(&one.methods, &one.name);
         let abilities =
             self.abilities(&one.name, &one.generics, &mut methods, &one.kept, one.says, one.span);
@@ -49,6 +50,7 @@ impl Lowerer<'_> {
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
+            consts,
             fields,
             maker,
             defaults,

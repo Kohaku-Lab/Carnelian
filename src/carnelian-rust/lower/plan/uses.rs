@@ -11,6 +11,8 @@ pub struct Uses {
     pub assigned: HashMap<VarId, usize>,
     /// The variables of lists that something is made from.
     pub sources: HashSet<VarId>,
+    /// Whether the function has a `rust:` block whose variable uses are not tracked.
+    pub has_rust: bool,
     /// The uses after which nothing needs the variable, by where they are in memory.
     last: HashSet<usize>,
 
@@ -55,6 +57,9 @@ impl Uses {
     /// Goes through the lines of a block.
     fn block(&mut self, lines: &[Stmt]) {
         for (at, line) in lines.iter().enumerate() {
+            if matches!(line.kind, StmtKind::Rust(_)) {
+                self.has_rust = true;
+            }
             self.gives(line);
 
             let is_loop = matches!(line.kind, StmtKind::While { .. } | StmtKind::For { .. });

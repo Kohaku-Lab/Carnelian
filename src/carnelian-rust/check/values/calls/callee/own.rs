@@ -164,6 +164,16 @@ impl Checker {
             root = above;
         }
 
+        if let ExprKind::ClassConst { of: class, name } = &root.kind {
+            let class = short(class);
+            let message = format!("`{name}` belongs to `{class}` and never changes");
+            let wrong = crate::diagnostics::Diagnostic::new(Kind::Type, of.span, message)
+                .or("change one of your own", format!("own = clone({class}.{name})"))
+                .or("give each object its own", format!("{name}: {} = ...", root.ty));
+            self.found.push(wrong);
+            return false;
+        }
+
         if let ExprKind::Const(name) = &root.kind {
             let name = self
                 .near

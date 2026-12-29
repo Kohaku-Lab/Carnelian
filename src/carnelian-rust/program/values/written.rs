@@ -12,6 +12,9 @@ impl Expr {
 
         let kind = match &self.kind {
             ExprKind::Const(of) => ExprKind::Const(name(of)),
+            ExprKind::ClassConst { of, name: which } => {
+                ExprKind::ClassConst { of: name(of), name: which.clone() }
+            }
             ExprKind::Variant { of, name: which, args } => {
                 ExprKind::Variant { of: name(of), name: which.clone(), args: all(args) }
             }

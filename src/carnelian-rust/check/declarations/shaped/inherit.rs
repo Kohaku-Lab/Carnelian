@@ -108,12 +108,25 @@ fn check_parent(checker: &mut Checker, class: &Class, next: &Class) -> bool {
     true
 }
 
-/// Gives a class the fields and the methods of those above it.
+/// Gives a class the constants, fields and methods of those above it.
 fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     check_blocked_fields(checker, class, line);
     let mut fields: Vec<_> = line.iter().rev().flat_map(|one| one.fields.clone()).collect();
     fields.append(&mut class.fields);
     class.fields = fields;
+
+    // Inherit ancestor constants that `class` did not override (skipping foreign private ones).
+    let mut consts = std::mem::take(&mut class.consts);
+    for one in line {
+        let is_foreign = one.name.text.contains("::");
+        for item in &one.consts {
+            let skipped = is_foreign && item.name.text.starts_with('_');
+            if !skipped && !consts.iter().any(|own| own.name.text == item.name.text) {
+                consts.push(item.clone());
+            }
+        }
+    }
+    class.consts = consts;
 
     // What a method calls `super()` is the nearest one above the class that has it.
     let mut found: Vec<Function> = Vec::new();

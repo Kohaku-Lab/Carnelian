@@ -2,12 +2,87 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
+use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::builtins::Method;
-use crate::types::{Chosen, Type};
+use crate::types::{short, Chosen, Type};
 
 impl Checker {
+    /// The class that a value names, unless the name means something else here.
+    pub fn class_named(&self, value: &tree::Expr) -> Option<String> {
+        let tree::ExprKind::Name(name) = &value.kind else {
+            return None;
+        };
+
+        let is_free = self.meaning(name).is_none();
+        let full = self.full(name);
+        (is_free && self.classes.contains(&full)).then_some(full)
+    }
+
+    /// Reads a constant of a class or an enum by its full owner name, if one exists.
+    pub fn class_const(&mut self, owner: &str, name: &tree::Name) -> Option<(ExprKind, Type)> {
+        let key = (owner.to_owned(), name.text.clone());
+        let ty = self.class_consts.get(&key)?.value.ty.clone();
+        let owner_ty = self.own_type(owner);
+        self.is_of_this_file(&owner_ty, name);
+        Some((ExprKind::ClassConst { of: owner.to_owned(), name: name.text.clone() }, ty))
+    }
+
+    /// `of.name` as a value: an enum constant/variant, a class constant, or a field.
+    pub fn attribute(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        whole: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        if let Some(one) = self.enum_named(of) {
+            return match self.class_const(&one, name) {
+                Some(found) => found,
+                None => self.variant(&one, name, None, whole),
+            };
+        }
+
+        if let Some(one) = self.class_named(of) {
+            return self.class_attribute(&one, name);
+        }
+        self.field(of, name, whole)
+    }
+
+    /// `Class.name`, reading a class constant or explaining why it is not available on the class.
+    pub fn class_attribute(&mut self, class: &str, name: &tree::Name) -> (ExprKind, Type) {
+        if let Some(found) = self.class_const(class, name) {
+            return found;
+        }
+
+        let owner_ty = self.own_type(class);
+        if self.field_type(&owner_ty, &name.text).is_some() {
+            let message = format!(
+                "`{}` is a field of each `{}`, not a class constant",
+                name.text,
+                short(class)
+            );
+            self.wrong(Kind::Type, name.span, message);
+            return self.broken();
+        }
+
+        if self.has_method(&owner_ty, &name.text) {
+            let message = format!("`{}` is a method, and here a value is needed", name.text);
+            self.wrong_type(name.span, message, "call it", format!("{}(...)", name.text));
+            return self.broken();
+        }
+
+        let mut known: Vec<String> = self
+            .class_consts
+            .keys()
+            .filter_map(|(of, one)| (of == class).then_some(one.clone()))
+            .collect();
+        known.sort();
+        let message = format!("`{}` has no `{}`", short(class), name.text);
+        self.unknown(name.span, message, &name.text, known.iter().map(String::as_str));
+        self.broken()
+    }
+
     /// `of.name` as a value, which is `whole`.
     pub fn field(
         &mut self,
@@ -22,6 +97,10 @@ impl Checker {
             return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
         }
 
+        if let Some(found) = self.instance_const(&of, name) {
+            return found;
+        }
+
         if let Some(shape) = self.rust_field(&of.ty, &name.text) {
             return self.read_field(of, name, shape, whole);
         }
@@ -32,6 +111,38 @@ impl Checker {
             self.no_attribute(&of, name);
         }
         self.broken()
+    }
+
+    /// Reads a class or enum constant through an instance (`self.LIMIT`, `shop.LIMIT`), refusing `any`.
+    fn instance_const(&mut self, of: &Expr, name: &tree::Name) -> Option<(ExprKind, Type)> {
+        if let Type::Any(class, true) = &of.ty {
+            if self.class_consts.contains_key(&(class.clone(), name.text.clone())) {
+                let short_name = short(class);
+                let message = format!(
+                    "`{}` belongs to `{short_name}`, and cannot be read through `any {short_name}`",
+                    name.text
+                );
+
+                let write = format!("{short_name}.{}", name.text);
+                self.wrong_type(name.span, message, "read it from the class", write);
+                return Some(self.broken());
+            }
+            return None;
+        }
+
+        let owner = match &of.ty {
+            Type::Class(class, _) => class.clone(),
+            Type::Enum(one) => one.name.clone(),
+            _ => return None,
+        };
+
+        let (kind, ty) = self.class_const(&owner, name)?;
+        if !of.does_something() {
+            return Some((kind, ty));
+        }
+
+        let span = name.span;
+        Some(self.once("owner", of.clone(), |_, _| Expr { kind, ty, span }))
     }
 
     /// Whether a type has a method with this name.

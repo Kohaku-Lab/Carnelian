@@ -1,5 +1,6 @@
 //! Enums: a class for all of its values, and one below it for each variant.
 
+use crate::backend::python::classes::class_attrs;
 use crate::backend::python::functions::{function, given, signature, taken};
 use crate::backend::python::template::{body, deeper, filled};
 use crate::backend::rust::{doc, Rust};
@@ -32,6 +33,11 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum) {
 
     // Its methods in Python.
     out.line(1, &format!("#[pyo3::pymethods]\nimpl {name} {{"), origin);
+    class_attrs(out, &one.consts);
+    if !one.consts.is_empty() {
+        out.line(0, "", None);
+    }
+
     for method in &one.methods {
         function(out, method, Some(name));
         out.line(0, "", None);

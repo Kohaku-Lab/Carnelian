@@ -39,6 +39,7 @@ pub struct Exports {
     pub enums: HashMap<String, Named>,
     pub variants: HashMap<String, Vec<(String, Head)>>,
     pub consts: HashMap<String, Const>,
+    pub class_consts: HashMap<(String, String), Const>,
     /// The names for other types, with what they mean.
     pub types: HashMap<String, Type>,
 
@@ -106,6 +107,7 @@ impl Checker {
             enums: self.enums.clone(),
             variants: self.variants.clone(),
             consts: self.consts.clone(),
+            class_consts: self.class_consts.clone(),
             types,
 
             keeping: self.keeping.clone(),
@@ -152,6 +154,7 @@ impl Exports {
             enums: renamed(path, &self.enums, |one| Named { name: name(&one.name), ..one.clone() }),
             variants: moved_variants(path, &self.variants),
             consts: renamed(path, &self.consts, |one| moved_const(path, one)),
+            class_consts: moved_class_consts(path, &self.class_consts),
             types: renamed(path, &self.types, |ty| moved_type(path, ty)),
 
             keeping: keys(&self.keeping),
@@ -165,6 +168,23 @@ impl Exports {
                 .collect(),
         }
     }
+}
+
+/// Moves class and enum constants under the path another file uses.
+fn moved_class_consts(
+    path: &str,
+    all: &HashMap<(String, String), Const>,
+) -> HashMap<(String, String), Const> {
+    all.iter()
+        .map(|((owner, name), one)| {
+            let moved_one = Const {
+                name: one.name.clone(),
+                value: one.value.rewritten(&|n| moved(path, n), &|ty| moved_type(path, ty)),
+                span: one.span,
+            };
+            ((moved(path, owner), name.clone()), moved_one)
+        })
+        .collect()
 }
 
 /// Moves method heads under the path another file uses.

@@ -1333,3 +1333,54 @@ def main():
     assert explain.returncode == 0, explain.stderr
     assert "base.crn:5:" in explain.stdout
     assert "main.crn:9 needs `label` again" in explain.stdout
+
+
+def test_class_and_enum_constants_across_files(folder: Path):
+    base = """
+class Shop:
+    LIMIT = 10
+    TAGS = ["a", "b"]
+    _SECRET = 99
+    name: str
+
+    def limit(self) -> int:
+        return self.LIMIT
+
+enum Color:
+    LIMIT = 3
+    _HIDDEN = 7
+    Red
+    Green
+"""
+    main = """
+from .base import Shop, Color
+
+class SmallShop(Shop):
+    LIMIT = 4
+
+class PlainShop(Shop):
+    pass
+
+def main():
+    s = Shop("a")
+    small = SmallShop("b")
+    plain = PlainShop("c")
+    print(Shop.LIMIT, s.LIMIT, Shop.TAGS, SmallShop.LIMIT, small.limit())
+    print(PlainShop.LIMIT, plain.TAGS)
+    print(Color.LIMIT, Color.Red.LIMIT, Color.Red == Color.Green)
+"""
+    assert run(folder, base=base, main=main) == (
+        0,
+        "10 10 ['a', 'b'] 4 4\n10 ['a', 'b']\n3 3 False\n",
+        "",
+    )
+
+    for bad_line, name in [
+        ("print(Shop._SECRET)", "_SECRET"),
+        ("print(Shop('a')._SECRET)", "_SECRET"),
+        ("print(Color._HIDDEN)", "_HIDDEN"),
+    ]:
+        bad = f"from .base import Shop, Color\n\ndef main():\n    {bad_line}\n"
+        code, _, said = run(folder, base=base, main=bad)
+        assert code == 1
+        assert f"`{name}` stays in its file, because it begins with `_`" in said

@@ -7,6 +7,7 @@ use crate::syntax::tree::{Alias, Const, Enum, Function, Item, Name, Variant};
 /// What a line of an enum is.
 enum Member {
     Variant(Variant),
+    Const(Const),
     Method(Box<Function>),
 }
 
@@ -17,22 +18,42 @@ impl Parser {
         self.begin_block("the enum")?;
         let doc = self.doc()?;
 
-        let (variants, methods) = (Vec::new(), Vec::new());
-        let mut made =
-            Enum { exported: None, derives, name, doc, variants, methods, contracts: Vec::new() };
+        let (consts, variants, methods) = (Vec::new(), Vec::new(), Vec::new());
+        let mut made = Enum {
+            exported: None,
+            derives,
+            name,
+            doc,
+            consts,
+            variants,
+            methods,
+            contracts: Vec::new(),
+        };
+
         for line in self.lines(Self::enum_member) {
             match line {
                 Member::Variant(variant) => made.variants.push(variant),
+                Member::Const(one) => made.consts.push(one),
                 Member::Method(method) => made.methods.push(*method),
             }
         }
         Ok(made)
     }
 
-    /// Reads `Name`, `Name(part: type)` or a method.
+    /// Reads `Name`, `Name(part: type)`, `NAME = value` or a method.
     fn enum_member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
             return Ok(Member::Method(Box::new(self.function()?)));
+        }
+
+        let is_const = matches!(self.here().kind, Kind::Word(_))
+            && self.tokens.get(self.at + 1).is_some_and(|one| one.kind == Kind::Mark("="));
+        if is_const {
+            let name = self.name("the constant")?;
+            self.step();
+            let value = self.values()?;
+            self.end_line()?;
+            return Ok(Member::Const(Const { name, others: Vec::new(), ty: None, value }));
         }
 
         let name = self.name("one of the enum")?;

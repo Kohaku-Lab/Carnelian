@@ -10,9 +10,11 @@ impl Expr {
     /// The values right inside this one.
     pub fn children(&self) -> Vec<&Expr> {
         match &self.kind {
-            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => vec![],
-            ExprKind::Text(_) | ExprKind::Local(_) | ExprKind::Broken => vec![],
-            ExprKind::Nothing | ExprKind::Bytes(_) | ExprKind::Const(_) => vec![],
+            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Text(_) => vec![],
+            ExprKind::Local(_) | ExprKind::Broken | ExprKind::Nothing | ExprKind::Bytes(_) => {
+                vec![]
+            }
+            ExprKind::Const(_) | ExprKind::ClassConst { .. } => vec![],
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
             ExprKind::Distinct(inner) => vec![inner],
@@ -26,31 +28,21 @@ impl Expr {
             ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
             ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
 
-            ExprKind::IsVariant { of, variant: _ } => vec![of],
-            ExprKind::IsInstance { of, target: _ } => vec![of],
+            ExprKind::IsVariant { of, variant: _ } | ExprKind::IsInstance { of, target: _ } => {
+                vec![of]
+            }
             ExprKind::Arithmetic { left, right, .. }
             | ExprKind::Logic { left, right, .. }
-            | ExprKind::Compare { left, right, .. } => vec![left, right],
+            | ExprKind::Compare { left, right, .. }
+            | ExprKind::Join { left, right } => vec![left, right],
             ExprKind::Index { of, at } => vec![of, at],
             ExprKind::Contains { of, item } => vec![item, of],
             ExprKind::Hold { value, body, .. } => vec![value, body],
             ExprKind::Choice { condition, yes, no } => vec![condition, yes, no],
 
-            ExprKind::Call { args, .. }
-            | ExprKind::Make { args, .. }
-            | ExprKind::Fields { args, .. }
-            | ExprKind::Builtin { args, .. }
-            | ExprKind::Variant { args, .. }
-            | ExprKind::Spread(args)
-            | ExprKind::Set(args)
-            | ExprKind::Tuple(args)
-            | ExprKind::List(args) => args.iter().collect(),
-
-            ExprKind::Join { left, right } => vec![left, right],
             ExprKind::Method { of, args, .. } | ExprKind::CallMethod { of, args, .. } => {
                 std::iter::once(&**of).chain(args).collect()
             }
-
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
@@ -65,6 +57,16 @@ impl Expr {
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
+            ExprKind::Call { args, .. }
+            | ExprKind::Make { args, .. }
+            | ExprKind::Fields { args, .. }
+            | ExprKind::Builtin { args, .. }
+            | ExprKind::Variant { args, .. }
+            | ExprKind::Spread(args)
+            | ExprKind::Set(args)
+            | ExprKind::Tuple(args)
+            | ExprKind::List(args) => args.iter().collect(),
+
             ExprKind::Slice { of, from, to, step } => {
                 let ends = from.iter().chain(to).chain(step).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()

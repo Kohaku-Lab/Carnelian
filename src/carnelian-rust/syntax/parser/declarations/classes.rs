@@ -2,11 +2,13 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Class, Function, Implement, Name, Param, Trait};
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{Class, Const, Function, Implement, Name, Param, Trait};
 
 /// What a line of a class is.
 enum Member {
     Field(Param),
+    Const(Const),
     Method(Function),
     Nothing,
 }
@@ -39,6 +41,7 @@ impl Parser {
 
             is_struct,
             doc,
+            consts: Vec::new(),
             fields,
             methods,
             maker,
@@ -47,6 +50,7 @@ impl Parser {
         for line in self.lines(Self::member) {
             match line {
                 Member::Field(field) => class.fields.push(field),
+                Member::Const(one) => class.consts.push(one),
                 Member::Method(method) => class.methods.push(method),
                 Member::Nothing => {}
             }
@@ -95,6 +99,10 @@ impl Parser {
                 let message = "`implement` adds methods, and a field stands with its class";
                 parser.fail(Diagnostic::new(Wrong::Syntax, field.name.span, message))
             }
+            Member::Const(one) => {
+                let message = "`implement` adds methods, and a constant stands with its class";
+                parser.fail(Diagnostic::new(Wrong::Syntax, one.name.span, message))
+            }
             line => Ok(line),
         });
 
@@ -105,10 +113,20 @@ impl Parser {
         Ok(Implement { contract, target, methods: methods.collect() })
     }
 
-    /// Reads a field, a method or `pass`.
+    /// Reads a field, a class constant, a method or `pass`.
     fn member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
             return Ok(Member::Method(self.function()?));
+        }
+
+        let is_const = matches!(self.here().kind, Kind::Word(_))
+            && self.tokens.get(self.at + 1).is_some_and(|one| one.kind == Kind::Mark("="));
+        if is_const {
+            let name = self.name("the constant")?;
+            self.step();
+            let value = self.values()?;
+            self.end_line()?;
+            return Ok(Member::Const(Const { name, others: Vec::new(), ty: None, value }));
         }
 
         let member = match self.eat_word("pass") {

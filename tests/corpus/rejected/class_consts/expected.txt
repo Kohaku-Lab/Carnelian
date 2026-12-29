@@ -1,0 +1,98 @@
+main.crn:5:13: type: nothing says what `EMPTY` holds here
+  |
+5 |     EMPTY = []
+  |             ^^
+  = put it at the top of the file: EMPTY: list[str] = []
+
+main.crn:6:11: type: nothing says what `MAP` holds here
+  |
+6 |     MAP = {}
+  |           ^^
+  = put it at the top of the file: MAP: dict[str, int] = {}
+
+main.crn:7:13: type: nothing says what `ITEMS` holds here
+  |
+7 |     ITEMS = set()
+  |             ^^^^^
+  = put it at the top of the file: ITEMS: set[int] = set()
+
+main.crn:8:15: type: nothing says what `NOTHING` holds here
+  |
+8 |     NOTHING = None
+  |               ^^^^
+  = put it at the top of the file: NOTHING: int | None = None
+
+main.crn:9:12: type: `OTHER` is a class constant, which needs no `ClassVar`
+  |
+9 |     OTHER: ClassVar[int] = 1
+  |            ^^^^^^^^
+  = leave out the type: OTHER = 1
+
+main.crn:13:9: type: `count` belongs to `Shop` and never changes
+   |
+13 |         self.count += 1
+   |         ^^^^^^^^^^
+   = give each object its own: count: int = ...
+
+main.crn:14:9: type: `count` belongs to `Shop` and never changes
+   |
+14 |         self.count = 2
+   |         ^^^^^^^^^^
+   = give each object its own: count: int = ...
+
+main.crn:18:5: type: `LIMIT` is int in `Shop`, and `Child` gives it str
+   |
+18 |     LIMIT = "ten"
+   |     ^^^^^
+
+main.crn:22:5: name: `TAGS` and `tags` in `Collide` would both be `tags` in Rust
+   |
+22 |     TAGS = ["a"]
+   |     ^^^^
+
+main.crn:29:5: type: `LIMIT` belongs to `Shop` and never changes
+   |
+29 |     Shop.LIMIT = 20
+   |     ^^^^^^^^^^
+   = give each object its own: LIMIT: int = ...
+
+main.crn:30:5: type: `count` belongs to `Shop` and never changes
+   |
+30 |     shop.count = 3
+   |     ^^^^^^^^^^
+   = give each object its own: count: int = ...
+
+main.crn:31:5: type: `TAGS` belongs to `Shop` and never changes
+   |
+31 |     Shop.TAGS.append("c")
+   |     ^^^^^^^^^
+   = change one of your own:   own = clone(Shop.TAGS)
+   = give each object its own: TAGS: list[str] = ...
+
+main.crn:33:5: type: `own` belongs to the caller, who would see the change
+   |
+33 |     own.append("d")
+   |     ^^^
+   = change one of your own: own = [one for one in own]
+
+main.crn:34:14: type: `LIMIT` belongs to `Shop`, and is no field of each object
+   |
+34 |     s = Shop(LIMIT=20)
+   |              ^^^^^
+   = give each object its own: LIMIT: int = ...
+
+main.crn:35:15: type: `LIMIT` belongs to `Shop`, and cannot be read through `any Shop`
+   |
+35 |     print(one.LIMIT)
+   |               ^^^^^
+   = read it from the class: Shop.LIMIT
+
+main.crn:36:16: type: `name` is a field of each `Shop`, not a class constant
+   |
+36 |     print(Shop.name)
+   |                ^^^^
+
+main.crn:37:16: name: `Shop` has no `MISSING`
+   |
+37 |     print(Shop.MISSING)
+   |                ^^^^^^^

@@ -193,34 +193,29 @@ impl Checker {
             ExprKind::Index { of, .. } => matches!(of.ty, Type::Bytes | Type::Str),
             _ => false,
         };
-
-        if target.ty != Type::Broken && (is_fixed || !target.is_place()) {
-            let message = match (&target.kind, &target.ty) {
-                (ExprKind::Part { .. }, _) => "a tuple never changes; make a new one",
-                (ExprKind::Index { of, .. }, _) if of.ty == Type::Str => {
-                    "a str never changes; make a new one"
-                }
-                (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
-
-                (ExprKind::Const(_) | ExprKind::Rust(_) | ExprKind::Field { .. }, _) => {
-                    self.need_place(&target);
-                    return self.broken_at(place.span);
-                }
-                _ => "this has no name, so nobody would see the change",
-            };
-
-            self.wrong(Kind::Type, place.span, message);
-            return self.broken_at(place.span);
+        if target.ty == Type::Broken || (!is_fixed && target.is_place()) {
+            return target;
         }
-        target
-    }
 
-    /// What it means that the entry for `key` gets a value. It may be a new one.
-    fn change_at(&self, key: &Expr) -> Change {
-        match key.kind {
-            ExprKind::Local(var) if !self.vars[var].changes => Change::EntryOf(var),
-            _ => Change::Itself,
-        }
+        let message = match (&target.kind, &target.ty) {
+            (ExprKind::Part { .. }, _) => "a tuple never changes; make a new one",
+            (ExprKind::Index { of, .. }, _) if of.ty == Type::Str => {
+                "a str never changes; make a new one"
+            }
+            (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
+
+            (ExprKind::ClassConst { of, name }, ty) => {
+                self.refused_class_const_write(of, name, ty, place.span);
+                return self.broken_at(place.span);
+            }
+            (ExprKind::Const(_) | ExprKind::Rust(_) | ExprKind::Field { .. }, _) => {
+                self.need_place(&target);
+                return self.broken_at(place.span);
+            }
+            _ => "this has no name, so nobody would see the change",
+        };
+        self.wrong(Kind::Type, place.span, message);
+        self.broken_at(place.span)
     }
 
     /// Puts a value into a part of something. `is_there` says that this has one already.
@@ -241,7 +236,12 @@ impl Checker {
         let (step, how) = match &target.kind {
             ExprKind::Field { name, .. } => (Step::Field(name.clone()), Change::Itself),
             ExprKind::Entry { .. } if is_there => (Step::Item, Change::Entry),
-            ExprKind::Entry { key, .. } => (Step::Item, self.change_at(key)),
+            ExprKind::Entry { key, .. } => match key.kind {
+                ExprKind::Local(var) if !self.vars[var].changes => {
+                    (Step::Item, Change::EntryOf(var))
+                }
+                _ => (Step::Item, Change::Itself),
+            },
             _ => (Step::Item, Change::Itself),
         };
 
@@ -284,9 +284,9 @@ impl Checker {
 /// `size(value)`.
 fn in_size(size: Size, value: tree::Expr) -> tree::Expr {
     let span = value.span;
-    let callee = tree::Expr { kind: tree::ExprKind::Name(size.name().to_owned()), span };
+    let callee = Box::new(tree::Expr { kind: tree::ExprKind::Name(size.name().to_owned()), span });
     let args = vec![tree::Arg { name: None, value }];
-    tree::Expr { kind: tree::ExprKind::Call { callee: Box::new(callee), args }, span }
+    tree::Expr { kind: tree::ExprKind::Call { callee, args }, span }
 }
 
 /// How the program writes what a place is a part of.

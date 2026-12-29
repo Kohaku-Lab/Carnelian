@@ -24,6 +24,7 @@ pub fn blueprint(checker: &Checker, class: &Class, source: Arc<SourceFile>) -> B
     let open: HashSet<String> = copy.generics.iter().map(|one| one.name.text.clone()).collect();
 
     qualify_bases(checker, &mut copy, &open, &mut blocked_defaults);
+    qualify_consts(checker, &mut copy, &open, &mut blocked_defaults);
     qualify_fields(checker, &mut copy, &open, &mut blocked_defaults);
 
     for method in &mut copy.methods {
@@ -54,6 +55,23 @@ fn qualify_bases(
         qualify_type(checker, base, open, &mut why);
         if let Some(reason) = why {
             blocked_defaults.insert(base.name.text.clone(), reason);
+        }
+    }
+}
+
+/// Qualifies class constant values.
+fn qualify_consts(
+    checker: &Checker,
+    copy: &mut Class,
+    open: &HashSet<String>,
+    blocked_defaults: &mut BTreeMap<String, String>,
+) {
+    for one in &mut copy.consts {
+        let mut why = None;
+        let mut locals = HashSet::new();
+        Qualify { checker, open, why: &mut why }.expr(&mut one.value, &mut locals);
+        if let Some(reason) = why {
+            blocked_defaults.insert(one.name.text.clone(), reason);
         }
     }
 }

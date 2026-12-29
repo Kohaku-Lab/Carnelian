@@ -58,6 +58,11 @@ impl Plan {
         self.uses.is_used(var)
     }
 
+    /// Whether the function contains a `rust:` block.
+    pub fn has_rust(&self) -> bool {
+        self.uses.has_rust
+    }
+
     /// Whether the list `var` holds references.
     pub fn is_view(&self, var: VarId) -> bool {
         self.views.all.contains(&var)

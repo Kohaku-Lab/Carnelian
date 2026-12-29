@@ -90,6 +90,7 @@ pub struct Struct {
     pub written: String,
     /// The text that says what it is for.
     pub doc: Option<String>,
+    pub consts: Vec<Const>,
     pub fields: Vec<Field>,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,
@@ -204,6 +205,7 @@ pub struct Enum {
     /// The traits that Rust derives for it.
     pub can: Vec<String>,
     pub abilities: Abilities,
+    pub consts: Vec<Const>,
     pub variants: Vec<Variant>,
     /// Whether the program writes one as text.
     pub is_shown: bool,

@@ -4,7 +4,7 @@ use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::Struct;
+use crate::lower::forms::{Const, Struct};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
@@ -23,8 +23,9 @@ pub fn class(out: &mut Rust, one: &Struct) {
     out.line(0, "}\n", origin);
 
     // How it is made.
+    out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
+    class_consts(out, &one.consts);
     let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
-    line(0, &format!("impl{generics} {}{args} {{", one.name));
     if one.maker.is_none() {
         let taken = one.fields.iter().zip(&params).filter(|(field, _)| field.value.is_none());
         let params: Vec<&str> = taken.map(|(_, param)| param.as_str()).collect();
@@ -86,13 +87,37 @@ pub fn shown(out: &mut Rust, one: &Struct) {
     line(0, "}");
 }
 
+/// Writes associated constants and lazy container accessors inside an `impl` block.
+pub fn class_consts(out: &mut Rust, consts: &[Const]) {
+    for one in consts {
+        let (vis, name, ty, given) = (public(one.public), &one.name, &one.ty, value(&one.value, 0));
+        let origin = Some(one.span);
+
+        if !one.is_made {
+            if name.trim_start_matches("r#").contains(char::is_lowercase) {
+                out.line(1, "#[allow(non_upper_case_globals)]", origin);
+            }
+            out.line(1, &format!("{vis}const {name}: {ty} = {given};"), origin);
+        } else {
+            let lock = "std::sync::LazyLock";
+            out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
+            out.line(2, &format!("static VALUE: {lock}<{ty}> = {lock}::new(|| {given});"), origin);
+            out.line(2, "&VALUE", origin);
+            out.line(1, "}", origin);
+        }
+
+        out.line(0, "", None);
+    }
+}
+
 /// Writes the methods of an error, which has other ones beside them.
 pub fn error_methods(out: &mut Rust, one: &Struct) {
-    if one.methods.is_empty() {
+    if one.consts.is_empty() && one.methods.is_empty() {
         return;
     }
 
     out.line(0, &format!("\nimpl {} {{", one.name), Some(one.span));
+    class_consts(out, &one.consts);
     methods(out, &one.methods);
     out.line(0, "}", Some(one.span));
 }

@@ -28,6 +28,7 @@ impl Lowerer<'_> {
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
             ExprKind::Bytes(bytes) => (Expr::Bytes(bytes.clone()), Rep::Slice),
             ExprKind::Const(name) => self.named_value(name, &value.ty),
+            ExprKind::ClassConst { of, name } => self.class_const_value(of, name, &value.ty),
 
             ExprKind::Nothing => (Expr::name("None"), Rep::New),
             ExprKind::Some(inner) => (Expr::call("Some", self.owned(inner)), Rep::New),
@@ -272,10 +273,18 @@ impl Lowerer<'_> {
         self.value(value).expr
     }
 
-    /// `{ let var = value; body }`.
+    /// `{ let var = value; body }`, or `{ value; body }` when `var` is unused.
     fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
-        let (span, name) = (value.span, self.plan.rust(var));
-        let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(self.owned(value)) };
+        let span = value.span;
+        let kind = match self.plan.is_used(var) {
+            true => StmtKind::Let {
+                mutable: false,
+                name: self.plan.rust(var),
+                ty: None,
+                value: Some(self.owned(value)),
+            },
+            false => StmtKind::Value(self.owned(value)),
+        };
         let mut lines = vec![Stmt { kind, span }];
 
         // One block is enough for several values.

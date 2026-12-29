@@ -1,0 +1,32 @@
+"""Class and enum constants exported to Python."""
+
+export Shop, Color, capped to python
+
+
+class Shop:
+    """A shop with shared constants."""
+
+    LIMIT = 10
+    default_port = 8080
+    PREFIX = "shop:"
+    MAGIC = b"SH"
+    TAGS = ["a", "b"]
+    _SECRET = 99
+    name: str
+
+    def tag_count(self) -> int:
+        return len(self.TAGS)
+
+
+enum Color:
+    """A color enum with shared constants."""
+
+    LIMIT = 3
+    NAMES = ["red", "green", "blue"]
+    _HIDDEN = "no"
+    Red
+    Green
+
+
+def capped(n: int, limit: int = Shop.LIMIT) -> int:
+    return limit if n > limit else n

@@ -68,6 +68,12 @@ impl Checker {
         let is_python = self.pythons.contains(&name);
         let derives = self.data_derives(&one.name, &one.derives);
         let kept = self.kept.get(&name).cloned().unwrap_or_default();
+        let consts = one
+            .consts
+            .iter()
+            .filter_map(|item| self.class_consts.get(&(name.clone(), item.name.text.clone())))
+            .cloned()
+            .collect();
 
         Enum {
             is_equal: self.has_equal(&ty),
@@ -78,6 +84,7 @@ impl Checker {
             derives,
             kept,
 
+            consts,
             variants,
             methods,
             ty,

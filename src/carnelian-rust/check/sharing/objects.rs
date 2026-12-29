@@ -37,6 +37,7 @@ impl Checker {
             ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),
             ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
             ExprKind::Const(name) => self.of_the_file(name),
+            ExprKind::ClassConst { of, name } => self.of_class_const(of, name),
 
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
@@ -67,8 +68,20 @@ impl Checker {
         let Some(one) = self.consts.get(name) else {
             return Nodes::new();
         };
+        self.const_node(one.span, one.value.ty.clone())
+    }
 
-        let node = Node::made(Site::new(one.span, CONST), one.value.ty.clone());
+    /// The object that a class or enum constant means. Everybody has it, so it never changes.
+    fn of_class_const(&mut self, owner: &str, name: &str) -> Nodes {
+        let Some(one) = self.class_consts.get(&(owner.to_owned(), name.to_owned())) else {
+            return Nodes::new();
+        };
+        self.const_node(one.span, one.value.ty.clone())
+    }
+
+    /// Plants a constant node owned by the caller so it cannot be mutated.
+    fn const_node(&mut self, span: Span, ty: Type) -> Nodes {
+        let node = Node::made(Site::new(span, CONST), ty);
         let nodes = Nodes::from([node.clone()]);
         if !self.state.heap.inside.contains_key(&node) {
             self.plant(&node);

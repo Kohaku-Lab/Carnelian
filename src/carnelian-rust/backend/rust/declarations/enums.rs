@@ -1,5 +1,6 @@
 //! Enums.
 
+use crate::backend::rust::declarations::classes::class_consts;
 use crate::backend::rust::declarations::functions::public;
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::docs::doc;
@@ -24,8 +25,9 @@ pub fn enumeration(out: &mut Rust, one: &Enum) {
     }
     out.line(0, "}", origin);
 
-    if !one.methods.is_empty() {
+    if !one.consts.is_empty() || !one.methods.is_empty() {
         out.line(0, &format!("\nimpl {} {{", one.name), origin);
+        class_consts(out, &one.consts);
         methods(out, &one.methods);
         out.line(0, "}", origin);
     }

@@ -109,10 +109,15 @@ fn class(one: &Class) -> String {
         false => format!("({})", bases.join(", ")),
     };
 
+    let consts: String = one
+        .consts
+        .iter()
+        .map(|one| format!("    {} = {}\n", one.name.text, bare(&one.value)))
+        .collect();
     let fields: String = one.fields.iter().map(|field| format!("    {}\n", param(field))).collect();
     let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
     let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
-    let parts = [doc, fields, methods.join("\n")];
+    let parts = [doc, consts + &fields, methods.join("\n")];
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
 
     let body = if parts.is_empty() { "    pass\n".to_owned() } else { parts.join("\n") };
@@ -160,6 +165,12 @@ fn generics(all: &[Generic]) -> String {
 
 /// An enum with its variants and methods.
 fn enumeration(one: &Enum) -> String {
+    let consts: String = one
+        .consts
+        .iter()
+        .map(|one| format!("    {} = {}\n", one.name.text, bare(&one.value)))
+        .collect();
+
     let variants = one.variants.iter().map(|variant| {
         let parts: Vec<String> = variant.parts.iter().map(param).collect();
         let parts = match parts.is_empty() {
@@ -171,7 +182,7 @@ fn enumeration(one: &Enum) -> String {
     let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
     let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
 
-    let parts = [doc, variants.collect::<String>(), methods.join("\n")];
+    let parts = [doc, consts + &variants.collect::<String>(), methods.join("\n")];
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     format!("enum {}:\n{}", one.name.text, parts.join("\n"))
 }

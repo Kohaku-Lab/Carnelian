@@ -48,6 +48,15 @@ impl Checker {
             }
         }
 
+        for item in &one.consts {
+            if is_public(&item.name.text) {
+                let key = (one.name.text.clone(), item.name.text.clone());
+                if let Some(found) = self.class_consts.get(&key).cloned() {
+                    self.goes_to_python(&found.value.ty, item.name.span);
+                }
+            }
+        }
+
         for method in one.methods.iter().filter(|method| is_public(&method.name.text)) {
             let key = (one.name.text.clone(), method.name.text.clone());
             let Some(head) = self.methods.get(&key).cloned() else {
@@ -82,6 +91,15 @@ impl Checker {
                 let message =
                     format!("every exception of Python has a `{}` of its own", param.name);
                 self.wrong(Kind::Name, field.name.span, message);
+            }
+        }
+
+        for item in &class.consts {
+            if is_public(&item.name.text) && !head.is_error {
+                let key = (class.name.text.clone(), item.name.text.clone());
+                if let Some(found) = self.class_consts.get(&key).cloned() {
+                    self.goes_to_python(&found.value.ty, item.name.span);
+                }
             }
         }
 

@@ -22,6 +22,17 @@ pub struct Binding {
     pub reads_numbers: bool,
 }
 
+/// A class or enum constant shown to Python.
+#[derive(Clone, Debug)]
+pub struct PyConst {
+    /// Its name in Python.
+    pub python: String,
+    /// The Rust expression that reads it from inside `mod python`.
+    pub rust_expr: String,
+    pub ty: Type,
+    pub span: Span,
+}
+
 /// A class with what Python sees of it.
 #[derive(Clone, Debug)]
 pub struct PyClass {
@@ -31,6 +42,7 @@ pub struct PyClass {
     pub python: String,
     /// The text that says what it is for.
     pub doc: Option<String>,
+    pub consts: Vec<PyConst>,
     pub fields: Vec<PyParam>,
     /// What makes one, if that is not to give each field a value.
     pub maker: Option<PyFunction>,
@@ -51,6 +63,7 @@ pub struct PyEnum {
     pub doc: Option<String>,
     /// Whether a dict of Python can have it as a key.
     pub is_key: bool,
+    pub consts: Vec<PyConst>,
     pub variants: Vec<PyVariant>,
     pub methods: Vec<PyFunction>,
     pub span: Span,
@@ -226,14 +239,17 @@ impl Binding {
         self.types().any(|ty| ty.has(is_it))
     }
 
-    /// All field, parameter and result types crossing the boundary.
+    /// All field, constant, parameter and result types crossing the boundary.
     pub fn types(&self) -> impl Iterator<Item = &Type> {
         let fields = self.classes.iter().chain(&self.errors).flat_map(|class| &class.fields);
+        let class_consts = self.classes.iter().flat_map(|class| &class.consts);
+        let enum_consts = self.enums.iter().flat_map(|one| &one.consts);
+        let consts = class_consts.chain(enum_consts).map(|one| &one.ty);
         let variants = self.enums.iter().flat_map(|one| &one.variants);
         let parts = variants.flat_map(|variant| &variant.fields);
         let params = self.all_functions().flat_map(|function| &function.params);
         let gives = self.all_functions().map(|function| &function.gives);
 
-        fields.chain(parts).chain(params).map(|param| &param.ty).chain(gives)
+        fields.chain(parts).chain(params).map(|param| &param.ty).chain(consts).chain(gives)
     }
 }

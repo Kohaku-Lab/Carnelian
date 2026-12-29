@@ -53,13 +53,14 @@ impl Lowerer<'_> {
         }
 
         // Rust learns nothing from a `None` alone.
-        let is_none = matches!(value.kind, ExprKind::Nothing);
-        let ty = (is_none || needs_size(value)).then(|| owned(&value.ty));
-        let computes = computes(value);
-        let value = self.owned(value);
-        let mutable = self.plan.changes(var);
+        let ty = (matches!(value.kind, ExprKind::Nothing) || needs_size(value))
+            .then(|| owned(&value.ty));
+        let (computes, value, mutable) =
+            (computes(value), self.owned(value), self.plan.changes(var));
+        let let_name = self.bound_name(var, &name, mutable);
+
         vec![match is_first {
-            true => StmtKind::Let { mutable, name, ty, value: Some(value) },
+            true => StmtKind::Let { mutable, name: let_name, ty, value: Some(value) },
             false if computes => StmtKind::compute(Expr::Name(name), value),
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
@@ -74,6 +75,16 @@ impl Lowerer<'_> {
             }
         }
         self.look(var, value)
+    }
+
+    /// Prefixes an unused immutable local with `_` when the function has no `rust:` block.
+    fn bound_name(&self, var: VarId, name: &str, mutable: bool) -> String {
+        let unused = !self.plan.has_rust() && !self.plan.is_used(var) && !mutable;
+        if unused && !name.starts_with('_') {
+            format!("_{name}")
+        } else {
+            name.to_owned()
+        }
     }
 
     /// `let (a, b) = value;`.

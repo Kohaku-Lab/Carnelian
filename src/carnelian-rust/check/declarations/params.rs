@@ -38,6 +38,22 @@ impl Checker {
     fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
         let (name, mode) = (param.name.text.clone(), param.mode);
         let passing = param.passing;
+        if is_field && param.ty.name.text == "ClassVar" {
+            let value = param.default.as_ref().map_or_else(|| "...".to_owned(), write_value);
+            let message = format!("`{name}` is a class constant, which needs no `ClassVar`");
+            let write = format!("{name} = {value}");
+            self.wrong_type(param.ty.name.span, message, "leave out the type", write);
+
+            return Param {
+                mode,
+                name,
+                ty: Type::Broken,
+                is_open: false,
+                default: None,
+                span: Some(param.name.span),
+            };
+        }
+
         let ty = self.type_of(&param.ty);
         let ty = match passing {
             tree::Passing::Args => Type::List(Box::new(ty)),
@@ -105,7 +121,9 @@ impl Checker {
             tree::ExprKind::Bool(_) | tree::ExprKind::None => true,
             tree::ExprKind::Negate(inner) => is_written_out(inner),
             tree::ExprKind::Name(name) => self.is_const(name),
-            tree::ExprKind::Attribute { of, .. } => self.enum_named(of).is_some(),
+            tree::ExprKind::Attribute { of, .. } => {
+                self.enum_named(of).is_some() || self.class_named(of).is_some()
+            }
 
             tree::ExprKind::List(items)
             | tree::ExprKind::Tuple(items)

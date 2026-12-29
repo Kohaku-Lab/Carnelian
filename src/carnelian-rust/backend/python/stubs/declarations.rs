@@ -63,8 +63,12 @@ fn error(one: &PyClass) -> String {
     block(&format!("class {}(Exception)", one.python), &(header(&one.doc) + &fields))
 }
 
-/// A class with its fields and methods.
+/// A class with its constants, fields and methods.
 fn class(one: &PyClass) -> String {
+    let consts = one
+        .consts
+        .iter()
+        .map(|item| format!("    {}: {IMPORTED}ClassVar[{}]\n", item.python, read(&item.ty)));
     let fields = one.fields.iter().filter(|field| field.is_public).map(field);
     let mut me = "cls".to_owned();
     while one.fields.iter().any(|field| field.python() == me) {
@@ -76,7 +80,7 @@ fn class(one: &PyClass) -> String {
     let has_equal = one.is_equal || one.methods.iter().any(|method| method.name == "__eq__");
     let same = has_equal.then(|| "    def __eq__(self, other: object) -> bool: ...\n".to_owned());
     let methods = one.methods.iter().filter(|method| method.name != "__eq__");
-    let parts: String = fields.chain([make]).chain(same).collect();
+    let parts: String = consts.chain(fields).chain([make]).chain(same).collect();
     let rest = method_lines(methods);
     format!("class {}:\n{}{parts}{rest}", one.python, header(&one.doc))
 }
@@ -84,6 +88,9 @@ fn class(one: &PyClass) -> String {
 /// An enum. Each variant that holds something is a class below it, and any other one is a value.
 fn enumeration(one: &PyEnum) -> String {
     let mut lines = header(&one.doc);
+    for item in &one.consts {
+        lines += &format!("    {}: {IMPORTED}ClassVar[{}]\n", item.python, read(&item.ty));
+    }
 
     for variant in &one.variants {
         if variant.fields.is_empty() {

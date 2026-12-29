@@ -21,6 +21,7 @@ impl Checker {
             kept: self.kept.get(name).cloned().unwrap_or_default(),
             parent: self.parents.get(name).cloned(),
 
+            consts: Vec::new(),
             fields: head.params.clone(),
             maker: None,
             methods: self.other_methods(name),
@@ -82,6 +83,7 @@ impl Checker {
             derives: Vec::new(),
             kept: self.kept.get(name).cloned().unwrap_or_default(),
 
+            consts: Vec::new(),
             variants: heads
                 .iter()
                 .map(|(name, head)| Variant {

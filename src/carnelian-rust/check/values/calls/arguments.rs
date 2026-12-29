@@ -51,7 +51,7 @@ impl Checker {
         });
 
         for (written, arg) in all {
-            let Some(at) = self.param_of(name, head, written, arg) else {
+            let Some(at) = self.param_of(key, name, head, written, arg) else {
                 self.value(&arg.value);
                 has_place &= arg.name.is_none();
                 continue;
@@ -210,6 +210,7 @@ impl Checker {
     /// The place of the parameter that an argument is for.
     fn param_of(
         &mut self,
+        key: &(Option<String>, String),
         function: &str,
         head: &Head,
         at: usize,
@@ -221,6 +222,9 @@ impl Checker {
 
         let found = head.params.iter().position(|param| param.name == name.text);
         if found.is_none() {
+            if self.refused_class_const_arg(&key.1, function, head, name) {
+                return None;
+            }
             let known = head.params.iter().map(|param| param.name.as_str());
             let message = format!("`{function}` takes no `{}`", name.text);
             self.unknown(name.span, message, &name.text, known);
@@ -292,9 +296,6 @@ pub fn says_no_type(value: &tree::Expr) -> bool {
 
 /// Whether a value has to know what is wanted to be read at all: a `lambda`, and `()`.
 fn needs_guide(value: &tree::Expr) -> bool {
-    match &value.kind {
-        tree::ExprKind::Lambda(_) => true,
-        tree::ExprKind::Tuple(parts) => parts.is_empty(),
-        _ => false,
-    }
+    matches!(&value.kind, tree::ExprKind::Lambda(_))
+        || matches!(&value.kind, tree::ExprKind::Tuple(parts) if parts.is_empty())
 }

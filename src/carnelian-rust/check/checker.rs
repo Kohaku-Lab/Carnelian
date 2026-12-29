@@ -109,6 +109,8 @@ pub struct Checker {
     pub variants: HashMap<String, Vec<(String, Head)>>,
     /// The values that have a name in the whole file.
     pub consts: HashMap<String, Const>,
+    /// Constants belonging to a class or an enum, keyed by `(owner, name)`.
+    pub class_consts: HashMap<(String, String), Const>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
     /// The classes that say by `__hash__` how a dict finds them.

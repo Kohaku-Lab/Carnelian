@@ -34,7 +34,16 @@ pub fn inside(value: Expr) -> Expr {
             Expr::Record { name, fields: fields.collect() }
         }
 
-        Expr::Call { function, args } => Expr::Call { function, args: all(args) },
+        Expr::Call { function, args } => {
+            let is_class_const = args.is_empty()
+                && function.contains("::")
+                && !function.starts_with("String::")
+                && !function.starts_with("Vec::")
+                && !function.starts_with("carnelian_std::");
+            let function = if is_class_const { format!("super::{function}") } else { function };
+            Expr::Call { function, args: all(args) }
+        }
+
         Expr::Method { on, name, args } => Expr::Method { on: one(on), name, args: all(args) },
         Expr::Borrow(inner) => Expr::Borrow(one(inner)),
         Expr::Deref(inner) => Expr::Deref(one(inner)),
@@ -54,7 +63,7 @@ pub fn shown(default: &program::Default) -> String {
 /// Whether a value is made of something that the file gives a name.
 fn has_name(value: &program::Expr) -> bool {
     match &value.kind {
-        ExprKind::Const(_) | ExprKind::Variant { .. } => true,
+        ExprKind::Const(_) | ExprKind::ClassConst { .. } | ExprKind::Variant { .. } => true,
         _ => value.children().into_iter().any(has_name),
     }
 }

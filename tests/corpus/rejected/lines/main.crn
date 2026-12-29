@@ -21,7 +21,7 @@ def targets():
 
 enum Shape:
     Circle(radius)
-    x = 1
+    x: int
 
 
 type Row: list[int]
@@ -31,3 +31,7 @@ def deep(n: int) -> int:
     match n:
     case 1:
         return 1
+
+
+implement Shape:
+    ADDED = 1

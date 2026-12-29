@@ -1,0 +1,75 @@
+BASE = 5
+
+
+class Shop:
+    LIMIT = BASE * 2
+    RATE = 0.25
+    ACTIVE = True
+    default_port = 8080
+    PREFIX = "shop:"
+    MAGIC = b"SH"
+    TAGS = ["a", "b"]
+    CODES = {"ok": 200, "err": 500}
+    MODES = {"fast", "safe"}
+    PAIR = (1, "x")
+    name: str
+    count: int = 0
+
+    def summary(self) -> str:
+        return f"{self.PREFIX}{self.name} {self.count}/{self.LIMIT} :{self.default_port}"
+
+    def has_tag(self, tag: str) -> bool:
+        return tag in self.TAGS
+
+
+class SmallShop(Shop):
+    LIMIT = 3
+    EXTRA = Shop.LIMIT + 1
+
+
+class InheritedShop(Shop):
+    pass
+
+
+enum Color:
+    LIMIT = 4
+    LABEL = "rgb"
+    NAMES = ["red", "green", "blue"]
+    Red
+    Green
+    Rgb(r: int, g: int, b: int)
+
+    def tag(self) -> str:
+        return f"{self.LABEL}:{self.LIMIT}"
+
+
+def make_shop(mutable log: list[str], name: str) -> Shop:
+    log.append(name)
+    return Shop(name)
+
+
+def capped(n: int, limit: int = Shop.LIMIT) -> int:
+    return limit if n > limit else n
+
+
+def main():
+    shop = Shop("corner", 4)
+    print(Shop.LIMIT, shop.LIMIT, Shop.RATE, Shop.ACTIVE, Shop.default_port)
+    print(Shop.PREFIX, len(Shop.MAGIC), Shop.TAGS, Shop.CODES["ok"], "fast" in Shop.MODES, Shop.PAIR)
+    print(shop.summary(), shop.has_tag("a"), shop.has_tag("z"))
+
+    small = SmallShop("kiosk", 1)
+    print(SmallShop.LIMIT, small.LIMIT, SmallShop.EXTRA, SmallShop.PREFIX, small.summary())
+
+    plain = InheritedShop("market", 2)
+    print(InheritedShop.LIMIT, plain.LIMIT, plain.TAGS)
+
+    log: list[str] = []
+    seen = make_shop(log, "once").LIMIT
+    print(seen, log)
+    print(capped(20), capped(20, 4))
+
+    red = Color.Red
+    rgb = Color.Rgb(1, 2, 3)
+    print(Color.LIMIT, Color.LABEL, Color.NAMES, red.LIMIT, rgb.tag())
+    print(red == Color.Red, red == Color.Green, rgb)

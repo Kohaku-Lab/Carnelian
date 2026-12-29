@@ -59,6 +59,7 @@ value is missing; each object gets defaults of its own. In Rust it is a `struct`
 
 ```python
 class Item:
+    LIMIT = 100
     name: str
     count: int = 0
 
@@ -68,6 +69,10 @@ class Item:
     def label(self) -> str:
         return f"{self.name}: {self.count}"
 ```
+
+A line without a type (`LIMIT = 100`) belongs to the whole class and never changes, read as `Item.LIMIT` or
+`self.LIMIT`; a line with a type (`count: int = 0`) is a field of each object. In Rust a plain or text class constant is
+an associated `const`, and a container constant is a lazy method on the type.
 
 A class can say in `__init__` how an object begins, be a kind of another class, and say what `+`, `len` or `print` do
 with it. A `struct` is a class that only holds things. All of that is in
@@ -94,6 +99,7 @@ enum Shape:
 ```
 
 - `Shape.Circle(2.0)` makes one, and `Shape.Point` is one. In Rust it is an `enum` with the same names.
+- An enum can also hold constants (`LIMIT = 10`), read as `Shape.LIMIT` or `shape.LIMIT`.
 - What a kind holds is there only in a `match`, because the value may be of another kind.
 - `==` compares two of them. One that holds only what can be a key can be a key itself. An enum has no order unless
   it defines `__lt__`, which also gives it `sorted`, `min`, `max` and the `Ordered` bound. It is always true, so

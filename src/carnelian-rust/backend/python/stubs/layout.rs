@@ -23,34 +23,40 @@ fn names(all: &[Binding]) -> BTreeSet<&str> {
 /// Adds imports in name order, each alias separately, around names taken by exports.
 pub(super) fn imports(all: &[Binding], mut body: String) -> String {
     let taken = names(all);
-    let mut plain = Vec::new();
-    let mut lines = Vec::new();
-    for name in ["Iterator", "Mapping", "Sequence", "Set"] {
-        let marked = format!("{IMPORTED}{name}");
-        if !body.contains(&marked) {
-            continue;
-        }
-
-        let mut own = name.to_owned();
-        while taken.contains(own.as_str()) {
-            own.insert(0, '_');
-        }
-        if own == name {
-            plain.push(name);
-        } else {
-            lines.push(format!("{name} as {own}"));
-        }
-        body = body.replace(&marked, &own);
-    }
-
     let mut head = HEAD.to_owned();
-    if !plain.is_empty() {
-        lines.push(plain.join(", "));
+    for (module, group) in [
+        ("collections.abc", &["Iterator", "Mapping", "Sequence", "Set"][..]),
+        ("typing", &["ClassVar"][..]),
+    ] {
+        let mut plain = Vec::new();
+        let mut lines = Vec::new();
+        for name in group {
+            let marked = format!("{IMPORTED}{name}");
+            if !body.contains(&marked) {
+                continue;
+            }
+
+            let mut own = (*name).to_owned();
+            while taken.contains(own.as_str()) {
+                own.insert(0, '_');
+            }
+            if own == *name {
+                plain.push(*name);
+            } else {
+                lines.push(format!("{name} as {own}"));
+            }
+            body = body.replace(&marked, &own);
+        }
+
+        if !plain.is_empty() {
+            lines.push(plain.join(", "));
+        }
+        lines.sort();
+        for line in lines {
+            head += &format!("from {module} import {line}\n");
+        }
     }
-    lines.sort();
-    for line in lines {
-        head += &format!("from collections.abc import {line}\n");
-    }
+
     if body.is_empty() {
         head
     } else {

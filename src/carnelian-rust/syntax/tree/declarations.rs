@@ -87,6 +87,7 @@ pub struct Enum {
     pub name: Name,
     /// The text that says what it is for.
     pub doc: Option<String>,
+    pub consts: Vec<Const>,
     pub variants: Vec<Variant>,
     pub methods: Vec<Function>,
     /// The traits that it has. Only `implement` gives it some.
@@ -186,6 +187,7 @@ pub struct Class {
     pub is_struct: bool,
     /// The text that says what it is for.
     pub doc: Option<String>,
+    pub consts: Vec<Const>,
     pub fields: Vec<Param>,
     pub methods: Vec<Function>,
     /// What makes one, if the class says that itself. The parser leaves it among the methods.

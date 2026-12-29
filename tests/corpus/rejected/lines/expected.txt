@@ -26,10 +26,10 @@ main.crn:23:12: syntax: the part `radius` has no type
    |            ^^^^^^
    = say what it is: radius: int
 
-main.crn:24:7: syntax: the line should end here, and goes on with `=`
+main.crn:24:6: syntax: the line should end here, and goes on with `:`
    |
-24 |     x = 1
-   |       ^
+24 |     x: int
+   |      ^
 
 main.crn:27:1: syntax: a file is made of `def name(...):`, `class Name:` and `name = value`
    |
@@ -41,3 +41,8 @@ main.crn:31:13: syntax: `match` has no lines below it
 31 |     match n:
    |             ^
    = indent its cases:     case ...:
+
+main.crn:37:5: syntax: `implement` adds methods, and a constant stands with its class
+   |
+37 |     ADDED = 1
+   |     ^^^^^

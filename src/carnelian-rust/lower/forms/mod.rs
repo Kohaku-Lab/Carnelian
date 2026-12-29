@@ -15,7 +15,7 @@ pub use declarations::{
 };
 pub use helpers::Helper;
 pub use python::{
-    Binding, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,
+    Binding, Owns, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,
 };
 pub use signs::Sign;
 pub use statements::{Arm, Stmt, StmtKind};

@@ -58,8 +58,9 @@ def sized(name: str, least: int, most: int) -> Callable[[int], int]:
 
 def as_class(one: type) -> type:
     """A class that is made from its fields. Each object gets defaults of its own."""
+    fields = vars(one).get("__annotations__", {})
     for name, default in list(vars(one).items()):
-        if not name.startswith("__") and isinstance(default, list | dict | set):
+        if name in fields and isinstance(default, list | dict | set):
             setattr(one, name, field(default_factory=lambda value=default: copy.deepcopy(value)))
 
     # The language takes a list from `__iter__`.
@@ -98,7 +99,9 @@ def as_enum(found: re.Match[str]) -> str:
     """An enum as a class with its methods, and its variants below that."""
     name, body = found.groups()
     head, methods, rest = body.partition("    def ")
-    lines = [f"class {name}:", f"    pass\n\n{methods}{rest}"]
+    consts = [line for line in head.splitlines() if re.match(r"^    \w+ = ", line)]
+    header = "\n".join(consts) if consts else "    pass"
+    lines = [f"class {name}:", f"{header}\n\n{methods}{rest}"]
     for one, parts in VARIANT.findall(head):
         names = [part.split(":")[0].strip() for part in re.sub(r"\[.*?\]", "", parts).split(",")]
         names = [part for part in names if part]
