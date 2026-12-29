@@ -38,6 +38,17 @@ class Board:
     def names(self) -> list[view str]:
         return [one.name for one in self.tasks]
 
+    def parts(self) -> list[view str]:
+        return [part for one in self.tasks if one.parts for part in one.parts if part != "b"]
+
+    def pairs(self) -> list[view str]:
+        found: list[str] = []
+        for one in self.tasks:
+            if len([1 for name in found for part in one.parts if name == part]) == 0:
+                found.append(one.name)
+                found.extend(one.parts)
+        return found
+
     def biggest(self) -> view Task | None:
         found = -1
         for at, one in enumerate(self.tasks):
@@ -134,6 +145,8 @@ def main():
     found = all.through("fold")
     if found is not None:
         print(found.name, found.size, all.parts_of("fold"), all.parts_of("x"))
+
+    print(board().parts(), board().pairs(), board().names()[1][0:2])
 
     twice = around(all.tasks)
     print([one.name for one in twice], len(twice), twice[0].size)

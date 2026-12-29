@@ -121,7 +121,8 @@ impl Kept<'_> {
             true => is_quiet && !self.has_parts(var),
             false => each.source.values().into_iter().all(|one| self.looks(one, var)),
         };
-        source && conditions
+        let others = each.next.as_ref().is_none_or(|next| self.goes_through(next, var));
+        source && conditions && others
     }
 
     /// Whether Rust would hold the items of a list as a part of a text or of a list.
