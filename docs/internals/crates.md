@@ -73,7 +73,7 @@ right for every later version too, and lacks what came since.
 `Shape` lists the types that the language has something for. A signature with any other type is kept with
 the reason why it cannot be called, and the reason is said where somebody calls it. A signature is never guessed: when
 it is read, and the check lets a call through, rustc accepts it. That was measured with a call of each public function of
-15 crates, and [the language](../language/README.md#how-much-of-a-crate) says how many there are.
+15 crates, and [the Rust guide](../language/rust.md#how-much-of-a-crate) says how many there are.
 
 `check/crates/` turns a signature into a `Head`, as a function of the program has one. From there on arguments,
 defaults and open types are the matter of the same code. The open types of a crate get a `~` before their names, so that

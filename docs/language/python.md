@@ -1,0 +1,131 @@
+# For Python
+
+Use Carnelian for one module and keep the rest of your application in Python. Start with a local import;
+[build a wheel](#build-a-wheel) when others need to install it.
+
+## Import a file
+
+Save this as `shop.crn`. Put `export` after the imports, before the definitions. Export the types in the public
+signatures as well as the functions.
+
+```python
+export Item, restock to python
+
+
+class Item:
+    name: str
+    count: int = 0
+    tags: list[str] = []
+
+
+def restock(mutable item: Item, count: int = 1):
+    item.count += count
+```
+
+In a Python script beside `shop.crn`:
+
+```py
+import carnelian
+
+carnelian.allow_imports()
+import shop
+
+tea = shop.Item("tea")
+shop.restock(tea, count=3)
+print(tea.count)  # 3
+```
+
+`allow_imports()` lets Python find `.crn` modules alongside `.py` files. The first import uses Cargo to compile
+the module and its dependencies. After edits, restart Python to load the new version. A compilation error becomes
+an `ImportError` with the diagnostic from `carnelian check`.
+
+Files that import one another's types use the same Python class. An `export` line controls the Python API;
+[Rust](rust.md) can still use all public names.
+
+## Values and changes
+
+`mutable` makes changes visible to the caller, as with `tea.count` above. It also works for lists and dicts.
+A call that changes an object cannot take the same object again in another argument.
+
+Python holds a handle to the Rust object. Values you put into fields or read back from them are copies. To update
+a list field, assign the result back to the field:
+
+```py
+tea.tags = [*tea.tags, "green"]
+print(tea.tags)  # ['green']
+```
+
+`tea.tags.append("green")` would edit a copy, so it raises `TypeError`. Likewise, changing a list after passing
+it to a constructor does not change the object. A result marked `view` in Carnelian is an ordinary value in Python.
+
+| In Carnelian | In Python |
+|---|---|
+| `int`, `u8`, other integer widths | `int`, checked against the declared range |
+| `float`, `f32` | `float` |
+| `bool`, `str`, `bytes` | `bool`, `str`, `bytes` |
+| `list`, `dict`, `tuple`, `set`, `None` | the corresponding Python values |
+| `type Code = distinct str` | an ordinary string; no separate export needed |
+| class | a class with defaults, keyword arguments, `==`, `repr` and `copy.copy` |
+| enum | a class with a subclass for each variant |
+
+An exported `__init__` controls construction. Methods like `__add__`, `__len__` and `__enter__` keep their Python
+names. An enum variant with fields is constructed, as in `Delivery.Ship("Main St")`; a variant without fields is a
+value, as in `Delivery.Pickup`. Python's `case Delivery.Ship(address):` unpacks it.
+
+## Errors
+
+An exported error becomes a Python exception with the same fields. The original error is its `__cause__`.
+`ParseError` becomes `ValueError`, `IoError` becomes `OSError`, and a stop such as a failed assertion becomes
+`RuntimeError`.
+
+```py
+try:
+    shop.restock(tea, count=1 << 62)
+    shop.restock(tea, count=1 << 62)
+except RuntimeError as error:
+    print(error)
+```
+
+## Build a wheel
+
+Start a package with `carnelian new shop --python`. In the new directory, with an active virtual environment:
+
+```sh
+maturin develop
+maturin build --release
+```
+
+The first command installs a development build. The second makes a wheel for distribution.
+`carnelian stubs users.crn -o _rs.pyi` writes the declarations for editors and type checkers.
+
+For an [existing Cargo project](rust.md#in-a-cargo-project), enable the `python` feature in `[tool.maturin]`.
+`carnelian build` generates a `python` submodule for each module with exports. In a PyO3 `#[pymodule]` function,
+call `users::python::add_to(module)` to register the exports of `users.crn`. See the
+[complete package](../../tests/projects/rust_python/).
+
+## Other threads
+
+On Python builds with a global interpreter lock (GIL), a long-running function taking plain values can release
+the lock while it runs. Loops, comprehensions, sorts, file access and calls into crates count as long-running.
+A method keeps the lock by default. You can choose explicitly:
+
+```python
+export Index to python(release_gil=True)
+export total to python(release_gil=False)
+
+
+class Index:
+    words: list[str]
+
+    def count(self, word: str) -> int:
+        return self.words.count(word)
+
+
+def total(numbers: list[int]) -> int:
+    return sum(numbers)
+```
+
+If another thread accesses an object while a method is changing it, the conflicting access raises `RuntimeError`.
+It never sees a half-written object.
+
+[The language](README.md) · [Functions and types](abstractions.md) · [For Rust](rust.md)
