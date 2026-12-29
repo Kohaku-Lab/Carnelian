@@ -1,0 +1,7 @@
+INFO|api|alice signed in from Zürich
+DEBUG|cache|hit for session 4417
+WARN|db|slow query for alice: 812 ms
+ERROR|db|timeout after 3000 ms
+INFO|api|bob asked for /reports|weekly
+ERROR|mail|no route to smtp.example.org
+WARN|api|a client closed its connection early

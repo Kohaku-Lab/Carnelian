@@ -1,0 +1,3 @@
+# What cargo makes stays out of the examples, where a test looks for files that git ignores.
+[build]
+target-dir = "../../../target/three_worlds"
