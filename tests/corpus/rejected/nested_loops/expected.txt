@@ -1,0 +1,10 @@
+main.crn:6:12: type: `x` has a value only on some of the ways that lead here
+  |
+6 |     return x
+  |            ^
+  = give it one before: x = ...
+
+main.crn:10:40: type: `for` goes through a list, a dict, a set or a str, not int
+   |
+10 |     return [x for row in rows for x in row]
+   |                                        ^^^

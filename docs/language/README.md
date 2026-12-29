@@ -251,6 +251,8 @@ def greet(user: User | None) -> str:
 ## Lists
 
 - `[u.name for u in users if u.active]` makes a list from another.
+- `[x for row in rows if row for x in row if x > 0]` goes through each nonempty row, then its positive items.
+  Up to 16 `for` clauses can follow each other in a list, set, dict or generator. Each `if` applies before the next `for`.
 - `xs[0]` and `xs[-1]` give an item, or stop the program when there is none. `xs[1:]`, `xs[:-1]` and
   `xs[a:b]` give a new list and never stop.
 - `len(xs)` counts the items; `len(text)` counts characters.

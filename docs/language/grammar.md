@@ -105,7 +105,8 @@ list      = "[" [ value { "," value } [ "," ] ] "]" | "[" value each "]" ;
 dict      = "{" [ entry { "," entry } [ "," ] ] "}" | "{" entry each "}" ;
 set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
-each      = "for" names "in" either { "if" either } ;
+each      = clause { clause } ;
+clause    = "for" names "in" either { "if" either } ;
 ```
 
 `tests/compiler/grammar.rs` makes programs from these rules and gives them to the parser. Where a

@@ -39,7 +39,7 @@ impl Parser {
 
         let kind = match entries.pop() {
             Some((key, value)) if entries.is_empty() && self.is_word("for") => {
-                let each = self.each()?;
+                let each = self.each(1)?;
                 ExprKind::DictComprehension(Box::new(DictComprehension { key, value, each }))
             }
             last => {
@@ -77,11 +77,14 @@ impl Parser {
 
     /// Reads the rest of a comprehension, from its `for` on.
     pub fn comprehension(&mut self, element: Expr) -> Parsed<Comprehension> {
-        Ok(Comprehension { element, each: self.each()? })
+        Ok(Comprehension { element, each: self.each(1)? })
     }
 
     /// Reads `for target in source if condition`.
-    fn each(&mut self) -> Parsed<Each> {
+    fn each(&mut self, depth: usize) -> Parsed<Each> {
+        if depth > 16 {
+            return self.fail_here("more than 16 nested loops; put the inner ones in a function");
+        }
         self.step();
         let target = self.pattern()?;
 
@@ -94,11 +97,12 @@ impl Parser {
         while self.eat_word("if") {
             conditions.push(self.either()?);
         }
-        if self.is_word("for") {
-            return self.fail_here("a list is built from one `for` so far");
-        }
 
-        Ok(Each { target, source, conditions })
+        let next = match self.is_word("for") {
+            true => Some(Box::new(self.each(depth + 1)?)),
+            false => None,
+        };
+        Ok(Each { target, source, conditions, next })
     }
 
     /// Reads what stands in the square brackets behind `of`, and the closing one.

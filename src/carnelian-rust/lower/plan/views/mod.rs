@@ -132,7 +132,7 @@ fn can_refer(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bool 
         return false;
     };
 
-    if !matches!(made.each.slots.as_slice(), [Slot::One(_)]) {
+    if made.each.next.is_some() || !matches!(made.each.slots.as_slice(), [Slot::One(_)]) {
         return false;
     }
 

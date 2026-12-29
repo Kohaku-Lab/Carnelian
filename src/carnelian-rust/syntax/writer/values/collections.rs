@@ -35,7 +35,8 @@ fn each(one: &Each) -> String {
     let conditions: String =
         one.conditions.iter().map(|condition| format!(" if {}", value(condition, 2))).collect();
 
-    format!("for {} in {}{conditions}", pattern(&one.target), value(&one.source, 2))
+    let next = one.next.as_ref().map_or(String::new(), |inner| format!(" {}", each(inner)));
+    format!("for {} in {}{conditions}{next}", pattern(&one.target), value(&one.source, 2))
 }
 
 /// The names behind `for`.

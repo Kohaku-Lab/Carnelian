@@ -87,6 +87,13 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("every loop in a comprehension is a keyword", () => {
+  const [line] = pieces("[x for row in rows if row for x in row]");
+  const heads = line.filter((part) => part.text === "for");
+  assert.equal(heads.length, 2);
+  assert.ok(heads.every((part) => part.scope.startsWith("keyword.control")));
+});
+
 test("Rust is Rust up to the line that is no deeper", () => {
   const program = "def now() -> int:\n    rust:\n        let a = 1;\n\n        a\n\n\ndef later():\n    pass";
   const lines = pieces(program);

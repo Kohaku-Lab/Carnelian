@@ -123,6 +123,7 @@ pub struct Each {
     pub target: Pattern,
     pub source: Expr,
     pub conditions: Vec<Expr>,
+    pub next: Option<Box<Each>>,
 }
 
 /// The names behind `for`.

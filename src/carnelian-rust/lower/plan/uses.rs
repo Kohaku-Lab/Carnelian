@@ -182,8 +182,8 @@ impl Uses {
             value.walk(&mut |one| {
                 if let ExprKind::Comprehension(made) | ExprKind::SetComprehension(made) = &one.kind
                 {
-                    let sources = made.each.source.values();
-                    self.sources.extend(sources.into_iter().filter_map(Expr::root));
+                    let sources = made.each.levels().flat_map(|level| level.source.values());
+                    self.sources.extend(sources.filter_map(Expr::root));
                 }
             });
         }

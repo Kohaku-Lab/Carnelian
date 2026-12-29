@@ -77,7 +77,9 @@ impl Expr {
 impl Each {
     /// The values in it.
     fn values(&self) -> Vec<&Expr> {
-        std::iter::once(&self.source).chain(&self.conditions).collect()
+        std::iter::successors(Some(self), |each| each.next.as_deref())
+            .flat_map(|each| std::iter::once(&each.source).chain(&each.conditions))
+            .collect()
     }
 }
 

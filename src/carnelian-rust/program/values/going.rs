@@ -37,6 +37,7 @@ pub struct Each {
     pub slots: Vec<Slot>,
     pub source: Source,
     pub conditions: Vec<Expr>,
+    pub next: Option<Box<Each>>,
 }
 
 /// What gets a value: one variable, or one for each part of a tuple.

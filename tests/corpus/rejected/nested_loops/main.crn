@@ -1,0 +1,10 @@
+"""Inner targets are local and their sources must be iterable."""
+
+
+def outside(rows: list[list[int]]) -> int:
+    xs = [x for row in rows for x in row]
+    return x
+
+
+def not_a_list(rows: list[int]) -> list[int]:
+    return [x for row in rows for x in row]

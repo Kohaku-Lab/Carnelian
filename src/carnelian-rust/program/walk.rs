@@ -114,11 +114,13 @@ impl Expr {
                 vars.insert(*var);
             }
             ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
-                vars.extend(&one.each.items);
+                vars.extend(one.each.levels().flat_map(|each| &each.items));
             }
 
-            ExprKind::DictComprehension(one) => vars.extend(&one.each.items),
-            ExprKind::Test(one) => vars.extend(&one.each.items),
+            ExprKind::DictComprehension(one) => {
+                vars.extend(one.each.levels().flat_map(|each| &each.items))
+            }
+            ExprKind::Test(one) => vars.extend(one.each.levels().flat_map(|each| &each.items)),
             ExprKind::Sort(one) | ExprKind::Sorted(one) => {
                 vars.extend(one.key.as_ref().map(|key| key.item))
             }
@@ -187,6 +189,11 @@ impl Expr {
 }
 
 impl Each {
+    /// The successive clauses, outermost first.
+    pub fn levels(&self) -> impl Iterator<Item = &Each> {
+        std::iter::successors(Some(self), |each| each.next.as_deref())
+    }
+
     /// Where the source stands.
     pub fn source_span(&self) -> Span {
         self.source.values().first().map_or(Span::new(0, 0), |one| one.span)
@@ -194,7 +201,9 @@ impl Each {
 
     /// The values in it, those of the source first.
     pub fn values(&self) -> Vec<&Expr> {
-        self.source.values().into_iter().chain(&self.conditions).collect()
+        self.levels()
+            .flat_map(|each| each.source.values().into_iter().chain(&each.conditions))
+            .collect()
     }
 }
 

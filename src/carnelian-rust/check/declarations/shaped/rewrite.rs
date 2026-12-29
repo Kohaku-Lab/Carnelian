@@ -175,5 +175,8 @@ fn in_items(value: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
 /// The same for what is gone through, and the conditions.
 fn in_each(each: &mut Each, one: &mut dyn FnMut(&mut Expr)) {
     one(&mut each.source);
-    each.conditions.iter_mut().for_each(one);
+    each.conditions.iter_mut().for_each(&mut *one);
+    if let Some(next) = &mut each.next {
+        in_each(next, one);
+    }
 }

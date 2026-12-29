@@ -1,7 +1,6 @@
 //! Sets, how they are written and how they are made of something else.
 
 use crate::check::checker::Checker;
-use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::common;
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
@@ -51,7 +50,7 @@ impl Checker {
             checker.in_set(element, &item)
         });
         self.need_key(&element.ty, element.span);
-        self.items_alone(&each.items, &[&element], LOOP);
+        self.each_alone(&each, &[&element]);
 
         let ty = Type::Set(Box::new(element.ty.clone()));
         self.collected(span, ty.clone());

@@ -48,7 +48,7 @@ impl Copies<'_> {
 
     /// Collects them from what is made of each item.
     fn made(&mut self, each: &Each, values: &[&Expr]) {
-        self.each(each);
+        each.levels().for_each(|level| self.each(level));
         values.iter().for_each(|value| self.value(value, false));
     }
 

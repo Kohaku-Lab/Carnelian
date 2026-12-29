@@ -51,7 +51,7 @@ impl Checker {
         self.items_alone(&items, &every_value(&body), LOOP);
         self.source_stays(&items, &body, LOOP);
         StmtKind::For {
-            each: Box::new(Each { items, slots, source, conditions: Vec::new() }),
+            each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
             body,
         }
     }

@@ -27,7 +27,7 @@ impl Checker {
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             element
         });
-        self.items_alone(&each.items, &[&element], LOOP);
+        self.each_alone(&each, &[&element]);
 
         let ty = Type::List(Box::new(element.ty.clone()));
         self.collected(span, ty.clone());
@@ -57,7 +57,7 @@ impl Checker {
             (key, value)
         });
         self.need_key(&key.ty, key.span);
-        self.items_alone(&each.items, &[&key, &value], LOOP);
+        self.each_alone(&each, &[&key, &value]);
 
         let ty = dict_of(&key, &value);
         self.collected(span, ty.clone());
@@ -68,7 +68,7 @@ impl Checker {
     pub fn test(&mut self, is_all: bool, one: &tree::Comprehension, span: Span) -> ExprKind {
         let (each, condition) =
             self.each(&one.each, span, |checker| checker.condition(&one.element));
-        self.items_alone(&each.items, &[&condition], LOOP);
+        self.each_alone(&each, &[&condition]);
 
         ExprKind::Test(Box::new(Test { is_all, condition, each }))
     }
@@ -80,19 +80,49 @@ impl Checker {
         span: Span,
         inside: impl Fn(&mut Self) -> T,
     ) -> (Each, T) {
+        self.clauses(each, span, &inside)
+    }
+
+    /// Checks the next clause with the preceding variables and conditions in scope.
+    fn clauses<T>(
+        &mut self,
+        each: &tree::Each,
+        span: Span,
+        inside: &dyn Fn(&mut Self) -> T,
+    ) -> (Each, T) {
         let (source, part) = self.source(&each.source);
 
-        let ((items, slots), conditions, made) = self.repeated(part.places(), span, |checker| {
-            let Items { vars: items, slots } = checker.items(&each.target, &part);
-            let mut conditions: Vec<Expr> = Vec::new();
-            for one in &each.conditions {
-                conditions.push(checker.condition(one));
-                checker.assume(one, true);
-            }
-            ((items, slots), conditions, inside(checker))
-        });
+        let ((items, slots), conditions, next, made) =
+            self.repeated(part.places(), span, |checker| {
+                let Items { vars: items, slots } = checker.items(&each.target, &part);
+                let mut conditions: Vec<Expr> = Vec::new();
+                for one in &each.conditions {
+                    conditions.push(checker.condition(one));
+                    checker.assume(one, true);
+                }
 
-        (Each { items, slots, source, conditions }, made)
+                let (next, made) = match &each.next {
+                    None => (None, inside(checker)),
+                    Some(inner) => {
+                        let narrower = Span::new(span.start, span.end.saturating_sub(1));
+                        let (next, made) = checker.clauses(inner, narrower, inside);
+                        (Some(Box::new(next)), made)
+                    }
+                };
+                ((items, slots), conditions, next, made)
+            });
+
+        (Each { items, slots, source, conditions, next }, made)
+    }
+
+    /// Checks changes to an item against the later clauses and the result.
+    pub fn each_alone(&mut self, each: &Each, result: &[&Expr]) {
+        for level in each.levels() {
+            let mut used = level.next.as_ref().map_or_else(Vec::new, |inner| inner.values());
+            used.extend(&level.conditions);
+            used.extend_from_slice(result);
+            self.items_alone(&level.items, &used, LOOP);
+        }
     }
 }
 

@@ -57,7 +57,7 @@ impl Checker {
             (items, element)
         });
         let Items { vars: items, slots } = items;
-        (Each { items, slots, source, conditions: Vec::new() }, element)
+        (Each { items, slots, source, conditions: Vec::new(), next: None }, element)
     }
 
     /// An item as one value: a tuple, where it is several values side by side.

@@ -18,24 +18,22 @@ impl Lowerer<'_> {
 
     /// The lines that build the list under the name `out`.
     pub fn build(&mut self, made: &Comprehension, out: &str, hold: Hold) -> Vec<StmtKind> {
-        let taken = (hold == Hold::Own).then(|| self.taken_items(made)).flatten();
+        let taken = (hold == Hold::Own && made.each.next.is_none())
+            .then(|| self.taken_items(made))
+            .flatten();
         let by_value = taken.is_some();
-        let (pattern, source) =
-            taken.unwrap_or_else(|| self.walk_for(&made.each, &[&made.element]));
-        let first = std::mem::take(&mut self.first);
 
-        let element = match hold {
-            Hold::Own if by_value => self.plain(&made.element),
-            Hold::Own => self.owned(&made.element),
-            Hold::Seen => self.read(&made.element),
-            Hold::Lent => self.read_exactly(&made.element),
-        };
-        let push = StmtKind::Value(Expr::name(out).method("push", vec![element]));
+        let turns = self.turns(&made.each, &[&made.element], taken, |this| {
+            let element = match hold {
+                Hold::Own if by_value => this.plain(&made.element),
+                Hold::Own => this.owned(&made.element),
+                Hold::Seen => this.read(&made.element),
+                Hold::Lent => this.read_exactly(&made.element),
+            };
+            vec![StmtKind::Value(Expr::name(out).method("push", vec![element]))]
+        });
 
-        let line = Stmt { kind: push, span: made.element.span };
-        let body = self.when(&made.each.conditions, vec![line]);
-        let body = Self::with_first(first, body, made.element.span);
-        vec![new(out, Expr::NoItems), StmtKind::For { label: None, pattern, source, body }]
+        vec![new(out, Expr::NoItems), turns]
     }
 
     /// Moves items through a filter on a list that a call just made.
@@ -69,36 +67,29 @@ impl Lowerer<'_> {
     /// The dict as one value.
     pub fn dict_of(&mut self, made: &DictComprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.key.span);
-        let (pattern, source) = self.walk_for(&made.each, &[&made.key, &made.value]);
-        let first = std::mem::take(&mut self.first);
+        let turns = self.turns(&made.each, &[&made.key, &made.value], None, |this| {
+            let entry = vec![this.owned(&made.key), this.owned(&made.value)];
+            vec![StmtKind::Value(Expr::name(&out).method("insert", entry))]
+        });
 
-        let entry = vec![self.owned(&made.key), self.owned(&made.value)];
-        let insert = StmtKind::Value(Expr::name(&out).method("insert", entry));
-
-        let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
-        let body = Self::with_first(first, body, span);
-        let lines =
-            vec![new(&out, Expr::NoEntries), StmtKind::For { label: None, pattern, source, body }];
+        let lines = vec![new(&out, Expr::NoEntries), turns];
         in_a_block(lines, Expr::Name(out), span)
     }
 
     /// The set as one value.
     pub fn set_of(&mut self, made: &Comprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.element.span);
-        let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
-        let first = std::mem::take(&mut self.first);
+        let turns = self.turns(&made.each, &[&made.element], None, |this| {
+            let member = vec![this.owned(&made.element)];
+            vec![StmtKind::Value(Expr::name(&out).method("insert", member))]
+        });
 
-        let member = vec![self.owned(&made.element)];
-        let insert = StmtKind::Value(Expr::name(&out).method("insert", member));
-        let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
-        let body = Self::with_first(first, body, span);
-        let turns = StmtKind::For { label: None, pattern, source, body };
         in_a_block(vec![new(&out, Expr::NoMembers), turns], Expr::Name(out), span)
     }
 
     /// Whether something holds for one item, or for all of them.
     pub fn test(&mut self, test: &Test) -> Expr {
-        let mut can_leave = test.each.source.may_fail();
+        let mut can_leave = test.each.next.is_some() || test.each.source.may_fail();
         let values = test.each.conditions.iter().chain([&test.condition]);
         for value in values {
             value.walk(&mut |one| {
@@ -131,31 +122,45 @@ impl Lowerer<'_> {
 
     /// The same as a loop, which can leave the function.
     fn test_by_lines(&mut self, test: &Test) -> Expr {
-        let (found, span) = (self.plan.free("found"), test.condition.span);
-        let (pattern, source) = self.walk_for(&test.each, &[&test.condition]);
-        let first = std::mem::take(&mut self.first);
+        let (label, span) = (self.plan.fresh("found"), test.condition.span);
+        let turns = self.turns(&test.each, &[&test.condition], None, |this| {
+            let mut condition = this.plain(&test.condition);
+            if test.is_all {
+                condition = condition.turned();
+            }
+            let value = Some(Box::new(Expr::Bool(!test.is_all)));
+            let leave = Expr::Leave { label: label.clone(), value };
+            let body = vec![Stmt { kind: StmtKind::Value(leave), span }];
+            vec![StmtKind::If { condition, body, otherwise: Vec::new() }]
+        });
 
-        let mut condition = self.plain(&test.condition);
-        if test.is_all {
-            condition = condition.turned();
-        }
-        let line = |kind| Stmt { kind, span };
-        let decided =
-            StmtKind::Assign { place: Expr::name(&found), value: Expr::Bool(!test.is_all) };
-        let body = vec![line(decided), line(StmtKind::Break)];
-        let decide = line(StmtKind::If { condition, body, otherwise: Vec::new() });
-
-        let body = self.when(&test.each.conditions, vec![decide]);
-        let body = Self::with_first(first, body, span);
-        let begin = new(&found, Expr::Bool(test.is_all));
-        let lines = vec![begin, StmtKind::For { label: None, pattern, source, body }];
-        in_a_block(lines, Expr::Name(found), span)
+        let end = Some(Box::new(Expr::Bool(test.is_all)));
+        Expr::Labelled { label, body: vec![Stmt { kind: turns, span }], end }
     }
 
-    /// The head of the loop for `each`, inside of which these values are worked out.
-    pub(super) fn walk_for(&mut self, each: &Each, values: &[&program::Expr]) -> (String, Expr) {
-        let (used, changed) = seen(each, values);
-        self.walk(each, &used, &changed)
+    /// The loops and filters around a comprehension's result, from the outermost inwards.
+    pub(super) fn turns(
+        &mut self,
+        each: &Each,
+        values: &[&program::Expr],
+        taken: Option<(String, Expr)>,
+        steps: impl FnOnce(&mut Self) -> Vec<StmtKind>,
+    ) -> StmtKind {
+        let (pattern, source) = taken.unwrap_or_else(|| {
+            let (used, changed) = seen(each, values);
+            self.walk(each, &used, &changed)
+        });
+        let first = std::mem::take(&mut self.first);
+        let span = values[0].span;
+
+        let lines = match &each.next {
+            None => steps(self),
+            Some(next) => vec![self.turns(next, values, None, steps)],
+        };
+        let lines = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+        let body = self.when(&each.conditions, lines);
+        let body = Self::with_first(first, body, span);
+        StmtKind::For { label: None, pattern, source, body }
     }
 }
 
@@ -172,7 +177,8 @@ pub(super) fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr 
 
 /// The variables that these values and the conditions look at, and the places they change.
 fn seen(each: &Each, values: &[&program::Expr]) -> (HashSet<program::VarId>, Vec<program::Expr>) {
-    let all = || each.conditions.iter().chain(values.iter().copied());
+    let nested = each.next.as_ref().map_or_else(Vec::new, |inner| inner.values());
+    let all = || each.conditions.iter().chain(nested.iter().copied()).chain(values.iter().copied());
     let used = all().flat_map(program::Expr::vars).collect();
     let changed = all().flat_map(program::Expr::changed_places).cloned().collect();
     (used, changed)

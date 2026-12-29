@@ -166,7 +166,10 @@ impl Told {
         let below = self.another();
         self.homes.extend(each.items.iter().map(|var| (*var, below)));
         each.conditions.iter().for_each(|value| self.value(value, below));
-        made.iter().for_each(|value| self.value(value, below));
+        match &each.next {
+            Some(inner) => self.each(inner, made, below),
+            None => made.iter().for_each(|value| self.value(value, below)),
+        }
     }
 }
 

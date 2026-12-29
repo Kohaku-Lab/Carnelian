@@ -60,7 +60,8 @@ impl Lowerer<'_> {
         let Source::List(of) = &made.each.source else { return false };
         let ExprKind::Local(item) = made.element.kind else { return false };
 
-        matches!(of.kind, ExprKind::Local(_))
+        made.each.next.is_none()
+            && matches!(of.kind, ExprKind::Local(_))
             && made.each.items == [item]
             && self.reps[item] == Rep::Ref
     }
@@ -108,13 +109,6 @@ impl Lowerer<'_> {
         made: &Comprehension,
         steps: impl FnOnce(&mut Self) -> Vec<StmtKind>,
     ) -> StmtKind {
-        let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
-        let first = std::mem::take(&mut self.first);
-        let span = made.element.span;
-
-        let lines = steps(self).into_iter().map(|kind| Stmt { kind, span }).collect();
-        let body = self.when(&made.each.conditions, lines);
-        let body = Self::with_first(first, body, span);
-        StmtKind::For { label: None, pattern, source, body }
+        self.turns(&made.each, &[&made.element], None, steps)
     }
 }

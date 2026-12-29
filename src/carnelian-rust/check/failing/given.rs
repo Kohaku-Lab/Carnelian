@@ -105,5 +105,5 @@ fn ends_there(each: &Each, number: usize) -> bool {
             _ => false,
         }
     }
-    ends(&each.source, number)
+    each.levels().any(|level| ends(&level.source, number))
 }

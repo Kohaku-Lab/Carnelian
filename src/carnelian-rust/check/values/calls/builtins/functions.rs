@@ -293,5 +293,8 @@ fn one_by_one(value: &tree::Expr) -> tree::Comprehension {
     let name = tree::Name { text: "one".to_owned(), span: value.span };
     let element = tree::Expr { kind: tree::ExprKind::Name(name.text.clone()), span: value.span };
     let (target, source) = (Pattern::Name(name), value.clone());
-    tree::Comprehension { element, each: tree::Each { target, source, conditions: Vec::new() } }
+    tree::Comprehension {
+        element,
+        each: tree::Each { target, source, conditions: Vec::new(), next: None },
+    }
 }
