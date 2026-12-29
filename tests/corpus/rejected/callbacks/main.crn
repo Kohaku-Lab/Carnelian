@@ -1,6 +1,17 @@
 """Stored callbacks cannot depend on mutable or rebound places."""
 
 
+class Counter:
+    count: int
+
+    def kept(self) -> () -> int:
+        return lambda: self.count
+
+
+def capture_field(c: Counter) -> () -> int:
+    return lambda: c.count
+
+
 def captured(xs: list[int]) -> (int) -> int:
     return lambda n: xs[n]
 

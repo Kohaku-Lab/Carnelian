@@ -27,7 +27,16 @@ impl Lowerer<'_> {
             self.reps[var] = Rep::Place;
         }
 
-        let function = Box::new(self.closure(one));
+        let function = match self.closure(one) {
+            Expr::Closure { params, value } if one.gives != Type::None => {
+                let span = one.value.as_ref().map(|expr| expr.span).unwrap_or_default();
+                let body = vec![Stmt { kind: StmtKind::Last(*value), span }];
+                Expr::Function { params, gives: Some(owned(&one.gives)), body }
+            }
+            other => other,
+        };
+
+        let function = Box::new(function);
         for (var, rep) in before {
             self.reps[var] = rep;
         }

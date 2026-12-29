@@ -44,3 +44,10 @@ def main():
         fs.append(adder(i))
         fs.append(lambda x: x + fixed)
     print([f(10) for f in fs])
+
+    outside = 7
+    constant: list[() -> int] = []
+    for j in range(2):
+        constant.append(lambda: outside)
+    constant.append(lambda: 7)
+    print([one() for one in constant])

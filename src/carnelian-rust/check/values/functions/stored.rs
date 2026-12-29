@@ -116,22 +116,67 @@ impl Checker {
                 inside(variable.site) && inside(span.start)
             });
             if !safe || variable.role == Role::Item || variable.changes || later || repeated {
-                let message = format!(
-                    "a stored function needs a value that stays the same, but looks at `{name}`"
-                );
-
-                let args = closure.params.iter().map(|var| self.vars[*var].ty.to_string());
-                let args = args.collect::<Vec<_>>().join(", ");
-                let result = match &closure.gives {
-                    Type::None => String::new(),
-                    ty => format!(" -> {ty}"),
-                };
-
-                let write = format!("def make({name}: {}) -> ({args}){result}:", seen.ty);
-                self.wrong_type(span, message, "pass an independent value to a factory", write);
+                let per_turn = repeated || variable.role == Role::Item;
+                self.capture_error(closure, span, var, safe, per_turn);
             }
         }
     }
+
+    /// Offers a factory with the actual signature and the independent value it needs.
+    fn capture_error(
+        &mut self,
+        closure: &Closure,
+        span: Span,
+        var: VarId,
+        safe: bool,
+        repeated: bool,
+    ) {
+        let name = &self.vars[var].name;
+        let message = if repeated {
+            format!("`{name}` gets a new value each time around, and every function would see the last one")
+        } else {
+            format!("a stored function needs a value that stays the same, but looks at `{name}`")
+        };
+
+        let args = closure.params.iter().map(|var| self.vars[*var].ty.to_string());
+        let args = args.collect::<Vec<_>>().join(", ");
+        let result = match &closure.gives {
+            Type::None => String::new(),
+            ty => format!(" -> {ty}"),
+        };
+        let how = match (safe, repeated) {
+            (false, _) => "extract the needed value first and pass it to a factory",
+            (true, true) => "keep the value of each round",
+            _ => "pass an independent value to a factory",
+        };
+
+        let parameter = if safe {
+            format!("{name}: {}", self.vars[var].ty)
+        } else {
+            needed_part(closure, var).unwrap_or_else(|| format!("value: {}", closure.gives))
+        };
+        let write = format!("def make({parameter}) -> ({args}){result}:");
+        self.wrong_type(span, message, how, write);
+    }
+}
+
+/// The non-changing field or item that the callback needs from an object.
+fn needed_part(closure: &Closure, var: VarId) -> Option<String> {
+    let mut part = None;
+    let values = closure.body.iter().flat_map(Stmt::values).chain(closure.value.iter());
+
+    for expr in values {
+        expr.walk(&mut |one| {
+            if one.root() == Some(var) && !one.ty.can_change() {
+                match &one.kind {
+                    ExprKind::Field { name, .. } => part = Some(format!("{name}: {}", one.ty)),
+                    ExprKind::Index { .. } => part = Some(format!("item: {}", one.ty)),
+                    _ => {}
+                }
+            }
+        });
+    }
+    part
 }
 
 impl<'a> Stored<'a> {

@@ -1,58 +1,70 @@
-main.crn:5:12: type: a stored function needs a value that stays the same, but looks at `xs`
+main.crn:8:16: type: a stored function needs a value that stays the same, but looks at `self`
   |
-5 |     return lambda n: xs[n]
-  |            ^^^^^^^^^^^^^^^
-  = pass an independent value to a factory: def make(xs: list[int]) -> (int) -> int:
+8 |         return lambda: self.count
+  |                ^^^^^^^^^^^^^^^^^^
+  = extract the needed value first and pass it to a factory: def make(count: int) -> () -> int:
 
-main.crn:9:13: type: a stored function needs a value that stays the same, but looks at `i`
-  |
-9 |     return [lambda x: x + i for i in range(3)]
-  |             ^^^^^^^^^^^^^^^
-  = pass an independent value to a factory: def make(i: int) -> (int) -> int:
-
-main.crn:14:31: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:12:12: type: a stored function needs a value that stays the same, but looks at `c`
    |
-14 |     xs: list[(int) -> int] = [lambda x: x + n]
+12 |     return lambda: c.count
+   |            ^^^^^^^^^^^^^^^
+   = extract the needed value first and pass it to a factory: def make(count: int) -> () -> int:
+
+main.crn:16:12: type: a stored function needs a value that stays the same, but looks at `xs`
+   |
+16 |     return lambda n: xs[n]
+   |            ^^^^^^^^^^^^^^^
+   = extract the needed value first and pass it to a factory: def make(item: int) -> (int) -> int:
+
+main.crn:20:13: type: `i` gets a new value each time around, and every function would see the last one
+   |
+20 |     return [lambda x: x + i for i in range(3)]
+   |             ^^^^^^^^^^^^^^^
+   = keep the value of each round: def make(i: int) -> (int) -> int:
+
+main.crn:25:31: type: a stored function needs a value that stays the same, but looks at `n`
+   |
+25 |     xs: list[(int) -> int] = [lambda x: x + n]
    |                               ^^^^^^^^^^^^^^^
    = pass an independent value to a factory: def make(n: int) -> (int) -> int:
 
-main.crn:20:11: type: (int) -> int is not written as text
+main.crn:31:11: type: (int) -> int is not written as text
    |
-20 |     print(f)
+31 |     print(f)
    |           ^
 
-main.crn:27:19: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:38:19: type: `n` gets a new value each time around, and every function would see the last one
    |
-27 |         fs.append(lambda: n)
+38 |         fs.append(lambda: n)
    |                   ^^^^^^^^^
-   = pass an independent value to a factory: def make(n: int) -> () -> int:
+   = keep the value of each round: def make(n: int) -> () -> int:
 
-main.crn:36:19: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:47:19: type: `n` gets a new value each time around, and every function would see the last one
    |
-36 |         fs.append(lambda: n)
+47 |         fs.append(lambda: n)
    |                   ^^^^^^^^^
-   = pass an independent value to a factory: def make(n: int) -> () -> int:
+   = keep the value of each round: def make(n: int) -> () -> int:
 
-main.crn:46:13: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:57:13: type: `n` gets a new value each time around, and every function would see the last one
    |
-46 |         def give() -> int:
+57 |         def give() -> int:
    |             ^^^^
-   = pass an independent value to a factory: def make(n: int) -> () -> int:
+   = keep the value of each round: def make(n: int) -> () -> int:
 
-main.crn:57:19: type: a stored function needs a value that stays the same, but looks at `a`
+main.crn:68:19: type: `a` gets a new value each time around, and every function would see the last one
    |
-57 |         fs.append(lambda: a * 10 + b)
+68 |         fs.append(lambda: a * 10 + b)
    |                   ^^^^^^^^^^^^^^^^^^
-   = pass an independent value to a factory: def make(a: int) -> () -> int:
+   = keep the value of each round: def make(a: int) -> () -> int:
 
-main.crn:57:19: type: a stored function needs a value that stays the same, but looks at `b`
+main.crn:68:19: type: `b` gets a new value each time around, and every function would see the last one
    |
-57 |         fs.append(lambda: a * 10 + b)
+68 |         fs.append(lambda: a * 10 + b)
    |                   ^^^^^^^^^^^^^^^^^^
-   = pass an independent value to a factory: def make(b: int) -> () -> int:
+   = keep the value of each round: def make(b: int) -> () -> int:
 
-main.crn:66:23: type: a stored function needs a value that stays the same, but looks at `n`
+main.crn:77:23: type: `n` gets a new value each time around, and every function would see the last one
    |
-66 |             fs.append(lambda: n)
+77 |             fs.append(lambda: n)
    |                       ^^^^^^^^^
-   = pass an independent value to a factory: def make(n: int) -> () -> int:
+   = keep the value of each round: def make(n: int) -> () -> int:
