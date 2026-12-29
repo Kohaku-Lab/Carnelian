@@ -171,15 +171,20 @@ pub fn looks() -> Vec<String> {
     out.push(format!("{} {} {}", urgent.len() as i64, (*crn::item(&urgent, 1, 104)).name, *crn::item(&queue.titles(), -1, 104)));
     out.push(queue.titles().join(" "));
     out.push(longer(queue.title(), "to").to_owned());
-    out.push(({
-        let mut out_ = Vec::new();
+    out.push({
+        let mut joined = String::new();
+        let mut first = true;
         for &one in &urgent {
             if !one.tags.iter().any(|one_| one_ == "wet") {
-                out_.push(one.name.clone());
+                if !first {
+                    joined.push_str(",");
+                }
+                first = false;
+                joined.push_str(&one.name);
             }
         }
-        out_
-    }).join(","));
+        joined
+    });
     out
 }
 
