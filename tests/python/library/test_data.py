@@ -4,6 +4,7 @@ import base64
 import collections
 import csv
 import hashlib
+import hmac
 import io
 import itertools
 import json
@@ -243,26 +244,53 @@ def test_hashes_match_hashlib(folder: Path):
     names += ["sha3_224", "sha3_256", "sha3_384", "sha3_512", "blake2b", "blake2s"]
     data = [b"", "café ☕".encode(), bytes(range(256))]
 
-    program = f"from std.hash import {', '.join(names)}\n\n\ndef main():\n    for item in DATA:\n"
-    program += "".join(f"        print({name}(item).hex())\n" for name in names)
+    program = (
+        f"from std.hashlib import {', '.join(names)}\n\n\ndef main():\n    for item in DATA:\n"
+    )
+    program += "".join(f"        print({name}(item).digest().hex())\n" for name in names)
     wanted = [hashlib.new(name, item).hexdigest() for item in data for name in names]
     assert lines(folder, program, data=data) == wanted
+
+
+def test_streaming_hashes_and_hmac_match_python(folder: Path):
+    """Checks every fixed digest, including HMAC with a key longer than a block."""
+    program = """
+from std.hashlib import Hash, hmac
+
+
+def main():
+    for name in NAMES:
+        h = Hash(name, b"prefix")
+        mac = hmac(KEY, b"prefix", name)
+        for item in [h, mac]:
+            item.update(DATA)
+            print(item.name, item.digest_size, item.hexdigest())
+"""
+    names = sorted(hashlib.algorithms_guaranteed - {"shake_128", "shake_256"})
+    key = bytes(range(256))
+    data = key * 2
+    wanted = []
+    for name in names:
+        message = b"prefix" + data
+        for item in [hashlib.new(name, message), hmac.new(key, message, name)]:
+            wanted.append(f"{item.name} {item.digest_size} {item.hexdigest()}")
+    assert lines(folder, program, names=names, key=key, data=data) == wanted
 
 
 def test_hash_lengths_match_hashlib(folder: Path):
     """Checks variable digests and extendable output across block boundaries."""
     program = """
-from std.hash import blake2b, blake2s, shake_128, shake_256
+from std.hashlib import blake2b, blake2s, shake_128, shake_256
 
 
 def main():
     data = bytes(range(256))
     for size in range(1, 65):
-        print(blake2b(data, digest_size=size).hex())
+        print(blake2b(data, digest_size=size).hexdigest())
         if size <= 32:
-            print(blake2s(data, digest_size=size).hex())
+            print(blake2s(data, digest_size=size).hexdigest())
     for size in SIZES:
-        print(shake_128(data, size).hex(), shake_256(data, size).hex())
+        print(shake_128(data).hexdigest(size), shake_256(data).hexdigest(size))
 """
     data = bytes(range(256))
     sizes = [0, 1, 32, 135, 136, 137, 167, 168, 169, 512]

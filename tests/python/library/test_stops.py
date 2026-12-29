@@ -6,19 +6,18 @@ from pathlib import Path
 from programs import run
 
 HASH_STOPS = {
-    'len(blake2b(b"", -1))': "digest size",
-    'len(blake2b(b"", 0))': "digest size",
-    'len(blake2s(b"", 33))': "digest size",
-    'len(groestl(b"", 65))': "digest size",
-    'len(kupyna(b"", 0))': "digest size",
-    'len(bash_hash(b"", 5))': "multiple of 4",
-    'len(shake_128(b"", -1))': "non-negative",
-    'len(turboshake_128(b"", 32, domain=0))': "domain",
-    'len(turboshake_256(b"", 32, domain=128))': "domain",
-    'len(ascon_cxof128(b"", 32, bytes([0] * 257)))': "customization",
-    'len(bash_prg_hash(b"", 32, level=120))': "level",
-    'len(bash_prg_hash(b"", 32, capacity=3))': "capacity",
-    'len(bash_prg_hash(b"", 32, header=b"x"))': "header",
+    'blake2b(b"", -1).digest_size': "digest size",
+    'blake2b(b"", 0).digest_size': "digest size",
+    'blake2b(b"", 65).digest_size': "digest size",
+    'blake2s(b"", 33).digest_size': "digest size",
+    "blake3(length=-1).digest_size": "non-negative",
+    "shake_128().hexdigest(-1)": "non-negative",
+    "shake_128().hexdigest(9223372036854775807)": "output is too large",
+    "blake3(length=9223372036854775807).hexdigest()": "output is too large",
+    'Shake("sha256").name': "choose from shake_128, shake_256",
+    'Hash("sha256", digest_size=16).name': "fixed digest size",
+    'hmac(b"", b"", "shake_256").name': "choose from md5, sha1, sha224, sha256",
+    '(file_digest("", "bad") or stop).name': "blake2b, blake2s, blake3",
 }
 
 STOPS = {
@@ -98,8 +97,7 @@ from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
 from std.env import var
-from std.hash import ascon_cxof128, bash_hash, bash_prg_hash, blake2b, blake2s, groestl, kupyna
-from std.hash import shake_128, turboshake_128, turboshake_256
+from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
 from std.process import run
@@ -138,4 +136,4 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
         assert code != 0 and said == "", call
         assert message in why and "panicked" not in why, f"{call}: {why}"
         if call in HASH_STOPS:
-            assert re.fullmatch(r"std/hash\.crn:\d+: [^:\n]+\n", why), f"{call}: {why}"
+            assert re.fullmatch(r"std/hashlib\.crn:\d+: [^:\n]+\n", why), f"{call}: {why}"

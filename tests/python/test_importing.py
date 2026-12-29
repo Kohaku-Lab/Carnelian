@@ -196,16 +196,17 @@ def has_number(text: str) -> bool:
     assert said(folder, program)[0] == "True False"
 
 
-def test_std_hash_is_available_to_python(folder: Path):
+def test_std_hashlib_is_available_to_python(folder: Path):
+    """Checks that Python imports select the hashlib feature."""
     write(
         folder,
         answer="""
-from std.hash import sha256
+from std.hashlib import sha256
 
 export digest to python
 
 def digest(data: bytes) -> bytes:
-    return sha256(data)
+    return sha256(data).digest()
 """,
     )
     assert said(folder, "from answer import digest; print(digest(b'abc').hex())")[0] == (

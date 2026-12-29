@@ -1,7 +1,10 @@
-"""Runnable tests for the standard hashlib module."""
+"""Checks hash and HMAC vectors, streaming updates, independent copies and file reads."""
 
 from std.fs import mkdir_all, remove_dir_all, temp_dir
-from std.hashlib import Digest, Sha256, crc32, file_sha256, hmac_sha256, md5, sha1, sha256, sha512
+from std.hashlib import Hash, blake2b, blake2s, blake3, crc32, file_digest, hmac, md5, sha1
+from std.hashlib import sha224, sha256, sha384, sha512, sha3_224, sha3_256, sha3_384, sha3_512
+from std.hashlib import shake_128, shake_256
+from std.secrets import compare_digest
 
 
 def _process_id() -> int:
@@ -11,117 +14,147 @@ def _process_id() -> int:
 
 
 def _pattern(length: int) -> bytes:
-    """Deterministic byte sequence of `length` bytes."""
+    """Deterministic byte sequence of length bytes."""
     return bytes([(at * 31 + 17) % 256 for at in range(length)])
 
 
-def check_known_vectors():
-    """Checks standard RFC / NIST test vectors for MD5, SHA-1, SHA-256, SHA-512, HMAC, and CRC-32."""
-    # Empty input.
-    assert md5(b"").hexdigest() == "d41d8cd98f00b204e9800998ecf8427e"
-    assert sha1(b"").hexdigest() == "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+def check_sha():
+    """Checks the RFC and NIST examples for MD5, SHA-1, SHA-2 and SHA-3."""
+    assert md5().digest() == b"\xd4\x1d\x8c\xd9\x8f\x00\xb2\x04\xe9\x80\x09\x98\xec\xf8\x42\x7e"
+    assert sha1().hexdigest() == "da39a3ee5e6b4b0d3255bfef95601890afd80709"
     assert (
-        sha256(b"").hexdigest()
-        == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        sha256().hexdigest() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     )
-    assert (
-        sha512(b"").hexdigest()
-        == "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
+    assert sha512().hexdigest() == (
+        "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
         + "47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"
     )
-    assert crc32(b"") == 0
 
-    # "abc" and "123456789".
-    assert md5(b"abc").hexdigest() == "900150983cd24fb0d6963f7d28e17f72"
-    assert sha1(b"abc").hexdigest() == "a9993e364706816aba3e25717850c26c9cd0d89d"
+    data = "abc".encode()
+    assert md5(data).hexdigest() == "900150983cd24fb0d6963f7d28e17f72"
+    assert sha1(data).hexdigest() == "a9993e364706816aba3e25717850c26c9cd0d89d"
+    assert sha224(data).hexdigest() == "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
     assert (
-        sha256(b"abc").hexdigest()
+        sha256(data).hexdigest()
         == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
-    assert (
-        sha512(b"abc").hexdigest()
-        == "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+    assert sha384(data).hexdigest() == (
+        "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+        + "8086072ba1e7cc2358baeca134c825a7"
+    )
+    assert sha512(data).hexdigest() == (
+        "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
         + "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
     )
-    assert crc32(b"123456789") == 0xCBF43926
-    assert crc32(b"56789", crc32(b"1234")) == 0xCBF43926
+    assert sha3_224(data).hexdigest() == "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf"
+    assert (
+        sha3_256(data).hexdigest()
+        == "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+    )
+    assert sha3_384(data).hexdigest() == (
+        "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b2"
+        + "98d88cea927ac7f539f1edf228376d25"
+    )
+    assert sha3_512(data).hexdigest() == (
+        "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+        + "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"
+    )
 
-    # RFC 4231 HMAC-SHA256 Test Case 2 (key = "Jefe", data = "what do ya want for nothing?").
-    mac = hmac_sha256(b"Jefe", b"what do ya want for nothing?")
+
+def check_blake():
+    """Checks BLAKE2 output sizes and the BLAKE3 output prefix."""
+    assert blake2b(b"abc", 16).hexdigest() == "cf4ab791c62b8d2b2109c90275287816"
+    assert (
+        blake2b(b"abc", digest_size=32).hexdigest()
+        == "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+    )
+    assert blake2b(b"abc").hexdigest() == (
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
+        + "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
+    )
+    assert blake2s(b"abc", 16).hexdigest() == "aa4938119b1dc7b87cbad0ffd200d0ae"
+    assert (
+        blake2s(b"abc").hexdigest()
+        == "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982"
+    )
+    assert blake3(b"abc", 100).digest()[:32] == blake3(b"abc").digest()
+    assert (
+        blake3().hexdigest() == "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+    )
+
+
+def check_extendable():
+    """Checks that SHAKE can give the same output again at another length."""
+    assert shake_128().digest(0) == b""
+    shake = shake_256(b"abc")
+    assert shake.name == "shake_256" and shake.digest_size == 0
+    assert shake.digest(15) == shake.digest(256)[:15]
+    branch = shake.copy()
+    branch.update(b"def")
+    assert branch.digest(99) == shake_256(b"abcdef").digest(99)
+    assert shake.hexdigest(99) == shake_256(b"abc").digest(99).hex()
+
+
+def check_hmac_and_crc32():
+    """Checks RFC 4231 HMAC-SHA256 cases 2 and 6 and the standard CRC-32 example."""
+    mac = hmac(b"Jefe", b"what do ya want for nothing?", "sha256")
     assert mac.hexdigest() == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
-    assert len(mac) == 32
-    assert len(mac.digest()) == 32
-    assert str(mac) == mac.hexdigest()
+    assert mac.digest_size == 32
+    branch = mac.copy()
+    branch.update(b"!")
+    assert not compare_digest(mac.digest(), branch.digest())
 
-    # Long key (> 64 bytes) for HMAC-SHA256 (RFC 4231 Test Case 6).
     long_key = bytes([0xAA] * 131)
-    mac_long = hmac_sha256(long_key, b"Test Using Larger Than Block-Size Key - Hash Key First")
+    mac_long = hmac(long_key, b"Test Using Larger Than Block-Size Key - Hash Key First", "sha256")
     assert (
         mac_long.hexdigest() == "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
     )
+    assert crc32(b"") == 0
+    assert crc32(b"", -1) == 0xFFFFFFFF
+    assert crc32(b"123456789") == 0xCBF43926
+    assert crc32(b"56789", crc32(b"1234")) == 0xCBF43926
 
 
-def check_digest_properties():
-    """Checks Digest equality, length, hex, and use as a dict key."""
-    one = sha256(b"hello")
-    same = sha256(b"hello")
-    other = sha256(b"world")
-    assert one == same
-    assert one != other
-    assert one.digest() == same.digest()
-    assert len(md5(b"x")) == 16
-    assert len(sha1(b"x")) == 20
-    assert len(sha256(b"x")) == 32
-    assert len(sha512(b"x")) == 64
-
-    seen: dict[Digest, str] = {one: "hello", other: "world"}
-    assert seen[same] == "hello"
-    assert seen[other] == "world"
-
-
-def check_streaming_sha256():
-    """Checks incremental Sha256 updates across many chunk sizes, non-destructive digest, and copy."""
+def check_streaming():
+    """Checks updates across block boundaries, non-destructive digest and copy."""
     payload = _pattern(1000)
-    expected = sha256(payload)
-
-    # Various split sizes including 1, 7, 63, 64, 65, and 128 bytes.
     for step in [1, 7, 63, 64, 65, 128]:
-        hasher = Sha256()
+        hasher = sha256()
         for start in range(0, len(payload), step):
             hasher.update(payload[start : start + step])
-        assert hasher.finish() == expected
-        assert hasher.digest() == expected.digest()
-        assert hasher.hexdigest() == expected.hexdigest()
+        assert hasher.digest() == sha256(payload).digest()
 
-    # Calling digest/hexdigest does not alter state; copy branches independently.
-    running = Sha256(b"part1-")
-    mid = running.hexdigest()
-    assert mid == sha256(b"part1-").hexdigest()
-    branch = running.copy()
-    running.update(b"alpha")
-    branch.update(b"beta")
-    assert running.finish() == sha256(b"part1-alpha")
-    assert branch.finish() == sha256(b"part1-beta")
-    assert sha256(b"part1-").hexdigest() == mid
+    for running in [sha3_256(), blake2b(digest_size=17), blake2s(digest_size=7), blake3()]:
+        running.update(payload)
+        mid = running.digest()
+        branch = running.copy()
+        running.update(b"alpha")
+        branch.update(b"beta")
+        assert running.digest() != branch.digest()
+        assert running.digest() != mid and branch.digest() != mid
+        assert len(mid) == running.digest_size
 
 
-def check_file_sha256():
-    """Checks chunked file hashing on empty, small, and multi-chunk files, plus missing file error."""
+def check_file_digest():
+    """Checks empty and multi-chunk files and the missing-file error."""
     folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-hash-{_process_id()}"
     mkdir_all(folder) or stop
     try:
         empty_path = f"{folder}/empty.bin"
         write_bytes(empty_path, b"") or stop
-        assert (file_sha256(empty_path) or stop) == sha256(b"")
+        assert (file_digest(empty_path, "sha256") or stop).digest() == sha256().digest()
 
-        # Larger than the 64 KiB read buffer so multiple chunks are read.
         large = _pattern(150_000)
         large_path = f"{folder}/large.bin"
         write_bytes(large_path, large) or stop
-        assert (file_sha256(large_path) or stop) == sha256(large)
+        for name in ["sha256", "sha3_256", "blake2s", "blake3"]:
+            result = file_digest(large_path, name) or stop
+            assert result.digest() == Hash(name, large).digest()
+            result.update(b"more")
+            assert result.digest() == Hash(name, large + b"more").digest()
 
         try:
-            file_sha256(f"{folder}/missing.bin")
+            file_digest(f"{folder}/missing.bin", "sha256")
             assert False, "missing file should raise IoError"
         except IoError:
             pass
@@ -131,7 +164,9 @@ def check_file_sha256():
 
 def main():
     """Runs all hashlib checks."""
-    check_known_vectors()
-    check_digest_properties()
-    check_streaming_sha256()
-    check_file_sha256()
+    check_sha()
+    check_blake()
+    check_extendable()
+    check_hmac_and_crc32()
+    check_streaming()
+    check_file_digest()

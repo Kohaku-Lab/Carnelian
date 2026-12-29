@@ -68,7 +68,7 @@ def test_process_runs_as_in_python(folder: Path):
 
 
 HASHLIB = """
-from std.hashlib import Sha256, crc32, file_sha256, hmac_sha256, md5, sha1, sha256, sha512
+from std.hashlib import crc32, file_digest, hmac, md5, sha1, sha256, sha512
 
 
 def _make(length: int) -> bytes:
@@ -79,7 +79,7 @@ def main():
     for size in SIZES:
         data = _make(size)
         key = _make(size % 80)
-        h = Sha256()
+        h = sha256()
         for at in range(0, len(data), 17):
             h.update(data[at : at + 17])
         assert h.digest() == sha256(data).digest()
@@ -88,10 +88,10 @@ def main():
             sha1(data).hexdigest(),
             sha256(data).hexdigest(),
             sha512(data).hexdigest(),
-            hmac_sha256(key, data).hexdigest(),
+            hmac(key, data, "sha256").hexdigest(),
             crc32(data),
         )
-    print((file_sha256(SAMPLE) or stop).hexdigest())
+    print((file_digest(SAMPLE, "sha256") or stop).hexdigest())
 """
 
 

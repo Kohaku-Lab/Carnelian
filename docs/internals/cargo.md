@@ -35,14 +35,6 @@ project, whose manifest is part of its cache key. For `build` and `eject`, only 
 asked what the project has even with all its features on. This includes dependencies that are optional, renamed or
 inherited. When cargo cannot tell, rustc has the last word. The runtime dependency stays after `eject`.
 
-For `carnelian run` and Python imports, `cargo/running/library.rs` selects the `hash` feature of
-`carnelian-std` when the generated Rust calls `carnelian_std::hash::` functions. This keeps RustCrypto
-out of builds that use the crate only for dicts and sets. A Cargo project selects the feature in its own manifest.
-
-Without optimization, Grøstl, Kupyna, Streebog and Whirlpool can take seconds to hash a megabyte.
-For programs that use `std.hash`, `carnelian run` builds those four crates at optimization level 2.
-The rest of the program keeps its usual development profile. Python imports already use release builds.
-
 ## Back to the line of the program
 
 Each line of Rust knows the part of the `.crn` file that it comes from (`Rust::origins`). These stand in a file

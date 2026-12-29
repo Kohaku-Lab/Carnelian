@@ -312,7 +312,8 @@ def test_a_member_of_a_workspace_has_the_features_that_are_asked_for(folder: Pat
     assert checked.returncode == 0, checked.stderr
 
 
-def test_a_cargo_project_can_enable_std_hash(folder: Path):
+def test_a_cargo_project_can_enable_std_hashlib(folder: Path):
+    """Checks Cargo and eject with and without the hashlib feature."""
     manifest = f"""[package]
 name = 'hash_project'
 version = '0.0.0'
@@ -321,7 +322,7 @@ edition = '2021'
 [workspace]
 
 [dependencies]
-carnelian-std = {{ path = '{(ROOT / 'src' / 'carnelian-std').as_posix()}', features = ['hash'] }}
+carnelian-std = {{ path = '{(ROOT / 'src' / 'carnelian-std').as_posix()}' }}
 
 [build-dependencies]
 carnelian = {{ path = '{ROOT.as_posix()}' }}
@@ -333,11 +334,11 @@ carnelian = {{ path = '{ROOT.as_posix()}' }}
             'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\npub use hash::digest;\n'
         ),
         "src/hash.crn": """
-from std.hash import sha256
+from std.hashlib import sha256
 
 
 def digest(data: bytes) -> bytes:
-    return sha256(data)
+    return sha256(data).digest()
 """,
         "tests/hash.rs": """
 use hash_project::digest;
@@ -358,6 +359,11 @@ fn hash_is_available_from_a_cargo_project() {
     for name, text in files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
+
+    for command in [("cargo", "check", "--quiet"), (sys.executable, "-m", "carnelian", "eject")]:
+        failed = run(*command, at=folder)
+        assert failed.returncode != 0 and 'features = ["hashlib"]' in failed.stderr, failed.stderr
+    change(folder / "Cargo.toml", "-std' }", "-std', features = ['hashlib'] }")
     tested = run("cargo", "test", "--quiet", at=folder)
     assert tested.returncode == 0, tested.stdout + tested.stderr
 

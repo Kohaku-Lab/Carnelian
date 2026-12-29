@@ -56,9 +56,7 @@ impl Project {
     /// Writes the files of the project: the Rust of the program, and `around` that calls it. `needs` are the lines about
     /// the crates that it uses. Gives a number that is another one when something in them is.
     pub fn write(&self, all: &Together, around: &str, needs: &str) -> io::Result<u64> {
-        let hashes = all.text.contains("carnelian_std::hash::");
-        let manifest =
-            self.manifest(&library::dependencies(&self.folder, &all.text, needs)?, hashes);
+        let manifest = self.manifest(&library::dependencies(&self.folder, &all.text, needs)?);
         let first = if self.makes == Makes::Program { "src/main.rs" } else { "src/lib.rs" };
 
         // On macOS the names of Python are found when it loads the library.
@@ -115,12 +113,12 @@ impl Project {
     }
 
     /// The `Cargo.toml`, with these lines about crates.
-    fn manifest(&self, needs: &str, hashes: bool) -> String {
+    fn manifest(&self, needs: &str) -> String {
         let (parts, crates) = match self.makes {
             Makes::Program => ("", ""),
             Makes::Extension => (LIBRARY, PYO3),
         };
-        let mut manifest = format!(
+        format!(
             "\
 [package]
 name = \"{}\"
@@ -135,23 +133,9 @@ edition = \"2021\"
 debug = false
 ",
             self.name
-        );
-
-        if hashes && self.makes == Makes::Program {
-            manifest.push_str(HASH_PROFILE);
-        }
-        manifest
+        )
     }
 }
-
-/// The hashes that are particularly slow without optimization in `carnelian run`.
-const HASH_PROFILE: &str = "
-[profile.dev.package]
-groestl = { opt-level = 2 }
-kupyna = { opt-level = 2 }
-streebog = { opt-level = 2 }
-whirlpool = { opt-level = 2 }
-";
 
 /// What a library for Python has in its `Cargo.toml`.
 const LIBRARY: &str = "

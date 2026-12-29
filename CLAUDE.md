@@ -21,7 +21,7 @@ not.
 
 - `src/carnelian-rust/`: the compiler. `lib.rs` lists the modules from the bottom to the top; one
   may use only those before it.
-- `src/carnelian-std/`: the crate `carnelian-std`, with ordered dicts and sets and optional hash functions.
+- `src/carnelian-std/`: the crate `carnelian-std`, types that programs use where Rust has none that does the same.
 - `src/carnelian-binding/`: `carnelian._rs`, a small crate of its own, so the compiler never
   knows PyO3.
 - `src/carnelian/`: the Python package over it.
