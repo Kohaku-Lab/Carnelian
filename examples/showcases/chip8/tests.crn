@@ -1,0 +1,285 @@
+"""Instruction-level checks and a complete run of the bundled cartridge."""
+
+from .cpu import Cpu, RomError, boot
+from .opcode import UnknownOpcode, decode
+from .roms import ricochet
+
+
+def run_words(words: list[int]) -> Cpu:
+    """Execute a straight-line program on a fresh machine."""
+    cpu = boot()
+    data: list[int] = []
+    for word in words:
+        data.extend([word >> 8, word & 255])
+    cpu.install(bytes(data)) or stop
+    for _ in words:
+        cpu.step() or stop
+    return cpu
+
+
+def check_alu():
+    """Check wrapping, carry, no-borrow, equality, shifts, and VF-as-operand rules."""
+    # 7XNN wraps at 8 bits without touching VF.
+    cpu = run_words([0x6F07, 0x60FF, 0x7005])
+    assert cpu.v[0] == 4 and cpu.v[15] == 7
+
+    # 8XY0..8XY3 copy and combine registers bitwise.
+    cpu = run_words([0x60A5, 0x613C, 0x8210, 0x8011, 0x8212, 0x8103])
+    assert cpu.v[2] == 0x3C and cpu.v[0] == 0xBD and cpu.v[1] == (0x3C ^ 0xBD)
+
+    # 8XY4 carry, no-carry, and VF as x or y (flag written last).
+    cpu = run_words([0x60FF, 0x6102, 0x8014])
+    assert cpu.v[0] == 1 and cpu.v[15] == 1
+    cpu = run_words([0x6001, 0x6102, 0x8014])
+    assert cpu.v[0] == 3 and cpu.v[15] == 0
+    cpu = run_words([0x6FFF, 0x6102, 0x8F14])
+    assert cpu.v[15] == 1
+    cpu = run_words([0x6F01, 0x6102, 0x8F14])
+    assert cpu.v[15] == 0
+    cpu = run_words([0x60FF, 0x6F02, 0x80F4])
+    assert cpu.v[0] == 1 and cpu.v[15] == 1
+
+    # 8XY5 borrow, equal, and VF as x or y.
+    cpu = run_words([0x6001, 0x6102, 0x8015])
+    assert cpu.v[0] == 255 and cpu.v[15] == 0
+    cpu = run_words([0x6002, 0x6102, 0x8015])
+    assert cpu.v[0] == 0 and cpu.v[15] == 1
+    cpu = run_words([0x6F05, 0x6103, 0x8F15])
+    assert cpu.v[15] == 1
+    cpu = run_words([0x6F03, 0x6105, 0x8F15])
+    assert cpu.v[15] == 0
+    cpu = run_words([0x6005, 0x6F03, 0x80F5])
+    assert cpu.v[0] == 2 and cpu.v[15] == 1
+
+    # 8XY7 equal, borrow, and VF as x or y.
+    cpu = run_words([0x6002, 0x6102, 0x8017])
+    assert cpu.v[0] == 0 and cpu.v[15] == 1
+    cpu = run_words([0x6005, 0x6102, 0x8017])
+    assert cpu.v[0] == 253 and cpu.v[15] == 0
+    cpu = run_words([0x6F02, 0x6105, 0x8F17])
+    assert cpu.v[15] == 1
+    cpu = run_words([0x6002, 0x6F05, 0x80F7])
+    assert cpu.v[0] == 3 and cpu.v[15] == 1
+
+    # 8XY6 and 8XYE shifts, including VF as destination.
+    cpu = run_words([0x6081, 0x800E])
+    assert cpu.v[0] == 2 and cpu.v[15] == 1
+    cpu = run_words([0x6F03, 0x8F06])
+    assert cpu.v[15] == 1
+    cpu = run_words([0x6F02, 0x8F06])
+    assert cpu.v[15] == 0
+    cpu = run_words([0x6F81, 0x8F0E])
+    assert cpu.v[15] == 1
+    cpu = run_words([0x6F41, 0x8F0E])
+    assert cpu.v[15] == 0
+
+
+def check_control_and_random():
+    """Check conditional skips, offset jumps, and masked repeatable randomness."""
+    cpu = boot()
+    program = [
+        0x6005,
+        0x6105,
+        0x6206,
+        0x3005,
+        0x6301,  # skip
+        0x4006,
+        0x6302,  # skip
+        0x5010,
+        0x6303,  # skip
+        0x9020,
+        0x6304,  # skip
+        0x3006,
+        0x630A,  # no skip -> V3 = 10
+        0x6002,  # V0 = 2
+        0xB21E,  # jump to 0x21E + 2 = 0x220
+        0x6499,  # skipped
+        0x642A,  # V4 = 0x2A
+    ]
+    data: list[int] = []
+    for word in program:
+        data.extend([word >> 8, word & 255])
+    cpu.install(bytes(data)) or stop
+    for _ in range(12):
+        cpu.step() or stop
+    assert cpu.v[3] == 10 and cpu.v[4] == 0x2A
+
+    first = run_words([0xC00F, 0xC10F])
+    second = run_words([0xC00F, 0xC10F])
+    assert first.v[0] <= 0x0F and first.v[1] <= 0x0F
+    assert first.v[0] == second.v[0] and first.v[1] == second.v[1]
+
+
+def check_sprite():
+    """Draw across seams, reset VF on clean draws, and clear the display."""
+    cpu = run_words([0x6000, 0xF029, 0x613F, 0x621F, 0xD125])
+    assert cpu.v[15] == 0 and sum(cpu.pixels) == 14
+    assert cpu.pixels[2047] == 1 and cpu.pixels[63] == 1
+
+    # XOR over the same spot erases every pixel and sets VF to 1.
+    cpu.pc -= 2
+    cpu.step() or stop
+    assert cpu.v[15] == 1 and sum(cpu.pixels) == 0
+
+    # Drawing onto a blank area resets VF from 1 back to 0.
+    cpu.pc -= 2
+    cpu.step() or stop
+    assert cpu.v[15] == 0 and sum(cpu.pixels) == 14
+
+    # Using VF as a coordinate reads its value before writing the flag.
+    cpu = run_words([0x6000, 0xF029, 0x6F08, 0x6204, 0xDF25])
+    assert cpu.v[15] == 0 and cpu.pixels[4 * 64 + 8] == 1
+
+    # 00E0 wipes the screen.
+    cpu = run_words([0x6000, 0xF029, 0x6100, 0x6200, 0xD125, 0x00E0])
+    assert sum(cpu.pixels) == 0
+
+
+def check_memory():
+    """Round-trip decimal digits through top RAM and wrap I at 12 bits."""
+    cpu = run_words([0xAFFD, 0x64F3, 0xF433, 0xF265, 0xA300, 0xF255])
+    assert cpu.memory[0xFFD] == 2 and cpu.memory[0xFFE] == 4 and cpu.memory[0xFFF] == 3
+    assert cpu.memory[0x300] == 2 and cpu.memory[0x301] == 4 and cpu.memory[0x302] == 3
+    assert cpu.i == 0x300
+
+    cpu = run_words([0xAFFE, 0x6005, 0xF01E])
+    assert cpu.i == 3
+
+
+def check_stack():
+    """Return from nested calls and reject stack underflow and overflow."""
+    cpu = boot()
+    cpu.install(bytes([0x22, 4, 0x12, 2, 0x22, 8, 0, 0xEE, 0, 0xEE])) or stop
+    for address in [0x204, 0x208, 0x206, 0x202]:
+        cpu.step() or stop
+        assert cpu.pc == address
+    assert cpu.sp == 0
+
+    # Returning on an empty stack raises RomError.
+    cpu = boot()
+    cpu.install(bytes([0x00, 0xEE])) or stop
+    try:
+        cpu.step()
+        assert False, "returned from empty stack"
+    except RomError:
+        pass
+    except UnknownOpcode:
+        assert False, "00EE should decode"
+
+    # Calling deeper than 16 levels raises RomError.
+    cpu = boot()
+    cpu.install(bytes([0x22, 0x00])) or stop
+    for _ in range(16):
+        cpu.step() or stop
+    try:
+        cpu.step()
+        assert False, "overflowed call stack"
+    except RomError:
+        pass
+    except UnknownOpcode:
+        assert False, "2200 should decode"
+
+
+def check_keys_and_timers():
+    """Block at FX0A, resume on A, test EX9E/EXA1, and count timers down."""
+    cpu = boot()
+    program = [
+        0xF10A,  # wait for key -> V1
+        0xE19E,  # skip if V1 pressed
+        0x6100,  # skipped
+        0xE2A1,  # skip if V2 (0) released
+        0x6100,  # skipped
+        0xF115,  # delay = V1
+        0xF118,  # sound = V1
+        0xF307,  # V3 = delay
+    ]
+    data: list[int] = []
+    for word in program:
+        data.extend([word >> 8, word & 255])
+    cpu.install(bytes(data)) or stop
+
+    # Stray bits above the 16-key mask must not satisfy FX0A.
+    cpu.keys = 1 << 16
+    cpu.step() or stop
+    assert cpu.pc == 0x200
+
+    cpu.keys = 1 << 10
+    for _ in range(6):
+        cpu.step() or stop
+    assert cpu.delay == 10 and cpu.sound == 10 and cpu.v[3] == 10
+    for _ in range(11):
+        cpu.tick()
+    assert cpu.delay == 0 and cpu.sound == 0
+
+
+def check_errors():
+    """Reject malformed words, invalid ROM sizes, and out-of-RAM accesses."""
+    for word in [0x5121, 0x8128, 0x912F, 0xFFFF, -1, 0x10000]:
+        try:
+            decode(word)
+            assert False, "accepted reserved or out-of-range instruction"
+        except UnknownOpcode:
+            pass
+
+    cpu = boot()
+    for data in [b"", b"x", bytes([0] * 3585)]:
+        try:
+            cpu.install(data)
+            assert False, "accepted invalid ROM size"
+        except RomError:
+            pass
+
+    # Maximum ROM size fits cleanly, and a shorter reinstall clears trailing bytes.
+    cpu.install(bytes([0xAA] * 3584)) or stop
+    assert cpu.memory[0xFFF] == 0xAA
+    cpu.install(bytes([0x00, 0xE0])) or stop
+    assert cpu.memory[0xFFF] == 0
+
+    # BCD, Draw, Store, Restore, and Fetch must reject out-of-RAM accesses.
+    for program in [
+        [0xAFFF, 0xF033],
+        [0xAFFE, 0xD004],
+        [0xAFFF, 0xF155],
+        [0xAFFF, 0xF165],
+        [0x1FFF],
+    ]:
+        cpu = boot()
+        data: list[int] = []
+        for word in program:
+            data.extend([word >> 8, word & 255])
+        cpu.install(bytes(data)) or stop
+        for _ in range(len(program) - 1):
+            cpu.step() or stop
+        if len(program) == 1:
+            cpu.step() or stop
+        try:
+            cpu.step()
+            assert False, "accessed beyond RAM"
+        except RomError:
+            pass
+        except UnknownOpcode:
+            assert False, "instruction should decode"
+
+
+def check_ricochet():
+    """Play through a horizontal reversal and four scored bounces."""
+    cpu = boot()
+    cpu.install(ricochet()) or stop
+    for tick in range(111):
+        for _ in range(160):
+            cpu.step() or stop
+        cpu.tick()
+    assert cpu.v[4] == 55 and cpu.v[6] == 255 and cpu.v[8] == 4
+
+
+def main():
+    """Run all checks from the Carnelian CLI."""
+    check_alu()
+    check_control_and_random()
+    check_sprite()
+    check_memory()
+    check_stack()
+    check_keys_and_timers()
+    check_errors()
+    check_ricochet()
+    print("CHIP-8: all eight checks passed")

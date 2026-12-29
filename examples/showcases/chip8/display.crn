@@ -1,0 +1,108 @@
+"""A 64 by 32 XOR display, packed two scanlines to a terminal row."""
+
+FONT = [
+    0xF0,
+    0x90,
+    0x90,
+    0x90,
+    0xF0,
+    0x20,
+    0x60,
+    0x20,
+    0x20,
+    0x70,
+    0xF0,
+    0x10,
+    0xF0,
+    0x80,
+    0xF0,
+    0xF0,
+    0x10,
+    0xF0,
+    0x10,
+    0xF0,
+    0x90,
+    0x90,
+    0xF0,
+    0x10,
+    0x10,
+    0xF0,
+    0x80,
+    0xF0,
+    0x10,
+    0xF0,
+    0xF0,
+    0x80,
+    0xF0,
+    0x90,
+    0xF0,
+    0xF0,
+    0x10,
+    0x20,
+    0x40,
+    0x40,
+    0xF0,
+    0x90,
+    0xF0,
+    0x90,
+    0xF0,
+    0xF0,
+    0x90,
+    0xF0,
+    0x10,
+    0xF0,
+    0xF0,
+    0x90,
+    0xF0,
+    0x90,
+    0x90,
+    0xE0,
+    0x90,
+    0xE0,
+    0x90,
+    0xE0,
+    0xF0,
+    0x80,
+    0x80,
+    0x80,
+    0xF0,
+    0xE0,
+    0x90,
+    0x90,
+    0x90,
+    0xE0,
+    0xF0,
+    0x80,
+    0xF0,
+    0x80,
+    0xF0,
+    0xF0,
+    0x80,
+    0xF0,
+    0x80,
+    0x80,
+]
+
+BLOCKS = [" ", "▀", "▄", "█"]
+
+
+def draw(mutable pixels: list[int], x: int, y: int, rows: list[u8]) -> int:
+    """Toggle sprite bits across both seams and report any erased pixel."""
+    collision = 0
+    for dy, bits in enumerate(rows):
+        for dx in range(8):
+            if bits & (0x80 >> dx):
+                at = (y + dy) % 32 * 64 + (x + dx) % 64
+                collision = collision | pixels[at]
+                pixels[at] = pixels[at] ^ 1
+    return collision
+
+
+def render(pixels: list[int]) -> str:
+    """Frame two scanlines at a time in a double border."""
+    lines = ["╔" + "═" * 64 + "╗"]
+    for row in range(0, 2048, 128):
+        cells = [BLOCKS[pixels[i] + 2 * pixels[i + 64]] for i in range(row, row + 64)]
+        lines.append("║" + "".join(cells) + "║")
+    lines.append("╚" + "═" * 64 + "╝")
+    return "\n".join(lines)
