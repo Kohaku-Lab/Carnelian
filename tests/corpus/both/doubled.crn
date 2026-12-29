@@ -1,0 +1,104 @@
+"""A method that a trait and the class above ask for."""
+
+
+trait Filter:
+    def passes(self, x: int) -> bool
+
+    def named(self) -> str:
+        return "filter"
+
+    def raised(mutable self, by: int)
+
+
+class Gate:
+    least: int
+
+    def passes(self, x: int) -> bool:
+        return x > self.least
+
+    def raised(mutable self, by: int):
+        self.least += by
+
+
+class Strict(Gate):
+    def passes(self, x: int) -> bool:
+        return super().passes(x) and x != 7
+
+    def raised(mutable self, by: int):
+        super().raised(by * 2)
+
+
+class Stricter(Strict):
+    pass
+
+
+implement Filter for Strict:
+    def named(self) -> str:
+        return "strict"
+
+
+class Only:
+    n: int
+
+    def raised(mutable self, by: int):
+        self.n += by
+
+
+implement Filter for Only:
+    def passes(self, x: int) -> bool:
+        return x == self.n
+
+
+def passing(mutable one: any Filter, xs: list[int]) -> list[int]:
+    one.raised(1)
+    return [x for x in xs if one.passes(x)]
+
+
+# What is lent on is the same one, wherever it stands.
+def twice(mutable one: any Filter, by: int):
+    one.raised(by)
+    same = one
+    same.raised(by)
+    passing(one, [1])
+
+
+def all_raised(mutable all: list[any Filter]):
+    for one in all:
+        one.raised(1)
+        twice(one, 1)
+    twice(all[0], 2)
+
+
+def least[T: Filter](one: T) -> int:
+    for x in range(100):
+        if one.passes(x):
+            return x
+    return -1
+
+
+def gates(all: list[any Gate]) -> list[bool]:
+    return [one.passes(7) for one in all]
+
+
+def main():
+    one = Strict(3)
+    print(one.passes(7), one.passes(8), one.named())
+    one.raised(1)
+    print(one, least(one), least(Only(4)))
+
+    strict, only = Strict(3), Only(6)
+    print(passing(strict, [3, 5, 6, 7, 8]), passing(only, [3, 5, 6, 7, 8]))
+    print(strict, only)
+    many: list[any Filter] = [Strict(1), Only(7)]
+    print([x.passes(7) for x in many], [x.named() for x in many])
+
+    all_raised(many)
+    print([[x for x in range(25) if one.passes(x)][0] for one in many])
+    alone: any Filter = Only(1)
+    twice(alone, 5)
+    kept = clone(alone)
+    twice(alone, 1)
+    print(alone.passes(12), kept.passes(12), alone.passes(15))
+
+    print(gates([Gate(3), Strict(3), Stricter(3)]))
+    print(Stricter(5).passes(6), Stricter(5).named())

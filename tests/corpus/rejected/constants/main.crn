@@ -39,3 +39,29 @@ def asserted(xs: list[int]):
     assert xs.pop() == 1
     assert len(xs) == 1, 5
     assert None
+
+
+VAST = 1e39
+INFINITE = f32(VAST)
+NEVER = INFINITE - INFINITE
+TOO_MUCH: f32 = 1e39
+TINY: f32 = 1e-50
+SPLIT = 1.0 / TINY
+
+A = 1.0
+A = A
+X = -A
+B = 1
+C = B
+B = C
+Y = -B
+
+OVER = u8(255 + 1)
+MANY = 256
+ALL = [u8(MANY)]
+UNDER = u8(-MANY)
+
+
+def too_much() -> f32:
+    here: f32 = 1e39
+    return f32(-1e39)

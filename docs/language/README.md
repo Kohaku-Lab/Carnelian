@@ -23,12 +23,13 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 - A parameter may have a default, which is written out: a number, a text, `True`, `False`, a list
   of these, one of an enum, or a [constant](#names-of-the-whole-file). A call can say what an argument is for: `top_names(users, limit=3)`.
 - A name that begins with `_` stays inside its file; every other function, class and field is public
-  in Rust. Rust has no defaults, so a caller there gives every value.
+  in Rust, and what is public may not show a type that stays. Rust has no defaults, so a caller there gives every value.
 
 - A text on the first line says what a function does, as in Python. It is there in Rust as `///`, and in Python
   as `__doc__`. A class and a whole file can have one too. `#` begins a comment that stays here.
 - `carnelian run FILE.crn` runs the function `main()` of a file.
-- A function `test_...()` without parameters is run by `cargo test`, and `assert` says in it what has to be.
+- A function `test_...()` that takes and gives nothing is run by `cargo test`, and `assert` says in it what has to be. It
+  is only there for that, so only another test can call it.
 
 ## Classes
 
@@ -244,6 +245,8 @@ def greet(user: User | None) -> str:
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
   second value then, and `d.get(key)` gives `None`.
 - `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
+- In `for key in d:` the entry of this `key` may get another value. Any other `d[...] = ...` might add a key, where Python
+  stops; `for key in list(d):` goes through the keys that were there.
 - A key is an `int`, a `bool`, a `str`, `bytes`, or a tuple or an enum of such things. A `float` is none, because two that
   look equal may differ. An object is one when its class has [`__hash__`](abstractions.md#objects-as-keys).
 
@@ -332,6 +335,24 @@ or the program is not compiled:
 - `int(text)` and `float(text)` raise `ParseError`. `read_text(path)` and `write_text(path, text)`
   raise `IoError`.
 
+### Files
+
+```python
+def shouted(source: str, target: str) raises IoError:
+    with open(source) or raise as old, open(target, "w") or raise as new:
+        for line in old or raise:
+            new.write(line.upper()) or raise
+```
+
+- `open(path)` reads a text, `open(path, "w")` writes a new one, and `"a"` writes behind what is there. The path is a `str`
+  or a `PathBuf`. It is always UTF-8, and `encoding="utf-8"` may say so.
+- `file.read()` gives what is left, and a loop gives line after line, each with its `\n`. Every kind of line end is read as
+  `\n`, as in Python, and written as it stands, on Windows too.
+- A file is only there in the lines of its `with`. It is closed however they are left, except by `or stop`.
+- What was written last may turn out not to fit when the file is closed. That is an error like any other: `or raise` behind
+  `open(...)` is for the closing, too.
+- `read_text(path)` and `write_text(path, text)` do all of it at once, and `read_bytes` and `write_bytes` do it for bytes.
+
 ### Doing something about it
 
 ```python
@@ -376,7 +397,8 @@ from ..text.boxes import framed
 
 - `.shapes` is `shapes.crn` beside this file, `.text.boxes` is `text/boxes.crn`, and one more point goes a folder up.
 - Functions, classes, enums, errors, constants and names for types can be taken. `as` gives another name.
-- A name that begins with `_` stays in its file. Two files cannot take names from each other; what both need goes
+- A name that begins with `_` stays in its file, also that of a field or a method. A field like that with a default is none
+  of what another file, Rust or Python gives to make the object. Two files cannot take names from each other; what both need goes
   into a third one.
 - `carnelian run` finds the files that a program needs. In Rust each is a module, and one uses the other by its path:
   `super::shapes::Circle`.
@@ -449,6 +471,10 @@ def copied(source: str, target: str) -> float raises IoError:
     return begin.elapsed().as_secs_f64()
 ```
 
+- `with File.create(path) or raise as file:` closes whatever cannot be copied: a file, a connection, a lock. Behind the
+  lines its name means nothing any more.
+- [`open`](#files) gives a `BufReader[File]` to read and a `BufWriter[File]` to write, so that a function may take one as
+  `mutable file: BufWriter[File]`.
 - The methods of a trait, such as `write_all` of `Write`, are there without a line that imports the trait.
 - Each item of an iterator may be an error, as a line of a file may. `or raise` behind the iterator is for all of them.
 - A path is a `str` or a `PathBuf`. `std::io::Error` is called `IoError`, as everywhere in the language.

@@ -112,3 +112,47 @@ class Pair[T: Key]:
 def of_pairs() -> int:
     seen = {Pair(1)}
     return len(seen)
+
+
+class NoEnter:
+    n: int
+
+    def __exit__(mutable self):
+        print(self.n)
+
+
+class NoExit:
+    n: int
+
+    def __enter__(mutable self) -> NoExit:
+        return self
+
+
+def halves():
+    with NoEnter(1):
+        pass
+    with NoExit(1):
+        pass
+    with 42:
+        pass
+
+
+class Asks:
+    n: int
+
+    def __enter__(mutable self, more: int) -> Asks:
+        return self
+
+    def __exit__(mutable self):
+        print(self.n)
+
+
+class AsksWithDefault:
+    n: int
+
+    def __enter__(mutable self, more: int = 1) -> AsksWithDefault:
+        print(more)
+        return self
+
+    def __exit__(mutable self):
+        print(self.n)

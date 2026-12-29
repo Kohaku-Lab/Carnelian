@@ -28,6 +28,8 @@ impl Checker {
             self.wrong(Kind::Type, call.span, message);
         }
 
+        self.is_there_for(name, head, call.span);
+
         // A class with an `__init__` is made by that.
         let is_made = !head.is_class && self.classes.contains(name);
         let key = match is_made {
@@ -35,12 +37,13 @@ impl Checker {
             false => (None, name.to_owned()),
         };
         let said = if is_made { (None, name.to_owned()) } else { key.clone() };
-        let Given { args, waiting, head, types } =
+        let Given { args, left_out, waiting, head, types } =
             self.arguments(&said, head, choice, args, call.span);
         let (name, head) = (name.to_owned(), &head);
 
         let kind = if head.is_class {
-            ExprKind::Make { class: name, args }
+            self.gives_nothing_hidden(&name, head, &left_out, &args);
+            ExprKind::Make { class: name, left_out, args }
         } else if is_made {
             let all: Vec<&Expr> = args.iter().collect();
             self.call_effects(&key, &all, &head.gives, call.span);
@@ -78,7 +81,7 @@ impl Checker {
 
         // What no argument tells has to be written in Rust, too.
         let is_said = !choice.is_written && says_all(head, &choice);
-        let Given { args, waiting, head, types } =
+        let Given { args, waiting, head, types, .. } =
             self.arguments(&key, head, choice, how.args, call.span);
         let types = if is_said { Vec::new() } else { types };
         let head = &head;

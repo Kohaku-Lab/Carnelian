@@ -1,0 +1,122 @@
+"""What is wrong with a file, and with something else that a `with` closes."""
+
+from rust.std.fs import File
+from rust.std.io import BufWriter, Write
+
+
+class Bad(Exception):
+    path: str
+
+
+def a(path: str) raises IoError:
+    file = open(path) or raise
+
+
+def b(path: str) raises IoError:
+    with open(path, "w") as file:
+        file.write("a") or raise
+
+
+def c(path: str) raises IoError:
+    with open(path, "w") or raise as file:
+        file.write("a") or raise
+    file.write("b") or raise
+
+
+def d(path: str):
+    with open(path, "rb") or stop as file:
+        print(file.read() or stop)
+
+
+def e(path: str):
+    with open(path, "x") or stop as file:
+        print(file.read() or stop)
+
+
+def f(path: str) raises IoError:
+    with open(path) or raise as file:
+        for line in file or raise:
+            print(file.read() or raise)
+
+
+def g(path: str) raises IoError:
+    file = File.create(path) or raise
+    for at in range(3):
+        with file as one:
+            one.write_all(b"a") or raise
+
+
+def h(file: File):
+    with file:
+        print(1)
+
+
+def i(path: str) raises IoError:
+    with File.create(path) or raise as file:
+        out = BufWriter(file)
+        out.write_all(b"a") or raise
+
+
+def j(path: str):
+    with open(path) or raise as file:
+        for line in file:
+            print(line)
+
+
+def k(path: str) raises IoError:
+    with open(path) or raise as file:
+        file.write("a") or raise
+
+
+def l(path: str) raises IoError, Bad:
+    with open(path, "w") or raise Wrong(path) as file:
+        file.write(b"a") or raise
+
+
+def m(path: str) raises IoError:
+    with open(3) or raise as file:
+        print(file)
+
+
+def n(path: str, flag: bool) raises IoError:
+    file = File.create(path) or raise
+    if flag:
+        with file or raise as one:
+            one.write_all(b"a") or raise
+    file.write_all(b"b") or raise
+
+
+def o(path: str) raises IoError:
+    with BufWriter(File.create(path) or raise) as out:
+        out.write_all(b"a") or raise
+
+
+def p(path: str):
+    with open(path) or stop as file:
+        print(file.readlines())
+        file.close()
+
+
+def q(path: str):
+    with open(path, "w") or stop as file:
+        print(file.read() or stop)
+
+
+class Door:
+    count: int
+
+    def __enter__(mutable self) -> Door:
+        return self
+
+    def __exit__(mutable self):
+        print("shut")
+
+
+# It is the same object behind the block, and Rust would need two.
+def r():
+    try:
+        with Door(1) as door:
+            door.count += 1
+        print(door.count)
+    finally:
+        print("end")

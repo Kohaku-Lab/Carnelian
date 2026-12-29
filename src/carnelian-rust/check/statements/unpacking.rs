@@ -133,7 +133,7 @@ impl Checker {
             let message = format!("`{}` is {}, and this is {given}", write_value(place), target.ty);
             self.wrong(Kind::Type, place.span, message);
         }
-        self.put_into(target, part, place)
+        self.put_into(target, part, place, false)
     }
 
     /// `xs[i], xs[j] = xs[j], xs[i]`, where two items of a list change places.

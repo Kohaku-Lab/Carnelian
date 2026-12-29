@@ -101,3 +101,53 @@ main.crn:41:12: type: this gives nothing, and here it has to be true or not
    |
 41 |     assert None
    |            ^^^^
+
+main.crn:45:16: type: 1e39 does not fit into f32
+   |
+45 | INFINITE = f32(VAST)
+   |                ^^^^
+
+main.crn:47:17: type: 1e39 does not fit into f32
+   |
+47 | TOO_MUCH: f32 = 1e39
+   |                 ^^^^
+
+main.crn:49:9: type: this does not fit, or is only known when the program runs
+   |
+49 | SPLIT = 1.0 / TINY
+   |         ^^^^^^^^^^
+
+main.crn:52:1: name: there is another `A` above
+   |
+52 | A = A
+   | ^
+
+main.crn:56:1: name: there is another `B` above
+   |
+56 | B = C
+   | ^
+
+main.crn:59:11: type: 256 does not fit into u8
+   |
+59 | OVER = u8(255 + 1)
+   |           ^^^^^^^
+
+main.crn:61:11: type: 256 does not fit into u8
+   |
+61 | ALL = [u8(MANY)]
+   |           ^^^^
+
+main.crn:62:12: type: -256 does not fit into u8
+   |
+62 | UNDER = u8(-MANY)
+   |            ^^^^^
+
+main.crn:66:17: type: 1e39 does not fit into f32
+   |
+66 |     here: f32 = 1e39
+   |                 ^^^^
+
+main.crn:67:16: type: -1e39 does not fit into f32
+   |
+67 |     return f32(-1e39)
+   |                ^^^^^

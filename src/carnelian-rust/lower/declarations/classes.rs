@@ -12,12 +12,19 @@ use crate::types::short;
 impl Lowerer<'_> {
     /// A class with its methods.
     pub fn class(&mut self, one: &program::Class) -> Struct {
-        let fields = one.fields.iter().map(|field| Field {
+        let hidden = one.hidden();
+        let fields = one.fields.iter().enumerate().map(|(at, field)| Field {
             public: is_public(&field.name),
             name: name(&field.name),
             ty: owned(&field.ty),
+            value: field
+                .default
+                .as_ref()
+                .filter(|_| one.maker.is_none() && hidden.contains(&at))
+                .map(|default| self.owned(&default.value)),
             span: field.span.unwrap_or(one.span),
         });
+
         let fields = fields.collect();
 
         let maker = one.maker.as_ref().map(|maker| {

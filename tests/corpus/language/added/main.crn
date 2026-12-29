@@ -42,7 +42,29 @@ def largest[T: Shape](items: list[T]) -> float:
     return max([item.area() for item in items])
 
 
+class Tally:
+    count: int
+
+    def __enter__(mutable self) -> Tally:
+        return self
+
+    def __exit__(mutable self):
+        print("counted", self.count)
+
+
+implement float:
+    def halves(self) -> int:
+        rest = self
+        with Tally(0) as tally:
+            while rest > 1.0:
+                rest /= 2.0
+                tally.count += 1
+            return tally.count
+
+
 def main():
+    eight = 8.0
+    print(eight.halves())
     n = 4
     print(n.is_even(), n.plus(3).is_even(), n.plus(1).plus(2))
     text = "two words"

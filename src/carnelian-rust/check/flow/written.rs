@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::check::declarations::ENTERED;
 use crate::syntax::tree::{Expr, ExprKind, Name, Stmt, StmtKind};
 
 /// A name that is said.
@@ -31,6 +32,44 @@ pub fn mentions(lines: &[Stmt]) -> Vec<Mention> {
     }
 
     found
+}
+
+/// A name for what a `with` holds.
+#[derive(Clone, Debug)]
+pub struct Entered {
+    pub name: String,
+    /// Where it gets its meaning.
+    pub at: usize,
+    /// Where the lines of the `with` are over.
+    pub end: usize,
+}
+
+/// Every name for what a `with` holds.
+pub fn entered(lines: &[Stmt]) -> Vec<Entered> {
+    let mut found = Vec::new();
+
+    for (number, line) in lines.iter().enumerate() {
+        if let Some(name) = entered_by(line) {
+            // The lines of the `with` come right behind.
+            let end = lines.get(number + 1).map_or(line.span.end, |lines| lines.span.end);
+            found.push(Entered { name: name.text.clone(), at: name.span.start, end });
+        }
+
+        line.blocks().into_iter().for_each(|block| found.extend(entered(block)));
+    }
+
+    found
+}
+
+/// The name that gets what a `with` holds on this line.
+fn entered_by(line: &Stmt) -> Option<&Name> {
+    let StmtKind::Assign { name, value, .. } = &line.kind else {
+        return None;
+    };
+    let ExprKind::Call { callee, .. } = &value.kind else {
+        return None;
+    };
+    matches!(&callee.kind, ExprKind::Name(word) if word == ENTERED).then_some(name)
 }
 
 /// Names, each with where it gets its first value.

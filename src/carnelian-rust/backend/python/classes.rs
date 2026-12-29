@@ -50,11 +50,12 @@ fn make(out: &mut Rust, one: &PyClass) {
         return made(out, maker);
     }
 
-    let params: Vec<String> = one.fields.iter().map(taken).collect();
-    let names: Vec<String> = one.fields.iter().map(given).collect();
+    let fields = one.taken();
+    let params: Vec<String> = fields.iter().map(taken).collect();
+    let names: Vec<String> = fields.iter().map(given).collect();
 
     out.line(2, "#[new]", origin);
-    out.line(2, &signature(&one.fields, None), origin);
+    out.line(2, &signature(&fields, None), origin);
     out.line(2, &format!("fn new({}) -> Self {{", params.join(", ")), origin);
 
     let value = format!("super::{}::new({})", one.name, names.join(", "));

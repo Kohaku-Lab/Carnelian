@@ -1,0 +1,78 @@
+"""What a `with` holds under a name that means something else before or behind it."""
+
+
+class R:
+    n: int
+
+    def __enter__(mutable self) -> R:
+        return self
+
+    def __exit__(mutable self):
+        print(self.n)
+
+
+def a():
+    try:
+        with R(0) as r:
+            r.n = 1
+    finally:
+        print("done")
+
+
+def b(flag: bool):
+    if flag:
+        with R(0) as r:
+            r.n = 1
+    else:
+        with R(5) as r:
+            r.n += 1
+
+
+def c(k: int):
+    match k:
+        case 1:
+            with R(0) as r:
+                r.n = 1
+        case _:
+            with R(1) as r:
+                r.n = 7
+
+
+def d():
+    r = R(9)
+    if r.n > 1:
+        with R(0) as r:
+            r.n = 1
+
+
+def e():
+    with R(0) as r:
+        r.n = 1
+        r = R(2)
+        r.n += 1
+        print(r.n)
+    print("e")
+
+
+def f():
+    with R(2), R(0) as r:
+        r.n = 3
+
+
+def g():
+    with R(0) as r:
+        r.n = 1
+    r = R(2)
+    print(r.n)
+
+
+def main():
+    a()
+    b(True)
+    b(False)
+    c(1)
+    c(2)
+    d()
+    e()
+    f()
+    g()

@@ -20,8 +20,8 @@ pub struct Member {
 }
 
 impl Member {
-    pub fn new(name: String, age: i64, _notes: Vec<String>) -> Self {
-        Self { name, age, _notes }
+    pub fn new(name: String, age: i64) -> Self {
+        Self { name, age, _notes: Vec::<String>::new() }
     }
 }
 
@@ -111,7 +111,7 @@ pub fn again(numbers: &[i64]) -> Vec<i64> {
 
 pub fn team() -> Team {
     let young = Vec::<Member>::new();
-    let members = vec![Member::new("b".to_owned(), 2, Vec::<String>::new()), Member::new("a".to_owned(), 1, vec!["x".to_owned(), "y\"".to_owned()])];
+    let members = vec![Member::new("b".to_owned(), 2), Member { name: "a".to_owned(), age: 1, _notes: vec!["x".to_owned(), "y\"".to_owned()] }];
     let _ = young.len() as i64;
     Team::new("t".to_owned(), members)
 }

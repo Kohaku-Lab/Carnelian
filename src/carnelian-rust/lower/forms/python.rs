@@ -119,6 +119,8 @@ pub struct PyParam {
     pub meets: Vec<String>,
     /// Whether it is a field that others may use.
     pub is_public: bool,
+    /// Whether it is a field that is none of what makes an object.
+    pub is_hidden: bool,
 }
 
 /// The value when Python gives none.
@@ -166,6 +168,14 @@ pub enum Owns {
     /// The list or dict, and not what is in it.
     Outside,
     All,
+}
+
+impl PyClass {
+    /// What makes an object of it.
+    pub fn taken(&self) -> Vec<PyParam> {
+        let all = self.maker.as_ref().map_or(&self.fields, |maker| &maker.params);
+        all.iter().filter(|one| !one.is_hidden).cloned().collect()
+    }
 }
 
 impl PyParam {

@@ -27,7 +27,7 @@ impl Checker {
         let value = self.expected(value, &ty, |given| {
             format!("`{}` is {ty}, and this is {given}", write_value(place))
         });
-        self.put_into(target, value, place)
+        self.put_into(target, value, place, false)
     }
 
     /// `place op= value`.
@@ -73,7 +73,7 @@ impl Checker {
         if target.ty.widened() == &ty && target.ty != ty {
             let inner = Box::new(Expr { kind, ty, span });
             let made = Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span };
-            lines.extend(self.put_into(target, made, place));
+            lines.extend(self.put_into(target, made, place, true));
             return lines;
         }
 
@@ -82,7 +82,7 @@ impl Checker {
             self.wrong(Kind::Type, span, message);
         }
 
-        lines.extend(self.put_into(target, Expr { kind, ty, span }, place));
+        lines.extend(self.put_into(target, Expr { kind, ty, span }, place, true));
         lines
     }
 
@@ -166,8 +166,22 @@ impl Checker {
         target
     }
 
-    /// Puts a value into a part of something.
-    pub fn put_into(&mut self, target: Expr, value: Expr, written: &tree::Expr) -> Vec<StmtKind> {
+    /// What it means that the entry for `key` gets a value. It may be a new one.
+    fn change_at(&self, key: &Expr) -> Change {
+        match key.kind {
+            ExprKind::Local(var) if !self.vars[var].changes => Change::EntryOf(var),
+            _ => Change::Itself,
+        }
+    }
+
+    /// Puts a value into a part of something. `is_there` says that this has one already.
+    pub fn put_into(
+        &mut self,
+        target: Expr,
+        value: Expr,
+        written: &tree::Expr,
+        is_there: bool,
+    ) -> Vec<StmtKind> {
         let of = match &target.kind {
             ExprKind::Field { of, .. }
             | ExprKind::Index { of, .. }
@@ -177,7 +191,8 @@ impl Checker {
 
         let (step, how) = match &target.kind {
             ExprKind::Field { name, .. } => (Step::Field(name.clone()), Change::Itself),
-            ExprKind::Entry { .. } => (Step::Item, Change::Entry),
+            ExprKind::Entry { .. } if is_there => (Step::Item, Change::Entry),
+            ExprKind::Entry { key, .. } => (Step::Item, self.change_at(key)),
             _ => (Step::Item, Change::Itself),
         };
 

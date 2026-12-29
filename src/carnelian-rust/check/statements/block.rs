@@ -83,11 +83,13 @@ impl Checker {
             tree::StmtKind::Try { body, handlers, otherwise, finally } => {
                 let mut lines = Vec::new();
                 for (text, name) in given_by(line) {
-                    if !self.names.contains_key(text) {
+                    let is_held = self.is_only_held(text, name.span.start, Some(line.span.end));
+                    if !self.names.contains_key(text) && !is_held {
                         lines.push(self.declare(&name));
                     }
                 }
                 lines.push(self.trying(&Written { body, handlers, otherwise, finally }));
+                self.closes(finally, line.span.end);
                 lines
             }
 

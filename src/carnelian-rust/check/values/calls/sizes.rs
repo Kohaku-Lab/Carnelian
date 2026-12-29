@@ -37,14 +37,30 @@ impl Checker {
 
     /// Checks that a number that is written out fits. Gives whether it does.
     pub fn has_room(&mut self, value: &Expr, size: Size) -> bool {
-        match value.kind {
-            ExprKind::Int(number) if !size.holds(number) => {
-                let message = format!("{number} does not fit into {}", size.name());
-                self.wrong(Kind::Type, value.span, message);
-                false
+        let number = match value.kind {
+            ExprKind::Int(number) if !size.holds(number) => number.to_string(),
+            ExprKind::Float(number) if size.is_float() && !size.holds_float(number) => {
+                format!("{number:?}")
             }
-            _ => true,
-        }
+            _ => return true,
+        };
+        let message = format!("{number} does not fit into {}", size.name());
+        self.wrong(Kind::Type, value.span, message);
+        false
+    }
+}
+
+/// A number that is known, as a value of this size keeps it. Nothing, if it does not fit.
+pub fn kept_in(number: &ExprKind, size: Size) -> Option<ExprKind> {
+    let of_float = |number: f64| {
+        let kept = ExprKind::Float(f64::from(number as f32));
+        size.holds_float(number).then_some(kept)
+    };
+    match number {
+        ExprKind::Int(number) if size.is_float() => of_float(*number as f64),
+        ExprKind::Int(number) => size.holds(*number).then_some(ExprKind::Int(*number)),
+        ExprKind::Float(number) => of_float(*number),
+        _ => None,
     }
 }
 
@@ -71,7 +87,7 @@ pub fn as_it_is(value: Expr) -> Expr {
 pub fn written_in(value: Expr, size: Size) -> Expr {
     let fits = match value.kind {
         ExprKind::Int(number) => size.holds(number),
-        ExprKind::Float(_) => size.is_float(),
+        ExprKind::Float(number) => size.holds_float(number),
         _ => false,
     };
     if !fits {

@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::crates::Written;
-use crate::check::declarations::{Choice, BEFORE, BEGIN, ENTERED, NEW};
+use crate::check::declarations::{Choice, NEW};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
@@ -22,8 +22,8 @@ impl Checker {
         let written = Written { args, brackets, wanted, call };
         let name = match &callee.kind {
             tree::ExprKind::Name(name) if name == NEW => return self.new_object(args, call),
-            tree::ExprKind::Name(name) if [BEFORE, BEGIN, ENTERED].contains(&name.as_str()) => {
-                return self.entered(name, &args[0].value, wanted);
+            tree::ExprKind::Name(name) if name.starts_with("with.") => {
+                return self.of_a_with(name, written);
             }
 
             tree::ExprKind::Name(name) => name,
@@ -162,6 +162,12 @@ impl Checker {
             let message = "a function in another one cannot call itself so far".to_owned();
             let write = format!("def _{name}(...):");
             return self.wrong_type(span, message, "put it beside this one", write);
+        }
+
+        if name == "open" {
+            let message = "a file is opened by `with`, which closes it again".to_owned();
+            let write = "with open(path) as file:".to_owned();
+            return self.wrong_type(span, message, "how it is written", write);
         }
 
         if name == "super" {

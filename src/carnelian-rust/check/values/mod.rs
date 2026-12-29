@@ -11,7 +11,7 @@ mod operators;
 mod rescue;
 mod value;
 
-pub use calls::{as_it_is, widened, Given};
+pub use calls::{as_it_is, kept_in, widened, Given};
 pub use collections::Items;
 pub use functions::opened;
 pub use rescue::Frame;

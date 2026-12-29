@@ -102,7 +102,7 @@ impl Checker {
                 self.hold(&node, parts.map(|(at, one)| (Step::Field(at.to_string()), one)));
             }
 
-            ExprKind::Make { class, args } | ExprKind::Fields { class, args } => {
+            ExprKind::Make { class, args, .. } | ExprKind::Fields { class, args } => {
                 let fields = self.fields_of(class, &value.ty);
                 self.object(&node, &fields, "", args, value.span);
             }

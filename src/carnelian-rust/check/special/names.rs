@@ -77,7 +77,7 @@ impl Checker {
             return self.unknown(name.span, message, &name.text, known);
         };
 
-        if !method.gives_itself && !is_written_like(row, &of.text, head) {
+        if !is_written_like(row, &of.text, head, method.gives_itself) {
             let message = format!("the language calls `{}`, and in another way", name.text);
             let write = row.head.replace("Self", &of.text);
             self.wrong_type(name.span, message, "how it is written", write);
@@ -91,8 +91,9 @@ impl Checker {
     }
 }
 
-/// Whether a method of the class `of` takes and gives what the first line in the table says.
-fn is_written_like(row: &Row, of: &str, head: &Head) -> bool {
+/// Whether a method of the class `of` takes and gives what the first line in the table says. What one gives
+/// that `gives_itself` was taken out of its head.
+fn is_written_like(row: &Row, of: &str, head: &Head, gives_itself: bool) -> bool {
     let is_free = row.head.contains("...");
     if is_free {
         return true;
@@ -100,6 +101,7 @@ fn is_written_like(row: &Row, of: &str, head: &Head) -> bool {
 
     let gives = row.head.rsplit("-> ").next().unwrap_or_default().trim_end_matches(':');
     let is_given = match gives {
+        _ if gives_itself => true,
         "str" => head.gives == Type::Str,
         "int" => head.gives == Type::Int,
         "bool" => head.gives == Type::Bool,

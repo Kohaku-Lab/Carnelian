@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::check::crates::Taken;
 use crate::check::declarations::Contract;
 use crate::check::failing::{Catching, Caught};
-use crate::check::flow::{Binding, Loop, Mention, State};
+use crate::check::flow::{Binding, Entered, Loop, Mention, State};
 use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
@@ -32,6 +32,8 @@ pub struct Head {
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub is_class: bool,
+    /// Whether it is a test, which is only there when tests run.
+    pub is_test: bool,
     /// Whether it is a class that can be raised.
     pub is_error: bool,
 }
@@ -105,6 +107,8 @@ pub struct Checker {
     pub gone: HashSet<String>,
     /// The names of errors whose `except` is over.
     pub past: HashSet<String>,
+    /// The names of what a `with` closed.
+    pub closed: HashSet<String>,
     /// What the names meant in each block around this one, from the outside in.
     pub around: Vec<HashMap<String, Binding>>,
     /// What else is known at this line.
@@ -113,6 +117,10 @@ pub struct Checker {
     pub line: usize,
     /// Every name that the function looks at.
     pub mentions: Vec<Mention>,
+    /// Every name that means what a `with` holds, where it gets that.
+    pub entered: Vec<Entered>,
+    /// Whether the function is a test.
+    pub is_in_test: bool,
     /// How many blocks are around this line.
     pub depth: usize,
     /// The loops around this line, from the outside in.

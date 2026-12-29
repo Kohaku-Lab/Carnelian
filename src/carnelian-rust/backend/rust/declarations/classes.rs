@@ -3,19 +3,20 @@
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
+use crate::backend::rust::values::value;
 use crate::lower::forms::Struct;
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
-    let names: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
     let params: Vec<String> =
         one.fields.iter().map(|field| format!("{}: {}", field.name, field.ty)).collect();
 
     // What it holds.
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
-    out.line(0, &format!("{}struct {}{args} {{", public(one.public), one.name), origin);
+    let holds = &one.abilities.holds;
+    out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.name), origin);
     for (field, param) in one.fields.iter().zip(&params) {
         out.line(1, &format!("{}{param},", public(field.public)), Some(field.span));
     }
@@ -25,6 +26,14 @@ pub fn class(out: &mut Rust, one: &Struct) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
     line(0, &format!("impl{generics} {}{args} {{", one.name));
     if one.maker.is_none() {
+        let taken = one.fields.iter().zip(&params).filter(|(field, _)| field.value.is_none());
+        let params: Vec<&str> = taken.map(|(_, param)| param.as_str()).collect();
+        let names = one.fields.iter().map(|field| match &field.value {
+            Some(made) => format!("{}: {}", field.name, value(made, 0)),
+            None => field.name.clone(),
+        });
+
+        let names: Vec<String> = names.collect();
         line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
         line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"));
         line(1, "}");

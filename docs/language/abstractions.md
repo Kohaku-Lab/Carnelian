@@ -277,6 +277,9 @@ def visit(name: str) -> int:
 `return`, `break`, `continue`, or with an error. The name behind `as` means what `__enter__` gives. When that is
 `self`, it is the object itself. `with a, b:` ends `b` first.
 
+[Files](README.md#files), and what else [Rust brings along](README.md#what-rust-brings-along) that closes itself, can stand
+behind a `with` as they are.
+
 `__exit__` takes nothing and cannot stop an error, which goes on to its `except`. `or stop` ends the program at
 once, without it.
 

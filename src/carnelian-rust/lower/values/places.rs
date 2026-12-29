@@ -39,9 +39,11 @@ impl Lowerer<'_> {
 
     /// `&mut place`.
     pub fn lend(&mut self, place: &program::Expr) -> Expr {
+        let is_any = matches!(place.ty, Type::Any(..));
         let place = self.place(place);
 
         match place.rep {
+            Rep::New | Rep::Place | Rep::MutRef if is_any => place.expr.method("as_mut", vec![]),
             Rep::New | Rep::Place => Expr::BorrowMut(Box::new(place.expr)),
             _ => place.expr,
         }

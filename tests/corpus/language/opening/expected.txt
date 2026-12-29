@@ -1,0 +1,13 @@
+"fig\nbanana\nkiwi\nend" 19
+banana none
+"fig\nbanana\nkiwi\nend" ['fig\n'] ['banana', 'kiwi', 'end']
+"fig\nbanana\nkiwi\nend" "not there"
+"0 " ""
+0  nowhere
+23 -1
+"a\nb\nc\n\nd" 8 13
+raw
+"xy"
+Bad(path="not/there") true
+written not written
+true not there

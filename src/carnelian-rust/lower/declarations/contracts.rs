@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use crate::check::methods_name;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Abilities, Added, Contract, Function, Helper, Kinds};
-use crate::lower::names::{name, path, type_name};
+use crate::lower::forms::{
+    Abilities, Added, Contract, Expr, Function, Helper, Kinds, Stmt, StmtKind,
+};
+use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::{any_name, owned};
 use crate::program::{self, is_public, Class, Program, Says};
 use crate::source::Span;
@@ -95,17 +97,37 @@ impl Lowerer<'_> {
                 .partition(|(contract, _)| contract.as_ref() == Some(of));
             *methods = others;
             let its: Vec<(Option<String>, Function)> = its;
-            let its =
-                its.into_iter().map(|(_, one)| Function { public: false, is_spare: false, ..one });
+            let its = its.into_iter().map(|(_, one)| {
+                let made = Function { public: false, is_spare: false, ..one.clone() };
+                if !self.is_above(name, &one.name) {
+                    return made;
+                }
+
+                // Two traits have it: this one, and that of the classes above. The type itself has it, too, so that
+                // a call means that.
+                let through = Function { body: through(name, &one), doc: None, ..made };
+                methods.push((None, one));
+                through
+            });
             (type_name(of), its.collect())
         });
         let contracts = contracts.collect();
 
         let args: Vec<&str> = generics.iter().map(|one| one.name.as_str()).collect();
+        let held = generics.iter().map(|one| match one.can.key {
+            true => format!("{}: Eq + std::hash::Hash", one.name),
+            false => one.name.clone(),
+        });
+        let held: Vec<String> = held.collect();
 
         Abilities {
             name: type_name(name),
             generics: self.generics(generics),
+            holds: match generics.iter().any(|one| one.can.key) {
+                true => format!("<{}>", held.join(", ")),
+                false if args.is_empty() => String::new(),
+                false => format!("<{}>", args.join(", ")),
+            },
             args: if args.is_empty() { String::new() } else { format!("<{}>", args.join(", ")) },
             contracts,
             span,
@@ -117,6 +139,11 @@ impl Lowerer<'_> {
             says_text: says.text,
             says_repr: says.repr,
         }
+    }
+
+    /// Whether a class above `class` has a method with this name in Rust, for no trait of the program.
+    fn is_above(&self, class: &str, method: &str) -> bool {
+        self.above.get(class).is_some_and(|all| all.iter().any(|one| method_name(one) == method))
     }
 
     /// What every kind of a class can do, for the classes of which the program may say `any`.
@@ -156,6 +183,14 @@ impl Lowerer<'_> {
         });
         made.collect()
     }
+}
+
+/// The body of a method that calls the one of the type itself.
+fn through(class: &str, one: &Function) -> Vec<Stmt> {
+    let params = one.params.iter().map(|param| Expr::name(&param.name));
+    let args = std::iter::once(Expr::name("self")).chain(params).collect();
+    let function = format!("{}::{}", type_name(class), one.name);
+    vec![Stmt { kind: StmtKind::Last(Expr::Call { function, args }), span: one.span }]
 }
 
 /// Whether a class of a program is another one, or a kind of it.

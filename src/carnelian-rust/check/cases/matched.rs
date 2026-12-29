@@ -22,7 +22,8 @@ impl Checker {
         let mut lines = Vec::new();
         let bodies: Vec<&[tree::Stmt]> = arms.iter().map(|arm| arm.body.as_slice()).collect();
         for (text, name) in given_everywhere(&bodies) {
-            if !self.names.contains_key(text) {
+            let is_held = self.is_only_held(text, name.span.start, None);
+            if !self.names.contains_key(text) && !is_held {
                 lines.push(self.declare(&name));
             }
         }

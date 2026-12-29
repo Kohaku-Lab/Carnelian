@@ -15,9 +15,8 @@ const DOT: u8 = 40;
 /// The text of a value beside something that binds as tightly as `around`.
 pub fn value(one: &Expr, around: u8) -> String {
     match one {
-        Expr::Int(number) if *number < 0 => bracketed(number.to_string(), PREFIX, around),
-        Expr::Int(number) => number.to_string(),
-        Expr::Float(number) => format!("{number:?}"),
+        Expr::Int(number) => signed(number.to_string(), around),
+        Expr::Float(number) => signed(format!("{number:?}"), around),
         Expr::Bool(one) => one.to_string(),
         Expr::Text(text) => format!("{text:?}"),
         Expr::Bytes(bytes) => format!("b\"{}\"", bytes.escape_ascii()),
@@ -60,6 +59,14 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
         _ => longer(one, around),
+    }
+}
+
+/// The digits of a number. A sign before them is an operator.
+fn signed(digits: String, around: u8) -> String {
+    match digits.starts_with('-') {
+        true => bracketed(digits, PREFIX, around),
+        false => digits,
     }
 }
 

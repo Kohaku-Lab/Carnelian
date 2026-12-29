@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::statements::apart;
-use crate::program::{self, Exit};
+use crate::program::{self, Exit, ExprKind, FileCall, RustName};
 use crate::source::Span;
 use crate::types::short;
 
@@ -82,7 +82,10 @@ impl Lowerer<'_> {
     fn on_the_way(&mut self, passed: &[Vec<program::Stmt>]) -> Vec<StmtKind> {
         // They are on their way out themselves now.
         let held = std::mem::take(&mut self.at_last);
-        let blocks = passed.iter().rev().flat_map(|finally| self.block(finally));
+
+        // What only has to be dropped is gone with its block, and a loop may still look into it here.
+        let passed = passed.iter().rev().filter(|finally| !finally.iter().all(is_drop));
+        let blocks = passed.flat_map(|finally| self.block(finally));
         let lines = blocks.map(|line| line.kind).collect();
         self.at_last = held;
         lines
@@ -194,6 +197,16 @@ impl Lowerer<'_> {
         let body = self.block(body);
         let one = self.loops.pop().filter(|one| one.is_named);
         (one.map(|one| one.label), body)
+    }
+}
+
+/// Whether a line only drops what a `with` held.
+fn is_drop(line: &program::Stmt) -> bool {
+    match &line.kind {
+        program::StmtKind::Value(program::Expr { kind: ExprKind::Rust(call), .. }) => {
+            matches!(call.name, RustName::OfFile(FileCall::Drop))
+        }
+        _ => false,
     }
 }
 

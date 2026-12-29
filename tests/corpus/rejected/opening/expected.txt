@@ -1,0 +1,144 @@
+main.crn:12:12: type: a file is opened by `with`, which closes it again
+   |
+12 |     file = open(path) or raise
+   |            ^^^^
+   = how it is written: with open(path) as file:
+
+main.crn:16:10: error: this may raise `IoError`, and nothing says what happens then
+   |
+16 |     with open(path, "w") as file:
+   |          ^^^^^^^^^^^^^^^
+   = pass it on to the caller:   open(path, "w") or raise
+   = raise an error of your own: open(path, "w") or raise SomeError(...)
+   = end the program there:      open(path, "w") or stop
+
+main.crn:23:5: type: `file` was closed at the end of its `with`
+   |
+23 |     file.write("b") or raise
+   |     ^^^^
+   = use it in the lines below: with ... as file:
+
+main.crn:27:21: type: `open` is for text, and this asks for bytes
+   |
+27 |     with open(path, "rb") or stop as file:
+   |                     ^^^^
+   = bytes come as a whole: read_bytes(path)
+
+main.crn:32:10: type: `open` takes a path, and "r", "w" or "a"
+   |
+32 |     with open(path, "x") or stop as file:
+   |          ^^^^^^^^^^^^^^^
+   = how it is written: open(path, "w")
+
+main.crn:39:19: type: the loop goes on in `file`, which nobody else can use now
+   |
+39 |             print(file.read() or raise)
+   |                   ^^^^
+   = keep what it gives before: kept = [one for one in ...]
+
+main.crn:45:14: error: this may raise `IoError`, and nothing says what happens then
+   |
+45 |         with file as one:
+   |              ^^^^
+   = pass it on to the caller:   file or raise
+   = raise an error of your own: file or raise SomeError(...)
+   = end the program there:      file or stop
+
+main.crn:45:14: type: the `with` closes the `File`, and `file` is used later
+   |
+45 |         with file as one:
+   |              ^^^^
+   = make another one for that: other = ...
+
+main.crn:50:10: error: this may raise `IoError`, and nothing says what happens then
+   |
+50 |     with file:
+   |          ^^^^
+   = pass it on to the caller:   file or raise
+   = raise an error of your own: file or raise SomeError(...)
+   = end the program there:      file or stop
+
+main.crn:50:10: type: this uses up the `File`, which belongs to somebody else
+   |
+50 |     with file:
+   |          ^^^^
+   = take it from the caller: take it: File
+
+main.crn:56:25: type: this uses up the `File`, and the `with` around it still has to end it
+   |
+56 |         out = BufWriter(file)
+   |                         ^^^^
+   = make another one for that: other = ...
+
+main.crn:61:10: error: `IoError` goes to the caller, and the function does not say so
+   |
+61 |     with open(path) or raise as file:
+   |          ^^^^^^^^^^
+   = say so in its first line: raises IoError
+
+main.crn:62:21: error: this may raise `IoError`, and nothing says what happens then
+   |
+62 |         for line in file:
+   |                     ^^^^
+   = pass it on to the caller:   file or raise
+   = raise an error of your own: file or raise SomeError(...)
+   = end the program there:      file or stop
+
+main.crn:68:14: type: this file is open to be read
+   |
+68 |         file.write("a") or raise
+   |              ^^^^^
+   = open it to be written: open(path, "w")
+
+main.crn:72:35: type: only a new error of your own can be raised
+   |
+72 |     with open(path, "w") or raise Wrong(path) as file:
+   |                                   ^^^^^^^^^^^
+   = make one: raise SomeError(...)
+
+main.crn:73:20: type: `text` is str, and this is bytes
+   |
+73 |         file.write(b"a") or raise
+   |                    ^^^^
+
+main.crn:77:10: type: `open` takes what is a path, and int is not
+   |
+77 |     with open(3) or raise as file:
+   |          ^^^^^^^
+
+main.crn:78:15: type: BufReader[File] is not written as text
+   |
+78 |         print(file)
+   |               ^^^^
+
+main.crn:84:14: type: the `with` closes the `File`, and `file` is used later
+   |
+84 |         with file or raise as one:
+   |              ^^^^
+   = make another one for that: other = ...
+
+main.crn:90:10: error: this may raise `IoError`, and nothing says what happens then
+   |
+90 |     with BufWriter(File.create(path) or raise) as out:
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = pass it on to the caller:   BufWriter(File.create(path) or raise) or raise
+   = raise an error of your own: BufWriter(File.create(path) or raise) or raise SomeError(...)
+   = end the program there:      BufWriter(File.create(path) or raise) or stop
+
+main.crn:96:20: type: a file gives its lines to a loop
+   |
+96 |         print(file.readlines())
+   |                    ^^^^^^^^^
+   = go through it: for line in file:
+
+main.crn:97:14: type: a `with` closes its file
+   |
+97 |         file.close()
+   |              ^^^^^
+   = end its lines before: with open(path) as file:
+
+main.crn:102:20: type: this file is open to be written
+    |
+102 |         print(file.read() or stop)
+    |                    ^^^^
+    = open it to be read: open(path)

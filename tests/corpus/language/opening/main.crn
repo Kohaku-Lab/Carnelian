@@ -1,0 +1,121 @@
+"""Files that a `with` opens and closes, and what comes from Rust in one."""
+
+from rust.std.fs import File
+from rust.std.io import BufReader, BufWriter, Write
+from rust.std.path import PathBuf
+
+
+class Bad(Exception):
+    path: str
+
+
+def save(path: str, words: list[str]) raises IoError:
+    with open(path, "w") or raise as file:
+        for word in words:
+            file.write(word + "\n") or raise
+
+
+def more(path: str, word: str) raises Bad:
+    with open(path, "a", encoding="utf-8") or raise Bad(path) as file:
+        file.write(word) or raise Bad(path)
+
+
+def total(path: str) -> int raises IoError:
+    count = 0
+    with open(path) or raise as file:
+        for line in file or raise:
+            count += len(line)
+    return count
+
+
+def first_long(path: str, least: int) -> str raises IoError:
+    with open(path, mode="r") or raise as file:
+        for line in file or raise:
+            if len(line) > least:
+                return line.strip()
+    return "none"
+
+
+def copied(source: str, target: str) raises IoError:
+    with open(source) or raise as a, open(target, "w") or raise as b:
+        b.write(a.read() or raise) or raise
+
+
+def head(mutable file: BufReader[File], count: int) -> list[str] raises IoError:
+    found: list[str] = []
+    for line in file or raise:
+        found.append(line)
+        if len(found) == count:
+            break
+    return found
+
+
+def two_parts(path: str) -> str raises IoError:
+    with open(path) or raise as file:
+        first = head(file, 1) or raise
+        rest = file.read() or raise
+        return f"{first} {[line for line in rest.split()]}"
+
+
+def tried(path: str) -> str:
+    try:
+        with open(path) as file:
+            return file.read()
+    except IoError:
+        return "not there"
+
+
+def by_rust(path: PathBuf) raises IoError:
+    with File.create(path) or raise as file:
+        file.write_all(b"raw") or raise
+    with open(path) or raise as file:
+        print(file.read() or raise)
+
+
+# A file that is given on is closed by whoever has it then.
+def filled(path: PathBuf, words: list[str]) raises IoError:
+    with BufWriter(File.create(path) or raise) or raise as out:
+        for word in words:
+            out.write_all(word.encode()) or raise
+
+
+# The name may mean another file later.
+def twice(path: str) -> int raises IoError:
+    count = 0
+    try:
+        with open(path) as file:
+            count += len(file.read())
+        with open(path) as file:
+            count += len([line for line in file])
+    except IoError:
+        return -1
+    return count
+
+
+# What cannot be written any more shows at the end.
+def full(path: str) -> str:
+    try:
+        with open(path, "w") as file:
+            file.write("lost")
+    except IoError:
+        return "not written"
+    return "written"
+
+
+# A way out of a loop closes both, though the loop still looks into one of them.
+def found(path: str, other: str, word: str) -> str:
+    for again in range(3):
+        try:
+            with open(path) as file, open(other, "w") as out:
+                for line in file:
+                    if again == 0:
+                        continue
+                    if line.strip() == word:
+                        break
+                    out.write(line)
+                if again == 1:
+                    continue
+                return f"{again} {file.read()}"
+        except IoError as error:
+            break
+    return "nowhere"

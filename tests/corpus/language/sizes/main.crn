@@ -1,0 +1,55 @@
+"""Numbers of a size that are known before the program runs, and in the fields of a class."""
+
+ONE = 1
+SMALL = u8(ONE)
+BYTES = [u8(ONE), u8(254 + ONE), u8(0)]
+LOWEST = i8(-128)
+MAYBE: u8 | None = 7
+
+TENTH: f32 = 0.1
+WIDE = TENTH
+WHOLE: f32 = 1
+SUM = TENTH + WHOLE
+AGAIN = f32(WIDE)
+MOST: f32 = 3.4e38
+BELOW: f32 = -0.5
+
+
+enum Signal:
+    Level(n: u8)
+
+
+FIRST = Signal.Level(u8(ONE + 1))
+
+
+# Each field keeps its size, whatever way it gets its value.
+class State:
+    bits: u64
+    ratio: f32
+    step: i8 = 3
+    limit: u64 | None = None
+    port: u16
+    parts: list[u8]
+
+    def __init__(self, value: int, port: u16):
+        self.bits = u64(value)
+        self.ratio = 1.5
+        self.port = port
+        self.parts = [1, 2]
+        if value > 3:
+            self.limit = 5
+
+
+def tenth() -> f32:
+    here: f32 = -0.1
+    return f32(-here)
+
+
+def main():
+    print(SMALL, BYTES, LOWEST, MAYBE, FIRST)
+    print(TENTH, WIDE, WIDE == TENTH, tenth() == TENTH, AGAIN == TENTH)
+    print(BELOW, abs(-1.5), -2.5 ** 2.0, max(-0.5, -1.5))
+    print(WHOLE, SUM, SUM == TENTH + WHOLE, MOST > 3.3e38)
+
+    for state in [State(7, 80), State(1, 443)]:
+        print(state.bits, state.ratio, state.step, state.limit, state.port, state.parts)

@@ -32,7 +32,7 @@ impl Checker {
             }
 
             let head = Head {
-                params: self.params(&variant.parts, "fields"),
+                params: self.params(&variant.parts, "fields", false),
                 written: variant.parts.iter().map(write_param).collect(),
                 gives: gives.clone(),
                 is_class: true,

@@ -36,6 +36,8 @@ impl Checker {
         match (item, head) {
             (Item::Function(function), Some(head)) => {
                 if self.is_python(&function.marks, &function.name) {
+                    self.is_in_test = false;
+                    self.is_there_for(&function.name.text, head, function.name.span);
                     self.function_for_python(function, head);
                 }
             }
@@ -90,7 +92,10 @@ impl Checker {
         }
 
         for (field, param) in class.fields.iter().zip(&head.params) {
-            self.goes_to_python(&param.ty, field.ty.name.span);
+            let is_given = head.makes.is_none() && (head.is_error || !param.is_hidden());
+            if is_public(&param.name) || is_given {
+                self.goes_to_python(&param.ty, field.ty.name.span);
+            }
 
             if head.is_error && EXCEPTION.contains(&param.name.as_str()) {
                 let message =

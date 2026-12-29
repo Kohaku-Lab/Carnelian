@@ -27,6 +27,24 @@ impl Clone for Box<dyn Shape> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tally {
+    pub count: i64,
+}
+
+impl Tally {
+    pub fn new(count: i64) -> Self {
+        Self { count }
+    }
+
+    #[allow(dead_code)]
+    pub fn enter(&mut self) {}
+
+    pub fn exit(&mut self) {
+        println!("counted {}", self.count);
+    }
+}
+
 /// What this file adds to `i64`.
 trait IntMethods {
     fn is_even(&self) -> bool;
@@ -71,6 +89,28 @@ impl Shape for String {
     }
 }
 
+/// What this file adds to `f64`.
+trait FloatMethods {
+    fn halves(&self) -> i64;
+}
+
+impl FloatMethods for f64 {
+    #[allow(unused_assignments)]
+    fn halves(&self) -> i64 {
+        let mut rest = *self;
+        let mut held = Tally::new(0);
+        let left: i64 = 'left1: {
+            while rest > 1.0 {
+                rest = crn::divide(rest, 2.0, 60);
+                held.count = (crn::int(held.count) + 1).at(61);
+            }
+            break 'left1 held.count;
+        };
+        held.exit();
+        left
+    }
+}
+
 pub fn areas(shapes: &[Box<dyn Shape>]) -> Vec<f64> {
     let mut out = Vec::new();
     for shape in shapes {
@@ -90,6 +130,8 @@ pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {
 }
 
 pub fn main() {
+    let eight = 8.0;
+    println!("{}", FloatMethods::halves(&eight));
     let n = 4;
     println!("{} {} {}", crn::bool_text(IntMethods::is_even(&n)), crn::bool_text(IntMethods::is_even(&IntMethods::plus(&n, 3))), IntMethods::plus(&IntMethods::plus(&n, 1), 2));
     let text = "two words".to_owned();
@@ -105,6 +147,14 @@ mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
+    }
+
+    /// `a / b`, or a stop that names the line when `b` is 0.
+    pub fn divide(a: f64, b: f64, line: u32) -> f64 {
+        if b == 0.0 {
+            panic!("main.crn:{line}: division by zero");
+        }
+        a / b
     }
 
     /// The first value that no other comes before, or a stop that names the line when there is none.

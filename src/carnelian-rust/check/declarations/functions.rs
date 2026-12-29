@@ -2,12 +2,13 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::python::PYTHON;
-use crate::check::flow::{mentions, State};
+use crate::check::flow::{entered, mentions, State};
 use crate::diagnostics::Kind;
 use crate::program::{Function, Keeps, Mode, Role, Stmt, VarId};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_param;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 impl Checker {
     /// How much of what the function at hand gives may be something that it was given.
@@ -36,16 +37,33 @@ impl Checker {
                 checker.can_leave(&gives, written.name.span);
                 gives
             });
-            (checker.params(&function.params, "parameters"), gives)
+            (checker.params(&function.params, "parameters", false), gives)
         });
 
+        let is_alone = function.receiver.is_none() && function.params.is_empty();
+        let is_test = function.name.text.starts_with("test_")
+            && is_alone
+            && generics.is_empty()
+            && gives == Type::None;
+
         Head {
+            is_test,
             params,
             generics,
             written: function.params.iter().map(write_param).collect(),
             gives,
             raises: self.raised(&function.raises),
             ..Head::default()
+        }
+    }
+
+    /// Checks that a function which is only there when tests run is used by nothing else.
+    pub fn is_there_for(&mut self, name: &str, head: &Head, span: Span) {
+        if head.is_test && !self.is_in_test {
+            let name = short(name);
+            let message = format!("`{name}` is a test, which is only there when tests run");
+            let write = format!("def {}():", name.replacen("test_", "check_", 1));
+            self.wrong_type(span, message, "give what others use another name", write);
         }
     }
 
@@ -80,9 +98,11 @@ impl Checker {
         }
 
         self.at = (class.map(str::to_owned), function.name.text.clone());
+        self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();
         self.raises = head.raises.clone();
         self.mentions = mentions(&function.body);
+        self.entered = entered(&function.body);
         self.apart.clear();
         self.told.clear();
 
@@ -97,13 +117,15 @@ impl Checker {
         Function {
             name: function.name.text.clone(),
             doc: function.doc.clone(),
+            is_test: self.is_in_test,
             is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
             releases: function.releases,
             keeps: self.keeps(),
             generics: head.generics,
             contract: None,
             gives_itself: function.gives_itself,
-            is_spare: function.is_copy && !function.is_added,
+            is_spare: function.is_copy && !function.is_added
+                || function.gives_itself && function.body.len() == 1,
 
             receiver: head.receiver,
             params: head.params,
@@ -127,6 +149,7 @@ impl Checker {
         self.names.clear();
         self.gone.clear();
         self.past.clear();
+        self.closed.clear();
         self.aliases.clear();
         self.state = State::default();
         self.number_of_tries = 0;

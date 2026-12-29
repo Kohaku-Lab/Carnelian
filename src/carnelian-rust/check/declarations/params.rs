@@ -10,8 +10,9 @@ use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
-    /// Parameters or fields; `what` is "parameters" or "fields".
-    pub fn params(&mut self, written: &[tree::Param], what: &str) -> Vec<Param> {
+    /// Parameters or fields; `what` is "parameters" or "fields". A call gives them in this order, unless an
+    /// `__init__` makes the object: `is_made`.
+    pub fn params(&mut self, written: &[tree::Param], what: &str, is_made: bool) -> Vec<Param> {
         let mut names = HashSet::new();
         let mut had_default = false;
 
@@ -21,7 +22,7 @@ impl Checker {
                 self.wrong(Kind::Name, span, format!("there are two {what} `{name}`"));
             }
 
-            had_default |= param.default.is_some();
+            had_default |= param.default.is_some() && !is_made;
             if had_default && param.default.is_none() {
                 let message = format!("`{name}` comes after one with a default, and has none");
                 self.wrong(Kind::Type, span, message);

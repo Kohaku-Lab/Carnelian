@@ -77,6 +77,8 @@ pub struct Abilities {
     /// `<T: Clone>` and `<T>`, or nothing.
     pub generics: String,
     pub args: String,
+    /// The same as `args`, with what a dict or a set in a field needs of its keys.
+    pub holds: String,
     /// The traits of the program, each with the methods that are for it.
     pub contracts: Vec<(String, Vec<Function>)>,
     /// Whether the program says when two are equal, and how one is written.
@@ -185,6 +187,8 @@ pub struct Field {
     pub public: bool,
     pub name: String,
     pub ty: String,
+    /// Its value in each new object, if `new` does not take one.
+    pub value: Option<Expr>,
     pub span: Span,
 }
 

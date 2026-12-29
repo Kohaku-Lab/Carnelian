@@ -42,3 +42,45 @@ main.crn:27:9: type: only an entry of a dict can be deleted
 27 |     del own[0]
    |         ^^^^^^
    = take it out of the list: xs.pop(at)
+
+main.crn:33:9: type: this changes `w` while a loop goes through it
+   |
+33 |         w[key + 1] = 1
+   |         ^^^^^^^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:38:9: type: this changes `w` while a loop goes through it
+   |
+38 |         w[o] = 1
+   |         ^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:44:9: type: this changes `w` while a loop goes through it
+   |
+44 |         w[key] = 1
+   |         ^^^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:50:13: type: this changes `w` while a loop goes through it
+   |
+50 |             w[key] = 1
+   |             ^^^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:57:13: type: this changes `w` while a loop goes through it
+   |
+57 |             w[other] = 1
+   |             ^^^^^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:62:17: type: this changes `w` while a loop goes through it
+   |
+62 |         w[key], w[7] = 1, 2
+   |                 ^^^^
+   = go through a list of the keys: in list(d):
+
+main.crn:68:9: type: this changes `w` while a loop goes through it
+   |
+68 |         w[key] = 1
+   |         ^^^^^^
+   = go through a list of the keys: in list(d):

@@ -200,3 +200,13 @@ def test_types_of_another_file_are_the_same_class():
     cup = near.Item("cup")
     assert near.used(tea, cup) == {"tea": near.Kind.Used(1)}
     assert cup.name == "tea!"
+
+
+def test_a_field_that_stays_in_its_file_is_not_there(values: ModuleType):
+    meter = values.Meter("m")
+    assert (meter.tick(2), meter.tick(3), meter.name) == (1, 2, "m")
+    assert repr(meter) == "Meter(name='m')"
+
+    assert not hasattr(meter, "_ticks")
+    refused(lambda: values.Meter("m", []), TypeError)
+    refused(lambda: values.Meter("m", _ticks=[]), TypeError)

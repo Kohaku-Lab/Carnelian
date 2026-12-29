@@ -2,10 +2,11 @@
 
 use crate::check::checker::Checker;
 use crate::check::declarations::named::fixed::{not_fixed, of_floats, of_ints};
+use crate::check::values::kept_in;
 use crate::diagnostics::Kind;
 use crate::program::{Const, Expr, ExprKind};
 use crate::syntax::tree;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// `name: ty = value` at the left edge of a file.
@@ -33,7 +34,8 @@ impl Checker {
         };
 
         let made = Const { name: name.text.clone(), value, span: name.span };
-        self.consts.insert(name.text.clone(), made);
+        // A use means the first.
+        self.consts.entry(name.text.clone()).or_insert(made);
     }
 
     /// Whether a name means a value of the whole file.
@@ -66,14 +68,21 @@ impl Checker {
                 let entries = std::mem::take(all).into_iter();
                 *all = entries.map(|(key, one)| (self.folded(key), self.folded(one))).collect();
             }
-            ExprKind::Some(inner) | ExprKind::Narrowed(inner) => {
+            ExprKind::Some(inner) => {
                 let made = self.folded((**inner).clone());
                 **inner = made;
+            }
+
+            ExprKind::Narrowed(inner) => {
+                if let Type::Sized(size) = value.ty {
+                    **inner = self.folded_in(size, (**inner).clone());
+                }
             }
 
             ExprKind::Const(_) | ExprKind::Broken => {}
             _ => match self.worked_out(&value) {
                 Some(kind) => value.kind = kind,
+                None if self.is_refused(&value) => {}
                 None => {
                     let message = "this does not fit, or is only known when the program runs";
                     self.wrong(Kind::Type, value.span, message);
@@ -81,6 +90,33 @@ impl Checker {
             },
         }
         value
+    }
+
+    /// Whether something in a value was refused already.
+    fn is_refused(&self, value: &Expr) -> bool {
+        let is_so = match &value.kind {
+            ExprKind::Broken => true,
+            ExprKind::Const(name) => {
+                self.consts.get(name).is_some_and(|one| self.is_refused(&one.value))
+            }
+            _ => false,
+        };
+        is_so || value.children().into_iter().any(|one| self.is_refused(one))
+    }
+
+    /// The number that a value of this size keeps.
+    fn folded_in(&mut self, size: Size, value: Expr) -> Expr {
+        let Some(number) = self.worked_out(&value) else {
+            // This says what is wrong.
+            return self.folded(value);
+        };
+        if let Some(kind) = kept_in(&number, size) {
+            let ty = if size.is_float() { Type::Float } else { Type::Int };
+            return Expr { kind, ty, ..value };
+        }
+
+        self.has_room(&Expr { kind: number, ..value.clone() }, size);
+        self.broken_at(value.span)
     }
 
     /// The number, the text or the bool that a value is, if that can be known now.
@@ -91,7 +127,12 @@ impl Checker {
             ExprKind::Const(name) => self.worked_out(&self.consts.get(name)?.value)?,
 
             ExprKind::ToFloat(inner) => ExprKind::Float(self.as_float(inner)?),
-            ExprKind::Widened(inner) | ExprKind::Narrowed(inner) => self.worked_out(inner)?,
+            ExprKind::Widened(inner) => self.worked_out(inner)?,
+            ExprKind::Narrowed(inner) => match value.ty {
+                Type::Sized(size) => kept_in(&self.worked_out(inner)?, size)?,
+                _ => return None,
+            },
+
             ExprKind::Negate(inner) => match self.worked_out(inner)? {
                 ExprKind::Int(number) => ExprKind::Int(number.checked_neg()?),
                 ExprKind::Float(number) => ExprKind::Float(-number),

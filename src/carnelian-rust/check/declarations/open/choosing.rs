@@ -3,7 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::CLONE;
 use crate::diagnostics::Kind;
-use crate::program::Param;
+use crate::program::{Default, Param};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{short, Chosen, Type, TypeParam};
@@ -157,7 +157,13 @@ pub fn with_types(head: &Head, chosen: &Chosen) -> Head {
         return head.clone();
     }
 
-    let params = head.params.iter().map(|one| Param { ty: one.ty.with(chosen), ..one.clone() });
+    let params = head.params.iter().map(|one| {
+        let default = one.default.as_ref().map(|default| Default {
+            value: default.value.rewritten(&str::to_owned, &|ty| ty.with(chosen)),
+            ..default.clone()
+        });
+        Param { ty: one.ty.with(chosen), default, ..one.clone() }
+    });
     Head { params: params.collect(), gives: head.gives.with(chosen), ..head.clone() }
 }
 

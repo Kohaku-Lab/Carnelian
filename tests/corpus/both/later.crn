@@ -1,0 +1,66 @@
+"""What a `with` holds, looked at behind its lines."""
+
+
+class Door:
+    count: int
+
+    def __enter__(mutable self) -> Door:
+        return self
+
+    def __exit__(mutable self):
+        self.count += 10
+        print("shut", self.count)
+
+
+def inner():
+    with Door(0):
+        with Door(1) as door:
+            door.count += 1
+            print(door.count)
+        print(door.count)
+
+
+def at_once():
+    with Door(3) as door:
+        door.count += 1
+    print(door.count)
+    with Door(4) as door:
+        print(door.count)
+    print(door.count)
+
+
+# What is needed of it later has a name of its own.
+def kept(flag: bool) -> int:
+    count = 0
+    try:
+        with Door(2) as door:
+            door.count += 1
+            count = door.count
+        if flag:
+            with Door(5) as door:
+                door.count += 1
+    finally:
+        print("end")
+    return count
+
+
+# The name of something else comes back behind a block of its own.
+def in_a_loop():
+    door = Door(100)
+    for at in range(2):
+        with Door(at) as other:
+            other.count += at
+        with Door(at * 2) as other:
+            other.count += door.count
+            door.count += 1
+    print(door.count)
+    if door.count > 5:
+        with Door(7) as other:
+            other.count += 1
+
+
+def main():
+    in_a_loop()
+    inner()
+    at_once()
+    print(kept(True), kept(False))

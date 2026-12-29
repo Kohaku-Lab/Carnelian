@@ -9,7 +9,7 @@ mod making;
 mod rewrite;
 
 pub use above::ABOVE;
-pub use held::{held, BEFORE, BEGIN, ENTERED};
+pub use held::{held, BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
 pub use inherit::kinds;
 pub use joined::joined;
 pub use making::{makers, INIT, NEW};

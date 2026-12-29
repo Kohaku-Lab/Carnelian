@@ -19,15 +19,17 @@ impl Checker {
         let (args, call) = (how.args, how.call);
         let written = write_value(of);
         let of = self.value(of);
-        if name.text == "__exit__" && written.starts_with("with.") && !self.has_exit(&of.ty) {
-            // The line with the `with` said what is wrong.
-            return self.broken();
-        }
-
         if let Some(head) = self.method_of(&of.ty, &name.text) {
+            self.is_of_this_file(&of.ty, name);
             return self.call_method((of, &written), &name.text, &head, how);
         }
 
+        if let Some(what) = self.file_call(&of.ty, &name.text) {
+            return self.call_on_file(of, what, how);
+        }
+        if self.is_no_way_for(&of.ty, name) {
+            return self.not_called(args);
+        }
         if matches!(of.ty, Type::Rust(_)) || !traits_said(&of.ty).is_empty() {
             return self.call_on_rust(of, name, how);
         }

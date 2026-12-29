@@ -64,7 +64,10 @@ impl Checker {
         value: Expr,
     ) -> StmtKind {
         // A name from an outer block keeps its variable, which is needed after this block.
-        if let Some(outer) = before.as_ref().filter(|before| before.depth < self.depth) {
+        let is_held = self.is_only_held(&name.text, name.span.start, None);
+        let before = before.filter(|before| !self.is_done_with(before));
+        let outer = before.as_ref().filter(|before| before.depth < self.depth && !is_held);
+        if let Some(outer) = outer {
             return self.set_outer(name, outer, ty, value);
         }
 
@@ -80,6 +83,13 @@ impl Checker {
             };
         }
         self.set_here(name, before, ty, value)
+    }
+
+    /// Whether a name meant what a `with` holds, right in the lines of that, and is not said behind them.
+    fn is_done_with(&self, before: &Binding) -> bool {
+        let is_in_loop = self.loops.iter().any(|around| around.span.start > before.site);
+        let is_right_there = before.depth + 1 == self.depth && !is_in_loop;
+        is_right_there && self.is_only_held(&before.name, before.site, None)
     }
 
     /// The type a name has, unless it has no value yet.

@@ -16,7 +16,7 @@ pub enum Rep {
     Place,
     /// `&String`, `&Vec<T>` or a reference to an object.
     Ref,
-    /// `&str` or `&[T]`.
+    /// `&str`, `&[T]`, `&dyn T` or `&mut dyn T`.
     Slice,
     /// `&mut T`.
     MutRef,

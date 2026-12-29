@@ -1,11 +1,14 @@
 //! `with value as name:`, which is a `try` with a `finally`.
 //!
-//! The value gets the name `with.held`, which no program can write. `__exit__` is called on it behind the
-//! lines, however they are left.
+//! The value gets the name `with.held`, which no program can write. It ends behind the lines, however they
+//! are left. What the program says for a value that cannot be had is also for one that cannot end.
 
 use crate::check::declarations::shaped::rewrite::blocks;
 use crate::source::Span;
-use crate::syntax::tree::{Arg, Expr, ExprKind, Function, Item, Name, Stmt, StmtKind, WithItem};
+use crate::syntax::tree::{
+    Arg, Expr, ExprKind, Function, Item, Name, Rescue, Stmt, StmtKind, WithItem,
+};
+use crate::syntax::write_value;
 
 /// Stands for the call of `__enter__` where nobody takes what it gives.
 pub const BEGIN: &str = "with.begin";
@@ -13,6 +16,12 @@ pub const BEGIN: &str = "with.begin";
 pub const BEFORE: &str = "with.before";
 /// Stands for what the name behind `as` means.
 pub const ENTERED: &str = "with.entered";
+/// Stands for `open`, which only a `with` can call.
+pub const OPEN: &str = "with.open";
+/// Stands for a value with an `or raise` or `or stop` behind it.
+pub const GIVEN: &str = "with.given";
+/// Stands for the end of the value.
+pub const LEFT: &str = "with.left";
 
 /// Writes every `with` in these declarations as the lines that it stands for.
 pub fn held(items: &mut [Item]) {
@@ -22,6 +31,7 @@ pub fn held(items: &mut [Item]) {
             Item::Class(one) => one.methods.iter_mut().collect(),
             Item::Enum(one) => one.methods.iter_mut().collect(),
             Item::Trait(one) => one.methods.iter_mut().collect(),
+            Item::Implement(one) => one.methods.iter_mut().collect(),
             _ => vec![],
         };
         methods.into_iter().for_each(|one| in_lines(&mut one.body, &mut 0));
@@ -137,15 +147,11 @@ fn opened(items: &[WithItem], body: Vec<Stmt>, span: Span, count: &mut usize) ->
         number => format!("with.held{number}"),
     };
     let held = |span: Span| Expr { kind: ExprKind::Name(own.clone()), span };
-    let special = |name: &str| {
-        let callee = Box::new(Expr { kind: ExprKind::Name(name.to_owned()), span: at });
-        let args = vec![Arg { name: None, value: held(at) }];
-        Expr { kind: ExprKind::Call { callee, args }, span: at }
-    };
+    let special = |name: &str| called(name, vec![held(at)], at);
 
     // The value, and what the name means.
     let name = Name { text: own.clone(), span: at };
-    let value = StmtKind::Assign { name, ty: None, value: first.value.clone() };
+    let value = StmtKind::Assign { name, ty: None, value: value_of(&first.value) };
     let mut lines = vec![
         Stmt { kind: value, span: at },
         Stmt { kind: StmtKind::Value(special(BEGIN)), span: at },
@@ -157,14 +163,57 @@ fn opened(items: &[WithItem], body: Vec<Stmt>, span: Span, count: &mut usize) ->
     }
 
     // The lines, and what comes after them.
-    let exit = Name { text: "__exit__".to_owned(), span: end };
-    let exit = ExprKind::Attribute { of: Box::new(held(end)), name: exit };
-    let callee = Box::new(Expr { kind: exit, span: end });
-    let exit = Expr { kind: ExprKind::Call { callee, args: Vec::new() }, span: end };
-    let finally = vec![Stmt { kind: StmtKind::Value(exit), span: at }];
+    let finally = vec![Stmt { kind: StmtKind::Value(end_of(&first.value, held(end))), span: at }];
 
     let body = opened(rest, body, span, count);
     let (handlers, otherwise) = (Vec::new(), Vec::new());
     lines.push(Stmt { kind: StmtKind::Try { body, handlers, otherwise, finally }, span });
     lines
+}
+
+/// The value of a `with`, where `open` means that of the language.
+fn value_of(value: &Expr) -> Expr {
+    let ExprKind::Rescue { value: inner, how } = &value.kind else {
+        return with_file(value);
+    };
+    let given = Box::new(called(GIVEN, vec![with_file(inner)], inner.span));
+    Expr { kind: ExprKind::Rescue { value: given, how: how.clone() }, span: value.span }
+}
+
+/// The same value, with another name for `open` when it is a call of that.
+fn with_file(value: &Expr) -> Expr {
+    match &value.kind {
+        ExprKind::Call { callee, args } if matches!(&callee.kind, ExprKind::Name(name) if name == "open") =>
+        {
+            let callee = Expr { kind: ExprKind::Name(OPEN.to_owned()), span: callee.span };
+            let kind = ExprKind::Call { callee: Box::new(callee), args: args.clone() };
+            Expr { kind, span: value.span }
+        }
+        _ => value.clone(),
+    }
+}
+
+/// The end of `held`, which was made from `value`, with what the program says for an error.
+fn end_of(value: &Expr, held: Expr) -> Expr {
+    let (inner, how): (&Expr, Option<&Rescue>) = match &value.kind {
+        ExprKind::Rescue { value, how } => (value, Some(how)),
+        _ => (value, None),
+    };
+    let said = Expr { kind: ExprKind::Text(write_value(inner)), span: inner.span };
+    let end = called(LEFT, vec![held, said], inner.span);
+
+    match how {
+        Some(how) => {
+            let kind = ExprKind::Rescue { value: Box::new(end), how: how.clone() };
+            Expr { kind, span: value.span }
+        }
+        None => end,
+    }
+}
+
+/// `name(args)`.
+fn called(name: &str, args: Vec<Expr>, span: Span) -> Expr {
+    let callee = Box::new(Expr { kind: ExprKind::Name(name.to_owned()), span });
+    let args = args.into_iter().map(|value| Arg { name: None, value }).collect();
+    Expr { kind: ExprKind::Call { callee, args }, span }
 }

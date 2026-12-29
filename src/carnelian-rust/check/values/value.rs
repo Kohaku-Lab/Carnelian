@@ -58,7 +58,7 @@ impl Checker {
             }
 
             (Type::Sized(size), _) if value.ty.is_number() => {
-                if matches!(value.kind, ExprKind::Int(_)) && !self.has_room(value, *size) {
+                if !self.has_room(value, *size) {
                     return;
                 }
                 let write = format!("{}(...)", size.name());

@@ -1,0 +1,69 @@
+main.crn:21:5: name: `secret` is for every file, and `_Secret` stays in this one
+   |
+21 |     secret: list[_Secret] = []
+   |     ^^^^^^
+   = let both stay: _secret
+   = show both:     Secret
+
+main.crn:25:5: name: `Needs` is for every file, and `_Secret` stays in this one
+   |
+25 |     _must: _Secret
+   |     ^^^^^
+   = let both stay: _Needs
+   = show both:     Secret
+
+main.crn:28:7: name: `Takes` is for every file, and `_Secret` stays in this one
+   |
+28 | class Takes:
+   |       ^^^^^
+   = let both stay: _Takes
+   = show both:     Secret
+
+main.crn:38:9: name: `show` is for every file, and `_Kind` stays in this one
+   |
+38 |     def show(self) -> _Kind | None:
+   |         ^^^^
+   = let both stay: _show
+   = show both:     Kind
+
+main.crn:43:5: name: `Such` is for every file, and `_Secret` stays in this one
+   |
+43 |     Such(what: _Secret)
+   |     ^^^^
+   = let both stay: _Such
+   = show both:     Secret
+
+main.crn:46:5: name: `made` is for every file, and `_Secret` stays in this one
+   |
+46 | def made() -> _Secret:
+   |     ^^^^
+   = let both stay: _made
+   = show both:     Secret
+
+main.crn:50:5: name: `lost` is for every file, and `_Lost` stays in this one
+   |
+50 | def lost() raises _Lost:
+   |     ^^^^
+   = let both stay: _lost
+   = show both:     Lost
+
+main.crn:54:5: name: `able` is for every file, and `_Able` stays in this one
+   |
+54 | def able[T: _Able](one: T) -> bool:
+   |     ^^^^
+   = let both stay: _able
+   = show both:     Able
+
+main.crn:58:6: name: `Secrets` is for every file, and `_Secret` stays in this one
+   |
+58 | type Secrets = list[_Secret]
+   |      ^^^^^^^
+   = let both stay: _Secrets
+   = show both:     Secret
+
+main.crn:59:1: name: `FIRST` is for every file, and `_Kind` stays in this one
+   |
+59 | FIRST = _Kind.One
+   | ^^^^^
+   = let both stay: _FIRST
+   = show both:     Kind

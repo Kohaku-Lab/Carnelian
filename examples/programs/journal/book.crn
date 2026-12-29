@@ -1,7 +1,5 @@
 """A journal in a file."""
 
-from rust.std.fs import File
-from rust.std.io import BufReader, BufWriter, Write
 from rust.std.path import PathBuf
 
 from .days import Day, WrongDay, day_in
@@ -20,18 +18,18 @@ class Unreadable(Exception):
 
 
 def write_all(path: PathBuf, entries: list[Entry]) raises IoError:
-    out = BufWriter(File.create(path) or raise)
-    for entry in entries:
-        out.write_all(f"{entry.day} {entry.text}\n".encode()) or raise
-    out.flush() or raise
+    with open(path, "w") or raise as file:
+        for entry in entries:
+            file.write(f"{entry.day} {entry.text}\n") or raise
 
 
 def entries_in(path: PathBuf) -> list[Entry] raises IoError, Unreadable:
     entries: list[Entry] = []
     count = 0
-    for line in BufReader(File.open(path) or raise).lines() or raise:
-        count += 1
-        entries.append(understood(line) or raise Unreadable(count))
+    with open(path) or raise as file:
+        for line in file or raise:
+            count += 1
+            entries.append(understood(line.strip()) or raise Unreadable(count))
     return entries
 
 

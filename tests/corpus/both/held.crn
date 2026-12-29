@@ -98,6 +98,20 @@ def raised_again(gate: Gate, name: str) -> str:
     return "good " + ",".join(own.names)
 
 
+# Each of several has its own name, and changes under that.
+def both_at_once():
+    with Indent([]) as first, Indent(["x"]) as second:
+        first.add("a")
+        second.add("b")
+        first.deep += len(second.lines)
+        with Indent([], 3) as third:
+            third.deep += first.deep
+            print(third.deep)
+        print(first, second)
+    with Indent([]) as first:
+        first.add("c")
+
+
 def main():
     print(tried(["ann", "", "bo", "stop", "never"]))
     print(raised_again(Gate(["first"]), ""), raised_again(Gate([]), "x"))
@@ -131,3 +145,5 @@ def main():
             if value == 2:
                 break
             print("in", value)
+
+    both_at_once()

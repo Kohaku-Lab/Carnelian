@@ -13,6 +13,7 @@ impl Checker {
         let of = self.value(of);
 
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
+            self.is_of_this_file(&of.ty, name);
             return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
         }
 

@@ -157,6 +157,22 @@ asks for goes to them: `PartialEq` to `equals`, and `Display` to `text`.
 `__hash__` becomes `hashed`, and `impl Hash` writes this number. `hash(x)` gives the number of Python for an `int` and for a
 tuple. For a text it is the one of Rust, because that of Python is another one in each run.
 
+## With
+
+`check/declarations/shaped/held.rs` writes a `with` as a `try` with a `finally` before anything is checked. Words that no
+program can write stand for its parts: `with.held` for the value, `with.entered` for what the name means, `with.left` for
+the end. An `or raise` behind the value stands behind the end once more, and what is wrong with it is said once
+(`Checker::only_new`).
+
+What has no `__exit__` and cannot be copied ends by being dropped. When it has the trait `Write`, `crn::close` calls `flush`
+before that, because a drop cannot say that something was not written. Behind the lines `Checker::closes` takes away every
+name for the value, so that the next `with` can use them again. A name from outside of the block would come back, and is
+refused if the program uses it again.
+
+`open`, `read`, `write` and the lines of a file are calls like those of a crate (`RustName::OfFile`), so that arguments,
+errors and changes are the matter of the same code. A loop over a file borrows it, and nobody else uses it meanwhile
+(`Checker::held`).
+
 ## Functions that are values
 
 A parameter is a `&dyn Fn(&T) -> U`, which can be given on as it is. A generic `F: Fn` would need a type for each, and

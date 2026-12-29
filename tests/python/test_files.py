@@ -213,3 +213,67 @@ def test_what_cannot_be_taken_is_said(folder: Path, line: str, message: str):
     code, _, said = run(folder, **files)
     assert code == 1
     assert message in said
+
+
+PRIVATE = """
+class _Item:
+    value: str
+
+class Parser:
+    name: str = "p"
+    _items: list[_Item] = []
+    _last: _Item | None = None
+
+    def add(mutable self, one: str):
+        self._items.append(_Item(one))
+        self._last = _Item(one)
+
+    def size(self) -> int:
+        return len(self._items)
+
+    def _secret(self) -> int:
+        return 1
+
+def filled(names: list[str]) -> Parser:
+    return Parser(_items=[_Item(name) for name in names])
+
+def test_foo():
+    assert filled(["a"]).size() == 1
+"""
+
+USES_PRIVATE = """
+from .private import Parser, filled
+
+def main():
+    parser = Parser()
+    parser.add("x")
+    print(parser.size(), parser.name, Parser("q").name, filled(["a", "b"]).size())
+"""
+
+
+def test_an_object_has_parts_that_stay_in_their_file(folder: Path):
+    assert run(folder, private=PRIVATE, main=USES_PRIVATE) == (0, "1 p q 2\n", "")
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("Parser(_items=[])", "_items"),
+        ("print(len(parser._items))", "_items"),
+        ("parser._items = []", "_items"),
+        ("parser._items.clear()", "_items"),
+        ("print(parser._secret())", "_secret"),
+    ],
+)
+def test_what_stays_in_its_file_is_refused(folder: Path, line: str, name: str):
+    main = f"from .private import Parser\n\ndef main():\n    parser = Parser()\n    {line}\n"
+    code, _, said = run(folder, private=PRIVATE, main=main)
+    assert code == 1
+    assert f"`{name}` stays in its file, because it begins with `_`" in said
+
+
+def test_a_test_of_another_file_is_no_function(folder: Path):
+    main = "from .private import test_foo as foo\n\ndef main():\n    foo()\n"
+    code, _, said = run(folder, private=PRIVATE, main=main)
+    assert code == 1
+    assert "`test_foo` is a test, which is only there when tests run" in said

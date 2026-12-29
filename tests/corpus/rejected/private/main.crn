@@ -1,0 +1,73 @@
+"""What every file may use, made of what stays in this one."""
+
+
+class _Secret:
+    n: int
+
+
+class _Lost(Exception):
+    pass
+
+
+enum _Kind:
+    One
+
+
+trait _Able:
+    def able(self) -> bool
+
+
+class Holder:
+    secret: list[_Secret] = []
+
+
+class Needs:
+    _must: _Secret
+
+
+class Takes:
+    _own: _Secret
+
+    def __init__(self, own: _Secret):
+        self._own = own
+
+
+class Shows:
+    n: int
+
+    def show(self) -> _Kind | None:
+        return None
+
+
+enum Said:
+    Such(what: _Secret)
+
+
+def made() -> _Secret:
+    return _Secret(1)
+
+
+def lost() raises _Lost:
+    raise _Lost("x")
+
+
+def able[T: _Able](one: T) -> bool:
+    return one.able()
+
+
+type Secrets = list[_Secret]
+FIRST = _Kind.One
+
+
+# All of these keep it for themselves.
+class Fine:
+    name: str
+    _held: list[_Secret] = []
+    _last: _Secret | None = None
+
+    def _hidden(self) -> list[_Secret]:
+        return clone(self._held)
+
+
+def _all(fine: Fine) -> int:
+    return len(fine._hidden())

@@ -1,6 +1,7 @@
 //! Methods such as `__add__`, which the language calls by itself.
 
 mod abilities;
+mod files;
 mod keys;
 mod making;
 mod names;

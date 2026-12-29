@@ -94,9 +94,11 @@ pub enum ExprKind {
     },
     /// A call of a function or a method of a crate.
     Rust(Box<RustCall>),
-    /// A new object, with a value for each field.
+    /// A new object, with a value for each field. For those at the places `left_out` it is the one that the
+    /// class says.
     Make {
         class: String,
+        left_out: Vec<usize>,
         args: Vec<Expr>,
     },
     /// A new object in `__init__`, with a value for each field.

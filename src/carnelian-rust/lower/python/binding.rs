@@ -49,6 +49,7 @@ impl Lowerer<'_> {
         let fields = one.fields.iter().map(|field| {
             let mut param = self.python_param(field, Way::Value);
             param.is_public = is_public(&field.name);
+            param.is_hidden = !one.is_error && field.is_hidden();
             param
         });
         let fields = fields.collect();
@@ -176,6 +177,7 @@ impl Lowerer<'_> {
             default,
             meets: Vec::new(),
             is_public: true,
+            is_hidden: false,
         }
     }
 }

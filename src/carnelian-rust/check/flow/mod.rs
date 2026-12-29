@@ -10,4 +10,4 @@ mod written;
 
 pub use names::Binding;
 pub use state::{Gone, Loop, State};
-pub use written::{given_by, given_everywhere, mentions, Mention};
+pub use written::{entered, given_by, given_everywhere, mentions, Entered, Mention};

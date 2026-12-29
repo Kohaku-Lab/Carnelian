@@ -7,9 +7,10 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 62] = [
+const TABLE: [Row; 68] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
+    (Helper::Close, "close", include_str!("sources/files/open/close.rs")),
     (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
     (Helper::Decode, "decode", include_str!("sources/bytes/decode.rs")),
     (Helper::Divide, "divide", include_str!("sources/numbers/floats/divide.rs")),
@@ -35,7 +36,10 @@ const TABLE: [Row; 62] = [
     (Helper::Item, "item", include_str!("sources/lists/parts/item.rs")),
     (Helper::ItemMut, "item_mut", include_str!("sources/lists/parts/item_mut.rs")),
     (Helper::Join, "join", include_str!("sources/lists/whole/join.rs")),
+    (Helper::Lines, "lines", include_str!("sources/files/open/lines.rs")),
     (Helper::Nothing, "nothing", include_str!("sources/stops/nothing.rs")),
+    (Helper::Open, "open", include_str!("sources/files/open/open.rs")),
+    (Helper::OpenTo, "open_to", include_str!("sources/files/open/open_to.rs")),
     (Helper::Order, "order", include_str!("sources/lists/whole/order.rs")),
     (Helper::OrderAny, "order_any", include_str!("sources/lists/whole/order_any.rs")),
     (Helper::ParseError, "ParseError", include_str!("sources/texts/reading/parse_error.rs")),
@@ -44,6 +48,7 @@ const TABLE: [Row; 62] = [
     (Helper::Pop, "pop", include_str!("sources/lists/whole/pop.rs")),
     (Helper::Power, "power", include_str!("sources/numbers/floats/power.rs")),
     (Helper::Range, "range", include_str!("sources/numbers/ints/range.rs")),
+    (Helper::Read, "read", include_str!("sources/files/open/read.rs")),
     (Helper::ReadText, "read_text", include_str!("sources/files/read_text.rs")),
     (Helper::Remainder, "remainder", include_str!("sources/numbers/floats/remainder.rs")),
     (Helper::Remove, "remove", include_str!("sources/dicts/remove.rs")),
@@ -68,6 +73,7 @@ const TABLE: [Row; 62] = [
     (Helper::Swap, "swap", include_str!("sources/lists/parts/swap.rs")),
     (Helper::ToBytes, "to_bytes", include_str!("sources/bytes/to_bytes.rs")),
     (Helper::Whole, "whole", include_str!("sources/numbers/floats/whole.rs")),
+    (Helper::Write, "write", include_str!("sources/files/open/write.rs")),
     (Helper::WriteText, "write_text", include_str!("sources/files/write_text.rs")),
     (Helper::Zeros, "zeros", include_str!("sources/texts/writing/zeros.rs")),
 ];

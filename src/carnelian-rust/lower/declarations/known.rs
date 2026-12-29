@@ -44,8 +44,9 @@ pub struct Lowerer<'a> {
     pub raises_several: bool,
     /// The path of each type of a crate that has a name in the program.
     pub imports: BTreeMap<String, String>,
-    /// The names of the fields of each class.
+    /// The names of the fields of each class, and the places of those that are none of what makes one.
     pub field_names: HashMap<String, Vec<String>>,
+    pub hidden: HashMap<String, Vec<usize>>,
     /// The traits of other files that methods belong to, and those that this file calls.
     pub brought: BTreeMap<(String, String), String>,
     pub uses: BTreeSet<String>,
@@ -59,6 +60,8 @@ pub struct Lowerer<'a> {
     pub variants: HashMap<(String, String), Vec<program::Param>>,
     /// The classes that are errors.
     pub errors: HashSet<String>,
+    /// The methods of the classes above each class that belong to no trait of the program.
+    pub above: HashMap<String, BTreeSet<String>>,
     /// The classes and enums that the program writes as text.
     pub shown: BTreeSet<String>,
     /// The types for the errors of the functions that raise several, by the names of these.
@@ -105,6 +108,7 @@ impl<'a> Lowerer<'a> {
             raises_several: false,
             imports: program.imports.clone(),
             field_names: of_fields(program, |field| field.name.clone()),
+            hidden: classes(program).map(|one| (one.name.clone(), one.hidden())).collect(),
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),
@@ -113,6 +117,7 @@ impl<'a> Lowerer<'a> {
             fields: of_fields(program, |field| field.ty.clone()),
             variants: variants_of(program).into_iter().collect(),
             errors: errors.map(|class| class.name.clone()).collect(),
+            above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
             shown: BTreeSet::new(),
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
@@ -131,6 +136,16 @@ impl<'a> Lowerer<'a> {
 /// The classes of a file, and those that it knows from others.
 fn classes(program: &Program) -> impl Iterator<Item = &Class> {
     program.classes.iter().chain(&program.others)
+}
+
+/// The names of the methods without a trait that the classes above this one have.
+fn above(program: &Program, class: &Class) -> BTreeSet<String> {
+    let parent = class.parent.as_ref();
+    let Some(one) = parent.and_then(|name| classes(program).find(|one| one.name == *name)) else {
+        return BTreeSet::new();
+    };
+    let own = one.methods.iter().filter(|method| method.contract.is_none());
+    own.map(|method| method.name.clone()).chain(above(program, one)).collect()
 }
 
 /// Something about each field of each class.

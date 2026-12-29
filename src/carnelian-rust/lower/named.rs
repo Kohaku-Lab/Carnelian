@@ -50,6 +50,7 @@ impl Lowerer<'_> {
                     true => format!("Box<{}>", owned(&part.ty)),
                     false => owned(&part.ty),
                 },
+                value: None,
                 span: part.span.unwrap_or(variant.span),
             });
 

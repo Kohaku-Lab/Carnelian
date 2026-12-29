@@ -111,7 +111,8 @@ impl Lowerer<'_> {
         };
 
         match (&value.kind, size) {
-            (ExprKind::Int(number), Size::F32) => Expr::Float(*number as f64),
+            (ExprKind::Int(number), Size::F32) => Expr::Float(shortest(*number as f64)),
+            (ExprKind::Float(number), Size::F32) => Expr::Float(shortest(*number)),
             (ExprKind::Int(_) | ExprKind::Float(_), _) => self.plain(value),
             (_, Size::F32) => self.plain(value).cast("f32"),
             _ => {
@@ -130,6 +131,11 @@ impl Lowerer<'_> {
 
         Expr::Cast { value: Box::new(self.plain(int)), ty: "f64" }
     }
+}
+
+/// The float with the fewest digits that is the same number as an `f32`.
+fn shortest(number: f64) -> f64 {
+    (number as f32).to_string().parse().unwrap_or(number)
 }
 
 /// Whether a value is the result of an operator.

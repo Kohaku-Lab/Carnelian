@@ -110,6 +110,10 @@ impl Checker {
 
     /// Checks that nothing looks into a value that changes at `span`.
     pub fn can_change_now(&mut self, var: VarId, written: &str, span: Span) {
+        if self.held.contains(&var) {
+            // The name was refused already.
+            return;
+        }
         if let Some(message) = self.still_lent(var, written, span.end) {
             let wrong = Diagnostic::new(Kind::Type, span, message);
             self.found.push(wrong.or("keep what you need of that before", "kept = ..."));
@@ -154,11 +158,39 @@ impl Checker {
         self.handed_on.insert(value.span.start);
 
         let message = match (again, looker) {
+            (Some(again), _) if again.starts_with("with.") => {
+                format!("this uses up the `{name}`, and the `with` around it still has to end it")
+            }
             (Some(again), _) => format!("this uses up the `{name}`, and `{again}` is used later"),
             (_, Some(looker)) => format!("this uses up the `{name}`, and {looker}"),
             _ if self.is_own_name(value, root) => return,
             _ => return self.not_its_own(&name, value.span),
         };
+        let wrong = Diagnostic::new(Kind::Type, value.span, message);
+        self.found.push(wrong.or("make another one for that", "other = ..."));
+    }
+
+    /// Checks a value that a `with` closes, whose lines are over. Nobody else can have it.
+    pub fn is_closed(&mut self, value: &Expr, root: VarId, end: usize) {
+        let name = self.never_copied(&value.ty).unwrap_or_default();
+        if !self.is_own_name(value, root) {
+            return self.not_its_own(&name, value.span);
+        }
+
+        // A name from outside of this block, or of a loop around it, comes back.
+        let names = self.names.values().filter(|one| !one.name.starts_with("with."));
+        let outer = names.filter(|one| one.place.root() == Some(root));
+        let outer = outer.filter(|one| {
+            one.depth < self.depth || self.loops.iter().any(|around| one.site < around.span.start)
+        });
+        let again = outer.filter(|one| self.is_used(one, end)).map(|one| one.name.clone()).min();
+
+        let who = match (again, self.still_lent(root, "it", end)) {
+            (Some(again), _) => format!("`{again}` is used later"),
+            (_, Some(looker)) => looker,
+            _ => return,
+        };
+        let message = format!("the `with` closes the `{name}`, and {who}");
         let wrong = Diagnostic::new(Kind::Type, value.span, message);
         self.found.push(wrong.or("make another one for that", "other = ..."));
     }

@@ -1,15 +1,33 @@
 //! `with`, and what stands in brackets behind an object.
 
 use crate::check::checker::Checker;
-use crate::check::declarations::{BEFORE, BEGIN, ENTERED};
+use crate::check::crates::Written;
+use crate::check::declarations::{BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
+use crate::check::flow::Binding;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
+    /// What one of the words means that stand for a part of a `with`.
+    pub fn of_a_with(&mut self, word: &str, written: Written) -> (ExprKind, Type) {
+        let (args, call) = (written.args, written.call);
+        match (word, args) {
+            (OPEN, _) => self.opened(written),
+            (GIVEN, [value]) => {
+                let value = self.value_as(&value.value, written.wanted);
+                self.passed_on(value, call.span)
+            }
+            (LEFT, [held, said]) => self.left(&held.value, &said.value, call.span),
+            (word, [held, ..]) => self.entered(word, &held.value, written.wanted),
+            _ => self.broken(),
+        }
+    }
+
     /// What `with` does before its lines. `word` says whether somebody takes what `__enter__` gives.
-    pub fn entered(
+    fn entered(
         &mut self,
         word: &str,
         held: &tree::Expr,
@@ -20,12 +38,14 @@ impl Checker {
             return self.broken();
         }
 
-        let is_there = |name: &str| self.method_of(&of.ty, name).is_some();
-        if !is_there("__enter__") || !is_there("__exit__") {
-            let message =
-                format!("`with` calls `__enter__` and `__exit__`, and {} has not both", of.ty);
-            let write = "def __exit__(mutable self):".to_owned();
-            self.wrong_type(held.span, message, "say what it does in the end", write);
+        if ends_by_itself(&of.ty) && self.method_of(&of.ty, "__exit__").is_none() {
+            return match word {
+                ENTERED => (of.kind, of.ty),
+                _ => (ExprKind::Unit, Type::None),
+            };
+        }
+
+        if !self.can_be_held(&of.ty, held.span) {
             return self.broken();
         }
 
@@ -44,9 +64,83 @@ impl Checker {
         }
     }
 
-    /// Whether `with` can end with a value of this type.
-    pub fn has_exit(&self, ty: &Type) -> bool {
-        self.method_of(ty, "__exit__").is_some()
+    /// Checks that a type says what `with` does before its lines and behind them.
+    fn can_be_held(&mut self, ty: &Type, span: Span) -> bool {
+        let is_there = |name: &str| self.method_of(ty, name).is_some();
+        let enter = format!("def __enter__(mutable self) -> {ty}:");
+        let missing = [
+            ("__enter__", "say what it gives the lines", enter.as_str()),
+            ("__exit__", "say what it does in the end", "def __exit__(mutable self):"),
+        ];
+        let missing = missing.into_iter().filter(|(name, ..)| !is_there(name));
+        let missing: Vec<(&str, &str, &str)> = missing.collect();
+        let (first, others) = match missing.as_slice() {
+            [] => return true,
+            [first, others @ ..] => (first.0, others),
+        };
+
+        // Only a class or an enum of the program can get one.
+        if !matches!(ty, Type::Class(..) | Type::Enum(_)) {
+            self.wrong(Kind::Type, span, format!("`with` ends something, and {ty} has no end"));
+            return false;
+        }
+        let what = match others {
+            [] => format!("no `{first}`"),
+            _ => "neither of them".to_owned(),
+        };
+
+        let message = format!("`with` calls `__enter__` and `__exit__`, and {ty} has {what}");
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        let add =
+            |wrong: Diagnostic, (_, means, write): &(&str, &str, &str)| wrong.or(*means, *write);
+        self.found.push(missing.iter().fold(wrong, add));
+        false
+    }
+
+    /// What `with` does behind its lines: `__exit__`, or the end of something from Rust, which nobody can use
+    /// any more. `said` is how the program writes the value.
+    fn left(&mut self, held: &tree::Expr, said: &tree::Expr, span: Span) -> (ExprKind, Type) {
+        let of = self.value(held);
+        if let Some(one) = self.special(&of, "__exit__", Vec::new(), span) {
+            return (one.kind, one.ty);
+        }
+        if !ends_by_itself(&of.ty) {
+            // The line with the `with` said what is wrong.
+            return self.broken();
+        }
+
+        self.handed_on.insert(of.span.start);
+        let said = match &said.kind {
+            tree::ExprKind::Text(said) => said,
+            _ => "",
+        };
+        self.ended(of, said, span)
+    }
+
+    /// Checks what the `with` closed that is over at `end`, if `finally` are its last lines. The names for that
+    /// mean nothing any more.
+    pub fn closes(&mut self, finally: &[tree::Stmt], end: usize) {
+        let Some((name, span)) = finally.iter().find_map(held_by) else {
+            return;
+        };
+        let Some(place) = self.place_of(&name, false) else {
+            return;
+        };
+        let Some(root) = place.root().filter(|_| ends_by_itself(&place.ty)) else {
+            return;
+        };
+        if self.method_of(&place.ty, "__exit__").is_some() {
+            return;
+        }
+
+        self.is_closed(&Expr { span, ..place }, root, end);
+        let is_it = |binding: &Binding| binding.place.root() == Some(root);
+        let names = self.names.values().filter(|one| is_it(one)).map(|one| one.name.clone());
+        let names: Vec<String> = names.collect();
+        for name in names {
+            self.names.remove(&name);
+            self.closed.insert(name);
+        }
     }
 
     /// `of[at]`, where a class says what that is.
@@ -143,5 +237,33 @@ impl Checker {
             }
             here = of;
         }
+    }
+}
+
+/// Whether a value of this type closes what it stands for when it is gone, as a file does. There is only one
+/// of it.
+fn ends_by_itself(ty: &Type) -> bool {
+    matches!(ty, Type::Rust(one) if !one.is_clone)
+}
+
+/// The name of what a line ends that stands behind the lines of a `with`, and where the program writes that.
+fn held_by(line: &tree::Stmt) -> Option<(String, Span)> {
+    let tree::StmtKind::Value(value) = &line.kind else {
+        return None;
+    };
+    let value = match &value.kind {
+        tree::ExprKind::Rescue { value, .. } => value,
+        _ => value,
+    };
+
+    let tree::ExprKind::Call { callee, args } = &value.kind else {
+        return None;
+    };
+    match (&callee.kind, args.as_slice()) {
+        (tree::ExprKind::Name(word), [held, said]) if word == LEFT => match &held.value.kind {
+            tree::ExprKind::Name(name) => Some((name.clone(), said.value.span)),
+            _ => None,
+        },
+        _ => None,
     }
 }

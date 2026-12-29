@@ -85,6 +85,12 @@ impl Checker {
             let write = format!("said = str({name})");
             return self.wrong_type(span, message, "keep what you need of it", write);
         }
+        if self.closed.contains(name) && !is_a_name {
+            let message = format!("`{name}` was closed at the end of its `with`");
+            let write = format!("with ... as {name}:");
+            return self.wrong_type(span, message, "use it in the lines below", write);
+        }
+
         if is_a_name || self.gone.contains(name) {
             let message = format!("`{name}` has a value only on some of the ways that lead here");
             let write = format!("{name} = ...");

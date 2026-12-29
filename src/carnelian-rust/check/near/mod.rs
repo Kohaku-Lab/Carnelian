@@ -3,6 +3,8 @@
 mod exports;
 mod moving;
 mod names;
+mod private;
+mod types;
 
 pub use exports::{Exports, Near};
 pub use moving::moved;

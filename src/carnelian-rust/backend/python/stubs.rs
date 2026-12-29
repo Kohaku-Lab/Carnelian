@@ -78,8 +78,7 @@ fn class(one: &PyClass) -> String {
         me.insert(0, '_');
     }
 
-    let taken = one.maker.as_ref().map_or(&one.fields, |maker| &maker.params);
-    let params = params(taken, Some(&me));
+    let params = params(&one.taken(), Some(&me));
     let make = format!("    def __new__({params}) -> {}: ...\n", one.python);
     let has_equal = one.is_equal || one.methods.iter().any(|method| method.name == "__eq__");
     let same = has_equal.then(|| "    def __eq__(self, other: object) -> bool: ...\n".to_owned());

@@ -369,6 +369,7 @@ The language, one topic in each file, in reading order:
 | [Extending](examples/language/extending/extending.crn) | methods for types that were there before, such as `int` |
 | [Inheritance](examples/language/inheritance/inheritance.crn) | classes that are a kind of another: `super()`, `__init__` |
 | [Operators](examples/language/operators/operators.crn) | methods that the language calls: `__add__`, `__lt__`, `__len__` |
+| [Opening](examples/language/opening/opening.crn) | `with open(path) as file:`: files, read and written line by line |
 | [Resources](examples/language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](examples/language/files/files.crn) | a program of several files |

@@ -9,4 +9,4 @@ mod sizes;
 mod sorting;
 
 pub use arguments::{many, Given};
-pub use sizes::{as_it_is, widened, written_in};
+pub use sizes::{as_it_is, kept_in, widened, written_in};

@@ -126,7 +126,9 @@ impl Lowerer<'_> {
             }
 
             ExprKind::Rust(call) => self.rust_call(call, value.span),
-            ExprKind::Make { class, args } => (self.make(class, &value.ty, args), Rep::New),
+            ExprKind::Make { class, left_out, args } => {
+                (self.make(class, &value.ty, left_out, args), Rep::New)
+            }
             ExprKind::Fields { class, args } => (self.of_fields(class, args), Rep::New),
             ExprKind::Unit => (Expr::Unit, Rep::Plain),
             ExprKind::Open(inner) => (self.opened(inner), Rep::Ref),

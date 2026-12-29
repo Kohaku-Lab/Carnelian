@@ -1,6 +1,7 @@
 //! What happens when a value cannot be had: `or raise`, `or stop`, and calls that say neither.
 
 use crate::check::checker::Checker;
+use crate::check::declarations::{GIVEN, LEFT};
 use crate::check::values::value::known;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Shape;
@@ -28,6 +29,8 @@ impl Checker {
         wanted: Option<&Type>,
         (span, is_source): (Span, bool),
     ) -> (ExprKind, Type) {
+        let (is_given, is_left) = (is_word(value, GIVEN), is_word(value, LEFT));
+        let found = self.found.len();
         let (how, exit) = match how {
             tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
             tree::Rescue::Other(error) => {
@@ -42,8 +45,16 @@ impl Checker {
         let value = self.value_as(value, wanted);
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
 
-        let has_failing_items = matches!(self.item_shape(&value.ty), Some(Shape::Fallible(..)));
-        if is_used || value.ty == Type::Broken || has_failing_items {
+        // Something else may fail later: an item, or the end of what a `with` holds.
+        let has_failing_items = matches!(self.item_shape(&value.ty), Some(Shape::Fallible(..)))
+            || is_source && self.is_reader(&value.ty);
+        let ends_later = is_given && self.ends_with_writing(&value.ty);
+        if is_left {
+            self.only_new(found);
+        }
+
+        let has_reason = is_used || has_failing_items || ends_later || is_left;
+        if has_reason || value.ty == Type::Broken {
             return self.passed_on(value, span);
         }
         if matches!(how, Rescue::Pass) {
@@ -202,6 +213,16 @@ impl Checker {
         let message = "only a new error of your own can be raised".to_owned();
         self.wrong_type(span, message, "make one", "raise SomeError(...)".to_owned());
         (self.broken_at(span), Exit::Caller)
+    }
+}
+
+/// Whether a value is a call of one of the words that stand for a part of a `with`.
+fn is_word(value: &tree::Expr, word: &str) -> bool {
+    match &value.kind {
+        tree::ExprKind::Call { callee, .. } => {
+            matches!(&callee.kind, tree::ExprKind::Name(name) if name == word)
+        }
+        _ => false,
     }
 }
 

@@ -2,12 +2,12 @@
 
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, Stmt};
 use crate::lower::names::name;
 use crate::lower::types::owned;
 use crate::lower::values::calls::functions::block;
 use crate::lower::values::Rep;
-use crate::program::{self, ExprKind, RustCall, RustName};
+use crate::program::{self, ExprKind, FileCall, RustCall, RustName};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -21,23 +21,15 @@ impl Lowerer<'_> {
 
         let made = match (&call.name, &call.of) {
             (RustName::OfTrait(path, method), Some(of)) => {
-                // Rust lends the value before it works out the others.
-                let (lines, args) = match &of.kind {
-                    ExprKind::Lend(of) => {
-                        self.before(of, &call.args.iter().collect::<Vec<_>>(), args, false)
-                    }
-                    _ => (Vec::new(), args),
-                };
-
-                let of = match &of.kind {
-                    ExprKind::Lend(of) => self.lend(of),
-                    ExprKind::Give(_) => self.plain(of),
-                    _ => self.read(of),
-                };
-                let args = std::iter::once(of).chain(args).collect();
                 let function = format!("{path}::{}{brackets}", name(method));
+                let (lines, args) = self.with_value(of, call, args);
                 block(lines, Expr::Call { function, args })
             }
+            (RustName::OfFile(what), Some(of)) => {
+                let (lines, args) = self.with_value(of, call, args);
+                block(lines, self.file_call(*what, args))
+            }
+            (RustName::OfFile(what), None) => self.file_call(*what, args),
 
             (RustName::Method(method), Some(of)) => {
                 let of = match &of.kind {
@@ -62,6 +54,48 @@ impl Lowerer<'_> {
             true => (made, Rep::New),
             false => self.given(made, &call.gives, span),
         }
+    }
+
+    /// The arguments of a function that gets `of` as its first one, with the lines that have to come before.
+    fn with_value(
+        &mut self,
+        of: &program::Expr,
+        call: &RustCall,
+        args: Vec<Expr>,
+    ) -> (Vec<Stmt>, Vec<Expr>) {
+        // Rust lends the value before it works out the others.
+        let (lines, args) = match &of.kind {
+            ExprKind::Lend(of) => {
+                self.before(of, &call.args.iter().collect::<Vec<_>>(), args, false)
+            }
+            _ => (Vec::new(), args),
+        };
+
+        let of = match &of.kind {
+            ExprKind::Lend(of) => self.lend(of),
+            ExprKind::Give(_) => self.plain(of),
+            _ => self.read(of),
+        };
+        (lines, std::iter::once(of).chain(args).collect())
+    }
+
+    /// What the language does with a file, or with something else that ends.
+    fn file_call(&mut self, what: FileCall, mut args: Vec<Expr>) -> Expr {
+        let helper = match what {
+            FileCall::Open => Helper::Open,
+            FileCall::Create | FileCall::Append => {
+                let keeps = what == FileCall::Append;
+                args.push(Expr::name(if keeps { "true" } else { "false" }));
+                Helper::OpenTo
+            }
+
+            FileCall::Read => Helper::Read,
+            FileCall::Lines => Helper::Lines,
+            FileCall::Write => Helper::Write,
+            FileCall::Close => Helper::Close,
+            FileCall::Drop => return Expr::Call { function: "std::mem::drop".to_owned(), args },
+        };
+        self.help(helper, args)
     }
 
     /// An argument, as Rust wants it.

@@ -30,6 +30,21 @@ enum Color:
     Green
 
 
+# Python neither gives nor sees the field that stays in this file.
+@python
+class Meter:
+    name: str
+    _ticks: list[_Tick] = []
+
+    def tick(mutable self, by: int) -> int:
+        self._ticks.append(_Tick(by))
+        return len(self._ticks)
+
+
+class _Tick:
+    by: int
+
+
 @python
 class Paper:
     size: tuple[int, float]

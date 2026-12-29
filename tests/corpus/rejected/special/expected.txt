@@ -69,10 +69,11 @@ main.crn:50:28: type: `in` looks into a list, a dict, a set or a str, and not Sh
 50 |     print(shelf["a"], 1 in shelf)
    |                            ^^^^^
 
-main.crn:51:10: type: `with` calls `__enter__` and `__exit__`, and Plain has not both
+main.crn:51:10: type: `with` calls `__enter__` and `__exit__`, and Plain has neither of them
    |
 51 |     with Plain(1) as one:
    |          ^^^^^^^^
+   = say what it gives the lines: def __enter__(mutable self) -> Plain:
    = say what it does in the end: def __exit__(mutable self):
 
 main.crn:53:8: type: a `Version` is always true
@@ -130,3 +131,32 @@ main.crn:113:12: type: Pair[int] cannot be a key or in a set, because it leaves 
     |
 113 |     seen = {Pair(1)}
     |            ^^^^^^^^^
+
+main.crn:132:10: type: `with` calls `__enter__` and `__exit__`, and NoEnter has no `__enter__`
+    |
+132 |     with NoEnter(1):
+    |          ^^^^^^^^^^
+    = say what it gives the lines: def __enter__(mutable self) -> NoEnter:
+
+main.crn:134:10: type: `with` calls `__enter__` and `__exit__`, and NoExit has no `__exit__`
+    |
+134 |     with NoExit(1):
+    |          ^^^^^^^^^
+    = say what it does in the end: def __exit__(mutable self):
+
+main.crn:136:10: type: `with` ends something, and int has no end
+    |
+136 |     with 42:
+    |          ^^
+
+main.crn:143:9: type: the language calls `__enter__`, and in another way
+    |
+143 |     def __enter__(mutable self, more: int) -> Asks:
+    |         ^^^^^^^^^
+    = how it is written: def __enter__(mutable self) -> T:
+
+main.crn:153:9: type: the language calls `__enter__`, and in another way
+    |
+153 |     def __enter__(mutable self, more: int = 1) -> AsksWithDefault:
+    |         ^^^^^^^^^
+    = how it is written: def __enter__(mutable self) -> T:

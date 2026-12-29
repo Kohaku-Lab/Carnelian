@@ -29,7 +29,7 @@ impl Checker {
 
     /// The value for a field in `__init__`.
     pub fn for_field(&mut self, value: &tree::Expr, ty: &Type) -> Expr {
-        let value = self.value(value);
+        let value = self.value_as(value, Some(ty));
         let value = fitted(self.as_any(value, ty), ty);
         if !ty.takes(&value.ty) {
             let message = format!("this field is {ty}, and this is {}", value.ty);

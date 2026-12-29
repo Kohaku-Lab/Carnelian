@@ -33,6 +33,29 @@ pub enum RustName {
     Method(String),
     /// A method that the value has by the trait at this path.
     OfTrait(String, String),
+    /// What the language itself does with files and other things that end.
+    OfFile(FileCall),
+}
+
+/// What happens to a file, or to something else that a `with` holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileCall {
+    /// Opens one to read it.
+    Open,
+    /// Opens a new one to write it.
+    Create,
+    /// Opens one to write behind what is there.
+    Append,
+    /// Gives the rest of the text.
+    Read,
+    /// Gives line after line.
+    Lines,
+    /// Writes a text.
+    Write,
+    /// Writes what is still waiting, and closes it.
+    Close,
+    /// Ends something that has nothing to write.
+    Drop,
 }
 
 impl RustCall {

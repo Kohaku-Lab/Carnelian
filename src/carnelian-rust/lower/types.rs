@@ -88,9 +88,12 @@ pub fn read(ty: &Type) -> String {
 
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
-    match mode {
-        Mode::Read => read(ty),
-        Mode::Mutable => format!("&mut {}", owned(ty)),
-        Mode::Take => owned(ty),
+    match (mode, ty) {
+        (Mode::Read, _) => read(ty),
+        (Mode::Mutable, Type::Any(name, is_class)) => {
+            format!("&mut dyn {}", any_name(name, *is_class))
+        }
+        (Mode::Mutable, _) => format!("&mut {}", owned(ty)),
+        (Mode::Take, _) => owned(ty),
     }
 }

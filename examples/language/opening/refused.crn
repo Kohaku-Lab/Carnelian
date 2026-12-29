@@ -1,0 +1,18 @@
+"""What is not compiled, with the message in `refused.txt`."""
+
+
+# Without a `with` nobody closes it, and nobody hears that the last lines could not be written.
+def left_open(path: str) -> str raises IoError:
+    file = open(path) or raise
+    return file.read() or raise
+
+
+def too_late(path: str) raises IoError:
+    with open(path, "w") or raise as file:
+        file.write("one") or raise
+    file.write("two") or raise
+
+
+def wrong_way(path: str) raises IoError:
+    with open(path) or raise as file:
+        file.write("one") or raise

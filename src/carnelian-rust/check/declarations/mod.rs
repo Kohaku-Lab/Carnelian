@@ -13,4 +13,4 @@ mod types;
 
 pub use module::check;
 pub use open::{is_far, methods_name, with_types, Choice, Contract, SELF};
-pub use shaped::{BEFORE, BEGIN, ENTERED, INIT, NEW};
+pub use shaped::{BEFORE, BEGIN, ENTERED, GIVEN, INIT, LEFT, NEW, OPEN};

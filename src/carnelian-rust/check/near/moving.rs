@@ -1,7 +1,7 @@
 //! The same things under the names that another file has for them.
 
 use crate::check::checker::Head;
-use crate::program::{Const, Expr, ExprKind, Param};
+use crate::program::{Const, Expr, Param};
 use crate::types::builtins::ERRORS;
 use crate::types::{Named, Type};
 
@@ -77,28 +77,5 @@ pub fn moved_const(path: &str, one: &Const) -> Const {
 
 /// The same value, which is written out.
 fn moved_value(path: &str, value: &Expr) -> Expr {
-    let one = |value: &Expr| Box::new(moved_value(path, value));
-    let all = |values: &[Expr]| values.iter().map(|value| moved_value(path, value)).collect();
-
-    let kind = match &value.kind {
-        ExprKind::Const(name) => ExprKind::Const(moved(path, name)),
-        ExprKind::Variant { of, name, args } => {
-            ExprKind::Variant { of: moved(path, of), name: name.clone(), args: all(args) }
-        }
-
-        ExprKind::List(items) => ExprKind::List(all(items)),
-        ExprKind::Set(items) => ExprKind::Set(all(items)),
-        ExprKind::Tuple(parts) => ExprKind::Tuple(all(parts)),
-        ExprKind::Dict(entries) => {
-            let entries = entries.iter();
-            ExprKind::Dict(entries.map(|(key, value)| (*one(key), *one(value))).collect())
-        }
-
-        ExprKind::Some(inner) => ExprKind::Some(one(inner)),
-        ExprKind::ToFloat(inner) => ExprKind::ToFloat(one(inner)),
-        ExprKind::Narrowed(inner) => ExprKind::Narrowed(one(inner)),
-        ExprKind::Negate(inner) => ExprKind::Negate(one(inner)),
-        kind => kind.clone(),
-    };
-    Expr { kind, ty: moved_type(path, &value.ty), span: value.span }
+    value.rewritten(&|name| moved(path, name), &|ty| moved_type(path, ty))
 }

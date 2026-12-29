@@ -25,3 +25,44 @@ def no_list(d: dict[str, int]) -> list[str]:
 def not_an_entry(xs: list[int]):
     own = xs[:]
     del own[0]
+
+
+# A loop goes through the keys that are there. Only the one it is at is surely one of them.
+def new_key_a(mutable w: dict[int, int]):
+    for key in w:
+        w[key + 1] = 1
+
+
+def new_key_b(mutable w: dict[int, int], o: int):
+    for key in w:
+        w[o] = 1
+
+
+def new_key_c(mutable w: dict[int, int]):
+    for key in w:
+        key += 1
+        w[key] = 1
+
+
+def new_key_d(mutable w: dict[int, int]):
+    for key in w:
+        for at in range(2):
+            w[key] = 1
+            key += 10
+
+
+def new_key_e(mutable w: dict[int, int]):
+    for key in w:
+        for other in [5, 6]:
+            w[other] = 1
+
+
+def new_key_f(mutable w: dict[int, int]):
+    for key in w:
+        w[key], w[7] = 1, 2
+
+
+def new_key_g(mutable w: dict[str, int]):
+    for key in w:
+        key = key + "a"
+        w[key] = 1

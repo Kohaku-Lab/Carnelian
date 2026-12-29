@@ -41,14 +41,31 @@ impl Lowerer<'_> {
         block(lines, of.method(method, args))
     }
 
-    /// `class(args)`.
-    pub fn make(&mut self, class: &str, ty: &Type, args: &[program::Expr]) -> Expr {
-        let args = args.iter().map(|one| self.owned(one)).collect();
+    /// `class(args)`. The class itself gives the values at the places `left_out`.
+    pub fn make(
+        &mut self,
+        class: &str,
+        ty: &Type,
+        left_out: &[usize],
+        args: &[program::Expr],
+    ) -> Expr {
         let types = match ty {
             Type::Class(_, types) => in_brackets(types),
             _ => String::new(),
         };
-        Expr::Call { function: format!("{}{types}::new", type_name(class)), args }
+        let of = format!("{}{types}", type_name(class));
+
+        let hidden = self.hidden.get(class).cloned().unwrap_or_default();
+        if hidden.iter().all(|at| left_out.contains(at)) {
+            let args = args.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
+            let args = args.map(|(_, one)| self.owned(one)).collect();
+            return Expr::Call { function: format!("{of}::new"), args };
+        }
+
+        // `new` does not take what stays in the file, and this is that file.
+        let names = self.field_names.get(class).cloned().unwrap_or_default();
+        let fields = names.iter().zip(args).map(|(field, arg)| (name(field), self.owned(arg)));
+        Expr::Record { name: of, fields: fields.collect() }
     }
 
     /// The trait of a method that a type gets which is not of this file, if it is one of these.

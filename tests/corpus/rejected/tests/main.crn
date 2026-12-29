@@ -1,0 +1,38 @@
+"""Tests are only there when tests run."""
+
+
+def test_sum():
+    assert 1 + 1 == 2
+
+
+def helper():
+    test_sum()
+
+
+def done(f: ()):
+    f()
+
+
+@python
+def test_for_python():
+    pass
+
+
+# One may use another, and the names of these are no tests.
+def test_both():
+    test_sum()
+    _test_part()
+
+
+def _test_part():
+    pass
+
+
+def test_with(x: int) -> int:
+    return x
+
+
+def main():
+    helper()
+    done(test_sum)
+    print(test_with(1))

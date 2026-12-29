@@ -37,7 +37,7 @@ impl Checker {
         let span = written.call.span;
         let choice = self.rust_choice(called.name, &signature, &head, written);
         let key = (None, called.name.to_owned());
-        let Given { args, waiting, head: chosen, types } =
+        let Given { args, waiting, head: chosen, types, .. } =
             self.arguments(&key, &head, choice, written.args, span);
         let names = head.generics.iter().map(|one| one.name.clone());
         let mut known = unmarked(&names.zip(types).collect());

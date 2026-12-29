@@ -7,6 +7,8 @@ pub enum Helper {
     Abs,
     /// Writes a bool as text.
     BoolText,
+    /// Writes what is still waiting, and closes a file.
+    Close,
     /// Gives a count of Rust as an int of the language.
     Count,
     /// Reads a text from bytes.
@@ -53,8 +55,14 @@ pub enum Helper {
     ItemMut,
     /// Makes one list of two.
     Join,
+    /// Goes through a file line by line.
+    Lines,
     /// Stops because a value is empty.
     Nothing,
+    /// Opens a file to read it.
+    Open,
+    /// Opens a file to write it.
+    OpenTo,
     /// Compares two floats.
     Order,
     /// Compares two values of a type that is chosen later.
@@ -71,6 +79,8 @@ pub enum Helper {
     Power,
     /// Counts with steps.
     Range,
+    /// Reads the rest of an open file.
+    Read,
     /// Reads a file.
     ReadText,
     /// Gives what is left when two floats are divided.
@@ -121,6 +131,8 @@ pub enum Helper {
     ToBytes,
     /// Gives a float without what is behind its point.
     Whole,
+    /// Writes a text to an open file.
+    Write,
     /// Writes a file.
     WriteText,
     /// Fills up a number with zeros.

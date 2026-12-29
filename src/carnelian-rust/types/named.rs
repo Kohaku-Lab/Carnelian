@@ -68,4 +68,9 @@ impl Size {
             Size::F32 => true,
         }
     }
+
+    /// Whether a float that is written out fits into it.
+    pub fn holds_float(self, number: f64) -> bool {
+        self.is_float() && ((number as f32).is_finite() || !number.is_finite())
+    }
 }

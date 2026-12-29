@@ -14,6 +14,8 @@ use crate::types::{short, Type};
 pub struct Given {
     /// A value for each parameter, in the order of these.
     pub args: Vec<Expr>,
+    /// The places of those that the call leaves out.
+    pub left_out: Vec<usize>,
     /// The variables that have to get their values before.
     pub waiting: Vec<(VarId, Expr)>,
     /// What the function takes and gives in this call, and what its open types are.
@@ -76,10 +78,11 @@ impl Checker {
             false => with_types(head, &choice.chosen),
         };
 
+        let left_out = (0..given.len()).filter(|at| given[*at].is_none()).collect();
         let mut args = self.with_defaults(&head, given, span);
         let waiting = self.waiting(&head, &order, &mut args);
         let types = choice.names.iter().filter_map(|name| choice.chosen.get(name).cloned());
-        Given { args, waiting, head, types: types.collect() }
+        Given { args, left_out, waiting, head, types: types.collect() }
     }
 
     /// The value for a parameter, as the call gives it.
@@ -145,6 +148,11 @@ impl Checker {
         value: Expr,
         arg: &tree::Expr,
     ) -> Expr {
+        // What is changed is the value itself, whichever of several types it has.
+        let value = match value.kind {
+            ExprKind::AsAny(inner) if param.mode == Mode::Mutable => *inner,
+            kind => Expr { kind, ..value },
+        };
         let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
             Mode::Read => return opened(value, param.is_open),

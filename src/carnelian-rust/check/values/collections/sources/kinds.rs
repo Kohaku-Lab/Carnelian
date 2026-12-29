@@ -46,7 +46,10 @@ impl Checker {
 
         self.is_source = true;
         let found = self.found.len();
-        let of = self.value(source);
+        let mut of = self.value(source);
+        if self.is_reader(&of.ty) {
+            of = self.lines_of(of, source);
+        }
         let is_wrong = self.found.len() > found;
 
         let (made, part) = self.gone_through_as(of);

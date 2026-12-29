@@ -37,6 +37,7 @@ carnelian run examples/language/functions/functions.crn
 | [Extending](language/extending/extending.crn) | methods for types that were there before, such as `int` |
 | [Inheritance](language/inheritance/inheritance.crn) | classes that are a kind of another: `super()`, `__init__` |
 | [Operators](language/operators/operators.crn) | methods that the language calls: `__add__`, `__lt__`, `__len__` |
+| [Opening](language/opening/opening.crn) | `with open(path) as file:`: files, read and written line by line |
 | [Resources](language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](language/files/files.crn) | a program of several files |

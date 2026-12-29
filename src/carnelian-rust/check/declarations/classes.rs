@@ -28,8 +28,9 @@ impl Checker {
     pub fn class_head(&mut self, class: &tree::Class) -> Head {
         let is_error = self.errors.contains(&class.name.text);
         let generics = self.open_classes.get(&class.name.text).cloned().unwrap_or_default();
+        let is_made = class.maker.is_some();
         let mut params =
-            self.with_open(&generics, |checker| checker.params(&class.fields, "fields"));
+            self.with_open(&generics, |checker| checker.params(&class.fields, "fields", is_made));
         // An object keeps what it is made of, so nothing of that is only lent.
         params.iter_mut().for_each(|field| field.is_open = false);
         let mut written: Vec<String> = class.fields.iter().map(write_param).collect();
@@ -125,7 +126,9 @@ impl Checker {
         let (methods, maker) = self.with_open(&generics, |checker| {
             let methods = checker.methods_of(&name, &class.methods);
             let maker = class.maker.as_ref().zip(makes);
-            (methods, maker.map(|(maker, head)| checker.function(maker, *head, Some(&name))))
+            // The class says already what is open in it.
+            let maker = maker.map(|(maker, head)| (maker, Head { generics: Vec::new(), ..*head }));
+            (methods, maker.map(|(maker, head)| checker.function(maker, head, Some(&name))))
         });
 
         let (is_error, span) = (head.is_error, class.name.span);

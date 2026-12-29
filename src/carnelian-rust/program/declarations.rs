@@ -174,6 +174,8 @@ pub struct Function {
     pub name: String,
     /// The text that says what it does.
     pub doc: Option<String>,
+    /// Whether it is a test, which is only there when tests run.
+    pub is_test: bool,
     /// Whether Python may call it.
     pub is_python: bool,
     /// Whether others of Python run meanwhile, if the program says that.
@@ -231,6 +233,22 @@ pub struct Default {
     pub value: Expr,
     /// How the program writes it.
     pub written: String,
+}
+
+impl Param {
+    /// Whether a field is none of what makes an object: it stays in its file, and has a value by itself.
+    pub fn is_hidden(&self) -> bool {
+        !is_public(&self.name) && self.default.is_some()
+    }
+}
+
+impl Class {
+    /// The places of the fields that are none of what makes an object.
+    pub fn hidden(&self) -> Vec<usize> {
+        let fields = self.fields.iter().enumerate();
+        let hidden = fields.filter(|(_, field)| !self.is_error && field.is_hidden());
+        hidden.map(|(at, _)| at).collect()
+    }
 }
 
 /// Whether other modules may use what has this name.

@@ -1,0 +1,62 @@
+"""Classes with an open type that are made by an `__init__` or from defaults."""
+
+
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+
+class Many[T]:
+    items: list[T]
+    size: int = 0
+
+    def __init__(self):
+        self.items = []
+
+    def add(mutable self, item: T) -> int:
+        self.items.append(item)
+        self.size += 1
+        return self.size
+
+
+class Bag[T]:
+    items: list[T] = []
+    deep: list[list[T]] = [[]]
+    maybe: list[T] | None = []
+
+    def extra(self, more: list[T] = []) -> int:
+        return len(self.items) + len(more)
+
+
+class Index[K: Key, V]:
+    entries: dict[K, V] = {}
+    seen: set[K] = set()
+
+    def put(mutable self, key: K, value: V):
+        self.seen.add(key)
+        self.entries[key] = value
+
+
+def count[T](first: T, others: list[T] = []) -> int:
+    return len([first]) + len(others)
+
+
+def main():
+    box = Box[int](1)
+    print(box.item, Box("a").item, Box([1.5]).item)
+    many = Many[str]()
+    print(many.add("x"))
+    print(many.add("y"))
+    print(many.items)
+
+    bag, other = Bag[int](), Bag[str](["z"])
+    bag.items.append(3)
+    print(bag.items, bag.deep, bag.extra(), bag.extra([4, 5]), bag.maybe is None)
+    print(other.items, other.extra(["q"]), Bag[str]().items)
+
+    index = Index[str, int]()
+    index.put("a", 1)
+    print(index.entries, "a" in index.seen, index == Index[str, int]())
+    print(count(1), count("a", ["b", "c"]))

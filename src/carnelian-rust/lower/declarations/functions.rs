@@ -21,11 +21,6 @@ impl Lowerer<'_> {
             (ty, Some(error)) => Some(format!("Result<{}, {error}>", owned(ty))),
         };
         self.result.clone_from(&gives);
-        let is_test = function.name.starts_with("test_")
-            && class.is_none()
-            && function.params.is_empty()
-            && function.gives == Type::None;
-
         let params = function
             .params
             .iter()
@@ -46,7 +41,7 @@ impl Lowerer<'_> {
             gives,
             raises: self.raises.is_some(),
             is_replaced: function.body.iter().any(replaces),
-            is_test,
+            is_test: function.is_test,
             body: self.body(&function.body),
             span: function.span,
         }
@@ -83,6 +78,7 @@ fn rep(var: &Variable) -> Rep {
     }
 
     match (&var.role, &var.ty) {
+        (Role::Param(Mode::Mutable), Type::Any(..)) => Rep::Slice,
         (Role::Me(Mode::Mutable) | Role::Param(Mode::Mutable), _) => Rep::MutRef,
         (Role::Param(Mode::Read), Type::Maybe(_)) => Rep::Inside,
         (Role::Param(Mode::Read), ty) if ty.is_slice() => Rep::Slice,

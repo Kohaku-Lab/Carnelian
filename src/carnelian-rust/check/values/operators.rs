@@ -16,6 +16,9 @@ impl Checker {
         if let tree::ExprKind::Int(digits) = &inner.kind {
             return self.int(&format!("-{digits}"), span);
         }
+        if let tree::ExprKind::Float(digits) = &inner.kind {
+            return self.float(&format!("-{digits}"), span);
+        }
 
         let inner = self.value(inner);
         if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
