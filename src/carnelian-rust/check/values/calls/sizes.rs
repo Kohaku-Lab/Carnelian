@@ -1,7 +1,7 @@
 //! Numbers that have only so much room.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::arguments::many;
+use crate::check::values::calls::counts::many;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;

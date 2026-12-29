@@ -1,14 +1,39 @@
 //! What is true.
 
 use crate::lower::declarations::{asked_place, Lowerer};
-use crate::lower::forms::{Expr, Helper, Sign};
+use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::names::name;
 use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
-use crate::program::{self, Comparison, ExprKind};
+use crate::program::{self, Comparison, ExprKind, VarId};
 use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
+    /// `{ let var = value; body }`, or `{ value; body }` when `var` is unused.
+    pub(super) fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
+        let span = value.span;
+        let kind = match self.plan.is_used(var) {
+            true => StmtKind::Let {
+                mutable: false,
+                name: self.plan.rust(var),
+                ty: None,
+                value: Some(self.owned(value)),
+            },
+            false => StmtKind::Value(self.owned(value)),
+        };
+        let mut lines = vec![Stmt { kind, span }];
+
+        // One block is enough for several values.
+        let last = match self.owned(body) {
+            Expr::Block { body, value } => {
+                lines.extend(body);
+                value
+            }
+            last => Box::new(last),
+        };
+        Expr::Block { body: lines, value: last }
+    }
+
     /// Matches an enum variant without extracting or moving its fields.
     pub fn is_variant(&mut self, of: &program::Expr, variant: &str) -> Expr {
         let pattern = format!("{}::{} {{ .. }}", owned(of.ty.bare()), name(variant));

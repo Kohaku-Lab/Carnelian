@@ -1,7 +1,7 @@
 //! Any value.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
+use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::names::name;
 use crate::lower::plan::place;
 use crate::lower::values::{Hold, Lowered, Rep};
@@ -271,31 +271,6 @@ impl Lowerer<'_> {
     /// A value as it comes.
     pub fn plain(&mut self, value: &program::Expr) -> Expr {
         self.value(value).expr
-    }
-
-    /// `{ let var = value; body }`, or `{ value; body }` when `var` is unused.
-    fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
-        let span = value.span;
-        let kind = match self.plan.is_used(var) {
-            true => StmtKind::Let {
-                mutable: false,
-                name: self.plan.rust(var),
-                ty: None,
-                value: Some(self.owned(value)),
-            },
-            false => StmtKind::Value(self.owned(value)),
-        };
-        let mut lines = vec![Stmt { kind, span }];
-
-        // One block is enough for several values.
-        let last = match self.owned(body) {
-            Expr::Block { body, value } => {
-                lines.extend(body);
-                value
-            }
-            last => Box::new(last),
-        };
-        Expr::Block { body: lines, value: last }
     }
 
     /// A call of a helper, which the file then needs.

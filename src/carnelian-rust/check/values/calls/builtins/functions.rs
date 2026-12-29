@@ -1,7 +1,7 @@
 //! Functions of the language.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::arguments::many;
+use crate::check::values::calls::counts::many;
 use crate::check::values::collections::common;
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;

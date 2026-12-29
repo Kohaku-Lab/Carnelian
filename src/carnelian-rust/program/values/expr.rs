@@ -1,8 +1,8 @@
 //! Values with their types.
 
 use crate::program::{
-    Comparison, Comprehension, DictComprehension, Lent, Logic, Op, RustCall, Sort, Stmt, Test,
-    VarId,
+    Closure, Comparison, Comprehension, DictComprehension, Exit, Lent, Logic, Op, Piece, Rescue,
+    RustCall, Sort, Test, VarId,
 };
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
@@ -238,65 +238,4 @@ pub enum ExprKind {
     Format(Vec<Piece>),
     /// Something that is wrong. A program with one is never lowered.
     Broken,
-}
-
-/// A function that looks at the variables around it.
-#[derive(Clone, Debug)]
-pub struct Closure {
-    pub params: Vec<VarId>,
-    /// Whether each of them has a type that was left open.
-    pub opens: Vec<bool>,
-    /// The variables around it that it looks at.
-    pub looks: Vec<Expr>,
-    pub body: Vec<Stmt>,
-    /// What stands behind the lines, for a `lambda`.
-    pub value: Option<Expr>,
-    pub gives: Type,
-    /// The error that it may raise, where a crate asks for one that may.
-    pub raises: Option<String>,
-}
-
-/// What happens when a value cannot be had.
-#[derive(Clone, Debug)]
-pub enum Rescue {
-    /// The error goes to the caller.
-    Pass,
-    /// This error goes to the caller, with the first one as its cause.
-    Other(Box<Expr>),
-    /// The program ends.
-    Stop,
-}
-
-/// Who gets an error that is raised.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exit {
-    Caller,
-    /// The `try` with this number, which has an `except` for it.
-    Try(usize),
-}
-
-/// A part of a text with values in it.
-#[derive(Clone, Debug)]
-pub enum Piece {
-    Text(String),
-    Value { value: Expr, spec: Spec },
-}
-
-/// How a value is written in a text.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Spec {
-    /// Whether to write the value as in a program.
-    pub repr: bool,
-    /// What fills up the width.
-    pub fill: Option<char>,
-    /// `<`, `>` or `^`.
-    pub align: Option<char>,
-    pub width: usize,
-    /// Whether zeros fill it up, behind the sign.
-    pub has_zeros: bool,
-    /// Whether commas stand between the thousands.
-    pub is_grouped: bool,
-    /// How many digits stand behind the point.
-    pub digits: Option<usize>,
-    pub is_percent: bool,
 }

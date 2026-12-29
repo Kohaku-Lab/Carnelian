@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::crates::{traits_said, Written};
 use crate::check::sharing::{Change, Step};
-use crate::check::values::calls::arguments::many;
+use crate::check::values::calls::counts::many;
 use crate::check::values::calls::forms::form;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};

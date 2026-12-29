@@ -1,0 +1,133 @@
+//! The check of a module from its first line to its last.
+
+use std::sync::Arc;
+
+use crate::check::checker::{Checker, Head};
+use crate::check::declarations::module::said::plainly;
+use crate::check::declarations::shaped::{held, joined, kinds, makers, shown};
+use crate::check::near::{Exports, Near};
+use crate::diagnostics::Diagnostic;
+use crate::imports::Apis;
+use crate::program::Program;
+use crate::source::SourceFile;
+use crate::syntax::tree::{self, Item, Origin};
+use crate::types::Type;
+
+/// The program of a tree, and everything that is wrong with it. It is whole only when nothing is.
+/// `apis` says what the crates offer that it takes names from, and `near` what other files do. Gives what
+/// this file offers, too.
+pub fn check(
+    module: &tree::Module,
+    file: &SourceFile,
+    apis: &Apis,
+    near: &Near,
+) -> (Program, Vec<Diagnostic>, Exports) {
+    let own_source = Arc::new(file.clone());
+    let mut checker =
+        Checker { apis: apis.clone(), own_source: Some(own_source.clone()), ..Checker::default() };
+    let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
+        module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
+
+    // Without what another file has, every line that uses it would be a mistake, too.
+    from_near.into_iter().for_each(|import| checker.import_near(import, near));
+    if !checker.found.is_empty() {
+        return (Program::default(), checker.found, Exports::default());
+    }
+    from_crates.into_iter().for_each(|import| checker.import(import));
+
+    let module = &tree::Module { items: checker.whole_items(module), ..module.clone() };
+    let heads = checker.all_heads(module);
+
+    // What is in them. What a result may hold is known only after its function was read, so all of
+    // them are read again until that says nothing new.
+    let found = checker.found.len();
+    let program = loop {
+        let known = checker.known();
+        checker.found.truncate(found);
+
+        let program = checker.bodies(module, &heads);
+        if checker.known() == known {
+            break program;
+        }
+    };
+
+    checker.decorators(module);
+    checker.keeps_word(&program);
+    plainly(&mut checker.found, &checker.copied_spans, &file.name);
+    let exports = checker.exports(own_source);
+    (program, checker.found, exports)
+}
+
+impl Checker {
+    /// The declarations, each with what `implement` and the classes above add to it.
+    fn whole_items(&mut self, module: &tree::Module) -> Vec<Item> {
+        let mut items = self.separate_constants(&module.items);
+        shown(self, &mut items, &module.exports);
+        let mut items = joined(self, items);
+        held(&mut items);
+        self.resolve_class_const_scopes(&mut items);
+
+        let classes = items.iter().filter_map(|item| match item {
+            Item::Class(class) => Some(class.clone()),
+            _ => None,
+        });
+        self.own_blueprints = classes.collect();
+
+        kinds(self, &mut items);
+        self.resolve_inherited_const_scopes(&mut items);
+        makers(self, &mut items);
+        items
+    }
+
+    /// How much is known about what functions do with what they are given.
+    fn known(&self) -> [usize; 3] {
+        let given = self.keeping.len() + self.returning.len() + self.doubling.len();
+        [given, self.storing.len(), self.changing.len()]
+    }
+
+    /// The classes and functions with what is in them.
+    fn bodies(&mut self, module: &tree::Module, heads: &[Option<Head>]) -> Program {
+        let types = self.taken.keys().filter_map(|name| Some((name, self.taken_type(name)?)));
+
+        let mut program = Program {
+            doc: module.doc.clone(),
+            imports: types.map(|(name, path)| (name.clone(), path.to_owned())).collect(),
+            others: self.others(),
+            other_enums: self.other_enums(),
+            brought: self.brought(),
+            any_classes: self.any_classes.clone(),
+            copied: self.copied_spans.clone(),
+            ..Program::default()
+        };
+
+        for (item, head) in module.items.iter().zip(heads) {
+            match (item, head) {
+                (Item::Class(class), Some(head)) => {
+                    program.classes.push(self.class(class, head.clone()));
+                }
+                (Item::Function(function), Some(head)) => {
+                    program.functions.push(self.function(function, head.clone(), None));
+                }
+
+                (Item::Alias(one), _) if one.distinct => {
+                    if let Some(Type::Distinct(name, base)) =
+                        self.renamed_type(&one.name.text, one.name.span)
+                    {
+                        program.distinct.push((name, *base));
+                    }
+                }
+
+                (Item::Enum(one), _) => program.enums.push(self.enumeration(one)),
+                (Item::Implement(one), _) => program.added.extend(self.added(one)),
+                (Item::Trait(one), _) => program.traits.push(self.trait_with_lines(one)),
+                (Item::Const(one), _) => {
+                    program.consts.extend(self.consts.get(&one.name.text).cloned());
+                }
+                _ => {}
+            }
+        }
+
+        program.tests_types = self.tests_types;
+        program
+    }
+}

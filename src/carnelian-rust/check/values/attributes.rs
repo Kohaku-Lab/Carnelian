@@ -2,8 +2,8 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
-use crate::diagnostics::Kind;
 use crate::check::values::value::known;
+use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::builtins::Method;

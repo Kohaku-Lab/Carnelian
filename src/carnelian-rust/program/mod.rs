@@ -19,10 +19,10 @@ pub use crate::syntax::tree::{Comparison, Logic, Mode, Op, Passing};
 pub use cases::{Arm, Case};
 pub use crates::{FileCall, RustCall, RustName};
 pub use declarations::{
-    is_public, Added, Class, Const, Default, Enum, Function, Keeps, Lent, Library, Param, Program,
-    Says, Trait, Variant,
+    is_public, Added, Class, Const, Default, Enum, Function, Library, Param, Program, Says, Trait,
+    Variant,
 };
-pub use kept::Kept;
+pub use kept::{Keeps, Kept, Lent};
 pub use statements::{Handler, Stmt, StmtKind, Try};
 pub use values::{
     Closure, Comprehension, DictComprehension, Each, Exit, Expr, ExprKind, Failing, Key, Piece,

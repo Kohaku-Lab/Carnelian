@@ -1,0 +1,156 @@
+//! What the types of a module are, and what its functions take and give.
+
+use crate::check::checker::{Checker, Head};
+use crate::check::declarations::Contract;
+use crate::check::special::says_a_number;
+use crate::diagnostics::Kind;
+use crate::syntax::tree::{self, Item};
+
+impl Checker {
+    /// What the types are, and what each function takes and gives.
+    pub(super) fn all_heads(&mut self, module: &tree::Module) -> Vec<Option<Head>> {
+        // The names of the types, then what a call can find.
+        for item in &module.items {
+            self.is_first(item);
+            self.class_name(item);
+            self.hashed.extend(says_a_number(item).map(|one| one.name.text.clone()));
+            if let Item::Trait(one) = item {
+                self.free_for_a_type(&one.name);
+                self.traits.insert(one.name.text.clone(), Contract::first(one));
+            }
+        }
+
+        for item in &module.items {
+            if let Item::Class(one) = item {
+                let open = self.type_params(&one.generics);
+                self.is_simple_enough(one);
+                self.open_classes.insert(one.name.text.clone(), open);
+            }
+        }
+        self.type_names(&module.items);
+
+        let heads = self.heads_of_items(module);
+        self.what_types_have(module);
+        for (item, head) in module.items.iter().zip(&heads) {
+            self.for_python(item, head.as_ref());
+            self.finds_an_equal(item);
+            self.shows_no_private_type(item);
+        }
+        heads
+    }
+
+    /// What can be called, and what the values of the whole file are.
+    fn heads_of_items(&mut self, module: &tree::Module) -> Vec<Option<Head>> {
+        // Values of the whole file may be ones of an enum, and defaults may be such values.
+        for item in &module.items {
+            if let Item::Enum(one) = item {
+                self.enum_heads(one);
+            }
+        }
+
+        for item in &module.items {
+            if let Item::Const(one) = item {
+                self.constructor_heads(&one.value, module);
+                self.constant(one);
+            }
+        }
+
+        for item in &module.items {
+            let consts = match item {
+                Item::Class(one) => &one.consts,
+                Item::Enum(one) => &one.consts,
+                _ => continue,
+            };
+            consts.iter().for_each(|one| self.constructor_heads(&one.value, module));
+        }
+        self.all_class_constants(&module.items);
+
+        let heads: Vec<Option<Head>> = module.items.iter().map(|item| self.head(item)).collect();
+        for item in &module.items {
+            match item {
+                Item::Trait(one) => self.contract(one),
+                Item::Class(one) => {
+                    let open = self.open_classes[&one.name.text].clone();
+                    self.with_open(&open, |checker| {
+                        checker.method_heads(&one.name, &one.fields, &one.methods);
+                    });
+                }
+                Item::Enum(one) => self.method_heads(&one.name, &[], &one.methods),
+
+                Item::Alias(one) => {
+                    self.type_of(&one.ty);
+                }
+                Item::Implement(one) => self.implements_far(one),
+                _ => {}
+            }
+        }
+        heads
+    }
+
+    /// Which traits each type has, and what `with` does with it.
+    fn what_types_have(&mut self, module: &tree::Module) {
+        for item in &module.items {
+            match item {
+                Item::Class(one) => self.enters(&one.name.text, &one.methods),
+                Item::Enum(one) => self.enters(&one.name.text, &one.methods),
+                _ => {}
+            }
+        }
+
+        // Which types have which traits is known only with the methods of all.
+        for item in &module.items {
+            match item {
+                Item::Class(one) => {
+                    let bases = [one.bases.as_slice(), one.added.as_slice()].concat();
+                    self.has_traits(&one.name, &bases, &one.methods);
+                }
+                Item::Enum(one) => self.has_traits(&one.name, &one.contracts, &one.methods),
+                Item::Implement(one) => self.has_traits_far(one),
+                _ => {}
+            }
+        }
+    }
+
+    /// Registers the class constructors used in a constant after all preceding defaults are known.
+    fn constructor_heads(&mut self, value: &tree::Expr, module: &tree::Module) {
+        value.walk(&mut |node| {
+            let tree::ExprKind::Call { callee, .. } = &node.kind else { return };
+            let tree::ExprKind::Name(name) = &callee.kind else { return };
+            if self.heads.contains_key(name) || !self.classes.contains(name) {
+                return;
+            }
+
+            if let Some(item) = module.items.iter().find(|item| item.name().text == *name) {
+                self.head(item);
+            }
+        });
+    }
+
+    /// What a class or a function takes and gives.
+    fn head(&mut self, item: &Item) -> Option<Head> {
+        let head = match item {
+            Item::Class(class) if self.heads.contains_key(&class.name.text) => {
+                return self.heads.get(&class.name.text).cloned();
+            }
+            Item::Class(class) => self.class_head(class),
+            Item::Function(function) => self.function_head(function),
+            _ => return None,
+        };
+
+        let name = item.name().text.clone();
+        self.heads.entry(name).or_insert_with(|| head.clone());
+        Some(head)
+    }
+
+    /// Checks that no two declarations have one name. A use means the first.
+    fn is_first(&mut self, item: &Item) {
+        let name = item.name();
+        if matches!(item, Item::Implement(_)) {
+            return;
+        }
+        if !self.declared.insert(name.text.clone()) || self.taken.contains_key(&name.text) {
+            let message = format!("there is another `{}` above", name.text);
+            self.wrong(Kind::Name, name.span, message);
+        }
+    }
+}
