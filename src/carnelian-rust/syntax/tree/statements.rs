@@ -36,6 +36,7 @@ pub enum StmtKind {
     /// `a, b = value`, where `target` is a tuple of places
     Unpack {
         target: Expr,
+        rest: Option<usize>,
         value: Expr,
     },
     /// `place op= value`

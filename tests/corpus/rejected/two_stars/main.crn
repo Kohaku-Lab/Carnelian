@@ -1,0 +1,5 @@
+"""Only one name gets the rest of a collection."""
+
+
+def too_many(xs: list[int]):
+    first, *a, *b = xs

@@ -5,6 +5,18 @@ use crate::syntax::writer::cases::cases;
 use crate::syntax::writer::declarations::{function, type_name};
 use crate::syntax::writer::values::{bare, pattern, value, TIGHTEST};
 
+/// The target names, including a possible `*` and singleton comma.
+fn targets(target: &Expr, rest: Option<usize>) -> String {
+    let (ExprKind::Tuple(names), Some(rest)) = (&target.kind, rest) else { return bare(target) };
+    let parts = names.iter().enumerate().map(|(i, name)| {
+        let prefix = if i == rest { "*" } else { "" };
+        format!("{prefix}{}", value(name, 0))
+    });
+
+    let comma = if names.len() == 1 { "," } else { "" };
+    format!("{}{comma}", parts.collect::<Vec<_>>().join(", "))
+}
+
 /// Lines that stand `deep` steps from the left edge.
 pub fn block(lines: &[Stmt], deep: usize) -> String {
     lines.iter().map(|line| statement(line, deep)).collect()
@@ -111,7 +123,9 @@ fn simple(line: &Stmt) -> String {
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
             format!("{}{ty} = {}", name.text, bare(given))
         }
-        StmtKind::Unpack { target, value } => format!("{} = {}", bare(target), bare(value)),
+        StmtKind::Unpack { target, rest, value } => {
+            format!("{} = {}", targets(target, *rest), bare(value))
+        }
         StmtKind::Assert { condition, message } => {
             let message =
                 message.as_ref().map_or(String::new(), |one| format!(", {}", value(one, 0)));

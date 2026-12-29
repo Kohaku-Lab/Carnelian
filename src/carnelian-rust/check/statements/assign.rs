@@ -93,7 +93,7 @@ impl Checker {
     }
 
     /// The type a name has, unless it has no value yet.
-    fn type_of_name(&self, name: &str) -> Option<Type> {
+    pub(super) fn type_of_name(&self, name: &str) -> Option<Type> {
         let place = self.place_of(name, true)?;
         (place.ty != Type::Broken).then_some(place.ty)
     }

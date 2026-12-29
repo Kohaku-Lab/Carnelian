@@ -88,6 +88,7 @@ test("a value in a text is a value", () => {
 });
 
 test("stars in collection literals are operators", () => {
+  assert.equal(scope("head, *tail = xs", "*"), "keyword.operator.arithmetic");
   assert.equal(scope("[0, *xs]", "*"), "keyword.operator.arithmetic");
   assert.equal(scope('{**a, "x": 1}', "**"), "keyword.operator.arithmetic");
 });

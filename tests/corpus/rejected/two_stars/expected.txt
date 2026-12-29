@@ -1,0 +1,4 @@
+main.crn:5:16: syntax: only one name can take the rest; leave out this `*`
+  |
+5 |     first, *a, *b = xs
+  |                ^

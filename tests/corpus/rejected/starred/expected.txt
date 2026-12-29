@@ -1,0 +1,15 @@
+main.crn:5:5: type: these names need 3 items, but there are 2
+  |
+5 |     first, *rest, last, extra = 1, 2
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:9:13: type: the list holds int, and this is str
+  |
+9 |     first, *rest = 1, 2, "oops"
+  |             ^^^^
+
+main.crn:13:20: type: a starred assignment needs a list or tuple, not int
+   |
+13 |     first, *rest = 3
+   |                    ^
+   = make a list: list(xs)

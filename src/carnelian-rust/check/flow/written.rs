@@ -102,7 +102,7 @@ fn given(lines: &[Stmt]) -> Given<'_> {
             // What a `with` holds ends with it.
             StmtKind::Assign { name, .. } if name.text.starts_with("with.") => Given::new(),
             StmtKind::Assign { name, .. } => Given::from([(name.text.as_str(), name.clone())]),
-            StmtKind::Unpack { target, .. } => {
+            StmtKind::Unpack { target, rest: _, value: _ } => {
                 target.leaves().into_iter().filter_map(as_name).collect()
             }
             StmtKind::With { body, .. } => given(body),

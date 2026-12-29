@@ -17,8 +17,16 @@ type Waiting<'a> = Vec<(&'a tree::Expr, Expr)>;
 
 impl Checker {
     /// `target = value`, where the target is a tuple of places.
-    pub fn unpack(&mut self, target: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
+    pub fn unpack(
+        &mut self,
+        target: &tree::Expr,
+        rest: Option<usize>,
+        value: &tree::Expr,
+    ) -> Vec<StmtKind> {
         self.are_different(target);
+        if let Some(rest) = rest {
+            return self.starred(target, rest, value);
+        }
         if let Some(line) = self.swapped(target, value) {
             return vec![line];
         }
@@ -28,6 +36,11 @@ impl Checker {
         }
 
         let value = self.value(value);
+        self.parts_into(target, value)
+    }
+
+    /// Assigns the parts of a tuple to new names and existing places.
+    pub(super) fn parts_into(&mut self, target: &tree::Expr, value: Expr) -> Vec<StmtKind> {
         let nodes = self.nodes(&value);
         let mut waiting = Waiting::new();
         let slot = self.slot(target, &value.ty.clone(), &nodes, &mut waiting);

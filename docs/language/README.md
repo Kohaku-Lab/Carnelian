@@ -250,6 +250,9 @@ def greet(user: User | None) -> str:
 
 ## Lists
 
+- `first, *rest, last = xs` gives `rest` a new list of everything between the two ends. The source is a list or tuple.
+  The `*` may stand on any one name. Too few items stop the program before any assignment; for a tuple the compiler
+  checks the length and that the middle items have one type. Declare the type above for an empty tuple remainder.
 - `[0, *xs, 10]` puts all the items of `xs` between `0` and `10`. `[*xs]` makes a new list.
 - `[u.name for u in users if u.active]` makes a list from another.
 - `[x for row in rows if row for x in row if x > 0]` goes through each nonempty row, then its positive items.

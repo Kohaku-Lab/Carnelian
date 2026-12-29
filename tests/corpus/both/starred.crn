@@ -1,0 +1,22 @@
+"""A named rest list with items on either side."""
+
+
+def source() -> list[int]:
+    print("called")
+    return [1, 2, 3, 4]
+
+
+def main():
+    first, *rest = source()
+    print(first, rest)
+    *front, last = rest
+    print(front, last)
+    (first, *middle, last) = [1, 2]
+    print(first, middle, last)
+    *copied, = rest
+    copied.append(7)
+    print(rest, copied)
+    name, *numbers, active = "tea", 1, 2, True
+    print(name, numbers, active)
+    first, *rest = [4]
+    print(first, rest)

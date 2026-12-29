@@ -92,7 +92,7 @@ impl Checker {
             tree::StmtKind::Assign { name, ty, value } => {
                 vec![self.assign(name, ty.as_ref(), value)]
             }
-            tree::StmtKind::Unpack { target, value } => self.unpack(target, value),
+            tree::StmtKind::Unpack { target, rest, value } => self.unpack(target, *rest, value),
             tree::StmtKind::Put { place, value } => self.put(place, value),
             tree::StmtKind::Update { place, op, value } => {
                 self.update(place, *op, value, line.span)

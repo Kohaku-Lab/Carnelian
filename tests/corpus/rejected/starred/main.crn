@@ -1,0 +1,13 @@
+"""Rejections for bad rest targets and incompatible sources."""
+
+
+def not_enough():
+    first, *rest, last, extra = 1, 2
+
+
+def mixed():
+    first, *rest = 1, 2, "oops"
+
+
+def not_a_list():
+    first, *rest = 3

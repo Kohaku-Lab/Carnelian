@@ -42,7 +42,7 @@ impl Expr {
             ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
                 items.iter().collect()
             }
-            ExprKind::Expanded { parts, .. } => parts.iter().map(|(_, part)| part).collect(),
+            ExprKind::Expanded { parts, dict: _ } => parts.iter().map(|(_, part)| part).collect(),
             ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
 
             ExprKind::Comprehension(one)
@@ -107,7 +107,7 @@ impl Stmt {
             }
 
             StmtKind::Delete(place) => vec![place],
-            StmtKind::Unpack { target, value } => {
+            StmtKind::Unpack { target, rest: _, value } => {
                 let is_name = |one: &&Expr| matches!(one.kind, ExprKind::Name(_));
                 let places = target.leaves().into_iter().filter(|one| !is_name(one));
                 places.chain([value]).collect()

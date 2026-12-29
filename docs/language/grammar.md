@@ -52,10 +52,12 @@ found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 line      = "pass" | "break" | "continue" | "return" [ values ] | "raise" [ value [ "from" value ] ]
           | "del" value | "assert" value [ "," value ]
           | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
+          | ( starred | "(" starred ")" ) "=" values
           | target update value | value ;
 values    = value { "," value } ;
 target    = NAME | NAME "." NAME | NAME "[" value "]" | NAME "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 targets   = several "," several { "," several } ;
+starred   = NAME "," { NAME "," } "*" NAME { "," NAME } [ "," ] | "*" NAME "," [ NAME { "," NAME } [ "," ] ] ;
 several   = target | "(" target "," target { "," target } ")" ;
 update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
 flow      = "if" value block { "elif" value block } [ "else" block ]

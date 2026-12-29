@@ -91,6 +91,9 @@ impl Parser {
 
     /// Reads a value, or a place that gets one.
     fn assignment(&mut self) -> Parsed<StmtKind> {
+        if self.has_starred_name() {
+            return self.starred_assignment();
+        }
         let target = self.values()?;
 
         if let Some(op) = Op::ALL.into_iter().find(|op| self.is_mark(op.update_mark())) {
@@ -118,10 +121,64 @@ impl Parser {
                 if let Some(wrong) = places.iter().find(|one| !is_target(one)) {
                     return self.no_target(wrong.span);
                 }
-                Ok(StmtKind::Unpack { target, value: self.values()? })
+                Ok(StmtKind::Unpack { target, rest: None, value: self.values()? })
             }
             _ => self.no_target(target.span),
         }
+    }
+
+    /// Whether a comma-separated series of names includes a starred name.
+    fn has_starred_name(&self) -> bool {
+        let mut at = self.at + usize::from(self.is_mark("("));
+        while let Some(token) = self.tokens.get(at) {
+            if token.kind == Kind::Mark("*") {
+                return true;
+            }
+            let comma = self.tokens.get(at + 1).is_some_and(|token| token.kind == Kind::Mark(","));
+            if !matches!(token.kind, Kind::Word(_)) || !comma {
+                return false;
+            }
+            at += 2;
+        }
+        false
+    }
+
+    /// Reads a flat list of names with one `*rest` among them.
+    fn starred_assignment(&mut self) -> Parsed<StmtKind> {
+        let start = self.here().span;
+        let wrapped = self.eat_mark("(");
+        let (mut parts, mut rest) = (Vec::new(), None);
+        let mut comma = false;
+
+        loop {
+            if self.is_mark("*") {
+                if rest.is_some() {
+                    return self.fail_here("only one name can take the rest; leave out this `*`");
+                }
+                rest = Some(parts.len());
+                self.step();
+            }
+            let name = self.name("a part of the value")?;
+            parts.push(Expr { kind: ExprKind::Name(name.text), span: name.span });
+
+            if !self.eat_mark(",") {
+                break;
+            }
+            comma = true;
+            if self.is_mark("=") || wrapped && self.is_mark(")") {
+                break;
+            }
+        }
+        if !comma {
+            return self.fail_here("a starred name needs a comma; write `*rest, = xs`");
+        }
+
+        if wrapped {
+            self.need(")", "after the names")?;
+        }
+        let target = Expr { kind: ExprKind::Tuple(parts), span: start.to(self.behind()) };
+        self.need("=", "after the names")?;
+        Ok(StmtKind::Unpack { target, rest, value: self.values()? })
     }
 
     /// Says that what stands at `span` cannot be given a value.
