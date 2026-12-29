@@ -81,13 +81,18 @@ impl Checker {
         };
         self.infer_method(&of, method, &args, &mut form.gives, before);
 
-        if let Type::List(item) = &of.ty {
+        let item = match &of.ty {
+            Type::List(item) => Some(&**item),
+            Type::Tuple(parts) => parts.first(),
+            _ => None,
+        };
+        if let Some(item) = item {
             if matches!(method, Method::Index | Method::Count | Method::Remove)
                 && !self.has_equal(item)
             {
                 let message = format!("`{}` needs items that can be compared with `==`", name.text);
 
-                match item.as_ref() {
+                match item {
                     Type::Param(one) => self.wrong_type(
                         name.span,
                         message,

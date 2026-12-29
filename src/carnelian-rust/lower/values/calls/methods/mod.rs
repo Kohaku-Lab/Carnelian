@@ -2,6 +2,7 @@
 
 mod bytes;
 mod collections;
+mod numbers;
 mod text_parts;
 mod texts;
 
@@ -31,6 +32,9 @@ impl Lowerer<'_> {
         }
         if of.ty == Type::Bytes {
             return self.of_bytes(method, of, args, span);
+        }
+        if matches!(of.ty, Type::Int | Type::Float | Type::Tuple(_)) {
+            return self.of_number_or_tuple(method, of, args, span);
         }
 
         match method {

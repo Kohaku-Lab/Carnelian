@@ -1,0 +1,29 @@
+main.crn:3:13: type: int has no `to_bytes`
+  |
+3 |     print(n.to_bytes(2))
+  |             ^^^^^^^^
+  = use `std.bytes`: from std.bytes import ByteBuffer, ByteOrder
+
+main.crn:4:15: type: int has no `from_bytes`
+  |
+4 |     print(int.from_bytes(b"\x01"))
+  |               ^^^^^^^^^^
+  = use `std.bytes`: from std.bytes import ByteOrder, ByteReader
+
+main.crn:5:13: type: int has no `from_bytes`
+  |
+5 |     print(n.from_bytes(b"\x01"))
+  |             ^^^^^^^^^^
+  = use `std.bytes`: from std.bytes import ByteOrder, ByteReader
+
+main.crn:7:16: type: tuple[int, str] has no `count`
+  |
+7 |     print(pair.count(1))
+  |                ^^^^^
+  = only when every item has the same type: (a, b).count(x)
+
+main.crn:8:16: type: tuple[int, str] has no `index`
+  |
+8 |     print(pair.index(1))
+  |                ^^^^^
+  = only when every item has the same type: (a, b).count(x)

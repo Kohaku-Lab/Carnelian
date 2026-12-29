@@ -1,0 +1,46 @@
+"""int, float, and homogeneous tuple methods match Python."""
+
+
+class Tag:
+    label: str
+
+
+def make_pair() -> tuple[str, str]:
+    return ("漢", "字")
+
+
+def check_int():
+    values = [0, 1, -1, 5, -5, 8, -8, 255, -256, 9223372036854775807, -9223372036854775807 - 1]
+    for n in values:
+        print(n.bit_count(), n.bit_length())
+    print((0).bit_count(), (-5).bit_count(), (-5).bit_length())
+
+
+def check_float():
+    big = 1e308 * 10.0
+    values = [0.0, -0.0, 3.0, -3.0, 3.5, -0.25, 1e20, big, -big, big - big]
+    for x in values:
+        print(x.is_integer())
+    print((4.0).is_integer(), (4.5).is_integer())
+
+
+def check_tuple():
+    nums = (1, 2, 1, 3, 1)
+    print(nums.count(1), nums.count(9), nums.index(1), nums.index(1, 1), nums.index(1, 2, 4))
+    print(nums.index(3, -3, -1), (7, 7).count(7))
+
+    words = ("café", "漢", "café", "")
+    print(words.count("café"), words.count("z"), words.index("café"), words.index("café", 1))
+    print(make_pair().count("漢"), make_pair().index("字"))
+
+    chunks = (b"a", b"b", b"a")
+    print(chunks.count(b"a"), chunks.index(b"b"))
+
+    tags = (Tag("x"), Tag("y"), Tag("x"))
+    print(tags.count(Tag("x")), tags.index(Tag("y")))
+
+
+def main():
+    check_int()
+    check_float()
+    check_tuple()

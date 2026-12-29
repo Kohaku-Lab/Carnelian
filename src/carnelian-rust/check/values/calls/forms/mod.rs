@@ -20,6 +20,9 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
         Type::Dict(key, value) => of_dict(method, of, key, value, count),
         Type::Set(item) => of_set(method, of, item),
         Type::Bytes => bytes::of_bytes(method, count),
+        Type::Int => of_int(method),
+        Type::Float => (vec![], Type::Bool, "x.is_integer()"),
+        Type::Tuple(parts) => of_tuple(method, &parts[0], count),
         _ => texts::of_text(method, count),
     };
     Form { takes, gives, written }
@@ -44,6 +47,19 @@ pub fn replaced_method(ty: &Type, name: &str) -> Option<(&'static str, &'static 
         }
         (Type::Bytes, "translate" | "maketrans") => {
             Some(("use `replace`", "data.replace(old, new)"))
+        }
+
+        (Type::Int, "to_bytes") => {
+            Some(("use `std.bytes`", "from std.bytes import ByteBuffer, ByteOrder"))
+        }
+        (Type::Int, "from_bytes") => {
+            Some(("use `std.bytes`", "from std.bytes import ByteOrder, ByteReader"))
+        }
+
+        (Type::Tuple(parts), "count" | "index")
+            if parts.len() > 1 && parts.iter().any(|one| one != &parts[0]) =>
+        {
+            Some(("only when every item has the same type", "(a, b).count(x)"))
         }
         _ => None,
     }
@@ -131,5 +147,24 @@ fn of_set(method: Method, set: &Type, item: &Type) -> (Vec<Type>, Type, &'static
             (vec![set], Type::None, "s.symmetric_difference_update(other)")
         }
         _ => (vec![], Type::None, "s.clear()"),
+    }
+}
+
+/// The form of a method of an integer.
+fn of_int(method: Method) -> (Vec<Type>, Type, &'static str) {
+    match method {
+        Method::BitCount => (vec![], Type::Int, "n.bit_count()"),
+        _ => (vec![], Type::Int, "n.bit_length()"),
+    }
+}
+
+/// The form of a method of a homogeneous tuple, whose items have type `item`.
+fn of_tuple(method: Method, item: &Type, count: usize) -> (Vec<Type>, Type, &'static str) {
+    let item = item.clone();
+    match method {
+        Method::Count => (vec![item], Type::Int, "t.count(x)"),
+        Method::Index if count == 1 => (vec![item], Type::Int, "t.index(x)"),
+        Method::Index if count == 2 => (vec![item, Type::Int], Type::Int, "t.index(x, start)"),
+        _ => (vec![item, Type::Int, Type::Int], Type::Int, "t.index(x, start, end)"),
     }
 }

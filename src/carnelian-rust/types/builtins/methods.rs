@@ -5,69 +5,48 @@ use crate::types::Type;
 /// A method that no program has to declare.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
-    /// `xs.append(x)`
+    /// List methods: `append`, `clear`, `copy`, `extend`, `insert`, `pop`, `reverse`, `sort`.
     Append,
-    /// `xs.clear()`
     Clear,
-    /// `xs.copy()`, `d.copy()`, `s.copy()`
     Copy,
-    /// `xs.extend(ys)`
     Extend,
-    /// `xs.insert(at, x)`
     Insert,
-    /// `xs.pop()`, `xs.pop(at)`, `d.pop(key)`
     Pop,
-    /// `xs.reverse()`
     Reverse,
-    /// `xs.sort(key=..., reverse=...)`
     Sort,
 
-    /// `d.get(key, default)`
+    /// Dict methods: `get`, `items`, `keys`, `popitem`, `setdefault`, `values`.
     Get,
-    /// `d.items()`
     Items,
-    /// `d.keys()`
     Keys,
-    /// `d.popitem()`
     PopItem,
-    /// `d.setdefault(key, default)`
     SetDefault,
-    /// `d.values()`
     Values,
 
-    /// `s.add(x)`
+    /// Set methods.
     Add,
-    /// `s.difference(other)`
     Difference,
-    /// `s.difference_update(other)`
     DifferenceUpdate,
-    /// `s.discard(x)`
     Discard,
-    /// `s.intersection(other)`
     Intersection,
-    /// `s.intersection_update(other)`
     IntersectionUpdate,
-    /// `s.isdisjoint(other)`
     IsDisjoint,
-    /// `s.issubset(other)`
     IsSubset,
-    /// `s.issuperset(other)`
     IsSuperset,
-    /// `s.remove(x)`
     Remove,
-    /// `s.symmetric_difference(other)`
     SymmetricDifference,
-    /// `s.symmetric_difference_update(other)`
     SymmetricDifferenceUpdate,
-    /// `s.union(other)`
     Union,
-    /// `s.update(xs)` / `d.update(other)`
     Update,
 
     /// `data.decode()`
     Decode,
     /// `data.hex()`
     Hex,
+    /// `n.bit_count()`, `n.bit_length()`, `x.is_integer()`
+    BitCount,
+    BitLength,
+    IsInteger,
 
     /// `text.encode()`
     Encode,
@@ -239,6 +218,16 @@ const OF_TEXTS: [(&str, Method); 39] = [
     ("zfill", Method::Zfill),
 ];
 
+/// The methods of an integer.
+const OF_INTS: [(&str, Method); 2] =
+    [("bit_count", Method::BitCount), ("bit_length", Method::BitLength)];
+
+/// The methods of a float.
+const OF_FLOATS: [(&str, Method); 1] = [("is_integer", Method::IsInteger)];
+
+/// The methods of a homogeneous tuple.
+const OF_TUPLES: [(&str, Method); 2] = [("count", Method::Count), ("index", Method::Index)];
+
 impl Method {
     /// All methods of a type, by their names.
     pub fn of(ty: &Type) -> &'static [(&'static str, Method)] {
@@ -248,6 +237,12 @@ impl Method {
             Type::Str => &OF_TEXTS,
             Type::Set(_) => &OF_SETS,
             Type::Bytes => &OF_BYTES,
+
+            Type::Int => &OF_INTS,
+            Type::Float => &OF_FLOATS,
+            Type::Tuple(parts) if !parts.is_empty() && parts.iter().all(|one| one == &parts[0]) => {
+                &OF_TUPLES
+            }
             _ => &[],
         }
     }

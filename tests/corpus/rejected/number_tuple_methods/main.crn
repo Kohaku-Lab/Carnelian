@@ -1,0 +1,8 @@
+def main():
+    n = 5
+    print(n.to_bytes(2))
+    print(int.from_bytes(b"\x01"))
+    print(n.from_bytes(b"\x01"))
+    pair = (1, "a")
+    print(pair.count(1))
+    print(pair.index(1))
