@@ -10,12 +10,14 @@ def wrong():
     used.add(2)
 
 
-def early():
+def mixed():
     pending = []
-    print(pending[0])
+    pending.append(None)
     pending.append(2)
 
 
 def missing():
     result = []
     print(len(result))
+    counts = {}
+    print(7 in counts)

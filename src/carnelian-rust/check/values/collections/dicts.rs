@@ -67,6 +67,7 @@ impl Checker {
 
         let key = self
             .expected(key, &wanted, |given| format!("the keys are {wanted}, and this is {given}"));
+        self.infer_member(&of, &key);
         (ExprKind::Entry { of: Box::new(of), key: Box::new(key) }, *value)
     }
 }

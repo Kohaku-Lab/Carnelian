@@ -10,7 +10,6 @@ impl Checker {
     pub fn index(&mut self, of: &tree::Expr, at: &tree::Expr) -> (ExprKind, Type) {
         let whole = of.span.to(at.span);
         let of = self.value(of);
-        self.needs_items(&of);
         if let Some(one) = self.special_item(&of, at, whole) {
             return (one.kind, one.ty);
         }
@@ -45,7 +44,6 @@ impl Checker {
         step: &Option<Box<tree::Expr>>,
     ) -> (ExprKind, Type) {
         let of = self.value(of);
-        self.needs_items(&of);
         let ty = match of.ty {
             Type::Bytes => Type::Bytes,
             Type::Str => Type::Str,

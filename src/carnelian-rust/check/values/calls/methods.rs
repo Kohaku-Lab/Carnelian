@@ -76,14 +76,11 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let before = self.found.len();
-        let form = form(method, &of.ty, args.len());
+        let mut form = form(method, &of.ty, args.len());
         let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
-        if let Some(item) = args.last() {
-            self.collection_origin(&of, before, item.span.start);
-        }
-        self.infer_method(&of, method, &args, name.span);
+        self.infer_method(&of, method, &args, &mut form.gives, before);
 
         if let Type::List(item) = &of.ty {
             if matches!(method, Method::Index | Method::Count | Method::Remove)
@@ -285,8 +282,13 @@ impl Checker {
     /// `target += value`, where the target is a list.
     pub fn extended(&mut self, target: Expr, place: &tree::Expr, value: &tree::Expr) -> Expr {
         let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
-        let value =
-            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
+        let value = if self.awaits_type(&target) {
+            let given = self.value(value);
+            self.infer_collection(&target, &given.ty, span);
+            given
+        } else {
+            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"))
+        };
 
         self.change(&target, Change::Itself, &written, span);
         self.store_items(&target, &value);

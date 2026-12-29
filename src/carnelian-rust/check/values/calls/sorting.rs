@@ -27,7 +27,6 @@ impl Checker {
             return (ExprKind::Broken, Type::None);
         }
 
-        self.needs_items(&list);
         let sort = self.order(list, args, span);
         self.key_leaves(&sort, written);
         self.change(&sort.list, Change::Itself, written, sort.list.span);

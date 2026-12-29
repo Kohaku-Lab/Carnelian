@@ -118,7 +118,7 @@ impl Checker {
         if let Some(one) = self.special(&of, "__contains__", vec![item.clone()], span) {
             return one.kind;
         }
-        self.needs_items(&of);
+        self.infer_member(&of, &item);
 
         let wanted = match &of.ty {
             Type::List(item) | Type::Set(item) => (**item).clone(),

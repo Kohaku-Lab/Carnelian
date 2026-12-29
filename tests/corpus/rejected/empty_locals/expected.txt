@@ -13,14 +13,20 @@ main.crn:10:14: type: `add` takes str here, and this is int (set[str] inferred o
 10 |     used.add(2)
    |              ^
 
-main.crn:14:15: type: nothing says what this list holds
+main.crn:15:20: type: `append` takes int here, and this is None
    |
-14 |     pending = []
-   |               ^^
-   = say it with the name: pending: list[int] = []
+15 |     pending.append(None)
+   |                    ^^^^
+   = allow missing items: pending: list[int | None] = []
 
 main.crn:20:14: type: nothing says what this list holds
    |
 20 |     result = []
    |              ^^
    = say it with the name: result: list[int] = []
+
+main.crn:22:14: type: nothing says what this dict holds
+   |
+22 |     counts = {}
+   |              ^^
+   = say it with the name: counts: dict[int, int] = {}

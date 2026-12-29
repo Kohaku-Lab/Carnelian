@@ -50,8 +50,12 @@ impl Checker {
 
         // An empty collection beside another holds the same.
         let is_many = matches!(left.ty, Type::List(_) | Type::Set(_) | Type::Dict(..));
-        let wanted = is_many.then(|| left.ty.clone());
-        let right = self.value_as(right, wanted.as_ref());
+        let wanted = (is_many && !self.awaits_type(&left)).then_some(&left.ty);
+        let right = self.value_as(right, wanted);
+        if op == tree::Op::Add && matches!(left.ty, Type::List(_)) {
+            self.infer_collection(&left, &right.ty, span);
+            self.infer_collection(&right, &left.ty, span);
+        }
         self.calculated(op, left, right, span)
     }
 

@@ -70,7 +70,8 @@ orders = []
 orders.append("tea")  # orders is a list[str]
 ```
 
-If you need the item type sooner, write `orders: list[str] = []`.
+A dictionary can get its key and value types from different lines. If the function never says
+what a collection holds, write the type yourself: `orders: list[str] = []`.
 
 | Type | Example |
 |---|---|

@@ -21,6 +21,23 @@ def count(xs: list[int]) -> int:
     return len(xs)
 
 
+def tally(words: list[str]):
+    seen = set()
+    visits = {}
+    counts = {}
+    groups = {}
+    for word in words:
+        if word not in seen:
+            seen.add(word)
+        visits[word] = visits.get(word, 0) + 1
+        if word in counts:
+            counts[word] += 1
+        else:
+            counts[word] = 1
+        groups.setdefault(word[0], []).append(word)
+    print(len(seen), visits, counts, groups)
+
+
 def main():
     print(names([User("Ann"), User("Bo")]))
     print(initial())
@@ -45,3 +62,15 @@ def main():
     print(len(later))
     later = [8]
     print(later)
+
+    tally(["tea", "coffee", "toast", "tea"])
+    xs = []
+    ys = []
+    for n in range(2):
+        if xs:
+            print(xs.pop())
+        xs += [n, n + 1]
+        ys = ys + ["a"]
+    print(xs, ys)
+    empty = []
+    print("tea" in empty)
