@@ -1,0 +1,31 @@
+trait Count:
+    async def get(self) -> int
+
+
+class Counter:
+    count: int = 0
+
+    async def add(mutable self, n: int):
+        self.count += await twice(n)
+
+
+implement Count for Counter:
+    async def get(self) -> int:
+        return self.count
+
+
+async def twice(n: int) -> int:
+    return n * 2
+
+
+async def read[T: Count](it: T) -> int:
+    return await it.get()
+
+
+async def total(mutable rows: list[int]) -> int:
+    c = Counter()
+    for n in [2, 3]:
+        rows.append(n)
+        await c.add(n)
+        rows.append(await read(c))
+    return await twice(await c.get()) + 1

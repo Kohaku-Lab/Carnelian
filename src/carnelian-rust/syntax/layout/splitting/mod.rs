@@ -31,7 +31,9 @@ fn split_so(line: Line, is_forced: bool) -> Vec<Line> {
     }
 
     let ways: &[Way] = match line.is_inside {
-        _ if line.begins_with("def") && !gives_spread(&line) => &[at_parameters],
+        _ if (line.begins_with("def") || line.begins_with("async")) && !gives_spread(&line) => {
+            &[at_parameters]
+        }
         true => &[at_delimiters, at_comments, at_brackets],
         false => &[at_brackets],
     };

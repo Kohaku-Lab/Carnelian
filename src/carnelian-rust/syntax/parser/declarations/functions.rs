@@ -8,7 +8,12 @@ use crate::syntax::tree::{
 };
 
 impl Parser {
-    /// Reads a function behind its `def`.
+    /// Whether a declaration starts with `def` or `async`.
+    pub fn starts_def(&self) -> bool {
+        self.is_word("def") || self.is_word("async")
+    }
+
+    /// Reads a function including its body.
     pub fn function(&mut self) -> Parsed<Function> {
         let head = self.function_head(|parser| parser.param("the parameter"))?;
         self.function_body(head)
@@ -25,6 +30,10 @@ impl Parser {
         &mut self,
         param: impl FnMut(&mut Self) -> Parsed<Param>,
     ) -> Parsed<Function> {
+        let is_async = self.eat_word("async");
+        if !self.eat_word("def") {
+            return self.fail_here("write `async def` before the function name");
+        }
         let name = self.name("the function")?;
         let generics = self.generics()?;
 
@@ -44,6 +53,7 @@ impl Parser {
         }
 
         Ok(Function {
+            is_async,
             decorators: Vec::new(),
             exported: None,
             releases: None,

@@ -7,6 +7,7 @@ use crate::syntax::Texts;
 /// The crate and its optional modules, for all files of one project.
 #[derive(Default)]
 pub struct Library {
+    pub runtime: bool,
     pub needed: bool,
     pub features: BTreeSet<String>,
 }
@@ -14,15 +15,19 @@ pub struct Library {
 impl Library {
     /// Adds what a file needs. A type needs the crate alone, a module the feature of its name.
     pub fn add(&mut self, rust: &str) {
-        if !rust.contains("carnelian_std") {
+        if !rust.contains("carnelian_std") && !rust.contains("crn::block_on") {
             return;
         }
 
         let mut texts = Texts::new();
         let mut prefix = 0;
+        let mut helper = false;
+
         for line in rust.lines() {
             texts.visit(line, |part| {
-                if prefix == 3 {
+                if prefix == 3 && helper {
+                    self.runtime |= part == "block_on";
+                } else if prefix == 3 {
                     self.needed = true;
                     if part.starts_with(|c: char| c.is_ascii_lowercase()) {
                         self.features.insert(part.to_owned());
@@ -30,7 +35,10 @@ impl Library {
                 }
 
                 prefix = match part {
-                    "carnelian_std" => 1,
+                    "carnelian_std" | "crn" => {
+                        helper = part == "crn";
+                        1
+                    }
                     ":" if matches!(prefix, 1 | 2) => prefix + 1,
                     _ => 0,
                 };

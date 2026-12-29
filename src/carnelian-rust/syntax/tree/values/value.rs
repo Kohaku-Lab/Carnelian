@@ -46,6 +46,7 @@ pub enum ExprKind {
         name: Name,
         value: Box<Expr>,
     },
+    Await(Box<Expr>),
     Negate(Box<Expr>),
     Binary {
         op: Op,

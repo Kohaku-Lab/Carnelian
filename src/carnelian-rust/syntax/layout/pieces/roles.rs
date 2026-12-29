@@ -237,7 +237,8 @@ fn is_choice(leaves: &[Leaf], at: usize) -> bool {
 fn pass(leaves: &[Leaf], at: usize, around: &mut Vec<Around>) {
     let leaf = &leaves[at];
     if leaf.kind == Kind::Open {
-        let is_types = ["def", "class", "struct", "trait"].iter().any(|word| leaves[0].is(word));
+        let is_types =
+            ["async", "def", "class", "struct", "trait"].iter().any(|word| leaves[0].is(word));
         let is_slice = leaf.is("[") && leaf.is_trailer && !(is_types && around.len() == 1);
         around.push(Around {
             is_call: leaf.is("(") && leaf.is_trailer,

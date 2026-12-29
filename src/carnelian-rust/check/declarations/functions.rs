@@ -43,13 +43,12 @@ impl Checker {
         });
 
         self.owned_parameters(function, &gives, &mut params);
-        let is_alone = function.receiver.is_none() && function.params.is_empty();
-        let is_test = function.name.text.starts_with("test_")
-            && is_alone
-            && generics.is_empty()
-            && gives == Type::None;
+        let no_args = function.receiver.is_none() && function.params.is_empty();
+        let test = no_args && function.name.text.starts_with("test_");
+        let is_test = test && generics.is_empty() && gives == Type::None;
 
         Head {
+            is_async: function.is_async,
             is_test,
             only_wraps: super::named::only_wraps(function),
             params,
@@ -124,6 +123,7 @@ impl Checker {
         let is_spare = function.is_copy && !function.is_added
             || function.gives_itself && function.body.len() == 1;
         Function {
+            is_async: function.is_async,
             name: function.name.text.clone(),
             decorators: function.decorators.iter().map(|mark| self.full(&mark.text)).collect(),
             doc: function.doc.clone(),
@@ -207,6 +207,7 @@ impl Checker {
         self.cls_owner =
             (function.method_kind == MethodKind::Class).then(|| class.map(str::to_owned)).flatten();
         self.at = (class.map(str::to_owned), function.name.text.clone());
+        self.in_async = head.is_async;
         self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();
         self.view = head.view;

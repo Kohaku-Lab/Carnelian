@@ -23,10 +23,10 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Unpacked { dict, value: given } => unpacked(*dict, given),
         ExprKind::Bind { name, value: given } => format!("({} := {})", name.text, value(given, 0)),
 
-        ExprKind::Negate(inner) => {
-            let inner = value(inner, NEGATE_BINDS);
-            bracketed(format!("-{inner}"), NEGATE_BINDS, around)
+        ExprKind::Await(inner) => {
+            bracketed(format!("await {}", value(inner, TIGHTEST)), TIGHTEST - 1, around)
         }
+        ExprKind::Negate(inner) => negated(inner, around),
 
         ExprKind::Binary { op, left, right } => binary(*op, left, right, around),
         ExprKind::Lambda(one) => bracketed(lambda(one), 0, around),
@@ -61,6 +61,12 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::DictComprehension(one) => dict_comprehension(one),
         ExprKind::Format(parts) => formatted(parts),
     }
+}
+
+/// A minus before an expression.
+fn negated(inner: &Expr, around: u8) -> String {
+    let inner = value(inner, NEGATE_BINDS);
+    bracketed(format!("-{inner}"), NEGATE_BINDS, around)
 }
 
 /// `left op right`, in brackets where it needs them.

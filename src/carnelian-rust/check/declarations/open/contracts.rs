@@ -27,7 +27,7 @@ impl Contract {
     pub fn first(one: &tree::Trait) -> Self {
         let has_self = one.needed.iter().chain(&one.methods).any(|method| {
             let params = method.params.iter().map(|param| &param.ty);
-            params.chain(&method.gives).any(names_self)
+            method.is_async || params.chain(&method.gives).any(names_self)
         });
         Self { has_self, ..Self::default() }
     }
@@ -288,6 +288,7 @@ pub fn is_the_same(asked: &Head, own: &Head, me: &Type) -> bool {
     let fits = is_mutable(asked) || !is_mutable(own);
     fits && asked.params.len() == own.params.len()
         && asked.params.iter().zip(&own.params).all(is_like)
+        && asked.is_async == own.is_async
         && asked.gives.with(&chosen) == own.gives
         && asked.view == own.view
         && asked.raises == own.raises

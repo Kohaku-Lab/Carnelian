@@ -194,6 +194,7 @@ pub struct Class {
 /// A function and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
+    pub is_async: bool,
     pub name: String,
     pub decorators: Vec<String>,
     /// The text that says what it does.

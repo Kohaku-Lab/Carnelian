@@ -203,6 +203,7 @@ pub struct Field {
 /// `fn name(params) -> gives { body }`.
 #[derive(Clone, Debug)]
 pub struct Function {
+    pub is_async: bool,
     pub decorators: Vec<String>,
     pub public: bool,
     pub name: String,

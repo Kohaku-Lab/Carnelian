@@ -45,6 +45,21 @@ function returns nothing. `cost(3)` uses the default price; `cost(3, price=200)`
 
 The first string in a file, class or function is its documentation. `#` starts a comment.
 
+### Waiting for a result
+
+Call an `async def` with `await`, inside another `async def`. This applies to methods too,
+including those in `implement`. Write `await fetch(url) or raise` to wait and then pass on the
+error. `try` and `or stop` also handle errors after the wait. A loop that uses `await` waits for
+one call to finish before it starts the next. The syntax for concurrent calls is still undecided.
+
+`async def main()` starts one Tokio runtime on the current thread. `carnelian run` adds Tokio
+and reports an error that escapes `main` with a nonzero exit code. In a Cargo project, run
+`cargo add tokio --features rt,time,net`. The Rust entry point still calls `shop::main()`.
+To reuse its work, move it to another `async def` and await that function instead of `main`.
+
+An async function cannot call itself, even indirectly. It cannot be a callback, be decorated,
+or be exported to Python.
+
 ### Extra arguments and names
 
 ```python

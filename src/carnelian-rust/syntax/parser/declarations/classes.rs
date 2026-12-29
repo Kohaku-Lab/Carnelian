@@ -73,7 +73,7 @@ impl Parser {
                     format!("a trait only declares instance methods, not `@{}`", mark.text);
                 return parser.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
             }
-            if !parser.eat_word("def") {
+            if !parser.starts_def() {
                 return parser.fail_here("a trait is made of `def name(self, ...)`");
             }
 
@@ -136,7 +136,7 @@ impl Parser {
     fn member(&mut self) -> Parsed<Member> {
         let method_kind = self.method_marks()?;
         if method_kind != MethodKind::Instance {
-            if !self.eat_word("def") {
+            if !self.starts_def() {
                 let mark = if method_kind == MethodKind::Static {
                     "@staticmethod"
                 } else {
@@ -147,7 +147,7 @@ impl Parser {
             return Ok(Member::Method(Function { method_kind, ..self.function()? }));
         }
 
-        if self.eat_word("def") {
+        if self.starts_def() {
             return Ok(Member::Method(self.function()?));
         }
 

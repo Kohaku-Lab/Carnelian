@@ -32,12 +32,12 @@ implement = "implement" type ":" NEWLINE INDENT ( "pass" NEWLINE | class-method 
           | "implement" type "for" type ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
 class-method = method
              | "@staticmethod" NEWLINE function
-             | "@classmethod" NEWLINE "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
+             | "@classmethod" NEWLINE [ "async" ] "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
 method    = promised body ;
 promise   = promised NEWLINE ;
-promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
+promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
 
-function  = { decorator } "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
+function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
 head      = [ "->" result ] [ "raises" NAME { "," NAME } ] ;
 result    = [ "view" ] type | NAME "[" "view" type "]" ;
@@ -102,7 +102,7 @@ shifted   = sum { ( "<<" | ">>" ) sum } ;
 sum       = term { ( "+" | "-" ) term } ;
 term      = factor { ( "*" | "/" | "//" | "%" ) factor } ;
 factor    = power | "-" factor ;
-power     = part [ "**" factor ] ;
+power     = [ "await" ] part [ "**" factor ] ;
 
 part      = atom { call | "." NAME | place } ;
 call      = "(" [ arguments [ "," ] ] ")" | "(" value each ")" ;

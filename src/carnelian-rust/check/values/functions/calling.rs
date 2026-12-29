@@ -83,6 +83,12 @@ impl Checker {
     /// A function of the program as a value, by its name.
     pub fn as_value(&mut self, name: &str, head: &Head, span: Span) -> (ExprKind, Type) {
         self.is_there_for(name, head, span);
+        if head.is_async {
+            let message = format!("`{name}` is async and cannot be used as a callback");
+            self.wrong_type(span, message, "call it directly", format!("await {name}(...)"));
+            return self.broken();
+        }
+
         let changes = head.params.iter().any(|param| param.mode != Mode::Read);
         let special =
             head.params.iter().any(|param| param.passing != crate::program::Passing::Either);
@@ -114,7 +120,7 @@ impl Checker {
             checker.call_effects(&key, &all, &head.gives, span);
             let (function, types) = (name.to_owned(), Vec::new());
             let lent = checker.lent_by(head).map(Box::new);
-            ExprKind::Call { function, types, is_told: true, args, lent }
+            ExprKind::Call { is_async: false, function, types, is_told: true, args, lent }
         })
     }
 

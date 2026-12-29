@@ -5,6 +5,7 @@
 pub enum Helper {
     /// Gives an int without its sign.
     Abs,
+    BlockOn,
     /// Checks the result of bigint arithmetic.
     BigResult,
     ParseBigInt,

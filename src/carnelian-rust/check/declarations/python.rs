@@ -168,6 +168,16 @@ impl Checker {
 
     /// Checks what a function takes, gives and raises.
     fn function_for_python(&mut self, function: &Function, head: &Head) {
+        if function.is_async {
+            let message = "Python cannot call an exported async function".to_owned();
+            self.wrong_type(
+                function.name.span,
+                message,
+                "export a synchronous function",
+                "def".to_owned(),
+            );
+        }
+
         for (written, param) in function.params.iter().zip(&head.params) {
             self.goes_to_python(&param.ty, written.ty.name.span);
             self.python_param_name(&written.name);

@@ -38,11 +38,13 @@ pub fn value(one: &Expr, around: u8) -> String {
             bracketed(text, sign.binds(), around)
         }
 
+        Expr::Await(inner) => format!("{}.await", value(inner, DOT)),
         Expr::Try(inner) => format!("{}?", value(inner, DOT)),
         Expr::IsSome { name, value: given } => {
             format!("let Some({name}) = {}", value(given, 0))
         }
         Expr::IsLet { pattern, value: given } => format!("let {pattern} = {}", value(given, 0)),
+
         Expr::Leave { label, value: None } => format!("break '{label}"),
         Expr::Leave { label, value: Some(given) } => {
             bracketed(format!("break '{label} {}", value(given, 0)), 0, around)

@@ -187,8 +187,8 @@ fn values(leaves: &[Leaf]) -> Vec<(usize, usize)> {
         "return" if !leaves.get(1).is_some_and(|leaf| leaf.is("match")) => vec![(1, end)],
 
         // Brackets around what a function gives would make it a function itself.
-        "def" | "class" | "struct" | "enum" | "trait" | "implement" | "type" | "from" | "with"
-        | "return" => Vec::new(),
+        "async" | "def" | "class" | "struct" | "enum" | "trait" | "implement" | "type" | "from"
+        | "with" | "return" => Vec::new(),
 
         // What stands behind each `=`.
         _ => {

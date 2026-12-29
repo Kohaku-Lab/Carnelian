@@ -90,6 +90,8 @@ pub enum Expr {
         value: Box<Expr>,
         variant: String,
     },
+    /// `value.await`
+    Await(Box<Expr>),
     /// `value?`
     Try(Box<Expr>),
     /// `return value`, where a value would stand
@@ -198,6 +200,14 @@ pub enum Expr {
 }
 
 impl Expr {
+    /// Awaits the call while all temporary arguments are still in scope.
+    pub fn awaited(self) -> Expr {
+        match self {
+            Expr::Block { body, value } => Expr::Block { body, value: Box::new(value.awaited()) },
+            value => Expr::Await(Box::new(value)),
+        }
+    }
+
     /// Whether this is the variable or the field `place`.
     pub fn is_the_place(&self, place: &Expr) -> bool {
         match (self, place) {

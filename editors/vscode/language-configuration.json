@@ -26,7 +26,7 @@
     "offSide": true
   },
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(?:def|class|struct|enum|trait|implement|if|elif|else|for|while|try|except|finally|with|match|case|rust)\\b.*:\\s*(?:#.*)?$",
+    "increaseIndentPattern": "^\\s*(?:(?:async\\s+)?def|class|struct|enum|trait|implement|if|elif|else|for|while|try|except|finally|with|match|case|rust)\\b.*:\\s*(?:#.*)?$",
     "decreaseIndentPattern": "^\\s*(?:elif|else|except|finally)\\b.*:\\s*(?:#.*)?$"
   },
   "onEnterRules": [

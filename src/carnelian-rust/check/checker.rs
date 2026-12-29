@@ -35,6 +35,7 @@ pub enum View {
 /// What a function takes and gives, or what a class holds.
 #[derive(Clone, Default)]
 pub struct Head {
+    pub is_async: bool,
     pub params: Vec<Param>,
     /// The types that it leaves open.
     pub generics: Vec<TypeParam>,
@@ -147,6 +148,9 @@ pub struct Checker {
     pub taken: BTreeMap<String, Taken>,
     /// Whether the next value is gone through.
     pub is_source: bool,
+    /// Whether the function being checked can wait and which call is being awaited.
+    pub in_async: bool,
+    pub awaiting: Option<Span>,
     /// The functions and methods whose result may hold what they were given, by the class and the
     /// name of each.
     pub keeping: HashSet<(Option<String>, String)>,

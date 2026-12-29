@@ -18,6 +18,10 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
         true => format!("std::fmt::Debug + {name}Copy + 'static"),
         false => "Clone + std::fmt::Debug + 'static".to_owned(),
     };
+
+    if one.public && one.needed.iter().chain(&one.methods).any(|m| m.is_async) {
+        out.line(0, "#[allow(async_fn_in_trait)]", origin);
+    }
     out.line(0, &format!("{word}trait {name}: {above} {{"), origin);
     if tests_types {
         test_type(out, None, one.span);

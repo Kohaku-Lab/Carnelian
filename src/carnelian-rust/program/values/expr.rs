@@ -98,6 +98,7 @@ pub enum ExprKind {
     },
     /// A call of a method of this module.
     CallMethod {
+        is_async: bool,
         class: String,
         name: String,
         of: Box<Expr>,
@@ -113,6 +114,7 @@ pub enum ExprKind {
     CallStatic(Box<StaticCall>),
     /// A call of a function of this module.
     Call {
+        is_async: bool,
         function: String,
         /// What its open types are, and whether its arguments tell that.
         types: Vec<Type>,

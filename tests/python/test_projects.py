@@ -79,6 +79,27 @@ def test_a_program_and_an_extension_get_the_features_they_need(folder: Path):
     assert ran.returncode == 0 and ran.stdout == "51\n", ran.stderr
 
 
+def test_async_entry_point_runs_from_a_synchronous_rust_host(folder: Path):
+    """Only the async entry point requires a Tokio runtime."""
+    project = copy("rust_only", folder)
+    module = project / "src/shop.crn"
+    module.write_text("async def main():\n    print(42)\n", encoding="utf-8")
+    checked = run("cargo", "check", "--quiet", at=project)
+    assert checked.returncode != 0 and "cargo add tokio --features rt,time,net" in checked.stderr
+    left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+    assert left.returncode != 0 and "cargo add tokio --features rt,time,net" in left.stderr
+    assert module.exists()
+
+    tokio = 'tokio = { version = "1", features = ["rt"] }'
+    change(project / "Cargo.toml", "[dependencies]", f"[dependencies]\n{tokio}")
+    (project / "src/main.rs").write_text(
+        'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\nfn main() { shop::main(); }\n',
+        encoding="utf-8",
+    )
+    ran = run("cargo", "run", "--quiet", at=project)
+    assert ran.returncode == 0 and ran.stdout == "42\n", ran.stderr
+
+
 def test_the_dependency_and_its_features_in_a_project(folder: Path):
     project = copy("rust_only", folder)
     manifest = project / "Cargo.toml"

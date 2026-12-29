@@ -50,6 +50,7 @@ pub fn check(
         }
     };
 
+    checker.async_functions(&program);
     checker.decorators(module);
     checker.keeps_word(&program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);

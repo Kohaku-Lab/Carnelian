@@ -3,6 +3,7 @@
 mod heads;
 mod said;
 mod unions;
+mod waiting;
 mod whole;
 
 pub use whole::check;

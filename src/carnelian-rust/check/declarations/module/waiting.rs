@@ -1,0 +1,144 @@
+//! Checking where calls are awaited and which async functions can finish without recursion.
+
+use std::collections::{BTreeMap, HashSet};
+
+use crate::check::checker::Checker;
+use crate::check::statements::every_value;
+use crate::diagnostics::Kind;
+use crate::program::{ExprKind, Function, Program};
+use crate::source::Span;
+use crate::syntax::{tree, write_value};
+use crate::types::Type;
+
+/// A function or method and its owner.
+type Key = (Option<String>, String);
+
+impl Checker {
+    /// Checks the single call following `await`, without passing it on to arguments.
+    pub fn wait_for(
+        &mut self,
+        inner: &tree::Expr,
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        if !self.in_async || self.sealed.is_some() {
+            let message = "`await` belongs in an async function".to_owned();
+            self.wrong_type(span, message, "use", "async def".to_owned());
+            return self.broken();
+        }
+
+        if !matches!(inner.kind, tree::ExprKind::Call { .. }) {
+            self.wrong_type(
+                span,
+                "`await` needs a call".to_owned(),
+                "write",
+                "await f()".to_owned(),
+            );
+            return self.broken();
+        }
+
+        let before = self.awaiting.replace(inner.span);
+        let result = self.call(inner, wanted);
+        let unused = std::mem::replace(&mut self.awaiting, before).is_some();
+        if unused && result.1 != Type::Broken {
+            self.wrong_type(
+                span,
+                "this call is not async".to_owned(),
+                "remove `await`",
+                write_value(inner),
+            );
+        }
+        result
+    }
+
+    /// Whether the call that must be awaited has its own `await`.
+    pub fn awaited(&mut self, call: &tree::Expr) -> bool {
+        if self.awaiting == Some(call.span) {
+            self.awaiting = None;
+            return true;
+        }
+
+        let write = format!("await {}", write_value(call));
+        let message = "this async call needs `await`".to_owned();
+        let hint = if self.in_async && self.sealed.is_none() {
+            "wait for it"
+        } else {
+            "in an async def, use"
+        };
+        self.wrong_type(call.span, message, hint, write);
+        false
+    }
+
+    /// Rejects async cycles and signatures that require a synchronous call.
+    pub fn async_functions(&mut self, program: &Program) {
+        let mut graph = BTreeMap::new();
+        for (one, owner) in program.all_functions().filter(|(one, _)| one.is_async) {
+            let name = &one.name;
+            let why = if !one.decorators.is_empty() {
+                Some("a decorator needs a synchronous function")
+            } else if one.is_test {
+                Some("a test function must be synchronous")
+            } else if name.starts_with("__") && name.ends_with("__") {
+                Some("a special method must be synchronous")
+            } else {
+                None
+            };
+
+            if let Some(why) = why {
+                self.wrong_type(one.span, why.to_owned(), "use", format!("def {name}(...):"));
+            }
+
+            let key = (owner.map(str::to_owned), name.clone());
+            graph.insert(key, (one.span, calls(one)));
+        }
+
+        let mut done = HashSet::new();
+        for start in graph.keys() {
+            if let Some(key) = cycle(&graph, start, &mut done, &mut HashSet::new()) {
+                let message = format!("async function `{}` calls itself", key.1);
+                self.wrong(Kind::Type, graph[key].0, message);
+            }
+        }
+    }
+}
+
+/// Async calls in this function, including those inside a branch or a handler.
+fn calls(one: &Function) -> Vec<Key> {
+    let mut found = Vec::new();
+
+    for value in every_value(&one.body) {
+        value.walk(&mut |inner| match &inner.kind {
+            ExprKind::Call { function, is_async: true, .. } => found.push((None, function.clone())),
+            ExprKind::CallMethod { class, name, is_async: true, .. } => {
+                found.push((Some(class.clone()), name.clone()));
+            }
+            ExprKind::CallStatic(call) if call.is_async => {
+                found.push((Some(call.class.clone()), call.name.clone()));
+            }
+            _ => {}
+        });
+    }
+
+    found
+}
+
+/// The first async function that reappears on this chain of calls.
+fn cycle<'a>(
+    graph: &'a BTreeMap<Key, (Span, Vec<Key>)>,
+    key: &'a Key,
+    done: &mut HashSet<&'a Key>,
+    chain: &mut HashSet<&'a Key>,
+) -> Option<&'a Key> {
+    let (_, calls) = graph.get(key)?;
+    if chain.contains(key) {
+        return Some(key);
+    }
+    if !done.insert(key) {
+        return None;
+    }
+
+    chain.insert(key);
+    let found = calls.iter().find_map(|next| cycle(graph, next, done, chain));
+    chain.remove(key);
+    found
+}

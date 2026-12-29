@@ -2,13 +2,21 @@
 
 use std::path::Path;
 
-use crate::cargo::crates::cargo;
+use crate::cargo::crates::{cargo, package};
 use crate::cargo::library::Library;
 use crate::imports::Json;
 
 impl Library {
     /// What to add to a project, when cargo can show that it is missing even with all features.
     pub fn missing(&self, project: &Path) -> Option<String> {
+        if self.runtime {
+            let tokio = package(project, "tokio").ok()?;
+            if tokio.is_none_or(|one| !one.features.iter().any(|f| f == "rt")) {
+                return Some(
+                    "async main needs Tokio: cargo add tokio --features rt,time,net".to_owned(),
+                );
+            }
+        }
         if !self.needed {
             return None;
         }

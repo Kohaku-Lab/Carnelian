@@ -67,6 +67,7 @@ pub struct Spec {
 /// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
 #[derive(Clone, Debug)]
 pub struct StaticCall {
+    pub is_async: bool,
     pub class: String,
     pub name: String,
     /// What the open types of the class are.

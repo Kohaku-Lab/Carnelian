@@ -27,7 +27,8 @@ pub struct Row {
 }
 
 /// The words that begin a block, when the line has a `:`.
-const HEADS: [&str; 17] = [
+const HEADS: [&str; 18] = [
+    "async",
     "case",
     "class",
     "def",

@@ -1,0 +1,56 @@
+main.crn:4:11: type: Python cannot call an exported async function
+  |
+4 | async def later(n: int) -> int:
+  |           ^^^^^
+  = export a synchronous function: def
+
+main.crn:13:12: type: `await` belongs in an async function
+   |
+13 |     return await later(1)
+   |            ^^^^^^^^^^^^^^
+   = use: async def
+
+main.crn:17:12: type: this async call needs `await`
+   |
+17 |     return later(1)
+   |            ^^^^^^^^
+   = wait for it: await later(1)
+
+main.crn:21:12: type: this call is not async
+   |
+21 |     return await sync(1)
+   |            ^^^^^^^^^^^^^
+   = remove `await`: sync(1)
+
+main.crn:25:24: type: this async call needs `await`
+   |
+25 |     return await later(later(1))
+   |                        ^^^^^^^^
+   = wait for it: await later(1)
+
+main.crn:28:11: type: async function `direct` calls itself
+   |
+28 | async def direct() -> int:
+   |           ^^^^^^
+
+main.crn:32:11: type: async function `left` calls itself
+   |
+32 | async def left() -> int:
+   |           ^^^^
+
+main.crn:41:15: type: async function `cycle` calls itself
+   |
+41 |     async def cycle(self) -> int:
+   |               ^^^^^
+
+main.crn:46:12: type: `later` is async and cannot be used as a callback
+   |
+46 |     return later
+   |            ^^^^^
+   = call it directly: await later(...)
+
+main.crn:54:11: type: `main` starts the runtime and cannot be called here
+   |
+54 |     await main()
+   |           ^^^^^^
+   = move its body to: async def run():

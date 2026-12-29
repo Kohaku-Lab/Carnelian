@@ -11,6 +11,21 @@ use crate::types::{is_of_project, Type};
 impl Lowerer<'_> {
     /// A call of a function or a method of the program, as Rust gives it.
     pub fn call_itself(&mut self, value: &program::Expr) -> Expr {
+        let made = self.call_expression(value);
+        let waits = match &value.kind {
+            ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => *is_async,
+            ExprKind::CallStatic(call) => call.is_async,
+            _ => false,
+        };
+        if waits {
+            made.awaited()
+        } else {
+            made
+        }
+    }
+
+    /// The call before waiting for its result.
+    fn call_expression(&mut self, value: &program::Expr) -> Expr {
         match &value.kind {
             ExprKind::Call { function, types, is_told, args, .. } => {
                 let types = match (&value.ty, function.ends_with("::new")) {

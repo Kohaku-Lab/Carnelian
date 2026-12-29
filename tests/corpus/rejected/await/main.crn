@@ -1,0 +1,54 @@
+export later to python
+
+
+async def later(n: int) -> int:
+    return n
+
+
+def sync(n: int) -> int:
+    return n
+
+
+def outside() -> int:
+    return await later(1)
+
+
+async def missing() -> int:
+    return later(1)
+
+
+async def extra() -> int:
+    return await sync(1)
+
+
+async def argument() -> int:
+    return await later(later(1))
+
+
+async def direct() -> int:
+    return await direct()
+
+
+async def left() -> int:
+    return await right()
+
+
+async def right() -> int:
+    return await left()
+
+
+class Item:
+    async def cycle(self) -> int:
+        return await self.cycle()
+
+
+async def callback() -> (int) -> int:
+    return later
+
+
+async def main():
+    pass
+
+
+async def nested():
+    await main()

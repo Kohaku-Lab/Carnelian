@@ -40,7 +40,9 @@ impl Parts {
         let opening = &line.leaves[open];
 
         // One parameter gets a comma, as several do, and so does one name of an import.
-        let is_def = line.begins_with("def") && opening.is("(") && opening.is_trailer;
+        let is_def = (line.begins_with("def") || line.begins_with("async"))
+            && opening.is("(")
+            && opening.is_trailer;
         let is_def = is_def || line.begins_with("from") && !line.is_inside;
         let inside = Line { leaves: body.clone(), ..Line::default() };
         if is_def && inside.outer_commas() == 0 {

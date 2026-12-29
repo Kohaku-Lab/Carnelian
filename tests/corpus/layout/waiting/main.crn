@@ -1,0 +1,4 @@
+async def load( n:int)->int:
+    return n
+async def main( ):
+    print( await load(1)+await load(2) )

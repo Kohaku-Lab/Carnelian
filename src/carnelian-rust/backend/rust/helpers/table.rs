@@ -8,6 +8,7 @@ type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
 const TABLE: &[Row] = &[
+    (Helper::BlockOn, "block_on", include_str!("sources/block_on.rs")),
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BigResult, "big_result", include_str!("sources/numbers/big/result.rs")),
     (Helper::ParseBigInt, "parse_bigint", include_str!("sources/numbers/big/parse.rs")),

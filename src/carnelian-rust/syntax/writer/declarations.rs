@@ -230,7 +230,8 @@ pub fn head(one: &Function) -> String {
         false => format!(" raises {}", errors.join(", ")),
     };
 
-    format!("def {name}({}){gives}{raises}", params.join(", "))
+    let prefix = if one.is_async { "async " } else { "" };
+    format!("{prefix}def {name}({}){gives}{raises}", params.join(", "))
 }
 
 /// The word before a parameter, with the space behind it.

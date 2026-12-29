@@ -44,7 +44,7 @@ impl Parser {
     fn enum_member(&mut self) -> Parsed<Member> {
         let method_kind = self.method_marks()?;
         if method_kind != MethodKind::Instance {
-            if !self.eat_word("def") {
+            if !self.starts_def() {
                 let mark = if method_kind == MethodKind::Static {
                     "@staticmethod"
                 } else {
@@ -55,7 +55,7 @@ impl Parser {
             return Ok(Member::Method(Box::new(Function { method_kind, ..self.function()? })));
         }
 
-        if self.eat_word("def") {
+        if self.starts_def() {
             return Ok(Member::Method(Box::new(self.function()?)));
         }
 

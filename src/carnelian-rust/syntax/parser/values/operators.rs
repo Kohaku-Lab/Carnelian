@@ -45,7 +45,15 @@ impl Parser {
 
     /// Reads a value that may have a power behind it. `a ** b ** c` is `a ** (b ** c)`.
     fn power(&mut self) -> Parsed<Expr> {
-        let base = self.called()?;
+        let start = self.here().span;
+        let base = if self.eat_word("await") {
+            let call = self.called()?;
+            let span = start.to(call.span);
+            Expr { kind: ExprKind::Await(Box::new(call)), span }
+        } else {
+            self.called()?
+        };
+
         if !self.eat_mark(Op::Power.mark()) {
             return Ok(base);
         }

@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{full_name, is_special};
-use crate::lower::forms::{Function, Param};
+use crate::lower::forms::{Function, Helper, Param};
 use crate::lower::names::{has_upper, method_name, name, path};
 use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
@@ -47,6 +47,10 @@ impl Head {
 impl Lowerer<'_> {
     /// A function with its body. A method belongs to `class`.
     pub fn function(&mut self, function: &program::Function, class: Option<&str>) -> Function {
+        if function.is_async && class.is_none() && function.name == "main" {
+            self.needs(Helper::BlockOn);
+        }
+
         self.enters_function(function, class);
         let Head { receiver, generics, params, gives } = self.head(function, class);
         self.result.clone_from(&gives);
@@ -60,6 +64,7 @@ impl Lowerer<'_> {
             });
 
         Function {
+            is_async: function.is_async,
             decorators: function.decorators.iter().map(|mark| path(mark, name)).collect(),
             public: is_public(&function.name) || is_special(&function.name),
             generics,

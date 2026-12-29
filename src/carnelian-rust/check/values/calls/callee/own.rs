@@ -28,6 +28,11 @@ impl Checker {
             self.wrong(Kind::Type, call.span, message);
         }
 
+        if head.is_async && short(name) == "main" {
+            let why = "`main` starts the runtime and cannot be called here".to_owned();
+            self.wrong_type(call.span, why, "move its body to", "async def run():".to_owned());
+            return self.broken();
+        }
         self.is_there_for(name, head, call.span);
 
         // A class with an `__init__` is made by that.
@@ -45,21 +50,16 @@ impl Checker {
         let kind = if head.is_class {
             self.gives_nothing_hidden(&name, head, &left_out, &args);
             ExprKind::Make { class: name, left_out, args }
-        } else if is_made {
-            let all: Vec<&Expr> = args.iter().collect();
-            self.call_effects(&key, &all, &head.gives, call.span);
-
-            ExprKind::Call {
-                function: format!("{name}::new"),
-                types: Vec::new(),
-                is_told: true,
-                args,
-                lent: None,
-            }
         } else {
             let all: Vec<&Expr> = args.iter().collect();
             self.call_effects(&key, &all, &head.gives, call.span);
-            ExprKind::Call { function: name, types, is_told: is_said, args, lent }
+
+            let (function, types, is_told, lent) = if is_made {
+                (format!("{name}::new"), Vec::new(), true, None)
+            } else {
+                (name, types, is_said, lent)
+            };
+            ExprKind::Call { is_async: head.is_async, function, types, is_told, args, lent }
         };
 
         self.called(kind, head, waiting, call)
@@ -74,6 +74,12 @@ impl Checker {
         how: Written,
     ) -> (ExprKind, Type) {
         let call = how.call;
+        if head.is_async && matches!(of.ty, Type::Any(..)) {
+            let message = format!("`{name}` needs a concrete receiver");
+            self.wrong(Kind::Type, of.span, message);
+            return self.broken();
+        }
+
         let class = self.owner_of(&of.ty, name);
         let key = (Some(class.clone()), name.to_owned());
         let choice = match how.brackets {
@@ -99,12 +105,9 @@ impl Checker {
         self.call_effects(&key, &all, &head.gives, call.span);
 
         let (name, of) = (name.to_owned(), Box::new(of));
-        self.called(
-            ExprKind::CallMethod { class, name, of, changes, types, args, lent },
-            head,
-            waiting,
-            call,
-        )
+        let is_async = head.is_async;
+        let kind = ExprKind::CallMethod { class, name, is_async, of, changes, types, args, lent };
+        self.called(kind, head, waiting, call)
     }
 
     /// A call with what happens when it fails, and the variables that get their values before.
@@ -116,6 +119,9 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         let (ty, span) = (head.gives.clone(), call.span);
+        if head.is_async && !self.awaited(call) {
+            return self.broken();
+        }
 
         if !head.raises.is_empty() {
             let made = Expr { kind, ty: ty.clone(), span };

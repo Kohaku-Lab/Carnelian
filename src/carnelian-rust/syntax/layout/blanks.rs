@@ -60,7 +60,7 @@ impl Tracker {
 
         Sort {
             is_mark: begins(&["@"]),
-            is_def: begins(&["def"]),
+            is_def: begins(&["def", "async"]),
             is_class: begins(&["class", "struct", "enum", "trait", "implement"]),
             is_import: begins(&["from"]),
             is_export: begins(&["export"]) && is_export(line),

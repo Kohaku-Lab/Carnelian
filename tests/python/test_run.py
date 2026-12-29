@@ -31,6 +31,44 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_async_main_waits_for_each_call_and_reports_errors(folder: Path):
+    """A mutable list remains usable across a wait, including across files."""
+    (folder / "prices.crn").write_text(
+        "async def twice(n: int) -> int:\n    return n * 2\n", encoding="utf-8"
+    )
+    program = """from .prices import twice
+
+
+class Problem(Exception):
+    pass
+
+
+async def fill(mutable rows: list[int], n: int) raises Problem:
+    if n < 0:
+        raise Problem("negative")
+    rows.append(n)
+    rows.append(await twice(n))
+
+
+async def main() raises Problem:
+    rows: list[int] = []
+    for n in [2, 3]:
+        await fill(rows, n) or raise
+    print(rows)
+    try:
+        await fill(rows, -1)
+    except Problem as e:
+        print(e)
+"""
+    expected = "[2, 4, 3, 6]\nnegative\n"
+    assert run(folder, program) == (0, expected, "")
+    assert run(folder, program + "    await fill(rows, -2) or raise\n") == (
+        1,
+        expected,
+        "negative\n",
+    )
+
+
 COUNTER = """
 class Counter:
     value: int

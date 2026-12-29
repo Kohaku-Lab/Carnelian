@@ -14,6 +14,14 @@ include!(concat!(env!("OUT_DIR"), "/library_files.rs"));
 pub fn dependencies(folder: &Path, rust: &str, needs: &str) -> io::Result<String> {
     let mut library = Library::default();
     library.add(rust);
+    let runtime;
+    let needs = if library.runtime {
+        runtime = with_runtime(needs);
+        &runtime
+    } else {
+        needs
+    };
+
     if !library.needed {
         return Ok(needs.to_owned());
     }
@@ -31,6 +39,15 @@ pub fn dependencies(folder: &Path, rust: &str, needs: &str) -> io::Result<String
 
     let line = library.line(&beside(folder)?);
     Ok(format!("{line}\n{needs}"))
+}
+
+/// Adds the runtime to an async program, keeping the selected Tokio version.
+fn with_runtime(needs: &str) -> String {
+    if let Some(line) = needs.lines().find(|line| line.starts_with("tokio = ")) {
+        let both = line.replacen("features = [", "features = [\"rt\", \"time\", \"net\", ", 1);
+        return needs.replacen(line, &both, 1);
+    }
+    format!("{needs}tokio = {{ version = \"1\", features = [\"rt\", \"time\", \"net\"] }}\n")
 }
 
 /// The source of the crate, written beside the project when the compiler carries it.

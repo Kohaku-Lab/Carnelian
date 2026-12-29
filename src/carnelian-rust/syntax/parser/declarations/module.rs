@@ -41,7 +41,7 @@ impl Parser {
     fn declaration(&mut self) -> Parsed<Item> {
         let (derives, decorators) = self.marks()?;
         if !decorators.is_empty() {
-            if !derives.is_empty() || !self.eat_word("def") {
+            if !derives.is_empty() || !self.starts_def() {
                 return self.fail_here("a decorator wraps a function; write `def` below it");
             }
             let mut function = self.function()?;
@@ -58,12 +58,12 @@ impl Parser {
         if self.eat_word("enum") {
             return Ok(Item::Enum(self.enumeration(derives)?));
         }
-        if let (Some(first), true) = (derives.first(), self.is_word("def")) {
+        if let (Some(first), true) = (derives.first(), self.starts_def()) {
             let message = "`@derive` stands above a class, a struct or an enum";
             return self.fail(Diagnostic::new(Wrong::Syntax, first.span, message));
         }
 
-        if self.eat_word("def") {
+        if self.starts_def() {
             return Ok(Item::Function(self.function()?));
         }
         if derives.is_empty() && self.eat_word("trait") {
@@ -130,7 +130,7 @@ impl Parser {
         } else if mark.text == "python" {
             // The name that the mark was for.
             let mut words = self.tokens[self.at..].iter().map(|one| &one.kind).skip_while(|kind| {
-                !matches!(kind, Kind::Word(word) if ["def", "class", "struct", "enum"].contains(&word.as_str()))
+                !matches!(kind, Kind::Word(word) if ["def", "async", "class", "struct", "enum"].contains(&word.as_str()))
             });
 
             let name = match words.nth(1) {

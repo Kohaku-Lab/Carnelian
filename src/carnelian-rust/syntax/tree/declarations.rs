@@ -197,6 +197,7 @@ pub struct Class {
 /// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
+    pub is_async: bool,
     /// Functions that wrap this one, outermost first.
     pub decorators: Vec<Name>,
     /// Its name in an `export` line, when Python may use it. The parser leaves that to the lines.

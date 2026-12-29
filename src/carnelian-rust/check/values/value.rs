@@ -174,6 +174,7 @@ impl Checker {
                 self.rescued(value, how, wanted, (span, is_source))
             }
 
+            tree::ExprKind::Await(inner) => self.wait_for(inner, inside, span),
             tree::ExprKind::Call { .. } => self.call(value, inside),
             tree::ExprKind::Attribute { of, name } => self.attribute(of, name, value),
 

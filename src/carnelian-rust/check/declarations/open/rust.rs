@@ -174,7 +174,8 @@ impl Header {
         let same = own.params.iter().zip(&self.params).all(|(p, (_, mode, ty))| {
             p.mode == *mode && p.ty == *ty && p.passing == Default::default()
         });
-        same && own.params.len() == self.params.len()
+        same && !own.is_async
+            && own.params.len() == self.params.len()
             && own.receiver == Some(self.receiver)
             && own.generics.is_empty()
             && own.gives == self.gives

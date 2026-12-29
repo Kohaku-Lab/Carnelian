@@ -27,15 +27,26 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     if !one.decorators.is_empty() {
         return decorated(out, one);
     }
-    if one.body.is_empty() {
+    if one.body.is_empty() && !is_entry(one) {
         return out.line(deep, &format!("{head} {{}}"), origin);
     }
 
     out.in_scope(&one.written, |out| {
         out.line(deep, &format!("{head} {{"), origin);
-        block(out, deep + 1, &one.body);
+        if is_entry(one) {
+            out.line(1, "crn::block_on(async {", origin);
+            block(out, 2, &one.body);
+            out.line(1, "})", origin);
+        } else {
+            block(out, deep + 1, &one.body);
+        }
         out.line(deep, "}", origin);
     });
+}
+
+/// The async entry point, called from synchronous Rust.
+fn is_entry(one: &Function) -> bool {
+    one.is_async && one.written == "main"
 }
 
 /// Writes the original body and a wrapper that is shared across calls.
@@ -96,7 +107,14 @@ pub fn head(one: &Function) -> String {
         None => String::new(),
     };
 
-    format!("{}fn {}{}({}){gives}", public(one.public), one.name, one.generics, params.join(", "))
+    let prefix = if one.is_async && !is_entry(one) { "async " } else { "" };
+    format!(
+        "{}{prefix}fn {}{}({}){gives}",
+        public(one.public),
+        one.name,
+        one.generics,
+        params.join(", ")
+    )
 }
 
 /// The word before something that other modules may use.

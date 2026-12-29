@@ -50,6 +50,14 @@ function scope(program, text) {
   return found.scope;
 }
 
+test("waiting for an async call keeps the function and error visible", () => {
+  const line = "async def fetch():\n    return await read() or raise";
+  assert.equal(scope(line, "async"), "keyword.control");
+  assert.equal(scope(line, "fetch"), "entity.name.function");
+  assert.equal(scope(line, "await"), "keyword.control");
+  assert.equal(scope(line, "raise"), "keyword.control.exception");
+});
+
 test("what may fail stands out", () => {
   const line = "    port = load(path) or raise ConfigError(name)";
   assert.equal(scope(line, "or"), "keyword.control.exception");

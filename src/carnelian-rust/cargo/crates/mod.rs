@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
-pub(super) use metadata::cargo;
+pub(super) use metadata::{cargo, package};
 
-use crate::cargo::crates::metadata::{package, Package};
+use crate::cargo::crates::metadata::Package;
 use crate::cargo::files::renew;
 use crate::cargo::near::Files;
 use crate::check::Exports;
