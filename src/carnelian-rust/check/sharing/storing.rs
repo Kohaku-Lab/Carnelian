@@ -1,8 +1,6 @@
 //! Values that get a place, and values that a function gives.
 
 use crate::check::checker::{Checker, View};
-use crate::check::sharing::{Node, Nodes, Step};
-use crate::check::checker::Checker;
 use crate::check::sharing::objects::CALL;
 use crate::check::sharing::{Node, Nodes, Site, Step};
 use crate::diagnostics::{Diagnostic, Kind};

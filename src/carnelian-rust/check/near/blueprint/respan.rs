@@ -75,7 +75,7 @@ fn respan_stmt(line: &mut Stmt, span: Span) {
         }
         StmtKind::Put { place, value }
         | StmtKind::Update { place, value, .. }
-        | StmtKind::Unpack { target: place, value } => {
+        | StmtKind::Unpack { target: place, rest: _, value } => {
             respan_expr(place, span);
             respan_expr(value, span);
         }
@@ -197,9 +197,9 @@ fn respan_expr(expr: &mut Expr, span: Span) {
 /// Sets every span in collection, comprehension, and format expressions.
 fn respan_collection(expr: &mut Expr, span: Span) {
     match &mut expr.kind {
-        ExprKind::Slice { of, from, to } => {
+        ExprKind::Slice { of, from, to, step } => {
             respan_expr(of, span);
-            from.iter_mut().chain(to).for_each(|one| respan_expr(one, span));
+            from.iter_mut().chain(to).chain(step).for_each(|one| respan_expr(one, span));
         }
         ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
             items.iter_mut().for_each(|one| respan_expr(one, span));

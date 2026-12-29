@@ -200,7 +200,6 @@ impl Checker {
     /// Fills a new list or dict with the items of others, each of which may be several.
     pub fn new_from(&mut self, node: &Node, lists: &[Nodes]) {
         let heap = &self.state.heap;
-        let mut parts: Vec<_> =
         let mut parts: Vec<(Step, Nodes)> =
             lists.iter().map(|list| (Step::Item, heap.step(list, &Step::Item))).collect();
         if matches!(node.ty(), Type::Dict(key, _) if key.can_change()) {
@@ -277,14 +276,5 @@ fn part_of(kind: &ExprKind) -> usize {
 fn is_noted(kind: &ExprKind) -> bool {
     matches!(part_of(kind), CALL | COLLECTED)
         && !matches!(kind, ExprKind::SetComprehension(_))
-        && !matches!(kind, ExprKind::Method { method, .. } if *method != Method::Pop)
-    matches!(
-        kind,
-        ExprKind::Call { .. }
-            | ExprKind::CallMethod { .. }
-            | ExprKind::CallValue { .. }
-            | ExprKind::Method { method: Method::Pop | Method::PopItem, .. }
-            | ExprKind::Comprehension(_)
-            | ExprKind::DictComprehension(_)
-    )
+        && !matches!(kind, ExprKind::Method { method, .. } if !matches!(method, Method::Pop | Method::PopItem))
 }

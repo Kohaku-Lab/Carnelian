@@ -128,7 +128,7 @@ fn list_parts(list: &Expr, names: &[tree::Expr], rest: usize, item: &Type) -> Ve
             let end = names.len() - at - 1;
             let to = (end != 0).then(|| number(-(end as i64), span));
 
-            let kind = ExprKind::Slice { of, from, to };
+            let kind = ExprKind::Slice { of, from, to, step: None };
             parts.push(Expr { kind, ty: list.ty.clone(), span });
         } else {
             let index = if at < rest { at as i64 } else { at as i64 - names.len() as i64 };

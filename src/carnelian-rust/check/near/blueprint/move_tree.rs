@@ -85,7 +85,7 @@ fn move_stmt(path: &str, line: &mut Stmt) {
         }
         StmtKind::Put { place, value }
         | StmtKind::Update { place, value, .. }
-        | StmtKind::Unpack { target: place, value } => {
+        | StmtKind::Unpack { target: place, rest: _, value } => {
             move_expr(path, place);
             move_expr(path, value);
         }
@@ -188,9 +188,9 @@ fn move_expr(path: &str, expr: &mut Expr) {
 /// Moves qualified names inside collection, comprehension, and format expressions.
 fn move_collection(path: &str, expr: &mut Expr) {
     match &mut expr.kind {
-        ExprKind::Slice { of, from, to } => {
+        ExprKind::Slice { of, from, to, step } => {
             move_expr(path, of);
-            from.iter_mut().chain(to).for_each(|one| move_expr(path, one));
+            from.iter_mut().chain(to).chain(step).for_each(|one| move_expr(path, one));
         }
         ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
             items.iter_mut().for_each(|one| move_expr(path, one));

@@ -76,9 +76,12 @@ fn qualify_expr_items(
             qualify_expr(checker, of, locals, open, why);
             qualify_expr(checker, at, locals, open, why);
         }
-        ExprKind::Slice { of, from, to } => {
+        ExprKind::Slice { of, from, to, step } => {
             qualify_expr(checker, of, locals, open, why);
-            from.iter_mut().chain(to).for_each(|one| qualify_expr(checker, one, locals, open, why));
+            from.iter_mut()
+                .chain(to)
+                .chain(step)
+                .for_each(|one| qualify_expr(checker, one, locals, open, why));
         }
         ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
             items.iter_mut().for_each(|one| qualify_expr(checker, one, locals, open, why));

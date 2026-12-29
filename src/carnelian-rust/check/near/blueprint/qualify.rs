@@ -128,7 +128,7 @@ fn qualify_stmt(
             qualify_expr(checker, value, locals, open, why);
         }
 
-        StmtKind::Unpack { target, value } => {
+        StmtKind::Unpack { target, rest: _, value } => {
             qualify_expr(checker, value, locals, open, why);
             bind_target(target, locals);
             qualify_expr(checker, target, locals, open, why);
