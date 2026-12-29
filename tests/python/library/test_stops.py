@@ -120,6 +120,9 @@ STOPS = {
     "len(reader.read_bytes(-1) or stop)": "a byte count is never negative",
     'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
     r'unified_diff("a", "b", to_label="two\nlines")': "a diff label must fit on one line",
+    'with_name("a/b", ".")': "a name has no separators",
+    'with_name("a/b", "C:d")': "a name has no separators",
+    'with_extension("a.txt", "txt.")': "an extension has no separator or trailing dot",
 }
 
 
@@ -134,6 +137,7 @@ from std.env import variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, infinity, log, nan, sqrt
+from std.path import with_extension, with_name
 from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
