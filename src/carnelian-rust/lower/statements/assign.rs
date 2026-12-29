@@ -23,10 +23,15 @@ impl Lowerer<'_> {
         // A new list is built under its own name.
         if let ExprKind::Comprehension(made) = &value.kind {
             if is_first && !self.plan.says(value, &name) {
-                let hold = if self.plan.is_view(var) { Hold::Seen } else { Hold::Own };
+                let hold = match self.plan.is_view(var) {
+                    true if self.lends == Some(true) => Hold::Lent,
+                    true => Hold::Seen,
+                    false => Hold::Own,
+                };
                 return self.build(made, &name, hold);
             }
         }
+
         if !is_first {
             if let Some(lines) = self.longer(var, value) {
                 return lines;
@@ -61,6 +66,10 @@ impl Lowerer<'_> {
     /// there.
     fn look(&mut self, var: VarId, value: &program::Expr) -> Option<StmtKind> {
         let (mutable, name) = (self.plan.changes(var), self.plan.rust(var));
+        if self.plan.is_view(var) && matches!(value.kind, ExprKind::List(_)) {
+            let value = Some(self.lent(value));
+            return Some(StmtKind::Let { mutable, name, ty: None, value });
+        }
         if self.plan.is_view(var) && value.lends().is_some() {
             let value = Some(self.call_itself(value));
             return Some(StmtKind::Let { mutable, name, ty: None, value });

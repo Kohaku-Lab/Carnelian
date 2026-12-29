@@ -371,6 +371,8 @@ class Queue:
   kept, or what it is in changes later, a copy is made there, so the result of a program is the same with and without `view`.
 - What is returned has to be a part of `self` or of a parameter: a field, an item, what another `view` gives, or a name for one of
   these. A text that is written out is one, too. Something that is made in the function is not, and that is a compile error.
+- For `list[view T]` a new list may be filled bit by bit, with `append`, `extend` or `insert`, as long as everything in it is such
+  a part. It can be put in order and joined with another one by `+`.
 - Numbers and other small values are always copied, so there is no `view int`.
 - For Python the result is a value of its own, as every other.
 

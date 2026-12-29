@@ -11,7 +11,7 @@ use crate::lower::plan::names::Names;
 use crate::lower::plan::told::Told;
 use crate::lower::plan::uses::Uses;
 use crate::lower::plan::views::Views;
-use crate::program::{Expr, Function, VarId};
+use crate::program::{Expr, ExprKind, Function, VarId};
 
 /// Which variables change, which lists hold references, and what each variable is called.
 #[derive(Default)]
@@ -61,6 +61,11 @@ impl Plan {
     /// Whether the list `var` holds references.
     pub fn is_view(&self, var: VarId) -> bool {
         self.views.all.contains(&var)
+    }
+
+    /// Whether `list` is one that is filled with what the function lends.
+    pub fn gathers(&self, list: &Expr) -> bool {
+        matches!(list.kind, ExprKind::Local(var) if self.views.gathered.contains(&var))
     }
 
     /// Whether `var` is a reference to something that stays where it is.

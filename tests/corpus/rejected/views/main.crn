@@ -14,8 +14,20 @@ class Box:
     def named(self) -> list[view str]:
         out: list[str] = []
         for name in self.names:
-            out.append(name)
+            out.append(name.upper())
         return out
+
+    def handed(self) -> list[view str]:
+        out: list[str] = []
+        for name in self.names:
+            out.append(name)
+        print(size(out))
+        return out
+
+    def twice(self) -> list[view str]:
+        out: list[str] = []
+        out.extend(self.names)
+        return out + out
 
     def small(self) -> view int:
         return len(self.items)
@@ -27,7 +39,11 @@ class Box:
         self.items.append([item])
 
 
-def size(names: view list[str]) -> int:
+def size(names: list[str]) -> int:
+    return len(names)
+
+
+def looked_at(names: view list[str]) -> int:
     return len(names)
 
 
@@ -54,6 +70,16 @@ def later(mutable box: Box) -> int:
     first = box.first()
     box.items[0].append(3)
     return len(first)
+
+
+def repeated(rows: list[list[int]]) -> list[view list[int]]:
+    return rows + rows
+
+
+def changed_twice() -> int:
+    both = repeated([[1]])
+    both[0].append(2)
+    return len(both[1])
 
 
 def in_a_field(names: list[str]):

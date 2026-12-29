@@ -52,6 +52,31 @@ class Queue:
         """Those with one certain tag."""
         return self.waiting("now")
 
+    def in_turn(self, first: str) -> list[view Event]:
+        """The one with a name and what comes behind it, before all others."""
+        found: list[Event] = []
+        others: list[Event] = []
+        for at, one in enumerate(self.events):
+            if one.name == first:
+                found.extend(self.events[at:])
+                break
+            others.insert(0, one)
+        others.reverse()
+        others.sort(key=lambda one: len(one.tags))
+        if not found:
+            return self.events
+        return found + others
+
+    def tagged(self) -> list[view str]:
+        """Every tag once, and the names behind them."""
+        tags: list[str] = []
+        for event in self.events:
+            for tag in event.tags:
+                if not any(one == tag for one in tags):
+                    tags.append(tag)
+        tags.extend(self.titles())
+        return tags + ["end"]
+
     def put(mutable self, event: Event):
         """Adds one at the end."""
         self.names[event.name] = event
@@ -105,6 +130,8 @@ def looks() -> list[str]:
     out.append(" ".join(queue.titles()))
     out.append(longer(queue.title(), "to"))
     out.append(",".join([one.name for one in urgent if "wet" not in one.tags]))
+    out.append(" ".join([one.name for one in queue.in_turn("dry")]))
+    out.append(f"{len(queue.in_turn('no'))} {','.join(queue.tagged())}")
     return out
 
 

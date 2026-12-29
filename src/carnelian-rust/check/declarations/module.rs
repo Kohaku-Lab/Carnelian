@@ -167,9 +167,9 @@ impl Checker {
     }
 
     /// How much is known about what functions do with what they are given.
-    fn known(&self) -> [usize; 4] {
-        let [keeping, returning] = [self.keeping.len(), self.returning.len()];
-        [keeping, returning, self.storing.len(), self.changing.len()]
+    fn known(&self) -> [usize; 3] {
+        let given = self.keeping.len() + self.returning.len() + self.doubling.len();
+        [given, self.storing.len(), self.changing.len()]
     }
 
     /// The classes and functions with what is in them.

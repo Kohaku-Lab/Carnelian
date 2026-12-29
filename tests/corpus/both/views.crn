@@ -82,6 +82,10 @@ def told(one: any Named) -> str:
     return f"{one.title()} {one.loud()} {len(one.title())}"
 
 
+def around(tasks: list[Task]) -> list[view Task]:
+    return tasks[1:] + tasks
+
+
 def board() -> Board:
     return Board(
         [Task("wash", 3, ["a", "b"]), Task("dry", 5, ["c"]), Task("fold", 1, [])],
@@ -130,6 +134,12 @@ def main():
     found = all.through("fold")
     if found is not None:
         print(found.name, found.size, all.parts_of("fold"), all.parts_of("x"))
+
+    twice = around(all.tasks)
+    print([one.name for one in twice], len(twice), twice[0].size)
+    own = [clone(one) for one in around(all.tasks)]
+    own[0].size = 50
+    print([one.size for one in own])
 
     one, other = Task("a", 1, ["x"]), Task("b", 2, ["y"])
     chosen = either(one, other, False)

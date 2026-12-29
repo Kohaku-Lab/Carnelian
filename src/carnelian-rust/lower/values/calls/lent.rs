@@ -1,10 +1,11 @@
 //! What a function lends, for whoever calls it and for the function itself.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Why};
+use crate::lower::forms::{Expr, Stmt, StmtKind, Why};
 use crate::lower::types::owned;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, Lent};
+use crate::source::Span;
 use crate::types::Type;
 
 /// How a new list holds its items.
@@ -42,12 +43,68 @@ impl Lowerer<'_> {
                 Expr::Items(items.iter().map(|one| self.read_exactly(one)).collect())
             }
 
+            ExprKind::Join { left, right } if self.lends == Some(true) => {
+                self.lent_together(left, right, value.span)
+            }
+            ExprKind::Local(var) if self.plan.gathers(value) => Expr::Name(self.plan.rust(*var)),
+
             _ if value.lends().is_some() => self.call_itself(value),
+            _ if self.lends == Some(true) && matches!(value.ty, Type::List(_)) => {
+                self.each_lent(value).method("collect::<Vec<_>>", vec![])
+            }
             _ => match &value.ty {
                 Type::Maybe(inner) => self.read_maybe(value, inner),
                 _ => self.read_exactly(value),
             },
         }
+    }
+
+    /// `left + right`, two lists that a function lends as one. A list with a name is filled further.
+    fn lent_together(&mut self, left: &program::Expr, right: &program::Expr, span: Span) -> Expr {
+        let mut body = Vec::new();
+        let out = match left.kind {
+            ExprKind::Local(var) if self.plan.gathers(left) && self.plan.changes(var) => {
+                self.plan.rust(var)
+            }
+            _ => {
+                let (name, value) = (self.plan.free("joined"), Some(self.lent(left)));
+                body.push(StmtKind::Let { mutable: true, name: name.clone(), ty: None, value });
+                name
+            }
+        };
+
+        let more = vec![self.each_lent(right)];
+        body.push(StmtKind::Value(Expr::name(&out).method("extend", more)));
+        let body = body.into_iter().map(|kind| Stmt { kind, span }).collect();
+        Expr::Block { body, value: Box::new(Expr::Name(out)) }
+    }
+
+    /// What is put into the list `of`, which may hold values of its own or what the function lends.
+    pub fn put_in(&mut self, of: &program::Expr, item: &program::Expr) -> Expr {
+        match self.plan.gathers(of) {
+            true => self.read_exactly(item),
+            false => self.owned(item),
+        }
+    }
+
+    /// What a list holds, one after the other, as a function lends it.
+    pub fn each_lent(&mut self, list: &program::Expr) -> Expr {
+        let is_there = list.root().is_some() || list.part_of().is_some();
+        if !is_there || self.plan.gathers(list) {
+            return self.lent(list);
+        }
+
+        let items = self.plain(list).method("iter", vec![]);
+        let Type::List(item) = &list.ty else {
+            return items;
+        };
+        let way = match **item {
+            Type::Str => "String::as_str",
+            Type::List(_) | Type::Bytes => "Vec::as_slice",
+            Type::Any(..) => "Box::as_ref",
+            _ => return items,
+        };
+        items.method("map", vec![Expr::name(way)])
     }
 
     /// What `made`, a call of a function that lends something of type `ty`, is for whoever calls it.

@@ -68,6 +68,7 @@ impl Checker {
 
         self.keeping.extend(one.keeping);
         self.returning.extend(one.returning);
+        self.doubling.extend(one.doubling);
         self.storing.extend(one.storing);
         self.changing.extend(one.changing);
     }

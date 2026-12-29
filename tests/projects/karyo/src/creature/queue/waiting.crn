@@ -70,15 +70,15 @@ class Queue:
         """The age of the event that came last."""
         return self.next_age
 
-    def waiting(self) -> list[QueuedEvent]:
+    def waiting(self) -> list[view QueuedEvent]:
         """Everything that waits, oldest first, as far as the line allows."""
         found: list[QueuedEvent] = []
         at = 0
         for one in self.line:
             while at < len(self.aside) and self.aside[at].age < one.age:
-                found.append(clone(self.aside[at]))
+                found.append(self.aside[at])
                 at += 1
-            found.append(clone(one))
+            found.append(one)
         return found + self.aside[at:]
 
     def open_next_with(mutable self, no: u64) -> bool:
@@ -191,7 +191,7 @@ class Queue:
         return len(self.line) > 0 and (self.line[0].alone or self.line[0].own_turn())
 
     def take_out(mutable self, ages: list[u64]) -> list[QueuedEvent]:
-        taken = [one for one in self.waiting() if one.age in ages]
+        taken = [clone(one) for one in self.waiting() if one.age in ages]
         self.line = [one for one in self.line if one.age not in ages]
         self.aside = [one for one in self.aside if one.age not in ages]
         return taken

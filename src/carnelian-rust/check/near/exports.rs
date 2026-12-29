@@ -40,6 +40,7 @@ pub struct Exports {
     /// What the functions do with what they are given.
     pub keeping: HashSet<Key>,
     pub returning: HashSet<Key>,
+    pub doubling: HashSet<Key>,
     pub storing: HashSet<Key>,
     pub changing: HashSet<(Key, Type)>,
 }
@@ -88,6 +89,7 @@ impl Checker {
 
             keeping: self.keeping.clone(),
             returning: self.returning.clone(),
+            doubling: self.doubling.clone(),
             storing: self.storing.clone(),
             changing: self.changing.clone(),
         }
@@ -148,6 +150,7 @@ impl Exports {
 
             keeping: keys(&self.keeping),
             returning: keys(&self.returning),
+            doubling: keys(&self.doubling),
             storing: keys(&self.storing),
             changing: changing
                 .map(|(key, ty)| (moved_key(path, key), moved_type(path, ty)))

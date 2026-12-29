@@ -84,6 +84,9 @@ impl Checker {
 
         let mut result = Nodes::from([new]);
         if self.does(&self.keeping, key) {
+            if self.does(&self.doubling, key) {
+                self.state.heap.twice.extend(pool.iter().cloned());
+            }
             self.spread(&result, pool);
 
             // It may also be one of these things itself.

@@ -4,71 +4,88 @@ main.crn:12:16: type: this is made here, so nobody keeps it for a `view`
    |                ^^^^^^
    = give a value of its own: -> list[int]
 
-main.crn:18:16: type: this belongs to the function, and is gone when it ends
+main.crn:18:16: type: this list holds values of its own, or leaves this function another way, too
    |
 18 |         return out
    |                ^^^
-   = make the list where it is given: return [one for one in ... if ...]
-   = give a value of its own:         -> list[str]
+   = give a value of its own: -> list[str]
 
-main.crn:20:29: type: int is so small that it is always copied
+main.crn:25:16: type: this list holds values of its own, or leaves this function another way, too
    |
-20 |     def small(self) -> view int:
+25 |         return out
+   |                ^^^
+   = give a value of its own: -> list[str]
+
+main.crn:30:16: type: this list holds values of its own, or leaves this function another way, too
+   |
+30 |         return out + out
+   |                ^^^
+   = give a value of its own: -> list[str]
+
+main.crn:32:29: type: int is so small that it is always copied
+   |
+32 |     def small(self) -> view int:
    |                             ^^^
    = give it as it is: -> int
 
-main.crn:24:16: type: this is made here, so nobody keeps it for a `view`
+main.crn:36:16: type: this is made here, so nobody keeps it for a `view`
    |
-24 |         return self.names[0].upper()
+36 |         return self.names[0].upper()
    |                ^^^^^^^^^^^^^^^^^^^^^
    = give a value of its own: -> str
 
-main.crn:30:22: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
+main.crn:46:27: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
    |
-30 | def size(names: view list[str]) -> int:
-   |                      ^^^^
+46 | def looked_at(names: view list[str]) -> int:
+   |                           ^^^^
    = leave it out: list[str]
 
-main.crn:34:32: type: nothing that this function reads has str in it, so nobody keeps it
+main.crn:50:32: type: nothing that this function reads has str in it, so nobody keeps it
    |
-34 | def nobody(count: int) -> view str:
+50 | def nobody(count: int) -> view str:
    |                                ^^^
    = give a value of its own: -> str
 
-main.crn:35:12: type: this is made here, so nobody keeps it for a `view`
+main.crn:51:12: type: this is made here, so nobody keeps it for a `view`
    |
-35 |     return "a" * count
+51 |     return "a" * count
    |            ^^^^^^^^^^^
    = give a value of its own: -> str
 
-main.crn:40:12: type: this belongs to the function, and is gone when it ends
+main.crn:56:12: type: this belongs to the function, and is gone when it ends
    |
-40 |     return own[0]
+56 |     return own[0]
    |            ^^^
    = give a value of its own: -> str
 
-main.crn:45:5: type: `first` is also in `box`, and both would change
+main.crn:61:5: type: `first` is also in `box`, and both would change
    |
-45 |     first.append(3)
+61 |     first.append(3)
    |     ^^^^^
    = give `box` a value of its own before: box = clone(box)
    = change one of your own:               own = [one for one in first]
 
-main.crn:50:5: type: this has no name, so nobody would see the change
+main.crn:66:5: type: this has no name, so nobody would see the change
    |
-50 |     box.first().append(3)
+66 |     box.first().append(3)
    |     ^^^^^^^^^^^
    = give it one first: own = ...
 
-main.crn:55:5: type: `box` holds something that is also `first`, and both would change
+main.crn:71:5: type: `box` holds something that is also `first`, and both would change
    |
-55 |     box.items[0].append(3)
+71 |     box.items[0].append(3)
    |     ^^^^^^^^^^^^
    = give `first` a value of its own before: first = clone(first)
    = change one of your own:                 own = [one for one in box.items[0]]
 
-main.crn:60:15: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
+main.crn:81:5: type: `both` holds the same value twice, and both would change
    |
-60 |     one: view str = names[0]
+81 |     both[0].append(2)
+   |     ^^^^^^^
+   = change one of your own: own = [one for one in both[0]]
+
+main.crn:86:15: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
+   |
+86 |     one: view str = names[0]
    |               ^^^
    = leave it out: str

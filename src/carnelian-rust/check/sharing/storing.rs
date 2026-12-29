@@ -1,6 +1,6 @@
 //! Values that get a place, and values that a function gives.
 
-use crate::check::checker::Checker;
+use crate::check::checker::{Checker, View};
 use crate::check::sharing::{Node, Nodes, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Mode, Role, VarId};
@@ -131,7 +131,12 @@ impl Checker {
                 wrong = Some(message);
             }
         }
-        if !heap.doubled(&nodes).is_empty() {
+
+        // Nothing is copied into a list of views, and who calls is told.
+        let is_doubled = !heap.doubled(&nodes).is_empty();
+        if is_doubled && matches!(self.view, View::Items { .. }) {
+            self.doubling.insert(self.at.clone());
+        } else if is_doubled {
             let message = "this may hold the same value twice, and the caller could not know";
             wrong = Some(message.to_owned());
         }

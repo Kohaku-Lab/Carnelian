@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use crate::lower::plan::uses::Uses;
 use crate::lower::plan::views::copies::Copies;
 use crate::lower::plan::views::looking::{all_stay, can_look, lent_roots};
-use crate::program::{Expr, ExprKind, Function, Slot, Source, Stmt, StmtKind, VarId};
+use crate::program::{Expr, ExprKind, Function, Kept, Slot, Source, Stmt, StmtKind, VarId};
 use crate::types::Type;
 
 /// The lists of a function that need not hold values of their own.
@@ -20,6 +20,8 @@ pub struct Views {
     pub pieces: HashSet<VarId>,
     /// The variables with the texts of these pieces.
     pub texts: HashSet<VarId>,
+    /// Those that are filled with what the function lends.
+    pub gathered: HashSet<VarId>,
     /// The variables that are references to something that stays where it is.
     pub looks: HashSet<VarId>,
     /// Those that hold what these look at.
@@ -35,7 +37,24 @@ impl Views {
 
         let mut views = Self::default();
         find(&function.body, uses, &copies, &mut views);
+        if let Some(lent) = function.lent.as_ref().filter(|lent| lent.is_list) {
+            views.gather(function, lent.is_open);
+        }
         views
+    }
+
+    /// Notes the lists that a function fills with what it lends.
+    fn gather(&mut self, function: &Function, is_open: bool) {
+        self.gathered = Kept::new(&function.vars, &function.body).gathered;
+
+        for var in &self.gathered {
+            let is_text =
+                matches!(&function.vars[*var].ty, Type::List(item) if **item == Type::Str);
+            if is_text && !is_open {
+                self.pieces.insert(*var);
+            }
+            self.all.insert(*var);
+        }
     }
 
     /// Notes the list `var`, which is made as `value`. Pieces are put in order as texts of their own.

@@ -112,6 +112,41 @@ impl Queue {
         self.waiting("now")
     }
 
+    /// The one with a name and what comes behind it, before all others.
+    pub fn in_turn(&self, first: &str) -> Vec<&Event> {
+        let mut found = Vec::new();
+        let mut others = Vec::new();
+        for (at, one) in (0_i64..).zip(self.events.iter()) {
+            if one.name == first {
+                found.extend(crn::slice(&self.events, at, i64::MAX).iter());
+                break;
+            }
+            crn::insert(&mut others, 0, one);
+        }
+        others.reverse();
+        others.sort_by(|&a, &b| (a.tags.len() as i64).cmp(&(b.tags.len() as i64)));
+        if found.is_empty() {
+            return self.events.iter().collect::<Vec<_>>();
+        }
+        found.extend(others);
+        found
+    }
+
+    /// Every tag once, and the names behind them.
+    pub fn tagged(&self) -> Vec<&str> {
+        let mut tags = Vec::new();
+        for event in &self.events {
+            for tag in &event.tags {
+                if !(&tags).iter().any(|&one| one == tag.as_str()) {
+                    tags.push(tag.as_str());
+                }
+            }
+        }
+        tags.extend(self.titles());
+        tags.extend(vec!["end"]);
+        tags
+    }
+
     /// Adds one at the end.
     pub fn put(&mut self, event: &Event) {
         self.names.insert(event.name.clone(), event.clone());
@@ -136,14 +171,14 @@ pub fn tags_of<'a>(events: &'a [Event], name: &str) -> Option<&'a [String]> {
 
 /// One of several things.
 pub fn pick<T: Clone>(items: &[T], at: i64) -> &T {
-    crn::item(items, at, 76)
+    crn::item(items, at, 101)
 }
 
 /// The first of each row.
 pub fn firsts<T: Clone>(rows: &[Vec<T>]) -> Vec<&T> {
     let mut out = Vec::new();
     for row in rows {
-        out.push(crn::item(row, 0, 81));
+        out.push(crn::item(row, 0, 106));
     }
     out
 }
@@ -168,7 +203,7 @@ pub fn looks() -> Vec<String> {
         out.push(format!("{at} {title}"));
     }
     let urgent = queue.urgent();
-    out.push(format!("{} {} {}", urgent.len() as i64, (*crn::item(&urgent, 1, 104)).name, *crn::item(&queue.titles(), -1, 104)));
+    out.push(format!("{} {} {}", urgent.len() as i64, (*crn::item(&urgent, 1, 129)).name, *crn::item(&queue.titles(), -1, 129)));
     out.push(queue.titles().join(" "));
     out.push(longer(queue.title(), "to").to_owned());
     out.push({
@@ -185,6 +220,19 @@ pub fn looks() -> Vec<String> {
         }
         joined
     });
+    out.push({
+        let mut joined = String::new();
+        let mut first = true;
+        for one in queue.in_turn("dry") {
+            if !first {
+                joined.push_str(" ");
+            }
+            first = false;
+            joined.push_str(&one.name);
+        }
+        joined
+    });
+    out.push(format!("{} {}", queue.in_turn("no").len() as i64, queue.tagged().join(",")));
     out
 }
 
@@ -206,9 +254,9 @@ pub fn keeps() -> Vec<String> {
             });
         }
     }
-    let last = crn::stop(queue.last(), 125).clone();
+    let last = crn::stop(queue.last(), 152).clone();
     out.push(last.name.clone());
-    out.push(crn::stop(filled().last(), 127).name.clone());
+    out.push(crn::stop(filled().last(), 154).name.clone());
     out
 }
 
@@ -221,11 +269,18 @@ pub fn opens() -> Vec<String> {
     let rows = firsts::<i64>(&vec![vec![1, 2], vec![3]]).into_iter().copied().collect::<Vec<i64>>();
     let texts = firsts(&vec![vec!["x".to_owned()], vec!["y".to_owned(), "z".to_owned()]]).into_iter().cloned().collect::<Vec<String>>();
     let tags = tags_of(&filled().events, "fold").map(<[_]>::to_vec);
-    let found = if tags.is_none() { "none".to_owned() } else { crn::item(tags.as_deref().unwrap(), 0, 139).clone() };
-    vec![(crn::int(one) + 1).at(140).to_string(), word, crn::sum(&rows, 140).to_string(), texts.join(""), found]
+    let found = if tags.is_none() { "none".to_owned() } else { crn::item(tags.as_deref().unwrap(), 0, 166).clone() };
+    vec![(crn::int(one) + 1).at(167).to_string(), word, crn::sum(&rows, 167).to_string(), texts.join(""), found]
 }
 
 mod crn {
+    /// Puts an item before the one at `at`, counted from the end when it is negative.
+    pub fn insert<T>(all: &mut Vec<T>, at: i64, item: T) {
+        let len = all.len() as i64;
+        let at = if at < 0 { at + len } else { at };
+        all.insert(at.clamp(0, len) as usize, item);
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -288,6 +343,17 @@ mod crn {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
         }
+    }
+
+    /// The items from `from` up to `to`, each counted from the end when it is negative.
+    pub fn slice<T>(all: &[T], from: i64, to: i64) -> &[T] {
+        let len = all.len() as i64;
+        let place = |at: i64| {
+            let at = if at < 0 { at + len } else { at };
+            at.clamp(0, len) as usize
+        };
+
+        all.get(place(from)..place(to)).unwrap_or(&[])
     }
 
     /// The value, or a stop that names the line, the error and what caused it.

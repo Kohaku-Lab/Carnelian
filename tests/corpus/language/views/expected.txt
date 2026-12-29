@@ -7,6 +7,8 @@ fold
 wash dry fold
 wash
 fold
+dry fold wash
+3 now,wet,dry,wash,dry,fold,end
 wash
 3
 4

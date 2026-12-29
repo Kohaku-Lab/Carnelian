@@ -20,7 +20,7 @@ impl Lowerer<'_> {
     ) -> (Expr, Rep) {
         match method {
             Method::Append => {
-                let item = self.owned(&args[0]);
+                let item = self.put_in(of, &args[0]);
                 (self.changed(of, args, "push", vec![item]), Rep::New)
             }
             Method::Add => {
@@ -66,7 +66,7 @@ impl Lowerer<'_> {
     ) -> (Expr, Rep) {
         match method {
             Method::Insert => {
-                let given = vec![self.plain(&args[0]), self.owned(&args[1])];
+                let given = vec![self.plain(&args[0]), self.put_in(of, &args[1])];
                 (self.taken(Helper::Insert, of, args, given), Rep::New)
             }
 
@@ -133,6 +133,11 @@ impl Lowerer<'_> {
     /// `of.extend(more)`.
     fn extended(&mut self, of: &program::Expr, args: &[program::Expr]) -> Expr {
         let more = &args[0];
+        if self.plan.gathers(of) {
+            let more = self.each_lent(more);
+            return self.changed(of, args, "extend", vec![more]);
+        }
+
         let is_same = of.root().is_some_and(|root| more.vars().contains(&root));
         let made = self.value(more);
         if made.rep != Rep::New {

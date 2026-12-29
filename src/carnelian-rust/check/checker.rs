@@ -113,6 +113,8 @@ pub struct Checker {
     pub keeping: HashSet<(Option<String>, String)>,
     /// Those of them where the result itself may be what was given.
     pub returning: HashSet<(Option<String>, String)>,
+    /// Those that lend a list which may hold the same thing twice.
+    pub doubling: HashSet<(Option<String>, String)>,
     /// Those that may put something they were given into what they change.
     pub storing: HashSet<(Option<String>, String)>,
     /// Each function that changes what it was lent, with a type of object that it changes there.
