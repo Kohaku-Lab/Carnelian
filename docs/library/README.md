@@ -251,14 +251,15 @@ and a `Deque` does not.
 
 ### `std.diff`
 
+`diff_lines("tea", "milk")` gives `[Change.Delete("tea"), Change.Insert("milk")]`.
+
 | Name | What it does |
 |---|---|
-| `Change` | one `Equal`, `Insert`, or `Delete` line, with `==`, `!=`, and use as a dict or set key |
-| `diff_lines(before, after)` | a minimal edit script for lists of lines |
-| `diff_text(before, after)` | a minimal edit script for text split at LF, CRLF, or CR line endings |
-| `unified_diff(before, after, from_label="before", to_label="after", context=3)` | a unified diff that preserves line endings and marks missing final line endings |
+| `Change` | `Equal(line)`, `Insert(line)` or `Delete(line)` |
+| `diff_lines(before, after)` | the changes between two texts, ignoring line endings |
+| `unified_diff(before, after, from_label="before", to_label="after", context=3)` | a patch that keeps line endings and marks a missing final newline |
 
-`unified_diff` uses the shown labels and three context lines by default. `Change` values compare by their variant and line, and can be used as dictionary or set keys.
+A Cargo project needs `features = ["diff"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
 
 ## Numbers
 

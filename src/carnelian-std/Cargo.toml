@@ -11,6 +11,7 @@ name = "carnelian_std"
 path = "lib.rs"
 
 [features]
+diff = ["dep:similar"]
 log = ["dep:log", "log/kv"]
 random = ["dep:getrandom"]
 hashlib = [
@@ -24,6 +25,7 @@ hashbrown = { version = "0.17", default-features = false }
 # Turns the types here into those of indexmap, and back.
 indexmap = { version = "2", optional = true }
 log = { version = "0.4", optional = true }
+similar = { version = "3.3", optional = true }
 
 # Hashes and checksums for std.hashlib.
 blake2 = { version = "0.11", optional = true }

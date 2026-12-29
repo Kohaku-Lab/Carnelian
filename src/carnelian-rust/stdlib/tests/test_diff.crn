@@ -1,6 +1,6 @@
 """Tests for line edits and unified diffs."""
 
-from std.diff import Change, diff_lines, diff_text, unified_diff
+from std.diff import Change, diff_lines, unified_diff
 
 
 def _lines(changes: list[Change]) -> list[str]:
@@ -38,8 +38,8 @@ def _apply(before: list[str], changes: list[Change]) -> list[str]:
 
 def check_identical_and_empty():
     """Check identical texts, empty scripts and equality of changes."""
-    assert diff_lines([], []) == []
-    assert diff_text("same\n", "same\n") == [Change.Equal("same")]
+    assert diff_lines("", "") == []
+    assert diff_lines("same\n", "same\n") == [Change.Equal("same")]
     assert unified_diff("same\n", "same\n") == ""
     assert unified_diff("", "") == ""
     assert Change.Equal("same") == Change.Equal("same")
@@ -50,10 +50,10 @@ def check_identical_and_empty():
 
 def check_empty_insert_delete_and_replacement():
     """Check insertion, deletion, replacement and edit-script application."""
-    assert _lines(diff_lines([], ["a", "b"])) == ["+a", "+b"]
-    assert _lines(diff_lines(["a", "b"], [])) == ["-a", "-b"]
-    assert _lines(diff_lines(["old"], ["new"])) == ["-old", "+new"]
-    assert _apply(["a", "b"], diff_lines(["a", "b"], ["a", "x", "b"])) == ["a", "x", "b"]
+    assert _lines(diff_lines("", "a\nb")) == ["+a", "+b"]
+    assert _lines(diff_lines("a\nb", "")) == ["-a", "-b"]
+    assert _lines(diff_lines("old", "new")) == ["-old", "+new"]
+    assert _apply(["a", "b"], diff_lines("a\nb", "a\nx\nb")) == ["a", "x", "b"]
 
 
 def check_unified_context_and_hunks():
@@ -80,7 +80,7 @@ def check_adjacent_changes_merge_and_round_trip():
     """Check adjacent edits, context-zero hunks and exact merge boundaries."""
     before = ["a", "b", "c", "d"]
     after = ["a", "B", "C", "d"]
-    changes = diff_lines(before, after)
+    changes = diff_lines("\n".join(before), "\n".join(after))
     assert _lines(changes) == ["=a", "-b", "-c", "+B", "+C", "=d"]
     assert _apply(before, changes) == after
     assert unified_diff("a\nb\nc\nd\n", "a\nB\nC\nd\n", context=0) == (
@@ -108,7 +108,7 @@ def check_mid_file_insert_delete():
 
 def check_line_endings_and_no_final_newline():
     """Check CR, CRLF, and missing-final-newline behavior."""
-    assert diff_text("a\r\nb\r", "a\nb\n") == [Change.Equal("a"), Change.Equal("b")]
+    assert diff_lines("a\r\nb\r", "a\nb\n") == [Change.Equal("a"), Change.Equal("b")]
     assert unified_diff("a", "b") == (
         "--- before\n+++ after\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n\\ No newline at end of file\n"
     )

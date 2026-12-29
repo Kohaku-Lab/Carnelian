@@ -119,6 +119,7 @@ STOPS = {
     "reader.read_float(3) or stop": "a float takes 4 or 8 bytes",
     "len(reader.read_bytes(-1) or stop)": "a byte count is never negative",
     'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
+    r'unified_diff("a", "b", to_label="two\nlines")': "a diff label must fit on one line",
 }
 
 
