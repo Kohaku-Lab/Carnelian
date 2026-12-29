@@ -30,6 +30,9 @@ pub struct Import {
     pub names: Vec<Imported>,
 }
 
+/// How Rust calls the project that a file is in.
+pub const OWN: &str = "crate";
+
 /// Where the path of an import begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
@@ -39,6 +42,13 @@ pub enum Origin {
     Std,
     /// `.`: at the folder of the file, or with more points so many folders above it.
     Near(usize),
+}
+
+impl Import {
+    /// Whether it is about the Rust of the project itself: `rust.crate`.
+    pub fn is_own(&self) -> bool {
+        self.origin == Origin::Rust && self.path.first().is_some_and(|one| one.text == OWN)
+    }
 }
 
 /// `name as alias`.

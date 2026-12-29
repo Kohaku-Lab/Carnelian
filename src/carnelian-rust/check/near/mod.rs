@@ -3,6 +3,7 @@
 mod exports;
 mod moving;
 mod names;
+mod own;
 mod private;
 mod types;
 

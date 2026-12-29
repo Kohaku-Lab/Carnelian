@@ -68,6 +68,75 @@ def test_two_parts_of_a_crate_in_use_pass_its_own_tests():
     assert "9 passed" in tested.stdout
 
 
+def test_a_file_and_the_rust_beside_it_use_the_types_of_each_other():
+    tested = run("cargo", "test", "--quiet", at=PROJECTS / "own_rust")
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+    assert "5 passed" in tested.stdout
+
+
+# What a file cannot take from the Rust of its project, or do with it, and what is said.
+NOT_FROM_RUST = {
+    "from rust.crate.model import secret": "`secret` is private to `crate::model`",
+    "from rust.crate.model import Ordr": "the nearest name: Order",
+    "from rust.crate.desk import Summary": "`Summary` is declared in a `.crn` file",
+    """from rust.crate.model import Sealed
+
+
+def f() -> Sealed:
+    return Sealed("a", 1)""": "what it takes: Sealed(name: str)",
+    """from rust.crate.model import Stage
+
+
+def f(stage: Stage) -> int:
+    match stage:
+        case Stage.Open:
+            return 1""": "there is no case for `Stage.Paid`",
+    """from rust.crate.model import Payment
+
+
+def f(payment: Payment) -> dict[Payment, int]:
+    return {}""": "Payment cannot be a key",
+    """from rust.crate.model import Order
+
+export f to python
+
+
+def f(order: Order) -> int:
+    return 1""": "Python cannot take or give `Order`, a type of Rust",
+}
+
+
+def test_what_a_file_cannot_do_with_the_rust_beside_it(folder: Path):
+    project = copy("own_rust", folder)
+    for text, message in NOT_FROM_RUST.items():
+        (project / "src/match.crn").write_text(text + "\n", encoding="utf-8")
+        checked = run(sys.executable, "-m", "carnelian", "check", "src/match.crn", at=project)
+        assert checked.returncode != 0
+        assert message in checked.stdout + checked.stderr, text
+
+    # Only the project can build it, and a mistake in its Rust is said where the file asks for it.
+    text = "from rust.crate.model import Stage\n\n\ndef main():\n    print(Stage.Open)\n"
+    (project / "src/match.crn").write_text(text, encoding="utf-8")
+    ran = run(sys.executable, "-m", "carnelian", "run", "src/match.crn", at=project)
+    assert "only the project can build that" in ran.stderr, ran.stderr
+
+    trait = "\n\ntrait Named:\n    def name(self) -> str\n"
+    (project / "src/match.crn").write_text(text + trait, encoding="utf-8")
+    log = project / "src/log.rs"
+    whole = log.read_text(encoding="utf-8")
+    named = "impl crate::r#match::Named for Log { fn name(&self) -> String { String::new() } }"
+    log.write_text(f"{whole}\n{named}\n", encoding="utf-8")
+    checked = run(sys.executable, "-m", "carnelian", "check", "src/match.crn", at=project)
+    said = "a trait that Rust implements stands in a `.crn` file that takes nothing from"
+    assert said in checked.stdout + checked.stderr, checked.stderr
+    log.write_text(whole, encoding="utf-8")
+
+    change(project / "src/model.rs", "price: i64) -> i64", "price: Nothing) -> i64")
+    checked = run(sys.executable, "-m", "carnelian", "check", "src/match.crn", at=project)
+    said = "cannot look into the Rust of this project: cannot find type `Nothing` in this scope"
+    assert f"{said} (src/model.rs:" in checked.stdout + checked.stderr, checked.stderr
+
+
 def test_a_database_needs_no_line_of_rust():
     tested = run("cargo", "test", "--quiet", at=PROJECTS / "database")
     assert tested.returncode == 0, tested.stdout + tested.stderr

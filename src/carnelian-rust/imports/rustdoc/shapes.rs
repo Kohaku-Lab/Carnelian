@@ -1,7 +1,7 @@
 //! Types as rustdoc writes them.
 
 use crate::imports::rustdoc::aliases::{resolved, types_of};
-use crate::imports::rustdoc::docs::Doc;
+use crate::imports::rustdoc::docs::{Doc, STAND_IN};
 use crate::imports::rustdoc::open::{converted, Scope};
 use crate::imports::{Json, Shape};
 
@@ -99,6 +99,10 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
 
     let name = inner.get("path").text();
     let name = name.rsplit("::").next().unwrap_or(name);
+    let of = doc.item(inner.get("id")).map(|(_, item)| item.get("docs").text());
+    if doc.is_own() && of == Some(STAND_IN) {
+        return Err(format!("`{name}`, which is of a `.crn` file"));
+    }
 
     let types = types_of(inner);
     match (name, types.first()) {

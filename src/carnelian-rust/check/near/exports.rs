@@ -91,6 +91,15 @@ impl Checker {
 }
 
 impl Exports {
+    /// Whether the file has something with this name.
+    pub fn has(&self, full: &str) -> bool {
+        self.heads.contains_key(full)
+            || self.enums.contains_key(full)
+            || self.traits.contains_key(full)
+            || self.consts.contains_key(full)
+            || self.types.contains_key(full)
+    }
+
     /// The same as another file sees it, from which `path` leads to this one.
     pub fn seen_by(&self, path: &str) -> Exports {
         let name = |text: &String| moved(path, text);

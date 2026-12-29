@@ -611,11 +611,35 @@ carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
 Rust uses them like a `HashMap` and a `HashSet`. With the feature `indexmap` they turn into those of that crate, and back:
 `IndexMap::from(dict)`.
 
-- A `.crn` file takes types from other crates and from other `.crn` files, and not from an `.rs` file of its own crate. A type
-  that both need stands in a `.crn` file, and Rust takes it from there: `pub use rank::Place;`.
 - A class whose fields all have a default has `Default` in Rust, too.
 - A function that a parameter is, such as `wanted: (User) -> bool`, is an `impl Fn(&User) -> bool` where it is only called.
   In a method of a trait, and where it is passed on, it is a `&dyn Fn(&User) -> bool`.
+
+### Types from the Rust beside it
+
+`rust.crate` is the project itself, so a file takes from an `.rs` file what stands there, by the path that Rust uses:
+
+```python
+from rust.crate.log import Log
+from rust.crate.model import Order, OrderNo, Payment, Stage, reduced
+
+
+def pay(mutable order: Order, payment: Payment, mutable log: Log):
+    assert order.stage == Stage.Open, "this order is paid"
+    order.payment = payment
+    order.go_to(Stage.Paid)
+    log.add(f"{order.no} is paid")
+```
+
+- A struct or an enum that holds only what the language knows is used like one of another `.crn` file: `Line("pen", 2, 100)`
+  makes one from its fields, the fields can be read and changed, and `match` names each variant that is missing. The parts of
+  `Split(i64, i64)` have no names, so they are given in their order. All of its fields must be open to the crate, and it needs
+  `Clone`, `Debug` and `PartialEq`, as every class has them.
+- Any other type is used like one of a crate, by its functions and methods.
+- What is `pub(crate)` can be taken, too. What is private cannot.
+- The Rust of the project may use the types of the `.crn` files at the same time. A trait that Rust implements stands in a
+  `.crn` file that takes nothing from `rust.crate`.
+- Only the project can build such a file. `carnelian run` and an import in Python refuse it.
 
 What is wrong with a program ends the build with the message of `carnelian check`. An error that rustc finds in a
 `rust:` body names a line of the Rust that was made; `carnelian cargo check`, and every other command of cargo

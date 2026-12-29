@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::backend::rust::Rust;
-use crate::cargo::crates::Crates;
+use crate::cargo::crates::{needs_project, Crates, ONLY_THERE};
 use crate::cargo::running::linked::linked;
 use crate::cargo::running::project::{Makes, Project};
 use crate::cargo::running::together::{together, Shared, Together};
@@ -64,6 +64,13 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
     let mut shared = Shared::default();
 
     for one in all {
+        if needs_project(&one.file) {
+            match one.is_needed {
+                true => return Err(format!("{}: {ONLY_THERE}", one.file.name)),
+                false => continue,
+            }
+        }
+
         match shared.forms(&one.file, crates, false) {
             Ok(module) => {
                 let rust = crate::rust(&module, &one.file);

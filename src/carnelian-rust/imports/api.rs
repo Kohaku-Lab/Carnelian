@@ -40,6 +40,8 @@ pub enum Item {
     Trait(BTreeMap<String, Callable>),
     /// A function, or why the language cannot call it.
     Function(Callable),
+    /// Another name for a type, in the project itself.
+    Alias(Shape),
     /// A value with a name.
     Constant(Shape),
     /// Something else, in words.
@@ -59,6 +61,17 @@ pub struct RustType {
     pub borrows: bool,
     /// Its functions and methods, or why the language cannot call them.
     pub functions: BTreeMap<String, Callable>,
+    /// What it holds, when it is of the project itself and a program can see all of that.
+    pub data: Option<Data>,
+}
+
+/// What a type holds, each part with its name. The parts of a tuple have numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Data {
+    /// The fields of a struct.
+    Fields(Vec<(String, Shape)>),
+    /// The variants of an enum, each with its own parts.
+    Variants(Vec<(String, Vec<(String, Shape)>)>),
 }
 
 /// The rule that a type has a trait.
@@ -119,7 +132,12 @@ impl Api {
     /// its own. Nothing when that has another form.
     pub fn read(texts: &[String], name: &str) -> Option<Api> {
         let docs = texts.iter().map(|text| Json::read(text)).collect::<Option<Vec<Json>>>()?;
-        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), name, Some(Api::standard()))
+        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), name, Some(Api::standard()), false)
+    }
+
+    /// Reads what rustdoc wrote about the project itself, with what only its own files may use.
+    pub fn read_own(text: &str, name: &str) -> Option<Api> {
+        rustdoc::read(&[&Json::read(text)?], name, Some(Api::standard()), true)
     }
 
     /// The other crates that one shows as its own, in what rustdoc wrote about it.
@@ -130,7 +148,7 @@ impl Api {
     /// Reads what rustdoc wrote about the parts of the standard library, of which `std` is the first.
     pub fn read_standard(texts: &[String]) -> Option<Api> {
         let docs = texts.iter().map(|text| Json::read(text)).collect::<Option<Vec<Json>>>()?;
-        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), STANDARD, None)
+        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), STANDARD, None, false)
     }
 
     /// What Rust brings along. It never takes anything back, so a newer Rust has all of it too.

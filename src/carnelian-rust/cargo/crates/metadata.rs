@@ -118,3 +118,47 @@ fn find(said: &Json, user: Option<&str>, name: &str) -> Option<Package> {
         features: features.map(|one| one.text().to_owned()).collect(),
     })
 }
+
+/// The package of a project, as cargo has to be asked about it.
+pub struct OwnPackage {
+    pub id: String,
+    /// The name of what is built: its library, or else its first program.
+    pub target: String,
+    pub is_library: bool,
+    /// All features that it has, whether they are on or not.
+    pub features: Vec<String>,
+}
+
+/// The package whose `Cargo.toml` is in this folder. Otherwise what cargo says.
+pub fn own_package(folder: &Path) -> Result<OwnPackage, String> {
+    let args = ["metadata", "--no-deps", "--format-version", "1"];
+    let asked = cargo().args(args).current_dir(folder).output();
+    let asked = asked.map_err(|why| why.to_string())?;
+    if !asked.status.success() {
+        return Err(String::from_utf8_lossy(&asked.stderr).into_owned());
+    }
+
+    let said = Json::read(&String::from_utf8_lossy(&asked.stdout));
+    let said = said.ok_or("cargo writes in a form that nobody knows here")?;
+    let manifest = |path: &Path| path.canonicalize().ok();
+    let own = manifest(&folder.join("Cargo.toml"));
+    let mut packages = said.get("packages").items().iter();
+    let package = packages.find(|one| manifest(Path::new(one.get("manifest_path").text())) == own);
+    let package = package.ok_or("its Cargo.toml has no package")?;
+
+    // A program that stands beside a library uses that, and its files are in the library.
+    let is_kind = |one: &&Json, names: &[&str]| {
+        one.get("kind").items().iter().any(|kind| names.contains(&kind.text()))
+    };
+    let targets = package.get("targets").items();
+    let library = targets.iter().find(|one| is_kind(one, &["lib", "rlib", "cdylib", "staticlib"]));
+    let target = library.or(targets.iter().find(|one| is_kind(one, &["bin"])));
+    let target = target.ok_or("it has neither a library nor a program")?;
+
+    Ok(OwnPackage {
+        id: package.get("id").text().to_owned(),
+        target: target.get("name").text().to_owned(),
+        is_library: library.is_some(),
+        features: package.get("features").entries().map(|(name, _)| name.to_owned()).collect(),
+    })
+}

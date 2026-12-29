@@ -16,6 +16,8 @@ pub enum NoStart {
     NoMain,
     /// Its Rust is wrong, and rustc said this. `is_own` says that the user wrote that Rust.
     Broken { said: String, is_own: bool },
+    /// Only the project that it is in can build it.
+    OnlyThere,
     /// Something else stood in the way.
     Failed(io::Error),
 }
@@ -31,6 +33,10 @@ pub fn start(
     args: &[&str],
 ) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
+    if crates.used_project() {
+        return Err(NoStart::OnlyThere);
+    }
+
     let all = together((Path::new(path), rust), others).map_err(NoStart::Failed)?;
     let main = main.replace("program::main()", &format!("{}::main()", all.ways[Path::new(path)]));
 

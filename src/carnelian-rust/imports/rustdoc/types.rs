@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::imports::rustdoc::aliases::{result, types_of, Parts};
-use crate::imports::rustdoc::docs::{is_there, is_unstable, Doc};
+use crate::imports::rustdoc::docs::{is_unstable, Doc};
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::rustdoc::signatures::{signature, Block};
@@ -26,6 +26,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
         borrows: params.iter().any(|one| is_kind(&one, "lifetime")),
         functions: BTreeMap::new(),
+        data: None,
     };
 
     for id in inner.get("impls").items() {
@@ -41,7 +42,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         // Its own functions. One that several blocks have, for some of its forms, is that of none.
         let block = block(doc, &found, params, one);
         for id in one.get("items").items() {
-            let public = doc.item(id).filter(|(_, item)| is_there(item));
+            let public = doc.item(id).filter(|(_, item)| doc.shows(item));
             let Some((_, item)) = public.filter(|(_, one)| one.get("inner").only().0 == "function")
             else {
                 continue;

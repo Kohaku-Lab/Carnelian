@@ -1,5 +1,7 @@
 //! Types that a program declares, and numbers of a size.
 
+use crate::syntax::tree::OWN;
+
 /// An enum of the program, with what a type has to know about its values.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Named {
@@ -73,4 +75,9 @@ impl Size {
     pub fn holds_float(self, number: f64) -> bool {
         self.is_float() && ((number as f32).is_finite() || !number.is_finite())
     }
+}
+
+/// Whether a type with this name is data that the Rust of the project itself declares.
+pub fn is_of_project(name: &str) -> bool {
+    name.split_once("::").is_some_and(|(first, _)| first == OWN)
 }

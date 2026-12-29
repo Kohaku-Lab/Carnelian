@@ -30,7 +30,14 @@ impl Checker {
         };
 
         self.knows(exports);
-        import.names.iter().for_each(|one| self.name_near(one, &path, exports));
+        for one in &import.names {
+            // What is more than data is used like a type of any crate.
+            let full = format!("{path}::{}", one.name.text);
+            match import.is_own() && !exports.has(&full) {
+                true => self.import(&Import { names: vec![one.clone()], ..import.clone() }),
+                false => self.name_near(one, &path, exports),
+            }
+        }
     }
 
     /// Notes everything that another file says about its names. They all have a path before them.
@@ -68,12 +75,7 @@ impl Checker {
         let (name, own) = (&one.name, one.known_as());
         let full = format!("{path}::{}", name.text);
 
-        let is_there = exports.heads.contains_key(&full)
-            || exports.enums.contains_key(&full)
-            || exports.traits.contains_key(&full)
-            || exports.consts.contains_key(&full)
-            || exports.types.contains_key(&full);
-        if !is_there {
+        if !exports.has(&full) {
             let all = exports.heads.keys().chain(exports.enums.keys()).chain(exports.consts.keys());
             let inside = format!("{path}::");
             let known = all.chain(exports.types.keys()).filter_map(|key| key.strip_prefix(&inside));
@@ -116,6 +118,7 @@ impl Checker {
 /// The path to the file that an import is about, as Rust writes it.
 pub fn near_path(import: &Import) -> Option<String> {
     let (start, count) = match import.origin {
+        Origin::Rust if import.is_own() => ("", 0),
         Origin::Rust => return None,
         Origin::Std => (ROOT, 1),
         Origin::Near(above) => ("super", above + 1),

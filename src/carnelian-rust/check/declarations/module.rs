@@ -20,7 +20,7 @@ pub fn check(
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let mut checker = Checker { apis: apis.clone(), ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
-        module.imports.iter().partition(|import| import.origin != Origin::Rust);
+        module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
     // Without what another file has, every line that uses it would be a mistake, too.
     from_near.into_iter().for_each(|import| checker.import_near(import, near));

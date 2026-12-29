@@ -112,6 +112,7 @@ pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
     let name = &file.name;
     match why {
         NoStart::NoMain => writeln!(to.err, "carnelian: {name} has no `def main():` to run")?,
+        NoStart::OnlyThere => writeln!(to.err, "carnelian: {name}: {}", cargo::ONLY_THERE)?,
         NoStart::Failed(why) => writeln!(to.err, "carnelian: cannot run cargo: {why}")?,
         NoStart::Broken { said, is_own: true } => {
             write!(to.err, "{said}")?;

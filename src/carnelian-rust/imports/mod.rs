@@ -10,10 +10,10 @@ mod shapes;
 mod summary;
 
 pub use api::{
-    Api, Apis, Callable, Impl, Item, Missing, Open, Receiver, RustType, Signature, STANDARD,
+    Api, Apis, Callable, Data, Impl, Item, Missing, Open, Receiver, RustType, Signature, STANDARD,
 };
 pub use json::Json;
-pub use rustdoc::PATH_LIKE;
+pub use rustdoc::{PATH_LIKE, STAND_IN};
 pub use shapes::{Closure, Shape};
 
 #[cfg(test)]

@@ -1,0 +1,14 @@
+# A Rust project whose module in Carnelian uses the types of the Rust beside it.
+[package]
+name = "orders"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+carnelian-std = { path = "../../../src/carnelian-std" }
+
+[build-dependencies]
+carnelian = { path = "../../.." }

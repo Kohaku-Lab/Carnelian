@@ -30,7 +30,8 @@ impl Checker {
         if self.is_no_way_for(&of.ty, name) {
             return self.not_called(args);
         }
-        if matches!(of.ty, Type::Rust(_)) || !traits_said(&of.ty).is_empty() {
+        let is_of_rust = self.is_own_data(&of.ty) || matches!(of.ty, Type::Rust(_));
+        if is_of_rust || !traits_said(&of.ty).is_empty() {
             return self.call_on_rust(of, name, how);
         }
 

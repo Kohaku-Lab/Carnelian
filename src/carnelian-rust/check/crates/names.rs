@@ -3,9 +3,10 @@
 use crate::check::checker::Checker;
 use crate::check::crates::generics::IO_ERROR;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::{Api, Callable, Item, STANDARD};
+use crate::imports::{Api, Callable, Item, Shape, STANDARD};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::syntax::tree::OWN;
 use crate::types::builtins::ERRORS;
 use crate::types::Type;
 
@@ -78,19 +79,28 @@ impl Checker {
                 self.wrong_type(name.span, message, "write that", "raises IoError".to_owned());
                 None
             }
+
             Some(Item::Type(one)) => Some(Taken::Type(one.path.clone())),
+            Some(Item::Alias(Shape::Type(path, args))) if args.is_empty() => {
+                Some(Taken::Type(path.clone()))
+            }
             Some(Item::Trait(_)) => Some(Taken::Trait(full)),
             Some(Item::Function(signature)) => Some(Taken::Function(full, signature.clone())),
             Some(Item::Other(what)) if what == "a macro" || what == "of another crate" => {
                 Some(Taken::Derive(full))
             }
 
-            Some(Item::Constant(_) | Item::Other(_)) => {
+            Some(Item::Constant(_) | Item::Other(_) | Item::Alias(_)) => {
                 let what = match api.items.get(&full) {
                     Some(Item::Other(what)) => what,
+                    Some(Item::Alias(_)) => "a type that the language has no words for",
                     _ => "a constant",
                 };
-                let message = format!("`{text}` is {what}, and a file takes types and functions");
+
+                let message = match path.starts_with(OWN) {
+                    true => format!("`{text}` is {what}"),
+                    false => format!("`{text}` is {what}, and a file takes types and functions"),
+                };
                 self.wrong(Kind::Name, name.span, message);
                 None
             }

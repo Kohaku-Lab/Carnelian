@@ -4,7 +4,7 @@ use crate::backend::rust::declarations::functions::public;
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Enum;
+use crate::lower::forms::{Enum, Variant};
 
 /// Writes an enum with its variants and methods.
 pub fn enumeration(out: &mut Rust, one: &Enum) {
@@ -49,28 +49,51 @@ pub fn variants_shown(out: &mut Rust, one: &Enum) {
 
     line(2, "match self {");
     for variant in &one.variants {
-        let (head, written) = (&variant.name, format!("{}.{}", one.written, variant.written));
-        if variant.fields.is_empty() {
-            line(3, &format!("Self::{head} => *out += \"{written}\","));
-            continue;
+        let written = format!("{}.{}", one.written, variant.written);
+        match variant.fields.is_empty() {
+            true => line(3, &format!("Self::{} => *out += \"{written}\",", variant.name)),
+            false => parts_shown(&mut line, variant, &written),
         }
-
-        let names: Vec<&str> = variant.fields.iter().map(|field| field.name.as_str()).collect();
-        line(3, &format!("Self::{head} {{ {} }} => {{", names.join(", ")));
-        line(4, &format!("*out += \"{written}(\";"));
-        for (at, name) in names.iter().enumerate() {
-            let before = if at > 0 { ", " } else { "" };
-            line(4, &format!("*out += \"{before}{}=\";", name.trim_start_matches("r#")));
-            let is_boxed = variant.fields[at].ty.starts_with("Box<");
-            let given = if is_boxed { format!("{name}.as_ref()") } else { name.to_string() };
-            line(4, &format!("crn::Repr::write({given}, out);"));
-        }
-
-        line(4, "*out += \")\";");
-        line(3, "}");
     }
 
     line(2, "}");
     line(1, "}");
     line(0, "}");
+}
+
+/// Writes the case for a variant with parts.
+fn parts_shown(line: &mut impl FnMut(usize, &str), variant: &Variant, written: &str) {
+    // The parts of a tuple have numbers, and get names here.
+    let is_tuple = variant.fields[0].name == "0";
+    let names = variant.fields.iter().map(|field| match is_tuple {
+        true => format!("part_{}", field.name),
+        false => field.name.clone(),
+    });
+    let names: Vec<String> = names.collect();
+
+    let (head, parts) = (&variant.name, names.join(", "));
+    match is_tuple {
+        true => line(3, &format!("Self::{head}({parts}) => {{")),
+        false => line(3, &format!("Self::{head} {{ {parts} }} => {{")),
+    }
+    line(4, &format!("*out += \"{written}(\";"));
+
+    for (at, (name, field)) in names.iter().zip(&variant.fields).enumerate() {
+        let before = if at > 0 { ", " } else { "" };
+        match is_tuple {
+            true if at == 0 => {}
+            true => line(4, "*out += \", \";"),
+            false => {
+                let title = name.trim_start_matches("r#");
+                line(4, &format!("*out += \"{before}{title}=\";"));
+            }
+        }
+
+        let is_boxed = field.ty.starts_with("Box<");
+        let given = if is_boxed { format!("{name}.as_ref()") } else { name.clone() };
+        line(4, &format!("crn::Repr::write({given}, out);"));
+    }
+
+    line(4, "*out += \")\";");
+    line(3, "}");
 }

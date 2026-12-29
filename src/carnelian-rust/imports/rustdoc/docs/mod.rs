@@ -1,39 +1,21 @@
-//! Which items can be seen from outside, and under which path.
+//! What rustdoc wrote, item by item.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+mod seen;
 
+use std::collections::{BTreeMap, HashMap};
+
+use crate::imports::rustdoc::data::data;
+use crate::imports::rustdoc::docs::seen::seen_in;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::rustdoc::signatures::signature;
 use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
-use crate::imports::{Api, Impl, Item, Json, Shape, STANDARD};
+use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
-/// The modules of the standard library that a program can take something from.
-const MODULES: [&str; 23] = [
-    "char",
-    "clone",
-    "cmp",
-    "collections",
-    "convert",
-    "default",
-    "env",
-    "error",
-    "ffi",
-    "fmt",
-    "fs",
-    "hash",
-    "io",
-    "iter",
-    "marker",
-    "net",
-    "ops",
-    "path",
-    "process",
-    "str",
-    "string",
-    "thread",
-    "time",
-];
+pub use seen::{is_unstable, shown_whole};
+
+/// The text that marks what stands in for a `.crn` file while the project is looked into.
+pub const STAND_IN: &str = "carnelian: of a `.crn` file";
 
 /// What rustdoc wrote about one crate, or about several that belong together.
 pub struct Docs<'a> {
@@ -42,6 +24,8 @@ pub struct Docs<'a> {
     known_as: BTreeMap<String, String>,
     /// What Rust brings along, unless that is what is read.
     standard: Option<&'a Api>,
+    /// Whether this is the project itself, of which a program sees more than others do.
+    is_own: bool,
 }
 
 /// What it wrote about one of them.
@@ -59,10 +43,22 @@ pub struct Doc<'a> {
     at: usize,
 }
 
-/// An item that can be seen, with the path that a program uses for it.
-type Seen<'a> = (String, usize, &'a Json);
-
 impl<'a> Doc<'a> {
+    /// Whether it is the project itself.
+    pub fn is_own(self) -> bool {
+        self.docs.is_own
+    }
+
+    /// Whether a program may use an item: it is open to it, and Rust promises to keep it.
+    pub fn shows(self, item: &Json) -> bool {
+        let is_open = match item.get("visibility").text() {
+            "public" => true,
+            "crate" => self.docs.is_own,
+            _ => false,
+        };
+        is_open && !is_unstable(item)
+    }
+
     /// The item with a number, and the part that it is in.
     pub fn item(self, id: &Json) -> Option<(Doc<'a>, &'a Json)> {
         let part = &self.docs.parts[self.at];
@@ -112,10 +108,16 @@ impl<'a> Doc<'a> {
     }
 }
 
-/// Everything that can be seen in these parts, of which the first is the crate that a program calls `name`.
-pub fn read<'a>(parts: &[&'a Json], name: &str, standard: Option<&'a Api>) -> Option<Api> {
+/// Everything that can be seen in these parts, of which the first is the crate that a program calls `name`. With
+/// `is_own` that is the project itself.
+pub fn read<'a>(
+    parts: &[&'a Json],
+    name: &str,
+    standard: Option<&'a Api>,
+    is_own: bool,
+) -> Option<Api> {
     let parts = parts.iter().map(|doc| part(doc)).collect();
-    let mut docs = Docs { parts, known_as: BTreeMap::new(), standard };
+    let mut docs = Docs { parts, known_as: BTreeMap::new(), standard, is_own };
 
     // The paths first, because a signature may name what comes later.
     let found = seen_in(&mut docs, name)?;
@@ -145,48 +147,6 @@ pub fn read<'a>(parts: &[&'a Json], name: &str, standard: Option<&'a Api>) -> Op
     Some(Api { items, impls, known_as: docs.known_as })
 }
 
-/// The items that can be seen, each with its path, its part and its number there. Notes the paths.
-fn seen_in(docs: &mut Docs, name: &str) -> Option<Vec<(String, usize, String)>> {
-    let doc = Doc { docs, at: 0 };
-    let mut found = Vec::new();
-    walk(doc, root_of(doc)?, name, &mut HashSet::new(), &mut found);
-    found.sort_by_key(|(path, ..)| (path.matches("::").count(), path.clone()));
-
-    // The shortest path is the one that a type has.
-    let mut known_as = BTreeMap::new();
-    for (path, at, item) in &found {
-        if let Some(written) = (Doc { docs, at: *at }).written_at(item.get("id")) {
-            known_as.entry(written).or_insert(path.clone());
-        }
-    }
-
-    let found = found.into_iter();
-    let found = found.filter_map(|(path, at, item)| Some((path, at, item.get("id").id()?)));
-    let found = found.collect();
-    docs.known_as = known_as;
-    Some(found)
-}
-
-/// The other crates of which this one shows everything as its own, by the names of their libraries.
-pub fn shown_whole(doc: &Json) -> Vec<String> {
-    let (index, paths) = (doc.get("index"), doc.get("paths"));
-    let uses = index.entries().map(|(_, item)| item).filter(|item| is_there(item));
-    let uses = uses.map(|item| item.get("inner").get("use"));
-
-    let ids = uses.filter(|one| one.get("is_glob").is_true()).filter_map(|one| one.get("id").id());
-    let far = ids.filter(|id| *index.get(id) == Json::Null);
-    let mut names: Vec<String> = far
-        .filter_map(|id| match paths.get(&id).get("path").items() {
-            [name] => Some(name.text().to_owned()),
-            _ => None,
-        })
-        .collect();
-
-    names.sort();
-    names.dedup();
-    names
-}
-
 /// What rustdoc wrote about one crate.
 fn part(doc: &Json) -> Part<'_> {
     let (index, paths) = (doc.get("index"), doc.get("paths"));
@@ -201,70 +161,10 @@ fn part(doc: &Json) -> Part<'_> {
 }
 
 /// The module that a crate is.
-fn root_of<'a>(doc: Doc<'a>) -> Option<&'a Json> {
+pub fn root_of<'a>(doc: Doc<'a>) -> Option<&'a Json> {
     let items = doc.docs.parts[doc.at].index.entries().map(|(_, item)| item);
     let mut roots = items.filter(|one| one.get("inner").get("module").get("is_crate").is_true());
     roots.next()
-}
-
-/// Collects what a module shows, with what it takes from others by `pub use`.
-fn walk<'a>(
-    doc: Doc<'a>,
-    module: &'a Json,
-    path: &str,
-    seen: &mut HashSet<(usize, Option<String>, String)>,
-    found: &mut Vec<Seen<'a>>,
-) {
-    if !seen.insert((doc.at, module.get("id").id(), path.to_owned())) {
-        return;
-    }
-
-    for id in module.get("inner").get("module").get("items").items() {
-        let Some((_, item)) = doc.item(id).filter(|(_, item)| is_there(item)) else {
-            continue;
-        };
-        let (kind, inner) = item.get("inner").only();
-        let is_all = inner.get("is_glob").is_true();
-
-        // `pub use` shows an item under a name of its own, or all that is in a module.
-        let (name, at, item) = match kind {
-            "use" => match doc.item(inner.get("id")) {
-                Some((at, other)) if is_all => {
-                    walk(at, other, path, seen, found);
-                    continue;
-                }
-                Some((_, other)) if !is_there(other) => continue,
-                Some((at, other)) => (inner.get("name").text(), at, other),
-
-                // What it takes from another crate is known by its name alone.
-                None if is_all => continue,
-                None => (inner.get("name").text(), doc, item),
-            },
-            _ => (item.get("name").text(), doc, item),
-        };
-
-        let is_first = path == STANDARD;
-        if is_first && !MODULES.contains(&name) {
-            continue;
-        }
-        let path = format!("{path}::{name}");
-        if item.get("inner").only().0 == "module" {
-            walk(at, item, &path, seen, found);
-        }
-        found.push((path, at.at, item));
-    }
-}
-
-/// Whether a program may use an item: it is public, and Rust promises to keep it.
-pub fn is_there(item: &Json) -> bool {
-    let is_open = item.get("visibility").text() == "public";
-    is_open && !is_unstable(item)
-}
-
-/// Whether Rust may still take an item back.
-pub fn is_unstable(item: &Json) -> bool {
-    let mut marks = item.get("attrs").items().iter().map(|one| one.get("other").text());
-    marks.any(|mark| mark.starts_with("#[attr = Stability") && mark.contains("level: Unstable"))
 }
 
 /// Whether a program can ask for a rule of the standard library: it knows the type and the trait.
@@ -278,8 +178,22 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
     let (kind, inner) = item.get("inner").only();
     let other = |what: &str| Item::Other(what.to_owned());
 
+    if doc.is_own() {
+        if item.get("docs").text() == STAND_IN {
+            return other("declared in a `.crn` file, so `from .` takes it");
+        }
+        if !doc.shows(item) {
+            let place = item.get("visibility").get("restricted").get("path").text();
+            return Item::Other(format!("private to `crate{place}`"));
+        }
+    }
+
     match kind {
-        "struct" | "enum" => Item::Type(rust_type(doc, path, inner, impls)),
+        "struct" | "enum" => {
+            let one = rust_type(doc, path, inner, impls);
+            Item::Type(RustType { data: data(doc, kind, inner), ..one })
+        }
+
         "function" => Item::Function(signature(doc, item, None)),
         "trait" => {
             impls_of_trait(doc, inner, impls);
@@ -293,8 +207,12 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
             Ok(shape) => Item::Constant(shape),
             Err(_) => other("a constant that the language has no type for"),
         },
+
         "static" => other("a value that others may change"),
-        "type_alias" => other("another name for a type"),
+        "type_alias" => match shape(doc, inner.get("type"), &Scope::default()) {
+            Ok(shape) if doc.is_own() => Item::Alias(shape),
+            _ => other("another name for a type"),
+        },
         _ => other("no type and no function"),
     }
 }

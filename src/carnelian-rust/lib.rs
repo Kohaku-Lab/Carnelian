@@ -120,6 +120,11 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
             continue;
         };
 
+        if import.is_own() {
+            near.insert(path, crates.own_types());
+            continue;
+        }
+
         let offered = offered(file, import, crates).map(|offered| {
             let own = offered.sets.iter().map(|(one, set)| (moved(&path, one), moved(&path, set)));
             sets.extend(own);

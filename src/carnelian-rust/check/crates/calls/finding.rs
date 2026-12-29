@@ -115,6 +115,10 @@ impl Checker {
         let ty = match of.ty.clone() {
             Type::Rust(ty) => ty,
             Type::Param(_) => return self.call_by_trait(of, name, written),
+            ty if ty.key().is_some() => {
+                let path = ty.key().unwrap_or_default().to_owned();
+                Box::new(Foreign { path, ..Foreign::default() })
+            }
             _ => return self.not_called(written.args),
         };
 

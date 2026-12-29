@@ -6,7 +6,7 @@ use crate::lower::names::{name, path, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::sized;
 use crate::program;
-use crate::types::Type;
+use crate::types::{is_of_project, Type};
 
 impl Lowerer<'_> {
     /// `function(args)`.
@@ -55,8 +55,10 @@ impl Lowerer<'_> {
         };
         let of = format!("{}{types}", type_name(class));
 
+        // The Rust of the project says nothing about how one is made, so its fields are given.
+        let is_of_rust = is_of_project(class);
         let hidden = self.hidden.get(class).cloned().unwrap_or_default();
-        if hidden.iter().all(|at| left_out.contains(at)) {
+        if !is_of_rust && hidden.iter().all(|at| left_out.contains(at)) {
             let args = args.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
             let args = args.map(|(_, one)| self.owned(one)).collect();
             return Expr::Call { function: format!("{of}::new"), args };

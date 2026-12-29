@@ -112,6 +112,8 @@ impl Lowerer<'_> {
         let fields = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
         let fields = fields.unwrap_or_default();
 
+        // The parts of a tuple have numbers.
+        let is_tuple = fields.first().is_some_and(|field| field.name == "0");
         let mut all = Vec::new();
         for (field, case) in fields.iter().zip(parts) {
             let is_boxed = matches!(&field.ty, Type::Enum(one) if one.name == of);
@@ -120,6 +122,10 @@ impl Lowerer<'_> {
             }
 
             let (name, pattern) = (name(&field.name), self.pattern(case, found, false));
+            if is_tuple {
+                all.push(pattern);
+                continue;
+            }
             match pattern.as_str() {
                 "_" => {}
                 same if same == name => all.push(name),
@@ -132,6 +138,7 @@ impl Lowerer<'_> {
         }
         match fields.is_empty() {
             true => head,
+            false if is_tuple => format!("{head}({})", all.join(", ")),
             false => format!("{head} {{ {} }}", all.join(", ")),
         }
     }

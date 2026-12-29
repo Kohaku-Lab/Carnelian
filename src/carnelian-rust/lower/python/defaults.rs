@@ -2,6 +2,7 @@
 
 use crate::lower::forms::Expr;
 use crate::program::{self, ExprKind};
+use crate::types::is_of_project;
 
 /// What stands for a default that Python has no way to write.
 const ELSEWHERE: &str = "...";
@@ -25,9 +26,12 @@ pub fn inside(value: Expr) -> Expr {
             let entries = entries.into_iter().map(|(key, one)| (inside(key), inside(one)));
             Expr::Entries(entries.collect())
         }
+
         Expr::Record { name, fields } => {
             let fields = fields.into_iter().map(|(field, value)| (field, inside(value)));
-            Expr::Record { name: format!("super::{name}"), fields: fields.collect() }
+            let is_whole = is_of_project(&name);
+            let name = if is_whole { name } else { format!("super::{name}") };
+            Expr::Record { name, fields: fields.collect() }
         }
 
         Expr::Call { function, args } => Expr::Call { function, args: all(args) },

@@ -3,9 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
-use crate::cargo::crates::Crates;
+use crate::cargo::crates::{Crates, LOOKS};
 use crate::cargo::files::{module_name, renew};
 use crate::cargo::messages::Map;
+use crate::cargo::stand_ins::{has_trait, stand_in};
 use crate::cargo::Shared;
 use crate::diagnostics::render;
 use crate::source::SourceFile;
@@ -22,6 +23,7 @@ const MADE: &str = "carnelian.rs";
 pub fn build(folder: impl AsRef<Path>) {
     let folder = folder.as_ref();
     println!("cargo::rerun-if-changed={}", folder.display());
+    println!("cargo::rerun-if-env-changed={LOOKS}");
 
     let Some(out) = env::var_os("OUT_DIR") else {
         eprintln!("carnelian: `carnelian::build` is for a build.rs, which cargo runs");
@@ -64,6 +66,13 @@ fn modules(programs: &[&PathBuf], made: &Path, shared: &mut Shared) -> io::Resul
     for path in programs {
         let name = path.display().to_string().replace('\\', "/");
         let file = SourceFile::new(name, &fs::read_to_string(path)?);
+        if env::var_os(LOOKS).is_some() {
+            // rustc compares each `impl` of a trait with it, so names are not enough for one.
+            let whole = has_trait(&file).then(|| shared.compile(&file, &mut crates, false).ok());
+            let rust = whole.flatten().map_or_else(|| stand_in(&file), |rust| rust.text);
+            text += &format!("pub mod {} {{\n{rust}}}\n", module_name(path)?);
+            continue;
+        }
 
         let rust = match shared.compile(&file, &mut crates, false) {
             Ok(rust) => rust,

@@ -34,7 +34,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             let borrows = words.next()? == "borrows";
             let open = many(&mut words, |words| words.next().map(str::to_owned))?;
             let functions = BTreeMap::new();
-            let one = RustType { path: name.clone(), open, borrows, functions };
+            let one = RustType { path: name.clone(), open, borrows, functions, data: None };
             last.clone_from(&name);
             api.items.insert(name, Item::Type(one));
         }

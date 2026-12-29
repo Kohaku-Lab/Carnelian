@@ -1,0 +1,77 @@
+"""What happens to an order."""
+
+from rust.crate.log import Log
+from rust.crate.model import Line, Order, OrderNo, Payment, Sealed, Stage, reduced
+
+
+enum Mood:
+    Good
+    Bad
+
+
+enum Answer:
+    Yes
+    No(reason: str)
+
+
+class Pair[T]:
+    first: T
+    second: T
+
+
+class Summary:
+    no: OrderNo
+    total: int
+    text: str
+
+
+def new_order(no: OrderNo, items: dict[str, int]) -> Order:
+    """An open order, in which each thing costs 100."""
+    lines = [Line(item, count, 100) for item, count in items.items()]
+    return Order(no, Stage.Open, lines, None)
+
+
+def total(order: Order) -> int:
+    whole = sum([line.price * line.count for line in order.lines])
+    return reduced(whole) if order.count() >= 10 else whole
+
+
+def describe(payment: Payment | None) -> str:
+    if payment is None:
+        return "not paid"
+    match payment:
+        case Payment.Cash:
+            return "cash"
+        case Payment.Card(last_digits):
+            return f"card {last_digits}"
+        case Payment.Split(first, second):
+            return f"{first} and {second}"
+
+
+def pay(mutable order: Order, payment: Payment, mutable log: Log):
+    assert order.stage == Stage.Open, "this order is paid"
+    order.payment = payment
+    order.go_to(Stage.Paid)
+    log.add(f"{order.no}: {describe(payment)}")
+
+
+def halves(order: Order) -> Payment:
+    whole = total(order)
+    return Payment.Split(whole // 2, whole - whole // 2)
+
+
+def by_stage(orders: list[Order]) -> dict[Stage, list[OrderNo]]:
+    found: dict[Stage, list[OrderNo]] = {}
+    for order in orders:
+        if order.stage not in found:
+            found[order.stage] = []
+        found[order.stage].append(order.no)
+    return found
+
+
+def sum_up(order: Order) -> Summary:
+    return Summary(order.no, total(order), f"{order.payment}")
+
+
+def opens(name: str, code: int) -> bool:
+    return Sealed.new(name).opens(code)

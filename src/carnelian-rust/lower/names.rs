@@ -3,11 +3,13 @@
 use crate::check::rust_name;
 use crate::stdlib::ROOT;
 
-/// Words of Rust that are free in the language, and become names as `r#word`.
-const WORDS: [&str; 31] = [
-    "abstract", "become", "box", "const", "do", "dyn", "extern", "false", "final", "fn", "gen",
-    "impl", "let", "loop", "macro", "mod", "move", "mut", "override", "priv", "pub", "ref",
-    "static", "true", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where",
+/// Words of Rust that become names as `r#word`. Those that are words of the language, too, name only files.
+const WORDS: [&str; 48] = [
+    "as", "async", "await", "break", "continue", "else", "enum", "for", "if", "in", "match",
+    "return", "struct", "trait", "try", "while", "yield", "abstract", "become", "box", "const",
+    "do", "dyn", "extern", "false", "final", "fn", "gen", "impl", "let", "loop", "macro", "mod",
+    "move", "mut", "override", "priv", "pub", "ref", "static", "true", "type", "typeof", "unsafe",
+    "unsized", "use", "virtual", "where",
 ];
 
 /// Words of Rust that cannot become names.

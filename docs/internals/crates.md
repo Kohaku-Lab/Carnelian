@@ -32,10 +32,28 @@ In a `build.rs`, a crate that the project does not name is a mistake, because ru
 the newest version instead, so that a file alone can use a crate. `carnelian run` writes the version and the
 features that were looked at into the `Cargo.toml` of its small project.
 
+## The Rust of the project itself
+
+`from rust.crate.model import Order` asks rustdoc about the project that the file is in, with
+`--document-private-items`, because the file may use whatever is `pub(crate)`. That Rust names what the `.crn` files
+declare, and those cannot be checked before the Rust is known. So the variable `CARNELIAN_LOOKS` is set for this one
+command, and `carnelian::build` then writes **stand-ins** (`cargo/stand_ins.rs`): the names of the types, of the
+variants and of the functions, without anything in them. That is enough, because rustdoc does not read what is in a
+function. `Copy` is the one thing that has to be right, because rustc looks at the fields of a type that derives it.
+rustc also compares each `impl` of a trait with the trait, so a file with one is compiled as it is when it takes nothing from
+`rust.crate`. A stand-in has a mark in its documentation, so that a signature with one in it is refused, and not guessed.
+
+The answer is kept, with a hash of all `.rs` files, of the stand-ins and of `Cargo.toml`. A change in a function of
+a `.crn` file does not ask again. A change in the Rust does, which takes about as long as `cargo check`.
+
+`check/near/own.rs` turns the types that hold only what the language knows into the `Exports` that another `.crn` file
+would have. All that is known about classes of other files is then right for them. Their names begin with `crate::`,
+which is how lowering knows that they have no `new`. Any other type goes the way of a crate.
+
 ## Paths
 
 A crate shows many items under a path other than the one of the file they are in: `regex` takes all its types from
-inner modules with `pub use ...::*`. So `imports/rustdoc/docs.rs` walks through the modules from the root, follows each
+inner modules with `pub use ...::*`. So `imports/rustdoc/docs/seen.rs` walks through the modules from the root, follows each
 `pub use`, and notes the paths a program can write. The shortest one is the path of the type. `regex::Regex` and
 `regex::bytes::Regex` are two types, and the path tells them apart.
 

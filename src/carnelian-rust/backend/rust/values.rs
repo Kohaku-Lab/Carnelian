@@ -92,7 +92,14 @@ fn of_items(one: &Expr) -> String {
 
         Expr::Tuple(parts) if parts.len() == 1 => format!("({},)", list(parts)),
         Expr::Tuple(parts) => format!("({})", list(parts)),
+
         Expr::Record { name, fields } if fields.is_empty() => name.clone(),
+        // The parts of a tuple have numbers.
+        Expr::Record { name, fields } if fields[0].0 == "0" => {
+            let parts: Vec<String> = fields.iter().map(|(_, given)| value(given, 0)).collect();
+            format!("{name}({})", parts.join(", "))
+        }
+
         Expr::Record { name, fields } => {
             let fields = fields.iter().map(|(field, given)| match value(given, 0) {
                 given if given == *field => given,

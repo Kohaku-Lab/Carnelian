@@ -1,0 +1,9 @@
+"""What has a price. Rust writes some of the types that have one."""
+
+
+trait Priced:
+    def price(self) -> int
+
+
+def together(all: list[any Priced]) -> int:
+    return sum([one.price() for one in all])

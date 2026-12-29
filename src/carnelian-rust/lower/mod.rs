@@ -16,4 +16,4 @@ mod values;
 
 pub use declarations::lower;
 pub use errors::set_names;
-pub use names::{copy_name, name};
+pub use names::{copy_name, name, type_name};

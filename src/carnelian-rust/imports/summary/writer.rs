@@ -27,6 +27,8 @@ pub fn write(api: &Api) -> String {
             }
             Item::Function(one) => lines.push(function(path, one)),
             Item::Constant(one) => lines.push(format!("const {path} {}", shape(one))),
+            // Only the project itself has them, of which nobody writes a summary.
+            Item::Alias(_) => {}
             Item::Other(what) => lines.push(format!("other {path} {what}")),
         }
     }

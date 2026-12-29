@@ -6,7 +6,7 @@ use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
 use crate::syntax::tree::{Class, Enum, Function, Item, Name, Trait};
 use crate::types::builtins::ERRORS;
-use crate::types::{short, Size, Type};
+use crate::types::{is_of_project, short, Size, Type};
 
 /// What every exception of Python has.
 const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
@@ -228,6 +228,13 @@ impl Checker {
     fn is_marked(&mut self, name: &str, span: Span) {
         if self.pythons.contains(name) {
             return;
+        }
+
+        // What the Rust of the project declares has no wrapper that Carnelian could make.
+        if is_of_project(name) {
+            let message = format!("Python cannot take or give `{}`, a type of Rust", short(name));
+            let write = "class Order:".to_owned();
+            return self.wrong_type(span, message, "copy what Python needs into a class", write);
         }
 
         // The class of another file belongs into a line there.

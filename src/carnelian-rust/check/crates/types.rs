@@ -8,7 +8,7 @@ use crate::imports::{Callable, Item, RustType};
 use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
-use crate::types::{Foreign, Type};
+use crate::types::{is_of_project, Foreign, Type};
 
 impl Checker {
     /// What is known about something of a crate, by its path.
@@ -22,6 +22,11 @@ impl Checker {
             Item::Type(one) => Some(one),
             _ => None,
         }
+    }
+
+    /// Whether it is data that the Rust of the project itself declares.
+    pub fn is_own_data(&self, ty: &Type) -> bool {
+        ty.bare().key().is_some_and(is_of_project)
     }
 
     /// The functions of the trait with this path.
