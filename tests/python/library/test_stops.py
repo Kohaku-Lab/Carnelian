@@ -1,0 +1,116 @@
+"""What has no answer stops the program, and says why."""
+
+from pathlib import Path
+
+from programs import run
+
+STOPS = {
+    "sqrt(-1.0)": "there is no result for -1.0",
+    "log(0.0)": "too large",
+    "exp(1000.0)": "too large",
+    "float(floor(nan()))": "",
+    "float(factorial(-1))": "no factorial",
+    "float(factorial(21))": "",
+    "from_secs(-1).as_secs_float()": "never negative",
+    "(from_secs(1) - from_secs(2)).as_secs_float()": "never negative",
+    "float(len(chunked([1], 0)))": "at least one item",
+    "float(choice(rng_from_seed(1), nothing))": "nothing to choose from",
+    "float(len(sample(rng_from_seed(1), [1], 2)))": "at most all",
+    "float(len(stringify(Json.Float(nan()))))": "no way to write",
+    'float(len(write_dicts(["a"], [{"b": "1"}])))': "no column `b`",
+    'float(len(center("a", 5, "")))': "one character",
+    'float(len((Parser("p").parse([]) or stop).option("no") or ""))': "no option `no`",
+    "Decimal(1) / Decimal(0)": "decimal division by zero",
+    "Decimal(-1).sqrt()": "no square root",
+    'parse_decimal("1e1000000") or stop': "decimal exponent out of range",
+    'parse_decimal("1e-1000027") or stop': "decimal exponent out of range",
+    '(parse_decimal("1e999999") or stop) * Decimal(10)': "decimal exponent out of range",
+    'Decimal(1).quantize(Decimal(0), "bad")': "unknown decimal rounding",
+    "Decimal(1).round_to(28)": "too many digits for quantize",
+    "mean([])": "at least one value",
+    "median([])": "at least one value",
+    "median_low(nothing)": "at least one value",
+    "median_high(nothing)": "at least one value",
+    "mode(nothing)": "at least one value",
+    "variance([1.0])": "not enough values",
+    "pvariance([])": "not enough values",
+    "stdev([0.0])": "not enough values",
+    "pstdev([])": "not enough values",
+    "quantiles([], n=3)": "at least one value",
+    "quantiles([1.0], n=0)": "at least one interval",
+    "correlation([1.0], [2.0])": "at least two pairs",
+    "correlation([1.0, 2.0], [1.0, 1.0])": "two lists that vary",
+    "linear_regression([1.0, 2.0], [2.0])": "same length",
+    "linear_regression([1.0, 1.0], [1.0, 2.0])": "nonzero sum of squares",
+    "linear_regression([1e-170, -1e-170], [1.0, 2.0])": "nonzero sum of squares",
+    "float(Date(2023, 2, 29).day)": "day 29 is out of range",
+    "float(Date(2024, 13, 1).month)": "month 13 is out of range",
+    "float(Date(0, 1, 1).year)": "year 0 is out of range",
+    "float(DateTime(2024, 1, 1, 24, 0, 0).hour)": "hour 24 is out of range",
+    "float(DateTime(2024, 1, 1, 0, 0, 0, 0, 1440).hour)": "offset 1440 is out of range",
+    "float(1 if DateTime(2024, 1, 1) < DateTime(2024, 1, 1, offset_minutes=0) else 0)": (
+        "cannot compare"
+    ),
+    "(DateTime(2024, 1, 1) - DateTime(2024, 1, 1, offset_minutes=0)).total_seconds()": (
+        "cannot subtract"
+    ),
+    "float(DateTime(2024, 1, 1).to_offset(0).hour)": "cannot convert",
+    "DateTime(2024, 1, 1).timestamp()": "no Unix timestamp",
+    'float(len(Date(2024, 1, 1).strftime("%q")))': "unknown format directive",
+    "float((Date(9999, 12, 31) + TimeDelta(days=1)).year)": "out of range",
+    "float((run(no_args) or stop).code)": "args must not be empty",
+    'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
+    'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
+    'float((run(["cargo"], env={"A=B": "1"}) or stop).code)': "must not contain `=`",
+    'float((run(["cargo"], env={"": "1"}) or stop).code)': "must not be empty",
+    'float(len(Uuid(b"short").as_bytes()))': "a UUID has 16 bytes",
+    "float(len(token_bytes(-1) or stop))": "never negative",
+    "float(randbelow(0) or stop)": "upper bound must be positive",
+    "float(randbelow(-5) or stop)": "upper bound must be positive",
+    "float(secret_choice(nothing) or stop)": "nothing to choose from",
+}
+
+
+STOPPING = """
+from std.cli import Parser
+from std.csv import write_dicts
+from std.datetime import Date, DateTime, TimeDelta
+from std.decimal import Decimal, parse_decimal
+from std.env import var
+from std.json import Json, stringify
+from std.math import exp, factorial, floor, log, nan, sqrt
+from std.process import run
+from std.random import choice, rng_from_seed, sample
+from std.secrets import choice as secret_choice, randbelow, token_bytes
+from std.seq import chunked
+from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
+from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
+from std.text import center
+from std.time import from_secs
+from std.uuid import Uuid
+
+
+def main():
+    nothing: list[int] = []
+    no_args: list[str] = []
+    match int(var("CASE") or "") or stop:
+CASES
+        case _:
+            print("begin")
+"""
+
+
+def test_what_has_no_answer_stops_the_program(folder: Path):
+    cases = [f"        case {at}:\n            print({call})" for at, call in enumerate(STOPS)]
+    program = folder / "stopping.crn"
+    text = STOPPING.replace("CASES", "\n".join(cases))
+    text = text.replace("(rng_from_seed(1), ", "(rng, ").replace(
+        "    nothing:", "    rng = rng_from_seed(1)\n    nothing:"
+    )
+    program.write_text(text.lstrip(), encoding="utf-8")
+
+    assert run(program, CASE="99")[:2] == (0, "begin\n"), run(program, CASE="99")[2]
+    for at, (call, message) in enumerate(STOPS.items()):
+        code, said, why = run(program, CASE=str(at))
+        assert code != 0 and said == "", call
+        assert message in why and "panicked" not in why, f"{call}: {why}"

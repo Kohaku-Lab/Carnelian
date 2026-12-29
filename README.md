@@ -365,8 +365,8 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 | Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
 | Files | several, which take names from each other; constants | |
-| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `random`, `time`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `cli` and `encoding` | regular expressions, dates |
-| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; those of Rust itself, by `from rust.std.fs import File` | `async` ones; [about half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
+| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `statistics`, `decimal`, `random`, `secrets`, `hashlib`, `uuid`, `time`, `datetime`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `process`, `logging`, `cli` and `encoding` | regular expressions, time zones by name |
+| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; those of Rust itself, by `from rust.std.fs import File` | `async` ones; [less than half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
 
 [The language](docs/language/README.md) describes what works,
 [functions, types and what they share](docs/language/abstractions.md) goes on from there, and
@@ -463,7 +463,7 @@ The language, one topic in each file, in reading order:
 | [Resources](examples/language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](examples/language/files/files.crn) | a program of several files |
-| [Library](examples/language/library/library.crn) | the standard library: `from std.json import parse`, and eleven more modules |
+| [Library](examples/language/library/library.crn) | the standard library: `from std.json import parse`, and twenty more modules |
 | [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](examples/language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |

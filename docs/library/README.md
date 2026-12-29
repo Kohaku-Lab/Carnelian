@@ -27,7 +27,7 @@ def means(text: str) -> str raises CsvError:
 ## What they have in common
 
 - **A name from Python means what it means there.** `floor` gives an `int`, `round_to(2.675, 2)` is `2.67`, and JSON is
-  written with the same digits. `tests/python/test_library.py` compares them with the modules of Python. What does
+  written with the same digits. `tests/python/library/` compares them with the modules of Python. What does
   something else has another name: `position` gives `None` where `find` would give `-1`.
 - **A mistake in the program stops it**, and names the line, as `items[9]` does: `sqrt(-1.0)`, a chunk of 0 items,
   an option that was never declared.
@@ -270,7 +270,8 @@ Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` o
 
 Arguments go straight to the program, so spaces, quotes and shell characters are never interpreted. `run` raises
 `IoError` when a program cannot be started and `TimeoutError` on timeout; a non-zero exit code stays in `Output` until
-`check()` is called. `env` adds or overrides variables on top of the current process environment.
+`check()` is called. `env` adds or overrides variables on top of the current process environment. Without an `input` the program finds nothing to
+read, not even the keyboard.
 
 ### `std.cli`
 

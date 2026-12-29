@@ -1,0 +1,236 @@
+"""Texts, bytes and collections give what the modules of Python give."""
+
+import base64
+import collections
+import csv
+import io
+import itertools
+import json
+import textwrap
+import urllib.parse
+from pathlib import Path
+
+from programs import lines
+
+JSON = """
+from std.json import JsonError, parse, stringify
+
+
+def main():
+    for text in TEXTS:
+        try:
+            value = parse(text)
+            print(stringify(value))
+            print("|".join(stringify(value, indent=2).split("\\n")))
+        except JsonError:
+            print("wrong")
+"""
+
+
+def test_json_is_read_and_written_as_in_python(folder: Path):
+    texts = [
+        *["0", "-0", "-0.0", "1.0", "1e5", "1E-7", "12345678901234567890.5", "9007199254740993"],
+        *["1e16", "1e15", "0.1", "5e-324", "123456789012345680.0", "true", "null", '"a"', '""'],
+        *['"\\u00e9\\ud83d\\ude00\\n\\/\\b\\f"', '"\\u0000\\u001f\\u007f"', '"\u2028 é"'],
+        *[
+            "[]",
+            "{}",
+            "[[], {}, [1, [2]]]",
+            '{"b": 1, "a": [1.5], "b": {"c": null}}',
+            " [ 1 , 2 ] ",
+        ],
+        *["", "01", "1.", ".5", "+1", "1e", "[1,]", "[1 2]", '{"a"}', '{"a":1,}', "{a:1}", "'a'"],
+        *[
+            '"\t"',
+            '"\\x"',
+            '"\\u12g4"',
+            '"a',
+            "nul",
+            "True",
+            "[1]]",
+            "[",
+            '{"a":',
+            "--1",
+            "\ufeff1",
+        ],
+    ]
+
+    wanted = []
+    for text in texts:
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            wanted.append("wrong")
+            continue
+        wanted.append(json.dumps(value, separators=(",", ":"), ensure_ascii=False))
+        wanted.append(json.dumps(value, indent=2, ensure_ascii=False).replace("\n", "|"))
+    assert lines(folder, JSON, texts=texts) == wanted
+
+
+CSV = """
+from std.csv import CsvError, parse_rows, write_rows
+
+
+def main():
+    for text in TEXTS:
+        try:
+            print(parse_rows(text))
+        except CsvError:
+            print("wrong")
+    for rows in ROWS:
+        print(list([ord for ord in write_rows(rows).encode()]))
+"""
+
+
+def test_csv_is_read_and_written_as_in_python(folder: Path):
+    texts = [
+        *["a,b\nc,d", "a,b\r\nc,d\r\n", "a\n\nb\n", "\n", ",", ",\n", '"a,b","c""d"', '"a\r\nb",c'],
+        *['""', '"",', 'a,"', '"a"b', '"a" ,b', " a , b ", 'é,"ü"', "\n\n", '""\n"x"'],
+    ]
+    rows = [
+        [["a", "b"], ["c"]],
+        [["a,b", 'c"d', "e\nf", "g\rh"], ["", ""], [""]],
+        [[" a", "é"], ["'"]],
+    ]
+
+    wanted = []
+    for text in texts:
+        try:
+            wanted.append(str(list(csv.reader(io.StringIO(text, newline=""), strict=True))))
+        except csv.Error:
+            wanted.append("wrong")
+    for one in rows:
+        out = io.StringIO(newline="")
+        csv.writer(out).writerows(one)
+        wanted.append(str(list(out.getvalue().encode())))
+    assert lines(folder, CSV, texts=texts, rows=rows) == wanted
+
+
+ENCODING = """
+from std.encoding.base64 import decode, encode, encode_url
+from std.encoding.url import encode_query, parse_query, percent_encode
+
+
+def main():
+    for data in DATA:
+        print(encode(data), encode_url(data), (decode(encode(data)) or stop) == data)
+    for text in TEXTS:
+        print(percent_encode(text))
+    print(encode_query(PAIRS))
+    for query in QUERIES:
+        print(parse_query(query) or stop)
+"""
+
+
+def test_bytes_and_urls_are_written_as_in_python(folder: Path):
+    data = [bytes(range(250, 250 - size, -1)) for size in range(8)] + [bytes(range(256))]
+    texts = ["a b/c?d=é&~-._", "100%", "", "日本"]
+    pairs = [("a b", "c&d"), ("é", "=")]
+    queries = ["a=1&b=2", "a+b=c%20d&&x", "a=b=c&d=", "%C3%A9=%2B"]
+
+    wanted = []
+    for one in data:
+        texts_of = [base64.b64encode(one).decode(), base64.urlsafe_b64encode(one).decode()]
+        wanted.append(" ".join([*texts_of, "True"]))
+    wanted += [urllib.parse.quote(one, safe="") for one in texts]
+    wanted.append(urllib.parse.urlencode(pairs, quote_via=urllib.parse.quote, safe=""))
+    wanted += [str(urllib.parse.parse_qsl(one, keep_blank_values=True)) for one in queries]
+    assert lines(folder, ENCODING, data=data, texts=texts, pairs=pairs, queries=queries) == wanted
+
+
+TEXT = """
+from std.text import center, count, dedent, indent, last_position, pad_left, pad_right, position
+from std.text import trim_end, trim_start, wrap_words
+
+
+def main():
+    for text in TEXTS:
+        print([dedent(text), indent(text, "> "), trim_start(text), trim_end(text)])
+        print([center(text, width, "*") for width in range(12)])
+        print([pad_left(text, 7), pad_right(text, 7)])
+        for needle in ["a", "ab", " ", "é"]:
+            first, last = position(text, needle), last_position(text, needle)
+            print(-1 if first is None else first, -1 if last is None else last, count(text, needle))
+    print([wrap_words(WORDS, width) for width in range(9, 30)])
+"""
+
+
+def test_text_is_changed_as_in_python(folder: Path):
+    texts = [
+        "ab",
+        "abab a",
+        "  a\n    b\n\n  c\n",
+        "\ta\n\t  b\n   \n",
+        " é a é ",
+        "",
+        "a\n b",
+        "x",
+    ]
+    words = "The quick brown fox jumps over the lazy dog, and then it rests for a while."
+
+    wanted = []
+    for one in texts:
+        parts = [textwrap.dedent(one), textwrap.indent(one, "> "), one.lstrip(), one.rstrip()]
+        wanted.append(str(parts))
+        wanted.append(str([one.center(width, "*") for width in range(12)]))
+        wanted.append(str([one.rjust(7), one.ljust(7)]))
+        for needle in ["a", "ab", " ", "é"]:
+            wanted.append(f"{one.find(needle)} {one.rfind(needle)} {one.count(needle)}")
+    wanted.append(str([textwrap.wrap(words, width) for width in range(9, 30)]))
+    assert lines(folder, TEXT, texts=texts, words=words) == wanted
+
+
+COLLECTIONS = """
+from std.collections import Counter, Deque, Heap
+
+
+def main():
+    queue = Deque[int]()
+    heap = Heap[int]()
+    for step, value in STEPS:
+        match step:
+            case 0:
+                queue.push_back(value)
+            case 1:
+                queue.push_front(value)
+            case 2:
+                print(queue.pop_back(), queue.front(), queue.back())
+            case _:
+                print(queue.pop_front(), queue.get(1), queue.get(-2))
+
+        if step < 2:
+            heap.push(value)
+        else:
+            print(heap.pop(), heap.peek(), len(heap))
+    print(queue.to_list(), len(queue), heap.pop_all())
+
+    counts = Counter([value for step, value in STEPS])
+    counts.subtract(Counter([1, 1, 2, 99]))
+    print(counts.most_common(), counts.most_common(3), counts.total(), counts[12345])
+"""
+
+
+def test_collections_give_what_those_of_python_give(folder: Path):
+    # Every four things to do, one after the other: some fill the queue, and some empty it.
+    every = [step for steps in itertools.product(range(4), repeat=4) for step in steps]
+    steps = [(step, at * 5 % 12) for at, step in enumerate(every)]
+
+    wanted, queue, heap = [], collections.deque(), []
+    for step, value in steps:
+        if step < 2:
+            (queue.append if step == 0 else queue.appendleft)(value)
+            heap = sorted([*heap, value])
+            continue
+
+        taken = (queue.pop if step == 2 else queue.popleft)() if queue else None
+        ends = [queue[0], queue[-1]] if queue else [None, None]
+        near = [queue[1], queue[-2]] if len(queue) > 1 else [None, None]
+        wanted.append(" ".join(map(str, [taken, *(ends if step == 2 else near)])))
+        least = heap.pop(0) if heap else None
+        wanted.append(f"{least} {heap[0] if heap else None} {len(heap)}")
+    wanted.append(f"{list(queue)} {len(queue)} {heap}")
+
+    counts = collections.Counter(value for _, value in steps)
+    counts.subtract(collections.Counter([1, 1, 2, 99]))
+    wanted.append(f"{counts.most_common()} {counts.most_common(3)} {counts.total()} 0")
+    assert lines(folder, COLLECTIONS, steps=steps) == wanted
