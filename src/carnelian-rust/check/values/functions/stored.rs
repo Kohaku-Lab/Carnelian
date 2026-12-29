@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::check::checker::Checker;
+use crate::imports::Shape;
 use crate::program::{Closure, Expr, ExprKind, Mode, Param, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -216,6 +217,17 @@ impl<'a> Stored<'a> {
                 return;
             }
 
+            ExprKind::Rust(call) => {
+                if let Some(of) = &call.of {
+                    self.value(of, false);
+                }
+                for (arg, shape) in call.args.iter().zip(&call.takes) {
+                    let retained = matches!(shape, Shape::Function(one) if one.bounds.is_static);
+                    self.value(arg, retained);
+                }
+                return;
+            }
+
             ExprKind::Local(var) if keeps && matches!(value.ty, Type::Function(_)) => {
                 self.vars.insert(*var);
             }
@@ -227,7 +239,6 @@ impl<'a> Stored<'a> {
             ExprKind::Call { .. }
                 | ExprKind::CallMethod { .. }
                 | ExprKind::CallValue { .. }
-                | ExprKind::Rust(_)
                 | ExprKind::Builtin { .. }
         );
         for inner in value.children() {

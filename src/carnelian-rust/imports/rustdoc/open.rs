@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::imports::rustdoc::aliases::{result, types_of, Parts};
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::shapes::{chosen_by_call, shape};
-use crate::imports::{Closure, Equality, Json, Open, Shape};
+use crate::imports::{Bounds, CallKind, Closure, Equality, Json, Open, Shape};
 
 /// What Rust itself finds out about a type, and every value that a program gives away can do.
 const EVERY: [&str; 6] = ["Clone", "Debug", "Send", "Sized", "Sync", "Unpin"];
@@ -233,14 +233,19 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
         }
 
         "Fn" | "FnMut" | "FnOnce" => {
-            // One that is kept could be called when what it looks at is gone.
-            let is_kept = bounds.iter().any(|one| {
-                one.get("outlives").text() == "'static" || ["Send", "Sync"].contains(&tail(one))
-            });
-            match is_kept {
-                true => Err("it keeps a function for later".to_owned()),
-                false => function(doc, of.get("args").get("parenthesized"), scope).map(Some),
-            }
+            let kind = match tail(bound) {
+                "FnOnce" => CallKind::FnOnce,
+                "FnMut" => CallKind::FnMut,
+                _ => CallKind::Fn,
+            };
+
+            let needs = Bounds {
+                kind,
+                is_static: bounds.iter().any(|one| one.get("outlives").text() == "'static"),
+                send: bounds.iter().any(|one| tail(one) == "Send"),
+                sync: bounds.iter().any(|one| tail(one) == "Sync"),
+            };
+            function(doc, of.get("args").get("parenthesized"), scope, needs).map(Some)
         }
         _ => Ok(None),
     }
@@ -262,7 +267,7 @@ fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
 }
 
 /// A function that the crate calls.
-fn function(doc: Doc, args: &Json, scope: &Scope) -> Result<Shape, String> {
+fn function(doc: Doc, args: &Json, scope: &Scope, bounds: Bounds) -> Result<Shape, String> {
     let takes = args.get("inputs").items().iter().map(|one| shape(doc, one, scope));
     let takes = takes.collect::<Result<Vec<Shape>, String>>()?;
 
@@ -276,8 +281,11 @@ fn function(doc: Doc, args: &Json, scope: &Scope) -> Result<Shape, String> {
         None => (shape(doc, output, scope)?, None),
     };
 
+    if bounds.is_static && raises.is_some() {
+        return Err("it keeps a function that may fail".to_owned());
+    }
     match gives.clone().owned() == gives {
-        true => Ok(Shape::Function(Box::new(Closure { takes, gives, raises }))),
+        true => Ok(Shape::Function(Box::new(Closure { bounds, takes, gives, raises }))),
         false => Err("it calls a function that lends something".to_owned()),
     }
 }

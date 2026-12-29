@@ -20,6 +20,10 @@ fn a_crate_with_another_name_is_used() {
 
     assert_eq!(buying::told(Some("open"), 3), "open tea [4, 2] ['tea', 'cup'] 1 None");
     assert_eq!(buying::displayed(), "TEA [TEA] [TEA]");
+    let printer = finder::printing::named(&String::from("tea"));
+    let printed = std::thread::spawn(move || (printer.line(5), printer.line(8)));
+    assert_eq!(printed.join().unwrap(), ("5 x tea".to_owned(), "8 x tea".to_owned()));
+    assert_eq!(finder::printing::reused("tea"), "tea: 2 / tea: 4");
     let receipt = std::process::Command::new(env!("CARGO_BIN_EXE_receipt"))
         .args([r#"{"item":"tea","count":3}"#, "4"])
         .output()

@@ -50,9 +50,28 @@ pub enum Shape {
     Fallible(Box<Shape>, String),
 }
 
+/// The receiver Rust gives a closure when calling it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CallKind {
+    #[default]
+    Fn,
+    FnMut,
+    FnOnce,
+}
+
+/// What a callback must allow its caller to do with it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Bounds {
+    pub kind: CallKind,
+    pub is_static: bool,
+    pub send: bool,
+    pub sync: bool,
+}
+
 /// What a function takes and gives that a crate calls.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Closure {
+    pub bounds: Bounds,
     pub takes: Vec<Shape>,
     pub gives: Shape,
     /// The path of the error that it may give instead.
@@ -137,6 +156,7 @@ impl Shape {
             }
 
             Shape::Function(one) => Shape::Function(Box::new(Closure {
+                bounds: one.bounds,
                 takes: all_mapped(&one.takes, change),
                 gives: one.gives.mapped(change),
                 raises: one.raises.clone(),

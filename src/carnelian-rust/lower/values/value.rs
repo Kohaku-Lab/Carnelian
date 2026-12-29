@@ -247,7 +247,7 @@ impl Lowerer<'_> {
     /// A value that can be kept.
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
         if let ExprKind::Closure(one) = &value.kind {
-            return self.stored(one, &value.ty);
+            return self.stored(one, Some(&value.ty));
         }
         if let ExprKind::Method { method: Method::Get, of, args } = &value.kind {
             if args.len() == 1 && !value.ty.is_plain() {

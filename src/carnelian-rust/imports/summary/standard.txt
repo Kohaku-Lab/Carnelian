@@ -371,6 +371,15 @@ path std::thread::scoped::Scope std::thread::Scope
 path std::thread::scoped::ScopedJoinHandle std::thread::ScopedJoinHandle
 path std::thread::scoped::scope std::thread::scope
 path std::thread::thread::Thread std::thread::Thread
+derive std::clone::Clone core::clone::Clone
+derive std::cmp::Eq core::cmp::Eq
+derive std::cmp::Ord core::cmp::Ord
+derive std::cmp::PartialEq core::cmp::PartialEq
+derive std::cmp::PartialOrd core::cmp::PartialOrd
+derive std::default::Default core::default::Default
+derive std::fmt::Debug core::fmt::macros::Debug
+derive std::hash::Hash core::hash::macros::Hash
+derive std::marker::Copy core::marker::Copy
 other std::char no type and no function
 type std::char::CharTryFromError owns 0
 type std::char::DecodeUtf16 owns 1 I
@@ -410,7 +419,7 @@ fn is_lt uses 0 0 0 bool - 0 -
 fn is_ne uses 0 0 0 bool - 0 -
 fn reverse uses 0 0 0 type std::cmp::Ordering 0 - 0 -
 fn then uses 0 0 1 other type std::cmp::Ordering 0 type std::cmp::Ordering 0 - 0 -
-fn then_with uses 1 F 0 1 f fn 0 type std::cmp::Ordering 0 - type std::cmp::Ordering 0 - 0 -
+fn then_with uses 1 F 0 1 f fnonce 0 type std::cmp::Ordering 0 - type std::cmp::Ordering 0 - 0 -
 trait std::cmp::PartialEq blocked the trait needs type parameters
 fn eq looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn ne looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
@@ -422,11 +431,11 @@ fn lt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn partial_cmp looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs maybe type std::cmp::Ordering 0 - 0 -
 type std::cmp::Reverse owns 1 T
 fn std::cmp::max none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
-fn std::cmp::max_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fn 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
-fn std::cmp::max_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fn 1 openref T open K - open T - 0 -
+fn std::cmp::max_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
+fn std::cmp::max_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
 fn std::cmp::min none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
-fn std::cmp::min_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fn 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
-fn std::cmp::min_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fn 1 openref T open K - open T - 0 -
+fn std::cmp::min_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
+fn std::cmp::min_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
 other std::collections a module
 type std::collections::BTreeMap owns 2 K V
 fn append changes 0 2 K 1 std::cmp::Ord V 0 1 other mut std::collections::BTreeMap 2 open K open V () - 0 -
@@ -483,7 +492,7 @@ fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 no range it asks more of its types than the language can say
 fn remove changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 1 std::cmp::Ord 1 value open T maybe open T - 0 -
-fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
 fn split_off changes 1 Q 1 T 2 ?Sized std::cmp::Ord 1 value openref T type std::collections::BTreeSet 1 open T - 0 -
 fn symmetric_difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::SymmetricDifference 1 open T - 1 0 lends
 fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 0 -
@@ -506,7 +515,7 @@ fn pop changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn push changes 0 1 T 1 std::cmp::Ord 1 item open T () - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
-fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
 fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
@@ -552,7 +561,7 @@ fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::Difference 2 open T type std::hash::RandomState 0 - 1 0 lends
 fn drain changes 0 1 T 0 0 type std::collections::hash_set::Drain 1 open T - 0 lends
-fn extract_if changes 1 F 1 T 0 1 pred fn 1 openref T bool - type std::collections::hash_set::ExtractIf 2 open T fn 1 openref T bool - - 0 lends
+fn extract_if changes 1 F 1 T 0 1 pred fnmut 1 openref T bool - type std::collections::hash_set::ExtractIf 2 open T fnmut 1 openref T bool - - 0 lends
 fn get looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T maybe openref T - 0 lends
 fn hasher looks 0 1 T 0 0 ref std::hash::RandomState 0 - 0 lends
 fn insert changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T bool - 0 -
@@ -567,7 +576,7 @@ fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 -
 fn remove changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T maybe open T - 0 -
 fn reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () - 0 -
-fn retain changes 1 F 1 T 0 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 0 1 f fnmut 1 openref T bool - () - 0 -
 fn shrink_to changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 2 std::cmp::Eq std::hash::Hash 0 () - 0 -
 fn symmetric_difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::SymmetricDifference 2 open T type std::hash::RandomState 0 - 1 0 lends
@@ -624,7 +633,7 @@ fn iter_mut changes 0 1 T 0 0 type std::collections::vec_deque::IterMut 1 open T
 fn len looks 0 1 T 0 0 int usize - 0 -
 no make_contiguous it gives something that it changes
 fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 -
-fn partition_point looks 1 P 1 T 0 1 pred fn 1 openref T bool - int usize - 0 -
+fn partition_point looks 1 P 1 T 0 1 pred fnmut 1 openref T bool - int usize - 0 -
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 no pop_back_if it takes something that it changes
 fn pop_front changes 0 1 T 0 0 maybe open T - 0 -
@@ -639,8 +648,8 @@ fn remove changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
 fn resize changes 0 1 T 1 std::clone::Clone 2 new_len int usize value open T () - 0 -
-fn resize_with changes 0 1 T 0 2 new_len int usize generator fn 0 open T - () - 0 -
-fn retain changes 1 F 1 T 0 1 f fn 1 openref T bool - () - 0 -
+fn resize_with changes 0 1 T 0 2 new_len int usize generator fnmut 0 open T - () - 0 -
+fn retain changes 1 F 1 T 0 1 f fnmut 1 openref T bool - () - 0 -
 no retain_mut something that it changes
 fn rotate_left changes 0 1 T 0 1 n int usize () - 0 -
 fn rotate_right changes 0 1 T 0 1 n int usize () - 0 -
@@ -673,7 +682,7 @@ fn pop changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn push changes 0 1 T 1 std::cmp::Ord 1 item open T () - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
-fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
 fn shrink_to changes 0 1 T 0 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
@@ -773,7 +782,7 @@ fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 no range it asks more of its types than the language can say
 fn remove changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 1 std::cmp::Ord 1 value open T maybe open T - 0 -
-fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
 fn split_off changes 1 Q 1 T 2 ?Sized std::cmp::Ord 1 value openref T type std::collections::btree_set::BTreeSet 1 open T - 0 -
 fn symmetric_difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::SymmetricDifference 1 open T - 1 0 lends
 fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 0 -
@@ -866,7 +875,7 @@ fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::Difference 2 open T type std::hash::RandomState 0 - 1 0 lends
 fn drain changes 0 1 T 0 0 type std::collections::hash_set::Drain 1 open T - 0 lends
-fn extract_if changes 1 F 1 T 0 1 pred fn 1 openref T bool - type std::collections::hash_set::ExtractIf 2 open T fn 1 openref T bool - - 0 lends
+fn extract_if changes 1 F 1 T 0 1 pred fnmut 1 openref T bool - type std::collections::hash_set::ExtractIf 2 open T fnmut 1 openref T bool - - 0 lends
 fn get looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T maybe openref T - 0 lends
 fn hasher looks 0 1 T 0 0 ref std::hash::RandomState 0 - 0 lends
 fn insert changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T bool - 0 -
@@ -881,7 +890,7 @@ fn new none 0 1 T 0 0 type std::collections::HashSet 1 open T - 0 -
 fn remove changes 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 value open T maybe open T - 0 -
 fn reserve changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 additional int usize () - 0 -
-fn retain changes 1 F 1 T 0 1 f fn 1 openref T bool - () - 0 -
+fn retain changes 1 F 1 T 0 1 f fnmut 1 openref T bool - () - 0 -
 fn shrink_to changes 0 1 T 2 std::cmp::Eq std::hash::Hash 1 min_capacity int usize () - 0 -
 fn shrink_to_fit changes 0 1 T 2 std::cmp::Eq std::hash::Hash 0 () - 0 -
 fn symmetric_difference looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections::HashSet 1 open T type std::collections::hash_set::SymmetricDifference 2 open T type std::hash::RandomState 0 - 1 0 lends
@@ -952,7 +961,7 @@ fn iter_mut changes 0 1 T 0 0 type std::collections::vec_deque::IterMut 1 open T
 fn len looks 0 1 T 0 0 int usize - 0 -
 no make_contiguous it gives something that it changes
 fn new none 0 1 T 0 0 type std::collections::VecDeque 1 open T - 0 -
-fn partition_point looks 1 P 1 T 0 1 pred fn 1 openref T bool - int usize - 0 -
+fn partition_point looks 1 P 1 T 0 1 pred fnmut 1 openref T bool - int usize - 0 -
 fn pop_back changes 0 1 T 0 0 maybe open T - 0 -
 no pop_back_if it takes something that it changes
 fn pop_front changes 0 1 T 0 0 maybe open T - 0 -
@@ -967,8 +976,8 @@ fn remove changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
 fn resize changes 0 1 T 1 std::clone::Clone 2 new_len int usize value open T () - 0 -
-fn resize_with changes 0 1 T 0 2 new_len int usize generator fn 0 open T - () - 0 -
-fn retain changes 1 F 1 T 0 1 f fn 1 openref T bool - () - 0 -
+fn resize_with changes 0 1 T 0 2 new_len int usize generator fnmut 0 open T - () - 0 -
+fn retain changes 1 F 1 T 0 1 f fnmut 1 openref T bool - () - 0 -
 no retain_mut something that it changes
 fn rotate_left changes 0 1 T 0 1 n int usize () - 0 -
 fn rotate_right changes 0 1 T 0 1 n int usize () - 0 -
@@ -1667,13 +1676,13 @@ type std::iter::TakeWhile owns 2 I P
 type std::iter::Zip owns 2 A B
 no std::iter::chain a type that the language does not have
 fn std::iter::empty none 1 T 1 T 0 0 type std::iter::Empty 1 open T - 0 -
-fn std::iter::from_fn none 2 T F 1 T 0 1 f fn 0 maybe open T - type std::iter::FromFn 1 fn 0 maybe open T - - 0 -
+fn std::iter::from_fn none 2 T F 1 T 0 1 f fnmut 0 maybe open T - type std::iter::FromFn 1 fnmut 0 maybe open T - - 0 -
 fn std::iter::once none 1 T 1 T 0 1 value open T type std::iter::Once 1 open T - 0 -
-fn std::iter::once_with none 2 A F 1 A 0 1 make fn 0 open A - type std::iter::OnceWith 1 fn 0 open A - - 0 -
+fn std::iter::once_with none 2 A F 1 A 0 1 make fnonce 0 open A - type std::iter::OnceWith 1 fnonce 0 open A - - 0 -
 fn std::iter::repeat none 1 T 1 T 1 std::clone::Clone 1 elt open T type std::iter::Repeat 1 open T - 0 -
 fn std::iter::repeat_n none 1 T 1 T 1 std::clone::Clone 2 element open T count int usize type std::iter::RepeatN 1 open T - 0 -
-fn std::iter::repeat_with none 2 A F 1 A 0 1 repeater fn 0 open A - type std::iter::RepeatWith 1 fn 0 open A - - 0 -
-fn std::iter::successors none 2 T F 1 T 0 2 first maybe open T succ fn 1 openref T maybe open T - type std::iter::Successors 2 open T fn 1 openref T maybe open T - - 0 -
+fn std::iter::repeat_with none 2 A F 1 A 0 1 repeater fnmut 0 open A - type std::iter::RepeatWith 1 fnmut 0 open A - - 0 -
+fn std::iter::successors none 2 T F 1 T 0 2 first maybe open T succ fnmut 1 openref T maybe open T - type std::iter::Successors 2 open T fnmut 1 openref T maybe open T - - 0 -
 no std::iter::zip it gives a type that the language does not have
 other std::marker a module
 trait std::marker::Copy blocked it also requires `Clone`
@@ -1833,7 +1842,7 @@ fn bitxor_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
 type std::ops::Bound owns 1 T
 fn as_ref looks 0 1 T 0 0 type std::ops::Bound 1 openref T - 0 lends
 no cloned it belongs to one form of a type that has several
-fn map uses 2 U F 2 T 0 U 0 1 f fn 1 open T open U - type std::ops::Bound 1 open U - 0 -
+fn map uses 2 U F 2 T 0 U 0 1 f fnonce 1 open T open U - type std::ops::Bound 1 open U - 0 -
 type std::ops::ControlFlow owns 1 B
 no break_ok it fails with an error that is no type of a crate
 fn break_value uses 0 2 B 0 Self 0 0 maybe open B - 0 -
@@ -1841,8 +1850,8 @@ no continue_ok it fails with an error that is no type of a crate
 no continue_value it gives an `Option` that says two things
 fn is_break looks 0 1 B 0 0 bool - 0 -
 fn is_continue looks 0 1 B 0 0 bool - 0 -
-fn map_break uses 2 T F 2 B 0 T 0 1 f fn 1 open B open T - type std::ops::ControlFlow 1 open T - 0 -
-fn map_continue uses 2 T F 2 B 0 T 0 1 f fn 1 () open T - type std::ops::ControlFlow 1 open B - 0 -
+fn map_break uses 2 T F 2 B 0 T 0 1 f fnonce 1 open B open T - type std::ops::ControlFlow 1 open T - 0 -
+fn map_continue uses 2 T F 2 B 0 T 0 1 f fnonce 1 () open T - type std::ops::ControlFlow 1 open B - 0 -
 trait std::ops::Deref blocked it declares an associated item `Target`
 no deref it gives a type that the language does not have
 trait std::ops::DerefMut blocked it also requires `Deref`
@@ -2131,8 +2140,8 @@ type std::thread::AccessError owns 0
 type std::thread::Builder owns 0
 fn name uses 0 0 1 name String type std::thread::Builder 0 - 0 -
 fn new none 0 0 0 type std::thread::Builder 0 - 0 -
-no spawn it keeps a function for later
-no spawn_scoped it keeps a function for later
+fn spawn uses 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T std::io::Error 0 -
+no spawn_scoped it asks how long a type lasts
 no spawn_unchecked it is `unsafe`
 fn stack_size uses 0 0 1 size int usize type std::thread::Builder 0 - 0 -
 type std::thread::JoinHandle owns 1 T
@@ -2150,7 +2159,7 @@ no with_borrow it belongs to one form of a type that has several
 no with_borrow_mut it belongs to one form of a type that has several
 other std::thread::Result another name for a type
 type std::thread::Scope borrows 0
-no spawn it keeps a function for later
+no spawn it asks how long a type lasts
 type std::thread::ScopedJoinHandle borrows 1 T
 fn is_finished looks 0 1 T 0 0 bool - 0 -
 no join it fails with an error that is no type of a crate
@@ -2166,10 +2175,10 @@ fn std::thread::panicking none 0 0 0 bool - 0 -
 fn std::thread::park none 0 0 0 () - 0 -
 fn std::thread::park_timeout none 0 0 1 dur type std::time::Duration 0 () - 0 -
 no std::thread::park_timeout_ms its crate says that it is outdated
-fn std::thread::scope none 2 F T 1 T 0 1 f fn 1 ref std::thread::Scope 0 open T - open T - 0 -
+fn std::thread::scope none 2 F T 1 T 0 1 f fnonce 1 ref std::thread::Scope 0 open T - open T - 0 -
 fn std::thread::sleep none 0 0 1 dur type std::time::Duration 0 () - 0 -
 no std::thread::sleep_ms its crate says that it is outdated
-no std::thread::spawn it keeps a function for later
+fn std::thread::spawn none 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 0 open T - type std::thread::JoinHandle 1 open T - 0 -
 fn std::thread::yield_now none 0 0 0 () - 0 -
 other std::time a module
 type std::time::Duration owns 0
@@ -3160,7 +3169,7 @@ impl std::iter::DoubleEndedIterator type std::iter::Empty 1 open T 1 T 0 -
 impl std::iter::DoubleEndedIterator type std::iter::Enumerate 1 open I 1 I 2 std::iter::ExactSizeIterator std::iter::DoubleEndedIterator -
 impl std::iter::DoubleEndedIterator type std::iter::Fuse 1 open I 1 I 1 std::iter::DoubleEndedIterator -
 impl std::iter::DoubleEndedIterator type std::iter::Once 1 open T 1 T 0 -
-impl std::iter::DoubleEndedIterator type std::iter::OnceWith 1 fn 0 open A - 1 A 0 -
+impl std::iter::DoubleEndedIterator type std::iter::OnceWith 1 fnonce 0 open A - 1 A 0 -
 impl std::iter::DoubleEndedIterator type std::iter::Peekable 1 open I 1 I 1 std::iter::DoubleEndedIterator -
 impl std::iter::DoubleEndedIterator type std::iter::Repeat 1 open A 1 A 1 std::clone::Clone -
 impl std::iter::DoubleEndedIterator type std::iter::RepeatN 1 open A 1 A 1 std::clone::Clone -
@@ -3225,14 +3234,14 @@ impl std::iter::ExactSizeIterator type std::iter::Empty 1 open T 1 T 0 -
 impl std::iter::ExactSizeIterator type std::iter::Enumerate 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::Fuse 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::Once 1 open T 1 T 0 -
-impl std::iter::ExactSizeIterator type std::iter::OnceWith 1 fn 0 open A - 1 A 0 -
+impl std::iter::ExactSizeIterator type std::iter::OnceWith 1 fnonce 0 open A - 1 A 0 -
 impl std::iter::ExactSizeIterator type std::iter::Peekable 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::RepeatN 1 open A 1 A 1 std::clone::Clone -
 impl std::iter::ExactSizeIterator type std::iter::Rev 1 open I 1 I 2 std::iter::ExactSizeIterator std::iter::DoubleEndedIterator -
 impl std::iter::ExactSizeIterator type std::iter::Skip 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::StepBy 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::Take 1 type std::iter::Repeat 1 open T 1 T 1 std::clone::Clone -
-impl std::iter::ExactSizeIterator type std::iter::Take 1 type std::iter::RepeatWith 1 fn 0 open A - 1 A 0 -
+impl std::iter::ExactSizeIterator type std::iter::Take 1 type std::iter::RepeatWith 1 fnmut 0 open A - 1 A 0 -
 impl std::iter::ExactSizeIterator type std::iter::Take 1 open I 1 I 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::iter::Zip 2 open A open B 2 A 1 std::iter::ExactSizeIterator B 1 std::iter::ExactSizeIterator -
 impl std::iter::ExactSizeIterator type std::ops::Range 1 int i16 0 -
@@ -3295,7 +3304,7 @@ impl std::iter::FusedIterator type std::collections::hash_map::Values 2 open K o
 impl std::iter::FusedIterator type std::collections::hash_map::ValuesMut 2 open K open V 2 K 0 V 0 -
 impl std::iter::FusedIterator type std::collections::hash_set::Difference 2 open T open S 2 T 2 std::cmp::Eq std::hash::Hash S 1 std::hash::BuildHasher -
 impl std::iter::FusedIterator type std::collections::hash_set::Drain 1 open K 1 K 0 -
-impl std::iter::FusedIterator type std::collections::hash_set::ExtractIf 2 open K fn 1 openref K bool - 1 K 0 -
+impl std::iter::FusedIterator type std::collections::hash_set::ExtractIf 2 open K fnmut 1 openref K bool - 1 K 0 -
 impl std::iter::FusedIterator type std::collections::hash_set::Intersection 2 open T open S 2 T 2 std::cmp::Eq std::hash::Hash S 1 std::hash::BuildHasher -
 impl std::iter::FusedIterator type std::collections::hash_set::IntoIter 1 open K 1 K 0 -
 impl std::iter::FusedIterator type std::collections::hash_set::Iter 1 open K 1 K 0 -
@@ -3313,14 +3322,14 @@ impl std::iter::FusedIterator type std::iter::Empty 1 open T 1 T 0 -
 impl std::iter::FusedIterator type std::iter::Enumerate 1 open I 1 I 1 std::iter::FusedIterator -
 impl std::iter::FusedIterator type std::iter::Fuse 1 open I 1 I 1 std::iter::Iterator -
 impl std::iter::FusedIterator type std::iter::Once 1 open T 1 T 0 -
-impl std::iter::FusedIterator type std::iter::OnceWith 1 fn 0 open A - 1 A 0 -
+impl std::iter::FusedIterator type std::iter::OnceWith 1 fnonce 0 open A - 1 A 0 -
 impl std::iter::FusedIterator type std::iter::Peekable 1 open I 1 I 1 std::iter::FusedIterator -
 impl std::iter::FusedIterator type std::iter::Repeat 1 open A 1 A 1 std::clone::Clone -
 impl std::iter::FusedIterator type std::iter::RepeatN 1 open A 1 A 1 std::clone::Clone -
-impl std::iter::FusedIterator type std::iter::RepeatWith 1 fn 0 open A - 1 A 0 -
+impl std::iter::FusedIterator type std::iter::RepeatWith 1 fnmut 0 open A - 1 A 0 -
 impl std::iter::FusedIterator type std::iter::Rev 1 open I 1 I 2 std::iter::FusedIterator std::iter::DoubleEndedIterator -
 impl std::iter::FusedIterator type std::iter::Skip 1 open I 1 I 1 std::iter::FusedIterator -
-impl std::iter::FusedIterator type std::iter::Successors 2 open T fn 1 openref T maybe open T - 1 T 0 -
+impl std::iter::FusedIterator type std::iter::Successors 2 open T fnmut 1 openref T maybe open T - 1 T 0 -
 impl std::iter::FusedIterator type std::iter::Take 1 open I 1 I 1 std::iter::FusedIterator -
 impl std::iter::FusedIterator type std::iter::Zip 2 open A open B 2 A 1 std::iter::FusedIterator B 1 std::iter::FusedIterator -
 impl std::iter::FusedIterator type std::net::Incoming 0 0 -
@@ -3392,7 +3401,7 @@ impl std::iter::Iterator type std::collections::hash_map::Values 2 open K open V
 impl std::iter::Iterator type std::collections::hash_map::ValuesMut 2 open K open V 2 K 0 V 0 -
 impl std::iter::Iterator type std::collections::hash_set::Difference 2 open T open S 2 T 2 std::cmp::Eq std::hash::Hash S 1 std::hash::BuildHasher + openref T
 impl std::iter::Iterator type std::collections::hash_set::Drain 1 open K 1 K 0 + open K
-impl std::iter::Iterator type std::collections::hash_set::ExtractIf 2 open K fn 1 openref K bool - 1 K 0 + open K
+impl std::iter::Iterator type std::collections::hash_set::ExtractIf 2 open K fnmut 1 openref K bool - 1 K 0 + open K
 impl std::iter::Iterator type std::collections::hash_set::Intersection 2 open T open S 2 T 2 std::cmp::Eq std::hash::Hash S 1 std::hash::BuildHasher + openref T
 impl std::iter::Iterator type std::collections::hash_set::IntoIter 1 open K 1 K 0 + open K
 impl std::iter::Iterator type std::collections::hash_set::Iter 1 open K 1 K 0 + openref K
@@ -3417,18 +3426,18 @@ impl std::iter::Iterator type std::io::Split 1 open B 1 B 1 std::io::BufRead + m
 impl std::iter::Iterator type std::iter::Cycle 1 open I 1 I 2 std::clone::Clone std::iter::Iterator -
 impl std::iter::Iterator type std::iter::Empty 1 open T 1 T 0 + open T
 impl std::iter::Iterator type std::iter::Enumerate 1 open I 1 I 1 std::iter::Iterator -
-impl std::iter::Iterator type std::iter::FromFn 1 fn 0 maybe open T - 1 T 0 + open T
+impl std::iter::Iterator type std::iter::FromFn 1 fnmut 0 maybe open T - 1 T 0 + open T
 impl std::iter::Iterator type std::iter::Fuse 1 open I 1 I 1 std::iter::Iterator -
 impl std::iter::Iterator type std::iter::Once 1 open T 1 T 0 + open T
-impl std::iter::Iterator type std::iter::OnceWith 1 fn 0 open A - 1 A 0 + open A
+impl std::iter::Iterator type std::iter::OnceWith 1 fnonce 0 open A - 1 A 0 + open A
 impl std::iter::Iterator type std::iter::Peekable 1 open I 1 I 1 std::iter::Iterator -
 impl std::iter::Iterator type std::iter::Repeat 1 open A 1 A 1 std::clone::Clone + open A
 impl std::iter::Iterator type std::iter::RepeatN 1 open A 1 A 1 std::clone::Clone + open A
-impl std::iter::Iterator type std::iter::RepeatWith 1 fn 0 open A - 1 A 0 + open A
+impl std::iter::Iterator type std::iter::RepeatWith 1 fnmut 0 open A - 1 A 0 + open A
 impl std::iter::Iterator type std::iter::Rev 1 open I 1 I 1 std::iter::DoubleEndedIterator -
 impl std::iter::Iterator type std::iter::Skip 1 open I 1 I 1 std::iter::Iterator -
 impl std::iter::Iterator type std::iter::StepBy 1 open I 1 I 1 std::iter::Iterator -
-impl std::iter::Iterator type std::iter::Successors 2 open T fn 1 openref T maybe open T - 1 T 0 + open T
+impl std::iter::Iterator type std::iter::Successors 2 open T fnmut 1 openref T maybe open T - 1 T 0 + open T
 impl std::iter::Iterator type std::iter::Take 1 open I 1 I 1 std::iter::Iterator -
 impl std::iter::Iterator type std::iter::Zip 2 open A open B 2 A 1 std::iter::Iterator B 1 std::iter::Iterator -
 impl std::iter::Iterator type std::net::Incoming 0 0 + may std::io::Error type std::net::TcpStream 0

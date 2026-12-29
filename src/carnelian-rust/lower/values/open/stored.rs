@@ -8,8 +8,8 @@ use crate::program::{self, Closure, ExprKind, VarId};
 use crate::types::Type;
 
 impl Lowerer<'_> {
-    /// Gives a callback its own environment and coerces it to its stored type.
-    pub fn stored(&mut self, one: &Closure, ty: &Type) -> Expr {
+    /// Gives a callback its own environment and shares it when a common type is needed.
+    pub fn stored(&mut self, one: &Closure, ty: Option<&Type>) -> Expr {
         let mut body = Vec::new();
         let mut before = Vec::new();
         for capture in &one.looks {
@@ -37,12 +37,34 @@ impl Lowerer<'_> {
             }
         }
 
-        let value = Expr::Stored { function, ty: owned(ty) };
+        let value = Expr::Stored { function, ty: ty.map(owned) };
         if body.is_empty() {
             value
         } else {
             Expr::Block { body, value: Box::new(value) }
         }
+    }
+
+    /// An owned closure for a Rust function that can retain its argument.
+    pub fn retained(&mut self, value: &program::Expr, arity: usize) -> Expr {
+        if let ExprKind::Closure(one) = &value.kind {
+            return self.stored(one, None);
+        }
+
+        let name = self.plan.fresh("callback");
+        let kind = StmtKind::Let {
+            mutable: false,
+            name: name.clone(),
+            ty: None,
+            value: Some(self.owned(value)),
+        };
+        let body = vec![Stmt { kind, span: value.span }];
+
+        let params: Vec<_> = (0..arity).map(|at| format!("arg{at}")).collect();
+        let args = params.iter().cloned().map(Expr::Name).collect();
+        let call = Expr::Call { function: name, args };
+        let function = Box::new(Expr::Closure { params, value: Box::new(call) });
+        Expr::Block { body, value: Box::new(Expr::Stored { function, ty: None }) }
     }
 
     /// Whether a name denotes an owned callback.

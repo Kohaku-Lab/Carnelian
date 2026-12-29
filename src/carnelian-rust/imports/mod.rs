@@ -15,7 +15,7 @@ pub use api::{
 };
 pub use json::Json;
 pub use rustdoc::{PATH_LIKE, STAND_IN};
-pub use shapes::{Closure, Shape};
+pub use shapes::{Bounds, CallKind, Closure, Shape};
 
 #[cfg(test)]
 mod tests;

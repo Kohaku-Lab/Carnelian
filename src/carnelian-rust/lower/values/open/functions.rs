@@ -51,8 +51,12 @@ impl Lowerer<'_> {
             }
 
             Some(value) => {
-                let value =
-                    if one.gives == Type::None { self.plain(value) } else { self.owned(value) };
+                let value = match one.gives {
+                    Type::None if matches!(value.kind, ExprKind::Nothing) => Expr::Unit,
+                    Type::None => self.plain(value),
+                    _ => self.owned(value),
+                };
+
                 let value = match value {
                     value if one.raises.is_none() => value,
                     // What may fail in the same way is the result as it is.

@@ -31,6 +31,24 @@ pub fn render<T: Label>(item: T) -> String {
     item.shelf()
 }
 
+/// A receipt printer that keeps its formatter after checkout.
+pub struct Printer(Box<dyn Fn(i64) -> String + Send + Sync>);
+
+impl Printer {
+    pub fn new<F: Fn(i64) -> String + Send + Sync + 'static>(formatter: F) -> Self {
+        Self(Box::new(formatter))
+    }
+
+    pub fn line(&self, count: i64) -> String {
+        (self.0)(count)
+    }
+}
+
+/// Runs a one-shot hook on a worker and waits for it to finish.
+pub fn after_sale<F: FnOnce() + Send + 'static>(hook: F) {
+    std::thread::spawn(hook).join().unwrap();
+}
+
 /// A collection with a known element type.
 pub trait Storage {
     type Elem;
