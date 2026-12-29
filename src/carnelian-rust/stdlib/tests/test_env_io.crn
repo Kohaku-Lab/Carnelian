@@ -1,0 +1,57 @@
+"""Runnable checks for the environment and standard I/O modules."""
+
+from std.env import args, arch, cwd, home_dir, os_name, program, raw_args, set_cwd, var, vars
+from std.io import eprint, flush_stderr, flush_stdout, read_line, read_stdin, read_stdin_bytes, write_stderr, write_stdout
+
+
+def check_environment():
+    """Checks the process and platform helpers without changing its directory."""
+    all_args = raw_args()
+    assert len(all_args) >= 1
+    assert args() == all_args[1:]
+    assert program() != ""
+
+    environment = vars()
+    missing = var("CARNELIAN_VARIABLE_THAT_SHOULD_NOT_EXIST")
+    assert missing is None
+    if var("PATH") is not None:
+        assert "PATH" in environment
+
+    current = cwd() or stop
+    set_cwd(current) or stop
+    again = cwd() or stop
+    assert again == current
+    assert os_name() != ""
+    assert arch() != ""
+    home_dir()
+
+
+def check_output():
+    """Checks output helpers without waiting for input."""
+    write_stdout("stdout from std.io\n") or stop
+    flush_stdout() or stop
+    write_stderr("stderr from std.io\n") or stop
+    flush_stderr() or stop
+    eprint("eprint from std.io\n")
+
+
+def test_environment():
+    """Checks all non-interactive environment operations."""
+    check_environment()
+
+
+def test_output():
+    """Checks standard output and error operations."""
+    check_output()
+
+
+def test_input_signatures():
+    """Checks that input operations have their public signatures."""
+    read_line() or stop
+    read_stdin() or stop
+    read_stdin_bytes() or stop
+
+
+def main():
+    check_environment()
+    check_output()

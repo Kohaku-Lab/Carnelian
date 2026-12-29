@@ -1,0 +1,97 @@
+"""Standard input and output helpers."""
+
+
+def read_line() -> str | None raises IoError:
+    """Reads one line from standard input, without its line ending."""
+    rust:
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        let mut line = String::new();
+        let count = std::io::BufRead::read_line(&mut input, &mut line)?;
+        if count == 0 {
+            return Ok(None);
+        }
+        if line.ends_with('\n') {
+            line.pop();
+            if line.ends_with('\r') {
+                line.pop();
+            }
+        }
+        Ok(Some(line))
+
+
+def read_stdin() -> str raises IoError:
+    """Reads all standard input as UTF-8 text."""
+    rust:
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut input, &mut text)?;
+        Ok(text)
+
+
+def read_stdin_bytes() -> bytes raises IoError:
+    """Reads all standard input as bytes."""
+    rust:
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut input, &mut data)?;
+        Ok(data)
+
+
+def write_stdout(text: str) raises IoError:
+    """Writes text to standard output."""
+    rust:
+        let mut stdout = std::io::stdout();
+        std::io::Write::write_all(&mut stdout, text.as_bytes())
+
+
+def write_stderr(text: str) raises IoError:
+    """Writes text to standard error."""
+    rust:
+        let mut stderr = std::io::stderr();
+        std::io::Write::write_all(&mut stderr, text.as_bytes())
+
+
+def eprint(text: str):
+    """Writes text to standard error without an error result."""
+    rust:
+        eprint!("{text}")
+
+
+def flush_stdout() raises IoError:
+    """Flushes standard output."""
+    rust:
+        let mut stdout = std::io::stdout();
+        std::io::Write::flush(&mut stdout)
+
+
+def flush_stderr() raises IoError:
+    """Flushes standard error."""
+    rust:
+        let mut stderr = std::io::stderr();
+        std::io::Write::flush(&mut stderr)
+
+
+def prompt(message: str) -> str | None raises IoError:
+    """Writes a prompt, flushes it, and reads one line from standard input."""
+    rust:
+        let mut stdout = std::io::stdout();
+        std::io::Write::write_all(&mut stdout, message.as_bytes())?;
+        std::io::Write::flush(&mut stdout)?;
+
+        let stdin = std::io::stdin();
+        let mut input = stdin.lock();
+        let mut line = String::new();
+        let count = std::io::BufRead::read_line(&mut input, &mut line)?;
+        if count == 0 {
+            return Ok(None);
+        }
+        if line.ends_with('\n') {
+            line.pop();
+            if line.ends_with('\r') {
+                line.pop();
+            }
+        }
+        Ok(Some(line))
