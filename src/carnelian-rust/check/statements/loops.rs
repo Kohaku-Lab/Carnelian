@@ -42,8 +42,9 @@ impl Checker {
     ) -> StmtKind {
         let (source, part) = self.source(source);
 
+        let read_only = self.read_only_loop(target, body);
         let (items, body) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(target, &part);
+            let items = checker.items(target, &part, read_only);
             let mut lines = checker.own_items(&items.vars);
             lines.extend(checker.block(body));
             (items, lines)
@@ -58,6 +59,48 @@ impl Checker {
             each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
             body,
         }
+    }
+
+    /// Whether the loop reads its items without changing or retaining any object.
+    fn read_only_loop(&self, target: &tree::Pattern, body: &[tree::Stmt]) -> bool {
+        use crate::syntax::tree::{ExprKind, StmtKind};
+        use crate::types::builtins::Function;
+
+        if target.names().iter().any(|name| self.meaning(&name.text).is_some()) {
+            return false;
+        }
+
+        for line in body {
+            match &line.kind {
+                StmtKind::For { target, body, .. } if self.read_only_loop(target, body) => {}
+                StmtKind::Pass | StmtKind::Value(_) => {}
+                StmtKind::Update { place, .. } => {
+                    let ExprKind::Name(name) = &place.kind else { return false };
+                    if !self.meaning(name).is_some_and(|binding| binding.place.ty.is_number()) {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
+
+            for value in line.values() {
+                let mut reads = true;
+                value.walk(&mut |one| {
+                    if let ExprKind::Call { callee, .. } = &one.kind {
+                        let function = callee.name().and_then(|name| self.builtin_named(name));
+                        reads &= matches!(
+                            function,
+                            Some(Function::Print | Function::Len | Function::Range)
+                        );
+                    }
+                });
+
+                if !reads {
+                    return false;
+                }
+            }
+        }
+        true
     }
 
     /// Checks that a name behind `for` or `case` had no value that is looked at after the lines at `span`,

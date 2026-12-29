@@ -22,9 +22,9 @@ pub struct Items {
 
 impl Checker {
     /// Variables for the names behind `for`, each with an item of `part`.
-    pub fn items(&mut self, target: &Pattern, part: &Part) -> Items {
+    pub fn items(&mut self, target: &Pattern, part: &Part, read_only: bool) -> Items {
         let mut found = Items::default();
-        self.bind(target, part, &mut found);
+        self.bind(target, part, &mut found, read_only);
 
         // A name stands for one thing.
         let mut names = HashSet::new();
@@ -44,24 +44,28 @@ impl Checker {
     }
 
     /// Lets the names of a pattern mean the parts of an item.
-    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items) {
+    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items, read_only: bool) {
         match (target, part) {
             (Pattern::Name(name), Part::One { ty, from, .. }) => {
-                let (at, items) = self.next_item(ty, from.as_deref(), name.span);
+                let (at, items) = self.next_item(ty, from.as_deref(), name.span, read_only);
                 let var = self.item_var(name, ty.clone(), from.as_deref().cloned(), items);
                 self.comes_from(var, at);
                 found.vars.push(var);
                 found.slots.push(Slot::One(var));
             }
+
             (Pattern::Several(names), Part::Several(parts)) if names.len() == parts.len() => {
-                names.iter().zip(parts).for_each(|(name, part)| self.bind(name, part, found));
+                names
+                    .iter()
+                    .zip(parts)
+                    .for_each(|(name, part)| self.bind(name, part, found, read_only));
             }
 
             // A tuple has no name here, and each of its parts has one.
             (Pattern::Several(names), Part::One { ty: ty @ Type::Tuple(parts), from, .. })
                 if names.len() == parts.len() =>
             {
-                let (at, items) = self.next_item(ty, from.as_deref(), target.span());
+                let (at, items) = self.next_item(ty, from.as_deref(), target.span(), read_only);
                 let whole = self.variable("", ty.clone(), Role::Item, target.span());
                 self.vars[whole].from = from.as_deref().cloned();
                 self.state.heap.vars[whole] = items;
@@ -120,7 +124,13 @@ impl Checker {
 
     /// Where the next thing is that the innermost loop goes through and has no name for, and the next
     /// item of it, for what stands at `span`.
-    fn next_item(&mut self, ty: &Type, from: Option<&Expr>, span: Span) -> (Option<usize>, Nodes) {
+    fn next_item(
+        &mut self,
+        ty: &Type,
+        from: Option<&Expr>,
+        span: Span,
+        read_only: bool,
+    ) -> (Option<usize>, Nodes) {
         let mut step = Step::Item;
         let at = from.and_then(|_| {
             let around = self.loops.last()?;
@@ -134,10 +144,15 @@ impl Checker {
         let nodes = match at {
             Some(at) if ty.can_change() => {
                 let items = heap.step(&heap.sources[at], &step);
-                heap.focus_next(&items, Site::new(span, Site::FOCUS))
+                if read_only {
+                    items
+                } else {
+                    heap.focus_next(&items, Site::new(span, Site::FOCUS))
+                }
             }
             _ => Nodes::new(),
         };
+
         (at, nodes)
     }
 

@@ -535,6 +535,21 @@ def run() -> int:
 
 # Ordinary programs, which do the same in both languages.
 ACCEPTED = {
+    "nested scans of the same rows": """
+def run() -> int:
+    rows = [[1], [2]]
+    total = 0
+    for a in rows:
+        for b in rows:
+            for c in rows:
+                for d in rows:
+                    for e in rows:
+                        for f in rows:
+                            for g in rows:
+                                for h in rows:
+                                    total += a[0] + b[0] + c[0] + d[0] + e[0] + f[0] + g[0] + h[0]
+    return total
+""",
     "a list that shares nothing any more": """
 def run() -> int:
     a = [0]
