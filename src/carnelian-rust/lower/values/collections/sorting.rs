@@ -40,7 +40,23 @@ impl Lowerer<'_> {
         if let Some(key) = sort.key.as_ref().filter(|key| key.value.does_something()) {
             return self.sort_by_keys(sort, key, list, is_copied, span);
         }
+        let closure = self.order_of_two(sort, is_copied, span);
+        list.expr.method("sort_by", vec![closure])
+    }
 
+    /// `sorted(...)[0]`: a reference to the item that comes first, which needs no list in order.
+    pub fn first_of(&mut self, sort: &Sort, span: Span) -> Option<Expr> {
+        if sort.key.as_ref().is_some_and(|key| key.value.does_something()) {
+            return None;
+        }
+        let list = self.read(&sort.list);
+        let line = self.line(span);
+        let closure = self.order_of_two(sort, sort.ty.is_plain(), span);
+        Some(self.help(Helper::First, vec![list, line, closure]))
+    }
+
+    /// `|a, b| ...`, which says which of two items comes first.
+    fn order_of_two(&mut self, sort: &Sort, is_copied: bool, span: Span) -> Expr {
         // What is compared, for either item.
         let (a, b) = (self.plan.free("a"), self.plan.free("b"));
         let ty = sort.key.as_ref().map_or(&sort.ty, |key| &key.value.ty);
@@ -57,8 +73,7 @@ impl Lowerer<'_> {
         };
 
         let params = [a, b].map(|name| item(sort, name, is_copied)).to_vec();
-        let closure = Expr::Closure { params, value: Box::new(value) };
-        list.expr.method("sort_by", vec![closure])
+        Expr::Closure { params, value: Box::new(value) }
     }
 
     /// Works out every key once, from the first item to the last, and sorts by them.

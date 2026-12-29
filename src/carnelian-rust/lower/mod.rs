@@ -2,6 +2,7 @@
 
 pub mod forms;
 
+mod copies;
 mod declarations;
 mod errors;
 mod failing;

@@ -1,0 +1,141 @@
+//! Copies: where a value has to be made a second time, and the notes about it for `carnelian explain`.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Copy, Expr, Why};
+use crate::lower::values::Lowered;
+use crate::program::{self, ExprKind, Mode, Role, VarId};
+use crate::source::Span;
+use crate::types::builtins::Method;
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// What `value` became, as something that can be kept.
+    pub fn kept(&mut self, made: Lowered, value: &program::Expr) -> Expr {
+        if made.is_copied(&value.ty) {
+            self.note(value);
+        }
+        made.owned(&value.ty)
+    }
+
+    /// A value as it is now, since the lines that look at it change it.
+    pub fn as_it_is(&mut self, value: &program::Expr) -> Expr {
+        let made = self.value(value);
+        if made.is_copied(&value.ty) {
+            self.note_because(value, Why::Changes);
+        }
+        made.owned(&value.ty)
+    }
+
+    /// What was copied so far, in the order of the lines.
+    pub fn copies_so_far(&mut self) -> Vec<Copy> {
+        let mut copies = std::mem::take(&mut self.copies);
+        copies.sort_by_key(|one| one.span.start);
+        copies
+    }
+
+    /// `clone(value)`. The program asks for this copy, so it is only counted.
+    pub fn asked_for(&mut self, value: &program::Expr) -> Expr {
+        let before = self.copies.len();
+        let made = self.owned(value);
+
+        let is_it = |one: &Copy| one.span == value.span;
+        if let Some(at) = self.copies[before..].iter().position(is_it) {
+            self.copies.remove(before + at);
+            self.clones += 1;
+        }
+        made
+    }
+
+    /// Notes that a value is copied.
+    pub fn note(&mut self, value: &program::Expr) {
+        // A text that stands in the program is written where it is needed, which is no copy of anything.
+        if !matches!(value.kind, ExprKind::Text(_) | ExprKind::Bytes(_)) {
+            let why = self.why(value);
+            self.note_because(value, why);
+        }
+    }
+
+    /// Notes that what a dict has for a key is copied. With another value for keys that are not there it is
+    /// new in either case.
+    pub fn note_found(&mut self, value: &program::Expr, count: usize) {
+        if let ExprKind::Method { method: Method::Get, args, .. } = &value.kind {
+            if args.len() == count && !value.ty.is_plain() {
+                self.note(value);
+            }
+        }
+    }
+
+    /// Notes that a value is copied for this reason.
+    pub fn note_because(&mut self, value: &program::Expr, why: Why) {
+        let is_repeated = self.plan.told.is_repeated(value);
+        let one = Copy { span: value.span, ty: value.ty.clone(), why, is_repeated };
+        if !self.copies.contains(&one) {
+            self.copies.push(one);
+        }
+    }
+
+    /// Notes that a name of a case gets a value of its own.
+    pub fn note_variable(&mut self, var: VarId, why: Why) {
+        let told = &self.plan.told;
+        let Some(one) = told.vars.get(var) else {
+            return;
+        };
+        let (span, is_repeated) = (told.named_at(var), told.is_of_a_loop(var));
+        self.copies.push(Copy { span, ty: one.ty.clone(), why, is_repeated });
+    }
+
+    /// Why a value cannot be given away.
+    fn why(&self, value: &program::Expr) -> Why {
+        match &value.kind {
+            ExprKind::Known(inner) => self.why(inner),
+            ExprKind::Local(var) => self.why_not(*var, value.span),
+
+            ExprKind::Const(_) => Why::Constant,
+            ExprKind::Method { method: Method::Get, of, .. } => Why::PartOf(self.written(of)),
+
+            // The first of several in some order is an item of the list as it was.
+            _ => match value.part_of().map(|of| (of, &of.kind)) {
+                Some((_, ExprKind::Sorted(sort))) => Why::PartOf(self.written(&sort.list)),
+                Some((of, _)) => Why::PartOf(self.written(of)),
+                None => Why::Kept,
+            },
+        }
+    }
+
+    /// Why a variable cannot be given away at a place where it is used.
+    fn why_not(&self, var: VarId, here: Span) -> Why {
+        let Some(one) = self.plan.told.vars.get(var) else {
+            return Why::Kept;
+        };
+        let name = one.name.clone();
+
+        // The next place, or another one in the same line.
+        let line = |span: Span| self.file.place(span.start).line;
+        let beside = || {
+            let others = self.plan.told.others(var, here);
+            others.into_iter().find(|span| line(*span) == line(here))
+        };
+        let next = self.plan.told.next(var, here).or_else(beside);
+        let is_again = self.plan.told.is_needed_again(var, here);
+
+        match one.role {
+            Role::Item => Why::ItemOf(one.from.as_ref().map(|from| self.written(from))),
+            Role::Param(Mode::Read) => {
+                let is_last = next.is_none() && !is_again && !matches!(one.ty, Type::Maybe(_));
+                Why::Lent(name, is_last.then(|| one.ty.clone()))
+            }
+            Role::Me(_) | Role::Param(Mode::Mutable) => Why::Lent(name, None),
+
+            _ => match next {
+                Some(next) => Why::NeededAt(name, next),
+                None if is_again => Why::NeededAgain(name),
+                None => Why::Kept,
+            },
+        }
+    }
+
+    /// How the program writes a value.
+    pub fn written(&self, value: &program::Expr) -> String {
+        self.file.text[value.span.start..value.span.end].to_owned()
+    }
+}

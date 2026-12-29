@@ -30,7 +30,7 @@ impl Lowerer<'_> {
 
         let made = self.value(value);
         match made.rep {
-            Rep::Slice => made.owned(&value.ty).borrow(),
+            Rep::Slice => self.kept(made, value).borrow(),
             Rep::Plain => match made.expr {
                 Expr::Deref(inner) => *inner,
                 expr => expr.borrow(),

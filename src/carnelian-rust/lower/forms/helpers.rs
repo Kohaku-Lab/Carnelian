@@ -12,6 +12,8 @@ pub enum Helper {
     Close,
     /// Gives a count of Rust as an int of the language.
     Count,
+    /// Gives the pieces of a text between places where another stands.
+    Cut,
     /// Reads a text from bytes.
     Decode,
     /// Divides two floats.
@@ -102,6 +104,10 @@ pub enum Helper {
     ReprSized,
     /// Writes a tuple as text.
     ReprTuple,
+    /// Gives one of several pieces of a text.
+    Piece,
+    /// Gives a key of a dict a value that is made of the one before.
+    Renew,
     /// Rounds a float to an int.
     Round,
     /// Lets a calculation work with the bits of an int.
@@ -132,6 +138,8 @@ pub enum Helper {
     ToBytes,
     /// Gives a float without what is behind its point.
     Whole,
+    /// Gives the pieces of a text between its space.
+    Words,
     /// Writes a text to an open file.
     Write,
     /// Writes a file.
@@ -144,6 +152,7 @@ impl Helper {
     /// The helpers that this one needs.
     pub fn needs(self) -> &'static [Helper] {
         match self {
+            Helper::SplitSpace => &[Helper::Words],
             Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {

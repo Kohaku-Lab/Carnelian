@@ -16,6 +16,8 @@ pub enum By {
     Reference,
     /// A reference to a reference to it.
     Twice,
+    /// A reference to a piece of a text.
+    Piece,
     /// A reference that can change it.
     Change,
 }
@@ -92,6 +94,7 @@ impl Lowerer<'_> {
             self.reps[*item] = match by {
                 By::Value => Rep::Place,
                 By::Reference | By::Twice => Rep::Ref,
+                By::Piece => Rep::Slice,
                 By::Change => Rep::MutRef,
             };
         }

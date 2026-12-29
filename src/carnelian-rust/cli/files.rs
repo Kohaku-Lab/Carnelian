@@ -179,7 +179,7 @@ fn write(text: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32> {
 }
 
 /// A file, unless it cannot be read, which is said.
-fn read(path: &str, to: &mut Streams) -> io::Result<Option<SourceFile>> {
+pub fn read(path: &str, to: &mut Streams) -> io::Result<Option<SourceFile>> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(SourceFile::new(path.replace('\\', "/"), &text))),
         Err(why) => {
@@ -190,7 +190,7 @@ fn read(path: &str, to: &mut Streams) -> io::Result<Option<SourceFile>> {
 }
 
 /// Says what is wrong with a file.
-fn say(found: &[Diagnostic], file: &SourceFile, to: &mut Streams) -> io::Result<()> {
+pub fn say(found: &[Diagnostic], file: &SourceFile, to: &mut Streams) -> io::Result<()> {
     for one in found {
         writeln!(to.err, "{}", render(one, file))?;
     }

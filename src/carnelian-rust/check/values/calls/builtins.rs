@@ -27,6 +27,12 @@ impl Checker {
             return self.sorted(args, call);
         }
 
+        if let (Function::Min | Function::Max, Some(last)) = (function, args.last()) {
+            if last.name.as_ref().is_some_and(|name| name.text == "key") {
+                return self.best_by(function, args, call);
+            }
+        }
+
         // How many values it gets.
         let is_right = match function {
             Function::Print => true,

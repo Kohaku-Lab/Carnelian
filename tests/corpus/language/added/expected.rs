@@ -73,7 +73,7 @@ impl StrMethods for String {
     }
 
     fn first_word(&self) -> String {
-        crn::item(&crn::split(self, " ", 24), 0, 24).clone()
+        crn::piece(&crn::cut(self, " ", 24), 0, 24).to_owned()
     }
 }
 
@@ -147,6 +147,14 @@ mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
+    }
+
+    /// What stands between every `between`, or a stop that names the line when that is empty.
+    pub fn cut<'a>(text: &'a str, between: &str, line: u32) -> Vec<&'a str> {
+        if between.is_empty() {
+            panic!("main.crn:{line}: there is nothing to split at");
+        }
+        text.split(between).collect()
     }
 
     /// `a / b`, or a stop that names the line when `b` is 0.
@@ -270,15 +278,6 @@ mod crn {
         Rem rem rest;
     }
 
-    /// An item, counted from the end when `at` is negative, or a stop that names the line.
-    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
-        let place = if at < 0 { at + all.len() as i64 } else { at };
-        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
-            Some(item) => item,
-            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
-        }
-    }
-
     /// The order of two floats, or a stop that names the line when one is NaN.
     pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
         match a.partial_cmp(&b) {
@@ -381,11 +380,12 @@ mod crn {
         }
     }
 
-    /// The parts between every `between`, or a stop that names the line when that is empty.
-    pub fn split(text: &str, between: &str, line: u32) -> Vec<String> {
-        if between.is_empty() {
-            panic!("main.crn:{line}: there is nothing to split at");
+    /// A piece, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn piece<'a>(all: &[&'a str], at: i64, line: u32) -> &'a str {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(piece) => piece,
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
         }
-        text.split(between).map(String::from).collect()
     }
 }

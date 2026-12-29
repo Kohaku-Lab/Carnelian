@@ -12,6 +12,9 @@ pub fn parse_int(text: &str) -> Result<i64, ParseError> {
         return Err(ParseError { message: format!("{text:?} is no int") });
     }
 
-    let number = word.replace('_', "").parse();
+    let number = match word.contains('_') {
+        true => word.replace('_', "").parse(),
+        false => word.parse(),
+    };
     number.map_err(|_| ParseError { message: format!("{text:?} does not fit into int") })
 }

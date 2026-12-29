@@ -12,6 +12,8 @@ pub enum Kind {
     /// What rustc says about Rust in a program.
     Rust,
     Warning,
+    /// What a program copies, which is no mistake.
+    Copy,
 }
 
 impl Kind {
@@ -24,6 +26,7 @@ impl Kind {
             Kind::Error => "error",
             Kind::Rust => "rust",
             Kind::Warning => "warning",
+            Kind::Copy => "copy",
         }
     }
 }

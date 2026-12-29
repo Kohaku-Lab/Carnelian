@@ -6,6 +6,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Key, Sort};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 /// How a sort is written.
@@ -45,6 +46,40 @@ impl Checker {
         let sort = self.order(list, args, call.span);
         let ty = Type::List(Box::new(sort.ty.clone()));
         (ExprKind::Sorted(Box::new(sort)), ty)
+    }
+
+    /// `min(xs, key=...)` or `max(xs, key=...)`: the first item of the list in that order. Of several that
+    /// are equal the first one comes first in either.
+    pub fn best_by(
+        &mut self,
+        function: Function,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        let (key, items) = args.split_last().expect("somebody saw the key");
+        if items.is_empty() || items.iter().any(|item| item.name.is_some()) {
+            let name = function.name();
+            let message = format!("`{name}` takes a list or several values, and then the `key`");
+            let write = format!("{name}(xs, key=lambda x: ...)");
+            self.wrong_type(call.span, message, "how it is written", write);
+            return self.not_called(args);
+        }
+
+        let list = match items {
+            [list] => self.as_list(&list.value),
+            _ => {
+                let items = items.iter().map(|item| item.value.clone()).collect();
+                self.value(&tree::Expr { kind: tree::ExprKind::List(items), span: call.span })
+            }
+        };
+        let mut sort = self.order(list, std::slice::from_ref(key), call.span);
+        let made = |kind, ty| Expr { kind, ty, span: call.span };
+        sort.reverse = (function == Function::Max).then(|| made(ExprKind::Bool(true), Type::Bool));
+
+        let ty = sort.ty.clone();
+        let sorted = made(ExprKind::Sorted(Box::new(sort)), Type::List(Box::new(ty.clone())));
+        let at = made(ExprKind::Int(0), Type::Int);
+        (ExprKind::Index { of: Box::new(sorted), at: Box::new(at) }, ty)
     }
 
     /// A list, and what its order is.

@@ -120,7 +120,7 @@ impl Counter {
     }
 
     pub fn add(&mut self, word: &str) {
-        self.counts.insert(word.to_owned(), (crn::int(self.counts.get(word).copied().unwrap_or(0)) + 1).at(60));
+        crn::renew(&mut self.counts, word, |old| (crn::int(old.copied().unwrap_or(0)) + 1).at(60));
     }
 
     pub fn len(&self) -> i64 {
@@ -286,6 +286,23 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// Gives a key the value that `make` makes of the one that is there, if there is one.
+    pub fn renew<K, V, Q>(
+        all: &mut carnelian_std::Dict<K, V>,
+        key: &Q,
+        make: impl FnOnce(Option<&V>) -> V,
+    ) where
+        K: std::hash::Hash + Eq,
+        Q: ?Sized + std::hash::Hash + carnelian_std::Equivalent<K> + ToOwned<Owned = K>,
+    {
+        match all.get_mut(key) {
+            Some(value) => *value = make(Some(value)),
+            None => {
+                all.insert(key.to_owned(), make(None));
+            }
         }
     }
 

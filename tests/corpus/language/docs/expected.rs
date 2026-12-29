@@ -67,8 +67,8 @@ impl std::error::Error for NoWords {
 /// ```
 pub fn words(text: &str) -> Result<Vec<Word>, NoWords> {
     let mut found = Vec::new();
-    for part in &crn::split_space(text) {
-        found.push(Word::new(part.clone(), 1));
+    for &part in &crn::words(text) {
+        found.push(Word::new(part.to_owned(), 1));
     }
     if found.is_empty() {
         return Err(NoWords::new("".to_owned()));
@@ -139,9 +139,24 @@ mod crn {
         }
     }
 
-    /// The parts of a text between its space.
-    pub fn split_space(text: &str) -> Vec<String> {
-        let is_space = |one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one);
-        text.split(is_space).filter(|part| !part.is_empty()).map(String::from).collect()
+    /// The pieces of a text between its space.
+    pub fn words(text: &str) -> Vec<&str> {
+        let is_space = |one: char| match one {
+            '\t'..='\r' | '\x1c'..=' ' => true,
+            _ => one > '\x7f' && one.is_whitespace(),
+        };
+
+        // Most lines have no more words than there is room for here.
+        let (mut found, mut from) = (Vec::with_capacity(8), 0);
+        for (at, one) in text.char_indices().filter(|(_, one)| is_space(*one)) {
+            if from < at {
+                found.push(&text[from..at]);
+            }
+            from = at + one.len_utf8();
+        }
+        if from < text.len() {
+            found.push(&text[from..]);
+        }
+        found
     }
 }

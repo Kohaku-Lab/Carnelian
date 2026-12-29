@@ -1,0 +1,10 @@
+def longest(words: list[str]) -> int:
+    return max([len(word) for word in words])
+
+
+def built(count: int) -> list[str]:
+    rows: list[str] = []
+    for at in range(count):
+        line = f"row {at}"
+        rows.append(line)
+    return rows

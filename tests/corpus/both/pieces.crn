@@ -1,0 +1,160 @@
+# Texts that are cut into pieces, and entries of a dict that are made of what was there.
+
+
+class Page:
+    hits: int
+    slowest: float
+    name: str = "none"
+
+
+class Counter:
+    counts: dict[str, int]
+    line: str
+
+    def count(mutable self, step: int):
+        for word in self.line.split():
+            self.counts[word] = self.counts.get(word, 10) + step
+            self.counts[word] += 1
+
+    def first(self) -> str:
+        parts = self.line.split()
+        return parts[0]
+
+
+# The text changes while its pieces are gone through.
+def grown(text: str) -> str:
+    text = text.strip()
+    for word in text.split():
+        if len(text) < 30:
+            text = text + "+" + word
+    return text
+
+
+# The text is given away while its pieces are still looked at.
+def kept(lines: list[str]) -> list[str]:
+    all: list[str] = []
+    for line in lines:
+        own = line + ";"
+        parts = own.split(",")
+        all.append(own)
+        all.append(parts[-1])
+    return all
+
+
+def found(text: str, wanted: str) -> str:
+    for word in text.split():
+        if word == wanted:
+            return text
+    return "nothing"
+
+
+def cleaned(text: str) -> list[str]:
+    made: list[str] = []
+    for word in text.split(","):
+        word = word.strip()
+        if word:
+            made.append(word)
+    return made
+
+
+def longest(text: str) -> str:
+    best = ""
+    for at, word in enumerate(text.split()):
+        if len(word) > len(best):
+            best = word
+        elif at == 0:
+            best = "?"
+    return best
+
+
+def in_order(text: str) -> list[str]:
+    parts = text.split()
+    parts.sort()
+    long = [part for part in parts if len(part) > 2]
+    long.sort(reverse=True)
+    return long + parts
+
+
+def some_of(text: str) -> int:
+    parts = text.split(" ")
+    long = [part for part in parts if len(part) > 2]
+    total = 0
+    for one in long[1:]:
+        total += len(one)
+    for one, other in zip(long, parts[1:]):
+        total += 100 if one < other else 1
+    return total * len(long)
+
+
+def kind(line: str) -> str:
+    parts = line.strip().split(":")
+    if len(parts) != 2:
+        return "bad"
+    match parts[0]:
+        case "a":
+            return "first " + parts[1]
+        case "b":
+            return f"second {parts[1]} {parts[1].strip().upper()}"
+        case _:
+            return parts[0]
+
+
+def pairs(text: str) -> dict[str, list[str]]:
+    all: dict[str, list[str]] = {}
+    for line in text.split("\n"):
+        name = line.split("=")[0]
+        if name not in all:
+            all[name] = []
+        all[name].append(line.split("=")[-1])
+    return all
+
+
+def pages(lines: list[str]) -> dict[str, Page]:
+    all: dict[str, Page] = {}
+    for line in lines:
+        parts = line.split()
+        if parts[0] not in all:
+            all[parts[0]] = Page(0, 0.5)
+        all[parts[0]].hits += 1
+        all[parts[0]].slowest += float(len(parts[1]))
+        all[parts[0]].hits = all[parts[0]].hits * 2 - len(parts)
+    return all
+
+
+def tables() -> dict[int, dict[str, int]]:
+    all: dict[int, dict[str, int]] = {1: {"a": 1}}
+    place = 1
+    all[place]["a"] += 5
+    all[place]["b"] = all[place].get("b", 7) * 2
+    all[place]["a"] = all[place]["a"] + all[place]["b"]
+    all[2] = {}
+    all[2]["z"] = 3 - all[2].get("z", place)
+    return all
+
+
+def seen_twice(text: str) -> dict[str, bool]:
+    seen: dict[str, bool] = {}
+    for letter in text.split("|"):
+        seen[letter] = not seen.get(letter, True)
+    return seen
+
+
+def main():
+    counter = Counter({"b": 1}, " a b  a c ")
+    counter.count(2)
+    counter.count(3)
+    print(counter.counts, counter.first())
+
+    print(grown("  one two three four five six "))
+    print(kept(["a,b", "c", ""]))
+    print(found("a b c", "b"), found("a b c", "d"))
+    print(cleaned(" a , b,, c "), cleaned(""))
+    print(longest("to the moon and beyond"), longest(""))
+    print(in_order("to the moon and beyond the sea"))
+    print(some_of("to the moon and beyond  the sea"))
+    print([kind(line) for line in ["a:1", " b: x ", "c:", "d", "é名:1"]])
+    print(pairs("a=1\nb=2\na=3=4\nc"))
+
+    for name, page in pages(["x 1", "y 22", "x 333"]).items():
+        print(name, page.hits, page.slowest, page.name)
+    print(tables(), seen_twice("a|b|a||a|"))

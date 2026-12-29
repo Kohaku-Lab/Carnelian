@@ -1,0 +1,93 @@
+main.crn:15:27: copy: `user` is copied
+   |
+15 |         self.users.append(user)
+   |                           ^^^^
+   = why:               it belongs to whoever calls this
+   = to get it instead: take user: User
+
+main.crn:18:16: copy: `self.users` is copied
+   |
+18 |         return self.users
+   |                ^^^^^^^^^^
+   = why: it is in `self`, which keeps it
+
+main.crn:22:13: copy: `user.name` is copied, each time the loop comes here
+   |
+22 |     return [user.name for user in users]
+   |             ^^^^^^^^^
+   = why: it is in `user`, which keeps it
+
+main.crn:29:26: copy: `user` is copied, each time the loop comes here
+   |
+29 |             found.append(user)
+   |                          ^^^^
+   = why: it is an item of `users`, which keeps it
+
+main.crn:30:18: copy: `more` is copied
+   |
+30 |     found.extend(more)
+   |                  ^^^^
+   = why: both places have the same items afterwards
+
+main.crn:35:12: copy: `fall` is copied
+   |
+35 |     best = fall
+   |            ^^^^
+   = why:               it belongs to whoever calls this
+   = to get it instead: take fall: str
+
+main.crn:38:20: copy: `word` is copied, each time the loop comes here
+   |
+38 |             best = word
+   |                    ^^^^
+   = why: it is an item of `words`, which keeps it
+
+main.crn:44:14: copy: `other` is copied
+   |
+44 |     made = [(other, other)]
+   |              ^^^^^
+   = why: this line needs `other` again
+
+main.crn:44:21: copy: `other` is copied
+   |
+44 |     made = [(other, other)]
+   |                     ^^^^^
+   = why: line 45 needs `other` again
+
+main.crn:51:25: copy: `GREETING` is copied
+   |
+51 |     lines: list[str] = [GREETING]
+   |                         ^^^^^^^^
+   = why: it is there for the whole program
+
+main.crn:53:22: copy: `line` is copied, each time the loop comes here
+   |
+53 |         lines.append(line)
+   |                      ^^^^
+   = why: the next turn of the loop needs `line` again
+
+main.crn:59:17: copy: `all[:]` is copied
+   |
+59 |     for word in all[:]:
+   |                 ^^^^^^
+   = why: what it is taken from changes while it is in use
+
+main.crn:61:19: copy: `all` is copied
+   |
+61 |     return sorted(all + words)
+   |                   ^^^
+   = why: both places have the same items afterwards
+
+main.crn:61:25: copy: `words` is copied
+   |
+61 |     return sorted(all + words)
+   |                         ^^^^^
+   = why: both places have the same items afterwards
+
+main.crn:65:12: copy: `all.get(name, [])` is copied
+   |
+65 |     return all.get(name, [])
+   |            ^^^^^^^^^^^^^^^^^
+   = why: it is in `all`, which keeps it
+
+15 values are copied, 4 of them in a loop; the program asks for 1 more with `clone`

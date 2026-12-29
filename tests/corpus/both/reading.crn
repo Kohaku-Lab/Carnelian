@@ -1,0 +1,75 @@
+# Every form in which a number and a word can stand in a text.
+
+
+def number(text: str) -> str:
+    try:
+        return str(int(text))
+    except ParseError:
+        return "no"
+
+
+def real(text: str) -> str:
+    try:
+        return str(float(text))
+    except ParseError:
+        return "no"
+
+
+def main():
+    for text in [
+        "7",
+        "+7",
+        "-7",
+        "007",
+        " 7\t",
+        "1_000",
+        "_1",
+        "1_",
+        "1__0",
+        "",
+        " ",
+        "-",
+        "7.0",
+        "\u00a07",
+        "1 2",
+    ]:
+        print(repr_of(text), number(text))
+    for text in [
+        "1.5",
+        "+1.5",
+        "-.5",
+        "2.",
+        "1e3",
+        "1E-3",
+        "1_0.2_5",
+        "1_.5",
+        "1._5",
+        "_1.5",
+        "1.5_",
+        "1_e3",
+        ".",
+        "",
+    ]:
+        print(repr_of(text), real(text))
+    for text in ["inf", "-Infinity", "nan", " 3 ", "0x10", "1,5"]:
+        print(repr_of(text), real(text))
+
+    for text in [
+        "",
+        " ",
+        "a",
+        " a ",
+        "a  b",
+        "a\tb\nc\r\nd",
+        "a\x0bb\x0cc",
+        "a\x1cb\x1fc",
+        "a\u00a0b\u3000c",
+        "\u00e9 \u540d",
+    ]:
+        words = text.split()
+        kept = words + ["|"]
+        print(len(words), kept, text.split(" "))
+
+
+def repr_of(text: str) -> list[str]:
+    return [text]

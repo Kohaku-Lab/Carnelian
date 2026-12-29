@@ -13,12 +13,13 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let consts = program.consts.iter().map(|one| lowerer.constant(one)).collect();
     let mut enums: Vec<Enum> = program.enums.iter().map(|one| lowerer.enumeration(one)).collect();
     let mut structs: Vec<Struct> = program.classes.iter().map(|one| lowerer.class(one)).collect();
-
     let contracts = program.traits.iter().map(|one| lowerer.contract(one)).collect();
     let kinds = lowerer.kinds(program);
     let added = program.added.iter().map(|one| lowerer.added(one)).collect();
     let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
 
+    // What follows is about other files, too, whose copies are not those of this one.
+    let copies = lowerer.copies_so_far();
     let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
@@ -31,7 +32,6 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     }
 
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
-
     let shows = lowerer.shows(program);
     let python = lowerer.python(program);
 
@@ -56,6 +56,8 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         parses: lowerer.parses.into_iter().collect(),
         helpers: lowerer.helpers,
         python,
+        clones: lowerer.clones,
+        copies,
     }
 }
 

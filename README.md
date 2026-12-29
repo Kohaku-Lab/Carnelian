@@ -406,6 +406,7 @@ True
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |
 | `carnelian format FILE.crn` | lays a file out, as Black does it for Python; with `--check` it says which ones would change |
+| `carnelian explain FILE.crn` | says what a program copies, on which line, and why |
 | `carnelian serve` | tells an editor what is wrong, while you write |
 
 ### From Python

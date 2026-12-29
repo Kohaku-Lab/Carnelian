@@ -1,0 +1,65 @@
+"""Every reason to copy something."""
+
+GREETING = "hello"
+
+
+class User:
+    name: str
+    tags: list[str]
+
+
+class Shop:
+    users: list[User] = []
+
+    def add(mutable self, user: User):
+        self.users.append(user)
+
+    def all(self) -> list[User]:
+        return self.users
+
+
+def names(users: list[User]) -> list[str]:
+    return [user.name for user in users]
+
+
+def tagged(users: list[User], more: list[User]) -> list[User]:
+    found: list[User] = []
+    for user in users:
+        if user.tags:
+            found.append(user)
+    found.extend(more)
+    return found
+
+
+def last_word(words: list[str], fall: str) -> str:
+    best = fall
+    for word in words:
+        if len(word) > len(best):
+            best = word
+    return best
+
+
+def pairs(name: str) -> list[tuple[str, str]]:
+    other = name + "!"
+    made = [(other, other)]
+    print(other)
+    return made
+
+
+def several(count: int) -> list[str]:
+    line = GREETING + "!"
+    lines: list[str] = [GREETING]
+    for _ in range(count):
+        lines.append(line)
+    return lines
+
+
+def doubled(words: list[str]) -> list[str]:
+    all = clone(words)
+    for word in all[:]:
+        all.append(word + word)
+    return sorted(all + words)
+
+
+def tags_of(all: dict[str, list[str]], name: str) -> list[str]:
+    return all.get(name, [])

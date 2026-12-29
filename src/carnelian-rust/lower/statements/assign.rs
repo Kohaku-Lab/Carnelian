@@ -32,6 +32,13 @@ impl Lowerer<'_> {
             }
         }
 
+        // Pieces of a text need no texts of their own.
+        if is_first && self.plan.holds_pieces(var) {
+            if let Some(pieces) = self.pieces(value) {
+                return vec![StmtKind::Let { mutable: false, name, ty: None, value: Some(pieces) }];
+            }
+        }
+
         // Rust learns nothing from a `None` alone.
         let is_none = matches!(value.kind, ExprKind::Nothing);
         let ty = (is_none || needs_size(value)).then(|| owned(&value.ty));
@@ -100,6 +107,9 @@ impl Lowerer<'_> {
 
     /// `place = value`.
     pub fn put(&mut self, place: &program::Expr, value: &program::Expr) -> Vec<StmtKind> {
+        if let Some(lines) = self.renewed(place, value) {
+            return lines;
+        }
         if let ExprKind::Entry { of, key } = &place.kind {
             let given = vec![self.owned(key), self.owned(value)];
             let (lines, given) = self.before(of, &[key, value], given, of.is_direct());

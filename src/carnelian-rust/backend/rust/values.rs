@@ -18,7 +18,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Int(number) => signed(number.to_string(), around),
         Expr::Float(number) => signed(format!("{number:?}"), around),
         Expr::Bool(one) => one.to_string(),
-        Expr::Text(text) => format!("{text:?}"),
+        Expr::Text(text) => literal(text),
         Expr::Bytes(bytes) => format!("b\"{}\"", bytes.escape_ascii()),
         Expr::Name(name) => name.clone(),
         Expr::Line(line) => line.map_or(String::new(), |line| line.to_string()),
@@ -241,5 +241,14 @@ fn bracketed(text: String, binds: u8, around: u8) -> String {
         format!("({text})")
     } else {
         text
+    }
+}
+
+/// A text as Rust writes it. One with backslashes is easier to read when they mean themselves.
+fn literal(text: &str) -> String {
+    let is_plain = format!("{text:?}") == format!("\"{}\"", text.replace('\\', "\\\\"));
+    match is_plain && text.contains('\\') {
+        true => format!("r\"{text}\""),
+        false => format!("{text:?}"),
     }
 }

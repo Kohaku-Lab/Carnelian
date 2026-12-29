@@ -1,0 +1,162 @@
+//! What a user is told about the variables of a function: where each is needed, and what runs again and again.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::lower::plan::uses::place;
+use crate::program::{Each, Expr, ExprKind, Function, Role, Stmt, StmtKind, VarId, Variable};
+use crate::source::Span;
+
+/// Every place where a variable is used, and the values that a loop comes to more than once.
+#[derive(Default)]
+pub struct Told {
+    pub vars: Vec<Variable>,
+    /// Where each variable stands, and in which loop that is. A loop has a number, and 0 is outside of all.
+    uses: HashMap<VarId, Vec<(Span, usize)>>,
+    /// The loop in which each variable got its first value.
+    homes: HashMap<VarId, usize>,
+    /// The values in loops, by where they are in memory.
+    repeated: HashSet<usize>,
+    count: usize,
+}
+
+impl Told {
+    /// Goes through a function.
+    pub fn new(function: &Function) -> Self {
+        let mut told = Self { vars: function.vars.clone(), ..Self::default() };
+        for (var, one) in function.vars.iter().enumerate() {
+            if matches!(one.role, Role::Me(_) | Role::Param(_)) {
+                told.homes.insert(var, 0);
+            }
+        }
+        told.block(&function.body, 0);
+        told
+    }
+
+    /// Whether a loop comes to a value again and again.
+    pub fn is_repeated(&self, value: &Expr) -> bool {
+        self.repeated.contains(&place(value))
+    }
+
+    /// Where a variable gets its name.
+    pub fn named_at(&self, var: VarId) -> Span {
+        let one = self.vars.get(var);
+        one.map_or(Span::default(), |one| Span { start: one.site, end: one.site + one.name.len() })
+    }
+
+    /// The first place behind `here` where a variable is used.
+    pub fn next(&self, var: VarId, here: Span) -> Option<Span> {
+        let behind = |(span, _): &(Span, usize)| (span.start >= here.end).then_some(*span);
+        self.uses.get(&var)?.iter().filter_map(behind).min_by_key(|span| span.start)
+    }
+
+    /// Every other place where it is used.
+    pub fn others(&self, var: VarId, here: Span) -> Vec<Span> {
+        let uses = self.uses.get(&var).into_iter().flatten();
+        uses.map(|(span, _)| *span).filter(|span| *span != here).collect()
+    }
+
+    /// Whether the next turn of a loop around `here` uses a variable from outside of it.
+    pub fn is_needed_again(&self, var: VarId, here: Span) -> bool {
+        let Some(home) = self.homes.get(&var) else {
+            return false;
+        };
+        let uses = self.uses.get(&var).into_iter().flatten();
+        uses.filter(|(span, _)| *span == here).any(|(_, inside)| inside != home)
+    }
+
+    /// Whether a variable gets its first value again and again.
+    pub fn is_of_a_loop(&self, var: VarId) -> bool {
+        self.homes.get(&var).is_some_and(|home| *home > 0)
+    }
+
+    /// Goes through the lines of a block.
+    fn block(&mut self, lines: &[Stmt], inside: usize) {
+        for line in lines {
+            for var in given(line) {
+                self.homes.entry(var).or_insert(inside);
+            }
+
+            // The names that a `match` gives are there in its lines, and those of a `for` in each turn.
+            if let StmtKind::Match { arms, .. } = &line.kind {
+                let vars = arms.iter().flat_map(|arm| arm.case.vars());
+                self.homes.extend(vars.map(|var| (var, inside)));
+            }
+
+            // The condition of a `while` belongs to its turns, and what a `for` goes through does not.
+            let below = match line.kind {
+                StmtKind::While { .. } | StmtKind::For { .. } => self.another(),
+                _ => inside,
+            };
+            if let StmtKind::For { each, .. } = &line.kind {
+                self.homes.extend(each.items.iter().map(|var| (*var, below)));
+            }
+
+            let is_while = matches!(line.kind, StmtKind::While { .. });
+            let at = if is_while { below } else { inside };
+            line.values().into_iter().for_each(|value| self.value(value, at));
+            line.blocks().into_iter().for_each(|block| self.block(block, below));
+        }
+    }
+
+    /// The number of one more loop.
+    fn another(&mut self) -> usize {
+        self.count += 1;
+        self.count
+    }
+
+    /// Goes through a value and all that is in it.
+    fn value(&mut self, value: &Expr, inside: usize) {
+        if inside > 0 {
+            self.repeated.insert(place(value));
+        }
+        if let ExprKind::Local(var) = value.kind {
+            self.uses.entry(var).or_default().push((value.span, inside));
+        }
+
+        match &value.kind {
+            ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
+                self.each(&one.each, &[&one.element], inside);
+            }
+
+            ExprKind::DictComprehension(one) => {
+                self.each(&one.each, &[&one.key, &one.value], inside);
+            }
+            ExprKind::Test(one) => self.each(&one.each, &[&one.condition], inside),
+
+            ExprKind::Sort(one) | ExprKind::Sorted(one) => {
+                self.value(&one.list, inside);
+                one.reverse.iter().for_each(|value| self.value(value, inside));
+                let below = self.another();
+                one.key.iter().for_each(|key| self.value(&key.value, below));
+            }
+
+            // Whoever has a function may call it often.
+            ExprKind::Closure(one) => {
+                let below = self.another();
+                one.looks.iter().for_each(|value| self.value(value, inside));
+                self.block(&one.body, below);
+                one.value.iter().for_each(|value| self.value(value, below));
+            }
+            _ => value.children().into_iter().for_each(|value| self.value(value, inside)),
+        }
+    }
+
+    /// Goes through something that is made for each item.
+    fn each(&mut self, each: &Each, made: &[&Expr], inside: usize) {
+        each.source.values().into_iter().for_each(|value| self.value(value, inside));
+
+        let below = self.another();
+        self.homes.extend(each.items.iter().map(|var| (*var, below)));
+        each.conditions.iter().for_each(|value| self.value(value, below));
+        made.iter().for_each(|value| self.value(value, below));
+    }
+}
+
+/// The variables that a line gives their first value.
+fn given(line: &Stmt) -> Vec<VarId> {
+    match &line.kind {
+        StmtKind::Declare(var) | StmtKind::Set { var, is_first: true, .. } => vec![*var],
+        StmtKind::Unpack { slot, .. } => slot.vars(),
+        _ => Vec::new(),
+    }
+}

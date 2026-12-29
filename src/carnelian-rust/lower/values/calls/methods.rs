@@ -1,7 +1,7 @@
 //! Methods of the language.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, Why};
 use crate::lower::values::calls::functions::block;
 use crate::lower::values::{look_inside, text, Rep};
 use crate::program;
@@ -41,7 +41,10 @@ impl Lowerer<'_> {
                 let made = self.value(&args[0]);
                 let more = match made.rep {
                     Rep::New => made.expr,
-                    _ => made.expr.method("iter", vec![]).method("cloned", vec![]),
+                    _ => {
+                        self.note_because(&args[0], Why::Together);
+                        made.expr.method("iter", vec![]).method("cloned", vec![])
+                    }
                 };
                 (self.changed(of, args, "extend", vec![more]), Rep::New)
             }
@@ -132,6 +135,9 @@ impl Lowerer<'_> {
         let more = &args[0];
         let is_same = of.root().is_some_and(|root| more.vars().contains(&root));
         let made = self.value(more);
+        if made.rep != Rep::New {
+            self.note_because(more, Why::Together);
+        }
 
         let (method, more) = match made.rep {
             Rep::New => ("extend", made.expr),

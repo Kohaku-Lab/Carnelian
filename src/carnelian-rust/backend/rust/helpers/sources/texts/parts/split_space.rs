@@ -1,7 +1,6 @@
-//! The words of a text.
+//! The words of a text, as texts of their own.
 
 /// The parts of a text between its space.
 pub fn split_space(text: &str) -> Vec<String> {
-    let is_space = |one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one);
-    text.split(is_space).filter(|part| !part.is_empty()).map(String::from).collect()
+    words(text).into_iter().map(String::from).collect()
 }

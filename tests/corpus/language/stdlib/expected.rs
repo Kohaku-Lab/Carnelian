@@ -315,7 +315,7 @@ pub fn parse_query(query: &str) -> Result<Vec<(String, String)>, UrlError> {
     if query.starts_with("?") {
         query = crn::slice(&query.chars().map(String::from).collect::<Vec<String>>(), 1, i64::MAX).join("");
     }
-    for one in &crn::split(&query, "&", 57) {
+    for &one in &crn::cut(&query, "&", 57) {
         if one != "" {
             let parts = crn::split(&one.replace("+", " "), "=", 59);
             let name = percent_decode(crn::item(&parts, 0, 60))?;
@@ -344,6 +344,14 @@ fn _stays(byte: i64) -> bool {
 }
 
 mod crn {
+    /// What stands between every `between`, or a stop that names the line when that is empty.
+    pub fn cut<'a>(text: &'a str, between: &str, line: u32) -> Vec<&'a str> {
+        if between.is_empty() {
+            panic!("std/encoding/url.crn:{line}: there is nothing to split at");
+        }
+        text.split(between).collect()
+    }
+
     /// The text that these bytes are in UTF-8.
     pub fn decode(bytes: &[u8]) -> Result<String, ParseError> {
         match std::str::from_utf8(bytes) {

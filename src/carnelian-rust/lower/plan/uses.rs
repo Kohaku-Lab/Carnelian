@@ -28,7 +28,7 @@ pub struct Uses {
 }
 
 /// Where a value is in memory. The program stays where it is while it is lowered.
-fn place(value: &Expr) -> usize {
+pub fn place(value: &Expr) -> usize {
     std::ptr::from_ref(value) as usize
 }
 

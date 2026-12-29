@@ -4,6 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::names::method_name;
 use crate::lower::names::name;
+use crate::lower::plan::place;
 use crate::lower::values::calls::in_brackets;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
@@ -14,6 +15,15 @@ use crate::types::Type;
 impl Lowerer<'_> {
     /// A value, held in the way that costs nothing.
     pub fn value(&mut self, value: &program::Expr) -> Lowered {
+        if let Some((_, made)) = self.instead.as_ref().filter(|(at, _)| *at == place(value)) {
+            return made.clone();
+        }
+        self.note_found(value, 2);
+        self.worked_out(value)
+    }
+
+    /// The same for a value that nothing stands for yet.
+    fn worked_out(&mut self, value: &program::Expr) -> Lowered {
         let (expr, rep) = match &value.kind {
             ExprKind::Int(number) => (Expr::Int(*number), Rep::Plain),
             ExprKind::Float(number) => (Expr::Float(*number), Rep::Plain),
@@ -83,7 +93,7 @@ impl Lowerer<'_> {
                 (Expr::call("i64::from", one), Rep::Plain)
             }
 
-            ExprKind::Index { of, at } => (self.index(of, at, value), Rep::Ref),
+            ExprKind::Index { of, at } => self.index(of, at, value),
             ExprKind::Entry { of, key } => {
                 let args = vec![self.read(of), self.key(key), self.line(value.span)];
                 let entry = self.help(Helper::Entry, args);
@@ -214,6 +224,7 @@ impl Lowerer<'_> {
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
         if let ExprKind::Method { method: Method::Get, of, args } = &value.kind {
             if args.len() == 1 && !value.ty.is_plain() {
+                self.note_found(value, 1);
                 return self.found_copy(of, &args[0]);
             }
         }
@@ -222,7 +233,7 @@ impl Lowerer<'_> {
         // A variable that is not needed again can be given away.
         match made.rep == Rep::Place && self.plan.is_last(value) {
             true => made.expr,
-            false => made.owned(&value.ty),
+            false => self.kept(made, value),
         }
     }
 

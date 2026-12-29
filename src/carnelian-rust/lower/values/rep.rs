@@ -37,6 +37,15 @@ impl Lowered {
         Self { expr, rep }
     }
 
+    /// Whether something is copied when the value has to be kept.
+    pub fn is_copied(&self, ty: &Type) -> bool {
+        match self.rep {
+            Rep::Plain | Rep::New => false,
+            Rep::Place | Rep::Ref | Rep::Inside => ty.foreign().is_none_or(|one| one.is_clone),
+            Rep::Slice | Rep::MutRef => true,
+        }
+    }
+
     /// The value as one that can be kept. `ty` is its type.
     pub fn owned(self, ty: &Type) -> Expr {
         match (self.rep, ty) {

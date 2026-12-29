@@ -1,5 +1,6 @@
 //! Rust, as far as the compiler writes it.
 
+mod copies;
 mod declarations;
 mod helpers;
 mod python;
@@ -7,6 +8,7 @@ mod signs;
 mod statements;
 mod values;
 
+pub use copies::{Copy, Why};
 pub use declarations::{
     Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Module, Param,
     Standard, Struct, Variant,

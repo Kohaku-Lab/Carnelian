@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::check::methods_name;
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
-use crate::lower::forms::{Helper, StmtKind};
+use crate::lower::forms::{Copy, Helper, StmtKind};
 use crate::lower::named::variants_of;
 use crate::lower::names::type_name;
 use crate::lower::plan::Plan;
 use crate::lower::python::long_ones;
-use crate::lower::values::Rep;
+use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, Class, Param, Program, VarId};
 use crate::source::SourceFile;
 use crate::types::Type;
@@ -83,6 +83,13 @@ pub struct Lowerer<'a> {
     pub unset: Vec<VarId>,
     /// What the error of each `except` around is called.
     pub causes: Vec<String>,
+
+    /// A value that is known by now, by where it is in memory, and what stands for it.
+    pub instead: Option<(usize, Lowered)>,
+
+    /// What was copied so far, and how often the program asked for it.
+    pub copies: Vec<Copy>,
+    pub clones: usize,
 }
 
 impl<'a> Lowerer<'a> {
@@ -132,6 +139,9 @@ impl<'a> Lowerer<'a> {
             count_of_loops: 0,
             unset: Vec::new(),
             causes: Vec::new(),
+            instead: None,
+            copies: Vec::new(),
+            clones: 0,
         }
     }
 }

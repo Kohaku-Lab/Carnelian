@@ -7,6 +7,7 @@
 | `tests/compiler/grammar.rs` | the parser reads what `docs/language/grammar.md` makes |
 | `tests/compiler/layers.rs` | no stage uses one above it |
 | `tests/compiler/style.rs` | files and functions keep the rules of `CLAUDE.md` |
+| `tests/corpus/explain/`, `tests/corpus/layout/` | what `carnelian explain` says, and what `carnelian format` makes |
 | `tests/corpus/both/` | Python and the Rust of a program print the same |
 | `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for 2,000 random cases |
 | `tests/corpus/python/` | the stub, and in `test_binding.py` the extension module that Python imports |

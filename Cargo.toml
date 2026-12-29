@@ -39,6 +39,10 @@ name = "corpus"
 path = "tests/compiler/corpus.rs"
 
 [[test]]
+name = "explain"
+path = "tests/compiler/explain.rs"
+
+[[test]]
 name = "grammar"
 path = "tests/compiler/grammar.rs"
 

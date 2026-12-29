@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::lower::forms::{Binding, Expr, Helper, Stmt};
+use crate::lower::forms::{Binding, Copy, Expr, Helper, Stmt};
 use crate::source::{SourceFile, Span};
 
 /// A standard module, or the Rust path to the file that already defines it.
@@ -41,6 +41,9 @@ pub struct Module {
     pub helpers: BTreeSet<Helper>,
     /// What Python may use, if it may use something.
     pub python: Option<Binding>,
+    /// What its lines copy, in their order, and how often they ask for a copy with `clone`.
+    pub copies: Vec<Copy>,
+    pub clones: usize,
 }
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.

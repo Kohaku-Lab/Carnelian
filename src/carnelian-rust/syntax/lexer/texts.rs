@@ -189,14 +189,25 @@ impl Lexer<'_> {
     /// whether it ends.
     fn value_part(&mut self, start: usize) -> bool {
         let around = self.open;
+
         while !matches!(self.next(), None | Some('\n')) {
-            let is_over = self.open == around && matches!(self.next(), Some('}' | ':'));
+            let is_mark = self.rest().starts_with('!') && !self.rest().starts_with("!=");
+            let is_end = is_mark || matches!(self.next(), Some('}' | ':'));
+            let is_over = self.open == around && is_end;
             if is_over || self.is_last_quote() || !self.piece() {
                 break;
             }
             self.take_while(|one| one == ' ');
         }
         self.open = around;
+
+        if self.next() == Some('!') {
+            let start = self.at;
+            let mark = self.take_while(|one| !matches!(one, ':' | '}' | '"' | '\'' | '\n'));
+            let message =
+                format!("a value is written as `print` does it, and `{mark}` cannot stand here");
+            self.wrong(start, message);
+        }
 
         let here = self.at;
         let mut spec = String::new();

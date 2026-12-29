@@ -1,6 +1,7 @@
 //! Places: variables, and the parts of what they hold.
 
 use crate::program::{Expr, ExprKind, VarId};
+use crate::types::builtins::Method;
 
 /// One step from a value to a part of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +31,24 @@ impl Expr {
             | ExprKind::Slice { of, .. } => Some(of),
             _ => None,
         }
+    }
+
+    /// The text that this cuts into pieces, without the space at its ends, if it does so.
+    pub fn cut_text(&self) -> Option<&Expr> {
+        let ExprKind::Method { method: Method::Split, of, .. } = &self.kind else {
+            return None;
+        };
+        match &of.kind {
+            ExprKind::Method { method: Method::Strip, of, .. } => Some(of),
+            _ => Some(of),
+        }
+    }
+
+    /// Whether something in it could be `None`, and is known not to be.
+    pub fn asks(&self) -> bool {
+        let mut found = false;
+        self.walk(&mut |one| found |= matches!(one.kind, ExprKind::Known(_)));
+        found
     }
 
     /// Whether this is a variable or a field of one, which stays where it is.

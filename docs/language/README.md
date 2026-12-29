@@ -291,7 +291,8 @@ again the program says so: `sizes.append(u8(n))` stops when `n` does not fit, an
 ## Several values
 
 `sum`, `min`, `max`, `any` and `all` take a list or a comprehension without its brackets:
-`any(u.active for u in users)`. `min` and `max` also take several values.
+`any(u.active for u in users)`. `min` and `max` also take several values, and a `key` as `sorted` does:
+`max(users, key=lambda user: user.score)`.
 
 ## Two names for one list
 
@@ -309,6 +310,25 @@ row.append(1)
 ```
 
 `clone(x)` copies `x` with everything in it.
+
+### What is copied
+
+Copies are made for you where two places keep the same thing, and they never change a result. When a program should be faster,
+`carnelian explain shop.crn` names each of them, with the reason and, where a word is enough, with the way around it:
+
+```log
+shop.crn:14:27: copy: `user` is copied
+   |
+14 |         self.users.append(user)
+   |                           ^^^^
+   = why:               it belongs to whoever calls this
+   = to get it instead: take user: User
+```
+
+- `take` before a parameter says that the function keeps what it is given. Whoever calls it gives the value away when it is not
+  needed there any more, and nothing is copied.
+- A copy in a loop is marked, because it is made in each turn.
+- Numbers and other small values are not listed: to copy them costs nothing.
 
 ## Errors
 

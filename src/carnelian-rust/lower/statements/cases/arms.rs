@@ -3,14 +3,13 @@
 use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{self, Expr, Sign, Stmt, StmtKind};
+use crate::lower::forms::{self, Expr, Sign, Stmt, StmtKind, Why};
 use crate::lower::plan::every_value;
 use crate::lower::statements::cases::patterns::{By, Pattern};
 use crate::lower::statements::in_tuple;
 use crate::lower::types::owned;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, Arm, Case, Logic, VarId};
-use crate::source::Span;
 use crate::types::Type;
 
 /// What a `match` compares: one value, or several that stand side by side.
@@ -117,17 +116,15 @@ impl Lowerer<'_> {
         used: &HashSet<VarId>,
         boxed: &[VarId],
     ) -> Vec<Stmt> {
-        let span = subjects.parts.first().map_or(Span::default(), |one| one.span);
-
         // What the lines change is no longer borrowed then, nor what they look at while others change it.
         let mut seen: Vec<program::Expr> = Vec::new();
         every_value(&arm.body, &mut |value| seen.extend(value.places().into_iter().cloned()));
         let changed = self.changed_in(&arm.body);
-
         let mut lines = Vec::new();
+
         for var in arm.case.vars().into_iter().filter(|var| used.contains(var)) {
             let at = subjects.place_of(&arm.case, var);
-            let by = subjects.by[at];
+            let (by, span) = (subjects.by[at], self.plan.told.named_at(var));
             if boxed.contains(&var) {
                 lines.push(Stmt { kind: self.reached(var, by), span });
             }
@@ -142,8 +139,10 @@ impl Lowerer<'_> {
                 By::Reference => changed.iter().any(is_it),
                 By::Change => changed.iter().chain(&seen).any(is_it),
             };
+
             if is_own || is_disturbed && !self.plan.changes(var) {
-                let kind = self.copied(var, is_rest);
+                let why = if is_disturbed { Why::Changes } else { Why::Kept };
+                let kind = self.copied(var, is_rest, why);
                 lines.push(Stmt { kind, span });
             }
         }
@@ -180,9 +179,12 @@ impl Lowerer<'_> {
     }
 
     /// `let name = name.clone();`, for a variable that a pattern gave a reference.
-    fn copied(&mut self, var: VarId, is_rest: bool) -> StmtKind {
+    fn copied(&mut self, var: VarId, is_rest: bool, why: Why) -> StmtKind {
         let (name, ty) = (self.plan.rust(var), self.types[var].clone());
         let made = Expr::name(&name);
+        if !self.derefs.contains(&var) && !ty.is_plain() {
+            self.note_variable(var, why);
+        }
         let value = match self.derefs.remove(&var) {
             true => made.deref(),
             false if is_rest => made.method("to_vec", vec![]),

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
+use crate::lower::forms::{Expr, Helper, Stmt, StmtKind, Why};
 use crate::lower::values::collections::walking::items::{By, Walk};
 use crate::lower::values::Rep;
 use crate::program::{self, Each, ExprKind, Failing, Slot, Source, VarId};
@@ -177,9 +177,17 @@ impl Lowerer<'_> {
 
         // A list that changes meanwhile is gone through as it was.
         if walk.disturbs(of) {
-            let made = self.value(of).owned(&of.ty);
+            let made = self.as_it_is(of);
             let list = if chained { made.method("into_iter", vec![]) } else { made };
             return (self.item(walk, By::Value), list);
+        }
+
+        // Pieces do, as long as their text stays.
+        let has_name = of.cut_text().is_none();
+        let is_cut_apart = !has_name && of.places().iter().any(|place| walk.disturbs(place));
+        if let Some(pieces) = (!is_cut_apart).then(|| self.lent_pieces(of)).flatten() {
+            let pieces = if chained { pieces.method("iter", vec![]) } else { pieces };
+            return (self.item(walk, By::Piece), pieces);
         }
 
         let by = if self.holds_references(of) { By::Twice } else { By::Reference };
@@ -206,13 +214,14 @@ impl Lowerer<'_> {
             return (self.item(walk, By::Change), of.method(changes, vec![]));
         }
         if walk.disturbs(of) && looks == "keys" {
+            self.note_because(of, Why::Changes);
             let keys = self.plain(of).method("keys", vec![]).method("cloned", vec![]);
             let keys = keys.method("collect::<Vec<_>>", vec![]);
             return (self.item(walk, By::Value), keys);
         }
 
         if walk.disturbs(of) {
-            let of = self.value(of).owned(&of.ty);
+            let of = self.as_it_is(of);
             return (self.item(walk, By::Value), of.method(apart, vec![]));
         }
         let of = self.plain(of);
@@ -228,7 +237,7 @@ impl Lowerer<'_> {
             let of = self.place(of).expr.method("iter_mut", vec![]);
             (By::Reference, By::Change, of)
         } else if is_apart {
-            let of = self.value(of).owned(&of.ty).method("into_iter", vec![]);
+            let of = self.as_it_is(of).method("into_iter", vec![]);
             (By::Value, By::Value, of)
         } else {
             (By::Reference, By::Reference, self.plain(of).method("iter", vec![]))

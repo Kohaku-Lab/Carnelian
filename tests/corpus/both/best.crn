@@ -1,0 +1,41 @@
+# The first and the last of several, by something that is worked out for each.
+
+
+class Item:
+    name: str
+    price: float
+    count: int = 1
+
+
+def cheapest(items: list[Item]) -> Item:
+    return min(items, key=lambda one: one.price)
+
+
+def dearest(items: list[Item]) -> str:
+    return max(items, key=lambda one: (one.price, one.name)).name
+
+
+def length(text: str) -> int:
+    print("asked for", text)
+    return len(text)
+
+
+def main():
+    items = [Item("b", 2.0), Item("a", 1.5, 3), Item("c", 1.5), Item("d", 2.0)]
+    print(cheapest(items).name, dearest(items))
+    print(max(items, key=lambda one: one.price).name, min(items, key=lambda one: -one.count).name)
+
+    words = ["three", "one", "seven", "two"]
+    print(min(words, key=lambda word: len(word)), max(words, key=lambda word: len(word)))
+    print(max("aa", "b", key=lambda word: word), min(3, -5, 4, key=lambda n: abs(n)))
+    print(max(words, key=lambda word: length(word)))
+    print(sorted(words, key=lambda word: -len(word))[0], sorted(words)[0])
+
+    counts = {"x": 3, "y": 7, "z": 7}
+    print(max(counts, key=lambda name: counts[name]), max(counts.items(), key=lambda one: one[1]))
+    print(min([n * n - 6 * n for n in range(8)], key=lambda n: n % 5))
+
+    best = max(items, key=lambda one: one.count)
+    best = clone(best)
+    best.count = 100
+    print(best.count, [one.count for one in items])

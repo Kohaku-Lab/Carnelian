@@ -51,6 +51,10 @@ knows what each costs. A copy is made only where something that belongs elsewher
 `lower/plan/` looks at the whole function first. It knows the last use of each variable, where the value
 can be given away instead of copied.
 
+`carnelian explain` lists the copies. `Lowerer::kept` (`lower/copies.rs`) is where nearly all of them are made, and it notes the value and the
+reason; the few others call `note_because`. `lower/plan/told.rs` knows where a variable is used, for the reason alone. The test
+`tests/compiler/explain.rs` looks for copies in the Rust of every program here and compares the lines, both ways.
+
 A comprehension such as `[u for u in users if u.active]` would copy every user. The plan lets the list
 hold references when
 

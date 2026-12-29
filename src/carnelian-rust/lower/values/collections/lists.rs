@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::types::owned;
+use crate::lower::values::Rep;
 use crate::program::{self, ExprKind};
 use crate::types::Type;
 
@@ -19,13 +20,29 @@ impl Lowerer<'_> {
     }
 
     /// `of[at]`, which is `value`: a reference to the item, or a small item itself.
-    pub fn index(&mut self, of: &program::Expr, at: &program::Expr, value: &program::Expr) -> Expr {
+    pub fn index(
+        &mut self,
+        of: &program::Expr,
+        at: &program::Expr,
+        value: &program::Expr,
+    ) -> (Expr, Rep) {
+        if let Some(pieces) = self.lent_pieces(of) {
+            let args = vec![pieces, self.plain(at), self.line(value.span)];
+            return (self.help(Helper::Piece, args), Rep::Slice);
+        }
+
+        if let (ExprKind::Sorted(sort), ExprKind::Int(0)) = (&of.kind, &at.kind) {
+            if let Some(first) = self.first_of(sort, value.span) {
+                return (if value.ty.is_plain() { first.deref() } else { first }, Rep::Ref);
+            }
+        }
+
         let args = vec![self.read(of), self.plain(at), self.line(value.span)];
         let item = self.help(Helper::Item, args);
 
         match value.ty.is_plain() || self.holds_references(of) {
-            true => Expr::Deref(Box::new(item)),
-            false => item,
+            true => (Expr::Deref(Box::new(item)), Rep::Ref),
+            false => (item, Rep::Ref),
         }
     }
 

@@ -8,37 +8,73 @@ use crate::program::{
 };
 use crate::types::builtins::Function as Builtin;
 
-/// The lists of a function that can hold references to what they are made from.
-pub fn views(function: &Function, uses: &Uses) -> HashSet<VarId> {
-    let mut copies = Copies { vars: &function.vars, found: HashSet::new() };
-    copies.block(&function.body);
+/// The lists of a function that need not hold values of their own.
+#[derive(Default)]
+pub struct Views {
+    /// Those that hold references to what they are made from.
+    pub all: HashSet<VarId>,
+    /// Those among them whose items are pieces of a text.
+    pub pieces: HashSet<VarId>,
+    /// The variables with the texts of these pieces.
+    pub texts: HashSet<VarId>,
+}
 
-    let mut views = HashSet::new();
-    find(&function.body, &function.vars, uses, &copies.found, &mut views);
-    views
+impl Views {
+    /// Finds them in a function.
+    pub fn new(function: &Function, uses: &Uses) -> Self {
+        let mut copies =
+            Copies { vars: &function.vars, found: HashSet::new(), sorted: HashSet::new() };
+        copies.block(&function.body);
+
+        let mut views = Self::default();
+        find(&function.body, uses, &copies, &mut views);
+        views
+    }
+
+    /// Notes the list `var`, which is made as `value`. Pieces are put in order as texts of their own.
+    fn add(&mut self, var: VarId, value: &Expr, copies: &Copies) {
+        let holds_pieces = match &value.kind {
+            ExprKind::Comprehension(made) => {
+                let roots = made.each.source.values().into_iter().filter_map(Expr::root);
+                roots.into_iter().any(|root| self.pieces.contains(&root))
+            }
+            _ => true,
+        };
+        if holds_pieces && copies.sorted.contains(&var) {
+            return;
+        }
+
+        self.all.insert(var);
+        if holds_pieces {
+            self.pieces.insert(var);
+            self.texts.extend(value.cut_text().and_then(Expr::root));
+        }
+    }
 }
 
 /// Looks for such lists in these lines, from the first one on.
-fn find(
-    lines: &[Stmt],
-    vars: &[Variable],
-    uses: &Uses,
-    copied: &HashSet<VarId>,
-    views: &mut HashSet<VarId>,
-) {
+fn find(lines: &[Stmt], uses: &Uses, copies: &Copies, views: &mut Views) {
     for line in lines {
         if let StmtKind::Set { var, value, is_first: true } = &line.kind {
-            let is_once = uses.assigned.get(var) == Some(&1) && !copied.contains(var);
-            if is_once && can_refer(value, vars, uses, views) {
-                views.insert(*var);
+            let is_once = uses.assigned.get(var) == Some(&1) && !copies.found.contains(var);
+            if is_once && can_refer(value, uses, copies, views) {
+                views.add(*var, value, copies);
             }
         }
-        line.blocks().into_iter().for_each(|block| find(block, vars, uses, copied, views));
+        line.blocks().into_iter().for_each(|block| find(block, uses, copies, views));
     }
 }
 
 /// Whether what `value` makes can hold references to what it is made from.
-fn can_refer(value: &Expr, vars: &[Variable], uses: &Uses, views: &HashSet<VarId>) -> bool {
+fn can_refer(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bool {
+    let stays = |root: VarId| {
+        let is_once = uses.assigned.get(&root).is_none_or(|count| *count == 1);
+        views.all.contains(&root) || is_once && !copies.vars[root].changes
+    };
+    if let Some(text) = value.cut_text() {
+        return text.is_fixed() && !text.asks() && text.root().is_some_and(stays);
+    }
+
     let ExprKind::Comprehension(made) = &value.kind else {
         return false;
     };
@@ -51,22 +87,18 @@ fn can_refer(value: &Expr, vars: &[Variable], uses: &Uses, views: &HashSet<VarId
     }
 
     // What could be `None` is taken out of an `Option`, and no reference to the item itself.
-    let mut is_asked = false;
-    made.element.walk(&mut |one| is_asked |= matches!(one.kind, ExprKind::Known(_)));
-
-    let is_item = !is_asked && made.element.is_place() && made.element.root() == Some(*item);
+    let is_item =
+        !made.element.asks() && made.element.is_place() && made.element.root() == Some(*item);
     let is_part = !made.element.ty.is_plain() && is_item;
-    let stays = source.root().is_some_and(|root| {
-        let is_once = uses.assigned.get(&root).is_none_or(|count| *count == 1);
-        views.contains(&root) || is_once && !vars[root].changes
-    });
-    is_part && stays && !vars[*item].changes
+    is_part && source.root().is_some_and(stays) && !copies.vars[*item].changes
 }
 
 /// The variables whose value is needed as a whole.
 struct Copies<'a> {
     vars: &'a [Variable],
     found: HashSet<VarId>,
+    /// The lists that are put in order.
+    sorted: HashSet<VarId>,
 }
 
 impl Copies<'_> {
@@ -137,6 +169,7 @@ impl Copies<'_> {
             }
 
             ExprKind::Sort(one) => {
+                self.sorted.extend(one.list.root());
                 self.value(&one.list, true);
                 let key = one.key.iter().map(|key| &key.value);
                 key.chain(&one.reverse).for_each(|inner| self.value(inner, false));

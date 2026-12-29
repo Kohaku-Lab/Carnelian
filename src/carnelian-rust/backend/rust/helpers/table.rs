@@ -7,12 +7,13 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 69] = [
+const TABLE: [Row; 73] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
     (Helper::Chars, "chars", include_str!("sources/texts/parts/chars.rs")),
     (Helper::Close, "close", include_str!("sources/files/open/close.rs")),
     (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
+    (Helper::Cut, "cut", include_str!("sources/texts/parts/cut.rs")),
     (Helper::Decode, "decode", include_str!("sources/bytes/decode.rs")),
     (Helper::Divide, "divide", include_str!("sources/numbers/floats/divide.rs")),
     (Helper::DivideInts, "divide_ints", include_str!("sources/numbers/ints/divide_ints.rs")),
@@ -46,6 +47,7 @@ const TABLE: [Row; 69] = [
     (Helper::ParseError, "ParseError", include_str!("sources/texts/reading/parse_error.rs")),
     (Helper::ParseFloat, "parse_float", include_str!("sources/texts/reading/parse_float.rs")),
     (Helper::ParseInt, "parse_int", include_str!("sources/texts/reading/parse_int.rs")),
+    (Helper::Piece, "piece", include_str!("sources/texts/parts/piece.rs")),
     (Helper::Pop, "pop", include_str!("sources/lists/whole/pop.rs")),
     (Helper::Power, "power", include_str!("sources/numbers/floats/power.rs")),
     (Helper::Range, "range", include_str!("sources/numbers/ints/range.rs")),
@@ -54,6 +56,7 @@ const TABLE: [Row; 69] = [
     (Helper::Remainder, "remainder", include_str!("sources/numbers/floats/remainder.rs")),
     (Helper::Remove, "remove", include_str!("sources/dicts/remove.rs")),
     (Helper::RemoveMember, "remove_member", include_str!("sources/sets/remove_member.rs")),
+    (Helper::Renew, "renew", include_str!("sources/dicts/renew.rs")),
     (Helper::Repeat, "repeat", include_str!("sources/lists/whole/repeat.rs")),
     (Helper::Repr, "repr", include_str!("sources/texts/writing/repr.rs")),
     (Helper::ReprDict, "repr", include_str!("sources/texts/writing/collections/dict.rs")),
@@ -77,6 +80,7 @@ const TABLE: [Row; 69] = [
     (Helper::Write, "write", include_str!("sources/files/open/write.rs")),
     (Helper::WriteText, "write_text", include_str!("sources/files/write_text.rs")),
     (Helper::Zeros, "zeros", include_str!("sources/texts/writing/zeros.rs")),
+    (Helper::Words, "words", include_str!("sources/texts/parts/words.rs")),
 ];
 
 /// The row of a helper.

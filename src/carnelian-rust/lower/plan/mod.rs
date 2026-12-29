@@ -1,15 +1,16 @@
 //! What is known about the variables of a function before it is lowered.
 
 mod names;
+mod told;
 mod uses;
 mod views;
 
-pub use uses::every_value;
-
-use std::collections::HashSet;
+pub use uses::{every_value, place};
 
 use crate::lower::plan::names::Names;
+use crate::lower::plan::told::Told;
 use crate::lower::plan::uses::Uses;
+use crate::lower::plan::views::Views;
 use crate::program::{Expr, Function, VarId};
 
 /// Which variables change, which lists hold references, and what each variable is called.
@@ -18,9 +19,11 @@ pub struct Plan {
     /// Whether each variable changes after its first value.
     changes: Vec<bool>,
     /// The lists that hold references.
-    views: HashSet<VarId>,
+    views: Views,
     names: Names,
     uses: Uses,
+    /// What a user is told about them.
+    pub told: Told,
     /// Whether something looks into each variable.
     lent: Vec<bool>,
 }
@@ -32,9 +35,10 @@ impl Plan {
 
         Plan {
             changes: function.vars.iter().map(|var| var.changes).collect(),
-            views: views::views(function, &uses),
+            views: Views::new(function, &uses),
             names: Names::new(function),
             uses,
+            told: Told::new(function),
             lent: function.vars.iter().map(|var| var.is_lent).collect(),
         }
     }
@@ -56,12 +60,20 @@ impl Plan {
 
     /// Whether the list `var` holds references.
     pub fn is_view(&self, var: VarId) -> bool {
-        self.views.contains(&var)
+        self.views.all.contains(&var)
+    }
+
+    /// Whether the list `var` holds pieces of a text.
+    pub fn holds_pieces(&self, var: VarId) -> bool {
+        self.views.pieces.contains(&var)
     }
 
     /// Whether nothing needs the variable `value` after this, so that it can be given away.
     pub fn is_last(&self, value: &Expr) -> bool {
-        let is_seen = |root: VarId| self.uses.sources.contains(&root) && !self.views.is_empty();
+        let has_others = self.views.all.len() > self.views.pieces.len();
+        let is_seen = |root: VarId| {
+            has_others && self.uses.sources.contains(&root) || self.views.texts.contains(&root)
+        };
         let is_lent = |root: VarId| self.lent[root];
         let has_other_use = value.root().is_some_and(|root| is_seen(root) || is_lent(root));
         self.uses.is_last(value) && !has_other_use
