@@ -30,8 +30,9 @@ STOPS = {
     "from_secs(-1).as_secs_float()": "never negative",
     "(from_secs(1) - from_secs(2)).as_secs_float()": "never negative",
     "float(len(chunked([1], 0)))": "at least one item",
-    "float(choice(rng_from_seed(1), nothing))": "nothing to choose from",
-    "float(len(sample(rng_from_seed(1), [1], 2)))": "at most all",
+    "float(choice(nothing))": "nothing to choose from",
+    "float(len(sample([1], 2)))": "at most all",
+    "float(randint(2, 1))": "no number from low to high",
     "float(len(stringify(Json.Float(nan()))))": "no way to write",
     'float(len(write_dicts(["a"], [{"b": "1"}])))': "no column `b`",
     'float(len(center("a", 5, "")))': "one character",
@@ -101,7 +102,7 @@ from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
 from std.process import run
-from std.random import choice, rng_from_seed, sample
+from std.random import choice, randint, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
@@ -125,9 +126,6 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
     cases = [f"        case {at}:\n            print({call})" for at, call in enumerate(STOPS)]
     program = folder / "stopping.crn"
     text = STOPPING.replace("CASES", "\n".join(cases))
-    text = text.replace("(rng_from_seed(1), ", "(rng, ").replace(
-        "    nothing:", "    rng = rng_from_seed(1)\n    nothing:"
-    )
     program.write_text(text.lstrip(), encoding="utf-8")
 
     assert run(program, CASE="99")[:2] == (0, "begin\n"), run(program, CASE="99")[2]

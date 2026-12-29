@@ -1,6 +1,6 @@
 """CHIP-8 memory, registers and instruction cycle."""
 
-from std.random import Rng, rng_from_seed
+from std.random import Rng
 
 from .opcode import Opcode, UnknownOpcode, decode
 from .display import FONT, draw
@@ -133,7 +133,7 @@ class Cpu:
             case Opcode.JumpOffset(address):
                 self.pc = address + self.v[0]
             case Opcode.Random(x, mask):
-                self.v[x] = u8(self.rng.range(0, 256) & mask)
+                self.v[x] = u8(self.rng.randint(0, 255) & mask)
             case Opcode.Draw(x, y, height):
                 self.check_span(height) or raise
                 rows = self.memory[self.i : self.i + height]
@@ -189,5 +189,5 @@ def boot() -> Cpu:
         [u8(0) for _ in range(16)],
         [u16(0) for _ in range(16)],
         [0] * 2048,
-        rng_from_seed(8),
+        Rng(8),
     )
