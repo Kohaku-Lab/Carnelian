@@ -44,8 +44,10 @@ impl Lowerer<'_> {
             errors,
             functions,
             uses: uses(program),
+
             near: from_near(program),
             reads_numbers,
+            traceback: None,
             distinct: Vec::new(),
         };
         binding.distinct = scalars(&binding);

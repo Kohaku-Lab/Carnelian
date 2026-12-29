@@ -272,11 +272,11 @@ pub struct Function {
     pub decorators: Vec<String>,
     pub public: bool,
     pub name: String,
+    pub written: String,
     /// `<T: Clone>`, or nothing.
     pub generics: String,
     /// Whether it may be there without anybody calling it.
     pub is_spare: bool,
-    /// The text that says what it does.
     pub doc: Option<String>,
     /// The `&self` or `&mut self` of a method.
     pub receiver: Option<&'static str>,

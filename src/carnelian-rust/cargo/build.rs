@@ -84,9 +84,15 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
         checked.push((made, ready));
     }
 
+    let out_name = out.file_name().and_then(|one| one.to_str()).unwrap_or("out");
+    let mut maps = Vec::new();
     for (made, ready) in checked {
-        write_modules(ready, &made, shared)?;
+        let rel = made.strip_prefix(out).unwrap_or(&made).to_string_lossy().replace('\\', "/");
+        let map = write_modules(ready, &made, shared)?;
+        maps.push((format!("{out_name}/{rel}"), map));
     }
+    let sections: Vec<(&str, &Map)> = maps.iter().map(|(s, m)| (s.as_str(), m)).collect();
+    renew(&out.join("carnelian.tb"), &Map::traceback_text(&sections))?;
     Ok(wrong)
 }
 
@@ -185,16 +191,41 @@ fn write_modules(
     ready: Vec<(PathBuf, SourceFile, crate::program::Program)>,
     made: &Path,
     shared: &mut Shared,
-) -> io::Result<()> {
+) -> io::Result<Map> {
     let mut text = String::new();
     let mut map = Map::default();
+    let mut has_python = false;
+
     for (path, file, mut program) in ready {
-        let rust = shared.lower_compile(&mut program, &file, false);
+        let mut module = shared.lower_module(&mut program, &file, false);
+        if let Some(py) = &mut module.python {
+            py.traceback = Some(["super", "super", "__carnelian_tb", "capture"].join("::"));
+            has_python = true;
+        }
+        let rust = crate::rust(&module, &file);
+        shared.library.add(&rust.text);
+
         text += &format!("pub mod {} {{\n{}}}\n", module_name(&path)?, rust.text);
         map.skip();
         map.add(&fs::canonicalize(&path)?.display().to_string(), &rust);
         map.skip();
     }
+
+    if has_python {
+        text += &python_traceback_mod();
+    }
     renew(made, &text)?;
-    map.write(made)
+    map.write(made)?;
+    Ok(map)
+}
+
+/// Hidden module inside `OUT_DIR/carnelian.rs` that maps Python-bound panics back to `.crn` frames.
+fn python_traceback_mod() -> String {
+    let inner = crate::backend::rust::TRACEBACK;
+    let map = r#"const MAP: &str = include_str!(concat!(env!("OUT_DIR"), "/carnelian.tb"));"#;
+    let cap = "pub fn capture(info: &std::panic::PanicHookInfo<'_>) -> String { inner::frames(info, MAP) }";
+    format!(
+        "\n#[cfg(feature = \"python\")]\n#[doc(hidden)]\npub mod __carnelian_tb {{\n\
+         #[allow(dead_code)]\nmod inner {{\n{inner}\n}}\n{map}\n{cap}\n}}\n"
+    )
 }

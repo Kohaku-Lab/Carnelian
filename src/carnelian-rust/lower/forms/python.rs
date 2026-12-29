@@ -21,6 +21,8 @@ pub struct Binding {
     pub distinct: Vec<String>,
     /// Whether a text can be no number, which is an error of its own.
     pub reads_numbers: bool,
+    /// Optional function path that captures a Carnelian traceback on a panic.
+    pub traceback: Option<String>,
 }
 
 /// A class or enum constant shown to Python.

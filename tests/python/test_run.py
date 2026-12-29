@@ -166,7 +166,13 @@ def main():
     print(matched(5), guarded(6))
     print(matched(None))
 """
-    assert run(folder, program) == (101, "5 6\n", "main.crn:4: missing {value}\n")
+    expected = (
+        "Traceback (most recent call last):\n"
+        "  main.crn:15, in main\n"
+        "  main.crn:4, in matched\n"
+        "main.crn:4: missing {value}\n"
+    )
+    assert run(folder, program) == (101, "5 6\n", expected)
 
     possible = program.replace("assert False", "assert value is None")
     code, _, said = run(folder, possible)
@@ -194,6 +200,50 @@ def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     program = "def main():\n    xs = [1]\n    print(xs[0])\n    print(xs[3])\n"
     said = "main.crn:4: there is no item 3 in a list of 1\n"
     assert run(folder, program) == (101, "1\n", said)
+
+
+def test_a_multi_frame_stop_shows_a_traceback(folder: Path):
+    """Multi-frame stops list Carnelian callers outermost-first and fold deep recursion."""
+    program = """class Shop:
+    @staticmethod
+    def pick(xs: list[int]) -> int:
+        return xs[3]
+
+    def charge(self, xs: list[int]) -> int:
+        return Shop.pick(xs) + 1
+
+def main():
+    print(Shop().charge([1]))
+"""
+    expected = (
+        "Traceback (most recent call last):\n"
+        "  main.crn:10, in main\n"
+        "  main.crn:7, in Shop.charge\n"
+        "  main.crn:4, in Shop.pick\n"
+        "main.crn:4: there is no item 3 in a list of 1\n"
+    )
+    assert run(folder, program) == (101, "", expected)
+
+    recursive = """def countdown(n: int) -> int:
+    if n == 0:
+        assert False, "zero"
+    return countdown(n - 1) + 1
+
+def main():
+    print(countdown(6))
+"""
+    code, _, err = run(folder, recursive)
+    assert code == 101
+    assert err == (
+        "Traceback (most recent call last):\n"
+        "  main.crn:7, in main\n"
+        "  main.crn:4, in countdown\n"
+        "  main.crn:4, in countdown\n"
+        "  main.crn:4, in countdown\n"
+        "  ... (previous line repeated 3 more times)\n"
+        "  main.crn:3, in countdown\n"
+        "main.crn:3: zero\n"
+    )
 
 
 def test_an_error_that_comes_out_is_said_with_its_cause(folder: Path):

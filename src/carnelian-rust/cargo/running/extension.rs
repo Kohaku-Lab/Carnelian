@@ -122,7 +122,10 @@ fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Ex
     let stamp = project.write(&all, &entry(&project.name, &all, &parts), &crates.needs())?;
 
     let ending = if cfg!(windows) { "pyd" } else { "abi3.so" };
-    let library = project.beside("modules").join(format!("{}_{stamp:016x}.{ending}", project.name));
+    let library = project
+        .beside("modules")
+        .join(format!("{}_{stamp:016x}", project.name))
+        .join(format!("{}.{ending}", project.name));
     if !library.exists() {
         let names: Vec<_> = paths.iter().filter_map(|path| path.file_name()).collect();
         let names: Vec<_> = names.iter().map(|name| name.to_string_lossy()).collect();
@@ -141,8 +144,9 @@ fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Ex
 
 /// Puts a library where Python loads it from. It is there as a whole or not at all.
 fn put(built: &Path, library: &Path) -> io::Result<()> {
-    let folder = library.parent().unwrap_or(Path::new(""));
-    fs::create_dir_all(folder)?;
+    let slot = library.parent().unwrap_or(Path::new(""));
+    let root = slot.parent().unwrap_or(Path::new(""));
+    fs::create_dir_all(slot)?;
 
     // Those that nobody can be about to load any more. Windows keeps one that is in use.
     let is_old = |path: &Path| -> Option<bool> {
@@ -150,15 +154,20 @@ fn put(built: &Path, library: &Path) -> io::Result<()> {
         Some(age > Duration::from_secs(24 * 60 * 60))
     };
 
-    let name = library.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let same = name.rsplit_once('_').map_or("", |(name, _)| name).to_owned();
-    for entry in fs::read_dir(folder)? {
+    let own = slot.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let same = own.rsplit_once('_').map_or("", |(name, _)| name).to_owned();
+    for entry in fs::read_dir(root)? {
         let path = entry?.path();
-        let is_same =
-            path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(&same));
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let is_same = name.starts_with(&same) && path != slot;
         if is_same && is_old(&path) == Some(true) {
-            let _ = fs::remove_file(path);
+            let _ = if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
         }
+    }
+
+    let pdb = built.with_extension("pdb");
+    if pdb.is_file() {
+        let _ = fs::copy(&pdb, library.with_extension("pdb"));
     }
 
     let part = library.with_extension("part");
@@ -176,9 +185,14 @@ fn entry(name: &str, all: &Together, parts: &[Part]) -> String {
         if let Some(doc) = doc {
             lines += &format!("    part.setattr(\"__doc__\", {doc:?})?;\n");
         }
+
+        lines += &format!("    {way}::python::crn::set_traceback(capture);\n");
         lines += &format!("    {way}::python::add_to(&part)?;\n    all.add({name:?}, part)?;\n");
     }
-    EXTENSION.replace("{NAME}", name).replace("{PARTS}", lines.trim())
+    EXTENSION
+        .replace("{TRACEBACK}", crate::backend::rust::TRACEBACK)
+        .replace("{NAME}", name)
+        .replace("{PARTS}", lines.trim())
 }
 
 /// The extension module, with `{PARTS}` where those of the files are made.

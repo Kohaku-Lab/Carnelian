@@ -69,9 +69,10 @@ impl Project {
         renew(&self.folder.join(first), around)?;
         renew(&program, &all.text)?;
         all.map.write(&program)?;
+        let tb = all.map.write_traceback(&program, "src/program.rs")?;
 
         let mut hasher = DefaultHasher::new();
-        (crate::VERSION, &manifest, build, around, &all.text).hash(&mut hasher);
+        (crate::VERSION, &manifest, build, around, &all.text, &tb).hash(&mut hasher);
         Ok(hasher.finish())
     }
 
@@ -114,10 +115,11 @@ impl Project {
 
     /// The `Cargo.toml`, with these lines about crates.
     fn manifest(&self, needs: &str) -> String {
-        let (parts, crates) = match self.makes {
-            Makes::Program => ("", ""),
-            Makes::Extension => (LIBRARY, PYO3),
+        let (parts, crates, profile) = match self.makes {
+            Makes::Program => ("", "", "[profile.dev]\ndebug = 'line-tables-only'\n"),
+            Makes::Extension => (LIBRARY, PYO3, "[profile.release]\ndebug = 'line-tables-only'\n"),
         };
+
         format!(
             "\
 [package]
@@ -129,9 +131,7 @@ edition = \"2021\"
 {parts}
 [dependencies]
 {crates}{needs}
-[profile.dev]
-debug = false
-",
+{profile}",
             self.name
         )
     }
@@ -150,9 +150,9 @@ python = []
 const PYO3: &str =
     "pyo3 = { version = \"0.30\", features = [\"extension-module\", \"abi3-py310\"] }\n";
 /// A `build.rs` that lets names open.
-const LOOSE: &str = "\
-fn main() {
-    println!(\"cargo:rustc-cdylib-link-arg=-undefined\");
-    println!(\"cargo:rustc-cdylib-link-arg=dynamic_lookup\");
-}
-";
+const LOOSE: &str = concat!(
+    "fn main() {\n",
+    "    println!(\"cargo:rustc-cdylib-link-arg=-undefined\");\n",
+    "    println!(\"cargo:rustc-cdylib-link-arg=dynamic_lookup\");\n",
+    "}\n",
+);

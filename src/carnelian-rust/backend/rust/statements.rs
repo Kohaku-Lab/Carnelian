@@ -44,7 +44,10 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
 
         StmtKind::Let { name, value: Some(Expr::Function { params, gives, body }), .. } => {
             let head = format!("let {name} = {} {{", closure_head(params, gives.as_deref()));
-            return ending(out, deep, (&head, body, None), line.span);
+            out.in_scope(name.trim_start_matches("r#"), |out| {
+                ending(out, deep, (&head, body, None), line.span);
+            });
+            return;
         }
         StmtKind::LetSome { name, value: given, otherwise } => {
             let head = format!("let Some({name}) = {} else {{", value(given, 0));

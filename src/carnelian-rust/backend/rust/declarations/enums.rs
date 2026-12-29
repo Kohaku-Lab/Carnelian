@@ -27,7 +27,7 @@ pub fn enumeration(out: &mut Rust, one: &Enum) {
 
     if !one.consts.is_empty() || !one.methods.is_empty() {
         out.line(0, &format!("\nimpl {} {{", one.name), origin);
-        class_consts(out, &one.consts);
+        class_consts(out, &one.written, &one.consts);
         methods(out, &one.methods);
         out.line(0, "}", origin);
     }

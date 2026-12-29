@@ -3,9 +3,9 @@
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::IntoPyObjectExt;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::panic::{catch_unwind, set_hook, take_hook, AssertUnwindSafe};
-use std::sync::Once;
+use std::sync::{Once, OnceLock};
 
 /// How much of a value nobody else has. The rest are copies of what stays in Rust. To change one is
 /// refused, because the change would be lost.
@@ -175,15 +175,29 @@ pub fn add_variant(
     }
 }
 
-thread_local!(static IS_RUNNING: Cell<bool> = const { Cell::new(false) });
+thread_local! {
+    static IS_RUNNING: Cell<bool> = const { Cell::new(false) };
+    static FRAMES: RefCell<String> = const { RefCell::new(String::new()) };
+}
+static TRACEBACK: OnceLock<fn(&std::panic::PanicHookInfo<'_>) -> String> = OnceLock::new();
+
+/// Registers how to capture Carnelian frames when a call panics.
+pub fn set_traceback(capture: fn(&std::panic::PanicHookInfo<'_>) -> String) {
+    let _ = TRACEBACK.set(capture);
+}
 
 /// Runs a function. When that stops, Python gets a RuntimeError, and nothing else is written.
 pub fn run<T>(call: impl FnOnce() -> T) -> PyResult<T> {
     static QUIET: Once = Once::new();
     QUIET.call_once(|| {
         let before = take_hook();
+
         set_hook(Box::new(move |why| {
-            if !IS_RUNNING.get() {
+            if IS_RUNNING.get() {
+                if let Some(capture) = TRACEBACK.get() {
+                    FRAMES.with(|slot| *slot.borrow_mut() = capture(why));
+                }
+            } else {
                 before(why);
             }
         }));
@@ -194,9 +208,15 @@ pub fn run<T>(call: impl FnOnce() -> T) -> PyResult<T> {
     IS_RUNNING.set(was_running);
 
     ran.map_err(|why| {
+        let frames = FRAMES.with(|slot| std::mem::take(&mut *slot.borrow_mut()));
         let text = why.downcast_ref::<String>().cloned();
         let text = text.or_else(|| why.downcast_ref::<&str>().map(|one| one.to_string()));
-        pyo3::exceptions::PyRuntimeError::new_err(text.unwrap_or_default())
+        let mut message = text.unwrap_or_default();
+        if !frames.is_empty() {
+            message.push('\n');
+            message.push_str(&frames);
+        }
+        pyo3::exceptions::PyRuntimeError::new_err(message)
     })
 }
 

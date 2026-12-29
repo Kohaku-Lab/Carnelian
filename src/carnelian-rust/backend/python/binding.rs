@@ -92,6 +92,9 @@ fn add_to(out: &mut Rust, one: &Binding) {
     let head =
         "pub fn add_to(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {";
     out.line(1, head, None);
+    if let Some(capture) = &one.traceback {
+        out.line(2, &format!("crn::set_traceback({capture});"), None);
+    }
 
     for class in one.classes.iter().chain(&one.errors) {
         let line = format!(

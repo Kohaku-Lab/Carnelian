@@ -62,17 +62,22 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let has_foreign = module.has_foreign_copied(&file.name);
     helpers::write(&mut out, &module.helpers, name, has_foreign, has_tests);
     super::library::write(&mut out, &module.library);
-    remap_origins(&mut out, module, &file.name);
+    remap_origins(&mut out, module, file);
     out
 }
 
-/// Maps shifted spans back to their own-file or subclass declaration spans.
-fn remap_origins(out: &mut Rust, module: &Module, own_name: &str) {
+/// Resolves traceback frames and maps shifted spans back to own-file or subclass spans.
+fn remap_origins(out: &mut Rust, module: &Module, file: &SourceFile) {
+    out.resolve_frames(|span| {
+        let (source, orig) = module.resolve_span(span, file);
+        (source.name.clone(), source.place(orig.start).line)
+    });
+
     if module.copied.is_empty() {
         return;
     }
     for origin in &mut out.origins {
-        *origin = origin.map(|span| module.own_span(span, own_name));
+        *origin = origin.map(|span| module.own_span(span, &file.name));
     }
 }
 
@@ -176,12 +181,12 @@ fn constant(out: &mut Rust, one: &Const) {
         out.line(0, "#[allow(non_upper_case_globals)]", Some(one.span));
     }
 
-    let line = match one.is_made {
-        false => format!("{public}const {name}: {ty} = {given};"),
+    match one.is_made {
+        false => out.line(0, &format!("{public}const {name}: {ty} = {given};"), Some(one.span)),
         true => {
             let lock = "std::sync::LazyLock";
-            format!("{public}static {name}: {lock}<{ty}> = {lock}::new(|| {given});")
+            let line = format!("{public}static {name}: {lock}<{ty}> = {lock}::new(|| {given});");
+            out.in_scope(name.trim_start_matches("r#"), |out| out.line(0, &line, Some(one.span)));
         }
-    };
-    out.line(0, &line, Some(one.span));
+    }
 }

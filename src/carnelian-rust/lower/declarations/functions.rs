@@ -8,7 +8,7 @@ use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, Lent, Mode, Role, Variable};
-use crate::types::Type;
+use crate::types::{short, Type};
 
 /// What stands before the body of a function.
 struct Head {
@@ -57,7 +57,12 @@ impl Lowerer<'_> {
             generics,
             is_spare: function.is_spare && !is_public(&function.name),
             name: if class.is_some() { method_name(&function.name) } else { name(&function.name) },
+            written: match class {
+                Some(owner) => format!("{}.{}", short(owner), function.name),
+                None => function.name.clone(),
+            },
             doc: function.doc.clone(),
+
             receiver,
             params,
 
