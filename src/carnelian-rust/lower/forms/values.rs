@@ -131,6 +131,16 @@ pub enum Expr {
         function: String,
         args: Vec<Expr>,
     },
+    /// `(function)(args)` where the function is an expression.
+    Invoke {
+        function: Box<Expr>,
+        args: Vec<Expr>,
+    },
+    /// An owned closure coerced to its common callable type.
+    Stored {
+        function: Box<Expr>,
+        ty: String,
+    },
     /// A call of a helper.
     Help {
         helper: Helper,

@@ -25,6 +25,13 @@ impl Checker {
     pub fn data_derives(&mut self, name: &Name, written: &[Name]) -> Vec<String> {
         let mut derives = self.derived(written);
         let of = &name.text;
+        let callback = self
+            .parts_of_type(of)
+            .iter()
+            .any(|field| field.ty.has(&|ty| matches!(ty, Type::Function(_))));
+        if callback {
+            self.callback_derives(name, written);
+        }
         if self.copied.contains(of) {
             self.check_copy(name);
         }
@@ -51,6 +58,26 @@ impl Checker {
             );
         }
         derives
+    }
+
+    /// Rejects derives and error classes that require traits not available on callbacks.
+    fn callback_derives(&mut self, name: &Name, written: &[Name]) {
+        if self.errors.contains(&name.text) {
+            let message = "an error must have a printable value, not a stored function".to_owned();
+            self.wrong_type(name.span, message, "store its name", "name: str".to_owned());
+        }
+
+        for one in written {
+            if !matches!(one.text.as_str(), "Clone" | "Copy" | "Eq") {
+                let message = format!("a function field cannot derive `{}`", one.text);
+                self.wrong_type(
+                    one.span,
+                    message,
+                    "use the ordinary clone",
+                    "@derive(Clone)".to_owned(),
+                );
+            }
+        }
     }
 
     /// Checks each field, including any boxed recursive part of an enum.

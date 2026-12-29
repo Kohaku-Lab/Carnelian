@@ -1,0 +1,20 @@
+"""Stored callbacks cannot depend on mutable or rebound places."""
+
+
+def captured(xs: list[int]) -> (int) -> int:
+    return lambda n: xs[n]
+
+
+def late() -> list[(int) -> int]:
+    return [lambda x: x + i for i in range(3)]
+
+
+def changed() -> int:
+    n = 1
+    xs: list[(int) -> int] = [lambda x: x + n]
+    n = 2
+    return xs[0](3)
+
+
+def unprintable(f: (int) -> int):
+    print(f)

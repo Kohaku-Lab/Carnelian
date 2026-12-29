@@ -39,6 +39,10 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         out.line(0, "", None);
         module.uses.iter().for_each(|one| out.line(0, &format!("use {one} as _;"), None));
     }
+    for (name, ty) in &module.callbacks {
+        out.line(0, &format!("\ntype {name} = {ty};"), None);
+    }
+
     types(&mut out, module);
     module.parses.iter().for_each(|other| parse_error(&mut out, other));
     for one in &module.error_sets {

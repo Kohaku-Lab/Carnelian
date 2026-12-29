@@ -4,5 +4,6 @@ mod calling;
 mod inner;
 mod names;
 mod new;
+mod stored;
 
 pub use calling::opened;

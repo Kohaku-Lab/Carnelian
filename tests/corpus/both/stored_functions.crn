@@ -1,0 +1,37 @@
+"""Functions in collections, in fields and as results."""
+
+
+def plus_one(n: int) -> int:
+    return n + 1
+
+
+def adder(n: int) -> (int) -> int:
+    return lambda x: x + n
+
+
+def prefix(text: str) -> (str) -> str:
+    def format_word(word: str) -> str:
+        return text + word
+
+    return format_word
+
+
+def size(s: str) -> int:
+    return len(s)
+
+
+def apply(f: (int) -> int, x: int) -> int:
+    return f(x)
+
+
+def main():
+    callbacks: list[(int) -> int] = [plus_one, adder(3), lambda x: x * 2]
+    handlers: dict[str, (str) -> int] = {"size": size, "double": lambda s: 2 * len(s)}
+    print(handlers["size"]("abc"))
+    print(handlers["double"]("tree"))
+    for f in callbacks:
+        print(f(10))
+    print(callbacks[0](2), adder(4)(5))
+    print(apply(callbacks[1], 7))
+    label = prefix("hello ")
+    print(label("a"), label("b"))

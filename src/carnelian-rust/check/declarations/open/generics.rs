@@ -96,12 +96,14 @@ impl Checker {
         Type::Function(Box::new(Signature { takes, gives, raises: None }))
     }
 
-    /// Checks that a type is right where somebody keeps a value of it. A function looks at the names
-    /// around it, and does not outlive them.
+    /// Checks a stored callback's signature before it leaves its scope.
     pub fn can_leave(&mut self, ty: &Type, span: Span) {
-        if holds_a_function(ty) {
-            let message = "a function is only given to others, and nobody can keep it".to_owned();
-            self.wrong_type(span, message, "say what it does by a trait", "trait Name:".to_owned());
+        if !holds_a_function(ty) {
+            return;
+        }
+        if ty.has(&|one| matches!(one, Type::Param(_) | Type::Any(..) | Type::Rust(_))) {
+            let message = "a stored function needs concrete types of the program".to_owned();
+            self.wrong_type(span, message, "write a concrete signature", "(int) -> int".to_owned());
         }
     }
 }

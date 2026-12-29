@@ -27,6 +27,8 @@ pub struct Module {
     pub uses: Vec<String>,
     /// Distinct scalar names and the Rust types inside them.
     pub distinct: Vec<(String, String, bool)>,
+    /// Short names for signatures shared by several declarations.
+    pub callbacks: Vec<(String, String)>,
     pub shown_distinct: BTreeSet<String>,
     pub consts: Vec<Const>,
     pub contracts: Vec<Contract>,

@@ -33,6 +33,11 @@ impl Checker {
             }
 
             _ => {
+                let value = self.value(callee);
+                if matches!(value.ty, Type::Function(_)) {
+                    let name = crate::syntax::write_value(callee);
+                    return self.call_value(value, &name, args, call);
+                }
                 self.wrong(Kind::Type, callee.span, "only a function can be called");
                 return self.not_called(args);
             }

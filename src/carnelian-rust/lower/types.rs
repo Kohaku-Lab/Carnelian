@@ -33,7 +33,11 @@ pub fn owned(ty: &Type) -> String {
 
         Type::Param(one) => one.name.clone(),
         Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
-        Type::Function(_) => read(ty),
+        Type::Function(_) => {
+            let borrowed = read(ty);
+            format!("std::sync::Arc<{} + Send + Sync>", &borrowed[1..])
+        }
+
         Type::Enum(one) => type_name(&one.name),
         Type::Distinct(name, _) => type_name(name),
         Type::Rust(one) if one.args.is_empty() => one.path.clone(),

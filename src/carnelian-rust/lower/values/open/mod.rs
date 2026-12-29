@@ -2,5 +2,6 @@
 
 mod any;
 mod functions;
+mod stored;
 
 pub use any::sized;

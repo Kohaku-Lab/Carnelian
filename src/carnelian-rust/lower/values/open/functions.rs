@@ -83,7 +83,7 @@ impl Lowerer<'_> {
         let args = args.iter().map(|arg| self.read(arg)).collect();
         match self.plain(of) {
             Expr::Name(function) => Expr::Call { function, args },
-            of => of.method("call", args),
+            of => Expr::Invoke { function: Box::new(of), args },
         }
     }
 }

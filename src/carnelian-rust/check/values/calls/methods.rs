@@ -24,6 +24,12 @@ impl Checker {
             return self.call_method((of, &written), &name.text, &head, how);
         }
 
+        if let Some(ty) = self.field_type(&of.ty, &name.text) {
+            if how.brackets.is_some() || matches!(ty, Type::Function(_)) {
+                return self.call_field(of, name, ty, how);
+            }
+        }
+
         if let Some(what) = self.file_call(&of.ty, &name.text) {
             return self.call_on_file(of, what, how);
         }

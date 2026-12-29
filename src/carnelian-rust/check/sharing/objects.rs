@@ -27,6 +27,11 @@ impl Checker {
         }
 
         match &value.kind {
+            ExprKind::Call { .. } | ExprKind::CallMethod { .. } | ExprKind::CallValue { .. }
+                if matches!(value.ty, Type::Function(_)) =>
+            {
+                Nodes::new()
+            }
             ExprKind::Local(var) => self.state.heap.vars[*var].clone(),
             ExprKind::Field { of, name } => self.part(of, &Step::Field(name.clone())),
             ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),

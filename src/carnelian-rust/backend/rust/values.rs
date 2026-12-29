@@ -82,6 +82,16 @@ fn signed(digits: String, around: u8) -> String {
 /// The text of a value that holds others.
 fn of_items(one: &Expr) -> String {
     match one {
+        Expr::Invoke { function, args } => format!("({})({})", value(function, 0), list(args)),
+        Expr::Stored { function, ty } => {
+            let moved = if matches!(**function, Expr::Closure { .. } | Expr::Function { .. }) {
+                "move "
+            } else {
+                ""
+            };
+            format!("std::sync::Arc::new({moved}{}) as {ty}", value(function, 0))
+        }
+
         Expr::NoItems => "Vec::new()".to_owned(),
         Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
         Expr::Items(items) => format!("vec![{}]", list(items)),

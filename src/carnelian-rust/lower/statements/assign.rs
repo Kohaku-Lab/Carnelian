@@ -23,6 +23,11 @@ impl Lowerer<'_> {
             return vec![self.means(var, value, is_first)];
         }
 
+        if matches!(value.kind, ExprKind::Closure(_)) && !self.owns_callback(var) {
+            let value = Some(self.plain(value));
+            return vec![StmtKind::Let { mutable: false, name, ty: None, value }];
+        }
+
         // A new list is built under its own name.
         if let ExprKind::Comprehension(made) = &value.kind {
             if is_first && !self.plan.says(value, &name) {

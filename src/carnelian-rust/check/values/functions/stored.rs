@@ -1,0 +1,203 @@
+//! Which callbacks leave their defining scope and which values they can take along.
+
+use std::collections::BTreeSet;
+
+use crate::check::checker::Checker;
+use crate::program::{Closure, Expr, ExprKind, Mode, Param, Role, Stmt, StmtKind, VarId};
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::Type;
+
+/// A local definition and a callback that is needed after this call.
+#[derive(Default)]
+struct Stored<'a> {
+    definitions: Vec<(VarId, &'a Closure, Span)>,
+    captures: Vec<(&'a Closure, Span)>,
+    vars: BTreeSet<VarId>,
+}
+
+impl Checker {
+    /// A factory or constructor takes ownership of the callbacks it receives.
+    pub fn owned_parameters(
+        &mut self,
+        function: &tree::Function,
+        result: &Type,
+        params: &mut [Param],
+    ) {
+        let factory = result.has(&|one| matches!(one, Type::Function(_)));
+        let maker = function.name.text == "__init__";
+        for param in params {
+            if !matches!(param.ty, Type::Function(_)) || param.mode != Mode::Read {
+                continue;
+            }
+            if factory || maker || stored_by(&function.body, &param.name) {
+                param.mode = Mode::Take;
+                self.can_leave(&param.ty, function.name.span);
+            }
+        }
+    }
+
+    /// Marks closures that need an owned environment and checks their captures.
+    pub fn check_stored(&mut self, body: &[Stmt]) {
+        let mut stored = Stored::default();
+        stored.lines(body);
+
+        for (var, variable) in self.vars.iter().enumerate() {
+            if matches!(variable.ty, Type::Function(_))
+                && (variable.changes
+                    || matches!(
+                        variable.role,
+                        Role::Param(Mode::Take) | Role::Item | Role::Waiting
+                    ))
+            {
+                stored.vars.insert(var);
+            }
+        }
+
+        // Each escaping closure also keeps the callbacks it calls.
+        loop {
+            let count = stored.vars.len();
+            stored.definitions.retain(|(var, closure, span)| {
+                if !stored.vars.contains(var) {
+                    return true;
+                }
+                stored.captures.push((closure, *span));
+                false
+            });
+
+            for (closure, _) in &stored.captures {
+                let callbacks =
+                    closure.looks.iter().filter(|one| matches!(one.ty, Type::Function(_)));
+                stored.vars.extend(callbacks.filter_map(Expr::root));
+            }
+            if count == stored.vars.len() {
+                break;
+            }
+        }
+
+        for var in stored.vars {
+            let variable = &mut self.vars[var];
+            variable.stored = true;
+            if variable.role == Role::Param(Mode::Read) {
+                let name = variable.name.clone();
+                let span = Span::new(variable.site, variable.site + name.len());
+                let message = format!("`{name}` is borrowed and cannot be kept");
+                self.wrong_type(span, message, "take the function", format!("take {name}: ..."));
+            }
+        }
+
+        for (closure, span) in stored.captures {
+            self.check_captures(closure, span);
+        }
+    }
+
+    /// Rejects captured places whose later values a stored function would miss.
+    fn check_captures(&mut self, closure: &Closure, span: Span) {
+        for seen in &closure.looks {
+            let Some(var) = seen.root() else { continue };
+            let variable = &self.vars[var];
+            let name = variable.name.clone();
+            let later = self.vars.iter().any(|other| other.name == name && other.site > span.end);
+
+            let safe = matches!(
+                seen.ty,
+                Type::Int
+                    | Type::Float
+                    | Type::Bool
+                    | Type::Sized(_)
+                    | Type::Str
+                    | Type::Bytes
+                    | Type::Function(_)
+            );
+
+            if !safe || variable.role == Role::Item || variable.changes || later {
+                let message = format!(
+                    "a stored function needs a value that stays the same, but looks at `{name}`"
+                );
+                let write = format!("def make({name}: ...) -> (...) -> ...:");
+                self.wrong_type(span, message, "pass an independent value to a factory", write);
+            }
+        }
+    }
+}
+
+impl<'a> Stored<'a> {
+    /// Records the local definitions and the uses that keep a callback.
+    fn lines(&mut self, lines: &'a [Stmt]) {
+        for line in lines {
+            if let StmtKind::Set { var, value, .. } = &line.kind {
+                if let ExprKind::Closure(one) = &value.kind {
+                    self.definitions.push((*var, one, value.span));
+                    self.lines(&one.body);
+                    continue;
+                }
+                if matches!(value.ty, Type::Function(_)) {
+                    self.vars.insert(*var);
+                }
+            }
+
+            for value in line.values() {
+                self.value(value, true);
+            }
+            for block in line.blocks() {
+                self.lines(block);
+            }
+        }
+    }
+
+    /// Distinguishes calling or lending a function from storing it.
+    fn value(&mut self, value: &'a Expr, keeps: bool) {
+        match &value.kind {
+            ExprKind::Closure(one) => {
+                if keeps {
+                    self.captures.push((one, value.span));
+                }
+                self.lines(&one.body);
+                if let Some(value) = &one.value {
+                    self.value(value, true);
+                }
+                return;
+            }
+
+            ExprKind::Local(var) if keeps && matches!(value.ty, Type::Function(_)) => {
+                self.vars.insert(*var);
+            }
+            _ => {}
+        }
+
+        let lent = matches!(
+            value.kind,
+            ExprKind::Call { .. }
+                | ExprKind::CallMethod { .. }
+                | ExprKind::CallValue { .. }
+                | ExprKind::Rust(_)
+                | ExprKind::Builtin { .. }
+        );
+        for inner in value.children() {
+            self.value(inner, !lent);
+        }
+    }
+}
+
+/// Whether a parameter occurs as data rather than the callee or a forwarded argument.
+fn stored_by(lines: &[tree::Stmt], name: &str) -> bool {
+    lines.iter().any(|line| {
+        let kept = line.values().into_iter().any(|value| as_data(value, name));
+        kept || line.blocks().into_iter().any(|block| stored_by(block, name))
+    })
+}
+
+/// A name used outside the callee position and ordinary forwarding.
+fn as_data(value: &tree::Expr, name: &str) -> bool {
+    match &value.kind {
+        tree::ExprKind::Name(one) => one == name,
+        tree::ExprKind::Call { args, callee } => {
+            let method = matches!(callee.kind, tree::ExprKind::Attribute { .. });
+            args.iter().any(|arg| {
+                (method || !matches!(arg.value.kind, tree::ExprKind::Name(_)))
+                    && as_data(&arg.value, name)
+            })
+        }
+        _ => value.children().into_iter().any(|one| as_data(one, name)),
+    }
+}

@@ -27,7 +27,7 @@ impl Checker {
             one.can.stays = is_of_crate && is_only_lent(function, &one.name);
         }
 
-        let (params, (gives, view)) = self.with_open(&generics, |checker| {
+        let (mut params, (gives, view)) = self.with_open(&generics, |checker| {
             let gives = function.gives.as_ref().map(|written| {
                 let (gives, view) = checker.result_type(written);
                 if gives.foreign().is_some_and(|one| one.borrows) {
@@ -39,6 +39,7 @@ impl Checker {
             (checker.params(&function.params, "parameters", false), gives.unwrap_or_default())
         });
 
+        self.owned_parameters(function, &gives, &mut params);
         let is_alone = function.receiver.is_none() && function.params.is_empty();
         let is_test = function.name.text.starts_with("test_")
             && is_alone
@@ -101,6 +102,7 @@ impl Checker {
         if !function.body.is_empty() {
             self.gives_something(function, &body);
         }
+        self.check_stored(&body);
         self.need_no_copy(&body);
         let lent = self.lent_by(&head);
         self.lends_out(&body);

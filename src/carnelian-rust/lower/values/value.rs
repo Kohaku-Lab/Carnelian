@@ -234,6 +234,9 @@ impl Lowerer<'_> {
 
     /// A value that can be kept.
     pub fn owned(&mut self, value: &program::Expr) -> Expr {
+        if let ExprKind::Closure(one) = &value.kind {
+            return self.stored(one, &value.ty);
+        }
         if let ExprKind::Method { method: Method::Get, of, args } = &value.kind {
             if args.len() == 1 && !value.ty.is_plain() {
                 self.note_found(value, 1);
@@ -259,6 +262,7 @@ impl Lowerer<'_> {
         }
         match value.ty {
             Type::Any(..) => self.read_any(value),
+            Type::Function(_) => self.borrowed_callback(value),
             _ => self.value(value).read(),
         }
     }

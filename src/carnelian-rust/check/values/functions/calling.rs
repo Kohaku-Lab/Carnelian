@@ -42,6 +42,30 @@ impl Checker {
         self.called_value(of, args, signature.gives, call.span)
     }
 
+    /// Calls a function in a field or a collection held by a field.
+    pub fn call_field(
+        &mut self,
+        of: Expr,
+        name: &tree::Name,
+        ty: Type,
+        how: crate::check::crates::Written,
+    ) -> (ExprKind, Type) {
+        self.is_of_this_file(&of.ty, name);
+        let kind = ExprKind::Field { of: Box::new(of), name: name.text.clone() };
+        let field = Expr { kind, ty, span: name.span };
+        if how.brackets.is_none() {
+            return self.call_value(field, &name.text, how.args, how.call);
+        }
+
+        let tree::ExprKind::Call { callee, .. } = &how.call.kind else { return self.broken() };
+        let item = self.value(callee);
+        if !matches!(item.ty, Type::Function(_)) {
+            self.wrong(Kind::Type, callee.span, "only a function can be called");
+            return self.not_called(how.args);
+        }
+        self.call_value(item, &name.text, how.args, how.call)
+    }
+
     /// The call with its values.
     fn called_value(
         &mut self,

@@ -273,6 +273,25 @@ def main():
     assert "shown(str(value))" in why
 
 
+def test_a_callback_returned_from_another_file_can_be_stored(folder: Path):
+    source = """class Handler:
+    run: (int) -> int
+
+
+def adder(n: int) -> (int) -> int:
+    return lambda x: x + n
+"""
+    main = """from .source import Handler, adder
+
+
+def main():
+    operations: dict[str, (int) -> int] = {"add": adder(3)}
+    h = Handler(operations["add"])
+    print(h.run(4), operations["add"](7))
+"""
+    assert run(folder, source=source, main=main) == (0, "7 10\n", "")
+
+
 def test_a_program_of_several_files_runs(folder: Path):
     files = {"shop": SHOP, "kv__store": STORE, "names": NAMES, "main": MAIN}
     assert run(folder, **files) == (0, PRINTED, "")

@@ -38,11 +38,24 @@ def names(users: list[User], least: float) -> list[str]:
   looks at keeps its value: in Python the function would see the new one.
 - What such a function gives is new each time, because whoever calls it cannot know what it looks at. `clone(...)`
   makes it so.
-- Such a function is given on to others, and nobody keeps it: it cannot be in a list or a field, or come back from a
-  function. A [trait](#traits) says what something kept can do. It cannot raise an error or take something `mutable`
-  so far, and a `def` in a function cannot call itself.
+- A function can be kept in a list, dict or field and returned by another function. A stored function may keep
+  numbers, texts, bytes and other stored functions. It cannot keep a changing value or an item of a loop. Pass a
+  value to a factory instead, so each call gets its own binding.
+- A callback cannot raise an error or take something `mutable`, and a `def` in a function cannot call itself.
+  A function is not a key, cannot be compared or printed, and does not cross the Python boundary.
 
-In Rust, `test` is an `impl Fn(&User) -> bool`.
+```python
+def adder(n: int) -> (int) -> int:
+    return lambda x: x + n
+
+
+def run() -> int:
+    handlers: dict[str, (int) -> int] = {"next": adder(1)}
+    return handlers["next"](41)
+```
+
+In Rust, `test` is an `impl Fn(&User) -> bool`. A stored function like the result of `adder` is an
+`std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>`. Copying it shares the same immutable function.
 
 ## Types that are left open
 

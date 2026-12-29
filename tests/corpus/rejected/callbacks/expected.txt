@@ -1,0 +1,22 @@
+main.crn:5:12: type: a stored function needs a value that stays the same, but looks at `xs`
+  |
+5 |     return lambda n: xs[n]
+  |            ^^^^^^^^^^^^^^^
+  = pass an independent value to a factory: def make(xs: ...) -> (...) -> ...:
+
+main.crn:9:13: type: a stored function needs a value that stays the same, but looks at `i`
+  |
+9 |     return [lambda x: x + i for i in range(3)]
+  |             ^^^^^^^^^^^^^^^
+  = pass an independent value to a factory: def make(i: ...) -> (...) -> ...:
+
+main.crn:14:31: type: a stored function needs a value that stays the same, but looks at `n`
+   |
+14 |     xs: list[(int) -> int] = [lambda x: x + n]
+   |                               ^^^^^^^^^^^^^^^
+   = pass an independent value to a factory: def make(n: ...) -> (...) -> ...:
+
+main.crn:20:11: type: (int) -> int is not written as text
+   |
+20 |     print(f)
+   |           ^

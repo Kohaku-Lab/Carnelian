@@ -1,0 +1,30 @@
+"""Callbacks whose lifetime exceeds the function that made them."""
+
+
+class Handler:
+    run: (str) -> int
+
+    def apply(self, value: str) -> int:
+        return self.run(value)
+
+
+def adder(n: int) -> (int) -> int:
+    return lambda x: x + n
+
+
+def capture(text: str) -> (str) -> str:
+    return lambda suffix: text + suffix
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    def both(n: int) -> int:
+        return f(f(n))
+
+    return both
+
+
+def main():
+    handler = Handler(lambda word: len(word))
+    print(handler.run("example"), handler.apply("abc"))
+    print(twice(adder(3))(1))
+    print(capture("begin")("ning"))

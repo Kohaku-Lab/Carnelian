@@ -52,7 +52,7 @@ impl Lowerer<'_> {
             fields,
             maker,
             defaults,
-            can: can(one.is_equal && !one.says.equal, &one.derives),
+            can: self.derivable(&one.name, one.is_equal && !one.says.equal, &one.derives),
             abilities,
 
             is_error: one.is_error,
@@ -60,6 +60,34 @@ impl Lowerer<'_> {
             methods: methods.into_iter().map(|(_, method)| method).collect(),
             span: one.span,
         }
+    }
+
+    /// What the fields allow Rust to derive.
+    pub fn derivable(&self, name: &str, equal: bool, derives: &[String]) -> Vec<String> {
+        let mut traits = can(equal, derives);
+        if self.has_callback(name, &mut HashSet::new()) {
+            traits.retain(|one| one != "Debug");
+        }
+        traits
+    }
+
+    /// Whether any field or variant contains an owned function.
+    fn has_callback(&self, name: &str, seen: &mut HashSet<String>) -> bool {
+        if !seen.insert(name.to_owned()) {
+            return false;
+        }
+        let fields = self.fields.get(name).into_iter().flatten();
+        let variants = self.variants.iter().filter(|((of, _), _)| of == name);
+        let parts = variants.flat_map(|(_, fields)| fields.iter().map(|one| &one.ty));
+
+        fields.chain(parts).any(|ty| {
+            ty.has(&|one| match one {
+                crate::types::Type::Function(_) => true,
+                crate::types::Type::Class(name, _) => self.has_callback(name, &mut seen.clone()),
+                crate::types::Type::Enum(of) => self.has_callback(&of.name, &mut seen.clone()),
+                _ => false,
+            })
+        })
     }
 
     /// What each field of a class begins with, if the program can make one without a word. Then Rust can, too.

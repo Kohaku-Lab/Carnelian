@@ -1,6 +1,6 @@
 //! Values that have a name in the whole file, and enums.
 
-use crate::lower::declarations::{can, Lowerer};
+use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Const, Enum, Expr, Field, Variant};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
@@ -85,7 +85,7 @@ impl Lowerer<'_> {
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
-            can: can(is_equal, &asked),
+            can: self.derivable(&one.name, is_equal, &asked),
             abilities,
             variants,
             is_shown: false,
