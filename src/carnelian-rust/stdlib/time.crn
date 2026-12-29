@@ -1,0 +1,206 @@
+"""Clocks, durations, and sleeping for Carnelian programs."""
+
+
+class TimeError(Exception):
+    """An invalid or unrepresentable time value."""
+
+
+class Duration:
+    """A non-negative span of time stored as nanoseconds."""
+
+    nanos: int
+
+    def as_secs(self) -> int:
+        """Returns the whole seconds in this duration."""
+        return self.nanos // 1_000_000_000
+
+    def as_secs_float(self) -> float:
+        """Returns this duration as fractional seconds."""
+        rust:
+            self.nanos as f64 / 1_000_000_000.0
+
+    def as_millis(self) -> int:
+        """Returns the whole milliseconds in this duration."""
+        return self.nanos // 1_000_000
+
+    def as_micros(self) -> int:
+        """Returns the whole microseconds in this duration."""
+        return self.nanos // 1_000
+
+    def as_nanos(self) -> int:
+        """Returns the whole nanoseconds in this duration."""
+        return self.nanos
+
+    def is_zero(self) -> bool:
+        """Reports whether this duration has no time in it."""
+        return self.nanos == 0
+
+    def saturating_sub(self, other: Duration) -> Duration:
+        """Subtracts a duration, stopping at zero."""
+        if other.nanos > self.nanos:
+            return Duration(0)
+        return Duration(self.nanos - other.nanos)
+
+    def __add__(self, other: Duration) -> Duration:
+        """Adds two durations."""
+        return Duration(self.nanos + other.nanos)
+
+    def __sub__(self, other: Duration) -> Duration:
+        """Subtracts a duration, stopping at zero."""
+        return self.saturating_sub(other)
+
+    def __lt__(self, other: Duration) -> bool:
+        """Orders durations by their length."""
+        return self.nanos < other.nanos
+
+    def __eq__(self, other: Duration) -> bool:
+        """Compares durations by their length."""
+        return self.nanos == other.nanos
+
+    def __str__(self) -> str:
+        """Writes a duration in nanoseconds."""
+        return f"{self.nanos}ns"
+
+
+# Makes a duration from whole seconds.
+def from_secs(seconds: int) -> Duration raises TimeError:
+    """Makes a duration from whole seconds."""
+    rust:
+        match seconds.checked_mul(1_000_000_000) {
+            Some(nanos) if nanos >= 0 => Ok(Duration::new(nanos)),
+            _ => Err(TimeError::new("seconds must be non-negative and fit in a duration".to_owned())),
+        }
+
+
+# Makes a duration from whole milliseconds.
+def from_millis(milliseconds: int) -> Duration raises TimeError:
+    """Makes a duration from whole milliseconds."""
+    rust:
+        match milliseconds.checked_mul(1_000_000) {
+            Some(nanos) if nanos >= 0 => Ok(Duration::new(nanos)),
+            _ => Err(TimeError::new("milliseconds must be non-negative and fit in a duration".to_owned())),
+        }
+
+
+# Makes a duration from whole microseconds.
+def from_micros(microseconds: int) -> Duration raises TimeError:
+    """Makes a duration from whole microseconds."""
+    rust:
+        match microseconds.checked_mul(1_000) {
+            Some(nanos) if nanos >= 0 => Ok(Duration::new(nanos)),
+            _ => Err(TimeError::new("microseconds must be non-negative and fit in a duration".to_owned())),
+        }
+
+
+# Makes a duration from whole nanoseconds.
+def from_nanos(nanoseconds: int) -> Duration raises TimeError:
+    """Makes a duration from whole nanoseconds."""
+    if nanoseconds < 0:
+        raise TimeError("nanoseconds must be non-negative")
+    return Duration(nanoseconds)
+
+
+# Makes a duration from fractional seconds.
+def from_secs_float(seconds: float) -> Duration raises TimeError:
+    """Makes a duration from fractional seconds."""
+    rust:
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err(TimeError::new("seconds must be finite and non-negative".to_owned()));
+        }
+        let nanos = (seconds * 1_000_000_000.0).round();
+        if nanos > i64::MAX as f64 {
+            return Err(TimeError::new("seconds do not fit in a duration".to_owned()));
+        }
+        Ok(Duration::new(nanos as i64))
+
+
+# The monotonic clock's process-wide origin.
+def _monotonic_nanos() -> int:
+    """Returns nanoseconds since the process monotonic clock began."""
+    rust:
+        static ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let origin = ORIGIN.get_or_init(std::time::Instant::now);
+        origin.elapsed().as_nanos().min(i64::MAX as u128) as i64
+
+
+class Instant:
+    """A point on the process monotonic clock."""
+
+    nanos: int
+
+    def elapsed(self) -> Duration:
+        """Returns the time since this instant."""
+        current = _monotonic_nanos()
+        if current < self.nanos:
+            return Duration(0)
+        return Duration(current - self.nanos)
+
+    def duration_since(self, earlier: Instant) -> Duration:
+        """Returns the non-negative time since an earlier instant."""
+        if self.nanos < earlier.nanos:
+            return Duration(0)
+        return Duration(self.nanos - earlier.nanos)
+
+    def __lt__(self, other: Instant) -> bool:
+        """Orders instants by their position on the monotonic clock."""
+        return self.nanos < other.nanos
+
+    def __eq__(self, other: Instant) -> bool:
+        """Compares instants by their position on the monotonic clock."""
+        return self.nanos == other.nanos
+
+    def __str__(self) -> str:
+        """Writes an instant in monotonic nanoseconds."""
+        return f"Instant({self.nanos})"
+
+
+# The current monotonic instant.
+def now() -> Instant:
+    """Returns the current monotonic instant."""
+    return Instant(_monotonic_nanos())
+
+
+# Pauses for fractional seconds.
+def sleep(seconds: float) raises TimeError:
+    """Suspends the current thread for fractional seconds."""
+    duration = from_secs_float(seconds) or raise
+    sleep_duration(duration)
+
+
+# Pauses for a duration.
+def sleep_duration(duration: Duration):
+    """Suspends the current thread for a duration."""
+    rust:
+        std::thread::sleep(std::time::Duration::from_nanos(duration.nanos as u64));
+
+
+# The current Unix time in whole seconds.
+def unix_timestamp() -> int:
+    """Returns seconds since 1970-01-01 UTC."""
+    rust:
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            .min(i64::MAX as u64) as i64
+
+
+# The current Unix time in whole milliseconds.
+def unix_timestamp_millis() -> int:
+    """Returns milliseconds since 1970-01-01 UTC."""
+    rust:
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(i64::MAX as u128) as i64
+
+
+# The current Unix time with fractional seconds.
+def unix_timestamp_float() -> float:
+    """Returns seconds since 1970-01-01 UTC as a float."""
+    rust:
+        match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(duration) => duration.as_secs() as f64 + duration.subsec_nanos() as f64 / 1_000_000_000.0,
+            Err(_) => 0.0,
+        }
