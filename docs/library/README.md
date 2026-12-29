@@ -286,7 +286,7 @@ A `Duration` is never negative. Taking the longer one from the shorter one stops
 | `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `==`, `str` |
 | `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `==`, dict key |
 | `now_utc()`, `from_timestamp` | makes a `DateTime` from the UTC clock or a Unix timestamp (default offset `0`, UTC) |
-| `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it, or raises `DateTimeError` |
+| `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it (with offset minutes in `00`–`59`), or raises `DateTimeError` |
 | `strptime(text, format)` | reads a `DateTime` using `%Y %m %d %H %M %S %f %z %j %y %a %A %b %B %p %I %%`, or raises `DateTimeError` |
 | `DateTimeError` | a text that is not a valid date, time, offset, or format |
 

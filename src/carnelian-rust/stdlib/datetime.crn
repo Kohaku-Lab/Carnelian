@@ -889,7 +889,10 @@ def _parse_iso_offset(data: bytes, start: int) -> tuple[int, int] raises DateTim
 
 
 def parse_datetime(text: str) -> DateTime raises DateTimeError:
-    """Parses an ISO 8601 date or datetime as `datetime.fromisoformat` of Python 3.13 takes it."""
+    """Parses an ISO 8601 date or datetime as `datetime.fromisoformat` of Python 3.13 takes it.
+
+    Offset minutes must be in `00`..`59`.
+    """
     data = text.encode()
     if len(data) < 7:
         raise DateTimeError("invalid ISO 8601 datetime")
