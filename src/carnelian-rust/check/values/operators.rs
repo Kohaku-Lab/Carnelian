@@ -8,7 +8,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// A value with a `-` before it. The sign of a number belongs to its digits.
@@ -25,7 +25,11 @@ impl Checker {
             return self.float(&format!("-{digits}"), span);
         }
 
-        let inner = self.value(inner);
+        let narrow = wanted.filter(|ty| matches!(ty, Type::Sized(Size::F32)));
+        let inner = self.value_as(inner, narrow);
+        if inner.ty == Type::Sized(Size::F32) {
+            return (ExprKind::Negate(Box::new(inner)), Type::Sized(Size::F32));
+        }
         if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
             return (one.kind, one.ty);
         }
