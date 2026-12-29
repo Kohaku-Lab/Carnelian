@@ -28,7 +28,7 @@ impl Expr {
             | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
-            | ExprKind::Slice { of, .. } => Some(of),
+            | ExprKind::Slice { of, step: None, .. } => Some(of),
             _ => None,
         }
     }
@@ -107,7 +107,7 @@ impl Expr {
             ExprKind::Field { of, name } => (of, Step::Field(name.clone())),
             ExprKind::Part { of, at } => (of, Step::Field(at.to_string())),
             ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => (of, Step::Item),
-            ExprKind::Known(of) | ExprKind::Slice { of, .. } => return of.steps(),
+            ExprKind::Known(of) | ExprKind::Slice { of, step: None, .. } => return of.steps(),
             _ => return Vec::new(),
         };
 

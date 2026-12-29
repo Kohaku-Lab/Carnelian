@@ -120,7 +120,7 @@ impl<'a> Kept<'a> {
             | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
-            | ExprKind::Slice { of, .. } => self.not_lent(of),
+            | ExprKind::Slice { of, step: None, .. } => self.not_lent(of),
 
             _ => match value.lends() {
                 Some((lent, sources)) if !lent.is_list => {

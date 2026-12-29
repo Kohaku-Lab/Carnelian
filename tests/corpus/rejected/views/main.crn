@@ -24,6 +24,9 @@ class Box:
         print(size(out))
         return out
 
+    def every_other(self) -> view list[str]:
+        return self.names[::2]
+
     def twice(self) -> list[view str]:
         out: list[str] = []
         out.extend(self.names)
