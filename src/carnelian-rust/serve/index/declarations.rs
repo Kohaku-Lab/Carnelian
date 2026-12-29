@@ -16,6 +16,7 @@ pub struct Symbol {
     pub doc: String,
     pub members: Vec<Symbol>,
     pub bases: Vec<String>,
+    pub params: Vec<String>,
 }
 
 impl Symbol {
@@ -29,6 +30,7 @@ impl Symbol {
             doc: String::new(),
             members: Vec::new(),
             bases: Vec::new(),
+            params: Vec::new(),
         }
     }
 
@@ -36,6 +38,7 @@ impl Symbol {
     fn function(function: &Function, kind: u8) -> Self {
         let mut symbol = Self::new(&function.name, kind, write_head(function));
         symbol.doc = function.doc.clone().unwrap_or_default();
+        symbol.params = function.params.iter().map(write_param).collect();
         if let Some(last) = function.body.last() {
             symbol.extent.end = last.span.end;
         }
@@ -53,9 +56,11 @@ impl Symbol {
                 let mut class = Self::new(name, kind, title(word));
                 class.doc = one.doc.clone().unwrap_or_default();
                 class.bases = one.bases.iter().map(|base| base.name.text.clone()).collect();
+
                 for field in &one.fields {
                     class.members.push(Self::new(&field.name, 8, write_param(field)));
                 }
+                class.params = one.fields.iter().map(write_param).collect();
                 class.add(file, &one.methods, &one.consts);
                 class
             }
@@ -101,7 +106,10 @@ impl Symbol {
             if !parts.is_empty() {
                 detail.push_str(&format!("({})", parts.join(", ")));
             }
-            symbol.members.push(Self::new(&variant.name, 22, detail));
+
+            let mut item = Self::new(&variant.name, 22, detail);
+            item.params = parts;
+            symbol.members.push(item);
         }
         symbol.add(file, &one.methods, &one.consts);
         symbol

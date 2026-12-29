@@ -2,4 +2,4 @@
 
 mod registry;
 
-pub use registry::{absolute, source, ROOT};
+pub use registry::{absolute, paths, source, ROOT};

@@ -64,13 +64,10 @@ impl<W: Write> Server<'_, W> {
         let document = params.get("textDocument");
         let address = document.get("uri").text();
 
+        if *id != Json::Null && !method.is_empty() {
+            return self.request(method, id, address, params);
+        }
         match method {
-            "initialize" => return write(self.to, &answer(id, abilities())),
-            "shutdown" => {
-                self.is_over = true;
-                return write(self.to, &answer(id, Json::Null));
-            }
-
             "textDocument/didOpen" => self.documents.put(address, document.get("text").text()),
             "textDocument/didChange" => {
                 // The whole text comes each time.
@@ -84,30 +81,38 @@ impl<W: Write> Server<'_, W> {
                 self.tell(address, Vec::new())?;
             }
             "textDocument/didSave" => self.documents.saved(),
-
-            "textDocument/hover" | "textDocument/definition" | "textDocument/documentSymbol" => {
-                let result = self.documents.query(method, address, params);
-                return write(self.to, &answer(id, result));
-            }
-            "carnelian/stdlib" => {
-                let source = crate::stdlib::source(params.get("module").text());
-                let result = source.map_or(Json::Null, |file| text(file.text));
-                return write(self.to, &answer(id, result));
-            }
-
-            "textDocument/formatting" => {
-                let made = self.documents.laid_out(address);
-                let edits = made.map_or(Json::Null, |(text, made)| Json::List(edits(text, &made)));
-                return write(self.to, &answer(id, edits));
-            }
-
-            _ if *id != Json::Null && !method.is_empty() => {
-                return write(self.to, &unknown(id, method));
-            }
             _ => return Ok(()),
         }
         self.is_new = true;
         Ok(())
+    }
+
+    /// Answer a request without scheduling another diagnostic pass.
+    fn request(&mut self, method: &str, id: &Json, address: &str, params: &Json) -> io::Result<()> {
+        let result = match method {
+            "initialize" => abilities(),
+            "shutdown" => {
+                self.is_over = true;
+                Json::Null
+            }
+
+            "textDocument/hover"
+            | "textDocument/definition"
+            | "textDocument/documentSymbol"
+            | "textDocument/completion"
+            | "textDocument/signatureHelp" => self.documents.query(method, address, params),
+            "carnelian/stdlib" => {
+                let source = crate::stdlib::source(params.get("module").text());
+                source.map_or(Json::Null, |file| text(file.text))
+            }
+
+            "textDocument/formatting" => {
+                let made = self.documents.laid_out(address);
+                made.map_or(Json::Null, |(text, made)| Json::List(edits(text, &made)))
+            }
+            _ => return write(self.to, &unknown(id, method)),
+        };
+        write(self.to, &answer(id, result))
     }
 
     /// Checks every open file, since one can be about another.
@@ -149,6 +154,11 @@ fn abilities() -> Json {
         ("save", Json::Bool(true)),
     ]);
 
+    let triggers = |chars: &[&str]| {
+        let keys = chars.iter().map(|c| text(*c)).collect();
+        object([("triggerCharacters", Json::List(keys))])
+    };
+
     let all = object([
         ("textDocumentSync", files),
         ("positionEncoding", text("utf-16")),
@@ -156,6 +166,8 @@ fn abilities() -> Json {
         ("hoverProvider", Json::Bool(true)),
         ("definitionProvider", Json::Bool(true)),
         ("documentSymbolProvider", Json::Bool(true)),
+        ("completionProvider", triggers(&["."])),
+        ("signatureHelpProvider", triggers(&["(", ",", "="])),
     ]);
     let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
     object([("capabilities", all), ("serverInfo", who)])

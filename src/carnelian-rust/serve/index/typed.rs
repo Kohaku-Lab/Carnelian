@@ -10,7 +10,7 @@ use crate::types::Type;
 /// A local name with the range of the function that declares it.
 pub struct Local {
     pub name: Name,
-    pub ty: String,
+    pub ty: Type,
     pub scope: Span,
 }
 
@@ -20,7 +20,7 @@ pub struct Types {
     pub locals: BTreeMap<usize, Local>,
     pub bindings: BTreeMap<usize, usize>,
     pub types: BTreeMap<usize, String>,
-    pub receivers: BTreeMap<usize, String>,
+    pub receivers: BTreeMap<usize, Type>,
 }
 
 impl Types {
@@ -35,7 +35,7 @@ impl Types {
                     continue;
                 }
                 let name = Name { text: var.name.clone(), span };
-                self.locals.insert(var.site, Local { name, ty: var.ty.to_string(), scope });
+                self.locals.insert(var.site, Local { name, ty: var.ty.clone(), scope });
                 self.bindings.insert(var.site, var.site);
             }
 
@@ -75,7 +75,7 @@ impl Types {
         if span.end > file.text.len() || value.ty == Type::Broken {
             return;
         }
-        self.receivers.entry(span.end).or_insert_with(|| value.ty.to_string());
+        self.receivers.entry(span.end).or_insert_with(|| value.ty.clone());
 
         match &value.kind {
             ExprKind::Local(var) => {

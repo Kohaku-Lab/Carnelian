@@ -218,6 +218,43 @@ def main():
     assert doc == "The name of this item."
 
 
+def test_completion_on_unfinished_lines(editor: Editor):
+    """Use visible names, receiver types and the embedded library while typing."""
+    source = "class Item:\n    price: int\n\ndef total(item: Item, xs: list[int]):\n    "
+    editor.open("main.crn", source + "item.")
+    editor.wrong("main.crn")
+    assert [one["label"] for one in editor.at("completion", 4, 9)] == ["price"]
+
+    for line, wanted in [("xs.app", "append"), ("it", "item")]:
+        editor.write("main.crn", source + line)
+        editor.wrong("main.crn")
+        matches = editor.at("completion", 4, 4 + len(line))
+        assert wanted in {one["label"] for one in matches}
+    for line, wanted in [("from std.en", "encoding"), ("from std.math import sq", "sqrt")]:
+        editor.write("main.crn", line)
+        editor.wrong("main.crn")
+        assert wanted in {one["label"] for one in editor.at("completion", 0, len(line))}
+
+
+def test_signature_tracks_nested_and_named_arguments(editor: Editor):
+    """A nested comma does not move the active argument of the outer call."""
+    source = """def show(items: list[int], width: int = 3, sep: str = ","):
+    print(items)
+
+def main():
+    show([1, 2], sep=";")
+"""
+    editor.open("main.crn", source)
+    editor.wrong("main.crn")
+    assert editor.at("signatureHelp", 4, 11)["activeParameter"] == 0
+    sig = editor.at("signatureHelp", 4, 21)
+    assert sig["activeParameter"] == 2
+    assert sig["signatures"][0]["parameters"][2]["label"] == 'sep: str = ","'
+    editor.write("main.crn", source.split('sep="')[0])
+    editor.wrong("main.crn")
+    assert editor.at("signatureHelp", 4, 17)["activeParameter"] == 1
+
+
 def test_a_file_is_laid_out(editor: Editor):
     editor.open("shop.crn", "x=1\n")
     assert editor.wrong("shop.crn") == [[]]

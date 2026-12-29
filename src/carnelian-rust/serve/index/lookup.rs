@@ -42,19 +42,23 @@ impl Page {
     }
 
     /// The type at the left of a dot, or the class named there.
-    pub fn receiver(&self, dot: usize) -> Option<&str> {
+    pub fn receiver(&self, dot: usize) -> Option<String> {
         let token = self.tokens.get(dot.checked_sub(1)?)?;
         if let Some(ty) = self.typed.receivers.get(&token.span.end) {
-            return Some(ty);
+            return Some(ty.to_string());
         }
+
         let Kind::Word(name) = &token.kind else { return None };
         if name == "self" || name == "cls" {
             let at = token.span.start;
             let symbol =
                 self.symbols.iter().find(|s| s.extent.start <= at && at <= s.extent.end)?;
-            return Some(&symbol.name.text);
+            return Some(symbol.name.text.clone());
         }
-        Some(self.local(token.span.start, name).map_or(name.as_str(), |local| &local.ty))
+        Some(
+            self.local(token.span.start, name)
+                .map_or_else(|| name.clone(), |local| local.ty.to_string()),
+        )
     }
 }
 
@@ -77,10 +81,11 @@ impl Index {
         None
     }
 
-    /// A field or method in the type or one of its bases.
-    pub fn member<'a>(&'a self, page: &'a Page, ty: &str, name: &str) -> Option<Target<'a>> {
-        let ty = ty.split('[').next()?;
-        let mut pending = vec![self.global(page, ty)?];
+    /// The members of a type and its bases, closest first.
+    pub fn members_of<'a>(&'a self, page: &'a Page, ty: &str) -> Vec<(&'a Page, &'a Symbol)> {
+        let ty = ty.split('[').next().unwrap_or_default();
+        let mut members = Vec::new();
+        let mut pending: Vec<_> = self.global(page, ty).into_iter().collect();
         let mut seen = Vec::new();
         while let Some((source, class)) = pending.pop() {
             let key = (&source.uri, class.name.span);
@@ -90,12 +95,10 @@ impl Index {
             seen.push(key);
 
             let owners = source.symbols.iter().filter(|s| s.name.text == class.name.text);
-            if let Some(one) = owners.flat_map(|s| &s.members).find(|s| s.name.text == name) {
-                return Some(Target::Item(source, one));
-            }
+            members.extend(owners.flat_map(|s| &s.members).map(|one| (source, one)));
             pending.extend(class.bases.iter().rev().filter_map(|base| self.global(source, base)));
         }
-        None
+        members
     }
 
     /// The identity of a name at one token in this file.
@@ -103,7 +106,9 @@ impl Index {
         let token = &page.tokens[i];
         let Kind::Word(name) = &token.kind else { return None };
         if i > 0 && page.tokens[i - 1].kind == Kind::Mark(".") {
-            return self.member(page, page.receiver(i - 1)?, name);
+            let members = self.members_of(page, &page.receiver(i - 1)?);
+            let (source, member) = members.into_iter().find(|(_, s)| s.name.text == *name)?;
+            return Some(Target::Item(source, member));
         }
 
         if let Some(local) = page.local(token.span.start, name) {
@@ -124,14 +129,22 @@ impl Index {
         }
 
         let at = offset(&page.file, params.get("position"))?;
+        match method {
+            "textDocument/completion" => return Some(self.completion(page, at)),
+            "textDocument/signatureHelp" => return self.signature(page, at),
+            _ => {}
+        }
+
         let (index, name, span) = page.word(at)?;
         let target = self.resolve(page, index)?;
+
         let (source, declared, signature, doc) = match target {
             Target::Item(source, item) => {
                 (source, item.name.span, item.detail.clone(), item.doc.as_str())
             }
             Target::Local(local) => {
-                let ty = page.typed.types.get(&span.start).unwrap_or(&local.ty);
+                let types = &page.typed.types;
+                let ty = types.get(&span.start).cloned().unwrap_or_else(|| local.ty.to_string());
                 (page, local.name.span, format!("{name}: {ty}"), "")
             }
         };
