@@ -127,7 +127,7 @@ impl Checker {
                 (Item::Implement(one), _) => program.added.extend(self.added(one)),
                 (Item::Trait(one), _) => program.traits.push(self.trait_with_lines(one)),
                 (Item::Const(one), _) => {
-                    program.consts.extend(self.consts.get(&one.name.text).cloned())
+                    program.consts.extend(self.consts.get(&one.name.text).cloned());
                 }
                 _ => {}
             }

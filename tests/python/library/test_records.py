@@ -104,7 +104,8 @@ def main():
         '[{"port":3,"hosts":"x"}]',
         '[{"port":null}]',
         "[{}]",
-        '[{"port":1,"port":2}]',
+        '[{"port":null,"port":2}]',
+        '[{"port":[1,]}]',
     ]
     assert lines(folder, program, cases=cases) == [
         cases[0],
@@ -112,6 +113,7 @@ def main():
         "[0].port: expected int, got null",
         "[0].port: missing required field",
         "duplicate field [0].port",
+        "a value is missing",
     ]
 
 

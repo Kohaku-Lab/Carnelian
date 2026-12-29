@@ -37,6 +37,7 @@ impl Lowerer<'_> {
 
         if module == Some("json") {
             self.needs(Helper::JsonRecords);
+            self.needs(Helper::FloatText);
         }
         let bound = match direction {
             Direction::Read => "FromRow",

@@ -1,104 +1,105 @@
-//! Field names, defaults and paths to bad input.
+//! A problem at a byte offset and the path to a malformed field.
 
-use super::{FromRow, Record};
-use crate::Dict;
+use std::borrow::Cow;
+use std::fmt;
 
-/// What is wrong with a value and how to reach it.
+/// The syntax or value error encountered while reading a document.
 #[derive(Debug)]
-pub struct FieldError {
-    /// Position of the offending value in document order, starting at zero.
-    pub position: usize,
+pub struct FieldError(Box<Problem>);
+
+/// The location and description assembled on the way out of a failed read.
+#[derive(Debug)]
+struct Problem {
+    at: usize,
     path: String,
-    problem: String,
+    message: Cow<'static, str>,
+    kind: Kind,
+}
+
+/// How a location and a description combine.
+#[derive(Debug)]
+enum Kind {
+    Syntax,
+    Value,
+    Duplicate,
 }
 
 impl FieldError {
-    /// An error in the current value.
-    pub fn new(problem: String) -> Self {
-        Self { position: 0, path: String::new(), problem }
+    /// Whether the document was rejected for the shape of the target type.
+    pub(super) fn is_mismatch(&self) -> bool {
+        matches!(self.0.kind, Kind::Value)
     }
 
-    /// Identifies the field containing the error.
-    pub fn field(mut self, fields: &Dict<String, Record>, name: &str) -> Self {
-        if fields.contains_key(name) {
-            let before = fields.iter().take_while(|(key, _)| *key != name);
-            self.position += 1 + before.map(|(_, value)| value.count()).sum::<usize>();
+    /// A malformed document at a specific byte.
+    #[cold]
+    pub(super) fn syntax(at: usize, message: &'static str) -> Self {
+        Self(Box::new(Problem {
+            at,
+            path: String::new(),
+            message: message.into(),
+            kind: Kind::Syntax,
+        }))
+    }
+
+    /// A value of the wrong type, or a missing or unexpected field.
+    #[cold]
+    pub(super) fn value(at: usize, message: impl Into<Cow<'static, str>>) -> Self {
+        Self(Box::new(Problem {
+            at,
+            path: String::new(),
+            message: message.into(),
+            kind: Kind::Value,
+        }))
+    }
+
+    /// A key that already occurred in this object.
+    #[cold]
+    pub(super) fn duplicate(at: usize) -> Self {
+        let mut error = Self::syntax(at, "duplicate field");
+        error.0.kind = Kind::Duplicate;
+        error
+    }
+
+    /// Prepends the name of the enclosing field.
+    #[cold]
+    pub(super) fn field(mut self, name: &str) -> Self {
+        if !matches!(self.0.kind, Kind::Syntax) {
+            let ordinary =
+                !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+            let part = if ordinary { format!(".{name}") } else { format!("[{name:?}]") };
+            self.0.path.insert_str(0, &part);
         }
-
-        self.path = if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            format!(".{name}{}", self.path)
-        } else {
-            format!("[{name:?}]{}", self.path)
-        };
         self
     }
 
-    /// Identifies the item containing the error.
-    pub fn index(mut self, items: &[Record], at: usize) -> Self {
-        self.position += 1 + items[..at].iter().map(Record::count).sum::<usize>();
-        self.path = format!("[{at}]{}", self.path);
+    /// Prepends the index in the enclosing list.
+    #[cold]
+    pub(super) fn index(mut self, at: usize) -> Self {
+        if !matches!(self.0.kind, Kind::Syntax) {
+            self.0.path.insert_str(0, &format!("[{at}]"));
+        }
         self
+    }
+
+    /// The one-based line and character column in the original text.
+    pub fn location(&self, text: &str) -> (i64, i64) {
+        let before = &text[..self.0.at];
+        let line = before.bytes().filter(|&b| b == b'\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap().chars().count() + 1;
+        (line as i64, column as i64)
     }
 }
 
-impl std::fmt::Display for FieldError {
+impl fmt::Display for FieldError {
     /// The path, expected type and offending value.
-    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let path = self.path.strip_prefix('.').unwrap_or(&self.path);
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = self.0.path.trim_start_matches('.');
         let path = if path.is_empty() { "value" } else { path };
-        write!(out, "{path}: {}", self.problem)
-    }
-}
-
-/// The fields of one object or row, by name.
-pub struct Row<'a> {
-    fields: &'a Dict<String, Record>,
-    allow_extra: bool,
-}
-
-impl Record {
-    /// The number of values in this subtree, including its root.
-    fn count(&self) -> usize {
-        1 + match self {
-            Self::List(items) => items.iter().map(Self::count).sum::<usize>(),
-            Self::Object(fields) => fields.values().map(Self::count).sum(),
-            _ => 0,
-        }
-    }
-
-    /// Opens a record for reading and checks its names in strict mode.
-    pub fn row(&self, names: &[&str], allow_extra: bool) -> Result<Row<'_>, FieldError> {
-        let Self::Object(fields) = self else { return Err(self.expected("object")) };
-        if !allow_extra {
-            if let Some(key) = fields.keys().find(|key| !names.contains(&key.as_str())) {
-                return Err(FieldError::new("unexpected field".into()).field(fields, key));
-            }
-        }
-
-        Ok(Row { fields, allow_extra })
-    }
-}
-
-impl Row<'_> {
-    /// Reads the field or supplies None for an absent optional field.
-    pub fn get<T: FromRow>(&self, name: &str) -> Result<T, FieldError> {
-        match self.fields.get(name) {
-            Some(value) => T::from_row(value, self.allow_extra),
-            None => T::missing(),
-        }
-        .map_err(|e| e.field(self.fields, name))
-    }
-
-    /// Uses a fresh default for an absent field, not for an explicit null.
-    pub fn get_or<T: FromRow>(
-        &self,
-        name: &str,
-        default: impl FnOnce() -> T,
-    ) -> Result<T, FieldError> {
-        if self.fields.contains_key(name) {
-            self.get(name)
-        } else {
-            Ok(default())
+        let message = &self.0.message;
+        match self.0.kind {
+            Kind::Syntax => out.write_str(message),
+            Kind::Value => write!(out, "{path}: {message}"),
+            Kind::Duplicate => write!(out, "{message} {path}"),
         }
     }
 }
