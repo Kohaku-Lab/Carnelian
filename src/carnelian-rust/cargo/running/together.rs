@@ -1,7 +1,7 @@
 //! The files of a program in one file of Rust, each as a module where its folder says.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{self, Component, Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
 
@@ -174,11 +174,12 @@ fn resolve_near(here: &Path, full: &str) -> Option<(PathBuf, String)> {
     Some((norm_path(&folder), class.to_owned()))
 }
 
-/// Normalizes a path lexically so `.` and `..` segments match across callers.
+/// The whole path of a file without `.` and `..`, so that every way to write it gives the same.
 fn norm_path(path: &Path) -> PathBuf {
+    let whole = path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let mut out = PathBuf::new();
 
-    for part in path.components() {
+    for part in whole.components() {
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
