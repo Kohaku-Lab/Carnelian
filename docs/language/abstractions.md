@@ -76,9 +76,8 @@ def advance(x: int) -> int:
 `@outer` and `@inner` above `def work` stand for `outer(inner(work))`. Rust and Python call the same wrapper.
 The name, defaults and documentation of the function below the decorators stay in place.
 
-Write the decorator earlier in the same file. It can return a lambda, the original function or an inner `def`.
-Put the work inside the returned function: Rust builds the wrapper once, on the first call. A decorated function
-must be a top-level function with concrete types and ordinary read-only parameters, without `raises` or `view`.
+Define a decorator above the function or import it: `from .common import twice as repeat` lets you write `@repeat`.
+Put the work inside the returned function. The decorator runs once, on the first call.
 
 ## Types that are left open
 

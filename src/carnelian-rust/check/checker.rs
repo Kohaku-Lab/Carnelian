@@ -47,6 +47,8 @@ pub struct Head {
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub is_class: bool,
+    /// Whether the function creates a wrapper without running user code.
+    pub only_wraps: bool,
     /// Whether it is a test, which is only there when tests run.
     pub is_test: bool,
     /// Whether it is a class that can be raised.

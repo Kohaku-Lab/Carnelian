@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Param};
-use crate::lower::names::{method_name, name};
+use crate::lower::names::{method_name, name, path};
 use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
@@ -52,7 +52,7 @@ impl Lowerer<'_> {
         self.result.clone_from(&gives);
 
         Function {
-            decorators: function.decorators.iter().map(|mark| name(mark)).collect(),
+            decorators: function.decorators.iter().map(|mark| path(mark, name)).collect(),
             public: is_public(&function.name) || is_special(&function.name),
             generics,
             is_spare: function.is_spare && !is_public(&function.name),

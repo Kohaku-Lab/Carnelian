@@ -13,11 +13,13 @@ pub fn twice(f: Callback1) -> Callback1 {
 
 /// Advance a number.
 pub fn advance(x: i64) -> i64 {
-    fn __crn_original_168(x: i64) -> i64 {
+    fn original(x: i64) -> i64 {
         (crn::int(x) + 1).at(11)
     }
-    static __CRN_WRAPPED_168: std::sync::LazyLock<std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>> = std::sync::LazyLock::new(|| self::twice(std::sync::Arc::new(__crn_original_168)));
-    __CRN_WRAPPED_168(x)
+
+    static WRAPPED: std::sync::LazyLock<std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>> =
+        std::sync::LazyLock::new(|| self::twice(std::sync::Arc::new(original)));
+    WRAPPED(x)
 }
 
 pub fn main() {

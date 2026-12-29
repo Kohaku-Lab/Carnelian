@@ -10,3 +10,5 @@ mod nature;
 mod types;
 
 pub use class_consts::inherit_consts;
+
+pub(super) use decorators::only_wraps;

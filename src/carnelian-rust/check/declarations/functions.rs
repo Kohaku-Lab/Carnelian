@@ -48,6 +48,7 @@ impl Checker {
 
         Head {
             is_test,
+            only_wraps: super::named::only_wraps(function),
             params,
             generics,
             written: function.params.iter().map(write_param).collect(),
@@ -114,7 +115,7 @@ impl Checker {
             || function.gives_itself && function.body.len() == 1;
         Function {
             name: function.name.text.clone(),
-            decorators: function.decorators.iter().map(|mark| mark.text.clone()).collect(),
+            decorators: function.decorators.iter().map(|mark| self.full(&mark.text)).collect(),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
             is_python: class.is_none() && function.exported.is_some(),

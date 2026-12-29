@@ -40,21 +40,41 @@ fn decorated(out: &mut Rust, one: &Function) {
     let ty = format!("std::sync::Arc<dyn Fn({params}){result} + Send + Sync>");
     let names = one.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
 
-    let original = format!("__crn_original_{}", one.span.start);
-    let wrapped = format!("__CRN_WRAPPED_{}", one.span.start);
+    let mut body = Rust::default();
+    block(&mut body, 2, &one.body);
+    let original = free(one, &body.text, "original");
+    let wrapped = free(one, &body.text, "WRAPPED");
     let start = format!("std::sync::Arc::new({original})");
-    let applied = one.decorators.iter().rev().fold(start, |f, mark| format!("self::{mark}({f})"));
+    let applied = one.decorators.iter().rev().fold(start, |f, mark| {
+        let here = if mark.contains("::") { "" } else { "self::" };
+        format!("{here}{mark}({f})")
+    });
     let original = Function { name: original, public: false, ..one.clone() };
 
     out.line(0, &format!("{} {{", head(one)), origin);
     out.line(1, &format!("{} {{", head(&original)), origin);
-    block(out, 2, &one.body);
+    out.text.push_str(&body.text);
+    out.origins.extend(body.origins);
     out.line(1, "}", origin);
 
     let lock = "std::sync::LazyLock";
-    out.line(1, &format!("static {wrapped}: {lock}<{ty}> = {lock}::new(|| {applied});"), origin);
+    out.line(1, &format!("\nstatic {wrapped}: {lock}<{ty}> ="), origin);
+    out.line(2, &format!("{lock}::new(|| {applied});"), origin);
     out.line(1, &format!("{wrapped}({names})"), origin);
     out.line(0, "}", origin);
+}
+
+/// A local name distinct from the function, its arguments and the names used by its body.
+fn free(one: &Function, body: &str, wanted: &str) -> String {
+    let words = body.split(|c: char| !c.is_alphanumeric() && c != '_');
+    let mut name = wanted.to_owned();
+    while name == one.name
+        || one.params.iter().any(|p| p.name == name)
+        || words.clone().any(|word| word == name)
+    {
+        name.push('_');
+    }
+    name
 }
 
 /// The first line of a function, up to its brace.
