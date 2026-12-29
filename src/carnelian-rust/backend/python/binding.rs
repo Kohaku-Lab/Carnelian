@@ -17,6 +17,8 @@ const DISTINCT: &str = include_str!("sources/distinct.rs");
 const SUPPORT: &str = include_str!("sources/support.rs");
 /// What says that a value is a copy, or given twice.
 const COPIES: &str = include_str!("sources/copies.rs");
+/// Signed bytes for arbitrary-size integers.
+const BIGINT: &str = include_str!("sources/bigint.rs");
 /// What one with a dict needs beside it.
 const DICTS: &str = include_str!("sources/dicts.rs");
 /// What one with a set needs.
@@ -74,6 +76,7 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(COPIES), None);
 
     let more = [
+        (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
         (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
         (TUPLES, one.has(&|ty| matches!(ty, Type::Tuple(_)))),

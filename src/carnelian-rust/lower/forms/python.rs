@@ -219,8 +219,9 @@ impl PyParam {
         if self.passing.collects() {
             return false;
         }
-        let has_own =
-            self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Distinct(..)));
+        let has_own = self.ty.has(&|ty| {
+            matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_) | Type::Distinct(..))
+        });
         self.is_kept() || self.rust.starts_with("Option<Box<") || has_own && !self.way.is_changed()
     }
 

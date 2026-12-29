@@ -1,8 +1,11 @@
 """Arbitrary-size integer arithmetic and its checked boundaries."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+from test_importing import said, write
 from test_run import run
 
 PROGRAM = r"""
@@ -103,3 +106,52 @@ def test_bigint_repairs(tmp_path: Path, statement: str, repair: str):
     """Rejects implicit narrowing, oversized ints and unchecked text."""
     code, _, why = run(tmp_path, f"def main():\n    {statement}\n")
     assert code == 1 and repair in why, why
+
+
+def test_bigint_in_python(tmp_path: Path):
+    """Checks signed integer boundaries, collections and a class through the Python extension."""
+    write(
+        tmp_path,
+        large="""
+export twice, copies, Count, optional to python
+
+class Count:
+    value: bigint
+
+    def add(mutable self, n: bigint):
+        self.value += n
+
+def twice(n: bigint) -> bigint:
+    return n + n
+
+def copies(items: list[bigint]) -> dict[bigint, bigint]:
+    return {x: x + 1 for x in items}
+
+def optional(n: bigint | None) -> bigint | None:
+    return n
+""",
+    )
+    code = """from large import Count, copies, optional, twice
+
+values = [0, 1, -1, 127, 128, -128, -129, 2**63, -(2**64), 2**20000, -(2**20000)]
+for n in values:
+    assert type(twice(n)) is int and twice(n) == n * 2
+    assert optional(n) == n
+assert optional(None) is None
+assert copies(values) == {n: n + 1 for n in values}
+c = Count(2**200)
+c.add(-2**100)
+assert c.value == 2**200 - 2**100
+c.value = -2**1000
+assert c.value == -2**1000
+try:
+    twice(1.5)
+except TypeError:
+    print("rejected")
+"""
+    assert said(tmp_path, code)[0] == "rejected"
+
+    command = [sys.executable, "-m", "carnelian", "stubs", "large.crn"]
+    stub = subprocess.check_output(command, cwd=tmp_path, text=True)
+    assert "bigint" not in stub and "def twice(n: int) -> int:" in stub
+    assert "def optional(n: int | None) -> int | None:" in stub

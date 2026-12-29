@@ -61,6 +61,7 @@ it to a constructor does not change the object. A result marked `view` in Carnel
 | In Carnelian | In Python |
 |---|---|
 | `int`, `u8`, other integer widths | `int`, checked against the declared range |
+| `bigint` | `int` of any size |
 | `float`, `f32` | `float` |
 | `bool`, `str`, `bytes` | `bool`, `str`, `bytes` |
 | `list`, `dict`, `tuple`, `set`, `None` | the corresponding Python values |
