@@ -118,6 +118,7 @@ STOPS = {
     "reader.read_int(9) or stop": "an integer takes 1 to 8 bytes",
     "reader.read_float(3) or stop": "a float takes 4 or 8 bytes",
     "len(reader.read_bytes(-1) or stop)": "a byte count is never negative",
+    'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
 }
 
 
@@ -127,6 +128,7 @@ from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
+from std.diff import unified_diff
 from std.env import variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify

@@ -1,0 +1,163 @@
+"""Line-based edits and unified diffs.
+
+`diff_lines` compares the supplied line values exactly. `diff_text` splits text at `\\n`, `\\r\\n` or
+`\\r` and omits line endings from the values. `unified_diff` keeps each input line ending in its output,
+including a missing final line ending, and emits the standard `\\ No newline at end of file` marker.
+Its hunk ranges match Python's `difflib.unified_diff` with the defaults `from_label="before"`,
+`to_label="after"` and `context=3`.
+"""
+
+from .text import split_lines
+
+
+enum Change:
+    """One line that stays, is added, or is removed."""
+
+    Equal(line: str)
+    Insert(line: str)
+    Delete(line: str)
+
+
+def diff_lines(before: list[str], after: list[str]) -> list[Change]:
+    """Return a minimal edit script, with deletions before insertions in replacements."""
+    prefix = 0
+    while prefix < len(before) and prefix < len(after) and before[prefix] == after[prefix]:
+        prefix += 1
+    suffix = 0
+    while (
+        suffix < len(before) - prefix
+        and suffix < len(after) - prefix
+        and before[len(before) - suffix - 1] == after[len(after) - suffix - 1]
+    ):
+        suffix += 1
+
+    middle_before = before[prefix : len(before) - suffix]
+    middle_after = after[prefix : len(after) - suffix]
+    rows = len(middle_before) + 1
+    columns = len(middle_after) + 1
+    lengths: list[list[int]] = []
+    for _ in range(rows):
+        lengths.append([0] * columns)
+
+    for old in range(len(middle_before) - 1, -1, -1):
+        for new in range(len(middle_after) - 1, -1, -1):
+            if middle_before[old] == middle_after[new]:
+                lengths[old][new] = lengths[old + 1][new + 1] + 1
+            else:
+                lengths[old][new] = max(lengths[old + 1][new], lengths[old][new + 1])
+
+    changes = [Change.Equal(before[at]) for at in range(prefix)]
+    old, new = 0, 0
+    while old < len(middle_before) or new < len(middle_after):
+        if (
+            old < len(middle_before)
+            and new < len(middle_after)
+            and middle_before[old] == middle_after[new]
+        ):
+            changes.append(Change.Equal(middle_before[old]))
+            old += 1
+            new += 1
+        elif old < len(middle_before) and (
+            new == len(middle_after) or lengths[old + 1][new] >= lengths[old][new + 1]
+        ):
+            changes.append(Change.Delete(middle_before[old]))
+            old += 1
+        else:
+            changes.append(Change.Insert(middle_after[new]))
+            new += 1
+    changes.extend([Change.Equal(after[len(after) - suffix + at]) for at in range(suffix)])
+    return changes
+
+
+def diff_text(before: str, after: str) -> list[Change]:
+    """Return edits between texts split at LF, CRLF or CR, without line endings."""
+    return diff_lines(split_lines(before), split_lines(after))
+
+
+def unified_diff(
+    before: str,
+    after: str,
+    from_label: str = "before",
+    to_label: str = "after",
+    context: int = 3,
+) -> str:
+    """Return a unified diff while preserving input line endings and missing final endings."""
+    assert context >= 0, "context must not be negative"
+    if before == after:
+        return ""
+
+    old_lines = split_lines(before, keep_ends=True)
+    new_lines = split_lines(after, keep_ends=True)
+    changes = diff_lines(old_lines, new_lines)
+    context = min(context, len(changes))
+    changed: list[int] = []
+    for at, change in enumerate(changes):
+        match change:
+            case Change.Equal(_):
+                pass
+            case _:
+                changed.append(at)
+
+    hunks: list[tuple[int, int]] = []
+    first = changed[0]
+    last = first
+    for at in changed[1:]:
+        if at - last <= 2 * context + 1:
+            last = at
+        else:
+            hunks.append((max(0, first - context), min(len(changes), last + context + 1)))
+            first, last = at, at
+    hunks.append((max(0, first - context), min(len(changes), last + context + 1)))
+
+    parts: list[str] = [f"--- {from_label}\n", f"+++ {to_label}\n"]
+    old_pos, new_pos, cursor = 0, 0, 0
+    for start, end in hunks:
+        d_old, d_new = _counts(changes, cursor, start)
+        old_pos += d_old
+        new_pos += d_new
+        old_count, new_count = _counts(changes, start, end)
+        parts.append(f"@@ -{_range(old_pos, old_count)} +{_range(new_pos, new_count)} @@\n")
+        old_pos += old_count
+        new_pos += new_count
+        cursor = end
+        for change in changes[start:end]:
+            match change:
+                case Change.Equal(line):
+                    _append_body(parts, " ", line)
+                case Change.Insert(line):
+                    _append_body(parts, "+", line)
+                case Change.Delete(line):
+                    _append_body(parts, "-", line)
+    return "".join(parts)
+
+
+def _append_body(mutable parts: list[str], prefix: str, line: str):
+    """Append one unified-diff body line and its marker when it has no line ending."""
+    parts.append(prefix + line)
+    if not line.endswith("\n") and not line.endswith("\r"):
+        parts.append("\n\\ No newline at end of file\n")
+
+
+def _counts(changes: list[Change], start: int, end: int) -> tuple[int, int]:
+    """Return old and new line counts in an edit-script slice."""
+    old, new = 0, 0
+    for change in changes[start:end]:
+        match change:
+            case Change.Equal(_):
+                old += 1
+                new += 1
+            case Change.Delete(_):
+                old += 1
+            case Change.Insert(_):
+                new += 1
+    return old, new
+
+
+def _range(start: int, count: int) -> str:
+    """Format a zero-based line range as a unified-diff range."""
+    first = start + 1
+    if count == 1:
+        return str(first)
+    if count == 0:
+        return f"{first - 1},0"
+    return f"{first},{count}"
