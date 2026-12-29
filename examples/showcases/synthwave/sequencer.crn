@@ -1,0 +1,74 @@
+"""Small musical patterns used by the synthwave arrangement."""
+
+from std.math import clamp, exp, floor
+
+from .wave import SAMPLE_RATE, Shape, Signal, noise, supersaw, tone
+
+ATTACK = 0.004
+RELEASE = 0.012
+
+
+class Pattern:
+    """Notes of equal length that repeat."""
+
+    notes: list[int]
+    steps_per_second: float
+
+    def note_at(self, at: float) -> int:
+        """Select the note active at a time in seconds."""
+        step = floor(at * self.steps_per_second)
+        return self.notes[step % len(self.notes)]
+
+    def gate_at(self, at: float) -> float:
+        """How open a note is, with exponential attack and release edges."""
+        length = 1.0 / self.steps_per_second
+        local = at % length
+        attack = 1.0 - exp(-local / ATTACK)
+        release = 1.0 - exp(-(length - local) / RELEASE)
+        return clamp(min(attack, release), 0.0, 1.0)
+
+
+def bass_pattern() -> Pattern:
+    """Return the repeating eight-step bassline."""
+    return Pattern([36, 36, 43, 36, 31, 31, 38, 31], 4.0)
+
+
+def arp_pattern() -> Pattern:
+    """Return a sixteen-step minor arpeggio."""
+    return Pattern([60, 63, 67, 72, 67, 63, 60, 55, 58, 62, 65, 70, 65, 62, 58, 55], 8.0)
+
+
+def pad_pattern() -> Pattern:
+    """Return the slow progression, a new root every four seconds."""
+    return Pattern([48, 48, 55, 55, 43, 43, 50, 50], 0.5)
+
+
+def music_at(at: float, bass: Pattern, arp: Pattern, pad: Pattern) -> Signal:
+    """Build the layered melodic signal active at a time."""
+    bass_voice = tone(bass.note_at(at), 0.24, Shape.Pulse(0.42)) * bass.gate_at(at)
+    lead_voice = supersaw(arp.note_at(at), 0.16) * arp.gate_at(at)
+    root = pad.note_at(at)
+    pad_voice = (supersaw(root, 0.10) + tone(root + 12, 0.05, Shape.Sine)) * pad.gate_at(at)
+    return bass_voice + lead_voice + pad_voice
+
+
+def kick(at: float, beat: float) -> float:
+    """Return a short pitched kick on each beat."""
+    local = at % beat
+    envelope = max(0.0, 1.0 - local * 18.0)
+    phase = (local * (95.0 - local * 55.0)) % 1.0
+    return Shape.Triangle.at((phase + 0.25) % 1.0) * envelope * 0.6
+
+
+def snare(at: float, beat: float) -> float:
+    """Return a burst of seeded noise on every second beat."""
+    local = (at + beat) % (beat * 2.0)
+    envelope = max(0.0, 1.0 - local * 9.0)
+    return noise(int(at * SAMPLE_RATE)) * envelope * 0.25
+
+
+def hihat(at: float, beat: float) -> float:
+    """Return a crisp tick of seeded noise twice in each beat."""
+    local = at % (beat * 0.5)
+    envelope = max(0.0, 1.0 - local * 40.0)
+    return noise(int(at * SAMPLE_RATE) + 1) * envelope * 0.1
