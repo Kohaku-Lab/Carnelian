@@ -8,7 +8,8 @@ use std::{env, fs, io};
 
 use crate::cargo::files::renew;
 use crate::cargo::messages::{shown, Shown};
-use crate::cargo::together::Together;
+use crate::cargo::running::library;
+use crate::cargo::running::together::Together;
 
 /// A project in the folder for things that may be deleted. The same file gets the same one again, so
 /// that cargo builds only what is new.
@@ -28,7 +29,9 @@ impl Project {
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
         let program = folder.join("src/program.rs");
-        renew(&folder.join("Cargo.toml"), &manifest(&name, &all.text, needs))?;
+        let is_used = all.text.contains("carnelian_std::") && !needs.contains("carnelian-std = ");
+        let library = if is_used { library::beside(&folder)? } else { String::new() };
+        renew(&folder.join("Cargo.toml"), &manifest(&name, &format!("{library}{needs}")))?;
         renew(&program, &all.text)?;
         renew(&folder.join("src/main.rs"), main)?;
 
@@ -66,11 +69,8 @@ impl Project {
     }
 }
 
-/// The `Cargo.toml` of a project.
-fn manifest(name: &str, rust: &str, needs: &str) -> String {
-    let is_own = rust.contains("indexmap::") && !needs.contains("indexmap = ");
-    let own = if is_own { "indexmap = \"2\"\n" } else { "" };
-
+/// The `Cargo.toml` of a project, with these lines about crates.
+fn manifest(name: &str, needs: &str) -> String {
     format!(
         "\
 [package]
@@ -81,7 +81,7 @@ edition = \"2021\"
 [workspace]
 
 [dependencies]
-{own}{needs}
+{needs}
 [profile.dev]
 debug = false
 "

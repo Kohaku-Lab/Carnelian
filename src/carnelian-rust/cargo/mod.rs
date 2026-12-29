@@ -7,14 +7,12 @@ mod eject;
 mod files;
 mod messages;
 mod near;
-mod program;
-mod project;
-mod together;
+mod running;
 
 pub use build::build;
 pub use command::cargo;
 pub use crates::Crates;
 pub use eject::eject;
 pub use near::{Found, Offered};
-pub use program::{start, NoStart};
-pub(crate) use together::Shared;
+pub(crate) use running::Shared;
+pub use running::{start, NoStart};

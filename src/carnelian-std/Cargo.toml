@@ -1,0 +1,16 @@
+[package]
+name = "carnelian-std"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The types that programs of Carnelian use where Rust has none that does the same"
+
+[lib]
+name = "carnelian_std"
+path = "lib.rs"
+
+[dependencies]
+hashbrown = { version = "0.17", default-features = false }
+# Turns the types here into those of indexmap, and back.
+indexmap = { version = "2", optional = true }

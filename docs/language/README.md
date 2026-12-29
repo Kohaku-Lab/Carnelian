@@ -143,8 +143,8 @@ save a copy, and never changes what a program does.
 | `bool` | `True`, `False` | `bool` |
 | `str` | text in `"` or `'`, or in `"""` on several lines | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
-| `dict[K, V]` | `{"a": 1}`; a [key](#dicts) never changes | `IndexMap<K, V>` |
-| `set[T]` | `{1, 2}`, `set()` | `IndexSet<T>` |
+| `dict[K, V]` | `{"a": 1}`; a [key](#dicts) never changes | `carnelian_std::Dict<K, V>` |
+| `set[T]` | `{1, 2}`, `set()` | `carnelian_std::Set<T>` |
 | `tuple[A, B]` | `(1, "a")`, up to 8 values | `(A, B)` |
 | `bytes` | `b"\x89PNG"` | `Vec<u8>`, `&[u8]` as a parameter |
 | `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `f32` | [numbers with less room](#bytes-bits-and-small-numbers) | the same |
@@ -579,7 +579,16 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 ```
 
 `src/rank.crn` is then `crate::rank`, as `src/rank.rs` was. A folder below has a line of its own in its
-`mod.rs`, with its path: `"/text/carnelian.rs"`. A file with a `dict` needs the crate `indexmap`.
+`mod.rs`, with its path: `"/text/carnelian.rs"`. A file with a `dict` or a `set` needs the crate
+`carnelian-std`, which has the types for them: they keep their order as in Python. It is not on crates.io yet:
+
+```toml
+[dependencies]
+carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
+```
+
+Rust uses them like a `HashMap` and a `HashSet`. With the feature `indexmap` they turn into those of that crate, and back:
+`IndexMap::from(dict)`.
 
 What is wrong with a program ends the build with the message of `carnelian check`. An error that rustc finds in a
 `rust:` body names a line of the Rust that was made; `carnelian cargo check`, and every other command of cargo
@@ -624,7 +633,7 @@ crate-type = ["cdylib", "rlib"]
 python = ["dep:pyo3"]
 
 [dependencies]
-pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310", "indexmap"], optional = true }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
 ```
 
 ```rust

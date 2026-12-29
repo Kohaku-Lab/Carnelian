@@ -10,7 +10,7 @@ autobins = false
 [workspace]
 
 [dependencies]
-indexmap = "2"
+carnelian-std = { path = "../../src/carnelian-std" }
 
 [[bin]]
 name = "word_count"

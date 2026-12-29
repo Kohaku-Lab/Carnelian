@@ -160,7 +160,9 @@ fn the_rules_find_what_breaks_them() {
 fn every_file_keeps_the_rules() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
-    for folder in ["src/carnelian-rust", "src/carnelian-binding", "tests/compiler"] {
+    for folder in
+        ["src/carnelian-rust", "src/carnelian-std", "src/carnelian-binding", "tests/compiler"]
+    {
         files(&root.join(folder), &mut all);
     }
 

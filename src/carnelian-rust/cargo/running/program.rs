@@ -6,8 +6,8 @@ use std::process::Command;
 
 use crate::backend::rust::Rust;
 use crate::cargo::crates::Crates;
-use crate::cargo::project::Project;
-use crate::cargo::together::together;
+use crate::cargo::running::project::Project;
+use crate::cargo::running::together::together;
 use crate::lower::forms::Module;
 
 /// Why a program did not start.

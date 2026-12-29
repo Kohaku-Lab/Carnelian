@@ -30,7 +30,7 @@ impl Lowerer<'_> {
 
             Method::Discard => {
                 let item = self.key(&args[0]);
-                (self.changed(of, args, "shift_remove", vec![item]), Rep::New)
+                (self.changed(of, args, "remove", vec![item]), Rep::New)
             }
             Method::Remove => {
                 let given = vec![self.key(&args[0]), self.line(span)];

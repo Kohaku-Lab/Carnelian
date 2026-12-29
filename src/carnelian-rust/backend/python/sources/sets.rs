@@ -1,6 +1,6 @@
 //! Sets, for a binding that has some.
 
-impl<T: ToPython + std::hash::Hash + Eq> ToPython for indexmap::IndexSet<T> {
+impl<T: ToPython + std::hash::Hash + Eq> ToPython for carnelian_std::Set<T> {
     fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
         let set = pyo3::types::PySet::empty(py)?;
         for one in self {
@@ -10,7 +10,7 @@ impl<T: ToPython + std::hash::Hash + Eq> ToPython for indexmap::IndexSet<T> {
     }
 }
 
-impl<T: FromPython + std::hash::Hash + Eq> FromPython for indexmap::IndexSet<T> {
+impl<T: FromPython + std::hash::Hash + Eq> FromPython for carnelian_std::Set<T> {
     fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
         let set = given.py().import("collections.abc")?.getattr("Set")?;
         if !given.is_instance(&set)? {
@@ -25,7 +25,7 @@ impl<T: FromPython + std::hash::Hash + Eq> FromPython for indexmap::IndexSet<T> 
 /// Gives a set of Python what is in it after a call.
 pub fn set_changed<T: ToPython + std::hash::Hash + Eq>(
     set: &Bound<'_, pyo3::types::PySet>,
-    now: &indexmap::IndexSet<T>,
+    now: &carnelian_std::Set<T>,
 ) -> PyResult<()> {
     let now = now.to_python(set.py(), Owns::All)?;
     set.clear();

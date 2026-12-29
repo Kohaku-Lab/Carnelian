@@ -186,8 +186,8 @@ impl PyParam {
 
     /// Whether it comes as `crn::Given`, which knows more than PyO3 or keeps the object.
     pub fn is_given(&self) -> bool {
-        let has_set = self.ty.has(&|ty| matches!(ty, Type::Set(_)));
-        self.is_kept() || has_set && !self.way.is_changed()
+        let has_own = self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_)));
+        self.is_kept() || has_own && !self.way.is_changed()
     }
 
     /// Its name in Python.

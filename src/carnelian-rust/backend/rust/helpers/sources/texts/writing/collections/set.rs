@@ -1,6 +1,6 @@
 //! Sets as text.
 
-impl<T: Repr> Repr for indexmap::IndexSet<T> {
+impl<T: Repr> Repr for carnelian_std::Set<T> {
     fn write(&self, out: &mut String) {
         if self.is_empty() {
             *out += "set()";

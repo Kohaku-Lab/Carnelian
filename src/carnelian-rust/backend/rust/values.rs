@@ -78,17 +78,17 @@ fn of_items(one: &Expr) -> String {
         Expr::Items(items) => format!("vec![{}]", list(items)),
         Expr::Array(items) => format!("[{}]", list(items)),
 
-        Expr::NoEntries => "indexmap::IndexMap::new()".to_owned(),
-        Expr::NoEntriesOf(types) => format!("indexmap::IndexMap::<{types}>::new()"),
+        Expr::NoEntries => "carnelian_std::Dict::new()".to_owned(),
+        Expr::NoEntriesOf(types) => format!("carnelian_std::Dict::<{types}>::new()"),
         Expr::Entries(entries) => {
             let entries =
                 entries.iter().map(|(key, one)| format!("({}, {})", value(key, 0), value(one, 0)));
-            format!("indexmap::IndexMap::from([{}])", entries.collect::<Vec<_>>().join(", "))
+            format!("carnelian_std::Dict::from([{}])", entries.collect::<Vec<_>>().join(", "))
         }
 
-        Expr::NoMembers => "indexmap::IndexSet::new()".to_owned(),
-        Expr::NoMembersOf(ty) => format!("indexmap::IndexSet::<{ty}>::new()"),
-        Expr::Members(items) => format!("indexmap::IndexSet::from([{}])", list(items)),
+        Expr::NoMembers => "carnelian_std::Set::new()".to_owned(),
+        Expr::NoMembersOf(ty) => format!("carnelian_std::Set::<{ty}>::new()"),
+        Expr::Members(items) => format!("carnelian_std::Set::from([{}])", list(items)),
 
         Expr::Tuple(parts) if parts.len() == 1 => format!("({},)", list(parts)),
         Expr::Tuple(parts) => format!("({})", list(parts)),

@@ -28,8 +28,8 @@ pub fn restock(items: &mut Vec<Item>, n: i64) {
     }
 }
 
-pub fn count(words: &[String]) -> indexmap::IndexMap<String, i64> {
-    let mut counts = indexmap::IndexMap::<String, i64>::new();
+pub fn count(words: &[String]) -> carnelian_std::Dict<String, i64> {
+    let mut counts = carnelian_std::Dict::<String, i64>::new();
     for word in words {
         counts.insert(word.clone(), (crn::int(counts.get(word.as_str()).copied().unwrap_or(0)) + 1).at(21));
     }

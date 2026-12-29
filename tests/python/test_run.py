@@ -3,6 +3,7 @@
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -116,3 +117,18 @@ def main():
     code, out, err = run(folder, wrong)
     assert (code, out) == (101, "['tea', 'cups']\n")
     assert err.startswith("main.crn:7: regex parse error:")
+
+
+def test_a_dict_is_emptied_from_the_front(folder: Path):
+    """Where the others move each time, this takes half a minute."""
+    program = """
+def main():
+    left = {f"job {n}": n for n in range(100_000)}
+    total = 0
+    for name in list(left):
+        total += left.pop(name)
+    print(total, len(left), {3, 1, 3} - {1})
+"""
+    began = time.perf_counter()
+    assert run(folder, program)[:2] == (0, "4999950000 0 {3}\n")
+    assert time.perf_counter() - began < 25

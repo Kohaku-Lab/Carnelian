@@ -1,6 +1,6 @@
 //! Dicts as text.
 
-impl<K: Repr, V: Repr> Repr for indexmap::IndexMap<K, V> {
+impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
     fn write(&self, out: &mut String) {
         out.push('{');
         for (at, (key, value)) in self.iter().enumerate() {

@@ -9,7 +9,9 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
-MANIFEST = """
+LIBRARY = (Path(__file__).resolve().parents[2] / "src" / "carnelian-std").as_posix()
+
+MANIFEST = f"""
 [package]
 name = "made"
 version = "0.0.0"
@@ -18,7 +20,7 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-indexmap = "2"
+carnelian-std = {{ path = "{LIBRARY}" }}
 regex = "1"
 
 [profile.dev]
@@ -81,7 +83,7 @@ python = ["dep:pyo3"]
 
 [dependencies.pyo3]
 version = "0.30"
-features = ["extension-module", "abi3-py310", "indexmap"]
+features = ["extension-module", "abi3-py310"]
 optional = true
 """
 

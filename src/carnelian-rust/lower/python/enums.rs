@@ -58,9 +58,9 @@ pub fn from_near(program: &Program) -> Vec<PyNear> {
 pub fn outside(ty: &Type) -> String {
     match ty {
         Type::List(item) => format!("Vec<{}>", outside(item)),
-        Type::Set(item) => format!("indexmap::IndexSet<{}>", outside(item)),
+        Type::Set(item) => format!("carnelian_std::Set<{}>", outside(item)),
         Type::Dict(key, value) => {
-            format!("indexmap::IndexMap<{}, {}>", outside(key), outside(value))
+            format!("carnelian_std::Dict<{}, {}>", outside(key), outside(value))
         }
         Type::Tuple(parts) => {
             let parts: String = parts.iter().map(|part| outside(part) + ",").collect();

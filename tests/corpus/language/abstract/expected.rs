@@ -111,12 +111,12 @@ impl<T: Clone> Stack<T> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Counter {
     pub name: String,
-    pub counts: indexmap::IndexMap<String, i64>,
+    pub counts: carnelian_std::Dict<String, i64>,
 }
 
 impl Counter {
     pub fn new(name: &str) -> Self {
-        Self { name: crn::strip(name).to_owned(), counts: indexmap::IndexMap::<String, i64>::new() }
+        Self { name: crn::strip(name).to_owned(), counts: carnelian_std::Dict::<String, i64>::new() }
     }
 
     pub fn add(&mut self, word: &str) {

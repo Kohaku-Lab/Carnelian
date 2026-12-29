@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-indexmap = "2"
+carnelian-std = { path = "../../../src/carnelian-std" }
 rusqlite = { version = "0.44", features = ["bundled"] }
 
 [build-dependencies]

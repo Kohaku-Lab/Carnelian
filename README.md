@@ -99,8 +99,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `events: list[Event]` | `&[Event]`, because the function only looks at them |
 | `export ... to python` | the binding, the type stub, and an exception for the error |
 
-These 47 lines become about 140 lines of Rust, and the binding comes on top. There is no runtime, and `carnelian eject` leaves you
-with the Rust alone.
+These 47 lines become about 140 lines of Rust, and the binding comes on top. There is no runtime. Dicts and sets
+come from one small crate, `carnelian-std`, and `carnelian eject` leaves you with the Rust alone.
 
 Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 840 ms, and this 13 ms
 ([measure it](tests/speed/places.py)). Reading a file line by line gains little so far.
@@ -475,6 +475,7 @@ Modules that a Rust `main.rs` beside them uses:
 | Folder | What is there |
 |---|---|
 | `src/carnelian-rust/` | the compiler, one crate with a module for each stage |
+| `src/carnelian-std/` | the types for dicts and sets, a small crate of its own that programs use |
 | `src/carnelian-binding/` | the extension module, which lets Python call the compiler |
 | `src/carnelian/` | the Python package |
 | `tests/compiler/`, `tests/python/` | tests of the crate and of the package |
@@ -487,7 +488,7 @@ Modules that a Rust `main.rs` beside them uses:
 ## Development
 
 ```sh
-cargo test
+cargo test --all-features
 pytest
 ```
 

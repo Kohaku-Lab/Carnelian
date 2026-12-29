@@ -15,14 +15,14 @@ pub fn owned(ty: &Type) -> String {
         Type::Sized(size) => size.name().to_owned(),
 
         Type::List(item) => format!("Vec<{}>", owned(item)),
-        Type::Set(item) => format!("indexmap::IndexSet<{}>", owned(item)),
+        Type::Set(item) => format!("carnelian_std::Set<{}>", owned(item)),
         Type::Tuple(parts) => match parts.as_slice() {
             [only] => format!("({},)", owned(only)),
             parts => format!("({})", parts.iter().map(owned).collect::<Vec<_>>().join(", ")),
         },
 
         Type::Dict(key, value) => {
-            format!("indexmap::IndexMap<{}, {}>", owned(key), owned(value))
+            format!("carnelian_std::Dict<{}, {}>", owned(key), owned(value))
         }
 
         Type::Class(name, args) if args.is_empty() => type_name(name),

@@ -21,6 +21,7 @@ not.
 
 - `src/carnelian-rust/`: the compiler. `lib.rs` lists the modules from the bottom to the top; one
   may use only those before it.
+- `src/carnelian-std/`: the crate `carnelian-std`, types that programs use where Rust has none that does the same.
 - `src/carnelian-binding/`: `carnelian._rs`, a small crate of its own, so the compiler never
   knows PyO3.
 - `src/carnelian/`: the Python package over it.
@@ -32,7 +33,7 @@ not.
 uv pip install -e ".[dev]"
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test
+cargo test --all-features
 pytest
 black --check src tests
 ruff check src tests

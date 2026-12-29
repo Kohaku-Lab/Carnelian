@@ -1,6 +1,6 @@
 [workspace]
-members = ["src/carnelian-binding"]
-default-members = ["."]
+members = ["src/carnelian-binding", "src/carnelian-std"]
+default-members = [".", "src/carnelian-std"]
 # Projects that use Carnelian the way a user does; each is built on its own.
 exclude = ["tests/projects"]
 

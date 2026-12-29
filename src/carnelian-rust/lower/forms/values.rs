@@ -25,17 +25,17 @@ pub enum Expr {
     Items(Vec<Expr>),
     /// `[items]`
     Array(Vec<Expr>),
-    /// `IndexMap::new()`
+    /// `Dict::new()`
     NoEntries,
-    /// `IndexMap::<types>::new()`, `types` being those of a key and a value
+    /// `Dict::<types>::new()`, `types` being those of a key and a value
     NoEntriesOf(String),
-    /// `IndexMap::from([(key, value)])`
+    /// `Dict::from([(key, value)])`
     Entries(Vec<(Expr, Expr)>),
-    /// `IndexSet::new()`
+    /// `Set::new()`
     NoMembers,
-    /// `IndexSet::<ty>::new()`, `ty` being the type of what it holds
+    /// `Set::<ty>::new()`, `ty` being the type of what it holds
     NoMembersOf(String),
-    /// `IndexSet::from([items])`
+    /// `Set::from([items])`
     Members(Vec<Expr>),
     /// `(a, b)`
     Tuple(Vec<Expr>),

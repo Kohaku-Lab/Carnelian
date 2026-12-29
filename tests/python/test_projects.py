@@ -228,9 +228,14 @@ def eject(name: str, folder: Path) -> Path:
         assert program.with_suffix(".rs").exists()
         program.unlink()
     files = [project / "Cargo.toml", *project.rglob("*.rs"), *project.rglob("*.pyi")]
-    said = [text for file in files if "carnelian" in (text := file.read_text(encoding="utf-8"))]
+    said = [file for file in files if "carnelian" in without_library(file)]
     assert not said and not (project / "build.rs").exists()
     return project
+
+
+def without_library(file: Path) -> str:
+    """A text without the names of the crate for dicts and sets, which a project keeps."""
+    return re.sub(r"\bcarnelian[-_]std\b", "", file.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(("name", "count"), [("rust_only", 2), ("crate_user", 5)])
@@ -245,7 +250,7 @@ def test_a_project_goes_on_without_carnelian(name: str, count: int, folder: Path
     tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")
     assert tested.returncode == 0, tested.stdout + tested.stderr
     assert f"{count} passed" in tested.stdout
-    assert "carnelian" not in (project / "Cargo.lock").read_text(encoding="utf-8")
+    assert "carnelian" not in without_library(project / "Cargo.lock")
 
 
 def test_a_wheel_is_built_without_carnelian(folder: Path):

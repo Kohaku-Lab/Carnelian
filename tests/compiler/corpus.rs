@@ -52,7 +52,8 @@ fn expect(path: &Path, made: &str) {
 }
 
 /// The manifest of the project that holds the programs of all cases.
-const MANIFEST: &str = r#"
+const MANIFEST: &str = concat!(
+    r#"
 [package]
 name = "made"
 version = "0.0.0"
@@ -61,12 +62,17 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-indexmap = "2"
+"#,
+    "carnelian-std = { path = '",
+    env!("CARGO_MANIFEST_DIR"),
+    "/src/carnelian-std' }",
+    r#"
 regex = "1"
 
 [profile.dev]
 debug = false
-"#;
+"#
+);
 
 /// Builds programs, each a name and its Rust, as one project with this name. A warning is an error.
 fn build(project: &str, all: &[(String, String)]) -> PathBuf {

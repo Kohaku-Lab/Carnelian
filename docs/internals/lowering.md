@@ -10,8 +10,21 @@ user wrote it.
 A helper is Rust that the compiler adds to a file that needs it, in a module `crn` at its end. There
 is no crate to depend on, and a file that was made stands alone after `eject`. The module keeps the
 names of helpers apart from those of the user. Their source is in `backend/rust/helpers/sources/`,
-with `{FILE}` where the name of the `.crn` file belongs. The one exception is `indexmap`, because Rust
-has no dict that keeps its order: a file with a dict needs that crate.
+with `{FILE}` where the name of the `.crn` file belongs. The one exception is
+`carnelian-std`, for types: a type that stood in each file would be another one in each of them. A file with a dict
+or a set needs that crate.
+
+## Dicts and sets
+
+Rust has no dict that keeps the order of its keys, and the one of the crate `indexmap` moves all later entries when one is
+taken out: to empty a dict of 100,000 texts from the front takes it 28 seconds. `carnelian_std::Dict`
+(`src/carnelian-std/dict/slots.rs`) does what CPython does. The entries stand in a list, and a table finds the place for
+a key. Taking one out leaves an empty slot. When there are more empty slots than entries, the entries move together, which
+costs no more than what emptied the slots. The same dict is empty after 6 ms. To put in, to look up and to go through
+take as long as with `indexmap`. `Set` is a dict without values.
+
+The feature `indexmap` of the crate turns them into those of that crate, and back, for Rust that uses it. A program that
+`carnelian run` starts gets the crate from the compiler, which carries its files (`build.rs`, `cargo/running/library.rs`).
 
 ## Arithmetic
 
@@ -184,7 +197,7 @@ closure would only hand its arguments on, the function is given by its name.
 `ParseError` belongs to each file, so that a file needs no other one. A call of a function in another file turns the one of
 that file into its own (`Lowerer::parses`).
 
-`carnelian run` puts all files into one, with a module for each and one for each folder (`cargo/together.rs`), and
+`carnelian run` puts all files into one, with a module for each and one for each folder (`cargo/running/together.rs`), and
 the paths by `super` fit there as they do in a project.
 
 ## Keys that do something
