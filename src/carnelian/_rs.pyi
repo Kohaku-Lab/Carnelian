@@ -3,3 +3,6 @@
 VERSION: str
 
 def run(args: list[str]) -> int: ...
+def extension(
+    file: str, root: str | None, python: str
+) -> tuple[str, str, list[tuple[str, str]]]: ...

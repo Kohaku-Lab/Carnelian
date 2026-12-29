@@ -5,6 +5,21 @@ says what may go over, `lower/python/` decides how, and `backend/python/` writes
 `.pyi` stub, from the same forms (`lower/forms/python.rs`). So the stub cannot say anything else than the
 binding does.
 
+## Importing a file
+
+`carnelian.allow_imports()` (`src/carnelian/importing.py`) puts a hook into `sys.path_hooks`, which is the `FileFinder` of Python with
+one more kind of file at the end. So Python itself decides where a module is looked for, and an extension module, a `.py` or a
+`.pyc` in the same folder comes before a `.crn`. It has to be asked for: a hook that is always there would cost every
+start of Python something.
+
+`cargo/running/extension.rs` builds the library. All files that take names from each other go into one
+(`linked.rs`), because two libraries with `Price` would have two classes of that name. A file that the imported one does not need is
+left out when it is wrong. The library has a module for each file, and the names of it go into the module that Python made.
+
+The name of a library has a number that stands for everything that went into it. When a library of that name is there, cargo is not
+asked. Windows does not let anybody write over a library that is in use, and this way nobody has to. Only one process at a time
+builds a project (`Project::lock`); the others wait and find the library.
+
 ## Why an object stays in Rust
 
 A class becomes a `pyclass` that holds the struct. A method call borrows it, whatever its size. The other way

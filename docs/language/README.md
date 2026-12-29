@@ -644,7 +644,22 @@ fn _rs(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
 }
 ```
 
-With maturin, `features = ["python"]` in `[tool.maturin]` makes the wheel. `tests/projects/rust_python/` is a
+While you write, there is a shorter way. After these two lines `import shop` finds `shop.crn`, as it finds `shop.py`:
+
+```py
+import carnelian
+
+carnelian.allow_imports()
+```
+
+- A file is compiled when it is imported for the first time, and again when it or one that it uses changed. The first time
+  takes longest, because the crates are built too. What Python has loaded stays until it starts again.
+- Files that take names from each other are compiled together, so a class is the same in all of them. They are looked for in the
+  package, or beside the file when it is in none.
+- A mistake in the program is an `ImportError` with the message that `carnelian check` gives.
+- Crates come in the version of the `Cargo.toml` above the file, and else in the newest one.
+
+It needs cargo. For others, make a wheel: with maturin, `features = ["python"]` in `[tool.maturin]` makes the wheel. `tests/projects/rust_python/` is a
 whole package that is built this way.
 
 - `carnelian stubs users.crn -o _rs.pyi` writes what editors and type checkers read.

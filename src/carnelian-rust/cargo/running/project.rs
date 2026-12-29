@@ -1,6 +1,7 @@
-//! A small Cargo project around the Rust of one file.
+//! A small Cargo project around the Rust of some files.
 
 use std::collections::hash_map::DefaultHasher;
+use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::process::Command;
@@ -11,47 +12,92 @@ use crate::cargo::messages::{shown, Shown};
 use crate::cargo::running::library;
 use crate::cargo::running::together::Together;
 
-/// A project in the folder for things that may be deleted. The same file gets the same one again, so
+/// What cargo makes of a project.
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+pub enum Makes {
+    Program,
+    /// An extension module of Python. It is there to be fast, so it is optimized.
+    Extension,
+}
+
+/// A project in the folder for things that may be deleted. The same files get the same one again, so
 /// that cargo builds only what is new.
 pub struct Project {
+    pub name: String,
+    makes: Makes,
     folder: PathBuf,
-    name: String,
 }
 
 impl Project {
-    /// The project for the file at `path`, with the Rust of its program and the `main.rs` around that. `needs` are the
-    /// lines about the crates that it uses.
-    pub fn new(path: &str, all: &Together, main: &str, needs: &str) -> io::Result<Self> {
-        let path = fs::canonicalize(path)?;
+    /// The project for these files, whose paths begin at the root of the disk.
+    pub fn of(paths: &[PathBuf], makes: Makes) -> Self {
         let mut hasher = DefaultHasher::new();
-        path.hash(&mut hasher);
-        let name = format!("program_{:016x}", hasher.finish());
+        (paths, makes).hash(&mut hasher);
+        let kind = if makes == Makes::Program { "program" } else { "carnelian" };
+        let name = format!("{kind}_{:016x}", hasher.finish());
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
-        let program = folder.join("src/program.rs");
-        let is_used = all.text.contains("carnelian_std::") && !needs.contains("carnelian-std = ");
-        let library = if is_used { library::beside(&folder)? } else { String::new() };
-        renew(&folder.join("Cargo.toml"), &manifest(&name, &format!("{library}{needs}")))?;
-        renew(&program, &all.text)?;
-        renew(&folder.join("src/main.rs"), main)?;
-
-        all.map.write(&program)?;
-        Ok(Self { folder, name })
+        Self { name, makes, folder }
     }
 
-    /// Builds it. Gives the program, or what rustc says and whether that is about Rust of the user.
-    pub fn build(&self) -> io::Result<Result<PathBuf, (String, bool)>> {
-        let target = self.folder.with_file_name("target");
-        let built = Command::new("cargo")
-            .args(["build", "--quiet", "--message-format=json", "--target-dir"])
-            .arg(&target)
-            .current_dir(&self.folder)
-            .env_remove("CARGO_BUILD_TARGET")
-            .output()?;
+    /// A folder beside that of the project.
+    pub fn beside(&self, name: &str) -> PathBuf {
+        self.folder.with_file_name(name)
+    }
 
+    /// Keeps other programs from using the project, until what it gives is dropped.
+    pub fn lock(&self) -> io::Result<File> {
+        fs::create_dir_all(&self.folder)?;
+        let file = File::create(self.folder.join("lock"))?;
+        file.lock()?;
+        Ok(file)
+    }
+
+    /// Writes the files of the project: the Rust of the program, and `around` that calls it. `needs` are the lines about
+    /// the crates that it uses. Gives a number that is another one when something in them is.
+    pub fn write(&self, all: &Together, around: &str, needs: &str) -> io::Result<u64> {
+        let is_used = all.text.contains("carnelian_std::") && !needs.contains("carnelian-std = ");
+        let library = if is_used { library::beside(&self.folder)? } else { String::new() };
+        let manifest = self.manifest(&format!("{library}{needs}"));
+        let first = if self.makes == Makes::Program { "src/main.rs" } else { "src/lib.rs" };
+
+        // On macOS the names of Python are found when it loads the library.
+        let is_loose = self.makes == Makes::Extension && cfg!(target_os = "macos");
+        let build = if is_loose { LOOSE } else { "fn main() {}\n" };
+
+        let program = self.folder.join("src/program.rs");
+        renew(&self.folder.join("Cargo.toml"), &manifest)?;
+        renew(&self.folder.join("build.rs"), build)?;
+        renew(&self.folder.join(first), around)?;
+        renew(&program, &all.text)?;
+        all.map.write(&program)?;
+
+        let mut hasher = DefaultHasher::new();
+        (crate::VERSION, &manifest, build, around, &all.text).hash(&mut hasher);
+        Ok(hasher.finish())
+    }
+
+    /// Builds it, for the Python at this path. Gives the program or the library, or what rustc says and whether that
+    /// is about Rust of the user.
+    pub fn build(&self, python: &str) -> io::Result<Result<PathBuf, (String, bool)>> {
+        let target = self.beside("target");
+        let mut cargo = Command::new("cargo");
+        cargo.args(["build", "--quiet", "--message-format=json", "--target-dir"]).arg(&target);
+        if self.makes == Makes::Extension {
+            cargo.arg("--release").env("PYO3_PYTHON", python);
+        }
+
+        let built = cargo.current_dir(&self.folder).env_remove("CARGO_BUILD_TARGET").output()?;
         if built.status.success() {
-            let program = format!("{}{}", self.name, env::consts::EXE_SUFFIX);
-            return Ok(Ok(target.join("debug").join(program)));
+            return Ok(Ok(match self.makes {
+                Makes::Program => {
+                    target.join("debug").join(format!("{}{}", self.name, env::consts::EXE_SUFFIX))
+                }
+                Makes::Extension => {
+                    let (before, after) = (env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);
+                    target.join("release").join(format!("{before}{}{after}", self.name))
+                }
+            }));
         }
 
         // What rustc says, or cargo when that did not come so far.
@@ -67,23 +113,48 @@ impl Project {
         }
         Ok(Err((said, is_own)))
     }
-}
 
-/// The `Cargo.toml` of a project, with these lines about crates.
-fn manifest(name: &str, needs: &str) -> String {
-    format!(
-        "\
+    /// The `Cargo.toml`, with these lines about crates.
+    fn manifest(&self, needs: &str) -> String {
+        let (parts, crates) = match self.makes {
+            Makes::Program => ("", ""),
+            Makes::Extension => (LIBRARY, PYO3),
+        };
+        format!(
+            "\
 [package]
-name = \"{name}\"
+name = \"{}\"
 version = \"0.0.0\"
 edition = \"2021\"
 
 [workspace]
-
+{parts}
 [dependencies]
-{needs}
+{crates}{needs}
 [profile.dev]
 debug = false
-"
-    )
+",
+            self.name
+        )
+    }
 }
+
+/// What a library for Python has in its `Cargo.toml`.
+const LIBRARY: &str = "
+[lib]
+crate-type = [\"cdylib\"]
+
+[features]
+default = [\"python\"]
+python = []
+";
+/// The crate that makes one.
+const PYO3: &str =
+    "pyo3 = { version = \"0.30\", features = [\"extension-module\", \"abi3-py310\"] }\n";
+/// A `build.rs` that lets names open.
+const LOOSE: &str = "\
+fn main() {
+    println!(\"cargo:rustc-cdylib-link-arg=-undefined\");
+    println!(\"cargo:rustc-cdylib-link-arg=dynamic_lookup\");
+}
+";

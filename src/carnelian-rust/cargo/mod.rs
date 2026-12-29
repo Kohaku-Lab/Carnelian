@@ -15,4 +15,4 @@ pub use crates::Crates;
 pub use eject::eject;
 pub use near::{Found, Offered};
 pub(crate) use running::Shared;
-pub use running::{start, NoStart};
+pub use running::{extension, start, Extension, NoStart};

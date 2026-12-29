@@ -156,7 +156,7 @@ fn in_circle(name: &str) -> String {
 }
 
 /// The path of the file that an import is about.
-fn path_of(file: &SourceFile, import: &Import) -> Result<PathBuf, String> {
+pub fn path_of(file: &SourceFile, import: &Import) -> Result<PathBuf, String> {
     let Origin::Near(above) = import.origin else {
         return Err("this is no file of the program".to_owned());
     };

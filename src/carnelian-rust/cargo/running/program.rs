@@ -1,12 +1,12 @@
 //! Running a file that has a `main`.
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::{fs, io};
 
 use crate::backend::rust::Rust;
 use crate::cargo::crates::Crates;
-use crate::cargo::running::project::Project;
+use crate::cargo::running::project::{Makes, Project};
 use crate::cargo::running::together::together;
 use crate::lower::forms::Module;
 
@@ -32,10 +32,12 @@ pub fn start(
 ) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
     let all = together((Path::new(path), rust), others).map_err(NoStart::Failed)?;
-    let main = main.replace("program::main()", &format!("{}::main()", all.main));
+    let main = main.replace("program::main()", &format!("{}::main()", all.ways[Path::new(path)]));
 
-    let project = Project::new(path, &all, &main, &crates.needs()).map_err(NoStart::Failed)?;
-    let program = project.build().map_err(NoStart::Failed)?;
+    let whole = fs::canonicalize(path).map_err(NoStart::Failed)?;
+    let project = Project::of(&[whole], Makes::Program);
+    project.write(&all, &main, &crates.needs()).map_err(NoStart::Failed)?;
+    let program = project.build("").map_err(NoStart::Failed)?;
     let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;
 
     let status = Command::new(program).args(args).status().map_err(NoStart::Failed)?;

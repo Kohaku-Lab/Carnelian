@@ -1,0 +1,174 @@
+//! Building files as an extension module, for a program of Python that imports them.
+
+use std::fs::{self, File};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use crate::backend::rust::Rust;
+use crate::cargo::crates::Crates;
+use crate::cargo::running::linked::linked;
+use crate::cargo::running::project::{Makes, Project};
+use crate::cargo::running::together::{together, Shared, Together};
+use crate::diagnostics::render;
+
+/// An extension module.
+pub struct Extension {
+    pub library: PathBuf,
+    pub name: String,
+    /// The files that Python may import, each with the name of its module in this one.
+    pub parts: Vec<(PathBuf, String)>,
+}
+
+/// The Rust of a file, and whether Python may use something of it.
+struct Made {
+    path: PathBuf,
+    rust: Rust,
+    is_open: bool,
+    /// What it says that it is for.
+    doc: Option<String>,
+}
+
+/// What a file is in the library.
+struct Part {
+    path: PathBuf,
+    name: String,
+    doc: Option<String>,
+}
+
+/// Builds the file at `path` with those that take names from it or give it some, unless that was done. They are
+/// looked for below `root`, or else in its folder. Gives what is wrong as a text.
+pub fn extension(path: &Path, root: Option<&Path>, python: &str) -> Result<Extension, String> {
+    let mut crates = Crates::near(&path.to_string_lossy());
+    let made = rust_of(path, root, &mut crates)?;
+
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if !made.iter().any(|one| one.path == path && one.is_open) {
+        let write = "`export name to python`";
+        return Err(format!("{name} has nothing for Python; a line such as {write} says what"));
+    }
+
+    let failed = |why: io::Error| match why.kind() {
+        io::ErrorKind::NotFound => {
+            "importing a .crn file needs cargo, which comes with Rust: https://rustup.rs".to_owned()
+        }
+        _ => format!("cannot build {name}: {why}"),
+    };
+    build(made, &crates, python).map_err(failed)?
+}
+
+/// The Rust of all files that belong together. One that this file does not need may be wrong, and is left out.
+fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<Made>, String> {
+    let all = linked(path, root).map_err(|why| format!("cannot read {}: {why}", path.display()))?;
+    let (mut made, mut wrong) = (Vec::new(), String::new());
+    let mut shared = Shared::default();
+
+    for one in all {
+        match shared.forms(&one.file, crates, false) {
+            Ok(module) => {
+                let rust = crate::rust(&module, &one.file);
+                made.push(Made {
+                    path: one.path,
+                    rust,
+                    is_open: module.python.is_some(),
+                    doc: module.doc,
+                });
+            }
+
+            Err(found) if one.is_needed => {
+                found
+                    .iter()
+                    .for_each(|one_of| wrong += &format!("{}\n", render(one_of, &one.file)));
+            }
+            Err(_) => {}
+        }
+    }
+
+    match wrong.is_empty() {
+        true => Ok(made),
+        false => Err(format!("this is wrong:\n\n{}", wrong.trim_end())),
+    }
+}
+
+/// Builds the Rust of files, unless the same was built before.
+fn build(made: Vec<Made>, crates: &Crates, python: &str) -> io::Result<Result<Extension, String>> {
+    let open = made.iter().filter(|one| one.is_open).enumerate();
+    let parts: Vec<Part> = open
+        .map(|(at, one)| Part {
+            path: one.path.clone(),
+            name: format!("part{at}"),
+            doc: one.doc.clone(),
+        })
+        .collect();
+    let paths: Vec<PathBuf> = made.iter().map(|one| one.path.clone()).collect();
+    let mut files = made.into_iter().map(|one| (one.path, one.rust));
+    let (first, rust) = files.next().ok_or(io::ErrorKind::InvalidInput)?;
+    let all = together((&first, &rust), &files.collect::<Vec<_>>())?;
+
+    // Another program may import the same at the same time.
+    let project = Project::of(&paths, Makes::Extension);
+    let lock = project.lock()?;
+    let stamp = project.write(&all, &entry(&project.name, &all, &parts), &crates.needs())?;
+
+    let ending = if cfg!(windows) { "pyd" } else { "abi3.so" };
+    let library = project.beside("modules").join(format!("{}_{stamp:016x}.{ending}", project.name));
+    if !library.exists() {
+        let names: Vec<_> = paths.iter().filter_map(|path| path.file_name()).collect();
+        let names: Vec<_> = names.iter().map(|name| name.to_string_lossy()).collect();
+        eprintln!("carnelian: compiling {}", names.join(", "));
+
+        let built = match project.build(python)? {
+            Ok(built) => built,
+            Err((said, _)) => return Ok(Err(format!("its Rust does not compile:\n\n{said}"))),
+        };
+        put(&built, &library)?;
+    }
+    drop(lock);
+    let parts = parts.into_iter().map(|part| (part.path, part.name)).collect();
+    Ok(Ok(Extension { library, name: project.name, parts }))
+}
+
+/// Puts a library where Python loads it from. It is there as a whole or not at all.
+fn put(built: &Path, library: &Path) -> io::Result<()> {
+    let folder = library.parent().unwrap_or(Path::new(""));
+    fs::create_dir_all(folder)?;
+
+    // Those that nobody can be about to load any more. Windows keeps one that is in use.
+    let is_old = |path: &Path| -> Option<bool> {
+        let age = fs::metadata(path).ok()?.modified().ok()?.elapsed().ok()?;
+        Some(age > Duration::from_secs(24 * 60 * 60))
+    };
+
+    let name = library.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let same = name.rsplit_once('_').map_or("", |(name, _)| name).to_owned();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        let is_same =
+            path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(&same));
+        if is_same && is_old(&path) == Some(true) {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    let part = library.with_extension("part");
+    fs::copy(built, &part)?;
+    File::options().append(true).open(&part)?.set_modified(std::time::SystemTime::now())?;
+    fs::rename(part, library)
+}
+
+/// The Rust that gives each file a module of Python.
+fn entry(name: &str, all: &Together, parts: &[Part]) -> String {
+    let mut lines = String::new();
+    for Part { path, name, doc } in parts {
+        let way = &all.ways[path];
+        lines += &format!("    let part = PyModule::new(all.py(), {name:?})?;\n");
+        if let Some(doc) = doc {
+            lines += &format!("    part.setattr(\"__doc__\", {doc:?})?;\n");
+        }
+        lines += &format!("    {way}::python::add_to(&part)?;\n    all.add({name:?}, part)?;\n");
+    }
+    EXTENSION.replace("{NAME}", name).replace("{PARTS}", lines.trim())
+}
+
+/// The extension module, with `{PARTS}` where those of the files are made.
+const EXTENSION: &str = include_str!("sources/extension.rs");

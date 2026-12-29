@@ -407,6 +407,21 @@ True
 | `carnelian eject` | lets a project go on without Carnelian |
 | `carnelian serve` | tells an editor what is wrong, while you write |
 
+### From Python
+
+Two lines let Python import `.crn` files where it would find `.py` files. A file is compiled when it is imported for the first
+time, and again when it changed:
+
+```py
+import carnelian
+
+carnelian.allow_imports()
+
+from shop import best_customers, read_log
+```
+
+That needs cargo, so it is for your own machine. Others get a wheel, [built with maturin](docs/language/README.md#for-python).
+
 ### In an editor
 
 The extension for VS Code in [`editors/vscode`](editors/vscode/README.md) has the colors, and shows each mistake at its place

@@ -1,0 +1,192 @@
+"""`carnelian.allow_imports()`: Python imports `.crn` files, each time in a new process."""
+
+import subprocess
+import sys
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+PRICE = '''
+"""What things cost."""
+
+export Price, total to python
+
+class Price:
+    cents: int
+
+def total(prices: list[Price]) -> int:
+    return sum([one.cents for one in prices])
+'''
+
+SHOP = """
+from .price import Price
+
+export cheapest, NoPrice, counted to python
+
+class NoPrice(Exception):
+    shop: str
+
+def cheapest(prices: list[Price]) -> Price raises NoPrice:
+    if not prices:
+        raise NoPrice("corner")
+    return sorted(prices, key=lambda one: one.cents)[0]
+
+def counted(words: list[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    return counts
+"""
+
+INNER = """
+from ..price import Price
+
+export none to python
+
+def none() -> list[Price]:
+    return []
+"""
+
+
+@pytest.fixture
+def folder() -> Iterator[Path]:
+    """An empty folder."""
+    with tempfile.TemporaryDirectory() as folder:
+        yield Path(folder).resolve()
+
+
+def write(folder: Path, **files: str):
+    """Writes `.crn` files. `__` stands for a folder."""
+    for name, text in files.items():
+        path = folder / f"{name.replace('__', '/')}.crn"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def python(folder: Path, program: str) -> subprocess.CompletedProcess[str]:
+    """Runs a program that may import `.crn` files."""
+    text = f"import carnelian\ncarnelian.allow_imports()\n{program}"
+    command = [sys.executable, "-c", text]
+    return subprocess.run(command, cwd=folder, capture_output=True, encoding="utf-8", check=False)
+
+
+def said(folder: Path, program: str) -> tuple[str, str]:
+    """What a program prints, and what it says beside that."""
+    ran = python(folder, program)
+    assert ran.returncode == 0, ran.stderr
+    return ran.stdout.strip(), ran.stderr
+
+
+def test_a_file_is_built_when_it_changed_and_only_then(folder: Path):
+    write(folder, answer="export find to python\n\ndef find() -> int:\n    return 41\n")
+    program = "import answer; print(answer.find())"
+    out, err = said(folder, program)
+    assert out == "41" and err == "carnelian: compiling answer.crn\n"
+    assert said(folder, program) == ("41", "")
+
+    write(folder, answer="export find to python\n\ndef find() -> int:\n    return 42\n")
+    out, err = said(folder, program)
+    assert out == "42" and "compiling" in err
+
+
+def test_a_class_is_the_same_for_every_file(folder: Path):
+    write(folder, price=PRICE, shop=SHOP)
+    program = """
+import price
+from shop import NoPrice, cheapest, counted
+
+print(price.__doc__, price.total([price.Price(3), price.Price(4)]))
+print(cheapest([price.Price(3), price.Price(2)]), type(cheapest([price.Price(1)])) is price.Price)
+print(counted(["b", "a", "b"]))
+try:
+    cheapest([])
+except NoPrice as error:
+    print(error.shop)
+"""
+    out, err = said(folder, program)
+    assert out.splitlines() == [
+        "What things cost. 7",
+        "Price(cents=2) True",
+        "{'b': 2, 'a': 1}",
+        "corner",
+    ]
+
+    # Either way around it is the same library.
+    assert "price.crn, shop.crn" in err
+    assert said(folder, "import shop, price; print(price.total([]))") == ("0", "")
+
+
+def test_a_package_has_them_in_its_folders(folder: Path):
+    write(folder, corner__price=PRICE, corner__inner__shop=INNER)
+    (folder / "corner" / "__init__.py").write_text("from .price import Price\n", encoding="utf-8")
+    program = "from corner.inner.shop import none; import corner; print(none(), corner.Price(1))"
+    assert said(folder, program)[0] == "[] Price(cents=1)"
+
+
+def test_what_python_knows_comes_first(folder: Path):
+    write(folder, shop="this is nothing")
+    (folder / "shop.py").write_text("name = 'python'\n", encoding="utf-8")
+    assert said(folder, "import shop; print(shop.name)") == ("python", "")
+    assert "No module named 'nothing'" in python(folder, "import nothing").stderr
+
+
+def test_a_mistake_is_an_import_error_with_its_repairs(folder: Path):
+    write(
+        folder,
+        shop="export size to python\n\ndef size(names: list[str]) -> int:\n    return len(nmaes)\n",
+    )
+    program = """
+try:
+    import shop
+except ImportError as error:
+    print(error.name, error.path.endswith("shop.crn"))
+    print(error)
+"""
+    out, _ = said(folder, program)
+    assert out.startswith("shop True\n")
+    assert "shop.crn:4:16: name: there is no `nmaes` here" in out
+    assert "the nearest name: names" in out
+
+
+def test_a_file_that_nobody_needs_may_be_wrong(folder: Path):
+    write(folder, price=PRICE, shop=SHOP.replace("sorted(", "srted("), other="def (")
+    assert said(folder, "import price; print(price.total([]))")[0] == "0"
+
+    wrong = python(folder, "import shop")
+    assert wrong.returncode == 1 and "srted" in wrong.stderr
+
+
+def test_a_file_without_an_export_says_how(folder: Path):
+    write(folder, shop="def size() -> int:\n    return 3\n")
+    ran = python(folder, "import shop")
+    assert ran.returncode == 1
+    assert "shop.crn has nothing for Python; a line such as `export name to python`" in ran.stderr
+
+
+def test_a_crate_comes_along(folder: Path):
+    words = """
+from rust.regex import Regex
+
+export has_number to python
+
+def has_number(text: str) -> bool:
+    return (Regex(r"\\d") or stop).is_match(text)
+"""
+    write(folder, words=words)
+    program = "from words import has_number; print(has_number('a 1'), has_number('a'))"
+    assert said(folder, program)[0] == "True False"
+
+
+def test_many_programs_import_the_same_at_once(folder: Path):
+    write(folder, price=PRICE, shop=SHOP)
+    text = "import carnelian\ncarnelian.allow_imports()\nimport shop\nprint(shop.counted(['a']))"
+    command = [sys.executable, "-c", text]
+    all = [
+        subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        for _ in range(4)
+    ]
+    ends = [(*one.communicate(), one.returncode) for one in all]
+    assert [out.strip() for out, _, _ in ends] == [b"{'a': 1}"] * 4, ends
+    assert sum(b"compiling" in err for _, err, _ in ends) == 1

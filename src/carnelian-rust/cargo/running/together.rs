@@ -76,12 +76,12 @@ fn relative(here: &Path, owner: &Path) -> String {
     up + &down.chain([stem]).collect::<Vec<_>>().join("::")
 }
 
-/// The Rust of a program, with the way to its first file.
+/// The Rust of a program.
 pub struct Together {
     pub text: String,
     pub map: Map,
-    /// `program`, or that with the modules that lead to the first file.
-    pub main: String,
+    /// For each file `program`, or that with the modules that lead to it.
+    pub ways: BTreeMap<PathBuf, String>,
 }
 
 /// The modules in a folder.
@@ -97,7 +97,8 @@ pub fn together(first: (&Path, &Rust), others: &[(PathBuf, Rust)]) -> io::Result
     let (mut text, mut map) = (String::new(), Map::default());
     if others.is_empty() {
         map.add(&shown(first.0), first.1);
-        return Ok(Together { text: first.1.text.clone(), map, main: "program".to_owned() });
+        let ways = BTreeMap::from([(first.0.to_owned(), "program".to_owned())]);
+        return Ok(Together { text: first.1.text.clone(), map, ways });
     }
 
     // The folder that all of them are in.
@@ -119,10 +120,14 @@ pub fn together(first: (&Path, &Rust), others: &[(PathBuf, Rust)]) -> io::Result
     }
     write(&root, &mut text, &mut map);
 
-    let folders = parts(first.0);
-    let way = folders[shared.len()..].iter().map(|part| name(part));
-    let way = std::iter::once("program".to_owned()).chain(way).chain([module_name(first.0)?]);
-    Ok(Together { text, map, main: way.collect::<Vec<String>>().join("::") })
+    let mut ways = BTreeMap::new();
+    for (path, _) in files() {
+        let folders = parts(path);
+        let way = folders[shared.len()..].iter().map(|part| name(part));
+        let way = std::iter::once("program".to_owned()).chain(way).chain([module_name(path)?]);
+        ways.insert(path.to_owned(), way.collect::<Vec<String>>().join("::"));
+    }
+    Ok(Together { text, map, ways })
 }
 
 /// The folders that lead to a file.
