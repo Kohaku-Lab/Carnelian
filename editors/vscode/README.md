@@ -9,6 +9,10 @@ Type `.` after an object for its members or `from std.` for modules. In a call t
 current parameter, including a named argument. Quick Fix can add `mutable` to a parameter or handle a
 failing call with `or stop` or, when the function already declares the error, `or raise`.
 
+Find All References (Shift+F12) follows imports in open files and the workspace. Rename Symbol (F2) works
+for local variables when every use is known. Parameters, exported names and members can have callers outside
+the file, so the server leaves them alone.
+
 It needs the command `carnelian`. When that is not on the path, the setting `carnelian.command` says where it is:
 
 ```json

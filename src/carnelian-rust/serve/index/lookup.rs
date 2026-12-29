@@ -70,8 +70,7 @@ impl Index {
         }
 
         for import in &page.imports {
-            let named =
-                import.names.iter().find(|n| n.known_as().text == name || n.name.text == name);
+            let named = import.names.iter().find(|n| n.known_as().text == name);
             if let Some(one) = named {
                 let other = self.pages.get(&page.imported(import)?)?;
                 let symbol = other.symbols.iter().find(|s| s.name.text == one.name.text)?;
@@ -85,7 +84,17 @@ impl Index {
     pub fn members_of<'a>(&'a self, page: &'a Page, ty: &str) -> Vec<(&'a Page, &'a Symbol)> {
         let ty = ty.split('[').next().unwrap_or_default();
         let mut members = Vec::new();
-        let mut pending: Vec<_> = self.global(page, ty).into_iter().collect();
+        let imported = page.imports.iter().flat_map(|import| &import.names);
+        let mut aliases = imported.filter(|one| one.name.text == ty);
+        let first = self.global(page, ty).or_else(|| {
+            let alias = aliases.next()?;
+            if aliases.next().is_some() {
+                return None;
+            }
+            self.global(page, &alias.known_as().text)
+        });
+
+        let mut pending: Vec<_> = first.into_iter().collect();
         let mut seen = Vec::new();
         while let Some((source, class)) = pending.pop() {
             let key = (&source.uri, class.name.span);
@@ -105,6 +114,17 @@ impl Index {
     pub fn resolve<'a>(&'a self, page: &'a Page, i: usize) -> Option<Target<'a>> {
         let token = &page.tokens[i];
         let Kind::Word(name) = &token.kind else { return None };
+        for import in &page.imports {
+            if import.path.iter().any(|part| part.span == token.span) {
+                return None;
+            }
+            if let Some(one) = import.names.iter().find(|one| one.name.span == token.span) {
+                let source = self.pages.get(&page.imported(import)?)?;
+                let item = source.symbols.iter().find(|s| s.name.text == one.name.text)?;
+                return Some(Target::Item(source, item));
+            }
+        }
+
         if i > 0 && page.tokens[i - 1].kind == Kind::Mark(".") {
             let members = self.members_of(page, &page.receiver(i - 1)?);
             let (source, member) = members.into_iter().find(|(_, s)| s.name.text == *name)?;
@@ -133,6 +153,9 @@ impl Index {
         }
         let at = offset(&page.file, params.get("position"))?;
         match method {
+            "textDocument/prepareRename" | "textDocument/rename" => {
+                return self.rename(page, at, method, params)
+            }
             "textDocument/completion" => return Some(self.completion(page, at)),
             "textDocument/signatureHelp" => return self.signature(page, at),
             _ => {}

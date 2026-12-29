@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::program::{Expr, ExprKind, Program, Stmt, StmtKind, Variable};
+use crate::program::{Expr, ExprKind, Program, Role, Stmt, StmtKind, Variable};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree::Name;
 use crate::types::Type;
@@ -12,6 +12,7 @@ pub struct Local {
     pub name: Name,
     pub ty: Type,
     pub scope: Span,
+    pub role: Role,
 }
 
 /// Checked names and expressions keyed by their source offsets.
@@ -34,8 +35,10 @@ impl Types {
                 {
                     continue;
                 }
+
                 let name = Name { text: var.name.clone(), span };
-                self.locals.insert(var.site, Local { name, ty: var.ty.clone(), scope });
+                let local = Local { name, ty: var.ty.clone(), scope, role: var.role };
+                self.locals.insert(var.site, local);
                 self.bindings.insert(var.site, var.site);
             }
 

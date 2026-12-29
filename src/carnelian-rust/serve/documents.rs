@@ -15,9 +15,19 @@ use crate::syntax::format;
 pub struct Documents {
     texts: BTreeMap<String, String>,
     index: Option<Index>,
+    roots: Vec<PathBuf>,
 }
 
 impl Documents {
+    /// The directories the client has opened as a workspace.
+    pub fn initialize(&mut self, params: &Json) {
+        let folders = params.get("workspaceFolders").items();
+        self.roots = folders.iter().filter_map(|f| path_of(f.get("uri").text())).collect();
+        if self.roots.is_empty() {
+            self.roots.extend(path_of(params.get("rootUri").text()));
+        }
+    }
+
     /// Takes the text that a file has now.
     pub fn put(&mut self, address: &str, text: &str) {
         self.texts.insert(address.to_owned(), text.to_owned());
@@ -53,6 +63,11 @@ impl Documents {
 
     /// Look up information at the current cursor.
     pub fn query(&mut self, method: &str, address: &str, params: &Json) -> Json {
+        if method == "textDocument/references" || method == "textDocument/documentHighlight" {
+            let roots = self.roots.clone();
+            let index = self.analysis();
+            return index.references(method, address, params, &roots).unwrap_or(Json::Null);
+        }
         self.analysis().query(method, address, params).unwrap_or(Json::Null)
     }
 

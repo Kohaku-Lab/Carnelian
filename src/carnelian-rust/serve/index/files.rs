@@ -32,7 +32,7 @@ pub struct Index {
 
 impl Page {
     /// Record declarations and imports from the syntax tree before checking.
-    fn parse(uri: String, file: SourceFile) -> (Self, Module) {
+    pub(super) fn parse(uri: String, file: SourceFile) -> (Self, Module) {
         let (mut module, diagnostics) = parse(&file);
         if !diagnostics.is_empty() {
             module = recovered(&file, &diagnostics, module);
@@ -46,7 +46,12 @@ impl Page {
     }
 
     /// Check the file against the exact versions currently in the editor.
-    fn check(&mut self, module: &Module, opened: &BTreeMap<PathBuf, String>) {
+    pub(super) fn check(&mut self, module: &Module, opened: &BTreeMap<PathBuf, String>) {
+        let _ = catch_unwind(AssertUnwindSafe(|| self.analyze(module, opened)));
+    }
+
+    /// Keep partial type information but never offer edits across a syntax error.
+    fn analyze(&mut self, module: &Module, opened: &BTreeMap<PathBuf, String>) {
         let mut crates = Crates::near(&self.file.name);
         crates.files.opened = opened.clone();
         let (program, found, _) = crate::analyze(&self.file, module, &mut crates);
@@ -81,7 +86,7 @@ impl Index {
             let Some(path) = path_of(uri) else { continue };
             let file = SourceFile::new(path.to_string_lossy().replace('\\', "/"), text);
             let (mut page, module) = Page::parse(uri.clone(), file);
-            let _ = catch_unwind(AssertUnwindSafe(|| page.check(&module, &opened)));
+            page.check(&module, &opened);
             index.pages.insert(path, page);
         }
 
@@ -126,7 +131,7 @@ fn source(path: &Path) -> Option<SourceFile> {
 }
 
 /// An escaped URI for an imported file not already open in the editor.
-fn uri_of(path: &Path) -> String {
+pub(super) fn uri_of(path: &Path) -> String {
     let name = path.to_string_lossy().replace('\\', "/");
     if !path.is_absolute() {
         return format!("carnelian:/{name}");

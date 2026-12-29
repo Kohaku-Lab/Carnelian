@@ -42,7 +42,7 @@ pub fn write(to: &mut impl Write, message: &Json) -> io::Result<()> {
 }
 
 /// An object with these entries.
-pub fn object<const N: usize>(entries: [(&str, Json); N]) -> Json {
+pub fn object<'a>(entries: impl IntoIterator<Item = (&'a str, Json)>) -> Json {
     let entries = entries.into_iter().map(|(name, value)| (name.to_owned(), value));
     Json::Object(entries.collect::<HashMap<String, Json>>())
 }

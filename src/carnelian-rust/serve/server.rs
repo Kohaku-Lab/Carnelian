@@ -90,7 +90,10 @@ impl<W: Write> Server<'_, W> {
     /// Answer a request without scheduling another diagnostic pass.
     fn request(&mut self, method: &str, id: &Json, address: &str, params: &Json) -> io::Result<()> {
         let result = match method {
-            "initialize" => abilities(),
+            "initialize" => {
+                self.documents.initialize(params);
+                abilities()
+            }
             "shutdown" => {
                 self.is_over = true;
                 Json::Null
@@ -99,9 +102,14 @@ impl<W: Write> Server<'_, W> {
             "textDocument/hover"
             | "textDocument/definition"
             | "textDocument/documentSymbol"
+            | "textDocument/references"
+            | "textDocument/documentHighlight"
+            | "textDocument/prepareRename"
+            | "textDocument/rename"
             | "textDocument/codeAction"
             | "textDocument/completion"
             | "textDocument/signatureHelp" => self.documents.query(method, address, params),
+
             "carnelian/stdlib" => {
                 let source = crate::stdlib::source(params.get("module").text());
                 source.map_or(Json::Null, |file| text(file.text))
@@ -160,7 +168,13 @@ fn abilities() -> Json {
         object([("triggerCharacters", Json::List(keys))])
     };
 
-    let all = object([
+    let navigation = [
+        ("referencesProvider", Json::Bool(true)),
+        ("documentHighlightProvider", Json::Bool(true)),
+        ("renameProvider", object([("prepareProvider", Json::Bool(true))])),
+    ];
+
+    let tools = [
         ("textDocumentSync", files),
         ("positionEncoding", text("utf-16")),
         ("documentFormattingProvider", Json::Bool(true)),
@@ -170,8 +184,9 @@ fn abilities() -> Json {
         ("documentSymbolProvider", Json::Bool(true)),
         ("completionProvider", triggers(&["."])),
         ("signatureHelpProvider", triggers(&["(", ",", "="])),
-    ]);
+    ];
 
+    let all = object(tools.into_iter().chain(navigation));
     let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
     object([("capabilities", all), ("serverInfo", who)])
 }

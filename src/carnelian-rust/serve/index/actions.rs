@@ -28,7 +28,7 @@ impl Page {
 
                 let change =
                     object([("range", range(&self.file, *span)), ("newText", text(replacement))]);
-                let changes = object([(&self.uri, Json::List(vec![change]))]);
+                let changes = object([(self.uri.as_str(), Json::List(vec![change]))]);
                 actions.push(object([
                     ("title", text(format!("{}: {}", repair.means, repair.write))),
                     ("kind", text("quickfix")),

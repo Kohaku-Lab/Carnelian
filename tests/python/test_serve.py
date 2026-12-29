@@ -84,7 +84,9 @@ def editor() -> Iterator[Editor]:
     """An editor in an empty folder, whose server ends well."""
     with tempfile.TemporaryDirectory() as folder:
         one = Editor(Path(folder).resolve())
-        abilities = one.ask("initialize", capabilities={})["result"]["capabilities"]
+        abilities = one.ask("initialize", capabilities={}, rootUri=one.folder.as_uri())["result"][
+            "capabilities"
+        ]
         assert abilities["textDocumentSync"]["change"] == 1
         one.say("initialized", {})
         yield one
@@ -287,6 +289,90 @@ def main():
     editor.write("main.crn", source.split('sep="')[0])
     editor.wrong("main.crn")
     assert editor.at("signatureHelp", 4, 17)["activeParameter"] == 1
+
+
+def test_references_follow_imports_and_live_buffers(editor: Editor):
+    """Resolve aliases in closed workspace files without reading stale files under buffers."""
+    used = "from .main import price as cost\n\ndef total() -> int:\n    return cost()\n"
+    (editor.folder / "orders.crn").write_text(used, encoding="utf-8")
+    (editor.folder / "draft.crn").write_text(used, encoding="utf-8")
+    editor.open("draft.crn", "def price() -> int:\n    return 9\n")
+    editor.open("main.crn", "def price() -> int:\n    return 3\n")
+    assert editor.wrong("main.crn", "draft.crn") == [[], []]
+
+    refs = editor.at("references", 0, 5, context={"includeDeclaration": False})
+    assert {one["uri"] for one in refs} == {editor.address("orders.crn")}
+    assert {one["range"]["start"]["line"] for one in refs} == {0, 3}
+    assert editor.at("prepareRename", 0, 5) is None
+
+
+def test_each_aliased_import_keeps_its_own_identity(editor: Editor):
+    """Two modules can export the same spelling and a parameter can shadow its local alias."""
+    used = """from .main import price as cost
+from .other import price as charge
+
+
+def total() -> int:
+    return cost() + charge()
+
+
+def echo(cost: int) -> int:
+    return cost
+"""
+    (editor.folder / "orders.crn").write_text(used, encoding="utf-8")
+    editor.open("main.crn", "def price() -> int:\n    return 1\n")
+    editor.open("other.crn", "def price() -> int:\n    return 2\n")
+    assert editor.wrong("main.crn", "other.crn") == [[], []]
+    for line, filename in enumerate(("main.crn", "other.crn")):
+        refs = editor.at("references", 0, 5, filename, context={"includeDeclaration": False})
+        assert [r["range"]["start"]["line"] for r in refs] == [line, line, 5]
+
+
+def test_rename_uses_the_binding_not_the_spelling(editor: Editor):
+    """Rename a local in one function, leaving comments, text and other scopes alone."""
+    source = """def one(n: int) -> int:
+    result = n + 1
+    print("result", result)  # result
+    return result
+
+def two() -> int:
+    result = 2
+    return result
+"""
+    editor.open("main.crn", source)
+    assert editor.wrong("main.crn") == [[]]
+    refs = editor.at("references", 2, 21, context={"includeDeclaration": False})
+    assert [r["range"]["start"]["line"] for r in refs] == [2, 3]
+    assert len(editor.at("documentHighlight", 1, 6)) == 3
+    assert editor.at("prepareRename", 1, 6)["start"] == {"line": 1, "character": 4}
+    for invalid in ("n", "one", "return", "two words", "1x"):
+        assert editor.at("rename", 1, 6, newName=invalid) is None
+    assert editor.at("prepareRename", 0, 8) is None
+
+    changes = editor.at("rename", 3, 12, newName="answer")["changes"]
+    lines = source.splitlines(True)
+    for edit in changes[editor.address("main.crn")]:
+        start, end = edit["range"]["start"], edit["range"]["end"]
+        row, col = start["line"], start["character"]
+        lines[row] = lines[row][:col] + edit["newText"] + lines[row][end["character"] :]
+    changed = "".join(lines)
+    assert changed.count("answer") == 3 and changed.count("result") == 4
+    editor.write("main.crn", changed)
+    assert editor.wrong("main.crn") == [[]]
+
+
+def test_rename_refuses_an_unchecked_use(editor: Editor):
+    """Decline a partial rename if the same function still contains an error."""
+    editor.open("main.crn", "def main():\n    price = 1\n    print(price + unknown)\n")
+    assert editor.wrong("main.crn")[0]
+    assert editor.at("prepareRename", 1, 5) is None
+    assert editor.at("rename", 1, 5, newName="cost") is None
+
+    editor.write(
+        "main.crn", "def main():\n    price = 1\n    print(price + unknown)\n\ndef bad(:\n"
+    )
+    assert editor.wrong("main.crn")[0]
+    assert editor.at("prepareRename", 1, 5) is None
 
 
 def test_a_file_is_laid_out(editor: Editor):

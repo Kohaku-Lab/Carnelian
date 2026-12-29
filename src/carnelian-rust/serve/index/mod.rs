@@ -5,6 +5,7 @@ mod completion;
 mod declarations;
 mod files;
 mod lookup;
+mod references;
 mod signature;
 mod typed;
 
