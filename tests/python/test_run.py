@@ -50,17 +50,15 @@ def start() -> Counter:
 
 def test_a_new_object_can_change_to_give_a_result(folder: Path):
     """Read a changing method's result on a constructor, a factory and a copy."""
-    program = "from std.random import Rng, rng_from_seed\n" + COUNTER + """
+    program = "from std.random import Rng\n" + COUNTER + """
 def main():
     count = Counter(4)
     print(Counter(3).add(), start().add(2), clone(count).add(), count.value)
     assert Counter(2).add() == 3
     rng = Rng(42)
-    print(Rng(42).inclusive(1, 6) == rng.inclusive(1, 6))
-    rng = rng_from_seed(42)
-    print(rng_from_seed(42).inclusive(1, 6) == rng.inclusive(1, 6))
+    print(Rng(42).randint(1, 6) == rng.randint(1, 6))
 """
-    assert run(folder, program) == (0, "4 12 5 4\nTrue\nTrue\n", "")
+    assert run(folder, program) == (0, "4 12 5 4\nTrue\n", "")
 
 
 def test_a_change_still_needs_someone_to_see_it(folder: Path):

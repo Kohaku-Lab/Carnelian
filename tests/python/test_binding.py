@@ -49,32 +49,21 @@ def test_positional_and_named_collections():
 
 def test_recursive_class_in_python():
     """Exported recursive classes construct, read, mutate, compare, and copy cleanly in Python."""
-    program = (
-        "export Node, total to python
+    program = """
+export Node, total to python
 
-"
-        "class Node:
-"
-        "    value: int
-"
-        "    next: Node | None = None
+class Node:
+    value: int
+    next: Node | None = None
 
-"
-        "def total(head: Node | None) -> int:
-"
-        "    out = 0
-"
-        "    cur = head
-"
-        "    while cur is not None:
-"
-        "        out += cur.value
-"
-        "        cur = cur.next
-"
-        "    return out
-"
-    )
+def total(head: Node | None) -> int:
+    out = 0
+    cur = head
+    while cur is not None:
+        out += cur.value
+        cur = cur.next
+    return out
+"""
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "chain.crn"
         source.write_text(program, encoding="utf-8")
