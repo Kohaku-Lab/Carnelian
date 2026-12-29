@@ -1,0 +1,41 @@
+"""Bytes as text with two hexadecimal digits for each."""
+
+
+class HexError(Exception):
+    """A text that is not made of pairs of hexadecimal digits."""
+
+
+def encode(data: bytes) -> str:
+    """The digits of these bytes, with small letters."""
+    return data.hex()
+
+
+def encode_upper(data: bytes) -> str:
+    """The digits of these bytes, with capital letters."""
+    return data.hex().upper()
+
+
+def decode(text: str) -> bytes raises HexError:
+    """The bytes that the digits stand for, in small or capital letters."""
+    digits = text.encode()
+    if len(digits) % 2 != 0:
+        raise HexError("the last digit stands alone")
+
+    data: list[int] = []
+    for at in range(0, len(digits), 2):
+        high, low = digit(digits[at]), digit(digits[at + 1])
+        if high is None or low is None:
+            raise HexError("this is no hexadecimal digit")
+        data.append(high * 16 + low)
+    return bytes(data)
+
+
+def digit(letter: int) -> int | None:
+    """The number that a digit stands for, which is given as a byte."""
+    if 48 <= letter <= 57:
+        return letter - 48
+    if 65 <= letter <= 70:
+        return letter - 55
+    if 97 <= letter <= 102:
+        return letter - 87
+    return None

@@ -1,0 +1,122 @@
+"""Runnable checks for the standard mathematical functions."""
+
+from std.math import E, PI, TAU, acos, asin, atan, atan2, cbrt, ceil, clamp, copysign, cos, cosh, degrees, exp
+from std.math import exp2, factorial, floor, gcd, hypot, infinity, isclose, isfinite, isinf, isnan, lcm, log, log10
+from std.math import log2, log_base, nan, pow, radians, round_to, sin, sinh, sqrt, tan, tanh, trunc
+
+
+def check_constants():
+    """Checks the standard mathematical constants."""
+    assert isclose(PI, 3.141592653589793)
+    assert isclose(E, 2.718281828459045)
+    assert isclose(TAU, PI * 2.0)
+
+
+def check_non_finite_values():
+    """Checks infinity, not-a-number, and floating-point classification."""
+    positive_infinity = infinity()
+    negative_infinity = -positive_infinity
+    not_a_number = nan()
+    assert isinf(positive_infinity)
+    assert isinf(negative_infinity)
+    assert not isfinite(positive_infinity)
+    assert isnan(not_a_number)
+    assert not isfinite(not_a_number)
+    assert isfinite(1.5)
+
+
+def check_basic_operations():
+    """Checks rounding, signs, clamping, and approximate comparison."""
+    assert floor(2.9) == 2
+    assert floor(-2.1) == -3
+    assert ceil(2.1) == 3
+    assert ceil(-2.9) == -2
+    assert trunc(2.9) == 2
+    assert trunc(-2.9) == -2
+    assert round_to(12.345, 2) == 12.35
+    assert round_to(123.0, -1) == 120.0
+    assert copysign(3.0, -1.0) == -3.0
+    assert copysign(-3.0, 1.0) == 3.0
+    assert clamp(-1.0, 0.0, 2.0) == 0.0
+    assert clamp(3.0, 0.0, 2.0) == 2.0
+    assert clamp(1.0, 0.0, 2.0) == 1.0
+    assert isclose(1.0, 1.0 + 1e-10)
+    assert not isclose(1.0, 1.1)
+    assert isclose(infinity(), infinity())
+    assert not isclose(nan(), nan())
+
+
+def check_powers_and_logs():
+    """Checks roots, powers, exponentials, logarithms, and hypotenuse."""
+    assert sqrt(9.0) == 3.0
+    assert cbrt(-27.0) == -3.0
+    assert pow(2.0, 3.0) == 8.0
+    assert isclose(exp(1.0), E)
+    assert exp2(3.0) == 8.0
+    assert isclose(log(E), 1.0)
+    assert log2(8.0) == 3.0
+    assert log10(1000.0) == 3.0
+    assert log_base(27.0, 3.0) == 3.0
+    assert hypot(3.0, 4.0) == 5.0
+
+
+def check_trigonometry():
+    """Checks circular, inverse, hyperbolic, and angle conversion functions."""
+    assert isclose(sin(PI / 2.0), 1.0)
+    assert isclose(cos(PI), -1.0)
+    assert isclose(tan(PI / 4.0), 1.0)
+    assert isclose(asin(1.0), PI / 2.0)
+    assert isclose(acos(-1.0), PI)
+    assert isclose(atan(1.0), PI / 4.0)
+    assert isclose(atan2(1.0, 0.0), PI / 2.0)
+    assert sinh(0.0) == 0.0
+    assert isclose(cosh(0.0), 1.0)
+    assert tanh(0.0) == 0.0
+    assert isclose(degrees(PI), 180.0)
+    assert isclose(radians(180.0), PI)
+
+
+def check_integer_math():
+    """Checks greatest common divisors, least common multiples, and factorials."""
+    assert gcd(84, 30) == 6
+    assert gcd(-84, 30) == 6
+    assert gcd(0, 9) == 9
+    assert lcm(6, 8) == 24
+    assert lcm(-6, 8) == 24
+    assert lcm(0, 8) == 0
+    assert factorial(0) == 1
+    assert factorial(5) == 120
+
+
+def check_like_python():
+    """The results that Python gives for the same calls."""
+    assert [floor(-0.5), ceil(-0.5), trunc(-0.5), trunc(0.5)] == [-1, 0, 0, 0]
+    assert [round_to(2.675, 2), round_to(2.5, 0), round_to(3.5, 0), round_to(0.125, 2)] == [2.67, 2.0, 4.0, 0.12]
+    assert [round_to(1e300, 10), round_to(0.5, 400), round_to(-1.005, 2)] == [1e300, 0.5, -1.0]
+    assert [round_to(15.0, -1), round_to(25.0, -1), round_to(-1250.0, -2)] == [20.0, 20.0, -1200.0]
+    assert [round_to(5.0, -1), round_to(5.1, -1), round_to(50.0, -2), round_to(99.0, -2)] == [0.0, 10.0, 0.0, 100.0]
+    assert [round_to(1.0, -3), round_to(96.0, -1), round_to(0.0, -5)] == [0.0, 100.0, 0.0]
+    assert isnan(round_to(nan(), 2)) and round_to(infinity(), -2) == infinity()
+
+    assert not isclose(1e-10, 0.0)
+    assert isclose(1e-10, 0.0, abs_tol=1e-9)
+    assert isclose(100.0, 101.0, rel_tol=0.01)
+    assert isnan(sqrt(nan())) and isnan(sin(nan()))
+    assert exp(infinity()) == infinity() and exp(-infinity()) == 0.0
+    assert sqrt(infinity()) == infinity() and log(infinity()) == infinity()
+
+    least = -9223372036854775808
+    assert [gcd(least, 6), gcd(6, least), gcd(0, 0), gcd(-3, 0)] == [2, 2, 0, 3]
+    assert lcm(-4, -6) == 12
+    assert factorial(20) == 2432902008176640000
+
+
+def main():
+    """Runs every mathematical check."""
+    check_constants()
+    check_non_finite_values()
+    check_basic_operations()
+    check_powers_and_logs()
+    check_trigonometry()
+    check_integer_math()
+    check_like_python()

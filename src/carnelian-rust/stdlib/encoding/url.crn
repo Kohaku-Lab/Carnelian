@@ -1,0 +1,74 @@
+"""Text in URLs: percent signs of RFC 3986, and the pairs of a query."""
+
+from .hex import digit
+
+
+class UrlError(Exception):
+    """A text in a URL with a broken percent sign, or one that is no UTF-8."""
+
+
+_DIGITS = b"0123456789ABCDEF"
+_PERCENT = 37
+
+
+def percent_encode(text: str) -> str:
+    """The text with a percent sign for all but letters, digits and `-._~`. A `/` gets one, too."""
+    made: list[int] = []
+    for byte in text.encode():
+        if _stays(byte):
+            made.append(byte)
+        else:
+            made.extend([_PERCENT, _DIGITS[byte >> 4], _DIGITS[byte & 0x0f]])
+    return bytes(made).decode() or stop
+
+
+def percent_decode(text: str) -> str raises UrlError:
+    """The text that was written with percent signs. A `+` stays one."""
+    letters = text.encode()
+    data: list[int] = []
+    at = 0
+
+    while at < len(letters):
+        if letters[at] != _PERCENT:
+            data.append(letters[at])
+            at += 1
+            continue
+
+        if at + 2 >= len(letters):
+            raise UrlError("two digits belong behind a percent sign")
+        high, low = digit(letters[at + 1]), digit(letters[at + 2])
+        if high is None or low is None:
+            raise UrlError("two digits belong behind a percent sign")
+        data.append(high * 16 + low)
+        at += 3
+
+    return bytes(data).decode() or raise UrlError("this is no UTF-8")
+
+
+def parse_query(query: str) -> list[tuple[str, str]] raises UrlError:
+    """The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.
+
+    A name without a value has an empty one.
+    """
+    pairs: list[tuple[str, str]] = []
+    if query.startswith("?"):
+        query = "".join(query.chars()[1:])
+
+    for one in query.split("&"):
+        if one != "":
+            parts = one.replace("+", " ").split("=")
+            name = percent_decode(parts[0]) or raise
+            value = percent_decode("=".join(parts[1:])) or raise
+            pairs.append((name, value))
+    return pairs
+
+
+def encode_query(pairs: list[tuple[str, str]]) -> str:
+    """The query for names and values, with `%20` for a space."""
+    return "&".join([f"{percent_encode(name)}={percent_encode(value)}" for name, value in pairs])
+
+
+def _stays(byte: int) -> bool:
+    """Whether a byte needs no percent sign."""
+    is_letter = 65 <= byte <= 90 or 97 <= byte <= 122
+    return is_letter or 48 <= byte <= 57 or byte in [45, 46, 95, 126]

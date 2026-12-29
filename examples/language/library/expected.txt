@@ -1,0 +1,12 @@
+2 1.4142135623730951 3.14 2.67
+['Ann', 'Bo', 'nobody']
+{"a":[1,2.5,true]}
+line 1, column 13: a value is missing
+{'drink': ['tea', 'milk'], 'fruit': ['fig']}
+[('the', 3), ('and', 2)]
+['wake up', 'wash', 'eat', 'go']
+[2, 1] True
+q=tea%20%26%20milk&page=2
+| Modules that come with |
+|   the compiler need    |
+|     nothing else.      |

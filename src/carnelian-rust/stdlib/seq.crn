@@ -1,0 +1,182 @@
+"""Generic functions for making, grouping and searching sequences."""
+
+
+def chunked[T](items: list[T], size: int) -> list[list[T]]:
+    """Split items into consecutive chunks, keeping a shorter final chunk. A size below 1 stops the program."""
+    assert size > 0, "a chunk holds at least one item"
+    chunks: list[list[T]] = []
+    start = 0
+    while start < len(items):
+        chunks.append(items[start:start + size])
+        start += size
+    return clone(chunks)
+
+
+def windowed[T](items: list[T], size: int, step: int = 1) -> list[list[T]]:
+    """Make full consecutive windows, advancing by step and omitting a short final window.
+
+    A size or a step below 1 stops the program.
+    """
+    assert size > 0, "a window holds at least one item"
+    assert step > 0, "the next window begins behind this one"
+    windows: list[list[T]] = []
+    for start in range(0, len(items) - size + 1, step):
+        windows.append(items[start:start + size])
+    return clone(windows)
+
+
+def flatten[T](groups: list[list[T]]) -> list[T]:
+    """Join nested lists in their existing order."""
+    items: list[T] = []
+    for group in groups:
+        items.extend(group)
+    return items
+
+
+def reversed[T](items: list[T]) -> list[T]:
+    """Give a new list with items in reverse order."""
+    result: list[T] = []
+    for at in range(len(items) - 1, -1, -1):
+        result.append(items[at])
+    return clone(result)
+
+
+def unique[T: Key](items: list[T]) -> list[T]:
+    """Keep the first occurrence of each key, preserving first-seen order."""
+    result: list[T] = []
+    seen: set[T] = set()
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return clone(result)
+
+
+def dedup[T: Equal](items: list[T]) -> list[T]:
+    """Remove an item when it equals the item immediately before it."""
+    result: list[T] = []
+    for item in items:
+        if not result or result[-1] != item:
+            result.append(item)
+    return result
+
+
+def grouped[T, K: Key](items: list[T], key: (T) -> K) -> dict[K, list[T]]:
+    """Put all items with the same key together, wherever they stand. Keys keep the order they come in."""
+    groups: dict[K, list[T]] = {}
+    for item in items:
+        item_key = key(item)
+        if item_key not in groups:
+            groups[item_key] = []
+        groups[item_key].append(item)
+    return groups
+
+
+def frequencies[T: Key](items: list[T]) -> dict[T, int]:
+    """Count each key in first-seen key order."""
+    counts: dict[T, int] = {}
+    for item in items:
+        counts[item] = counts.get(item, 0) + 1
+    return counts
+
+
+def partition[T](items: list[T], predicate: (T) -> bool) -> tuple[list[T], list[T]]:
+    """Return two lists: first the items that the predicate accepts, then those that it rejects."""
+    accepted: list[T] = []
+    rejected: list[T] = []
+    for item in items:
+        if predicate(item):
+            accepted.append(item)
+        else:
+            rejected.append(item)
+    return clone(accepted), clone(rejected)
+
+
+def find[T](items: list[T], predicate: (T) -> bool) -> T | None:
+    """Return the first item accepted by the predicate, or None."""
+    for item in items:
+        if predicate(item):
+            return item
+    return None
+
+
+def find_index[T](items: list[T], predicate: (T) -> bool) -> int | None:
+    """Return the first accepted item's index, or None."""
+    for at, item in enumerate(items):
+        if predicate(item):
+            return at
+    return None
+
+
+def count_where[T](items: list[T], predicate: (T) -> bool) -> int:
+    """Count the items accepted by the predicate."""
+    count = 0
+    for item in items:
+        if predicate(item):
+            count += 1
+    return count
+
+
+def take_while[T](items: list[T], predicate: (T) -> bool) -> list[T]:
+    """Take the longest prefix whose items satisfy the predicate."""
+    result: list[T] = []
+    for item in items:
+        if not predicate(item):
+            break
+        result.append(item)
+    return clone(result)
+
+
+def drop_while[T](items: list[T], predicate: (T) -> bool) -> list[T]:
+    """Drop the longest prefix whose items satisfy the predicate."""
+    at = 0
+    while at < len(items) and predicate(items[at]):
+        at += 1
+    return items[at:]
+
+
+def bisect_left[T: Ordered](items: list[T], value: T) -> int:
+    """Find the position before the equal values where value can be inserted."""
+    low = 0
+    high = len(items)
+    while low < high:
+        middle = (low + high) // 2
+        if items[middle] < value:
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+def bisect_right[T: Ordered](items: list[T], value: T) -> int:
+    """Find the position after the equal values where value can be inserted."""
+    low = 0
+    high = len(items)
+    while low < high:
+        middle = (low + high) // 2
+        if value < items[middle]:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def interleave[T](first: list[T], second: list[T]) -> list[T]:
+    """Alternate items from two lists, appending the remaining tail."""
+    result: list[T] = []
+    at = 0
+    while at < len(first) or at < len(second):
+        if at < len(first):
+            result.append(first[at])
+        if at < len(second):
+            result.append(second[at])
+        at += 1
+    return clone(result)
+
+
+def fold[T, U](items: list[T], initial: U, step: (U, T) -> U) -> U:
+    """Apply step from left to right, starting with initial, and return the result."""
+    result = initial
+    for item in items:
+        result = step(result, item)
+    return clone(result)

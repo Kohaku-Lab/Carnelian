@@ -1,0 +1,165 @@
+"""Runnable checks for the standard JSON module."""
+
+from std.json import Json, JsonError, parse, stringify
+
+
+def must_reject(text: str) -> bool:
+    """Whether parsing text raises JsonError."""
+    try:
+        parse(text) or raise
+    except JsonError:
+        return True
+    return False
+
+
+def check_round_trip():
+    """Reads and writes every JSON value kind."""
+    source = "{\"name\":\"Ann\",\"active\":true,\"count\":3,\"missing\":null,\"items\":[1,-2.5e+2]}"
+    value = parse(source) or stop
+    assert stringify(value) == "{\"name\":\"Ann\",\"active\":true,\"count\":3,\"missing\":null,\"items\":[1,-250.0]}"
+    again = parse(stringify(value)) or stop
+    assert again == value
+
+    assert Json.Null.is_null()
+    assert not Json.Bool(False).is_null()
+    assert Json.Bool(True).as_bool() == True
+    assert Json.Float(2.5).as_float() == 2.5
+    assert Json.Float(2.0).as_int() == 2
+    assert Json.Float(2.5).as_int() is None
+    assert Json.Text("word").as_str() == "word"
+    item = Json.List([Json.Int(1)]).at(0) or stop
+    assert item.as_int() == 1
+    assert Json.List([]).at(0) is None
+    assert Json.Text("word").get("missing") is None
+
+
+def check_unicode_and_escapes():
+    """Reads ordinary Unicode, JSON escapes and UTF-16 surrogate pairs."""
+    value = parse("\"\\u0041 \\u00e9 \\uD83D\\uDE00\"") or stop
+    assert value.as_str() == "A é 😀"
+    escaped = parse("\"quote: \\\" slash: \\\\ line: \\n tab: \\t\"") or stop
+    assert escaped.as_str() == "quote: \" slash: \\ line: \n tab: \t"
+    assert stringify(Json.Text("\x00\x08\n\r\t")) == "\"\\u0000\\b\\n\\r\\t\""
+
+
+def check_exponents_and_numbers():
+    """Accepts valid exponent forms and rejects invalid number forms."""
+    assert (parse("1e5") or stop).as_float() == 100000.0
+    assert (parse("1E-3") or stop).as_float() == 0.001
+    assert (parse("-2.5e+2") or stop).as_float() == -250.0
+    assert (parse("0") or stop).as_int() == 0
+    assert (parse("-0") or stop).as_int() == 0
+    for text in ["01", "-01", "1.", "1.e2", "+1", "-", "1e", "1e+", "1e-", "NaN", "Infinity"]:
+        assert must_reject(text)
+
+
+def check_pretty_printing():
+    """Uses the requested indentation and keeps compact output compact."""
+    value = Json.Object({"a": Json.List([Json.Int(1), Json.Bool(True)]), "empty": Json.Object({})})
+    assert stringify(value) == "{\"a\":[1,true],\"empty\":{}}"
+    assert stringify(value, 2) == "{\n  \"a\": [\n    1,\n    true\n  ],\n  \"empty\": {}\n}"
+    assert stringify(value, 0) == "{\n\"a\": [\n1,\ntrue\n],\n\"empty\": {}\n}"
+    assert value.to_json(4) == "{\n    \"a\": [\n        1,\n        true\n    ],\n    \"empty\": {}\n}"
+
+
+def check_depth_limit():
+    """Rejects nesting beyond the standard library safety limit."""
+    valid = "[" * 128 + "0" + "]" * 128
+    parse(valid) or stop
+    too_deep = "[" * 129 + "0" + "]" * 129
+    assert must_reject(too_deep)
+
+
+def check_malformed_rfc8259_inputs():
+    """Rejects malformed literals, strings, arrays, objects and trailing text."""
+    for text in [
+        "",
+        " ",
+        "nul",
+        "nullx",
+        "truefalse",
+        "[1,]",
+        "[1 2]",
+        "[1",
+        "{\"a\":1,}",
+        "{\"a\" 1}",
+        "{1:2}",
+        "{\"a\":}",
+        "{\"a\":1",
+        "\"unterminated",
+        "\"\\x\"",
+        "\"\\u12\"",
+        "\"\\uD83D\"",
+        "\"\\uDE00\"",
+        "\"a\nb\"",
+        "1 2",
+        "[] []",
+        "[true false]",
+        "{\"a\":1} trailing",
+    ]:
+        assert must_reject(text)
+
+
+
+def check_every_digit():
+    """Keeps whole numbers as they are, and gives floats that read back the same."""
+    for text in ["9007199254740993", "-9223372036854775808", "9223372036854775807", "0", "1000000000000000"]:
+        value = parse(text) or stop
+        assert value.as_int() == int(text) or stop
+        assert stringify(value) == text
+    for number in [0.1, 5e-324, 1.7976931348623157e308, -0.0, 1e16, 123456.789]:
+        text = stringify(Json.Float(number))
+        again = parse(text) or stop
+        assert again == Json.Float(number)
+        assert stringify(again) == text
+    assert must_reject("9223372036854775808") and must_reject("1e400")
+
+    huge = parse("1e30") or stop
+    assert huge.as_int() is None
+    assert huge.as_float() == 1e30
+    minus = parse("-0.0") or stop
+    assert stringify(minus) == "-0.0"
+
+
+def check_fields():
+    """The last of two fields with one name counts, and a missing one is None."""
+    value = parse('{"a": 1, "b": [2, 3], "a": 4}') or stop
+    assert value.get("a") == Json.Int(4)
+    assert value.get("c") is None
+    assert stringify(value) == '{"a":4,"b":[2,3]}'
+    items = value.get("b")
+    assert items is not None and items.at(1) == Json.Int(3) and items.at(-1) is None
+
+
+def location(text: str) -> tuple[int, int]:
+    """Where a text is wrong."""
+    try:
+        parse(text)
+    except JsonError as error:
+        return error.line, error.column
+    return 0, 0
+
+
+def check_error_location():
+    """Reports the line and the column where the wrong character stands."""
+    assert location("{\n  \"a\" 1}") == (2, 7)
+    assert location("\"a\nb\"") == (1, 3)
+    assert location("[1, \"é☕\\x\"]") == (1, 9)
+    assert location("[1,\n 02]") == (2, 3)
+    assert location("[1, 1e400]") == (1, 5)
+    assert location("[1, 2") == (1, 6)
+    assert location("\"\\ud83d\\u0041\"") == (1, 14)
+    assert location("true x") == (1, 6)
+
+
+def main():
+    """Runs all JSON checks from the command line."""
+    check_round_trip()
+    check_unicode_and_escapes()
+    check_exponents_and_numbers()
+    check_every_digit()
+    check_fields()
+    check_pretty_printing()
+    check_depth_limit()
+    check_malformed_rfc8259_inputs()
+    check_error_location()

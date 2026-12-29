@@ -1,7 +1,16 @@
-from std.version.parts import Version, Version as Release
-from std.version.label import label as show
+from std.encoding.url import UrlError, percent_decode as read, percent_encode
+from std.time import Duration, Duration as Span, from_millis
+
+
+def doubled(one: Duration) -> Span:
+    return one + one
 
 
 def main():
-    std = Version(1, 2)
-    print(show(std), show(Release(3, 4)))
+    std = doubled(from_millis(1250))
+    print(std, std == Span(2_500_000_000), percent_encode("a b"))
+    try:
+        print(read("a%20b"))
+        print(read("a%2"))
+    except UrlError as error:
+        print("wrong:", error)

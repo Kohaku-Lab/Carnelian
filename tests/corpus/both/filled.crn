@@ -34,9 +34,17 @@ class Index[K: Key, V]:
     entries: dict[K, V] = {}
     seen: set[K] = set()
 
+    # A method may have the name of one that dicts have.
+    def items(self) -> list[K]:
+        return [key for key, value in self.entries.items()]
+
     def put(mutable self, key: K, value: V):
         self.seen.add(key)
         self.entries[key] = value
+
+
+def index_of(items: list[int]) -> dict[int, int]:
+    return {item: at for at, item in enumerate(items) if item > 5}
 
 
 def count[T](first: T, others: list[T] = []) -> int:
@@ -54,9 +62,15 @@ def main():
     bag, other = Bag[int](), Bag[str](["z"])
     bag.items.append(3)
     print(bag.items, bag.deep, bag.extra(), bag.extra([4, 5]), bag.maybe is None)
+    print(bag.items == [], bag.items != [], [1] != [], index_of(bag.items) == {})
     print(other.items, other.extra(["q"]), Bag[str]().items)
 
     index = Index[str, int]()
     index.put("a", 1)
+    print([[], [], [1], []], [{}, {"a": 1}], len([[], ["b"]][1]))
+    print([key for key, at in index_of([7, 8]).items()], [at for at in clone(index).entries.values()])
+    print(index.items(), [value for value in index.entries.values()])
+    for one in [index]:
+        print([key for key in one.entries.keys()])
     print(index.entries, "a" in index.seen, index == Index[str, int]())
     print(count(1), count("a", ["b", "c"]))

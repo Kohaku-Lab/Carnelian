@@ -1,0 +1,69 @@
+"""Reads a table of measurements, and tells what is in it: as a chart, or as JSON for another program."""
+
+from std.cli import CliError, Parsed, Parser
+from std.csv import CsvError
+from std.env import args
+
+from .days import Day, NoNumber, read_days
+from .report import as_json, chart
+
+SAMPLE = """date,town,degrees,rain
+2026-03-01,Oslo,-2.5,0
+2026-03-01,Rome,14,2.5
+2026-03-02,Oslo,1.5,
+2026-03-02,Rome,16.5,0
+2026-03-02,"Bath, England",9,11.5
+2026-03-03,Oslo,4,3
+2026-03-03,Rome,11.5,20
+"""
+
+
+def parser() -> Parser:
+    """What the program understands."""
+    parser = Parser("weather", "Tells what is in a table of measurements.")
+    parser.positional("table", "a CSV file with date, town, degrees and rain; without one, a sample", required=False)
+    parser.option("town", "t", "only this town, and it may be there more than once", multiple=True)
+    parser.option("width", "w", "how wide the longest bar is", default="20")
+    parser.flag("json", "j", "write JSON")
+    return parser
+
+
+def answer(given: Parsed) -> str raises CliError, CsvError, NoNumber, IoError:
+    """What the program writes for these arguments."""
+    path = given.positional("table")
+    text = SAMPLE if path is None else read_text(path) or raise
+    width = (given.option_int("width") or raise) or 20
+
+    towns = given.options("town")
+    days = [day for day in read_days(text) or raise if not towns or day.town in towns]
+    return as_json(days) if given.flag("json") else chart(days, max(width, 1))
+
+
+def told(argv: list[str]) -> str:
+    """The same as a text for the user, whatever goes wrong."""
+    try:
+        given = parser().parse(argv)
+        if given.help_requested:
+            return parser().help_text()
+        return answer(given)
+    except CliError as error:
+        return f"{error}\nTry --help."
+    except CsvError as error:
+        return f"line {error.line} of the table: {error.message}"
+    except NoNumber as error:
+        return f"{error.date} has no number of {error.column}: `{error.text}`"
+    except IoError as error:
+        return f"cannot read the table: {error}"
+
+
+def main():
+    given = args()
+    if given:
+        print(told(given))
+        return
+
+    # Without arguments it shows what it can do.
+    for argv in [[], ["-w", "8", "--town", "Rome"], ["-jt", "Oslo"], ["--twon", "Rome"], ["--help"]]:
+        print("$ weather", " ".join(argv))
+        print(told(argv))
+        print()

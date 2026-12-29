@@ -33,6 +33,7 @@ impl Lowerer<'_> {
 
         let mut block = Vec::new();
         let mut asked = Vec::new();
+        let known = self.unset.len();
         for (at, line) in reached.iter().enumerate() {
             if let program::StmtKind::Rust(lines) = &line.kind {
                 block.extend(lines.iter().map(|one| {
@@ -49,6 +50,10 @@ impl Lowerer<'_> {
             }
 
             let made = self.statement(line);
+            match line.kind {
+                program::StmtKind::Declare(var) => self.unset.push(var),
+                _ => self.unset.truncate(known),
+            }
             block.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
         }
 

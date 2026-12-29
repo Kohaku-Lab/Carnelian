@@ -1,0 +1,87 @@
+"""Runnable tests for the standard text helpers."""
+
+from std.text import split_lines, trim_prefix, trim_suffix, trim_start, trim_end, position, last_position, count, split_once, rsplit_once, pad_left, pad_right, center, indent, dedent, wrap_words, is_ascii_digit, is_ascii_alpha, is_ascii_alnum, is_whitespace, upper_first, title_case, reverse_chars
+
+
+def check_lines_and_trimming():
+    """Checks line endings, prefixes, suffixes, and Unicode whitespace."""
+    assert len(split_lines("")) == 0
+    assert split_lines("a\r\nb\n\nc") == ["a", "b", "", "c"]
+    assert split_lines("a\r\nb\n", keep_ends=True) == ["a\r\n", "b\n"]
+    assert split_lines("\n\n") == ["", ""]
+
+    assert trim_prefix("prefix-value", "prefix-") == "value"
+    assert trim_prefix("value", "prefix") == "value"
+    assert trim_suffix("value.suffix", ".suffix") == "value"
+    assert trim_suffix("value", ".suffix") == "value"
+    assert trim_start(" \t\u00a0word") == "word"
+    assert trim_end("word \t\u00a0") == "word"
+
+
+def check_searching_and_splitting():
+    """Checks character-based search positions and one-time splits."""
+    text = "ban🙂ana🙂na"
+    assert len(text) == 10
+    assert position(text, "🙂") == 3
+    assert position(text, "🙂", start=4) == 7
+    assert position(text, "ana") == 4
+    assert position(text, "ana", start=5) is None
+    assert position(text, "") == 0
+    assert position(text, "", start=len(text)) == len(text)
+    assert last_position(text, "🙂") == 7
+    assert last_position(text, "ana") == 4
+    assert last_position("abc", "") == 3
+    assert count("aaaa", "aa") == 2
+    assert count("banana", "na") == 2
+    assert count("abc", "") == 4
+    assert split_once("name=value=again", "=") == ("name", "value=again")
+    assert rsplit_once("name=value=again", "=") == ("name=value", "again")
+    assert split_once("unchanged", "=") is None
+    assert rsplit_once("unchanged", "=") is None
+    assert position("abc", "", start=4) is None
+
+
+def check_formatting_and_layout():
+    """Checks padding, centering, indentation, dedenting, and wrapping."""
+    assert pad_left("é", 3, ".") == "..é"
+    assert pad_right("é", 3, "🙂") == "é🙂🙂"
+    assert center("x", 4, "-") == "-x--"
+    assert center("wide", 2) == "wide"
+    assert [center("ab", 5, "-"), center("abc", 6, "-"), center("a", 4, "-")] == ["--ab-", "-abc--", "-a--"]
+    assert indent("a\n\n b\n", "> ") == "> a\n\n>  b\n"
+    assert indent("a\n\n b\n", "> ", skip_blank=False) == "> a\n> \n>  b\n"
+    assert dedent("  one\n    two\n  \n  three") == "one\n  two\n\nthree"
+    assert dedent("\n  one\n    two\n") == "\none\n  two\n"
+    assert dedent("\tone\n  two") == "\tone\n  two"
+    assert dedent(" \ta\n \t b\r\n   \r\n") == "a\n b\r\n\r\n"
+    assert wrap_words("alpha beta gamma", 10) == ["alpha beta", "gamma"]
+    assert wrap_words("abcdefgh ij", 4) == ["abcd", "efgh", "ij"]
+    assert len(wrap_words("   \t", 4)) == 0
+    assert wrap_words("ij abcdefgh kl", 4) == ["ij", "abcd", "efgh", "kl"]
+    assert wrap_words("a bcdefg hi", 5) == ["a", "bcdef", "g hi"]
+
+
+def check_inspection_and_casing():
+    """Checks ASCII predicates, casing, and Unicode character reversal."""
+    assert is_ascii_digit("0123456789")
+    assert not is_ascii_digit("")
+    assert not is_ascii_digit("１２")
+    assert is_ascii_alpha("Carnelian")
+    assert not is_ascii_alpha("é")
+    assert is_ascii_alnum("A7")
+    assert not is_ascii_alnum("A-")
+    assert is_whitespace(" \t\n\u00a0")
+    assert not is_whitespace("")
+    assert not is_whitespace(" space")
+    assert [upper_first("hELLO"), upper_first("élan"), upper_first("")] == ["HELLO", "Élan", ""]
+    assert title_case("hELLO\tWÖRLD") == "Hello\tWörld"
+    assert title_case("hello-world") == "Hello-World"
+    assert reverse_chars("a🙂é") == "é🙂a"
+
+
+def main():
+    """Runs all standard text assertions."""
+    check_lines_and_trimming()
+    check_searching_and_splitting()
+    check_formatting_and_layout()
+    check_inspection_and_casing()

@@ -39,7 +39,7 @@ impl Checker {
     }
 
     /// The type of a field, if the class has it.
-    fn field_type(&self, of: &Type, name: &str) -> Option<Type> {
+    pub fn field_type(&self, of: &Type, name: &str) -> Option<Type> {
         let class = match of {
             Type::Class(class, _) => class,
             // Every kind of a class has its fields.

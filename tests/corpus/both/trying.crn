@@ -185,6 +185,83 @@ def widths(texts: list[str]):
             print("no number in", text)
 
 
+def first_value(text: str, log: list[str]) -> int:
+    """The first value of a name comes from the lines, or from the `except`."""
+    try:
+        number = int(text)
+    except ParseError:
+        number = -len(log)
+    return number
+
+
+def two_values(text: str) -> str:
+    try:
+        number = int(text)
+        name = find(["1", "2"], text)
+    except ParseError:
+        return "no number"
+    except Missing as error:
+        number, name = 0, len(error.name)
+    return f"{number} {name}"
+
+
+def in_a_loop(texts: list[str]) -> list[int]:
+    out: list[int] = []
+    for text in texts:
+        try:
+            number = int(text)
+        except ParseError:
+            if text == "stop":
+                break
+            continue
+        finally:
+            out.append(0)
+        out.append(number)
+    return out
+
+
+def at_last(text: str, mutable log: list[str]) -> int raises Closed:
+    try:
+        number = int(text)
+        if number > 90:
+            raise Closed(text)
+    except ParseError:
+        if text == "":
+            return 0
+        number = 1
+    finally:
+        log.append(text)
+    return number + 1
+
+
+def given_early(texts: list[str]) -> int:
+    """A value is there already when something after it fails, here in the next round."""
+    try:
+        for text in texts:
+            last = int(text)
+        found = int(texts[0])
+        last = found + int(texts[1])
+    except ParseError:
+        found = -1
+        last = -2
+    return found * 100 + last
+
+
+def in_branches(text: str, is_read: bool) -> int raises Closed:
+    if is_read:
+        try:
+            try:
+                number = int(text)
+            except ParseError:
+                number = find([text], "a")
+        except Missing:
+            raise Closed("not there")
+    else:
+        number = 7
+    number += 1
+    return number
+
+
 def main():
     widths(["1-5", "", "a-b"])
     print([number(text) for text in ["4", "x", " 7 ", ""]])
@@ -214,3 +291,19 @@ def main():
     print(nested(["1", "7", "x", "2"]), both("a"), both("9"))
     print(given("5"), given("x"), attempts(["a", "b", "42"]))
     print(told(9), told(20))
+    print(first_value("4", []), first_value("x", ["a", "b"]))
+    print([two_values(text) for text in ["2", "7", "x"]])
+    print(in_a_loop(["1", "x", "3", "stop", "5"]), in_a_loop(["8"]))
+    print(given_early(["1", "2"]), given_early(["1", "x"]))
+    log: list[str] = []
+    for text in ["4", "", "x", "95"]:
+        try:
+            print(at_last(text, log))
+        except Closed as error:
+            print(error, log)
+    for text, is_read in [("5", True), ("a", True), ("b", False)]:
+        print(in_branches(text, is_read) or stop)
+    try:
+        in_branches("b", True)
+    except Closed as error:
+        print("closed:", error)

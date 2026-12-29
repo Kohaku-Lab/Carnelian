@@ -1,0 +1,80 @@
+"""The standard library: modules that come with the compiler, by `from std.json import parse`."""
+
+from std.collections import Counter, Heap
+from std.csv import CsvError, parse_dicts
+from std.encoding.url import encode_query
+from std.json import Json, JsonError, parse
+from std.math import PI, floor, round_to, sqrt
+from std.random import rng_from_seed, shuffle
+from std.seq import chunked, grouped
+from std.text import center, wrap_words
+
+
+# A name that Python has, too, does what it does there.
+def numbers() -> str:
+    return f"{floor(2.9)} {sqrt(2.0)} {round_to(PI, 2)} {round_to(2.675, 2)}"
+
+
+# `match` looks into a value of JSON. `raises` says that the text may be none.
+def names_in(text: str) -> list[str] raises JsonError:
+    value = parse(text) or raise
+    names: list[str] = []
+    match value:
+        case Json.List(items):
+            for item in items:
+                name = item.get("name")
+                names.append((name.as_str() if name is not None else None) or "nobody")
+        case _:
+            pass
+    return names
+
+
+# The error says where to look.
+def checked(text: str) -> str:
+    try:
+        return parse(text).to_json()
+    except JsonError as error:
+        return f"line {error.line}, column {error.column}: {error.message}"
+
+
+# Rows with names, put together by one of them.
+def by_kind(table: str) -> dict[str, list[str]] raises CsvError:
+    rows = parse_dicts(table) or raise
+    groups = grouped(rows, lambda row: row["kind"])
+    return {kind: [row["name"] for row in group] for kind, group in groups.items()}
+
+
+# The smallest comes first, whenever it was added.
+def in_order(jobs: list[tuple[int, str]]) -> list[str]:
+    heap = Heap(jobs)
+    heap.push((0, "wake up"))
+    names: list[str] = []
+    while not heap.is_empty():
+        job = heap.pop()
+        if job is not None:
+            names.append(job[1])
+    return names
+
+
+# The same seed gives the same order, every time and on every system.
+def teams(names: list[str], seed: int) -> list[list[str]]:
+    rng = rng_from_seed(seed)
+    own = clone(names)
+    shuffle(rng, own)
+    return chunked(own, 2)
+
+
+def main():
+    print(numbers())
+    print(names_in('[{"name": "Ann"}, {"name": "Bo"}, {}]') or stop)
+    print(checked('{"a": [1, 2.50, true]}'))
+    print(checked('{"a": [1, 2,]}'))
+    print(by_kind("name,kind\ntea,drink\nfig,fruit\nmilk,drink\n") or stop)
+
+    print(Counter("the cup and the tea and the pot".split()).most_common(2))
+    print(in_order([(2, "eat"), (1, "wash"), (3, "go")]))
+    print([len(team) for team in teams(["Ann", "Bo", "Cid"], 7)], teams(["Ann", "Bo"], 1) == teams(["Ann", "Bo"], 1))
+
+    print(encode_query([("q", "tea & milk"), ("page", "2")]))
+    for line in wrap_words("Modules that come with the compiler need nothing else.", 24):
+        print(f"|{center(line, 24)}|")

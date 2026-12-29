@@ -1,0 +1,162 @@
+"""Files and folders by their paths.
+
+What is in a file, `open`, `read_text` and the others of the language read and write.
+A name that is no Unicode text is an error, because it could not be given back unchanged.
+"""
+
+
+def exists(path: str) -> bool:
+    """Whether there is something at a path. A link that leads nowhere is nothing."""
+    rust:
+        std::path::Path::new(path).exists()
+
+
+def is_file(path: str) -> bool:
+    """Whether a path, or the link there, leads to a file."""
+    rust:
+        std::path::Path::new(path).is_file()
+
+
+def is_dir(path: str) -> bool:
+    """Whether a path, or the link there, leads to a folder."""
+    rust:
+        std::path::Path::new(path).is_dir()
+
+
+def file_size(path: str) -> int raises IoError:
+    """How many bytes a file holds."""
+    rust:
+        Ok(std::fs::metadata(path)?.len() as i64)
+
+
+def list_dir(path: str) -> list[str] raises IoError:
+    """The names of what is in a folder, in the order of their letters."""
+    rust:
+        let mut names = std::fs::read_dir(path)?
+            .map(|entry| {
+                let name = entry?.file_name().into_string();
+                name.map_err(|name| std::io::Error::other(format!("{name:?} is no text")))
+            })
+            .collect::<std::io::Result<Vec<String>>>()?;
+        names.sort();
+        Ok(names)
+
+
+def all_below(path: str) -> list[str] raises IoError:
+    """The paths of all that is in a folder and in the folders below it, each folder before what is in it.
+
+    It does not go through links, so that it always comes to an end.
+    """
+    rust:
+        fn visit(folder: &std::path::Path, found: &mut Vec<String>) -> std::io::Result<()> {
+            let mut entries = std::fs::read_dir(folder)?.collect::<std::io::Result<Vec<_>>>()?;
+            entries.sort_by_key(|entry| entry.file_name());
+            for entry in entries {
+                let name = entry.path().into_os_string().into_string();
+                found.push(name.map_err(|name| std::io::Error::other(format!("{name:?} is no text")))?);
+                if entry.file_type()?.is_dir() {
+                    visit(&entry.path(), found)?;
+                }
+            }
+            Ok(())
+        }
+
+        let mut found = Vec::new();
+        visit(std::path::Path::new(path), &mut found)?;
+        Ok(found)
+
+
+def mkdir(path: str) raises IoError:
+    """Makes a folder in one that is there already."""
+    rust:
+        std::fs::create_dir(path)
+
+
+def mkdir_all(path: str) raises IoError:
+    """Makes a folder with all that lead to it, unless they are there."""
+    rust:
+        std::fs::create_dir_all(path)
+
+
+def remove_file(path: str) raises IoError:
+    """Removes a file, or a link."""
+    rust:
+        std::fs::remove_file(path)
+
+
+def remove_dir(path: str) raises IoError:
+    """Removes an empty folder."""
+    rust:
+        std::fs::remove_dir(path)
+
+
+def remove_dir_all(path: str) raises IoError:
+    """Removes a folder with everything in it. Links in it are removed, and not what they lead to."""
+    rust:
+        std::fs::remove_dir_all(path)
+
+
+def replace(source: str, target: str) raises IoError:
+    """Gives a file or a folder another path. A file that is there already is replaced, on every system."""
+    rust:
+        std::fs::rename(source, target)
+
+
+def copy_file(source: str, target: str) -> int raises IoError:
+    """Copies a file over another one or to a new path, and gives the number of bytes."""
+    if exists(target) and _is_same(source, target) or raise:
+        _refuse(f"{source} and {target} are the same file") or raise
+    return _copy(source, target) or raise
+
+
+def _is_same(one: str, other: str) -> bool raises IoError:
+    """Whether two paths lead to one file. Copied over itself, it would be empty."""
+    rust:
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let (one, other) = (std::fs::metadata(one)?, std::fs::metadata(other)?);
+            Ok((one.dev(), one.ino()) == (other.dev(), other.ino()))
+        }
+        #[cfg(not(unix))]
+        Ok(std::fs::canonicalize(one)? == std::fs::canonicalize(other)?)
+
+
+def _refuse(message: str) raises IoError:
+    """An error with this text."""
+    rust:
+        Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, message))
+
+
+def _copy(source: str, target: str) -> int raises IoError:
+    """Copies a file over another one."""
+    rust:
+        Ok(std::fs::copy(source, target)? as i64)
+
+
+def append_bytes(path: str, data: bytes) raises IoError:
+    """Writes bytes behind what is in a file, or to a new one."""
+    rust:
+        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+        std::io::Write::write_all(&mut file, data)
+
+
+def temp_dir() -> str raises IoError:
+    """The folder for files that nobody needs for long."""
+    rust:
+        std::env::temp_dir().into_os_string().into_string().map_err(|name| {
+            std::io::Error::other(format!("{name:?} is no text"))
+        })
+
+
+def real_path(path: str) -> str raises IoError:
+    """The whole path to something that is there, without links and `..`."""
+    rust:
+        let path = std::fs::canonicalize(path)?;
+        let path = path.into_os_string().into_string().map_err(|name| {
+            std::io::Error::other(format!("{name:?} is no text"))
+        })?;
+
+        // Windows gives `\\?\C:\...`, which not every program understands.
+        let plain = path.strip_prefix(r"\\?\").filter(|rest| rest.as_bytes().get(1) == Some(&b':'));
+        Ok(plain.filter(|rest| rest.len() < 260).unwrap_or(&path).to_owned())

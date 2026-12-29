@@ -1,0 +1,219 @@
+"""A heap, a queue with two ends, and a counter."""
+
+
+class Heap[T: Ordered]:
+    """Gives its smallest item first. To add or to take one costs a few steps, however many there are."""
+
+    _items: list[T]
+
+    def __init__(self, items: list[T] = []):
+        """A heap with these items."""
+        self._items = clone(items)
+        for at in range(len(items) // 2 - 1, -1, -1):
+            _sink(self._items, at)
+
+    def push(mutable self, item: T):
+        """Adds an item."""
+        items = self._items
+        at = len(items)
+        items.append(item)
+        while at > 0 and items[at] < items[(at - 1) // 2]:
+            above = (at - 1) // 2
+            items[at], items[above] = items[above], items[at]
+            at = above
+
+    def pop(mutable self) -> T | None:
+        """Takes the smallest item out, or gives None when there is none."""
+        if not self._items:
+            return None
+        smallest = _first(self._items)
+        _sink(self._items, 0)
+        return smallest
+
+    def peek(self) -> T | None:
+        """The smallest item, which stays."""
+        return self._items[0] if self._items else None
+
+    def pop_all(mutable self) -> list[T]:
+        """Takes out all items, from the smallest one on."""
+        items = clone(self._items)
+        self._items.clear()
+        items.sort()
+        return items
+
+    def clear(mutable self):
+        """Takes out all items."""
+        self._items.clear()
+
+    def is_empty(self) -> bool:
+        """Whether there is no item."""
+        return not self._items
+
+    def __len__(self) -> int:
+        """How many items there are."""
+        return len(self._items)
+
+    def __eq__(self, other: Heap[T]) -> bool:
+        """Whether both would give the same items."""
+        return sorted(self._items) == sorted(other._items)
+
+
+def _first[T](mutable items: list[T]) -> T:
+    """Takes out the first item, and puts the last one there."""
+    rust:
+        items.swap_remove(0)
+
+
+def _sink[T: Ordered](mutable items: list[T], at: int):
+    """Moves an item down until none below it is smaller."""
+    here = at
+    while 2 * here + 1 < len(items):
+        below = 2 * here + 1
+        if below + 1 < len(items) and items[below + 1] < items[below]:
+            below += 1
+        if not items[below] < items[here]:
+            break
+        items[here], items[below] = items[below], items[here]
+        here = below
+
+
+class Deque[T: Equal]:
+    """A queue where items come and go at both ends. That costs a few steps, however long it is."""
+
+    # The front stands the other way round, so that both ends are the end of a list.
+    _front: list[T] = []
+    _back: list[T]
+
+    def __init__(self, items: list[T] = []):
+        """A queue with these items, the first one in front."""
+        self._back = clone(items)
+
+    def push_back(mutable self, item: T):
+        """Adds an item behind the others."""
+        self._back.append(item)
+
+    def push_front(mutable self, item: T):
+        """Adds an item before the others."""
+        self._front.append(item)
+
+    def pop_back(mutable self) -> T | None:
+        """Takes the last item out, or gives None when there is none."""
+        if not self._back:
+            _share(self._front, self._back)
+        return self._back.pop() if self._back else None
+
+    def pop_front(mutable self) -> T | None:
+        """Takes the first item out, or gives None when there is none."""
+        if not self._front:
+            _share(self._back, self._front)
+        return self._front.pop() if self._front else None
+
+    def front(self) -> T | None:
+        """The first item, which stays."""
+        return self.get(0)
+
+    def back(self) -> T | None:
+        """The last item, which stays."""
+        return self.get(-1)
+
+    def get(self, at: int) -> T | None:
+        """The item at a place, or None. A negative one counts from the end."""
+        place = at if at >= 0 else at + len(self)
+        if not 0 <= place < len(self):
+            return None
+        behind = place - len(self._front)
+        return self._front[-1 - place] if behind < 0 else self._back[behind]
+
+    def clear(mutable self):
+        """Takes out all items."""
+        self._front.clear()
+        self._back.clear()
+
+    def is_empty(self) -> bool:
+        """Whether there is no item."""
+        return len(self) == 0
+
+    def to_list(self) -> list[T]:
+        """All items, from front to back."""
+        items = self._front[:]
+        items.reverse()
+        items.extend(self._back)
+        return clone(items)
+
+    def __len__(self) -> int:
+        """How many items there are."""
+        return len(self._front) + len(self._back)
+
+    def __eq__(self, other: Deque[T]) -> bool:
+        """Whether both have the same items in the same order."""
+        return self.to_list() == other.to_list()
+
+
+def _share[T](mutable full: list[T], mutable empty: list[T]):
+    """Gives the half of a list that is further from its end to an empty one, the other way round."""
+    rust:
+        let half = full.len().div_ceil(2);
+        empty.extend(full.drain(..half).rev());
+
+
+class Counter[T: Key]:
+    """How often each item was there, in the order in which they came. A count may be 0 or less."""
+
+    _counts: dict[T, int]
+
+    def __init__(self, items: list[T] = []):
+        """Counts these items."""
+        counts: dict[T, int] = {}
+        for item in items:
+            counts[item] = counts.get(item, 0) + 1
+        self._counts = counts
+
+    def add(mutable self, item: T, amount: int = 1):
+        """Counts an item once more, or `amount` times."""
+        self._counts[item] = self._counts.get(item, 0) + amount
+
+    def add_many(mutable self, items: list[T]):
+        """Counts each of the items."""
+        for item in items:
+            self.add(item)
+
+    def merge(mutable self, other: Counter[T]):
+        """Adds the counts of another one."""
+        for item, amount in other._counts.items():
+            self.add(item, amount)
+
+    def subtract(mutable self, other: Counter[T]):
+        """Takes away the counts of another one. What comes to 0 or less stays."""
+        for item, amount in other._counts.items():
+            self.add(item, -amount)
+
+    def total(self) -> int:
+        """All counts together."""
+        return sum(self._counts.values())
+
+    def keys(self) -> list[T]:
+        """The items, each once."""
+        return list(self._counts)
+
+    def items(self) -> list[tuple[T, int]]:
+        """The items with their counts."""
+        return [(clone(item), count) for item, count in self._counts.items()]
+
+    def most_common(self, limit: int | None = None) -> list[tuple[T, int]]:
+        """The items with their counts, the largest one first, or only the first `limit` of them."""
+        ranked = self.items()
+        ranked.sort(key=lambda pair: pair[1], reverse=True)
+        return ranked if limit is None else ranked[:max(limit, 0)]
+
+    def __getitem__(self, item: T) -> int:
+        """How often an item was there, which is 0 for one that never was."""
+        return self._counts.get(item, 0)
+
+    def __len__(self) -> int:
+        """How many different items there are."""
+        return len(self._counts)
+
+    def __eq__(self, other: Counter[T]) -> bool:
+        """Whether each item was there as often. One that is missing counts as 0."""
+        mine = all(count == other[item] for item, count in self._counts.items())
+        return mine and all(count == self[item] for item, count in other._counts.items())

@@ -2,7 +2,8 @@
 
 What the compiler understands today. [Functions, types and what they share](abstractions.md) goes on with `lambda`, open
 types, traits, classes that are a kind of another, methods such as `__add__`, and `with`.
-[The grammar](grammar.md) holds every form there is.
+[The grammar](grammar.md) holds every form there is, and [the standard library](../library/README.md) what a program can
+take from it.
 
 ```python
 class User:
@@ -27,7 +28,8 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 
 - A text on the first line says what a function does, as in Python. It is there in Rust as `///`, and in Python
   as `__doc__`. A class and a whole file can have one too. `#` begins a comment that stays here.
-- `carnelian run FILE.crn` runs the function `main()` of a file.
+- `carnelian run FILE.crn` runs the function `main()` of a file. What stands behind the file goes to the program, where
+  `args()` of [`std.env`](../library/README.md#stdenv) gives it.
 - A function `test_...()` that takes and gives nothing is run by `cargo test`, and `assert` says in it what has to be. It
   is only there for that, so only another test can call it.
 
@@ -393,13 +395,13 @@ the list stops the program.
 ```python
 from .shapes import Circle, area as size_of
 from ..text.boxes import framed
-from std.version.parts import Version
-from std.version.label import label as show
+from std.math import sqrt
+from std.encoding.hex import encode as as_hex
 ```
 
 - `.shapes` is `shapes.crn` beside this file, `.text.boxes` is `text/boxes.crn`, and one more point goes a folder up.
-- `std.` starts at the standard library that comes with the compiler. A file in the project can have the
-  same name. Only `from .version.parts import Version` looks in the folder beside this file.
+- `std.` starts at [the standard library](../library/README.md), which comes with the compiler. A file in the project can
+  have the same name: only `from .math import ...` looks in the folder beside this file.
 - Functions, classes, enums, errors, constants and names for types can be taken. `as` gives another name.
 - A name that begins with `_` stays in its file, also that of a field or a method. A field like that with a default is none
   of what another file, Rust or Python gives to make the object. Two files cannot take names from each other; what both need goes

@@ -279,7 +279,7 @@ pub fn many(count: usize) -> String {
 }
 
 /// Whether a value alone does not tell its type: a `lambda`, `None`, and what is empty.
-fn says_no_type(value: &tree::Expr) -> bool {
+pub fn says_no_type(value: &tree::Expr) -> bool {
     match &value.kind {
         tree::ExprKind::Lambda(_) | tree::ExprKind::None => true,
         tree::ExprKind::List(items) => items.is_empty(),

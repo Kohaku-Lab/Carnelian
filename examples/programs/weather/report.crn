@@ -1,0 +1,58 @@
+"""What the days of each town come to."""
+
+from std.json import Json
+from std.math import round_to
+from std.seq import grouped
+from std.text import pad_left, pad_right
+
+from .days import Day
+
+
+class Summary:
+    town: str
+    mean: float
+    coldest: float
+    warmest: float
+    rain: float
+
+
+def summaries(days: list[Day]) -> list[Summary]:
+    """One for each town, the warmest one first."""
+    found: list[Summary] = []
+    for town, group in grouped(days, lambda day: day.town).items():
+        degrees = [day.degrees for day in group]
+        mean = round_to(sum(degrees) / len(degrees), 1)
+        rain = sum(day.rain or 0.0 for day in group)
+        found.append(Summary(town, mean, min(degrees), max(degrees), rain))
+    found.sort(key=lambda one: one.mean, reverse=True)
+    return found
+
+
+def chart(days: list[Day], width: int) -> str:
+    """A bar for each town, and how much it rained there."""
+    towns = summaries(days)
+    if not towns:
+        return "no days"
+
+    longest = max(len(one.town) for one in towns)
+    warmest = max(max(one.mean for one in towns), 1.0)
+    lines: list[str] = []
+    for one in towns:
+        bar = "#" * round(width * max(one.mean, 0.0) / warmest)
+        lines.append(f"{pad_right(one.town, longest)} {pad_left(f'{one.mean:.1f}', 5)} {bar}")
+        lines.append(f"{' ' * longest} {one.coldest} to {one.warmest}, {one.rain} mm")
+    return "\n".join(lines)
+
+
+def as_json(days: list[Day]) -> str:
+    """The same for another program."""
+    towns = [
+        Json.Object({
+            "town": Json.Text(one.town),
+            "mean": Json.Float(one.mean),
+            "range": Json.List([Json.Float(one.coldest), Json.Float(one.warmest)]),
+            "rain": Json.Float(one.rain),
+        })
+        for one in summaries(days)
+    ]
+    return Json.List(towns).to_json(indent=2)

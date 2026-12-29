@@ -1,5 +1,0 @@
-"""The parts of a version number."""
-
-struct Version:
-    major: int
-    minor: int

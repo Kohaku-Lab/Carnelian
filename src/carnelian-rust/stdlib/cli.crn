@@ -1,0 +1,338 @@
+"""Declare command-line arguments and parse a list that excludes the program name.
+
+A declaration that cannot work, such as a name that is there twice, stops the program, and so does asking for a name
+that was never declared. What is wrong with the arguments of the user is a `CliError`.
+"""
+
+
+class CliError(Exception):
+    """An invalid command line or a value that cannot be converted."""
+
+    pass
+
+
+class Parsed:
+    """The flags, options and positional arguments of one invocation."""
+
+    help_requested: bool = False
+    _known: dict[str, str] = {}
+    _flags: set[str] = set()
+    _values: dict[str, list[str]] = {}
+    _words: dict[str, list[str]] = {}
+    _rest: list[str] = []
+
+    def flag(self, name: str) -> bool:
+        """Whether the flag was given by its long or short name."""
+        self._is_known(name, "flag")
+        return name in self._flags
+
+    def option(self, name: str) -> str | None:
+        """The last value, the declared default, or None."""
+        self._is_known(name, "option")
+        if name in self._values:
+            return self._values[name][-1]
+        return None
+
+    def option_or(self, name: str, fallback: str) -> str:
+        """The option value, including an empty string, or a fallback if absent."""
+        value = self.option(name)
+        return fallback if value is None else value
+
+    def options(self, name: str) -> list[str]:
+        """All retained values in command-line order, or an empty list."""
+        self._is_known(name, "option")
+        return clone(self._values.get(name, []))
+
+    def option_int(self, name: str) -> int | None raises CliError:
+        """The option as an integer, or None if absent."""
+        value = self.option(name)
+        if value is None:
+            return None
+
+        number = int(value) or raise CliError(f"invalid integer for --{name}: '{value}'")
+        return number
+
+    def option_float(self, name: str) -> float | None raises CliError:
+        """The option as a floating-point number, or None if absent."""
+        value = self.option(name)
+        if value is None:
+            return None
+
+        number = float(value) or raise CliError(f"invalid float for --{name}: '{value}'")
+        return number
+
+    def positional(self, name: str) -> str | None:
+        """The first value of a positional argument, or None."""
+        self._is_known(name, "positional")
+        if name in self._words:
+            return self._words[name][0]
+        return None
+
+    def positionals(self, name: str) -> list[str]:
+        """All values of a positional argument in command-line order."""
+        self._is_known(name, "positional")
+        return clone(self._words.get(name, []))
+
+    def rest(self) -> list[str]:
+        """All words after the first --, including any used as positionals."""
+        return self._rest[:]
+
+    def _is_known(self, name: str, kind: str):
+        """Stops the program when nothing of this kind was declared with this name."""
+        assert self._known.get(name, "") == kind, f"no {kind} `{name}` was declared"
+
+
+class _Option:
+    """A named switch or value option and its help entry."""
+
+    name: str
+    short: str
+    help: str
+    takes_value: bool = False
+    default: str | None = None
+    required: bool = False
+    multiple: bool = False
+
+    def label(self) -> str:
+        """The short and long spellings with a placeholder for the value."""
+        prefix = f"-{self.short}, " if self.short else "    "
+        suffix = " <value>" if self.takes_value else ""
+        return f"{prefix}--{self.name}{suffix}"
+
+    def details(self) -> str:
+        """The description with any constraints and default."""
+        notes = [self.help] if self.help else []
+        if self.required:
+            notes.append("(required)")
+        if self.multiple:
+            notes.append("(repeatable)")
+
+        value = self.default
+        if value is not None:
+            notes.append(f"(default: {value})")
+        return " ".join(notes)
+
+
+class _Positional:
+    """One named place in the sequence of arguments."""
+
+    name: str
+    required: bool
+    multiple: bool
+    help: str
+
+    def label(self) -> str:
+        """The placeholder in the usage line."""
+        label = f"<{self.name}>"
+        if self.multiple:
+            label += "..."
+        return label if self.required else f"[{label}]"
+
+
+def _table(rows: list[tuple[str, str]]) -> list[str]:
+    """Help entries with descriptions aligned past the longest label."""
+    width = max(len(label) for label, detail in rows) + 2
+    lines: list[str] = []
+    for label, detail in rows:
+        gap = " " * (width - len(label)) if detail else ""
+        lines.append(f"  {label}{gap}{detail}")
+    return lines
+
+
+def _looks_like_option(word: str) -> bool:
+    """A switch, including --, leaving a lone dash and negative numbers as values."""
+    if not word.startswith("-") or word == "-":
+        return False
+    if word.chars()[1] not in "0123456789.":
+        return True
+
+    try:
+        float(word)
+    except ParseError:
+        return True
+    return False
+
+
+class Parser:
+    """The declarations and help for a command, reusable across invocations."""
+
+    name: str
+    description: str
+    _options: list[_Option]
+    _positions: list[_Positional] = []
+    _known: dict[str, str] = {}
+    _keeps_rest: bool = False
+
+    def __init__(self, name: str, description: str = ""):
+        """Begin a command with only the built-in help flag."""
+        self.name = name
+        self.description = description
+        self._options = [_Option("help", "h", "Show this help message.")]
+        self._known = {"help": "flag"}
+
+    def flag(mutable self, name: str, short: str = "", help: str = ""):
+        """Add a boolean switch, giving its names without leading dashes."""
+        self._declare(name, short, "flag")
+        self._options.append(_Option(name, short, help))
+
+    def option(
+        mutable self, name: str, short: str = "", help: str = "", default: str | None = None,
+        required: bool = False, multiple: bool = False,
+    ):
+        """Add a value option. Only the last value is kept unless multiple is true.
+
+        A required option must be given explicitly, even when it has a default.
+        """
+        self._declare(name, short, "option")
+        self._options.append(_Option(name, short, help, True, default, required, multiple))
+
+    def positional(
+        mutable self, name: str, help: str = "", required: bool = True, multiple: bool = False,
+    ):
+        """Add a positional argument in declaration order, optionally taking many words."""
+        self._declare(name, "", "positional")
+        self._positions.append(_Positional(name, required, multiple, help))
+
+    def keep_rest(mutable self):
+        """Let there be more words after -- than positional arguments. `rest()` gives them."""
+        self._keeps_rest = True
+
+    def _declare(mutable self, name: str, short: str, kind: str):
+        """Notes a name that can be written on a command line, and that nothing else has."""
+        assert name != "" and not name.startswith("-") and "=" not in name, f"`{name}` is no name"
+        assert name not in self._known, f"there are two of `{name}`"
+        assert len(short) <= 1 and short not in ["-", "="], f"`{short}` is not one letter"
+        if short != "":
+            taken = [spec.name for spec in self._options if spec.short == short]
+            assert taken == [], f"`-{short}` stands for something already"
+        self._known[name] = kind
+
+    def _find(self, spelling: str) -> _Option raises CliError:
+        """The declaration for a long or short spelling."""
+        for spec in self._options:
+            if spelling == "--" + spec.name or (spec.short and spelling == "-" + spec.short):
+                return spec
+        raise CliError(f"unknown option: {spelling}")
+
+    def _switch(self, argv: list[str], at: int, mutable parsed: Parsed) -> int raises CliError:
+        """Read one option or group of short switches and return the next index."""
+        token = argv[at]
+        parts = token.split("=")
+        if parts[0] in ["-", "--"]:
+            raise CliError(f"unknown option: {token}")
+        if token.startswith("--"):
+            spellings = [parts[0]]
+        else:
+            spellings = ["-" + letter for letter in parts[0].chars()[1:]]
+
+        for index, spelling in enumerate(spellings):
+            last = index == len(spellings) - 1
+            attached = last and len(parts) > 1
+            spec = self._find(spelling) or raise
+            if spec.takes_value and not last:
+                self._keep(spec, "".join(token.chars()[index + 2:]), parsed)
+                return at + 1
+            if not spec.takes_value:
+                if attached:
+                    raise CliError(f"flag {spelling} does not take a value")
+                parsed._flags.add(spec.name)
+                if spec.name == "help":
+                    parsed.help_requested = True
+                    return at + 1
+                continue
+
+            if attached:
+                value = "=".join(parts[1:])
+            else:
+                if at + 1 >= len(argv) or _looks_like_option(argv[at + 1]):
+                    raise CliError(f"missing value for {spelling}")
+                at += 1
+                value = argv[at]
+
+            self._keep(spec, value, parsed)
+        return at + 1
+
+    def _keep(self, spec: _Option, value: str, mutable parsed: Parsed):
+        """Note one more value of an option, or the only one."""
+        if spec.multiple and spec.name in parsed._values:
+            parsed._values[spec.name].append(value)
+        else:
+            parsed._values[spec.name] = [value]
+
+    def _complete(self, mutable parsed: Parsed) raises CliError:
+        """Check required options and supply defaults for absent optional ones."""
+        for spec in self._options:
+            if spec.name in parsed._values:
+                continue
+            if spec.required:
+                raise CliError(f"missing required option: --{spec.name}")
+
+            value = spec.default
+            if value is not None:
+                parsed._values[spec.name] = [value]
+
+    def _assign(self, words: list[str], mutable parsed: Parsed) raises CliError:
+        """Assign words in order, reserving enough for later required arguments."""
+        needed = sum(1 for spec in self._positions if spec.required)
+        at = 0
+        for spec in self._positions:
+            if spec.required:
+                needed -= 1
+                if at == len(words):
+                    raise CliError(f"missing required positional: {spec.name}")
+            elif len(words) - at <= needed:
+                continue
+
+            end = at + 1
+            if spec.multiple:
+                end = max(end, len(words) - needed)
+            parsed._words[spec.name] = words[at:end]
+            at = end
+
+        left = len(words) - at
+        if left > 0 and not (self._keeps_rest and left <= len(parsed._rest)):
+            raise CliError(f"unexpected positional: {words[at]}")
+
+    def parse(self, argv: list[str]) -> Parsed raises CliError:
+        """Parse arguments without the program name. Help skips required checks.
+
+        After --, words are literal positionals. The entire suffix is available through rest().
+        """
+        parsed = Parsed()
+        parsed._known = clone(self._known)
+        words: list[str] = []
+        at = 0
+        while at < len(argv):
+            word = argv[at]
+            if word == "--":
+                parsed._rest = argv[at + 1:]
+                words.extend(parsed._rest)
+                break
+            if _looks_like_option(word):
+                at = self._switch(argv, at, parsed) or raise
+                if parsed.help_requested:
+                    return parsed
+            else:
+                words.append(word)
+                at += 1
+
+        self._complete(parsed) or raise
+        self._assign(words, parsed) or raise
+        return parsed
+
+    def help_text(self) -> str:
+        """Usage, description, positional arguments and available options."""
+        usage = [f"Usage: {self.name}", "[options]"]
+        usage.extend([spec.label() for spec in self._positions])
+        lines = [" ".join(usage)]
+        if self.description:
+            lines.extend(["", self.description])
+
+        if self._positions:
+            lines.extend(["", "Arguments:"])
+            lines.extend(_table([(spec.label(), spec.help) for spec in self._positions]))
+
+        lines.extend(["", "Options:"])
+        rows = [(spec.label(), spec.details()) for spec in self._options]
+        lines.extend(_table(rows))
+        return "\n".join(lines)

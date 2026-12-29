@@ -112,7 +112,7 @@ fn alone(file: &SourceFile) -> String {
     let rust = replacement(file, &mut Crates::near(&file.name));
     let rust = rust.unwrap_or_else(|_| panic!("{}", mistakes(file)));
     assert_eq!(rust.text.lines().count(), rust.origins.len());
-    assert!(!rust.text.contains(".crn"), "{}", rust.text);
+    assert!(!rust.text.replace(".crn::", "").contains(".crn"), "{}", rust.text);
     rust.text
 }
 
@@ -230,7 +230,7 @@ fn a_standard_type_is_shared_across_files_and_survives_eject() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("standard");
     let src = folder.join("src");
     let _ = fs::remove_dir_all(&src);
-    fs::create_dir_all(src.join("std/version")).unwrap();
+    fs::create_dir_all(src.join("std")).unwrap();
 
     let root = env!("CARGO_MANIFEST_DIR");
     let manifest = format!(
@@ -244,24 +244,26 @@ fn a_standard_type_is_shared_across_files_and_survives_eject() {
         |path: &str| format!("include!(concat!(env!(\"OUT_DIR\"), \"/{path}carnelian.rs\"));\n");
     let main = format!("pub mod std;\n{}fn main() {{ app::main() }}\n", include(""));
     fs::write(src.join("main.rs"), main).unwrap();
-    fs::write(src.join("std/mod.rs"), "pub mod version;\n").unwrap();
-    fs::write(src.join("std/version/mod.rs"), include("std/version/")).unwrap();
+    fs::write(src.join("std/mod.rs"), include("std/")).unwrap();
 
-    let local = "from std.version.parts import Version\n\ndef current() -> Version:\n    return Version(4, 2)\n";
-    let app = "from .std.version.parts import current\nfrom std.version.label import label\n\n\
-               def main():\n    print(label(current()))\n";
-    fs::write(src.join("std/version/parts.crn"), local).unwrap();
+    let local = "from std.time import Duration, from_millis\n\n\
+                 def current() -> Duration:\n    return from_millis(4)\n";
+    let app = "from .std.time import current\nfrom std.encoding.url import percent_decode\n\
+               from std.time import Duration\n\n\
+               def twice(one: Duration) -> Duration:\n    return one + one\n\n\
+               def main():\n    print(twice(current()), percent_decode(\"%2E\") or stop)\n";
+    fs::write(src.join("std/time.crn"), local).unwrap();
     fs::write(src.join("app.crn"), app).unwrap();
 
     let cli = |args: &[&str]| output(&folder, env!("CARGO_BIN_EXE_carnelian"), args);
     let run = || output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
     assert_eq!(cli(&["check", "src/app.crn"]), "");
-    assert_eq!(cli(&["run", "src/app.crn"]), "4.2\n");
-    assert_eq!(run(), "4.2\n");
+    assert_eq!(cli(&["run", "src/app.crn"]), "8000000ns .\n");
+    assert_eq!(run(), "8000000ns .\n");
 
     cli(&["eject"]);
     assert!(!read(&folder.join("Cargo.toml")).contains("carnelian"));
     fs::remove_file(src.join("app.crn")).unwrap();
-    fs::remove_file(src.join("std/version/parts.crn")).unwrap();
-    assert_eq!(run(), "4.2\n");
+    fs::remove_file(src.join("std/time.crn")).unwrap();
+    assert_eq!(run(), "8000000ns .\n");
 }

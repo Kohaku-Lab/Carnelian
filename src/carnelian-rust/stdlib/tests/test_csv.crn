@@ -1,0 +1,165 @@
+"""Exercises the CSV readers, writers and error locations."""
+
+from std.csv import CsvError, parse_rows, parse_dicts, write_rows, write_dicts
+
+
+def _check_records():
+    """Reads LF and CRLF with or without a final line break."""
+    expected = [["name", "age"], ["Ada", "36"]]
+    for end in ["\n", "\r\n"]:
+        text = "name,age" + end + "Ada,36"
+        rows = parse_rows(text) or stop
+        assert rows == expected
+        terminated = parse_rows(text + end) or stop
+        assert terminated == expected
+
+    mixed = parse_rows("a\r\nb\nc\r\n") or stop
+    assert mixed == [["a"], ["b"], ["c"]]
+
+
+def _check_empty_fields():
+    """Distinguishes empty input, empty records and empty fields."""
+    empty = parse_rows("") or stop
+    assert len(empty) == 0
+    assert write_rows(empty) == ""
+
+    blanks = parse_rows('\r\n\n""') or stop
+    nothing: list[str] = []
+    assert blanks == [nothing, nothing, [""]]
+    assert write_rows([nothing, ["a"]]) == "\r\na\r\n"
+    fields = parse_rows(',a,,\r\n"",b,""\n,') or stop
+    assert fields == [["", "a", "", ""], ["", "b", ""], ["", ""]]
+
+    rows = [[""], ["", ""], ["a", ""], [""]]
+    assert write_rows(rows) == '""\r\n,\r\na,\r\n""\r\n'
+    again = parse_rows(write_rows(rows)) or stop
+    assert again == rows
+
+
+def _check_mark():
+    """Leaves out the byte order mark that some programs write first."""
+    for text in ["\ufeffname,age\n", '\ufeff"name",age']:
+        rows = parse_rows(text) or stop
+        assert rows == [["name", "age"]]
+    inside = parse_rows("a\ufeff") or stop
+    assert inside == [["a\ufeff"]]
+    alone = parse_rows("\ufeff") or stop
+    assert len(alone) == 0
+
+
+def _check_quotes():
+    """Keeps whitespace, doubled quotes and embedded line endings intact."""
+    text = '  a ,"x,y","say ""hi"""\r\n"one\ntwo","a\r\nb","a\rb"\r\n'
+    rows = [["  a ", "x,y", 'say "hi"'], ["one\ntwo", "a\r\nb", "a\rb"]]
+    assert write_rows(rows) == text
+    again = parse_rows(text) or stop
+    assert again == rows
+
+    quotes = parse_rows('"""","""""",last') or stop
+    assert quotes == [['"', '""', "last"]]
+    closed = parse_rows('"x,y"') or stop
+    assert closed == [["x,y"]]
+
+
+def _check_options():
+    """Uses tabs and custom quote characters, including Unicode."""
+    rows = [["a\tb", "a,b", "it's", '"'], ["\n", "é", "猫", ""]]
+    text = write_rows(rows, delimiter="\t", quote="'")
+    assert text == "'a\tb'\ta,b\t'it''s'\t\"\r\n'\n'\té\t猫\t\r\n"
+    again = parse_rows(text, "\t", "'") or stop
+    assert again == rows
+
+    unicode_rows = [["a§b", "«x«", "🙂"]]
+    encoded = write_rows(unicode_rows, "§", "«")
+    assert encoded == "«a§b«§«««x«««§🙂\r\n"
+    decoded = parse_rows(encoded, "§", "«") or stop
+    assert decoded == unicode_rows
+
+
+def _check_dicts():
+    """Writes in header order and reads headers and values with quoting."""
+    headers = ["last;first", "note"]
+    records = [{"note": "it's\nfine", "last;first": "Lee;Ada"}, {"last;first": "B", "note": ""}]
+    text = write_dicts(headers, records, ";", "'")
+    assert text == "'last;first';note\r\n'Lee;Ada';'it''s\nfine'\r\nB;\r\n"
+    again = parse_dicts(text, ";", "'") or stop
+    assert again == records
+
+    empty = parse_dicts("") or stop
+    assert len(empty) == 0
+    assert write_dicts(["x", "y"], empty) == "x,y\r\n"
+    only_header = parse_dicts("x,y\n") or stop
+    assert len(only_header) == 0
+
+
+def _check_uneven_rows():
+    """Uses empty values for missing columns and leaves out blank lines."""
+    records = parse_dicts("a,b\n1\n\n2,3\n\n") or stop
+    assert records == [{"a": "1", "b": ""}, {"a": "2", "b": "3"}]
+    repeated = parse_dicts("a,a\nfirst,last") or stop
+    assert repeated == [{"a": "last"}]
+
+    try:
+        parse_dicts('a,b\n"1\n2",3\n4,5,6')
+        assert False, "expected CsvError for the third field"
+    except CsvError as error:
+        assert error.line == 4
+        assert error.message == "3 fields, and the header has 2"
+
+    text = write_dicts(["a", "b"], [{"b": "2"}])
+    assert text == "a,b\r\n,2\r\n"
+
+
+def _expect_error(text: str, line: int, column: int, reason: str, delimiter: str = ",", quote: str = '"'):
+    """Checks the location and cause of a rejected CSV input."""
+    try:
+        parse_rows(text, delimiter, quote)
+    except CsvError as error:
+        assert error.line == line
+        assert error.column == column
+        assert reason in error.message
+        return
+    assert False, "expected CsvError"
+
+
+def _check_malformed():
+    """Rejects broken quoting and incomplete CRLF at the physical input position."""
+    _expect_error('"', 1, 2, "unclosed")
+    _expect_error('a,"two\nlines', 2, 6, "unclosed")
+    _expect_error('"one\r\n', 2, 1, "unclosed")
+    _expect_error('a,"x""', 1, 7, "unclosed")
+    _expect_error('x"y', 1, 2, "unquoted")
+    _expect_error('"a" ', 1, 4, "closing quote")
+    _expect_error('x,y\r\n"one\r\n猫"z', 3, 3, "closing quote")
+    _expect_error("a\rb", 1, 2, "LF")
+    _expect_error("a\r", 1, 2, "LF")
+
+    try:
+        parse_dicts("a;b\n1;'2'x", ";", "'")
+    except CsvError as error:
+        assert error.line == 2
+        assert error.column == 6
+        assert "closing quote" in error.message
+        return
+    assert False, "expected CsvError from parse_dicts"
+
+
+def _check_invalid_options():
+    """Rejects ambiguous delimiters and quotes even on empty input."""
+    for invalid in ["", "ab", "\r", "\n"]:
+        _expect_error("", 1, 1, "delimiter", invalid)
+        _expect_error("", 1, 1, "quote", ",", invalid)
+    _expect_error("", 1, 1, "differ", "|", "|")
+
+
+def main():
+    """Runs every CSV check."""
+    _check_records()
+    _check_empty_fields()
+    _check_mark()
+    _check_quotes()
+    _check_options()
+    _check_dicts()
+    _check_uneven_rows()
+    _check_malformed()
+    _check_invalid_options()

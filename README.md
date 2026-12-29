@@ -300,7 +300,8 @@ def numbers(text: str) -> list[str]:
 | Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
 | Files | several, which take names from each other; constants | |
-| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; the standard library, by `from rust.std.fs import File` | `async` ones; [about half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
+| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `random`, `time`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `cli` and `encoding` | regular expressions, dates |
+| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; those of Rust itself, by `from rust.std.fs import File` | `async` ones; [about half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
 
 [The language](docs/language/README.md) describes what works,
 [functions, types and what they share](docs/language/abstractions.md) goes on from there, and
@@ -333,7 +334,7 @@ True
 
 | Command | What it does |
 |---|---|
-| `carnelian run FILE.crn` | runs a program |
+| `carnelian run FILE.crn` | runs a program, with the arguments behind it |
 | `carnelian check FILE.crn` | says what is wrong with a file, and does not run it |
 | `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o` |
 | `carnelian cargo ...` | runs cargo, with errors at the line of the `.crn` file |
@@ -373,6 +374,7 @@ The language, one topic in each file, in reading order:
 | [Resources](examples/language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](examples/language/files/files.crn) | a program of several files |
+| [Library](examples/language/library/library.crn) | the standard library: `from std.json import parse`, and eleven more modules |
 | [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](examples/language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
@@ -387,6 +389,7 @@ Whole programs that are Carnelian alone. `carnelian run examples/programs/json/m
 | [Maze](examples/programs/maze/) | finds the shortest way through a maze, for one who swims and one who does not |
 | [Ledger](examples/programs/ledger/) | keeps the accounts of a household, with interest and fees |
 | [Journal](examples/programs/journal/) | keeps a journal in a file, and tells what is in it |
+| [Weather](examples/programs/weather/) | reads a table of measurements, and writes a chart or JSON, as its arguments say |
 
 Modules that a Rust `main.rs` beside them uses:
 
@@ -412,6 +415,7 @@ Modules that a Rust `main.rs` beside them uses:
 | `tests/compiler/`, `tests/python/` | tests of the crate and of the package |
 | `tests/corpus/` | programs with what they must become, or the message they must give |
 | `docs/language/` | what a program can say, and the grammar |
+| `docs/library/` | the modules of the standard library, which are in `src/carnelian-rust/stdlib/` |
 | `docs/internals/` | how the compiler works, and why |
 | `examples/` | the language by topic, and whole programs |
 

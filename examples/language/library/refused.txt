@@ -1,0 +1,22 @@
+refused.crn:9:12: error: this may raise `JsonError`, and nothing says what happens then
+  |
+9 |     return parse(text).at(0)
+  |            ^^^^^^^^^^^
+  = pass it on to the caller:   parse(text) or raise
+  = raise an error of your own: parse(text) or raise SomeError(...)
+  = end the program there:      parse(text) or stop
+
+refused.crn:14:11: type: there is no case for `Json.Bool(_)`
+   |
+14 |     match value:
+   |           ^^^^^
+   = say what happens then:                case Json.Bool(_):
+   = say what happens in every other case: case _:
+
+refused.crn:23:12: type: `rng` belongs to the caller, who would see the change
+   |
+23 |     return rng.inclusive(1, 6)
+   |            ^^^
+   = say so in the first line: mutable rng: Rng
+   = change one of your own:   own = clone(rng)
+

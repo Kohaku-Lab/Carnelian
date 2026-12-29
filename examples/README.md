@@ -41,6 +41,7 @@ carnelian run examples/language/functions/functions.crn
 | [Resources](language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](language/files/files.crn) | a program of several files |
+| [Library](language/library/library.crn) | the standard library: `from std.json import parse`, and eleven more modules |
 | [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
@@ -69,6 +70,7 @@ These are Carnelian alone, in several files. The function `main()` in `main.crn`
 | [Maze](programs/maze/) | finds the shortest way through a maze, for one who swims and one who does not | a generic search, functions that are given to it, a trait |
 | [Ledger](programs/ledger/) | keeps the accounts of a household, with interest and fees | an amount with `+` and `<`, kinds of accounts, `with` |
 | [Journal](programs/journal/) | keeps a journal in a file, and tells what is in it | files and time of Rust, a class as a key, errors with a line |
+| [Weather](programs/weather/) | reads a table of measurements, and writes a chart or JSON | the standard library, arguments, what may not be there |
 
 ```sh
 carnelian run examples/programs/json/main.crn

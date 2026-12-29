@@ -1,0 +1,35 @@
+"""The measurements of one day in one town."""
+
+from std.csv import CsvError, parse_dicts
+
+
+class NoNumber(Exception):
+    """A field that should hold a number."""
+
+    date: str
+    column: str
+    text: str
+
+
+class Day:
+    date: str
+    town: str
+    degrees: float
+    # Nobody measured it on some days.
+    rain: float | None
+
+
+def read_days(text: str) -> list[Day] raises CsvError, NoNumber:
+    """The days of a table with the columns date, town, degrees and rain."""
+    days: list[Day] = []
+    for row in parse_dicts(text) or raise:
+        date, rain = row.get("date", ""), row.get("rain", "")
+        degrees = number(date, "degrees", row.get("degrees", "")) or raise
+        fallen = None if rain == "" else number(date, "rain", rain) or raise
+        days.append(Day(date, row.get("town", ""), degrees, fallen))
+    return days
+
+
+def number(date: str, column: str, text: str) -> float raises NoNumber:
+    """The number in a field."""
+    return float(text) or raise NoNumber(date, column, text)

@@ -17,12 +17,18 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let wanted = item_of(wanted);
-        let mut made: Vec<Expr> = Vec::new();
-        for one in items {
-            // An empty one holds what those before it hold.
-            let before = made.last().filter(|_| is_empty(one)).map(|one| one.ty.clone());
-            made.push(self.value_as(one, wanted.or(before.as_ref())));
+        let first = items.iter().position(|one| !is_empty(one)).unwrap_or_default();
+        let (early, others) = items.split_at(first);
+
+        // An empty one holds what another one holds.
+        let mut said: Vec<Expr> = Vec::new();
+        for one in others {
+            let near = said.last().filter(|_| is_empty(one)).map(|one| one.ty.clone());
+            said.push(self.value_as(one, wanted.or(near.as_ref())));
         }
+        let near = said.first().map(|one| one.ty.clone());
+        let early = early.iter().map(|one| self.value_as(one, wanted.or(near.as_ref())));
+        let made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
 
         let Some(item) = wanted.cloned().or_else(|| common(&made)) else {
             let message = "nothing says what this list holds".to_owned();

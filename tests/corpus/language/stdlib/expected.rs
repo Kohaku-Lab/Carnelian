@@ -1,40 +1,854 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
+pub fn doubled(one: &__crn_std::time::Duration) -> __crn_std::time::Duration {
+    one.plus(one)
+}
+
 pub fn main() {
-    let std = __crn_std::version::parts::Version::new(1, 2);
-    println!("{} {}", __crn_std::version::label::label(&std), __crn_std::version::label::label(&__crn_std::version::parts::Version::new(3, 4)));
+    let std = doubled(&__crn_std::time::from_millis(1250));
+    println!("{} {} {}", std.text(), crn::bool_text(std.equals(&__crn_std::time::Duration::new(2500000000))), __crn_std::encoding::url::percent_encode("a b"));
+    let failed = 'tried1: {
+        println!("{}", match __crn_std::encoding::url::percent_decode("a%20b") {
+            Ok(value) => value,
+            Err(error_) => break 'tried1 Some(error_),
+        });
+        println!("{}", match __crn_std::encoding::url::percent_decode("a%2") {
+            Ok(value) => value,
+            Err(error_) => break 'tried1 Some(error_),
+        });
+        None
+    };
+    if let Some(error) = failed {
+        println!("wrong: {error}");
+    }
+}
+
+mod crn {
+    /// A bool as it is written in a program.
+    pub fn bool_text(value: bool) -> &'static str {
+        if value { "True" } else { "False" }
+    }
 }
 
 #[allow(dead_code, unused_imports)]
 pub(crate) mod __crn_std {
-pub mod version {
-pub mod label {
-// Made by Carnelian from std/version/label.crn. Change that file, not this one.
+pub mod encoding {
+pub mod hex {
+// Made by Carnelian from std/encoding/hex.crn. Change that file, not this one.
 
-//! The version number as text.
+//! Bytes as text with two hexadecimal digits for each.
 
-pub fn label(version: &__crn_std::version::parts::Version) -> String {
-    format!("{}.{}", version.major, version.minor)
-}
-use super::super::super::__crn_std;
-}
-pub mod parts {
-// Made by Carnelian from std/version/parts.crn. Change that file, not this one.
-
-//! The parts of a version number.
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Version {
-    pub major: i64,
-    pub minor: i64,
+/// A text that is not made of pairs of hexadecimal digits.
+#[derive(Debug)]
+pub struct HexError {
+    pub message: String,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
 }
 
-impl Version {
-    pub fn new(major: i64, minor: i64) -> Self {
-        Self { major, minor }
+impl HexError {
+    pub fn new(message: String) -> Self {
+        Self { message, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for HexError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(if self.message.is_empty() { "HexError" } else { &self.message })
+    }
+}
+
+impl std::error::Error for HexError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+/// The digits of these bytes, with small letters.
+pub fn encode(data: &[u8]) -> String {
+    crn::hex(data)
+}
+
+/// The digits of these bytes, with capital letters.
+pub fn encode_upper(data: &[u8]) -> String {
+    crn::hex(data).to_uppercase()
+}
+
+/// The bytes that the digits stand for, in small or capital letters.
+pub fn decode(text: &str) -> Result<Vec<u8>, HexError> {
+    let digits = text.as_bytes().to_vec();
+    if (crn::int(digits.len() as i64) % 2).at(21) != 0 {
+        return Err(HexError::new("the last digit stands alone".to_owned()));
+    }
+    let mut data = Vec::<i64>::new();
+    for at in crn::range(0, digits.len() as i64, 2, 25) {
+        let high = digit(i64::from(*crn::item(&digits, at, 26)));
+        let low = digit(i64::from(*crn::item(&digits, (crn::int(at) + 1).at(26), 26)));
+        if high.is_none() || low.is_none() {
+            return Err(HexError::new("this is no hexadecimal digit".to_owned()));
+        }
+        data.push((crn::int(high.unwrap()) * 16 + low.unwrap()).at(29));
+    }
+    Ok(crn::to_bytes(&data, 30))
+}
+
+/// The number that a digit stands for, which is given as a byte.
+pub fn digit(letter: i64) -> Option<i64> {
+    if 48 <= letter && letter <= 57 {
+        return Some((crn::int(letter) - 48).at(36));
+    }
+    if 65 <= letter && letter <= 70 {
+        return Some((crn::int(letter) - 55).at(38));
+    }
+    if 97 <= letter && letter <= 102 {
+        return Some((crn::int(letter) - 87).at(40));
+    }
+    None
+}
+
+mod crn {
+    /// Two digits for each byte.
+    pub fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|one| format!("{one:02x}")).collect()
+    }
+
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("std/encoding/hex.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
+    }
+
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("std/encoding/hex.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// The ints from `from` up to `to`, or down to it, or a stop that names the line when the steps
+    /// are 0.
+    pub fn range(from: i64, to: i64, step: i64, line: u32) -> impl Iterator<Item = i64> {
+        if step == 0 {
+            panic!("std/encoding/hex.crn:{line}: with steps of 0 this never ends");
+        }
+
+        let all = std::iter::successors(Some(from), move |at| at.checked_add(step));
+        all.take_while(move |at| if step > 0 { *at < to } else { *at > to })
+    }
+
+    /// A byte for each int, or a stop that names the line when one does not fit.
+    pub fn to_bytes(numbers: &[i64], line: u32) -> Vec<u8> {
+        let byte = |number: &i64| match u8::try_from(*number) {
+            Ok(byte) => byte,
+            Err(_) => panic!("std/encoding/hex.crn:{line}: {number} is no byte"),
+        };
+        numbers.iter().map(byte).collect()
     }
 }
 use super::super::super::__crn_std;
 }
+pub mod url {
+// Made by Carnelian from std/encoding/url.crn. Change that file, not this one.
+
+//! Text in URLs: percent signs of RFC 3986, and the pairs of a query.
+
+const _DIGITS: &[u8] = b"0123456789ABCDEF";
+
+const _PERCENT: i64 = 37;
+
+/// A text in a URL with a broken percent sign, or one that is no UTF-8.
+#[derive(Debug)]
+pub struct UrlError {
+    pub message: String,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl UrlError {
+    pub fn new(message: String) -> Self {
+        Self { message, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for UrlError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(if self.message.is_empty() { "UrlError" } else { &self.message })
+    }
+}
+
+impl std::error::Error for UrlError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+/// The text with a percent sign for all but letters, digits and `-._~`. A `/` gets one, too.
+pub fn percent_encode(text: &str) -> String {
+    let mut made = Vec::<i64>::new();
+    for byte in text.as_bytes().to_vec().iter().copied().map(i64::from) {
+        if _stays(byte) {
+            made.push(byte);
+        } else {
+            made.extend(vec![_PERCENT, i64::from(*crn::item(_DIGITS, (crn::int(byte) >> 4).at(21), 21)), i64::from(*crn::item(_DIGITS, (crn::int(byte) & 15).at(21), 21))]);
+        }
+    }
+    crn::stop(crn::decode(&crn::to_bytes(&made, 22)), 22)
+}
+
+/// The text that was written with percent signs. A `+` stays one.
+pub fn percent_decode(text: &str) -> Result<String, UrlError> {
+    let letters = text.as_bytes().to_vec();
+    let mut data = Vec::<i64>::new();
+    let mut at = 0;
+    while at < letters.len() as i64 {
+        if i64::from(*crn::item(&letters, at, 32)) != _PERCENT {
+            data.push(i64::from(*crn::item(&letters, at, 33)));
+            at = (crn::int(at) + 1).at(34);
+            continue;
+        }
+        if (crn::int(at) + 2).at(37) >= letters.len() as i64 {
+            return Err(UrlError::new("two digits belong behind a percent sign".to_owned()));
+        }
+        let high = __crn_std::encoding::hex::digit(i64::from(*crn::item(&letters, (crn::int(at) + 1).at(39), 39)));
+        let low = __crn_std::encoding::hex::digit(i64::from(*crn::item(&letters, (crn::int(at) + 2).at(39), 39)));
+        if high.is_none() || low.is_none() {
+            return Err(UrlError::new("two digits belong behind a percent sign".to_owned()));
+        }
+        data.push((crn::int(high.unwrap()) * 16 + low.unwrap()).at(42));
+        at = (crn::int(at) + 3).at(43);
+    }
+    Ok(crn::decode(&crn::to_bytes(&data, 45)).map_err(|cause| UrlError::new("this is no UTF-8".to_owned()).because(cause))?)
+}
+
+/// The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.
+///
+/// A name without a value has an empty one.
+pub fn parse_query(query: &str) -> Result<Vec<(String, String)>, UrlError> {
+    let mut query = query.to_owned();
+    let mut pairs = Vec::<(String, String)>::new();
+    if query.starts_with("?") {
+        query = crn::slice(&query.chars().map(String::from).collect::<Vec<String>>(), 1, i64::MAX).join("");
+    }
+    for one in &crn::split(&query, "&", 57) {
+        if one != "" {
+            let parts = crn::split(&one.replace("+", " "), "=", 59);
+            let name = percent_decode(crn::item(&parts, 0, 60))?;
+            let value = percent_decode(&crn::slice(&parts, 1, i64::MAX).join("="))?;
+            pairs.push((name, value));
+        }
+    }
+    Ok(pairs)
+}
+
+/// The query for names and values, with `%20` for a space.
+pub fn encode_query(pairs: &[(String, String)]) -> String {
+    ({
+        let mut out = Vec::new();
+        for (name, value) in pairs {
+            out.push(format!("{}={}", percent_encode(name), percent_encode(value)));
+        }
+        out
+    }).join("&")
+}
+
+/// Whether a byte needs no percent sign.
+fn _stays(byte: i64) -> bool {
+    let is_letter = 65 <= byte && byte <= 90 || 97 <= byte && byte <= 122;
+    is_letter || 48 <= byte && byte <= 57 || vec![45, 46, 95, 126].contains(&byte)
+}
+
+mod crn {
+    /// The text that these bytes are in UTF-8.
+    pub fn decode(bytes: &[u8]) -> Result<String, ParseError> {
+        match std::str::from_utf8(bytes) {
+            Ok(text) => Ok(text.to_owned()),
+            Err(why) => Err(ParseError { message: format!("these bytes are no text: {why}") }),
+        }
+    }
+
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("std/encoding/url.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("std/encoding/url.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// A text could not be read as what it should be.
+    #[derive(Debug)]
+    pub struct ParseError {
+        pub message: String,
+    }
+
+    impl std::fmt::Display for ParseError {
+        fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            out.write_str(&self.message)
+        }
+    }
+
+    impl std::error::Error for ParseError {}
+
+    /// `a << b`, if it fits.
+    fn left(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b < 0 {
+            return Err("a negative number of steps");
+        }
+        let factor = u32::try_from(b).ok().and_then(|b| 1i64.checked_shl(b)).filter(|one| *one > 0);
+        match (a, factor) {
+            (0, _) => Ok(0),
+            (_, Some(factor)) => a.checked_mul(factor).ok_or(TOO_LARGE),
+            (_, None) => Err(TOO_LARGE),
+        }
+    }
+
+    /// `a >> b`.
+    fn right(a: i64, b: i64) -> Result<i64, &'static str> {
+        match b {
+            ..=-1 => Err("a negative number of steps"),
+            _ => Ok(a >> b.min(63)),
+        }
+    }
+
+    steps! {
+        BitOr bitor |a: i64, b| Ok(a | b);
+        BitAnd bitand |a: i64, b| Ok(a & b);
+        BitXor bitxor |a: i64, b| Ok(a ^ b);
+        Shl shl left;
+        Shr shr right;
+    }
+
+    /// The items from `from` up to `to`, each counted from the end when it is negative.
+    pub fn slice<T>(all: &[T], from: i64, to: i64) -> &[T] {
+        let len = all.len() as i64;
+        let place = |at: i64| {
+            let at = if at < 0 { at + len } else { at };
+            at.clamp(0, len) as usize
+        };
+
+        all.get(place(from)..place(to)).unwrap_or(&[])
+    }
+
+    /// The parts between every `between`, or a stop that names the line when that is empty.
+    pub fn split(text: &str, between: &str, line: u32) -> Vec<String> {
+        if between.is_empty() {
+            panic!("std/encoding/url.crn:{line}: there is nothing to split at");
+        }
+        text.split(between).map(String::from).collect()
+    }
+
+    /// The value, or a stop that names the line, the error and what caused it.
+    pub fn stop<T, E: std::error::Error>(result: Result<T, E>, line: u32) -> T {
+        let error = match result {
+            Ok(value) => return value,
+            Err(error) => error,
+        };
+
+        let mut said = error.to_string();
+        let mut cause = error.source();
+        while let Some(one) = cause {
+            said += &format!(": {one}");
+            cause = one.source();
+        }
+        panic!("std/encoding/url.crn:{line}: {said}")
+    }
+
+    /// A byte for each int, or a stop that names the line when one does not fit.
+    pub fn to_bytes(numbers: &[i64], line: u32) -> Vec<u8> {
+        let byte = |number: &i64| match u8::try_from(*number) {
+            Ok(byte) => byte,
+            Err(_) => panic!("std/encoding/url.crn:{line}: {number} is no byte"),
+        };
+        numbers.iter().map(byte).collect()
+    }
+}
+use super::super::super::__crn_std;
+}
+}
+pub mod time {
+// Made by Carnelian from std/time.crn. Change that file, not this one.
+
+//! Clocks, spans of time, and waiting.
+
+/// A span of time in nanoseconds, which is never negative.
+#[derive(Clone, Debug)]
+pub struct Duration {
+    _nanos: i64,
+}
+
+impl Duration {
+    /// A span of this many nanoseconds. A negative number stops the program.
+    pub fn new(nanos: i64) -> Self {
+        assert!(nanos >= 0, "std/time.crn:11: a duration is never negative");
+        let _nanos = nanos;
+        Self { _nanos }
+    }
+
+    /// The whole seconds.
+    pub fn as_secs(&self) -> i64 {
+        (crn::int(self._nanos) / 1000000000).at(16)
+    }
+
+    /// The seconds with their fraction.
+    pub fn as_secs_float(&self) -> f64 {
+        crn::divide_ints(self._nanos, 1000000000, 20)
+    }
+
+    /// The whole milliseconds.
+    pub fn as_millis(&self) -> i64 {
+        (crn::int(self._nanos) / 1000000).at(24)
+    }
+
+    /// The whole microseconds.
+    pub fn as_micros(&self) -> i64 {
+        (crn::int(self._nanos) / 1000).at(28)
+    }
+
+    /// The nanoseconds.
+    pub fn as_nanos(&self) -> i64 {
+        self._nanos
+    }
+
+    /// Whether no time is in it.
+    pub fn is_zero(&self) -> bool {
+        self._nanos == 0
+    }
+
+    /// What is left without `other`, or nothing when that is longer.
+    pub fn saturating_sub(&self, other: &Duration) -> Duration {
+        Duration::new(i64::max((crn::int(self._nanos) - other._nanos).at(40), 0))
+    }
+
+    /// Both, one behind the other.
+    pub fn plus(&self, other: &Duration) -> Duration {
+        Duration::new((crn::int(self._nanos) + other._nanos).at(44))
+    }
+
+    /// What is left without `other`. A longer one stops the program.
+    pub fn minus(&self, other: &Duration) -> Duration {
+        Duration::new((crn::int(self._nanos) - other._nanos).at(48))
+    }
+
+    /// Whether it is the shorter one.
+    pub fn is_less(&self, other: &Duration) -> bool {
+        self._nanos < other._nanos
+    }
+
+    /// Whether both are as long.
+    pub fn equals(&self, other: &Duration) -> bool {
+        self._nanos == other._nanos
+    }
+
+    /// The nanoseconds, as in `1500ns`.
+    pub fn text(&self) -> String {
+        format!("{}ns", self._nanos)
+    }
+}
+
+impl PartialEq for Duration {
+    fn eq(&self, other: &Self) -> bool {
+        self.equals(other)
+    }
+}
+
+impl PartialOrd for Duration {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(match (self.is_less(other), other.is_less(self)) {
+            (true, _) => std::cmp::Ordering::Less,
+            (_, true) => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
+        })
+    }
+
+    fn lt(&self, other: &Self) -> bool {
+        self.is_less(other)
+    }
+
+    fn gt(&self, other: &Self) -> bool {
+        other.is_less(self)
+    }
+}
+
+impl std::fmt::Display for Duration {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&self.text())
+    }
+}
+
+/// A moment on a clock that only goes forward. It has no date.
+#[derive(Clone, Debug)]
+pub struct Instant {
+    _nanos: i64,
+}
+
+impl Instant {
+    /// The moment when it is made.
+    pub fn new() -> Self {
+        Self { _nanos: _nanos_now() }
+    }
+
+    /// The time since then.
+    pub fn elapsed(&self) -> Duration {
+        Instant::new().duration_since(self)
+    }
+
+    /// The time from an earlier moment to this one, or nothing when that is the later one.
+    pub fn duration_since(&self, earlier: &Instant) -> Duration {
+        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(111), 0))
+    }
+
+    /// Whether it is the earlier one.
+    pub fn is_less(&self, other: &Instant) -> bool {
+        self._nanos < other._nanos
+    }
+
+    /// Whether both are the same moment.
+    pub fn equals(&self, other: &Instant) -> bool {
+        self._nanos == other._nanos
+    }
+}
+
+impl PartialEq for Instant {
+    fn eq(&self, other: &Self) -> bool {
+        self.equals(other)
+    }
+}
+
+impl PartialOrd for Instant {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(match (self.is_less(other), other.is_less(self)) {
+            (true, _) => std::cmp::Ordering::Less,
+            (_, true) => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
+        })
+    }
+
+    fn lt(&self, other: &Self) -> bool {
+        self.is_less(other)
+    }
+
+    fn gt(&self, other: &Self) -> bool {
+        other.is_less(self)
+    }
+}
+
+/// A span of whole seconds.
+pub fn from_secs(seconds: i64) -> Duration {
+    Duration::new((crn::int(seconds) * 1000000000).at(65))
+}
+
+/// A span of whole milliseconds.
+pub fn from_millis(milliseconds: i64) -> Duration {
+    Duration::new((crn::int(milliseconds) * 1000000).at(70))
+}
+
+/// A span of whole microseconds.
+pub fn from_micros(microseconds: i64) -> Duration {
+    Duration::new((crn::int(microseconds) * 1000).at(75))
+}
+
+/// A span of nanoseconds.
+pub fn from_nanos(nanoseconds: i64) -> Duration {
+    Duration::new(nanoseconds)
+}
+
+/// A span of seconds with a fraction. What is no number or does not fit stops the program.
+pub fn from_secs_float(seconds: f64) -> Duration {
+    Duration::new(crn::round(seconds * 1000000000.0, 85))
+}
+
+/// The nanoseconds since this was asked for the first time, on a clock that nobody sets.
+fn _nanos_now() -> i64 {
+    static ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let origin = ORIGIN.get_or_init(std::time::Instant::now);
+    i64::try_from(origin.elapsed().as_nanos()).unwrap_or(i64::MAX)
+}
+
+/// Waits for seconds with a fraction. A negative number stops the program.
+pub fn sleep(seconds: f64) {
+    sleep_duration(&from_secs_float(seconds));
+}
+
+/// Waits for a span of time.
+pub fn sleep_duration(duration: &Duration) {
+    std::thread::sleep(std::time::Duration::from_nanos(duration.as_nanos().unsigned_abs()));
+}
+
+/// The nanoseconds since the beginning of 1970 in UTC. A clock that is set to before that gives less than 0.
+fn _unix_nanos() -> i64 {
+    let whole = |time: std::time::Duration| i64::try_from(time.as_nanos()).unwrap_or(i64::MAX);
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(since) => whole(since),
+        Err(error) => -whole(error.duration()),
+    }
+}
+
+/// The whole seconds since the beginning of 1970 in UTC.
+pub fn unix_timestamp() -> i64 {
+    (crn::int(_unix_nanos()) / 1000000000).at(145)
+}
+
+/// The whole milliseconds since the beginning of 1970 in UTC.
+pub fn unix_timestamp_millis() -> i64 {
+    (crn::int(_unix_nanos()) / 1000000).at(150)
+}
+
+/// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
+pub fn unix_timestamp_float() -> f64 {
+    crn::divide_ints(_unix_nanos(), 1000000000, 155)
+}
+
+mod crn {
+    /// The float that is nearest to `a / b`, or a stop that names the line when `b` is 0.
+    pub fn divide_ints(a: i64, b: i64, line: u32) -> f64 {
+        if b == 0 {
+            panic!("std/time.crn:{line}: division by zero");
+        }
+
+        // Up to here every int is a float.
+        let end = 1 << 53;
+        if a.unsigned_abs() <= end && b.unsigned_abs() <= end {
+            return a as f64 / b as f64;
+        }
+
+        // As many digits as there are, with a last one that says whether more would follow.
+        let (above, below) = (a.unsigned_abs() as u128, b.unsigned_abs() as u128);
+        let shift = above.leading_zeros().min(127);
+        let above = above << shift;
+        let digits = above / below | u128::from(above % below != 0);
+
+        let size = digits as f64 * f64::from_bits(u64::from(1023 - shift) << 52);
+        if (a < 0) == (b < 0) { size } else { -size }
+    }
+
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("std/time.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
+    }
+
+    /// The nearest int, the even one of two, or a stop that names the line when it does not fit.
+    pub fn round(number: f64, line: u32) -> i64 {
+        let ends = -9223372036854775808.0..9223372036854775808.0;
+        if !ends.contains(&number) {
+            panic!("std/time.crn:{line}: {number} does not fit into int");
+        }
+        number.round_ties_even() as i64
+    }
+}
+use super::super::__crn_std;
 }
 }

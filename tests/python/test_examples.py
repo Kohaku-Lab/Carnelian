@@ -169,8 +169,8 @@ def test_an_error_ends_a_program_with_its_message():
 @pytest.mark.parametrize("topic", TOPICS, ids=name_of)
 def test_python_prints_the_same_for_a_topic(topic: Path):
     text = source(topic).read_text(encoding="utf-8")
-    can_run = "from rust." not in text
-    assert can_run == (topic.name not in ("crates", "opening", "standard"))
+    can_run = "from rust." not in text and "from std." not in text
+    assert can_run == (topic.name not in ("crates", "library", "opening", "standard"))
     can_run = can_run and topic.name not in NOT_IN_PYTHON
 
     if can_run:
@@ -202,7 +202,7 @@ def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
     names = {"changes", "enums", "errors", "matching", "none", "sharing", "trying"}
-    names |= {"generics", "inheritance", "lambdas", "opening", "standard", "traits"}
+    names |= {"generics", "inheritance", "lambdas", "library", "opening", "standard", "traits"}
     assert names <= {topic.name for topic in refused}
 
     for topic in refused:
@@ -272,6 +272,15 @@ def test_the_document_about_abstractions_is_compiled(folder: Path):
     (folder / "all.crn").write_text("\n\n".join(near), encoding="utf-8")
     ran = carnelian("check", "all.crn", folder=folder)
     assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def test_the_document_about_the_library_is_compiled(folder: Path):
+    blocks = readme_blocks("python", "docs/library/README.md")
+    assert len(blocks) == 2
+    for at, block in enumerate(blocks):
+        (folder / f"block{at}.crn").write_text(block, encoding="utf-8")
+        ran = carnelian("check", f"block{at}.crn", folder=folder)
+        assert ran.returncode == 0, ran.stdout + ran.stderr
 
 
 def test_the_readme_shows_real_messages(folder: Path):

@@ -1,0 +1,229 @@
+"""What can be done with text besides the methods of `str`.
+
+Places and widths count characters. A width below 1, a place below 0 and a `fill` of more or less than one character
+stop the program.
+"""
+
+
+def split_lines(text: str, keep_ends: bool = False) -> list[str]:
+    """The lines of a text. A line ends with `\n`, `\r` or both, and with nothing else."""
+    rust:
+        let mut lines = Vec::new();
+        let mut rest = text;
+        while let Some(at) = rest.find(['\n', '\r']) {
+            let end = at + if rest[at..].starts_with("\r\n") { 2 } else { 1 };
+            lines.push(rest[..if keep_ends { end } else { at }].to_owned());
+            rest = &rest[end..];
+        }
+        if !rest.is_empty() {
+            lines.push(rest.to_owned());
+        }
+        lines
+
+
+def trim_prefix(text: str, prefix: str) -> str:
+    """The text without what it begins with, once, as `removeprefix` in Python."""
+    rust:
+        text.strip_prefix(prefix).unwrap_or(text).to_owned()
+
+
+def trim_suffix(text: str, suffix: str) -> str:
+    """The text without what it ends with, once, as `removesuffix` in Python."""
+    rust:
+        text.strip_suffix(suffix).unwrap_or(text).to_owned()
+
+
+def trim_start(text: str) -> str:
+    """The text without the spaces before it, as `lstrip` in Python."""
+    rust:
+        text.trim_start_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one)).to_owned()
+
+
+def trim_end(text: str) -> str:
+    """The text without the spaces behind it, as `rstrip` in Python."""
+    rust:
+        text.trim_end_matches(|one: char| one.is_whitespace() || ('\x1c'..='\x1f').contains(&one)).to_owned()
+
+
+def is_whitespace(text: str) -> bool:
+    """Whether a text consists of spaces and line ends, and is not empty."""
+    return text != "" and trim_start(text) == ""
+
+
+def position(text: str, needle: str, start: int = 0) -> int | None:
+    """Where another text begins in this one for the first time from `start` on, or None."""
+    assert start >= 0, "a place is never negative"
+    return _position(text, needle, start)
+
+
+def _position(text: str, needle: str, start: int) -> int | None:
+    """The same for a place that is not negative."""
+    rust:
+        let ends = text.char_indices().map(|(at, _)| at).chain([text.len()]);
+        let from = ends.skip(start as usize).next()?;
+        let at = from + text[from..].find(needle)?;
+        Some(text[..at].chars().count() as i64)
+
+
+def last_position(text: str, needle: str) -> int | None:
+    """Where another text begins in this one for the last time, or None."""
+    rust:
+        let at = text.rfind(needle)?;
+        Some(text[..at].chars().count() as i64)
+
+
+def count(text: str, needle: str) -> int:
+    """How often another text is in this one, where none begins inside of another."""
+    rust:
+        text.matches(needle).count() as i64
+
+
+def split_once(text: str, separator: str) -> tuple[str, str] | None:
+    """What stands before and behind the first separator, or None without one."""
+    assert separator != "", "an empty text separates nothing"
+    return _split_once(text, separator)
+
+
+def _split_once(text: str, separator: str) -> tuple[str, str] | None:
+    """The same for a separator that is not empty."""
+    rust:
+        text.split_once(separator).map(|(one, other)| (one.to_owned(), other.to_owned()))
+
+
+def rsplit_once(text: str, separator: str) -> tuple[str, str] | None:
+    """What stands before and behind the last separator, or None without one."""
+    assert separator != "", "an empty text separates nothing"
+    return _rsplit_once(text, separator)
+
+
+def _rsplit_once(text: str, separator: str) -> tuple[str, str] | None:
+    """The same for a separator that is not empty."""
+    rust:
+        text.rsplit_once(separator).map(|(one, other)| (one.to_owned(), other.to_owned()))
+
+
+def _filled(fill: str, count: int) -> str:
+    """One character so many times."""
+    assert len(fill) == 1, "one character fills the rest"
+    return fill * count
+
+
+def pad_left(text: str, width: int, fill: str = " ") -> str:
+    """The text at the right edge of `width` characters, as `rjust` in Python."""
+    return _filled(fill, width - len(text)) + text
+
+
+def pad_right(text: str, width: int, fill: str = " ") -> str:
+    """The text at the left edge of `width` characters, as `ljust` in Python."""
+    return text + _filled(fill, width - len(text))
+
+
+def center(text: str, width: int, fill: str = " ") -> str:
+    """The text in the middle of `width` characters, as `center` in Python."""
+    needed = max(width - len(text), 0)
+    left = needed // 2 + (needed & width & 1)
+    return _filled(fill, left) + text + _filled(fill, needed - left)
+
+
+def indent(text: str, prefix: str, skip_blank: bool = True) -> str:
+    """The text with `prefix` before each line. Lines of nothing but spaces go without."""
+    lines = split_lines(text, keep_ends=True)
+    return "".join([line if skip_blank and trim_start(line) == "" else prefix + line for line in lines])
+
+
+def dedent(text: str) -> str:
+    """The text without the spaces and tabs that all of its lines begin with. A line of nothing else is left empty."""
+    lines = split_lines(text, keep_ends=True)
+    shared: str | None = None
+    for line in lines:
+        if trim_start(line) != "":
+            before = _before(line)
+            shared = before if shared is None else _shared(shared, before)
+
+    made = ""
+    for line in lines:
+        if trim_start(line) == "":
+            made += trim_prefix(line, _before(line))
+        else:
+            made += line if shared is None else trim_prefix(line, shared)
+    return made
+
+
+def _before(line: str) -> str:
+    """The spaces and tabs that a line begins with."""
+    rust:
+        line[..line.len() - line.trim_start_matches([' ', '\t']).len()].to_owned()
+
+
+def _shared(one: str, other: str) -> str:
+    """What two texts of spaces and tabs both begin with."""
+    rust:
+        let count = one.bytes().zip(other.bytes()).take_while(|(one, other)| one == other).count();
+        one[..count].to_owned()
+
+
+def wrap_words(text: str, width: int) -> list[str]:
+    """The words of a text in lines of at most `width` characters. A longer word gets lines of its own."""
+    assert width > 0, "a line has room for one character at least"
+    lines: list[str] = []
+    line = ""
+
+    for word in text.split():
+        if line != "" and len(line) + 1 + len(word) <= width:
+            line += " " + word
+            continue
+
+        if line != "":
+            lines.append(line)
+        letters = word.chars()
+        parts = ["".join(letters[at:at + width]) for at in range(0, len(letters), width)]
+        lines.extend(parts[:-1])
+        line = parts[-1]
+
+    if line != "":
+        lines.append(line)
+    return lines
+
+
+def is_ascii_digit(text: str) -> bool:
+    """Whether a text consists of digits from 0 to 9, and is not empty."""
+    rust:
+        !text.is_empty() && text.bytes().all(|one| one.is_ascii_digit())
+
+
+def is_ascii_alpha(text: str) -> bool:
+    """Whether a text consists of letters from a to z, small or capital, and is not empty."""
+    rust:
+        !text.is_empty() && text.bytes().all(|one| one.is_ascii_alphabetic())
+
+
+def is_ascii_alnum(text: str) -> bool:
+    """Whether a text consists of such letters and digits, and is not empty."""
+    rust:
+        !text.is_empty() && text.bytes().all(|one| one.is_ascii_alphanumeric())
+
+
+def upper_first(text: str) -> str:
+    """The text with a capital letter first. The others stay as they are."""
+    rust:
+        let mut letters = text.chars();
+        letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+
+
+def title_case(text: str) -> str:
+    """The text with a capital letter at the beginning of each word, and small ones behind it.
+
+    A word consists of letters and digits, so that `it's` is two of them, and `3rd` is one.
+    """
+    made = ""
+    is_inside = False
+    for letter in text.chars():
+        made += letter.lower() if is_inside else letter.upper()
+        is_inside = is_ascii_digit(letter) or letter.lower() != letter.upper()
+    return made
+
+
+def reverse_chars(text: str) -> str:
+    """The characters of a text from the last to the first."""
+    rust:
+        text.chars().rev().collect()

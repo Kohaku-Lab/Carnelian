@@ -1,0 +1,168 @@
+"""Reads and writes CSV text as rows of strings or dictionaries.
+Use read_bytes(path).decode() to preserve embedded carriage returns from files.
+"""
+
+
+class CsvError(Exception):
+    """A CSV problem at a one-based line and character column, or (1, 1) for invalid options."""
+
+    line: int
+    column: int
+    message: str
+
+
+def _validate(delimiter: str, quote: str) raises CsvError:
+    """Checks that the field separator and quote are distinct, non-newline characters."""
+    if len(delimiter) != 1 or delimiter in "\r\n":
+        raise CsvError(1, 1, "delimiter must be one character other than CR or LF")
+    if len(quote) != 1 or quote in "\r\n":
+        raise CsvError(1, 1, "quote must be one character other than CR or LF")
+    if delimiter == quote:
+        raise CsvError(1, 1, "delimiter and quote must differ")
+
+
+enum _State:
+    """The current position in a CSV record."""
+
+    Plain
+    Quoted
+    Closed
+    AfterCR
+
+
+def parse_rows(text: str, delimiter: str = ",", quote: str = '"') -> list[list[str]] raises CsvError:
+    """Reads LF or CRLF records, preserving line breaks inside quoted fields.
+    A blank line is a row without fields, as in Python. An empty text holds no rows.
+    Delimiter and quote must be distinct characters other than CR or LF.
+    A byte order mark at the beginning is no part of the first field.
+    An unclosed quote is reported at the end of the input.
+    """
+    rows, starts = _read(text, delimiter, quote) or raise
+    return rows
+
+
+def _read(text: str, delimiter: str, quote: str) -> tuple[list[list[str]], list[int]] raises CsvError:
+    """Reads the rows of a text, and the line where each begins."""
+    _validate(delimiter, quote) or raise
+    rows: list[list[str]] = []
+    starts: list[int] = []
+    row: list[str] = []
+    field = ""
+    state = _State.Plain
+    is_blank = True
+    line, column, start = 1, 1, 1
+
+    for at, ch in enumerate(text):
+        if at == 0 and ch == "\ufeff":
+            continue
+        if state == _State.AfterCR and ch != "\n":
+            raise CsvError(line, column - 1, "expected LF after CR")
+
+        is_blank = is_blank and ch in "\r\n"
+        if state == _State.Quoted:
+            if ch == quote:
+                state = _State.Closed
+            else:
+                field += ch
+        elif ch == quote:
+            if state == _State.Closed:
+                field += quote
+            elif field:
+                raise CsvError(line, column, "unexpected quote in unquoted field")
+            state = _State.Quoted
+        elif ch == "\r":
+            state = _State.AfterCR
+        elif ch == delimiter:
+            row.append(field)
+            field = ""
+            state = _State.Plain
+        elif ch == "\n":
+            if not is_blank:
+                row.append(field)
+            rows.append(clone(row))
+            starts.append(start)
+            row = []
+            field = ""
+            state = _State.Plain
+            is_blank = True
+            start = line + 1
+        elif state == _State.Closed:
+            raise CsvError(line, column, "unexpected character after closing quote")
+        else:
+            field += ch
+
+        if ch == "\n":
+            line += 1
+            column = 1
+        else:
+            column += 1
+
+    if state == _State.AfterCR:
+        raise CsvError(line, column - 1, "expected LF after CR")
+    if state == _State.Quoted:
+        raise CsvError(line, column, "unclosed quoted field")
+
+    if not is_blank:
+        row.append(field)
+        rows.append(row)
+        starts.append(start)
+    return rows, starts
+
+
+def parse_dicts(text: str, delimiter: str = ",", quote: str = '"') -> list[dict[str, str]] raises CsvError:
+    """Uses the first row as keys. Blank lines are left out, and missing fields are empty.
+    A row with more fields than the first one is an error. For repeated headers the last column wins.
+    """
+    rows, starts = _read(text, delimiter, quote) or raise
+    records: list[dict[str, str]] = []
+
+    for i in range(1, len(rows)):
+        headers, row = rows[0], rows[i]
+        if len(row) > len(headers):
+            raise CsvError(starts[i], 1, f"{len(row)} fields, and the header has {len(headers)}")
+        if row:
+            fields = [row[j] if j < len(row) else "" for j in range(len(headers))]
+            records.append({name: field for name, field in zip(headers, fields)})
+    return records
+
+
+def _write_field(field: str, delimiter: str, quote: str) -> str:
+    """Quotes a field containing a separator, quote or line break."""
+    if delimiter in field or quote in field or "\r" in field or "\n" in field:
+        return quote + field.replace(quote, quote + quote) + quote
+    return field
+
+
+def _write_row(row: list[str], delimiter: str, quote: str) -> str:
+    """Writes one record, quoting a lone empty field explicitly."""
+    if len(row) == 1 and row[0] == "":
+        return quote + quote + "\r\n"
+    fields = [_write_field(field, delimiter, quote) for field in row]
+    return delimiter.join(fields) + "\r\n"
+
+
+def write_rows(rows: list[list[str]], delimiter: str = ",", quote: str = '"') -> str:
+    """Writes each row with a final CRLF and doubles quotes in quoted fields.
+    Invalid delimiter or quote settings stop the program.
+    """
+    _validate(delimiter, quote) or stop
+    text = ""
+    for row in rows:
+        line = _write_row(row, delimiter, quote)
+        text += line
+    return text
+
+
+def write_dicts(headers: list[str], rows: list[dict[str, str]], delimiter: str = ",", quote: str = '"') -> str:
+    """Writes the header and each record in header order, leaving missing keys empty.
+    A key outside of the headers and invalid delimiter or quote settings stop the program.
+    """
+    _validate(delimiter, quote) or stop
+    text = _write_row(headers, delimiter, quote)
+    for row in rows:
+        for name in row:
+            assert name in headers, f"there is no column `{name}`"
+        fields = [row.get(name, "") for name in headers]
+        line = _write_row(fields, delimiter, quote)
+        text += line
+    return text

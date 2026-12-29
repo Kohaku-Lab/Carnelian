@@ -1,0 +1,223 @@
+# The standard library
+
+Modules that come with the compiler. `from std.json import parse` takes a name from one. They are written in Carnelian,
+and a program holds only those that it uses: nothing has to be installed, and `carnelian eject` leaves them in the
+project as Rust.
+
+Reading and writing files needs none of them: `open`, `read_text`, `write_text` and the ones for bytes are
+[part of the language](../language/README.md#files). What Rust brings along is a step away, too, as
+[`from rust.std...`](../language/README.md#what-rust-brings-along).
+
+```python
+from std.csv import CsvError, parse_dicts
+from std.json import Json
+from std.math import round_to
+from std.seq import grouped
+
+
+def means(text: str) -> str raises CsvError:
+    days = parse_dicts(text) or raise
+    fields: dict[str, Json] = {}
+    for town, rows in grouped(days, lambda day: day["town"]).items():
+        degrees = [float(row["degrees"]) or stop for row in rows]
+        fields[town] = Json.Float(round_to(sum(degrees) / len(degrees), 1))
+    return Json.Object(fields).to_json(indent=2)
+```
+
+## What they have in common
+
+- **A name from Python means what it means there.** `floor` gives an `int`, `round_to(2.675, 2)` is `2.67`, and JSON is
+  written with the same digits. `tests/python/test_library.py` compares them with the modules of Python. What does
+  something else has another name: `position` gives `None` where `find` would give `-1`.
+- **A mistake in the program stops it**, and names the line, as `items[9]` does: `sqrt(-1.0)`, a chunk of 0 items,
+  an option that was never declared.
+- **Something wrong with what comes from outside is an error** that `raises` shows: a text that is no JSON, a file that is
+  not there, an option that the user left out.
+- What a function gives is the caller's own. `T | None` says that there may be nothing.
+
+## Data
+
+### `std.json`
+
+| Name | What it does |
+|---|---|
+| `parse(text)` | the `Json` that a text stands for, or `JsonError` with `line`, `column` and `message` |
+| `stringify(value, indent=None)` | the text for it, on one line or on many; `value.to_json(indent)` does the same |
+| `Json` | `Null`, `Bool(value)`, `Int(value)`, `Float(value)`, `Text(value)`, `List(items)` or `Object(fields)` |
+| `JsonError` | what is wrong with a text, and where |
+
+`match` looks into a `Json`. `value.get("name")` and `value.at(0)` give a part or `None`, and `as_int()`, `as_float()`,
+`as_str()`, `as_bool()`, `as_list()`, `as_object()` and `is_null()` ask for one kind. A number without a point and an exponent
+is an `Int`, which keeps every digit; one that does not fit is a `JsonError`. Objects keep the order of their fields. At most 128
+values may stand in each other.
+
+### `std.csv`
+
+| Name | What it does |
+|---|---|
+| `parse_rows(text)` | a `list[str]` for each row, or `CsvError` with `line`, `column` and `message` |
+| `parse_dicts(text)` | a dict for each row, with the names of the first one |
+| `write_rows(rows)` | the text for rows, with quotes where they are needed |
+| `write_dicts(headers, rows)` | the same from dicts, with a first row of names |
+| `CsvError` | a text that is no CSV |
+
+`delimiter=";"` and `quote="'"` choose other characters. A line ends with `\n` or `\r\n`; what is written has `\r\n`, as in
+Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).decode()` keeps it.
+
+### `std.encoding`
+
+| Name | What it does |
+|---|---|
+| `std.encoding.base64` | `encode`, `decode`, `encode_url`, `decode_url`; `padded=False` goes without `=`; `EncodingError` |
+| `std.encoding.hex` | `encode`, `encode_upper`, `decode`, and `digit` for one byte; `HexError` |
+| `std.encoding.url` | `percent_encode`, `percent_decode`, `parse_query`, `encode_query`; `UrlError` |
+
+`parse_query` gives the pairs in their order, so that a name may come twice.
+
+## Text and lists
+
+### `std.text`
+
+| Name | What it does |
+|---|---|
+| `split_lines` | the lines, with their ends when `keep_ends=True` |
+| `split_once`, `rsplit_once` | what stands before and behind the first or the last separator, or `None` |
+| `trim_start`, `trim_end` | `lstrip` and `rstrip` |
+| `trim_prefix`, `trim_suffix` | `removeprefix` and `removesuffix` |
+| `position`, `last_position`, `count` | where a text is in another, or `None`, and how often |
+| `pad_left`, `pad_right`, `center` | a text as wide as wanted: `rjust`, `ljust` and `center` |
+| `indent`, `dedent`, `wrap_words` | several lines: something before each, nothing before all, or as wide as wanted |
+| `upper_first`, `title_case`, `reverse_chars` | other letters, or the same from the end |
+| `is_whitespace`, `is_ascii_digit`, `is_ascii_alpha`, `is_ascii_alnum` | what a text consists of |
+
+### `std.seq`
+
+| Name | What it does |
+|---|---|
+| `chunked`, `windowed`, `flatten`, `interleave` | lists of lists, and back |
+| `grouped`, `frequencies`, `partition` | what belongs together: by a key, by itself, or by yes and no |
+| `unique`, `dedup`, `reversed` | each value once, no value twice in a row, from the end |
+| `find`, `find_index`, `count_where` | the first item that fits, its place, and how many do |
+| `take_while`, `drop_while` | the beginning that fits, and what is behind it |
+| `bisect_left`, `bisect_right` | where a value belongs in a sorted list |
+| `fold` | one value from all items |
+
+`grouped` puts all items with the same key together. `itertools.groupby` of Python only does that with neighbours.
+
+### `std.collections`
+
+| Name | What it does |
+|---|---|
+| `Heap(items)` | gives the smallest item first: `push`, `pop`, `peek`, `pop_all` |
+| `Deque(items)` | a queue with two ends: `push_back`, `push_front`, `pop_back`, `pop_front`, `front`, `back`, `get`, `to_list` |
+| `Counter(items)` | how often each item is there: `counts["a"]`, `add`, `add_many`, `most_common`, `total`, `merge`, `subtract` |
+
+All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
+and a `Deque` does not.
+
+## Numbers
+
+### `std.math`
+
+| Name | What it does |
+|---|---|
+| `PI`, `E`, `TAU`, `infinity()`, `nan()` | constants |
+| `floor`, `ceil`, `trunc` | an `int` below, above, or without what is behind the point |
+| `round_to(value, digits)` | `round(value, digits)` of Python |
+| `isclose`, `isnan`, `isinf`, `isfinite` | questions about a float |
+| `sqrt`, `cbrt`, `pow`, `hypot` | roots and powers |
+| `exp`, `exp2`, `log`, `log2`, `log10`, `log_base` | exponents and logarithms |
+| `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh` | angles in radians |
+| `degrees`, `radians` | an angle in the other unit |
+| `clamp`, `copysign` | a value within two bounds, or with another sign |
+| `gcd`, `lcm`, `factorial` | whole numbers |
+
+Where Python raises `ValueError` or `OverflowError`, the program stops. What is not a number, and comes in, comes out again.
+
+### `std.random`
+
+| Name | What it does |
+|---|---|
+| `rng_from_seed(seed)` | an `Rng` that always gives the same values |
+| `rng_from_os()` | one that gives other values each time |
+| `Rng` | `range(low, high)`, `inclusive(low, high)`, `next_int()`, `next_float()`, `uniform`, `next_bool`, `bytes` |
+| `choice`, `sample`, `shuffle` | one item, some of them, or all in another order |
+
+A function that uses an `Rng` changes it, and says so: `def roll(mutable rng: Rng) -> int:`. **None of this is a secret.**
+Passwords and tokens need another source.
+
+## The system
+
+### `std.fs`
+
+| Name | What it does |
+|---|---|
+| `exists`, `is_file`, `is_dir`, `file_size` | what is at a path |
+| `list_dir`, `all_below` | the names in a folder, or all paths below it |
+| `mkdir`, `mkdir_all` | makes a folder, or all that lead to it |
+| `copy_file`, `replace` | copies a file, or gives it another path; both replace what is there |
+| `append_bytes` | writes behind what is in a file |
+| `remove_file`, `remove_dir`, `remove_dir_all` | removes a file, an empty folder, or a folder with everything in it |
+| `temp_dir`, `real_path` | the folder for short-lived files, and a path without links and `..` |
+
+Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` of `rust.std.path` do.
+
+### `std.env`
+
+| Name | What it does |
+|---|---|
+| `args()`, `raw_args()`, `program()` | the words behind the name of the program, all words, and that name |
+| `var(name)`, `environ()` | an environment variable or `None`, and all of them |
+| `cwd()`, `set_cwd(path)`, `home_dir()` | folders |
+| `os_name()`, `arch()` | such as `windows` and `x86_64` |
+| `exit_now(code)` | ends the process at once, without `finally` and without what an open file still has to write |
+
+### `std.io`
+
+| Name | What it does |
+|---|---|
+| `prompt(message)`, `read_line()` | a line from the user, or `None` when there are no more |
+| `read_stdin()`, `read_stdin_bytes()` | everything that comes in |
+| `write_stdout`, `write_stderr`, `flush_stdout`, `flush_stderr` | writes without a line end, and says when that fails |
+| `eprint(text)` | a line for standard error |
+
+### `std.cli`
+
+| Name | What it does |
+|---|---|
+| `Parser(program, about)` | what a program takes: `flag`, `option`, `positional`, then `parse(args())` |
+| `Parsed` | what it got: `flag`, `option`, `option_or`, `option_int`, `option_float`, `options`, `positional`, `positionals`, `rest` |
+| `CliError` | what the user wrote wrong |
+
+```python
+from std.cli import CliError, Parser
+from std.env import args
+
+
+def main() raises CliError:
+    parser = Parser("greet", "Says hello.")
+    parser.positional("name", "who it is for")
+    parser.option("times", "n", "how often", default="1")
+    parser.flag("loud", "l", "in capital letters")
+
+    given = parser.parse(args()) or raise
+    if given.help_requested:
+        print(parser.help_text())
+        return
+
+    text = f"Hello {given.positional('name') or 'you'}"
+    for _ in range((given.option_int("times") or raise) or 1):
+        print(text.upper() if given.flag("loud") else text)
+```
+
+### `std.time`
+
+| Name | What it does |
+|---|---|
+| `Instant()` | this moment, for measuring: `elapsed()`, `duration_since(earlier)` |
+| `Duration(nanos)` | a span of time: `as_secs()`, `as_secs_float()`, `as_millis()`, `+`, `-`, `<` |
+| `from_secs`, `from_millis`, `from_micros`, `from_nanos`, `from_secs_float` | makes one |
+| `sleep(seconds)`, `sleep_duration(duration)` | waits |
+| `unix_timestamp`, `unix_timestamp_millis`, `unix_timestamp_float` | the time since the beginning of 1970 |
+
+A `Duration` is never negative. Taking the longer one from the shorter one stops the program, and `saturating_sub` gives nothing.

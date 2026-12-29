@@ -34,24 +34,21 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
         StmtKind::Let { mutable, name, ty, value: Some(Expr::Labelled { label, body, end }) } => {
             let word = if *mutable { "let mut" } else { "let" };
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {ty}"));
-            out.line(deep, &format!("{word} {name}{ty} = '{label}: {{"), origin);
-            block(out, deep + 1, body);
-            if let Some(end) = end {
-                out.line(deep + 1, &value(end, 0), origin);
-            }
-            return out.line(deep, "};", origin);
+            let head = format!("{word} {name}{ty} = '{label}: {{");
+            return ending(out, deep, (&head, body, end.as_deref()), line.span);
+        }
+
+        StmtKind::Value(Expr::Labelled { label, body, end: None }) => {
+            (format!("'{label}: {{"), body)
         }
 
         StmtKind::Let { name, value: Some(Expr::Function { params, gives, body }), .. } => {
-            let head = closure_head(params, gives.as_deref());
-            out.line(deep, &format!("let {name} = {head} {{"), origin);
-            block(out, deep + 1, body);
-            return out.line(deep, "};", origin);
+            let head = format!("let {name} = {} {{", closure_head(params, gives.as_deref()));
+            return ending(out, deep, (&head, body, None), line.span);
         }
         StmtKind::LetSome { name, value: given, otherwise } => {
-            out.line(deep, &format!("let Some({name}) = {} else {{", value(given, 0)), origin);
-            block(out, deep + 1, otherwise);
-            return out.line(deep, "};", origin);
+            let head = format!("let Some({name}) = {} else {{", value(given, 0));
+            return ending(out, deep, (&head, otherwise, None), line.span);
         }
 
         StmtKind::Match { takes, subject, arms } => {
@@ -64,6 +61,18 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
     out.line(deep, &head, origin);
     block(out, deep + 1, body);
     out.line(deep, "}", origin);
+}
+
+/// Writes a `let` with lines in it: how it begins, the lines, and the value behind them.
+fn ending(out: &mut Rust, deep: usize, one: (&str, &[Stmt], Option<&Expr>), span: Span) {
+    let ((head, body, end), origin) = (one, Some(span));
+    out.line(deep, head, origin);
+    block(out, deep + 1, body);
+
+    if let Some(end) = end {
+        out.line(deep + 1, &value(end, 0), origin);
+    }
+    out.line(deep, "};", origin);
 }
 
 /// The name of a loop, before it.

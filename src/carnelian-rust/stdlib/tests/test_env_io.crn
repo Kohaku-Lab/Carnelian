@@ -1,0 +1,58 @@
+"""Runnable checks for the environment and standard I/O modules."""
+
+from std.env import args, arch, cwd, environ, home_dir, os_name, program, raw_args, set_cwd, var
+from std.io import eprint, flush_stderr, flush_stdout, prompt, read_line, read_stdin, read_stdin_bytes, write_stderr, write_stdout
+
+
+def check_environment():
+    """Checks the process and platform helpers without changing its directory."""
+    all_args = raw_args()
+    assert len(all_args) >= 1
+    assert args() == all_args[1:]
+    assert program() != ""
+
+    environment = environ()
+    missing = var("CARNELIAN_VARIABLE_THAT_SHOULD_NOT_EXIST")
+    assert missing is None
+    path = var("PATH")
+    if path is not None:
+        assert path in [value for value in environment.values()]
+
+    current = cwd() or stop
+    set_cwd(current) or stop
+    again = cwd() or stop
+    assert again == current
+    assert os_name() != ""
+    assert arch() != ""
+    home = home_dir()
+    assert home is None or home != ""
+
+
+def check_output():
+    """Checks output helpers without waiting for input."""
+    write_stdout("stdout from std.io\n") or stop
+    flush_stdout() or stop
+    write_stderr("stderr from std.io\n") or stop
+    flush_stderr() or stop
+    eprint("eprint from std.io")
+
+
+def check_input():
+    """Checks what standard input gives: here three lines with other line ends, the last without one."""
+    first = prompt("name? ") or stop
+    assert first == "Ann"
+    second = read_line() or stop
+    assert second == ""
+    rest = read_stdin() or stop
+    assert rest == "x\ny\nz"
+    behind = read_line() or stop
+    assert behind is None
+    data = read_stdin_bytes() or stop
+    assert len(data) == 0
+
+
+def main():
+    check_environment()
+    check_output()
+    if var("CARNELIAN_HAS_INPUT") == "yes":
+        check_input()

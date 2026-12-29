@@ -79,6 +79,8 @@ pub struct Lowerer<'a> {
     /// How many blocks with a label are around it, and how many loops the function has so far.
     pub blocks: usize,
     pub count_of_loops: usize,
+    /// Variables that get their first value in the line that is written now.
+    pub unset: Vec<VarId>,
     /// What the error of each `except` around is called.
     pub causes: Vec<String>,
 }
@@ -128,6 +130,7 @@ impl<'a> Lowerer<'a> {
             loops: Vec::new(),
             blocks: 0,
             count_of_loops: 0,
+            unset: Vec::new(),
             causes: Vec::new(),
         }
     }

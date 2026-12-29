@@ -29,8 +29,8 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
     }
 }
 
-/// Runs a file that has a `main`, and gives its exit code.
-pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
+/// Runs a file that has a `main` with these arguments, and gives its exit code.
+pub fn start(path: &str, args: &[&str], to: &mut Streams) -> io::Result<i32> {
     let Some(file) = read(path, to)? else {
         return Ok(FAILED);
     };
@@ -58,7 +58,7 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
     }
 
     let rust = crate::rust(&module, &file);
-    let why = match cargo::start(&file.name, &module, &rust, &others, &crates) {
+    let why = match cargo::start(&file.name, &module, &rust, &others, &crates, args) {
         Ok(code) => return Ok(code),
         Err(why) => why,
     };

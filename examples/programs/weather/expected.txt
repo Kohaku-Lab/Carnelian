@@ -1,0 +1,43 @@
+$ weather 
+Rome           14.0 ####################
+              11.5 to 16.5, 22.5 mm
+Bath, England   9.0 #############
+              9.0 to 9.0, 11.5 mm
+Oslo            1.0 #
+              -2.5 to 4.0, 3.0 mm
+
+$ weather -w 8 --town Rome
+Rome  14.0 ########
+     11.5 to 16.5, 22.5 mm
+
+$ weather -jt Oslo
+[
+  {
+    "town": "Oslo",
+    "mean": 1.0,
+    "range": [
+      -2.5,
+      4.0
+    ],
+    "rain": 3.0
+  }
+]
+
+$ weather --twon Rome
+unknown option: --twon
+Try --help.
+
+$ weather --help
+Usage: weather [options] [<table>]
+
+Tells what is in a table of measurements.
+
+Arguments:
+  [<table>]  a CSV file with date, town, degrees and rain; without one, a sample
+
+Options:
+  -h, --help           Show this help message.
+  -t, --town <value>   only this town, and it may be there more than once (repeatable)
+  -w, --width <value>  how wide the longest bar is (default: 20)
+  -j, --json           write JSON
+

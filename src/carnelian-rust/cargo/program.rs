@@ -28,6 +28,7 @@ pub fn start(
     rust: &Rust,
     others: &[(PathBuf, Rust)],
     crates: &Crates,
+    args: &[&str],
 ) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
     let all = together((Path::new(path), rust), others).map_err(NoStart::Failed)?;
@@ -37,7 +38,7 @@ pub fn start(
     let program = project.build().map_err(NoStart::Failed)?;
     let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;
 
-    let status = Command::new(program).status().map_err(NoStart::Failed)?;
+    let status = Command::new(program).args(args).status().map_err(NoStart::Failed)?;
     Ok(status.code().unwrap_or(1))
 }
 

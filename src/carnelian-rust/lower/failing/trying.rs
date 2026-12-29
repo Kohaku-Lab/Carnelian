@@ -19,8 +19,12 @@ impl Lowerer<'_> {
         }
 
         // The way out leads through the lines behind `finally`.
-        let is_left = ends(&one.body) && one.handlers.iter().all(|handler| ends(&handler.body));
+        let is_over = ends(&one.body) && one.handlers.iter().all(|handler| ends(&handler.body));
+        let mut ways = one.handlers.iter().map(|handler| &handler.body).chain([&one.body]);
+        let gives_first = !is_over && ways.any(|lines| self.gives_first(lines));
+        let is_left = is_over || gives_first;
         let label = format!("left{}", one.number);
+
         self.at_last.push(AtLast {
             label: label.clone(),
             lines: one.finally.clone(),
@@ -33,11 +37,11 @@ impl Lowerer<'_> {
         let tried = self.tried(one, span);
         self.blocks -= 1;
         self.at_last.pop();
-        let body: Vec<Stmt> = tried.into_iter().map(|kind| Stmt { kind, span }).collect();
+        let mut body: Vec<Stmt> = tried.into_iter().map(|kind| Stmt { kind, span }).collect();
 
         // Only what is left early has a result to give afterwards.
         let is_early = body.iter().any(|line| line.leaves(&label));
-        if is_left && !is_early {
+        if is_over && !is_early {
             return body.into_iter().map(|line| line.kind).collect();
         }
 
@@ -45,8 +49,20 @@ impl Lowerer<'_> {
         if !is_early {
             return body.into_iter().map(|line| line.kind).chain(finally).collect();
         }
+        let finally: Vec<StmtKind> = finally.collect();
+        if !gives_first {
+            return self.left_early(label, body, finally, is_left, span);
+        }
 
-        self.left_early(label, body, finally.collect(), is_left, span)
+        // Only the way without a result leads on, so that Rust sees the values which that one gives.
+        let after = format!("after{}", one.number);
+        let on = StmtKind::Value(Expr::Leave { label: after.clone(), value: None });
+        body.extend(finally.into_iter().chain([on]).map(|kind| Stmt { kind, span }));
+
+        self.blocks += 1;
+        let finally = self.block(&one.finally).into_iter().map(|line| line.kind).collect();
+        let lines = self.left_early(label, body, finally, is_left, span);
+        self.around(after, lines, span)
     }
 
     /// The lines for a `try` that something leaves early, by way of those behind `finally`.
@@ -93,23 +109,46 @@ impl Lowerer<'_> {
 
         let handlers: Vec<(Vec<String>, bool)> =
             one.handlers.iter().map(|one| (one.errors.clone(), one.is_one)).collect();
-        let mut lines = Vec::new();
-        if handlers.len() > 1 {
-            lines.push(self.failed_type(one.number, &handlers));
-        }
+        let types = (handlers.len() > 1).then(|| self.failed_type(one.number, &handlers));
+
+        // Rust sees that a variable has its value when only that way leads around the `except`.
+        let gives_first = !ends(&one.body) && self.gives_first(&one.body);
+        let done = gives_first.then(|| format!("done{}", one.number));
+        self.blocks += usize::from(gives_first);
 
         // The lines, which give the error when there is one.
-        let is_left = ends(&one.body);
+        let is_left = gives_first || ends(&one.body);
         self.tries.push(Trying { number: one.number, handlers, is_left });
         self.blocks += 1;
-        let body = self.block(&one.body);
+        let mut body = self.block(&one.body);
         self.blocks -= 1;
         self.tries.pop();
+        if let Some(label) = done.clone() {
+            let kind = StmtKind::Value(Expr::Leave { label, value: None });
+            body.push(Stmt { kind, span });
+        }
 
         let label = format!("tried{}", one.number);
         let end = (!is_left).then(|| Box::new(Expr::name("None")));
+        let lines = self.with_handlers(one, types, Expr::Labelled { label, body, end }, span);
+        match done {
+            Some(done) => self.around(done, lines, span),
+            None => lines,
+        }
+    }
+
+    /// The lines that take the error of a `try`, and those behind each `except`.
+    fn with_handlers(
+        &mut self,
+        one: &Try,
+        types: Option<StmtKind>,
+        tried: Expr,
+        span: Span,
+    ) -> Vec<StmtKind> {
+        let mut lines: Vec<StmtKind> = types.into_iter().collect();
+        let is_left = matches!(tried, Expr::Labelled { end: None, .. });
         let name = self.plan.fresh("failed");
-        let value = Some(Expr::Labelled { label, body, end });
+        let value = Some(tried);
         if is_left && one.handlers.len() == 1 {
             let ty = (!one.handlers[0].is_one).then(|| ANY.to_owned());
             let (name, body) = self.handler(&one.handlers[0], span);
@@ -132,6 +171,21 @@ impl Lowerer<'_> {
         }
         lines.push(then);
         lines
+    }
+
+    /// Whether lines give a variable its first value, which has one behind them.
+    fn gives_first(&self, lines: &[program::Stmt]) -> bool {
+        lines.iter().any(|line| match &line.kind {
+            program::StmtKind::Set { var, .. } => self.unset.contains(var),
+            _ => line.blocks().into_iter().any(|lines| self.gives_first(lines)),
+        })
+    }
+
+    /// The same lines in a block, which something leaves by its label.
+    fn around(&mut self, label: String, lines: Vec<StmtKind>, span: Span) -> Vec<StmtKind> {
+        self.blocks -= 1;
+        let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+        vec![StmtKind::Value(Expr::Labelled { label, body, end: None })]
     }
 
     /// What happens after the lines, by the error that `subject` holds. Where they never come to their end

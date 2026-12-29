@@ -29,8 +29,8 @@ impl Parser {
             let message =
                 "a file takes names from the standard library, Rust crates or other files";
             let wrong = Diagnostic::new(Wrong::Syntax, span, message);
-            let wrong = wrong
-                .or("take them from the standard library", "from std.version.parts import Version");
+            let wrong =
+                wrong.or("take them from the standard library", "from std.json import parse");
             let wrong = wrong.or("take them from a crate", "from rust.regex import Regex");
             return self
                 .fail(wrong.or("take them from a file beside this one", "from .shop import Item"));

@@ -1,0 +1,346 @@
+"""Constants and functions of numbers, as in the module `math` of Python.
+
+Where Python raises an error because there is no result, or one that is too large, the program stops, as it does for
+`1 / 0`. What is not a number stays that.
+"""
+
+PI = 3.141592653589793
+E = 2.718281828459045
+TAU = 6.283185307179586
+
+
+def infinity() -> float:
+    """What is larger than every number."""
+    rust:
+        f64::INFINITY
+
+
+def nan() -> float:
+    """What is not a number."""
+    rust:
+        f64::NAN
+
+
+def isnan(value: float) -> bool:
+    """Whether a value is not a number."""
+    return value != value
+
+
+def isinf(value: float) -> bool:
+    """Whether a value is infinite, on either side."""
+    return abs(value) == infinity()
+
+
+def isfinite(value: float) -> bool:
+    """Whether a value is a number that is not infinite."""
+    return abs(value) < infinity()
+
+
+def floor(value: float) -> int:
+    """The largest int that is not above the value."""
+    return round(_floor(value))
+
+
+def _floor(value: float) -> float:
+    """The same as a float."""
+    rust:
+        value.floor()
+
+
+def ceil(value: float) -> int:
+    """The smallest int that is not below the value."""
+    return round(_ceil(value))
+
+
+def _ceil(value: float) -> float:
+    """The same as a float."""
+    rust:
+        value.ceil()
+
+
+def trunc(value: float) -> int:
+    """The int without what stands behind the point."""
+    return ceil(value) if value < 0.0 else floor(value)
+
+
+def round_to(value: float, digits: int) -> float:
+    """The value with so many digits behind the point, as `round(value, digits)` of Python.
+
+    It goes by what the float really is: 2.675 is a little less than that, and gives 2.67. In the middle between two it
+    takes the even one. A negative number of digits rounds to tens, hundreds and so on.
+    """
+    rust:
+        if !value.is_finite() {
+            return value;
+        }
+        if digits >= 0 {
+            let digits = digits.min(1100) as usize;
+            return format!("{value:.digits$}").parse().unwrap_or(value);
+        }
+
+        // How many digits are left behind the first one.
+        let shown = format!("{value:e}");
+        let first: i64 = shown.split_once('e').and_then(|(_, at)| at.parse().ok()).unwrap_or(0);
+        let left = first.saturating_add(digits);
+        if let Ok(left) = usize::try_from(left) {
+            return format!("{value:.left$e}").parse().unwrap_or(value);
+        }
+
+        let half: f64 = format!("5e{first}").parse().unwrap_or(f64::INFINITY);
+        let is_up = left == -1 && value.abs() > half;
+        let made = if is_up { format!("1e{}", first + 1).parse().unwrap_or(0.0) } else { 0.0 };
+        f64::copysign(made, value)
+
+
+def copysign(magnitude: float, sign: float) -> float:
+    """The first number with the sign of the second one."""
+    rust:
+        magnitude.copysign(sign)
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    """The value, or the bound that it is beyond."""
+    assert low <= high, "the lower bound is above the other"
+    if value < low:
+        return low
+    return high if value > high else value
+
+
+def isclose(left: float, right: float, rel_tol: float = 1e-9, abs_tol: float = 0.0) -> bool:
+    """Whether two values differ by at most `rel_tol` of the larger one, or by at most `abs_tol`.
+
+    Next to 0.0 only `abs_tol` helps.
+    """
+    assert rel_tol >= 0.0 and abs_tol >= 0.0, "a tolerance is never negative"
+    if left == right:
+        return True
+    if not isfinite(left) or not isfinite(right):
+        return False
+    return abs(left - right) <= max(rel_tol * max(abs(left), abs(right)), abs_tol)
+
+
+def _made(result: float, value: float) -> float:
+    """The result of a function for `value`. Stops when there is none."""
+    assert not isnan(result) or isnan(value), f"there is no result for {value}"
+    assert not isinf(result) or not isfinite(value), f"the result for {value} is too large"
+    return result
+
+
+def sqrt(value: float) -> float:
+    """The square root."""
+    return _made(_sqrt(value), value)
+
+
+def _sqrt(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.sqrt()
+
+
+def cbrt(value: float) -> float:
+    """The cube root, also of a negative number."""
+    rust:
+        value.cbrt()
+
+
+def pow(value: float, exponent: float) -> float:
+    """`value ** exponent`."""
+    return value ** exponent
+
+
+def exp(value: float) -> float:
+    """`E ** value`, and more exact than that."""
+    return _made(_exp(value), value)
+
+
+def _exp(value: float) -> float:
+    """The same, or infinity."""
+    rust:
+        value.exp()
+
+
+def exp2(value: float) -> float:
+    """`2.0 ** value`."""
+    return 2.0 ** value
+
+
+def log(value: float) -> float:
+    """The natural logarithm."""
+    return _made(_log(value), value)
+
+
+def _log(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.ln()
+
+
+def log2(value: float) -> float:
+    """The logarithm to the base 2."""
+    return _made(_log2(value), value)
+
+
+def _log2(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.log2()
+
+
+def log10(value: float) -> float:
+    """The logarithm to the base 10."""
+    return _made(_log10(value), value)
+
+
+def _log10(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.log10()
+
+
+def log_base(value: float, base: float) -> float:
+    """The logarithm to any base."""
+    return log(value) / log(base)
+
+
+def hypot(across: float, up: float) -> float:
+    """The length of the third side of a triangle with a right angle."""
+    result = _hypot(across, up)
+    assert not isinf(result) or isinf(across) or isinf(up), "the result is too large"
+    return result
+
+
+def _hypot(across: float, up: float) -> float:
+    """The same, or infinity."""
+    rust:
+        across.hypot(up)
+
+
+def sin(angle: float) -> float:
+    """The sine of an angle in radians."""
+    return _made(_sin(angle), angle)
+
+
+def _sin(angle: float) -> float:
+    """The same, or no number."""
+    rust:
+        angle.sin()
+
+
+def cos(angle: float) -> float:
+    """The cosine of an angle in radians."""
+    return _made(_cos(angle), angle)
+
+
+def _cos(angle: float) -> float:
+    """The same, or no number."""
+    rust:
+        angle.cos()
+
+
+def tan(angle: float) -> float:
+    """The tangent of an angle in radians."""
+    return _made(_tan(angle), angle)
+
+
+def _tan(angle: float) -> float:
+    """The same, or no number."""
+    rust:
+        angle.tan()
+
+
+def asin(value: float) -> float:
+    """The angle in radians that has this sine."""
+    return _made(_asin(value), value)
+
+
+def _asin(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.asin()
+
+
+def acos(value: float) -> float:
+    """The angle in radians that has this cosine."""
+    return _made(_acos(value), value)
+
+
+def _acos(value: float) -> float:
+    """The same, or no number."""
+    rust:
+        value.acos()
+
+
+def atan(value: float) -> float:
+    """The angle in radians that has this tangent."""
+    rust:
+        value.atan()
+
+
+def atan2(up: float, across: float) -> float:
+    """The angle in radians of a point, seen from the middle."""
+    rust:
+        up.atan2(across)
+
+
+def sinh(value: float) -> float:
+    """The hyperbolic sine."""
+    return _made(_sinh(value), value)
+
+
+def _sinh(value: float) -> float:
+    """The same, or infinity."""
+    rust:
+        value.sinh()
+
+
+def cosh(value: float) -> float:
+    """The hyperbolic cosine."""
+    return _made(_cosh(value), value)
+
+
+def _cosh(value: float) -> float:
+    """The same, or infinity."""
+    rust:
+        value.cosh()
+
+
+def tanh(value: float) -> float:
+    """The hyperbolic tangent."""
+    rust:
+        value.tanh()
+
+
+def degrees(angle: float) -> float:
+    """An angle in radians as one in degrees."""
+    return angle * (180.0 / PI)
+
+
+def radians(angle: float) -> float:
+    """An angle in degrees as one in radians."""
+    return angle * (PI / 180.0)
+
+
+def gcd(left: int, right: int) -> int:
+    """The largest number that divides both, or 0 for two zeros."""
+    # There is one more negative int than positive ones, so that every int has its place below 0.
+    first = left if left < 0 else -left
+    second = right if right < 0 else -right
+    while second != 0:
+        first, second = second, first % second
+    return -first
+
+
+def lcm(left: int, right: int) -> int:
+    """The smallest number above 0 that both divide, or 0 when one of them is 0."""
+    if left == 0 or right == 0:
+        return 0
+    return abs(left // gcd(left, right) * right)
+
+
+def factorial(value: int) -> int:
+    """The product of all numbers from 1 up to the value. A negative one stops the program."""
+    assert value >= 0, "a negative number has no factorial"
+    result = 1
+    for number in range(2, value + 1):
+        result *= number
+    return result

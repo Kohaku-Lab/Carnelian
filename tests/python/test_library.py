@@ -1,0 +1,418 @@
+"""The standard library: its own tests, the results of the modules of Python, and what stops."""
+
+import base64
+import collections
+import csv
+import io
+import json
+import math
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import textwrap
+import urllib.parse
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+LIBRARY = ROOT / "src" / "carnelian-rust" / "stdlib"
+TESTS = LIBRARY / "tests"
+
+
+def run(program: Path, *args: str, given: bytes = b"", **variables: str) -> tuple[int, str, str]:
+    """Runs a program with this input. Gives its code and texts."""
+    command = [sys.executable, "-m", "carnelian", "run", str(program), *args]
+    environment = {**os.environ, **variables}
+    ran = subprocess.run(command, input=given, env=environment, capture_output=True, check=False)
+    said, why = (text.decode().replace("\r\n", "\n") for text in (ran.stdout, ran.stderr))
+    return ran.returncode, said, why
+
+
+@pytest.fixture
+def folder() -> Iterator[Path]:
+    """An empty folder that is gone after the test."""
+    with tempfile.TemporaryDirectory() as made:
+        yield Path(made)
+
+
+@pytest.mark.parametrize("program", sorted(TESTS.glob("*.crn")), ids=lambda one: one.stem)
+def test_a_module_passes_its_own_tests(program: Path):
+    code, _, why = run(program, given=b"Ann\r\n\r\nx\r\ny\rz", CARNELIAN_HAS_INPUT="yes")
+    assert code == 0, why
+
+
+def test_the_document_tells_of_every_name():
+    text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
+    parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
+    modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
+    assert len(modules) == 15
+
+    for file in modules:
+        source = file.read_text(encoding="utf-8")
+        names = re.findall(r"^(?:def|class|enum) ([A-Za-z]\w*)", source, re.MULTILINE)
+        names += re.findall(r"^([A-Z]\w*) = ", source, re.MULTILINE)
+        part = parts.pop(f"std.{file.stem}", None) or parts[f"std.{file.parent.name}"]
+        missing = [name for name in names if not re.search(rf"`[^`\n]*\b{name}\b[^`\n]*`", part)]
+        assert names and not missing, f"{file.stem}: {missing}"
+    assert list(parts) == ["std.encoding"]
+
+
+def test_a_program_gets_what_stands_behind_it(folder: Path):
+    program = folder / "said.crn"
+    text = "from std.env import args\n\n\ndef main():\n    print(args())\n"
+    program.write_text(text, encoding="utf-8")
+    assert run(program, "-x", "a b", "--help")[:2] == (0, "['-x', 'a b', '--help']\n")
+    assert run(program)[:2] == (0, "[]\n")
+
+
+def literal(value: object) -> str:
+    """A value as a program writes it."""
+    match value:
+        case str():
+            special = {"\\": "\\\\", '"': '\\"'}
+            letters = (
+                f"\\u{ord(one):04x}" if ord(one) < 32 else special.get(one, one) for one in value
+            )
+            return f'"{"".join(letters)}"'
+        case bytes():
+            return 'b"' + "".join(f"\\x{byte:02x}" for byte in value) + '"'
+        case list():
+            return f"[{', '.join(literal(one) for one in value)}]"
+        case tuple():
+            return f"({', '.join(literal(one) for one in value)})"
+        case _:
+            return repr(value)
+
+
+def lines(folder: Path, head: str, **values: object) -> list[str]:
+    """What a program prints, where each `NAME` stands for one of the values."""
+    for name, value in values.items():
+        head = head.replace(name.upper(), literal(value))
+    program = folder / "program.crn"
+    program.write_text(head.lstrip(), encoding="utf-8")
+
+    code, said, why = run(program)
+    assert code == 0, why
+    return said.split("\n")[:-1]
+
+
+JSON = """
+from std.json import JsonError, parse, stringify
+
+
+def main():
+    for text in TEXTS:
+        try:
+            value = parse(text)
+            print(stringify(value))
+            print("|".join(stringify(value, indent=2).split("\\n")))
+        except JsonError:
+            print("wrong")
+"""
+
+
+def test_json_is_read_and_written_as_in_python(folder: Path):
+    texts = [
+        *["0", "-0", "-0.0", "1.0", "1e5", "1E-7", "12345678901234567890.5", "9007199254740993"],
+        *["1e16", "1e15", "0.1", "5e-324", "123456789012345680.0", "true", "null", '"a"', '""'],
+        *['"\\u00e9\\ud83d\\ude00\\n\\/\\b\\f"', '"\\u0000\\u001f\\u007f"', '"\u2028 é"'],
+        *[
+            "[]",
+            "{}",
+            "[[], {}, [1, [2]]]",
+            '{"b": 1, "a": [1.5], "b": {"c": null}}',
+            " [ 1 , 2 ] ",
+        ],
+        *["", "01", "1.", ".5", "+1", "1e", "[1,]", "[1 2]", '{"a"}', '{"a":1,}', "{a:1}", "'a'"],
+        *[
+            '"\t"',
+            '"\\x"',
+            '"\\u12g4"',
+            '"a',
+            "nul",
+            "True",
+            "[1]]",
+            "[",
+            '{"a":',
+            "--1",
+            "\ufeff1",
+        ],
+    ]
+
+    wanted = []
+    for text in texts:
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            wanted.append("wrong")
+            continue
+        wanted.append(json.dumps(value, separators=(",", ":"), ensure_ascii=False))
+        wanted.append(json.dumps(value, indent=2, ensure_ascii=False).replace("\n", "|"))
+    assert lines(folder, JSON, texts=texts) == wanted
+
+
+CSV = """
+from std.csv import CsvError, parse_rows, write_rows
+
+
+def main():
+    for text in TEXTS:
+        try:
+            print(parse_rows(text))
+        except CsvError:
+            print("wrong")
+    for rows in ROWS:
+        print(list([ord for ord in write_rows(rows).encode()]))
+"""
+
+
+def test_csv_is_read_and_written_as_in_python(folder: Path):
+    texts = [
+        *["a,b\nc,d", "a,b\r\nc,d\r\n", "a\n\nb\n", "\n", ",", ",\n", '"a,b","c""d"', '"a\r\nb",c'],
+        *['""', '"",', 'a,"', '"a"b', '"a" ,b', " a , b ", 'é,"ü"', "\n\n", '""\n"x"'],
+    ]
+    rows = [
+        [["a", "b"], ["c"]],
+        [["a,b", 'c"d', "e\nf", "g\rh"], ["", ""], [""]],
+        [[" a", "é"], ["'"]],
+    ]
+
+    wanted = []
+    for text in texts:
+        try:
+            wanted.append(str(list(csv.reader(io.StringIO(text, newline=""), strict=True))))
+        except csv.Error:
+            wanted.append("wrong")
+    for one in rows:
+        out = io.StringIO(newline="")
+        csv.writer(out).writerows(one)
+        wanted.append(str(list(out.getvalue().encode())))
+    assert lines(folder, CSV, texts=texts, rows=rows) == wanted
+
+
+MATH = """
+from std.math import ceil, floor, gcd, hypot, isclose, lcm, log2, log10, round_to, sqrt, trunc
+
+
+def main():
+    for value in VALUES:
+        print(floor(value), ceil(value), trunc(value), sqrt(abs(value)))
+        print(isclose(hypot(value, 3.0), sqrt(value * value + 9.0), rel_tol=1e-15))
+        print([round_to(value, digits) for digits in range(-4, 6)])
+        print([isclose(value, value + by) for by in [1e-12, 1e-9, 1e-6]])
+    for value in WHOLE:
+        print(gcd(value, 5040), lcm(value, 36), log2(float(abs(value))), log10(float(abs(value))))
+"""
+
+
+def test_numbers_are_as_in_python(folder: Path):
+    made = random.Random(7)
+    values = [0.5, 1.5, 2.5, -0.5, -2.5, 0.0, 2.675, 1.005, 1e15, 99999.99999, 5.0, 50.0, 15.0]
+    values += [made.uniform(-100, 100) for _ in range(150)]
+    values += [round(made.uniform(-9000, 9000), 3) for _ in range(150)]
+    values += [made.randrange(-20000, 20000) / 2 for _ in range(100)]
+    whole = [1, -8, 1000, 720720] + [made.randrange(1, 10**9) for _ in range(40)]
+
+    wanted = []
+    for one in values:
+        parts = [math.floor(one), math.ceil(one), math.trunc(one)]
+        wanted.append(" ".join(map(str, [*parts, math.sqrt(abs(one))])))
+        wanted.append("True")
+        wanted.append(str([round(one, digits) for digits in range(-4, 6)]))
+        wanted.append(str([math.isclose(one, one + by) for by in [1e-12, 1e-9, 1e-6]]))
+    for one in whole:
+        parts = [math.gcd(one, 5040), math.lcm(one, 36), math.log2(abs(one)), math.log10(abs(one))]
+        wanted.append(" ".join(map(str, parts)))
+    assert lines(folder, MATH, values=values, whole=whole) == wanted
+
+
+ENCODING = """
+from std.encoding.base64 import decode, encode, encode_url
+from std.encoding.url import encode_query, parse_query, percent_encode
+
+
+def main():
+    for data in DATA:
+        print(encode(data), encode_url(data), (decode(encode(data)) or stop) == data)
+    for text in TEXTS:
+        print(percent_encode(text))
+    print(encode_query(PAIRS))
+    for query in QUERIES:
+        print(parse_query(query) or stop)
+"""
+
+
+def test_bytes_and_urls_are_written_as_in_python(folder: Path):
+    made = random.Random(3)
+    data = [made.randbytes(size) for size in range(40)] + [bytes(range(256))]
+    texts = ["a b/c?d=é&~-._", "100%", "", "日本"]
+    pairs = [("a b", "c&d"), ("é", "=")]
+    queries = ["a=1&b=2", "a+b=c%20d&&x", "a=b=c&d=", "%C3%A9=%2B"]
+
+    wanted = []
+    for one in data:
+        texts_of = [base64.b64encode(one).decode(), base64.urlsafe_b64encode(one).decode()]
+        wanted.append(" ".join([*texts_of, "True"]))
+    wanted += [urllib.parse.quote(one, safe="") for one in texts]
+    wanted.append(urllib.parse.urlencode(pairs, quote_via=urllib.parse.quote, safe=""))
+    wanted += [str(urllib.parse.parse_qsl(one, keep_blank_values=True)) for one in queries]
+    assert lines(folder, ENCODING, data=data, texts=texts, pairs=pairs, queries=queries) == wanted
+
+
+TEXT = """
+from std.text import center, count, dedent, indent, last_position, pad_left, pad_right, position
+from std.text import trim_end, trim_start, wrap_words
+
+
+def main():
+    for text in TEXTS:
+        print([dedent(text), indent(text, "> "), trim_start(text), trim_end(text)])
+        print([center(text, width, "*") for width in range(12)])
+        print([pad_left(text, 7), pad_right(text, 7)])
+        for needle in ["a", "ab", " ", "é"]:
+            first, last = position(text, needle), last_position(text, needle)
+            print(-1 if first is None else first, -1 if last is None else last, count(text, needle))
+    print([wrap_words(WORDS, width) for width in range(9, 30)])
+"""
+
+
+def test_text_is_changed_as_in_python(folder: Path):
+    texts = [
+        "ab",
+        "abab a",
+        "  a\n    b\n\n  c\n",
+        "\ta\n\t  b\n   \n",
+        " é a é ",
+        "",
+        "a\n b",
+        "x",
+    ]
+    words = "The quick brown fox jumps over the lazy dog, and then it rests for a while."
+
+    wanted = []
+    for one in texts:
+        parts = [textwrap.dedent(one), textwrap.indent(one, "> "), one.lstrip(), one.rstrip()]
+        wanted.append(str(parts))
+        wanted.append(str([one.center(width, "*") for width in range(12)]))
+        wanted.append(str([one.rjust(7), one.ljust(7)]))
+        for needle in ["a", "ab", " ", "é"]:
+            wanted.append(f"{one.find(needle)} {one.rfind(needle)} {one.count(needle)}")
+    wanted.append(str([textwrap.wrap(words, width) for width in range(9, 30)]))
+    assert lines(folder, TEXT, texts=texts, words=words) == wanted
+
+
+COLLECTIONS = """
+from std.collections import Counter, Deque, Heap
+
+
+def main():
+    queue = Deque[int]()
+    heap = Heap[int]()
+    for step, value in STEPS:
+        match step:
+            case 0:
+                queue.push_back(value)
+            case 1:
+                queue.push_front(value)
+            case 2:
+                print(queue.pop_back(), queue.front(), queue.back())
+            case _:
+                print(queue.pop_front(), queue.get(1), queue.get(-2))
+
+        if step < 2:
+            heap.push(value)
+        else:
+            print(heap.pop(), heap.peek(), len(heap))
+    print(queue.to_list(), len(queue), heap.pop_all())
+
+    counts = Counter([value for step, value in STEPS])
+    counts.subtract(Counter([1, 1, 2, 99]))
+    print(counts.most_common(), counts.most_common(3), counts.total(), counts[12345])
+"""
+
+
+def test_collections_give_what_those_of_python_give(folder: Path):
+    made = random.Random(5)
+    steps = [(made.choice([0, 1, 0, 1, 2, 3]), made.randrange(12)) for _ in range(400)]
+    steps += [(made.choice([0, 1, 2, 3, 2, 3]), made.randrange(12)) for _ in range(400)]
+
+    wanted, queue, heap = [], collections.deque(), []
+    for step, value in steps:
+        if step < 2:
+            (queue.append if step == 0 else queue.appendleft)(value)
+            heap = sorted([*heap, value])
+            continue
+
+        taken = (queue.pop if step == 2 else queue.popleft)() if queue else None
+        ends = [queue[0], queue[-1]] if queue else [None, None]
+        near = [queue[1], queue[-2]] if len(queue) > 1 else [None, None]
+        wanted.append(" ".join(map(str, [taken, *(ends if step == 2 else near)])))
+        least = heap.pop(0) if heap else None
+        wanted.append(f"{least} {heap[0] if heap else None} {len(heap)}")
+    wanted.append(f"{list(queue)} {len(queue)} {heap}")
+
+    counts = collections.Counter(value for _, value in steps)
+    counts.subtract(collections.Counter([1, 1, 2, 99]))
+    wanted.append(f"{counts.most_common()} {counts.most_common(3)} {counts.total()} 0")
+    assert lines(folder, COLLECTIONS, steps=steps) == wanted
+
+
+# Calls that have no answer, and what the program says when it stops there.
+STOPS = {
+    "sqrt(-1.0)": "there is no result for -1.0",
+    "log(0.0)": "too large",
+    "exp(1000.0)": "too large",
+    "float(floor(nan()))": "",
+    "float(factorial(-1))": "no factorial",
+    "float(factorial(21))": "",
+    "from_secs(-1).as_secs_float()": "never negative",
+    "(from_secs(1) - from_secs(2)).as_secs_float()": "never negative",
+    "float(len(chunked([1], 0)))": "at least one item",
+    "float(choice(rng_from_seed(1), nothing))": "nothing to choose from",
+    "float(len(sample(rng_from_seed(1), [1], 2)))": "at most all",
+    "float(len(stringify(Json.Float(nan()))))": "no way to write",
+    'float(len(write_dicts(["a"], [{"b": "1"}])))': "no column `b`",
+    'float(len(center("a", 5, "")))': "one character",
+    'float(len((Parser("p").parse([]) or stop).option("no") or ""))': "no option `no`",
+}
+
+STOPPING = """
+from std.cli import Parser
+from std.csv import write_dicts
+from std.env import var
+from std.json import Json, stringify
+from std.math import exp, factorial, floor, log, nan, sqrt
+from std.random import choice, rng_from_seed, sample
+from std.seq import chunked
+from std.text import center
+from std.time import from_secs
+
+
+def main():
+    nothing: list[int] = []
+    match int(var("CASE") or "") or stop:
+CASES
+        case _:
+            print("begin")
+"""
+
+
+def test_what_has_no_answer_stops_the_program(folder: Path):
+    cases = [f"        case {at}:\n            print({call})" for at, call in enumerate(STOPS)]
+    program = folder / "stopping.crn"
+    text = STOPPING.replace("CASES", "\n".join(cases))
+    text = text.replace("(rng_from_seed(1), ", "(rng, ").replace(
+        "    nothing:", "    rng = rng_from_seed(1)\n    nothing:"
+    )
+    program.write_text(text.lstrip(), encoding="utf-8")
+
+    assert run(program, CASE="99")[:2] == (0, "begin\n"), run(program, CASE="99")[2]
+    for at, (call, message) in enumerate(STOPS.items()):
+        code, said, why = run(program, CASE=str(at))
+        assert code != 0 and said == "", call
+        assert message in why and "panicked" not in why, f"{call}: {why}"

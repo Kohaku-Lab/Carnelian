@@ -1,0 +1,263 @@
+"""Checks the command-line parser through its public interface."""
+
+from std.cli import CliError, Parsed, Parser
+
+
+def _expect_error(parser: Parser, argv: list[str], message: str):
+    """Require the parser to reject these arguments with the expected message."""
+    try:
+        parser.parse(argv)
+    except CliError as error:
+        assert error.message == message, str(error)
+        return
+    assert False, f"expected '{message}' for {argv}"
+
+
+def _check_flags():
+    """Long names, single letters and bundles all set the same switches."""
+    parser = Parser("show")
+    parser.flag("verbose", "v")
+    parser.flag("quiet", short="q")
+    parser.flag("color")
+
+    empty = parser.parse([]) or stop
+    assert not empty.help_requested
+    assert not empty.flag("verbose")
+    assert not empty.rest()
+
+    single = parser.parse(["-v", "--color"]) or stop
+    assert single.flag("verbose")
+    assert single.flag("color")
+    assert not single.flag("quiet")
+
+    bundled = parser.parse(["-vq", "--verbose"]) or stop
+    assert bundled.flag("verbose")
+    assert bundled.flag("quiet")
+    assert not bundled.flag("color")
+    assert not empty.flag("verbose")
+
+
+def _check_options():
+    """Separate values, attached values and repeated options preserve their contents."""
+    parser = Parser("send")
+    parser.flag("verbose", "v")
+    parser.option("out", "o", default="stdout")
+    parser.option("tag", "t", default="untagged", multiple=True)
+    parser.option("key")
+
+    empty = parser.parse([]) or stop
+    assert empty.option("out") == "stdout"
+    assert empty.options("tag") == ["untagged"]
+    assert empty.option("key") is None
+    assert not empty.options("key")
+    assert empty.option_or("key", "fallback") == "fallback"
+
+    args = ["--out", "old", "-o", "new", "-t", "one", "--tag=two", "--tag", "three"]
+    parsed = parser.parse(args) or stop
+    assert parsed.option("out") == "new"
+    assert parsed.options("out") == ["new"]
+    assert parsed.options("tag") == ["one", "two", "three"]
+    assert parsed.option("tag") == "three"
+    assert empty.option("out") == "stdout"
+
+    attached = parser.parse(["--key=a=b=c", "--out="]) or stop
+    assert attached.option("key") == "a=b=c"
+    assert attached.option_or("out", "fallback") == ""
+    assert attached.options("out") == [""]
+
+    grouped = parser.parse(["-vo", "-", "--key=--literal"]) or stop
+    assert grouped.flag("verbose")
+    assert grouped.option("out") == "-"
+    assert grouped.option("key") == "--literal"
+
+
+def _check_positionals():
+    """Positional arguments can surround switches and take one or many words."""
+    parser = Parser("copy")
+    parser.positional("files", multiple=True)
+    parser.positional("directory")
+    parser.flag("force", "f")
+    parser.option("mode")
+
+    parsed = parser.parse(["a", "-f", "b", "--mode", "link", "dir"]) or stop
+    assert parsed.flag("force")
+    assert parsed.option("mode") == "link"
+    assert parsed.positional("files") == "a"
+    assert parsed.positionals("files") == ["a", "b"]
+    assert parsed.positional("directory") == "dir"
+    assert parsed.positionals("directory") == ["dir"]
+
+    optional = Parser("open")
+    optional.positional("prefix", required=False)
+    optional.positional("file")
+    optional.positional("extras", required=False, multiple=True)
+    one = optional.parse(["-"]) or stop
+    assert one.positional("prefix") is None
+    assert one.positional("file") == "-"
+    assert not one.positionals("extras")
+
+    many = optional.parse(["p", "f", "a", "b"]) or stop
+    assert many.positional("prefix") == "p"
+    assert many.positional("file") == "f"
+    assert many.positionals("extras") == ["a", "b"]
+
+
+def _check_separator():
+    """The first separator ends option processing and preserves the literal tail."""
+    parser = Parser("run")
+    parser.flag("verbose", "v")
+    parser.positional("command")
+    parser.keep_rest()
+
+    args = ["tool", "--", "--help", "-v", "--", "extra"]
+    parsed = parser.parse(args) or stop
+    assert parsed.positional("command") == "tool"
+    assert not parsed.help_requested
+    assert not parsed.flag("verbose")
+    assert parsed.rest() == ["--help", "-v", "--", "extra"]
+
+    literal = parser.parse(["-v", "--", "--unknown"]) or stop
+    assert literal.flag("verbose")
+    assert literal.positional("command") == "--unknown"
+    assert literal.rest() == ["--unknown"]
+    trailing = parser.parse(["tool", "--"]) or stop
+    assert not trailing.rest()
+
+    strict = Parser("run")
+    strict.positional("command")
+    _expect_error(strict, ["--", "tool", "extra"], "unexpected positional: extra")
+
+
+def _check_help():
+    """Help bypasses required arguments and lists spellings, defaults and constraints."""
+    parser = Parser("copy", "Copy files.")
+    parser.flag("verbose", "v", "Show details.")
+    parser.option("out", "o", required=True, help="Destination.")
+    parser.option("tag", default="new", multiple=True, help="Tag each file.")
+    parser.positional("input", help="Source.")
+    parser.positional("more", required=False, multiple=True, help="Other sources.")
+
+    for argv in [["--help"], ["-h"], ["-vh"]]:
+        parsed = parser.parse(argv) or stop
+        assert parsed.help_requested
+
+    lines = [
+        "Usage: copy [options] <input> [<more>...]",
+        "",
+        "Copy files.",
+        "",
+        "Arguments:",
+        "  <input>      Source.",
+        "  [<more>...]  Other sources.",
+        "",
+        "Options:",
+        "  -h, --help         Show this help message.",
+        "  -v, --verbose      Show details.",
+        "  -o, --out <value>  Destination. (required)",
+        "      --tag <value>  Tag each file. (repeatable) (default: new)",
+    ]
+    assert parser.help_text() == "\n".join(lines), parser.help_text()
+
+    bare = Parser("tool")
+    assert bare.help_text() == "Usage: tool [options]\n\nOptions:\n  -h, --help  Show this help message."
+
+
+def _check_numbers():
+    """Numeric getters distinguish absence, zero, signed values and defaults."""
+    parser = Parser("measure")
+    parser.option("count", "n")
+    parser.option("ratio", "r")
+    parser.option("limit", default="0")
+
+    empty = parser.parse([]) or stop
+    count = empty.option_int("count") or stop
+    ratio = empty.option_float("ratio") or stop
+    limit = empty.option_int("limit") or stop
+    assert count is None
+    assert ratio is None
+    assert limit == 0
+
+    for argv in [["-n5"], ["-n=5"], ["-n", "5"], ["--count", "5"]]:
+        parsed = parser.parse(argv) or stop
+        assert parsed.option("count") == "5"
+    parsed = parser.parse(["-ra=b"]) or stop
+    assert parsed.option("ratio") == "a=b"
+
+    parsed = parser.parse(["-n", "-3", "--ratio=1.25"]) or stop
+    count = parsed.option_int("count") or stop
+    ratio = parsed.option_float("ratio") or stop
+    assert count == -3
+    assert ratio == 1.25
+
+    signed = parser.parse(["--ratio", "-0.25"]) or stop
+    ratio = signed.option_float("ratio") or stop
+    assert ratio == -0.25
+
+
+def _invalid_integer(parsed: Parsed):
+    """A bad integer reports its option name and original text."""
+    try:
+        parsed.option_int("count")
+    except CliError as error:
+        assert error.message == "invalid integer for --count: '2.5'"
+        return
+    assert False, "expected an invalid integer"
+
+
+def _invalid_float(parsed: Parsed):
+    """A bad float reports its option name and original text."""
+    try:
+        parsed.option_float("ratio")
+    except CliError as error:
+        assert error.message == "invalid float for --ratio: 'none'"
+        return
+    assert False, "expected an invalid float"
+
+
+def _check_errors():
+    """Malformed switches, missing arguments and unwanted positionals raise CliError."""
+    parser = Parser("send")
+    parser.flag("verbose", "v")
+    parser.option("out", "o", required=True)
+    parser.positional("file")
+
+    _expect_error(parser, ["--bad=1"], "unknown option: --bad")
+    _expect_error(parser, ["-=value"], "unknown option: -=value")
+    _expect_error(parser, ["--=value"], "unknown option: --=value")
+    _expect_error(parser, ["-3x"], "unknown option: -3")
+    _expect_error(parser, ["-x"], "unknown option: -x")
+    _expect_error(parser, ["-vx"], "unknown option: -x")
+    _expect_error(parser, ["--verbose=no"], "flag --verbose does not take a value")
+    _expect_error(parser, ["--help=yes"], "flag --help does not take a value")
+    _expect_error(parser, ["--out"], "missing value for --out")
+    _expect_error(parser, ["-o"], "missing value for -o")
+    _expect_error(parser, ["-o", "--"], "missing value for -o")
+    _expect_error(parser, ["--out", "-v"], "missing value for --out")
+    _expect_error(parser, ["-ov"], "missing required positional: file")
+    _expect_error(parser, ["file"], "missing required option: --out")
+    _expect_error(parser, ["--out=x"], "missing required positional: file")
+    _expect_error(parser, ["-o", "x", "file", "extra"], "unexpected positional: extra")
+
+    required = Parser("upload")
+    required.option("host", default="local", required=True)
+    _expect_error(required, [], "missing required option: --host")
+    given = required.parse(["--host=remote"]) or stop
+    assert given.option("host") == "remote"
+
+    numbers = Parser("measure")
+    numbers.option("count")
+    numbers.option("ratio")
+    parsed = numbers.parse(["--count=2.5", "--ratio=none"]) or stop
+    _invalid_integer(parsed)
+    _invalid_float(parsed)
+
+
+def main():
+    """Run all parser checks with carnelian run."""
+    _check_flags()
+    _check_options()
+    _check_positionals()
+    _check_separator()
+    _check_help()
+    _check_numbers()
+    _check_errors()

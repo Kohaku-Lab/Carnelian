@@ -1,0 +1,100 @@
+"""Base64 of RFC 4648: bytes as text of 64 letters.
+
+`padded` says whether `=` fills up the last group. It means the same for writing and for reading.
+"""
+
+
+class EncodingError(Exception):
+    """A text that is no Base64."""
+
+
+_STANDARD = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+_FOR_URLS = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+_FILL = 61
+
+
+def encode(data: bytes, padded: bool = True) -> str:
+    """The text for these bytes."""
+    return _written(data, _STANDARD, padded)
+
+
+def encode_url(data: bytes, padded: bool = True) -> str:
+    """The text for these bytes, with `-` and `_` so that it can stand in a URL or a file name."""
+    return _written(data, _FOR_URLS, padded)
+
+
+def decode(text: str, padded: bool = True) -> bytes raises EncodingError:
+    """The bytes that a text stands for."""
+    return _read(text, _STANDARD, padded) or raise
+
+
+def decode_url(text: str, padded: bool = True) -> bytes raises EncodingError:
+    """The bytes that a text with `-` and `_` stands for."""
+    return _read(text, _FOR_URLS, padded) or raise
+
+
+def _written(data: bytes, letters: bytes, padded: bool) -> str:
+    """The text for these bytes in this alphabet."""
+    text: list[int] = []
+
+    for at in range(0, len(data), 3):
+        count = min(len(data) - at, 3)
+        first = data[at]
+        second = data[at + 1] if count > 1 else 0
+        third = data[at + 2] if count > 2 else 0
+
+        text.append(letters[first >> 2])
+        text.append(letters[(first & 0x03) << 4 | second >> 4])
+        if count > 1:
+            text.append(letters[(second & 0x0f) << 2 | third >> 6])
+        if count > 2:
+            text.append(letters[third & 0x3f])
+
+        if padded:
+            text.extend([_FILL] * (3 - count))
+
+    return bytes(text).decode() or stop
+
+
+def _read(text: str, letters: bytes, padded: bool) -> bytes raises EncodingError:
+    """The bytes for a text in this alphabet."""
+    values = _values(text.encode(), letters, padded) or raise
+    data: list[int] = []
+
+    for at in range(0, len(values), 4):
+        count = min(len(values) - at, 4)
+        if count == 1:
+            raise EncodingError("a letter is missing at the end")
+        first, second = values[at], values[at + 1]
+        third = values[at + 2] if count > 2 else 0
+        fourth = values[at + 3] if count > 3 else 0
+
+        data.append(first << 2 | second >> 4)
+        if count > 2:
+            data.append((second & 0x0f) << 4 | third >> 2)
+        if count > 3:
+            data.append((third & 0x03) << 6 | fourth)
+
+        # Bits that belong to no byte are 0, or two texts would stand for the same.
+        if count == 2 and second & 0x0f != 0 or count == 3 and third & 0x03 != 0:
+            raise EncodingError("the last letter stands for more than the last byte")
+
+    return bytes(data)
+
+
+def _values(text: bytes, letters: bytes, padded: bool) -> list[int] raises EncodingError:
+    """The number that each letter stands for, without what fills up the last group."""
+    fills = 0
+    while padded and fills < min(len(text), 2) and text[-1 - fills] == _FILL:
+        fills += 1
+    if padded and len(text) % 4 != 0:
+        raise EncodingError("the last group is not filled up with `=`")
+
+    places = {letter: value for value, letter in enumerate(letters)}
+    values: list[int] = []
+    for letter in text[:len(text) - fills]:
+        value = places.get(letter)
+        if value is None:
+            raise EncodingError("this is no letter of Base64")
+        values.append(value)
+    return values

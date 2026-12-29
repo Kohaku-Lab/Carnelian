@@ -3,8 +3,18 @@ main.crn:1:18: name: there is no module `std.unknown.module`
 1 | from std.unknown.module import value
   |                  ^^^^^^
 
-main.crn:2:31: name: `std.version.parts` has no `Versoin`
+main.crn:2:30: name: `std.encoding.hex` has no `decoed`
   |
-2 | from std.version.parts import Versoin
-  |                               ^^^^^^^
-  = the nearest name: Version
+2 | from std.encoding.hex import decoed
+  |                              ^^^^^^
+  = the nearest name: decode
+
+main.crn:3:22: name: `_sqrt` stays in its file, because it begins with `_`
+  |
+3 | from std.math import _sqrt
+  |                      ^^^^^
+
+main.crn:4:22: name: `std.time` has no `now`
+  |
+4 | from std.time import now
+  |                      ^^^

@@ -73,13 +73,41 @@ impl Checker {
 
     /// Whether `of.name` may be a method of the program.
     fn is_in_class(&self, of: &tree::Expr, name: &str) -> bool {
-        let is_dict = match &of.kind {
-            tree::ExprKind::Name(text) => {
-                self.place_of(text, true).is_some_and(|place| matches!(place.ty, Type::Dict(..)))
-            }
-            _ => false,
-        };
+        let is_dict = matches!(self.seen_type_of(of), Some(Type::Dict(..)));
         !is_dict && self.methods.keys().any(|(_, method)| method == name)
+    }
+
+    /// The type of a name, or of something in it, before anything is made of that.
+    fn seen_type_of(&self, of: &tree::Expr) -> Option<Type> {
+        match &of.kind {
+            tree::ExprKind::Name(text) => self.place_of(text, true).map(|place| place.ty),
+            tree::ExprKind::Attribute { of, name } => {
+                self.field_type(&self.seen_type_of(of)?, &name.text)
+            }
+            tree::ExprKind::Index { of, .. } => match self.seen_type_of(of)? {
+                Type::List(item) | Type::Dict(_, item) => Some(*item),
+                _ => None,
+            },
+
+            tree::ExprKind::Call { callee, args } => match (&callee.kind, args.as_slice()) {
+                (tree::ExprKind::Name(name), [only])
+                    if name == "clone" && self.is_builtin(name) =>
+                {
+                    self.seen_type_of(&only.value)
+                }
+                (tree::ExprKind::Name(name), _) => {
+                    self.heads.get(&self.full(name)).map(|head| head.gives.clone())
+                }
+
+                (tree::ExprKind::Attribute { of, name }, _) => {
+                    let ty = self.seen_type_of(of)?;
+                    self.method_of(&ty, &name.text).map(|head| head.gives)
+                }
+                _ => None,
+            },
+
+            _ => None,
+        }
     }
 
     /// A value whose items are gone through.

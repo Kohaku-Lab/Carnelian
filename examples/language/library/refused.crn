@@ -1,0 +1,23 @@
+"""What is refused, and why."""
+
+from std.json import Json, parse
+from std.random import Rng
+
+
+# The text may be no JSON.
+def first(text: str) -> Json | None:
+    return parse(text).at(0)
+
+
+# `match` has to know what to do with every kind of value.
+def kind(value: Json) -> str:
+    match value:
+        case Json.Null:
+            return "nothing"
+        case Json.Int(_) | Json.Float(_):
+            return "a number"
+
+
+# A roll changes the generator, and nobody would know.
+def roll(rng: Rng) -> int:
+    return rng.inclusive(1, 6)

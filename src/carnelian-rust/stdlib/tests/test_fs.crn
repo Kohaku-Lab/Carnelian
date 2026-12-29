@@ -1,0 +1,83 @@
+"""Runnable tests for the standard filesystem module."""
+
+from std.env import cwd
+from std.fs import all_below, append_bytes, copy_file, exists, file_size, is_dir, is_file, list_dir, mkdir, mkdir_all
+from std.fs import real_path, remove_dir, remove_dir_all, remove_file, replace, temp_dir
+
+
+def _process() -> int:
+    """The number of this process."""
+    rust:
+        std::process::id() as i64
+
+
+def _is_refused(source: str, target: str) -> bool:
+    """Whether a file cannot be copied to this path."""
+    try:
+        copy_file(source, target)
+    except IoError:
+        return True
+    return False
+
+
+def check_files(root: str) raises IoError:
+    """Writes, copies, renames and removes files."""
+    data, copied, renamed = f"{root}/nested/data.txt", f"{root}/nested/copy.txt", f"{root}/z.txt"
+    write_text(data, "hello") or raise
+    append_bytes(data, b" world\n") or raise
+    assert is_file(data) and not is_dir(data)
+    size = file_size(data) or raise
+    assert size == 12
+
+    size = copy_file(data, copied) or raise
+    assert size == 12
+    assert _is_refused(data, data) and _is_refused(data, f"{root}/nested/../nested/data.txt")
+    assert _is_refused(f"{root}/missing", copied)
+    text = read_text(data) or raise
+    assert text == "hello world\n"
+
+    write_text(renamed, "old") or raise
+    replace(copied, renamed) or raise
+    text = read_text(renamed) or raise
+    assert text == "hello world\n" and not exists(copied)
+
+
+def check_folders(root: str) raises IoError:
+    """Lists what is in a folder and below it."""
+    names = list_dir(root) or raise
+    assert names == ["nested", "z.txt"]
+    below = [path.replace("\\", "/") for path in all_below(root) or raise]
+    assert below == [f"{root}/nested", f"{root}/nested/data.txt", f"{root}/z.txt"]
+
+    real = real_path(f"{root}/nested/../z.txt") or raise
+    assert real.endswith("z.txt") and ".." not in real and not real.startswith("\\\\?")
+    try:
+        all_below(f"{root}/missing")
+        assert False, "there is no such folder"
+    except IoError:
+        pass
+
+    remove_file(f"{root}/nested/data.txt") or raise
+    remove_dir(f"{root}/nested") or raise
+    try:
+        mkdir(f"{root}/a/b")
+        assert False, "the folder for it is missing"
+    except IoError:
+        assert not exists(f"{root}/a")
+
+
+def main() raises IoError:
+    """Run all filesystem checks."""
+    folder = temp_dir() or raise
+    root = folder.replace("\\", "/") + f"/carnelian-fs-{_process()}"
+    here = cwd() or raise
+    assert is_dir(folder) and is_dir(here)
+
+    mkdir_all(f"{root}/nested") or raise
+    mkdir_all(f"{root}/nested") or raise
+    try:
+        check_files(root) or raise
+        check_folders(root) or raise
+    finally:
+        remove_dir_all(root) or raise
+    assert not exists(root)
