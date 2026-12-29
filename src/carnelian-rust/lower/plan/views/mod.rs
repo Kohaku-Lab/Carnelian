@@ -22,6 +22,8 @@ pub struct Views {
     pub texts: HashSet<VarId>,
     /// Those that are filled with what the function lends.
     pub gathered: HashSet<VarId>,
+    /// The variables that only mean what the function was given, or a part of that.
+    pub parts: HashSet<VarId>,
     /// The variables that are references to something that stays where it is.
     pub looks: HashSet<VarId>,
     /// Those that hold what these look at.
@@ -35,17 +37,18 @@ impl Views {
             Copies { vars: &function.vars, found: HashSet::new(), sorted: HashSet::new() };
         copies.block(&function.body);
 
-        let mut views = Self::default();
+        let kept = Kept::new(&function.vars, &function.body);
+        let mut views = Self { parts: kept.names, ..Self::default() };
         find(&function.body, uses, &copies, &mut views);
         if let Some(lent) = function.lent.as_ref().filter(|lent| lent.is_list) {
-            views.gather(function, lent.is_open);
+            views.gather(function, kept.gathered, lent.is_open);
         }
         views
     }
 
     /// Notes the lists that a function fills with what it lends.
-    fn gather(&mut self, function: &Function, is_open: bool) {
-        self.gathered = Kept::new(&function.vars, &function.body).gathered;
+    fn gather(&mut self, function: &Function, gathered: HashSet<VarId>, is_open: bool) {
+        self.gathered = gathered;
 
         for var in &self.gathered {
             let is_text =
@@ -98,7 +101,7 @@ fn find(lines: &[Stmt], uses: &Uses, copies: &Copies, views: &mut Views) {
             }
 
             let is_kept = uses.assigned.get(var) == Some(&1) && !copies.vars[*var].changes;
-            if is_kept && can_look(value, uses, copies, views) {
+            if is_kept && !views.parts.contains(var) && can_look(value, uses, copies, views) {
                 views.looks.insert(*var);
                 views.seen.extend(lent_roots(value).into_iter().flatten());
             }

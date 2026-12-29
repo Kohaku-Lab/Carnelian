@@ -18,15 +18,17 @@ impl Kept<'_> {
     /// Whether a name is one for a new list, which is all that it ever means.
     fn begins_well(&self, var: VarId) -> bool {
         let one = &self.vars[var];
-        let is_ours = one.role == Role::Local && !self.renewed.contains(&var);
+        let is_ours = one.role == Role::Local;
         let is_list = matches!(&one.ty, Type::List(item) if !item.is_plain() && !matches!(**item, Type::Maybe(_)));
 
-        let first = self.first.get(&var).filter(|_| is_ours && is_list);
-        first.is_some_and(|value| {
+        let Some([value]) = self.values.get(&var).map(Vec::as_slice) else {
+            return false;
+        };
+        is_ours && is_list && {
             let is_new = matches!(value.kind, ExprKind::List(_) | ExprKind::Comprehension(_))
                 || value.lends().is_some_and(|(lent, _)| lent.is_list);
             is_new && self.not_items(value).is_none()
-        })
+        }
     }
 
     /// Whether these lines put nothing else into the list `var`, and otherwise only look at it or return it.

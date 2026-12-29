@@ -78,7 +78,7 @@ pub fn sum_of(items: &[Item]) -> f64 {
 }
 
 pub fn written(names: &[String], at: i64) -> String {
-    let text = "# this is no comment".to_owned();
+    let text = "# this is no comment";
     let mut names_of = Vec::new();
     for name in names {
         // as it is

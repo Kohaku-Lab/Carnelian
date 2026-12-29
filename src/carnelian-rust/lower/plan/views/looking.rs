@@ -23,7 +23,9 @@ pub fn all_stay(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bo
             matches!(one.role, Role::Me(Mode::Read) | Role::Param(Mode::Read) | Role::Item);
         let is_once = uses.assigned.get(root).is_none_or(|count| *count == 1);
         let is_free = !views.all.contains(root) && !copies.found.contains(root);
-        !one.changes && is_once && (is_given || views.looks.contains(root) || is_free)
+        !one.changes
+            && is_once
+            && (is_given || views.looks.contains(root) || views.parts.contains(root) || is_free)
     };
     lent_roots(value).is_some_and(|roots| roots.iter().all(stays))
 }

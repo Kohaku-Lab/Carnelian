@@ -48,7 +48,8 @@ impl Lowerer<'_> {
             }
             ExprKind::Local(var) if self.plan.gathers(value) => Expr::Name(self.plan.rust(*var)),
 
-            _ if value.lends().is_some() => self.call_itself(value),
+            _ if value.lends().is_some_and(|(lent, _)| lent.is_list) => self.call_itself(value),
+            _ if value.lends().is_some() => self.lent_again(value),
             _ if self.lends == Some(true) && matches!(value.ty, Type::List(_)) => {
                 self.each_lent(value).method("collect::<Vec<_>>", vec![])
             }
@@ -57,6 +58,14 @@ impl Lowerer<'_> {
                 _ => self.read_exactly(value),
             },
         }
+    }
+
+    /// A reference to one value that somebody else keeps, with the type that every such value has.
+    pub fn part(&mut self, value: &program::Expr) -> Expr {
+        let lends = std::mem::take(&mut self.lends);
+        let made = self.lent(value);
+        self.lends = lends;
+        made
     }
 
     /// `left + right`, two lists that a function lends as one. A list with a name is filled further.
@@ -77,6 +86,22 @@ impl Lowerer<'_> {
         body.push(StmtKind::Value(Expr::name(&out).method("extend", more)));
         let body = body.into_iter().map(|kind| Stmt { kind, span }).collect();
         Expr::Block { body, value: Box::new(Expr::Name(out)) }
+    }
+
+    /// What a function lends, handed on. An open type gives a whole text or list, and here it is a part of one.
+    fn lent_again(&mut self, value: &program::Expr) -> Expr {
+        let made = self.call_itself(value);
+        let Some((lent, _)) = value.lends().filter(|(lent, _)| lent.is_open) else {
+            return made;
+        };
+
+        let (made, rep) = self.for_caller(made, lent, value);
+        match (&value.ty, rep) {
+            (Type::Str, Rep::Ref) => made.method("as_str", vec![]),
+            (Type::List(_) | Type::Bytes, Rep::Ref) => made.method("as_slice", vec![]),
+            (Type::Any(..), Rep::Ref) => made.method("as_ref", vec![]),
+            _ => made,
+        }
     }
 
     /// What is put into the list `of`, which may hold values of its own or what the function lends.

@@ -390,6 +390,8 @@ shop.crn:14:27: copy: `user` is copied
 - `-> view T` says that a function gives something to look at, which stays where it is. See [below](#results-to-look-at).
 - A copy in a loop is marked, because it is made in each turn.
 - Numbers and other small values are not listed: to copy them costs nothing.
+- A name for a part of something that the function only reads is a reference: `best = self.cards[0]`, and `best = card` in a
+  loop behind it. The copy is made where the part is returned or put somewhere, and only there.
 
 ### Results to look at
 

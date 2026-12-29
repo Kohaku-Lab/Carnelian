@@ -12,10 +12,12 @@ use crate::types::builtins::Method;
 pub struct Kept<'a> {
     vars: &'a [Variable],
     pub returned: Vec<&'a Expr>,
-    /// The first value of each name.
-    first: HashMap<VarId, &'a Expr>,
-    /// Those that get another one.
-    renewed: HashSet<VarId>,
+    /// The values of each name, in their order.
+    values: HashMap<VarId, Vec<&'a Expr>>,
+    /// Those that change where they are.
+    changed: HashSet<VarId>,
+    /// The names of the function that never mean anything but what somebody else keeps.
+    pub names: HashSet<VarId>,
     /// The new lists that only hold what somebody else keeps.
     pub gathered: HashSet<VarId>,
 }
@@ -26,11 +28,13 @@ impl<'a> Kept<'a> {
         let mut kept = Self {
             vars,
             returned: Vec::new(),
-            first: HashMap::new(),
-            renewed: HashSet::new(),
+            values: HashMap::new(),
+            changed: HashSet::new(),
+            names: HashSet::new(),
             gathered: HashSet::new(),
         };
         kept.block(body);
+        kept.find_names();
         kept.gather(body);
         kept
     }
@@ -41,17 +45,45 @@ impl<'a> Kept<'a> {
             match &line.kind {
                 StmtKind::Return(value) => self.returned.extend(value),
 
-                StmtKind::Set { var, value, is_first: true } => {
-                    if self.first.insert(*var, value).is_some() {
-                        self.renewed.insert(*var);
-                    }
+                StmtKind::Set { var, value, .. } => {
+                    self.values.entry(*var).or_default().push(value);
                 }
-                StmtKind::Set { var, .. } => {
-                    self.renewed.insert(*var);
+                StmtKind::Put { place, .. } | StmtKind::Delete(place) => {
+                    self.changed.extend(place.root());
                 }
+                StmtKind::Swap { of, .. } => self.changed.extend(of.root()),
                 _ => {}
             }
+
+            let changed = line.values().into_iter().flat_map(Expr::changed_vars);
+            self.changed.extend(changed);
             line.blocks().into_iter().for_each(|block| self.block(block));
+        }
+    }
+
+    /// Finds the names that only mean what is kept. One may stand for another, so each counts until something else is
+    /// found in it.
+    fn find_names(&mut self) {
+        let is_open = |var: &VarId| {
+            let one = &self.vars[*var];
+            let borrows = one.ty.foreign().is_some_and(|foreign| foreign.borrows);
+            let is_ours = one.role == Role::Local && !one.ty.is_plain() && !borrows;
+
+            let has_value = |value: &&Expr| !matches!(value.kind, ExprKind::Nothing);
+            is_ours && !self.changed.contains(var) && self.values[var].iter().any(has_value)
+        };
+        self.names = self.values.keys().copied().filter(is_open).collect();
+
+        loop {
+            let is_made =
+                |var: &VarId| self.values[var].iter().any(|value| self.not_lent(value).is_some());
+            let lost: Vec<VarId> = self.names.iter().copied().filter(is_made).collect();
+            if lost.is_empty() {
+                return;
+            }
+            lost.iter().for_each(|var| {
+                self.names.remove(var);
+            });
         }
     }
 
@@ -70,13 +102,10 @@ impl<'a> Kept<'a> {
     fn is_name_of_kept(&self, var: VarId) -> bool {
         let one = &self.vars[var];
 
-        match (&one.role, self.first.get(&var)) {
-            (Role::Me(Mode::Read) | Role::Param(Mode::Read), _) => true,
-            (Role::Item, _) => one.from.as_ref().is_some_and(|of| self.is_kept(of)),
-            (Role::Local, Some(value)) => {
-                let is_steady = !one.changes && !self.renewed.contains(&var);
-                is_steady && one_lent(value) && self.not_lent(value).is_none()
-            }
+        match one.role {
+            Role::Me(Mode::Read) | Role::Param(Mode::Read) => true,
+            Role::Item => one.from.as_ref().is_some_and(|of| self.is_kept(of)),
+            Role::Local => self.names.contains(&var),
             _ => false,
         }
     }
@@ -130,13 +159,4 @@ impl<'a> Kept<'a> {
             },
         }
     }
-}
-
-/// Whether a value is one that a function lends, and no list of such.
-fn one_lent(value: &Expr) -> bool {
-    let call = match &value.kind {
-        ExprKind::Handled { call, .. } => call,
-        _ => value,
-    };
-    call.lends().is_some_and(|(lent, _)| !lent.is_list)
 }

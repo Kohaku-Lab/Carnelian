@@ -202,13 +202,13 @@ pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
     if items.is_empty() {
         return None;
     }
-    let mut best = crn::item(items, 0, 73).clone();
+    let mut best = crn::item(items, 0, 73);
     for item in items {
-        if &best < item {
-            best = item.clone();
+        if best < item {
+            best = item;
         }
     }
-    Some(best)
+    Some(best.clone())
 }
 
 /// Every item, changed.

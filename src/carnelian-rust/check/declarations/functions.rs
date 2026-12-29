@@ -80,6 +80,7 @@ impl Checker {
                 lines.extend(checker.block(&function.body));
                 lines
             });
+            self.mean_places();
             if !self.again {
                 return lines;
             }
@@ -148,6 +149,8 @@ impl Checker {
         self.mentions = mentions(&function.body);
         self.entered = entered(&function.body);
         self.apart.clear();
+        self.in_place.clear();
+        self.parts.clear();
         self.told.clear();
     }
 

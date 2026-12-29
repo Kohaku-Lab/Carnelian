@@ -73,7 +73,13 @@ impl Checker {
 
         let is_apart = self.apart.contains(&name.span.start);
         let is_there = value.is_steady() || value.is_fixed() && value.ty.can_change();
-        if is_there && !value.ty.is_plain() && !is_apart {
+        let is_part = !value.is_steady()
+            && self.is_lasting(&value)
+            && !self.in_place.contains(&name.span.start);
+        if is_part {
+            self.parts.insert(name.span.start);
+        }
+        if is_there && !value.ty.is_plain() && !is_apart && !is_part {
             self.alias(name, value.clone());
 
             // An item may not be there, and the program stops here then.
@@ -85,11 +91,34 @@ impl Checker {
         self.set_here(name, before, ty, value)
     }
 
+    /// Whether a place belongs to something that the function only reads, so that a reference to it stays good.
+    fn is_lasting(&self, place: &Expr) -> bool {
+        let Some(root) = place.root() else {
+            return false;
+        };
+        match (&self.vars[root].role, &self.vars[root].from) {
+            (Role::Me(Mode::Read) | Role::Param(Mode::Read), _) => true,
+            (Role::Item, Some(from)) => self.is_lasting(from),
+            _ => false,
+        }
+    }
+
     /// Whether a name meant what a `with` holds, right in the lines of that, and is not said behind them.
     fn is_done_with(&self, before: &Binding) -> bool {
         let is_in_loop = self.loops.iter().any(|around| around.span.start > before.site);
         let is_right_there = before.depth + 1 == self.depth && !is_in_loop;
         is_right_there && self.is_only_held(&before.name, before.site, None)
+    }
+
+    /// Lets the names of parts that change mean the place itself. The function is checked again then.
+    pub fn mean_places(&mut self) {
+        let changed = self.vars.iter().filter(|var| var.role == Role::Local && var.changes);
+        let sites: Vec<usize> = changed.map(|var| var.site).collect();
+
+        for site in sites {
+            let is_part = self.parts.contains(&site) && !self.apart.contains(&site);
+            self.again |= is_part && self.in_place.insert(site);
+        }
     }
 
     /// The type a name has, unless it has no value yet.

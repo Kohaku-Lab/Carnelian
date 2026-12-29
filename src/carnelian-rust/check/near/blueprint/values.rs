@@ -83,6 +83,7 @@ fn qualify_expr_items(
                 .chain(step)
                 .for_each(|one| qualify_expr(checker, one, locals, open, why));
         }
+
         ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
             items.iter_mut().for_each(|one| qualify_expr(checker, one, locals, open, why));
         }

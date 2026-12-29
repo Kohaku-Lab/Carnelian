@@ -73,6 +73,11 @@ impl Plan {
         self.views.looks.contains(&var)
     }
 
+    /// Whether `var` only means what the function was given, or a part of that.
+    pub fn is_part(&self, var: VarId) -> bool {
+        self.views.parts.contains(&var)
+    }
+
     /// Whether the list `var` holds pieces of a text.
     pub fn holds_pieces(&self, var: VarId) -> bool {
         self.views.pieces.contains(&var)

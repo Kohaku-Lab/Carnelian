@@ -78,6 +78,11 @@ is another type than a list, so `lower/values/lent.rs` makes a list of its own o
 counted or picked. A name for a result stays a reference when nothing that it looks at changes in the function
 (`Views::looks` in `lower/plan/views.rs`).
 
+A name that only ever means a part of what the function reads is a reference, too, even when it gets another part later.
+`Kept::names` (`program/kept/`) finds these, and `Lowerer::means` writes their lines: `let mut best = item(&self.cards, 0);`, then
+`best = card;`. The checker gives such a name a variable of its own. When it turns out that the name changes, the function is
+checked again and the name means the place itself (`Checker::mean_places`).
+
 ## None
 
 `T | None` is an `Option`, and `Option<&T>` where it is only read. The check has put a value that is not `None` into

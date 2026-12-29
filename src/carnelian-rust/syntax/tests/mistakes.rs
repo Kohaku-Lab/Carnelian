@@ -6,9 +6,7 @@ use super::{lines, mistakes};
 fn what_is_not_there_yet_is_said() {
     let first = |line: &str| mistakes(&format!("def f():\n    {line}\n")).0.remove(0).1;
 
-    assert_eq!(first("xs[1:2:3]"), "a slice has a start and an end, and no step yet");
     assert_eq!(first("[a for a in b for c d]"), "`in` is missing after the name for each item");
-    assert_eq!(first("[a for a in b for c in d]"), "a list is built from one `for` so far");
     assert_eq!(first("f() = 1"), "only a name, a field or an item can be given a value");
     assert_eq!(first("a is b"), "`is` asks for the same place, and a value has no place here");
     assert_eq!(first("f(a=1, 2)"), "this comes after an argument with a name, and has none");

@@ -136,10 +136,10 @@ pub fn main() {
     println!("{}", FloatMethods::halves(&eight));
     let n = 4;
     println!("{} {} {}", crn::bool_text(IntMethods::is_even(&n)), crn::bool_text(IntMethods::is_even(&IntMethods::plus(&n, 3))), IntMethods::plus(&IntMethods::plus(&n, 1), 2));
-    let text = "two words".to_owned();
-    println!("{} {} {}", StrMethods::loud(&text), StrMethods::loud(&"x".to_owned()), StrMethods::loud(&StrMethods::first_word(&text)));
-    println!("{} {} {}", crn::repr(&areas(&vec![Box::new(n) as Box<dyn Shape>, Box::new(text.clone()) as Box<dyn Shape>, Box::new(3_i64) as Box<dyn Shape>])), crn::float_text(largest::<i64>(&vec![1, 2, 3])), crn::float_text(largest(&vec!["a".to_owned(), "bcd".to_owned()])));
-    println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.twice()));
+    let text = "two words";
+    println!("{} {} {}", StrMethods::loud(&text.to_owned()), StrMethods::loud(&"x".to_owned()), StrMethods::loud(&StrMethods::first_word(&text.to_owned())));
+    println!("{} {} {}", crn::repr(&areas(&vec![Box::new(n) as Box<dyn Shape>, Box::new(text.to_owned()) as Box<dyn Shape>, Box::new(3_i64) as Box<dyn Shape>])), crn::float_text(largest::<i64>(&vec![1, 2, 3])), crn::float_text(largest(&vec!["a".to_owned(), "bcd".to_owned()])));
+    println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.to_owned().twice()));
     for word in &vec!["a b".to_owned(), "c".to_owned()] {
         println!("{} {}", StrMethods::loud(word), StrMethods::first_word(word));
     }

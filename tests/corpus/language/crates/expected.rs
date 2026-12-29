@@ -102,7 +102,7 @@ pub fn shown(found: Option<&regex::Match>) -> String {
 pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
     let line = format!("{text}?");
     let found = pattern.find_at(&line, crn::fit::<usize>(at, 64));
-    let line_ = "!".to_owned();
+    let line_ = "!";
     format!("{}{line_}", shown(found.as_ref()))
 }
 
@@ -138,8 +138,8 @@ pub fn kept(word: &regex::Regex, start: &str) -> Vec<String> {
     if let Some(found) = found.as_ref() {
         out.push(found.as_str().to_owned());
     }
-    let text_ = "another".to_owned();
-    out.push(text_);
+    let text_ = "another";
+    out.push(text_.to_owned());
     out.push(shown(found.as_ref()));
     out
 }

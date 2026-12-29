@@ -1,15 +1,15 @@
-main.crn:5:13: copy: `text[0]` is copied
-  |
-5 |     first = text[0]
-  |             ^^^^^^^
-  = why: it is in `text`, which keeps it
-
 main.crn:5:13: scan: `text[0]` counts characters from the start
   |
 5 |     first = text[0]
   |             ^^^^^^^
   = why:         UTF-8 characters have different widths, so indexing walks from byte 0
   = to avoid it: for ch in text: or text.chars()
+
+main.crn:6:25: copy: `first` is copied
+  |
+6 |     found: list[str] = [first]
+  |                         ^^^^^
+  = why: something else keeps it
 
 main.crn:8:22: copy: `text[at]` is copied, each time the loop comes here
   |

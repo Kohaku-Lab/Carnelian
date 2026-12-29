@@ -29,18 +29,11 @@ main.crn:30:18: copy: `more` is copied
    |                  ^^^^
    = why: both places have the same items afterwards
 
-main.crn:35:12: copy: `fall` is copied
+main.crn:39:12: copy: `best` is copied
    |
-35 |     best = fall
+39 |     return best
    |            ^^^^
-   = why:               it belongs to whoever calls this
-   = to get it instead: take fall: str
-
-main.crn:38:20: copy: `word` is copied, each time the loop comes here
-   |
-38 |             best = word
-   |                    ^^^^
-   = why: it is an item of `words`, which keeps it
+   = why: something else keeps it
 
 main.crn:44:14: copy: `other` is copied
    |
@@ -90,4 +83,4 @@ main.crn:65:12: copy: `all.get(name, [])` is copied
    |            ^^^^^^^^^^^^^^^^^
    = why: it is in `all`, which keeps it
 
-15 values are copied, 4 of them in a loop; the program asks for 1 more with `clone`
+14 values are copied, 3 of them in a loop; the program asks for 1 more with `clone`

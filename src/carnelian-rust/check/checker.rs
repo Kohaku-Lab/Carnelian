@@ -164,6 +164,10 @@ pub struct Checker {
     pub aliases: Vec<Binding>,
     /// Where names stand that need a variable of their own.
     pub apart: HashSet<usize>,
+    /// The names that have to mean the place itself, because something changes there, by where they stand.
+    pub in_place: HashSet<usize>,
+    /// The names that mean a part of what the function only reads, by where they stand.
+    pub parts: HashSet<usize>,
     /// Whether the function has to be checked again, because of what was found out on the way.
     pub again: bool,
 

@@ -1,0 +1,121 @@
+"""Names for a part of what a function only reads, which need no copy of it."""
+
+
+class Card:
+    name: str
+    tags: list[str]
+    count: int = 0
+
+
+class Shelf:
+    cards: list[Card]
+    by_name: dict[str, Card]
+    title: str = "books"
+
+    def longest(self) -> str:
+        best = self.cards[0]
+        for card in self.cards:
+            if len(card.name) > len(best.name):
+                best = card
+        return best.name
+
+    def fullest(self) -> Card | None:
+        best: Card | None = None
+        for card in self.cards:
+            if best is None or len(card.tags) > len(best.tags):
+                best = card
+        return best
+
+    def last(self) -> view Card:
+        last = self.cards[0]
+        for card in self.cards:
+            last = card
+        return last
+
+    def named(self, name: str) -> str:
+        found = self.by_name.get(name)
+        other = found if found is not None else self.cards[0]
+        first = other.tags[0] if other.tags else "none"
+        label = self.title
+        for tag in other.tags:
+            if tag > first:
+                first = tag
+                label = tag
+        return f"{other.name} {first} {label}"
+
+    def two(self, at: int) -> list[Card]:
+        card = self.cards[at]
+        at += 1
+        other = self.cards[at]
+        print(card.name, other.name, len(card.tags) + len(other.tags))
+        out = [card]
+        out.append(other)
+        return [clone(one) for one in out]
+
+    def count_up(mutable self, at: int):
+        card = self.cards[at]
+        card.count += 1
+        again = self.cards[at]
+        print(card.count, again.count)
+        self.cards.append(Card("new", [], 4))
+        print(self.cards[-1].count, len(self.cards))
+
+
+def widest(rows: list[list[int]]) -> list[int]:
+    best = rows[0]
+    second = rows[0]
+    for row in rows:
+        if len(row) > len(best):
+            second = best
+            best = row
+    print(second)
+    return best
+
+
+def own_part(rows: list[list[int]]) -> int:
+    own = clone(rows[0])
+    own.append(5)
+    first = rows[0]
+    return len(own) + len(first)
+
+
+def word_for(count: int) -> str:
+    word = "none"
+    if count > 0:
+        word = "some"
+    if count > 10:
+        word = f"{count} of them"
+    return word
+
+
+def pairs(shelf: Shelf) -> list[str]:
+    out: list[str] = []
+    for card in shelf.cards:
+        if not card.tags:
+            continue
+        first = card.tags[0]
+        kind = "x"
+        out.append(first + kind)
+        out.append(first)
+
+        def text(extra: str) -> str:
+            return first + extra
+
+        out.append(text("!"))
+    return out
+
+
+def main():
+    cards = [Card("ab", ["q", "z"]), Card("abc", []), Card("d", ["k"])]
+    shelf = Shelf(cards, {"d": Card("d", ["b", "c"])})
+    print(shelf.longest(), shelf.last().name, shelf.named("d"), shelf.named("no"))
+    found = shelf.fullest()
+    if found is not None:
+        print(found.name, found.tags)
+
+    two = shelf.two(0)
+    two[0].count = 7
+    print(two[0].count, shelf.cards[0].count)
+    shelf.count_up(1)
+    print(widest([[1], [2, 3], [4], [5, 6, 7]]), own_part([[1, 2]]))
+    print(word_for(0), word_for(3), word_for(30), pairs(shelf))

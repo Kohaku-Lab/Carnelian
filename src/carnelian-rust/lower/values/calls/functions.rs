@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
 use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::owned;
-use crate::lower::values::sized;
+use crate::lower::values::{sized, Rep};
 use crate::program::{self, ExprKind};
 use crate::types::{is_of_project, Type};
 
@@ -57,8 +57,18 @@ impl Lowerer<'_> {
         args: &[program::Expr],
     ) -> Expr {
         let (lines, args) = self.arguments(changes.then_some(of), args);
+
         let of = match changes {
             true => self.place(of).expr,
+            // A trait of the program is there for the whole text, and not for a part of one.
+            false if matches!(of.ty, Type::Str | Type::Bytes) => {
+                let made = self.value(of);
+                match made.rep {
+                    Rep::Slice => self.owned(of),
+                    _ => made.expr,
+                }
+            }
+
             false => match self.plain(of) {
                 Expr::Deref(inner) => *inner,
                 of => of,

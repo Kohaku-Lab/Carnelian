@@ -19,6 +19,9 @@ impl Lowerer<'_> {
     /// `var = value`.
     pub fn set(&mut self, var: VarId, value: &program::Expr, is_first: bool) -> Vec<StmtKind> {
         let name = self.plan.rust(var);
+        if self.plan.is_part(var) {
+            return vec![self.means(var, value, is_first)];
+        }
 
         // A new list is built under its own name.
         if let ExprKind::Comprehension(made) = &value.kind {
@@ -60,28 +63,6 @@ impl Lowerer<'_> {
             true => StmtKind::Let { mutable, name, ty, value: Some(value) },
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
-    }
-
-    /// The line for a name that only looks at what a function lends, which stays where it is as long as nothing changes
-    /// there.
-    fn look(&mut self, var: VarId, value: &program::Expr) -> Option<StmtKind> {
-        let (mutable, name) = (self.plan.changes(var), self.plan.rust(var));
-        if self.plan.is_view(var) && matches!(value.kind, ExprKind::List(_)) {
-            let value = Some(self.lent(value));
-            return Some(StmtKind::Let { mutable, name, ty: None, value });
-        }
-        if self.plan.is_view(var) && value.lends().is_some() {
-            let value = Some(self.call_itself(value));
-            return Some(StmtKind::Let { mutable, name, ty: None, value });
-        }
-
-        let made = self.plan.looks(var).then(|| self.value(value))?;
-        if matches!(made.rep, Rep::New | Rep::Plain) {
-            let value = Some(made.expr);
-            return Some(StmtKind::Let { mutable, name, ty: None, value });
-        }
-        self.reps[var] = if made.rep == Rep::Place { Rep::Ref } else { made.rep };
-        Some(StmtKind::Let { mutable, name, ty: None, value: Some(made.read()) })
     }
 
     /// `let (a, b) = value;`.
