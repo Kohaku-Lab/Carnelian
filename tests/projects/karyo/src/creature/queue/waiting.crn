@@ -132,15 +132,8 @@ class Queue:
 
     def pick(mutable self, nos: list[u64]) -> list[QueuedEvent]:
         """Take out these events, in the order in which they are named."""
-        ages: list[u64] = []
-        for no in nos:
-            ages.extend([one.age for one in self.waiting() if one.no == no])
-        waiting = self.waiting()
-        self.take_out(ages)
-        picked: list[QueuedEvent] = []
-        for age in ages:
-            picked.extend([clone(one) for one in waiting if one.age == age])
-        return picked
+        found = self.remove(lambda one: one.no in nos)
+        return sorted(found, key=lambda one: place(nos, one.no))
 
     def claim(mutable self) -> list[QueuedEvent]:
         """What the next turn opens with: one event that keeps its turn, or all that may share
@@ -201,3 +194,20 @@ class Queue:
         self.line = [one for one in self.line if one.age not in ages]
         self.aside = [one for one in self.aside if one.age not in ages]
         return taken
+
+
+def place(nos: list[u64], no: u64) -> int:
+    """Where a number is named first."""
+    for at, one in enumerate(nos):
+        if one == no:
+            return at
+    return len(nos)
+
+
+def test_an_event_named_twice_is_picked_once():
+    queue = Queue()
+    for no in range(1, 4):
+        queue.put(QueuedEvent(u64(no), EventKind.Person, None, When.Shared))
+    picked = queue.pick([u64(3), u64(1), u64(3), u64(9)])
+    assert [one.no for one in picked] == [3, 1]
+    assert [one.no for one in queue.waiting()] == [2]

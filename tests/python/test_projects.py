@@ -65,7 +65,7 @@ def test_a_cargo_project_uses_modules():
 def test_two_parts_of_a_crate_in_use_pass_its_own_tests():
     tested = run("cargo", "test", "--quiet", at=PROJECTS / "karyo")
     assert tested.returncode == 0, tested.stdout + tested.stderr
-    assert "8 passed" in tested.stdout
+    assert "9 passed" in tested.stdout
 
 
 def test_a_database_needs_no_line_of_rust():

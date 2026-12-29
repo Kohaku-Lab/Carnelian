@@ -29,7 +29,8 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 - A text on the first line says what a function does, as in Python. It is there in Rust as `///`, and in Python
   as `__doc__`. A class and a whole file can have one too. `#` begins a comment that stays here.
 - `carnelian run FILE.crn` runs the function `main()` of a file. What stands behind the file goes to the program, where
-  `args()` of [`std.env`](../library/README.md#stdenv) gives it.
+  `args()` of [`std.env`](../library/README.md#stdenv) gives it. Like `cargo run`, it builds soon and runs slowly. To see how
+  fast a program is, build it in a project with `--release`.
 - A function `test_...()` that takes and gives nothing is run by `cargo test`, and `assert` says in it what has to be. It
   is only there for that, so only another test can call it.
 
