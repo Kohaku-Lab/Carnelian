@@ -44,6 +44,16 @@ pub enum ExprKind {
         of: Box<Expr>,
         is_not: bool,
     },
+    /// A test for one of an enum.
+    IsVariant {
+        of: Box<Expr>,
+        variant: String,
+    },
+    /// A test of a dynamic value against a type.
+    IsInstance {
+        of: Box<Expr>,
+        target: Type,
+    },
     /// An int as a float.
     ToFloat(Box<Expr>),
     /// The scalar being wrapped in a distinct type.

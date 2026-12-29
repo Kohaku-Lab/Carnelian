@@ -1,0 +1,12 @@
+"""The common class and trait in a separate file."""
+
+
+trait Named:
+    def label(self) -> str
+
+
+class Animal(Named):
+    name: str
+
+    def label(self) -> str:
+        return self.name

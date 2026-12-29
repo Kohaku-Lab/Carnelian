@@ -2,5 +2,6 @@
 
 mod best;
 mod functions;
+mod instances;
 mod numbers;
 mod text;

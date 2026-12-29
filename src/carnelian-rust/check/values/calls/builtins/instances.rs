@@ -1,0 +1,102 @@
+//! Runtime tests for a missing value, an enum variant or a concrete type behind `any`.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind};
+use crate::source::Span;
+use crate::syntax::tree::{Arg, Expr as Written, ExprKind as Form};
+use crate::types::Type;
+
+impl Checker {
+    /// Whether this call means the builtin rather than an ordinary function.
+    pub fn checks_type(&self, callee: &Written) -> bool {
+        matches!(&callee.kind, Form::Name(name) if name == "isinstance" && !self.names.contains_key(name) && !self.heads.contains_key(&self.full(name)))
+    }
+
+    /// Checks that a runtime test can give either answer.
+    pub(super) fn is_instance(&mut self, args: &[Arg], call: &Written) -> (ExprKind, Type) {
+        let [Arg { name: None, value }, Arg { name: None, value: target }] = args else {
+            let message = "`isinstance` needs a value and a type".to_owned();
+            self.wrong_type(call.span, message, "how it is written", "isinstance(x, T)".to_owned());
+            return self.broken();
+        };
+        let value = self.value(value);
+        if value.ty == Type::Broken {
+            return self.broken();
+        }
+
+        if let Form::Attribute { of, name } = &target.kind {
+            if let Form::Name(owner) = &of.kind {
+                let owner = self.full(owner);
+                if self.enums.contains_key(&owner) {
+                    if self.variant_head(&owner, name).is_none() {
+                        return self.broken();
+                    }
+                    if value.ty.bare().key() != Some(&owner) {
+                        return self.fixed_test(false, call.span);
+                    }
+                    if value.ty == *value.ty.bare() && self.variants[&owner].len() == 1 {
+                        return self.fixed_test(true, call.span);
+                    }
+                    let kind =
+                        ExprKind::IsVariant { of: Box::new(value), variant: name.text.clone() };
+                    return (kind, Type::Bool);
+                }
+            }
+        }
+
+        let Form::Name(name) = &target.kind else {
+            let message = "the second argument must name a type or an enum variant".to_owned();
+            self.wrong_type(target.span, message, "name a type", "isinstance(x, T)".to_owned());
+            return self.broken();
+        };
+        self.instance_of(value, name, call.span)
+    }
+
+    /// Resolves a type name and checks whether it is a possible type of the value.
+    fn instance_of(&mut self, value: Expr, name: &str, span: Span) -> (ExprKind, Type) {
+        let full = self.full(name);
+        let ty = self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, span));
+        let target = if let Some(ty) = Type::named(name).or(ty) {
+            ty
+        } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
+            self.own_type(&full)
+        } else if self.traits.contains_key(&full) {
+            Type::Any(full, false)
+        } else {
+            self.wrong(Kind::Type, span, format!("`{name}` does not name a type"));
+            return self.broken();
+        };
+
+        let subject = value.ty.bare();
+        let same =
+            *subject == target || target.key().is_some_and(|name| self.is_one_of(subject, name));
+        if same && matches!(value.ty, Type::Maybe(_)) {
+            return (ExprKind::IsNone { of: Box::new(value), is_not: true }, Type::Bool);
+        }
+        if let Type::Any(of, _) = &value.ty {
+            if !same && self.is_one_of(&target, of) && !matches!(target, Type::Any(..)) {
+                return self.dynamic_test(value, target, span);
+            }
+        }
+        self.fixed_test(same, span)
+    }
+
+    /// A dynamic test against a concrete type.
+    fn dynamic_test(&mut self, value: Expr, target: Type, span: Span) -> (ExprKind, Type) {
+        if target.has(&|ty| matches!(ty, Type::Param(_))) {
+            self.wrong(Kind::Type, span, "a runtime type test needs a concrete type");
+            return self.broken();
+        }
+
+        (ExprKind::IsInstance { of: Box::new(value), target }, Type::Bool)
+    }
+
+    /// Reports a test that cannot change the outcome.
+    fn fixed_test(&mut self, result: bool, span: Span) -> (ExprKind, Type) {
+        let result = if result { "True" } else { "False" };
+        let message = format!("this `isinstance` test is always {result}");
+        self.wrong_type(span, message, "replace the test", result.to_owned());
+        self.broken()
+    }
+}

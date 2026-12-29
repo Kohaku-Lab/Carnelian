@@ -1,0 +1,34 @@
+main.crn:6:11: type: this `isinstance` test is always True
+  |
+6 |     print(isinstance(number, int), isinstance(number, str))
+  |           ^^^^^^^^^^^^^^^^^^^^^^^
+  = replace the test: True
+
+main.crn:6:36: type: this `isinstance` test is always False
+  |
+6 |     print(isinstance(number, int), isinstance(number, str))
+  |                                    ^^^^^^^^^^^^^^^^^^^^^^^
+  = replace the test: False
+
+main.crn:7:11: type: this `isinstance` test is always True
+  |
+7 |     print(isinstance(single, Only.One))
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = replace the test: True
+
+main.crn:8:30: type: the second argument must name a type or an enum variant
+  |
+8 |     print(isinstance(number, 5))
+  |                              ^
+  = name a type: isinstance(x, T)
+
+main.crn:9:11: type: `isinstance` needs a value and a type
+  |
+9 |     print(isinstance(number))
+  |           ^^^^^^^^^^^^^^^^^^
+  = how it is written: isinstance(x, T)
+
+main.crn:10:11: type: `Missing` does not name a type
+   |
+10 |     print(isinstance(number, Missing))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^

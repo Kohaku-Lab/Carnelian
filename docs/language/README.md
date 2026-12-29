@@ -229,6 +229,13 @@ number still apply. Except for floats, distinct values can be keys in a dict and
 Rust gets a tuple struct, `pub struct EventNo(pub u64);`. A function or field exported to Python takes and gives
 an ordinary number or string. The distinct type needs no `export` line.
 
+## Tests of type
+
+`isinstance(shape, Shape.Circle)` asks which variant an enum holds. `isinstance(pet, Dog)` looks at the concrete
+class of an `any Animal` or an `any Named` value. A test against a class counts all its subclasses, even those in other files.
+For `n: int | None`, `if isinstance(n, int):` tells the lines inside that they have an int, even if it is zero.
+A test whose answer is already known from the type is a compile error.
+
 ## None
 
 `User | None` says that there may be no user. Only then can a value be `None`, and nobody can use it before the

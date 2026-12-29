@@ -25,6 +25,7 @@ impl Checker {
         }
         match function {
             Function::Sorted => return self.sorted(args, call),
+            Function::IsInstance => return self.is_instance(args, call),
             Function::Input | Function::Ord | Function::Chr | Function::Print => {
                 return self.text_call(function, args, call)
             }
@@ -37,7 +38,6 @@ impl Checker {
             return self.best_options(function, args, call);
         }
 
-        // How many values it gets.
         let is_right = match function {
             Function::Min | Function::Max => !args.is_empty(),
             _ => args.len() == written(function).split(", ").count(),

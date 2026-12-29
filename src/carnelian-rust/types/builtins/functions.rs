@@ -31,6 +31,8 @@ pub enum Function {
     Input,
     /// `int(x)`
     Int,
+    /// `isinstance(value, Type)`
+    IsInstance,
     /// `len(xs)`
     Len,
     /// `list(xs)`
@@ -77,7 +79,7 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 34] = [
+    pub const ALL: [(&'static str, Function); 35] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
@@ -92,6 +94,7 @@ impl Function {
         ("hash", Function::Hash),
         ("input", Function::Input),
         ("int", Function::Int),
+        ("isinstance", Function::IsInstance),
         ("len", Function::Len),
         ("list", Function::List),
         ("map", Function::Map),

@@ -189,6 +189,9 @@ impl Lowerer<'_> {
         match &value.kind {
             ExprKind::Contains { of, item } => (self.contains(of, item), Rep::Plain),
             ExprKind::Truth(inner) => (self.truth(inner), Rep::Plain),
+            ExprKind::IsVariant { of, variant } => (self.is_variant(of, variant), Rep::Plain),
+            ExprKind::IsInstance { of, target } => (self.is_instance(of, target), Rep::Plain),
+
             ExprKind::IsNone { of, is_not } => {
                 let method = if *is_not { "is_some" } else { "is_none" };
                 (self.plain(of).method(method, vec![]), Rep::Plain)

@@ -14,9 +14,8 @@ impl Expr {
             ExprKind::Text(_) | ExprKind::Local(_) | ExprKind::Broken => vec![],
             ExprKind::Nothing | ExprKind::Bytes(_) | ExprKind::Const(_) => vec![],
 
-            ExprKind::ToFloat(inner) | ExprKind::Negate(inner) | ExprKind::Distinct(inner) => {
-                vec![inner]
-            }
+            ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
+            ExprKind::Distinct(inner) => vec![inner],
             ExprKind::Widened(inner) | ExprKind::Narrowed(inner) => vec![inner],
             ExprKind::Part { of, .. } => vec![of],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
@@ -27,6 +26,8 @@ impl Expr {
             ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
             ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
 
+            ExprKind::IsVariant { of, variant: _ } => vec![of],
+            ExprKind::IsInstance { of, target: _ } => vec![of],
             ExprKind::Arithmetic { left, right, .. }
             | ExprKind::Logic { left, right, .. }
             | ExprKind::Compare { left, right, .. } => vec![left, right],

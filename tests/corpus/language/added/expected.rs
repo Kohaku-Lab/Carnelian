@@ -3,6 +3,10 @@
 //! Methods that types of the language get.
 
 pub trait Shape: std::fmt::Debug + ShapeCopy + 'static {
+    #[doc(hidden)]
+    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
+        ty == std::any::TypeId::of::<Self>()
+    }
     fn area(&self) -> f64;
 
     fn twice(&self) -> f64 {

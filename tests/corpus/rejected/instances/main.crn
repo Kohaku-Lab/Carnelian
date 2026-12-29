@@ -1,0 +1,10 @@
+enum Only:
+    One(n: int)
+
+
+def bad(number: int, single: Only):
+    print(isinstance(number, int), isinstance(number, str))
+    print(isinstance(single, Only.One))
+    print(isinstance(number, 5))
+    print(isinstance(number))
+    print(isinstance(number, Missing))

@@ -1,5 +1,7 @@
 //! Traits, and what has them.
 
+use std::collections::BTreeMap;
+
 use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
@@ -17,6 +19,7 @@ pub fn contract(out: &mut Rust, one: &Contract) {
         false => "Clone + std::fmt::Debug + 'static".to_owned(),
     };
     out.line(0, &format!("{word}trait {name}: {above} {{"), origin);
+    test_type(out, None, one.span);
 
     for method in &one.needed {
         doc(out, 1, "///", &method.doc, Some(method.span));
@@ -53,7 +56,7 @@ pub fn added(out: &mut Rust, one: &Added) {
 }
 
 /// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
-pub fn kinds(out: &mut Rust, one: &Kinds) {
+pub fn kinds(out: &mut Rust, one: &Kinds, parents: &BTreeMap<String, String>) {
     let name = &one.name;
     if one.defines {
         let origin = Some(one.span);
@@ -63,6 +66,7 @@ pub fn kinds(out: &mut Rust, one: &Kinds) {
         let head_line =
             format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
         out.line(0, &head_line, origin);
+        test_type(out, None, one.span);
 
         for (field, ty, _) in &one.fields {
             out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
@@ -76,6 +80,7 @@ pub fn kinds(out: &mut Rust, one: &Kinds) {
 
     for (kind, span) in &one.kinds {
         out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(*span));
+        test_type(out, Some((kind, parents)), *span);
         for (field, ty, is_plain) in &one.fields {
             let sign = if *is_plain { "" } else { "&" };
             out.line(1, &format!("fn {field}(&self) -> {ty} {{"), Some(*span));
@@ -92,6 +97,23 @@ pub fn kinds(out: &mut Rust, one: &Kinds) {
         }
         out.line(0, "}", Some(*span));
     }
+}
+
+/// Tests the concrete type of an object and all ancestors of a subclass.
+fn test_type(out: &mut Rust, class: Option<(&str, &BTreeMap<String, String>)>, span: Span) {
+    let mut answer = "ty == std::any::TypeId::of::<Self>()".to_owned();
+    if let Some((name, parents)) = class {
+        let Some(parent) = parents.get(name) else { return };
+        for ancestor in std::iter::successors(Some(parent), |name| parents.get(*name)) {
+            answer += &format!("\n    || ty == std::any::TypeId::of::<{ancestor}>()");
+        }
+    }
+
+    let origin = Some(span);
+    out.line(1, "#[doc(hidden)]", origin);
+    out.line(1, "fn __crn_is(&self, ty: std::any::TypeId) -> bool {", origin);
+    out.line(2, &answer, origin);
+    out.line(1, "}", origin);
 }
 
 /// Writes how a `Box` of any that has a trait is copied: each one knows how to copy itself.
@@ -170,10 +192,16 @@ fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]
 }
 
 /// Writes the methods of a type that belong to traits, and what Rust knows by names of its own.
-pub fn abilities(out: &mut Rust, one: &Abilities, is_open_text: bool) {
+pub fn abilities(
+    out: &mut Rust,
+    one: &Abilities,
+    is_open_text: bool,
+    parents: &BTreeMap<String, String>,
+) {
     let origin = Some(one.span);
     for (of, all) in &one.contracts {
         out.line(0, &format!("\nimpl {of} for {} {{", one.name), origin);
+        test_type(out, Some((&one.name, parents)), one.span);
         methods(out, all);
         out.line(0, "}", origin);
     }

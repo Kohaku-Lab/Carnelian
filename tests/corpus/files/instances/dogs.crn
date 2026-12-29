@@ -1,0 +1,15 @@
+"""Type tests declared before the file defining Puppy exists."""
+
+from .animals import Animal, Named
+
+
+class Dog(Animal):
+    bark: int
+
+
+def dog(animal: any Animal) -> bool:
+    return isinstance(animal, Dog)
+
+
+def named(item: any Named) -> bool:
+    return isinstance(item, Dog)

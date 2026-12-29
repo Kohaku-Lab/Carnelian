@@ -1,0 +1,13 @@
+"""Subclasses satisfy type tests in a module that cannot import them."""
+
+from .animals import Animal
+from .dogs import Dog, dog, named
+
+
+class Puppy(Dog):
+    age: int
+
+
+def main():
+    print(dog(Animal("bird")), dog(Dog("Spot", 3)), dog(Puppy("Pip", 2, 1)))
+    print(named(Animal("bird")), named(Dog("Spot", 3)), named(Puppy("Pip", 2, 1)))

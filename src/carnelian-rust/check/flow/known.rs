@@ -11,6 +11,11 @@ impl Checker {
     pub fn assume(&mut self, condition: &Expr, holds: bool) {
         match &condition.kind {
             ExprKind::IsNone { of, is_not } if *is_not == holds => self.has_value(of),
+            ExprKind::Call { callee, args } if holds && self.checks_type(callee) => {
+                if let [value, _] = args.as_slice() {
+                    self.has_value(&value.value);
+                }
+            }
             ExprKind::Name(_) if holds => self.has_value(condition),
             ExprKind::Not(inner) => self.assume(inner, !holds),
 

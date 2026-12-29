@@ -2,11 +2,33 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
+use crate::lower::names::name;
+use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison};
 use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
+    /// Matches an enum variant without extracting or moving its fields.
+    pub fn is_variant(&mut self, of: &program::Expr, variant: &str) -> Expr {
+        let pattern = format!("{}::{} {{ .. }}", owned(of.ty.bare()), name(variant));
+        let pattern =
+            if matches!(of.ty, Type::Maybe(_)) { format!("Some({pattern})") } else { pattern };
+        let args = vec![self.plain(of), Expr::Name(pattern)];
+        Expr::Call { function: "matches!".to_owned(), args }
+    }
+
+    /// Asks the object itself whether the target is its type or a class above it.
+    pub fn is_instance(&mut self, of: &program::Expr, target: &Type) -> Expr {
+        let Type::Any(name, class) = &of.ty else { unreachable!("a dynamic type test") };
+        let id = Expr::Call {
+            function: format!("std::any::TypeId::of::<{}>", owned(target)),
+            args: Vec::new(),
+        };
+        let function = format!("{}::__crn_is", any_name(name, *class));
+        Expr::Call { function, args: vec![self.read(of), id] }
+    }
+
     /// Whether a value counts as true.
     pub fn truth(&mut self, value: &program::Expr) -> Expr {
         let differs = Sign::Comparison(Comparison::Differs);

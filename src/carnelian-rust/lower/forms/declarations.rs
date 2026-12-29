@@ -31,6 +31,8 @@ pub struct Module {
     pub contracts: Vec<Contract>,
     pub added: Vec<Added>,
     pub kinds: Vec<Kinds>,
+    /// Every class with its immediate parent, by Rust path.
+    pub parents: BTreeMap<String, String>,
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
     /// Types of other files that this one writes as text.

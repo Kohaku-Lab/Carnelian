@@ -44,6 +44,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         contracts,
         added,
         kinds,
+        parents: parents(program),
         structs,
         enums,
         shown_structs,
@@ -57,6 +58,16 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         copies,
         scans,
     }
+}
+
+/// Names the parent of each local and imported class from this file.
+fn parents(program: &Program) -> BTreeMap<String, String> {
+    program
+        .classes
+        .iter()
+        .chain(&program.others)
+        .filter_map(|class| Some((type_name(&class.name), type_name(class.parent.as_ref()?))))
+        .collect()
 }
 
 /// Marks the structs and enums that the program writes as text.

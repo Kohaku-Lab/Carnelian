@@ -4,6 +4,10 @@
 
 /// Says which numbers pass.
 pub trait Rule: std::fmt::Debug + RuleCopy + 'static {
+    #[doc(hidden)]
+    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
+        ty == std::any::TypeId::of::<Self>()
+    }
     fn allows(&self, value: i64) -> bool;
 
     /// The numbers that pass.
@@ -79,6 +83,11 @@ impl Loose {
 }
 
 impl Rule for Loose {
+    #[doc(hidden)]
+    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
+        ty == std::any::TypeId::of::<Self>()
+            || ty == std::any::TypeId::of::<Limit>()
+    }
     fn allows(&self, value: i64) -> bool {
         value <= self.bound()
     }
@@ -140,6 +149,10 @@ impl std::fmt::Display for Counter {
 
 /// What every kind of `Limit` can do.
 pub trait AnyLimit: Rule + std::fmt::Debug + AnyLimitCopy + 'static {
+    #[doc(hidden)]
+    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
+        ty == std::any::TypeId::of::<Self>()
+    }
     fn most(&self) -> i64;
     fn bound(&self) -> i64;
 }
@@ -171,6 +184,11 @@ impl AnyLimit for Limit {
 }
 
 impl AnyLimit for Loose {
+    #[doc(hidden)]
+    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
+        ty == std::any::TypeId::of::<Self>()
+            || ty == std::any::TypeId::of::<Limit>()
+    }
     fn most(&self) -> i64 {
         self.most
     }

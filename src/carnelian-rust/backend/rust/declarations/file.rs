@@ -98,7 +98,7 @@ fn types(out: &mut Rust, module: &Module) {
     for one in &module.enums {
         out.line(0, "", None);
         enumeration(out, one);
-        abilities(out, &one.abilities, has_open_text && one.is_shown);
+        abilities(out, &one.abilities, has_open_text && one.is_shown, &module.parents);
     }
 
     structures(out, module, has_open_text);
@@ -141,9 +141,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if one.is_shown {
             shown(out, one);
         }
-        abilities(out, &one.abilities, has_open_text && one.is_shown);
+        abilities(out, &one.abilities, has_open_text && one.is_shown, &module.parents);
     }
-    module.kinds.iter().for_each(|one| kinds(out, one));
+    module.kinds.iter().for_each(|one| kinds(out, one, &module.parents));
     module.added.iter().for_each(|one| added(out, one));
 }
 
