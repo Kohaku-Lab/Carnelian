@@ -1,0 +1,26 @@
+"""A list returned by a mutating method can be sorted independently."""
+
+
+class Item:
+    priority: int
+
+
+class Queue:
+    items: list[Item]
+
+    def remove(mutable self, limit: int) -> list[Item]:
+        found = [one for one in self.items if one.priority < limit]
+        self.items = [one for one in self.items if one.priority >= limit]
+        return found
+
+    def take_sorted(mutable self, limit: int) -> list[Item]:
+        found = self.remove(limit)
+        found.sort(key=lambda one: one.priority, reverse=True)
+        return found
+
+
+def main():
+    queue = Queue([Item(3), Item(1), Item(4), Item(2)])
+    for limit in [3, 3, 5]:
+        print(queue.take_sorted(limit))
+        print(queue.items)
