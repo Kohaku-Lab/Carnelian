@@ -125,7 +125,7 @@ impl Chain {
         let mut removed = 0;
         while let Some(mut node) = self.head.take() {
             let rest = node.next.take().map(|one| *one);
-            if (crn::int(node.value) % 2).at(64) != 0 {
+            if node.value.rem_euclid(2) != 0 {
                 node.next = kept.map(Box::new);
                 kept = Some(node);
             } else {
@@ -415,28 +415,5 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
-    }
-
-    /// `a / b`, rounded down.
-    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
-        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
-    }
-
-    /// What is left of `a` after that, which has the sign of `b`.
-    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let rest = a.wrapping_rem(b);
-        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
-    }
-
-    steps! {
-        Div div whole_part;
-        Rem rem rest;
     }
 }

@@ -14,6 +14,9 @@ impl Lowerer<'_> {
         if value.ty != Type::Int {
             return self.of_floats(value);
         }
+        if let Some(made) = self.certain(value) {
+            return made;
+        }
 
         let line = self.line(value.span);
         let method = if self.stands_alone { "value" } else { "at" };
@@ -22,7 +25,7 @@ impl Lowerer<'_> {
 
     /// An int while it is being calculated.
     fn calculation(&mut self, value: &program::Expr) -> Expr {
-        if is_step(value) {
+        if self.is_step(value) {
             return self.step(value, |lowerer, inner| lowerer.calculation(inner));
         }
 
@@ -54,7 +57,7 @@ impl Lowerer<'_> {
                 }
 
                 let left = first(self, left);
-                let right = match value.ty == Type::Int && is_step(right) {
+                let right = match value.ty == Type::Int && self.is_step(right) {
                     true => self.calculation(right),
                     false => self.plain(right),
                 };
@@ -148,9 +151,4 @@ impl Lowerer<'_> {
 /// The float with the fewest digits that is the same number as an `f32`.
 fn shortest(number: f64) -> f64 {
     (number as f32).to_string().parse().unwrap_or(number)
-}
-
-/// Whether a value is the result of an operator.
-fn is_step(value: &program::Expr) -> bool {
-    matches!(value.kind, ExprKind::Arithmetic { .. } | ExprKind::Negate(_))
 }

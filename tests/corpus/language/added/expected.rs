@@ -53,7 +53,7 @@ trait IntMethods {
 
 impl IntMethods for i64 {
     fn is_even(&self) -> bool {
-        (crn::int(*self) % 2).at(13) == 0
+        i64::rem_euclid(*self, 2) == 0
     }
 
     fn plus(&self, other: i64) -> i64 {
@@ -281,29 +281,6 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
-    }
-
-    /// `a / b`, rounded down.
-    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
-        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
-    }
-
-    /// What is left of `a` after that, which has the sign of `b`.
-    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let rest = a.wrapping_rem(b);
-        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
-    }
-
-    steps! {
-        Div div whole_part;
-        Rem rem rest;
     }
 
     /// A value as it is written in a program.

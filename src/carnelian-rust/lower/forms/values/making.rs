@@ -1,0 +1,105 @@
+//! Short ways to make a value of others.
+
+use crate::lower::forms::{Expr, Sign};
+use crate::program::Comparison;
+
+impl Expr {
+    /// Awaits the call while all temporary arguments are still in scope.
+    pub fn awaited(self) -> Expr {
+        match self {
+            Expr::Block { body, value } => Expr::Block { body, value: Box::new(value.awaited()) },
+            value => Expr::Await(Box::new(value)),
+        }
+    }
+
+    /// Whether this is the variable or the field `place`.
+    pub fn is_the_place(&self, place: &Expr) -> bool {
+        match (self, place) {
+            (Expr::Name(one), Expr::Name(other)) => one == other,
+            (Expr::Deref(one), Expr::Deref(other)) => one.is_the_place(other),
+            (Expr::Field { of: one, name }, Expr::Field { of: other, name: same }) => {
+                name == same && one.is_the_place(other)
+            }
+            _ => false,
+        }
+    }
+
+    /// `&self`.
+    pub fn borrow(self) -> Expr {
+        Expr::Borrow(Box::new(self))
+    }
+
+    /// The same as a slice: `&[items]` in place of `&vec![items]`.
+    pub fn as_slice(self) -> Expr {
+        match self {
+            Expr::Borrow(inner) => match *inner {
+                Expr::Items(items) => Expr::Array(items).borrow(),
+                other => other.borrow(),
+            },
+            other => other,
+        }
+    }
+
+    /// `self.to_owned()`, or `String::new()` for `""`.
+    pub fn to_text(self) -> Expr {
+        match self {
+            Expr::Text(text) if text.is_empty() => {
+                Expr::Call { function: "String::new".to_owned(), args: vec![] }
+            }
+            text => text.method("to_owned", vec![]),
+        }
+    }
+
+    /// `left sign right`.
+    pub fn binary(left: Expr, sign: Sign, right: Expr) -> Expr {
+        Expr::Binary { sign, left: Box::new(left), right: Box::new(right) }
+    }
+
+    /// The name of something.
+    pub fn name(name: &str) -> Expr {
+        Expr::Name(name.to_owned())
+    }
+
+    /// `*self`.
+    pub fn deref(self) -> Expr {
+        Expr::Deref(Box::new(self))
+    }
+
+    /// `self as ty`.
+    pub fn cast(self, ty: &'static str) -> Expr {
+        Expr::Cast { value: Box::new(self), ty }
+    }
+
+    /// `function(arg)`.
+    pub fn call(function: &str, arg: Expr) -> Expr {
+        Expr::Call { function: function.to_owned(), args: vec![arg] }
+    }
+
+    /// Whether it is a name or a field of one, which costs nothing to find.
+    pub fn is_simple(&self) -> bool {
+        match self {
+            Expr::Name(_) => true,
+            Expr::Field { of, .. } => of.is_simple(),
+            _ => false,
+        }
+    }
+
+    /// `!self`, in the shortest way to say it.
+    pub fn turned(self) -> Expr {
+        match self {
+            Expr::Not(inner) => *inner,
+            Expr::Binary { sign: Sign::Comparison(Comparison::Equal), left, right } => {
+                Expr::Binary { sign: Sign::Comparison(Comparison::Differs), left, right }
+            }
+            Expr::Binary { sign: Sign::Comparison(Comparison::Differs), left, right } => {
+                Expr::Binary { sign: Sign::Comparison(Comparison::Equal), left, right }
+            }
+            other => Expr::Not(Box::new(other)),
+        }
+    }
+
+    /// `self.name(args)`.
+    pub fn method(self, name: &str, args: Vec<Expr>) -> Expr {
+        Expr::Method { on: Box::new(self), name: name.to_owned(), args }
+    }
+}

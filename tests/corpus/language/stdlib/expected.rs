@@ -83,7 +83,7 @@ pub fn encode_upper(data: &[u8]) -> String {
 /// The bytes that the digits stand for, in small or capital letters.
 pub fn decode(text: &str) -> Result<Vec<u8>, HexError> {
     let digits = text.as_bytes().to_vec();
-    if (crn::int(digits.len() as i64) % 2).at(21) != 0 {
+    if (digits.len() as i64).rem_euclid(2) != 0 {
         return Err(HexError::new("the last digit stands alone".to_owned()));
     }
     let mut data = Vec::<i64>::new();
@@ -173,29 +173,6 @@ mod crn {
         }
     }
 
-    /// `a / b`, rounded down.
-    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
-        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
-    }
-
-    /// What is left of `a` after that, which has the sign of `b`.
-    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let rest = a.wrapping_rem(b);
-        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
-    }
-
-    steps! {
-        Div div whole_part;
-        Rem rem rest;
-    }
-
     /// An item, counted from the end when `at` is negative, or a stop that names the line.
     pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
         let place = if at < 0 { at + all.len() as i64 } else { at };
@@ -275,7 +252,7 @@ pub fn percent_encode(text: &str) -> String {
         if _stays(byte) {
             made.push(byte);
         } else {
-            made.extend(vec![_PERCENT, i64::from(*crn::item(_DIGITS, (crn::int(byte) >> 4).at(21), 21)), i64::from(*crn::item(_DIGITS, (crn::int(byte) & 15).at(21), 21))]);
+            made.extend(vec![_PERCENT, i64::from(*crn::item(_DIGITS, (crn::int(byte) >> 4).at(21), 21)), i64::from(*crn::item(_DIGITS, byte & 15_i64, 21))]);
         }
     }
     crn::stop(crn::decode(&crn::to_bytes(&made, 22)), 22)
@@ -596,7 +573,7 @@ impl Duration {
 
     /// The whole seconds.
     pub fn whole_seconds(&self) -> i64 {
-        (crn::int(self._nanos) / 1000000000).at(16)
+        self._nanos.div_euclid(1000000000)
     }
 
     /// The seconds with their fraction.
@@ -606,12 +583,12 @@ impl Duration {
 
     /// The whole milliseconds.
     pub fn whole_milliseconds(&self) -> i64 {
-        (crn::int(self._nanos) / 1000000).at(24)
+        self._nanos.div_euclid(1000000)
     }
 
     /// The whole microseconds.
     pub fn whole_microseconds(&self) -> i64 {
-        (crn::int(self._nanos) / 1000).at(28)
+        self._nanos.div_euclid(1000)
     }
 
     /// The nanoseconds.
@@ -842,12 +819,12 @@ fn _unix_nanos() -> i64 {
 
 /// The whole seconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000000).at(169)
+    _unix_nanos().div_euclid(1000000000)
 }
 
 /// The whole milliseconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp_millis() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000).at(174)
+    _unix_nanos().div_euclid(1000000)
 }
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
@@ -951,29 +928,6 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
-    }
-
-    /// `a / b`, rounded down.
-    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
-        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
-    }
-
-    /// What is left of `a` after that, which has the sign of `b`.
-    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
-        if b == 0 {
-            return Err("division by zero");
-        }
-        let rest = a.wrapping_rem(b);
-        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
-    }
-
-    steps! {
-        Div div whole_part;
-        Rem rem rest;
     }
 
     /// The text without a trailing suffix, once.

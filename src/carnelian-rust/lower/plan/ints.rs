@@ -65,7 +65,11 @@ fn says_type(value: &Expr, known: &HashSet<VarId>) -> bool {
 
         ExprKind::Widened(_) | ExprKind::Const(_) | ExprKind::ClassConst { .. } => true,
         ExprKind::Arithmetic { .. } => true,
-        ExprKind::Builtin { function, .. } => matches!(function, Builtin::Len | Builtin::Int),
+        ExprKind::Builtin { function, args } => match function {
+            Builtin::Len | Builtin::Int => true,
+            Builtin::Min | Builtin::Max => args.len() > 1,
+            _ => false,
+        },
         _ => false,
     }
 }

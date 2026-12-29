@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{ErrorSet, Helper};
+use crate::lower::forms::{ErrorSet, Expr, Helper};
 use crate::lower::names::type_name;
 use crate::program::{is_public, Function, Program};
 use crate::types::short;
@@ -177,6 +177,14 @@ impl Lowerer<'_> {
                 self.helpers.insert(Helper::ShownBigInt);
             }
         }
+    }
+
+    /// A call of a helper, which the file then needs.
+    pub fn help(&mut self, helper: Helper, args: Vec<Expr>) -> Expr {
+        self.needs(helper);
+        let args =
+            args.into_iter().map(|arg| if helper.takes_any() { arg } else { arg.as_slice() });
+        Expr::Help { helper, args: args.collect() }
     }
 }
 

@@ -1,0 +1,43 @@
+"""Operators for ints that always fit, with negative numbers and the largest and the smallest int."""
+
+MOST = 9223372036854775807
+LEAST = -MOST - 1
+
+
+class Pair:
+    left: int
+    right: int
+
+    def mixed(self) -> list[int]:
+        return [self.left & self.right, self.left | self.right, self.left ^ self.right]
+
+
+def divided(n: int) -> list[int]:
+    return [n // 1, n // 7, n // 10, n // MOST, n % 1, n % 7, n % 10, n % MOST]
+
+
+def shifted(n: int) -> list[int]:
+    return [n >> 0, n >> 1, n >> 8, n >> 62, n >> 63]
+
+
+def masked(n: int) -> list[int]:
+    return [n & 255, n | 255, n ^ 255, n & -8, 255 & n, (n >> 8 & 255) + 1, n // 10 % 10]
+
+
+def main():
+    for n in [0, 1, -1, 7, -7, 299, -300, MOST, LEAST, LEAST + 1]:
+        print(n, divided(n), shifted(n), masked(n), Pair(n, 12345).mixed(), Pair(-1, n).mixed())
+
+    large = 3000000000
+    print(large & 1, large >> 31, large // 7, large % 7, large | 1, 3000000000 & 7)
+    digits: list[int] = []
+    rest = 40417
+    while rest > 0:
+        digits.append(rest % 10)
+        rest //= 10
+    print(digits, rest)
+
+    best = 0
+    for n in [3, large, -4]:
+        best = max(best, n)
+    print(best, max(2, 5), min(best, 9, -1), max(len(digits), 3), "-" * max(best // large, 0))

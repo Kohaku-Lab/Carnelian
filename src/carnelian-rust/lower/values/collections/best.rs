@@ -10,7 +10,7 @@ use crate::types::Type;
 
 impl Lowerer<'_> {
     /// `min(...)` or `max(...)`.
-    pub(super) fn best(
+    pub(crate) fn best(
         &mut self,
         function: Function,
         args: &[program::Expr],
