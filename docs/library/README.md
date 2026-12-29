@@ -208,7 +208,21 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 | `choice`, `sample`, `shuffle` | one item, some of them, or all in another order |
 
 A function that uses an `Rng` changes it, and says so: `def roll(mutable rng: Rng) -> int:`. **None of this is a secret.**
-Passwords and tokens need another source.
+Passwords and tokens belong in `std.secrets`.
+
+### `std.secrets`
+
+| Name | What it does |
+|---|---|
+| `token_bytes(nbytes=32)` | `nbytes` cryptographically strong random bytes from the operating system, or `IoError` |
+| `token_hex(nbytes=32)` | lowercase hexadecimal token (`2 * nbytes` characters), or `IoError` |
+| `token_urlsafe(nbytes=32)` | URL-safe Base64 token without `=` padding, or `IoError` |
+| `randbelow(exclusive_upper_bound)` | unbiased random integer in `[0, exclusive_upper_bound)`, or `IoError` |
+| `choice(items)` | randomly chosen element from a non-empty list, or `IoError` |
+| `compare_digest(left, right)` | constant-time comparison of two byte sequences |
+
+All randomness comes from the operating system's cryptographic random source. A negative count, a non-positive bound,
+or an empty list stops the program.
 
 ## The system
 

@@ -15,6 +15,7 @@ import math
 import os
 import re
 import statistics
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -63,7 +64,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 22
+    assert len(modules) == 23
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -525,6 +526,40 @@ from std.datetime import (
     parse_date,
     parse_datetime,
     strptime,
+SECRETS = """
+from std.secrets import compare_digest, token_bytes, token_hex, token_urlsafe
+
+
+def main():
+    for size in SIZES:
+        print(
+            len(token_bytes(size) or stop),
+            len(token_hex(size) or stop),
+            len(token_urlsafe(size) or stop),
+        )
+    for left, right in PAIRS:
+        print(compare_digest(left, right))
+"""
+
+
+def test_secrets_matches_python(folder: Path):
+    sizes = [0, 1, 2, 3, 4, 15, 16, 32, 64]
+    pairs = [
+        (b"", b""),
+        (b"abc", b"abc"),
+        (b"abc", b"abd"),
+        (b"abc", b"ab"),
+        (b"\x00\xff", b"\x00\xff"),
+        (b"\x00\xff", b"\x00\xfe"),
+    ]
+    wanted = [
+        f"{len(secrets.token_bytes(s))} {len(secrets.token_hex(s))} {len(secrets.token_urlsafe(s))}"
+        for s in sizes
+    ]
+    wanted += [str(secrets.compare_digest(left, right)) for left, right in pairs]
+    assert lines(folder, SECRETS, sizes=sizes, pairs=pairs) == wanted
+
+
 UUID = """
 from std.uuid import (
     UuidError,
@@ -1011,6 +1046,10 @@ STOPS = {
     'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
     'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
     'float(len(Uuid(b"short").as_bytes()))': "a UUID has 16 bytes",
+    "float(len(token_bytes(-1) or stop))": "never negative",
+    "float(randbelow(0) or stop)": "upper bound must be positive",
+    "float(randbelow(-5) or stop)": "upper bound must be positive",
+    "float(secret_choice(nothing) or stop)": "nothing to choose from",
 }
 
 STOPPING = """
@@ -1023,6 +1062,7 @@ from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
 from std.process import run
 from std.random import choice, rng_from_seed, sample
+from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
