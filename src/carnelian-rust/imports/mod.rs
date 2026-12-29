@@ -14,7 +14,7 @@ pub use api::{
     Signature, STANDARD,
 };
 pub use json::Json;
-pub use rustdoc::{PATH_LIKE, STAND_IN};
+pub use rustdoc::{BYTE_LIKE, PATH_LIKE, STAND_IN};
 pub use shapes::{Bounds, CallKind, Closure, Shape};
 
 #[cfg(test)]

@@ -310,6 +310,11 @@ The [inventory client](../../tests/projects/fetched/src/fetched.crn) uses
 `reply = await client.get(url).send() or raise`, checks the HTTP status, then reads
 `await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`
 and `tokio` with `rt,time,net`. The loop waits for each shop before contacting the next one.
+Import `StatusCode` directly from `rust.reqwest`. `reply.status().as_u16()` gives the numeric code.
+
+Both `rust.tokio.fs.write` and `rust.std.fs.write` take `AsRef<[u8]>` for the contents. Pass
+`str` to write UTF-8 or `bytes` to write the bytes unchanged. A Rust parameter declared `&[u8]`
+still requires `bytes`.
 
 ## How much of a crate
 

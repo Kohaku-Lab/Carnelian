@@ -31,6 +31,27 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_writing_text_and_bytes_through_as_ref(folder: Path):
+    """Named and anonymous AsRef bounds both accept UTF-8 text and binary data."""
+    program = r"""from rust.std.fs import write as save
+from rust.tokio.fs import write
+
+
+async def main():
+    text = "茶 🫖"
+    data = b"\x00\xff7"
+    await write("tea.txt", text) or stop
+    await write("tea.bin", data) or stop
+    save("first.txt", text) or stop
+    save("first.bin", data) or stop
+    print(text, len(data))
+"""
+    assert run(folder, program) == (0, "茶 🫖 3\n", "")
+    for stem in ("tea", "first"):
+        assert (folder / f"{stem}.txt").read_bytes() == "茶 🫖".encode()
+        assert (folder / f"{stem}.bin").read_bytes() == b"\x00\xff7"
+
+
 def test_waits_outside_iterator_closures(folder: Path):
     """Both tests stop at the second item, and sorting computes its direction only once."""
     program = """async def twice(n: int) -> int:

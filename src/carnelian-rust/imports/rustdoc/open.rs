@@ -12,6 +12,8 @@ const EVERY: [&str; 6] = ["Clone", "Debug", "Send", "Sized", "Sync", "Unpin"];
 
 /// How `AsRef<Path>` is written down, which a text has and a `PathBuf`.
 pub const PATH_LIKE: &str = "AsRef<Path>";
+/// A byte slice or the UTF-8 bytes of a text.
+pub const BYTE_LIKE: &str = "AsRef<[u8]>";
 
 /// What the names in a signature mean.
 #[derive(Clone, Default)]
@@ -72,8 +74,7 @@ impl Scope {
         // One may be made of another, so the last ones are read first.
         for _ in 0..2 {
             for (name, bounds) in fresh.iter().rev() {
-                // A path is a text or a `PathBuf`, so that stays open.
-                if bounds.iter().any(|one| is_path(doc, one)) {
+                if bounds.iter().any(|one| view_bound(doc, one).is_some()) {
                     continue;
                 }
                 if let Some(made) = converted_of(doc, bounds, self)? {
@@ -150,12 +151,18 @@ fn tail(bound: &Json) -> &str {
     path.rsplit("::").next().unwrap_or(path)
 }
 
-/// Whether something asks for `AsRef<Path>`.
-fn is_path(doc: Doc, bound: &Json) -> bool {
+/// A borrowed view that more than one type can supply.
+pub fn view_bound(doc: Doc, bound: &Json) -> Option<&'static str> {
+    if tail(bound) != "AsRef" {
+        return None;
+    }
     let of = types_of(bound.get("trait_bound").get("trait"));
-    let id = of.first().map(|ty| ty.get("resolved_path").get("id"));
-    tail(bound) == "AsRef"
-        && id.and_then(|id| doc.path(id)).is_some_and(|path| path == "std::path::Path")
+    let ty = of.first()?;
+    if ty.get("slice").get("primitive").text() == "u8" {
+        return Some(BYTE_LIKE);
+    }
+    let path = doc.path(ty.get("resolved_path").get("id"))?;
+    (path == "std::path::Path").then_some(PATH_LIKE)
 }
 
 /// The paths of the traits that are asked for.
@@ -184,8 +191,8 @@ fn traits(
         }
 
         let of = one.get("trait");
-        if is_path(doc, bound) {
-            found.push(PATH_LIKE.to_owned());
+        if let Some(view) = view_bound(doc, bound) {
+            found.push(view.to_owned());
             continue;
         }
 

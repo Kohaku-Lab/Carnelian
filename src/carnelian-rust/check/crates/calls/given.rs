@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::crates::traits::{shape_of, with_types};
 use crate::diagnostics::Kind;
-use crate::imports::{Open, Shape, Signature, PATH_LIKE};
+use crate::imports::{Open, Shape, Signature, BYTE_LIKE, PATH_LIKE};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::types::{Chosen, Type};
@@ -82,13 +82,15 @@ impl Checker {
         };
 
         let is_path = one.traits.iter().any(|of| of == PATH_LIKE);
+        let is_bytes = one.traits.iter().any(|of| of == BYTE_LIKE);
         match shape {
-            // Nobody has to give a path away.
-            Some(Shape::OwnText) if is_path => Ok(Shape::Text),
+            Some(Shape::OwnText) if is_path || is_bytes => Ok(Shape::Text),
+            Some(Shape::OwnBytes) if is_bytes => Ok(Shape::Bytes),
             Some(Shape::Type(path, args)) if is_path => Ok(Shape::TypeRef(path, args)),
             Some(shape) => Ok(shape),
 
             None if is_path => Err("a path".to_owned()),
+            None if is_bytes => Err("str or bytes".to_owned()),
             None => {
                 let missing = missing.map(String::as_str).unwrap_or_default();
                 Err(missing.rsplit("::").next().unwrap_or_default().to_owned())

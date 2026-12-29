@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::traits::CLONE;
-use crate::imports::{Receiver, Shape, Signature, PATH_LIKE};
+use crate::imports::{Receiver, Shape, Signature, BYTE_LIKE, PATH_LIKE};
 use crate::program::{Mode, Param};
 use crate::types::{Chosen, Foreign, Taken, Type, TypeParam};
 
@@ -203,7 +203,7 @@ impl Checker {
         // Rust keeps what it does not only look at.
         let is_looked_at = |name: &String| {
             let mut open = signature.open.iter().filter(|one| one.name == *name);
-            open.any(|one| one.traits.iter().any(|of| of == PATH_LIKE))
+            open.any(|one| one.traits.iter().any(|of| matches!(of.as_str(), PATH_LIKE | BYTE_LIKE)))
         };
         let mode = match shape {
             Shape::Open(name) if is_looked_at(name) => Mode::Read,

@@ -2,9 +2,9 @@
 
 use crate::imports::rustdoc::aliases::{resolved, result, types_of, Parts};
 use crate::imports::rustdoc::docs::{awaited, Doc};
-use crate::imports::rustdoc::open::Scope;
+use crate::imports::rustdoc::open::{view_bound, Scope, BYTE_LIKE};
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Json, Receiver, Shape, Signature};
+use crate::imports::{Json, Open, Receiver, Shape, Signature};
 
 /// The block that a function stands in, with what its names mean.
 pub struct Block<'a> {
@@ -34,7 +34,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
 
     let inputs: Vec<&[Json]> = inputs.collect();
     let params =
-        inputs.iter().map(|one| Ok((one[0].text().to_owned(), taken(doc, &one[1], &scope)?)));
+        inputs.iter().map(|one| Ok((one[0].text().to_owned(), taken(doc, &one[1], &mut scope)?)));
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
 
     // Rust takes no default where nothing says the type.
@@ -83,8 +83,7 @@ fn own_types(function: &Json) -> Vec<String> {
     own.map(|one| one.get("name").text().to_owned()).collect()
 }
 
-/// What a function gives, as rustdoc has it and in the words of the language, and the error that it may fail
-/// with.
+/// The result as Rust and Carnelian see it, and the error it may raise.
 fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<String>), String> {
     let (value, raises) = match result(doc, output) {
         Some(Parts::Named(value, error)) => (value, Some(error)),
@@ -174,7 +173,16 @@ fn receiver(ty: &Json) -> Result<Receiver, String> {
 }
 
 /// A parameter of this type, or why nothing can be given for it.
-fn taken(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
+fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
+    if let [bound] = ty.get("impl_trait").items() {
+        if view_bound(doc, bound) == Some(BYTE_LIKE) {
+            let name = format!("#{}", scope.open.len());
+            let traits = vec![BYTE_LIKE.to_owned()];
+            scope.open.push(Open { name: name.clone(), traits, equalities: Vec::new() });
+            return Ok(Shape::Open(name));
+        }
+    }
+
     let made = shape(doc, ty, scope).map_err(|what| format!("it takes {what}"))?;
     let mut lifetimes = Vec::new();
     lifetimes_in(ty, &mut lifetimes);

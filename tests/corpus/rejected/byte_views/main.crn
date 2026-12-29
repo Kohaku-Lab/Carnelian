@@ -1,0 +1,7 @@
+from rust.std.fs import write
+from rust.std.str import from_utf8
+
+
+def bad(path: str, text: str):
+    write(path, 42) or stop
+    from_utf8(text) or stop

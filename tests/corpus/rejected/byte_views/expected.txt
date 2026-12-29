@@ -1,0 +1,9 @@
+main.crn:6:5: type: `write` takes what is str or bytes, and int is not
+  |
+6 |     write(path, 42) or stop
+  |     ^^^^^^^^^^^^^^^
+
+main.crn:7:15: type: `v` is bytes, and this is str
+  |
+7 |     from_utf8(text) or stop
+  |               ^^^^

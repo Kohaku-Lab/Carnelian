@@ -1360,7 +1360,7 @@ fn std::fs::rename none 2 P Q 2 P 1 AsRef<Path> Q 1 AsRef<Path> 2 from open P to
 fn std::fs::set_permissions none 1 P 1 P 1 AsRef<Path> 2 path open P perm type std::fs::Permissions 0 () std::io::Error 0 -
 no std::fs::soft_link its crate says that it is outdated
 fn std::fs::symlink_metadata none 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::Metadata 0 std::io::Error 0 -
-fn std::fs::write none 2 P C 1 P 1 AsRef<Path> 2 path open P contents &bytes () std::io::Error 0 -
+fn std::fs::write none 2 P C 2 P 1 AsRef<Path> C 1 AsRef<[u8]> 2 path open P contents open C () std::io::Error 0 -
 other std::hash a module
 trait std::hash::BuildHasher blocked it declares an associated item `Hasher`
 no build_hasher it gives a type that the language does not have
@@ -3094,7 +3094,7 @@ impl std::hash::Hasher type std::hash::SipHasher 0 0 -
 impl std::io::BufRead type std::collections::VecDeque 1 int u8 0 -
 impl std::io::BufRead type std::io::BufReader 1 open R 1 R 2 ?Sized std::io::Read -
 impl std::io::BufRead type std::io::Chain 2 open T open U 2 T 1 std::io::BufRead U 1 std::io::BufRead -
-impl std::io::BufRead type std::io::Cursor 1 &bytes 0 -
+impl std::io::BufRead type std::io::Cursor 1 open T 1 T 1 AsRef<[u8]> -
 impl std::io::BufRead type std::io::Empty 0 0 -
 impl std::io::BufRead type std::io::StdinLock 0 0 -
 impl std::io::BufRead type std::io::Take 1 open T 1 T 1 std::io::BufRead -
@@ -3109,7 +3109,7 @@ impl std::io::Read type std::collections::VecDeque 1 int u8 0 -
 impl std::io::Read type std::fs::File 0 0 -
 impl std::io::Read type std::io::BufReader 1 open R 1 R 2 ?Sized std::io::Read -
 impl std::io::Read type std::io::Chain 2 open T open U 2 T 1 std::io::Read U 1 std::io::Read -
-impl std::io::Read type std::io::Cursor 1 &bytes 0 -
+impl std::io::Read type std::io::Cursor 1 open T 1 T 1 AsRef<[u8]> -
 impl std::io::Read type std::io::Empty 0 0 -
 impl std::io::Read type std::io::PipeReader 0 0 -
 impl std::io::Read type std::io::Repeat 0 0 -
@@ -3122,7 +3122,7 @@ impl std::io::Read type std::process::ChildStdout 0 0 -
 impl std::io::Seek type std::fs::File 0 0 -
 impl std::io::Seek type std::io::BufReader 1 open R 1 R 2 ?Sized std::io::Seek -
 impl std::io::Seek type std::io::BufWriter 1 open W 1 W 3 ?Sized std::io::Write std::io::Seek -
-impl std::io::Seek type std::io::Cursor 1 &bytes 0 -
+impl std::io::Seek type std::io::Cursor 1 open T 1 T 1 AsRef<[u8]> -
 impl std::io::Seek type std::io::Empty 0 0 -
 impl std::io::Seek type std::io::Take 1 open T 1 T 1 std::io::Seek -
 impl std::io::Write type std::collections::VecDeque 1 int u8 0 -

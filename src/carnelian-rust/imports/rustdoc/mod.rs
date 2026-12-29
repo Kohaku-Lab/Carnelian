@@ -10,4 +10,4 @@ mod signatures;
 mod types;
 
 pub use docs::{re_exports, read, STAND_IN};
-pub use open::PATH_LIKE;
+pub use open::{BYTE_LIKE, PATH_LIKE};

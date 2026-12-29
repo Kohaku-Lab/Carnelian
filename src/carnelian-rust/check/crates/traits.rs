@@ -4,7 +4,7 @@ use std::iter::once;
 
 use crate::check::checker::Checker;
 use crate::check::crates::calls::only_lent;
-use crate::imports::{Api, Closure, Impl, Open, Shape, PATH_LIKE, STANDARD};
+use crate::imports::{Api, Closure, Impl, Open, Shape, BYTE_LIKE, PATH_LIKE, STANDARD};
 use crate::types::{Chosen, Foreign, Type};
 
 /// The trait that every value of a program has, unless something of a crate is in it.
@@ -89,6 +89,7 @@ impl Checker {
         Some(match (of, ty) {
             (PATH_LIKE, Type::Rust(one)) => one.path.starts_with("std::path::Path"),
             (PATH_LIKE, ty) => *ty == Type::Str,
+            (BYTE_LIKE, ty) => matches!(ty, Type::Str | Type::Bytes),
             (_, Type::Rust(_)) => return None,
             (_, Type::Any(..) | Type::Function(_)) => of == CLONE || of == "std::fmt::Debug",
             _ if is_general => all(&parts_of(ty)),
@@ -111,8 +112,7 @@ impl Checker {
         })
     }
 
-    /// What Rust is given for a value where a type with these traits is asked for. Of several kinds of ints
-    /// only one may have them.
+    /// The Rust representation that meets all the requested bounds.
     pub fn given_as(&self, ty: &Type, traits: &[String]) -> Option<Shape> {
         if traits.iter().all(|of| self.has_rust_trait(ty, of)) {
             return Some(shape_of(ty));
