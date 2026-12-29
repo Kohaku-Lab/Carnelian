@@ -105,7 +105,7 @@ class Decimal:
         negative = self._negative != other._negative
         place = self._place - other._place
         if not self:
-            return _make(negative, [0], place)
+            return _result(negative, [0], place)
         return _divide(negative, self._digits, other._digits, place)
 
     def as_int(self) -> int:
@@ -175,9 +175,8 @@ def parse_decimal(text: str) -> Decimal raises DecimalError:
         elif "0" <= letter <= "9":
             digit = int(letter) or raise DecimalError(index + 1, "expected a digit")
             if in_power:
-                assert (
-                    exponent <= _MAX_EXPONENT + len(letters) + _PRECISION
-                ), "decimal exponent out of range"
+                if exponent > len(letters) - _MIN_PLACE:
+                    raise DecimalError(index + 1, "decimal exponent out of range")
                 exponent = exponent * 10 + digit
                 power_digits += 1
             else:
@@ -190,7 +189,10 @@ def parse_decimal(text: str) -> Decimal raises DecimalError:
     if not digits or (in_power and power_digits == 0):
         raise DecimalError(end + 1, "expected a decimal digit")
     place = (-exponent if power_sign else exponent) - places
-    return _make(negative, _trim(digits), place)
+    significant = _trim(digits)
+    if not _fits(significant, place):
+        raise DecimalError(parts[-1][0] + 1, "decimal exponent out of range")
+    return _make(negative, significant, place)
 
 
 def _text(digits: list[int]) -> str:
@@ -206,11 +208,14 @@ def _trim(digits: list[int]) -> list[int]:
     return digits[start:]
 
 
+def _fits(digits: list[int], place: int) -> bool:
+    """Whether all significant places are within the decimal exponent range."""
+    return _MIN_PLACE <= place and place + len(digits) - 1 <= _MAX_EXPONENT
+
+
 def _make(negative: bool, digits: list[int], place: int) -> Decimal:
     """A number with the given sign, significant digits and last place."""
-    assert (
-        _MIN_PLACE <= place and place + len(digits) - 1 <= _MAX_EXPONENT
-    ), "decimal exponent out of range"
+    assert _fits(digits, place), "decimal exponent out of range"
     value = Decimal()
     value._negative = negative
     value._digits = clone(digits)
@@ -356,7 +361,9 @@ def _root(digits: list[int], place: int) -> Decimal:
 
 def _result(negative: bool, digits: list[int], place: int, tail: bool = False) -> Decimal:
     """Rounds an arithmetic result once to the available precision."""
-    assert place + len(digits) - 1 >= _MIN_PLACE, "decimal exponent out of range"
+    if digits == [0]:
+        return _make(negative, digits, min(_MAX_EXPONENT, max(_MIN_PLACE, place)))
+
     drop = max(0, len(digits) - _PRECISION, _MIN_PLACE - place)
     rounded = _round_digits(negative, digits, drop, tail, ROUND_HALF_EVEN)
     if len(rounded) > _PRECISION:

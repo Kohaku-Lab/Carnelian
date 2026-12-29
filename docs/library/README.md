@@ -151,8 +151,9 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 
 `+`, `-`, `*` and `/` take two decimals. Arithmetic rounds to 28 significant digits, with ties going to even.
 `str` keeps trailing zeros: `1.10` plus `2.20` gives `3.30`. Comparison and dict keys ignore those zeros.
-Only finite values are supported. A zero divisor, a first place above `1E+999999`, a last place below `1E-1000026`
-that cannot be rounded into range, or a `quantize` that would need more than 28 digits stops the program.
+Only finite values are supported. Places run from `1E+999999` down to `1E-1000026`. Text outside that range raises
+`DecimalError`. Arithmetic rounds at the smallest place and keeps zero within range. A zero divisor, overflow, or a
+`quantize` that would need more than 28 digits stops the program.
 
 ### `std.statistics`
 
