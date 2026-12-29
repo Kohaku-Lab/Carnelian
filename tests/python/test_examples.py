@@ -212,6 +212,28 @@ def test_what_is_refused_gets_its_message():
         assert ran.stdout + ran.stderr == (topic / "refused.txt").read_text(encoding="utf-8")
 
 
+def test_showcases():
+    """Check every showcase source and the five refusals in the walkthrough."""
+    root = EXAMPLES / "showcases"
+    readme = (root / "five_bugs/README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"\]\((\w+)/\) \| (.+?) \|", readme)
+    refused = {Path("five_bugs", name, "buggy.crn"): message for name, message in rows}
+    assert len(refused) == 5
+
+    files = sorted(path.relative_to(root) for path in root.rglob("*.crn"))
+    formatted = carnelian("format", "--check", *map(str, files), folder=root)
+    assert formatted.returncode == 0, formatted.stdout + formatted.stderr
+
+    for path in files:
+        ran = carnelian("check", str(path), folder=root)
+        output = ran.stdout + ran.stderr
+        if path in refused:
+            assert ran.returncode == 1 and refused.pop(path) in output, output
+        else:
+            assert ran.returncode == 0, output
+    assert not refused
+
+
 def test_every_example_is_listed():
     topics = sorted(topic.name for topic in [*TOPICS, PYTHON, FILES])
     programs = [program.name for program in PROGRAMS]

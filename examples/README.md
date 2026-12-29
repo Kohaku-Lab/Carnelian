@@ -100,7 +100,23 @@ cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
 
 The first line writes the module, and `mod word_count;` in `main.rs` uses it. Git ignores the written file.
 
+## Showcases
+
+Each folder has its own instructions. Start with the first two for a terminal picture.
+
+| Example | What to look for |
+|---|---|
+| [Gemstone](showcases/gemstone/) | Trace light through a spinning stone with vector operators and a recursive enum. |
+| [Dual fractal](showcases/dual_fractal/) | Run one file in Python and Carnelian and compare pictures and checksums. |
+| [Synthwave](showcases/synthwave/) | Mix oscillators, apply effects and write PCM samples to a WAV file. |
+| [CHIP-8](showcases/chip8/) | Decode and execute instructions to animate a bouncing gem. |
+| [Three worlds](showcases/three_worlds/) | Search logs from Rust and Python, then eject the module to Rust. |
+| [Five bugs](showcases/five_bugs/) | Compare five compiler messages with the small edits that fix the programs. |
+| [Galaxy](showcases/galaxy/) | Drag a black hole through two simulations in a pygame window. |
+| [Sand](showcases/sand/) | Paint materials in pygame and see how a new enum case affects motion and color. |
+
 ## Tests
 
-`tests/python/test_examples.py` builds and runs all of them and compares with `expected.txt`. Where nothing
-says `or raise` or `or stop`, Python runs the same `.crn` file and has to give the same.
+`tests/python/test_examples.py` checks the language examples and programs against `expected.txt`.
+Where the file is also Python, the two runs must agree. The showcases are checked for formatting
+and compiler messages without running the simulations.
