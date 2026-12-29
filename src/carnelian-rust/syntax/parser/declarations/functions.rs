@@ -43,12 +43,11 @@ impl Parser {
             raises = self.list(":", |parser| parser.name("the error"))?;
         }
 
-        let (doc, body) = (None, Vec::new());
-
         Ok(Function {
             decorators: Vec::new(),
             exported: None,
             releases: None,
+
             name,
             generics,
             method_kind: MethodKind::Instance,
@@ -56,8 +55,8 @@ impl Parser {
             params,
             gives,
             raises,
-            doc,
-            body,
+            doc: None,
+            body: Vec::new(),
 
             contract: None,
             gives_itself: false,

@@ -56,10 +56,6 @@ impl Default for Child {
 
 /// What every kind of `Base` can do.
 pub trait AnyBase: std::fmt::Debug + AnyBaseCopy + 'static {
-    #[doc(hidden)]
-    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
-        ty == std::any::TypeId::of::<Self>()
-    }
 }
 
 /// Lets a `Box` of any `AnyBase` be copied.
@@ -83,11 +79,6 @@ impl AnyBase for Base {
 }
 
 impl AnyBase for Child {
-    #[doc(hidden)]
-    fn __crn_is(&self, ty: std::any::TypeId) -> bool {
-        ty == std::any::TypeId::of::<Self>()
-            || ty == std::any::TypeId::of::<Base>()
-    }
 }
 
 #[cfg(test)]

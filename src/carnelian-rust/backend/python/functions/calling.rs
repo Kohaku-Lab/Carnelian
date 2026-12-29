@@ -1,13 +1,13 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::functions::params::{given, signature, taken};
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
-use crate::program::MethodKind;
-use crate::program::Passing;
+use crate::program::{MethodKind, Passing};
 use crate::types::Type;
 
 /// Writes a function, or a method of `class`.
@@ -137,73 +137,6 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     };
     let word = if is_special(one) { "" } else { "call_" };
     format!("fn {word}{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
-}
-
-/// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
-pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
-    let taken = params.iter().map(|param| match &param.default {
-        Some(default) if param.is_given() => {
-            format!("{} = crn::Given::new({})", param.name, value(&default.value, 0))
-        }
-        Some(default) => format!("{} = {}", param.name, value(&default.value, 0)),
-        None => format!("{}{}", param.passing.prefix(), param.name),
-    });
-    let shown = params.iter().map(|param| match &param.default {
-        Some(default) => format!("{}={}", param.python(), default.written),
-        None => format!("{}{}", param.passing.prefix(), param.python()),
-    });
-
-    let mut taken: Vec<String> = taken.collect();
-    let mut shown: Vec<String> = me.map(str::to_owned).into_iter().chain(shown).collect();
-    if let Some(at) = PyParam::star_before(params) {
-        taken.insert(at, "*".to_owned());
-        shown.insert(at + usize::from(me.is_some()), "*".to_owned());
-    }
-    let shown = format!("({})", shown.join(", "));
-    format!("#[pyo3(signature = ({}), text_signature = {shown:?})]", taken.join(", "))
-}
-
-/// The value of a parameter that comes as a value of its own.
-pub fn given(param: &PyParam) -> String {
-    match param.is_given() {
-        true => format!("{}.value", param.name),
-        false => param.name.clone(),
-    }
-}
-
-/// The class that holds the objects of a Rust type. It stands in the binding of the file with that type.
-fn holder(rust: &str) -> String {
-    let own = rust.strip_prefix("super::").unwrap_or(rust);
-    match (own.contains("::"), rust.rsplit_once("::")) {
-        (true, Some((file, name))) => format!("{file}::python::{name}"),
-        _ => own.to_owned(),
-    }
-}
-
-/// `name: type`, as the function takes it from Python.
-pub fn taken(param: &PyParam) -> String {
-    let (name, rust) = (&param.name, &param.rust);
-    match param.passing {
-        Passing::Args => return format!("{name}: &pyo3::Bound<'_, pyo3::types::PyTuple>"),
-        Passing::Options => {
-            return format!("{name}: Option<&pyo3::Bound<'_, pyo3::types::PyDict>>")
-        }
-        _ => {}
-    }
-    let class = holder(rust);
-
-    match param.way {
-        Way::Value | Way::Look | Way::Maybe if param.is_given() => {
-            format!("{name}: crn::Given<{rust}>")
-        }
-        Way::Value | Way::Look | Way::Maybe => format!("{name}: {rust}"),
-        Way::Text => format!("{name}: &str"),
-        Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
-        Way::ChangedObject => format!("mut {name}: pyo3::PyRefMut<'_, {class}>"),
-        Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),
-        Way::ChangedDict => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyDict>"),
-        Way::ChangedSet => format!("{name}: &pyo3::Bound<'_, pyo3::types::PySet>"),
-    }
 }
 
 /// The lines before the call, which get what can be changed, and those that give it back.

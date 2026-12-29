@@ -95,7 +95,10 @@ impl Parser {
         while self.eat_mark("@") {
             let mark = self.name("the mark")?;
             if mark.text != "derive" {
-                if mark.text == "python" || self.here().kind != Kind::Newline {
+                let is_other =
+                    ["python", "staticmethod", "classmethod"].contains(&mark.text.as_str());
+
+                if is_other || self.here().kind != Kind::Newline {
                     self.no_mark(&mark);
                 } else {
                     decorators.push(mark);

@@ -1,8 +1,8 @@
 //! What stands at the left edge of a file.
 
 use crate::syntax::tree::{
-    Class, Enum, Export, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param,
-    Passing, Trait, TypeForm, TypeName,
+    Class, Enum, Export, Function, Generic, Implement, Import, Item, MethodKind, Mode, Module,
+    Origin, Param, Passing, Trait, TypeForm, TypeName,
 };
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, quoted, value};
@@ -191,9 +191,9 @@ fn enumeration(one: &Enum) -> String {
 pub fn function(one: &Function, deep: usize) -> String {
     let space = "    ".repeat(deep);
     let mark = match one.method_kind {
-        crate::syntax::tree::MethodKind::Instance => String::new(),
-        crate::syntax::tree::MethodKind::Static => format!("{space}@staticmethod\n"),
-        crate::syntax::tree::MethodKind::Class => format!("{space}@classmethod\n"),
+        MethodKind::Instance => String::new(),
+        MethodKind::Static => format!("{space}@staticmethod\n"),
+        MethodKind::Class => format!("{space}@classmethod\n"),
     };
     let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
     let marks: String =
@@ -208,6 +208,7 @@ pub fn head(one: &Function) -> String {
         let word = if receiver.is_cls { "cls" } else { "self" };
         format!("{}{word}", mode(receiver.mode))
     });
+
     let mut params: Vec<String> = receiver.collect();
     let mut named = false;
     for one in &one.params {
