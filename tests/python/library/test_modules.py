@@ -35,6 +35,20 @@ def test_the_document_tells_of_every_name():
     assert list(parts) == ["std.encoding"]
 
 
+def test_variable_or_keeps_an_empty_value(folder: Path):
+    """A set but empty variable is different from one that is absent."""
+    program = folder / "environment.crn"
+    text = """from std.env import variable_or
+
+
+def main():
+    print(variable_or("CARNELIAN_TEST_EMPTY", "fallback"))
+"""
+    program.write_text(text, encoding="utf-8")
+    assert run(program, CARNELIAN_TEST_EMPTY="")[:2] == (0, "\n")
+    assert run(program, CARNELIAN_TEST_EMPTY="yes")[:2] == (0, "yes\n")
+
+
 def test_a_program_gets_what_stands_behind_it(folder: Path):
     program = folder / "said.crn"
     text = "from std.env import args\n\n\ndef main():\n    print(args())\n"

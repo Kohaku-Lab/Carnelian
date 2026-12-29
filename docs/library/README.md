@@ -337,10 +337,13 @@ Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` o
 
 ### `std.env`
 
+`variable_or("HOST", "localhost")` gives the default only when `HOST` is absent, not when its value is empty.
+
 | Name | What it does |
 |---|---|
 | `args()`, `raw_args()`, `program()` | the words behind the name of the program, all words, and that name |
-| `var(name)`, `environ()` | an environment variable or `None`, and all of them |
+| `variable(name)`, `variable_or(name, default)` | an environment variable, or `None` or the default if absent |
+| `environ()` | all environment variables as a dictionary |
 | `cwd()`, `set_cwd(path)`, `home_dir()` | folders |
 | `os_name()`, `arch()` | such as `windows` and `x86_64` |
 | `exit_now(code)` | ends the process at once, without `finally` and without what an open file still has to write |

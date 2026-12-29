@@ -1,6 +1,6 @@
 """Runnable tests for the standard process module."""
 
-from std.env import var
+from std.env import variable
 from std.fs import exists, mkdir_all, real_path, remove_dir_all, temp_dir
 from std.process import Output, ProcessError, TimeoutError, run
 from std.time import Instant
@@ -14,7 +14,7 @@ def _process_id() -> int:
 
 def _find_python() -> str:
     """Finds a Python interpreter available in this environment."""
-    given = var("CARNELIAN_PYTHON")
+    given = variable("CARNELIAN_PYTHON")
     if given is not None and given != "":
         return given
 

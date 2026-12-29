@@ -122,7 +122,7 @@ from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
-from std.env import var
+from std.env import variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, infinity, log, nan, sqrt
@@ -145,7 +145,7 @@ def work() -> int:
 def main():
     nothing: list[int] = []
     no_args: list[str] = []
-    match int(var("CASE") or "") or stop:
+    match int(variable_or("CASE", "")) or stop:
 CASES
         case _:
             print("begin")
