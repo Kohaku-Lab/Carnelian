@@ -1,0 +1,7 @@
+def main():
+    print(1, sep=2)
+    print(2, end=True)
+    print(3, sep="", sep="x")
+    print(4, ends="x")
+    print(ord(1), chr("a"), input("a", "b"))
+    print(input())

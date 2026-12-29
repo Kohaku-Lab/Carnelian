@@ -9,6 +9,14 @@ pub enum Helper {
     Best,
     /// Writes a bool as text.
     BoolText,
+    /// A code point as a character.
+    Chr,
+    /// One character or byte as a number.
+    Ord,
+    OrdByte,
+    /// Standard input and output with a prompt or line ending.
+    Input,
+    PrintWith,
     /// Writes what is still waiting, and closes a file.
     Chars,
     Close,

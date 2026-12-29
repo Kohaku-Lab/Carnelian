@@ -87,6 +87,16 @@ impl Lowerer<'_> {
         template.finish(true)
     }
 
+    /// Prints values once with the separator and end in the order the caller gave them.
+    pub fn print_with(&mut self, args: &[program::Expr], end_first: bool) -> Expr {
+        let (values, options) = args.split_at(args.len() - 2);
+        let parts = values.iter().map(|arg| self.shown(arg).borrow()).collect();
+        let values = Expr::Array(parts).borrow();
+        let options = [self.read(&options[0]), self.read(&options[1])];
+        let [first, last] = options;
+        self.help(Helper::PrintWith, vec![values, first, last, Expr::Bool(end_first)])
+    }
+
     /// A value that Rust writes the way Python does.
     pub fn shown(&mut self, value: &program::Expr) -> Expr {
         if let Type::Maybe(inner) = &value.ty {

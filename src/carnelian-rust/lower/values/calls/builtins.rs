@@ -18,6 +18,12 @@ impl Lowerer<'_> {
     ) -> (Expr, Rep) {
         match function {
             Function::Print => return (self.printed(args), Rep::New),
+            Function::PrintWith(first) => return (self.print_with(args, first), Rep::New),
+            Function::Input => {
+                let prompt = self.shown(&args[0]);
+                return (self.help(Helper::Input, vec![prompt]), Rep::New);
+            }
+
             Function::Min | Function::Max => return self.best(function, args, span),
             Function::ReadBytes => {
                 let path = self.read(&args[0]);
@@ -33,8 +39,28 @@ impl Lowerer<'_> {
             _ => {}
         }
 
+        self.builtin_value(function, args, span)
+    }
+
+    /// A function acting on its first argument.
+    fn builtin_value(
+        &mut self,
+        function: Function,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
         let first = &args[0];
         match function {
+            Function::Ord => {
+                let helper = if first.ty == Type::Bytes { Helper::OrdByte } else { Helper::Ord };
+                let args = vec![self.read(first), self.line(span)];
+                (self.help(helper, args), Rep::Plain)
+            }
+            Function::Chr => {
+                let args = vec![self.plain(first), self.line(span)];
+                (self.help(Helper::Chr, args), Rep::New)
+            }
+
             Function::Hash => (self.hash(first), Rep::Plain),
             Function::Int => (self.int(args, span), Rep::Plain),
             Function::Float => (self.float(args), Rep::Plain),

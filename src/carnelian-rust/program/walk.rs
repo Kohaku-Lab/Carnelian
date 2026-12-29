@@ -149,9 +149,12 @@ impl Expr {
                 ExprKind::Call { .. } | ExprKind::CallMethod { .. } => true,
                 ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
                 ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
-                ExprKind::Builtin { function, .. } => function == Function::Print,
+                ExprKind::Builtin { function, .. } => {
+                    matches!(function, Function::Print | Function::PrintWith(_) | Function::Input)
+                }
                 _ => false,
             };
+
             found |= is_call || one.changed().is_some();
         });
         found

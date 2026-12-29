@@ -295,7 +295,9 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
 - `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes any value as text.
 - There are `split`, `join`, `strip`, `lower`, `upper`, `replace`, `startswith`, `endswith` and `chars`.
   A character has no number in a text: `text.chars()` gives a list of them.
-- `print(a, b)` writes a line. A list, a dict and an object look as they do in Python: `[1, 2]`,
+- `ord("é")` gives `233` and `chr(233)` gives `"é"`. `ord` also accepts one byte; `chr` requires a Unicode scalar.
+- `input()` and `input("Name: ")` read one line without its line end and raise `IoError` on failure or at end of input.
+- `print(a, b)` writes a line. `print(a, b, sep=", ", end="!")` changes the separator and the ending. A list, a dict and an object look as they do in Python: `[1, 2]`,
   `{'tea': 4.5}`, `Item(name='tea', count=3)`.
 
 ## Bytes, bits and small numbers

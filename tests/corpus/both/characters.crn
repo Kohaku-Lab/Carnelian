@@ -1,0 +1,18 @@
+"""Unicode code points and output with separators and endings."""
+
+
+def option(text: str) -> str:
+    """Reports when an option is evaluated."""
+    print(text)
+    return text
+
+
+def main():
+    """Prints Unicode characters and values with custom separators."""
+    for letter in ["a", "é", "字", "😀"]:
+        print(letter, ord(letter), chr(ord(letter)), sep=" | ")
+    print(ord(b"\xff"), end="!")
+    print(end="\n")
+    print(1, True, [2], "x", end=option("."), sep=option("/"))
+    print("yes", 1, 2, sep="", end=None)
+    print(1, 2, sep=None, end="..\n")

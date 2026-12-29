@@ -23,8 +23,12 @@ impl Checker {
         if function.is_source() {
             return self.only_a_source(call, function.name());
         }
-        if function == Function::Sorted {
-            return self.sorted(args, call);
+        match function {
+            Function::Sorted => return self.sorted(args, call),
+            Function::Input | Function::Ord | Function::Chr | Function::Print => {
+                return self.text_call(function, args, call)
+            }
+            _ => {}
         }
 
         if let (Function::Min | Function::Max, Some(last)) = (function, args.last()) {
@@ -35,7 +39,6 @@ impl Checker {
 
         // How many values it gets.
         let is_right = match function {
-            Function::Print => true,
             Function::Min | Function::Max => !args.is_empty(),
             _ => args.len() == written(function).split(", ").count(),
         };
@@ -57,9 +60,6 @@ impl Checker {
         }
 
         let args = self.given_to(function, args);
-        if let Some(value) = self.conversion(function, &args, call.span) {
-            return (value.kind, value.ty);
-        }
         match function {
             Function::Pow => {
                 self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
@@ -126,15 +126,16 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         // An object says some of it itself.
+        if let Some(value) = self.conversion(function, &args, call.span) {
+            return (value.kind, value.ty);
+        }
         let args = match (function, args.as_slice()) {
             (Function::Int | Function::Float, [arg]) if matches!(arg.ty, Type::Distinct(..)) => {
                 let wanted = self.what_it_gives(function, &arg.ty);
                 return self.scalar_inside(arg, wanted, call.span);
             }
 
-            (Function::Print | Function::Str, _) => {
-                args.into_iter().map(|arg| self.as_text(arg)).collect()
-            }
+            (Function::Str, _) => args.into_iter().map(|arg| self.as_text(arg)).collect(),
 
             (Function::Hash, [of]) if of.ty.key().is_some() => {
                 self.special(of, "__hash__", Vec::new(), call.span).map_or(args, |one| vec![one])

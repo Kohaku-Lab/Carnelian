@@ -13,6 +13,8 @@ pub enum Function {
     Bool,
     /// `bytes(xs)`
     Bytes,
+    /// `chr(n)`
+    Chr,
     /// `clone(x)`
     Clone,
     /// `divmod(a, b)`
@@ -23,6 +25,8 @@ pub enum Function {
     Float,
     /// `hash(x)`
     Hash,
+    /// `input(prompt)`
+    Input,
     /// `int(x)`
     Int,
     /// `len(xs)`
@@ -33,10 +37,14 @@ pub enum Function {
     Max,
     /// `min(a, b)`, `min(xs)`
     Min,
+    /// `ord(character)`
+    Ord,
     /// `pow(a, b)`
     Pow,
     /// `print(a, b)`
     Print,
+    /// A print with explicit options; true when the line end comes before the separator.
+    PrintWith(bool),
     /// `range(from, to, step)`
     Range,
     /// `read_bytes(path)`
@@ -65,22 +73,25 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 29] = [
+    pub const ALL: [(&'static str, Function); 32] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
         ("bool", Function::Bool),
         ("bytes", Function::Bytes),
+        ("chr", Function::Chr),
         ("clone", Function::Clone),
         ("divmod", Function::Divmod),
         ("enumerate", Function::Enumerate),
         ("float", Function::Float),
         ("hash", Function::Hash),
+        ("input", Function::Input),
         ("int", Function::Int),
         ("len", Function::Len),
         ("list", Function::List),
         ("max", Function::Max),
         ("min", Function::Min),
+        ("ord", Function::Ord),
         ("pow", Function::Pow),
         ("print", Function::Print),
         ("range", Function::Range),

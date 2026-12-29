@@ -1,0 +1,47 @@
+main.crn:2:18: type: `sep` needs a str, not int
+  |
+2 |     print(1, sep=2)
+  |                  ^
+
+main.crn:3:18: type: `end` needs a str, not bool
+  |
+3 |     print(2, end=True)
+  |                  ^^^^
+
+main.crn:4:22: type: unexpected print option `sep`
+  |
+4 |     print(3, sep="", sep="x")
+  |                      ^^^
+  = the two options: print(..., sep=" ", end="\n")
+
+main.crn:5:14: type: unexpected print option `ends`
+  |
+5 |     print(4, ends="x")
+  |              ^^^^
+  = the two options: print(..., sep=" ", end="\n")
+
+main.crn:6:15: type: `ord` needs one character or byte, not int
+  |
+6 |     print(ord(1), chr("a"), input("a", "b"))
+  |               ^
+  = an example: ord("A")
+
+main.crn:6:23: type: `chr` needs an int, not str
+  |
+6 |     print(ord(1), chr("a"), input("a", "b"))
+  |                       ^^^
+  = an example: chr(65)
+
+main.crn:6:29: type: `input` needs one positional argument
+  |
+6 |     print(ord(1), chr("a"), input("a", "b"))
+  |                             ^^^^^^^^^^^^^^^
+  = call it like this: input(x)
+
+main.crn:7:11: error: this may raise `IoError`, and nothing says what happens then
+  |
+7 |     print(input())
+  |           ^^^^^^^
+  = pass it on to the caller:   input() or raise
+  = raise an error of your own: input() or raise SomeError(...)
+  = end the program there:      input() or stop

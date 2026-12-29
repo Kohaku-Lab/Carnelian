@@ -74,6 +74,11 @@ main.crn:62:11: type: `below` takes 1 value, and gets 2 values
    |           ^^^^^^^^^^^
    = what it takes: below: (int) -> bool
 
+main.crn:62:24: type: (int) -> bool is not written as text
+   |
+62 |     print(below(1, 2), below)
+   |                        ^^^^^
+
 main.crn:64:9: type: a function in another one raises nothing so far
    |
 64 |     def fails(x: int) -> int raises IoError:
