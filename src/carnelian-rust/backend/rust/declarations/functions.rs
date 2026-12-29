@@ -10,11 +10,15 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     let origin = Some(one.span);
     let head = head(one);
     doc(out, deep, "///", &one.doc, origin);
+
     if one.is_replaced {
         out.line(deep, "#[allow(unused_assignments)]", origin);
     }
     if one.is_spare {
         out.line(deep, "#[allow(dead_code)]", origin);
+    }
+    if one.has_upper {
+        out.line(deep, "#[allow(non_snake_case)]", origin);
     }
     if one.is_test {
         out.line(deep, "#[cfg(test)]\n#[test]", origin);

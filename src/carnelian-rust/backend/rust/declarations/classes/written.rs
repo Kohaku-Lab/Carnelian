@@ -6,6 +6,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::lower::forms::{Const, Struct};
+use crate::lower::has_upper;
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
@@ -16,6 +17,9 @@ pub fn class(out: &mut Rust, one: &Struct) {
     // What it holds.
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
+    if one.fields.iter().any(|field| has_upper(&field.name)) {
+        out.line(0, "#[allow(non_snake_case)]", origin);
+    }
     let holds = &one.abilities.holds;
     out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.name), origin);
     for (field, param) in one.fields.iter().zip(&params) {
@@ -66,7 +70,11 @@ fn default_new(out: &mut Rust, one: &Struct, params: &[String]) {
 
     let names: Vec<String> = names.collect();
     let scope = format!("{}.__init__", one.written);
+    let upper = one.fields.iter().any(|field| field.value.is_none() && has_upper(&field.name));
     out.in_scope(&scope, |out| {
+        if upper {
+            out.line(1, "#[allow(non_snake_case)]", origin);
+        }
         out.line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")), origin);
         out.line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"), origin);
         out.line(1, "}", origin);

@@ -12,12 +12,12 @@ const WORDS: [&str; 48] = [
     "unsized", "use", "virtual", "where",
 ];
 
-/// Words of Rust that cannot become names.
-const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "_"];
+/// Words of Rust that cannot become names, and prelude constructors emitted bare.
+const FIXED: [&str; 8] = ["self", "Self", "super", "crate", "_", "Some", "Ok", "Err"];
 
 /// Types that every Rust file knows, and the modules that the compiler adds.
-const TYPES: [&str; 10] =
-    ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn", "python", ROOT];
+const TYPES: [&str; 9] =
+    ["Box", "Option", "Result", "Self", "String", "Vec", "crn", "python", ROOT];
 
 /// Methods that every struct has.
 const METHODS: [&str; 3] = ["because", "clone", "new"];
@@ -82,4 +82,9 @@ pub fn name(text: &str) -> String {
     } else {
         text.to_owned()
     }
+}
+
+/// Whether a Rust identifier contains an uppercase ASCII letter.
+pub fn has_upper(text: &str) -> bool {
+    text.trim_start_matches("r#").bytes().any(|byte| byte.is_ascii_uppercase())
 }

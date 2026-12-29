@@ -3,6 +3,7 @@
 use crate::backend::rust::declarations::public;
 use crate::backend::rust::text::Rust;
 use crate::lower::forms::{ErrorSet, Struct};
+use crate::lower::has_upper;
 
 /// The type of what caused an error.
 const CAUSE: &str = "Box<dyn std::error::Error + Send + Sync>";
@@ -19,20 +20,27 @@ pub fn error(out: &mut Rust, one: &Struct) {
     let names = list(|name, _| format!("{name}, ")).concat();
 
     // What it holds.
-    out.line(0, &format!("#[derive(Debug)]\n{public}struct {name} {{"), origin);
+    let upper = one.fields.iter().any(|field| has_upper(&field.name));
+    let allow = if upper { "#[allow(non_snake_case)]\n" } else { "" };
+    out.line(0, &format!("#[derive(Debug)]\n{allow}{public}struct {name} {{"), origin);
     for field in &one.fields {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
 
     out.line(1, &format!("cause: Option<{CAUSE}>,"), origin);
+    out.line(0, &error_impls(one, &params, &names, upper), origin);
+}
 
-    // What it does.
-    let text = format!(
+/// The `new`, `because`, `Display`, and `Error` implementations for an error struct.
+fn error_impls(one: &Struct, params: &str, names: &str, upper: bool) -> String {
+    let name = &one.name;
+    let allow = if upper { "    #[allow(non_snake_case)]\n" } else { "" };
+    format!(
         "\
 }}
 
 impl {name} {{
-    pub fn new({params}) -> Self {{
+{allow}    pub fn new({params}) -> Self {{
         Self {{ {names}cause: None }}
     }}
 
@@ -56,8 +64,7 @@ impl std::error::Error for {name} {{
     }}
 }}",
         shown(one)
-    );
-    out.line(0, &text, origin);
+    )
 }
 
 /// The line that shows an error: what it says itself, its message, or its name and what it holds.

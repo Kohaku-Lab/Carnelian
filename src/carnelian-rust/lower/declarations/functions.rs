@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Param};
-use crate::lower::names::{method_name, name, path};
+use crate::lower::names::{has_upper, method_name, name, path};
 use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
@@ -51,12 +51,20 @@ impl Lowerer<'_> {
         let Head { receiver, generics, params, gives } = self.head(function, class);
         self.result.clone_from(&gives);
 
+        let fn_name =
+            if class.is_some() { method_name(&function.name) } else { name(&function.name) };
+        let non_snake = has_upper(&fn_name)
+            || (0..function.vars.len()).any(|at| {
+                !matches!(function.vars[at].role, Role::Me(_) | Role::Waiting)
+                    && has_upper(&self.plan.rust(at))
+            });
+
         Function {
             decorators: function.decorators.iter().map(|mark| path(mark, name)).collect(),
             public: is_public(&function.name) || is_special(&function.name),
             generics,
             is_spare: function.is_spare && !is_public(&function.name),
-            name: if class.is_some() { method_name(&function.name) } else { name(&function.name) },
+            name: fn_name,
             written: match class {
                 Some(owner) => format!("{}.{}", short(owner), function.name),
                 None => function.name.clone(),
@@ -70,6 +78,7 @@ impl Lowerer<'_> {
             raises: self.raises.is_some(),
             is_replaced: function.body.iter().any(replaces),
             is_test: function.is_test,
+            has_upper: non_snake,
             body: self.body(function),
             span: function.span,
         }

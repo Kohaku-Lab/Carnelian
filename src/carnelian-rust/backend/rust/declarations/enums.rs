@@ -6,12 +6,17 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::lower::forms::{Enum, Variant};
+use crate::lower::has_upper;
 
 /// Writes an enum with its variants and methods.
 pub fn enumeration(out: &mut Rust, one: &Enum) {
     let origin = Some(one.span);
     doc(out, 0, "///", &one.doc, origin);
     out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
+    let upper = one.variants.iter().any(|v| v.fields.iter().any(|f| has_upper(&f.name)));
+    if upper {
+        out.line(0, "#[allow(non_snake_case)]", origin);
+    }
     out.line(0, &format!("{}enum {} {{", public(one.public), one.name), origin);
 
     for variant in &one.variants {
@@ -42,6 +47,9 @@ pub fn variants_shown(out: &mut Rust, one: &Enum) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
 
     line(0, &format!("\nimpl crn::Repr for {} {{", one.name));
+    if one.variants.iter().any(|v| v.fields.iter().any(|f| has_upper(&f.name))) {
+        line(1, "#[allow(non_snake_case)]");
+    }
     line(1, "fn write(&self, out: &mut String) {");
     if one.abilities.says_repr {
         line(2, "*out += &self.repr();");

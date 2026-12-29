@@ -220,6 +220,8 @@ pub struct Function {
     pub is_replaced: bool,
     /// Whether `cargo test` runs it.
     pub is_test: bool,
+    /// Whether the function or any of its parameters or locals has an uppercase ASCII letter.
+    pub has_upper: bool,
     pub body: Vec<Stmt>,
     pub span: Span,
 }

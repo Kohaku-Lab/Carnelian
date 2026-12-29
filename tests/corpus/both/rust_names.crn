@@ -1,0 +1,73 @@
+"""User names that match Rust prelude constructors stay distinct from Option and Result."""
+
+
+class Boom(Exception):
+    pass
+
+
+def Some(x: int) -> int | None:
+    return None
+
+
+def Ok(x: int) -> int raises Boom:
+    raise Boom()
+
+
+def Err(take e: Boom) -> int raises Boom:
+    return 999
+
+
+def maybe(flag: bool) -> int | None:
+    if flag:
+        return 5
+    return None
+
+
+def work() -> int raises Boom:
+    return 42
+
+
+def fail() -> int raises Boom:
+    raise Boom()
+
+
+class Holder:
+    Some: int
+    Ok: int
+    Err: int
+
+
+enum Pair:
+    Part(Some: int, Ok: int, Err: int)
+
+
+def sum_bindings(Some: int, Ok: int, Err: int) -> int:
+    total = Some + Ok + Err
+    for Some in range(3):
+        total += Some
+    vals = [Ok + 1 for Ok in range(2)]
+    opt = maybe(True)
+    match opt:
+        case None:
+            pass
+        case Err:
+            total += Err
+    return total + vals[0] + vals[1]
+
+
+def main():
+    print(maybe(True), Some(5))
+    print(work() or stop)
+    try:
+        print(fail())
+    except Boom:
+        print("caught")
+    try:
+        print(Ok(1))
+    except Boom:
+        print("ok-raised")
+    h = Holder(1, 2, 3)
+    p = Pair.Part(4, 5, 6)
+    match p:
+        case Pair.Part(a, b, c):
+            print(h.Some + h.Ok + h.Err, a + b + c, sum_bindings(1, 2, 3))
