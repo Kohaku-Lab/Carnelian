@@ -1,5 +1,6 @@
 //! What a program takes from Rust crates: names, types and calls, and what looks into what.
 
+mod associated;
 mod calls;
 mod copies;
 mod generics;

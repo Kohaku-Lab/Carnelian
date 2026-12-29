@@ -1,0 +1,9 @@
+"""Types supplied by an iterator and by a storage trait."""
+
+from rust.shop import Price, Slot, first
+from rust.std.iter import once
+
+
+def price(slot: Slot[Price]) -> int:
+    original = first(once(12)) or 0
+    return slot.replace(original + 2)

@@ -205,8 +205,9 @@ fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     // What stands for a type that nobody has to say is of no interest.
     let is_in = |name: &str| target.has(&|one| matches!(one, Shape::Open(of) if of == name));
+    let associated = super::associated::definitions(doc, one, &scope, &path);
     let open = scope.open.into_iter().filter(|one| is_in(&one.name)).collect();
-    Some(Impl { of: path, target, open, item })
+    Some(Impl { of: path, target, open, item, associated })
 }
 
 /// The type that a block calls `name`: what an iterator gives, or what a value stands for.

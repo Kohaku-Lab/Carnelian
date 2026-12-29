@@ -132,6 +132,7 @@ pub fn read<'a>(
         let is_macro = |one: &Item| matches!(one, Item::Other(what) if what == "a macro");
         match items.get(&path) {
             Some(one) if !is_macro(one) && is_macro(&made) => {}
+            Some(Item::Type(_)) if matches!(made, Item::Function(Err(_))) => {}
             _ => drop(items.insert(path, made)),
         }
     }

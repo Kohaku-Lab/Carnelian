@@ -1650,7 +1650,7 @@ no next_if_map_mut it takes something that it changes
 no peek it gives a type that the language does not have
 no peek_mut it gives something that it changes
 trait std::iter::Product blocked the trait needs type parameters
-no product it asks more of its types than the language can say
+fn product none 1 I 2 A 0 I 1 std::iter::Iterator = std::iter::Iterator Item open A 1 iter open I open Self - 0 -
 type std::iter::Repeat owns 1 A
 type std::iter::RepeatN owns 1 A
 type std::iter::RepeatWith owns 1 F
@@ -1661,7 +1661,7 @@ type std::iter::SkipWhile owns 2 I P
 type std::iter::StepBy owns 1 I
 type std::iter::Successors owns 2 T F
 trait std::iter::Sum blocked the trait needs type parameters
-no sum it asks more of its types than the language can say
+fn sum none 1 I 2 A 0 I 1 std::iter::Iterator = std::iter::Iterator Item open A 1 iter open I open Self - 0 -
 type std::iter::Take owns 1 I
 type std::iter::TakeWhile owns 2 I P
 type std::iter::Zip owns 2 A B
@@ -2228,6 +2228,7 @@ fn duration looks 0 0 0 type std::time::Duration 0 - 0 -
 type std::time::TryFromFloatSecsError owns 0
 const std::time::UNIX_EPOCH type std::time::SystemTime 0
 impl std::clone::Clone type std::char::CharTryFromError 0 0 -
+impl std::clone::Clone type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::clone::Clone = std::iter::Iterator Item int u16 -
 impl std::clone::Clone type std::char::DecodeUtf16Error 0 0 -
 impl std::clone::Clone type std::char::EscapeDebug 0 0 -
 impl std::clone::Clone type std::char::EscapeDefault 0 0 -
@@ -2751,6 +2752,7 @@ impl std::error::Error type std::thread::AccessError 0 0 -
 impl std::error::Error type std::time::SystemTimeError 0 0 -
 impl std::error::Error type std::time::TryFromFloatSecsError 0 0 -
 impl std::fmt::Debug type std::char::CharTryFromError 0 0 -
+impl std::fmt::Debug type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::fmt::Debug = std::iter::Iterator Item int u16 -
 impl std::fmt::Debug type std::char::DecodeUtf16Error 0 0 -
 impl std::fmt::Debug type std::char::EscapeDebug 0 0 -
 impl std::fmt::Debug type std::char::EscapeDefault 0 0 -
@@ -3037,8 +3039,8 @@ impl std::fmt::Display type std::time::SystemTimeError 0 0 -
 impl std::fmt::Display type std::time::TryFromFloatSecsError 0 0 -
 impl std::fmt::Write type std::ffi::OsString 0 0 -
 impl std::fmt::Write type std::fmt::Formatter 0 0 -
-impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher -
-impl std::hash::BuildHasher type std::hash::RandomState 0 0 -
+impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher - Hasher open H
+impl std::hash::BuildHasher type std::hash::RandomState 0 0 - Hasher type std::hash::DefaultHasher 0
 impl std::hash::Hash type std::cmp::Ordering 0 0 -
 impl std::hash::Hash type std::cmp::Reverse 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::collections::BTreeMap 2 open K open V 2 K 1 std::hash::Hash V 1 std::hash::Hash -
@@ -3256,6 +3258,7 @@ impl std::iter::ExactSizeIterator type std::process::CommandEnvs 0 0 -
 impl std::iter::ExactSizeIterator type std::str::Bytes 0 0 -
 impl std::iter::Extend type std::ffi::OsString 0 0 -
 impl std::iter::FromIterator type std::ffi::OsString 0 0 -
+impl std::iter::FusedIterator type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::iter::FusedIterator = std::iter::Iterator Item int u16 -
 impl std::iter::FusedIterator type std::char::EscapeDebug 0 0 -
 impl std::iter::FusedIterator type std::char::EscapeDefault 0 0 -
 impl std::iter::FusedIterator type std::char::EscapeUnicode 0 0 -
@@ -3346,13 +3349,14 @@ impl std::iter::FusedIterator type std::str::SplitTerminator 1 open P 1 P 1 core
 impl std::iter::FusedIterator type std::str::SplitWhitespace 0 0 -
 impl std::iter::FusedIterator type std::str::Utf8Chunks 0 0 -
 impl std::iter::FusedIterator type std::string::Drain 0 0 -
-impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 -
-impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 -
-impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 -
+impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::btree_map::IntoIter 2 open K open V Item tuple 2 open K open V
+impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 - IntoIter type std::collections::btree_set::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 - IntoIter type std::collections::binary_heap::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::hash_map::IntoIter 2 open K open V Item tuple 2 open K open V
+impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 - IntoIter type std::collections::hash_set::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 - IntoIter type std::collections::linked_list::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 - IntoIter type std::collections::vec_deque::IntoIter 1 open T Item open T
+impl std::iter::Iterator type std::char::DecodeUtf16 1 open I 1 I 1 std::iter::Iterator = std::iter::Iterator Item int u16 + may std::char::DecodeUtf16Error char
 impl std::iter::Iterator type std::char::EscapeDebug 0 0 + char
 impl std::iter::Iterator type std::char::EscapeDefault 0 0 + char
 impl std::iter::Iterator type std::char::EscapeUnicode 0 0 + char
@@ -4208,17 +4212,17 @@ impl std::marker::Unpin type std::time::Instant 0 0 -
 impl std::marker::Unpin type std::time::SystemTime 0 0 -
 impl std::marker::Unpin type std::time::SystemTimeError 0 0 -
 impl std::marker::Unpin type std::time::TryFromFloatSecsError 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddr 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddrV4 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddrV6 0 0 -
-impl std::ops::Add type std::time::Duration 0 0 -
+impl std::net::ToSocketAddrs type std::net::SocketAddr 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::net::ToSocketAddrs type std::net::SocketAddrV4 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::net::ToSocketAddrs type std::net::SocketAddrV6 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::ops::Add type std::time::Duration 0 0 - Output type std::time::Duration 0
 impl std::ops::AddAssign type std::time::Duration 0 0 -
-impl std::ops::BitAnd type std::net::Ipv4Addr 0 0 -
-impl std::ops::BitAnd type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitAnd type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::BitAnd type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
 impl std::ops::BitAndAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitAndAssign type std::net::Ipv6Addr 0 0 -
-impl std::ops::BitOr type std::net::Ipv4Addr 0 0 -
-impl std::ops::BitOr type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitOr type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::BitOr type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
 impl std::ops::BitOrAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitOrAssign type std::net::Ipv6Addr 0 0 -
 impl std::ops::Deref type std::collections::binary_heap::PeekMut 1 open T 1 T 1 std::cmp::Ord + open T
@@ -4240,19 +4244,19 @@ impl std::ops::Drop type std::collections::vec_deque::Drain 1 open T 1 T 0 -
 impl std::ops::Drop type std::ffi::CString 0 0 -
 impl std::ops::Drop type std::io::BufWriter 1 open W 1 W 2 ?Sized std::io::Write -
 impl std::ops::Drop type std::string::Drain 0 0 -
-impl std::ops::Not type std::net::Ipv4Addr 0 0 -
-impl std::ops::Not type std::net::Ipv6Addr 0 0 -
-impl std::ops::Sub type std::time::Duration 0 0 -
-impl std::ops::Sub type std::time::Instant 0 0 -
+impl std::ops::Not type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::Not type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
+impl std::ops::Sub type std::time::Duration 0 0 - Output type std::time::Duration 0
+impl std::ops::Sub type std::time::Instant 0 0 - Output type std::time::Duration 0
 impl std::ops::SubAssign type std::time::Duration 0 0 -
 impl std::process::Termination type std::convert::Infallible 0 0 -
 impl std::process::Termination type std::process::ExitCode 0 0 -
-impl std::str::FromStr type std::ffi::CString 0 0 -
-impl std::str::FromStr type std::ffi::OsString 0 0 -
-impl std::str::FromStr type std::net::IpAddr 0 0 -
-impl std::str::FromStr type std::net::Ipv4Addr 0 0 -
-impl std::str::FromStr type std::net::Ipv6Addr 0 0 -
-impl std::str::FromStr type std::net::SocketAddr 0 0 -
-impl std::str::FromStr type std::net::SocketAddrV4 0 0 -
-impl std::str::FromStr type std::net::SocketAddrV6 0 0 -
-impl std::str::FromStr type std::path::PathBuf 0 0 -
+impl std::str::FromStr type std::ffi::CString 0 0 - Err type std::ffi::NulError 0
+impl std::str::FromStr type std::ffi::OsString 0 0 - Err type std::convert::Infallible 0
+impl std::str::FromStr type std::net::IpAddr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::Ipv4Addr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::Ipv6Addr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddrV4 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddrV6 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::path::PathBuf 0 0 - Err type std::convert::Infallible 0

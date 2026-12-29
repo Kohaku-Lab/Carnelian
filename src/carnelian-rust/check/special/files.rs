@@ -34,7 +34,7 @@ impl Checker {
         let of = if what == FileCall::Open { READER } else { WRITER };
         let traits = vec![PATH_LIKE.to_owned()];
         let signature = Signature {
-            open: vec![Open { name: "P".to_owned(), traits }],
+            open: vec![Open { name: "P".to_owned(), traits, equalities: Vec::new() }],
             params: vec![("path".to_owned(), Shape::Open("P".to_owned()))],
             raises: Some(IO_ERROR.to_owned()),
             ..signature(None, of_a_file(of))

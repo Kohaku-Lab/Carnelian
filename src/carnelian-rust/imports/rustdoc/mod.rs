@@ -1,6 +1,7 @@
 //! What rustdoc writes about a crate.
 
 mod aliases;
+mod associated;
 mod data;
 mod docs;
 mod open;

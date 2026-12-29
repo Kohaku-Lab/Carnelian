@@ -69,7 +69,8 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
                 "+" => Some(shape(&mut words)?),
                 _ => None,
             };
-            api.impls.push(Impl { of: name, target, open, item });
+            let associated = associations(&mut words)?;
+            api.impls.push(Impl { of: name, target, open, item, associated });
         }
         _ => {}
     }
@@ -114,12 +115,30 @@ fn many<T>(
     (0..count).map(|_| one(words)).collect()
 }
 
+/// The associated types on an implementation.
+fn associations(words: &mut SplitWhitespace) -> Option<BTreeMap<String, Shape>> {
+    let mut found = BTreeMap::new();
+    while let Some(name) = words.next() {
+        found.insert(name.to_owned(), shape(words)?);
+    }
+    Some(found)
+}
+
 /// The open types, each with its traits.
 fn open(words: &mut SplitWhitespace) -> Option<Vec<Open>> {
     many(words, |words| {
         let name = words.next()?.to_owned();
         let traits = many(words, |words| words.next().map(str::to_owned))?;
-        Some(Open { name, traits })
+        let mut equalities = Vec::new();
+
+        while words.clone().next() == Some("=") {
+            words.next();
+            let owner = words.next()?.to_owned();
+            let name = words.next()?.to_owned();
+            let shape = shape(words)?;
+            equalities.push(crate::imports::Equality { owner, name, shape });
+        }
+        Some(Open { name, traits, equalities })
     })
 }
 

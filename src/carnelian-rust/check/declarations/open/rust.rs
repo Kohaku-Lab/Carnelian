@@ -47,12 +47,13 @@ impl Checker {
 
         let mut missing = contract.required;
         for method in methods {
-            let Some(own) = &method.contract else { continue };
-            if self.taken_trait(&own.name.text) != Some(&path) {
-                continue;
+            let given = &method.name;
+            match &method.contract {
+                Some(own) if self.taken_trait(&own.name.text) != Some(&path) => continue,
+                None if !contract.functions.contains_key(&given.text) => continue,
+                _ => {}
             }
 
-            let given = &method.name;
             let Some(signature) = contract.functions.get(&given.text) else {
                 let message = format!("`{name}` has no method `{}`", given.text);
                 self.wrong_type(

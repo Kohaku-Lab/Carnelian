@@ -95,6 +95,8 @@ pub struct Impl {
     pub open: Vec<Open>,
     /// What an iterator gives, what `Deref` leads to, or what `From` takes.
     pub item: Option<Shape>,
+    /// Further associated types declared in this impl.
+    pub associated: BTreeMap<String, Shape>,
 }
 
 /// A type that is chosen by whoever uses something, and the traits that it needs.
@@ -102,6 +104,16 @@ pub struct Impl {
 pub struct Open {
     pub name: String,
     pub traits: Vec<String>,
+    /// Equalities such as `Iterator<Item = B>`.
+    pub equalities: Vec<Equality>,
+}
+
+/// An associated type and the shape it must have.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Equality {
+    pub owner: String,
+    pub name: String,
+    pub shape: Shape,
 }
 
 /// What a method does with the value that it is called on.

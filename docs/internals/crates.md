@@ -86,6 +86,11 @@ The check never works out what Rust would. It looks for a block that is written 
 (`Checker::has_rust_trait`). What it finds no block for does not have the trait, and the call is refused. So it may refuse a
 call that Rust would take, and never the other way round.
 
+An equality such as `Data<Elem = A>` names the trait that declares `Elem`, even if it is a parent of `Data`.
+`check/crates/associated.rs` matches the implementation for the receiver first, then uses the types of the
+arguments to solve the remaining equalities. For example, `Iterator<Item = B>` on `Once<i64>` fixes `B` to
+`i64`. A conflicting type for `B` rejects the call.
+
 A method comes from the type itself, then from a trait that it has, then from what it stands for by `Deref`. A method of a
 trait is written with the whole path, `std::io::Write::write_all(&mut out, ...)`, so that no `use` is needed.
 

@@ -10,8 +10,8 @@ mod shapes;
 mod summary;
 
 pub use api::{
-    Api, Apis, Callable, Data, Impl, Item, Missing, Open, Receiver, RustTrait, RustType, Signature,
-    STANDARD,
+    Api, Apis, Callable, Data, Equality, Impl, Item, Missing, Open, Receiver, RustTrait, RustType,
+    Signature, STANDARD,
 };
 pub use json::Json;
 pub use rustdoc::{PATH_LIKE, STAND_IN};

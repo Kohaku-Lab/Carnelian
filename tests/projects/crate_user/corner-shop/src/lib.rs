@@ -31,6 +31,54 @@ pub fn render<T: Label>(item: T) -> String {
     item.shelf()
 }
 
+/// A collection with a known element type.
+pub trait Storage {
+    type Elem;
+}
+
+/// An extension of the collection trait using the same element type.
+pub trait Data: Storage {}
+
+/// A single product price.
+pub struct Price(pub i64);
+
+impl Storage for Price {
+    type Elem = i64;
+}
+
+impl Data for Price {}
+
+/// A crate method whose return type comes from its receiver's storage.
+pub struct Slot<S>(pub S);
+
+impl<S, A> Slot<S>
+where
+    S: Data<Elem = A>,
+{
+    pub fn replace(&self, value: A) -> A {
+        value
+    }
+}
+
+/// The first price, whose type is the item of the supplied iterator.
+pub fn first<I: Iterator<Item = B>, B>(mut values: I) -> Option<B> {
+    values.next()
+}
+
+/// Joins the words on a label.
+pub fn join_words<I: Iterator<Item = String>>(words: I) -> String {
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// The concrete borrow is a separate requirement on the iterator's item.
+pub fn joined<I, B>(items: I) -> usize
+where
+    I: Iterator<Item = B>,
+    B: std::borrow::Borrow<String>,
+{
+    items.map(|s| s.borrow().len()).sum()
+}
+
 /// Something to buy.
 #[derive(Clone, Debug)]
 pub struct Item {

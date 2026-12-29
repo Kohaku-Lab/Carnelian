@@ -115,6 +115,13 @@ impl Checker {
             self.tell(arg, &takes.collect::<Vec<Type>>());
         }
 
+        if let Type::Param(one) = &param.ty {
+            self.is_source = choice.equations.iter().any(|bound| {
+                one.name.strip_prefix('~') == Some(&bound.name)
+                    && bound.equalities.iter().any(|eq| eq.owner == "std::iter::Iterator")
+            });
+        }
+
         let value = match choice.knows(&wanted) {
             true => self.expected(arg, &wanted, |given| {
                 format!("`{}` is {wanted}, and this is {given}", param.name)

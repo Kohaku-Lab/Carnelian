@@ -140,7 +140,8 @@ def main():
     print(saved.count)  # 14, including quotes and the newline
 ```
 
-`Write` supplies `write_all`. If you leave out a required method, the compiler gives you its `def` line.
+You can also write `class Counter(Write):` and put both methods in the class. `Write` supplies `write_all`.
+If you leave out a required method, the compiler gives you its `def` line.
 
 ## Rust in a program
 
@@ -259,7 +260,7 @@ several produce an enum such as `LoadPortError` for `load_port`.
 
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,576 of 2,778 public functions (57%). All accepted calls compiled
+In a survey of 15 crates, the compiler accepted 1,636 of 2,778 public functions (59%). All accepted calls compiled
 with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
 for future crate releases. See [how crate signatures are read](../internals/crates.md).
 
@@ -270,8 +271,8 @@ for future crate releases. See [how crate signatures are read](../internals/crat
 | `walkdir` | 27 | 78% | `serde_json` | 112 | 51% |
 | `chrono` | 345 | 76% | `rand` | 28 | 43% |
 | `csv` | 130 | 75% | `rayon` | 22 | 32% |
-| `clap` | 489 | 68% | `itertools` | 80 | 24% |
-| `url` | 58 | 67% | `ndarray` | 300 | 7% |
+| `clap` | 489 | 68% | `itertools` | 80 | 25% |
+| `url` | 58 | 67% | `ndarray` | 300 | 24% |
 | `reqwest` | 139 | 62% | | | |
 
 For APIs with unsupported bounds, specialized types or asynchronous calls, write a [Rust body](#rust-in-a-program).

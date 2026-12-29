@@ -4,11 +4,9 @@ from rust.csv import Writer
 from rust.std.io import Write
 
 
-class Counter:
+class Counter(Write):
     count: int = 0
 
-
-implement Write for Counter:
     def write(mutable self, buf: bytes) -> usize raises IoError:
         self.count += len(buf)
         return usize(len(buf))

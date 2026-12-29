@@ -3,7 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::calls::Called;
 use crate::check::crates::generics::{marked, unmarked};
-use crate::check::crates::traits::with_types;
+use crate::check::crates::traits::{with_types, DEEP};
 use crate::check::crates::Written;
 use crate::check::declarations::Choice;
 use crate::check::sharing::Change;
@@ -19,11 +19,15 @@ impl Checker {
     /// A call of a function that is `signature`, or nothing that the language can call.
     pub fn call_rust(
         &mut self,
-        called: Called,
+        mut called: Called,
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
-        let head = |one: Signature| self.head_of(&one, &called.known).map(|head| (one, head));
+        let head = |one: Signature| {
+            self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
+            self.head_of(&one, &called.known).map(|head| (one, head))
+        };
+
         let (signature, head) = match signature.clone().and_then(head) {
             Ok(made) => made,
             Err(why) => {
@@ -36,7 +40,7 @@ impl Checker {
 
         // The arguments, which also tell what the open types are.
         let span = written.call.span;
-        let choice = self.rust_choice(called.name, &signature, &head, written);
+        let choice = self.rust_choice(&called, &signature, &head, written);
         let key = (None, called.name.to_owned());
         let Given { args, waiting, head: chosen, types, .. } =
             self.arguments(&key, &head, choice, written.args, span);
@@ -73,13 +77,19 @@ impl Checker {
     /// that no argument tells.
     fn rust_choice(
         &mut self,
-        name: &str,
+        called: &Called,
         signature: &Signature,
         head: &Head,
         written: Written,
     ) -> Choice {
+        let equations = signature
+            .open
+            .iter()
+            .filter(|one| !one.equalities.is_empty() && !called.known.contains_key(&one.name))
+            .cloned()
+            .collect();
         let Some(at) = written.brackets else {
-            return Choice::new(head, written.wanted);
+            return Choice { equations, ..Choice::new(head, written.wanted) };
         };
 
         let is_said = |name: &str| {
@@ -87,10 +97,10 @@ impl Checker {
             own.is_some_and(|one| !is_told(signature, &one.name))
         };
         let said = head.generics.iter().filter(|one| is_said(&one.name)).cloned().collect();
-        let choice = self.written_choice(name, &Head { generics: said, ..head.clone() }, at);
+        let choice = self.written_choice(called.name, &Head { generics: said, ..head.clone() }, at);
 
         let names = head.generics.iter().map(|one| one.name.clone()).collect();
-        Choice { names, ..choice }
+        Choice { names, equations, ..choice }
     }
 
     /// The value that a method is called on, which it may change or use up.
