@@ -275,4 +275,21 @@ messages to Python's `logging`.
 | `sleep(seconds)`, `sleep_duration(duration)` | waits |
 | `unix_timestamp`, `unix_timestamp_millis`, `unix_timestamp_float` | the time since the beginning of 1970 |
 
-A `Duration` is never negative. Taking the longer one from the shorter one stops the program, and `saturating_sub` gives nothing.
+A `Duration` is never negative. Taking the longer one from the shorter one stops the program, and `saturating_sub` gives nothing. Use `Duration` for measuring elapsed time and waiting; use `TimeDelta` in `std.datetime` for signed calendar differences.
+
+### `std.datetime`
+
+| Name | What it does |
+|---|---|
+| `Date(year, month, day)` | a calendar day for years 1 to 9999: `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `to_ordinal()`, `isoformat()`, `strftime`, `replace`, `+`, `-`, `earlier`, `<`, `==`, dict key |
+| `today()`, `from_ordinal`, `from_iso_calendar` | makes a `Date` from today in UTC, an ordinal, or an ISO week date |
+| `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `==`, `str` |
+| `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `==`, dict key |
+| `now_utc()`, `from_timestamp` | makes a `DateTime` from the UTC clock or a Unix timestamp (default offset `0`, UTC) |
+| `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it, or raises `DateTimeError` |
+| `strptime(text, format)` | reads a `DateTime` using `%Y %m %d %H %M %S %f %z %j %y %a %A %b %B %p %I %%`, or raises `DateTimeError` |
+| `DateTimeError` | a text that is not a valid date, time, offset, or format |
+
+`-` gives the difference between two `Date` or two `DateTime` values as a `TimeDelta`, while `+` shifts by a `TimeDelta`. To shift backward, use `day.earlier(delta)` or `day + -delta`; on a `Date`, `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` subtracts whole `delta.days` (giving `2024-01-02`, as in Python's `date - timedelta`), whereas `Date(2024, 1, 2) + -TimeDelta(hours=1)` negates the span first (giving `2024-01-01`).
+
+Use `TimeDelta` for calendar arithmetic and signed differences; use `Duration` in `std.time` for non-negative measurements and sleeps. Comparing or subtracting a `DateTime` with an offset and one without stops the program, as does calling `to_offset` or `timestamp` on one without an offset. Only fixed UTC offsets in minutes are supported; named time zones such as `Asia/Taipei` need the IANA time zone database and are not included.

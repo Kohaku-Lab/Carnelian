@@ -1,0 +1,329 @@
+"""Runnable checks for the standard datetime module."""
+
+from std.datetime import (
+    Date,
+    DateTime,
+    DateTimeError,
+    TimeDelta,
+    from_iso_calendar,
+    from_ordinal,
+    from_timestamp,
+    now_utc,
+    parse_date,
+    parse_datetime,
+    strptime,
+    today,
+)
+
+
+def must_reject_date(text: str) -> bool:
+    """Whether `parse_date` rejects `text` with `DateTimeError`."""
+    try:
+        parse_date(text) or raise
+    except DateTimeError:
+        return True
+    return False
+
+
+def must_reject_datetime(text: str) -> bool:
+    """Whether `parse_datetime` rejects `text` with `DateTimeError`."""
+    try:
+        parse_datetime(text) or raise
+    except DateTimeError:
+        return True
+    return False
+
+
+def must_reject_strptime(text: str, format: str) -> bool:
+    """Whether `strptime` rejects `text` for `format` with `DateTimeError`."""
+    try:
+        strptime(text, format) or raise
+    except DateTimeError:
+        return True
+    return False
+
+
+def check_timedelta():
+    """Checks normalization, arithmetic, comparison, hashing, and display of TimeDelta."""
+    zero = TimeDelta()
+    assert zero.days == 0 and zero.seconds == 0 and zero.microseconds == 0
+    assert zero.total_seconds() == 0.0
+    assert not zero
+    assert str(zero) == "0:00:00"
+
+    neg_us = TimeDelta(microseconds=-1)
+    assert neg_us.days == -1 and neg_us.seconds == 86_399 and neg_us.microseconds == 999_999
+    assert str(neg_us) == "-1 day, 23:59:59.999999"
+    assert neg_us.total_seconds() == -0.000001
+    assert neg_us
+
+    mixed = TimeDelta(
+        days=1, seconds=3_600, microseconds=5, milliseconds=2, minutes=4, hours=2, weeks=1
+    )
+    assert mixed.days == 8 and mixed.seconds == 11_040 and mixed.microseconds == 2_005
+    assert str(mixed) == "8 days, 3:04:00.002005"
+
+    one_day = TimeDelta(days=1)
+    assert str(one_day) == "1 day, 0:00:00"
+    assert str(-one_day) == "-1 day, 0:00:00"
+    assert str(TimeDelta(days=-2)) == "-2 days, 0:00:00"
+
+    a = TimeDelta(hours=1, minutes=30)
+    b = TimeDelta(minutes=45)
+    assert a + b == TimeDelta(hours=2, minutes=15)
+    assert a - b == TimeDelta(minutes=45)
+    assert b - a == TimeDelta(days=-1, seconds=83_700)
+    assert (b - a).abs() == TimeDelta(minutes=45)
+    assert a * 3 == TimeDelta(hours=4, minutes=30)
+    assert a * -2 == TimeDelta(hours=-3)
+    assert a * 0 == zero
+    assert TimeDelta(microseconds=1) * 5_000_000 == TimeDelta(seconds=5)
+    assert b < a and -a < zero < b
+
+    seen: dict[TimeDelta, str] = {a: "long", b: "short"}
+    assert seen[TimeDelta(seconds=5_400)] == "long"
+    assert TimeDelta(days=999_999_999).total_seconds() == 999_999_999 * 86_400.0
+
+
+def check_date():
+    """Checks Date construction, calendar helpers, arithmetic, ordering, and dict keys."""
+    epoch = Date(1970, 1, 1)
+    assert epoch.weekday() == 3
+    assert epoch.isoweekday() == 4
+    assert epoch.iso_calendar() == (1970, 1, 4)
+    assert epoch.day_of_year() == 1
+    assert epoch.to_ordinal() == 719_163
+    assert epoch.isoformat() == "1970-01-01"
+    assert str(epoch) == "1970-01-01"
+
+    first = Date(1, 1, 1)
+    assert first.to_ordinal() == 1
+    assert first.weekday() == 0 and first.isoweekday() == 1
+    assert first.iso_calendar() == (1, 1, 1)
+    assert from_ordinal(1) == first
+
+    last = Date(9999, 12, 31)
+    assert last.to_ordinal() == 3_652_059
+    assert last.iso_calendar() == (9999, 52, 5)
+    assert from_ordinal(3_652_059) == last
+
+    leap = Date(2024, 2, 29)
+    assert leap.day_of_year() == 60
+    assert Date(2024, 12, 31).day_of_year() == 366
+    assert Date(2023, 12, 31).day_of_year() == 365
+    assert Date(2000, 2, 29).day_of_year() == 60
+
+    # ISO calendar year-boundary checks.
+    assert Date(2020, 12, 31).iso_calendar() == (2020, 53, 4)
+    assert Date(2021, 1, 1).iso_calendar() == (2020, 53, 5)
+    assert Date(2021, 1, 4).iso_calendar() == (2021, 1, 1)
+    assert Date(2019, 12, 30).iso_calendar() == (2020, 1, 1)
+    assert from_iso_calendar(2020, 53, 5) == Date(2021, 1, 1)
+    assert from_iso_calendar(2020, 1, 1) == Date(2019, 12, 30)
+
+    # Replace, arithmetic, comparison, and dict key usage.
+    assert leap.replace(year=2028) == Date(2028, 2, 29)
+    assert leap.replace(month=3, day=1) == Date(2024, 3, 1)
+    assert leap + TimeDelta(days=1) == Date(2024, 3, 1)
+    assert leap + TimeDelta(hours=23) == leap
+    assert leap + -TimeDelta(days=1) == Date(2024, 2, 28)
+    assert leap.earlier(TimeDelta(hours=1)) == leap
+    assert leap.earlier(TimeDelta(days=29)) == Date(2024, 1, 31)
+    assert Date(2024, 3, 1) - Date(2024, 2, 28) == TimeDelta(days=2)
+    assert Date(2023, 3, 1) - Date(2023, 2, 28) == TimeDelta(days=1)
+    assert first < epoch < leap < last
+
+    holidays: dict[Date, str] = {Date(2024, 1, 1): "New Year", leap: "Leap Day"}
+    assert holidays[Date(2024, 2, 29)] == "Leap Day"
+
+    now_day = today()
+    assert 2020 <= now_day.year <= 2100
+
+
+def check_datetime():
+    """Checks DateTime offsets, timestamps, arithmetic, comparison, and hashing."""
+    naive = DateTime(2024, 6, 15, 12, 30, 45, 500)
+    assert naive.date() == Date(2024, 6, 15)
+    assert naive.weekday() == 5 and naive.isoweekday() == 6
+    assert naive.day_of_year() == 167
+    assert naive.isoformat() == "2024-06-15T12:30:45.000500"
+    assert naive.isoformat(" ") == "2024-06-15 12:30:45.000500"
+    assert str(naive) == "2024-06-15 12:30:45.000500"
+    assert DateTime(2024, 6, 15, 12, 30, 45).isoformat() == "2024-06-15T12:30:45"
+
+    utc = DateTime(2024, 6, 15, 4, 30, 45, 500, offset_minutes=0)
+    taipei = DateTime(2024, 6, 15, 12, 30, 45, 500, offset_minutes=480)
+    ny = utc.to_offset(-240)
+    assert utc.isoformat() == "2024-06-15T04:30:45.000500+00:00"
+    assert taipei.isoformat() == "2024-06-15T12:30:45.000500+08:00"
+    assert ny == utc and ny.hour == 0 and ny.offset_minutes == -240
+    assert taipei == utc
+    assert taipei != naive
+    assert not (taipei == naive)
+    assert taipei - utc == TimeDelta()
+    assert taipei.to_offset(0) == utc
+
+    # Equal aware instants must share the same dict key.
+    events: dict[DateTime, str] = {utc: "launch"}
+    assert events[taipei] == "launch"
+    assert events[ny] == "launch"
+
+    # Crossing midnight and year boundaries with offsets and deltas.
+    eve = DateTime(2023, 12, 31, 23, 30, 0, 0, offset_minutes=0)
+    assert eve.to_offset(480) == DateTime(2024, 1, 1, 7, 30, 0, 0, offset_minutes=480)
+    assert eve + TimeDelta(hours=1) == DateTime(2024, 1, 1, 0, 30, 0, 0, offset_minutes=0)
+    assert eve.earlier(TimeDelta(hours=24)) == DateTime(
+        2023, 12, 30, 23, 30, 0, 0, offset_minutes=0
+    )
+    assert eve + -TimeDelta(hours=24) == eve.earlier(TimeDelta(hours=24))
+
+    # Replace and with_offset.
+    assert naive.replace(hour=0, microsecond=0) == DateTime(2024, 6, 15, 0, 30, 45)
+    assert naive.with_offset(0) == DateTime(2024, 6, 15, 12, 30, 45, 500, offset_minutes=0)
+    assert utc.with_offset(None) == DateTime(2024, 6, 15, 4, 30, 45, 500)
+
+    # Timestamps and current UTC clock.
+    assert from_timestamp(0.0) == DateTime(1970, 1, 1, 0, 0, 0, 0, offset_minutes=0)
+    assert from_timestamp(0.0, 480) == DateTime(1970, 1, 1, 8, 0, 0, 0, offset_minutes=480)
+    assert from_timestamp(-0.5) == DateTime(1969, 12, 31, 23, 59, 59, 500_000, offset_minutes=0)
+    assert from_timestamp(taipei.timestamp(), 480) == taipei
+    assert DateTime(1, 1, 1, 0, 0, 0, 0, offset_minutes=0).timestamp() == -62_135_596_800.0
+    assert from_timestamp(-62_135_596_800.0) == DateTime(1, 1, 1, 0, 0, 0, 0, offset_minutes=0)
+
+    current = now_utc()
+    assert current.offset_minutes == 0
+    assert 2020 <= current.year <= 2100
+
+
+def check_iso_parsing():
+    """Checks ISO 8601 date and datetime parsing and rejection of bad inputs."""
+    assert (parse_date("2024-02-29") or stop) == Date(2024, 2, 29)
+    assert (parse_date("20240229") or stop) == Date(2024, 2, 29)
+    assert (parse_date("2024-W01-1") or stop) == Date(2024, 1, 1)
+    assert (parse_date("2024W011") or stop) == Date(2024, 1, 1)
+    assert (parse_date("2020-W53-7") or stop) == Date(2021, 1, 3)
+
+    for bad in [
+        "",
+        "2024-02-30",
+        "2023-02-29",
+        "2024-W53-1",
+        "2024-W01-0",
+        "2024-2-9",
+        "2024-w01-1",
+        "2024W01-1",
+        "2024-W011",
+        "2024-001",
+        "0000-01-01",
+        "9999-W52-6",
+        "2024-01-01 ",
+    ]:
+        assert must_reject_date(bad), f"expected parse_date to reject {bad}"
+
+    assert (parse_datetime("2024-01-02") or stop) == DateTime(2024, 1, 2)
+    assert (parse_datetime("20240102") or stop) == DateTime(2024, 1, 2)
+    assert (parse_datetime("2024-W01-2T03") or stop) == DateTime(2024, 1, 2, 3)
+    assert (parse_datetime("2024-01-02 03:04") or stop) == DateTime(2024, 1, 2, 3, 4)
+    assert (parse_datetime("2024-01-02T030405") or stop) == DateTime(2024, 1, 2, 3, 4, 5)
+    assert (parse_datetime("2024-01-02T03:04:05.123456789") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 123_456
+    )
+    assert (parse_datetime("2024-01-02T03:04:05,5Z") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 500_000, offset_minutes=0
+    )
+    assert (parse_datetime("2024-01-02T03:04:05+08") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 0, offset_minutes=480
+    )
+    assert (parse_datetime("2024-01-02T03:04:05-05:30") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 0, offset_minutes=-330
+    )
+    assert (parse_datetime("2024-01-02T03:04:05+0830") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 0, offset_minutes=510
+    )
+    assert (parse_datetime("2024-01-02T03:04:05+08:30:00") or stop) == DateTime(
+        2024, 1, 2, 3, 4, 5, 0, offset_minutes=510
+    )
+
+    for bad in [
+        "",
+        "2024-01-02Z",
+        "2024-01-02T03:04:05z",
+        "2024-01-02T24:00:00",
+        "2024-01-02T03:60:00",
+        "2024-01-02T03:04:60",
+        "2024-01-02T03:04:05+24:00",
+        "2024-01-02T03:04:05-24:00",
+        "2024-01-02T03:04:05.",
+        "2024-01-02T0304:05",
+        "2024-01-02T03:0405",
+        "2024-01-02T03:04:05+08:30:15",
+        "2024-01-02T03:04:05 extra",
+    ]:
+        assert must_reject_datetime(bad), f"expected parse_datetime to reject {bad}"
+
+
+def check_formatting_and_strptime():
+    """Checks strftime and strptime across all supported directives."""
+    dt = DateTime(2024, 1, 2, 0, 5, 9, 42, offset_minutes=480)
+    fmt = "%Y-%m-%d %H:%M:%S %f %z %j %y %a %A %b %B %p %I %%"
+    assert (
+        dt.strftime(fmt)
+        == "2024-01-02 00:05:09 000042 +0800 002 24 Tue Tuesday Jan January AM 12 %"
+    )
+    assert (
+        Date(2024, 1, 2).strftime(fmt)
+        == "2024-01-02 00:00:00 000000  002 24 Tue Tuesday Jan January AM 12 %"
+    )
+    assert DateTime(2024, 1, 2, 12, 0, 0).strftime("%I %p") == "12 PM"
+    assert DateTime(2024, 1, 2, 13, 0, 0).strftime("%I %p") == "01 PM"
+
+    assert (
+        strptime("2024-01-02 13:05:09.000042 +0800", "%Y-%m-%d %H:%M:%S.%f %z") or stop
+    ) == DateTime(2024, 1, 2, 13, 5, 9, 42, offset_minutes=480)
+    assert (strptime("2024-1-2 1:30 pm", "%Y-%m-%d %I:%M %p") or stop) == DateTime(
+        2024, 1, 2, 13, 30
+    )
+    assert (strptime("2024-01-02 12:30 AM", "%Y-%m-%d %I:%M %p") or stop) == DateTime(
+        2024, 1, 2, 0, 30
+    )
+    assert (strptime("2024-01-02 12:30 PM", "%Y-%m-%d %I:%M %p") or stop) == DateTime(
+        2024, 1, 2, 12, 30
+    )
+    assert (strptime("68-01-01", "%y-%m-%d") or stop) == DateTime(2068, 1, 1)
+    assert (strptime("69-01-01", "%y-%m-%d") or stop) == DateTime(1969, 1, 1)
+    assert (strptime("2024 60", "%Y %j") or stop) == DateTime(2024, 2, 29)
+    assert (strptime("tuesday january 2 2024 Z", "%A %B %d %Y %z") or stop) == DateTime(
+        2024, 1, 2, 0, 0, 0, 0, offset_minutes=0
+    )
+    assert (strptime("2024\t  01", "%Y %m") or stop) == DateTime(2024, 1, 1)
+    assert (strptime("14:30", "%H:%M") or stop) == DateTime(1900, 1, 1, 14, 30)
+    assert (strptime("20240102030405", "%Y%m%d%H%M%S") or stop) == DateTime(2024, 1, 2, 3, 4, 5)
+    assert (strptime("100% 2024", "100%% %Y") or stop) == DateTime(2024, 1, 1)
+    assert (strptime("2024年01月02日", "%Y年%m月%d日") or stop) == DateTime(2024, 1, 2)
+
+    for text, format in [
+        ("2023-02-29", "%Y-%m-%d"),
+        ("1-01-01", "%Y-%m-%d"),
+        ("2024-01-02 13:00 PM", "%Y-%m-%d %I:%M %p"),
+        ("2024-01-02 00:00 AM", "%Y-%m-%d %I:%M %p"),
+        ("2024-01-02 10:20:30.1234567", "%Y-%m-%d %H:%M:%S.%f"),
+        ("2024-01-02 z", "%Y-%m-%d %z"),
+        ("2024-01-02 +2400", "%Y-%m-%d %z"),
+        ("2024-01-02 +08", "%Y-%m-%d %z"),
+        ("2024-01-02", "%Y-%q-%d"),
+        ("2024-01-02", "%Y-%m-%"),
+        ("2024-01-02 extra", "%Y-%m-%d"),
+        ("202401", "%Y %m"),
+    ]:
+        assert must_reject_strptime(
+            text, format
+        ), f"expected strptime to reject {text} with {format}"
+
+
+def main():
+    """Runs every datetime check."""
+    check_timedelta()
+    check_date()
+    check_datetime()
+    check_iso_parsing()
+    check_formatting_and_strptime()
