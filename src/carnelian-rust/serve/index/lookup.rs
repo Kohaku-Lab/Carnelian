@@ -128,6 +128,9 @@ impl Index {
             return Some(outline(&page.file, &page.symbols));
         }
 
+        if method == "textDocument/codeAction" {
+            return Some(page.actions(params));
+        }
         let at = offset(&page.file, params.get("position"))?;
         match method {
             "textDocument/completion" => return Some(self.completion(page, at)),

@@ -6,7 +6,8 @@ it. Names that a file takes from another one are checked against what is written
 Hover over a name for its type or signature. Go to Definition (F12) follows imports and opens the embedded
 standard library read-only. Outline shows the classes, fields, methods and functions in the file.
 Type `.` after an object for its members or `from std.` for modules. In a call the editor highlights the
-current parameter, including a named argument.
+current parameter, including a named argument. Quick Fix can add `mutable` to a parameter or handle a
+failing call with `or stop` or, when the function already declares the error, `or raise`.
 
 It needs the command `carnelian`. When that is not on the path, the setting `carnelian.command` says where it is:
 

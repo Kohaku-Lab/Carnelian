@@ -112,6 +112,40 @@ def test_the_message_has_the_repairs(editor: Editor):
     assert one["message"].split("\n")[1] == "pass it on to the caller: read_text(path) or raise"
 
 
+@pytest.mark.parametrize(
+    ("program", "change"),
+    [
+        ("def sort(xs: list[int]):\n    xs.sort()\n", "mutable "),
+        ("def load(p: str) -> str:\n    return read_text(p).strip()\n", "(read_text(p) or stop)"),
+        (
+            "def load(p: str) -> str raises IoError:\n    return read_text(p)\n",
+            "(read_text(p) or raise)",
+        ),
+    ],
+)
+def test_quick_fixes_apply_at_the_correct_location(editor: Editor, program: str, change: str):
+    """Apply the actual edit, including changes away from the marked line."""
+    uri = editor.address("main.crn")
+    editor.open("main.crn", program)
+    [[error]] = editor.wrong("main.crn")
+    request = dict(
+        textDocument={"uri": uri}, range=error["range"], context={"diagnostics": [error]}
+    )
+    offered = editor.ask("textDocument/codeAction", **request)["result"]
+    edits = [one["edit"]["changes"][uri][0] for one in offered]
+    assert all("..." not in edit["newText"] for edit in edits)
+    [edit] = [edit for edit in edits if edit["newText"] == change]
+
+    def offset(point: dict) -> int:
+        """Offset of a position in this ASCII example."""
+        return sum(map(len, program.splitlines(True)[: point["line"]])) + point["character"]
+
+    start, end = [offset(edit["range"][key]) for key in ("start", "end")]
+    editor.write("main.crn", program[:start] + change + program[end:])
+    assert editor.wrong("main.crn") == [[]]
+    assert not editor.ask("textDocument/codeAction", **request)["result"]
+
+
 def test_a_file_sees_what_is_not_saved_in_another(editor: Editor):
     (editor.folder / "shop.crn").write_text("def price() -> int:\n    return 3\n")
     use = "from .shop import price\n\n\ndef main():\n    total: int = price()\n    print(total)\n"

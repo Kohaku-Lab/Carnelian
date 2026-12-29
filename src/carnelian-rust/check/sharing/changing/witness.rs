@@ -70,7 +70,8 @@ impl Checker {
             _ => None,
         };
         if let (Witness::Caller, Some(word)) = (witness, word) {
-            wrong = wrong.or("say so in the first line", word);
+            let at = variable.site;
+            wrong = wrong.or("say so in the first line", word).edit(Span::new(at, at), "mutable ");
         }
 
         let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());

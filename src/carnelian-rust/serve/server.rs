@@ -99,6 +99,7 @@ impl<W: Write> Server<'_, W> {
             "textDocument/hover"
             | "textDocument/definition"
             | "textDocument/documentSymbol"
+            | "textDocument/codeAction"
             | "textDocument/completion"
             | "textDocument/signatureHelp" => self.documents.query(method, address, params),
             "carnelian/stdlib" => {
@@ -164,11 +165,13 @@ fn abilities() -> Json {
         ("positionEncoding", text("utf-16")),
         ("documentFormattingProvider", Json::Bool(true)),
         ("hoverProvider", Json::Bool(true)),
+        ("codeActionProvider", Json::Bool(true)),
         ("definitionProvider", Json::Bool(true)),
         ("documentSymbolProvider", Json::Bool(true)),
         ("completionProvider", triggers(&["."])),
         ("signatureHelpProvider", triggers(&["(", ",", "="])),
     ]);
+
     let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
     object([("capabilities", all), ("serverInfo", who)])
 }

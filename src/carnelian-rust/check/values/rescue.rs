@@ -160,10 +160,16 @@ impl Checker {
             true => format!("({written} or {how})"),
             false => format!("{written} or {how}"),
         };
-        let wrong = Diagnostic::new(Kind::Error, call.span, message)
-            .or("pass it on to the caller", write("raise"))
+
+        let mut wrong = Diagnostic::new(Kind::Error, call.span, message)
+            .or("pass it on to the caller", write("raise"));
+        if raises.iter().all(|error| self.raises.contains(error)) {
+            wrong = wrong.edit(call.span, format!("({written} or raise)"));
+        }
+        let wrong = wrong
             .or("raise an error of your own", write("raise SomeError(...)"))
-            .or("end the program there", write("stop"));
+            .or("end the program there", write("stop"))
+            .edit(call.span, format!("({written} or stop)"));
         self.found.push(wrong);
     }
 
