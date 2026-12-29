@@ -6,6 +6,8 @@
 mod dict;
 mod set;
 
+#[cfg(feature = "bigint")]
+pub mod bigint;
 #[cfg(feature = "diff")]
 pub use similar as diff;
 #[cfg(feature = "hashlib")]

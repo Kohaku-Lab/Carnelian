@@ -133,6 +133,10 @@ impl Lowerer<'_> {
 
     /// An int as a float.
     pub fn float_of(&mut self, int: &program::Expr) -> Expr {
+        if int.ty == Type::BigInt {
+            let arg = self.read(int);
+            return self.checked_big("float", vec![arg], int.span);
+        }
         if let ExprKind::Int(number) = int.kind {
             return Expr::Float(number as f64);
         }

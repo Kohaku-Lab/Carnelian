@@ -12,9 +12,14 @@ use crate::types::Type;
 
 impl Checker {
     /// A value with a `-` before it. The sign of a number belongs to its digits.
-    pub fn negated(&mut self, inner: &tree::Expr, span: Span) -> (ExprKind, Type) {
+    pub fn negated(
+        &mut self,
+        inner: &tree::Expr,
+        span: Span,
+        wanted: Option<&Type>,
+    ) -> (ExprKind, Type) {
         if let tree::ExprKind::Int(digits) = &inner.kind {
-            return self.int(&format!("-{digits}"), span);
+            return self.int(&format!("-{digits}"), span, wanted);
         }
         if let tree::ExprKind::Float(digits) = &inner.kind {
             return self.float(&format!("-{digits}"), span);
@@ -78,6 +83,10 @@ impl Checker {
             (_, Type::Set(_), _) | (_, _, Type::Set(_)) => {
                 return self.of_sets(op, left, right, span)
             }
+
+            (_, Type::BigInt, _) | (_, _, Type::BigInt) => {
+                return self.big_arithmetic(op, left, right, span);
+            }
             (tree::Op::Either | tree::Op::Both | tree::Op::Differ, _, _)
             | (tree::Op::Left | tree::Op::Right, _, _) => return self.of_bits(op, left, right),
             (tree::Op::Add, Type::Str | Type::Bytes | Type::List(_), _) => {
@@ -98,6 +107,39 @@ impl Checker {
         };
 
         self.of_numbers(op, left, right, ty)
+    }
+
+    /// Promotes integers before arithmetic, keeping counts as machine integers.
+    fn big_arithmetic(
+        &mut self,
+        op: tree::Op,
+        left: Expr,
+        right: Expr,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        use tree::Op;
+        let bits = matches!(op, Op::Either | Op::Both | Op::Differ | Op::Left | Op::Right);
+        let floating = left.ty == Type::Float || right.ty == Type::Float;
+        if floating && !bits {
+            return self.of_numbers(op, left, right, Type::Float);
+        }
+
+        let count = matches!(op, Op::Power | Op::Left | Op::Right);
+        if count && right.ty != Type::Int {
+            let message = format!("`{}` needs an int on the right", op.mark());
+            self.wrong_type(span, message, "convert the count", "int(...)".to_owned());
+            return self.broken();
+        }
+        if floating || !left.ty.is_number() || !right.ty.is_number() {
+            let message = format!("`{}` cannot combine {} and {}", op.mark(), left.ty, right.ty);
+            self.wrong(Kind::Type, span, message);
+            return self.broken();
+        }
+
+        let left = Box::new(fitted(left, &Type::BigInt));
+        let right = Box::new(if count { right } else { fitted(right, &Type::BigInt) });
+        let ty = if op == Op::Divide { Type::Float } else { Type::BigInt };
+        (ExprKind::Arithmetic { op, left, right }, ty)
     }
 
     /// Arithmetic on two ints or floats.

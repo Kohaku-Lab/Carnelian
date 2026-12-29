@@ -171,6 +171,9 @@ impl Lowerer<'_> {
     pub fn needs(&mut self, helper: Helper) {
         if self.helpers.insert(helper) {
             helper.needs().iter().for_each(|one| self.needs(*one));
+            if self.helpers.contains(&Helper::ReprBigInt) && self.helpers.contains(&Helper::Shown) {
+                self.helpers.insert(Helper::ShownBigInt);
+            }
         }
     }
 }

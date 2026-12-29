@@ -189,6 +189,7 @@ Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subd
 Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
 
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
+For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` is `num_bigint::BigInt`.
 Add `features = ["random"]` to that dependency when using `std.random`. The
 [standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports
 select them automatically.
@@ -235,6 +236,7 @@ several produce an enum such as `LoadPortError` for `load_port`.
 | Carnelian | Stored in Rust | Read-only parameter |
 |---|---|---|
 | `int`, `float`, `bool` | `i64`, `f64`, `bool` | same |
+| `bigint` | `carnelian_std::bigint::BigInt` | `&BigInt` |
 | `u8`, `i32`, `f32` and other sized numbers | same width | same |
 | `str` | `String` | `&str` |
 | `bytes` | `Vec<u8>` | `&[u8]` |

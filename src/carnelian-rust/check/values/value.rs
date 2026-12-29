@@ -6,8 +6,8 @@ use crate::check::near::bare_builtin;
 use crate::check::values::calls::{widened, written_in};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
-use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::builtins::Function;
 use crate::types::short;
 use crate::types::{Size, Type};
 
@@ -66,6 +66,15 @@ impl Checker {
             (_, Type::Distinct(_, base)) => {
                 let write = format!("{}(...)", base.widened());
                 self.wrong_type(value.span, differs(&value.ty), "take its value", write);
+            }
+
+            (Type::Int, Type::BigInt) => {
+                self.wrong_type(
+                    value.span,
+                    differs(&value.ty),
+                    "convert explicitly",
+                    "int(...)".to_owned(),
+                );
             }
 
             (Type::Sized(size), _) if value.ty.is_number() => {
@@ -135,12 +144,6 @@ impl Checker {
         }
     }
 
-    /// `None`, where `wanted` says what else it may be.
-    fn nothing(&self, wanted: Option<&Type>) -> (ExprKind, Type) {
-        let ty = wanted.filter(|ty| matches!(ty, Type::Maybe(_)));
-        (ExprKind::Nothing, ty.cloned().unwrap_or(Type::None))
-    }
-
     /// A value with its type, where `wanted` tells an empty list what it holds.
     pub fn value_as(&mut self, value: &tree::Expr, wanted: Option<&Type>) -> Expr {
         let (written, span) = (value, value.span);
@@ -148,7 +151,7 @@ impl Checker {
         let inside = wanted.map(Type::bare);
 
         let (kind, ty) = match &value.kind {
-            tree::ExprKind::Int(digits) => self.int(digits, span),
+            tree::ExprKind::Int(digits) => self.int(digits, span, inside),
             tree::ExprKind::Float(digits) => self.float(digits, span),
             tree::ExprKind::Text(text) => (ExprKind::Text(text.clone()), Type::Str),
             tree::ExprKind::Bytes(bytes) => (ExprKind::Bytes(bytes.clone()), Type::Bytes),
@@ -157,7 +160,7 @@ impl Checker {
             tree::ExprKind::None => self.nothing(wanted),
             tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
-            tree::ExprKind::Negate(inner) => self.negated(inner, span),
+            tree::ExprKind::Negate(inner) => self.negated(inner, span, inside),
             tree::ExprKind::Binary { op, left, right } => self.binary(*op, left, right, span),
             tree::ExprKind::Logic { op, left, right } => self.logic(*op, left, right, wanted),
             tree::ExprKind::Compare { first, rest } => self.compared(first, rest, span),
@@ -226,16 +229,6 @@ impl Checker {
             _ => unreachable!("only values that are made of others come here"),
         }
     }
-
-    /// What stands for a value that is wrong.
-    pub fn broken(&self) -> (ExprKind, Type) {
-        (ExprKind::Broken, Type::Broken)
-    }
-
-    /// A value that is wrong, with its place.
-    pub fn broken_at(&self, span: Span) -> Expr {
-        Expr { kind: ExprKind::Broken, ty: Type::Broken, span }
-    }
 }
 
 /// Whether a value is `u8(...)`, or the same for another size.
@@ -280,7 +273,12 @@ pub fn fitted(value: Expr, wanted: &Type) -> Expr {
     if let Type::Sized(size) = wanted {
         return written_in(value, *size);
     }
-    if *wanted != Type::Float || value.ty != Type::Int {
+    if *wanted == Type::BigInt && value.ty == Type::Int {
+        let span = value.span;
+        let kind = ExprKind::Builtin { function: Function::BigInt, args: vec![value] };
+        return Expr { kind, ty: Type::BigInt, span };
+    }
+    if *wanted != Type::Float || !matches!(value.ty, Type::Int | Type::BigInt) {
         return value;
     }
 

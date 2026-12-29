@@ -67,7 +67,7 @@ An empty collection needs an item type: `orders: list[str] = []`.
 
 | Type | Example |
 |---|---|
-| `int`, `float`, `bool` | `42`, `3.5`, `True` |
+| `int`, `bigint`, `float`, `bool` | `42`, `bigint(2) ** 200`, `3.5`, `True` |
 | `str`, `bytes` | `"tea"`, `b"tea"` |
 | `list[int]`, `tuple[str, int]` | `[2, 3]`, `("tea", 2)` |
 | `dict[str, int]`, `set[str]` | `{"tea": 2}`, `{"tea", "milk"}` |
@@ -102,8 +102,13 @@ and defaults. To change a copy, write `letters = clone(VOWELS)`.
 | `2 ** 3`, `pow(2, 3)` | `8` |
 | `int(1.9)`, `round(1.9)`, `float(2)` | `1`, `2`, `2.0` |
 
-Integer overflow, an integer power with a negative exponent and division by zero stop the program.
-Comparing an integer with a float does not round the integer first.
+For integers of any size, start with a `bigint`: `n = bigint(2) ** 200`. `bigint(2 ** 200)` is too late:
+`2 ** 200` overflows before the conversion. A large literal can also have a type: `n: bigint = 12345678901234567890`.
+`bigint(text) or raise` reads a decimal integer or raises `ParseError`.
+
+An `int` can stand where a `bigint` is expected. `n + 1` stays a `bigint`; `n + 0.5` and `n / 2` give floats.
+Comparisons with floats do not round the integer first. Use `int(n)` to go back to 64 bits, including for an index,
+shift count or integer exponent. A result that does not fit, a negative integer exponent or division by zero stops the program.
 
 ## Texts
 
@@ -523,7 +528,7 @@ Calculations use `int` or `float`. `sizes.append(u8(n))` checks the range before
 
 | When you write… | Carnelian's rule |
 |---|---|
-| `n = 1` | `n` stays an integer. An integer result must fit in 64 bits. |
+| `n = 1` | `n` stays a 64-bit `int`. For larger values start with `bigint(1)`. |
 | `items: list[int] = []` as a default | Each call or object gets its own list. |
 | `class Child(Base):` | Inherited constants are in scope. Class constants take priority over file constants. |
 | `ticket: Ticket` | The parameter takes exactly `Ticket`. Use `any Ticket` for subclasses too. |

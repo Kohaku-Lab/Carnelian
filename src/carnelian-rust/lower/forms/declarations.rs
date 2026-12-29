@@ -227,6 +227,7 @@ pub struct Union {
     pub aliases: Vec<String>,
     pub from: Option<String>,
     pub compare_numbers: bool,
+    pub hash_numbers: bool,
 }
 
 /// `name { fields }` in an enum.

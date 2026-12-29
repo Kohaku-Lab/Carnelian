@@ -105,7 +105,7 @@ impl Checker {
         let is_right = match (&spec, ty) {
             (_, Type::Broken) => true,
             (None, _) => false,
-            (Some(spec), Type::Int | Type::Float) => !spec.has_zeros || spec.align.is_none(),
+            (Some(spec), ty) if ty.is_number() => !spec.has_zeros || spec.align.is_none(),
             (_, ty) if !ty.has_text() => written.is_empty(),
             (Some(spec), _) => {
                 !spec.has_zeros && !spec.is_grouped && !spec.is_percent && spec.digits.is_none()
@@ -115,13 +115,16 @@ impl Checker {
         if !is_right {
             let message = format!("`{written}` does not say how to write {ty}");
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
+
             if !ty.has_text() {
                 self.found.push(wrong.or("make a text of it first", "str(...)"));
                 return Spec::default();
             }
 
             let wrong = match ty {
-                Type::Int | Type::Float => wrong.or("two digits behind the point", ":.2f"),
+                Type::Int | Type::BigInt | Type::Float => {
+                    wrong.or("two digits behind the point", ":.2f")
+                }
                 _ => wrong,
             };
             self.found.push(wrong.or("ten wide, to the right", ":>10"));

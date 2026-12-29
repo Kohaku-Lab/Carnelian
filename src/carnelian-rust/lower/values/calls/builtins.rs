@@ -62,6 +62,17 @@ impl Lowerer<'_> {
             }
 
             Function::Hash => (self.hash(first), Rep::Plain),
+
+            Function::BigInt => (self.bigint(first, span), Rep::New),
+            Function::Abs if first.ty == Type::BigInt => {
+                (Expr::call("carnelian_std::bigint::absolute", self.read(first)), Rep::New)
+            }
+            Function::Round if first.ty == Type::BigInt => (self.owned(first), Rep::New),
+            Function::Sum if matches!(&first.ty, Type::List(item) if **item == Type::BigInt) => {
+                let iter = self.read(first).method("iter", vec![]);
+                (iter.method("sum::<carnelian_std::bigint::BigInt>", vec![]), Rep::New)
+            }
+
             Function::Int => (self.int(args, span), Rep::Plain),
             Function::Float => (self.float(args), Rep::Plain),
             Function::Str => self.str(first),
@@ -84,6 +95,11 @@ impl Lowerer<'_> {
     fn int(&mut self, args: &[program::Expr], span: Span) -> Expr {
         match &args[0].ty {
             Type::Int => self.plain(&args[0]),
+            Type::BigInt => {
+                let arg = self.read(&args[0]);
+                self.checked_big("integer", vec![arg], span)
+            }
+
             Type::Bool => self.plain(&args[0]).cast("i64"),
             Type::Float => {
                 let args = vec![self.plain(&args[0]), self.line(span)];
@@ -98,7 +114,7 @@ impl Lowerer<'_> {
         match &args[0].ty {
             Type::Float => self.plain(&args[0]),
             Type::Bool => self.plain(&args[0]).cast("i64").cast("f64"),
-            Type::Int => self.float_of(&args[0]),
+            Type::Int | Type::BigInt => self.float_of(&args[0]),
             _ => self.with_texts(Helper::ParseFloat, args),
         }
     }
@@ -110,7 +126,7 @@ impl Lowerer<'_> {
                 let Lowered { expr, rep } = self.value(value);
                 (expr, rep)
             }
-            Type::Int | Type::Rust(_) | Type::Distinct(..) => {
+            Type::Int | Type::BigInt | Type::Rust(_) | Type::Distinct(..) => {
                 (self.plain(value).method("to_string", vec![]), Rep::New)
             }
 
@@ -134,6 +150,9 @@ impl Lowerer<'_> {
                 self.help(Helper::HashOwn, vec![value])
             }
 
+            _ if value.ty == Type::BigInt => {
+                Expr::call("carnelian_std::bigint::hash", self.read(value))
+            }
             _ if matches!(value.ty, Type::Distinct(..)) => {
                 let field = Expr::Field { of: Box::new(self.plain(value)), name: "0".to_owned() };
                 let part = if value.ty.is_plain() {

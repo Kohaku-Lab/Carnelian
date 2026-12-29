@@ -85,13 +85,17 @@ impl Lowerer<'_> {
 
         // What Rust can do with every value of it.
         let union = one.ty.union().map(|of| {
-            let compare_numbers = one.is_equal
+            let compare_numbers =
+                one.is_equal && of.members.iter().filter(|m| m.is_number()).count() > 1;
+            if compare_numbers
                 && of.members.contains(&Type::Int)
-                && of.members.contains(&Type::Float);
-            if compare_numbers {
+                && of.members.contains(&Type::Float)
+            {
                 self.needs(Helper::Exact);
             }
-            Union { compare_numbers, ..Union::default() }
+
+            let hash_numbers = compare_numbers && of.is_key;
+            Union { compare_numbers, hash_numbers, ..Union::default() }
         });
 
         let manual = union.as_ref().is_some_and(|one| one.compare_numbers);
@@ -103,6 +107,7 @@ impl Lowerer<'_> {
         if one.ty.is_key() && is_equal {
             asked.extend(["Eq", "Hash"].map(str::to_owned));
         }
+
         asked.extend(one.derives.clone());
 
         Enum {

@@ -124,6 +124,9 @@ impl Lowerer<'_> {
         let sign = Sign::Comparison(op);
 
         match (left, right) {
+            (Type::BigInt, Type::Float) => Self::compare_big(sign, a, b.deref(), false),
+            (Type::Float, Type::BigInt) => Self::compare_big(sign, a.deref(), b, true),
+
             (Type::Int, Type::Float) => {
                 let order = self.help(Helper::Exact, vec![a.deref(), b.deref()]);
                 Expr::binary(order, sign, Expr::Float(0.0))

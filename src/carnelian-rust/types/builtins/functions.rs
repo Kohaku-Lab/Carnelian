@@ -29,6 +29,8 @@ pub enum Function {
     Hash,
     /// `input(prompt)`
     Input,
+    /// `bigint(x)`
+    BigInt,
     /// `int(x)`
     Int,
     /// `isinstance(value, Type)`
@@ -79,10 +81,11 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 35] = [
+    pub const ALL: [(&'static str, Function); 36] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
+        ("bigint", Function::BigInt),
         ("bool", Function::Bool),
         ("bytes", Function::Bytes),
         ("chr", Function::Chr),

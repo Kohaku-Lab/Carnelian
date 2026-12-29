@@ -8,6 +8,7 @@ use crate::types::{short, Foreign, Named, Signature, Size, TypeParam};
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Type {
     Int,
+    BigInt,
     Float,
     Bool,
     Str,
@@ -46,15 +47,16 @@ pub enum Type {
 
 impl Type {
     /// The names of all types that no program has to declare.
-    pub const NAMES: [&'static str; 19] = [
-        "int", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple", "None", "i8",
-        "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
+    pub const NAMES: [&'static str; 20] = [
+        "int", "bigint", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple", "None",
+        "i8", "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
     ];
 
     /// The type with this name, if it stands alone without brackets.
     pub fn named(name: &str) -> Option<Type> {
         match name {
             "int" => Some(Type::Int),
+            "bigint" => Some(Type::BigInt),
             "float" => Some(Type::Float),
             "bool" => Some(Type::Bool),
             "str" => Some(Type::Str),
@@ -173,7 +175,7 @@ impl Type {
 
     /// Whether arithmetic works with it.
     pub fn is_number(&self) -> bool {
-        matches!(self, Type::Int | Type::Float | Type::Broken)
+        matches!(self, Type::Int | Type::BigInt | Type::Float | Type::Broken)
     }
 
     /// Whether two of them can be put in order.
@@ -202,7 +204,7 @@ impl Type {
     /// Whether it can be the key of a dict.
     pub fn is_key(&self) -> bool {
         match self {
-            Type::Int | Type::Bool | Type::Str | Type::Bytes | Type::Broken => true,
+            Type::Int | Type::BigInt | Type::Bool | Type::Str | Type::Bytes | Type::Broken => true,
             Type::Sized(size) => !size.is_float(),
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
             Type::Param(one) => one.can.key,
@@ -215,13 +217,21 @@ impl Type {
 
     /// Whether it has a text that everybody writes the same way.
     pub fn has_text(&self) -> bool {
-        matches!(self, Type::Int | Type::Float | Type::Bool | Type::Str | Type::Broken)
+        matches!(
+            self,
+            Type::Int | Type::BigInt | Type::Float | Type::Bool | Type::Str | Type::Broken
+        )
     }
 
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         match self.bare() {
-            Type::Str | Type::Bytes | Type::Rust(_) | Type::Param(_) | Type::Function(_) => false,
+            Type::BigInt
+            | Type::Str
+            | Type::Bytes
+            | Type::Rust(_)
+            | Type::Param(_)
+            | Type::Function(_) => false,
             Type::Tuple(parts) => parts.iter().all(Type::is_plain),
             Type::Enum(one) => one.is_plain,
             Type::Distinct(_, base) => base.is_plain(),
@@ -234,6 +244,7 @@ impl fmt::Display for Type {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Type::Int => out.write_str("int"),
+            Type::BigInt => out.write_str("bigint"),
             Type::Float => out.write_str("float"),
             Type::Bool => out.write_str("bool"),
             Type::Str => out.write_str("str"),

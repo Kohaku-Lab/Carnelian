@@ -80,6 +80,12 @@ impl Checker {
             false => (left, right),
         };
 
+        if matches!((&left.ty, &right.ty), (Type::BigInt, Type::Int) | (Type::Int, Type::BigInt)) {
+            let left = Box::new(fitted(left, &Type::BigInt));
+            let right = Box::new(fitted(right, &Type::BigInt));
+            return ExprKind::Compare { op, left, right };
+        }
+
         // A written int is as good as a float. Another one is compared as it is.
         let is_written = |one: &Expr| matches!(one.kind, ExprKind::Int(_));
         let left = if is_written(&left) { fitted(left, &right.ty) } else { left };

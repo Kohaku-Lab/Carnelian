@@ -2,33 +2,60 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::ExprKind;
+use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::types::Type;
 
 /// The number that digits write, which may have a `-` before them, and `0x`, `0o` or `0b`.
 pub fn number_of(digits: &str) -> Option<i64> {
+    let (digits, radix) = parts(digits);
+    i64::from_str_radix(&digits, radix).ok()
+}
+
+/// The digits and base of an integer literal in a bigint position.
+fn parts(digits: &str) -> (std::borrow::Cow<'_, str>, u32) {
     let (sign, rest) = digits.strip_prefix('-').map_or(("", digits), |rest| ("-", rest));
-    let base = match rest.get(..2) {
+    let radix = match rest.get(..2) {
         Some("0x" | "0X") => 16,
         Some("0o" | "0O") => 8,
         Some("0b" | "0B") => 2,
-        _ => return digits.parse().ok(),
+        _ => return (digits.into(), 10),
     };
-    i64::from_str_radix(&format!("{sign}{}", &rest[2..]), base).ok()
+
+    (format!("{sign}{}", &rest[2..]).into(), radix)
 }
 
 impl Checker {
     /// The number these digits write, which may have a `-` before them.
-    pub fn int(&mut self, digits: &str, span: Span) -> (ExprKind, Type) {
-        if let Some(number) = number_of(digits) {
+    pub fn int(&mut self, digits: &str, span: Span, wanted: Option<&Type>) -> (ExprKind, Type) {
+        let (word, base) = parts(digits);
+        if let Ok(number) = i64::from_str_radix(&word, base) {
             return (ExprKind::Int(number), Type::Int);
         }
 
+        if wanted == Some(&Type::BigInt) {
+            return (ExprKind::BigInt(word.into_owned(), base), Type::BigInt);
+        }
         let (least, most) = (i64::MIN, i64::MAX);
         let message = format!("this does not fit into int, which goes from {least} to {most}");
-        self.wrong(Kind::Type, span, message);
+        self.wrong_type(span, message, "use an integer of any size", format!("bigint({digits})"));
         self.broken()
+    }
+
+    /// What stands for a value that is wrong.
+    pub fn broken(&self) -> (ExprKind, Type) {
+        (ExprKind::Broken, Type::Broken)
+    }
+
+    /// A value that is wrong, with its place.
+    pub fn broken_at(&self, span: Span) -> Expr {
+        Expr { kind: ExprKind::Broken, ty: Type::Broken, span }
+    }
+
+    /// `None` with its optional type where one is known.
+    pub fn nothing(&self, wanted: Option<&Type>) -> (ExprKind, Type) {
+        let ty = wanted.filter(|ty| matches!(ty, Type::Maybe(_)));
+        (ExprKind::Nothing, ty.cloned().unwrap_or(Type::None))
     }
 
     /// The number with a point or an exponent that these digits write.

@@ -164,6 +164,7 @@ impl Checker {
                 }
             }
 
+            _ if value.ty == Type::BigInt => {}
             ExprKind::Const(_) | ExprKind::ClassConst { .. } | ExprKind::Broken => {}
             _ => match self.worked_out(&value) {
                 Some(kind) => value.kind = kind,

@@ -10,7 +10,11 @@ impl Expr {
     /// The values right inside this one.
     pub fn children(&self) -> Vec<&Expr> {
         match &self.kind {
-            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Text(_) => vec![],
+            ExprKind::BigInt(..)
+            | ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Text(_) => vec![],
             ExprKind::Local(_) | ExprKind::Broken | ExprKind::Nothing | ExprKind::Bytes(_) => {
                 vec![]
             }

@@ -123,7 +123,7 @@ main.crn:90:12: type: Plain cannot be a key or in a set, because nothing says ho
    |            ^^^^^^^^^^^^^
    = say it in the class: def __hash__(self) -> int:
 
-main.crn:91:29: type: `hash` takes an int, a str, bytes or `(a, b)` of them, and this is float
+main.crn:91:29: type: `hash` takes integers, text, bytes or their tuples, and this is float
    |
 91 |     return len(seen) + hash(1.5)
    |                             ^^^

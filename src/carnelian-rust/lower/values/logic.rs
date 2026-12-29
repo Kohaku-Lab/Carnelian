@@ -61,6 +61,9 @@ impl Lowerer<'_> {
         match &value.ty {
             Type::Int => Expr::binary(self.plain(value), differs, Expr::Int(0)),
             Type::Float => Expr::binary(self.plain(value), differs, Expr::Float(0.0)),
+            Type::BigInt => {
+                Expr::binary(self.plain(value).method("bits", vec![]), differs, Expr::Int(0))
+            }
             Type::Maybe(inner) => self.truth_inside(value, inner),
             _ => self.looked_through(value).method("is_empty", vec![]).turned(),
         }
@@ -81,6 +84,11 @@ impl Lowerer<'_> {
         }
 
         match (&left.ty, &right.ty) {
+            (Type::BigInt, Type::Float) | (Type::Float, Type::BigInt) => {
+                let reversed = left.ty == Type::Float;
+                Self::compare_big(sign, self.read(left), self.read(right), reversed)
+            }
+
             // The helper gives a float that stands to zero as the int stands to the float.
             (Type::Int, Type::Float) => {
                 let args = vec![self.plain(left), self.plain(right)];

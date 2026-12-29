@@ -133,5 +133,8 @@ pub fn common(items: &[Expr]) -> Option<Type> {
         return Some(Type::Float);
     }
 
+    if numbers && items.iter().any(|one| one.ty == Type::BigInt) {
+        return Some(Type::BigInt);
+    }
     items.first().map(|one| one.ty.clone())
 }
