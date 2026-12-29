@@ -1,0 +1,593 @@
+"""One-shot hashes of bytes. Use `.hex()` on a digest for lowercase hexadecimal text.
+
+Digest sizes and output lengths count bytes. Invalid sizes and parameters stop the program.
+Use MD2, MD4, MD5 and SHA-1 only for compatibility with older formats.
+"""
+
+
+def ascon_hash256(data: bytes) -> bytes:
+    """The 32-byte Ascon-Hash256 digest of `data`."""
+    rust:
+        carnelian_std::hash::ascon_hash256(data)
+
+
+def bash_hash256(data: bytes) -> bytes:
+    """The 32-byte Bash-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::bash_hash256(data)
+
+
+def bash_hash384(data: bytes) -> bytes:
+    """The 48-byte Bash-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::bash_hash384(data)
+
+
+def bash_hash512(data: bytes) -> bytes:
+    """The 64-byte Bash-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::bash_hash512(data)
+
+
+def belt_hash(data: bytes) -> bytes:
+    """The 32-byte BelT-Hash digest of `data`."""
+    rust:
+        carnelian_std::hash::belt_hash(data)
+
+
+def blake2b128(data: bytes) -> bytes:
+    """The 16-byte BLAKE2b-128 digest of `data`."""
+    rust:
+        carnelian_std::hash::blake2b128(data)
+
+
+def blake2b256(data: bytes) -> bytes:
+    """The 32-byte BLAKE2b-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::blake2b256(data)
+
+
+def blake2b512(data: bytes) -> bytes:
+    """The 64-byte BLAKE2b-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::blake2b512(data)
+
+
+def blake2s128(data: bytes) -> bytes:
+    """The 16-byte BLAKE2s-128 digest of `data`."""
+    rust:
+        carnelian_std::hash::blake2s128(data)
+
+
+def blake2s256(data: bytes) -> bytes:
+    """The 32-byte BLAKE2s-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::blake2s256(data)
+
+
+def fsb160(data: bytes) -> bytes:
+    """The 20-byte FSB-160 digest of `data`."""
+    rust:
+        carnelian_std::hash::fsb160(data)
+
+
+def fsb224(data: bytes) -> bytes:
+    """The 28-byte FSB-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::fsb224(data)
+
+
+def fsb256(data: bytes) -> bytes:
+    """The 32-byte FSB-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::fsb256(data)
+
+
+def fsb384(data: bytes) -> bytes:
+    """The 48-byte FSB-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::fsb384(data)
+
+
+def fsb512(data: bytes) -> bytes:
+    """The 64-byte FSB-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::fsb512(data)
+
+
+def gost94_crypto_pro(data: bytes) -> bytes:
+    """The 32-byte GOST94 CryptoPro digest of `data`."""
+    rust:
+        carnelian_std::hash::gost94_crypto_pro(data)
+
+
+def gost94_s2015(data: bytes) -> bytes:
+    """The 32-byte GOST94 S2015 digest of `data`."""
+    rust:
+        carnelian_std::hash::gost94_s2015(data)
+
+
+def gost94_test(data: bytes) -> bytes:
+    """The 32-byte GOST94 test parameter set digest of `data`."""
+    rust:
+        carnelian_std::hash::gost94_test(data)
+
+
+def gost94_ua(data: bytes) -> bytes:
+    """The 32-byte GOST94 Ukrainian parameter set digest of `data`."""
+    rust:
+        carnelian_std::hash::gost94_ua(data)
+
+
+def groestl224(data: bytes) -> bytes:
+    """The 28-byte Grøstl-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::groestl224(data)
+
+
+def groestl256(data: bytes) -> bytes:
+    """The 32-byte Grøstl-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::groestl256(data)
+
+
+def groestl384(data: bytes) -> bytes:
+    """The 48-byte Grøstl-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::groestl384(data)
+
+
+def groestl512(data: bytes) -> bytes:
+    """The 64-byte Grøstl-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::groestl512(data)
+
+
+def jh224(data: bytes) -> bytes:
+    """The 28-byte JH-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::jh224(data)
+
+
+def jh256(data: bytes) -> bytes:
+    """The 32-byte JH-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::jh256(data)
+
+
+def jh384(data: bytes) -> bytes:
+    """The 48-byte JH-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::jh384(data)
+
+
+def jh512(data: bytes) -> bytes:
+    """The 64-byte JH-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::jh512(data)
+
+
+def keccak224(data: bytes) -> bytes:
+    """The 28-byte Keccak-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::keccak224(data)
+
+
+def keccak256(data: bytes) -> bytes:
+    """The 32-byte Keccak-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::keccak256(data)
+
+
+def keccak384(data: bytes) -> bytes:
+    """The 48-byte Keccak-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::keccak384(data)
+
+
+def keccak512(data: bytes) -> bytes:
+    """The 64-byte Keccak-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::keccak512(data)
+
+
+def keccak256_full(data: bytes) -> bytes:
+    """The full 200-byte Keccak-256 state used by CryptoNight."""
+    rust:
+        carnelian_std::hash::keccak256_full(data)
+
+
+def kupyna224(data: bytes) -> bytes:
+    """The 28-byte Kupyna-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::kupyna224(data)
+
+
+def kupyna256(data: bytes) -> bytes:
+    """The 32-byte Kupyna-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::kupyna256(data)
+
+
+def kupyna384(data: bytes) -> bytes:
+    """The 48-byte Kupyna-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::kupyna384(data)
+
+
+def kupyna512(data: bytes) -> bytes:
+    """The 64-byte Kupyna-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::kupyna512(data)
+
+
+def md2(data: bytes) -> bytes:
+    """The 16-byte MD2 digest of `data`."""
+    rust:
+        carnelian_std::hash::md2(data)
+
+
+def md4(data: bytes) -> bytes:
+    """The 16-byte MD4 digest of `data`."""
+    rust:
+        carnelian_std::hash::md4(data)
+
+
+def md5(data: bytes) -> bytes:
+    """The 16-byte MD5 digest of `data`."""
+    rust:
+        carnelian_std::hash::md5(data)
+
+
+def ripemd128(data: bytes) -> bytes:
+    """The 16-byte RIPEMD-128 digest of `data`."""
+    rust:
+        carnelian_std::hash::ripemd128(data)
+
+
+def ripemd160(data: bytes) -> bytes:
+    """The 20-byte RIPEMD-160 digest of `data`."""
+    rust:
+        carnelian_std::hash::ripemd160(data)
+
+
+def ripemd256(data: bytes) -> bytes:
+    """The 32-byte RIPEMD-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::ripemd256(data)
+
+
+def ripemd320(data: bytes) -> bytes:
+    """The 40-byte RIPEMD-320 digest of `data`."""
+    rust:
+        carnelian_std::hash::ripemd320(data)
+
+
+def sha1(data: bytes) -> bytes:
+    """The 20-byte SHA-1 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha1(data)
+
+
+def sha1_checked(data: bytes) -> bytes | None:
+    """The SHA-1 digest, or None if the collision detector flags the input."""
+    rust:
+        carnelian_std::hash::sha1_checked(data)
+
+
+def sha224(data: bytes) -> bytes:
+    """The 28-byte SHA-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha224(data)
+
+
+def sha256(data: bytes) -> bytes:
+    """The 32-byte SHA-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha256(data)
+
+
+def sha384(data: bytes) -> bytes:
+    """The 48-byte SHA-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha384(data)
+
+
+def sha512(data: bytes) -> bytes:
+    """The 64-byte SHA-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha512(data)
+
+
+def sha512_224(data: bytes) -> bytes:
+    """The 28-byte SHA-512/224 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha512_224(data)
+
+
+def sha512_256(data: bytes) -> bytes:
+    """The 32-byte SHA-512/256 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha512_256(data)
+
+
+def sha3_224(data: bytes) -> bytes:
+    """The 28-byte SHA3-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha3_224(data)
+
+
+def sha3_256(data: bytes) -> bytes:
+    """The 32-byte SHA3-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha3_256(data)
+
+
+def sha3_384(data: bytes) -> bytes:
+    """The 48-byte SHA3-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha3_384(data)
+
+
+def sha3_512(data: bytes) -> bytes:
+    """The 64-byte SHA3-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::sha3_512(data)
+
+
+def shabal192(data: bytes) -> bytes:
+    """The 24-byte Shabal-192 digest of `data`."""
+    rust:
+        carnelian_std::hash::shabal192(data)
+
+
+def shabal224(data: bytes) -> bytes:
+    """The 28-byte Shabal-224 digest of `data`."""
+    rust:
+        carnelian_std::hash::shabal224(data)
+
+
+def shabal256(data: bytes) -> bytes:
+    """The 32-byte Shabal-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::shabal256(data)
+
+
+def shabal384(data: bytes) -> bytes:
+    """The 48-byte Shabal-384 digest of `data`."""
+    rust:
+        carnelian_std::hash::shabal384(data)
+
+
+def shabal512(data: bytes) -> bytes:
+    """The 64-byte Shabal-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::shabal512(data)
+
+
+def skein256_256(data: bytes) -> bytes:
+    """The 32-byte Skein-256-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein256_256(data)
+
+
+def skein256_512(data: bytes) -> bytes:
+    """The 64-byte Skein-256-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein256_512(data)
+
+
+def skein512_256(data: bytes) -> bytes:
+    """The 32-byte Skein-512-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein512_256(data)
+
+
+def skein512_512(data: bytes) -> bytes:
+    """The 64-byte Skein-512-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein512_512(data)
+
+
+def skein1024_256(data: bytes) -> bytes:
+    """The 32-byte Skein-1024-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein1024_256(data)
+
+
+def skein1024_512(data: bytes) -> bytes:
+    """The 64-byte Skein-1024-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein1024_512(data)
+
+
+def skein1024_1024(data: bytes) -> bytes:
+    """The 128-byte Skein-1024-1024 digest of `data`."""
+    rust:
+        carnelian_std::hash::skein1024_1024(data)
+
+
+def sm3(data: bytes) -> bytes:
+    """The 32-byte SM3 digest of `data`."""
+    rust:
+        carnelian_std::hash::sm3(data)
+
+
+def streebog256(data: bytes) -> bytes:
+    """The 32-byte Streebog-256 digest of `data`."""
+    rust:
+        carnelian_std::hash::streebog256(data)
+
+
+def streebog512(data: bytes) -> bytes:
+    """The 64-byte Streebog-512 digest of `data`."""
+    rust:
+        carnelian_std::hash::streebog512(data)
+
+
+def tiger(data: bytes) -> bytes:
+    """The 24-byte Tiger digest of `data`."""
+    rust:
+        carnelian_std::hash::tiger(data)
+
+
+def tiger2(data: bytes) -> bytes:
+    """The 24-byte Tiger2 digest of `data`."""
+    rust:
+        carnelian_std::hash::tiger2(data)
+
+
+def whirlpool(data: bytes) -> bytes:
+    """The 64-byte Whirlpool digest of `data`."""
+    rust:
+        carnelian_std::hash::whirlpool(data)
+
+
+def _digest_size(size: int, limit: int) -> int:
+    """Checks a digest size in bytes."""
+    assert 1 <= size <= limit, f"digest size must be between 1 and {limit} bytes"
+    return size
+
+
+def _bash_size(size: int) -> int:
+    """Checks that a Bash digest contains whole four-byte words."""
+    assert (
+        4 <= size <= 64 and size % 4 == 0
+    ), "Bash digest size must be a multiple of 4 from 4 to 64"
+    return size
+
+
+def _length(length: int) -> int:
+    """Checks the requested number of output bytes."""
+    assert length >= 0, "hash length must be a non-negative byte count"
+    return length
+
+
+def _domain(domain: int) -> int:
+    """Checks the domain separator of TurboSHAKE."""
+    assert 1 <= domain <= 127, "TurboSHAKE domain must be between 1 and 127"
+    return domain
+
+
+def _ascon_customization(customization: bytes):
+    """Checks the length of an Ascon-CXOF128 customization string."""
+    assert len(customization) <= 256, "Ascon customization must be at most 256 bytes"
+
+
+def _bash_parameters(level: int, capacity: int, header: bytes):
+    """Checks the Bash-PRG-Hash variant and its header."""
+    assert level == 128 or level == 192 or level == 256, "Bash level must be 128, 192 or 256"
+    assert capacity == 1 or capacity == 2, "Bash capacity must be 1 or 2"
+    assert (
+        len(header) <= 60 and len(header) % 4 == 0
+    ), "Bash header must have up to 15 four-byte words"
+
+
+def blake2b(data: bytes, digest_size: int = 64) -> bytes:
+    """The BLAKE2b digest of `data` with a size of 1 to 64 bytes."""
+    rust:
+        carnelian_std::hash::blake2b(data, _digest_size(digest_size, 64))
+
+
+def blake2s(data: bytes, digest_size: int = 32) -> bytes:
+    """The BLAKE2s digest of `data` with a size of 1 to 32 bytes."""
+    rust:
+        carnelian_std::hash::blake2s(data, _digest_size(digest_size, 32))
+
+
+def groestl(data: bytes, digest_size: int = 64) -> bytes:
+    """The Grøstl digest of `data` with a size of 1 to 64 bytes."""
+    rust:
+        carnelian_std::hash::groestl(data, _digest_size(digest_size, 64))
+
+
+def kupyna(data: bytes, digest_size: int = 64) -> bytes:
+    """The Kupyna digest of `data` with a size of 1 to 64 bytes."""
+    rust:
+        carnelian_std::hash::kupyna(data, _digest_size(digest_size, 64))
+
+
+def bash_hash(data: bytes, digest_size: int = 32) -> bytes:
+    """The Bash digest of `data` with a size of 4 to 64 bytes in multiples of 4."""
+    rust:
+        carnelian_std::hash::bash_hash(data, _bash_size(digest_size))
+
+
+def blake3(data: bytes, length: int = 32) -> bytes:
+    """The first `length` bytes of BLAKE3 output. The standard digest is 32 bytes."""
+    rust:
+        carnelian_std::hash::blake3(data, _length(length))
+
+
+def ascon_xof128(data: bytes, length: int) -> bytes:
+    """The first `length` bytes of Ascon-XOF128 output."""
+    rust:
+        carnelian_std::hash::ascon_xof128(data, _length(length))
+
+
+def ascon_cxof128(data: bytes, length: int, customization: bytes = b"") -> bytes:
+    """Ascon-CXOF128 with up to 256 bytes of customization."""
+    rust:
+        _ascon_customization(customization);
+        carnelian_std::hash::ascon_cxof128(data, _length(length), customization)
+
+
+def bash_prg_hash(
+    data: bytes, length: int, level: int = 128, capacity: int = 1, header: bytes = b""
+) -> bytes:
+    """Bash-PRG-Hash at level 128, 192 or 256, with capacity 1 or 2 and up to 15 four-byte header words."""
+    rust:
+        _bash_parameters(level, capacity, header);
+        carnelian_std::hash::bash_prg_hash(data, _length(length), level, capacity, header)
+
+
+def shake_128(data: bytes, length: int) -> bytes:
+    """The first `length` bytes of SHAKE128 output."""
+    rust:
+        carnelian_std::hash::shake_128(data, _length(length))
+
+
+def cshake_128(
+    data: bytes, length: int, customization: bytes = b"", function_name: bytes = b""
+) -> bytes:
+    """cSHAKE128 with optional customization and function name."""
+    rust:
+        carnelian_std::hash::cshake_128(data, _length(length), customization, function_name)
+
+
+def kt128(data: bytes, length: int, customization: bytes = b"") -> bytes:
+    """KangarooTwelve (KT128) with optional customization."""
+    rust:
+        carnelian_std::hash::kt128(data, _length(length), customization)
+
+
+def turboshake_128(data: bytes, length: int, domain: int = 31) -> bytes:
+    """TurboSHAKE128 with a domain separator from 1 to 127."""
+    rust:
+        carnelian_std::hash::turboshake_128(data, _length(length), _domain(domain))
+
+
+def shake_256(data: bytes, length: int) -> bytes:
+    """The first `length` bytes of SHAKE256 output."""
+    rust:
+        carnelian_std::hash::shake_256(data, _length(length))
+
+
+def cshake_256(
+    data: bytes, length: int, customization: bytes = b"", function_name: bytes = b""
+) -> bytes:
+    """cSHAKE256 with optional customization and function name."""
+    rust:
+        carnelian_std::hash::cshake_256(data, _length(length), customization, function_name)
+
+
+def kt256(data: bytes, length: int, customization: bytes = b"") -> bytes:
+    """KangarooTwelve (KT256) with optional customization."""
+    rust:
+        carnelian_std::hash::kt256(data, _length(length), customization)
+
+
+def turboshake_256(data: bytes, length: int, domain: int = 31) -> bytes:
+    """TurboSHAKE256 with a domain separator from 1 to 127."""
+    rust:
+        carnelian_std::hash::turboshake_256(data, _length(length), _domain(domain))

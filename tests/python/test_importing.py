@@ -196,6 +196,23 @@ def has_number(text: str) -> bool:
     assert said(folder, program)[0] == "True False"
 
 
+def test_std_hash_is_available_to_python(folder: Path):
+    write(
+        folder,
+        answer="""
+from std.hash import sha256
+
+export digest to python
+
+def digest(data: bytes) -> bytes:
+    return sha256(data)
+""",
+    )
+    assert said(folder, "from answer import digest; print(digest(b'abc').hex())")[0] == (
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    )
+
+
 def test_many_programs_import_the_same_at_once(folder: Path):
     write(folder, price=PRICE, shop=SHOP)
     text = "import carnelian\ncarnelian.allow_imports()\nimport shop\nprint(shop.counted(['a']))"

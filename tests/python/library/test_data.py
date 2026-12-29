@@ -3,6 +3,7 @@
 import base64
 import collections
 import csv
+import hashlib
 import io
 import itertools
 import json
@@ -234,3 +235,43 @@ def test_collections_give_what_those_of_python_give(folder: Path):
     counts.subtract(collections.Counter([1, 1, 2, 99]))
     wanted.append(f"{counts.most_common()} {counts.most_common(3)} {counts.total()} 0")
     assert lines(folder, COLLECTIONS, steps=steps) == wanted
+
+
+def test_hashes_match_hashlib(folder: Path):
+    """Compares raw digests for empty input, UTF-8 and binary data spanning multiple blocks."""
+    names = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512"]
+    names += ["sha3_224", "sha3_256", "sha3_384", "sha3_512", "blake2b", "blake2s"]
+    data = [b"", "café ☕".encode(), bytes(range(256))]
+
+    program = f"from std.hash import {', '.join(names)}\n\n\ndef main():\n    for item in DATA:\n"
+    program += "".join(f"        print({name}(item).hex())\n" for name in names)
+    wanted = [hashlib.new(name, item).hexdigest() for item in data for name in names]
+    assert lines(folder, program, data=data) == wanted
+
+
+def test_hash_lengths_match_hashlib(folder: Path):
+    """Checks variable digests and extendable output across block boundaries."""
+    program = """
+from std.hash import blake2b, blake2s, shake_128, shake_256
+
+
+def main():
+    data = bytes(range(256))
+    for size in range(1, 65):
+        print(blake2b(data, digest_size=size).hex())
+        if size <= 32:
+            print(blake2s(data, digest_size=size).hex())
+    for size in SIZES:
+        print(shake_128(data, size).hex(), shake_256(data, size).hex())
+"""
+    data = bytes(range(256))
+    sizes = [0, 1, 32, 135, 136, 137, 167, 168, 169, 512]
+    wanted = []
+    for size in range(1, 65):
+        wanted.append(hashlib.blake2b(data, digest_size=size).hexdigest())
+        if size <= 32:
+            wanted.append(hashlib.blake2s(data, digest_size=size).hexdigest())
+    for size in sizes:
+        hashes = [hashlib.shake_128(data), hashlib.shake_256(data)]
+        wanted.append(" ".join(one.hexdigest(size) for one in hashes))
+    assert lines(folder, program, data=data, sizes=sizes) == wanted

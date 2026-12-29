@@ -89,6 +89,70 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 **`md5` and `sha1` are for checking files and compatibility, not for security.** Use `sha256`, `sha512`, and
 `hmac_sha256` where security matters.
 
+### `std.hash`
+
+Import an algorithm by name, for example `from std.hash import sha256`. Each function hashes `bytes` in one call.
+`sha256(data)` returns the same bytes as Python's `hashlib.sha256(data).digest()`. Use `sha256(b"abc").hex()`
+for lowercase hexadecimal text or `sha256(text.encode())` to hash a string as UTF-8.
+
+`carnelian run` and Python imports supply the dependencies automatically. For a Cargo project, enable
+`features = ["hash"]` on `carnelian-std`. The module covers the named digests in
+[RustCrypto's hash collection](https://github.com/RustCrypto/hashes), its
+[extendable-output functions](https://github.com/RustCrypto/XOFs) and the
+[official BLAKE3 implementation](https://github.com/BLAKE3-team/BLAKE3).
+
+For new checksums, prefer SHA-2, SHA-3 or BLAKE3. Keep MD2, MD4, MD5 and SHA-1 for legacy formats.
+`sha1_checked(data)` returns the SHA-1 digest or `None` if the collision detector flags the input.
+For password storage, use a [dedicated password hashing algorithm](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+such as Argon2id. The general-purpose hashes here are unsuitable for passwords.
+
+**Fixed-size hashes** take just `data`. Numeric suffixes give the digest length in bits. For Skein the first
+number is the state size and the second is the digest size.
+
+| Family | Functions |
+|---|---|
+| SHA-2 | `sha224`, `sha256`, `sha384`, `sha512`, `sha512_224`, `sha512_256` |
+| SHA-3 | `sha3_224`, `sha3_256`, `sha3_384`, `sha3_512` |
+| Keccak | `keccak224`, `keccak256`, `keccak384`, `keccak512`, `keccak256_full` (200-byte CryptoNight state) |
+| Ascon, Bash and BelT | `ascon_hash256`, `bash_hash256`, `bash_hash384`, `bash_hash512`, `belt_hash` (32 bytes) |
+| BLAKE2 | `blake2b128`, `blake2b256`, `blake2b512`, `blake2s128`, `blake2s256` |
+| FSB | `fsb160`, `fsb224`, `fsb256`, `fsb384`, `fsb512` |
+| GOST94 (32 bytes) | `gost94_crypto_pro`, `gost94_s2015`, `gost94_test`, `gost94_ua` |
+| Grøstl | `groestl224`, `groestl256`, `groestl384`, `groestl512` |
+| JH | `jh224`, `jh256`, `jh384`, `jh512` |
+| Kupyna | `kupyna224`, `kupyna256`, `kupyna384`, `kupyna512` |
+| MD (16 bytes) and SHA-1 (20 bytes) | `md2`, `md4`, `md5`, `sha1`, `sha1_checked` |
+| RIPEMD | `ripemd128`, `ripemd160`, `ripemd256`, `ripemd320` |
+| Shabal | `shabal192`, `shabal224`, `shabal256`, `shabal384`, `shabal512` |
+| Skein | `skein256_256`, `skein256_512`, `skein512_256`, `skein512_512`, `skein1024_256`, `skein1024_512`, `skein1024_1024` |
+| SM3 and Streebog | `sm3` (32 bytes), `streebog256`, `streebog512` |
+| Tiger and Whirlpool | `tiger`, `tiger2` (24 bytes each), `whirlpool` (64 bytes) |
+
+**Variable-size hashes** take a `digest_size` in bytes. The size is part of the algorithm.
+For instance, `blake2b(data, digest_size=32)` gives `blake2b256(data)`, which differs from the first 32 bytes of
+`blake2b512(data)`.
+
+| Functions | Allowed sizes in bytes |
+|---|---|
+| `blake2b(data, digest_size=64)`, `groestl(data, digest_size=64)`, `kupyna(data, digest_size=64)` | 1 to 64 |
+| `blake2s(data, digest_size=32)` | 1 to 32 |
+| `bash_hash(data, digest_size=32)` | multiples of 4 from 4 to 64 |
+
+**Extendable-output functions** take a non-negative `length` in bytes. Asking for more preserves the same
+prefix. For example, `shake_128(data, 16)` gives the first 16 bytes of `shake_128(data, 64)`.
+Customization strings, function names and headers are bytes. Invalid lengths or parameters stop the program.
+
+| Functions | Options after `data` and `length` |
+|---|---|
+| `blake3` | `length` defaults to 32 |
+| `shake_128`, `shake_256`, `ascon_xof128` | none |
+| `cshake_128`, `cshake_256` | `customization=b""`, `function_name=b""`. With both empty the result is SHAKE. |
+| `turboshake_128`, `turboshake_256` | `domain=31` from 1 to 127 |
+| `kt128`, `kt256` (KangarooTwelve) | `customization=b""` |
+| `ascon_cxof128` | `customization=b""` up to 256 bytes |
+| `bash_prg_hash` | `level=128` (128, 192 or 256), `capacity=1` (1 or 2), `header=b""` (up to 60 bytes in multiples of 4) |
+
+
 ### `std.uuid`
 
 | Name | What it does |

@@ -1,0 +1,411 @@
+"""Digest vectors from RustCrypto and interoperability checks for std.hash."""
+
+from std.encoding.hex import decode
+from std.hash import ascon_hash256, bash_hash256, bash_hash384, bash_hash512, belt_hash
+from std.hash import blake2b128, blake2b256, blake2b512, blake2s128, blake2s256, fsb160, fsb224
+from std.hash import fsb256, fsb384, fsb512, gost94_crypto_pro, gost94_s2015, gost94_test
+from std.hash import gost94_ua, groestl224, groestl256, groestl384, groestl512, jh224, jh256
+from std.hash import jh384, jh512, keccak224, keccak256, keccak384, keccak512, keccak256_full
+from std.hash import kupyna224, kupyna256, kupyna384, kupyna512, md2, md4, md5, ripemd128
+from std.hash import ripemd160, ripemd256, ripemd320, sha1, sha1_checked, sha224, sha256, sha384
+from std.hash import sha512, sha512_224, sha512_256, sha3_224, sha3_256, sha3_384, sha3_512
+from std.hash import shabal192, shabal224, shabal256, shabal384, shabal512, skein256_256
+from std.hash import skein256_512, skein512_256, skein512_512, skein1024_256, skein1024_512
+from std.hash import skein1024_1024, sm3, streebog256, streebog512, tiger, tiger2, whirlpool
+from std.hash import blake2b, blake2s, groestl, kupyna, bash_hash, blake3, ascon_xof128
+from std.hash import ascon_cxof128, bash_prg_hash, shake_128, cshake_128, kt128, turboshake_128
+from std.hash import shake_256, cshake_256, kt256, turboshake_256
+
+
+def check_sha():
+    """Checks raw bytes for empty input and hexadecimal digests for the same UTF-8 text."""
+    assert md5(b"") == b"\xd4\x1d\x8c\xd9\x8f\x00\xb2\x04\xe9\x80\x09\x98\xec\xf8\x42\x7e"
+
+    data = "abc".encode()
+    assert md5(data).hex() == "900150983cd24fb0d6963f7d28e17f72"
+    assert sha1(data).hex() == "a9993e364706816aba3e25717850c26c9cd0d89d"
+    assert sha224(data).hex() == "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+    assert sha256(data).hex() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert sha384(data).hex() == (
+        "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed"
+        + "8086072ba1e7cc2358baeca134c825a7"
+    )
+    assert sha512(data).hex() == (
+        "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+        + "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+    )
+    assert sha3_224(data).hex() == "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf"
+    assert sha3_256(data).hex() == (
+        "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+    )
+    assert sha3_384(data).hex() == (
+        "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b2"
+        + "98d88cea927ac7f539f1edf228376d25"
+    )
+    assert sha3_512(data).hex() == (
+        "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+        + "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"
+    )
+    assert sha1_checked(data) == sha1(data)
+
+    collision = (
+        decode(
+            "99040d047fe81780012000ff4b65792069732070617274206f66206120636f6c6c6973696f6e2120"
+            + "49742773206120747261702179c61af0afcc054515d9274e7307624b1dc7fb23988bb8de8b575dba"
+            + "7b9eab31c1674b6d974378a827732ff5851c76a2e60772b5a47ce1eac40bb993c12d8c70e24a4f8d"
+            + "5fcdedc1b32c9cf19e31af2429759d42e4dfdb31719f587623ee552939b6dcdc459fca53553b70f8"
+            + "7ede30a247ea3af6c759a2f20b320d760db64ff479084fd3ccb3cdd48362d96a9c430617caff6c36"
+            + "c637e53fde28417f626fec54ed7943a46e5f5730f2bb38fb1df6e0090010d00e24ad78bf92641993"
+            + "608e8d158a789f34c46fe1e6027f35a4cbfb827076c50eca0e8b7cca69bb2c2b790259f9bf9570dd"
+            + "8d4437a3115faff7c3cac09ad25266055c27104755178eaeff825a2caa2acfb5de64ce7641dc59a5"
+            + "41a9fc9c756756e2e23dc713c8c24c9790aa6b0e38a7f55f14452a1ca2850ddd9562fd9a18ad4249"
+            + "6aa97008f74672f68ef461eb88b09933d626b4f918749cc027fddd6c425fc4216835d0134d15285b"
+            + "ab2cb784a4f7cbb4fb514d4bf0f6237cf00a9e9f132b9a066e6fd17f6c42987478586ff651af9674"
+            + "7fb426b9872b9a88e4063f59bb334cc00650f83a80c42751b71974d300fc2819a2e8f1e32c1b51cb"
+            + "18e6bfc4db9baef675d4aaf5b1574a047f8f6dd2ec153a93412293974d928f88ced9363cfef97ce2"
+            + "e742bf34c96b8ef3875676fea5cca8e5f7dea0bab2413d4de00ee71ee01f162bdb6d1eafd925e6ae"
+            + "baae6a354ef17cf205a404fbdb12fc454d41fdd95cf2459664a2ad032d1da60a73264075d7f1e0d6"
+            + "c1403ae7a0d861df3fe5707188dd5e07d1589b9f8b6630553f8fc352b3e0c27da80bddba4c64020d"
+        )
+        or stop
+    )
+    assert sha1_checked(collision) is None
+
+
+def check_fixed():
+    """Checks the fixed digest variants with inputs from the upstream test suites."""
+    block = (
+        decode(
+            (
+                "b194bac80a08f53b366d008e584a5de48504fa9d1bb6c7ac252e72c202fdce0d"
+                + "5be3d61217b96181fe6786ad716b890b5cb0c0ff33c356b835c405aed8e07f99"
+                + "e12bdc1ae28257ec703fccf095ee8df1c1ab76389fe678caf7c6f860d5bb9c4f"
+                + "f33c657b637c306add4ea7799eb23d313e98b56e27d3bccf591e181f4c5ab7"
+            )
+        )
+        or stop
+    )
+    assert (
+        ascon_hash256(b"").hex()
+        == "0b3be5850f2f6b98caf29f8fdea89b64a1fa70aa249b8f839bd53baa304d92b2"
+    )
+    assert (
+        bash_hash256(block).hex()
+        == "3d7f4efa00e9ba33feed259986567dcf5c6d12d51057a968f14f06cc0f905961"
+    )
+    assert bash_hash384(block[:95]).hex() == (
+        "64334af830d33f63e9acdfa184e32522103fff5c6860110a2cd369edbc04387c"
+        + "501d8f92f749ae4de15a8305c353d64d"
+    )
+    assert bash_hash512(block[:63]).hex() == (
+        "2a66c87c189c12e255239406123bdedbf19955eaf0808b2ad705e249220845e2"
+        + "0f4786fb6765d0b5c48984b1b16556ef19ea8192b985e4233d9c09508d6339e7"
+    )
+    assert (
+        belt_hash(block[:13]).hex()
+        == "abef9725d4c5a83597a367d14494cc2542f20f659ddfecc961a3ec550cba8c75"
+    )
+    assert blake2b128(b"abc").hex() == "cf4ab791c62b8d2b2109c90275287816"
+    assert (
+        blake2b256(b"abc").hex()
+        == "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+    )
+    assert blake2b512(b"abc").hex() == (
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
+        + "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
+    )
+    assert blake2s128(b"abc").hex() == "aa4938119b1dc7b87cbad0ffd200d0ae"
+    assert (
+        blake2s256(b"abc").hex()
+        == "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982"
+    )
+
+    assert fsb160(b"hello").hex() == "6e8ce7998e4c46a4ca7c5e8f6498a5778140d14b"
+    assert fsb224(b"hello").hex() == "5b04d5f3c350d00f8815f018d21a2e7289bc6993b4fa167976962537"
+    assert (
+        fsb256(b"hello").hex() == "0f036dc3761aed2cba9de586a85976eedde6fa8f115c0190763decc02f28edbc"
+    )
+    assert fsb384(b"hello").hex() == (
+        "010d14a04da89df22685138b6b7795501ebdc109b6c714364126fcb46a0b570a"
+        + "9d714bc992455f8cf2099c8750cdb90b"
+    )
+    assert fsb512(b"hello").hex() == (
+        "0c6bb476d9727b90a1f063435e8d611aacdc904e9680fe585b65442f2a3ac504"
+        + "3a3979ff252adf6cc9d34ef0b179a90ae2f2e8789f8797bff2426c90a58fb28b"
+    )
+    assert (
+        gost94_crypto_pro(b"").hex()
+        == "981e5f3ca30c841487830f84fb433e13ac1101569b9c13584ac483234cd656c0"
+    )
+    assert (
+        gost94_s2015(b"").hex()
+        == "d47819718a633fa42ff02a4d1c7180da02178067aeb4b1490388c84f88538d80"
+    )
+    assert (
+        gost94_test(b"").hex() == "ce85b99cc46752fffee35cab9a7b0278abb4c2d2055cff685af4912c49490f8d"
+    )
+    assert (
+        gost94_ua(b"test").hex()
+        == "7c536414f8b5b9cc649fdf3cccb2685c1a12622956308e34f31c50ed7b3af56c"
+    )
+
+    assert groestl224(b"").hex() == "f2e180fb5947be964cd584e22e496242c6a329c577fc4ce8c36d34c3"
+    assert (
+        groestl256(b"").hex() == "1a52d11d550039be16107f9c58db9ebcc417f16f736adb2502567119f0083467"
+    )
+    assert groestl384(b"").hex() == (
+        "ac353c1095ace21439251007862d6c62f829ddbe6de4f78e68d310a9205a736d"
+        + "8b11d99bffe448f57a1cfa2934f044a5"
+    )
+    assert groestl512(b"").hex() == (
+        "6d3ad29d279110eef3adbd66de2a0345a77baede1557f5d099fce0c03d6dc2ba"
+        + "8e6d4a6633dfbd66053c20faa87d1a11f39a7fbe4a6c2f009801370308fc4ad8"
+    )
+    assert jh224(b"").hex() == "2c99df889b019309051c60fecc2bd285a774940e43175b76b2626630"
+    assert jh256(b"").hex() == "46e64619c18bb0a92a5e87185a47eef83ca747b8fcc8e1412921357e326df434"
+    assert jh384(b"").hex() == (
+        "2fe5f71b1b3290d3c017fb3c1a4d02a5cbeb03a0476481e25082434a881994b0"
+        + "ff99e078d2c16b105ad069b569315328"
+    )
+    assert jh512(b"").hex() == (
+        "90ecf2f76f9d2c8017d979ad5ab96b87d58fc8fc4b83060f3f900774faa2c8fa"
+        + "be69c5f4ff1ec2b61d6b316941cedee117fb04b1f4c5bc1b919ae841c50eec4f"
+    )
+
+    assert keccak224(b"").hex() == "f71837502ba8e10837bdd8d365adb85591895602fc552b48b7390abd"
+    assert (
+        keccak256(b"").hex() == "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    )
+    assert keccak384(b"").hex() == (
+        "2c23146a63a29acf99e73b88f8c24eaa7dc60aa771780ccc006afbfa8fe2479b"
+        + "2dd2b21362337441ac12b515911957ff"
+    )
+    assert keccak512(b"").hex() == (
+        "0eab42de4c3ceb9235fc91acffe746b29c29a8c366b7c60e4e67c466f36a4304"
+        + "c00fa9caf9d87976ba469bcbe06713b435f091ef2769fb160cdab33d3670680e"
+    )
+    assert keccak256_full(b"de omnibus dubitandum").hex() == (
+        "628ec2906870ea008e81ad1901ba731e06d4a94d5eacfef0276dbc9d91cd2860"
+        + "2fedfb134e5a4c956bc7782b36cb71f46624ddad5b1ab6eae1e129a07bb4bdf9"
+        + "01dbd2d1c2a23f9bfd40265df32464142eda9689364a943779b57b6b20017b14"
+        + "895643218b52a2ed4e18f80e0e6415900c91246951eca6049504bf275e5ce0d2"
+        + "3dea3749ba397f6e394b7e0475c701d184b1339e7e14a5e923053cea50c49981"
+        + "ede41ea861bf53fb4fbd72a922ce8b57becad7cc8dc1d17f8c4555b275e27e50"
+        + "b840e6b8a7b4e74f"
+    )
+    assert kupyna224(b"").hex() == "ccdf0d1d1f4ada56e888cd724ca1a0838a3521e7131d4fb78d0f5eb6"
+    assert (
+        kupyna256(bytes(range(64))).hex()
+        == "08f4ee6f1be6903b324c4e27990cb24ef69dd58dbe84813ee0a52f6631239875"
+    )
+    assert kupyna384(bytes(range(95))).hex() == (
+        "d9021692d84e5175735654846ba751e6d0ed0fac36dfbc0841287dcb0b5584c7"
+        + "5016c3decc2a6e47c50b2f3811e351b8"
+    )
+    assert kupyna512(bytes(range(64))).hex() == (
+        "3813e2109118cdfb5a6d5e72f7208dccc80a2dfb3afdfb02f46992b5edbe536b"
+        + "3560dd1d7e29c6f53978af58b444e37ba685c0dd910533ba5d78efffc13de62a"
+    )
+
+    assert (
+        md2(b"The quick brown fox jumps over the lazy dog").hex()
+        == "03d85a0d629d2c442e987525319fc471"
+    )
+    assert md4(b"").hex() == "31d6cfe0d16ae931b73c59d7e0c089c0"
+    assert ripemd128(b"").hex() == "cdf26213a150dc3ecb610f18f6b38b46"
+    assert ripemd160(b"abc").hex() == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc"
+    assert (
+        ripemd256(b"").hex() == "02ba4c4e5f8ecd1877fc52d64d30e37a2d9774fb1e5d026380ae0168e3c5522d"
+    )
+    assert ripemd320(b"foo").hex() == (
+        "1bb2ee19405a80e2137ea4a2cdbe730b987c144d3289a544239393aeeb6782ff" + "2c07ddbf9eb9b49c"
+    )
+
+    assert sha512_224(b"").hex() == "6ed0dd02806fa89e25de060c19d3ac86cabb87d6a0ddd05c333b84f4"
+    assert (
+        sha512_256(b"").hex() == "c672b8d1ef56ed28ab87c3622c5114069bdd3ad7b8f9737498d0c01ecef0967a"
+    )
+
+    assert shabal192(b"a").hex() == "8f29c9cfe1723fbe06f5f7d329ab87f8ef81a1cdcb0569fe"
+    assert shabal224(b"a").hex() == "bbb6056f6bab9f8ff731f6a3ccf8e3943693beab9433dbbfa8cee445"
+    assert (
+        shabal256(b"a").hex() == "6e99a12cefc40f9ed1c5b049bab4ff04f2f81315ca42af49ae2450bbced92870"
+    )
+    assert shabal384(b"a").hex() == (
+        "73742bf0b244569fa599582ced6516c8836f04b3be82dd6af7280e48a55d7d69"
+        + "5a49b08fcf6d99d4ff35c0034c1b7d0f"
+    )
+    assert shabal512(b"a").hex() == (
+        "a894803c71f526c3df7a8ac755c28f869828f3de509113043acfef7ce659b0f9"
+        + "d476ec500910975c6d10740f7fd5fb643c1286426dac107a1562f6c1d6578a2a"
+    )
+
+    assert (
+        skein256_256(b"").hex()
+        == "c8877087da56e072870daa843f176e9453115929094c3a40c463a196c29bf7ba"
+    )
+    assert skein256_512(b"").hex() == (
+        "357728de58a5f23315854840e0f2688d75376e7360030bba4dbd7da20306cd50"
+        + "cc75e66ddb6b0afd20bd0a7dacf88c8f421523f5315c0002388c39ec34eb4996"
+    )
+    assert (
+        skein512_256(b"").hex()
+        == "39ccc4554a8b31853b9de7a1fe638a24cce6b35a55f2431009e18780335d2621"
+    )
+    assert skein512_512(b"").hex() == (
+        "bc5b4c50925519c290cc634277ae3d6257212395cba733bbad37a4af0fa06af4"
+        + "1fca7903d06564fea7a2d3730dbdb80c1f85562dfcc070334ea4d1d9e72cba7a"
+    )
+    assert (
+        skein1024_256(b"").hex()
+        == "0e5203ea7b10d1e3320f0b015eb852b82619ad599880bcf156ed2e75c59bf1fc"
+    )
+    assert skein1024_512(b"").hex() == (
+        "e2943eb0bc0efabd49503a76edf7cfcf072db25bad94ed44fe537284163f3119"
+        + "c47ac6f78699b4272255966e0aba65c75a0a64bd23df6996d1bc3174afd9fa8b"
+    )
+    assert skein1024_1024(b"\xff").hex() == (
+        "e62c05802ea0152407cdd8787fda9e35703de862a4fbc119cff8590afe79250b"
+        + "ccc8b3faf1bd2422ab5c0d263fb2f8afb3f796f048000381531b6f00d85161bc"
+        + "0fff4bef2486b1ebcd3773fabf50ad4ad5639af9040e3f29c6c931301bf79832"
+        + "e9da09857e831e82ef8b4691c235656515d437d2bda33bcec001c67ffde15ba8"
+    )
+
+    assert sm3(b"").hex() == "1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b"
+    assert (
+        streebog256(b"012345678901234567890123456789012345678901234567890123456789012").hex()
+        == "9d151eefd8590b89daa6ba6cb74af9275dd051026bb149a452fd84e5e57b5500"
+    )
+    assert streebog512(
+        b"012345678901234567890123456789012345678901234567890123456789012"
+    ).hex() == (
+        "1b54d01a4af5b9d5cc3d86d68d285462b19abc2475222f35c085122be4ba1ffa"
+        + "00ad30f8767b3a82384c6574f024c311e2a481332b08ef7f41797891c1646f48"
+    )
+    assert tiger(b"").hex() == "3293ac630c13f0245f92bbb1766e16167a4e58492dde73f3"
+    assert tiger2(b"").hex() == "4441be75f6018773c206c22745374b924aa8313fef919f41"
+    assert whirlpool(b"").hex() == (
+        "19fa61d75522a4669b44e39c1d2e1726c530232130d407f89afee0964997f7a7"
+        + "3e83be698b288febcf88e3e03c4f0757ea8964e59b63d93708b138cc42a66eb3"
+    )
+
+
+def check_sizes():
+    """Checks variable digest sizes on inputs spanning several blocks."""
+    data = bytes(range(256))
+    assert blake2b(data) == blake2b512(data)
+    assert blake2b(data, digest_size=32) == blake2b256(data)
+    assert blake2s(data) == blake2s256(data)
+    assert blake2s(data, 16) == blake2s128(data)
+    assert bash_hash(data) == bash_hash256(data)
+    assert bash_hash(data, 48) == bash_hash384(data)
+    assert bash_hash(data, 64) == bash_hash512(data)
+    assert groestl(data, 28) == groestl224(data)
+    assert groestl(data) == groestl512(data)
+    assert kupyna(data, 32) == kupyna256(data)
+    assert kupyna(data, 48) == kupyna384(data)
+
+    for size in range(4, 65, 4):
+        assert len(bash_hash(data, size)) == size
+    for size in [1, 31, 32, 33, 63, 64]:
+        assert len(groestl(data, size)) == size
+        assert len(kupyna(data, size)) == size
+    assert kupyna(bytes(range(64)), 6).hex() == "2f6631239875"
+
+
+def check_extendable():
+    """Checks output prefixes, customization and domain separators."""
+    assert shake_128(b"", 0) == b""
+    assert shake_256(b"abc", 15) == shake_256(b"abc", 256)[:15]
+    assert blake3(b"abc", 100)[:32] == blake3(b"abc")
+    assert blake3(b"").hex() == "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+    assert (
+        ascon_xof128(b"", 32).hex()
+        == "473d5e6164f58b39dfd84aacdb8ae42ec2d91fed33388ee0d960d9b3993295c6"
+    )
+    assert (
+        ascon_cxof128(b"", 32, b"\x10").hex()
+        == "0c93a483e7d574d49fe52cce03ee646117977d57a8aa57704ab4daf44b501430"
+    )
+
+    assert cshake_128(b"abc", 32) == shake_128(b"abc", 32)
+    assert (
+        cshake_128(bytes(range(4)), 32, b"Email Signature").hex()
+        == "c1c36925b6409a04f1b504fcbca9d82b4017277cb5ed2b2065fc1d3814d5aaf5"
+    )
+    assert (
+        cshake_128(bytes(range(4)), 32, b"Email Signature", b"Function Name").hex()
+        == "9d11fec000130f051ee1ffb6151c432ecfa62ea430fc2b2a932a991cb1f7c337"
+    )
+    assert (
+        turboshake_128(b"", 32, domain=7).hex()
+        == "5a223ad30b3b8c66a243048cfced430f54e7529287d15150b973133adfac6a2f"
+    )
+    assert turboshake_128(b"", 32).hex() == (
+        "1e415f1c5983aff2169217277d17bb538cd945a397ddec541f1ce41af2c1b74c"
+    )
+
+    assert cshake_256(b"abc", 32) == shake_256(b"abc", 32)
+    assert (
+        cshake_256(bytes(range(4)), 32, b"Email Signature").hex()
+        == "d008828e2b80ac9d2218ffee1d070c48b8e4c87bff32c9699d5b6896eee0edd1"
+    )
+    assert (
+        cshake_256(bytes(range(4)), 32, b"Email Signature", b"Function Name").hex()
+        == "71c69b145a393db10462bb058d8f936ea9edca94aa49df987f024a299cdf60e2"
+    )
+    assert (
+        turboshake_256(b"", 32, domain=7).hex()
+        == "4a555b06ecf8f1538ccf5c9515d0d04970181563a62381c7f0c807a6d1bd9e81"
+    )
+    assert turboshake_256(b"", 32).hex() == (
+        "367a329dafea871c7802ec67f905ae13c57695dc2c6663c61035f59a18f8e7db"
+    )
+
+    assert (
+        kt128(b"", 32).hex() == "1ac2d450fc3b4205d19da7bfca1b37513c0803577ac7167f06fe2ce1f0ef39e5"
+    )
+    assert (
+        kt256(b"", 32).hex() == "b23d2e9cea9f4904e02bec06817fc10ce38ce8e93ef4c89e6537076af8646404"
+    )
+    assert (
+        kt128(b"", 32, customization=b"\x00").hex()
+        == "fab658db63e94a246188bf7af69a133045f46ee984c56e3c3328caaf1aa1a583"
+    )
+
+    assert (
+        bash_prg_hash(b"", 32, 128, 1).hex()
+        == "4507caa68af60a940ccde7323186ad53fab68b4ac4dfa13a4473cb036e60332c"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 128, 1, bytes([0, 1, 2, 3])).hex()
+        == "382fc3d27a4db1e86427513f6ec40f78beead0034adef0b2441100a582a07d0c"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 128, 2).hex()
+        == "36fa075ec15721f250b9a641a8cb99a333a9ee7ba8586d0646cbac3686c03df3"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 192, 1).hex()
+        == "1824d7a2f5e2baa5f545007d5e516a99208737f7d0f83a9087f72c238910f6f4"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 192, 2).hex()
+        == "39e58343ba9e2b94d70d447425ce8afeb6e019033583b2a013687d275e051598"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 256, 1).hex()
+        == "8304a1aa6d8d5099629151546222187ea1f2805b281248f10abdf995a40aac9a"
+    )
+    assert (
+        bash_prg_hash(b"", 32, 256, 2).hex()
+        == "5fbdf97c622fbb36f5ee30639c03ef2600105578613401d8c0877bf38e726845"
+    )
+
+
+def main():
+    """Runs every digest check."""
+    check_sha()
+    check_fixed()
+    check_sizes()
+    check_extendable()

@@ -37,6 +37,7 @@ fn modules(manifest: &Path) {
 fn library(manifest: &Path) {
     let root = manifest.join("src/carnelian-std");
     println!("cargo:rerun-if-changed={}", root.display());
+    println!("cargo:rerun-if-changed={}", root.join("Cargo.toml").display());
 
     let mut found = Vec::new();
     rust_files(&root, &mut found);
