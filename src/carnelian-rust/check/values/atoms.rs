@@ -1,7 +1,6 @@
 //! Numbers and names.
 
 use crate::check::checker::Checker;
-use crate::check::values::value::known;
 use crate::diagnostics::Kind;
 use crate::program::ExprKind;
 use crate::source::Span;
@@ -55,10 +54,8 @@ impl Checker {
         }
 
         if let Some(mut place) = self.place_of(name, false) {
-            if self.is_known_place(&place) {
-                place.span = span;
-                place = known(place);
-            }
+            place.span = span;
+            let place = self.narrowed(place);
 
             if place.root().is_some_and(|root| self.held.contains(&root)) {
                 let message =

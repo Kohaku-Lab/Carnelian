@@ -111,6 +111,11 @@ pub struct Checker {
     pub declared_eq: HashSet<String>,
     /// The enums as they are written, their types, and what each of their variants holds.
     pub written_enums: BTreeMap<String, tree::Enum>,
+    pub unions: BTreeMap<String, (Type, Span)>,
+    /// The alternatives and target of each `isinstance` test on a union.
+    pub union_tests: HashMap<usize, (Vec<Type>, Type)>,
+    /// Facts invalidated by the right side of a short-circuit condition.
+    pub invalidated: HashMap<usize, Vec<crate::check::flow::KnownPlace>>,
     pub enums: HashMap<String, Named>,
     pub variants: HashMap<String, Vec<(String, Head)>>,
     /// The values that have a name in the whole file.

@@ -22,6 +22,7 @@ use crate::types::short;
 #[derive(Default)]
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
+    unions: super::unions::Owners,
     any_needed: BTreeMap<PathBuf, BTreeSet<String>>,
     std_any_needed: BTreeMap<String, BTreeSet<String>>,
     tests_types: bool,
@@ -36,6 +37,12 @@ impl Shared {
 
     /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
     pub fn note_program(&mut self, program: &Program, here: &Path) {
+        self.unions.note(program, here);
+        self.note_traits(program, here);
+    }
+
+    /// Records the traits a file needs from its neighbours.
+    pub fn note_traits(&mut self, program: &Program, here: &Path) {
         self.tests_types |=
             program.tests_types || program.library.values().any(|p| p.0.tests_types);
 
@@ -107,6 +114,7 @@ impl Shared {
         });
 
         let mut module = lower(program, file, stands_alone);
+        self.unions.share(program, &mut module, here);
         module.library.extend(shared);
         module
     }
@@ -152,7 +160,7 @@ impl Shared {
 }
 
 /// Resolves a `super::...::Class` path relative to `here` into its normalized `.crn` path and class name.
-fn resolve_near(here: &Path, full: &str) -> Option<(PathBuf, String)> {
+pub(super) fn resolve_near(here: &Path, full: &str) -> Option<(PathBuf, String)> {
     let parts: Vec<&str> = full.split("::").collect();
     let (&class, module) = parts.split_last()?;
     let ups = module.iter().take_while(|part| **part == "super").count();
@@ -175,7 +183,7 @@ fn resolve_near(here: &Path, full: &str) -> Option<(PathBuf, String)> {
 }
 
 /// The whole path of a file without `.` and `..`, so that every way to write it gives the same.
-fn norm_path(path: &Path) -> PathBuf {
+pub(super) fn norm_path(path: &Path) -> PathBuf {
     let whole = path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let mut out = PathBuf::new();
 
@@ -194,7 +202,7 @@ fn norm_path(path: &Path) -> PathBuf {
 }
 
 /// The Rust path from a file to another file of the same program.
-fn relative(here: &Path, owner: &Path) -> String {
+pub(super) fn relative(here: &Path, owner: &Path) -> String {
     let (here, there) = (parts(here), parts(owner));
     let shared = here.iter().zip(&there).take_while(|(a, b)| a == b).count();
     let up = "super::".repeat(here.len() - shared + 1);

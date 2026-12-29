@@ -28,6 +28,8 @@ pub struct Program {
     pub brought: BTreeMap<(String, String), String>,
     /// Distinct scalars with the types of their values.
     pub distinct: Vec<(String, Type)>,
+    /// The names given to each union in this file.
+    pub union_names: BTreeMap<String, Vec<String>>,
     /// The classes of this file that need a trait for `any`, because this or another file uses it.
     pub any_classes: BTreeSet<String>,
     /// Whether runtime type tests need dynamic dispatch in this project.
@@ -123,7 +125,7 @@ pub struct Const {
 }
 
 /// An enum with its variants and methods.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Enum {
     pub name: String,
     /// The text that says what it is for.

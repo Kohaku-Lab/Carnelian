@@ -86,6 +86,26 @@ A class can say in `__init__` how an object begins, be a kind of another class, 
 with it. A `struct` is a class that only holds things. All of that is in
 [functions, types and what they share](abstractions.md).
 
+## Unions
+
+`int | str` holds an integer or a string. Give it a name if you use it often:
+
+```python
+type Id = int | str
+
+
+def label(key: Id) -> str:
+    match key:
+        case int(n):
+            return str(n + 1)
+        case str(text):
+            return text.upper()
+```
+
+A `match` must cover every alternative. With `if isinstance(key, int):`, `key` is an `int` in the branch and a
+`str` in the `else`. Write the alternatives on a mixed list: `keys: list[Id] = [1, "tea"]`.
+Printing and equality use the value itself: `1` equals `1.0`, not `"1"`.
+
 ## Enums
 
 An enum is for a value that is one of several kinds. Each line names a kind, with what it holds, or nothing.

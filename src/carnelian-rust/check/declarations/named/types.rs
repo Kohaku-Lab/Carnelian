@@ -35,10 +35,12 @@ impl Checker {
 
         // What a type has to know about the values of an enum.
         let names: Vec<String> = self.written_enums.keys().cloned().collect();
+
         for name in names {
             let nature = self.nature_of_enum(&name, &mut Vec::new());
             let ty = Named {
                 name: name.clone(),
+                members: Vec::new(),
                 can_change: nature.can_change,
                 is_key: nature.is_key,
                 is_plain: nature.is_plain,

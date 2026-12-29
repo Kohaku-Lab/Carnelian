@@ -29,6 +29,7 @@ impl Checker {
         let name = &written.name;
         match &written.form {
             tree::TypeForm::Named => self.named_type(written),
+            tree::TypeForm::Union => self.union_type(written),
             tree::TypeForm::Any => self.any_type(written),
             tree::TypeForm::Function(gives) => self.function_type(written, gives.as_deref()),
             tree::TypeForm::LeftOut => {

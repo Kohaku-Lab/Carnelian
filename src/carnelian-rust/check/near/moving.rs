@@ -42,6 +42,10 @@ pub fn moved_type(path: &str, ty: &Type) -> Type {
         Type::Class(name, args) => Type::Class(moved(path, &name), args),
         Type::Distinct(name, base) => Type::Distinct(moved(path, &name), base),
         Type::Any(name, is_class) => Type::Any(moved(path, &name), is_class),
+        Type::Enum(mut one) if !one.members.is_empty() => {
+            one.members = one.members.iter().map(|ty| moved_type(path, ty)).collect();
+            Type::Enum(one)
+        }
         Type::Enum(one) => Type::Enum(Box::new(Named { name: moved(path, &one.name), ..*one })),
 
         Type::Param(mut one) => {

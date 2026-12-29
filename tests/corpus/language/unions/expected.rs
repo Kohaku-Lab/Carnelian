@@ -1,0 +1,131 @@
+// Made by Carnelian from main.crn. Change that file, not this one.
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Id {
+    Int(i64),
+    Str(String),
+}
+
+impl From<i64> for Id {
+    fn from(value: i64) -> Self {
+        Self::Int(value)
+    }
+}
+
+impl From<String> for Id {
+    fn from(value: String) -> Self {
+        Self::Str(value)
+    }
+}
+pub use self::Id as IntOrStr;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum OrderOrUser {
+    Order(Order),
+    User(User),
+}
+
+impl From<Order> for OrderOrUser {
+    fn from(value: Order) -> Self {
+        Self::Order(value)
+    }
+}
+
+impl From<User> for OrderOrUser {
+    fn from(value: User) -> Self {
+        Self::User(value)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct User {
+    pub key: IntOrStr,
+}
+
+impl User {
+    pub fn new(key: IntOrStr) -> Self {
+        Self { key }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Order {
+    pub number: i64,
+}
+
+impl Order {
+    pub fn new(number: i64) -> Self {
+        Self { number }
+    }
+}
+
+pub fn key(item: &OrderOrUser) -> IntOrStr {
+    match item {
+        OrderOrUser::User(user) => user.key.clone(),
+        OrderOrUser::Order(order) => IntOrStr::Int(order.number),
+    }
+}
+
+pub fn next_id(x: &IntOrStr) -> IntOrStr {
+    if matches!(x, IntOrStr::Int { .. }) {
+        return IntOrStr::Int((crn::int(*(match x { IntOrStr::Int(value) => value, _ => unreachable!() })) + 1).at(22));
+    }
+    IntOrStr::Str((match x { IntOrStr::Str(value) => value, _ => unreachable!() }).to_uppercase())
+}
+
+mod crn {
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("main.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+}

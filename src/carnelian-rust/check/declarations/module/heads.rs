@@ -78,7 +78,7 @@ impl Checker {
                 }
                 Item::Enum(one) => self.method_heads(&one.name, &[], &one.methods),
 
-                Item::Alias(one) => {
+                Item::Alias(one) if one.distinct => {
                     self.type_of(&one.ty);
                 }
                 Item::Implement(one) => self.implements_far(one),

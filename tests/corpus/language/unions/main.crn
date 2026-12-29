@@ -1,0 +1,23 @@
+type Id = int | str
+
+
+class User:
+    key: Id
+
+
+class Order:
+    number: int
+
+
+def key(item: User | Order) -> Id:
+    match item:
+        case User(user):
+            return user.key
+        case Order(order):
+            return order.number
+
+
+def next_id(x: Id) -> Id:
+    if isinstance(x, int):
+        return x + 1
+    return x.upper()

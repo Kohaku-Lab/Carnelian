@@ -50,6 +50,7 @@ pub fn value(one: &Expr, around: u8) -> String {
             format!("{}::<{ty}>({})", path(*helper), list(args))
         }
 
+        Expr::Payload { value, variant } => payload(value, variant, around),
         Expr::Matches { value: given, pattern } => {
             format!("matches!({}, {pattern})", value(given, 0))
         }
@@ -60,6 +61,13 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
         _ => longer(one, around),
     }
+}
+
+/// Borrows the member selected by a type test.
+fn payload(given: &Expr, variant: &str, around: u8) -> String {
+    let subject = value(given, 0);
+    let read = format!("match {subject} {{ {variant}(value) => value, _ => unreachable!() }}");
+    bracketed(read, 0, around)
 }
 
 /// Where a runtime stop points, as an argument to a helper in `mod crn`.

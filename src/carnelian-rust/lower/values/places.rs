@@ -20,6 +20,12 @@ impl Lowerer<'_> {
                 Lowered::new(Expr::Field { of, name: at.to_string() }, Rep::Place)
             }
 
+            ExprKind::Known(of) if of.ty.union().is_some() => {
+                let variant = format!("{}::{}", crate::lower::types::owned(&of.ty), place.ty.tag());
+                let value = Box::new(self.lend(of));
+                Lowered::new(Expr::Payload { value, variant }, Rep::MutRef)
+            }
+
             ExprKind::Known(of) => {
                 if let Some((name, Rep::MutRef)) = asked_place(of).and_then(|p| self.asked.get(&p))
                 {

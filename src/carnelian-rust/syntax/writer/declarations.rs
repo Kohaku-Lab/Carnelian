@@ -267,9 +267,11 @@ pub fn type_name(one: &TypeName) -> String {
             let gives = gives.as_ref().map_or(String::new(), |ty| format!(" -> {}", type_name(ty)));
             return format!("({}){gives}", args.join(", "));
         }
+        TypeForm::Union => return format!("{view}{}{or_none}", args.join(" | ")),
         TypeForm::Any => "any ",
         _ => "",
     };
+
     match args.is_empty() {
         true => format!("{view}{word}{}{or_none}", one.name.text),
         false => format!("{view}{word}{}[{}]{or_none}", one.name.text, args.join(", ")),

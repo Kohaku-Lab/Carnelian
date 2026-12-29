@@ -117,6 +117,13 @@ impl Checker {
                     }
                 }
 
+                (Item::Alias(one), _) => {
+                    if let Some(union) = self.type_of(&one.ty).union() {
+                        let names = program.union_names.entry(union.name.clone()).or_default();
+                        names.push(one.name.text.clone());
+                    }
+                }
+
                 (Item::Enum(one), _) => program.enums.push(self.enumeration(one)),
                 (Item::Implement(one), _) => program.added.extend(self.added(one)),
                 (Item::Trait(one), _) => program.traits.push(self.trait_with_lines(one)),
@@ -127,6 +134,7 @@ impl Checker {
             }
         }
 
+        program.enums.extend(self.union_enums());
         program.tests_types = self.tests_types;
         program
     }

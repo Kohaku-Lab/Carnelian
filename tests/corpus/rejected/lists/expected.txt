@@ -27,10 +27,11 @@ main.crn:12:13: type: nothing says what this list holds
    |             ^^
    = say it with the name: xs: list[int] = []
 
-main.crn:13:17: type: the list holds int, and this is str
+main.crn:13:13: type: this list mixes types
    |
 13 |     mixed = [1, "a"]
-   |                 ^^^
+   |             ^^^^^^^^
+   = say which ones: xs: list[int | str] = [1, "a"]
 
 main.crn:14:32: type: a `User` is always true
    |

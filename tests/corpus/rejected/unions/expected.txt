@@ -1,0 +1,44 @@
+main.crn:5:11: type: there is no case for `str(_)`
+  |
+5 |     match x:
+  |           ^
+  = say what happens then:                case str(_):
+  = say what happens in every other case: case _:
+
+main.crn:13:11: type: `+` works with int and float, and this is int | str
+   |
+13 |     print(x + 1)
+   |           ^
+
+main.crn:14:11: type: this `isinstance` test is always False
+   |
+14 |     print(isinstance(x, float))
+   |           ^^^^^^^^^^^^^^^^^^^^
+   = replace the test: False
+
+main.crn:17:14: type: the union names int twice
+   |
+17 | def twice(x: int | int):
+   |              ^^^
+
+main.crn:25:15: type: `+` works with int and float, and this is int | str
+   |
+25 |         print(key + 1)
+   |               ^^^
+
+main.crn:38:15: type: `+` works with int and float, and this is int | str
+   |
+38 |         print(row.key + 1)
+   |               ^^^^^^^
+
+main.crn:42:8: type: test whether int | str | None has a value
+   |
+42 |     if x:
+   |        ^
+   = ask for it: x is not None
+
+main.crn:46:16: type: Python cannot take or return int | str
+   |
+46 | def outside(x: int | str):
+   |                ^^^
+   = use one type: int

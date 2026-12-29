@@ -2,7 +2,6 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
-use crate::check::values::value::known;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -113,11 +112,8 @@ impl Checker {
                 span: whole.span,
             };
 
-            if self.is_known_place(&made) {
-                let narrowed = known(made);
-                return (narrowed.kind, narrowed.ty);
-            }
-            return (made.kind, made.ty);
+            let narrowed = self.narrowed(made);
+            return (narrowed.kind, narrowed.ty);
         }
 
         if let Some(found) = self.instance_const(&of, name) {

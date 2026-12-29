@@ -53,6 +53,18 @@ impl Checker {
                 return self.broken_at(span);
             }
 
+            Type::Maybe(inner) if inner.union().is_some() => {
+                let message = format!("test whether {} has a value", value.ty);
+                self.wrong_type(span, message, "ask for it", "x is not None".to_owned());
+                return self.broken_at(span);
+            }
+            Type::Enum(one) if !one.members.is_empty() => {
+                let message = format!("test the type before using {} as a condition", value.ty);
+                let test = format!("isinstance(x, {})", one.members[0]);
+                self.wrong_type(span, message, "ask which one", test);
+                return self.broken_at(span);
+            }
+
             Type::Class(..) | Type::Any(..) | Type::Enum(_) | Type::Tuple(_) => {
                 return self.is_always_true(&value, span);
             }

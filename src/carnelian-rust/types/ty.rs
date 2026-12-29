@@ -265,6 +265,10 @@ impl fmt::Display for Type {
                 }
             }
 
+            Type::Enum(one) if !one.members.is_empty() => {
+                let names: Vec<_> = one.members.iter().map(Type::to_string).collect();
+                out.write_str(&names.join(" | "))
+            }
             Type::Enum(one) => out.write_str(short(&one.name)),
             Type::Distinct(name, _) => out.write_str(short(name)),
             Type::Rust(one) => write!(out, "{one}"),

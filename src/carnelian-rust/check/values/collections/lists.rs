@@ -36,6 +36,26 @@ impl Checker {
             return (ExprKind::Broken, Type::List(Box::new(Type::Broken)));
         };
 
+        if wanted.is_none()
+            && made.iter().any(|one| one.ty != item)
+            && !made.iter().all(|one| one.ty.is_number())
+        {
+            let mut types: Vec<_> = made.iter().map(|one| &one.ty).collect();
+            types.sort();
+            types.dedup();
+
+            if types.iter().all(|ty| {
+                matches!(ty, Type::Str | Type::Int | Type::Float | Type::Bytes | Type::Bool)
+            }) {
+                let kinds = types.iter().map(|ty| ty.to_string()).collect::<Vec<_>>().join(" | ");
+                let values =
+                    items.iter().map(crate::syntax::write_value).collect::<Vec<_>>().join(", ");
+                let write = format!("xs: list[{kinds}] = [{values}]");
+                self.wrong_type(span, "this list mixes types".to_owned(), "say which ones", write);
+                return self.broken();
+            }
+        }
+
         let items = made.into_iter().map(|one| self.item(one, &item)).collect();
         (ExprKind::List(items), Type::List(Box::new(item)))
     }

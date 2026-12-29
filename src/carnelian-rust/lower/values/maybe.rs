@@ -70,6 +70,17 @@ impl Lowerer<'_> {
 
     /// A value of type `ty` that could be `None`, where it is not.
     pub fn known(&mut self, value: &program::Expr, ty: &Type) -> (Expr, Rep) {
+        if value.ty.union().is_some() {
+            let variant = format!("{}::{}", owned(&value.ty), ty.tag());
+            let given = self.value(value);
+            let subject = match given.rep {
+                Rep::Ref | Rep::MutRef => given.expr,
+                _ => given.expr.borrow(),
+            };
+            let expr = Expr::Payload { value: Box::new(subject), variant };
+            return if ty.is_plain() { (expr.deref(), Rep::Plain) } else { (expr, Rep::Ref) };
+        }
+
         if let Some((name, rep)) = asked_place(value).and_then(|p| self.asked.get(&p)) {
             return (Expr::Name(name.clone()), *rep);
         }

@@ -97,6 +97,11 @@ fn mark_shown(
     }
     for (one, written) in enums.iter_mut().zip(&program.enums) {
         one.is_shown = lowerer.shown.contains(&written.name);
+        if let Some(union) = &mut one.union {
+            if let Some(names) = program.union_names.get(&written.name) {
+                union.aliases = names.iter().map(|name| type_name(name)).collect();
+            }
+        }
     }
 }
 

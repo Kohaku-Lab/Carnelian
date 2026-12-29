@@ -8,6 +8,34 @@ use crate::syntax::tree::{Generic, Name, TypeForm, TypeName};
 impl Parser {
     /// Reads a type, with the types in its brackets.
     pub fn type_name(&mut self) -> Parsed<TypeName> {
+        let mut first = self.single_type()?;
+        if !self.eat_mark("|") {
+            return Ok(first);
+        }
+
+        if !self.is_word("None") {
+            let is_view = std::mem::take(&mut first.is_view);
+            let name = Name { text: String::new(), span: first.name.span };
+            let mut args = vec![first];
+            loop {
+                args.push(self.single_type()?);
+                if !self.eat_mark("|") || self.is_word("None") {
+                    break;
+                }
+            }
+            first = TypeName { form: TypeForm::Union, name, args, or_none: false, is_view };
+        }
+
+        first.or_none = self.eat_word("None");
+        if self.is_mark("|") {
+            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, "`None` goes last");
+            return self.fail(wrong.or("how it is written", "int | str | None"));
+        }
+        Ok(first)
+    }
+
+    /// One type on either side of `|`.
+    fn single_type(&mut self) -> Parsed<TypeName> {
         if self.is_word("None") {
             let message = "`None` stands behind another type; what gives nothing says nothing";
             let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
@@ -41,8 +69,7 @@ impl Parser {
             self.need("]", "after the type in brackets")?;
         }
 
-        let or_none = self.or_none()?;
-        Ok(TypeName { form, name, args, or_none, is_view })
+        Ok(TypeName { form, name, args, or_none: false, is_view })
     }
 
     /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
@@ -80,19 +107,5 @@ impl Parser {
         })?;
         self.need("]", "after the types in brackets")?;
         Ok(all)
-    }
-
-    /// Reads `| None`, if it stands here.
-    fn or_none(&mut self) -> Parsed<bool> {
-        if !self.eat_mark("|") {
-            return Ok(false);
-        }
-
-        if !self.eat_word("None") || self.is_mark("|") {
-            let message = "a value has one type, and may be `None` instead";
-            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
-            return self.fail(wrong.or("how it is written", "int | None"));
-        }
-        Ok(true)
     }
 }

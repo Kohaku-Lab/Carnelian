@@ -97,6 +97,26 @@ def run(folder: Path, **files: str) -> tuple[int, str, str]:
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_union_members_have_the_same_type_across_modules(folder: Path):
+    """Independent definitions share a Rust enum, even with reversed order and aliases."""
+    assert (
+        run(
+            folder,
+            first="def describe(key: str | int) -> str:\n    return str(key)\n",
+            other='type Id = int | str\n\n\ndef key() -> Id:\n    return "tea"\n',
+            main="""from .other import key, Id as Label
+from .first import describe
+
+
+def main():
+    keys: list[Label] = [1, key()]
+    print(describe(key()), keys)
+""",
+        )
+        == (0, "tea [1, 'tea']\n", "")
+    )
+
+
 @pytest.mark.parametrize("special_first", [True, False])
 def test_special_method_names_cannot_collide(folder: Path, special_first: bool):
     """Check ordinary and special methods in one type, an extension and inherited code."""

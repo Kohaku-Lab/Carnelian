@@ -226,7 +226,8 @@ impl Lowerer<'_> {
             return None;
         }
         let is_unbound = |expr: &program::Expr| {
-            asked_place(expr).is_none_or(|place| !self.asked.contains_key(&place))
+            matches!(expr.ty, Type::Maybe(_))
+                && asked_place(expr).is_none_or(|place| !self.asked.contains_key(&place))
         };
 
         if let ExprKind::Known(inner) = &left.kind {

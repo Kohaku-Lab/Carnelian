@@ -275,6 +275,8 @@ pub enum TypeForm {
     Named,
     /// `any Shape`
     Any,
+    /// `int | str`
+    Union,
     /// `(int, str) -> bool`, whose parameters are the types in the brackets
     Function(Option<Box<TypeName>>),
     /// Nothing at all, where it can be found out.

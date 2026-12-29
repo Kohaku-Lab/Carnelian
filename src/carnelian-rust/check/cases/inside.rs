@@ -59,21 +59,20 @@ impl Checker {
         found: &mut Found,
     ) -> Case {
         let short = Type::Enum(Box::new(of.clone())).to_string();
-        let [first, name] = path else {
+        let Some(name) = self.case_name(path, of) else {
             return self.no_variant(case, &short, found);
         };
 
-        let is_it = self.full(&first.text) == of.name;
-        if !is_it && self.renamed_as(&first.text) != Some(&of.name) {
-            return self.no_variant(case, &short, found);
-        }
-
-        let Some(head) = self.variant_head(&of.name, name) else {
+        let Some(head) = self.variant_head(&of.name, &name) else {
             return self.nameless(case, found);
         };
 
         // Each part with the case that is for it.
-        let written = format!("{short}.{}", name.text);
+        let written = if of.members.is_empty() {
+            format!("{short}.{}", name.text)
+        } else {
+            path[0].text.clone()
+        };
         let Some(cases) = self.in_order(case, &written, &head, parts) else {
             return self.nameless(case, found);
         };
@@ -100,6 +99,23 @@ impl Checker {
         let parts = made.collect();
         found.is_inside = was_inside;
         Case::Variant { of: of.name.clone(), name: name.text.clone(), parts }
+    }
+
+    /// The variant named by `Shape.Circle` or the member tested by `int(n)`.
+    fn case_name(&mut self, path: &[tree::Name], of: &Named) -> Option<tree::Name> {
+        if !of.members.is_empty() {
+            let [name] = path else { return None };
+            let ty = self.test_type(&name.text, name.span)?;
+            return of
+                .members
+                .contains(&ty)
+                .then(|| tree::Name { text: ty.tag(), span: name.span });
+        }
+
+        let [first, name] = path else { return None };
+        let same =
+            self.full(&first.text) == of.name || self.renamed_as(&first.text) == Some(&of.name);
+        same.then(|| name.clone())
     }
 
     /// The case for each part of a variant. Without one it takes any value.

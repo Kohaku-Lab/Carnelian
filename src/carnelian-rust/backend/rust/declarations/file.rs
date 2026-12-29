@@ -111,10 +111,15 @@ fn types(out: &mut Rust, module: &Module) {
         out.line(0, "", None);
         contract(out, one, module.parents.is_some());
     }
+
     for one in &module.enums {
         out.line(0, "", None);
-        enumeration(out, one);
-        abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
+        if let Some(union) = &one.union {
+            super::unions::write(out, one, union, has_open_text);
+        } else {
+            enumeration(out, one);
+            abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
+        }
     }
 
     structures(out, module, has_open_text);
