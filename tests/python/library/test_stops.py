@@ -115,11 +115,14 @@ STOPS = {
     "speedup(1.0, -infinity())": "candidate must be finite and above 0",
     "speedup(1e308, 1e-308)": "speedup is too large for a float",
     "float(len(ByteBuffer(ByteOrder.Big, capacity=-1)))": "a capacity is never negative",
+    "reader.read_int(9) or stop": "an integer takes 1 to 8 bytes",
+    "reader.read_float(3) or stop": "a float takes 4 or 8 bytes",
+    "len(reader.read_bytes(-1) or stop)": "a byte count is never negative",
 }
 
 
 STOPPING = """
-from std.bytes import ByteBuffer, ByteOrder
+from std.bytes import ByteBuffer, ByteOrder, ByteReader
 from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
@@ -145,6 +148,7 @@ def work() -> int:
 
 
 def main():
+    reader = ByteReader(b"", ByteOrder.Big)
     nothing: list[int] = []
     no_args: list[str] = []
     match int(variable_or("CASE", "")) or stop:
@@ -163,7 +167,7 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
     )
     program.write_text(text.lstrip(), encoding="utf-8")
 
-    assert run(program, CASE="99")[:2] == (0, "begin\n"), run(program, CASE="99")[2]
+    assert run(program, CASE="-1")[:2] == (0, "begin\n"), run(program, CASE="-1")[2]
     for at, (call, message) in enumerate(STOPS.items()):
         code, said, why = run(program, CASE=str(at))
         assert code != 0 and said == "", call

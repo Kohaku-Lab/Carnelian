@@ -110,9 +110,10 @@ With `from std.encoding.base64 import encode`, `encode(b"tea")` gives `"dGVh"`.
 | `ByteBuffer(order, capacity=0)` | `write_uint(value, width)`, `write_int(value, width)`, `write_float(value, width)` |
 | `write_bytes(data)`, `write_text(text)` | appends raw bytes or UTF-8 text |
 | `to_bytes()`, `len(buffer)`, `clear()` | copies the bytes, counts them or empties the buffer |
-| `BytesError` | invalid width, integer overflow, truncated data, negative count or malformed UTF-8 |
+| `BytesError` | an integer does not fit or there are too few bytes left |
 
-Width counts bytes: 1–8 for integers, 4 or 8 for floats. Failed reads leave the cursor in place. For all 64 unsigned
+Width counts bytes: 1–8 for integers, 4 or 8 for floats. An invalid width or negative count stops the program.
+`read_text` raises `ParseError` for invalid UTF-8. Failed reads leave the cursor in place. For all 64 unsigned
 bits, keep the result as `value: u64 = reader.read_uint(8) or raise`. `write_uint` takes a `u64` or an integer literal.
 
 ### `std.hashlib`

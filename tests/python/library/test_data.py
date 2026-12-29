@@ -371,8 +371,8 @@ def main() raises BytesError:
         buffer.write_int(-2147483648, 4) or raise
         buffer.write_uint(9223372036854775807, 8) or raise
         buffer.write_int(-9223372036854775808, 8) or raise
-        buffer.write_float(-0.0, 4) or raise
-        buffer.write_float(infinity(), 8) or raise
+        buffer.write_float(-0.0, 4)
+        buffer.write_float(infinity(), 8)
         print(list(buffer.to_bytes()))
 """
 
