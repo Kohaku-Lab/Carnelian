@@ -3,29 +3,34 @@ from collections.abc import Sequence, Set
 
 class Lost(Exception):
     """Nothing is there."""
+
     message: str
 
 class Shape:
     """A figure, or none."""
+
     class Circle(Shape):
         __match_args__ = ("radius",)
         def __new__(cls, radius: float) -> Shape.Circle: ...
         @property
         def radius(self) -> float: ...
+
     class Path(Shape):
-        __match_args__ = ("points", "name",)
+        __match_args__ = ("points", "name")
         def __new__(cls, points: Sequence[tuple[int, int]], name: str = "way") -> Shape.Path: ...
         @property
         def points(self) -> Sequence[tuple[int, int]]: ...
         @property
         def name(self) -> str: ...
+
     class Group(Shape):
-        __match_args__ = ("first", "tags",)
+        __match_args__ = ("first", "tags")
         def __new__(cls, first: Shape, tags: Set[str]) -> Shape.Group: ...
         @property
         def first(self) -> Shape: ...
         @property
         def tags(self) -> Set[str]: ...
+
     Empty: Shape
     def __eq__(self, other: object) -> bool: ...
     def area(self) -> float:
@@ -56,7 +61,15 @@ class Paper:
     ink: Color
     raw: bytes
     copies: int
-    def __new__(cls, size: tuple[int, float], colors: Set[Color] = set(), drawn: Sequence[Shape] = [], ink: Color = ..., raw: bytes = b"\x00", copies: int = 1) -> Paper: ...
+    def __new__(
+        cls,
+        size: tuple[int, float],
+        colors: Set[Color] = set(),
+        drawn: Sequence[Shape] = [],
+        ink: Color = ...,
+        raw: bytes = b"\x00",
+        copies: int = 1,
+    ) -> Paper: ...
     def __eq__(self, other: object) -> bool: ...
 
 class Drawer:
@@ -72,30 +85,24 @@ class Drawer:
     def __eq__(self, other: object) -> bool: ...
     def first(self) -> str:
         """The first name."""
+
     def paper(self, at: int) -> Paper | None:
         """One of the papers."""
+
     def long(self) -> list[str]:
         """The names with more than three characters."""
+
     def all(self) -> Sequence[str]:
         """Every name."""
 
 def mirrored(pair: tuple[int, str], rest: tuple[list[int], bool]) -> tuple[str, int, list[int]]: ...
-
 def in_both(left: Set[int], right: Set[int]) -> set[int]: ...
-
 def groups(words: Sequence[str]) -> dict[str, set[str]]: ...
-
 def learn(known: set[str], words: Set[str], first: str | None = None) -> None: ...
-
 def reversed_bytes(data: bytes, limit: int = ...) -> bytes: ...
-
 def larger(number: int, by: int = 2) -> int: ...
-
 def next_to(shape: Shape, color: Color = ..., at: tuple[int, int] = ...) -> Shape: ...
-
 def count(colors: dict[Color, int], pairs: dict[tuple[int, int], str]) -> int: ...
-
 def known(shapes: Sequence[Shape], wanted: Shape) -> list[bool]: ...
-
 def longer(one: str, other: str) -> str:
     """The longer of two texts."""

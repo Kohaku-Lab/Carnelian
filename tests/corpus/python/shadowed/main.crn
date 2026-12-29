@@ -1,0 +1,38 @@
+"""Names and literals that need special care in a stub."""
+
+export Sequence, Mapping, Set, Iterator, Store to python
+
+
+class Store:
+    """A store whose fields use the shadowed names."""
+
+    known: dict[str, int]
+    labels: set[str]
+    counts: list[int]
+
+    def __iter__(self) -> list[int]:
+        """Returns the stored counts."""
+        return self.counts
+
+    def scale(self, amount: float = 1e+5) -> float:
+        """Returns a multiplier."""
+        return amount
+
+    def smaller(self, amount: float = 1e5) -> float:
+        return amount
+
+
+def Sequence(value: str = 'say "yes"') -> str:
+    return value
+
+
+def Mapping(value: str = "1E+5") -> str:
+    return value
+
+
+def Set(number: float = 1e-5) -> float:
+    return number
+
+
+def Iterator(word: str = "don't") -> str:
+    return word

@@ -6,6 +6,7 @@ class NoPlayers(Exception):
 
 class Player:
     """Somebody who plays for a team."""
+
     name: str
     points: float
     team: str

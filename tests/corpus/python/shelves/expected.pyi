@@ -6,6 +6,7 @@ class Wrong(Exception):
 
 class Shelf:
     """Holds words, each once."""
+
     label: str
     @property
     def words(self) -> Sequence[str]: ...
@@ -28,6 +29,7 @@ class Shelf:
 
 class Money:
     """An amount."""
+
     cents: int
     def __new__(cls, cents: int) -> Money: ...
     def __eq__(self, other: object) -> bool: ...
@@ -42,6 +44,7 @@ class Money:
 
 class Spot:
     """A place, by which a dict finds things."""
+
     x: int
     y: int
     def __new__(cls, x: int, y: int) -> Spot: ...
@@ -49,7 +52,5 @@ class Spot:
     def __hash__(self) -> int: ...
 
 def total(all: Sequence[Money]) -> Money: ...
-
 def counted(spots: Sequence[Spot]) -> dict[Spot, int]: ...
-
 def highest(places: dict[Spot, int], among: Set[Spot]) -> int: ...

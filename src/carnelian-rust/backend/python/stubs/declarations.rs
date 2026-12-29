@@ -1,5 +1,7 @@
 //! The `.pyi` stub: what an editor and a type checker know about the extension module.
 
+use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
+use crate::backend::python::stubs::literals::literal;
 use crate::lower::forms::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
 use crate::types::Type;
 
@@ -7,7 +9,7 @@ use crate::types::Type;
 pub const HEAD: &str = "# Made by Carnelian. Change the `.crn` files, and run `carnelian stubs`.\n";
 
 /// Stands before a name that has to be imported, until all of them are known.
-const IMPORTED: char = '\0';
+pub(super) const IMPORTED: char = '\0';
 
 /// The stub for what several files show to Python.
 pub fn stubs(all: &[Binding]) -> String {
@@ -18,26 +20,7 @@ pub fn stubs(all: &[Binding]) -> String {
         parts.extend(one.classes.iter().map(class));
         parts.extend(one.functions.iter().map(|one| function(one, None)));
     }
-    let body = parts.join("\n");
-
-    // Only the names that stand in it. A class of the program may be called like one of them.
-    let is_taken = |name: &str| body.contains(&format!("class {name}:"));
-    let mut used = Vec::new();
-    let mut written = body.clone();
-    for name in ["Iterator", "Mapping", "Sequence", "Set"] {
-        let marked = format!("{IMPORTED}{name}");
-        if body.contains(&marked) {
-            let own = if is_taken(name) { format!("_{name}") } else { name.to_owned() };
-            used.push(if is_taken(name) { format!("{name} as {own}") } else { own.clone() });
-            written = written.replace(&marked, &own);
-        }
-    }
-
-    let mut head = HEAD.to_owned();
-    if !used.is_empty() {
-        head += &format!("from collections.abc import {}\n", used.join(", "));
-    }
-    format!("{head}\n{written}")
+    imports(all, declarations(parts))
 }
 
 /// The lines of a text that says what something is for.
@@ -54,6 +37,15 @@ fn doc(text: &Option<String>, deep: usize) -> String {
         .replace(&format!("\n{space}\n"), "\n\n")
 }
 
+/// The docstring that stands before a class body.
+fn header(text: &Option<String>) -> String {
+    if text.is_some() {
+        doc(text, 1) + "\n"
+    } else {
+        String::new()
+    }
+}
+
 /// `head:` and the lines below it, or `head: ...` when there are none.
 fn block(head: &str, lines: &str) -> String {
     match lines.is_empty() {
@@ -67,7 +59,7 @@ fn error(one: &PyClass) -> String {
     let fields = one.fields.iter().filter(|field| field.is_public);
     let fields: String =
         fields.map(|field| format!("    {}: {}\n", field.python(), read(&field.ty))).collect();
-    block(&format!("class {}(Exception)", one.python), &(doc(&one.doc, 1) + &fields))
+    block(&format!("class {}(Exception)", one.python), &(header(&one.doc) + &fields))
 }
 
 /// A class with its fields and methods.
@@ -79,19 +71,18 @@ fn class(one: &PyClass) -> String {
     }
 
     let params = params(&one.taken(), Some(&me));
-    let make = format!("    def __new__({params}) -> {}: ...\n", one.python);
+    let make = signature(1, "__new__", params, &one.python, "");
     let has_equal = one.is_equal || one.methods.iter().any(|method| method.name == "__eq__");
     let same = has_equal.then(|| "    def __eq__(self, other: object) -> bool: ...\n".to_owned());
     let methods = one.methods.iter().filter(|method| method.name != "__eq__");
-    let methods = methods.map(|method| function(method, Some("self")));
-
-    let parts: String = fields.chain([make]).chain(same).chain(methods).collect();
-    format!("class {}:\n{}{parts}", one.python, doc(&one.doc, 1))
+    let parts: String = fields.chain([make]).chain(same).collect();
+    let rest = method_lines(methods);
+    format!("class {}:\n{}{parts}{rest}", one.python, header(&one.doc))
 }
 
 /// An enum. Each variant that holds something is a class below it, and any other one is a value.
 fn enumeration(one: &PyEnum) -> String {
-    let mut lines = doc(&one.doc, 1);
+    let mut lines = header(&one.doc);
 
     for variant in &one.variants {
         if variant.fields.is_empty() {
@@ -99,28 +90,28 @@ fn enumeration(one: &PyEnum) -> String {
             continue;
         }
 
+        if !lines.is_empty() && !lines.ends_with("\n\n") {
+            lines.push('\n');
+        }
         let full = format!("{}.{}", one.python, variant.python);
         lines += &format!("    class {}({}):\n", variant.python, one.python);
-        let names: String =
-            variant.fields.iter().map(|field| format!("{:?}, ", field.python())).collect();
-        lines += &format!("        __match_args__ = ({})\n", names.trim_end());
-        lines += &format!(
-            "        def __new__({}) -> {full}: ...\n",
-            params(&variant.fields, Some("cls"))
-        );
+        let names: Vec<String> =
+            variant.fields.iter().map(|field| format!("{:?}", field.python())).collect();
+        lines += &match_args(&names);
+        lines += &signature(2, "__new__", params(&variant.fields, Some("cls")), &full, "");
 
         for field in &variant.fields {
             let (name, ty) = (field.python(), read(&field.ty));
             lines += &format!("        @property\n        def {name}(self) -> {ty}: ...\n");
         }
+        lines.push('\n');
     }
 
     lines += "    def __eq__(self, other: object) -> bool: ...\n";
     if one.is_key {
         lines += "    def __hash__(self) -> int: ...\n";
     }
-    let methods = one.methods.iter().map(|method| function(method, Some("self")));
-    lines += &methods.collect::<String>();
+    lines += &method_lines(one.methods.iter());
     format!("class {}:\n{lines}", one.python)
 }
 
@@ -141,37 +132,48 @@ fn field(one: &PyParam) -> String {
     }
 }
 
+/// Methods separated by a blank line after each documented method.
+fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>) -> String {
+    let mut lines = String::new();
+    for method in methods {
+        if lines.ends_with("\"\"\"\n") {
+            lines.push('\n');
+        }
+        lines += &function(method, Some("self"));
+    }
+    lines
+}
+
 /// A function, or a method that begins with `me`.
 fn function(one: &PyFunction, me: Option<&str>) -> String {
-    let deep = if me.is_some() { "    " } else { "" };
+    let deep = usize::from(me.is_some());
     let gives = match one.owns {
         Owns::Nothing => read(&one.gives),
         Owns::Outside => outside(&one.gives),
         Owns::All => own(&one.gives),
     };
 
-    let (gives, more) = match one.name.as_str() {
-        "__iter__" => match &one.gives {
-            Type::List(item) => (format!("{IMPORTED}Iterator[{}]", read(item)), ""),
-            _ => (gives, ""),
-        },
-        "__exit__" => (gives, ", kind: object, error: object, trace: object"),
-        _ => (gives, ""),
+    let mut args = params(&one.params, me);
+    if one.name == "__exit__" {
+        args.extend(["kind: object", "error: object", "trace: object"].map(str::to_owned));
+    }
+    let result = match (one.name.as_str(), &one.gives) {
+        ("__iter__", Type::List(item)) => format!("{IMPORTED}Iterator[{}]", read(item)),
+        _ => gives,
     };
-    let head = format!("{deep}def {}({}{more}) -> {gives}", one.name, params(&one.params, me));
-    block(&head, &doc(&one.doc, if me.is_some() { 2 } else { 1 }))
+    signature(deep, &one.name, args, &result, &doc(&one.doc, deep + 1))
 }
 
 /// The parameters with their types and defaults, behind `me`.
-fn params(all: &[PyParam], me: Option<&str>) -> String {
+fn params(all: &[PyParam], me: Option<&str>) -> Vec<String> {
     let all = all.iter().map(|one| {
         let default = one.default.as_ref();
-        let default = default.map_or(String::new(), |default| format!(" = {}", default.written));
+        let default =
+            default.map_or(String::new(), |default| format!(" = {}", literal(&default.written)));
         format!("{}: {}{default}", one.python(), taken(one))
     });
 
-    let all: Vec<String> = me.map(str::to_owned).into_iter().chain(all).collect();
-    all.join(", ")
+    me.map(str::to_owned).into_iter().chain(all).collect()
 }
 
 /// The type of an argument.
