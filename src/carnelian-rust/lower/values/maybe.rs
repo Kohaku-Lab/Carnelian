@@ -1,6 +1,6 @@
 //! Values that may be `None`.
 
-use crate::lower::declarations::Lowerer;
+use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Sign};
 use crate::lower::types::owned;
 use crate::lower::values::{text, Rep};
@@ -45,10 +45,8 @@ impl Lowerer<'_> {
 
     /// A value of type `ty` that could be `None`, where it is not.
     pub fn known(&mut self, value: &program::Expr, ty: &Type) -> (Expr, Rep) {
-        if let ExprKind::Local(var) = value.kind {
-            if let Some(rep) = self.asked.get(&var) {
-                return (Expr::Name(self.plan.rust(var)), *rep);
-            }
+        if let Some((name, rep)) = asked_place(value).and_then(|p| self.asked.get(&p)) {
+            return (Expr::Name(name.clone()), *rep);
         }
 
         let (expr, rep) = self.inside(value, ty);

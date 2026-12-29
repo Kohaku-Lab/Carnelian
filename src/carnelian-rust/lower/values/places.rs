@@ -1,6 +1,6 @@
 //! Places that are changed.
 
-use crate::lower::declarations::Lowerer;
+use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, ExprKind};
@@ -21,6 +21,10 @@ impl Lowerer<'_> {
             }
 
             ExprKind::Known(of) => {
+                if let Some((name, Rep::MutRef)) = asked_place(of).and_then(|p| self.asked.get(&p))
+                {
+                    return Lowered::new(Expr::Name(name.clone()), Rep::MutRef);
+                }
                 let inside = self.place(of).expr.method("as_mut", vec![]);
                 Lowered::new(inside.method("unwrap", vec![]), Rep::MutRef)
             }

@@ -3,6 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
 use crate::diagnostics::Kind;
+use crate::check::values::value::known;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::builtins::Method;
@@ -94,7 +95,17 @@ impl Checker {
 
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
             self.is_of_this_file(&of.ty, name);
-            return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
+            let made = Expr {
+                kind: ExprKind::Field { of: Box::new(of), name: name.text.clone() },
+                ty,
+                span: whole.span,
+            };
+
+            if self.is_known_place(&made) {
+                let narrowed = known(made);
+                return (narrowed.kind, narrowed.ty);
+            }
+            return (made.kind, made.ty);
         }
 
         if let Some(found) = self.instance_const(&of, name) {

@@ -1,6 +1,7 @@
 //! Any value.
 
 use crate::check::checker::Checker;
+use crate::check::flow::canonical_place;
 use crate::check::near::bare_builtin;
 use crate::check::values::calls::{widened, written_in};
 use crate::diagnostics::{Diagnostic, Kind};
@@ -94,18 +95,25 @@ impl Checker {
 
     /// Says that a value may be `None`, which does not fit for the reason `why`.
     pub fn may_be_none(&mut self, value: &Expr, why: &str) {
+        let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
+        if let Some(place) = canonical_place(value) {
+            let mut written = self.vars[place.var].name.clone();
+            for field in &place.fields {
+                written.push('.');
+                written.push_str(field);
+            }
+            wrong = wrong.or("ask for it", format!("if {written} is not None:"));
+            self.found.push(wrong);
+            return;
+        }
+
         let name = match &value.kind {
             ExprKind::Local(var) => self.vars[*var].name.clone(),
             ExprKind::Field { name, .. } => name.clone(),
             _ => "one".to_owned(),
         };
-
-        // Only a name can be asked, because nobody else gives it another value.
-        let mut wrong = Diagnostic::new(Kind::Type, value.span, format!("this may be None, {why}"));
-        if !matches!(value.kind, ExprKind::Local(_)) {
-            wrong = wrong.or("give it a name before", format!("{name} = ..."));
-        }
-        let wrong = wrong.or("ask for it", format!("if {name} is not None:"));
+        wrong = wrong.or("give it a name before", format!("{name} = ..."));
+        wrong = wrong.or("ask for it", format!("if {name} is not None:"));
         self.found.push(wrong);
     }
 

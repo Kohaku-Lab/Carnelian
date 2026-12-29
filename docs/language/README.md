@@ -286,8 +286,7 @@ def greet(user: User | None) -> str:
 
 - `if x is not None:`, `if x:`, `a if x is not None else b`, `while`, `and`, `or` and the `if` of a comprehension
   all count. After an `if x is None:` that leaves, the lines behind it know too.
-- What is known belongs to a name. A field can get another value in any call, so it gets a name first:
-  `boss = user.boss`, and then `if boss is not None:`.
+- Fields like `self.head` and `a.b.c` count too, until something changes them or their owner.
 - `x or 0` gives the second value for `None`, and also for whatever else counts as false, as in Python.
   `x or raise Missing("x")` and `x or stop` work the same way.
 - `None` alone does not say what else there may be, so the first line does: `best: int | None = None`.

@@ -7,6 +7,13 @@ use crate::diagnostics::Diagnostic;
 use crate::program::{Expr, VarId};
 use crate::source::Span;
 
+/// A variable or field chain (`x`, `self.head`, `a.b.c`) known not to be `None`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct KnownPlace {
+    pub var: VarId,
+    pub fields: Vec<String>,
+}
+
 /// What is known at a line.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
@@ -14,8 +21,8 @@ pub struct State {
     pub heap: Heap,
     /// The variables that have no value yet.
     pub unset: HashSet<VarId>,
-    /// The names that are not `None`, each with where it got its meaning.
-    pub known: BTreeSet<(String, usize)>,
+    /// The variables and field chains that are not `None`.
+    pub known: BTreeSet<KnownPlace>,
 }
 
 /// A loop, while its body is read.
@@ -59,5 +66,6 @@ impl State {
     pub fn cut(&mut self, count: usize) {
         self.heap.vars.truncate(count);
         self.unset.retain(|var| *var < count);
+        self.known.retain(|place| place.var < count);
     }
 }

@@ -43,9 +43,9 @@ impl Lowerer<'_> {
                 continue;
             }
 
-            if let Some((kind, var)) = self.some_or_leave(line, &reached[at + 1..]) {
+            if let Some((kind, saved)) = self.some_or_leave(line, &reached[at + 1..]) {
                 block.push(Stmt { kind, span: line.span });
-                asked.push(var);
+                asked.push(saved);
                 continue;
             }
 
@@ -57,10 +57,8 @@ impl Lowerer<'_> {
             block.extend(made.into_iter().map(|kind| Stmt { kind, span: line.span }));
         }
 
-        // The name means the whole variable again behind the block.
-        asked.iter().for_each(|var| {
-            self.asked.remove(var);
-        });
+        // Restore previous `asked` entries behind the block.
+        self.restore_asked(asked);
         give_from_match(block)
     }
 

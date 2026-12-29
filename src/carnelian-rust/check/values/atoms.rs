@@ -46,7 +46,7 @@ impl Checker {
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
         if let Some(mut place) = self.place_of(name, false) {
-            if self.is_known(name) {
+            if self.is_known_place(&place) {
                 place.span = span;
                 place = known(place);
             }

@@ -83,6 +83,7 @@ impl Checker {
             tree::StmtKind::Pass => vec![],
             tree::StmtKind::Rust(lines) => {
                 self.changes_all_that_is_lent();
+                self.invalidate_all_fields();
                 vec![StmtKind::Rust(lines.clone())]
             }
 

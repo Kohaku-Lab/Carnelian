@@ -2,6 +2,9 @@ class User:
     name: str
     boss: str | None = None
 
+    def clear(mutable self):
+        self.boss = None
+
 
 class Node:
     value: int
@@ -16,10 +19,42 @@ def no_question(age: int | None) -> int:
     return age + 1
 
 
-def a_field_is_not_known(user: User) -> int:
+def field_not_asked(user: User) -> int:
+    return len(user.boss.upper())
+
+
+def field_cleared_directly(mutable user: User) -> int:
     if user.boss is not None:
+        user.boss = None
         return len(user.boss.upper())
     return 0
+
+
+def field_cleared_by_method(mutable user: User) -> int:
+    if user.boss is not None:
+        user.clear()
+        return len(user.boss.upper())
+    return 0
+
+
+def reset_user(mutable user: User):
+    user.boss = None
+
+
+def field_cleared_by_function(mutable user: User) -> int:
+    if user.boss is not None:
+        reset_user(user)
+        return len(user.boss.upper())
+    return 0
+
+
+def field_cleared_before_next_turn(mutable user: User) -> int:
+    total = 0
+    if user.boss is not None:
+        for i in range(2):
+            total += len(user.boss.upper())
+            user.boss = None
+    return total
 
 
 def only_on_one_way(name: str | None, long: bool) -> str:

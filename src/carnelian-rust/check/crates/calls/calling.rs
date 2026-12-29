@@ -120,8 +120,11 @@ impl Checker {
 
             Some(Receiver::Changes) if self.need_place(&of) => {
                 self.change(&of, Change::Itself, &object_of(call), span);
+                let changed = self.nodes(&of);
+                self.invalidate_under(&of, &changed);
                 ExprKind::Lend(Box::new(of))
             }
+
             Some(Receiver::UsesUp) => {
                 self.hands_on(&of, call.span.end);
                 ExprKind::Give(Box::new(of))

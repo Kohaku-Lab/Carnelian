@@ -15,6 +15,27 @@ use crate::program::{self, Class, CopiedSpan, Param, Program, VarId};
 use crate::source::{SourceFile, Span};
 use crate::types::Type;
 
+/// A variable or field chain bound to a Rust local inside an `if let` or `let ... else`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AskedPlace {
+    pub var: VarId,
+    pub fields: Vec<String>,
+}
+
+/// Extracts `AskedPlace` from a variable or field chain, ignoring `Known` wrappers.
+pub fn asked_place(expr: &program::Expr) -> Option<AskedPlace> {
+    match &expr.kind {
+        program::ExprKind::Local(var) => Some(AskedPlace { var: *var, fields: Vec::new() }),
+        program::ExprKind::Field { of, name } => {
+            let mut place = asked_place(of)?;
+            place.fields.push(name.clone());
+            Some(place)
+        }
+        program::ExprKind::Known(inner) => asked_place(inner),
+        _ => None,
+    }
+}
+
 /// What the lowering knows while it goes through a program.
 pub struct Lowerer<'a> {
     pub file: &'a SourceFile,
@@ -30,8 +51,8 @@ pub struct Lowerer<'a> {
     pub types: Vec<Type>,
     /// Those that are references to something small.
     pub derefs: HashSet<VarId>,
-    /// The variables whose names mean the value in them, which is not `None`, and how that is held.
-    pub asked: HashMap<VarId, Rep>,
+    /// Variables or field chains currently bound to a Rust local for their non-`None` value.
+    pub asked: HashMap<AskedPlace, (String, Rep)>,
     /// The functions that take long.
     pub long: BTreeSet<String>,
     /// The lines that the loop at hand has to begin with.
