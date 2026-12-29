@@ -4,6 +4,8 @@ export SandWorld, Material to python
 
 
 enum Material:
+    """What one cell holds."""
+
     Empty
     Sand
     Water
@@ -17,12 +19,7 @@ enum Material:
 
 def channel(base: int, shade: int) -> int:
     """Clamp one deterministic grain shade to an RGB channel."""
-    value = base + shade
-    if value < 0:
-        return 0
-    if value > 255:
-        return 255
-    return value
+    return min(255, max(0, base + shade))
 
 
 class SandWorld:
@@ -37,12 +34,13 @@ class SandWorld:
     tick: int = 0
 
     def __init__(self, width: int, height: int, seed: int = 1):
+        """Start with an empty grid and one shade per cell."""
         self.width = width
         self.height = height
-        self.cells = [Material.Empty for _ in range(width * height)]
+        self.cells = [Material.Empty] * (width * height)
         self.shades = [(index * 37 + seed * 13) % 25 - 12 for index in range(width * height)]
-        self.ages = [0 for _ in range(width * height)]
-        self.moved = [False for _ in range(width * height)]
+        self.ages = [0] * (width * height)
+        self.moved = [False] * (width * height)
 
     def paint(mutable self, x: int, y: int, radius: int, kind: Material):
         """Paint a round brush into the grid."""
@@ -51,7 +49,7 @@ class SandWorld:
                 if dx * dx + dy * dy <= radius * radius:
                     xx = x + dx
                     yy = y + dy
-                    if 0 <= xx < self.width and 0 <= yy < self.height:
+                    if self.inside(xx, yy):
                         place = yy * self.width + xx
                         self.cells[place] = kind
                         self.ages[place] = 0
@@ -74,15 +72,9 @@ class SandWorld:
         """Move one cell and its shade to a destination."""
         source = y * self.width + x
         target = yy * self.width + xx
-        old = self.cells[source]
-        self.cells[source] = self.cells[target]
-        self.cells[target] = old
-        old_shade = self.shades[source]
-        self.shades[source] = self.shades[target]
-        self.shades[target] = old_shade
-        old_age = self.ages[source]
-        self.ages[source] = self.ages[target]
-        self.ages[target] = old_age
+        self.cells[source], self.cells[target] = self.cells[target], self.cells[source]
+        self.shades[source], self.shades[target] = self.shades[target], self.shades[source]
+        self.ages[source], self.ages[target] = self.ages[target], self.ages[source]
         self.moved[target] = True
 
     def react(
@@ -96,7 +88,7 @@ class SandWorld:
             self.set_at(xx, yy, Material.Steam)
             self.moved[yy * self.width + xx] = True
             return True
-        if kind == Material.Acid and (there == Material.Wood or there == Material.Stone):
+        if kind == Material.Acid and there in [Material.Wood, Material.Stone]:
             self.set_at(xx, yy, Material.Empty)
             self.set_at(x, y, Material.Empty)
             self.moved[y * self.width + x] = True
@@ -114,14 +106,11 @@ class SandWorld:
         """Move a grain once when its destination is empty or reacts."""
         if not self.inside(xx, yy):
             return False
-        target = yy * self.width + xx
-        there = self.cells[target]
-        if there != Material.Empty and self.react(x, y, xx, yy, kind, there):
-            return True
-        if there == Material.Empty:
-            self.swap(x, y, xx, yy)
-            return True
-        return False
+        there = self.at(xx, yy)
+        if there != Material.Empty:
+            return self.react(x, y, xx, yy, kind, there)
+        self.swap(x, y, xx, yy)
+        return True
 
     def flow(mutable self, x: int, y: int, kind: Material):
         """Let a liquid fall, or run on to one side until something stops it."""
@@ -145,15 +134,13 @@ class SandWorld:
             return
         self.moved[place] = True
         match kind:
-            case Material.Empty:
+            case Material.Empty | Material.Stone | Material.Wood:
                 pass
             case Material.Sand:
                 if not self.try_move(x, y, x, y + 1, kind):
                     if not self.try_move(x, y, x + direction, y + 1, kind):
                         self.try_move(x, y, x - direction, y + 1, kind)
-            case Material.Water:
-                self.flow(x, y, kind)
-            case Material.Lava:
+            case Material.Water | Material.Lava | Material.Acid:
                 self.flow(x, y, kind)
             case Material.Fire:
                 self.ages[place] += 1
@@ -172,12 +159,6 @@ class SandWorld:
                     and (self.tick + x + y) % 3 == 0
                 ):
                     self.swap(x, y, x, y - 1)
-            case Material.Wood:
-                pass
-            case Material.Stone:
-                pass
-            case Material.Acid:
-                self.flow(x, y, kind)
             case Material.Steam:
                 self.ages[place] += 1
                 if self.ages[place] > 28:
@@ -190,7 +171,9 @@ class SandWorld:
         """Advance every cell once, alternating horizontal bias each frame."""
         self.tick += 1
         direction = 1 if self.tick % 2 == 0 else -1
-        self.moved = [False for _ in range(self.width * self.height)]
+        self.moved = [False] * len(self.cells)
+
+        # Turn water touching lava to steam.
         for y in range(self.height):
             for x in range(self.width):
                 if self.at(x, y) == Material.Lava:
@@ -201,8 +184,9 @@ class SandWorld:
                             self.set_at(x, y, Material.Stone)
                             self.set_at(xx, yy, Material.Steam)
                             break
-        for row in range(self.height):
-            y = self.height - 1 - row
+
+        # Move from the floor up.
+        for y in reversed(range(self.height)):
             for x in range(self.width):
                 xx = x if direction > 0 else self.width - 1 - x
                 self.move_grain(xx, y, self.at(xx, y), direction)
@@ -229,8 +213,7 @@ class SandWorld:
         """Pack finished RGB pixels with deterministic shades and true halos."""
         pixels: list[int] = []
         for place, kind in enumerate(self.cells):
-            x = place % self.width
-            y = place // self.width
+            y, x = divmod(place, self.width)
             shade = self.shades[place] if kind != Material.Empty else 0
             halo = self.glow(x, y)
             match kind:

@@ -1,45 +1,25 @@
 # One galaxy, twice
 
-24,000 stars go around in two windows side by side. On the left Python runs [`galaxy.crn`](galaxy.crn), on the right
-the same file is compiled. Drag a black hole through them, and see who keeps up.
-
-## Run it
-
-In the main folder of the repository:
+In this folder with the repository's Python environment active:
 
 ```sh
-uv venv
-uv pip install -e ".[dev]" pygame-ce pillow
-.venv/bin/python examples/showcases/galaxy/showcase.py
+uv pip install pygame-ce
+cargo fetch --manifest-path ../../../Cargo.toml
+python showcase.py
 ```
 
-The first start takes longer, because the file is compiled.
+Drag in either panel to pull the stars toward a black hole in both. Press Esc to quit.
+The first start takes longer: `carnelian.allow_imports()` builds a Python extension
+offline with the PyO3 crates fetched during setup.
 
-| | |
-|---|---|
-| drag | moves a black hole, at the same place in both |
-| `S` | shows the lines that both sides run |
-| `R` | begins again |
-| `Esc` | ends |
+Both processes read [galaxy.crn](galaxy.crn). On the left, the repository's
+[Python reader](../../../tests/python/as_python.py) removes `mutable` and `export`
+and supplies class constructors. Python's `math` stands in for `std.math`. On the
+right, the extension runs the compiled simulation. The window opens after comparing
+the first pair of RGB buffers byte for byte.
 
-## What is compared
-
-- Each side has a process of its own, which moves the stars, draws them, and gives a picture as `bytes`. Neither waits for
-  the other. Python and pygame show the pictures.
-- Both make steps of 1/60 of a second, and at most 60 of them in a second. Who needs longer for a step falls behind: that is
-  why the left galaxy turns more slowly. Above each are the pictures that were shown in the last second, the time of the last
-  step, and the seconds that were simulated.
-- Python runs the file by way of `tests/python/as_python.py`, which leaves out the few words that Python does not have, such as
-  `mutable` and `export`. Its `math` stands in for `std.math`. NumPy would be faster than the loops here, and would be another
-  program.
-- The pull toward the middle grows with the distance, so that all stars need about the same time for a turn. Real galaxies
-  are not like that, and their arms are no fixed groups of stars.
-
-How fast each side is depends on the machine. To measure it on yours:
-
-```sh
-SDL_VIDEODRIVER=dummy .venv/bin/python examples/showcases/galaxy/check_galaxy.py
-```
-
-This also checks that both ways make the same pictures, byte for byte, that the arms last, and that the black hole is below
-the pointer. `showcase.py --record galaxy.gif` makes the clip.
+Each step moves 24,000 stars by 1/60 simulated second and draws a picture. The
+window requests a new step as soon as it shows the last one from that side. FPS
+counts pictures displayed in the last second; step time excludes interprocess
+transfer and display. The slower side advances less simulated time and samples
+the drag less often. This is not a comparison with vectorized Python libraries.

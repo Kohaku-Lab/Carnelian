@@ -59,7 +59,7 @@ def new_star(mutable dice: Dice) -> Star:
     far = min(1.0, radius / 150.0)
     light = 0.25 + 0.75 * dice.roll() ** 3
     red, green, blue = 255.0 - 150.0 * far, 190.0 - 25.0 * far, 105.0 + 150.0 * far
-    if kind > 0.79 and kind < 0.84:
+    if 0.79 < kind < 0.84:
         red, green, blue = 255.0, 95.0, 165.0
 
     speed = speed_around(radius)
@@ -84,6 +84,7 @@ class Galaxy:
     pixels: list[int]
 
     def __init__(self, width: int, height: int, count: int, seed: int = 7):
+        """Start the stars on their orbits with a fixed background."""
         self.width = width
         self.height = height
         dice = Dice(seed)

@@ -1,7 +1,0 @@
-2_it_moves.crn:229:19: type: there is no case for `Material.Acid`
-    |
-229 |             match kind:
-    |                   ^^^^
-    = say what happens then:                case Material.Acid:
-    = say what happens in every other case: case _:
-
