@@ -145,6 +145,56 @@ def port_or_default(path: str) -> int:
 
 In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` is an `enum` of the two.
 
+## One line for many cases
+
+```python
+trait Discount:
+    def reduced(self, price: float) -> float
+
+
+struct Percent:
+    part: float
+
+
+struct Voucher:
+    worth: float
+
+
+implement Discount for Percent:
+    def reduced(self, price: float) -> float:
+        return price * (1 - self.part)
+
+
+implement Discount for Voucher:
+    def reduced(self, price: float) -> float:
+        return max(price - self.worth, 0.0)
+
+
+def best_price(price: float, discounts: list[any Discount]) -> float:
+    return min([one.reduced(price) for one in discounts]) if discounts else price
+
+
+def top[T](items: list[T], count: int, score: (T) -> float) -> list[T]:
+    return sorted(items, key=lambda item: score(item), reverse=True)[:count]
+```
+
+- A `trait` says what a type can do, and `any Discount` is a value of any type that does it. A `struct` only holds
+  things; `implement` adds what it can do, also to types that were there before, such as `int`.
+- `top[T]` works for a list of anything. `score` is a function, and `lambda` or a `def` inside of another function
+  makes one: `top(["fig", "banana"], 1, lambda word: float(len(word)))`.
+- A class can be a kind of another, with `super()` and `any Account`. `__add__`, `__lt__`, `__len__` and others say what
+  `+`, `<` and `len` do with it, and `with` closes what was opened.
+
+In Rust these are what a Rust programmer would write, and Rust can use and implement them, too:
+
+```rust
+pub trait Discount: std::fmt::Debug + DiscountCopy + 'static {
+pub fn best_price(price: f64, discounts: &[Box<dyn Discount>]) -> f64 {
+pub fn top<T: Clone>(items: &[T], count: i64, score: &dyn Fn(&T) -> f64) -> Vec<T> {
+```
+
+[Functions, types and what they share](docs/language/abstractions.md) has all of it.
+
 ## What is refused
 
 Where a program could do something that its reader does not expect, it is not compiled, and the message
@@ -227,7 +277,7 @@ def numbers(text: str) -> list[str]:
 ```
 
 - `@python` lets Python call the function, as part of a wheel with type stubs. Classes, enums and errors go over
-  the same way, and Python can use `match` on such an enum. [For Python](docs/language/README.md#for-python)
+  the same way: Python can use `match` on such an enum, and `+`, `len` or `with` on an object that has them. [For Python](docs/language/README.md#for-python)
 - In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
   other. [In a Cargo project](docs/language/README.md#in-a-cargo-project)
 - Where a few lines have to be Rust, a function can be [written in it](docs/language/README.md#rust-in-a-program).
@@ -238,18 +288,20 @@ def numbers(text: str) -> list[str]:
 
 | | Today | Not yet |
 |---|---|---|
-| Functions | defaults, named arguments, `mutable`, `take` | generic ones, `lambda` outside of a sort, functions in functions |
+| Functions | defaults, named arguments, `mutable`, `take`, open types `[T: Ordered]`, `lambda`, functions in functions | keeping a function in a list or a field |
 | Types | `int`, `float`, `bool`, `str`, `bytes`, `list`, `dict`, `set`, `tuple`, `T \| None`, `u8` to `f32`, names for types | an `int` without a limit |
-| Classes | fields, methods | inheritance, `trait`, `struct`, special methods such as `__add__` |
+| Classes | fields, methods, `struct`, `__init__`, 21 other methods such as `__add__` and `__len__`, a class above with `super()` | a class above in another file, `__hash__` |
+| Traits | `trait`, `implement`, `any`, methods for `int` and `str`, `@derive` | a generic class with a trait |
 | Enums | with and without values, methods, recursive ones | |
 | Choosing | `if`, `match` where every case is checked, `x = match ...:` | cases that look into an object |
-| Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `assert` | `with` |
+| Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
 | Files | several, which take names from each other; constants | |
 | [Rust crates](docs/language/README.md#rust-crates) | types and functions, by `from rust.regex import Regex` | generic ones, those that change a value, the standard library |
 
-[The language](docs/language/README.md) describes all that works, and
-[the grammar](docs/language/grammar.md) is beside it. An `int` has 64 bits: a result that does not fit stops
+[The language](docs/language/README.md) describes what works,
+[functions, types and what they share](docs/language/abstractions.md) goes on from there, and
+[the grammar](docs/language/grammar.md) is beside them. An `int` has 64 bits: a result that does not fit stops
 the program and names the line.
 
 ## Try it
@@ -306,8 +358,15 @@ The language, one topic in each file, in reading order:
 | [Enums](examples/language/enums/enums.crn) | values that are one of several kinds |
 | [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
+| [Lambdas](examples/language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
+| [Generics](examples/language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |
 | [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
 | [Trying](examples/language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
+| [Traits](examples/language/traits/traits.crn) | what different types can do in the same way: `trait`, `struct`, `implement`, `any` |
+| [Extending](examples/language/extending/extending.crn) | methods for types that were there before, such as `int` |
+| [Inheritance](examples/language/inheritance/inheritance.crn) | classes that are a kind of another: `super()`, `__init__` |
+| [Operators](examples/language/operators/operators.crn) | methods that the language calls: `__add__`, `__lt__`, `__len__` |
+| [Resources](examples/language/resources/resources.crn) | `with`: what has to end, however its lines are left |
 | [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
 | [Files](examples/language/files/files.crn) | a program of several files |
 | [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
@@ -320,6 +379,8 @@ Whole programs that are Carnelian alone. `carnelian run examples/programs/json/m
 |---|---|
 | [JSON](examples/programs/json/) | reads JSON, looks into it, and writes it again |
 | [Tasks](examples/programs/tasks/) | understands typed lines and keeps a list of things to do |
+| [Maze](examples/programs/maze/) | finds the shortest way through a maze, for one who swims and one who does not |
+| [Ledger](examples/programs/ledger/) | keeps the accounts of a household, with interest and fees |
 
 Modules that a Rust `main.rs` beside them uses:
 

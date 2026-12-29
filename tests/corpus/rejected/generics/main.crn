@@ -1,0 +1,69 @@
+"""Mistakes with types that are left open."""
+
+
+class Point:
+    x: int
+
+
+class Stack[T]:
+    items: list[T]
+
+
+def largest[T](items: list[T]) -> T:
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+
+def place[T](items: list[T], one: T) -> bool:
+    return items[0] == one
+
+
+def said[T](one: T) -> str:
+    return f"{one}"
+
+
+def counted[T](items: list[T]) -> dict[T, int]:
+    return {}
+
+
+def sorted_well[T: Ordered](items: list[T]) -> T:
+    return max(items)
+
+
+def nothing[T]() -> list[T]:
+    return []
+
+
+def twice[T](one: T) -> list[T]:
+    return [one, one]
+
+
+def shown[T: Shown](one: T) -> str:
+    return str(one)
+
+
+def unknown_bound[T: Orderd](one: T):
+    pass
+
+
+def point_as_bound[T: Point](one: T):
+    pass
+
+
+def again[T, T](one: T):
+    pass
+
+
+def main():
+    print(sorted_well([Point(1)]))
+    print(nothing())
+    print(nothing[int, str]())
+    print(largest[3]([1]))
+    print(shown({"a": 1}))
+    stack: Stack = Stack([1])
+    other: Stack[str] = Stack([1])
+    point: Point[int] = Point(1)
+    empty = Stack([])

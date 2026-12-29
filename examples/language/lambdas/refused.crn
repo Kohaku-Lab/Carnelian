@@ -1,0 +1,28 @@
+"""Functions that are not compiled, since their reader would expect something else."""
+
+
+def applied(numbers: list[int], change: (int) -> int) -> list[int]:
+    return [change(number) for number in numbers]
+
+
+# In Python, `more` would add 10 from the second line on.
+def moving() -> list[int]:
+    step = 1
+
+    def more(number: int) -> int:
+        return number + step
+
+    step = 10
+    return applied([1, 2], more)
+
+
+# A function that is given to others changes nothing around it.
+def counting() -> int:
+    calls = 0
+
+    def counted(number: int) -> int:
+        calls += 1
+        return number
+
+    applied([1, 2], counted)
+    return calls

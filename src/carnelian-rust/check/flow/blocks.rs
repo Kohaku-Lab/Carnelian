@@ -71,6 +71,7 @@ impl Checker {
             self.state.heap.sources.push(nodes);
         }
 
+        self.state.heap.enter(span);
         let mut is_large = false;
         loop {
             let start = self.state.clone();
@@ -87,7 +88,7 @@ impl Checker {
                 way.cut(vars);
                 end.meet(&way);
             }
-            end.heap.age(|site| site.is_in(span));
+            end.heap.age(span);
             is_large |= end.heap.is_large();
             if is_large {
                 end.heap.settle();

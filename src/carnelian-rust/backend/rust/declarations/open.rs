@@ -1,0 +1,195 @@
+//! Traits, and what has them.
+
+use crate::backend::rust::declarations::functions::{function, head, public};
+use crate::backend::rust::docs::doc;
+use crate::backend::rust::text::Rust;
+use crate::lower::copy_name;
+use crate::lower::forms::{Abilities, Added, Contract, Function, Kinds};
+use crate::source::Span;
+
+/// Writes a trait.
+pub fn contract(out: &mut Rust, one: &Contract) {
+    let origin = Some(one.span);
+    doc(out, 0, "///", &one.doc, origin);
+    let (word, name) = (public(one.public), &one.name);
+    let above = match one.has_any {
+        true => format!("std::fmt::Debug + {name}Copy + 'static"),
+        false => "Clone + std::fmt::Debug + 'static".to_owned(),
+    };
+    out.line(0, &format!("{word}trait {name}: {above} {{"), origin);
+
+    for method in &one.needed {
+        doc(out, 1, "///", &method.doc, Some(method.span));
+        out.line(1, &format!("{};", head(method)), Some(method.span));
+    }
+    for (at, method) in one.methods.iter().enumerate() {
+        if at > 0 || !one.needed.is_empty() {
+            out.line(0, "", None);
+        }
+        function(out, 1, method);
+    }
+    out.line(0, "}", origin);
+
+    if one.has_any {
+        copied(out, name, word, one.span);
+    }
+}
+
+/// Writes the methods that a type gets which is not of this file, and the trait that they need for that.
+pub fn added(out: &mut Rust, one: &Added) {
+    let origin = Some(one.span);
+    if one.is_own {
+        out.line(0, &format!("\n/// What this file adds to `{}`.", one.of), origin);
+        out.line(0, &format!("trait {} {{", one.name), origin);
+        for method in &one.methods {
+            out.line(1, &format!("{};", head(method)), Some(method.span));
+        }
+        out.line(0, "}", origin);
+    }
+
+    out.line(0, &format!("\nimpl {} for {} {{", one.name, one.of), origin);
+    methods(out, &one.methods);
+    out.line(0, "}", origin);
+}
+
+/// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
+pub fn kinds(out: &mut Rust, one: &Kinds) {
+    let origin = Some(one.span);
+    let (word, name) = (public(one.public), &one.name);
+    let above: String = one.above.iter().map(|above| format!("{above} + ")).collect();
+    out.line(0, &format!("\n/// What every kind of `{}` can do.", one.of), origin);
+    let head_line = format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
+    out.line(0, &head_line, origin);
+
+    for (field, ty, _) in &one.fields {
+        out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
+    }
+    for method in &one.methods {
+        out.line(1, &format!("{};", head(method)), Some(method.span));
+    }
+    out.line(0, "}", origin);
+    copied(out, name, word, one.span);
+
+    for (kind, span) in &one.kinds {
+        out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(*span));
+        for (field, ty, is_plain) in &one.fields {
+            let sign = if *is_plain { "" } else { "&" };
+            out.line(1, &format!("fn {field}(&self) -> {ty} {{"), Some(*span));
+            out.line(2, &format!("{sign}self.{field}"), Some(*span));
+            out.line(1, "}", Some(*span));
+        }
+
+        for method in &one.methods {
+            out.line(1, &format!("{} {{", head(method)), Some(*span));
+            let params = method.params.iter().map(|param| format!(", {}", param.name));
+            let params: String = params.collect();
+            out.line(2, &format!("{kind}::{}(self{params})", method.name), Some(*span));
+            out.line(1, "}", Some(*span));
+        }
+        out.line(0, "}", Some(*span));
+    }
+}
+
+/// Writes how a `Box` of any that has a trait is copied: each one knows how to copy itself.
+fn copied(out: &mut Rust, name: &str, word: &str, span: Span) {
+    let method = copy_name(name);
+    out.line(0, "", None);
+    let text = format!(
+        "\
+/// Lets a `Box` of any `{name}` be copied.
+{word}trait {name}Copy {{
+    fn {method}(&self) -> Box<dyn {name}>;
+}}
+
+impl<T: {name} + Clone> {name}Copy for T {{
+    fn {method}(&self) -> Box<dyn {name}> {{
+        Box::new(self.clone())
+    }}
+}}
+
+impl Clone for Box<dyn {name}> {{
+    fn clone(&self) -> Self {{
+        self.as_ref().{method}()
+    }}
+}}"
+    );
+    out.line(0, &text, Some(span));
+}
+
+/// Writes the order of a type that says which of two comes first.
+fn ordered(out: &mut Rust, one: &Abilities) {
+    let text = format!(
+        "\
+impl PartialOrd for {} {{
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {{
+        Some(match (self.is_less(other), other.is_less(self)) {{
+            (true, _) => std::cmp::Ordering::Less,
+            (_, true) => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
+        }})
+    }}
+
+    fn lt(&self, other: &Self) -> bool {{
+        self.is_less(other)
+    }}
+
+    fn gt(&self, other: &Self) -> bool {{
+        other.is_less(self)
+    }}
+}}",
+        one.name
+    );
+    out.line(0, "", None);
+    out.line(0, &text, Some(one.span));
+}
+
+/// Writes that a type has a trait of one method, which has a head and one line.
+fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]) {
+    let origin = Some(one.span);
+    out.line(0, &format!("\nimpl{} {of} for {}{} {{", one.generics, one.name, one.args), origin);
+    out.line(1, head, origin);
+    out.line(2, line, origin);
+    out.line(1, "}", origin);
+    out.line(0, "}", origin);
+}
+
+/// Writes the methods of a type that belong to traits, and what Rust knows by names of its own.
+pub fn abilities(out: &mut Rust, one: &Abilities, is_open_text: bool) {
+    let origin = Some(one.span);
+    for (of, all) in &one.contracts {
+        out.line(0, &format!("\nimpl {of} for {} {{", one.name), origin);
+        methods(out, all);
+        out.line(0, "}", origin);
+    }
+
+    let mut has = |of: &str, lines: [&str; 2]| one_method(out, one, of, lines);
+
+    if one.says_equal {
+        has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", "self.equals(other)"]);
+    }
+    if one.says_less {
+        ordered(out, one);
+    }
+    let mut has = |of: &str, lines: [&str; 2]| one_method(out, one, of, lines);
+    if one.says_text {
+        let head = "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {";
+        has("std::fmt::Display", [head, "out.write_str(&self.text())"]);
+    }
+
+    if is_open_text && one.generics.is_empty() {
+        match (one.says_text, one.says_repr) {
+            (true, _) => has("crn::Shown", ["fn shown(&self) -> String {", "self.text()"]),
+            _ => out.line(0, &format!("\nimpl crn::Shown for {} {{}}", one.name), origin),
+        }
+    }
+}
+
+/// Writes methods with a line between them.
+pub fn methods(out: &mut Rust, all: &[Function]) {
+    for (at, method) in all.iter().enumerate() {
+        if at > 0 {
+            out.line(0, "", None);
+        }
+        function(out, 1, method);
+    }
+}

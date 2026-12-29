@@ -1,0 +1,106 @@
+main.crn:15:12: type: `<` cannot compare T and T
+   |
+15 |         if best < item:
+   |            ^^^^^^^^^^^
+   = say that it can: [T: Ordered]
+
+main.crn:21:12: type: `==` cannot compare T and T
+   |
+21 |     return items[0] == one
+   |            ^^^^^^^^^^^^^^^
+   = say that it can: [T: Equal]
+
+main.crn:25:15: type: nobody knows how a T is written as text
+   |
+25 |     return f"{one}"
+   |               ^^^
+   = say that it can: [T: Shown]
+
+main.crn:28:35: type: T cannot be a key or in a set, because it can change
+   |
+28 | def counted[T](items: list[T]) -> dict[T, int]:
+   |                                   ^^^^
+   = say that it can be one: [T: Key]
+
+main.crn:29:12: type: T cannot be a key or in a set, because it can change
+   |
+29 |     return {}
+   |            ^^
+   = say that it can be one: [T: Key]
+
+main.crn:41:12: type: this may hold the same value twice, and the caller could not know
+   |
+41 |     return [one, one]
+   |            ^^^^^^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:48:22: name: there is no trait `Orderd`
+   |
+48 | def unknown_bound[T: Orderd](one: T):
+   |                      ^^^^^^
+   = the nearest name: Ordered
+
+main.crn:52:23: type: `Point` is a type, and here a trait is needed
+   |
+52 | def point_as_bound[T: Point](one: T):
+   |                       ^^^^^
+   = say what a type has to do: trait Point:
+
+main.crn:56:14: name: there is another `T` already
+   |
+56 | def again[T, T](one: T):
+   |              ^
+
+main.crn:61:11: type: `sorted_well` takes what is Ordered, and Point is not
+   |
+61 |     print(sorted_well([Point(1)]))
+   |           ^^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:62:11: type: nothing here says what `T` of `nothing` is
+   |
+62 |     print(nothing())
+   |           ^^^^^^^^^
+   = say it: nothing[int](...)
+
+main.crn:63:19: type: `nothing` leaves one type open
+   |
+63 |     print(nothing[int, str]())
+   |                   ^^^^^^^^
+
+main.crn:64:19: type: in these brackets stands a type
+   |
+64 |     print(largest[3]([1]))
+   |                   ^
+
+main.crn:65:11: type: `shown` takes what is Shown, and dict[str, int] is not
+   |
+65 |     print(shown({"a": 1}))
+   |           ^^^^^^^^^^^^^^^
+
+main.crn:66:12: type: `Stack` says what it is made for
+   |
+66 |     stack: Stack = Stack([1])
+   |            ^^^^^
+   = in brackets: Stack[T]
+
+main.crn:67:32: type: the list holds str, and this is int
+   |
+67 |     other: Stack[str] = Stack([1])
+   |                                ^
+
+main.crn:68:12: type: `Point` has no type in brackets
+   |
+68 |     point: Point[int] = Point(1)
+   |            ^^^^^
+
+main.crn:69:13: type: nothing here says what `T` of `Stack` is
+   |
+69 |     empty = Stack([])
+   |             ^^^^^^^^^
+   = say it: Stack[int](...)
+
+main.crn:69:19: type: nothing says what this list holds
+   |
+69 |     empty = Stack([])
+   |                   ^^
+   = say it with the name: xs: list[int] = []

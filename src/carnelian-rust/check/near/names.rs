@@ -38,6 +38,12 @@ impl Checker {
         self.heads.extend(one.heads);
         self.methods.extend(one.methods);
         self.classes.extend(one.classes);
+        self.open_classes.extend(one.open_classes);
+        self.traits.extend(one.traits);
+        self.kept.extend(one.kept);
+
+        self.parents.extend(one.parents);
+        self.entering.extend(one.entering);
         self.errors.extend(one.errors);
         self.pythons.extend(one.pythons);
         self.enums.extend(one.enums);
@@ -63,6 +69,7 @@ impl Checker {
 
         let is_there = exports.heads.contains_key(&full)
             || exports.enums.contains_key(&full)
+            || exports.traits.contains_key(&full)
             || exports.consts.contains_key(&full)
             || exports.types.contains_key(&full);
         if !is_there {

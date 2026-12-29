@@ -9,11 +9,14 @@ mod flow;
 mod near;
 mod nearest;
 mod sharing;
+mod special;
 mod statements;
 mod values;
 
 pub use declarations::check;
+pub use declarations::{methods_name, INIT};
 pub use near::{moved, near_path, Exports, Near};
+pub use special::rust_name;
 
 #[cfg(test)]
 mod tests;

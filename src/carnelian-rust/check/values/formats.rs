@@ -13,6 +13,7 @@ impl Checker {
             FormatPart::Text(text) => Piece::Text(text.clone()),
             FormatPart::Value { value, spec } => {
                 let value = self.value(value);
+                let value = self.as_text(value);
                 self.need_text(&value);
                 let spec = self.spec(spec, &value);
                 Piece::Value { value, spec }
@@ -24,12 +25,21 @@ impl Checker {
 
     /// Checks that a value can be written as text.
     pub fn need_text(&mut self, value: &Expr) {
-        let is_error = matches!(&value.ty, Type::Class(name) if self.errors.contains(name));
+        if let Type::Param(one) = &value.ty {
+            if !one.can.text {
+                let message = format!("nobody knows how a {} is written as text", one.name);
+                let write = format!("[{}: Shown]", one.name);
+                self.wrong_type(value.span, message, "say that it can", write);
+            }
+            return;
+        }
+
+        let is_error = matches!(&value.ty, Type::Class(name, _) if self.errors.contains(name));
         if !is_error && !self.can_show(&value.ty) {
             let message = format!("{} is not written as text", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
             self.found.push(match &value.ty {
-                Type::Class(_) => wrong.or("write a field of it", "x.message"),
+                Type::Class(..) => wrong.or("write a field of it", "x.message"),
                 Type::Bytes => wrong.or("write its digits", "x.hex()"),
                 _ => wrong,
             });
@@ -37,7 +47,7 @@ impl Checker {
     }
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
-    fn can_show(&self, ty: &Type) -> bool {
+    pub fn can_show(&self, ty: &Type) -> bool {
         self.shows(ty, &mut Vec::new())
     }
 
@@ -48,7 +58,7 @@ impl Checker {
             Type::List(item) | Type::Set(item) => self.shows(item, seen),
             Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, seen)),
             Type::Sized(_) => true,
-            Type::Enum(one) if seen.contains(&one.name) => true,
+            Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {
                 seen.push(one.name.clone());
                 let heads = self.variants.get(&one.name).into_iter().flatten();
@@ -57,13 +67,22 @@ impl Checker {
             }
 
             Type::Dict(_, value) => self.shows(value, seen),
-            Type::Class(name) => {
+            Type::Class(name, _) if self.says(name).repr || seen.contains(name) => true,
+            Type::Class(name, _) => {
+                seen.push(name.clone());
+
                 // What stays in another file cannot be written here.
+                let is_near = name.contains("::");
                 let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
-                let is_open =
-                    !name.contains("::") || fields.into_iter().all(|one| is_public(&one.name));
-                is_open && !self.errors.contains(name)
+                let mut fields = fields.map(|one| (&one.name, self.inside(ty, &one.ty)));
+                let is_shown = |(name, ty): (&String, Type)| {
+                    (!is_near || is_public(name)) && self.shows(&ty, seen)
+                };
+                !self.errors.contains(name) && fields.all(is_shown)
             }
+
+            Type::Param(one) => one.can.text,
+            Type::Any(..) | Type::Function(_) => false,
             ty => ty.has_text(),
         }
     }

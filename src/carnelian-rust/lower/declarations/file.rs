@@ -1,0 +1,84 @@
+//! A program, from its values to its functions.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Enum, Helper, Module, Struct};
+use crate::program::{self, Program};
+use crate::source::SourceFile;
+
+/// The Rust of a program that has no mistake. It `stands_alone` when nobody keeps the `.crn` file.
+pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
+    let mut lowerer = Lowerer::new(program, file, stands_alone);
+    let consts = program.consts.iter().map(|one| lowerer.constant(one)).collect();
+    let mut enums: Vec<Enum> = program.enums.iter().map(|one| lowerer.enumeration(one)).collect();
+    let mut structs: Vec<Struct> = program.classes.iter().map(|one| lowerer.class(one)).collect();
+
+    let contracts = program.traits.iter().map(|one| lowerer.contract(one)).collect();
+    let kinds = lowerer.kinds(program);
+    let added = program.added.iter().map(|one| lowerer.added(one)).collect();
+    let functions = program.functions.iter().map(|one| lowerer.function(one, None)).collect();
+
+    let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
+    let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
+
+    // Every line is known now, and so is what is written as text.
+    for (one, class) in structs.iter_mut().zip(&program.classes) {
+        one.is_shown = lowerer.shown.contains(&class.name);
+    }
+    for (one, written) in enums.iter_mut().zip(&program.enums) {
+        one.is_shown = lowerer.shown.contains(&written.name);
+    }
+
+    let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
+
+    let shows = lowerer.shows(program);
+    let python = lowerer.python(program);
+
+    Module {
+        stands_alone,
+        doc: program.doc.clone(),
+        shows,
+        uses: lowerer.uses.iter().cloned().collect(),
+
+        consts,
+        contracts,
+        added,
+        kinds,
+        structs,
+        enums,
+        shown_structs,
+        shown_enums,
+
+        error_sets,
+        functions,
+        parses: lowerer.parses.into_iter().collect(),
+        helpers: lowerer.helpers,
+        python,
+    }
+}
+
+impl Lowerer<'_> {
+    /// The helpers that have a name outside of these: an error that a function gives.
+    fn shows(&mut self, program: &Program) -> Vec<&'static str> {
+        let gives = |one: &program::Function| one.raises.iter().any(|error| error == "ParseError");
+        if !program.all_functions().any(|(one, _)| gives(one)) {
+            return Vec::new();
+        }
+        self.needs(Helper::ParseError);
+        vec!["ParseError"]
+    }
+
+    /// What another file declares and this one writes as text, by a rule of its own.
+    fn shown_of_others(&mut self, program: &Program) -> (Vec<Struct>, Vec<Enum>) {
+        let structs = program.others.iter().filter_map(|one| {
+            let is_shown = self.shown.contains(&one.name);
+            is_shown.then(|| self.class(one))
+        });
+        let structs = structs.collect();
+
+        let enums = program.other_enums.iter().filter_map(|one| {
+            let is_shown = self.shown.contains(&one.name);
+            is_shown.then(|| self.enumeration(one))
+        });
+        (structs, enums.collect())
+    }
+}

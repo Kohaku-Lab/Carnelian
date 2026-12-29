@@ -1,0 +1,57 @@
+"""Mistakes with the methods that the language calls."""
+
+
+class Vector:
+    x: float
+
+    def __add__(self, other: Vector):
+        pass
+
+    def __len__(self) -> float:
+        return self.x
+
+    def __hash__(self) -> int:
+        return 1
+
+    def __eq__(self, other: int) -> bool:
+        return True
+
+    def __str__(self) -> str raises IoError:
+        return ""
+
+
+class Version:
+    number: int
+
+    def __lt__(self, other: Version) -> bool:
+        return self.number < other.number
+
+
+class Shelf:
+    items: list[int]
+
+    def __getitem__(self, at: int) -> int:
+        return self.items[at]
+
+    def item(self) -> int:
+        return 1
+
+
+class Plain:
+    x: int
+
+
+def main():
+    a = Version(1)
+    b = Version(2)
+    print(a <= b, a + b, a[0], len(a), -a)
+    shelf = Shelf([1])
+    shelf[0] = 3
+    print(shelf["a"], 1 in shelf)
+    with Plain(1) as one:
+        print(one)
+    if a:
+        pass
+    for x in a:
+        pass
+    print(a(1))

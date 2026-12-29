@@ -1,0 +1,122 @@
+"""Methods that the language calls by itself."""
+
+
+class Vector:
+    x: float
+    y: float
+
+    def __add__(self, other: Vector) -> Vector:
+        return Vector(self.x + other.x, self.y + other.y)
+
+    def __sub__(self, other: Vector) -> Vector:
+        return Vector(self.x - other.x, self.y - other.y)
+
+    def __mul__(self, by: float) -> Vector:
+        return Vector(self.x * by, self.y * by)
+
+    def __neg__(self) -> Vector:
+        return Vector(-self.x, -self.y)
+
+    def __bool__(self) -> bool:
+        return self.x != 0.0 or self.y != 0.0
+
+    def __str__(self) -> str:
+        return f"<{self.x}, {self.y}>"
+
+
+class Version:
+    major: int
+    minor: int
+    note: str = ""
+
+    def __eq__(self, other: Version) -> bool:
+        return self.major == other.major and self.minor == other.minor
+
+    def __lt__(self, other: Version) -> bool:
+        if self.major != other.major:
+            return self.major < other.major
+        return self.minor < other.minor
+
+    def __repr__(self) -> str:
+        return f"v{self.major}.{self.minor}"
+
+
+class Grid:
+    rows: list[list[int]]
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def __getitem__(self, at: tuple[int, int]) -> int:
+        return self.rows[at[0]][at[1]]
+
+    def __setitem__(mutable self, at: tuple[int, int], value: int):
+        self.rows[at[0]][at[1]] = value
+
+    def __contains__(self, value: int) -> bool:
+        return any(value in row for row in self.rows)
+
+    def __iter__(self) -> list[int]:
+        cells: list[int] = []
+        for row in self.rows:
+            cells.extend(row)
+        return cells
+
+
+class Line:
+    slope: int
+
+    def __call__(self, x: int) -> int:
+        return self.slope * x
+
+
+class Team:
+    """Says only which one comes first."""
+
+    name: str
+    points: int
+
+    def __lt__(self, other: Team) -> bool:
+        return self.points > other.points
+
+
+def first_two[T: Ordered](items: list[T]) -> list[T]:
+    return sorted(items)[:2]
+
+
+def fullness(grid: Grid) -> str:
+    if grid:
+        return "full"
+    return "empty"
+
+
+def main():
+    a = Vector(1.0, 2.0)
+    b = Vector(0.5, 0.5)
+    print(a + b, a - b, a * 2.0, -a)
+    print(str(a), f"{b}!", [a])
+    if a and not Vector(0.0, 0.0):
+        print("some")
+    a += b
+    print(a)
+
+    old = Version(1, 2, "old")
+    new = Version(1, 10)
+    print(old < new, old > new, old == Version(1, 2), old != new, [old, new])
+    print(old, Version(1, 10) in [old, new], [old] == [Version(1, 2)])
+
+    grid = Grid([[1, 2], [3, 4]])
+    grid[(0, 1)] = 9
+    print(grid[(0, 1)], len(grid), 3 in grid, 2 in grid)
+    print([cell * 2 for cell in grid], fullness(grid), fullness(Grid([])))
+    for cell in grid:
+        print(cell)
+
+    line = Line(4)
+    print(line(3), line(line(1)))
+
+    teams = [Team("a", 3), Team("b", 9), Team("c", 3), Team("d", 9)]
+    print([team.name for team in sorted(teams)], min(teams).name, max(teams).name)
+    print([team.name for team in first_two(teams)], sorted([new, old, Version(0, 9)], reverse=True))
+    teams.sort()
+    print(teams[0], sorted(teams, key=lambda team: team.name)[0].name)

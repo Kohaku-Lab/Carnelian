@@ -1,0 +1,47 @@
+"""Two months in the books of a small household."""
+
+from .accounts import Account, Credit, Ledger, Month, Refused, Savings, Unknown
+from .money import Money, NoAmount, amount
+
+MONTHS = {
+    "may": ["1200 wages daily", "80.50 daily market", "300 daily savings", "ten daily market"],
+    "june": ["900 daily market", "75 daily bakery", "5000 savings market", "650 card market"],
+}
+
+
+def happens(mutable ledger: Ledger, line: str) raises Unknown, Refused, NoAmount:
+    """Does what a line such as `80.50 daily market` says."""
+    match line.split():
+        case [much, source, target]:
+            ledger.move(amount(much) or raise, source, target) or raise
+        case _:
+            raise NoAmount(line)
+
+
+def main():
+    ledger = Ledger()
+    ledger.open(Account("daily", Money(25000)))
+    ledger.open(Savings("savings", Money(400000), 3.0))
+    ledger.open(Credit("card", Money(0), limit=Money(70000), fee=Money(500)))
+    ledger.open(Account("market", Money(0)))
+    ledger.open(Account("wages", Money(1000000)))
+    before = ledger.total()
+
+    for name, lines in MONTHS.items():
+        with Month(name, clone(ledger)) as month:
+            for line in lines:
+                try:
+                    happens(month.ledger, line)
+                except Refused as error:
+                    month.ledger.lines.append(f"refused: {error.name} lacks {error.missing}")
+                except Unknown as error:
+                    month.ledger.lines.append(f"refused: nobody knows {error.name}")
+                except NoAmount as error:
+                    month.ledger.lines.append(f"refused: {error.text} is no amount")
+        ledger = month.ledger
+
+    print("\n".join(ledger.lines))
+    print()
+    for account in sorted(ledger.accounts, key=lambda account: account.balance.cents):
+        print(f"{account.name:<8}{str(account.balance):>10}")
+    print("changed by", ledger.total() - before)

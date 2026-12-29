@@ -95,6 +95,17 @@ impl Checker {
         args: Vec<Expr>,
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
+        let args = match function {
+            Function::Print | Function::Str => {
+                args.into_iter().map(|arg| self.as_text(arg)).collect()
+            }
+            _ => args,
+        };
+        if let (Function::Len, [of]) = (function, args.as_slice()) {
+            if let Some(one) = self.special(of, "__len__", Vec::new(), call.span) {
+                return (one.kind, one.ty);
+            }
+        }
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
 
         let gives = match function {

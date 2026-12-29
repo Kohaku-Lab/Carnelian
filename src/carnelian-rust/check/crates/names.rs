@@ -18,6 +18,8 @@ pub enum Taken {
     Type(String),
     /// A function with its path, or why the language cannot call it.
     Function(String, Result<Signature, String>),
+    /// A trait or a macro, which only `@derive` can name.
+    Derive(String),
 }
 
 impl Checker {
@@ -65,6 +67,9 @@ impl Checker {
         match api.items.get(&full) {
             Some(Item::Type(one)) => Some(Taken::Type(one.path.clone())),
             Some(Item::Function(signature)) => Some(Taken::Function(full, signature.clone())),
+            Some(Item::Other("a trait" | "a macro" | "of another crate")) => {
+                Some(Taken::Derive(full))
+            }
             Some(Item::Other(what)) => {
                 let message = format!("`{text}` is {what}, and a file takes types and functions");
                 self.wrong(Kind::Name, name.span, message);

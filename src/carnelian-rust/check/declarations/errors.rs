@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::syntax::tree::Name;
+use crate::syntax::tree::{Name, TypeName};
 use crate::types::builtins::ERRORS;
 use crate::types::short;
 
@@ -10,17 +10,9 @@ use crate::types::short;
 const BASE: &str = "Exception";
 
 impl Checker {
-    /// Whether a class with this base is an error.
-    pub fn is_error(&mut self, base: Option<&Name>) -> bool {
-        let Some(base) = base else {
-            return false;
-        };
-
-        if base.text != BASE {
-            let message = format!("a class can only be a kind of {BASE} so far");
-            self.wrong(Kind::Type, base.span, message);
-        }
-        true
+    /// Whether a class with these bases is an error.
+    pub fn is_error(&mut self, bases: &[TypeName]) -> bool {
+        bases.iter().any(|base| base.name.text == BASE)
     }
 
     /// The errors a function says it may raise.

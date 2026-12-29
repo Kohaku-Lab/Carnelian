@@ -73,7 +73,10 @@ fn walk<'a>(
                     continue;
                 }
                 Some(other) => (inner.get("name").text(), other),
-                None => continue,
+
+                // What it takes from another crate is known by its name alone.
+                None if is_all => continue,
+                None => (inner.get("name").text(), item),
             },
             _ => (item.get("name").text(), item),
         };
@@ -94,6 +97,7 @@ fn made_of(doc: &Doc, path: &str, item: &Json) -> Item {
         "struct" | "enum" => Item::Type(rust_type(doc, path, inner)),
         "function" => Item::Function(signature(doc, inner, None)),
         "module" => Item::Other("a module"),
+        "use" => Item::Other("of another crate"),
         "trait" => Item::Other("a trait"),
         "macro" | "proc_macro" => Item::Other("a macro"),
         "constant" | "static" => Item::Other("a constant"),

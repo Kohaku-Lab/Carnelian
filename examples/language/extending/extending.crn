@@ -1,0 +1,44 @@
+"""Methods for types that were there before."""
+
+
+trait Labelled:
+    def label(self) -> str
+
+    def boxed(self) -> str:
+        return f"[{self.label()}]"
+
+
+# In this file, every int has this now.
+implement int:
+    def times(self, word: str) -> str:
+        return f"{self} {word}" if self == 1 else f"{self} {word}s"
+
+    def is_even(self) -> bool:
+        return self % 2 == 0
+
+
+implement str:
+    def shortened(self, most: int) -> str:
+        return self if len(self) <= most else "".join(self.chars()[:most]) + "..."
+
+
+# A trait can be given to them, too. Then `any Labelled` takes them.
+implement Labelled for bool:
+    def label(self) -> str:
+        return "yes" if self else "no"
+
+
+implement Labelled for str:
+    def label(self) -> str:
+        return self.upper()
+
+
+def row(items: list[any Labelled]) -> str:
+    return " ".join([item.boxed() for item in items])
+
+
+def main():
+    print(1.times("page"), "and", 3.times("picture"))
+    print([number for number in range(7) if number.is_even()])
+    print("A long way home".shortened(6), "Home".shortened(6))
+    print(row(["open", True, "late", 2.is_even()]))

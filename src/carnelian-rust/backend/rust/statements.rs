@@ -1,7 +1,7 @@
 //! The lines of a function.
 
 use crate::backend::rust::text::Rust;
-use crate::backend::rust::values::value;
+use crate::backend::rust::values::{closure_head, value};
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
@@ -42,11 +42,18 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return out.line(deep, "};", origin);
         }
 
+        StmtKind::Let { name, value: Some(Expr::Function { params, gives, body }), .. } => {
+            let head = closure_head(params, gives.as_deref());
+            out.line(deep, &format!("let {name} = {head} {{"), origin);
+            block(out, deep + 1, body);
+            return out.line(deep, "};", origin);
+        }
         StmtKind::LetSome { name, value: given, otherwise } => {
             out.line(deep, &format!("let Some({name}) = {} else {{", value(given, 0)), origin);
             block(out, deep + 1, otherwise);
             return out.line(deep, "};", origin);
         }
+
         StmtKind::Match { takes, subject, arms } => {
             return matched(out, deep, takes.as_deref(), subject, arms, line.span);
         }

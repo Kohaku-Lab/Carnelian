@@ -1,0 +1,70 @@
+"""Functions and classes that work with any type."""
+
+
+class City:
+    name: str
+    people: int
+
+
+# `T` stands for one type, whichever that is in a call.
+def last[T](items: list[T], other: T) -> T:
+    return items[-1] if items else other
+
+
+# What the lines do with a `T` is said behind it: two of these can be compared by `<`.
+def largest[T: Ordered](items: list[T]) -> T | None:
+    if not items:
+        return None
+
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+
+# A key of a dict is written as text here, so it has to be able to do both.
+def counted[K: Key and Shown](items: list[K]) -> str:
+    counts: dict[K, int] = {}
+    for item in items:
+        counts[item] = counts.get(item, 0) + 1
+    return ", ".join([f"{item}: {count}" for item, count in counts.items()])
+
+
+# Two types, and a function that makes one from the other.
+def by_name[T, U](items: list[T], name: (T) -> str, value: (T) -> U) -> dict[str, U]:
+    return {name(item): value(item) for item in items}
+
+
+class Stack[T]:
+    """Things on top of each other."""
+
+    items: list[T]
+
+    def push(mutable self, item: T):
+        self.items.append(item)
+
+    def pop(mutable self) -> T | None:
+        return self.items.pop() if self.items else None
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+
+def main():
+    print(last([1, 2, 3], 0), last(["a", "b"], "none"), last([], 2.5))
+    print(largest([3, 8, 5]), largest(["pear", "quince", "apple"]))
+    print(counted(["tea", "milk", "tea"]), "/", counted([1, 1, 2]))
+
+    cities = [City("Porto", 231800), City("Turku", 206000)]
+    print(by_name(cities, lambda city: city.name, lambda city: city.people // 1000))
+
+    # What the stack holds is known from its first list, or said in brackets.
+    plates = Stack(["blue", "white"])
+    plates.push("green")
+    print(plates.pop(), plates.pop(), len(plates))
+
+    numbers = Stack[int]([])
+    numbers.push(4)
+    print(numbers.pop())
+    print(numbers.pop())

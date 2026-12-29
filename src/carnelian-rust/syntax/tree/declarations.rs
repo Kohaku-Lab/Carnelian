@@ -52,6 +52,8 @@ pub enum Item {
     Function(Function),
     Const(Const),
     Alias(Alias),
+    Trait(Trait),
+    Implement(Implement),
 }
 
 /// `enum name:` with its variants and methods.
@@ -59,11 +61,15 @@ pub enum Item {
 pub struct Enum {
     /// The names behind an `@` above it.
     pub marks: Vec<Name>,
+    /// The traits of Rust in `@derive(...)`.
+    pub derives: Vec<Name>,
     pub name: Name,
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub variants: Vec<Variant>,
     pub methods: Vec<Function>,
+    /// The traits that it has. Only `implement` gives it some.
+    pub contracts: Vec<TypeName>,
 }
 
 /// One of the things that a value of an enum may be, with what it holds then.
@@ -71,6 +77,34 @@ pub struct Enum {
 pub struct Variant {
     pub name: Name,
     pub parts: Vec<Param>,
+}
+
+/// `trait name:` with what a type has to be able to do.
+#[derive(Clone, Debug)]
+pub struct Trait {
+    pub name: Name,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
+    /// The methods that a type has to bring along, which have no lines here.
+    pub needed: Vec<Function>,
+    /// Those that a type has without saying so.
+    pub methods: Vec<Function>,
+}
+
+/// `implement contract for target:` or `implement target:`, with methods.
+#[derive(Clone, Debug)]
+pub struct Implement {
+    pub contract: Option<TypeName>,
+    pub target: TypeName,
+    pub methods: Vec<Function>,
+}
+
+/// `name: bound and bound`, a type that is chosen where something is used.
+#[derive(Clone, Debug)]
+pub struct Generic {
+    pub name: Name,
+    /// What it has to be able to do.
+    pub bounds: Vec<TypeName>,
 }
 
 /// `name: type = value`, for the whole file.
@@ -95,7 +129,7 @@ impl Item {
             Item::Class(class) => &class.marks,
             Item::Enum(one) => &one.marks,
             Item::Function(function) => &function.marks,
-            Item::Const(_) | Item::Alias(_) => &[],
+            _ => &[],
         }
     }
 
@@ -107,6 +141,8 @@ impl Item {
             Item::Function(function) => &function.name,
             Item::Const(one) => &one.name,
             Item::Alias(one) => &one.name,
+            Item::Trait(one) => &one.name,
+            Item::Implement(one) => &one.target.name,
         }
     }
 }
@@ -118,17 +154,27 @@ pub struct Name {
     pub span: Span,
 }
 
-/// `class name(base):` with its fields and methods.
+/// `class name[generics](bases):` or `struct name:`, with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
     /// The names behind an `@` above it.
     pub marks: Vec<Name>,
+    /// The traits of Rust in `@derive(...)`.
+    pub derives: Vec<Name>,
     pub name: Name,
-    pub base: Option<Name>,
+    pub generics: Vec<Generic>,
+    /// The class that it is a kind of, and the traits that it has.
+    pub bases: Vec<TypeName>,
+    /// The traits that `implement` gives it.
+    pub added: Vec<TypeName>,
+    /// Whether it is a `struct`, which holds things and nothing else.
+    pub is_struct: bool,
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub fields: Vec<Param>,
     pub methods: Vec<Function>,
+    /// What makes one, if the class says that itself. The parser leaves it among the methods.
+    pub maker: Option<Box<Function>>,
 }
 
 /// `def name(params) -> gives raises errors:` and its body.
@@ -137,6 +183,7 @@ pub struct Function {
     /// The names behind an `@` above it.
     pub marks: Vec<Name>,
     pub name: Name,
+    pub generics: Vec<Generic>,
     /// The `self` of a method.
     pub receiver: Option<Receiver>,
     pub params: Vec<Param>,
@@ -147,6 +194,14 @@ pub struct Function {
     /// The text that says what it does.
     pub doc: Option<String>,
     pub body: Vec<Stmt>,
+    /// The trait that a method is for, when `implement` says so.
+    pub contract: Option<Box<TypeName>>,
+    /// Whether it is an `__enter__` that gives the object itself, which its lines do not say any more.
+    pub gives_itself: bool,
+    /// Whether `implement` added it, or `super()` needs it.
+    pub is_added: bool,
+    /// Whether it is that of another class, which this one has too.
+    pub is_copy: bool,
 }
 
 /// `self` or `mutable self`.
@@ -177,9 +232,23 @@ pub struct Param {
     pub default: Option<Expr>,
 }
 
+/// How a type is written.
+#[derive(Clone, Debug)]
+pub enum TypeForm {
+    /// `list[int]`
+    Named,
+    /// `any Shape`
+    Any,
+    /// `(int, str) -> bool`, whose parameters are the types in the brackets
+    Function(Option<Box<TypeName>>),
+    /// Nothing at all, where it can be found out.
+    LeftOut,
+}
+
 /// A type as it was written, such as `list[int]`.
 #[derive(Clone, Debug)]
 pub struct TypeName {
+    pub form: TypeForm,
     pub name: Name,
     /// The types in its brackets.
     pub args: Vec<TypeName>,

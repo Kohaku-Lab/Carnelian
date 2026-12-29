@@ -32,7 +32,8 @@ impl Heap {
     /// What may be one step inside of these.
     pub fn step(&self, from: &Nodes, step: &Step) -> Nodes {
         let inside = from.iter().filter_map(|node| self.inside.get(node)?.get(step));
-        inside.flatten().cloned().collect()
+        let hidden = from.iter().filter(|node| node.is_hidden());
+        inside.flatten().chain(hidden).cloned().collect()
     }
 
     /// These and everything inside of them.

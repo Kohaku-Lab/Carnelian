@@ -1,0 +1,120 @@
+"""Functions and classes that leave a type open."""
+
+
+class Point:
+    x: int
+    y: int
+
+
+class Stack[T]:
+    """Things on top of each other."""
+
+    items: list[T]
+
+    def push(mutable self, item: T):
+        self.items.append(item)
+
+    def pop(mutable self) -> T | None:
+        if not self.items:
+            return None
+        return self.items.pop()
+
+    def size(self) -> int:
+        return len(self.items)
+
+
+class Pair[A, B]:
+    first: A
+    second: B
+
+
+def first[T](items: list[T], other: T) -> T:
+    for item in items:
+        return item
+    return other
+
+
+def largest[T: Ordered](items: list[T]) -> T:
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+
+def counts[T: Key](items: list[T]) -> dict[T, int]:
+    found: dict[T, int] = {}
+    for item in items:
+        found[item] = found.get(item, 0) + 1
+    return found
+
+
+def place[T: Equal](items: list[T], wanted: T) -> int | None:
+    for at, item in enumerate(items):
+        if item == wanted:
+            return at
+    return None
+
+
+def shown[T: Shown](title: str, value: T) -> str:
+    return f"{title}: {value}"
+
+
+def joined[T: Shown](items: list[T]) -> str:
+    return ", ".join([str(item) for item in items])
+
+
+def in_order[T: Ordered](items: list[T]) -> list[T]:
+    return sorted(items)
+
+
+def swapped[A, B](pair: Pair[A, B]) -> Pair[B, A]:
+    return Pair(pair.second, pair.first)
+
+
+def twice[T](item: T) -> list[T]:
+    return [item, clone(item)]
+
+
+def through[T](item: T) -> list[T]:
+    return twice(item)
+
+
+def main():
+    print(first([1, 2, 3], 9), first([], "none"), first([2.5], 1.0))
+    print(largest([3, 9000000000, 5]), largest(["b", "c", "a"]), largest([1.5, 0.5]))
+    print(counts(["a", "b", "a"]), counts([1, 1, 2]))
+
+    print(place(["x", "y"], "y"), place([1, 2], 3))
+    print(place([Point(1, 2), Point(3, 4)], Point(3, 4)))
+    print(shown("int", 3), shown("float", 2.0), shown("str", "x"), shown("bool", True))
+    print(shown("list", ["a", "b"]), shown("point", Point(1, 2)))
+    print(joined([1, 2]), joined(["a", "b"]), joined([Point(0, 1)]))
+    print(in_order([3, 1, 2]), in_order(["b", "a"]), in_order([2.5, -1.0]))
+
+    numbers: Stack[int] = Stack([])
+    numbers.push(4)
+    numbers.push(5)
+    print(numbers.pop())
+    print(numbers.size(), numbers)
+
+    points = Stack([Point(1, 1)])
+    points.push(Point(2, 2))
+    top = points.pop()
+    if top is not None:
+        own = clone(top)
+        own.x = 7
+        print(own, top)
+    print(points)
+
+    texts = Stack[str]([])
+    texts.push("a")
+    print(texts.items)
+    print(texts.pop())
+    print(texts.pop())
+
+    pair = swapped(Pair("a", 1))
+    print(pair.first, pair.second, pair)
+    print(through("x"), through(Point(5, 6)), twice([1, 2]))
+    print(Stack([1]) == Stack([1]), Pair("a", 1) == Pair("a", 2))
+    print(place([Stack(["x"]), Stack[str]([])], Stack(["x"])))

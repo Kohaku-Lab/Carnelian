@@ -1,0 +1,181 @@
+//! What a type can do because of its methods and of what it holds.
+
+use std::collections::BTreeMap;
+
+use crate::check::checker::Checker;
+use crate::check::crates::Taken;
+use crate::check::nearest::nearest;
+use crate::diagnostics::Kind;
+use crate::program::Says;
+use crate::syntax::tree::{Class, Name};
+use crate::types::Type;
+
+/// What Rust can derive by itself.
+const DERIVES: [&str; 7] = ["Copy", "Default", "Eq", "Hash", "Ord", "PartialOrd", "Clone"];
+
+impl Checker {
+    /// Whether two values of a type can be compared.
+    pub fn has_equal(&self, ty: &Type) -> bool {
+        self.is_comparable(ty, &mut Vec::new())
+    }
+
+    /// Whether two of a class can be compared once its open types are chosen. Rust asks for that by itself.
+    pub fn has_equal_when_chosen(&self, name: &str) -> bool {
+        let own = match self.own_type(name) {
+            Type::Class(name, open) => Type::Class(name, vec![Type::Int; open.len()]),
+            ty => ty,
+        };
+        self.has_equal(&own)
+    }
+
+    /// The same, where the types in `seen` are looked into already.
+    fn is_comparable(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
+        match ty {
+            Type::Param(one) => one.can.equal,
+            Type::Function(_) | Type::Rust(_) => false,
+            Type::Any(name, _) => self.says(name).equal,
+
+            Type::List(item) | Type::Set(item) | Type::Maybe(item) => {
+                self.is_comparable(item, seen)
+            }
+            Type::Dict(key, value) => {
+                self.is_comparable(key, seen) && self.is_comparable(value, seen)
+            }
+            Type::Tuple(parts) => parts.iter().all(|part| self.is_comparable(part, seen)),
+
+            Type::Class(..) | Type::Enum(_) => {
+                let name = ty.key().unwrap_or_default().to_owned();
+                if seen.contains(&name) || self.says(&name).equal {
+                    return true;
+                }
+                seen.push(name.clone());
+                let fields = self.heads.get(&name).into_iter().flat_map(|head| &head.params);
+                let heads = self.variants.get(&name).into_iter().flatten();
+                let parts = heads.flat_map(|(_, head)| &head.params);
+                let mut all = fields.chain(parts).map(|one| self.inside(ty, &one.ty));
+                all.all(|one| matches!(one, Type::Param(_)) || self.is_comparable(&one, seen))
+            }
+
+            _ => true,
+        }
+    }
+
+    /// Whether values of a type can be put in order. A class says by `__lt__` what comes first.
+    pub fn has_order(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Class(name, open) => {
+                open.is_empty() && self.says(name).less && self.has_equal(ty)
+            }
+            ty => ty.has_order(),
+        }
+    }
+
+    /// What a type says itself.
+    pub fn says(&self, name: &str) -> Says {
+        let has = |method: &str| self.methods.contains_key(&(name.to_owned(), method.to_owned()));
+        let (equal, less) = (has("__eq__"), has("__lt__"));
+        Says { equal, less, text: has("__str__"), repr: has("__repr__") }
+    }
+
+    /// The paths in Rust of what stands in `@derive(...)`.
+    pub fn derived(&mut self, written: &[Name]) -> Vec<String> {
+        let mut paths = Vec::new();
+
+        for one in written {
+            match self.taken.get(&one.text) {
+                Some(Taken::Derive(path)) => paths.push(path.clone()),
+
+                _ if DERIVES.contains(&one.text.as_str()) => paths.push(one.text.clone()),
+                _ if nearest(&one.text, DERIVES.into_iter()).is_some() => {
+                    let message = format!("Rust has no `{}` to derive", one.text);
+                    self.unknown(one.span, message, &one.text, DERIVES.into_iter());
+                }
+                _ => {
+                    let message = format!("nothing says what `{}` is", one.text);
+                    let write = format!("from rust.some_crate import {}", one.text);
+                    self.wrong_type(one.span, message, "take it from its crate", write);
+                }
+            }
+        }
+
+        paths
+    }
+
+    /// The trait of another file for each method that a type has by it.
+    pub fn brought(&self) -> BTreeMap<(String, String), String> {
+        let mut found = BTreeMap::new();
+        for (of, kept) in &self.kept {
+            for one in kept.iter().filter(|one| one.contains("::")) {
+                let methods = self.methods.keys().filter(|(of, _)| of == one);
+                found.extend(methods.map(|(_, name)| ((of.clone(), name.clone()), one.clone())));
+            }
+        }
+        found
+    }
+
+    /// Checks that a class with open types, an error and a struct ask for nothing that they cannot have.
+    pub fn is_simple_enough(&mut self, one: &Class) {
+        self.is_of_near(one);
+        self.only_holds(one);
+
+        let (name, span) = (&one.name.text, one.name.span);
+        let is_error = self.errors.contains(name);
+
+        if !one.generics.is_empty() && !(one.bases.is_empty() && one.added.is_empty()) {
+            let message = format!("`{name}` leaves a type open, and is a kind of nothing so far");
+            self.wrong_type(span, message, "write it alone", format!("class {name}[...]:"));
+        }
+        if let (true, Some(_)) = (is_error, &one.maker) {
+            let message = "an error is made of its fields, and has no `__init__`";
+            self.wrong(Kind::Type, span, message);
+        }
+
+        let is_below = self.parents.get(name).is_some_and(|above| self.errors.contains(above));
+        if is_below || is_error && self.parents.contains_key(name) {
+            let message = "an error is a kind of no other class so far";
+            self.wrong(Kind::Type, span, message);
+        }
+
+        if self.parents.contains_key(name) && self.pythons.contains(name) {
+            let message =
+                format!("Python does not get `{name}` so far, which is a kind of another");
+            self.wrong(Kind::Type, span, message);
+        }
+    }
+
+    /// Checks that the class above is one of this file.
+    fn is_of_near(&mut self, one: &Class) {
+        let above = one.bases.iter().filter(|base| self.is_a_class(base));
+
+        let far =
+            above.map(|base| base.name.clone()).find(|name| self.full(&name.text).contains("::"));
+        if let Some(far) = far {
+            let message =
+                format!("`{}` is of another file, and nothing here is a kind of it", far.text);
+            self.wrong_type(
+                far.span,
+                message,
+                "have one, and call it",
+                format!("{}: {}", far.text.to_lowercase(), far.text),
+            );
+        }
+    }
+
+    /// Checks that a struct has nothing but fields, unless `implement` adds it.
+    fn only_holds(&mut self, one: &Class) {
+        let name = &one.name.text;
+        if let (true, Some(base)) = (one.is_struct, one.bases.first()) {
+            let message = "a struct only holds things".to_owned();
+            let write = format!("implement {} for {name}:", base.name.text);
+            self.wrong_type(base.name.span, message, "give it the trait below", write);
+        }
+
+        if let (true, Some(method)) =
+            (one.is_struct, one.methods.iter().find(|one| one.contract.is_none() && !one.is_added))
+        {
+            let message = "a struct only holds things".to_owned();
+            let write = format!("implement {name}:");
+            self.wrong_type(method.name.span, message, "add what it does below", write);
+        }
+    }
+}

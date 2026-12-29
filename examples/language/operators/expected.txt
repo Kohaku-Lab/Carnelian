@@ -1,0 +1,7 @@
+10.90 True True
+450 tea costs 4.50
+3 2 0 True
+2 x cake
+1 x tea
+total 10.90
+today 9.81

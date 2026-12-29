@@ -1,0 +1,173 @@
+//! Calls of a function that is a value, and functions that become one.
+
+use crate::check::checker::{Checker, Head};
+use crate::check::values::calls::many;
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::program::{Expr, ExprKind, Mode, VarId};
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::{short, Signature, Taken, Type};
+
+impl Checker {
+    /// `name(args)`, where the name means a function that is a value.
+    pub fn call_value(
+        &mut self,
+        of: Expr,
+        name: &str,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        let Type::Function(signature) = of.ty.clone() else {
+            return self.not_called(args);
+        };
+
+        if args.len() != signature.takes.len() || args.iter().any(|arg| arg.name.is_some()) {
+            let (wanted, given) = (many(signature.takes.len()), many(args.len()));
+            let message = format!("`{name}` takes {wanted}, and gets {given}");
+            self.wrong_type(call.span, message, "what it takes", format!("{name}: {}", of.ty));
+            return self.not_called(args);
+        }
+
+        let args = args.iter().zip(&signature.takes).map(|(arg, taken)| {
+            let value = self.expected(&arg.value, &taken.ty, |given| {
+                format!("`{name}` takes {} here, and this is {given}", taken.ty)
+            });
+            opened(value, taken.is_open)
+        });
+        let args: Vec<Expr> = args.collect();
+        self.called_value(of, args, signature.gives, call.span)
+    }
+
+    /// The call with its values.
+    fn called_value(
+        &mut self,
+        of: Expr,
+        args: Vec<Expr>,
+        gives: Type,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        if gives.can_change() {
+            self.gives_new(&gives, span);
+        }
+        (ExprKind::CallValue { of: Box::new(of), args }, gives)
+    }
+
+    /// A function of the program as a value, by its name.
+    pub fn as_value(&mut self, name: &str, head: &Head, span: Span) -> (ExprKind, Type) {
+        let changes = head.params.iter().any(|param| param.mode != Mode::Read);
+        let what = match () {
+            () if changes => "changes or keeps what it is given",
+            () if !head.raises.is_empty() => "may fail",
+            () => "leaves a type open",
+        };
+        if changes || !head.raises.is_empty() || !head.generics.is_empty() {
+            let message = format!("`{}` {what}, and such a function cannot", short(name));
+            let write = format!("lambda x: {}(...)", short(name));
+            self.wrong_type(span, message, "say what to do instead", write);
+            return self.broken();
+        }
+
+        let takes = head.params.iter().map(|param| Taken { ty: param.ty.clone(), is_open: false });
+        let signature = Signature { takes: takes.collect(), gives: head.gives.clone() };
+        self.passed_by(&signature, span, |checker, args| {
+            let key = (None, name.to_owned());
+            let all: Vec<&Expr> = args.iter().collect();
+            checker.call_effects(&key, &all, &head.gives, span);
+            ExprKind::Call { function: name.to_owned(), types: Vec::new(), is_told: true, args }
+        })
+    }
+
+    /// The value as a function of type `wanted`, where another one lends small values too.
+    pub fn as_function(&mut self, value: Expr, wanted: &Type) -> Expr {
+        let (Type::Function(wanted), Type::Function(given)) = (wanted, value.ty.clone()) else {
+            return value;
+        };
+        let is_open =
+            |one: &Signature| one.takes.iter().map(|one| one.is_open).collect::<Vec<bool>>();
+        if wanted.takes.len() != given.takes.len() || is_open(wanted) == is_open(&given) {
+            return value;
+        }
+
+        // A new one takes things in the way that is wanted.
+        if let ExprKind::Closure(mut one) = value.kind {
+            one.opens = is_open(wanted);
+            let opens = one.opens.iter();
+            let takes = given.takes.into_iter().zip(opens);
+            let takes = takes.map(|(taken, is_open)| Taken { is_open: *is_open, ..taken });
+            let ty = Signature { takes: takes.collect(), gives: given.gives };
+            let ty = Type::Function(Box::new(ty));
+            return Expr { kind: ExprKind::Closure(one), ty, span: value.span };
+        }
+
+        let span = value.span;
+        let (kind, ty) = self.passed_by(wanted, span, |checker, args| {
+            let args = args.into_iter().zip(&given.takes);
+            let args = args.map(|(arg, taken)| opened(arg, taken.is_open)).collect();
+            checker.called_value(value, args, given.gives.clone(), span).0
+        });
+        Expr { kind, ty, span }
+    }
+
+    /// A function that gives its parameters on to `call`.
+    fn passed_by(
+        &mut self,
+        signature: &Signature,
+        span: Span,
+        call: impl FnOnce(&mut Self, Vec<Expr>) -> ExprKind,
+    ) -> (ExprKind, Type) {
+        let params = signature.takes.iter().enumerate().map(|(at, taken)| {
+            let name = tree::Name { text: format!("arg{}", at + 1), span };
+            (name, taken.clone())
+        });
+        let params: Vec<(tree::Name, Taken)> = params.collect();
+
+        self.closure(&params, span, |checker| {
+            let first: VarId = checker.vars.len() - params.len();
+            let args = (first..checker.vars.len()).map(|var| checker.local(var, span)).collect();
+            let kind = call(checker, args);
+            let gives = signature.gives.clone();
+            (Vec::new(), Some(Expr { kind, ty: gives.clone(), span }), gives)
+        })
+    }
+
+    /// Notes that a variable has a function which looks at others. They stay as they are while it is used.
+    pub fn looks_on(&mut self, var: VarId, value: &Expr) {
+        if let ExprKind::Closure(one) = &value.kind {
+            self.vars[var].looks_into = one.looks.iter().filter_map(Expr::root).collect();
+        }
+    }
+
+    /// Checks that no function that is still used looks at a variable, which changes at `span`.
+    pub fn nobody_looks(&mut self, var: VarId, span: Span) {
+        if self.sealed.is_some_and(|first| var < first && var < self.vars.len()) {
+            let name = &self.vars[var].name;
+            let message =
+                format!("a function in another one only looks at `{name}`, which is not its own");
+            let write = format!("def f(mutable {name}: ...):");
+            self.wrong_type(span, message, "put it beside this one, and say so", write);
+            return;
+        }
+
+        let looks = |one: &VarId| {
+            let one = &self.vars[*one];
+            matches!(one.ty, Type::Function(_)) && one.looks_into.contains(&var)
+        };
+        let user = (0..self.vars.len()).filter(looks).find(|one| self.is_live(*one));
+        if let Some(user) = user {
+            let message =
+                format!("`{}` looks at this, and would see the change", self.vars[user].name);
+            let wrong = Diagnostic::new(Kind::Type, span, message);
+            let wrong = wrong.or("give the new value a name of its own", "other = ...");
+            self.found.push(wrong.or("change a copy", "own = clone(...)"));
+        }
+    }
+}
+
+/// The value where a type is open, so that even a small one is lent.
+pub fn opened(value: Expr, is_open: bool) -> Expr {
+    if !is_open || value.ty == Type::Broken {
+        return value;
+    }
+    let (ty, span) = (value.ty.clone(), value.span);
+    Expr { kind: ExprKind::Open(Box::new(value)), ty, span }
+}

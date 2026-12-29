@@ -1,0 +1,50 @@
+"""Amounts of money, which are never off by a cent."""
+
+
+class NoAmount(Exception):
+    text: str
+
+
+struct Money:
+    """An amount in cents."""
+
+    cents: int = 0
+
+
+implement Money:
+    def __add__(self, other: Money) -> Money:
+        return Money(self.cents + other.cents)
+
+    def __sub__(self, other: Money) -> Money:
+        return Money(self.cents - other.cents)
+
+    def __neg__(self) -> Money:
+        return Money(-self.cents)
+
+    def __eq__(self, other: Money) -> bool:
+        return self.cents == other.cents
+
+    def __lt__(self, other: Money) -> bool:
+        return self.cents < other.cents
+
+    def __str__(self) -> str:
+        sign = "-" if self.cents < 0 else ""
+        whole, rest = abs(self.cents) // 100, abs(self.cents) % 100
+        return f"{sign}{whole:,}.{rest:02}"
+
+    def part(self, percent: float) -> Money:
+        """So many percent of it, rounded to a cent."""
+        return Money(round(float(self.cents) * percent / 100))
+
+
+def amount(text: str) -> Money raises NoAmount:
+    """The amount that a text such as `12.50` says."""
+    match text.split("."):
+        case [whole]:
+            return Money(int(whole) * 100) or raise NoAmount(text)
+        case [whole, rest] if len(rest) == 2:
+            euros = int(whole) or raise NoAmount(text)
+            cents = int(rest) or raise NoAmount(text)
+            return Money(euros * 100 + cents)
+        case _:
+            raise NoAmount(text)

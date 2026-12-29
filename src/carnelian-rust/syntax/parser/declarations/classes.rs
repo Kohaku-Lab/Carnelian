@@ -1,7 +1,8 @@
 //! Classes with their fields and methods.
 
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Class, Function, Name, Param};
+use crate::syntax::tree::{Class, Function, Implement, Name, Param, Trait};
 
 /// What a line of a class is.
 enum Member {
@@ -11,19 +12,43 @@ enum Member {
 }
 
 impl Parser {
-    /// Reads a class behind its `class`. `marks` stand above it.
-    pub fn class(&mut self, marks: Vec<Name>) -> Parsed<Class> {
-        let name = self.name("the class")?;
+    /// Reads a class behind its `class`, or a struct behind its `struct`. `marks` and `derives` stand
+    /// above it.
+    pub fn class(
+        &mut self,
+        marks: Vec<Name>,
+        derives: Vec<Name>,
+        is_struct: bool,
+    ) -> Parsed<Class> {
+        let what = if is_struct { "the struct" } else { "the class" };
+        let name = self.name(what)?;
+        let generics = self.generics()?;
 
-        let mut base = None;
+        let mut bases = Vec::new();
         if self.eat_mark("(") {
-            base = Some(self.name("the class it is a kind of")?);
-            self.need(")", "after the class it is a kind of")?;
+            bases = self.list(")", Self::type_name)?;
+            self.need(")", "after what it is a kind of")?;
         }
 
-        self.begin_block("the class")?;
+        self.begin_block(what)?;
         let doc = self.doc()?;
-        let mut class = Class { marks, name, base, doc, fields: Vec::new(), methods: Vec::new() };
+        let (fields, methods, maker) = (Vec::new(), Vec::new(), None);
+
+        let mut class = Class {
+            marks,
+            derives,
+            name,
+            generics,
+            bases,
+            added: Vec::new(),
+
+            is_struct,
+            doc,
+            fields,
+            methods,
+            maker,
+        };
+
         for line in self.lines(Self::member) {
             match line {
                 Member::Field(field) => class.fields.push(field),
@@ -32,6 +57,57 @@ impl Parser {
             }
         }
         Ok(class)
+    }
+
+    /// Reads a trait behind its `trait`.
+    pub fn contract(&mut self) -> Parsed<Trait> {
+        let name = self.name("the trait")?;
+        self.begin_block("the trait")?;
+        let doc = self.doc()?;
+
+        // A method with a `:` has its lines here, and one without has to come with the type.
+        let (mut needed, mut methods) = (Vec::new(), Vec::new());
+        let lines = self.lines(|parser| {
+            if !parser.eat_word("def") {
+                return parser.fail_here("a trait is made of `def name(self, ...)`");
+            }
+
+            let head = parser.function_head(Vec::new(), |parser| parser.param("the parameter"))?;
+            if parser.is_mark(":") {
+                return Ok((parser.function_body(head)?, true));
+            }
+            parser.end_line()?;
+            Ok((head, false))
+        });
+
+        for (method, has_lines) in lines {
+            if has_lines { &mut methods } else { &mut needed }.push(method);
+        }
+        Ok(Trait { name, doc, needed, methods })
+    }
+
+    /// Reads `contract for target:` or `target:` behind `implement`, with the methods.
+    pub fn implement(&mut self) -> Parsed<Implement> {
+        let first = self.type_name()?;
+        let (contract, target) = match self.eat_word("for") {
+            true => (Some(first), self.type_name()?),
+            false => (None, first),
+        };
+
+        self.begin_block("`implement`")?;
+        let lines = self.lines(|parser| match parser.member()? {
+            Member::Field(field) => {
+                let message = "`implement` adds methods, and a field stands with its class";
+                parser.fail(Diagnostic::new(Wrong::Syntax, field.name.span, message))
+            }
+            line => Ok(line),
+        });
+
+        let methods = lines.into_iter().filter_map(|line| match line {
+            Member::Method(method) => Some(method),
+            _ => None,
+        });
+        Ok(Implement { contract, target, methods: methods.collect() })
     }
 
     /// Reads a field, a method or `pass`.

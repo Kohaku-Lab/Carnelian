@@ -19,6 +19,24 @@ impl Checker {
     /// The type that was written, without `| None` behind it.
     fn bare_type(&mut self, written: &tree::TypeName) -> Type {
         let name = &written.name;
+        match &written.form {
+            tree::TypeForm::Named => self.named_type(written),
+            tree::TypeForm::Any => self.any_type(written),
+            tree::TypeForm::Function(gives) => self.function_type(written, gives.as_deref()),
+            tree::TypeForm::LeftOut => {
+                let message = format!("nothing says what `{}` is", name.text);
+                self.wrong_type(name.span, message, "say it", format!("{}: int", name.text));
+                Type::Broken
+            }
+        }
+    }
+
+    /// A type that was written by its name.
+    fn named_type(&mut self, written: &tree::TypeName) -> Type {
+        let name = &written.name;
+        if let Some(one) = self.open.get(&name.text) {
+            return Type::Param(Box::new(one.clone()));
+        }
         match name.text.as_str() {
             "list" => return self.list_type(written),
             "dict" => return self.dict_type(written),
@@ -38,7 +56,12 @@ impl Checker {
             }
 
             None if self.classes.contains(&self.full(&name.text)) => {
-                Type::Class(self.full(&name.text))
+                return self.class_type(written);
+            }
+            None if self.traits.contains_key(&self.full(&name.text)) => {
+                let message = format!("`{}` is a trait, and many types may have it", name.text);
+                self.wrong_type(name.span, message, "say so", format!("any {}", name.text));
+                return Type::Broken;
             }
             None if self.taken_type(&name.text).is_some() => {
                 let ty = self.taken_type(&name.text).and_then(|path| self.rust_type(path));
@@ -55,6 +78,39 @@ impl Checker {
             self.wrong(Kind::Type, name.span, format!("`{ty}` has no type in brackets"));
         }
         ty
+    }
+
+    /// A class with the types in its brackets.
+    fn class_type(&mut self, written: &tree::TypeName) -> Type {
+        let name = self.full(&written.name.text);
+        let open = self.open_classes.get(&name).cloned().unwrap_or_default();
+
+        if open.len() != written.args.len() {
+            let names: Vec<&str> = open.iter().map(|one| one.name.as_str()).collect();
+            let own = &written.name.text;
+            match open.is_empty() {
+                true => {
+                    let message = format!("`{own}` has no type in brackets");
+                    self.wrong(Kind::Type, written.name.span, message);
+                }
+
+                false => {
+                    let message = format!("`{own}` says what it is made for");
+                    let write = format!("{own}[{}]", names.join(", "));
+                    self.wrong_type(written.name.span, message, "in brackets", write);
+                }
+            }
+
+            return Type::Broken;
+        }
+
+        let args = written.args.iter().map(|arg| {
+            let ty = self.type_of(arg);
+            self.can_keep(&ty, arg.name.span);
+            self.can_leave(&ty, arg.name.span);
+            ty
+        });
+        Type::Class(name, args.collect())
     }
 
     /// Says that there is no type of this name.
@@ -85,6 +141,7 @@ impl Checker {
 
         let ty = self.type_of(item);
         self.can_keep(&ty, item.name.span);
+        self.can_leave(&ty, item.name.span);
         Type::List(Box::new(ty))
     }
 
@@ -114,6 +171,7 @@ impl Checker {
         let parts = written.args.iter().map(|part| {
             let ty = self.type_of(part);
             self.can_keep(&ty, part.name.span);
+            self.can_leave(&ty, part.name.span);
             ty
         });
         Type::Tuple(parts.collect())
@@ -132,6 +190,7 @@ impl Checker {
         let (key, value) = (self.type_of(key), self.type_of(value));
         self.need_key(&key, span);
         self.can_keep(&value, place);
+        self.can_leave(&value, place);
         Type::Dict(Box::new(key), Box::new(value))
     }
 
@@ -146,8 +205,15 @@ impl Checker {
                 ty if ty.can_change() => "it can change",
                 _ => "nobody can find it there",
             };
+
             let message = format!("{key} cannot be a key or in a set, because {why}");
-            self.wrong(Kind::Type, span, message);
+            match key.bare() {
+                Type::Param(one) => {
+                    let write = format!("[{}: Key]", one.name);
+                    self.wrong_type(span, message, "say that it can be one", write);
+                }
+                _ => self.wrong(Kind::Type, span, message),
+            }
         }
     }
 }

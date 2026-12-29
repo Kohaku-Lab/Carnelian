@@ -14,6 +14,9 @@ use crate::types::{Size, Type};
 impl Checker {
     /// `place = value`. The value is worked out first, as in Python.
     pub fn put(&mut self, place: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
+        if let Some(lines) = self.put_item(place, value) {
+            return lines;
+        }
         let target = self.value_to_change(place);
         if target.ty == Type::Broken {
             self.value(value);

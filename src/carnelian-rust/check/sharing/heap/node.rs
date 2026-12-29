@@ -10,6 +10,8 @@ pub enum Step {
     Field(String),
     /// Some item of a list, or some value of a dict.
     Item,
+    /// Everything in an object of which only a trait or the class above is known.
+    Hidden,
 }
 
 /// Where in a program something is made. One place can make several things.
@@ -20,13 +22,24 @@ pub struct Site {
     pub part: usize,
 }
 
+/// When something was made, as the loops around that place count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Age {
+    /// In the turn at hand.
+    New,
+    /// In an earlier turn.
+    Past,
+    /// Before the loop at this place began, which is in another one.
+    Before(usize, usize),
+}
+
 /// An object, or several that the check cannot tell apart.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Node {
     /// What came in by a parameter, or is at `path` inside of that.
     Given { var: VarId, path: Vec<Step>, ty: Type },
     /// What was made at `site`, or is at `path` inside of that.
-    Made { site: Site, path: Vec<Step>, ty: Type, old: bool },
+    Made { site: Site, path: Vec<Step>, ty: Type, age: Age },
     /// One object that was taken out of those that `of` stands for.
     Focus { site: Site, of: Box<Node>, past: bool },
 }
@@ -50,7 +63,7 @@ impl Site {
 impl Node {
     /// Something new that is made at `site`.
     pub fn made(site: Site, ty: Type) -> Node {
-        Node::Made { site, path: Vec::new(), ty: ty.bare().clone(), old: false }
+        Node::Made { site, path: Vec::new(), ty: ty.bare().clone(), age: Age::New }
     }
 
     /// What is one step inside of this one, when nobody knows more than its type.
@@ -64,6 +77,17 @@ impl Node {
             Node::Focus { of, .. } => **of = of.child(step, ty),
         }
         child
+    }
+
+    /// Whether it stands for everything in an object of which little is known. Whatever comes out of that
+    /// object may be a part of it.
+    pub fn is_hidden(&self) -> bool {
+        match self {
+            Node::Given { path, .. } | Node::Made { path, .. } => {
+                path.last() == Some(&Step::Hidden)
+            }
+            Node::Focus { of, .. } => of.is_hidden(),
+        }
     }
 
     /// The parameter that it came in by.
@@ -96,7 +120,7 @@ impl Node {
         let is_field = |step: &Step| matches!(step, Step::Field(_));
         match self {
             Node::Given { path, .. } => path.iter().all(is_field),
-            Node::Made { path, old, .. } => !old && path.iter().all(is_field),
+            Node::Made { path, age, .. } => *age == Age::New && path.iter().all(is_field),
             Node::Focus { past, .. } => !past,
         }
     }
@@ -121,14 +145,59 @@ impl Node {
     pub fn aged(&self, is_in: &impl Fn(&Site) -> bool) -> Node {
         match self {
             Node::Given { .. } => self.clone(),
-            Node::Made { site, path, ty, old } => {
-                let old = *old || is_in(site);
-                Node::Made { site: *site, path: path.clone(), ty: ty.clone(), old }
-            }
+            Node::Made { site, age: Age::New, .. } if is_in(site) => self.with_age(Age::Past),
+            Node::Made { .. } => self.clone(),
             Node::Focus { site, of, past } => {
                 let (of, past) = (Box::new(of.aged(is_in)), *past || is_in(site));
                 Node::Focus { site: *site, of, past }
             }
+        }
+    }
+
+    /// What was made, or what it was taken out of, with another age.
+    fn with_age(&self, new: Age) -> Node {
+        let mut node = self.clone();
+        let mut here = &mut node;
+        loop {
+            match here {
+                Node::Focus { of, .. } => here = &mut **of,
+                Node::Made { age, .. } => {
+                    *age = new;
+                    return node;
+                }
+                Node::Given { .. } => return node,
+            }
+        }
+    }
+
+    /// Where it was made, and when.
+    fn made_at(&self) -> Option<(Site, Age)> {
+        match self {
+            Node::Given { .. } => None,
+            Node::Made { site, age, .. } => Some((*site, *age)),
+            Node::Focus { of, .. } => of.made_at(),
+        }
+    }
+
+    /// The same when the loop at `span` begins. What it made when it ran before is no part of what it makes
+    /// now.
+    pub fn before(&self, span: Span) -> Node {
+        match self.made_at() {
+            Some((site, Age::Past)) if site.is_in(span) => {
+                self.with_age(Age::Before(span.start, span.end))
+            }
+            _ => self.clone(),
+        }
+    }
+
+    /// The same when the loop at `span` begins a new turn. The loops in it begin again.
+    pub fn in_next_turn(&self, span: Span) -> Node {
+        let is_inner = |start: usize, end: usize| {
+            span.start <= start && end <= span.end && (start, end) != (span.start, span.end)
+        };
+        match self.made_at() {
+            Some((_, Age::Before(start, end))) if is_inner(start, end) => self.with_age(Age::Past),
+            _ => self.clone(),
         }
     }
 
@@ -141,6 +210,10 @@ impl Node {
             rest = *of;
         }
 
+        // Loops that ran before are not told apart either.
+        if let Some((_, Age::Before(..))) = rest.made_at() {
+            rest = rest.with_age(Age::Past);
+        }
         match last {
             Some(site) => Node::Focus { site, of: Box::new(rest), past: true },
             None => rest,

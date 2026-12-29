@@ -1,0 +1,25 @@
+"""Types that do not have what a trait asks for."""
+
+
+trait Shape:
+    def area(self) -> float
+    def name(self) -> str
+
+
+class Square(Shape):
+    side: float
+
+    def area(self) -> int:
+        return 4
+
+
+class Book:
+    title: str
+
+
+def about(shape: any Shape) -> str:
+    return shape.name()
+
+
+def main():
+    print(about(Book("Maps")))

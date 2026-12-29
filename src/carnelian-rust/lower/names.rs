@@ -1,5 +1,7 @@
 //! Names of a program that mean something else in Rust.
 
+use crate::check::rust_name;
+
 /// Words of Rust that are free in the language, and become names as `r#word`.
 const WORDS: [&str; 31] = [
     "abstract", "become", "box", "const", "do", "dyn", "extern", "false", "final", "fn", "gen",
@@ -35,11 +37,32 @@ pub fn path(text: &str, last: impl Fn(&str) -> String) -> String {
 
 /// The Rust name for the method `text`.
 pub fn method_name(text: &str) -> String {
-    if METHODS.contains(&text) {
+    let special = rust_name(text);
+    if special != text {
+        special.to_owned()
+    } else if METHODS.contains(&text) {
         format!("{text}_")
     } else {
         name(text)
     }
+}
+
+/// The method that copies any value with the trait `name`: `boxed_any_gate` for `AnyGate`.
+pub fn copy_name(name: &str) -> String {
+    let mut text = String::from("boxed");
+    let last = name.rsplit_once("::").map_or(name, |(_, last)| last);
+    for letter in last.trim_start_matches('_').chars() {
+        if letter.is_uppercase() {
+            text.push('_');
+        }
+        text.extend(letter.to_lowercase());
+    }
+    text
+}
+
+/// The Rust name for a variable. What the compiler named itself has a dot in its name.
+pub fn own_name(text: &str) -> String {
+    name(text.rsplit_once('.').map_or(text, |(_, last)| last))
 }
 
 /// The Rust name for `text`.

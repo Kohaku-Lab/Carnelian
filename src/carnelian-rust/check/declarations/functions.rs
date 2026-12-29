@@ -21,25 +21,27 @@ impl Checker {
 
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
-        let gives = match &function.gives {
-            Some(written) => {
-                let gives = self.type_of(written);
+        let generics = self.type_params(&function.generics);
+
+        let (params, gives) = self.with_open(&generics, |checker| {
+            let gives = function.gives.as_ref().map_or(Type::None, |written| {
+                let gives = checker.type_of(written);
                 if gives.foreign().is_some() {
-                    self.can_keep(&gives, written.name.span);
+                    checker.can_keep(&gives, written.name.span);
                 }
+                checker.can_leave(&gives, written.name.span);
                 gives
-            }
-            None => Type::None,
-        };
+            });
+            (checker.params(&function.params, "parameters"), gives)
+        });
 
         Head {
-            params: self.params(&function.params, "parameters"),
-            receiver: None,
+            params,
+            generics,
             written: function.params.iter().map(write_param).collect(),
             gives,
             raises: self.raised(&function.raises),
-            is_class: false,
-            is_error: false,
+            ..Head::default()
         }
     }
 
@@ -66,13 +68,20 @@ impl Checker {
             self.found.truncate(found);
             self.again = false;
 
-            let mut lines = self.open_function(function, &head, class);
-            lines.extend(self.block(&function.body));
+            let generics = head.generics.clone();
+            let lines = self.with_open(&generics, |checker| {
+                let mut lines = checker.open_function(function, &head, class);
+                lines.extend(checker.block(&function.body));
+                lines
+            });
             if !self.again {
                 break lines;
             }
         };
-        self.gives_something(function, &body);
+
+        if !function.body.is_empty() {
+            self.gives_something(function, &body);
+        }
         self.need_no_copy(&body);
 
         Function {
@@ -80,6 +89,10 @@ impl Checker {
             doc: function.doc.clone(),
             is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
             keeps: self.keeps(),
+            generics: head.generics,
+            contract: None,
+            gives_itself: function.gives_itself,
+            is_spare: function.is_copy && !function.is_added,
 
             receiver: head.receiver,
             params: head.params,
@@ -134,7 +147,7 @@ impl Checker {
     }
 
     /// Checks that a function cannot end without the value it promises.
-    fn gives_something(&mut self, function: &tree::Function, body: &[Stmt]) {
+    pub fn gives_something(&mut self, function: &tree::Function, body: &[Stmt]) {
         if self.gives.takes(&Type::None) || body.iter().any(Stmt::ends_block) {
             return;
         }

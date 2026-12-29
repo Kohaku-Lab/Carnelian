@@ -1,0 +1,12 @@
+refused.crn:20:9: type: `letter` does not always get a value
+   |
+20 |     def __init__(self, place: str):
+   |         ^^^^^^^^
+   = give it one on every way: self.letter = ...
+
+refused.crn:27:17: type: `ticket` is Ticket, and this is Reduced
+   |
+27 |     print(check(Reduced("Bo", 0.5)))
+   |                 ^^^^^^^^^^^^^^^^^^
+   = let the place take every kind of it: any Ticket
+

@@ -198,6 +198,16 @@ impl Lowerer<'_> {
             }
         }
 
+        if has_open(ty) {
+            let line = self.line(span);
+            let args = [left, right].map(|one| match one.rep {
+                Rep::Plain => one.expr.borrow(),
+                _ => one.read(),
+            });
+            let args = args.into_iter().chain([line]).collect();
+            return self.help(Helper::OrderAny, args);
+        }
+
         let right = match right.rep {
             Rep::Plain => right.expr.borrow(),
             _ => right.read(),
@@ -213,6 +223,11 @@ fn has_float(ty: &Type) -> bool {
         Type::Tuple(parts) => parts.iter().any(has_float),
         _ => false,
     }
+}
+
+/// Whether a type that is chosen later is in it, or one that says itself which of two comes first.
+fn has_open(ty: &Type) -> bool {
+    ty.has(&|one| matches!(one, Type::Param(_) | Type::Class(..)))
 }
 
 /// The pattern for an item called `name`.

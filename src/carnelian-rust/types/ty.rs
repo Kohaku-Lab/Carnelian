@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::types::{short, Foreign, Named, Size};
+use crate::types::{short, Foreign, Named, Signature, Size, TypeParam};
 
 /// What a value is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -20,10 +20,17 @@ pub enum Type {
     Tuple(Vec<Type>),
     /// Keys and their values.
     Dict(Box<Type>, Box<Type>),
-    /// A class of the program, by its name.
-    Class(String),
+    /// A class of the program, by its name, with the types in its brackets.
+    Class(String, Vec<Type>),
     /// An enum of the program.
     Enum(Box<Named>),
+    /// A type that is chosen where the function or the class at hand is used.
+    Param(Box<TypeParam>),
+    /// Something that has a trait, or is of a class or a kind of it. It is known by that name.
+    /// The other part says whether that is a class.
+    Any(String, bool),
+    /// A function that is a value.
+    Function(Box<Signature>),
     /// A type of a Rust crate.
     Rust(Box<Foreign>),
     /// A value of this type, or `None`.
@@ -74,7 +81,7 @@ impl Type {
     /// The name of the class or the enum that this is.
     pub fn key(&self) -> Option<&str> {
         match self {
-            Type::Class(name) => Some(name),
+            Type::Class(name, _) | Type::Any(name, _) => Some(name),
             Type::Enum(one) => Some(&one.name),
             _ => None,
         }
@@ -85,15 +92,18 @@ impl Type {
         let is_inside = match self {
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => item.has(is_it),
             Type::Dict(key, value) => key.has(is_it) || value.has(is_it),
-            Type::Tuple(parts) => parts.iter().any(|part| part.has(is_it)),
+            Type::Tuple(parts) | Type::Class(_, parts) => parts.iter().any(|part| part.has(is_it)),
+            Type::Function(one) => {
+                one.gives.has(is_it) || one.takes.iter().any(|taken| taken.ty.has(is_it))
+            }
             _ => false,
         };
         is_inside || is_it(self)
     }
 
-    /// Whether Rust looks at it as at a slice: a text, bytes or a list.
+    /// Whether what Rust looks at is not what somebody keeps: a text, bytes, a list, or any of several.
     pub fn is_slice(&self) -> bool {
-        matches!(self, Type::Str | Type::Bytes | Type::List(_))
+        matches!(self, Type::Str | Type::Bytes | Type::List(_) | Type::Any(..))
     }
 
     /// The type of a crate that this is, or may be beside `None`.
@@ -130,6 +140,16 @@ impl Type {
                 key.takes(given_key) && value.takes(given)
             }
             (Type::Maybe(wanted), Type::Maybe(given)) => wanted.takes(given),
+            (Type::Class(name, wanted), Type::Class(other, given)) => {
+                name == other && wanted.iter().zip(given).all(|(one, given)| one.takes(given))
+            }
+
+            (Type::Function(wanted), Type::Function(given)) => {
+                let mut takes = wanted.takes.iter().zip(&given.takes);
+                wanted.takes.len() == given.takes.len()
+                    && takes.all(|(wanted, given)| given.ty.takes(&wanted.ty))
+                    && wanted.gives.takes(&given.gives)
+            }
             _ => self == given,
         }
     }
@@ -152,6 +172,7 @@ impl Type {
     pub fn has_order(&self) -> bool {
         match self {
             Type::Tuple(parts) => parts.iter().all(Type::has_order),
+            Type::Param(one) => one.can.order,
             Type::Bool | Type::Str | Type::Bytes => true,
             Type::Sized(size) => !size.is_float(),
             ty => ty.is_number(),
@@ -161,7 +182,8 @@ impl Type {
     /// Whether a value can change while it stays the same one.
     pub fn can_change(&self) -> bool {
         match self.bare() {
-            Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(_) => true,
+            Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..) | Type::Any(..) => true,
+            Type::Param(one) => !one.can.is_fixed(),
             Type::Tuple(parts) => parts.iter().any(Type::can_change),
             Type::Enum(one) => one.can_change,
             _ => false,
@@ -174,6 +196,7 @@ impl Type {
             Type::Int | Type::Bool | Type::Str | Type::Bytes | Type::Broken => true,
             Type::Sized(size) => !size.is_float(),
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
+            Type::Param(one) => one.can.key,
             Type::Enum(one) => one.is_key,
             _ => false,
         }
@@ -187,7 +210,7 @@ impl Type {
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         match self.bare() {
-            Type::Str | Type::Bytes | Type::Rust(_) => false,
+            Type::Str | Type::Bytes | Type::Rust(_) | Type::Param(_) | Type::Function(_) => false,
             Type::Tuple(parts) => parts.iter().all(Type::is_plain),
             Type::Enum(one) => one.is_plain,
             ty => !ty.can_change(),
@@ -213,7 +236,23 @@ impl fmt::Display for Type {
                 write!(out, "tuple[{}]", parts.join(", "))
             }
             Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
-            Type::Class(name) => out.write_str(short(name)),
+            Type::Class(name, args) if args.is_empty() => out.write_str(short(name)),
+            Type::Class(name, args) => {
+                let args: Vec<String> = args.iter().map(Type::to_string).collect();
+                write!(out, "{}[{}]", short(name), args.join(", "))
+            }
+
+            Type::Param(one) => out.write_str(&one.name),
+            Type::Any(name, _) => write!(out, "any {}", short(name)),
+            Type::Function(one) => {
+                let takes: Vec<String> = one.takes.iter().map(|one| one.ty.to_string()).collect();
+                write!(out, "({})", takes.join(", "))?;
+                match one.gives {
+                    Type::None => Ok(()),
+                    _ => write!(out, " -> {}", one.gives),
+                }
+            }
+
             Type::Enum(one) => out.write_str(short(&one.name)),
             Type::Rust(one) => out.write_str(one.name()),
             Type::Maybe(inner) => write!(out, "{inner} | None"),

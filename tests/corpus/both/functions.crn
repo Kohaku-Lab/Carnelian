@@ -1,0 +1,75 @@
+"""Functions that are values: `lambda`, a `def` in another one, and the name of a function."""
+
+
+class User:
+    name: str
+    age: int
+
+
+def kept(users: list[User], test: (User) -> bool) -> list[str]:
+    return [user.name for user in users if test(user)]
+
+
+def changed[T, U](items: list[T], change: (T) -> U) -> list[U]:
+    return [change(item) for item in items]
+
+
+def folded[T, U](items: list[T], start: U, step: (U, T) -> U) -> U:
+    total = start
+    for item in items:
+        total = step(total, item)
+    return total
+
+
+def twice(change: (int) -> int, value: int) -> int:
+    return change(change(value))
+
+
+def each(items: list[str], act: (str)):
+    for item in items:
+        act(item)
+
+
+def passed_on(items: list[int], change: (int) -> int) -> list[int]:
+    return changed(items, change)
+
+
+def double(x: int) -> int:
+    return x * 2
+
+
+def is_long(text: str) -> bool:
+    return len(text) > 3
+
+
+def adult(user: User) -> bool:
+    return user.age >= 18
+
+
+def main():
+    users = [User("Ann", 31), User("Bob", 12), User("Cleo", 18)]
+    print(kept(users, lambda user: user.age > 20), kept(users, adult))
+
+    least = 13
+    print(kept(users, lambda user: user.age < least))
+    print(changed([1, 2, 3], lambda x: x * 10), changed(["a", "bcde"], is_long))
+    print(changed(users, lambda user: user.name), changed([1.5, 2.5], lambda x: x + 1))
+
+    print(folded([1, 2, 3], 0, lambda total, x: total + x))
+    print(folded(["a", "b"], "", lambda text, one: text + one + "."))
+    print(twice(double, 3), twice(lambda x: x - 1, 3), passed_on([1, 2], double))
+
+    def label(user: User) -> str:
+        if user.age < 18:
+            return f"{user.name} (young)"
+        return user.name
+
+    print(changed(users, label), label(users[1]))
+
+    factor = 3
+
+    def scaled(x: int) -> int:
+        return x * factor
+
+    print(changed([1, 2], scaled), scaled(5), twice(scaled, 1))
+    each(["x", "y"], lambda text: print("got", text))

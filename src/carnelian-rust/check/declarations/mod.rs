@@ -5,8 +5,12 @@ mod errors;
 mod functions;
 mod module;
 mod named;
+mod open;
 mod params;
 mod python;
+mod shaped;
 mod types;
 
 pub use module::check;
+pub use open::{is_far, methods_name, with_types, Choice, Contract, SELF};
+pub use shaped::{BEFORE, BEGIN, ENTERED, INIT, NEW};

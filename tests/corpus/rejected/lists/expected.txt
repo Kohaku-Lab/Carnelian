@@ -107,7 +107,8 @@ main.crn:30:9: type: `len` counts a list, a dict, a set or a str, and this is in
 30 |     len(user.age)
    |         ^^^^^^^^
 
-main.crn:31:5: type: a `lambda` can only be the `key` of a sort
+main.crn:31:5: type: nothing says what this `lambda` takes
    |
 31 |     lambda a: a
    |     ^^^^^^^^^^^
+   = make it a function: def f(x: int) -> int:

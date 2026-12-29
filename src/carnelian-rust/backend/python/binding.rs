@@ -33,7 +33,14 @@ pub mod python {
     #[allow(unused_imports)]
     use pyo3::prelude::*;
 ";
-    out.line(0, head, None);
+    out.line(0, head.trim_end(), None);
+
+    for of in &one.uses {
+        out.line(1, "#[allow(unused_imports)]", None);
+        out.line(1, &format!("use {of} as _;"), None);
+    }
+
+    out.line(0, "", None);
     add_to(out, one);
 
     // What it adds.

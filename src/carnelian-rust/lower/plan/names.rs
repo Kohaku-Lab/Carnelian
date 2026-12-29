@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::lower::names::name;
+use crate::lower::names::{name, own_name};
 use crate::lower::plan::uses::every_value;
 use crate::program::{Expr, Function, Role, VarId, Variable};
 
@@ -27,22 +27,42 @@ impl Names {
         // A value that waits is needed only inside of its own block, but hides what is around it.
         let is_named = |var: &&Variable| var.role != Role::Waiting;
         let mut hidden = functions.clone();
-        hidden.extend(vars.iter().filter(is_named).map(|var| name(&var.name)));
+        hidden.extend(vars.iter().filter(is_named).map(|var| own_name(&var.name)));
         let mut taken = functions;
-        taken.extend(vars.iter().map(|var| name(&var.name)));
+        taken.extend(vars.iter().map(|var| own_name(&var.name)));
 
-        let mut found = Names { names: Vec::new(), taken };
-        for (at, var) in vars.iter().enumerate() {
+        // What waits comes last, when all others have a name that it could hide.
+        let mut found = Names { names: vec![String::new(); vars.len()], taken };
+        let (named, waiting): (Vec<_>, Vec<_>) =
+            vars.iter().enumerate().partition(|(_, var)| is_named(var));
+        for (at, var) in named.into_iter().chain(waiting) {
             let mut same = vars[..at].iter().filter(|other| other.name == var.name);
+
             let rust = match var.role {
                 Role::Me(_) => "self".to_owned(),
-                Role::Waiting => free(&name(&var.name), &hidden),
-                _ if same.any(|other| other.has_alias) => found.free(&name(&var.name)),
-                _ => name(&var.name),
+                Role::Waiting => free(&own_name(&var.name), &hidden),
+                _ if same.any(|other| other.has_alias) => found.free(&own_name(&var.name)),
+
+                _ if var.name.contains('.') => {
+                    let own = own_name(&var.name);
+                    let is_same =
+                        |other: &Variable| other.name != var.name && own_name(&other.name) == own;
+                    let is_taken = vars.iter().any(is_same);
+                    if is_taken {
+                        found.free(&own)
+                    } else {
+                        own
+                    }
+                }
+
+                _ => own_name(&var.name),
             };
 
             found.taken.insert(rust.clone());
-            found.names.push(rust);
+            if is_named(&var) {
+                hidden.insert(rust.clone());
+            }
+            found.names[at] = rust;
         }
         found
     }

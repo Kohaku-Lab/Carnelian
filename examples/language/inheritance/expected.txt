@@ -1,0 +1,6 @@
+Ann: 20.00
+Bo: 10.00
+Cleo: 60.00 for 4
+together: 90.0
+12 C Bo
+WindowSeat(row=3, letter='A', taken_by=None, view='sea')

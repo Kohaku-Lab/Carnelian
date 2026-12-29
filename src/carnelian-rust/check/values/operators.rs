@@ -1,6 +1,7 @@
 //! Operators and what they work with.
 
 use crate::check::checker::Checker;
+use crate::check::special::BOTH;
 use crate::check::values::calls::widened;
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
@@ -17,6 +18,9 @@ impl Checker {
         }
 
         let inner = self.value(inner);
+        if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
+            return (one.kind, one.ty);
+        }
         let inner = self.number(inner, "-");
         let ty = inner.ty.clone();
         (ExprKind::Negate(Box::new(inner)), ty)
@@ -48,6 +52,12 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let (left, right) = (widened(left), widened(right));
+        if let Some((_, name)) = BOTH.iter().find(|(one, _)| *one == op) {
+            if let Some(one) = self.special(&left, name, vec![right.clone()], span) {
+                return (one.kind, one.ty);
+            }
+        }
+
         let ty = match (op, &left.ty, &right.ty) {
             (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
 

@@ -2,7 +2,7 @@
 
 use crate::syntax::tree::{Expr, ExprKind, Handler, Stmt, StmtKind};
 use crate::syntax::writer::cases::cases;
-use crate::syntax::writer::declarations::type_name;
+use crate::syntax::writer::declarations::{function, type_name};
 use crate::syntax::writer::values::{bare, pattern, value};
 
 /// Lines that stand `deep` steps from the left edge.
@@ -44,6 +44,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
             }
             out
         }
+        StmtKind::Function(one) => function(one, deep),
         StmtKind::Match { subject, arms, is_value } => cases(subject, arms, *is_value, deep),
 
         StmtKind::Rust(lines) => {

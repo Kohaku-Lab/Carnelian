@@ -141,8 +141,8 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
             Ok(Offered { exports, sets: own.chain(program.sets).collect() })
         }
         Err(found) => {
-            let count = if found.len() == 1 { "a mistake" } else { "mistakes" };
-            Err(format!("there is {count} in {0}, which `carnelian check {0}` shows", other.name))
+            let count = if found.len() == 1 { "is a mistake" } else { "are mistakes" };
+            Err(format!("there {count} in {0}, which `carnelian check {0}` shows", other.name))
         }
     };
     crates.files.end(&other, offered)

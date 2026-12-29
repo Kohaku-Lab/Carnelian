@@ -119,7 +119,7 @@ impl Checker {
             }
 
             (_, Type::Broken) => self.nameless(case, found),
-            (CaseKind::Made { .. }, Type::Class(_)) => {
+            (CaseKind::Made { .. }, Type::Class(..)) => {
                 let message = "a case cannot look into an object so far".to_owned();
                 let write = "case one if one.name == ...:".to_owned();
                 self.wrong_type(case.span, message, "ask behind the case", write);

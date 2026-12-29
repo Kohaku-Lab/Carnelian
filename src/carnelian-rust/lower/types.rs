@@ -1,6 +1,6 @@
 //! Types.
 
-use crate::lower::names::type_name;
+use crate::lower::names::{path, type_name};
 use crate::program::Mode;
 use crate::types::Type;
 
@@ -25,12 +25,28 @@ pub fn owned(ty: &Type) -> String {
             format!("indexmap::IndexMap<{}, {}>", owned(key), owned(value))
         }
 
-        Type::Class(name) => type_name(name),
+        Type::Class(name, args) if args.is_empty() => type_name(name),
+        Type::Class(name, args) => {
+            let args: Vec<String> = args.iter().map(owned).collect();
+            format!("{}<{}>", type_name(name), args.join(", "))
+        }
+
+        Type::Param(one) => one.name.clone(),
+        Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
+        Type::Function(_) => read(ty),
         Type::Enum(one) => type_name(&one.name),
         Type::Rust(one) => one.path.clone(),
         Type::Maybe(inner) => format!("Option<{}>", owned(inner)),
         Type::None => "()".to_owned(),
         Type::Broken => unreachable!("a program with a mistake is not lowered"),
+    }
+}
+
+/// The name of the trait behind `any of`. A class has one of its own.
+pub fn any_name(of: &str, is_class: bool) -> String {
+    match is_class {
+        true => path(of, |text| format!("Any{text}")),
+        false => type_name(of),
     }
 }
 
@@ -42,6 +58,24 @@ pub fn read(ty: &Type) -> String {
         Type::Maybe(inner) if !inner.is_plain() => format!("Option<{}>", read(inner)),
         Type::List(item) => format!("&[{}]", owned(item)),
         Type::Rust(one) => format!("&{}", one.path),
+        Type::Any(name, is_class) => format!("&dyn {}", any_name(name, *is_class)),
+        Type::Function(one) => {
+            let takes = one.takes.iter().map(|taken| match taken.is_open {
+                true => format!("&{}", owned(&taken.ty)),
+                false => read(&taken.ty),
+            });
+
+            let takes: Vec<String> = takes.collect();
+            let gives = match &one.gives {
+                Type::None => String::new(),
+                ty => format!(" -> {}", owned(ty)),
+            };
+            match gives.is_empty() {
+                true => format!("&dyn Fn({})", takes.join(", ")),
+                false => format!("&dyn Fn({}){gives}", takes.join(", ")),
+            }
+        }
+
         ty if !ty.is_plain() => format!("&{}", owned(ty)),
         _ => owned(ty),
     }

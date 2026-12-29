@@ -1,0 +1,114 @@
+//! Classes.
+
+use std::collections::HashSet;
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Field, Function, Struct};
+use crate::lower::names::{name, type_name};
+use crate::lower::types::owned;
+use crate::program::{self, is_public, VarId};
+use crate::types::short;
+
+impl Lowerer<'_> {
+    /// A class with its methods.
+    pub fn class(&mut self, one: &program::Class) -> Struct {
+        let fields = one.fields.iter().map(|field| Field {
+            public: is_public(&field.name),
+            name: name(&field.name),
+            ty: owned(&field.ty),
+            span: field.span.unwrap_or(one.span),
+        });
+        let fields = fields.collect();
+
+        let maker = one.maker.as_ref().map(|maker| {
+            let made = self.function(&at_once(maker), Some(&one.name));
+            let gives = made.gives.map(|gives| match gives.strip_prefix("Result<") {
+                Some(rest) => {
+                    let error = rest.rsplit_once(", ").map_or(rest, |(_, error)| error);
+                    format!("Result<Self, {error}")
+                }
+                None => "Self".to_owned(),
+            });
+            Function { public: true, gives, ..made }
+        });
+
+        let mut methods = self.methods(&one.methods, &one.name);
+        let abilities =
+            self.abilities(&one.name, &one.generics, &mut methods, &one.kept, one.says, one.span);
+
+        Struct {
+            public: is_public(&one.name),
+            name: type_name(&one.name),
+            written: short(&one.name).to_owned(),
+            doc: one.doc.clone(),
+            fields,
+            maker,
+            can: can(one.is_equal && !one.says.equal, &one.derives),
+            abilities,
+
+            is_error: one.is_error,
+            is_shown: false,
+            methods: methods.into_iter().map(|(_, method)| method).collect(),
+            span: one.span,
+        }
+    }
+
+    /// Methods of a type, each with the trait that it is for.
+    pub fn methods(
+        &mut self,
+        all: &[program::Function],
+        class: &str,
+    ) -> Vec<(Option<String>, Function)> {
+        let all = all.iter();
+        all.map(|one| (one.contract.clone(), self.function(one, Some(class)))).collect()
+    }
+}
+
+/// What Rust derives for a type, with what the program asks for.
+pub fn can(is_equal: bool, derives: &[String]) -> Vec<String> {
+    let mut can = vec!["Clone".to_owned(), "Debug".to_owned()];
+    if is_equal {
+        can.push("PartialEq".to_owned());
+    }
+    for one in derives {
+        if !can.contains(one) {
+            can.push(one.clone());
+        }
+    }
+    can
+}
+
+/// An `__init__` that only gives each field a value, one after the other, makes the object at once.
+fn at_once(maker: &program::Function) -> program::Function {
+    let Some((last, lines)) = maker.body.split_last() else {
+        return maker.clone();
+    };
+    let program::StmtKind::Return(Some(made)) = &last.kind else {
+        return maker.clone();
+    };
+    let program::ExprKind::Fields { args, .. } = &made.kind else {
+        return maker.clone();
+    };
+
+    // Each line is for the next field, and looks at none of them.
+    let own: HashSet<VarId> = args.iter().filter_map(program::Expr::root).collect();
+    let values = lines.iter().zip(args).filter_map(|(line, arg)| match &line.kind {
+        program::StmtKind::Set { var, value, is_first: true } => {
+            let is_its = matches!(arg.kind, program::ExprKind::Local(one) if one == *var);
+            (is_its && value.vars().is_disjoint(&own)).then(|| value.clone())
+        }
+        _ => None,
+    });
+
+    let values: Vec<program::Expr> = values.collect();
+    if values.len() != args.len() || lines.len() != args.len() {
+        return maker.clone();
+    }
+
+    let mut made = made.clone();
+    if let program::ExprKind::Fields { args, .. } = &mut made.kind {
+        *args = values;
+    }
+    let line = program::Stmt { kind: program::StmtKind::Return(Some(made)), span: last.span };
+    program::Function { body: vec![line], ..maker.clone() }
+}

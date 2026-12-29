@@ -1,0 +1,76 @@
+"""Traits: what different types can do in the same way."""
+
+
+trait Shape:
+    """Something that covers a part of the page."""
+
+    # Every shape says these itself.
+    def area(self) -> float
+    def name(self) -> str
+
+    # This one is there for all of them.
+    def about(self) -> str:
+        return f"{self.name()}: {self.area():.1f}"
+
+
+# A class can say behind its name what it is.
+class Square(Shape):
+    side: float
+
+    def area(self) -> float:
+        return self.side * self.side
+
+    def name(self) -> str:
+        return "square"
+
+
+# A struct only holds things. What it can do is added below it.
+struct Circle:
+    radius: float
+
+
+implement Circle:
+    def width(self) -> float:
+        return self.radius * 2
+
+
+implement Shape for Circle:
+    def area(self) -> float:
+        return 3.14159 * self.radius * self.radius
+
+    def name(self) -> str:
+        return "circle"
+
+    def about(self) -> str:
+        return f"a round one, {self.width()} wide"
+
+
+# `any Shape` is a value of one of these types, and the program finds out which while it runs.
+def total(shapes: list[any Shape]) -> float:
+    return sum([shape.area() for shape in shapes])
+
+
+def made(line: str) -> any Shape:
+    match line.split():
+        case ["circle", size]:
+            return Circle(float(size) or stop)
+        case [_, size]:
+            return Square(float(size) or stop)
+        case _:
+            return Square(1.0)
+
+
+# With `[T: Shape]` all of them are of one type, and that one comes back.
+def widest[T: Shape](shapes: list[T]) -> T:
+    return sorted(shapes, key=lambda shape: shape.area())[-1]
+
+
+def main():
+    shapes: list[any Shape] = [Square(2.0), Circle(1.5)]
+    shapes.append(made("square 3"))
+    for shape in shapes:
+        print(shape.about())
+    print(len(shapes), "shapes cover", f"{total(shapes):.2f}")
+
+    circles = [Circle(1.0), Circle(4.0), Circle(2.0)]
+    print(widest(circles).radius, made("circle 1").about())

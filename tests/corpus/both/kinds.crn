@@ -1,0 +1,106 @@
+"""Classes that are a kind of another, and `__init__`."""
+
+
+trait Named:
+    def name(self) -> str
+
+
+class Gate(Named):
+    width: int
+    label: str = "gate"
+
+    def passes(self, value: int) -> bool:
+        return value < self.limit()
+
+    def limit(self) -> int:
+        return self.width * 10
+
+    def name(self) -> str:
+        return self.label
+
+    def widen(mutable self, by: int):
+        self.width += by
+
+
+class Strict(Gate):
+    """Lets less through."""
+
+    margin: int = 1
+
+    def limit(self) -> int:
+        return super().limit() - self.margin
+
+
+class Closed(Strict):
+    def passes(self, value: int) -> bool:
+        if value == 0:
+            return super().passes(value)
+        return False
+
+    def limit(self) -> int:
+        return super().limit() - 1
+
+
+class Meter:
+    """Counts, and keeps the largest."""
+
+    unit: str
+    count: int
+    seen: list[int]
+    top: int | None
+
+    def __init__(self, unit: str, start: int = 0):
+        self.unit = unit.strip()
+        self.count = start
+        self.seen = []
+        self.top = None
+
+    def add(mutable self, value: int):
+        self.count += value
+        self.seen.append(value)
+        top = self.top
+        if top is None or top < value:
+            self.top = value
+
+
+class Timer(Meter):
+    label: str
+
+    def __init__(self, label: str):
+        super().__init__("ms ", start=len(label))
+        if label:
+            self.label = label
+        else:
+            self.label = "none"
+
+
+def tried(gate: any Gate, values: list[int]) -> list[bool]:
+    return [gate.passes(value) for value in values]
+
+
+def said(one: any Named) -> str:
+    return one.name()
+
+
+def main():
+    gate = Gate(1)
+    strict = Strict(1, "strict", 3)
+    closed = Closed(2, "closed")
+    print(gate.passes(9), strict.passes(9), closed.passes(0), closed.passes(1))
+    print(gate.limit(), strict.limit(), closed.limit(), strict, closed)
+
+    gates: list[any Gate] = [gate, strict, closed]
+    for one in gates:
+        print(one.label, one.width, one.limit(), tried(one, [0, 6, 9]))
+    print(tried(closed, [0]), said(strict), [said(one) for one in gates])
+
+    strict.widen(2)
+    print(strict.width, strict.limit())
+
+    meter = Meter(" kg ")
+    meter.add(3)
+    meter.add(2)
+    print(meter.unit, meter.count, meter.seen, meter.top)
+    timer = Timer("run")
+    timer.add(5)
+    print(timer.unit, timer.count, timer.label, Timer("").label)

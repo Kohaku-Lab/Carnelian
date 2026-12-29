@@ -1,5 +1,7 @@
 //! What Python may use of a program.
 
+use std::collections::BTreeSet;
+
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{case_name, full_name};
 use crate::lower::forms::{
@@ -17,7 +19,7 @@ impl Lowerer<'_> {
         let classes = |lowerer: &mut Self, is_error: bool| -> Vec<PyClass> {
             let all = program.classes.iter();
             let shown = all.filter(|one| one.is_python && one.is_error == is_error);
-            shown.map(|one| lowerer.python_class(one)).collect()
+            shown.map(|one| lowerer.python_class(one, program)).collect()
         };
         let (errors, classes) = (classes(self, true), classes(self, false));
 
@@ -26,7 +28,7 @@ impl Lowerer<'_> {
             functions.map(|one| self.python_function(one, None)).collect();
 
         let enums = program.enums.iter().filter(|one| one.is_python);
-        let enums: Vec<PyEnum> = enums.map(|one| self.python_enum(one)).collect();
+        let enums: Vec<PyEnum> = enums.map(|one| self.python_enum(one, program)).collect();
 
         let is_empty = classes.is_empty() && errors.is_empty() && functions.is_empty();
         let is_empty = is_empty && enums.is_empty();
@@ -36,13 +38,14 @@ impl Lowerer<'_> {
             enums,
             errors,
             functions,
+            uses: uses(program),
             near: from_near(program),
             reads_numbers,
         })
     }
 
     /// A class. Python cannot call the methods of an error.
-    fn python_class(&mut self, one: &Class) -> PyClass {
+    fn python_class(&mut self, one: &Class, program: &Program) -> PyClass {
         let fields = one.fields.iter().map(|field| {
             let mut param = self.python_param(field, Way::Value);
             param.is_public = is_public(&field.name);
@@ -50,17 +53,64 @@ impl Lowerer<'_> {
         });
         let fields = fields.collect();
 
-        let methods = one.methods.iter().filter(|method| is_public(&method.name) && !one.is_error);
+        let maker = one.maker.as_ref().map(|maker| {
+            let made = self.python_function(maker, None);
+            let raises_as =
+                self.raised_type(&full_name(&maker.name, Some(&one.name)), &maker.raises);
+            PyFunction {
+                rust: format!("{}::new", type_name(&one.name)),
+                raises_as: raises_as.filter(|_| maker.raises.len() > 1),
+                ..made
+            }
+        });
+
+        let is_shown = |method: &&Function| {
+            let is_special = method.name.starts_with("__") && method.name.ends_with("__");
+            (is_public(&method.name) || is_special) && !one.is_error
+        };
+        let methods = one.methods.iter().filter(is_shown);
         let methods = methods.map(|method| self.python_function(method, Some(&one.name)));
+        let mut methods: Vec<PyFunction> = methods.collect();
+        if !one.is_error {
+            methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
+        }
 
         PyClass {
             name: type_name(&one.name),
             python: one.name.clone(),
             doc: one.doc.clone(),
             fields,
-            methods: methods.collect(),
+            maker,
+            is_equal: one.is_equal,
+            methods,
             span: one.span,
         }
+    }
+
+    /// The methods that the type `of` has from its traits, without lines of its own for them.
+    pub fn python_given(
+        &mut self,
+        of: &str,
+        kept: &BTreeSet<String>,
+        own: &[Function],
+        program: &Program,
+    ) -> Vec<PyFunction> {
+        let mut made = Vec::new();
+        for contract in program.traits.iter().filter(|one| kept.contains(&one.name)) {
+            let is_own = |name: &str| own.iter().any(|method| method.name == name);
+
+            let given = contract.methods.iter();
+            for method in given.filter(|one| is_public(&one.name) && !is_own(&one.name)) {
+                // Its errors have the type that the trait says.
+                let full = full_name(&method.name, Some(&contract.name));
+                let raised = self.raised_type(&full, &method.raises);
+                let function = self.python_function(method, Some(of));
+                let raises_as = raised.filter(|_| method.raises.len() > 1);
+                made.push(PyFunction { raises_as, ..function });
+            }
+        }
+
+        made
     }
 
     /// A function, or a method of `class`.
@@ -88,9 +138,13 @@ impl Lowerer<'_> {
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
+            gives_itself: one.gives_itself,
             params,
 
-            gives: one.gives.clone(),
+            gives: match class.filter(|_| one.gives_itself) {
+                Some(class) => Type::Class(class.to_owned(), Vec::new()),
+                None => one.gives.clone(),
+            },
             gives_rust: outside(&one.gives),
             owns,
             raises,
@@ -121,6 +175,14 @@ impl Lowerer<'_> {
     }
 }
 
+/// The traits of the types that Python sees, from inside of the binding.
+fn uses(program: &Program) -> Vec<String> {
+    let classes = program.classes.iter().filter(|one| one.is_python).map(|one| &one.kept);
+    let enums = program.enums.iter().filter(|one| one.is_python).map(|one| &one.kept);
+    let all: BTreeSet<String> = classes.chain(enums).flatten().map(|of| type_name(of)).collect();
+    all.into_iter().map(|of| format!("super::{of}")).collect()
+}
+
 /// Notes which arguments could be the same as one that changes, or have it in them. `itself` is the
 /// class of a method that changes its object.
 fn meet(params: &mut [PyParam], itself: Option<&str>) {
@@ -139,7 +201,7 @@ fn meet(params: &mut [PyParam], itself: Option<&str>) {
         });
         param.meets = others.map(|(_, name, _)| name.clone()).collect();
 
-        let class = itself.map(|name| Type::Class(name.to_owned()));
+        let class = itself.map(|name| Type::Class(name.to_owned(), Vec::new()));
         if class.is_some_and(|class| may_hold(&param.ty, &class)) {
             param.meets.push("self".to_owned());
         }
@@ -165,7 +227,7 @@ fn way(param: &Param) -> Way {
     match (param.mode, &param.ty) {
         (Mode::Read, Type::Str) => Way::Text,
         (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,
-        (Mode::Read, Type::Class(_)) => Way::Object,
+        (Mode::Read, Type::Class(..)) => Way::Object,
         (Mode::Read, Type::Enum(_)) if !param.ty.is_plain() => Way::Object,
         (Mode::Read, ty) if !ty.is_plain() => Way::Look,
 

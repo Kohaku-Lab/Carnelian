@@ -1,0 +1,275 @@
+# Functions, types and what they share
+
+How a program says something once for many cases: functions that are given to functions, types that are left
+open, traits, classes that are a kind of another, and methods that the language calls. [The language](README.md)
+has the rest.
+
+## Functions that are given to others
+
+```python
+class User:
+    name: str
+    score: float
+    active: bool = True
+
+
+def chosen(users: list[User], test: (User) -> bool) -> list[str]:
+    return [user.name for user in users if test(user)]
+
+
+def is_active(user: User) -> bool:
+    return user.active
+
+
+def names(users: list[User], least: float) -> list[str]:
+    def is_good(user: User) -> bool:
+        if not user.active:
+            return False
+        return user.score >= least
+
+    return chosen(users, is_active) + chosen(users, lambda user: user.score > 9) + chosen(users, is_good)
+```
+
+- `(User) -> bool` is a function that takes a user and gives a bool. `(str)` takes a text and gives nothing.
+- What fits there is the name of a function, a `lambda`, or a `def` in another function. A `lambda` is one value on one
+  line, as in Python. A `def` has as many lines as it needs, and its `return` leaves that function alone.
+- A function in another one looks at the names around it and does not change them. As long as it is used, a name that it
+  looks at keeps its value: in Python the function would see the new one.
+- What such a function gives is new each time, because whoever calls it cannot know what it looks at. `clone(...)`
+  makes it so.
+- Such a function is given on to others, and nobody keeps it: it cannot be in a list or a field, or come back from a
+  function. A [trait](#traits) says what something kept can do. It cannot raise an error or take something `mutable`
+  so far, and a `def` in a function cannot call itself.
+
+In Rust, `test` is a `&dyn Fn(&User) -> bool`.
+
+## Types that are left open
+
+```python
+def largest[T: Ordered](items: list[T]) -> T:
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+
+class Stack[T]:
+    items: list[T]
+
+    def push(mutable self, item: T):
+        self.items.append(item)
+```
+
+`T` stands for one type, whichever a call gives: `largest([3, 8])` is an `int`, and `largest(["a", "b"])` a `str`. The
+lines are checked once, for every type that may come. So the first line says what they need:
+
+| Behind the name | What the lines can do |
+|---|---|
+| nothing | keep it, copy it, give it on |
+| `Equal` | `==`, `!=`, and `in` |
+| `Ordered` | `<` and the others, `sorted`, `min`, `max` |
+| `Key` | use it as the key of a dict, and in a set |
+| `Shown` | `str(x)`, `print(x)` and `f"{x}"` |
+| a [trait](#traits) | call its methods |
+
+- `[T: Key and Shown]` asks for both. A mistake that comes from a missing word says which one it is.
+- The arguments tell what `T` is. Where they cannot, it is said in brackets: `Stack[int]([])`.
+- In a type, a class says what it holds: `Stack[int]`.
+- A class with an open type is a kind of nothing and has no trait so far. `Shown` does not take a `dict`, a `set`, a
+  `tuple`, or a class of another file.
+
+In Rust these are the same: `pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> T`.
+
+## Traits
+
+A trait says what a type can do. Several types can have it, and each does it in its own way:
+
+```python
+trait Shape:
+    def area(self) -> float
+    def name(self) -> str
+
+    def about(self) -> str:
+        return f"{self.name()}: {self.area():.1f}"
+
+
+class Square(Shape):
+    side: float
+
+    def area(self) -> float:
+        return self.side * self.side
+
+    def name(self) -> str:
+        return "square"
+```
+
+A method without lines has to be there in every type with the trait. One with lines is there already, and a type may
+have its own instead. These lines know only what the trait says, so they call methods of `self` and do nothing else
+with it.
+
+| A parameter | It takes |
+|---|---|
+| `shape: any Shape` | a value of any type with the trait. `list[any Shape]` may hold several types |
+| `shapes: list[T]` with `[T: Shape]` | things that are all of one type, which can also come back as that type |
+
+- `other: Self` in a trait means a value of the very same type. Such a trait goes behind an open type, and not
+  behind `any`.
+- Two values that are `any Shape` cannot be compared or printed; the trait needs a method for that.
+- A type in another file that has a trait keeps nothing that its methods are given, unless one in the file of the trait
+  does so too. The message offers `clone(...)`.
+
+In Rust it is a `trait`, and a type of Rust can have it, too. `any Shape` is a `&dyn Shape` as a parameter and a
+`Box<dyn Shape>` where it is kept.
+
+## Structs, and adding methods
+
+A `struct` only holds things. It is used like a class, and says nothing but its fields:
+
+```python
+struct Circle:
+    radius: float
+
+
+implement Shape for Circle:
+    def area(self) -> float:
+        return 3.14 * self.radius * self.radius
+
+    def name(self) -> str:
+        return "circle"
+
+
+implement Circle:
+    def width(self) -> float:
+        return self.radius * 2
+```
+
+`implement` adds methods to a type of the same file, and also to `int`, `float`, `bool`, `str`, `bytes` and types of
+crates:
+
+```python
+implement int:
+    def is_even(self) -> bool:
+        return self % 2 == 0
+```
+
+Then `4.is_even()` works in this file. Methods that belong to a trait work wherever the trait is known. A type
+of another `.crn` file gets its methods there.
+
+## Classes that are a kind of another
+
+```python
+class Ticket:
+    holder: str
+    price: float
+
+    def cost(self) -> float:
+        return self.price
+
+    def line(self) -> str:
+        return f"{self.holder}: {self.cost():.2f}"
+
+
+class Reduced(Ticket):
+    part: float = 0.5
+
+    def cost(self) -> float:
+        return super().cost() * self.part
+```
+
+- `Reduced` has the fields of `Ticket` before its own, and its methods. One with the same name takes the place of the
+  one above, takes and gives the same, and is also what `line` calls. `super().cost()` is the one above.
+- `ticket: Ticket` takes a ticket and nothing else. `ticket: any Ticket` takes every kind of it. Its fields can be
+  looked at then; a method changes them.
+- A class is a kind of one class. What several share beside that is a trait: `class Reduced(Ticket, Printed)`.
+- The class above stands in the same file. An error is a kind of `Exception` alone, and Python does not get a
+  class that is a kind of another so far.
+
+In Rust each kind is a `struct` of its own that has everything. `any Ticket` is a trait, `AnyTicket`.
+
+### How an object begins
+
+A class takes a value for each field. Where the fields have to be worked out first, `__init__` says what it takes
+instead:
+
+```python
+class Seat:
+    row: int
+    letter: str
+
+    def __init__(self, place: str):
+        parts = place.split("-")
+        self.row = int(parts[0]) or stop
+        self.letter = parts[1]
+```
+
+The fields stand above with their types, and every way through the lines gives each of them a value. Before that there
+is no object, so nothing else can be done with `self`. `super().__init__(...)` gives the fields of the class above
+their values. It can raise an error, and then making an object can fail as every other call can.
+
+## Methods that the language calls
+
+| Method | Called by |
+|---|---|
+| `__str__(self) -> str` | `print(x)`, `str(x)`, `f"{x}"` |
+| `__repr__(self) -> str` | the same where there is no `__str__`, and a list that has it inside |
+| `__eq__(self, other: Same) -> bool` | `==`, `!=`, `in`; without it, two are equal when all fields are |
+| `__lt__(self, other: Same) -> bool` | `<`, `>`, `sorted`, `min`, `max` |
+| `__add__`, `__sub__`, `__mul__`, `__truediv__`, `__floordiv__`, `__mod__`, `__pow__` | `+`, `-`, `*`, `/`, `//`, `%`, `**`, with any type on the right |
+| `__neg__(self)` | `-x` |
+| `__len__(self) -> int` | `len(x)`, and `if x:` |
+| `__bool__(self) -> bool` | `if x:`, `and`, `or`, `not` |
+| `__contains__(self, item) -> bool` | `item in x` |
+| `__getitem__(self, at)`, `__setitem__(mutable self, at, value)` | `x[at]`, `x[at] = value` |
+| `__iter__(self) -> list[T]` | `for item in x`; it gives a list |
+| `__call__(self, ...)` | `x(...)` |
+| `__enter__(mutable self)`, `__exit__(mutable self)` | [`with`](#with) |
+
+- `x += y` is `x = x + y`, and the name then means the new one.
+- `__lt__` says what `<` and `>` do, and not what `<=` does. That is `not b < a`.
+- No line says what happens when such a method fails, so none of them raises an error, except `__init__` and `__call__`.
+- There is no `__hash__`. A key never changes, and an object can: `d[(p.x, p.y)]` has what tells two apart.
+- In Rust they have names that say the same: `plus`, `is_less`, `text`. `==` and `{}` work there, too.
+
+## With
+
+```python
+class Door:
+    name: str
+
+    def __enter__(mutable self) -> Door:
+        print("open", self.name)
+        return self
+
+    def __exit__(mutable self):
+        print("shut", self.name)
+
+
+def visit(name: str) -> int:
+    with Door(name) as door:
+        return len(door.name)
+```
+
+`__enter__` is called before the lines, and `__exit__` behind them, whichever way they are left: at their end, by
+`return`, `break`, `continue`, or with an error. The name behind `as` means what `__enter__` gives. When that is
+`self`, it is the object itself. `with a, b:` ends `b` first.
+
+`__exit__` takes nothing and cannot stop an error, which goes on to its `except`. `or stop` ends the program at
+once, without it.
+
+## Asking Rust for more
+
+`@derive(Default)` above a class, a struct or an enum lets Rust derive a trait of its own: `Copy`, `Default`, `Eq`,
+`Hash`, `Ord` or `PartialOrd`. One of a crate is taken from there first:
+
+```python
+from rust.serde import Serialize
+
+
+@derive(Serialize)
+class Point:
+    x: int
+    y: int
+```
+
+It is there for Rust that uses the class. In the language it changes nothing.

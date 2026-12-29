@@ -1,0 +1,66 @@
+"""A search for the shortest way, which knows nothing about mazes."""
+
+
+class Queue[T]:
+    """Things that wait. The one with the smallest number comes first."""
+
+    waiting: list[tuple[int, T]]
+
+    def add(mutable self, number: int, item: T):
+        """Puts it behind all that are as small or smaller."""
+        at = len(self.waiting)
+        while at > 0 and self.waiting[at - 1][0] > number:
+            at -= 1
+        self.waiting.insert(at, (number, item))
+
+    def next(mutable self) -> tuple[int, T] | None:
+        return self.waiting.pop(0) if self.waiting else None
+
+    def __len__(self) -> int:
+        return len(self.waiting)
+
+
+class Found[P]:
+    """The way that was found, and how many places were looked at."""
+
+    way: list[P]
+    length: int
+    looked_at: int
+
+
+def shortest[P: Key](
+    start: P, goal: P, around: (P) -> list[tuple[P, int]], guess: (P) -> int
+) -> Found[P] | None:
+    """The shortest way from `start` to `goal`.
+
+    `around` gives the places beside one, with how far each is, and `guess` how far the goal may be at least.
+    """
+    lengths: dict[P, int] = {start: 0}
+    before: dict[P, P] = {}
+    done: set[P] = set()
+    queue = Queue([(guess(start), start)])
+
+    while queue:
+        _, place = queue.next() or stop
+        if place in done:
+            continue
+        done.add(place)
+        if place == goal:
+            return Found(way_to(goal, before), lengths[goal], len(done))
+
+        for other, far in around(place):
+            length = lengths[place] + far
+            if other not in lengths or length < lengths[other]:
+                lengths[other] = length
+                before[other] = place
+                queue.add(length + guess(other), other)
+    return None
+
+
+def way_to[P: Key](goal: P, before: dict[P, P]) -> list[P]:
+    """Goes back from the goal to where the way began."""
+    way = [goal]
+    while way[-1] in before:
+        way.append(before[way[-1]])
+    way.reverse()
+    return way

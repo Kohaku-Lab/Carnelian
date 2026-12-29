@@ -67,9 +67,15 @@ impl Checker {
             return;
         };
 
+        // Of an object whose type is open nobody knows what is in it.
         let lent = self.nodes(place);
         let mut changed = self.state.heap.reach(&lent);
-        changed.retain(|node| self.changing.contains(&(key.clone(), node.ty().clone())));
+        let types = self.changed_types(key);
+        changed.retain(|node| self.may_be_changed(&types, node.ty()));
+
+        if changed.iter().any(|node| node.param().is_some_and(|var| self.is_lent(var))) {
+            self.changing.extend(types.into_iter().map(|ty| (self.at.clone(), ty)));
+        }
         self.changed(place, root, &changed, Change::Itself, written, span);
     }
 
@@ -83,9 +89,11 @@ impl Checker {
         written: &str,
         span: Span,
     ) {
+        self.is_not_shown_only(place, span);
+
         let is_lent = |node: &&Node| node.param().is_some_and(|var| self.is_lent(var));
         let types: Vec<Type> =
-            changed.iter().filter(is_lent).map(|node| node.ty().clone()).collect();
+            changed.iter().filter(is_lent).map(|node| self.seen_type(node, place)).collect();
         self.changing.extend(types.into_iter().map(|ty| (self.at.clone(), ty)));
 
         if let Some(witness) = self.witness(root, changed) {
@@ -96,6 +104,14 @@ impl Checker {
 
         self.replaced(place, false);
         self.changes(root);
+        self.nobody_looks(root, span);
+    }
+
+    /// The type of an object that changes at `place`. One out of an object whose type is open has the type
+    /// that the place has.
+    fn seen_type(&self, node: &Node, place: &Expr) -> Type {
+        let ty = if node.is_hidden() { &place.ty } else { node.ty() };
+        ty.bare().clone()
     }
 
     /// Somebody who may look at one of these objects later. They change where `var` has them.

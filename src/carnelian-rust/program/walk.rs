@@ -18,6 +18,9 @@ impl Expr {
             ExprKind::Part { of, .. } => vec![of],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Lend(inner) | ExprKind::Give(inner) => vec![inner],
+            ExprKind::AsAny(inner) | ExprKind::Open(inner) => vec![inner],
+            ExprKind::Closure(one) => one.looks.iter().collect(),
+            ExprKind::CallValue { of, args } => std::iter::once(&**of).chain(args).collect(),
             ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
             ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
 
@@ -31,6 +34,7 @@ impl Expr {
 
             ExprKind::Call { args, .. }
             | ExprKind::Make { args, .. }
+            | ExprKind::Fields { args, .. }
             | ExprKind::Builtin { args, .. }
             | ExprKind::Variant { args, .. }
             | ExprKind::Set(args)
@@ -126,20 +130,16 @@ impl Expr {
     /// Whether working it out may do more than give a value, or take long.
     pub fn does_something(&self) -> bool {
         let mut found = false;
-
         self.walk(&mut |one| {
-            found |= matches!(
-                one.kind,
-                ExprKind::Call { .. }
-                    | ExprKind::CallMethod { .. }
-                    | ExprKind::Rust(_)
-                    | ExprKind::Handled { .. }
-                    | ExprKind::Leave(..)
-                    | ExprKind::Sort(_)
-                    | ExprKind::Builtin { function: Function::Print, .. }
-            ) || one.changed().is_some();
+            let is_call = match one.kind {
+                ExprKind::Call { .. } | ExprKind::CallMethod { .. } => true,
+                ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
+                ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
+                ExprKind::Builtin { function, .. } => function == Function::Print,
+                _ => false,
+            };
+            found |= is_call || one.changed().is_some();
         });
-
         found
     }
 

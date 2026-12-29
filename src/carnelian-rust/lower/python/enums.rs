@@ -9,7 +9,7 @@ use crate::types::Type;
 
 impl Lowerer<'_> {
     /// An enum with its variants and methods.
-    pub fn python_enum(&mut self, one: &Enum) -> PyEnum {
+    pub fn python_enum(&mut self, one: &Enum, program: &Program) -> PyEnum {
         let variants = one.variants.iter().map(|variant| {
             let fields = variant.parts.iter();
             PyVariant {
@@ -23,8 +23,9 @@ impl Lowerer<'_> {
         let variants = variants.collect();
 
         let methods = one.methods.iter().filter(|method| is_public(&method.name));
-        let methods: Vec<PyFunction> =
+        let mut methods: Vec<PyFunction> =
             methods.map(|method| self.python_function(method, Some(&one.name))).collect();
+        methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
 
         PyEnum {
             name: type_name(&one.name),

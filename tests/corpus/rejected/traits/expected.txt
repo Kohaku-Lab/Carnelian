@@ -1,0 +1,119 @@
+main.crn:18:21: type: a trait only knows what its methods do, and not what `self` is
+   |
+18 |         return used(self)
+   |                     ^^^^
+   = write it in a function: def f(it: any Odd):
+
+main.crn:18:21: type: `shape` is any Shape, and this is Self
+   |
+18 |         return used(self)
+   |                     ^^^^
+
+main.crn:21:14: type: `Square` does not have all that `Shape` asks for
+   |
+21 | class Square(Shape):
+   |              ^^^^^
+   = it needs: def scaled(self, by: float) -> float:
+
+main.crn:24:9: type: `area` is another one than that of `Shape`
+   |
+24 |     def area(self) -> int:
+   |         ^^^^
+   = write it like that: def area(self) -> float:
+
+main.crn:35:9: type: a struct only holds things
+   |
+35 |     def total(self) -> int:
+   |         ^^^^^
+   = add what it does below: implement Pair:
+
+main.crn:39:14: type: a struct only holds things
+   |
+39 | struct Other(Shape):
+   |              ^^^^^
+   = give it the trait below: implement Shape for Other:
+
+main.crn:39:14: type: `Other` does not have all that `Shape` asks for
+   |
+39 | struct Other(Shape):
+   |              ^^^^^
+   = it needs: def area(self) -> float:
+   = it needs: def scaled(self, by: float) -> float:
+
+main.crn:50:9: type: `Shape` asks for no `width`
+   |
+50 |     def width(self) -> float:
+   |         ^^^^^
+   = add it by itself: implement Circle:
+
+main.crn:54:21: name: there is no type `Missing`
+   |
+54 | implement Shape for Missing:
+   |                     ^^^^^^^
+
+main.crn:59:11: type: `int` does not have all that `Shape` asks for
+   |
+59 | implement Shape for int:
+   |           ^^^^^
+   = it needs: def scaled(self, by: float) -> float:
+
+main.crn:60:9: type: `area` is another one than that of `Shape`
+   |
+60 |     def area(self) -> str:
+   |         ^^^^
+   = write it like that: def area(self) -> float:
+
+main.crn:68:9: name: str has a `lower` already
+   |
+68 |     def lower(self) -> str:
+   |         ^^^^^
+
+main.crn:72:11: type: list[int] gets no methods so far
+   |
+72 | implement list[int]:
+   |           ^^^^
+   = write a function that takes one: def f(it: list[int]):
+
+main.crn:77:11: name: there is no trait `Nothing`
+   |
+77 | implement Nothing for Circle:
+   |           ^^^^^^^
+
+main.crn:89:17: type: `Same` is about two values of one type
+   |
+89 | def same(a: any Same) -> bool:
+   |                 ^^^^
+   = say that they are of one: def f[T: Same](one: T, other: T):
+
+main.crn:93:20: type: `Shape` is a trait, and many types may have it
+   |
+93 | def by_name(shape: Shape) -> float:
+   |                    ^^^^^
+   = say so: any Shape
+
+main.crn:98:16: type: `shape` is any Shape, and this is Plain
+   |
+98 |     print(used(Plain(1)))
+   |                ^^^^^^^^
+   = give it the trait: implement Shape for Plain:
+
+main.crn:99:45: type: the list holds any Shape, and this is Plain
+   |
+99 |     shapes: list[any Shape] = [Circle(1.0), Plain(2)]
+   |                                             ^^^^^^^^
+   = give it the trait: implement Shape for Plain:
+
+main.crn:100:8: type: `==` cannot compare any Shape and any Shape
+    |
+100 |     if shapes[0] == shapes[1]:
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:101:15: type: list[any Shape] is not written as text
+    |
+101 |         print(shapes)
+    |               ^^^^^^
+
+main.crn:103:14: type: `shapes` is list[any Shape], and this is list[Circle]
+    |
+103 |     shapes = circles
+    |              ^^^^^^^

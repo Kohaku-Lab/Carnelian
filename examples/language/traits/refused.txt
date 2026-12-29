@@ -1,0 +1,18 @@
+refused.crn:9:14: type: `Square` does not have all that `Shape` asks for
+  |
+9 | class Square(Shape):
+  |              ^^^^^
+  = it needs: def name(self) -> str:
+
+refused.crn:12:9: type: `area` is another one than that of `Shape`
+   |
+12 |     def area(self) -> int:
+   |         ^^^^
+   = write it like that: def area(self) -> float:
+
+refused.crn:25:17: type: `shape` is any Shape, and this is Book
+   |
+25 |     print(about(Book("Maps")))
+   |                 ^^^^^^^^^^^^
+   = give it the trait: implement Shape for Book:
+

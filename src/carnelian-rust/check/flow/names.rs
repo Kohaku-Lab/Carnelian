@@ -35,6 +35,11 @@ impl Checker {
     /// Lets a name mean a place.
     pub fn name_place(&mut self, name: &Name, place: Expr) {
         let (text, site) = (name.text.clone(), name.span.start);
+        let before = self.names.get(&text).and_then(|before| before.place.root());
+        if let Some(before) = before.filter(|before| Some(*before) != place.root()) {
+            // A function that looks at the name would look at the new value in Python.
+            self.nobody_looks(before, name.span);
+        }
         let binding = Binding { name: text, place, depth: self.depth, site };
         self.names.insert(name.text.clone(), binding);
     }

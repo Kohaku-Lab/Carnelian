@@ -1,11 +1,12 @@
 //! What a file that was checked offers to others.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::check::checker::{Checker, Head};
+use crate::check::declarations::{is_far, Contract};
 use crate::check::near::moving::{moved, moved_const, moved_head, moved_key, moved_type};
 use crate::program::Const;
-use crate::types::{Named, Type};
+use crate::types::{Named, Type, TypeParam};
 
 /// A function or a method, by the name of its class and its own.
 type Key = (Option<String>, String);
@@ -21,6 +22,11 @@ pub struct Exports {
     pub heads: HashMap<String, Head>,
     pub methods: HashMap<(String, String), Head>,
     pub classes: HashSet<String>,
+    pub open_classes: HashMap<String, Vec<TypeParam>>,
+    pub traits: HashMap<String, Contract>,
+    pub kept: HashMap<String, BTreeSet<String>>,
+    pub parents: HashMap<String, String>,
+    pub entering: HashMap<String, bool>,
     pub errors: HashSet<String>,
     pub pythons: HashSet<String>,
     pub enums: HashMap<String, Named>,
@@ -37,6 +43,17 @@ pub struct Exports {
 }
 
 impl Checker {
+    /// The methods that others know. What a type of the language gets without a trait stays in its file.
+    fn shown_methods(&self) -> HashMap<(String, String), Head> {
+        let is_shown = |(class, method): &(String, String)| {
+            let kept = self.kept.get(class).into_iter().flatten();
+            let of_trait = |of: &String| self.methods.contains_key(&(of.clone(), method.clone()));
+            !is_far(class) || kept.into_iter().any(of_trait)
+        };
+        let all = self.methods.iter().filter(|(key, _)| is_shown(key));
+        all.map(|(key, head)| (key.clone(), head.clone())).collect()
+    }
+
     /// What others can use, now that everything was checked.
     pub fn exports(&mut self) -> Exports {
         let names: Vec<String> = self.written_types.keys().cloned().collect();
@@ -50,8 +67,14 @@ impl Checker {
 
         Exports {
             heads: self.heads.clone(),
-            methods: self.methods.clone(),
+            methods: self.shown_methods(),
             classes: self.classes.clone(),
+            open_classes: self.open_classes.clone(),
+            traits: self.traits.clone(),
+            kept: self.kept.clone(),
+            parents: self.parents.clone(),
+            entering: self.entering.clone(),
+
             errors: self.errors.clone(),
             pythons: self.pythons.clone(),
             enums: self.enums.clone(),
@@ -73,6 +96,7 @@ impl Exports {
         let name = |text: &String| moved(path, text);
         let names = |all: &HashSet<String>| all.iter().map(name).collect();
         let keys = |all: &HashSet<Key>| all.iter().map(|key| moved_key(path, key)).collect();
+        let kept = self.kept.iter();
 
         let methods = self
             .methods
@@ -90,24 +114,21 @@ impl Exports {
         let changing = self.changing.iter();
 
         Exports {
-            heads: self
-                .heads
-                .iter()
-                .map(|(text, one)| (name(text), moved_head(path, one)))
-                .collect(),
+            heads: renamed(path, &self.heads, |one| moved_head(path, one)),
             methods: methods.collect(),
             classes: names(&self.classes),
+            open_classes: renamed(path, &self.open_classes, Clone::clone),
+            traits: renamed(path, &self.traits, Clone::clone),
+            kept: kept.map(|(text, all)| (name(text), all.iter().map(name).collect())).collect(),
+            entering: renamed(path, &self.entering, |one| *one),
+            parents: renamed(path, &self.parents, name),
             errors: names(&self.errors),
             pythons: names(&self.pythons),
 
             enums: enums.collect(),
             variants: variants.collect(),
-            consts: self
-                .consts
-                .iter()
-                .map(|(text, one)| (name(text), moved_const(path, one)))
-                .collect(),
-            types: self.types.iter().map(|(text, ty)| (name(text), moved_type(path, ty))).collect(),
+            consts: renamed(path, &self.consts, |one| moved_const(path, one)),
+            types: renamed(path, &self.types, |ty| moved_type(path, ty)),
 
             keeping: keys(&self.keeping),
             returning: keys(&self.returning),
@@ -117,4 +138,13 @@ impl Exports {
                 .collect(),
         }
     }
+}
+
+/// The same under the names that another file has for them, from which `path` leads here.
+fn renamed<T, U>(
+    path: &str,
+    all: &HashMap<String, T>,
+    change: impl Fn(&T) -> U,
+) -> HashMap<String, U> {
+    all.iter().map(|(text, one)| (moved(path, text), change(one))).collect()
 }

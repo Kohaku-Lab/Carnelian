@@ -8,12 +8,20 @@ from pathlib import Path
 from types import SimpleNamespace
 
 WORDS = re.compile(r"\b(?:mutable|take) (?=\w+:|self\b)")
-RAISES = re.compile(r"^(\s*def .*?) raises [\w, ]+:$", re.MULTILINE)
+RAISES = re.compile(r"^(\s*def .*?) raises [\w, ]+(:?)$", re.MULTILINE)
+ON = re.compile(r" or raise$", re.MULTILINE)
 NEAR = re.compile(r"^from (\.+)([\w.]+) import (.*)$", re.MULTILINE)
 GIVEN = re.compile(r"^( *)(return|\w+ =) (match .*:\n(?:\1    case .*\n)+)", re.MULTILINE)
 TYPE = re.compile(r"^type (\w+) = ", re.MULTILINE)
 ENUM = re.compile(r"^enum (\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
+ANY = re.compile(r"\bany (?=[A-Z_])")
+FUNCTION = re.compile(r"\([\w\[\], ]*\) -> [\w\[\]]+(?=[,)])")
+OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)
+HEAD = re.compile(r"^(    def .*[^:\n])$", re.MULTILINE)
+KIND = re.compile(r"^(?:struct|trait) ", re.MULTILINE)
+DERIVE = re.compile(r"^@derive\(.*\)\n", re.MULTILINE)
+ADDED = re.compile(r"^implement (?:(\w+) for )?(\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 
 # The least and the most that a number with only so much room can be.
 SIZES = {f"i{bits}": (-(1 << bits - 1), (1 << bits - 1) - 1) for bits in (8, 16, 32)}
@@ -29,7 +37,9 @@ def clone(value: object) -> object:
     if isinstance(value, set):
         return set(value)
     if hasattr(value, "__dataclass_fields__"):
-        return type(value)(*(clone(getattr(value, name)) for name in value.__dataclass_fields__))
+        made = object.__new__(type(value))
+        made.__dict__.update({name: clone(one) for name, one in vars(value).items()})
+        return made
     return value
 
 
@@ -49,6 +59,11 @@ def as_class(one: type) -> type:
     for name, default in list(vars(one).items()):
         if not name.startswith("__") and isinstance(default, list | dict | set):
             setattr(one, name, field(default_factory=lambda value=default: copy.deepcopy(value)))
+
+    # The language takes a list from `__iter__`.
+    items = vars(one).get("__iter__")
+    if items:
+        one.__iter__ = lambda self: iter(items(self))
     return dataclass(one)
 
 
@@ -100,6 +115,34 @@ def as_lines(found: re.Match[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def add(of: type, more: type, contract: type | None = None) -> None:
+    """Gives a type what `implement` adds, and what the trait has that the type does not."""
+    for source in (more, contract or more):
+        for name, one in vars(source).items():
+            is_new = source is more or not hasattr(of, name)
+            if callable(one) and is_new:
+                setattr(of, name, one)
+
+
+def as_added(source: str) -> str:
+    """The same with each `implement` as a class at the end, whose methods the type gets."""
+    lines = []
+    for at, (contract, name, body) in enumerate(ADDED.findall(source)):
+        more = f"_added{at}"
+        rest = f", {contract}" if contract else ""
+        lines.append(f"class {more}:\n{body}\n_add({name}, {more}{rest})\n")
+    return ADDED.sub("", source) + "\n\n" + "\n".join(lines)
+
+
+def abstract(source: str) -> str:
+    """Traits as classes, and types that Python has no way to write as others."""
+    for name in set(OPEN.findall(source)):
+        source = re.sub(rf"\b{name}\[[\w\[\], |]+\]\((?!self)", f"{name}(", source)
+    source = HEAD.sub(r"\1: ...", KIND.sub("class ", DERIVE.sub("", source)))
+    source = FUNCTION.sub("object", ANY.sub("", source))
+    return as_added(source.replace("def __exit__(mutable self)", "def __exit__(self, *_)"))
+
+
 def near(source: str, folder: Path, files: dict[Path, SimpleNamespace]) -> dict[str, object]:
     """What a file takes from others, under its own names."""
     names = {}
@@ -118,18 +161,18 @@ def as_python(
     source: str, folder: Path = Path(), files: dict[Path, SimpleNamespace] | None = None
 ) -> SimpleNamespace:
     """The names of a program. `folder` holds the files that it takes names from."""
-    names: dict[str, object] = {"clone": clone, "_variant": variant, "f32": float}
+    names: dict[str, object] = {"clone": clone, "_variant": variant, "_add": add, "f32": float}
     names |= {"ParseError": ValueError, "IoError": OSError}
     names |= {name: sized(name, *room) for name, room in SIZES.items()}
     names |= near(source, folder, {} if files is None else files)
     known = set(names)
 
-    source = ENUM.sub(as_enum, RAISES.sub(r"\1:", NEAR.sub("", source)))
+    source = ENUM.sub(as_enum, abstract(RAISES.sub(r"\1\2", ON.sub("", NEAR.sub("", source)))))
     source = GIVEN.sub(as_lines, TYPE.sub(r"\1 = ", source))
     exec("from __future__ import annotations\n" + WORDS.sub("", source), names)
 
     for name, one in list(names.items()):
-        if not isinstance(one, type) or name in known or hasattr(one, "is_enum"):
+        if not isinstance(one, type) or name in known or name[0] == "_" or hasattr(one, "is_enum"):
             continue
         names[name] = as_exception(one) if issubclass(one, Exception) else as_class(one)
     return SimpleNamespace(**names)

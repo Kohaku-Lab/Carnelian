@@ -6,7 +6,7 @@ use crate::program::Param;
 use crate::source::Span;
 use crate::syntax::tree::{Item, Name};
 use crate::types::builtins::ERRORS;
-use crate::types::{Named, Type};
+use crate::types::{Named, Type, TypeParam};
 
 impl Checker {
     /// Notes the names of enums and those for other types.
@@ -68,9 +68,28 @@ impl Checker {
 
     /// The type of the objects of a class, or of the values of an enum, by its name.
     pub fn own_type(&self, name: &str) -> Type {
+        if let Some(ty) = self.type_of_key(name) {
+            return ty;
+        }
+
         match self.enums.get(name) {
             Some(one) => Type::Enum(Box::new(one.clone())),
-            None => Type::Class(name.to_owned()),
+            None if self.traits.contains_key(name) => {
+                let traits = vec![name.to_owned()];
+                Type::Param(Box::new(TypeParam {
+                    name: "Self".to_owned(),
+                    traits,
+                    ..Default::default()
+                }))
+            }
+
+            None => {
+                let open = self.open_classes.get(name).into_iter().flatten();
+                Type::Class(
+                    name.to_owned(),
+                    open.map(|one| Type::Param(Box::new(one.clone()))).collect(),
+                )
+            }
         }
     }
 

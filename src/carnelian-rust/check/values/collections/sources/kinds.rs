@@ -13,8 +13,16 @@ impl Checker {
     pub fn source(&mut self, source: &tree::Expr) -> (Source, Part) {
         if let tree::ExprKind::Call { callee, args } = &source.kind {
             let is_plain = args.iter().all(|arg| arg.name.is_none());
+            let has_start = args.get(1).and_then(|arg| arg.name.as_ref());
+            let has_start = has_start.is_some_and(|name| name.text == "start") && args.len() == 2;
 
             match &callee.kind {
+                tree::ExprKind::Name(name) if self.is_builtin(name) && has_start => {
+                    if let Some(Function::Enumerate) = Function::named(name) {
+                        return self.enumerate(source, args);
+                    }
+                }
+
                 tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
                     match Function::named(name) {
                         Some(Function::Range) => return self.range(source, args),
@@ -65,6 +73,10 @@ impl Checker {
             let ty = self.type_of_shape(&item).unwrap_or(Type::Broken);
             let part = Part::of(ty, &of);
             return (Source::Rust { of, item }, part);
+        }
+
+        if let Some(items) = self.special(&of, "__iter__", Vec::new(), of.span) {
+            return self.gone_through_as(items);
         }
 
         let part = match &of.ty {
@@ -138,7 +150,7 @@ impl Checker {
         (Source::Range { from, to: Box::new(to), step }, Part::new(Type::Int))
     }
 
-    /// `enumerate(xs)` or `enumerate(xs, from)`.
+    /// `enumerate(xs)`, `enumerate(xs, from)` or `enumerate(xs, start=from)`.
     fn enumerate(&mut self, call: &tree::Expr, args: &[tree::Arg]) -> (Source, Part) {
         let [of, rest @ ..] = args else {
             let message = "`enumerate` takes something to go through".to_owned();

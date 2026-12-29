@@ -1,0 +1,341 @@
+// Made by Carnelian from main.crn. Change that file, not this one.
+
+//! Methods that types of the language get.
+
+pub trait Shape: std::fmt::Debug + ShapeCopy + 'static {
+    fn area(&self) -> f64;
+
+    fn twice(&self) -> f64 {
+        self.area() * 2.0
+    }
+}
+
+/// Lets a `Box` of any `Shape` be copied.
+pub trait ShapeCopy {
+    fn boxed_shape(&self) -> Box<dyn Shape>;
+}
+
+impl<T: Shape + Clone> ShapeCopy for T {
+    fn boxed_shape(&self) -> Box<dyn Shape> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn Shape> {
+    fn clone(&self) -> Self {
+        self.as_ref().boxed_shape()
+    }
+}
+
+/// What this file adds to `i64`.
+trait IntMethods {
+    fn is_even(&self) -> bool;
+    fn plus(&self, other: i64) -> i64;
+}
+
+impl IntMethods for i64 {
+    fn is_even(&self) -> bool {
+        (crn::int(*self) % 2).at(13) == 0
+    }
+
+    fn plus(&self, other: i64) -> i64 {
+        (crn::int(*self) + other).at(16)
+    }
+}
+
+/// What this file adds to `String`.
+trait StrMethods {
+    fn loud(&self) -> String;
+    fn first_word(&self) -> String;
+}
+
+impl StrMethods for String {
+    fn loud(&self) -> String {
+        format!("{}!", self.to_uppercase())
+    }
+
+    fn first_word(&self) -> String {
+        crn::item(&crn::split(self, " ", 24), 0, 24).clone()
+    }
+}
+
+impl Shape for i64 {
+    fn area(&self) -> f64 {
+        (crn::int(*self) * *self).at(29) as f64
+    }
+}
+
+impl Shape for String {
+    fn area(&self) -> f64 {
+        self.chars().count() as i64 as f64
+    }
+}
+
+pub fn areas(shapes: &[Box<dyn Shape>]) -> Vec<f64> {
+    let mut out = Vec::new();
+    for shape in shapes {
+        out.push(shape.area());
+    }
+    out
+}
+
+pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {
+    *crn::first(&({
+        let mut out = Vec::new();
+        for item in items {
+            out.push(item.area());
+        }
+        out
+    }), 42, |&a, &b| crn::order(b, a, 42))
+}
+
+pub fn main() {
+    let n = 4;
+    println!("{} {} {}", crn::bool_text(IntMethods::is_even(&n)), crn::bool_text(IntMethods::is_even(&IntMethods::plus(&n, 3))), IntMethods::plus(&IntMethods::plus(&n, 1), 2));
+    let text = "two words".to_owned();
+    println!("{} {} {}", StrMethods::loud(&text), StrMethods::loud(&"x".to_owned()), StrMethods::loud(&StrMethods::first_word(&text)));
+    println!("{} {} {}", crn::repr(&areas(&vec![Box::new(n) as Box<dyn Shape>, Box::new(text.clone()) as Box<dyn Shape>, Box::new(3_i64) as Box<dyn Shape>])), crn::float_text(largest::<i64>(&vec![1, 2, 3])), crn::float_text(largest(&vec!["a".to_owned(), "bcd".to_owned()])));
+    println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.twice()));
+    for word in &vec!["a b".to_owned(), "c".to_owned()] {
+        println!("{} {}", StrMethods::loud(word), StrMethods::first_word(word));
+    }
+}
+
+mod crn {
+    /// A bool as it is written in a program.
+    pub fn bool_text(value: bool) -> &'static str {
+        if value { "True" } else { "False" }
+    }
+
+    /// The first value that no other comes before, or a stop that names the line when there is none.
+    pub fn first<T>(all: &[T], line: u32, order: impl Fn(&T, &T) -> std::cmp::Ordering) -> &T {
+        let best = all.iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
+        match best {
+            Some(best) => best,
+            None => panic!("main.crn:{line}: the list is empty"),
+        }
+    }
+
+    /// The shortest text that is read as the same float again.
+    pub fn float_text(number: f64) -> String {
+        if !number.is_finite() {
+            return number.to_string().to_lowercase();
+        }
+
+        // As few digits as are needed. Of two texts that are as near, the last digit is even.
+        let mut text = format!("{number:e}");
+        let count = text.bytes().filter(u8::is_ascii_digit).count();
+        let end = text.find('e').map_or(0, |at| text[at..].bytes().filter(u8::is_ascii_digit).count());
+        let even = format!("{number:.*e}", count - end - 1);
+        if even.parse() == Ok(number) {
+            text = even;
+        }
+
+        let (digits, power) = text.split_once('e').unwrap_or((&text, "0"));
+        let power: i32 = power.parse().unwrap_or(0);
+
+        if !(-4..16).contains(&power) {
+            let sign = if power < 0 { '-' } else { '+' };
+            return format!("{digits}e{sign}{:02}", power.abs());
+        }
+        let behind = (count - end) as i32 - 1 - power;
+        format!("{number:.*}", behind.max(1) as usize)
+    }
+
+    /// A number while it is being calculated, or why there is none.
+    pub struct Int(Result<i64, &'static str>);
+
+    /// Begins a calculation.
+    pub fn int(number: i64) -> Int {
+        Int(Ok(number))
+    }
+
+    /// Why a calculation gives nothing.
+    const TOO_LARGE: &str = "the result does not fit into int";
+
+    impl Int {
+        /// The result, or a stop that names the line.
+        pub fn at(self, line: u32) -> i64 {
+            match self.0 {
+                Ok(number) => number,
+                Err(why) => panic!("main.crn:{line}: {why}"),
+            }
+        }
+    }
+
+    macro_rules! steps {
+        ($($name:ident $step:ident $with:expr;)*) => {$(
+            impl std::ops::$name<Int> for Int {
+                type Output = Int;
+
+                fn $step(self, other: Int) -> Int {
+                    Int(self.0.and_then(|a| other.0.and_then(|b| $with(a, b))))
+                }
+            }
+
+            impl std::ops::$name<i64> for Int {
+                type Output = Int;
+
+                fn $step(self, other: i64) -> Int {
+                    Int(self.0.and_then(|a| $with(a, other)))
+                }
+            }
+        )*};
+    }
+
+    steps! {
+        Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
+        Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+    }
+
+    impl std::ops::Neg for Int {
+        type Output = Int;
+
+        fn neg(self) -> Int {
+            Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
+        }
+    }
+
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
+    }
+
+    /// An item, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item<T>(all: &[T], at: i64, line: u32) -> &T {
+        let place = if at < 0 { at + all.len() as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get(place)) {
+            Some(item) => item,
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// The order of two floats, or a stop that names the line when one is NaN.
+    pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
+        match a.partial_cmp(&b) {
+            Some(order) => order,
+            None => panic!("main.crn:{line}: NaN has no order"),
+        }
+    }
+
+    /// A value as it is written in a program.
+    pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
+        let mut out = String::new();
+        value.write(&mut out);
+        out
+    }
+
+    /// What can be written as in a program.
+    pub trait Repr {
+        /// Adds the value to a text.
+        fn write(&self, out: &mut String);
+    }
+
+    impl Repr for i64 {
+        fn write(&self, out: &mut String) {
+            *out += &self.to_string();
+        }
+    }
+
+    impl Repr for f64 {
+        fn write(&self, out: &mut String) {
+            *out += &float_text(*self);
+        }
+    }
+
+    impl Repr for bool {
+        fn write(&self, out: &mut String) {
+            *out += bool_text(*self);
+        }
+    }
+
+    impl Repr for String {
+        fn write(&self, out: &mut String) {
+            let quote = if self.contains('\'') && !self.contains('"') { '"' } else { '\'' };
+
+            out.push(quote);
+            for one in self.chars() {
+                match one {
+                    '\n' => *out += "\\n",
+                    '\r' => *out += "\\r",
+                    '\t' => *out += "\\t",
+                    '\\' => *out += "\\\\",
+                    _ if one == quote => out.extend(['\\', one]),
+                    _ if is_printable(one) => out.push(one),
+
+                    '\0'..='\u{ff}' => *out += &format!("\\x{:02x}", one as u32),
+                    '\0'..='\u{ffff}' => *out += &format!("\\u{:04x}", one as u32),
+                    _ => *out += &format!("\\U{:08x}", one as u32),
+                }
+            }
+            out.push(quote);
+        }
+    }
+
+    /// Whether a character can be seen, or is the space between words.
+    fn is_printable(one: char) -> bool {
+        let escaped = format!("a{one}").escape_debug().count();
+        escaped == 2 || matches!(one, '\'' | '"')
+    }
+
+    impl<T: Repr> Repr for [T] {
+        fn write(&self, out: &mut String) {
+            out.push('[');
+            for (at, one) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                one.write(out);
+            }
+            out.push(']');
+        }
+    }
+
+    impl<T: Repr> Repr for Vec<T> {
+        fn write(&self, out: &mut String) {
+            self.as_slice().write(out);
+        }
+    }
+
+    impl<T: Repr + ?Sized> Repr for &T {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
+    impl<T: Repr> Repr for Option<T> {
+        fn write(&self, out: &mut String) {
+            match self {
+                Some(one) => one.write(out),
+                None => *out += "None",
+            }
+        }
+    }
+
+    /// The parts between every `between`, or a stop that names the line when that is empty.
+    pub fn split(text: &str, between: &str, line: u32) -> Vec<String> {
+        if between.is_empty() {
+            panic!("main.crn:{line}: there is nothing to split at");
+        }
+        text.split(between).map(String::from).collect()
+    }
+}

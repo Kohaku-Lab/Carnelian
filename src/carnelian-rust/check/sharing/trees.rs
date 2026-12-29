@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Step};
 use crate::program::{Mode, VarId};
-use crate::types::Type;
+use crate::types::{Type, TypeParam};
 
 impl Checker {
     /// The steps from a value of this type to what can change in it, each with its type.
@@ -11,9 +11,10 @@ impl Checker {
         let steps = match ty.bare() {
             Type::List(item) => vec![(Step::Item, (**item).clone())],
             Type::Dict(_, value) => vec![(Step::Item, (**value).clone())],
-            Type::Class(name) => {
+            Type::Class(name, _) | Type::Any(name, _) => {
                 let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
-                fields.map(|one| (Step::Field(one.name.clone()), one.ty.clone())).collect()
+                let inside = |of: &Type| self.inside(ty.bare(), of);
+                fields.map(|one| (Step::Field(one.name.clone()), inside(&one.ty))).collect()
             }
             Type::Tuple(parts) => {
                 let parts = parts.iter().enumerate();
@@ -31,8 +32,12 @@ impl Checker {
             _ => vec![],
         };
 
+        let hidden =
+            matches!(ty.bare(), Type::Param(_) | Type::Any(..)) && *ty.bare() != hidden_type();
+        let hidden = hidden.then(|| (Step::Hidden, hidden_type()));
+
         let steps = steps.into_iter().filter(|(_, ty)| ty.can_change());
-        steps.map(|(step, ty)| (step, ty.bare().clone())).collect()
+        steps.map(|(step, ty)| (step, ty.bare().clone())).chain(hidden).collect()
     }
 
     /// Adds an object, and one for everything that its type says is in it.
@@ -82,8 +87,8 @@ impl Checker {
         self.state.heap.vars[var] = nodes;
     }
 
-    /// Lets everything in `mine` also have what is in `new` at the same step.
-    pub fn mix(&mut self, mine: &Nodes, new: &Node) {
+    /// Lets everything in `mine` of one of these `types` also have what is in `new` at the same step.
+    pub fn mix(&mut self, mine: &Nodes, new: &Node, types: &[Type]) {
         let mut open = vec![(mine.clone(), new.clone())];
         let mut seen = std::collections::BTreeSet::new();
 
@@ -93,12 +98,27 @@ impl Checker {
             }
 
             for (step, _) in self.steps_of(new.ty()) {
-                let heap = &mut self.state.heap;
-                let children = heap.step(&Nodes::from([new.clone()]), &step);
-                let there = heap.step(&mine, &step);
-                mine.iter().for_each(|node| heap.put(node, &step, children.clone()));
+                let children = self.state.heap.step(&Nodes::from([new.clone()]), &step);
+                let there = self.state.heap.step(&mine, &step);
+                for node in &mine {
+                    if self.may_be_changed(types, node.ty()) {
+                        self.state.heap.put(node, &step, children.clone());
+                    }
+                }
                 open.extend(children.into_iter().map(|child| (there.clone(), child)));
             }
+        }
+    }
+
+    /// Whether an object of type `given` may be where one of type `ty` is.
+    pub fn stands_for(&self, ty: &Type, given: &Type) -> bool {
+        match (ty, given) {
+            (Type::Any(of, _), given) if self.is_one_of(given, of) => true,
+            (ty, given) if *given == hidden_type() => {
+                ty.can_change() && !matches!(ty, Type::Param(_)) || ty == given
+            }
+            (Type::Param(_), given) => given.can_change(),
+            _ => ty == given,
         }
     }
 
@@ -106,7 +126,8 @@ impl Checker {
     pub fn spread(&mut self, roots: &Nodes, pool: &Nodes) {
         for node in self.state.heap.reach(roots) {
             for (step, ty) in self.steps_of(node.ty()) {
-                let fits: Nodes = pool.iter().filter(|one| *one.ty() == ty).cloned().collect();
+                let is_it = |one: &&Node| self.stands_for(&ty, one.ty());
+                let fits: Nodes = pool.iter().filter(is_it).cloned().collect();
 
                 let heap = &mut self.state.heap;
                 let again: Vec<Node> = fits.intersection(&heap.twice).cloned().collect();
@@ -116,4 +137,9 @@ impl Checker {
             }
         }
     }
+}
+
+/// The type of everything in an object of which little is known.
+fn hidden_type() -> Type {
+    Type::Param(Box::new(TypeParam { name: "?".to_owned(), ..TypeParam::default() }))
 }

@@ -30,12 +30,15 @@ nothing new.
 | Node | Made by |
 |---|---|
 | `Given(param, path)` | a parameter, and one node for each path inside of it |
-| `Made(site, path, old)` | a list, dict, object, comprehension, slice, sort or call at `site` |
+| `Made(site, path, age)` | a list, dict, object, comprehension, slice, sort or call at `site` |
 | `Focus(site, of, past)` | one object taken out of those that the node `of` stands for |
 
 **Age.** An expression is worked out once in each turn of a loop. When a turn begins, every node made
-at a site inside of the loop becomes `old`. So a list that is made in the body and appended to `out` is
-another one than those already there. When the loop is over, new and old become one node.
+at a site inside of the loop is of the `Past`. So a list that is made in the body and appended to `out` is
+another one than those already there. When the loop is over, new and past become one node.
+
+A loop in a loop begins again in every turn of the outer one. What its lines made when it ran before is then
+`Before` it, and no part of what they make now. With the next turn of the outer loop, `Before` becomes `Past`.
 
 **Focus.** `for row in rows` takes one object after the other. When a turn begins, each node `n` that an
 item may be, and each node below it, gets a twin `n'` for the item at hand:
@@ -80,6 +83,22 @@ something is stored.
 
 - A call changes, in what it was lent, only objects of the types that the function changes. Those are found
   from the bodies too. So a method that only moves a number on does not disturb what the object holds.
+
+## What is not known
+
+Of a `T: Holder` or an `any Holder` nobody knows the fields. It has one step, `Hidden`, to a node that stands for
+everything in it. What a method of it gives may be that node, and any step from there leads to it again. So a list that
+came from `holder.look()` counts as a part of the holder.
+
+A call of `holder.feed(x)` may run the method of any type that has the trait. It keeps, gives and changes what any of
+them does (`Checker::may_run`). Types of other files are not known here, so a trait makes a promise: what the types in
+its own file do is all that others may do. An `implement` in another file that keeps or changes more is refused there
+(`keeps_word`, `changes_unknown`).
+
+A function that is given to another one gives something new each time, and changes nothing around it. That is
+its whole contract, so whoever calls it needs to know nothing else.
+
+`Ordered` does not say that a value never changes, because an object with `__lt__` can. `Key` does.
 
 ## When a change is refused
 

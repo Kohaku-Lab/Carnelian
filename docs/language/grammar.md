@@ -11,28 +11,38 @@ a brace.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
-module    = [ TEXT NEWLINE ] { import } { class | enum | function | constant | alias } ;
+module    = [ TEXT NEWLINE ] { import } { class | enum | function | constant | alias | trait | implement } ;
 import    = "from" ( "rust" "." | "." { "." } ) NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
 imported  = NAME [ "as" NAME ] ;
 mark      = "@" NAME NEWLINE ;
+derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
 constant  = variable-of-all NEWLINE ;
 variable-of-all = NAME [ ":" type ] "=" values ;
 alias     = "type" NAME "=" type NEWLINE ;
-enum      = { mark } "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
+enum      = { mark } [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
-class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
+class     = { mark } [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;
-method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head body ;
+trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise } { method } DEDENT ;
+implement = "implement" type [ "for" type ] ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
+method    = promised body ;
+promise   = promised NEWLINE ;
+promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head ;
 
-function  = { mark } "def" NAME "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
+function  = { mark } "def" NAME [ generics ] "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
 head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
-type      = NAME [ "[" type { "," type } [ "," ] "]" ] [ "|" "None" ] ;
+generics  = "[" generic { "," generic } "]" ;
+generic   = NAME [ ":" type { "and" type } ] ;
+type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] [ "|" "None" ]
+          | "(" [ type { "," type } ] ")" [ "->" type ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
-statement = line NEWLINE | flow | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
+statement = line NEWLINE | flow | inner | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
+inner     = "def" NAME [ generics ] "(" [ open { "," open } ] ")" head body ;
+open      = NAME | parameter ;
 taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
 found     = "case" cases [ "if" value ] ":" value NEWLINE ;
 line      = "pass" | "break" | "continue" | "return" [ values ] | "raise" [ value [ "from" value ] ]

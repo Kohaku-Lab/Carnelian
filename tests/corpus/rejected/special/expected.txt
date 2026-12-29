@@ -1,0 +1,97 @@
+main.crn:7:9: type: the language calls `__add__`, and in another way
+  |
+7 |     def __add__(self, other: Vector):
+  |         ^^^^^^^
+  = how it is written: def __add__(self, other: T) -> T:
+
+main.crn:10:9: type: the language calls `__len__`, and in another way
+   |
+10 |     def __len__(self) -> float:
+   |         ^^^^^^^
+   = how it is written: def __len__(self) -> int:
+
+main.crn:13:9: type: a key never changes, and an object can
+   |
+13 |     def __hash__(self) -> int:
+   |         ^^^^^^^^
+   = use what tells it apart: d[(one.x, one.y)]
+
+main.crn:16:9: type: the language calls `__eq__`, and in another way
+   |
+16 |     def __eq__(self, other: int) -> bool:
+   |         ^^^^^^
+   = how it is written: def __eq__(self, other: Vector) -> bool:
+
+main.crn:19:37: type: the language calls `__str__`, and no line says what happens if it fails
+   |
+19 |     def __str__(self) -> str raises IoError:
+   |                                     ^^^^^^^
+   = end the program there: or stop
+
+main.crn:47:11: type: `__lt__` says what `<` means, and not what `<=` does
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |           ^^^^^^
+   = say it by `<`: not b < a
+
+main.crn:47:19: type: `+` works with int and float, and this is Version
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |                   ^
+
+main.crn:47:23: type: `+` works with int and float, and this is Version
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |                       ^
+
+main.crn:47:26: type: an item is taken from a list, and this is Version
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |                          ^
+
+main.crn:47:36: type: `len` counts a list, a dict, a set or a str, and this is Version
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |                                    ^
+
+main.crn:47:41: type: `-` works with int and float, and this is Version
+   |
+47 |     print(a <= b, a + b, a[0], len(a), -a)
+   |                                         ^
+
+main.crn:49:5: type: Shelf gives its items, and does not say how one is set
+   |
+49 |     shelf[0] = 3
+   |     ^^^^^^^^
+   = say it there: def __setitem__(mutable self, at: ..., value: ...):
+
+main.crn:50:17: type: `__getitem__` takes int here, and this is str
+   |
+50 |     print(shelf["a"], 1 in shelf)
+   |                 ^^^
+
+main.crn:50:28: type: `in` looks into a list, a dict, a set or a str, and not Shelf
+   |
+50 |     print(shelf["a"], 1 in shelf)
+   |                            ^^^^^
+
+main.crn:51:10: type: `with` calls `__enter__` and `__exit__`, and Plain has not both
+   |
+51 |     with Plain(1) as one:
+   |          ^^^^^^^^
+   = say what it does in the end: def __exit__(mutable self):
+
+main.crn:53:8: type: a `Version` is always true
+   |
+53 |     if a:
+   |        ^
+
+main.crn:55:14: type: `for` goes through a list, a dict, a set or a str, not Version
+   |
+55 |     for x in a:
+   |              ^
+
+main.crn:57:11: type: `a` is a value here, and only a function can be called
+   |
+57 |     print(a(1))
+   |           ^

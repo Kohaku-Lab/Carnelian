@@ -104,6 +104,10 @@ impl Lowerer<'_> {
         if value.ty.key().is_some_and(|name| self.errors.contains(name)) {
             return self.plain(value);
         }
+        if let Type::Param(_) = value.ty {
+            self.needs(Helper::Shown);
+            return Expr::call("crn::Shown::shown", self.read(value));
+        }
 
         if !value.ty.has_text() {
             self.is_shown(&value.ty);
@@ -123,7 +127,7 @@ impl Lowerer<'_> {
     }
 
     /// Notes what a value of this type needs to be written.
-    fn is_shown(&mut self, ty: &Type) {
+    pub fn is_shown(&mut self, ty: &Type) {
         match ty {
             Type::List(item) | Type::Maybe(item) => self.is_shown(item),
             Type::Dict(key, value) => {
@@ -150,7 +154,9 @@ impl Lowerer<'_> {
                 parts.iter().for_each(|part| self.is_shown(part));
             }
 
-            Type::Class(name) if self.shown.insert(name.clone()) => {
+            Type::Class(name, args) if self.shown.insert(name.clone()) => {
+                args.iter().for_each(|arg| self.is_shown(arg));
+                self.needs(Helper::Repr);
                 let fields = self.fields.get(name).cloned().unwrap_or_default();
                 fields.iter().for_each(|field| self.is_shown(field));
             }

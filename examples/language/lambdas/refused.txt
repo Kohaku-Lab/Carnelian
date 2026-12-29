@@ -1,0 +1,13 @@
+refused.crn:15:5: type: `more` looks at this, and would see the change
+   |
+15 |     step = 10
+   |     ^^^^
+   = give the new value a name of its own: other = ...
+   = change a copy:                        own = clone(...)
+
+refused.crn:24:9: type: a function in another one only looks at `calls`, which is not its own
+   |
+24 |         calls += 1
+   |         ^^^^^
+   = put it beside this one, and say so: def f(mutable calls: ...):
+

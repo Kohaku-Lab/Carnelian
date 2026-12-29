@@ -1,0 +1,34 @@
+the hiker needs 17, and looked at 36 places
+##############
+#S..~~~~    G#
+#  .~~~~    .#
+#  .~~~~    .#
+#  ..........#
+##############
+the swimmer needs 11, and looked at 12 places
+##############
+#S..........G#
+#   ~~~~     #
+#   ~~~~     #
+#            #
+##############
+the swimmer needs 17, and looked at 39 places
+##############
+#S..~~~~    G#
+#  .~~~~    .#
+#  .~~~~    .#
+#  ..........#
+##############
+
+the hiker finds no way
+the swimmer needs 33, and looked at 82 places
+####################
+#S    #     ~~.....#
+#.### # ### ~~.###.#
+#.#   # #......  #.#
+#.# ### #.########.#
+#.#     #.  ~~   #G#
+#.#######.# ~~ # ###
+#.........# ~~ #   #
+####################
+a drawing without G

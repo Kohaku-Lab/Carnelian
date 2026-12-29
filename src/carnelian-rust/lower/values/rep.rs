@@ -1,6 +1,8 @@
 //! How a value is held.
 
 use crate::lower::forms::Expr;
+use crate::lower::names::copy_name;
+use crate::lower::types::any_name;
 use crate::types::Type;
 
 /// What the Rust of a value gives.
@@ -45,10 +47,21 @@ impl Lowered {
                 Type::List(_) | Type::Bytes => {
                     self.expr.method("map", vec![Expr::name("<[_]>::to_vec")])
                 }
+
+                Type::Any(of, is_class) => {
+                    let method = copy_name(&any_name(of, *is_class));
+                    let copy = Expr::name("one").method(&method, vec![]);
+                    let closure =
+                        Expr::Closure { params: vec!["one".to_owned()], value: Box::new(copy) };
+                    self.expr.method("map", vec![closure])
+                }
                 _ => self.expr.method("cloned", vec![]),
             },
 
             (Rep::Slice, Type::List(_) | Type::Bytes) => self.expr.method("to_vec", vec![]),
+            (Rep::Slice, Type::Any(of, is_class)) => {
+                self.expr.method(&copy_name(&any_name(of, *is_class)), vec![])
+            }
             (Rep::Slice, _) => self.expr.method("to_owned", vec![]),
         }
     }

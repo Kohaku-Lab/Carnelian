@@ -1,6 +1,6 @@
 //! A whole file.
 
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::SourceFile;
 use crate::syntax::lexer::lex;
 use crate::syntax::parser::cursor::{Parsed, Parser};
@@ -41,21 +41,41 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
 impl Parser {
     /// Reads one declaration.
     fn declaration(&mut self) -> Parsed<Item> {
-        let mut marks = Vec::new();
+        let (mut marks, mut derives) = (Vec::new(), Vec::new());
         while self.eat_mark("@") {
-            marks.push(self.name("the mark")?);
+            let mark = self.name("the mark")?;
+            if mark.text == "derive" {
+                self.need("(", "after `@derive`")?;
+                derives.extend(self.list(")", |parser| parser.name("the trait"))?);
+                self.need(")", "after the traits")?;
+            } else {
+                marks.push(mark);
+            }
             self.end_line()?;
+        }
+
+        for (word, is_struct) in [("class", false), ("struct", true)] {
+            if self.eat_word(word) {
+                return Ok(Item::Class(self.class(marks, derives, is_struct)?));
+            }
+        }
+        if self.eat_word("enum") {
+            return Ok(Item::Enum(self.enumeration(marks, derives)?));
+        }
+        if let (Some(first), true) = (derives.first(), self.is_word("def")) {
+            let message = "`@derive` stands above a class, a struct or an enum";
+            return self.fail(Diagnostic::new(Wrong::Syntax, first.span, message));
         }
 
         if self.eat_word("def") {
             return Ok(Item::Function(self.function(marks)?));
         }
-        if self.eat_word("class") {
-            return Ok(Item::Class(self.class(marks)?));
+        if marks.is_empty() && self.eat_word("trait") {
+            return Ok(Item::Trait(self.contract()?));
         }
 
-        if self.eat_word("enum") {
-            return Ok(Item::Enum(self.enumeration(marks)?));
+        if marks.is_empty() && self.eat_word("implement") {
+            return Ok(Item::Implement(self.implement()?));
         }
         if marks.is_empty() {
             if let Some(item) = self.named_for_all()? {
@@ -64,7 +84,7 @@ impl Parser {
         }
 
         match self.here().kind {
-            _ if !marks.is_empty() => {
+            _ if !marks.is_empty() || !derives.is_empty() => {
                 self.fail_here("a mark stands above `def name(...):` or `class Name:`")
             }
             Kind::Indent => self.fail_here("this line is deeper than the one above it"),

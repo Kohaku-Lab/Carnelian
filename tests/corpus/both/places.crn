@@ -58,6 +58,19 @@ def moved(row: list[int], rows: list[list[int]]) -> str:
     return f"{a} {b} {row}"
 
 
+# A name that begins again while something still looks at the first one, and then changes its place.
+def begun_again(rows: list[list[int]]) -> str:
+    a = [2, 1]
+    first = a
+    a = [one + len(a) for one in a]
+    a.append(9)
+
+    for row in rows:
+        last, a = len(row), a[1:]
+        a.append(last)
+    return f"{first} {a}"
+
+
 def main():
     slots = [Slot.Full([1, 2], 3), Slot.Many([[4], [5]]), Slot.Free]
     for slot in slots:
@@ -69,3 +82,4 @@ def main():
     print(rows)
     print(given_again([1, 2]), given_again([1, 2, 3]))
     print(moved([7, 8], [[9], []]))
+    print(begun_again([[1], [2, 3]]))

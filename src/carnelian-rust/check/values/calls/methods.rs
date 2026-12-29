@@ -23,12 +23,13 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let written = write_value(of);
         let of = self.value(of);
+        if name.text == "__exit__" && written.starts_with("with.") && !self.has_exit(&of.ty) {
+            // The line with the `with` said what is wrong.
+            return self.broken();
+        }
 
-        if let Some(class) = of.ty.key() {
-            let key = (class.to_owned(), name.text.clone());
-            if let Some(head) = self.methods.get(&key).cloned() {
-                return self.call_method((of, &written), &name.text, &head, args, call);
-            }
+        if let Some(head) = self.method_of(&of.ty, &name.text) {
+            return self.call_method((of, &written), &name.text, &head, args, call);
         }
 
         if let Type::Rust(_) = &of.ty {

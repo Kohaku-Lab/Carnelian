@@ -1,0 +1,11 @@
+refused.crn:13:12: type: `<` cannot compare T and T
+   |
+13 |         if best < item:
+   |            ^^^^^^^^^^^
+   = say that it can: [T: Ordered]
+
+refused.crn:24:12: type: `smallest` takes what is Ordered, and City is not
+   |
+24 |     return smallest(cities)
+   |            ^^^^^^^^^^^^^^^^
+

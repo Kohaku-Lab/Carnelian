@@ -1,0 +1,87 @@
+main.crn:10:10: type: a function is only given to others, and nobody can keep it
+   |
+10 |     act: (int) -> int
+   |          ^^^^^^^^^^^^
+   = say what it does by a trait: trait Name:
+
+main.crn:26:36: type: a function is only given to others, and nobody can keep it
+   |
+26 | def gives(change: (int) -> int) -> (int) -> int:
+   |                                    ^^^^^^^^^^^^
+   = say what it does by a trait: trait Name:
+
+main.crn:35:24: type: here (int) -> int is needed, and this takes 2
+   |
+35 |     print(changed([1], lambda x, y: x))
+   |                        ^^^^^^^^^^^^^^
+
+main.crn:36:34: type: this gives str, and int is needed
+   |
+36 |     print(changed([1], lambda x: str(x)))
+   |                                  ^^^^^^
+
+main.crn:37:24: type: `change` is (int) -> int, and this is int
+   |
+37 |     print(changed([1], 3))
+   |                        ^
+
+main.crn:38:19: type: `grows` changes or keeps what it is given, and such a function cannot
+   |
+38 |     print(by_list(grows))
+   |                   ^^^^^
+   = say what to do instead: lambda x: grows(...)
+
+main.crn:39:9: type: nothing says what this `lambda` takes
+   |
+39 |     f = lambda x: x
+   |         ^^^^^^^^^^^
+   = make it a function: def f(x: int) -> int:
+
+main.crn:42:38: type: a function that is given to others gives something new each time
+   |
+42 |     print(tagged(users, lambda user: user.tags))
+   |                                      ^^^^^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:47:9: type: a function in another one only looks at `total`, which is not its own
+   |
+47 |         total += x
+   |         ^^^^^
+   = put it beside this one, and say so: def f(mutable total: ...):
+
+main.crn:50:15: type: nothing says what `x` is
+   |
+50 |     def shows(x) -> int:
+   |               ^
+   = say it: x: int
+
+main.crn:58:5: type: `below` looks at this, and would see the change
+   |
+58 |     limit = 4
+   |     ^^^^^
+   = give the new value a name of its own: other = ...
+   = change a copy:                        own = clone(...)
+
+main.crn:61:17: type: a function is only given to others, and nobody can keep it
+   |
+61 |     functions = [below]
+   |                 ^^^^^^^
+   = say what it does by a trait: trait Name:
+
+main.crn:62:11: type: `below` takes 1 value, and gets 2 values
+   |
+62 |     print(below(1, 2), below)
+   |           ^^^^^^^^^^^
+   = what it takes: below: (int) -> bool
+
+main.crn:64:9: type: a function in another one raises nothing so far
+   |
+64 |     def fails(x: int) -> int raises IoError:
+   |         ^^^^^
+   = put it beside this one: def _fails(...):
+
+main.crn:68:16: type: a function in another one cannot call itself so far
+   |
+68 |         return again(x - 1)
+   |                ^^^^^
+   = put it beside this one: def _again(...):

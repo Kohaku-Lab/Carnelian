@@ -58,6 +58,12 @@ impl Checker {
             return (ExprKind::Const(one.name.clone()), one.value.ty.clone());
         }
 
+        let full = self.full(name);
+        let function = self.heads.get(&full).filter(|head| !head.is_class).cloned();
+        if let (Some(head), false) = (function, self.names.contains_key(name)) {
+            return self.as_value(&full, &head, span);
+        }
+
         self.no_value(name, span);
         self.broken()
     }
@@ -83,9 +89,8 @@ impl Checker {
             let message = format!("`{name}` is an enum, and here a value is needed");
             return self.wrong_type(span, message, "name one of it", format!("{name}.Name"));
         }
-        if let Some(head) = self.heads.get(&full) {
-            let what = if head.is_class { "class" } else { "function" };
-            let message = format!("`{name}` is a {what}, and here a value is needed");
+        if self.heads.contains_key(&full) {
+            let message = format!("`{name}` is a class, and here a value is needed");
             return self.wrong_type(span, message, "call it", format!("{name}(...)"));
         }
 

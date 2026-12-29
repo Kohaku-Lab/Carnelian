@@ -1,0 +1,95 @@
+"""Mazes that are drawn with letters."""
+
+type Place = tuple[int, int]
+
+
+class Unclear(Exception):
+    """A drawing without a letter that has to be there."""
+
+    letter: str
+
+
+trait Walker:
+    """Somebody who goes through a maze, and finds some of it harder than the rest."""
+
+    def name(self) -> str
+
+    def effort(self, ground: str) -> int | None:
+        """How long a step onto this ground takes. None when there is no way."""
+        match ground:
+            case "#":
+                return None
+            case "~":
+                return self.effort_in_water()
+            case _:
+                return 1
+
+    def effort_in_water(self) -> int | None:
+        return None
+
+
+struct Hiker:
+    pass
+
+
+struct Swimmer:
+    slow: int
+
+
+implement Walker for Hiker:
+    def name(self) -> str:
+        return "the hiker"
+
+
+implement Walker for Swimmer:
+    def name(self) -> str:
+        return "the swimmer"
+
+    def effort_in_water(self) -> int | None:
+        return self.slow
+
+
+class Maze:
+    rows: list[list[str]]
+    start: Place
+    goal: Place
+
+    def __getitem__(self, place: Place) -> str:
+        """The letter at a place. Around the drawing there are walls."""
+        x, y = place
+        if y < 0 or y >= len(self.rows) or x < 0 or x >= len(self.rows[y]):
+            return "#"
+        return self.rows[y][x]
+
+    def around(self, place: Place, walker: any Walker) -> list[tuple[Place, int]]:
+        """The places beside one that a walker can go to, each with its effort."""
+        x, y = place
+        found: list[tuple[Place, int]] = []
+        for other in [(x + 1, y), (x, y + 1), (x - 1, y), (x, y - 1)]:
+            effort = walker.effort(self[other])
+            if effort is not None:
+                found.append((other, effort))
+        return found
+
+    def with_way(self, way: list[Place]) -> str:
+        """The drawing with a way in it."""
+        rows = clone(self.rows)
+        for x, y in way:
+            if rows[y][x] in " ~":
+                rows[y][x] = "."
+        return "\n".join(["".join(row) for row in rows])
+
+
+def read_maze(drawing: str) -> Maze raises Unclear:
+    rows = [list(line) for line in drawing.strip().split("\n")]
+
+    def place_of(letter: str) -> Place | None:
+        for y, row in enumerate(rows):
+            for x, one in enumerate(row):
+                if one == letter:
+                    return x, y
+        return None
+
+    start = place_of("S") or raise Unclear("S")
+    goal = place_of("G") or raise Unclear("G")
+    return Maze(rows, start, goal)

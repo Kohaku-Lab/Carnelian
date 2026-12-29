@@ -8,4 +8,4 @@ mod flow;
 mod leaving;
 
 pub use assign::{in_tuple, parts};
-pub use block::apart;
+pub use block::{apart, end_without_return};

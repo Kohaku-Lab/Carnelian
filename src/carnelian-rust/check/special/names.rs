@@ -1,0 +1,123 @@
+//! Which of these methods there are, and how each is written.
+
+use crate::check::checker::{Checker, Head};
+use crate::diagnostics::Kind;
+use crate::program::{Mode, Param};
+use crate::syntax::tree::{Function, Name, Op};
+use crate::types::Type;
+
+/// How such a method is written, and what it is called in Rust.
+struct Row {
+    name: &'static str,
+    /// The first line. `T` stands for any type, and `Self` for the class.
+    head: &'static str,
+    rust: &'static str,
+}
+
+/// All of them.
+const TABLE: [Row; 22] = [
+    row("__str__", "def __str__(self) -> str:", "text"),
+    row("__repr__", "def __repr__(self) -> str:", "repr"),
+    row("__eq__", "def __eq__(self, other: Self) -> bool:", "equals"),
+    row("__lt__", "def __lt__(self, other: Self) -> bool:", "is_less"),
+    row("__len__", "def __len__(self) -> int:", "len"),
+    row("__bool__", "def __bool__(self) -> bool:", "is_true"),
+    row("__contains__", "def __contains__(self, item: T) -> bool:", "contains"),
+    row("__getitem__", "def __getitem__(self, at: T) -> T:", "item"),
+    row("__setitem__", "def __setitem__(mutable self, at: T, value: T):", "set_item"),
+    row("__call__", "def __call__(self, ...) -> T:", "call"),
+    row("__iter__", "def __iter__(self) -> list[T]:", "items"),
+    row("__enter__", "def __enter__(mutable self) -> T:", "enter"),
+    row("__exit__", "def __exit__(mutable self):", "exit"),
+    row("__neg__", "def __neg__(self) -> T:", "negated"),
+    row("__add__", "def __add__(self, other: T) -> T:", "plus"),
+    row("__sub__", "def __sub__(self, other: T) -> T:", "minus"),
+    row("__mul__", "def __mul__(self, other: T) -> T:", "times"),
+    row("__truediv__", "def __truediv__(self, other: T) -> T:", "divided"),
+    row("__floordiv__", "def __floordiv__(self, other: T) -> T:", "floor_divided"),
+    row("__mod__", "def __mod__(self, other: T) -> T:", "remainder"),
+    row("__pow__", "def __pow__(self, other: T) -> T:", "power"),
+    row("__init__", "def __init__(self, ...):", "new"),
+];
+
+/// The operators with the methods that do them.
+pub const BOTH: [(Op, &str); 7] = [
+    (Op::Add, "__add__"),
+    (Op::Subtract, "__sub__"),
+    (Op::Multiply, "__mul__"),
+    (Op::Divide, "__truediv__"),
+    (Op::FloorDivide, "__floordiv__"),
+    (Op::Remainder, "__mod__"),
+    (Op::Power, "__pow__"),
+];
+
+/// A row of the table.
+const fn row(name: &'static str, head: &'static str, rust: &'static str) -> Row {
+    Row { name, head, rust }
+}
+
+/// The name of such a method in Rust, or the name itself for every other one.
+pub fn rust_name(name: &str) -> &str {
+    TABLE.iter().find(|row| row.name == name).map_or(name, |row| row.rust)
+}
+
+impl Checker {
+    /// Checks that a method of the class `of` whose name begins with `__` is one that the language calls,
+    /// and is written as that has to be.
+    pub fn is_special(&mut self, of: &Name, method: &Function, head: &Head) {
+        let name = &method.name;
+        if !name.text.starts_with("__") {
+            return;
+        }
+
+        let Some(row) = TABLE.iter().find(|row| row.name == name.text) else {
+            if name.text == "__hash__" {
+                let message = "a key never changes, and an object can".to_owned();
+                let write = "d[(one.x, one.y)]".to_owned();
+                return self.wrong_type(name.span, message, "use what tells it apart", write);
+            }
+            let known = TABLE.iter().map(|row| row.name);
+            let message = format!("`{}` has no special meaning", name.text);
+            return self.unknown(name.span, message, &name.text, known);
+        };
+
+        if !method.gives_itself && !is_written_like(row, &of.text, head) {
+            let message = format!("the language calls `{}`, and in another way", name.text);
+            let write = row.head.replace("Self", &of.text);
+            self.wrong_type(name.span, message, "how it is written", write);
+        }
+
+        let key = (of.text.clone(), row.rust.to_owned());
+        if self.methods.contains_key(&key) {
+            let message = format!("`{}` and `{}` are the same in Rust", name.text, row.rust);
+            self.wrong(Kind::Name, name.span, message);
+        }
+    }
+}
+
+/// Whether a method of the class `of` takes and gives what the first line in the table says.
+fn is_written_like(row: &Row, of: &str, head: &Head) -> bool {
+    let is_free = row.head.contains("...");
+    if is_free {
+        return true;
+    }
+
+    let gives = row.head.rsplit("-> ").next().unwrap_or_default().trim_end_matches(':');
+    let is_given = match gives {
+        "str" => head.gives == Type::Str,
+        "int" => head.gives == Type::Int,
+        "bool" => head.gives == Type::Bool,
+        "list[T]" => matches!(head.gives, Type::List(_)),
+        "T" => head.gives != Type::None,
+        _ => head.gives == Type::None,
+    };
+
+    let is_same = |one: &Param| one.ty.key() == Some(of) || matches!(one.ty, Type::Param(_));
+    let is_other = !row.head.contains("other: Self") || head.params.first().is_some_and(is_same);
+    let is_simple = |one: &Param| one.mode == Mode::Read && one.default.is_none();
+    let may_change = row.head.contains("mutable self") || head.receiver != Some(Mode::Mutable);
+
+    let takes = row.head.matches(", ").count();
+    let takes_that = takes == head.params.len() && head.params.iter().all(is_simple);
+    takes_that && may_change && is_given && is_other
+}

@@ -1,5 +1,6 @@
 //! What happens when a value cannot be had.
 
+use crate::check::INIT;
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{case_name, full_name, PARSE};
 use crate::lower::forms::{Expr, Helper};
@@ -52,7 +53,7 @@ impl Lowerer<'_> {
                     return Expr::Try(Box::new(made.method("map_err", vec![closure])));
                 }
 
-                let leaves = self.thrown_inside(other, class_of(error), exit);
+                let leaves = self.thrown_inside(other, class_of(error), exit, span);
                 Expr::OrLeave { value: Box::new(made), gives, ways: vec![(cause, leaves)] }
             }
         }
@@ -62,7 +63,7 @@ impl Lowerer<'_> {
     /// makes its own out of it.
     fn parses_elsewhere(&mut self, call: &program::Expr, raises: &[String]) -> bool {
         let of = match &call.kind {
-            ExprKind::Call { function, .. } => function,
+            ExprKind::Call { function, .. } => self.made_by(function).unwrap_or(function),
             ExprKind::CallMethod { class, .. } => class,
             _ => return false,
         };
@@ -77,10 +78,23 @@ impl Lowerer<'_> {
         true
     }
 
+    /// The class of which a function makes an object by its `__init__`.
+    fn made_by<'a>(&self, function: &'a str) -> Option<&'a str> {
+        function.strip_suffix("::new").filter(|class| self.field_names.contains_key(*class))
+    }
+
+    /// The name under which the errors of a function are known.
+    fn errors_of(&self, function: &str) -> String {
+        match self.made_by(function) {
+            Some(class) => full_name(INIT, Some(class)),
+            None => function.to_owned(),
+        }
+    }
+
     /// Notes that the errors of a call become errors of the function at hand.
     fn passes(&mut self, call: &program::Expr, raises: &[String]) {
         match &call.kind {
-            ExprKind::Call { function, .. } => self.converts(function, raises),
+            ExprKind::Call { function, .. } => self.converts(&self.errors_of(function), raises),
             ExprKind::CallMethod { class, name, .. } => {
                 self.converts(&full_name(name, Some(class)), raises);
             }
@@ -101,7 +115,7 @@ impl Lowerer<'_> {
 
         let set = match &call.kind {
             _ if raises.len() < 2 => None,
-            ExprKind::Call { function, .. } => self.sets.get(function).cloned(),
+            ExprKind::Call { function, .. } => self.sets.get(&self.errors_of(function)).cloned(),
             ExprKind::CallMethod { class, name, .. } => {
                 self.sets.get(&full_name(name, Some(class))).cloned()
             }
@@ -114,7 +128,7 @@ impl Lowerer<'_> {
         };
         let Some(set) = set.filter(|_| !is_together) else {
             let error = if is_near && raises.len() == 1 { own_parse_error(error) } else { error };
-            return vec![(name, self.thrown_inside(error, &raises[0], exit))];
+            return vec![(name, self.thrown_inside(error, &raises[0], exit, call.span))];
         };
 
         let ways = raises.iter().map(|one| {
@@ -123,7 +137,7 @@ impl Lowerer<'_> {
                 true => own_parse_error(error.clone()),
                 false => error.clone(),
             };
-            (pattern, self.thrown_inside(error, one, exit))
+            (pattern, self.thrown_inside(error, one, exit, call.span))
         });
         ways.collect()
     }
@@ -133,7 +147,7 @@ impl Lowerer<'_> {
         match how {
             Rescue::Other(error) => {
                 let made = self.plain(error);
-                self.thrown_inside(made, class_of(error), exit)
+                self.thrown_inside(made, class_of(error), exit, span)
             }
             Rescue::Pass | Rescue::Stop => {
                 let line = self.line(span);

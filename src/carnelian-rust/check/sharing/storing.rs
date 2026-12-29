@@ -115,6 +115,9 @@ impl Checker {
 
     /// Checks what a function gives, and notes whether that has something it was given.
     pub fn give(&mut self, value: &Expr) {
+        if let Some(first) = self.sealed {
+            return self.give_new(value, first);
+        }
         let nodes = self.nodes(value);
         let heap = &self.state.heap;
         let tree = heap.reach(&nodes);
@@ -145,6 +148,22 @@ impl Checker {
             self.returning.insert(self.at.clone());
         }
         if let Some(message) = wrong {
+            self.found.push(copy(Diagnostic::new(Kind::Type, value.span, message)));
+        }
+    }
+
+    /// Checks that a function which is a value gives something new. Whoever calls it does not know what it
+    /// looks at. `first` is its first variable.
+    pub fn give_new(&mut self, value: &Expr, first: usize) {
+        let nodes = self.nodes(value);
+        let heap = &self.state.heap;
+        let around: Nodes = heap.vars[..first].iter().flat_map(|roots| heap.reach(roots)).collect();
+
+        let tree = heap.reach(&nodes);
+        let is_old = |node: &Node| node.param().is_some() || around.contains(node);
+        let is_shared = tree.iter().any(is_old) || self.of_whole_file(&tree).is_some();
+        if is_shared || !self.state.heap.doubled(&nodes).is_empty() {
+            let message = "a function that is given to others gives something new each time";
             self.found.push(copy(Diagnostic::new(Kind::Type, value.span, message)));
         }
     }

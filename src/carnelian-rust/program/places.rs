@@ -15,12 +15,19 @@ impl Expr {
     pub fn root(&self) -> Option<VarId> {
         match &self.kind {
             ExprKind::Local(var) => Some(*var),
+            _ => self.part_of()?.root(),
+        }
+    }
+
+    /// The value that this one is right inside of.
+    pub fn part_of(&self) -> Option<&Expr> {
+        match &self.kind {
             ExprKind::Known(of)
             | ExprKind::Field { of, .. }
             | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
-            | ExprKind::Slice { of, .. } => of.root(),
+            | ExprKind::Slice { of, .. } => Some(of),
             _ => None,
         }
     }

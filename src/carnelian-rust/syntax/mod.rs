@@ -10,7 +10,7 @@ mod writer;
 pub use lexer::comments;
 pub use parser::parse;
 pub use token::{KEYWORDS, MARKS};
-pub use writer::{write, write_param, write_value};
+pub use writer::{write, write_head, write_param, write_value};
 
 #[cfg(test)]
 mod tests;

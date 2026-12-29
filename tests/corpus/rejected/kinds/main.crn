@@ -1,0 +1,104 @@
+"""Mistakes with classes that are a kind of another, and with `__init__`."""
+
+
+class Gate:
+    width: int
+
+    def limit(self) -> int:
+        return self.width
+
+
+class Strict(Gate):
+    margin: int
+
+    def limit(self, by: int) -> int:
+        return by
+
+    def more(self) -> int:
+        return super().missing()
+
+
+struct Point:
+    x: int
+
+
+class Far(Point):
+    y: int
+
+
+class Both(Gate, Strict):
+    z: int
+
+
+class Loop(Loop):
+    x: int
+
+
+class Problem(Exception):
+    message: str
+
+
+class Worse(Problem):
+    code: int
+
+
+class Meter:
+    unit: str
+    count: int
+
+    def __init__(self, unit: str):
+        self.unit = unit
+        if unit:
+            self.count = 1
+
+
+class Early:
+    unit: str
+
+    def __init__(self, unit: str):
+        if not unit:
+            return
+        self.unit = unit
+        self.shout()
+
+    def shout(self):
+        print(self.unit)
+
+
+class Typed:
+    size: int
+
+    def __init__(self):
+        self.size = "a"
+        self.other = 1
+
+
+def passes(gate: Gate) -> int:
+    return gate.width
+
+
+def renamed(mutable gate: any Gate):
+    gate.width = 3
+
+
+def alone(point: any Point) -> int:
+    return point.x
+
+
+def main():
+    print(passes(Strict(1, 2)))
+    print(Meter("a", 3), super().limit())
+
+
+class Rows:
+    rows: list[int]
+
+
+class More(Rows):
+    pass
+
+
+def by_alias(mutable one: any Rows):
+    rows = one.rows
+    rows.append(1)
+    one.rows.append(2)

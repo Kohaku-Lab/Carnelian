@@ -1,0 +1,47 @@
+"""Functions that are given to other functions."""
+
+
+class Song:
+    title: str
+    seconds: int
+    plays: int = 0
+
+
+# `(Song) -> bool` is a function that takes a song and gives a bool.
+def chosen(songs: list[Song], test: (Song) -> bool) -> list[str]:
+    return [song.title for song in songs if test(song)]
+
+
+# Without `->`, it gives nothing.
+def each(songs: list[Song], act: (int, Song)):
+    for at, song in enumerate(songs, start=1):
+        act(at, song)
+
+
+def is_short(song: Song) -> bool:
+    return song.seconds < 180
+
+
+# A function may give what it was given on to another one.
+def count(songs: list[Song], test: (Song) -> bool) -> int:
+    return len(chosen(songs, test))
+
+
+def main():
+    songs = [Song("Rain", 150, 9), Song("Harbour", 320), Song("Two Birds", 95, 4)]
+
+    # The name of a function, or a new one that fits on the line.
+    print(chosen(songs, is_short))
+    print(chosen(songs, lambda song: song.plays == 0), count(songs, is_short))
+
+    # It can look at what has a name around it.
+    least = 5
+    print("popular:", chosen(songs, lambda song: song.plays >= least))
+
+    # One that needs more lines is written with `def`, right where it is needed.
+    def line(at: int, song: Song):
+        minutes = song.seconds // 60
+        mark = "*" if song.plays >= least else " "
+        print(f"{mark} {at}. {song.title:<10} {minutes}:{song.seconds % 60:02}")
+
+    each(songs, line)

@@ -32,14 +32,23 @@ impl Checker {
     /// Whether a value counts as true, as a bool.
     pub fn truth(&mut self, value: Expr) -> Expr {
         let span = value.span;
+        if let Some(one) = self.special(&value, "__bool__", Vec::new(), span) {
+            return one;
+        }
+        if let Some(one) = self.special(&value, "__len__", Vec::new(), span) {
+            return Expr { kind: ExprKind::Truth(Box::new(one)), ty: Type::Bool, span };
+        }
 
         let message = match &value.ty {
             Type::Bool | Type::Broken => return value,
             Type::None => "this gives nothing, and here it has to be true or not".to_owned(),
-            Type::Class(_) | Type::Enum(_) | Type::Tuple(_) => {
+            Type::Class(..) | Type::Any(..) | Type::Enum(_) | Type::Tuple(_) => {
                 return self.is_always_true(&value, span);
             }
             Type::Rust(one) => format!("a `{}` is always true", one.name()),
+            Type::Param(_) | Type::Function(_) => {
+                format!("nobody knows whether {} is true", value.ty)
+            }
             _ => return Expr { kind: ExprKind::Truth(Box::new(value)), ty: Type::Bool, span },
         };
 
@@ -185,96 +194,6 @@ impl Checker {
                 Expr { kind: ExprKind::Logic { op: Logic::And, left, right }, ty: Type::Bool, span }
             });
             Expr { kind, ty, span }
-        });
-        kind
-    }
-
-    /// One comparison.
-    fn compare(&mut self, op: Comparison, left: Expr, right: Expr, span: Span) -> ExprKind {
-        if left.ty == Type::Broken || right.ty == Type::Broken {
-            return ExprKind::Broken;
-        }
-
-        match op {
-            Comparison::In => return self.contained(left, right),
-            Comparison::NotIn => {
-                let kind = self.contained(left, right);
-                return ExprKind::Not(Box::new(Expr { kind, ty: Type::Bool, span }));
-            }
-            _ => {}
-        }
-
-        let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
-        if is_equality && [&left, &right].iter().any(|one| matches!(one.kind, ExprKind::Nothing)) {
-            let write = if op == Comparison::Equal { "x is None" } else { "x is not None" };
-            let message = "`None` is asked for with `is`".to_owned();
-            self.wrong_type(span, message, "ask for it", write.to_owned());
-            return ExprKind::Broken;
-        }
-
-        // One that may be `None` is equal to a value when it is that value.
-        let may_be = [&left.ty, &right.ty].into_iter().find(|ty| matches!(ty, Type::Maybe(_)));
-        let (left, right) = match may_be.cloned() {
-            Some(ty) if is_equality && left.ty.bare() == right.ty.bare() => {
-                (fitted(left, &ty), fitted(right, &ty))
-            }
-            _ => (left, right),
-        };
-
-        // Nobody knows whether two values of a crate are the same.
-        let is_rust = [&left.ty, &right.ty].iter().any(|ty| ty.foreign_in(|_| true).is_some());
-        let is_same =
-            !is_rust && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
-        let fits = is_same && left.ty != Type::None && (is_equality || left.ty.has_order());
-        if !fits {
-            let (mark, left, right) = (op.mark(), &left.ty, &right.ty);
-            let message = format!("`{mark}` cannot compare {left} and {right}");
-            self.wrong(Kind::Type, span, message);
-            return ExprKind::Broken;
-        }
-
-        // A written int is as good as a float. Another one is compared as it is.
-        let is_written = |one: &Expr| matches!(one.kind, ExprKind::Int(_));
-        let left = if is_written(&left) { fitted(left, &right.ty) } else { left };
-        let right = if is_written(&right) { fitted(right, &left.ty) } else { right };
-        ExprKind::Compare { op, left: Box::new(left), right: Box::new(right) }
-    }
-
-    /// `item in of`.
-    fn contained(&mut self, item: Expr, of: Expr) -> ExprKind {
-        let wanted = match &of.ty {
-            Type::List(item) | Type::Set(item) => (**item).clone(),
-            Type::Bytes => Type::Int,
-            Type::Dict(key, _) => (**key).clone(),
-            Type::Str => Type::Str,
-            other => {
-                let message =
-                    format!("`in` looks into a list, a dict, a set or a str, and not {other}");
-                self.wrong(Kind::Type, of.span, message);
-                return ExprKind::Broken;
-            }
-        };
-
-        if wanted.foreign_in(|_| true).is_some() {
-            let message = format!("nobody knows whether two of {wanted} are the same");
-            self.wrong(Kind::Type, item.span, message);
-            return ExprKind::Broken;
-        }
-
-        let item = fitted(item, &wanted);
-        let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
-        if !wanted.takes(&item.ty) && !is_number_in_list {
-            let message = format!("a {} is never in a {}", item.ty, of.ty);
-            self.wrong(Kind::Type, item.span, message);
-        }
-        if !item.does_something() {
-            return ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
-        }
-
-        let (kind, _) = self.once("item", item, |_, item| {
-            let span = item.span;
-            let kind = ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
-            Expr { kind, ty: Type::Bool, span }
         });
         kind
     }

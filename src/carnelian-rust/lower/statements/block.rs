@@ -127,7 +127,7 @@ pub fn apart(value: Expr) -> (Vec<StmtKind>, Expr) {
 }
 
 /// Writes a `return` on the last line the way Rust does: as the value of the block.
-fn end_without_return(body: &mut Vec<Stmt>) {
+pub fn end_without_return(body: &mut Vec<Stmt>) {
     let Some(last) = body.last_mut() else {
         return;
     };

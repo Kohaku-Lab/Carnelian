@@ -4,7 +4,7 @@ use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
-use crate::syntax::tree::{Class, Enum, Function, Item, Name};
+use crate::syntax::tree::{Class, Enum, Function, Item, Name, Trait};
 use crate::types::builtins::ERRORS;
 use crate::types::{short, Size, Type};
 
@@ -43,11 +43,15 @@ impl Checker {
             (Item::Class(class), Some(head)) => {
                 if self.pythons.contains(&class.name.text) {
                     self.class_for_python(class, head);
+                    self.has_near_traits(&class.name);
                 }
             }
+
             (Item::Enum(one), _) if self.pythons.contains(&one.name.text) => {
                 self.enum_for_python(one);
+                self.has_near_traits(&one.name);
             }
+            (Item::Trait(one), _) => self.trait_for_python(one),
             _ => {}
         }
     }
@@ -77,6 +81,14 @@ impl Checker {
 
     /// Checks the fields and the public methods of a class.
     fn class_for_python(&mut self, class: &Class, head: &Head) {
+        if !class.generics.is_empty() {
+            let message = "Python does not get a class that leaves a type open so far";
+            self.wrong(Kind::Type, class.name.span, message);
+        }
+        if let (Some(maker), Some(makes)) = (&class.maker, &head.makes) {
+            self.function_for_python(maker, makes);
+        }
+
         for (field, param) in class.fields.iter().zip(&head.params) {
             self.goes_to_python(&param.ty, field.ty.name.span);
 
@@ -87,7 +99,8 @@ impl Checker {
             }
         }
 
-        for method in class.methods.iter().filter(|method| is_public(&method.name.text)) {
+        let is_shown = |name: &str| is_public(name) || name.starts_with("__");
+        for method in class.methods.iter().filter(|method| is_shown(&method.name.text)) {
             if head.is_error {
                 let message = "Python cannot call the methods of an error";
                 self.wrong(Kind::Type, method.name.span, message);
@@ -97,6 +110,53 @@ impl Checker {
             if let Some(head) = self.methods.get(&key).cloned() {
                 self.function_for_python(method, &head);
             }
+        }
+    }
+
+    /// Checks the methods that a trait gives to the types which Python uses.
+    fn trait_for_python(&mut self, one: &Trait) {
+        let contract = &one.name.text;
+        for method in one.methods.iter().filter(|method| is_public(&method.name.text)) {
+            let of_type = |of: &String| (of.clone(), method.name.text.clone());
+            let takes_it = |of: &&String| {
+                let has_trait = self.kept.get(*of).is_some_and(|kept| kept.contains(contract));
+                has_trait && !self.methods.contains_key(&of_type(of))
+            };
+
+            let types: Vec<String> = self.pythons.iter().filter(takes_it).cloned().collect();
+            let Some(head) = self.methods.get(&of_type(contract)).cloned() else {
+                continue;
+            };
+            if types.is_empty() {
+                continue;
+            }
+
+            self.function_for_python(method, &head);
+            let frozen = types.iter().find(|of| self.enums.contains_key(*of));
+            if let (Some(of), Some(Mode::Mutable)) = (frozen, head.receiver) {
+                let message = format!("a `{of}` of Python never changes, and has this trait");
+                self.wrong(Kind::Type, method.name.span, message);
+            }
+        }
+    }
+
+    /// Checks that a type which Python uses gets no method from a trait of another file, whose lines are
+    /// not known here.
+    fn has_near_traits(&mut self, of: &Name) {
+        let kept = self.kept.get(&of.text).cloned().unwrap_or_default();
+        for contract in kept.iter().filter(|one| one.contains("::")) {
+            let given = self.traits.get(contract).map(|one| one.given.clone()).unwrap_or_default();
+            let is_own = |name: &String| {
+                self.methods.contains_key(&(of.text.clone(), name.clone())) || !is_public(name)
+            };
+            let Some(first) = given.iter().find(|name| !is_own(name)) else {
+                continue;
+            };
+
+            let message =
+                format!("Python does not get `{first}`, which a trait of another file gives");
+            let means = format!("write it in `{}`, too", of.text);
+            self.wrong_type(of.span, message, &means, format!("def {first}(self):"));
         }
     }
 
@@ -158,15 +218,21 @@ impl Checker {
             }
             Type::Enum(one) => self.is_marked(&one.name, span),
 
-            Type::Class(name) if self.errors.contains(name) => {
+            Type::Class(name, _) if self.errors.contains(name) => {
                 let message =
                     format!("`{}` is an error, and Python can only catch it", short(name));
                 self.wrong(Kind::Type, span, message);
             }
-            Type::Class(name) => self.is_marked(name, span),
+            Type::Class(name, _) => self.is_marked(name, span),
             Type::Rust(one) => {
                 let message = format!("Python has nothing for a `{}`", one.name());
                 self.wrong(Kind::Type, span, message);
+            }
+
+            Type::Param(_) | Type::Any(..) | Type::Function(_) => {
+                let message = format!("Python does not give or take {ty} so far");
+                let write = "def for_ints(xs: list[int]) -> int:".to_owned();
+                self.wrong_type(span, message, "write a function for one type", write);
             }
             _ => {}
         }

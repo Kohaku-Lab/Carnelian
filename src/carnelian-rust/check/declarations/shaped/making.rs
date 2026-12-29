@@ -1,0 +1,171 @@
+//! `__init__`, which makes an object.
+//!
+//! There is no object before every field has a value. So a field is a variable of its own in these lines, by
+//! the name `self.field`, which no program can write as one. What is known about variables says whether
+//! each of them has a value at the end, where the object is made of them.
+
+use crate::check::checker::Checker;
+use crate::check::declarations::shaped::rewrite::rewritten;
+use crate::check::flow::given_everywhere;
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::source::Span;
+use crate::syntax::tree::{
+    Arg, Class, Expr, ExprKind, Function, Item, Name, Param, Stmt, StmtKind,
+};
+
+/// The name of the method that makes an object.
+pub const INIT: &str = "__init__";
+
+/// What stands for a new object with these fields, where a function is called.
+pub const NEW: &str = "self.new";
+
+/// Turns the `__init__` of every class into a function that gives an object.
+pub fn makers(checker: &mut Checker, items: &mut [Item]) {
+    for item in items {
+        let Item::Class(class) = item else {
+            continue;
+        };
+        let Some(at) = class.methods.iter().position(|method| method.name.text == INIT) else {
+            continue;
+        };
+        let method = class.methods.remove(at);
+        class.maker = Some(Box::new(maker(checker, class, method)));
+    }
+}
+
+/// The function that makes an object of a class.
+fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function {
+    let mut wrong: Vec<Diagnostic> = Vec::new();
+    let is_field = |name: &str| class.fields.iter().any(|field| field.name.text == name);
+
+    unknown_fields(&mut method.body, class, &mut wrong);
+    rewritten(&mut method.body, &mut |one| {
+        // A call of a method of its own stands for nothing from here on.
+        if let ExprKind::Call { callee, .. } = &one.kind {
+            if of_self(callee).is_some_and(|name| !is_field(&name)) {
+                wrong.push(not_whole(one.span));
+                one.kind = ExprKind::None;
+                return;
+            }
+        }
+
+        let Some(name) = of_self(one) else {
+            if matches!(&one.kind, ExprKind::Name(name) if name == "self") {
+                wrong.push(not_whole(one.span));
+            }
+            return;
+        };
+
+        match is_field(&name) {
+            true => one.kind = ExprKind::Name(format!("self.{name}")),
+            false => {
+                wrong.push(not_whole(one.span));
+                one.kind = ExprKind::None;
+            }
+        }
+    });
+    given(&mut method.body, &class.fields, &mut wrong);
+
+    if !method.is_copy {
+        checker.found.append(&mut wrong);
+    }
+
+    with_defaults(&mut method, &class.fields);
+    let span = method.name.span;
+    let args = class.fields.iter().map(|field| {
+        let kind = ExprKind::Name(format!("self.{}", field.name.text));
+        Arg { name: Some(field.name.clone()), value: Expr { kind, span } }
+    });
+    let callee = Box::new(Expr { kind: ExprKind::Name(NEW.to_owned()), span });
+    let made = Expr { kind: ExprKind::Call { callee, args: args.collect() }, span };
+
+    method.body.push(Stmt { kind: StmtKind::Return(Some(made)), span });
+    method
+}
+
+/// The field or the method that `self.name` reaches.
+fn of_self(one: &Expr) -> Option<String> {
+    match &one.kind {
+        ExprKind::Attribute { of, name } => {
+            matches!(&of.kind, ExprKind::Name(of) if of == "self").then(|| name.text.clone())
+        }
+        _ => None,
+    }
+}
+
+/// Finds the lines that give something a value which is no field. They stand for nothing from here on.
+fn unknown_fields(lines: &mut [Stmt], class: &Class, wrong: &mut Vec<Diagnostic>) {
+    for line in lines {
+        if let StmtKind::Put { place, .. } = &line.kind {
+            let name = of_self(place);
+            let is_field = |name: &str| class.fields.iter().any(|field| field.name.text == name);
+            if let Some(name) = name.filter(|name| !is_field(name)) {
+                let message = format!("`{}` has no field `{name}`", class.name.text);
+                let one = Diagnostic::new(Kind::Name, place.span, message);
+                wrong.push(one.or("say it above, with its type", format!("{name}: int")));
+                line.kind = StmtKind::Pass;
+            }
+        }
+    }
+}
+
+/// What is wrong when the object itself is used.
+fn not_whole(span: Span) -> Diagnostic {
+    let message = "there is no object yet: `__init__` only gives every field its value";
+    let wrong = Diagnostic::new(Kind::Type, span, message);
+    wrong.or("do this in a function that makes one", "def made(...):")
+}
+
+/// Lets each line that gives a field its value say the type of that field, and finds what ends too soon.
+fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
+    for line in lines {
+        match &mut line.kind {
+            StmtKind::Put { place: Expr { kind: ExprKind::Name(name), span }, value } => {
+                let field = fields.iter().find(|field| name[5..] == field.name.text);
+                let ty = field.map(|field| field.ty.clone());
+                let name = Name { text: name.clone(), span: *span };
+                line.kind = StmtKind::Assign { name, ty, value: value.clone() };
+            }
+
+            StmtKind::Return(_) => {
+                let message = "`__init__` ends only after every field has its value";
+                let one = Diagnostic::new(Kind::Type, line.span, message);
+                wrong.push(one.or("choose by a condition", "if ...: ... else: ..."));
+                line.kind = StmtKind::Pass;
+            }
+
+            StmtKind::If { branches, otherwise } => {
+                branches.iter_mut().for_each(|(_, body)| given(body, fields, wrong));
+                given(otherwise, fields, wrong);
+            }
+            StmtKind::While { body, .. } | StmtKind::For { body, .. } => given(body, fields, wrong),
+            StmtKind::With { body, .. } => given(body, fields, wrong),
+            StmtKind::Match { arms, .. } => {
+                arms.iter_mut().for_each(|arm| given(&mut arm.body, fields, wrong));
+            }
+
+            StmtKind::Try { body, handlers, otherwise, finally } => {
+                given(body, fields, wrong);
+                handlers.iter_mut().for_each(|one| given(&mut one.body, fields, wrong));
+                given(otherwise, fields, wrong);
+                given(finally, fields, wrong);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Lets a field with a default begin with that, unless the lines give it a value on every way.
+fn with_defaults(method: &mut Function, fields: &[Param]) {
+    let given = given_everywhere(&[&method.body]);
+    let is_open =
+        |field: &&Param| !given.contains_key(format!("self.{}", field.name.text).as_str());
+
+    let first = fields.iter().filter(is_open).filter_map(|field| {
+        let name = Name { text: format!("self.{}", field.name.text), ..field.name.clone() };
+        let (ty, value) = (Some(field.ty.clone()), field.default.clone()?);
+        Some(Stmt { kind: StmtKind::Assign { name, ty, value }, span: method.name.span })
+    });
+    let first: Vec<Stmt> = first.collect();
+    method.body.splice(0..0, first);
+}

@@ -24,7 +24,7 @@ pub fn stubs(all: &[Binding]) -> String {
     let is_taken = |name: &str| body.contains(&format!("class {name}:"));
     let mut used = Vec::new();
     let mut written = body.clone();
-    for name in ["Mapping", "Sequence", "Set"] {
+    for name in ["Iterator", "Mapping", "Sequence", "Set"] {
         let marked = format!("{IMPORTED}{name}");
         if body.contains(&marked) {
             let own = if is_taken(name) { format!("_{name}") } else { name.to_owned() };
@@ -78,12 +78,15 @@ fn class(one: &PyClass) -> String {
         me.insert(0, '_');
     }
 
-    let params = params(&one.fields, Some(&me));
+    let taken = one.maker.as_ref().map_or(&one.fields, |maker| &maker.params);
+    let params = params(taken, Some(&me));
     let make = format!("    def __new__({params}) -> {}: ...\n", one.python);
-    let same = "    def __eq__(self, other: object) -> bool: ...\n".to_owned();
-    let methods = one.methods.iter().map(|method| function(method, Some("self")));
+    let has_equal = one.is_equal || one.methods.iter().any(|method| method.name == "__eq__");
+    let same = has_equal.then(|| "    def __eq__(self, other: object) -> bool: ...\n".to_owned());
+    let methods = one.methods.iter().filter(|method| method.name != "__eq__");
+    let methods = methods.map(|method| function(method, Some("self")));
 
-    let parts: String = fields.chain([make, same]).chain(methods).collect();
+    let parts: String = fields.chain([make]).chain(same).chain(methods).collect();
     format!("class {}:\n{}{parts}", one.python, doc(&one.doc, 1))
 }
 
@@ -148,7 +151,15 @@ fn function(one: &PyFunction, me: Option<&str>) -> String {
         Owns::All => own(&one.gives),
     };
 
-    let head = format!("{deep}def {}({}) -> {gives}", one.name, params(&one.params, me));
+    let (gives, more) = match one.name.as_str() {
+        "__iter__" => match &one.gives {
+            Type::List(item) => (format!("{IMPORTED}Iterator[{}]", read(item)), ""),
+            _ => (gives, ""),
+        },
+        "__exit__" => (gives, ", kind: object, error: object, trace: object"),
+        _ => (gives, ""),
+    };
+    let head = format!("{deep}def {}({}{more}) -> {gives}", one.name, params(&one.params, me));
     block(&head, &doc(&one.doc, if me.is_some() { 2 } else { 1 }))
 }
 

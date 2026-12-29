@@ -1,0 +1,54 @@
+"""Methods that types of the language get."""
+
+
+trait Shape:
+    def area(self) -> float
+
+    def twice(self) -> float:
+        return self.area() * 2.0
+
+
+implement int:
+    def is_even(self) -> bool:
+        return self % 2 == 0
+
+    def plus(self, other: int) -> int:
+        return self + other
+
+
+implement str:
+    def loud(self) -> str:
+        return self.upper() + "!"
+
+    def first_word(self) -> str:
+        return self.split(" ")[0]
+
+
+implement Shape for int:
+    def area(self) -> float:
+        return float(self * self)
+
+
+implement Shape for str:
+    def area(self) -> float:
+        return float(len(self))
+
+
+def areas(shapes: list[any Shape]) -> list[float]:
+    return [shape.area() for shape in shapes]
+
+
+def largest[T: Shape](items: list[T]) -> float:
+    return max([item.area() for item in items])
+
+
+def main():
+    n = 4
+    print(n.is_even(), n.plus(3).is_even(), n.plus(1).plus(2))
+    text = "two words"
+    print(text.loud(), "x".loud(), text.first_word().loud())
+
+    print(areas([n, text, 3]), largest([1, 2, 3]), largest(["a", "bcd"]))
+    print(n.twice(), text.twice())
+    for word in ["a b", "c"]:
+        print(word.loud(), word.first_word())

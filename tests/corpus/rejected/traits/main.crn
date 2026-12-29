@@ -1,0 +1,103 @@
+"""Mistakes with traits."""
+
+
+trait Shape:
+    def area(self) -> float
+    def scaled(self, by: float) -> float
+
+    def twice(self) -> float:
+        return self.scaled(2.0)
+
+
+trait Same:
+    def is_like(self, other: Self) -> bool
+
+
+trait Odd:
+    def me(self) -> int:
+        return used(self)
+
+
+class Square(Shape):
+    side: float
+
+    def area(self) -> int:
+        return 1
+
+
+class Circle:
+    radius: float
+
+
+struct Pair:
+    a: int
+
+    def total(self) -> int:
+        return self.a
+
+
+struct Other(Shape):
+    a: int
+
+
+implement Shape for Circle:
+    def area(self) -> float:
+        return self.radius
+
+    def scaled(self, by: float) -> float:
+        return by
+
+    def width(self) -> float:
+        return self.radius
+
+
+implement Shape for Missing:
+    def area(self) -> float:
+        return 1.0
+
+
+implement Shape for int:
+    def area(self) -> str:
+        return ""
+
+    def abs(self) -> int:
+        return 1
+
+
+implement str:
+    def lower(self) -> str:
+        return self
+
+
+implement list[int]:
+    def total(self) -> int:
+        return sum(self)
+
+
+implement Nothing for Circle:
+    pass
+
+
+class Plain:
+    x: int
+
+
+def used(shape: any Shape) -> int:
+    return 1
+
+
+def same(a: any Same) -> bool:
+    return True
+
+
+def by_name(shape: Shape) -> float:
+    return shape.area()
+
+
+def main():
+    print(used(Plain(1)))
+    shapes: list[any Shape] = [Circle(1.0), Plain(2)]
+    if shapes[0] == shapes[1]:
+        print(shapes)
+    circles = [Circle(1.0)]
+    shapes = circles

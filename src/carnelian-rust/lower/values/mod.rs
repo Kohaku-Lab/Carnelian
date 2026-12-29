@@ -4,6 +4,7 @@ mod calls;
 mod collections;
 mod logic;
 mod maybe;
+mod open;
 mod operators;
 mod places;
 mod rep;
@@ -11,4 +12,5 @@ mod rescue;
 mod value;
 
 pub use maybe::look_inside;
+pub use open::sized;
 pub use rep::{text, Lowered, Rep};

@@ -1,0 +1,4 @@
+//! `and`, `or`, `not`, comparisons and choices.
+
+mod comparing;
+mod words;

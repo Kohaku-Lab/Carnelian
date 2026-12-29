@@ -1,0 +1,169 @@
+//! What the open types of a function stand for in one call.
+
+use crate::check::checker::{Checker, Head};
+use crate::diagnostics::Kind;
+use crate::program::Param;
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::{short, Chosen, Type, TypeParam};
+
+/// The open types of a call, while its arguments are read.
+#[derive(Clone, Default)]
+pub struct Choice {
+    pub names: Vec<String>,
+    pub chosen: Chosen,
+    /// Whether the program says them in brackets.
+    pub is_written: bool,
+}
+
+impl Choice {
+    /// Nothing is chosen so far, but what the wanted result tells.
+    pub fn new(head: &Head, wanted: Option<&Type>) -> Self {
+        let names: Vec<String> = head.generics.iter().map(|one| one.name.clone()).collect();
+        let mut chosen = Chosen::new();
+        if let (Some(wanted), false) = (wanted, names.is_empty()) {
+            head.gives.learn(wanted, &names, &mut chosen);
+        }
+        Self { names, chosen, is_written: false }
+    }
+
+    /// Whether every open type in this one is known by now.
+    pub fn knows(&self, ty: &Type) -> bool {
+        let is_open = |name: &&String| !self.chosen.contains_key(*name);
+        let open: Vec<String> = self.names.iter().filter(is_open).cloned().collect();
+        !ty.is_open_in(&open)
+    }
+}
+
+impl Checker {
+    /// The same head with what was chosen in place of its open types. When one is not known, or cannot do
+    /// what it has to, that is said.
+    pub fn chosen_head(
+        &mut self,
+        name: &str,
+        head: &Head,
+        choice: &mut Choice,
+        span: Span,
+    ) -> Head {
+        for one in &head.generics {
+            let Some(ty) = choice.chosen.get(&one.name) else {
+                let name = short(name);
+                let message = format!("nothing here says what `{}` of `{name}` is", one.name);
+                let brackets = vec!["int"; head.generics.len()].join(", ");
+                self.wrong_type(span, message, "say it", format!("{name}[{brackets}](...)"));
+                choice.chosen.insert(one.name.clone(), Type::Broken);
+                continue;
+            };
+
+            let ty = ty.clone();
+            self.can_leave(&ty, span);
+            self.can_all(name, one, &ty, span);
+        }
+
+        with_types(head, &choice.chosen)
+    }
+
+    /// Checks that a type can do all that an open one has to.
+    fn can_all(&mut self, name: &str, one: &TypeParam, ty: &Type, span: Span) {
+        let missing = [
+            (one.can.order && !self.has_order(ty), "Ordered"),
+            (one.can.key && !ty.is_key(), "Key"),
+            (one.can.text && !self.can_stand_for_shown(name, ty), "Shown"),
+            (one.can.equal && !self.has_equal(ty), "Equal"),
+        ];
+        let missing = missing.into_iter().find(|(is_missing, _)| *is_missing).map(|(_, one)| one);
+        let of_program = one.traits.iter().find(|of| !self.has_trait(ty, of));
+        let Some(missing) = missing.or(of_program.map(|of| short(of))) else {
+            return;
+        };
+
+        let missing = missing.to_owned();
+        if *ty != Type::Broken {
+            let name = short(name);
+            let message = format!("`{name}` takes what is {missing}, and {ty} is not");
+            self.wrong(Kind::Type, span, message);
+        }
+    }
+
+    /// Whether a value of this type can go where the function `name` asks for `Shown`.
+    fn can_stand_for_shown(&self, name: &str, ty: &Type) -> bool {
+        let is_simple = match ty {
+            Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes => false,
+            // Only the file with the function knows how one of its types is written.
+            ty => !(name.contains("::") && ty.key().is_some()),
+        };
+        is_simple && self.can_show(ty)
+    }
+
+    /// The types that a call writes in brackets behind the name.
+    pub fn written_choice(&mut self, name: &str, head: &Head, at: &tree::Expr) -> Choice {
+        let written: Vec<&tree::Expr> = match &at.kind {
+            tree::ExprKind::Tuple(parts) => parts.iter().collect(),
+            _ => vec![at],
+        };
+
+        let mut choice = Choice { is_written: true, ..Choice::new(head, None) };
+        if written.len() != choice.names.len() {
+            let count = choice.names.len();
+            let message = match count {
+                0 => format!("`{name}` leaves no type open"),
+                1 => format!("`{name}` leaves one type open"),
+                _ => format!("`{name}` leaves {count} types open"),
+            };
+
+            self.wrong(Kind::Type, at.span, message);
+            let names = choice.names.iter();
+            choice.chosen = names.map(|name| (name.clone(), Type::Broken)).collect();
+            return choice;
+        }
+
+        for (name, one) in choice.names.clone().into_iter().zip(written) {
+            let ty = as_type(one).map(|written| self.type_of(&written));
+            if ty.is_none() {
+                self.wrong(Kind::Type, one.span, "in these brackets stands a type");
+            }
+            choice.chosen.insert(name, ty.unwrap_or(Type::Broken));
+        }
+        choice
+    }
+}
+
+/// The same head with these types in place of the open ones.
+pub fn with_types(head: &Head, chosen: &Chosen) -> Head {
+    if chosen.is_empty() {
+        return head.clone();
+    }
+
+    let params = head.params.iter().map(|one| Param { ty: one.ty.with(chosen), ..one.clone() });
+    Head { params: params.collect(), gives: head.gives.with(chosen), ..head.clone() }
+}
+
+/// A type that stands where a value could, such as `list[int]`.
+fn as_type(value: &tree::Expr) -> Option<tree::TypeName> {
+    let named = |name: &str, args: Vec<tree::TypeName>, or_none: bool| tree::TypeName {
+        form: tree::TypeForm::Named,
+        name: tree::Name { text: name.to_owned(), span: value.span },
+        args,
+        or_none,
+    };
+
+    match &value.kind {
+        tree::ExprKind::Name(name) => Some(named(name, Vec::new(), false)),
+        tree::ExprKind::Index { of, at } => {
+            let tree::ExprKind::Name(name) = &of.kind else {
+                return None;
+            };
+            let args = match &at.kind {
+                tree::ExprKind::Tuple(parts) => parts.iter().map(as_type).collect(),
+                _ => as_type(at).map(|one| vec![one]),
+            };
+            Some(named(name, args?, false))
+        }
+
+        tree::ExprKind::Binary { op: tree::Op::Either, left, right } => {
+            let is_none = matches!(right.kind, tree::ExprKind::None);
+            as_type(left).filter(|_| is_none).map(|ty| tree::TypeName { or_none: true, ..ty })
+        }
+        _ => None,
+    }
+}

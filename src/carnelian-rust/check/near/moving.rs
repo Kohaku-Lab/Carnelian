@@ -38,20 +38,17 @@ pub fn moved_key(path: &str, (class, name): &(Option<String>, String)) -> (Optio
 
 /// The same type.
 pub fn moved_type(path: &str, ty: &Type) -> Type {
-    let inner = |ty: &Type| Box::new(moved_type(path, ty));
+    ty.mapped(&mut |ty| match ty {
+        Type::Class(name, args) => Type::Class(moved(path, &name), args),
+        Type::Any(name, is_class) => Type::Any(moved(path, &name), is_class),
+        Type::Enum(one) => Type::Enum(Box::new(Named { name: moved(path, &one.name), ..*one })),
 
-    match ty {
-        Type::Class(name) => Type::Class(moved(path, name)),
-        Type::Enum(one) => {
-            Type::Enum(Box::new(Named { name: moved(path, &one.name), ..(**one).clone() }))
+        Type::Param(mut one) => {
+            one.traits.iter_mut().for_each(|name| *name = moved(path, name));
+            Type::Param(one)
         }
-        Type::List(item) => Type::List(inner(item)),
-        Type::Set(item) => Type::Set(inner(item)),
-        Type::Maybe(item) => Type::Maybe(inner(item)),
-        Type::Dict(key, value) => Type::Dict(inner(key), inner(value)),
-        Type::Tuple(parts) => Type::Tuple(parts.iter().map(|ty| moved_type(path, ty)).collect()),
-        ty => ty.clone(),
-    }
+        ty => ty,
+    })
 }
 
 /// What the same function takes and gives.
@@ -67,6 +64,7 @@ pub fn moved_head(path: &str, head: &Head) -> Head {
     Head {
         params: params.collect(),
         gives: moved_type(path, &head.gives),
+        makes: head.makes.as_ref().map(|one| Box::new(moved_head(path, one))),
         raises: head.raises.iter().map(|error| moved(path, error)).collect(),
         ..head.clone()
     }

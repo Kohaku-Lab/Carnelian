@@ -1,6 +1,6 @@
 //! Values that have a name in the whole file, and enums.
 
-use crate::lower::declarations::Lowerer;
+use crate::lower::declarations::{can, Lowerer};
 use crate::lower::forms::{Const, Enum, Expr, Field, Variant};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
@@ -62,25 +62,28 @@ impl Lowerer<'_> {
         });
 
         let variants = variants.collect();
-        let methods = one.methods.iter().map(|method| self.function(method, Some(&one.name)));
-        let methods = methods.collect();
+        let mut methods = self.methods(&one.methods, &one.name);
+        let abilities = self.abilities(&one.name, &[], &mut methods, &one.kept, one.says, one.span);
+        let methods = methods.into_iter().map(|(_, method)| method).collect();
 
         // What Rust can do with every value of it.
-        let mut can = vec!["Clone"];
+        let is_equal = one.is_equal && !one.says.equal;
+        let mut asked = Vec::new();
         if one.ty.is_plain() {
-            can.push("Copy");
+            asked.push("Copy".to_owned());
         }
-        can.extend(["Debug", "PartialEq"]);
-        if one.ty.is_key() {
-            can.extend(["Eq", "Hash"]);
+        if one.ty.is_key() && is_equal {
+            asked.extend(["Eq", "Hash"].map(str::to_owned));
         }
+        asked.extend(one.derives.clone());
 
         Enum {
             public: is_public(&one.name),
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
-            can,
+            can: can(is_equal, &asked),
+            abilities,
             variants,
             is_shown: false,
             methods,

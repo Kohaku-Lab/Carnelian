@@ -36,7 +36,7 @@ impl Checker {
 
     /// A value as an item of a list that holds `wanted`.
     pub fn item(&mut self, value: Expr, wanted: &Type) -> Expr {
-        let value = fitted(value, wanted);
+        let value = fitted(self.as_any(value, wanted), wanted);
 
         let message = if value.ty == Type::None {
             "this gives nothing, and a list holds values".to_owned()

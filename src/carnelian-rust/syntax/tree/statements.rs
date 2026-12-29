@@ -1,7 +1,7 @@
 //! The lines of a function.
 
 use crate::source::Span;
-use crate::syntax::tree::{Arm, Expr, Name, Op, Pattern, TypeName};
+use crate::syntax::tree::{Arm, Expr, Function, Name, Op, Pattern, TypeName};
 
 /// A line, and where it stands.
 #[derive(Clone, Debug)]
@@ -85,6 +85,8 @@ pub enum StmtKind {
         condition: Expr,
         message: Option<Expr>,
     },
+    /// `def name(...):`, a function that only these lines know
+    Function(Box<Function>),
     /// A value nobody takes, such as a call.
     Value(Expr),
     /// `rust:` with the lines below it. It is all that a function does.

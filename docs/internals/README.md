@@ -41,7 +41,9 @@ folder with many files is hard to search, however short they are; it hides which
 together. `tests/compiler/style.rs` holds both numbers.
 
 `check/cases`, `check/failing` and `check/near` are subjects of the check alone: the cases of a `match`, errors
-and what catches them, and what other files offer.
+and what catches them, and what other files offer. `check/special` has the methods that the language calls, with a
+table of them. `check/declarations/shaped` turns a tree into a simpler one before anything is checked, and
+`check/declarations/open` knows about open types and traits.
 
 ## Adding something to the language
 

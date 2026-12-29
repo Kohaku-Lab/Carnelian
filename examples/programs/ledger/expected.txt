@@ -1,0 +1,32 @@
+daily opens with 250.00
+savings opens with 4,000.00
+card opens with 0.00
+market opens with 0.00
+wages opens with 10,000.00
+-- may --
+1,200.00 from wages to daily
+80.50 from daily to market
+300.00 from daily to savings
+refused: ten is no amount
+daily: nothing is due
+savings: 10.75 interest
+card: nothing is due
+market: nothing is due
+wages: nothing is due
+-- june --
+900.00 from daily to market
+refused: nobody knows bakery
+refused: savings lacks 689.25
+650.00 from card to market
+daily: nothing is due
+savings: 10.78 interest
+card: 5.00 fee
+market: nothing is due
+wages: nothing is due
+
+card       -655.00
+daily       169.50
+market    1,630.50
+savings   4,321.53
+wages     8,800.00
+changed by 16.53

@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
-use crate::program::{Class, Default, Expr, ExprKind, Mode, Param};
+use crate::program::{Class, Default, Expr, ExprKind, Function, Mode, Param};
 use crate::syntax::tree::{self, Item};
 use crate::syntax::write_param;
 use crate::types::Type;
@@ -10,7 +10,7 @@ use crate::types::Type;
 impl Checker {
     /// Notes the name of a class as a type.
     pub fn class_name(&mut self, item: &Item) {
-        let Item::Class(tree::Class { name, base, .. }) = item else {
+        let Item::Class(tree::Class { name, bases, .. }) = item else {
             return;
         };
 
@@ -19,7 +19,7 @@ impl Checker {
         if self.is_python(item.marks(), name) {
             self.pythons.insert(name.text.clone());
         }
-        if self.is_error(base.as_ref()) {
+        if self.is_error(bases) {
             self.errors.insert(name.text.clone());
         }
     }
@@ -27,7 +27,11 @@ impl Checker {
     /// What a class holds. An error without fields holds a message.
     pub fn class_head(&mut self, class: &tree::Class) -> Head {
         let is_error = self.errors.contains(&class.name.text);
-        let mut params = self.params(&class.fields, "fields");
+        let generics = self.open_classes.get(&class.name.text).cloned().unwrap_or_default();
+        let mut params =
+            self.with_open(&generics, |checker| checker.params(&class.fields, "fields"));
+        // An object keeps what it is made of, so nothing of that is only lent.
+        params.iter_mut().for_each(|field| field.is_open = false);
         let mut written: Vec<String> = class.fields.iter().map(write_param).collect();
 
         if is_error && params.is_empty() {
@@ -35,13 +39,27 @@ impl Checker {
             let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
             let default = Some(Default { value, written: "\"\"".to_owned() });
             let mode = Mode::Read;
-            params.push(Param { mode, name: "message".to_owned(), ty, default, span: None });
+            let name = "message".to_owned();
+            params.push(Param { mode, name, ty, is_open: false, default, span: None });
             written.push("message: str".to_owned());
         }
 
-        let gives = Type::Class(class.name.text.clone());
-        let (receiver, raises) = (None, Vec::new());
-        Head { params, receiver, written, gives, raises, is_class: true, is_error }
+        let gives = self.own_type(&class.name.text);
+        let makes = class.maker.as_ref().map(|maker| {
+            let head = self.with_open(&generics, |checker| checker.function_head(maker));
+            Box::new(Head { gives: gives.clone(), generics: generics.clone(), ..head })
+        });
+
+        Head {
+            params,
+            written,
+            gives,
+            generics,
+            makes,
+            is_class: true,
+            is_error,
+            ..Head::default()
+        }
     }
 
     /// Notes what the methods of the class or the enum `of` take and give.
@@ -60,13 +78,10 @@ impl Checker {
                 let message = format!("`{}` has another `{}`", of.text, name.text);
                 self.wrong(Kind::Name, name.span, message);
             }
-            if name.text.starts_with("__") {
-                let message = format!("`{}` has no special meaning yet", name.text);
-                self.wrong(Kind::Name, name.span, message);
-            }
-
             let mut head = self.function_head(method);
             head.receiver = self.receiver(method);
+            self.is_special(of, method, &head);
+            self.raises_nothing(method);
             self.methods.entry(key).or_insert(head);
         }
     }
@@ -106,17 +121,64 @@ impl Checker {
             self.wrong_type(class.name.span, message, "hold any number of them", write);
         }
 
-        let mut methods = Vec::new();
-        for method in &class.methods {
-            let key = (name.clone(), method.name.text.clone());
-            if let Some(head) = self.methods.get(&key).cloned() {
-                methods.push(self.function(method, head, Some(&name)));
-            }
-        }
+        let (generics, makes) = (head.generics.clone(), head.makes.clone());
+        let (methods, maker) = self.with_open(&generics, |checker| {
+            let methods = checker.methods_of(&name, &class.methods);
+            let maker = class.maker.as_ref().zip(makes);
+            (methods, maker.map(|(maker, head)| checker.function(maker, *head, Some(&name))))
+        });
 
         let (is_error, span) = (head.is_error, class.name.span);
         let is_python = self.pythons.contains(&name);
         let doc = class.doc.clone();
-        Class { name, doc, is_error, is_python, fields: head.params, methods, span }
+        let derives = self.derived(&class.derives);
+        let kept = self.kept.get(&name).cloned().unwrap_or_default();
+        let parent = self.parents.get(&name).cloned();
+        let (is_equal, says) = (self.has_equal_when_chosen(&name), self.says(&name));
+
+        Class {
+            name,
+            doc,
+            is_error,
+            is_python,
+            generics,
+            derives,
+            kept,
+            parent,
+
+            fields: head.params,
+            maker,
+            methods,
+            is_equal,
+            says,
+            span,
+        }
+    }
+
+    /// The methods of a class or an enum with their bodies.
+    pub fn methods_of(&mut self, of: &str, written: &[tree::Function]) -> Vec<Function> {
+        let mut methods = Vec::new();
+        for method in written {
+            let key = (of.to_owned(), method.name.text.clone());
+            let Some(head) = self.methods.get(&key).cloned() else {
+                continue;
+            };
+
+            // What is wrong in the method of another class was said there.
+            let found = self.found.len();
+            let mut made = self.function(method, head, Some(of));
+            if method.is_copy {
+                self.found.truncate(found);
+            }
+            made.contract = self.contract_of(of, &method.name.text);
+            methods.push(made);
+        }
+        methods
+    }
+
+    /// The trait of the program that a method of a type is for, if it is for one.
+    fn contract_of(&self, of: &str, method: &str) -> Option<String> {
+        let mut kept = self.kept.get(of)?.iter();
+        kept.find(|name| self.methods.contains_key(&((*name).clone(), method.to_owned()))).cloned()
     }
 }

@@ -7,7 +7,10 @@ mod signs;
 mod statements;
 mod values;
 
-pub use declarations::{Const, Enum, ErrorSet, Field, Function, Module, Param, Struct, Variant};
+pub use declarations::{
+    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Module, Param,
+    Struct, Variant,
+};
 pub use helpers::Helper;
 pub use python::{
     Binding, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,

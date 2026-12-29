@@ -1,23 +1,36 @@
 //! Which argument is for which parameter.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::declarations::{with_types, Choice};
+use crate::check::values::{fitted, opened};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::short;
+use crate::types::{short, Type};
+
+/// What a call is given.
+pub struct Given {
+    /// A value for each parameter, in the order of these.
+    pub args: Vec<Expr>,
+    /// The variables that have to get their values before.
+    pub waiting: Vec<(VarId, Expr)>,
+    /// What the function takes and gives in this call, and what its open types are.
+    pub head: Head,
+    pub types: Vec<Type>,
+}
 
 impl Checker {
-    /// A value for each parameter of `head`, in their order, and the variables that have to get
-    /// theirs before.
+    /// What a call of `head` is given, which also tells what its open types are.
     pub fn arguments(
         &mut self,
         key: &(Option<String>, String),
         head: &Head,
+        mut choice: Choice,
         args: &[tree::Arg],
         span: Span,
-    ) -> (Vec<Expr>, Vec<(VarId, Expr)>) {
+    ) -> Given {
         let name = match key.0.as_ref().filter(|of| self.enums.contains_key(*of)) {
             Some(of) => format!("{}.{}", short(of), key.1),
             None => short(&key.1).to_owned(),
@@ -28,16 +41,20 @@ impl Checker {
         let mut order = Vec::new();
 
         // The arguments, each at the place of its parameter.
-        for (at, arg) in args.iter().enumerate() {
-            let Some(at) = self.param_of(name, head, at, arg) else {
+        // What says nothing about the open types is read behind what does.
+        let is_open = !choice.names.is_empty();
+        let mut all: Vec<(usize, &tree::Arg)> = args.iter().enumerate().collect();
+        all.sort_by_key(|(_, arg)| is_open && says_no_type(&arg.value));
+        for (written, arg) in all {
+            let Some(at) = self.param_of(name, head, written, arg) else {
                 self.value(&arg.value);
                 has_place &= arg.name.is_none();
                 continue;
             };
 
             let param = &head.params[at];
-            let value = self.argument(key, param, &arg.value);
-            order.push(at);
+            let value = self.argument(key, param, &mut choice, &arg.value);
+            order.push((written, at));
             if given[at].replace(value).is_some() {
                 has_place = false;
                 let message = format!("`{}` is given twice", param.name);
@@ -45,12 +62,21 @@ impl Checker {
             }
         }
 
+        order.sort_unstable();
+        let order: Vec<usize> = order.into_iter().map(|(_, at)| at).collect();
         if has_place {
             self.right_count(name, head, args.len(), &given, span);
         }
-        let mut args = self.with_defaults(head, given, span);
-        let waiting = self.waiting(head, &order, &mut args);
-        (args, waiting)
+        let is_whole = has_place && missing(head, &given).is_empty();
+        let head = match is_whole {
+            true => self.chosen_head(&key.1, head, &mut choice, span),
+            false => with_types(head, &choice.chosen),
+        };
+
+        let mut args = self.with_defaults(&head, given, span);
+        let waiting = self.waiting(&head, &order, &mut args);
+        let types = choice.names.iter().filter_map(|name| choice.chosen.get(name).cloned());
+        Given { args, waiting, head, types: types.collect() }
     }
 
     /// The value for a parameter, as the call gives it.
@@ -58,6 +84,7 @@ impl Checker {
         &mut self,
         key: &(Option<String>, String),
         param: &Param,
+        choice: &mut Choice,
         arg: &tree::Expr,
     ) -> Expr {
         if let tree::ExprKind::Generator(_) = arg.kind {
@@ -67,13 +94,30 @@ impl Checker {
             return self.broken_at(arg.span);
         }
 
-        let value = self.expected(arg, &param.ty, |given| {
-            format!("`{}` is {}, and this is {given}", param.name, param.ty)
-        });
+        // What it is tells the open types that nothing before it told.
+        let mut wanted = param.ty.with(&choice.chosen);
+        let value = if choice.knows(&wanted) {
+            self.expected(arg, &wanted, |given| {
+                format!("`{}` is {wanted}, and this is {given}", param.name)
+            })
+        } else {
+            let guide = matches!(arg.kind, tree::ExprKind::Lambda(_)).then(|| wanted.clone());
+            let value = self.value_as(arg, guide.as_ref());
+            wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
+            wanted = wanted.with(&choice.chosen);
+
+            let value = self.as_function(fitted(self.as_any(value, &wanted), &wanted), &wanted);
+            if !wanted.takes(&value.ty) {
+                let message = format!("`{}` is {wanted}, and this is {}", param.name, value.ty);
+                self.wrong(Kind::Type, value.span, message);
+            }
+            value
+        };
+
         let (ty, span) = (value.ty.clone(), value.span);
 
         let kind = match param.mode {
-            Mode::Read => return value,
+            Mode::Read => return opened(value, param.is_open),
             Mode::Take => ExprKind::Give(Box::new(value)),
             Mode::Mutable => {
                 if !self.need_place(&value) {
@@ -189,5 +233,15 @@ pub fn many(count: usize) -> String {
         0 => "nothing".to_owned(),
         1 => "1 value".to_owned(),
         _ => format!("{count} values"),
+    }
+}
+
+/// Whether a value alone does not tell its type: a `lambda`, `None`, and what is empty.
+fn says_no_type(value: &tree::Expr) -> bool {
+    match &value.kind {
+        tree::ExprKind::Lambda(_) | tree::ExprKind::None => true,
+        tree::ExprKind::List(items) => items.is_empty(),
+        tree::ExprKind::Dict(entries) => entries.is_empty(),
+        _ => false,
     }
 }

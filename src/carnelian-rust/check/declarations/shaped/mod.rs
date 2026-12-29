@@ -1,0 +1,16 @@
+//! Classes as they are once everything that belongs to them has come together: what `implement` adds, what
+//! they have from the class that they are a kind of, and how `__init__` makes one.
+
+mod above;
+mod held;
+mod inherit;
+mod joined;
+mod making;
+mod rewrite;
+
+pub use above::ABOVE;
+pub use held::{held, BEFORE, BEGIN, ENTERED};
+pub use inherit::kinds;
+pub use joined::joined;
+pub use making::{makers, INIT, NEW};
+pub use rewrite::rewritten;

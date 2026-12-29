@@ -1,10 +1,10 @@
 //! What a module holds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::program::{Expr, Mode, Stmt, Variable};
 use crate::source::Span;
-use crate::types::Type;
+use crate::types::{Type, TypeParam};
 
 /// A whole module.
 #[derive(Clone, Debug, Default)]
@@ -19,7 +19,11 @@ pub struct Program {
     pub other_enums: Vec<Enum>,
     /// The types for the errors of the functions of other files that raise several, by the names of these.
     pub sets: BTreeMap<String, String>,
+    /// The traits of other files that methods belong to, by the names of the type and the method.
+    pub brought: BTreeMap<(String, String), String>,
     pub consts: Vec<Const>,
+    pub traits: Vec<Trait>,
+    pub added: Vec<Added>,
     pub classes: Vec<Class>,
     pub enums: Vec<Enum>,
     pub functions: Vec<Function>,
@@ -28,16 +32,68 @@ pub struct Program {
 impl Program {
     /// Every function and method, each with the class it belongs to.
     pub fn all_functions(&self) -> impl Iterator<Item = (&Function, Option<&str>)> {
-        let methods = self
-            .classes
+        let methods = self.classes.iter().flat_map(|class| {
+            let all = class.maker.iter().chain(&class.methods);
+            all.map(|one| (one, Some(class.name.as_str())))
+        });
+        let of_traits = self.traits.iter().flat_map(|one| {
+            one.needed.iter().chain(&one.methods).map(|one_of| (one_of, Some(one.name.as_str())))
+        });
+
+        let added = self
+            .added
             .iter()
-            .flat_map(|class| class.methods.iter().map(|one| (one, Some(class.name.as_str()))));
+            .flat_map(|one| one.methods.iter().map(|method| (method, Some(one.key.as_str()))));
         let of_enums = self
             .enums
             .iter()
             .flat_map(|one| one.methods.iter().map(|method| (method, Some(one.name.as_str()))));
-        self.functions.iter().map(|one| (one, None)).chain(methods).chain(of_enums)
+
+        self.functions
+            .iter()
+            .map(|one| (one, None))
+            .chain(methods)
+            .chain(of_enums)
+            .chain(of_traits)
+            .chain(added)
     }
+}
+
+/// What a type says itself, where Rust or the language would do it in some way of its own.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Says {
+    pub equal: bool,
+    pub less: bool,
+    pub text: bool,
+    pub repr: bool,
+}
+
+/// What a type has to be able to do.
+#[derive(Clone, Debug)]
+pub struct Trait {
+    pub name: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
+    /// The methods that a type brings along, without their lines.
+    pub needed: Vec<Function>,
+    pub methods: Vec<Function>,
+    /// Whether a method takes or gives another value of the very type that has it.
+    pub has_self: bool,
+    /// Where its name stands.
+    pub span: Span,
+}
+
+/// Methods that a type of the language or of a crate gets.
+#[derive(Clone, Debug)]
+pub struct Added {
+    /// The name under which they are known.
+    pub key: String,
+    pub ty: Type,
+    /// The trait that they are for, if they are for one.
+    pub contract: Option<String>,
+    pub methods: Vec<Function>,
+    /// Where the name of the type stands.
+    pub span: Span,
 }
 
 /// A value that has a name in the whole file.
@@ -57,6 +113,12 @@ pub struct Enum {
     pub doc: Option<String>,
     /// Whether Python may use it.
     pub is_python: bool,
+    /// The traits of Rust that it asks for, and those of the program that it has.
+    pub derives: Vec<String>,
+    pub kept: BTreeSet<String>,
+    /// Whether two of them can be compared.
+    pub is_equal: bool,
+    pub says: Says,
     pub variants: Vec<Variant>,
     pub methods: Vec<Function>,
     /// What a type has to know about its values.
@@ -84,7 +146,19 @@ pub struct Class {
     pub is_error: bool,
     /// Whether Python may use it.
     pub is_python: bool,
+    /// The types that it leaves open.
+    pub generics: Vec<TypeParam>,
+    /// The traits of Rust that it asks for, and those of the program that it has.
+    pub derives: Vec<String>,
+    pub kept: BTreeSet<String>,
+    /// The class that it is a kind of.
+    pub parent: Option<String>,
     pub fields: Vec<Param>,
+    /// What makes one, if the class says that itself.
+    pub maker: Option<Function>,
+    /// Whether two of them can be compared.
+    pub is_equal: bool,
+    pub says: Says,
     pub methods: Vec<Function>,
     /// Where its name stands.
     pub span: Span,
@@ -100,6 +174,14 @@ pub struct Function {
     pub is_python: bool,
     /// How much of what it gives may be something that it was given.
     pub keeps: Keeps,
+    /// The types that it leaves open.
+    pub generics: Vec<TypeParam>,
+    /// Whether it is an `__enter__` that gives the object itself.
+    pub gives_itself: bool,
+    /// Whether it is that of another class, and may be there without anybody calling it.
+    pub is_spare: bool,
+    /// The trait of the program that a method is for.
+    pub contract: Option<String>,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,
@@ -130,6 +212,8 @@ pub struct Param {
     pub mode: Mode,
     pub name: String,
     pub ty: Type,
+    /// Whether the type was left open, so that even a small value is lent.
+    pub is_open: bool,
     pub default: Option<Default>,
     /// Where the program writes it, if it does.
     pub span: Option<Span>,

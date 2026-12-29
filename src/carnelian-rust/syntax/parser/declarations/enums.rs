@@ -7,21 +7,22 @@ use crate::syntax::tree::{Alias, Const, Enum, Function, Item, Name, Variant};
 /// What a line of an enum is.
 enum Member {
     Variant(Variant),
-    Method(Function),
+    Method(Box<Function>),
 }
 
 impl Parser {
-    /// Reads an enum behind its `enum`. `marks` stand above it.
-    pub fn enumeration(&mut self, marks: Vec<Name>) -> Parsed<Enum> {
+    /// Reads an enum behind its `enum`. `marks` and `derives` stand above it.
+    pub fn enumeration(&mut self, marks: Vec<Name>, derives: Vec<Name>) -> Parsed<Enum> {
         let name = self.name("the enum")?;
         self.begin_block("the enum")?;
         let doc = self.doc()?;
 
-        let mut made = Enum { marks, name, doc, variants: Vec::new(), methods: Vec::new() };
+        let (variants, methods) = (Vec::new(), Vec::new());
+        let mut made = Enum { marks, derives, name, doc, variants, methods, contracts: Vec::new() };
         for line in self.lines(Self::enum_member) {
             match line {
                 Member::Variant(variant) => made.variants.push(variant),
-                Member::Method(method) => made.methods.push(method),
+                Member::Method(method) => made.methods.push(*method),
             }
         }
         Ok(made)
@@ -30,7 +31,7 @@ impl Parser {
     /// Reads `Name`, `Name(part: type)` or a method.
     fn enum_member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
-            return Ok(Member::Method(self.function(Vec::new())?));
+            return Ok(Member::Method(Box::new(self.function(Vec::new())?)));
         }
 
         let name = self.name("one of the enum")?;

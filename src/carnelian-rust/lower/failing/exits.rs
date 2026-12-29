@@ -20,8 +20,9 @@ pub struct Trying {
 pub struct AtLast {
     pub label: String,
     pub lines: Vec<program::Stmt>,
-    /// How many loops are around it.
+    /// How many loops and how many `try` with an `except` are around it.
     pub loops: usize,
+    pub tries: usize,
     /// Whether nothing comes to the end of what is before them.
     pub is_left: bool,
 }
@@ -44,34 +45,63 @@ impl Lowerer<'_> {
         if let (true, Some(cause)) = (has_cause, self.causes.last()) {
             made = made.method("because", vec![Expr::name(cause)]);
         }
-        lines.push(self.thrown(made, &name, exit));
+        lines.extend(self.thrown(made, &name, exit));
         lines
     }
 
     /// `raise` alone, which lets the error that came go on.
     pub fn raised_again(&mut self, error: &str, exit: Exit) -> Vec<StmtKind> {
         let cause = self.causes.last().map_or(Expr::Unit, |name| Expr::name(name));
-        vec![self.thrown(cause, error, exit)]
+        self.thrown(cause, error, exit)
     }
 
-    /// The line that goes away with an error, which is called `name`.
-    fn thrown(&mut self, error: Expr, name: &str, exit: Exit) -> StmtKind {
-        match exit {
-            Exit::Caller => {
-                let error = self.as_result(error);
-                self.go(error)
-            }
-            Exit::Try(number) => StmtKind::Value(self.to_try(error, name, number)),
+    /// The lines that go away with an error, which is called `name`.
+    fn thrown(&mut self, error: Expr, name: &str, exit: Exit) -> Vec<StmtKind> {
+        let Exit::Try(number) = exit else {
+            let error = self.as_result(error);
+            return vec![self.go(error)];
+        };
+
+        // What stands behind a `finally` on the way there is done with the error at hand.
+        let at = self.tries.iter().position(|one| one.number == number).unwrap_or_default();
+        let passed = self.at_last.iter().filter(|one| one.tries > at);
+        let passed: Vec<Vec<program::Stmt>> = passed.map(|one| one.lines.clone()).collect();
+        if passed.is_empty() {
+            return vec![StmtKind::Value(self.to_try(error, name, number))];
         }
+
+        let held = self.plan.fresh("raised");
+        let value = Some(error);
+        let mut lines = vec![StmtKind::Let { mutable: false, name: held.clone(), ty: None, value }];
+        lines.extend(self.on_the_way(&passed));
+        lines.push(StmtKind::Value(self.to_try(Expr::Name(held), name, number)));
+        lines
+    }
+
+    /// The lines behind each of these `finally`, from the inside out.
+    fn on_the_way(&mut self, passed: &[Vec<program::Stmt>]) -> Vec<StmtKind> {
+        // They are on their way out themselves now.
+        let held = std::mem::take(&mut self.at_last);
+        let blocks = passed.iter().rev().flat_map(|finally| self.block(finally));
+        let lines = blocks.map(|line| line.kind).collect();
+        self.at_last = held;
+        lines
     }
 
     /// The value that goes away with an error where a value would stand.
-    pub fn thrown_inside(&mut self, error: Expr, name: &str, exit: Exit) -> Expr {
-        match self.thrown(error, name, exit) {
-            StmtKind::Return(Some(given)) => Expr::Return(Box::new(given)),
-            StmtKind::Value(leaves) => leaves,
+    pub fn thrown_inside(&mut self, error: Expr, name: &str, exit: Exit, span: Span) -> Expr {
+        let mut lines = self.thrown(error, name, exit);
+        let last = match lines.pop() {
+            Some(StmtKind::Return(Some(given))) => Expr::Return(Box::new(given)),
+            Some(StmtKind::Value(leaves)) => leaves,
             _ => unreachable!("an error goes away with a value"),
+        };
+
+        if lines.is_empty() {
+            return last;
         }
+        let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+        Expr::Block { body, value: Box::new(last) }
     }
 
     /// An error as the result of the function.
@@ -136,14 +166,7 @@ impl Lowerer<'_> {
         let depth = self.loops.len();
         let passed = self.at_last.iter().filter(|one| one.loops == depth);
         let passed: Vec<Vec<program::Stmt>> = passed.map(|one| one.lines.clone()).collect();
-
-        // The lines are on their way out themselves now.
-        let held = std::mem::take(&mut self.at_last);
-        let mut lines = Vec::new();
-        for finally in passed.iter().rev() {
-            lines.extend(self.block(finally).into_iter().map(|line| line.kind));
-        }
-        self.at_last = held;
+        let mut lines = self.on_the_way(&passed);
         debug_assert!(span.start <= span.end);
 
         // A block with a label is between here and the loop, so that has to have a name.

@@ -23,7 +23,11 @@ pub fn mentions(lines: &[Stmt]) -> Vec<Mention> {
                 }
             });
         }
+
         line.blocks().into_iter().for_each(|block| found.extend(mentions(block)));
+        if let StmtKind::Function(one) = &line.kind {
+            found.extend(mentions(&one.body));
+        }
     }
 
     found
@@ -56,6 +60,8 @@ fn given(lines: &[Stmt]) -> Given<'_> {
 
     for line in lines {
         let found = match &line.kind {
+            // What a `with` holds ends with it.
+            StmtKind::Assign { name, .. } if name.text.starts_with("with.") => Given::new(),
             StmtKind::Assign { name, .. } => Given::from([(name.text.as_str(), name.clone())]),
             StmtKind::Unpack { target, .. } => {
                 target.leaves().into_iter().filter_map(as_name).collect()

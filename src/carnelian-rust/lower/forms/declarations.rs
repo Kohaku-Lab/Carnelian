@@ -14,7 +14,12 @@ pub struct Module {
     pub doc: Option<String>,
     /// Helpers whose types the file shows to others.
     pub shows: Vec<&'static str>,
+    /// The traits of other files whose methods it calls.
+    pub uses: Vec<String>,
     pub consts: Vec<Const>,
+    pub contracts: Vec<Contract>,
+    pub added: Vec<Added>,
+    pub kinds: Vec<Kinds>,
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
     /// Types of other files that this one writes as text.
@@ -40,6 +45,11 @@ pub struct Struct {
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub fields: Vec<Field>,
+    /// What makes one, if that does more than to take its fields.
+    pub maker: Option<Function>,
+    /// The traits that Rust derives for it.
+    pub can: Vec<String>,
+    pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
     /// Whether the program writes one as text.
@@ -60,6 +70,68 @@ pub struct Const {
     pub span: Span,
 }
 
+/// What a type has besides its own methods.
+#[derive(Clone, Debug)]
+pub struct Abilities {
+    pub name: String,
+    /// `<T: Clone>` and `<T>`, or nothing.
+    pub generics: String,
+    pub args: String,
+    /// The traits of the program, each with the methods that are for it.
+    pub contracts: Vec<(String, Vec<Function>)>,
+    /// Whether the program says when two are equal, and how one is written.
+    pub says_equal: bool,
+    /// Whether it says which of two comes first, and Rust can know that, too.
+    pub says_less: bool,
+    pub says_text: bool,
+    pub says_repr: bool,
+    pub span: Span,
+}
+
+/// `trait name { methods }`.
+#[derive(Clone, Debug)]
+pub struct Contract {
+    pub public: bool,
+    pub name: String,
+    pub doc: Option<String>,
+    /// The methods without lines.
+    pub needed: Vec<Function>,
+    pub methods: Vec<Function>,
+    /// Whether there may be a value of any type that has it.
+    pub has_any: bool,
+    pub span: Span,
+}
+
+/// Methods that a type gets which is not of this file.
+#[derive(Clone, Debug)]
+pub struct Added {
+    /// The trait that they belong to.
+    pub name: String,
+    /// Whether that trait is only there for them.
+    pub is_own: bool,
+    /// The type.
+    pub of: String,
+    pub methods: Vec<Function>,
+    pub span: Span,
+}
+
+/// The trait of a class of which the program says `any`, and every kind of that class.
+#[derive(Clone, Debug)]
+pub struct Kinds {
+    pub public: bool,
+    pub name: String,
+    /// The name of the class.
+    pub of: String,
+    /// The traits that every kind of it has besides.
+    pub above: Vec<String>,
+    /// The name of each field, what gives a look at it, and whether that is a copy.
+    pub fields: Vec<(String, String, bool)>,
+    pub methods: Vec<Function>,
+    /// The name of each kind, and where that stands.
+    pub kinds: Vec<(String, Span)>,
+    pub span: Span,
+}
+
 /// `enum name { variants }`.
 #[derive(Clone, Debug)]
 pub struct Enum {
@@ -70,7 +142,8 @@ pub struct Enum {
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// The traits that Rust derives for it.
-    pub can: Vec<&'static str>,
+    pub can: Vec<String>,
+    pub abilities: Abilities,
     pub variants: Vec<Variant>,
     /// Whether the program writes one as text.
     pub is_shown: bool,
@@ -116,6 +189,10 @@ pub struct Field {
 pub struct Function {
     pub public: bool,
     pub name: String,
+    /// `<T: Clone>`, or nothing.
+    pub generics: String,
+    /// Whether it may be there without anybody calling it.
+    pub is_spare: bool,
     /// The text that says what it does.
     pub doc: Option<String>,
     /// The `&self` or `&mut self` of a method.

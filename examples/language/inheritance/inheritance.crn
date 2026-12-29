@@ -1,0 +1,74 @@
+"""Classes that are a kind of another, and how an object begins."""
+
+
+class Ticket:
+    """Lets somebody in."""
+
+    holder: str
+    price: float
+
+    def cost(self) -> float:
+        return self.price
+
+    def line(self) -> str:
+        return f"{self.holder}: {self.cost():.2f}"
+
+
+# It has the fields and the methods of a ticket, and does one of them in its own way.
+class Reduced(Ticket):
+    part: float = 0.5
+
+    def cost(self) -> float:
+        return super().cost() * self.part
+
+
+class Group(Ticket):
+    people: int
+
+    # `line` above calls this one, too.
+    def cost(self) -> float:
+        return super().cost() * self.people
+
+    def line(self) -> str:
+        return f"{super().line()} for {self.people}"
+
+
+# `any Ticket` takes every kind of it. A plain `Ticket` is a ticket and nothing else.
+def sold(tickets: list[any Ticket]) -> float:
+    return sum([ticket.cost() for ticket in tickets])
+
+
+# Where the fields are worked out first, `__init__` says how.
+class Seat:
+    row: int
+    letter: str
+    taken_by: str | None
+
+    def __init__(self, place: str):
+        parts = place.split("-")
+        self.row = int(parts[0]) or stop
+        self.letter = parts[1].upper()
+        self.taken_by = None
+
+    def give_to(mutable self, ticket: any Ticket):
+        self.taken_by = ticket.holder
+
+
+class WindowSeat(Seat):
+    view: str
+
+    def __init__(self, row: int, view: str):
+        super().__init__(f"{row}-a")
+        self.view = view
+
+
+def main():
+    tickets: list[any Ticket] = [Ticket("Ann", 20.0), Reduced("Bo", 20.0), Group("Cleo", 15.0, 4)]
+    for ticket in tickets:
+        print(ticket.line())
+    print("together:", sold(tickets))
+
+    seat = Seat("12-c")
+    seat.give_to(tickets[1])
+    print(seat.row, seat.letter, seat.taken_by)
+    print(WindowSeat(3, "sea"))

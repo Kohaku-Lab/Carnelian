@@ -30,6 +30,13 @@ An enum is a class that holds the value, with a class below it for each kind. Py
 kind that holds nothing is one object that is made once. All of them are `frozen`: nothing in Python can change one, so a
 part that comes out can only be a copy that says so.
 
+## Methods that the language calls
+
+`__len__`, `__add__` and the others keep their names in Python (`backend/python/functions/special.rs`). `__enter__` that
+gives the object itself gives the very object that Python holds.
+
+A method that a trait has for all of its types goes over with each class, since Python knows no traits.
+
 ## Types of other files
 
 The class belongs to the binding of its own file. Another binding gives such a value to that one

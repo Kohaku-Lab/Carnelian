@@ -1,6 +1,8 @@
 # The language
 
-What the compiler understands today. `grammar.md` holds the whole grammar.
+What the compiler understands today. [Functions, types and what they share](abstractions.md) goes on with `lambda`, open
+types, traits, classes that are a kind of another, methods such as `__add__`, and `with`.
+[The grammar](grammar.md) holds every form there is.
 
 ```python
 class User:
@@ -44,6 +46,10 @@ class Item:
     def label(self) -> str:
         return f"{self.name}: {self.count}"
 ```
+
+A class can say in `__init__` how an object begins, be a kind of another class, and say what `+`, `len` or `print` do
+with it. A `struct` is a class that only holds things. All of that is in
+[functions, types and what they share](abstractions.md).
 
 ## Enums
 
@@ -155,7 +161,7 @@ nearest int, and `float(n)` makes a float.
 `if`, `elif`, `else`, `while`, `for`, `break`, `continue` and `pass` are those of Python.
 
 - `for` goes through a list, the characters of a text, the keys of a dict, `d.items()`, `d.values()`,
-  `range(...)`, `enumerate(xs)` and `zip(xs, ys)`. These can stand in each other:
+  `range(...)`, `enumerate(xs)`, `enumerate(xs, start=1)` and `zip(xs, ys)`, and an object that has `__iter__`. These can stand in each other:
   `for i, (a, b) in enumerate(zip(xs, ys)):`.
 - A name that gets its first value in every branch has one after the `if`. One that gets it in only some
   has none, and using it is a compile error.
@@ -168,7 +174,8 @@ nearest int, and `float(n)` makes a float.
 - `==`, `!=`, `<`, `<=`, `>`, `>=` compare values of one type, and an int with a float as they are,
   without rounding. `0 <= a < 3` works as in Python. `is` does not exist.
 - `x in xs` looks into a list, `key in d` into a dict, `"a" in text` into a text; `not in` turns it around.
-- `0`, `0.0`, `""`, `[]` and `{}` count as False. An object is always true, so asking is an error.
+- `0`, `0.0`, `""`, `[]` and `{}` count as False. An object is always true, so asking is an
+  error, unless it has `__bool__` or `__len__`.
 - `and`, `or` and `not` work as in Python. `a or b` gives one of both, so both have the same type.
 - `a if condition else b` chooses.
 
@@ -227,7 +234,7 @@ def greet(user: User | None) -> str:
   `xs += ys`. `xs + ys` and `xs * 2` give a new one.
 - `list(...)` and `sorted(...)` make a new list of anything that `for` goes through.
 - `xs.sort()` puts a list in order, `key=lambda u: u.score` says what to compare, and `reverse=True`
-  turns the order around. `sorted` takes the same. Items that are equal stay as they were. A `float`
+  turns the order around. `sorted` takes the same. Objects have an order when their class has `__lt__`. Items that are equal stay as they were. A `float`
   that is NaN has no order and stops the program.
 
 ## Dicts
@@ -349,7 +356,7 @@ def total(prices: dict[str, float], name: str, count: str) -> str:
   written as text.
 - In an `except`, `raise` lets the same error go on. Another error that is raised there has the first as its cause;
   `raise E(...) from error` says so, and `from None` leaves it out.
-- `finally` is done on every way out. It cannot leave by a way of its own, and `or stop` does not come by it.
+- `finally` is done on every way out, also by an error that goes on to an `except` further out. It cannot leave by a way of its own, and `or stop` does not come by it.
 - What a program does wrong, such as `xs[9]`, is no error, and no `except` is for it.
 
 In Rust such a function gives a `Result`. One error stands for itself, `IoError` is `std::io::Error`,
@@ -521,6 +528,10 @@ whole package that is built this way.
   `RuntimeError`.
 - `mutable` changes the object, list or dict of Python. Objects inside a list or a dict cannot be changed that
   way; the compiler says so.
+- `__init__` says what Python gives to make an object, and `__add__`, `__len__`, `__enter__` and the others are there under
+  their own names.
+- A generic function or class, a function that takes a function, `any X`, and a class that is a kind of another are
+  not for Python so far. A trait of the same file is no hindrance: its methods go over with the class.
 - Every class that Python meets needs the mark too, and so does every enum and every error.
 - An enum becomes a class with one below it for each kind. `Shape.Circle(2)` makes one, `Shape.Empty` is one, and
   `case Shape.Circle(r):` works in the `match` of Python. They never change, so there is nothing to copy, and a

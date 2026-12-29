@@ -1,0 +1,133 @@
+"""`with`, and what comes after its lines however they are left."""
+
+
+class Refused(Exception):
+    message: str
+
+
+class Indent:
+    """Writes lines, and says when it is done."""
+
+    lines: list[str]
+    deep: int = 0
+
+    def __enter__(mutable self) -> Indent:
+        return self
+
+    def __exit__(mutable self):
+        self.lines.append("end")
+        print("closed after", len(self.lines))
+
+    def add(mutable self, text: str):
+        self.lines.append(text)
+
+
+class Room:
+    name: str
+
+    def __enter__(mutable self) -> str:
+        print("enter", self.name)
+        return self.name.upper()
+
+    def __exit__(mutable self):
+        print("leave", self.name)
+
+
+def first_long(words: list[str]) -> str | None:
+    for word in words:
+        with Room(word) as name:
+            if len(name) > 2:
+                return name
+    return None
+
+
+def checked(value: int) -> int raises Refused:
+    with Room("check"):
+        if value < 0:
+            raise Refused("too small")
+        return value + 1
+
+
+class Gate:
+    """Counts who went through, and gives itself after it did something."""
+
+    names: list[str]
+
+    def __enter__(mutable self) -> Gate:
+        self.names.append("open")
+        return self
+
+    def __exit__(mutable self):
+        self.names.append("shut")
+
+    def through(mutable self, name: str) -> int raises Refused:
+        if name == "":
+            raise Refused("nobody")
+        self.names.append(name)
+        return len(self.names)
+
+
+def tried(names: list[str]) -> str:
+    said = ""
+    for name in names:
+        try:
+            with Gate([]) as gate, Room(name):
+                said += str(gate.through(name)) + ";"
+                if name == "stop":
+                    break
+        except Refused as error:
+            said += error.message + ";"
+        finally:
+            said += "."
+    return said
+
+
+def raised_again(gate: Gate, name: str) -> str:
+    own = clone(gate)
+    try:
+        try:
+            with own:
+                own.through(name)
+        except Refused as error:
+            own.names.append(error.message)
+            raise
+        finally:
+            own.names.append("last")
+    except Refused:
+        return ",".join(own.names)
+    return "good " + ",".join(own.names)
+
+
+def main():
+    print(tried(["ann", "", "bo", "stop", "never"]))
+    print(raised_again(Gate(["first"]), ""), raised_again(Gate([]), "x"))
+    for at, name in enumerate(["a", "b"], start=1):
+        print(at, name)
+
+    with Indent([]) as out:
+        out.add("a")
+        out.add("b")
+    print(out.lines)
+
+    own = Indent(["kept"])
+    with own:
+        own.add("c")
+    print(own.lines)
+
+    print(first_long(["a", "abc", "abcd"]), first_long(["x"]))
+    with Room("one") as one, Room("two") as two:
+        print(one, two)
+
+    for value in [1, -1]:
+        try:
+            print(checked(value))
+        except Refused as error:
+            print("refused", error.message)
+
+    for value in range(4):
+        with Room(str(value)):
+            if value == 1:
+                continue
+            if value == 2:
+                break
+            print("in", value)

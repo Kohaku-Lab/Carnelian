@@ -63,6 +63,7 @@ impl Checker {
                 self.update(place, *op, value, line.span)
             }
             tree::StmtKind::Delete(place) => self.delete(place),
+            tree::StmtKind::Function(one) => self.inner_function(one),
 
             _ => self.with_lines_below(line),
         }

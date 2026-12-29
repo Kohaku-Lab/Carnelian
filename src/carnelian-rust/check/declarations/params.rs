@@ -36,6 +36,7 @@ impl Checker {
     fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
         let (name, mode) = (param.name.text.clone(), param.mode);
         let ty = self.type_of(&param.ty);
+        let is_open = matches!(ty.bare(), Type::Param(_));
         let default = param.default.as_ref().map(|value| Default {
             value: self.default(&name, &ty, value),
             written: write_value(value),
@@ -43,6 +44,7 @@ impl Checker {
 
         if is_field {
             self.can_be_field(&ty, param.ty.name.span);
+            self.can_leave(&ty, param.ty.name.span);
         }
         if is_field && mode != Mode::Read {
             let message = "a field can always change with its object, so it needs no word";
@@ -51,7 +53,7 @@ impl Checker {
             self.mutable(param, &ty);
         }
 
-        Param { mode, name, ty, default, span: Some(param.name.span) }
+        Param { mode, name, ty, is_open, default, span: Some(param.name.span) }
     }
 
     /// Checks that a `mutable` parameter can be one.

@@ -2,6 +2,8 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::Taken;
+use crate::check::declarations::Choice;
+use crate::check::values::Given;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::{Shape, Signature};
 use crate::program::{Expr, ExprKind, Mode, Param, RustCall};
@@ -36,6 +38,11 @@ impl Checker {
             Taken::Function(path, signature) => {
                 let called = Called { path: path.clone(), name, of: None, args, call };
                 return self.call_rust(called, signature);
+            }
+            Taken::Derive(_) => {
+                let message = format!("`{name}` is only there for `@derive({name})`");
+                self.wrong(Kind::Type, call.span, message);
+                return self.not_called(args);
             }
             Taken::Type(path) => path,
         };
@@ -130,7 +137,9 @@ impl Checker {
 
         // The arguments, and what the result looks into.
         let key = (None, called.name.to_owned());
-        let (args, waiting) = self.arguments(&key, &head, called.args, called.call.span);
+        let choice = Choice::default();
+        let Given { args, waiting, .. } =
+            self.arguments(&key, &head, choice, called.args, called.call.span);
         let looks_into = match head.gives.foreign().is_some_and(|one| one.borrows) {
             true => self.looked_into(&signature, called.of.as_ref(), &args),
             false => Vec::new(),
@@ -158,7 +167,7 @@ impl Checker {
         let params = signature.params.iter().map(|(name, shape)| {
             let ty = known(shape)?;
             let mode = if shape.is_kept() { Mode::Take } else { Mode::Read };
-            Ok(Param { mode, name: name.clone(), ty, default: None, span: None })
+            Ok(Param { mode, name: name.clone(), ty, is_open: false, default: None, span: None })
         });
         let params = params.collect::<Result<Vec<Param>, String>>()?;
 
@@ -177,11 +186,9 @@ impl Checker {
         Ok(Head {
             written: params.iter().map(|one| format!("{}: {}", one.name, one.ty)).collect(),
             params,
-            receiver: None,
             gives: known(&signature.gives)?,
             raises,
-            is_class: false,
-            is_error: false,
+            ..Head::default()
         })
     }
 }

@@ -1,0 +1,70 @@
+"""`with`: what has to end, however its lines are left."""
+
+
+class Closed(Exception):
+    door: str
+
+
+class Door:
+    """Is open for as long as the lines of a `with` run."""
+
+    name: str
+
+    def __enter__(mutable self) -> Door:
+        print("open", self.name)
+        return self
+
+    def __exit__(mutable self):
+        print("shut", self.name)
+
+    def knock(self) -> int raises Closed:
+        if self.name == "cellar":
+            raise Closed(self.name)
+        return len(self.name)
+
+
+class Section:
+    """Lines between a head and a foot."""
+
+    title: str
+    lines: list[str]
+
+    # What `as` gives a name does not have to be the object.
+    def __enter__(mutable self) -> str:
+        self.lines.append(f"<{self.title}>")
+        return self.title.upper()
+
+    def __exit__(mutable self):
+        self.lines.append(f"</{self.title}>")
+
+
+# A `return` ends it, too.
+def first_open(names: list[str]) -> str:
+    for name in names:
+        with Door(name):
+            if name != "gate":
+                return name
+    return "none"
+
+
+def knocked(name: str) -> str:
+    try:
+        with Door(name) as door:
+            return f"{door.knock()} knocks"
+    except Closed as error:
+        return f"nobody at the {error.door}"
+
+
+def main():
+    print(first_open(["gate", "garden", "attic"]))
+    print(knocked("shed"))
+    print(knocked("cellar"))
+
+    # Several at once end in the other order.
+    with Door("front"), Door("back"):
+        print("a draught")
+
+    section = Section("note", [])
+    with section as title:
+        print("in", title)
+    print(section.lines)

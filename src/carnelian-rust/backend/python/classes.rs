@@ -1,8 +1,8 @@
 //! Classes: the object of Rust in one of Python.
 
-use crate::backend::python::functions::{function, given, signature, taken};
+use crate::backend::python::functions::{around, call, function, given, signature, taken};
 use crate::backend::rust::{doc, Rust};
-use crate::lower::forms::{PyClass, PyParam};
+use crate::lower::forms::{PyClass, PyFunction, PyParam};
 
 /// Writes a class with its fields and methods, and how its objects go over.
 pub fn class(out: &mut Rust, one: &PyClass) {
@@ -46,6 +46,10 @@ pub struct {name} {{
 /// Writes how Python makes an object.
 fn make(out: &mut Rust, one: &PyClass) {
     let origin = Some(one.span);
+    if let Some(maker) = &one.maker {
+        return made(out, maker);
+    }
+
     let params: Vec<String> = one.fields.iter().map(taken).collect();
     let names: Vec<String> = one.fields.iter().map(given).collect();
 
@@ -55,6 +59,29 @@ fn make(out: &mut Rust, one: &PyClass) {
 
     let value = format!("super::{}::new({})", one.name, names.join(", "));
     out.line(3, &format!("Self {{ value: {value}, is_part: false }}"), origin);
+    out.line(2, "}", origin);
+}
+
+/// Writes how Python makes an object where the class has an `__init__`.
+fn made(out: &mut Rust, one: &PyFunction) {
+    let origin = Some(one.span);
+    let params = one.params.iter().map(taken);
+    let py = (!one.raises.is_empty()).then(|| "py: pyo3::Python<'_>".to_owned());
+    let params: Vec<String> = py.into_iter().chain(params).collect();
+
+    out.line(2, "#[new]", origin);
+    out.line(2, &signature(&one.params, None), origin);
+    out.line(2, &format!("fn new({}) -> pyo3::PyResult<Self> {{", params.join(", ")), origin);
+
+    let (before, after) = around(one);
+    before.iter().for_each(|text| out.line(3, text, origin));
+    let ran = format!("let value = crn::run(|| {})?;", call(one, None));
+    out.line(3, &ran, origin);
+    if !one.raises.is_empty() {
+        out.line(3, "let value = value.map_err(|error| raised(py, &error))?;", origin);
+    }
+    after.iter().for_each(|text| out.line(3, text, origin));
+    out.line(3, "Ok(Self { value, is_part: false })", origin);
     out.line(2, "}", origin);
 }
 
@@ -82,36 +109,45 @@ fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
     out.line(2, &text, Some(class.span));
 }
 
-/// Writes what every class has: `==`, `repr` and `copy.copy`.
+/// Writes what every class has: `==`, `repr` and `copy.copy`, unless it says that itself.
 fn every_class(out: &mut Rust, one: &PyClass) {
-    let shown = one.fields.iter().filter(|field| field.is_public);
-    let shown = shown.map(|field| {
-        let name = field.python();
-        format!("({name:?}, self.get_{name}(py)?)")
-    });
-    let shown: Vec<String> = shown.collect();
+    let origin = Some(one.span);
+    let says = |name: &str| one.methods.iter().any(|method| method.name == name);
 
-    let text = format!(
-        "\
-fn __eq__(&self, other: &Self) -> bool {{
-    self.value == other.value
-}}
+    if one.is_equal && !says("__eq__") {
+        let text = "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n";
+        out.line(2, text, origin);
+    }
 
+    if !says("__repr__") {
+        let shown = one.fields.iter().filter(|field| field.is_public);
+        let shown = shown.map(|field| {
+            let name = field.python();
+            format!("({name:?}, self.get_{name}(py)?)")
+        });
+        let shown: Vec<String> = shown.collect();
+
+        let text = format!(
+            "\
 fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
     crn::shown(py, {:?}, [{}])
 }}
+",
+            one.python,
+            shown.join(", ")
+        );
+        out.line(2, &text, origin);
+    }
 
-fn __copy__(&self) -> Self {{
-    Self {{ value: Clone::clone(&self.value), is_part: false }}
-}}
+    let text = "\
+fn __copy__(&self) -> Self {
+    Self { value: Clone::clone(&self.value), is_part: false }
+}
 
-fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {{
+fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
     self.__copy__()
-}}",
-        one.python,
-        shown.join(", ")
-    );
-    out.line(2, &text, Some(one.span));
+}";
+    out.line(2, text, origin);
 }
 
 /// Writes how an object comes from Python and goes there.

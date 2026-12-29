@@ -43,12 +43,20 @@ impl Lowerer<'_> {
 
             ExprKind::Call { .. }
             | ExprKind::CallMethod { .. }
-            | ExprKind::Rust(_)
+            | ExprKind::Fields { .. }
+            | ExprKind::Unit
+            | ExprKind::Open(_)
+            | ExprKind::AsAny(_)
+            | ExprKind::Closure(_)
+            | ExprKind::CallValue { .. } => self.called(value),
+
+            ExprKind::Rust(_)
             | ExprKind::Make { .. }
             | ExprKind::Lend(_)
             | ExprKind::Give(_)
             | ExprKind::Builtin { .. }
             | ExprKind::Method { .. } => self.called(value),
+
             _ => self.decision(value),
         };
 
@@ -58,6 +66,9 @@ impl Lowerer<'_> {
     /// What is in another value.
     fn part_of(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
+            ExprKind::Field { of, name: field } if matches!(of.ty.bare(), Type::Any(..)) => {
+                (self.plain(of).method(&name(field), vec![]), Rep::Ref)
+            }
             ExprKind::Field { of, name } => (self.field(of, name), Rep::Place),
             ExprKind::Part { of, at } => {
                 let of = Box::new(self.plain(of));
@@ -92,12 +103,31 @@ impl Lowerer<'_> {
     /// Something that is called.
     fn called(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
-            ExprKind::Call { function, args } => (self.call(function, args), Rep::New),
-            ExprKind::CallMethod { name, of, changes, args, .. } => {
+            ExprKind::Call { function, types, is_told, args } => {
+                let types = match (&value.ty, function.ends_with("::new")) {
+                    (Type::Class(_, args), true) => args,
+                    _ if *is_told && !has_loose_number(types, args) => &Vec::new(),
+                    _ => types,
+                };
+                (self.call(function, types, args), Rep::New)
+            }
+
+            ExprKind::CallMethod { class, name, of, changes, args } => {
+                if let Some(contract) = self.far_trait(class, name) {
+                    return (self.call_far(&contract, name, of, *changes, args), Rep::New);
+                }
+                self.brings(&of.ty, name);
                 (self.call_method(name, of, *changes, args), Rep::New)
             }
+
             ExprKind::Rust(call) => self.rust_call(call, value.span),
-            ExprKind::Make { class, args } => (self.make(class, args), Rep::New),
+            ExprKind::Make { class, args } => (self.make(class, &value.ty, args), Rep::New),
+            ExprKind::Fields { class, args } => (self.of_fields(class, args), Rep::New),
+            ExprKind::Unit => (Expr::Unit, Rep::Plain),
+            ExprKind::Open(inner) => (self.opened(inner), Rep::Ref),
+            ExprKind::AsAny(inner) => (self.as_any(inner, &value.ty), Rep::New),
+            ExprKind::Closure(one) => (self.closure(one), Rep::New),
+            ExprKind::CallValue { of, args } => (self.call_value(of, args), Rep::New),
             ExprKind::Lend(place) => (self.lend(place), Rep::MutRef),
             ExprKind::Give(inner) => (self.owned(inner), Rep::New),
 
@@ -187,10 +217,16 @@ impl Lowerer<'_> {
 
     /// A value that is only looked at.
     pub fn read(&mut self, value: &program::Expr) -> Expr {
+        if let ExprKind::Open(inner) = &value.kind {
+            return self.opened(inner);
+        }
         if let (Type::Maybe(inner), false) = (&value.ty, value.ty.is_plain()) {
             return self.read_maybe(value, inner);
         }
-        self.value(value).read()
+        match value.ty {
+            Type::Any(..) => self.read_any(value),
+            _ => self.value(value).read(),
+        }
     }
 
     /// A value as it comes.
@@ -230,4 +266,13 @@ impl Lowerer<'_> {
     pub fn line(&self, span: Span) -> Expr {
         Expr::Line((!self.stands_alone).then(|| self.file.place(span.start).line))
     }
+}
+
+/// Whether one of these numbers would get a size of its own, where an open type is all that Rust knows.
+fn has_loose_number(types: &[Type], args: &[program::Expr]) -> bool {
+    let mut is_there = false;
+    for arg in args {
+        arg.walk(&mut |one| is_there |= matches!(one.kind, ExprKind::Int(_)));
+    }
+    is_there && types.iter().any(|ty| ty.has(&|one| *one == Type::Int))
 }

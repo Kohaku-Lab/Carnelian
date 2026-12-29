@@ -3,6 +3,7 @@
 mod calls;
 mod changing;
 mod heap;
+mod kinds;
 mod line;
 mod objects;
 mod storing;

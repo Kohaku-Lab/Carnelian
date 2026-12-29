@@ -1,0 +1,55 @@
+"""Two walkers look for the shortest way through a maze with a pond."""
+
+from .maze import Hiker, Swimmer, Unclear, Walker, read_maze
+from .search import shortest
+
+DRAWING = """
+####################
+#S    #     ~~     #
+# ### # ### ~~ ### #
+# #   # #   ~~   # #
+# # ### # ########.#
+# #     #   ~~   #G#
+# ####### # ~~ # ###
+#         # ~~ #   #
+####################
+"""
+POND = """
+##############
+#S  ~~~~    G#
+#   ~~~~     #
+#   ~~~~     #
+#            #
+##############
+"""
+
+
+def tell(drawing: str, walker: any Walker):
+    maze = read_maze(drawing) or stop
+    x, y = maze.goal
+
+    found = shortest(
+        maze.start,
+        maze.goal,
+        lambda place: maze.around(place, walker),
+        lambda place: abs(place[0] - x) + abs(place[1] - y),
+    )
+    if found is None:
+        print(f"{walker.name()} finds no way")
+        return
+    print(f"{walker.name()} needs {found.length}, and looked at {found.looked_at} places")
+    print(maze.with_way(found.way))
+
+
+def main():
+    walkers: list[any Walker] = [Hiker(), Swimmer(1), Swimmer(4)]
+    for walker in walkers:
+        tell(POND, walker)
+    print()
+    tell(DRAWING, walkers[0])
+    tell(DRAWING, walkers[1])
+
+    try:
+        read_maze("# S #")
+    except Unclear as error:
+        print(f"a drawing without {error.letter}")

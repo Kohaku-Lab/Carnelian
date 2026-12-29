@@ -1,5 +1,7 @@
 //! What a call may do with what it is given.
 
+use std::collections::HashSet;
+
 use crate::check::checker::Checker;
 use crate::check::sharing::objects::CALL;
 use crate::check::sharing::storing::copy;
@@ -37,11 +39,15 @@ impl Checker {
             if !matches!(arg.kind, ExprKind::Lend(_)) {
                 continue;
             }
-            let new = Node::made(Site::new(arg.span, LENT), arg.ty.clone());
-            self.plant(&new);
-            self.mix(nodes, &new);
+            // Only what the function changes can get new objects.
+            let types = self.changed_types(key);
+            if types.iter().any(|ty| !self.steps_of(ty).is_empty()) {
+                let new = Node::made(Site::new(arg.span, LENT), arg.ty.clone());
+                self.plant(&new);
+                self.mix(nodes, &new, &types);
+            }
 
-            if self.storing.contains(key) {
+            if self.does(&self.storing, key) {
                 let others =
                     args.iter().zip(&given).filter(|(other, _)| !std::ptr::eq(*other, arg));
                 let others: Nodes = others.flat_map(|(_, nodes)| nodes.iter().cloned()).collect();
@@ -77,11 +83,46 @@ impl Checker {
         self.plant(&new);
 
         let mut result = Nodes::from([new]);
-        if self.keeping.contains(key) {
+        if self.does(&self.keeping, key) {
             self.spread(&result, pool);
-            result.extend(pool.iter().filter(|one| one.ty() == gives.bare()).cloned());
+            let is_it = |one: &&Node| self.stands_for(gives.bare(), one.ty());
+            result.extend(pool.iter().filter(is_it).cloned());
         }
         self.state.heap.results.insert(site, result);
+    }
+
+    /// Notes that a call gives something that nobody else has.
+    pub fn gives_new(&mut self, gives: &Type, span: Span) {
+        let site = Site::new(span, CALL);
+        let new = Node::made(site, gives.clone());
+        self.plant(&new);
+        self.state.heap.results.insert(site, Nodes::from([new]));
+    }
+
+    /// Whether a function is one of `these`, or a method of a trait or a class that one type has so.
+    fn does(
+        &self,
+        these: &HashSet<(Option<String>, String)>,
+        key: &(Option<String>, String),
+    ) -> bool {
+        these.contains(key) || these.iter().any(|one| self.may_run(key, one))
+    }
+
+    /// Whether a call of the function `key` may run the function `other`: the same, or a method that a type
+    /// has in place of it.
+    pub fn may_run(
+        &self,
+        key: &(Option<String>, String),
+        other: &(Option<String>, String),
+    ) -> bool {
+        let ((Some(of), name), (Some(class), method)) = (key, other) else {
+            return key == other;
+        };
+        let has_it = || {
+            let kept = self.kept.get(class);
+            self.is_kind_of(class, of) || kept.is_some_and(|kept| kept.contains(of))
+        };
+        name == method && has_it()
     }
 
     /// Checks that what is lent has nothing in common with the other arguments, and nothing twice.
@@ -93,7 +134,15 @@ impl Checker {
                 continue;
             }
 
-            let is_same = |other: &usize| *other != at && !trees[at].is_disjoint(&trees[*other]);
+            let root = arg.root();
+            let looks = |other: &Expr| match &other.kind {
+                ExprKind::Closure(one) => one.looks.iter().any(|one| one.root() == root),
+                _ => false,
+            };
+            let is_same = |other: &usize| {
+                *other != at && (looks(args[*other]) || !trees[at].is_disjoint(&trees[*other]))
+            };
+
             let message = match (0..args.len()).find(is_same) {
                 Some(other) => Some((
                     args[other].span,

@@ -7,7 +7,7 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 57] = [
+const TABLE: [Row; 59] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
     (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
@@ -34,6 +34,7 @@ const TABLE: [Row; 57] = [
     (Helper::Join, "join", include_str!("sources/lists/whole/join.rs")),
     (Helper::Nothing, "nothing", include_str!("sources/stops/nothing.rs")),
     (Helper::Order, "order", include_str!("sources/lists/whole/order.rs")),
+    (Helper::OrderAny, "order_any", include_str!("sources/lists/whole/order_any.rs")),
     (Helper::ParseError, "ParseError", include_str!("sources/texts/reading/parse_error.rs")),
     (Helper::ParseFloat, "parse_float", include_str!("sources/texts/reading/parse_float.rs")),
     (Helper::ParseInt, "parse_int", include_str!("sources/texts/reading/parse_int.rs")),
@@ -51,6 +52,7 @@ const TABLE: [Row; 57] = [
     (Helper::ReprSized, "repr", include_str!("sources/texts/writing/repr_sized.rs")),
     (Helper::ReprTuple, "repr", include_str!("sources/texts/writing/collections/tuple.rs")),
     (Helper::Round, "round", include_str!("sources/numbers/floats/round.rs")),
+    (Helper::Shown, "Shown", include_str!("sources/texts/writing/shown.rs")),
     (Helper::Slice, "slice", include_str!("sources/lists/parts/slice.rs")),
     (Helper::SliceMut, "slice_mut", include_str!("sources/lists/parts/slice_mut.rs")),
     (Helper::SortByKeys, "sort_by_keys", include_str!("sources/lists/whole/sort_by_keys.rs")),

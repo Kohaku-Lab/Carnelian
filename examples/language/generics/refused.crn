@@ -1,0 +1,24 @@
+"""Open types that promise too little, and the words that are missing."""
+
+
+class City:
+    name: str
+    people: int
+
+
+# Not every type has an order.
+def largest[T](items: list[T]) -> T:
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+
+# This one says so, and a city has none.
+def smallest[T: Ordered](items: list[T]) -> T:
+    return min(items)
+
+
+def first_city(cities: list[City]) -> City:
+    return smallest(cities)

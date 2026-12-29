@@ -6,6 +6,7 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::short;
 use crate::types::{Size, Type};
 
 impl Checker {
@@ -21,7 +22,8 @@ impl Checker {
         wanted: &Type,
         differs: impl FnOnce(&Type) -> String,
     ) -> Expr {
-        let value = fitted(self.value_as(value, Some(wanted)), wanted);
+        let value = self.value_as(value, Some(wanted));
+        let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);
 
         if !wanted.takes(&value.ty) {
             match wanted.takes(value.ty.bare()) {
@@ -34,8 +36,28 @@ impl Checker {
 
     /// Says that a value is not of type `wanted`.
     pub fn differs(&mut self, value: &Expr, wanted: &Type, differs: impl FnOnce(&Type) -> String) {
-        match wanted.bare() {
-            Type::Sized(size) if value.ty.is_number() => {
+        // What a `lambda` gives was said there.
+        let is_said = self
+            .found
+            .last()
+            .is_some_and(|one| value.span.start < one.span.start && one.span.end <= value.span.end);
+        if is_said && matches!(value.ty, Type::Function(_)) {
+            return;
+        }
+
+        match (wanted.bare(), &value.ty) {
+            (_, Type::Function(_)) if !matches!(wanted, Type::Function(_)) => self.is_called(value),
+            (Type::Class(name, _), Type::Class(given, _)) if self.is_kind_of(given, name) => {
+                let write = format!("any {}", short(name));
+                let means = "let the place take every kind of it";
+                self.wrong_type(value.span, differs(&value.ty), means, write);
+            }
+            (Type::Any(name, false), Type::Class(..) | Type::Enum(_)) => {
+                let write = format!("implement {} for {}:", short(name), value.ty);
+                self.wrong_type(value.span, differs(&value.ty), "give it the trait", write);
+            }
+
+            (Type::Sized(size), _) if value.ty.is_number() => {
                 if matches!(value.kind, ExprKind::Int(_)) && !self.has_room(value, *size) {
                     return;
                 }
@@ -44,6 +66,20 @@ impl Checker {
             }
             _ => self.wrong(Kind::Type, value.span, differs(&value.ty)),
         }
+    }
+
+    /// Says that a function stands where what it gives is needed.
+    fn is_called(&mut self, value: &Expr) {
+        let name = match &value.kind {
+            ExprKind::Closure(one) => match one.value.as_ref().map(|one| &one.kind) {
+                Some(ExprKind::Call { function, .. }) => short(function).to_owned(),
+                _ => "f".to_owned(),
+            },
+            ExprKind::Local(var) => self.vars[*var].name.clone(),
+            _ => "f".to_owned(),
+        };
+        let message = format!("`{name}` is a function, and here a value is needed");
+        self.wrong_type(value.span, message, "call it", format!("{name}(...)"));
     }
 
     /// Says that a value may be `None`, which does not fit for the reason `why`.
@@ -124,15 +160,15 @@ impl Checker {
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
             tree::ExprKind::Slice { of, from, to } => self.slice(of, from, to),
-            tree::ExprKind::Lambda(_) => {
-                self.wrong(Kind::Type, span, "a `lambda` can only be the `key` of a sort");
-                self.broken()
-            }
+            tree::ExprKind::Lambda(one) => self.lambda(one, inside, span),
             _ => self.made_of_others(value, inside),
         };
 
         // A number that has only so much room is an int or a float, unless the program says it is not.
         let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);
+        if !matches!(made.ty, Type::Function(_)) {
+            self.can_leave(&made.ty, span);
+        }
         match inside == Some(&made.ty) || makes_a_size(written) {
             true => made,
             false => widened(made),

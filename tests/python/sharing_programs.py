@@ -330,6 +330,199 @@ def run() -> str:
     user.n += 2
     return f"{user} {other}"
 """,
+    "a trait gives a part of any that has it": """
+trait Holder:
+    def look(self) -> list[int]
+    def feed(mutable self, row: list[int])
+
+class Plain(Holder):
+    row: list[int]
+
+    def look(self) -> list[int]:
+        return self.row
+
+    def feed(mutable self, row: list[int]):
+        self.row = row
+
+def looked(holder: any Holder) -> list[int]:
+    return holder.look()
+
+def run() -> int:
+    a = [0]
+    b = looked(Plain(a))
+    a.append(1)
+    return len(b)
+""",
+    "a trait gives a part of an open type": """
+trait Holder:
+    def look(self) -> list[int]
+    def feed(mutable self, row: list[int])
+
+class Plain(Holder):
+    row: list[int]
+
+    def look(self) -> list[int]:
+        return self.row
+
+    def feed(mutable self, row: list[int]):
+        self.row = row
+
+def looked[T: Holder](holders: list[T]) -> list[int]:
+    for holder in holders:
+        return holder.look()
+    return []
+
+def run() -> int:
+    a = [0]
+    b = looked([Plain(a)])
+    b.append(1)
+    return len(a)
+""",
+    "a trait changes what it was given before": """
+trait Holder:
+    def look(self) -> list[int]
+    def feed(mutable self, row: list[int])
+
+class Plain(Holder):
+    row: list[int]
+
+    def look(self) -> list[int]:
+        return self.row
+
+    def feed(mutable self, row: list[int]):
+        self.row = row
+
+class Adds(Holder):
+    row: list[int]
+
+    def look(self) -> list[int]:
+        return self.row
+
+    def feed(mutable self, row: list[int]):
+        self.row.append(9)
+        self.row = row
+
+def fed(mutable holder: any Holder, first: list[int], second: list[int]):
+    holder.feed(first)
+    holder.feed(second)
+
+def run() -> int:
+    a = [0]
+    adds: any Holder = Adds([1])
+    fed(adds, a, [2])
+    return len(a)
+""",
+    "a trait keeps one thing twice": """
+trait Holder:
+    def look(self) -> list[int]
+    def feed(mutable self, row: list[int])
+
+class Plain(Holder):
+    row: list[int]
+
+    def look(self) -> list[int]:
+        return self.row
+
+    def feed(mutable self, row: list[int]):
+        self.row = row
+
+class Deep(Holder):
+    rows: list[list[int]]
+
+    def look(self) -> list[int]:
+        return self.rows[0]
+
+    def feed(mutable self, row: list[int]):
+        self.rows.append(row)
+
+def twice(mutable holder: any Holder, row: list[int]):
+    holder.feed(row)
+    holder.feed(row)
+
+def run() -> int:
+    deep: any Holder = Deep([])
+    twice(deep, [0])
+    return len(deep.look())
+""",
+    "a function looks at what gets another value": """
+def run() -> int:
+    n = 1
+
+    def more(x: int) -> int:
+        return x + n
+
+    n = 5
+    return more(1)
+""",
+    "a function looks at what changes": """
+def applied(xs: list[int], change: (int) -> int) -> list[int]:
+    return [change(x) for x in xs]
+
+def grown(mutable xs: list[int], change: (int) -> int):
+    xs.append(change(1))
+
+def run() -> int:
+    a = [1]
+    grown(a, lambda x: x + len(a))
+    return a[1]
+""",
+    "a function gives what it looks at": """
+def rows(n: int, make: (int) -> list[int]) -> list[list[int]]:
+    return [make(at) for at in range(n)]
+
+def run() -> int:
+    a = [0]
+    all = rows(2, lambda at: a)
+    all[0].append(1)
+    return len(all[1])
+""",
+    "a type with an order gives one of several": """
+class Team:
+    points: int
+
+    def __lt__(self, other: Team) -> bool:
+        return self.points < other.points
+
+def largest[T: Ordered](items: list[T]) -> T:
+    best = items[0]
+    for item in items:
+        if best < item:
+            best = item
+    return best
+
+def run() -> int:
+    teams = [Team(1), Team(5)]
+    best = largest(teams)
+    best.points = 9
+    return teams[1].points
+""",
+    "an open type keeps what it was given": """
+class Stack[T]:
+    items: list[T]
+
+    def push(mutable self, item: T):
+        self.items.append(item)
+
+def run() -> int:
+    a = [0]
+    stack = Stack([[1]])
+    stack.push(a)
+    a.append(1)
+    return len(stack.items[1])
+""",
+    "an object keeps what __init__ was given": """
+class Keeps:
+    row: list[int]
+
+    def __init__(self, row: list[int]):
+        self.row = row
+
+def run() -> int:
+    a = [0]
+    keeps = Keeps(a)
+    a.append(1)
+    return len(keeps.row)
+""",
 }
 
 # Ordinary programs, which do the same in both languages.
@@ -554,5 +747,67 @@ def run() -> str:
         m[1] += m[0]
         m.pop(m[1] - m[1])
     return f"{m}"
+""",
+    "a trait is given one thing after another": """
+trait Holder:
+    def look(self) -> list[int]
+    def feed(mutable self, row: list[int])
+
+class Counts(Holder):
+    names: list[str]
+    total: int = 0
+
+    def look(self) -> list[int]:
+        return [self.total]
+
+    def feed(mutable self, row: list[int]):
+        self.names.append(str(len(row)))
+        self.total += sum(row)
+
+def fed(mutable holder: any Holder, rows: list[list[int]], last: list[int]) -> int:
+    for row in rows:
+        holder.feed(row)
+    holder.feed(last)
+    return len(last)
+
+def run() -> str:
+    counts: any Holder = Counts([])
+    rows = [[1, 2], [3]]
+    n = fed(counts, rows, [4])
+    rows[0].append(5)
+    return f"{counts.look()} {n} {rows}"
+""",
+    "functions that look around": """
+def applied(xs: list[int], change: (int) -> int) -> list[int]:
+    return [change(x) for x in xs]
+
+def run() -> str:
+    a = [1, 2]
+    more = len(a)
+
+    def scaled(x: int) -> int:
+        return x * more + a[0]
+
+    b = applied(a, scaled)
+    c = applied(b, lambda x: x + len(b))
+    a.append(3)
+    b.append(4)
+    return f"{a} {b} {c}"
+""",
+    "a new board in every turn, filled by a function": """
+class Board:
+    cells: list[str]
+
+def fill(mutable board: Board, cell: str):
+    board.cells.append(cell)
+
+def run() -> str:
+    board = Board([])
+    for turn in range(2):
+        new = clone(board)
+        for cell in ["a", "b"]:
+            fill(new, cell + str(turn))
+        board = new
+    return f"{board}"
 """,
 }

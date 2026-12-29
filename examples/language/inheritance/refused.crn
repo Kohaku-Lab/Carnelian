@@ -1,0 +1,27 @@
+"""Kinds of a class where only the class itself fits, and an object that would not be whole."""
+
+
+class Ticket:
+    holder: str
+
+
+class Reduced(Ticket):
+    part: float
+
+
+def check(ticket: Ticket) -> str:
+    return ticket.holder
+
+
+class Seat:
+    row: int
+    letter: str
+
+    def __init__(self, place: str):
+        self.row = 1
+        if len(place) > 1:
+            self.letter = place
+
+
+def main():
+    print(check(Reduced("Bo", 0.5)))

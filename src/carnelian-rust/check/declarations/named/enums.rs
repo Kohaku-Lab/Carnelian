@@ -3,6 +3,8 @@
 use std::collections::HashSet;
 
 use crate::check::checker::{Checker, Head};
+use crate::check::declarations::Choice;
+use crate::check::values::Given;
 use crate::diagnostics::Kind;
 use crate::program::{Enum, Expr, ExprKind, Variant};
 use crate::source::Span;
@@ -31,12 +33,10 @@ impl Checker {
 
             let head = Head {
                 params: self.params(&variant.parts, "fields"),
-                receiver: None,
                 written: variant.parts.iter().map(write_param).collect(),
                 gives: gives.clone(),
-                raises: Vec::new(),
                 is_class: true,
-                is_error: false,
+                ..Head::default()
             };
             heads.push((name.text.clone(), head));
         }
@@ -54,13 +54,7 @@ impl Checker {
         let ty = self.own_type(&name);
         self.can_be_made(one, &ty);
 
-        let mut methods = Vec::new();
-        for method in &one.methods {
-            let key = (name.clone(), method.name.text.clone());
-            if let Some(head) = self.methods.get(&key).cloned() {
-                methods.push(self.function(method, head, Some(&name)));
-            }
-        }
+        let methods = self.methods_of(&name, &one.methods);
 
         let heads = self.variants.get(&name).cloned().unwrap_or_default();
         let variants = one.variants.iter().zip(heads).map(|(variant, (name, head))| Variant {
@@ -72,7 +66,23 @@ impl Checker {
 
         let (doc, span) = (one.doc.clone(), one.name.span);
         let is_python = self.pythons.contains(&name);
-        Enum { name, doc, is_python, variants, methods, ty, span }
+        let derives = self.derived(&one.derives);
+        let kept = self.kept.get(&name).cloned().unwrap_or_default();
+
+        Enum {
+            is_equal: self.has_equal(&ty),
+            says: self.says(&name),
+            name,
+            doc,
+            is_python,
+            derives,
+            kept,
+
+            variants,
+            methods,
+            ty,
+            span,
+        }
     }
 
     /// Checks that a value of an enum has an end. One right inside of another stands on its own.
@@ -145,7 +155,9 @@ impl Checker {
         }
 
         let key = (Some(of.to_owned()), name.text.clone());
-        let (args, waiting) = self.arguments(&key, &head, args.unwrap_or(&[]), whole.span);
+        let choice = Choice::default();
+        let args = args.unwrap_or(&[]);
+        let Given { args, waiting, .. } = self.arguments(&key, &head, choice, args, whole.span);
         let kind = ExprKind::Variant { of: of.to_owned(), name: name.text.clone(), args };
         self.called(kind, &head, waiting, whole)
     }

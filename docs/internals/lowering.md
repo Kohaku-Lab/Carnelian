@@ -128,6 +128,38 @@ Several values side by side stay where they are, as a tuple of references, and e
 A kind that holds the enum itself holds a `Box`, since Rust has to know how large it is. The box is only in the
 pattern and where one is made; names in a case look past it.
 
+## Traits and `any`
+
+A `trait` is a trait of Rust. Behind `any` it is a `&dyn Shape` where it is looked at and a `Box<dyn Shape>` where it is
+kept, and a list of these has to be copied like any other. So each trait has a second one beside it, `ShapeCopy`, that
+every type with `Clone` has, and `Box<dyn Shape>` is `Clone` by it. Its method has the name of the trait in it,
+`boxed_shape`, since a type may have several.
+
+`any Ticket`, for a class, is a trait `AnyTicket` that the compiler makes, with the methods of the class and one for
+each field that is read.
+
+`implement int:` needs a trait in Rust, `IntMethods`, and a call names it: `IntMethods::is_even(&n)`. So it cannot be
+mistaken for a method that Rust has.
+
+## Open types
+
+Every `T` is `Clone` in Rust, because a value that is kept may have to be copied. `Ordered` is `PartialOrd`, `Equal` is
+`PartialEq`, `Key` is `Eq + Hash`, and `Shown` a small trait among the helpers, since Rust writes `True` and `1.0` in
+another way. A number that is written out is an `i32` for Rust when nothing says more, so a call says it: `last::<i64>(...)`.
+
+A class with `__lt__` gets `PartialOrd`, by `is_less`. With an order it can stand where `Ordered` is asked for.
+
+## Methods that the language calls
+
+They get names that say what they do (`check/special/names.rs`), and a call uses those: `a.plus(&b)`. What Rust itself
+asks for goes to them: `PartialEq` to `equals`, and `Display` to `text`.
+
+## Functions that are values
+
+A parameter is a `&dyn Fn(&T) -> U`, which can be given on as it is. A generic `F: Fn` would need a type for each, and
+the head of a function would no longer say what it takes. Where a
+closure would only hand its arguments on, the function is given by its name.
+
 ## Files that need each other
 
 `ParseError` belongs to each file, so that a file needs no other one. A call of a function in another file turns the one of

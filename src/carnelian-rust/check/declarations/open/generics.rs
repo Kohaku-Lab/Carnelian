@@ -1,0 +1,106 @@
+//! `[T, U: Ordered and Key]` behind the name of a function or a class.
+
+use std::collections::HashSet;
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::source::Span;
+use crate::syntax::tree::{Generic, TypeForm, TypeName};
+use crate::types::{Can, Signature, Taken, Type, TypeParam};
+
+impl Checker {
+    /// The types in brackets, with what each of them can do.
+    pub fn type_params(&mut self, written: &[Generic]) -> Vec<TypeParam> {
+        let mut names = HashSet::new();
+        let mut params = Vec::new();
+
+        for one in written {
+            let name = &one.name;
+            if !names.insert(&name.text) || self.open.contains_key(&name.text) {
+                let message = format!("there is another `{}` already", name.text);
+                self.wrong(Kind::Name, name.span, message);
+            }
+            self.free_for_a_type(name);
+
+            let (mut can, mut traits) = (Can::default(), Vec::new());
+            for bound in &one.bounds {
+                if !can.learn(&bound.name.text) {
+                    traits.extend(self.trait_named(bound));
+                }
+            }
+            params.push(TypeParam { name: name.text.clone(), can, traits });
+        }
+        params
+    }
+
+    /// Reads something in which these types have their names.
+    pub fn with_open<T>(&mut self, params: &[TypeParam], inside: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.open.clone();
+        self.open.extend(params.iter().map(|one| (one.name.clone(), one.clone())));
+
+        let made = inside(self);
+        self.open = before;
+        made
+    }
+
+    /// The full name of the trait that a bound names. When there is none, that is said.
+    pub fn trait_named(&mut self, written: &TypeName) -> Option<String> {
+        let name = &written.name;
+        let full = self.full(&name.text);
+        if self.traits.contains_key(&full) && matches!(written.form, TypeForm::Named) {
+            return Some(full);
+        }
+
+        if self.classes.contains(&full) || self.enums.contains_key(&full) {
+            let message = format!("`{}` is a type, and here a trait is needed", name.text);
+            let write = format!("trait {}:", name.text);
+            self.wrong_type(name.span, message, "say what a type has to do", write);
+            return None;
+        }
+
+        let own = self.traits.keys().filter(|name| !name.contains("::")).cloned();
+        let near = self.near.iter().filter(|(_, full)| self.traits.contains_key(*full));
+        let known: Vec<String> = own.chain(near.map(|(name, _)| name.clone())).collect();
+        let known = known.iter().map(String::as_str).chain(Can::NAMES);
+        let message = format!("there is no trait `{}`", name.text);
+        self.unknown(name.span, message, &name.text, known);
+        None
+    }
+
+    /// `(int, str) -> bool`.
+    pub fn function_type(&mut self, written: &TypeName, gives: Option<&TypeName>) -> Type {
+        let takes = written.args.iter().map(|one| {
+            let ty = self.type_of(one);
+            let is_open = matches!(ty.bare(), Type::Param(_));
+            Taken { ty, is_open }
+        });
+        let takes: Vec<Taken> = takes.collect();
+
+        let gives = gives.map_or(Type::None, |one| self.type_of(one));
+        if takes.iter().any(|one| one.is_open && matches!(one.ty, Type::Maybe(_))) {
+            let message = "such a function takes nothing that may be None so far";
+            self.wrong(Kind::Type, written.name.span, message);
+            return Type::Broken;
+        }
+        if takes.iter().any(|one| holds_a_function(&one.ty)) || holds_a_function(&gives) {
+            let message = "a function that is a value takes and gives no other one so far";
+            self.wrong(Kind::Type, written.name.span, message);
+            return Type::Broken;
+        }
+        Type::Function(Box::new(Signature { takes, gives }))
+    }
+
+    /// Checks that a type is right where somebody keeps a value of it. A function looks at the names
+    /// around it, and does not outlive them.
+    pub fn can_leave(&mut self, ty: &Type, span: Span) {
+        if holds_a_function(ty) {
+            let message = "a function is only given to others, and nobody can keep it".to_owned();
+            self.wrong_type(span, message, "say what it does by a trait", "trait Name:".to_owned());
+        }
+    }
+}
+
+/// Whether a function is in such a value.
+fn holds_a_function(ty: &Type) -> bool {
+    ty.has(&|one| matches!(one, Type::Function(_)))
+}

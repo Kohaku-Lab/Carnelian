@@ -11,6 +11,8 @@ pub struct Binding {
     pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,
     pub functions: Vec<PyFunction>,
+    /// The traits whose methods these types have.
+    pub uses: Vec<String>,
     /// Types of other files that have a binding.
     pub near: Vec<PyNear>,
     /// Whether a text can be no number, which is an error of its own.
@@ -27,6 +29,10 @@ pub struct PyClass {
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub fields: Vec<PyParam>,
+    /// What makes one, if that is not to give each field a value.
+    pub maker: Option<PyFunction>,
+    /// Whether two of them can be compared.
+    pub is_equal: bool,
     pub methods: Vec<PyFunction>,
     pub span: Span,
 }
@@ -80,6 +86,8 @@ pub struct PyFunction {
     pub doc: Option<String>,
     /// Whether a method changes its object.
     pub changes: bool,
+    /// Whether what a method gives is its object.
+    pub gives_itself: bool,
     /// Whether that object could be in one of the arguments.
     pub meets_itself: bool,
     pub params: Vec<PyParam>,
@@ -179,7 +187,8 @@ impl PyParam {
 impl Binding {
     /// Every function and method.
     pub fn all_functions(&self) -> impl Iterator<Item = &PyFunction> {
-        let classes = self.classes.iter().flat_map(|class| &class.methods);
+        let classes = self.classes.iter();
+        let classes = classes.flat_map(|class| class.maker.iter().chain(&class.methods));
         let enums = self.enums.iter().flat_map(|one| &one.methods);
         classes.chain(enums).chain(&self.functions)
     }

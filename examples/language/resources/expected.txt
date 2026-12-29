@@ -1,0 +1,18 @@
+open gate
+shut gate
+open garden
+shut garden
+garden
+open shed
+shut shed
+4 knocks
+open cellar
+shut cellar
+nobody at the cellar
+open front
+open back
+a draught
+shut back
+shut front
+in NOTE
+['<note>', '</note>']

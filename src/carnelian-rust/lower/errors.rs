@@ -34,6 +34,10 @@ pub fn set_names(program: &Program) -> HashMap<String, String> {
     for (function, class) in program.all_functions() {
         if function.raises.len() > 1 {
             let full = full_name(&function.name, class);
+            if owner(program, function, class).is_some() {
+                continue;
+            }
+
             let mut set = set_name(&full);
             while !taken.insert(set.clone()) {
                 set.push('s');
@@ -41,7 +45,39 @@ pub fn set_names(program: &Program) -> HashMap<String, String> {
             names.insert(full, set);
         }
     }
+
+    // One that stands in place of another gives the same type.
+    for (function, class) in program.all_functions().filter(|(one, _)| one.raises.len() > 1) {
+        let Some(of) = owner(program, function, class) else {
+            continue;
+        };
+        let above = full_name(&function.name, Some(&of));
+        let set = names.get(&above).or_else(|| program.sets.get(&above)).cloned();
+        if let Some(set) = set {
+            names.insert(full_name(&function.name, class), set);
+        }
+    }
     names
+}
+
+/// The trait, or the first class above, that says what a method raises.
+fn owner(program: &Program, function: &Function, class: Option<&str>) -> Option<String> {
+    if let Some(of) = &function.contract {
+        return Some(of.clone()).filter(|of| Some(of.as_str()) != class);
+    }
+
+    let mut found = None;
+    let mut here = class.map(str::to_owned);
+    while let Some(name) = here {
+        let class = program.classes.iter().find(|one| one.name == name)?;
+        here = class.parent.clone();
+        let above = here.as_ref()?;
+        let above = program.classes.iter().find(|one| one.name == *above)?;
+        if above.methods.iter().any(|one| one.name == function.name) {
+            found = Some(above.name.clone());
+        }
+    }
+    found
 }
 
 /// The name of a function, with that of the class it belongs to.
@@ -78,7 +114,7 @@ impl Lowerer<'_> {
 
     /// The type for the errors of a function that raises several.
     pub fn error_set(&self, function: &Function, class: Option<&str>) -> Option<ErrorSet> {
-        if function.raises.len() < 2 {
+        if function.raises.len() < 2 || self.is_of_another(function, class) {
             return None;
         }
 
@@ -95,13 +131,21 @@ impl Lowerer<'_> {
         };
 
         Some(ErrorSet {
-            public: is_public(&function.name) && class.is_none_or(is_public),
+            public: (is_public(&function.name) || is_special(&function.name))
+                && class.is_none_or(is_public),
             name: name.clone(),
             errors: errors.collect(),
             parses,
             from: from.collect(),
             span: function.span,
         })
+    }
+
+    /// Whether the type for the errors of a method is that of a trait, or of a class above.
+    fn is_of_another(&self, function: &Function, class: Option<&str>) -> bool {
+        let own = set_name(&full_name(&function.name, class));
+        let set = &self.sets[&full_name(&function.name, class)];
+        set.trim_end_matches('s') != own.trim_end_matches('s')
     }
 
     /// Notes that the errors of `function` turn into those of the function at hand.
@@ -119,4 +163,9 @@ impl Lowerer<'_> {
             helper.needs().iter().for_each(|one| self.needs(*one));
         }
     }
+}
+
+/// Whether a method has a name that the language gives a meaning.
+pub fn is_special(name: &str) -> bool {
+    name.starts_with("__") && name.ends_with("__")
 }

@@ -13,7 +13,8 @@ from random import Random
 
 from as_python import as_python
 from crates import build, to_rust
-from random_programs import HEAD, function
+from random_head import HEAD
+from random_programs import function
 
 SEED = os.environ.get("CARNELIAN_SEED", "1")
 COUNT = int(os.environ.get("CARNELIAN_COUNT", "600"))

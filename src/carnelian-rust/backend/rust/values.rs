@@ -30,9 +30,9 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Not(inner) => prefixed("!", inner, around),
         Expr::Deref(inner) => prefixed("*", inner, around),
         Expr::Negate(inner) => prefixed("-", inner, around),
-        Expr::Cast { value: inner, ty } => {
-            bracketed(format!("{} as {ty}", value(inner, CAST)), CAST, around)
-        }
+        Expr::As { value: inner, ty } => cast(inner, ty, around),
+
+        Expr::Cast { value: inner, ty } => cast(inner, ty, around),
         Expr::Binary { sign, left, right } => {
             let text = format!("{} {} {}", before(left, *sign), sign.text(), after(right, *sign));
             bracketed(text, sign.binds(), around)
@@ -113,13 +113,11 @@ fn longer(one: &Expr, around: u8) -> String {
             let good = if *gives { "Ok(value) => value" } else { "Ok(()) => {}" };
             let ways =
                 ways.iter().map(|(error, way)| format!("    Err({error}) => {},\n", value(way, 0)));
-            let ways: String = ways.collect();
-            let text = format!("match {} {{\n    {good},\n{ways}}}", value(given, 0));
-            bracketed(text, 0, around)
+            let ways = ways.collect::<String>();
+            bracketed(format!("match {} {{\n    {good},\n{ways}}}", value(given, 0)), 0, around)
         }
         Expr::Assert { condition, template, args } => {
-            let args: String = args.iter().map(|arg| format!(", {}", value(arg, 0))).collect();
-            format!("assert!({}, {template:?}{args})", value(condition, 0))
+            format!("assert!({}, {template:?}{})", value(condition, 0), more(args))
         }
 
         Expr::Range { from, to } => {
@@ -128,10 +126,14 @@ fn longer(one: &Expr, around: u8) -> String {
         }
         Expr::Format { prints, template, args } => {
             let name = if *prints { "println" } else { "format" };
-            let args: String = args.iter().map(|arg| format!(", {}", value(arg, 0))).collect();
-            format!("{name}!({template:?}{args})")
+            format!("{name}!({template:?}{})", more(args))
         }
 
+        Expr::Function { params, gives, body } => {
+            let inside = indented(body);
+            let head = closure_head(params, gives.as_deref());
+            bracketed(format!("{head} {{\n{inside}}}"), 0, around)
+        }
         Expr::Closure { params, value: inner } => {
             bracketed(format!("|{}| {}", params.join(", "), value(inner, 0)), 0, around)
         }
@@ -147,6 +149,29 @@ fn longer(one: &Expr, around: u8) -> String {
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
         _ => of_items(one),
     }
+}
+
+/// Lines one step further in.
+fn indented(body: &[Stmt]) -> String {
+    let mut inside = Rust::default();
+    block(&mut inside, 1, body);
+    inside.text
+}
+
+/// `|params| -> gives`, before the lines of such a function.
+pub fn closure_head(params: &[String], gives: Option<&str>) -> String {
+    let gives = gives.map_or(String::new(), |ty| format!(" -> {ty}"));
+    format!("|{}|{gives}", params.join(", "))
+}
+
+/// `value as ty`.
+fn cast(inner: &Expr, ty: &str, around: u8) -> String {
+    bracketed(format!("{} as {ty}", value(inner, CAST)), CAST, around)
+}
+
+/// Values behind another one.
+fn more(args: &[Expr]) -> String {
+    args.iter().map(|arg| format!(", {}", value(arg, 0))).collect()
 }
 
 /// The value before a sign. Rust would read the `<` behind a type as the start of its brackets.
@@ -172,6 +197,10 @@ fn closer(sign: Sign) -> u8 {
 
 /// A sign and the value behind it.
 fn prefixed(sign: &str, inner: &Expr, around: u8) -> String {
+    // What stands behind the bars of a function goes on to the end by itself.
+    if around == 0 && matches!(inner, Expr::Closure { .. } | Expr::Function { .. }) {
+        return format!("{sign}{}", value(inner, 0));
+    }
     bracketed(format!("{sign}{}", value(inner, PREFIX)), PREFIX, around)
 }
 

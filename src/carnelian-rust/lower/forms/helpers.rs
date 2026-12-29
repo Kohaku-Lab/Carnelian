@@ -53,6 +53,8 @@ pub enum Helper {
     Nothing,
     /// Compares two floats.
     Order,
+    /// Compares two values of a type that is chosen later.
+    OrderAny,
     /// The error of a text that is no number.
     ParseError,
     /// Reads a float from a text.
@@ -89,6 +91,8 @@ pub enum Helper {
     Round,
     /// Lets a calculation work with the bits of an int.
     IntBits,
+    /// Writes values of a type that is chosen later as text.
+    Shown,
     /// Gives a stretch of a list, counted from either end.
     Slice,
     /// Gives a stretch of a list, to change its items.
@@ -128,6 +132,7 @@ impl Helper {
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {
                 &[Helper::Repr]
             }
+            Helper::Shown => &[Helper::Repr],
             Helper::Decode => &[Helper::ParseError],
             _ => &[],
         }

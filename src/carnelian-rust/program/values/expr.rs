@@ -1,7 +1,7 @@
 //! Values with their types.
 
 use crate::program::{
-    Comparison, Comprehension, DictComprehension, Logic, Op, RustCall, Sort, Test, VarId,
+    Comparison, Comprehension, DictComprehension, Logic, Op, RustCall, Sort, Stmt, Test, VarId,
 };
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
@@ -60,6 +60,19 @@ pub enum ExprKind {
     Lend(Box<Expr>),
     /// A value that a function gets to keep.
     Give(Box<Expr>),
+    /// Nothing at all, where a line does nothing.
+    Unit,
+    /// A value as any of several types.
+    AsAny(Box<Expr>),
+    /// A value that goes where a type was left open.
+    Open(Box<Expr>),
+    /// A function that is a value.
+    Closure(Box<Closure>),
+    /// A call of such a function.
+    CallValue {
+        of: Box<Expr>,
+        args: Vec<Expr>,
+    },
     /// A call of a method of this module.
     CallMethod {
         class: String,
@@ -72,12 +85,20 @@ pub enum ExprKind {
     /// A call of a function of this module.
     Call {
         function: String,
+        /// What its open types are, and whether its arguments tell that.
+        types: Vec<Type>,
+        is_told: bool,
         args: Vec<Expr>,
     },
     /// A call of a function or a method of a crate.
     Rust(Box<RustCall>),
     /// A new object, with a value for each field.
     Make {
+        class: String,
+        args: Vec<Expr>,
+    },
+    /// A new object in `__init__`, with a value for each field.
+    Fields {
         class: String,
         args: Vec<Expr>,
     },
@@ -181,6 +202,20 @@ pub enum ExprKind {
     Format(Vec<Piece>),
     /// Something that is wrong. A program with one is never lowered.
     Broken,
+}
+
+/// A function that looks at the variables around it.
+#[derive(Clone, Debug)]
+pub struct Closure {
+    pub params: Vec<VarId>,
+    /// Whether each of them has a type that was left open.
+    pub opens: Vec<bool>,
+    /// The variables around it that it looks at.
+    pub looks: Vec<Expr>,
+    pub body: Vec<Stmt>,
+    /// What stands behind the lines, for a `lambda`.
+    pub value: Option<Expr>,
+    pub gives: Type,
 }
 
 /// What happens when a value cannot be had.

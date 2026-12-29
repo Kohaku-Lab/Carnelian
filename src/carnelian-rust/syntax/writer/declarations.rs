@@ -1,7 +1,8 @@
 //! What stands at the left edge of a file.
 
 use crate::syntax::tree::{
-    Class, Enum, Function, Import, Item, Mode, Module, Origin, Param, TypeName,
+    Class, Enum, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param, Trait,
+    TypeForm, TypeName,
 };
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, quoted, value};
@@ -52,16 +53,27 @@ fn import(one: &Import) -> String {
 
 /// A declaration, with a line end behind its last line.
 fn item(one: &Item) -> String {
-    let marks: String = one.marks().iter().map(|mark| format!("@{}\n", mark.text)).collect();
+    let marks = one.marks().iter().map(|mark| format!("@{}\n", mark.text));
+    let derives = match one {
+        Item::Class(one) => one.derives.as_slice(),
+        Item::Enum(one) => one.derives.as_slice(),
+        _ => &[],
+    };
+    let derives: Vec<&str> = derives.iter().map(|name| name.text.as_str()).collect();
+    let derives = (!derives.is_empty()).then(|| format!("@derive({})\n", derives.join(", ")));
+    let marks: String = marks.chain(derives).collect();
 
     let text = match one {
         Item::Class(one) => class(one),
         Item::Function(one) => function(one, 0),
         Item::Enum(one) => enumeration(one),
+        Item::Trait(one) => contract(one),
+        Item::Implement(one) => implement(one),
         Item::Const(one) => {
             let ty = one.ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
             format!("{}{ty} = {}\n", one.name.text, bare(&one.value))
         }
+
         Item::Alias(one) => format!("type {} = {}\n", one.name.text, type_name(&one.ty)),
     };
     marks + &text
@@ -69,9 +81,10 @@ fn item(one: &Item) -> String {
 
 /// A class with its fields and methods.
 fn class(one: &Class) -> String {
-    let base = match &one.base {
-        Some(base) => format!("({})", base.text),
-        None => String::new(),
+    let bases: Vec<String> = one.bases.iter().map(type_name).collect();
+    let bases = match bases.is_empty() {
+        true => String::new(),
+        false => format!("({})", bases.join(", ")),
     };
 
     let fields: String = one.fields.iter().map(|field| format!("    {}\n", param(field))).collect();
@@ -81,7 +94,46 @@ fn class(one: &Class) -> String {
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
 
     let body = if parts.is_empty() { "    pass\n".to_owned() } else { parts.join("\n") };
-    format!("class {}{base}:\n{body}", one.name.text)
+    let word = if one.is_struct { "struct" } else { "class" };
+    format!("{word} {}{}{bases}:\n{body}", one.name.text, generics(&one.generics))
+}
+
+/// A trait with the heads of what it needs, and the methods that it brings along.
+fn contract(one: &Trait) -> String {
+    let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
+    let needed = one.needed.iter().map(|method| format!("    {}\n", head(method)));
+
+    let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
+    let parts = [doc, needed.collect::<String>(), methods.join("\n")];
+    let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    format!("trait {}:\n{}", one.name.text, parts.join("\n"))
+}
+
+/// Methods for a type that is there already.
+fn implement(one: &Implement) -> String {
+    let contract =
+        one.contract.as_ref().map_or(String::new(), |ty| format!("{} for ", type_name(ty)));
+
+    let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
+    let body = if methods.is_empty() { "    pass\n".to_owned() } else { methods.join("\n") };
+    format!("implement {contract}{}:\n{body}", type_name(&one.target))
+}
+
+/// `[name: bound and bound]`, or nothing.
+fn generics(all: &[Generic]) -> String {
+    let all = all.iter().map(|one| {
+        let bounds: Vec<String> = one.bounds.iter().map(type_name).collect();
+        match bounds.is_empty() {
+            true => one.name.text.clone(),
+            false => format!("{}: {}", one.name.text, bounds.join(" and ")),
+        }
+    });
+
+    let all = all.collect::<Vec<String>>().join(", ");
+    if all.is_empty() {
+        return all;
+    }
+    format!("[{all}]")
 }
 
 /// An enum with its variants and methods.
@@ -103,8 +155,15 @@ fn enumeration(one: &Enum) -> String {
 }
 
 /// A function with its body, `deep` steps from the left edge.
-fn function(one: &Function, deep: usize) -> String {
-    let name = &one.name.text;
+pub fn function(one: &Function, deep: usize) -> String {
+    let space = "    ".repeat(deep);
+    let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
+    format!("{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
+}
+
+/// The first line of a function, without its `:`.
+pub fn head(one: &Function) -> String {
+    let name = format!("{}{}", one.name.text, generics(&one.generics));
     let receiver = one.receiver.iter().map(|receiver| format!("{}self", mode(receiver.mode)));
     let params: Vec<String> = receiver.chain(one.params.iter().map(param)).collect();
     let gives = match &one.gives {
@@ -118,9 +177,7 @@ fn function(one: &Function, deep: usize) -> String {
         false => format!(" raises {}", errors.join(", ")),
     };
 
-    let (space, params) = ("    ".repeat(deep), params.join(", "));
-    let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
-    format!("{space}def {name}({params}){gives}{raises}:\n{doc}{}", block(&one.body, deep + 1))
+    format!("def {name}({}){gives}{raises}", params.join(", "))
 }
 
 /// The word before a parameter, with the space behind it.
@@ -139,7 +196,11 @@ pub fn param(one: &Param) -> String {
         None => String::new(),
     };
 
-    format!("{}{}: {}{default}", mode(one.mode), one.name.text, type_name(&one.ty))
+    let ty = match one.ty.form {
+        TypeForm::LeftOut => String::new(),
+        _ => format!(": {}", type_name(&one.ty)),
+    };
+    format!("{}{}{ty}{default}", mode(one.mode), one.name.text)
 }
 
 /// A type with the types in its brackets.
@@ -147,8 +208,16 @@ pub fn type_name(one: &TypeName) -> String {
     let args: Vec<String> = one.args.iter().map(type_name).collect();
     let or_none = if one.or_none { " | None" } else { "" };
 
+    let word = match &one.form {
+        TypeForm::Function(gives) => {
+            let gives = gives.as_ref().map_or(String::new(), |ty| format!(" -> {}", type_name(ty)));
+            return format!("({}){gives}", args.join(", "));
+        }
+        TypeForm::Any => "any ",
+        _ => "",
+    };
     match args.is_empty() {
-        true => format!("{}{or_none}", one.name.text),
-        false => format!("{}[{}]{or_none}", one.name.text, args.join(", ")),
+        true => format!("{word}{}{or_none}", one.name.text),
+        false => format!("{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
     }
 }

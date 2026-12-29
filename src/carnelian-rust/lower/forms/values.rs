@@ -146,6 +146,17 @@ pub enum Expr {
         of: Box<Expr>,
         name: String,
     },
+    /// `|params| -> gives { body }`
+    Function {
+        params: Vec<String>,
+        gives: Option<String>,
+        body: Vec<Stmt>,
+    },
+    /// `value as ty`, for a type of the program
+    As {
+        value: Box<Expr>,
+        ty: String,
+    },
     /// `|params| value`
     Closure {
         params: Vec<String>,

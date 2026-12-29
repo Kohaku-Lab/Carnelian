@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::program::{Exit, Expr, ExprKind, Function, Stmt, StmtKind, VarId};
+use crate::program::{Closure, Exit, Expr, ExprKind, Function, Stmt, StmtKind, VarId};
 
 /// The uses of the variables of a function.
 #[derive(Default)]
@@ -89,6 +89,24 @@ impl Uses {
         }
     }
 
+    /// Goes through a function that is a value, as through a loop that nothing leaves.
+    fn closure(&mut self, one: &Closure) {
+        self.count += 1;
+        self.loops.push(self.count);
+        self.at_last += 1;
+        self.block(&one.body);
+        if let Some(value) = &one.value {
+            let mut found = Vec::new();
+            collect(value, true, &mut found);
+            found.into_iter().for_each(|(var, ..)| {
+                self.latest.insert(var, None);
+            });
+        }
+
+        self.at_last -= 1;
+        self.loops.pop();
+    }
+
     /// Notes the variables that a line gives a value.
     fn gives(&mut self, line: &Stmt) {
         match &line.kind {
@@ -119,6 +137,17 @@ impl Uses {
             StmtKind::Return(_) | StmtKind::Raise { exit: Exit::Caller, .. } => self.at_last == 0,
             _ => false,
         };
+
+        // A function in this one may run at any time, and as often as somebody likes.
+        for value in line.values() {
+            let mut inner: Vec<&Closure> = Vec::new();
+            value.walk(&mut |one| {
+                if let ExprKind::Closure(one) = &one.kind {
+                    inner.push(one);
+                }
+            });
+            inner.into_iter().for_each(|one| self.closure(one));
+        }
 
         let mut found: Vec<(VarId, usize, bool)> = Vec::new();
         for value in line.values() {
@@ -181,7 +210,21 @@ fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool)>) 
 /// Calls `see` with every value in these lines and in the blocks below them.
 pub fn every_value<'a>(lines: &'a [Stmt], see: &mut impl FnMut(&'a Expr)) {
     for line in lines {
-        line.values().into_iter().for_each(&mut *see);
+        for value in line.values() {
+            see(value);
+            let mut inner: Vec<&'a Closure> = Vec::new();
+            value.walk(&mut |one| {
+                if let ExprKind::Closure(one) = &one.kind {
+                    inner.push(one);
+                }
+            });
+
+            for one in inner {
+                every_value(&one.body, see);
+                one.value.iter().for_each(&mut *see);
+            }
+        }
+
         line.blocks().into_iter().for_each(|block| every_value(block, see));
     }
 }

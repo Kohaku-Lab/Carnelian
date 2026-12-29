@@ -1,0 +1,168 @@
+//! Types that are left open, traits, and what has them.
+
+use std::collections::BTreeSet;
+
+use crate::check::methods_name;
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{Abilities, Added, Contract, Function, Helper, Kinds};
+use crate::lower::names::{name, path, type_name};
+use crate::lower::types::{any_name, owned};
+use crate::program::{self, is_public, Class, Program, Says};
+use crate::source::Span;
+use crate::types::TypeParam;
+
+impl Lowerer<'_> {
+    /// `<T: Clone + PartialOrd>`, or nothing.
+    pub fn generics(&mut self, open: &[TypeParam]) -> String {
+        let all = open.iter().map(|one| {
+            let mut bounds = vec!["Clone".to_owned()];
+            let known = [
+                (one.can.equal && !one.can.order && !one.can.key, "PartialEq"),
+                (one.can.order, "PartialOrd"),
+                (one.can.key, "Eq + std::hash::Hash + std::fmt::Debug"),
+            ];
+            bounds
+                .extend(known.iter().filter(|(has, _)| *has).map(|(_, bound)| (*bound).to_owned()));
+
+            if one.can.text {
+                self.needs(Helper::Shown);
+                bounds.push("crn::Shown".to_owned());
+            }
+            bounds.extend(one.traits.iter().map(|one| path(one, type_name)));
+            format!("{}: {}", one.name, bounds.join(" + "))
+        });
+
+        let all = all.collect::<Vec<String>>().join(", ");
+        if all.is_empty() {
+            return all;
+        }
+        format!("<{all}>")
+    }
+
+    /// A trait with what it asks for and gives.
+    pub fn contract(&mut self, one: &program::Trait) -> Contract {
+        let mut all = |methods: &[program::Function]| -> Vec<Function> {
+            methods.iter().map(|method| self.method_of_trait(method, &one.name)).collect()
+        };
+        let (needed, methods) = (all(&one.needed), all(&one.methods));
+
+        Contract {
+            public: is_public(&one.name),
+            name: type_name(&one.name),
+            doc: one.doc.clone(),
+            needed,
+            methods,
+            has_any: !one.has_self,
+            span: one.span,
+        }
+    }
+
+    /// Methods for a type that is not of this file.
+    pub fn added(&mut self, one: &program::Added) -> Added {
+        let methods = one.methods.iter().map(|method| self.method_of_trait(method, &one.key));
+        Added {
+            methods: methods.collect(),
+            name: self.trait_for(&one.key, one.contract.as_deref()),
+            is_own: one.contract.is_none(),
+            of: owned(&one.ty),
+            span: one.span,
+        }
+    }
+
+    /// The name of the trait that methods with this key belong to.
+    pub fn trait_for(&self, key: &str, contract: Option<&str>) -> String {
+        contract.map_or_else(|| methods_name(key), type_name)
+    }
+
+    /// A method where a trait stands, which says itself who may call it.
+    fn method_of_trait(&mut self, method: &program::Function, class: &str) -> Function {
+        Function { public: false, is_spare: false, ..self.function(method, Some(class)) }
+    }
+
+    /// The methods that are for traits, and what the program says itself. Takes these methods away.
+    pub fn abilities(
+        &mut self,
+        name: &str,
+        generics: &[TypeParam],
+        methods: &mut Vec<(Option<String>, Function)>,
+        kept: &BTreeSet<String>,
+        says: Says,
+        span: Span,
+    ) -> Abilities {
+        let contracts = kept.iter().map(|of| {
+            let (its, others) = std::mem::take(methods)
+                .into_iter()
+                .partition(|(contract, _)| contract.as_ref() == Some(of));
+            *methods = others;
+            let its: Vec<(Option<String>, Function)> = its;
+            let its =
+                its.into_iter().map(|(_, one)| Function { public: false, is_spare: false, ..one });
+            (type_name(of), its.collect())
+        });
+        let contracts = contracts.collect();
+
+        let args: Vec<&str> = generics.iter().map(|one| one.name.as_str()).collect();
+        Abilities {
+            name: type_name(name),
+            generics: self.generics(generics),
+            args: if args.is_empty() { String::new() } else { format!("<{}>", args.join(", ")) },
+            contracts,
+            says_equal: says.equal,
+            says_less: says.less && generics.is_empty(),
+            says_text: says.text,
+            says_repr: says.repr,
+            span,
+        }
+    }
+
+    /// What every kind of a class can do, for the classes of which the program may say `any`.
+    pub fn kinds(&mut self, program: &Program) -> Vec<Kinds> {
+        let has_kinds = |one: &&Class| {
+            let mut others = program.classes.iter();
+            others.any(|other| other.parent.as_ref() == Some(&one.name))
+        };
+        let above: Vec<&Class> = program.classes.iter().filter(has_kinds).collect();
+
+        let made = above.into_iter().map(|one| {
+            let kinds = program.classes.iter().filter(|other| is_kind(program, other, &one.name));
+            let kinds = kinds.map(|class| (type_name(&class.name), class.span)).collect();
+
+            let methods = one.methods.iter();
+            let methods =
+                methods.filter(|method| method.contract.is_none() && method.generics.is_empty());
+            let methods = methods.map(|method| self.method_of_trait(method, &one.name));
+            let methods = methods.collect();
+
+            let fields = one.fields.iter().map(|field| {
+                let is_plain = field.ty.is_plain();
+                let sign = if is_plain { "" } else { "&" };
+                (name(&field.name), format!("{sign}{}", owned(&field.ty)), is_plain)
+            });
+
+            Kinds {
+                public: is_public(&one.name),
+                name: any_name(&one.name, true),
+                of: type_name(&one.name),
+                above: one.kept.iter().map(|of| type_name(of)).collect(),
+                fields: fields.collect(),
+                methods,
+                kinds,
+                span: one.span,
+            }
+        });
+        made.collect()
+    }
+}
+
+/// Whether a class of a program is another one, or a kind of it.
+fn is_kind(program: &Program, class: &Class, of: &str) -> bool {
+    let mut here = Some(class);
+    while let Some(one) = here {
+        if one.name == of {
+            return true;
+        }
+        let parent = one.parent.as_ref();
+        here = parent.and_then(|name| program.classes.iter().find(|class| class.name == *name));
+    }
+    false
+}

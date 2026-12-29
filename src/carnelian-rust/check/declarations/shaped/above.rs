@@ -1,0 +1,161 @@
+//! `super().__init__(...)`, which gives the fields of the class above their values.
+//!
+//! There is no object yet that another function could fill, so the lines of the one above stand in the place
+//! of the call. Its names are its own: they become `above.name`, which no program can write.
+
+use std::collections::BTreeSet;
+
+use crate::check::checker::Checker;
+use crate::check::declarations::shaped::inherit::is_super;
+use crate::check::declarations::shaped::making::INIT;
+use crate::check::declarations::shaped::rewrite::rewritten;
+use crate::diagnostics::Kind;
+use crate::source::Span;
+use crate::syntax::tree::{Arg, Class, Expr, ExprKind, Function, Name, Param, Stmt, StmtKind};
+
+/// What the names of such lines begin with.
+pub const ABOVE: &str = "above.";
+
+/// The lines of an `__init__` with those of the classes above in the place of `super().__init__(...)`.
+pub fn with_lines_above(checker: &mut Checker, lines: Vec<Stmt>, line: &[&Class]) -> Vec<Stmt> {
+    let mut made = Vec::new();
+    for one in lines {
+        match called_above(&one) {
+            Some(args) => made.extend(lines_above(checker, &args, one.span, line)),
+            None => made.push(one),
+        }
+    }
+    made
+}
+
+/// The arguments, if a line is `super().__init__(...)`.
+fn called_above(line: &Stmt) -> Option<Vec<Arg>> {
+    let StmtKind::Value(Expr { kind: ExprKind::Call { callee, args }, .. }) = &line.kind else {
+        return None;
+    };
+    match &callee.kind {
+        ExprKind::Attribute { of, name } if is_super(of) && name.text == INIT => Some(args.clone()),
+        _ => None,
+    }
+}
+
+/// What the nearest class above does with these arguments.
+fn lines_above(checker: &mut Checker, args: &[Arg], span: Span, line: &[&Class]) -> Vec<Stmt> {
+    let Some((class, rest)) = line.split_first() else {
+        checker.wrong(Kind::Type, span, "there is no class above this one");
+        return Vec::new();
+    };
+
+    // Without an `__init__` of its own or above it, a class takes a value for each field.
+    let has = |one: &&&Class| one.methods.iter().any(|method| method.name.text == INIT);
+    let Some(at) = line.iter().position(|one| has(&one)) else {
+        let above = rest.iter().rev().flat_map(|one| &one.fields);
+        let fields: Vec<Param> = above.chain(&class.fields).cloned().collect();
+        return given(checker, args, &fields, "self.", span);
+    };
+    let Some(init) = line[at].methods.iter().find(|method| method.name.text == INIT) else {
+        return Vec::new();
+    };
+
+    let mut made = given(checker, args, &init.params, ABOVE, span);
+    let mut init = Function { is_copy: true, ..init.clone() };
+    apart(&mut init);
+    made.extend(with_lines_above(checker, init.body, &line[at + 1..]));
+    made
+}
+
+/// `before.name = value` for each of these parameters.
+fn given(
+    checker: &mut Checker,
+    args: &[Arg],
+    params: &[Param],
+    before: &str,
+    span: Span,
+) -> Vec<Stmt> {
+    let mut open: Vec<&Param> = params.iter().collect();
+    let mut made = Vec::new();
+
+    for arg in args {
+        let at = match &arg.name {
+            Some(name) => open.iter().position(|one| one.name.text == name.text),
+            None => (!open.is_empty()).then_some(0),
+        };
+        let Some(at) = at else {
+            checker.wrong(Kind::Type, arg.value.span, "the class above takes no such value");
+            continue;
+        };
+        made.push(set(open.remove(at), arg.value.clone(), before));
+    }
+
+    for one in open {
+        match &one.default {
+            Some(default) => made.push(set(one, default.clone(), before)),
+            None => {
+                let message = format!("the class above needs a value for `{}`", one.name.text);
+                checker.wrong(Kind::Type, span, message);
+            }
+        }
+    }
+    made
+}
+
+/// `before.name = value`.
+fn set(param: &Param, value: Expr, before: &str) -> Stmt {
+    let span = value.span;
+    let text = format!("{before}{}", param.name.text);
+
+    let kind = match before {
+        "self." => {
+            let me = Box::new(Expr { kind: ExprKind::Name("self".to_owned()), span });
+            let name = Name { text: param.name.text.clone(), span };
+            let place = Expr { kind: ExprKind::Attribute { of: me, name }, span };
+            StmtKind::Put { place, value }
+        }
+        _ => StmtKind::Assign { name: Name { text, span }, ty: Some(param.ty.clone()), value },
+    };
+    Stmt { kind, span }
+}
+
+/// Gives the names of a function another beginning, so that none means one of the function below.
+fn apart(function: &mut Function) {
+    let mut own: BTreeSet<String> =
+        function.params.iter().map(|one| one.name.text.clone()).collect();
+    names_in(&function.body, &mut own);
+
+    rewritten(&mut function.body, &mut |one| {
+        if let ExprKind::Name(name) = &mut one.kind {
+            if own.contains(name) {
+                *name = format!("{ABOVE}{name}");
+            }
+        }
+    });
+    renamed(&mut function.body, &own);
+}
+
+/// The names that lines give a value.
+fn names_in(lines: &[Stmt], found: &mut BTreeSet<String>) {
+    for line in lines {
+        if let StmtKind::Assign { name, .. } = &line.kind {
+            found.insert(name.text.clone());
+        }
+        line.blocks().into_iter().for_each(|block| names_in(block, found));
+    }
+}
+
+/// The same change where a name gets its value.
+fn renamed(lines: &mut [Stmt], own: &BTreeSet<String>) {
+    for line in lines {
+        match &mut line.kind {
+            StmtKind::Assign { name, .. } if own.contains(&name.text) => {
+                name.text = format!("{ABOVE}{}", name.text);
+            }
+
+            StmtKind::If { branches, otherwise } => {
+                branches.iter_mut().for_each(|(_, body)| renamed(body, own));
+                renamed(otherwise, own);
+            }
+            StmtKind::While { body, .. } | StmtKind::For { body, .. } => renamed(body, own),
+            _ => {}
+        }
+    }
+}

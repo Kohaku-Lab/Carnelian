@@ -14,6 +14,11 @@ impl Parser {
             return Ok(Stmt { kind: StmtKind::Pass, span: start });
         }
 
+        if self.eat_word("def") {
+            let kind = StmtKind::Function(Box::new(self.inner_function()?));
+            return Ok(Stmt { kind, span: start.to(self.behind()) });
+        }
+
         if let Some(kind) = self.flow()? {
             return Ok(Stmt { kind, span: start.to(self.behind()) });
         }

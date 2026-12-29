@@ -1,8 +1,9 @@
 //! What the check knows while it goes through a module.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::check::crates::Taken;
+use crate::check::declarations::Contract;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::{Binding, Loop, Mention, State};
 use crate::check::nearest::nearest;
@@ -12,12 +13,16 @@ use crate::imports::Apis;
 use crate::program::{Const, Expr, ExprKind, Mode, Param, Role, Variable};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::{Named, Type};
+use crate::types::{Named, Type, TypeParam};
 
 /// What a function takes and gives, or what a class holds.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Head {
     pub params: Vec<Param>,
+    /// The types that it leaves open.
+    pub generics: Vec<TypeParam>,
+    /// For a class that says itself how one is made, what that takes. The `params` are its fields.
+    pub makes: Option<Box<Head>>,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     /// The parameters as they were written.
@@ -42,6 +47,18 @@ pub struct Checker {
     pub methods: HashMap<(String, String), Head>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
+    /// The types that stand in the brackets of what is read, and those of each class.
+    pub open: HashMap<String, TypeParam>,
+    pub open_classes: HashMap<String, Vec<TypeParam>>,
+    /// The traits, and those that each type has.
+    pub traits: HashMap<String, Contract>,
+    pub kept: HashMap<String, BTreeSet<String>>,
+    /// The functions in other ones whose lines are read.
+    pub inside: Vec<String>,
+    /// The types whose `__enter__` gives the object itself, and whether that is all it does.
+    pub entering: HashMap<String, bool>,
+    /// The class that each class is a kind of, if it is one.
+    pub parents: HashMap<String, String>,
     /// The types that the file gives another name, as they are written, and those of these that are
     /// being looked up.
     pub written_types: HashMap<String, tree::TypeName>,
@@ -117,6 +134,10 @@ pub struct Checker {
     pub number_of_tries: usize,
     /// The errors that the `except` around the line at hand are for.
     pub caught: Vec<Caught>,
+    /// The first variable of the function in a function that is read. Those before it are not its own.
+    pub sealed: Option<usize>,
+    /// Where the first `return` of such a function stands, and what that gives.
+    pub guessed: Option<(Span, Type)>,
     /// Whether the next object that is made stands behind a `raise`.
     pub is_raising: bool,
 }

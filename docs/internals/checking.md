@@ -82,6 +82,44 @@ comes out of it is known only when no way led past it.
 `else` stands behind the lines of the `try`, and its errors go past the `except`s: the `try` is closed before it is
 read (`Catching::is_open`).
 
+## Simpler trees
+
+Three things are gone before a body is read. `check/declarations/shaped/` rewrites the tree:
+
+- **`with`** becomes a `try` with a `finally` (`held.rs`). What it holds is the variable `with.held`; no name of a user
+  has a point in it. `return self` at the end of an `__enter__` is taken out, because the lines around know
+  the object, and Rust would have to give back a reference.
+- **`implement`** puts its methods into the class (`joined.rs`).
+- **A class above** puts its fields and methods into each class below it (`inherit.rs`). The methods are checked again
+  there, with the class below as `self`, because `self.cost()` in them may mean another method now. `super().cost()`
+  calls a copy of the one above, which is called `_ticket_cost`. The lines of `super().__init__(...)` stand where it is
+  called (`above.rs`). A mistake in such lines is said once.
+
+## `__init__`
+
+A field in it is a variable, `self.row`. So the rules for a name that has no value yet are those for a field, too. At the
+end the variables become an object (`ExprKind::Fields`). Where each line only gives a field its value, the Rust is
+`Self { row, letter }`.
+
+## Open types
+
+A generic function is read once. `Type::Param` has what is behind the name (`TypeParam::can`, `traits`), and no line can
+do more with it. So a call never finds a mistake inside of the function, and the Rust is generic too.
+
+A call finds what `T` is from its arguments, from the left to the right (`check/declarations/open/choosing.rs`). What says
+nothing by itself comes last: a `lambda`, `None`, an empty list. Then the head has real types, and everything after
+that, sharing too, works as for any other call. An argument for a parameter that is `T` alone is marked
+(`ExprKind::Open`), since Rust takes `&T` there, and also for an `int`.
+
+`Type::Any` is a trait, or a class with those below it. A value becomes one by `ExprKind::AsAny`.
+
+## Functions that are values
+
+A `lambda` and a function in another one are the same thing, `ExprKind::Closure`. Its lines are checked as a function
+of their own (`check/values/functions/new.rs`): a `return`, a loop or a `try` around it does not count in there. It
+borrows what it looks at for as long as it is used. Nobody may change that or give the name another value until
+then, which Python would show and Rust refuses.
+
 ## Cases
 
 `check/cases/coverage.rs` answers one question: is there a value that these cases leave out? A case is a row, and

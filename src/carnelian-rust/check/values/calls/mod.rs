@@ -8,4 +8,5 @@ mod methods;
 mod sizes;
 mod sorting;
 
+pub use arguments::{many, Given};
 pub use sizes::{as_it_is, widened, written_in};

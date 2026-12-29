@@ -1,0 +1,78 @@
+"""Methods that the language calls: for `+`, `<`, `len`, `print` and others."""
+
+
+class Money:
+    """An amount, kept in cents."""
+
+    cents: int
+
+    def __add__(self, other: Money) -> Money:
+        return Money(self.cents + other.cents)
+
+    # The other one may be of another type: `price * 3`.
+    def __mul__(self, count: int) -> Money:
+        return Money(self.cents * count)
+
+    # With `==` and `<`, there are also `!=`, `>` and an order for `sorted`.
+    def __eq__(self, other: Money) -> bool:
+        return self.cents == other.cents
+
+    def __lt__(self, other: Money) -> bool:
+        return self.cents < other.cents
+
+    # What `print`, `str` and an f-string write.
+    def __str__(self) -> str:
+        return f"{self.cents / 100:.2f}"
+
+
+class Basket:
+    """What somebody buys, with how many of it."""
+
+    counts: dict[str, int]
+
+    def __len__(self) -> int:
+        return sum(list(self.counts.values()))
+
+    # `basket[name]`, `basket[name] = 2`, and `name in basket`
+    def __getitem__(self, name: str) -> int:
+        return self.counts.get(name, 0)
+
+    def __setitem__(mutable self, name: str, count: int):
+        self.counts[name] = count
+
+    def __contains__(self, name: str) -> bool:
+        return name in self.counts
+
+    # `for name in basket`
+    def __iter__(self) -> list[str]:
+        return sorted(list(self.counts.keys()))
+
+
+class Discount:
+    percent: int
+
+    # An object that is called like a function
+    def __call__(self, price: Money) -> Money:
+        return Money(price.cents * (100 - self.percent) // 100)
+
+
+def main():
+    tea = Money(450)
+    cake = Money(320)
+    print(tea + cake * 2, cake < tea, tea == Money(450))
+    print(max(tea.cents, cake.cents), f"tea costs {tea}")
+
+    basket = Basket({})
+    basket["tea"] = 1
+    basket["cake"] = 2
+    print(len(basket), basket["cake"], basket["milk"], "tea" in basket)
+
+    total = Money(0)
+    for name in basket:
+        price = tea if name == "tea" else cake
+        total += price * basket[name]
+        print(f"{basket[name]} x {name}")
+    print("total", total)
+
+    reduced = Discount(10)
+    print("today", reduced(total))

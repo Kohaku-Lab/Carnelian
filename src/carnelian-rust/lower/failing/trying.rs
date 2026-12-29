@@ -25,6 +25,7 @@ impl Lowerer<'_> {
             label: label.clone(),
             lines: one.finally.clone(),
             loops: self.loops.len(),
+            tries: self.tries.len(),
             is_left,
         });
 
@@ -36,6 +37,10 @@ impl Lowerer<'_> {
 
         // Only what is left early has a result to give afterwards.
         let is_early = body.iter().any(|line| line.leaves(&label));
+        if is_left && !is_early {
+            return body.into_iter().map(|line| line.kind).collect();
+        }
+
         let finally = self.block(&one.finally).into_iter().map(|line| line.kind);
         if !is_early {
             return body.into_iter().map(|line| line.kind).chain(finally).collect();

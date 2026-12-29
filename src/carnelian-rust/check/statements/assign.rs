@@ -177,6 +177,10 @@ impl Checker {
             self.no_longer_lent(var, name, value.span.end);
         }
         self.holds_on(var, &value);
+        self.looks_on(var, &value);
+        if !is_first {
+            self.nobody_looks(var, name.span);
+        }
 
         self.land(var, &value);
         self.replaced(&self.local(var, name.span), true);

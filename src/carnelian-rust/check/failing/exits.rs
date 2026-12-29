@@ -49,7 +49,7 @@ impl Checker {
                 let wrong = Diagnostic::new(Kind::Error, span, message);
                 self.found.push(wrong.or("say what happens then", format!("except {other}:")));
             }
-            return self.comes_to(at, errors, span);
+            return self.comes_to(at, errors);
         }
 
         errors.iter().for_each(|error| self.goes_on(error, span));
@@ -58,7 +58,7 @@ impl Checker {
     }
 
     /// Notes that these errors come to the `try` at this place.
-    fn comes_to(&mut self, at: usize, errors: &[String], span: Span) -> Exit {
+    fn comes_to(&mut self, at: usize, errors: &[String]) -> Exit {
         let state = self.state_at(at);
         let one = &mut self.tries[at];
         for error in errors {
@@ -69,11 +69,6 @@ impl Checker {
 
         one.exits.push(state);
         let number = one.number;
-        if self.tries[at + 1..].iter().any(|one| one.has_finally) {
-            let message = "an error cannot pass a `finally` on its way to another `except` so far";
-            let wrong = Diagnostic::new(Kind::Error, span, message);
-            self.found.push(wrong.or("catch it in this `try`", "except ...:"));
-        }
         self.leaves(at + 1);
         Exit::Try(number)
     }

@@ -1,0 +1,151 @@
+"""Traits, the types that have them, and values that are any of several."""
+
+
+trait Shape:
+    """Something with an area."""
+
+    def area(self) -> float
+    def name(self) -> str
+
+    def about(self) -> str:
+        return f"{self.name()} of {self.area():.1f}"
+
+
+trait Scaled:
+    def grow(mutable self, by: float)
+
+
+trait Same:
+    def is_like(self, other: Self) -> bool
+
+
+class Square(Shape):
+    side: float
+
+    def area(self) -> float:
+        return self.side * self.side
+
+    def name(self) -> str:
+        return "square"
+
+
+struct Circle:
+    radius: float
+
+
+implement Shape for Circle:
+    def area(self) -> float:
+        return 3.0 * self.radius * self.radius
+
+    def name(self) -> str:
+        return "circle"
+
+    def about(self) -> str:
+        return "a round one"
+
+
+implement Circle:
+    def width(self) -> float:
+        return self.radius * 2
+
+
+implement Scaled for Circle:
+    def grow(mutable self, by: float):
+        self.radius *= by
+
+
+implement Same for Circle:
+    def is_like(self, other: Circle) -> bool:
+        return self.radius == other.radius
+
+
+enum Flat:
+    Line(length: float)
+    Dot
+
+
+implement Shape for Flat:
+    def area(self) -> float:
+        return 0.0
+
+    def name(self) -> str:
+        match self:
+            case Flat.Line(length):
+                return f"line {length}"
+            case Flat.Dot:
+                return "dot"
+
+
+class Page:
+    shapes: list[any Shape]
+
+    def add(mutable self, shape: any Shape):
+        self.shapes.append(shape)
+
+    def total(self) -> float:
+        return sum([shape.area() for shape in self.shapes])
+
+
+class Frame:
+    inside: any Shape
+    wide: int = 1
+
+
+def described(shape: any Shape) -> str:
+    return "It is " + shape.about()
+
+
+def widest[T: Shape](shapes: list[T]) -> T:
+    best = shapes[0]
+    for shape in shapes:
+        if shape.area() > best.area():
+            best = shape
+    return best
+
+
+def made(is_round: bool) -> any Shape:
+    if is_round:
+        return Circle(1.0)
+    return Square(2.0)
+
+
+def count_like[T: Same](items: list[T], one: T) -> int:
+    return len([item for item in items if item.is_like(one)])
+
+
+def all_grown[T: Scaled](mutable items: list[T], by: float):
+    for item in items:
+        item.grow(by)
+
+
+def maybe(shape: any Shape | None) -> str:
+    if shape is None:
+        return "nothing"
+    return shape.name()
+
+
+def main():
+    square = Square(2.0)
+    circle = Circle(1.5)
+    print(described(square), described(circle), described(Flat.Dot))
+    print(square.about(), circle.about(), circle.width(), Flat.Line(2.0).about())
+
+    shapes: list[any Shape] = [square, circle, Flat.Line(1.0)]
+    for shape in shapes:
+        print(shape.name(), shape.area())
+    print(widest([Square(1.0), Square(3.0)]), made(True).name(), made(False).about())
+
+    page = Page([])
+    frame = Frame(circle)
+    page.add(square)
+    page.add(made(True))
+    print(page.total(), frame.inside.name(), frame.wide, len(page.shapes))
+    copy = clone(page)
+    copy.add(Square(1.0))
+    print(len(copy.shapes), len(page.shapes))
+
+    circles = [Circle(1.0), Circle(2.0), Circle(1.0)]
+    print(count_like(circles, Circle(1.0)))
+    all_grown(circles, 2.0)
+    print(circles)
+    print(maybe(None), maybe(square), maybe(shapes[1]))

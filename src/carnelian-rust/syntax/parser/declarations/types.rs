@@ -2,7 +2,8 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::TypeName;
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{Generic, Name, TypeForm, TypeName};
 
 impl Parser {
     /// Reads a type, with the types in its brackets.
@@ -11,6 +12,19 @@ impl Parser {
             let message = "`None` stands behind another type; what gives nothing says nothing";
             let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
             return self.fail(wrong.or("how it is written", "int | None"));
+        }
+        if self.is_mark("(") {
+            return self.function_type();
+        }
+
+        // `any` is a function too, so only a name behind it makes it this word.
+        let is_any = matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word != "and");
+        let form = match self.is_word("any") && is_any {
+            true => TypeForm::Any,
+            false => TypeForm::Named,
+        };
+        if matches!(form, TypeForm::Any) {
+            self.step();
         }
         let name = self.name("the type")?;
 
@@ -21,7 +35,43 @@ impl Parser {
         }
 
         let or_none = self.or_none()?;
-        Ok(TypeName { name, args, or_none })
+        Ok(TypeName { form, name, args, or_none })
+    }
+
+    /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
+    fn function_type(&mut self) -> Parsed<TypeName> {
+        let start = self.step();
+        let args = self.list(")", Self::type_name)?;
+        self.need(")", "after what the function takes")?;
+
+        let gives = match self.eat_mark("->") {
+            true => Some(Box::new(self.type_name()?)),
+            false => None,
+        };
+        let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
+        Ok(TypeName { form: TypeForm::Function(gives), name, args, or_none: false })
+    }
+
+    /// Reads `[T, U: Ordered and Key]`, if it stands here.
+    pub fn generics(&mut self) -> Parsed<Vec<Generic>> {
+        if !self.eat_mark("[") {
+            return Ok(Vec::new());
+        }
+
+        let all = self.list("]", |parser| {
+            let name = parser.name("the type")?;
+            let mut bounds = Vec::new();
+            if parser.eat_mark(":") {
+                bounds.push(parser.type_name()?);
+                while parser.eat_word("and") {
+                    bounds.push(parser.type_name()?);
+                }
+            }
+
+            Ok(Generic { name, bounds })
+        })?;
+        self.need("]", "after the types in brackets")?;
+        Ok(all)
     }
 
     /// Reads `| None`, if it stands here.

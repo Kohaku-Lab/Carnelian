@@ -1,7 +1,7 @@
-main.crn:9:11: type: a class can only be a kind of Exception so far
-  |
-9 | class Odd(Plain):
-  |           ^^^^^
+main.crn:10:5: name: there are two fields `name`
+   |
+10 |     name: str
+   |     ^^^^
 
 main.crn:14:12: error: this may raise `IoError`, and nothing says what happens then
    |

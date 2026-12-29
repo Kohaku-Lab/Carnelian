@@ -94,6 +94,10 @@ IN_PYTHON: dict[str, Callable[[SimpleNamespace], str]] = {
 }
 
 
+# These end with an error on purpose, or add methods to `int`, which Python does not allow.
+NOT_IN_PYTHON = ["errors", "extending"]
+
+
 def name_of(example: Path) -> str:
     return example.name
 
@@ -165,8 +169,9 @@ def test_an_error_ends_a_program_with_its_message():
 @pytest.mark.parametrize("topic", TOPICS, ids=name_of)
 def test_python_prints_the_same_for_a_topic(topic: Path):
     text = source(topic).read_text(encoding="utf-8")
-    can_run = " or raise" not in text and "from rust." not in text
-    assert can_run == (topic.name not in ["crates", "errors"])
+    can_run = "from rust." not in text
+    assert can_run == (topic.name != "crates")
+    can_run = can_run and topic.name not in NOT_IN_PYTHON
 
     if can_run:
         said = io.StringIO()
@@ -197,6 +202,7 @@ def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
     names = {"changes", "enums", "errors", "matching", "none", "sharing", "trying"}
+    names |= {"generics", "inheritance", "lambdas", "traits"}
     assert names <= {topic.name for topic in refused}
 
     for topic in refused:
@@ -223,9 +229,9 @@ def test_every_example_is_listed():
     assert all((program / "README.md").is_file() for program in folders)
 
 
-def readme_blocks(language: str) -> list[str]:
-    """The blocks of the README in a language."""
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
+def readme_blocks(language: str, path: str = "README.md") -> list[str]:
+    """The blocks of a document in a language."""
+    text = (ROOT / path).read_text(encoding="utf-8")
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
@@ -244,6 +250,28 @@ def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     shown = readme_blocks("rust")[0]
     assert shown.strip()
     assert shown in to_rust(file)
+
+
+def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
+    file = folder / "prices.crn"
+    program = next(block for block in readme_blocks("python") if "trait Discount" in block)
+    file.write_text(program, encoding="utf-8")
+
+    rust = to_rust(file)
+    heads = readme_blocks("rust")[1].strip().splitlines()
+    assert len(heads) == 3
+    assert all(head.removesuffix(";") in rust for head in heads)
+
+
+def test_the_document_about_abstractions_is_compiled(folder: Path):
+    blocks = readme_blocks("python", "docs/language/abstractions.md")
+    near = [block for block in blocks if "from rust." not in block]
+    assert len(near) == len(blocks) - 1
+
+    # They belong together, and later ones use what the first ones say.
+    (folder / "all.crn").write_text("\n\n".join(near), encoding="utf-8")
+    ran = carnelian("check", "all.crn", folder=folder)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
 
 
 def test_the_readme_shows_real_messages(folder: Path):

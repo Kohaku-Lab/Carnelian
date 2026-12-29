@@ -1,0 +1,100 @@
+"""Classes for Python with an `__init__`, a trait and the methods that Python calls by itself."""
+
+
+@python
+class Wrong(Exception):
+    message: str
+
+
+trait Named:
+    def name(self) -> str
+
+    def title(self) -> str:
+        return self.name().upper()
+
+
+@python
+class Shelf(Named):
+    """Holds words, each once."""
+
+    label: str
+    words: list[str]
+    closed: int = 0
+
+    def __init__(self, label: str, words: list[str] = [], limit: int = 5) raises Wrong:
+        if len(words) > limit:
+            raise Wrong("too many words")
+        self.label = label.strip()
+        self.words = clone(words)
+
+    def name(self) -> str:
+        return self.label
+
+    def add(mutable self, word: str):
+        if word not in self.words:
+            self.words.append(word)
+
+    def __len__(self) -> int:
+        return len(self.words)
+
+    def __contains__(self, word: str) -> bool:
+        return word in self.words
+
+    def __getitem__(self, at: int) -> str:
+        return self.words[at]
+
+    def __setitem__(mutable self, at: int, word: str):
+        self.words[at] = word
+
+    def __iter__(self) -> list[str]:
+        return clone(self.words)
+
+    def __str__(self) -> str:
+        return ", ".join(self.words)
+
+    def __enter__(mutable self) -> Shelf:
+        return self
+
+    def __exit__(mutable self):
+        self.closed += 1
+
+
+@python
+struct Money:
+    """An amount."""
+
+    cents: int
+
+
+implement Money:
+    def __add__(self, other: Money) -> Money:
+        return Money(self.cents + other.cents)
+
+    def __mul__(self, by: int) -> Money:
+        return Money(self.cents * by)
+
+    def __neg__(self) -> Money:
+        return Money(-self.cents)
+
+    def __eq__(self, other: Money) -> bool:
+        return self.cents == other.cents
+
+    def __lt__(self, other: Money) -> bool:
+        return self.cents < other.cents
+
+    def __bool__(self) -> bool:
+        return self.cents != 0
+
+    def __repr__(self) -> str:
+        return f"{self.cents / 100:.2f} EUR"
+
+    def __call__(self, times: int = 2) -> int:
+        return self.cents * times
+
+
+@python
+def total(all: list[Money]) -> Money:
+    sum = Money(0)
+    for one in all:
+        sum = sum + one
+    return sum

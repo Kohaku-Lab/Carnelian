@@ -28,7 +28,7 @@ impl Checker {
         let name = handler.name.as_ref()?;
         let own = match handler.errors.as_slice() {
             [only] if self.errors.contains(&self.full(&only.text)) => {
-                Some(Type::Class(self.full(&only.text)))
+                Some(Type::Class(self.full(&only.text), Vec::new()))
             }
             _ => None,
         };

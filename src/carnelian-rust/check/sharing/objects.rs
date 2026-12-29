@@ -19,7 +19,10 @@ pub const CONST: usize = 14;
 impl Checker {
     /// The objects that a value may be. What it makes is made only once on a line.
     pub fn nodes(&mut self, value: &Expr) -> Nodes {
-        if !value.ty.can_change() {
+        if let ExprKind::Closure(_) = &value.kind {
+            return self.seen_by(value);
+        }
+        if !value.ty.can_change() && !matches!(value.ty, Type::Function(_)) {
             return Nodes::new();
         }
 
@@ -33,6 +36,8 @@ impl Checker {
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
             | ExprKind::Some(inner)
+            | ExprKind::AsAny(inner)
+            | ExprKind::Open(inner)
             | ExprKind::Known(inner) => self.nodes(inner),
             ExprKind::Hold { body, .. } => self.nodes(body),
             ExprKind::Handled { call, .. } => self.nodes(call),
@@ -92,8 +97,8 @@ impl Checker {
                 self.hold(&node, parts.map(|(at, one)| (Step::Field(at.to_string()), one)));
             }
 
-            ExprKind::Make { class, args } => {
-                let fields = self.heads.get(class).map_or(Vec::new(), |head| head.params.clone());
+            ExprKind::Make { class, args } | ExprKind::Fields { class, args } => {
+                let fields = self.fields_of(class, &value.ty);
                 self.object(&node, &fields, "", args, value.span);
             }
             ExprKind::Variant { of, name, args } => {
@@ -109,14 +114,11 @@ impl Checker {
             // These are noted where they are read. Without that nobody knows what is in them.
             ExprKind::Call { .. }
             | ExprKind::CallMethod { .. }
+            | ExprKind::CallValue { .. }
             | ExprKind::Method { method: Method::Pop, .. }
             | ExprKind::Comprehension(_)
             | ExprKind::DictComprehension(_) => {
-                if self.found.is_empty() {
-                    let message = "the compiler cannot tell what this shares".to_owned();
-                    let write = "clone(...)".to_owned();
-                    self.wrong_type(value.span, message, "put in a value of its own", write);
-                }
+                self.not_known(value.span);
             }
 
             _ => self.plant(&node),
@@ -125,6 +127,21 @@ impl Checker {
         let nodes = Nodes::from([node]);
         self.state.heap.results.insert(site, nodes.clone());
         nodes
+    }
+
+    /// Says that nobody knows what a value shares, unless something else is wrong already.
+    fn not_known(&mut self, span: Span) {
+        if self.found.is_empty() {
+            let message = "the compiler cannot tell what this shares".to_owned();
+            self.wrong_type(span, message, "put in a value of its own", "clone(...)".to_owned());
+        }
+    }
+
+    /// The fields of an object of type `ty`, which is of this class.
+    fn fields_of(&self, class: &str, ty: &Type) -> Vec<Param> {
+        let fields = self.heads.get(class).into_iter().flat_map(|head| &head.params);
+        let fields = fields.map(|field| Param { ty: self.inside(ty, &field.ty), ..field.clone() });
+        fields.collect()
     }
 
     /// What a variant of an enum holds.
@@ -247,6 +264,7 @@ impl Checker {
 fn part_of(kind: &ExprKind) -> usize {
     match kind {
         ExprKind::Call { .. } | ExprKind::CallMethod { .. } | ExprKind::Method { .. } => CALL,
+        ExprKind::CallValue { .. } => CALL,
         ExprKind::Comprehension(_)
         | ExprKind::SetComprehension(_)
         | ExprKind::DictComprehension(_) => COLLECTED,

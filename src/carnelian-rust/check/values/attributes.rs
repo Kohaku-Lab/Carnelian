@@ -1,10 +1,11 @@
 //! What a dot reaches.
 
-use crate::check::checker::Checker;
+use crate::check::checker::{Checker, Head};
+use crate::check::declarations::with_types;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::builtins::Method;
-use crate::types::Type;
+use crate::types::{Chosen, Type};
 
 impl Checker {
     /// `of.name` as a value.
@@ -27,8 +28,9 @@ impl Checker {
     /// Whether a type has a method with this name.
     fn has_method(&self, of: &Type, name: &str) -> bool {
         let is_its = match of {
-            Type::Class(class) => self.methods.contains_key(&(class.clone(), name.to_owned())),
+            Type::Class(class, _) => self.methods.contains_key(&(class.clone(), name.to_owned())),
             Type::Enum(one) => self.methods.contains_key(&(one.name.clone(), name.to_owned())),
+            Type::Param(_) | Type::Any(..) => self.method_of(of, name).is_some(),
             Type::Rust(one) => {
                 self.type_at(&one.path).is_some_and(|one| one.functions.contains_key(name))
             }
@@ -39,12 +41,48 @@ impl Checker {
 
     /// The type of a field, if the class has it.
     fn field_type(&self, of: &Type, name: &str) -> Option<Type> {
-        let Type::Class(class) = of else {
-            return None;
+        let class = match of {
+            Type::Class(class, _) => class,
+            // Every kind of a class has its fields.
+            Type::Any(class, _) if self.classes.contains(class) => class,
+            _ => return None,
         };
 
-        let fields = &self.heads.get(class)?.params;
-        fields.iter().find(|field| field.name == name).map(|field| field.ty.clone())
+        let head = self.heads.get(class)?;
+        let field = head.params.iter().find(|field| field.name == name)?;
+        Some(self.inside(of, &field.ty))
+    }
+
+    /// A type in the class of `of`, with what stands in the brackets of `of` for its open ones.
+    pub fn inside(&self, of: &Type, ty: &Type) -> Type {
+        let Type::Class(class, args) = of else {
+            return ty.clone();
+        };
+        ty.with(&self.args_of(class, args))
+    }
+
+    /// What the open types of a class stand for.
+    fn args_of(&self, class: &str, args: &[Type]) -> Chosen {
+        let open = self.open_classes.get(class).into_iter().flatten();
+        open.map(|one| one.name.clone()).zip(args.iter().cloned()).collect()
+    }
+
+    /// What a method of a class takes and gives, for these types in its brackets.
+    pub fn of_class(&self, class: &str, args: &[Type], head: &Head) -> Head {
+        with_types(head, &self.args_of(class, args))
+    }
+
+    /// The name under which a method of a type is known: that of the type, or of a trait that it has.
+    pub fn owner_of(&self, ty: &Type, method: &str) -> String {
+        let has = |of: &&String| self.methods.contains_key(&((*of).clone(), method.to_owned()));
+        match ty {
+            Type::Param(one) => one.traits.iter().find(has).cloned().unwrap_or_default(),
+            ty => {
+                let own = self.key_of(ty).unwrap_or_default();
+                let kept = self.kept.get(&own).into_iter().flatten();
+                std::iter::once(&own).chain(kept).find(has).cloned().unwrap_or(own)
+            }
+        }
     }
 
     /// Says that a value has nothing under this name, unless the value is wrong itself.

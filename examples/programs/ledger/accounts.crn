@@ -1,0 +1,111 @@
+"""Accounts of several kinds, and the ledger that has them all."""
+
+from .money import Money
+
+
+class Refused(Exception):
+    """Why an account does not pay."""
+
+    name: str
+    missing: Money
+
+
+class Unknown(Exception):
+    name: str
+
+
+class Account:
+    """An account that cannot go below zero."""
+
+    name: str
+    balance: Money
+
+    def available(self) -> Money:
+        """What can be taken from it."""
+        return clone(self.balance)
+
+    def month_ends(mutable self) -> str:
+        """Does what is due at the end of a month, and says what that was."""
+        return "nothing is due"
+
+    def put(mutable self, amount: Money):
+        self.balance = self.balance + amount
+
+    def take_out(mutable self, amount: Money) raises Refused:
+        if self.available() < amount:
+            raise Refused(self.name, amount - self.available())
+        self.balance = self.balance - amount
+
+
+class Savings(Account):
+    """An account that earns interest."""
+
+    percent: float = 2.0
+
+    def month_ends(mutable self) -> str:
+        interest = self.balance.part(self.percent / 12)
+        self.put(interest)
+        return f"{interest} interest"
+
+
+class Credit(Account):
+    """An account that may go below zero, up to a limit, for a fee."""
+
+    limit: Money
+    fee: Money
+
+    def available(self) -> Money:
+        return super().available() + self.limit
+
+    def month_ends(mutable self) -> str:
+        if not self.balance < Money(0):
+            return super().month_ends()
+        self.balance = self.balance - self.fee
+        return f"{self.fee} fee"
+
+
+class Ledger:
+    """All accounts, and a line for everything that happened."""
+
+    accounts: list[any Account] = []
+    lines: list[str] = []
+
+    def open(mutable self, account: any Account):
+        self.lines.append(f"{account.name} opens with {account.balance}")
+        self.accounts.append(clone(account))
+
+    def place(self, name: str) -> int raises Unknown:
+        for at, account in enumerate(self.accounts):
+            if account.name == name:
+                return at
+        raise Unknown(name)
+
+    def move(mutable self, amount: Money, source: str, target: str) raises Unknown, Refused:
+        """Moves an amount. Nothing happens unless all of it can."""
+        first = self.place(source) or raise
+        second = self.place(target) or raise
+        self.accounts[first].take_out(amount) or raise
+        self.accounts[second].put(amount)
+        self.lines.append(f"{amount} from {source} to {target}")
+
+    def total(self) -> Money:
+        sum = Money(0)
+        for account in self.accounts:
+            sum = sum + account.balance
+        return sum
+
+
+class Month:
+    """Writes the head of a month, and in the end what became due in it."""
+
+    name: str
+    ledger: Ledger
+
+    def __enter__(mutable self) -> Month:
+        self.ledger.lines.append(f"-- {self.name} --")
+        return self
+
+    def __exit__(mutable self):
+        for account in self.ledger.accounts:
+            due = account.month_ends()
+            self.ledger.lines.append(f"{account.name}: {due}")

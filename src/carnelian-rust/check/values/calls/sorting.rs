@@ -112,7 +112,7 @@ impl Checker {
 
     /// Checks that values of a type can be put in order.
     pub fn need_order(&mut self, ty: &Type, span: Span, means: &str) {
-        if !ty.has_order() {
+        if !self.has_order(ty) {
             let message = format!("{ty} has no order");
             self.wrong_type(span, message, means, "key=lambda x: ...".to_owned());
         }

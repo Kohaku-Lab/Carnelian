@@ -1,5 +1,8 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::functions::special::{
+    as_asked, entered, is_special, more_params, other_result,
+};
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
@@ -16,8 +19,20 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     if class.is_none() {
         line(deep, "#[pyo3::pyfunction]");
     }
+    if one.gives_itself {
+        return entered(one).iter().for_each(|text| line(deep, text));
+    }
+
     let mark = signature(&one.params, class.map(|_| "$self"));
-    line(deep, &mark.replacen('(', &format!("(name = {:?}, ", one.name), 1));
+    match is_special(one) {
+        // PyO3 knows it by its name.
+        true if one.name == "__call__" => {
+            let taken = mark.split(", text_signature").next().unwrap_or_default();
+            line(deep, &format!("{taken})]"));
+        }
+        true => {}
+        false => line(deep, &mark.replacen('(', &format!("(name = {:?}, ", one.name), 1)),
+    }
     line(deep, &head(one, class.is_some()));
 
     // What stands before the call and after it.
@@ -40,6 +55,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     if !goes_as_it_is(one) {
         ran = format!("{ran}?.to_python({py}, crn::Owns::{:?})", one.owns);
     }
+    ran = as_asked(&one.name, ran, &py);
     line(deep + 1, &ran);
     line(deep, "}");
 }
@@ -47,7 +63,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
 /// Whether PyO3 can give the result to Python without more.
 fn goes_as_it_is(one: &PyFunction) -> bool {
     let is_ours = |ty: &Type| ty.key().is_some() || matches!(ty, Type::Set(_));
-    one.owns == Owns::All && !one.gives.has(&is_ours)
+    one.owns == Owns::All && !one.gives.has(&is_ours) && one.name != "__iter__"
 }
 
 /// The first line of a function.
@@ -63,12 +79,15 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
     let params = receiver.into_iter().chain(interpreter).chain(one.params.iter().map(taken));
-    let params: Vec<String> = params.collect();
-    let gives = match goes_as_it_is(one) {
-        true => one.gives_rust.as_str(),
-        false => "pyo3::Py<pyo3::PyAny>",
+    let more = more_params(&one.name).iter().map(|param| (*param).to_owned());
+    let params: Vec<String> = params.chain(more).collect();
+    let gives = match (other_result(&one.name), goes_as_it_is(one)) {
+        (Some(gives), _) => gives,
+        (None, true) => one.gives_rust.as_str(),
+        (None, false) => "pyo3::Py<pyo3::PyAny>",
     };
-    format!("fn call_{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
+    let word = if is_special(one) { "" } else { "call_" };
+    format!("fn {word}{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
 }
 
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
@@ -128,7 +147,7 @@ pub fn taken(param: &PyParam) -> String {
 }
 
 /// The lines before the call, which get what can be changed, and those that give it back.
-fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
+pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     let (mut before, mut after) = (Vec::new(), Vec::new());
     let (me, itself) = (free(one, "me"), free(one, "self_"));
 
@@ -173,7 +192,7 @@ fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
 }
 
 /// The call of the function in Rust.
-fn call(one: &PyFunction, class: Option<&str>) -> String {
+pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
         Way::Value => given(param),
         Way::Look => format!("&{}", given(param)),
