@@ -15,8 +15,11 @@ struct Row {
 }
 
 /// All of them.
-const TABLE: [Row; 24] = [
+const TABLE: [Row; 27] = [
     row("__str__", "def __str__(self) -> str:", "text"),
+    row("__int__", "def __int__(self) -> int:", "integer"),
+    row("__float__", "def __float__(self) -> float:", "floating"),
+    row("__abs__", "def __abs__(self) -> T:", "absolute"),
     row("__repr__", "def __repr__(self) -> str:", "repr"),
     row("__eq__", "def __eq__(self, other: Self) -> bool:", "equals"),
     row("__hash__", "def __hash__(self) -> int:", "hashed"),
@@ -105,6 +108,7 @@ fn is_written_like(row: &Row, of: &str, head: &Head, gives_itself: bool) -> bool
         _ if gives_itself => true,
         "str" => head.gives == Type::Str,
         "int" => head.gives == Type::Int,
+        "float" => head.gives == Type::Float,
         "bool" => head.gives == Type::Bool,
         "list[T]" => matches!(head.gives, Type::List(_)),
         "T" => head.gives != Type::None,

@@ -1,0 +1,45 @@
+main.crn:2:9: type: the language calls `__int__`, and in another way
+  |
+2 |     def __int__(self) -> float:
+  |         ^^^^^^^
+  = how it is written: def __int__(self) -> int:
+
+main.crn:5:9: type: the language calls `__float__`, and in another way
+  |
+5 |     def __float__(self) -> int:
+  |         ^^^^^^^^^
+  = how it is written: def __float__(self) -> float:
+
+main.crn:8:9: type: the language calls `__abs__`, and in another way
+  |
+8 |     def __abs__(self, other: int) -> int:
+  |         ^^^^^^^
+  = how it is written: def __abs__(self) -> T:
+
+main.crn:13:11: type: `divmod` takes 2 values, and gets 1 value
+   |
+13 |     print(divmod(1), divmod("a", 2), pow(2, 3, 5))
+   |           ^^^^^^^^^
+   = what it takes: divmod(a, b)
+
+main.crn:13:29: type: `divmod` takes two numbers, not str
+   |
+13 |     print(divmod(1), divmod("a", 2), pow(2, 3, 5))
+   |                             ^^^
+
+main.crn:13:38: type: `pow` takes 2 values, and gets 3 values
+   |
+13 |     print(divmod(1), divmod("a", 2), pow(2, 3, 5))
+   |                                      ^^^^^^^^^^^^
+   = what it takes: pow(a, b)
+
+main.crn:14:11: type: `bool` takes 1 value, and gets 2 values
+   |
+14 |     print(bool(1, 2), b"a" * 1.25)
+   |           ^^^^^^^^^^
+   = what it takes: bool(x)
+
+main.crn:14:23: type: `*` works with int and float, and this is bytes
+   |
+14 |     print(bool(1, 2), b"a" * 1.25)
+   |                       ^^^^

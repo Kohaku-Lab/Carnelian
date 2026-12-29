@@ -112,6 +112,18 @@ class Decimal:
             return _result(negative, [0], place)
         return _divide(negative, self._digits, other._digits, place)
 
+    def __int__(self) -> int:
+        """The whole part of the decimal."""
+        return self.as_int()
+
+    def __float__(self) -> float:
+        """The nearest float to the decimal."""
+        return self.as_float()
+
+    def __abs__(self) -> Decimal:
+        """The magnitude to 28 significant digits."""
+        return self.abs()
+
     def as_int(self) -> int:
         """The whole part, without the digits behind the point."""
         point = len(self._digits) + self._place

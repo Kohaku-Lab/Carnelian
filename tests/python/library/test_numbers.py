@@ -49,14 +49,14 @@ def main():
     for left, right in AMOUNTS:
         x = parse_decimal(left) or stop
         y = parse_decimal(right) or stop
-        print(x, -x, x.abs(), x == y, x < y, x <= y, x >= y)
+        print(x, -x, abs(x), x == y, x < y, x <= y, x >= y)
         print(x + y, x - y, x * y, x / y)
         if x >= Decimal(0):
             print(x.sqrt())
     for text, style in ROUNDED:
         value = parse_decimal(text) or stop
         unit = parse_decimal("0.01") or stop
-        print(value.quantize(unit, style), value.round_to(2), value.as_int(), value.as_float())
+        print(value.quantize(unit, style), value.round_to(2), int(value), float(value))
 """
 
 

@@ -17,6 +17,9 @@ def _check_text():
     assert str(_number("1e6")) == "1E+6"
     assert _number("-4.99").as_int() == -4
     assert _number("3.25").as_float() == 3.25
+    assert int(_number("-4.99")) == -4 and float(_number("3.25")) == 3.25
+    assert abs(Decimal(-2)) == Decimal(2)
+    assert bool(Decimal(1)) and not bool(Decimal(0))
 
     for text, column in [
         ("", 1),

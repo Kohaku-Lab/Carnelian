@@ -1,0 +1,14 @@
+class Wrong:
+    def __int__(self) -> float:
+        return 1.0
+
+    def __float__(self) -> int:
+        return 1
+
+    def __abs__(self, other: int) -> int:
+        return 1
+
+
+def bad():
+    print(divmod(1), divmod("a", 2), pow(2, 3, 5))
+    print(bool(1, 2), b"a" * 1.25)

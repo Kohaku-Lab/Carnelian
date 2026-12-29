@@ -9,10 +9,14 @@ pub enum Function {
     All,
     /// `any(xs)`
     Any,
+    /// `bool(x)`
+    Bool,
     /// `bytes(xs)`
     Bytes,
     /// `clone(x)`
     Clone,
+    /// `divmod(a, b)`
+    Divmod,
     /// `enumerate(xs)`
     Enumerate,
     /// `float(x)`
@@ -29,6 +33,8 @@ pub enum Function {
     Max,
     /// `min(a, b)`, `min(xs)`
     Min,
+    /// `pow(a, b)`
+    Pow,
     /// `print(a, b)`
     Print,
     /// `range(from, to, step)`
@@ -59,12 +65,14 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 26] = [
+    pub const ALL: [(&'static str, Function); 29] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
+        ("bool", Function::Bool),
         ("bytes", Function::Bytes),
         ("clone", Function::Clone),
+        ("divmod", Function::Divmod),
         ("enumerate", Function::Enumerate),
         ("float", Function::Float),
         ("hash", Function::Hash),
@@ -73,6 +81,7 @@ impl Function {
         ("list", Function::List),
         ("max", Function::Max),
         ("min", Function::Min),
+        ("pow", Function::Pow),
         ("print", Function::Print),
         ("range", Function::Range),
         ("read_bytes", Function::ReadBytes),

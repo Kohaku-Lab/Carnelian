@@ -1,0 +1,55 @@
+//! Arithmetic functions and conversions that a class can define.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind, Op};
+use crate::source::Span;
+use crate::types::builtins::Function;
+use crate::types::Type;
+
+impl Checker {
+    /// The operation that a class supplies for a conversion, if it has one.
+    pub(super) fn conversion(
+        &mut self,
+        function: Function,
+        args: &[Expr],
+        span: Span,
+    ) -> Option<Expr> {
+        let [arg] = args else { return None };
+        let name = match function {
+            Function::Int => "__int__",
+            Function::Float => "__float__",
+            Function::Abs => "__abs__",
+            Function::Len => "__len__",
+            Function::Bool => return Some(self.truth(arg.clone())),
+            _ => return None,
+        };
+        self.special(arg, name, Vec::new(), span)
+    }
+
+    /// The quotient and remainder with each operand evaluated exactly once.
+    pub(super) fn divmod(&mut self, a: Expr, b: Expr, span: Span) -> (ExprKind, Type) {
+        for arg in [&a, &b] {
+            if !arg.ty.is_number() {
+                self.wrong(
+                    Kind::Type,
+                    arg.span,
+                    format!("`divmod` takes two numbers, not {}", arg.ty),
+                );
+                return self.broken();
+            }
+        }
+
+        self.once("dividend", a, |checker, a| {
+            let (kind, ty) = checker.once("divisor", b, |checker, b| {
+                let parts = [Op::FloorDivide, Op::Remainder].map(|op| {
+                    let (kind, ty) = checker.calculated(op, a.clone(), b.clone(), span);
+                    Expr { kind, ty, span }
+                });
+                let ty = Type::Tuple(parts.iter().map(|one| one.ty.clone()).collect());
+                Expr { kind: ExprKind::Tuple(parts.into()), ty, span }
+            });
+            Expr { kind, ty, span }
+        })
+    }
+}

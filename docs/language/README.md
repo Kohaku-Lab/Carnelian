@@ -156,7 +156,9 @@ save a copy, and never changes what a program does.
 `+`, `-`, `*`, `/`, `//`, `%` and `**` give what they give in Python: `7 / 2` is `3.5`, and `-7 // 2` is
 `-4`. A result that does not fit into `int` stops the program and names the line, and so does a division
 by zero or an int to a power below 0. `int(1.9)` leaves out what is behind the point, `round(x)` gives the
-nearest int, and `float(n)` makes a float.
+nearest int, and `float(n)` makes a float. `pow(a, b)` means `a ** b`, and `divmod(a, b)` gives `(a // b, a % b)`
+with each argument evaluated once. `bool(x)` asks the same question as `if x:`. Like a list or text, bytes can be
+repeated: `b"ab" * 2` gives `b"abab"`.
 
 `|`, `&`, `^`, `<<` and `>>` work on the bits of ints. `0xff`, `0o17`, `0b101` and `1_000` are ints too.
 

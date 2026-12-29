@@ -223,7 +223,8 @@ their values. It can raise an error, and then making an object can fail as every
 | `__neg__(self)` | `-x` |
 | `__hash__(self) -> int` | `hash(x)`, and a dict or a set that has it as a [key](#objects-as-keys) |
 | `__len__(self) -> int` | `len(x)`, and `if x:` |
-| `__bool__(self) -> bool` | `if x:`, `and`, `or`, `not` |
+| `__bool__(self) -> bool` | `bool(x)`, `if x:`, `and`, `or`, `not` |
+| `__int__(self) -> int`, `__float__(self) -> float`, `__abs__(self)` | `int(x)`, `float(x)`, `abs(x)` |
 | `__contains__(self, item) -> bool` | `item in x` |
 | `__getitem__(self, at)`, `__setitem__(mutable self, at, value)` | `x[at]`, `x[at] = value` |
 | `__iter__(self) -> list[T]` | `for item in x`; it gives a list |

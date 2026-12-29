@@ -167,8 +167,8 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 | `Decimal(value=0)` | an exact decimal from an `int` |
 | `parse_decimal(text)` | an exact decimal from ASCII digits, with an optional sign, point and exponent |
 | `DecimalError` | a bad decimal, with `column` counting from one and `message` |
-| `as_int()`, `as_float()` | the whole part or the nearest float |
-| `abs()`, `sqrt()` | magnitude and square root |
+| `int(x)`, `float(x)` | the whole part or the nearest float; also `x.as_int()` and `x.as_float()` |
+| `abs(x)`, `x.sqrt()` | magnitude (also `x.abs()`) and square root; `bool(x)` tests for a nonzero amount |
 | `round_to(digits)` | rounds to this many places behind the point; negative for tens and above |
 | `quantize(other, rounding=ROUND_HALF_EVEN)` | rounds to the last place of `other` |
 | `ROUND_HALF_EVEN`, `ROUND_HALF_UP`, `ROUND_HALF_DOWN` | nearest; ties to even, away from zero or toward zero |

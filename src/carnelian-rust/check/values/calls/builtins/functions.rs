@@ -37,8 +37,7 @@ impl Checker {
         let is_right = match function {
             Function::Print => true,
             Function::Min | Function::Max => !args.is_empty(),
-            Function::WriteBytes | Function::WriteText => args.len() == 2,
-            _ => args.len() == 1,
+            _ => args.len() == written(function).split(", ").count(),
         };
 
         if !is_right || args.iter().any(|arg| arg.name.is_some()) {
@@ -58,7 +57,14 @@ impl Checker {
         }
 
         let args = self.given_to(function, args);
+        if let Some(value) = self.conversion(function, &args, call.span) {
+            return (value.kind, value.ty);
+        }
         match function {
+            Function::Pow => {
+                self.calculated(tree::Op::Power, args[0].clone(), args[1].clone(), call.span)
+            }
+            Function::Divmod => self.divmod(args[0].clone(), args[1].clone(), call.span),
             Function::Min | Function::Max => self.best(function, args, call),
             _ => self.of_values(function, args, call),
         }
@@ -129,10 +135,6 @@ impl Checker {
             (Function::Print | Function::Str, _) => {
                 args.into_iter().map(|arg| self.as_text(arg)).collect()
             }
-            (Function::Len, [of]) => match self.special(of, "__len__", Vec::new(), call.span) {
-                Some(one) => return (one.kind, one.ty),
-                None => args,
-            },
 
             (Function::Hash, [of]) if of.ty.key().is_some() => {
                 self.special(of, "__hash__", Vec::new(), call.span).map_or(args, |one| vec![one])
@@ -256,6 +258,10 @@ fn written(function: Function) -> &'static str {
         Function::Abs => "abs(x)",
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
+        Function::Bool => "bool(x)",
+        Function::Divmod => "divmod(a, b)",
+        Function::Pow => "pow(a, b)",
+
         Function::Bytes => "bytes(xs)",
         Function::Clone => "clone(x)",
         Function::Float => "float(x)",

@@ -81,10 +81,10 @@ impl Checker {
                 return self.joined(left, right, span)
             }
 
-            (tree::Op::Multiply, Type::Str | Type::List(_), Type::Int) => {
+            (tree::Op::Multiply, Type::Str | Type::List(_) | Type::Bytes, Type::Int) => {
                 return self.repeats(left, right)
             }
-            (tree::Op::Multiply, Type::Int, Type::Str | Type::List(_)) => {
+            (tree::Op::Multiply, Type::Int, Type::Str | Type::List(_) | Type::Bytes) => {
                 return self.repeats(right, left)
             }
 
