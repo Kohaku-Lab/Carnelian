@@ -294,8 +294,8 @@ def greet(user: User | None) -> str:
 - `x or 0` gives the second value for `None`, and also for whatever else counts as false, as in Python.
   `x or raise Missing("x")` and `x or stop` work the same way.
 - `None` alone does not say what else there may be, so the first line does: `best: int | None = None`.
-- A parameter that may be `None` cannot be `mutable` so far, and a class cannot have a field of its own type
-  beside `None`; a list of them can be empty.
+- A class can hold an optional field of its own type, such as `next: Node | None = None`. A parameter that may be
+  `None` cannot be `mutable`.
 
 ## Lists
 

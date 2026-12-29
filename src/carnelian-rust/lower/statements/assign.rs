@@ -41,7 +41,7 @@ impl Lowerer<'_> {
         }
 
         if !is_first {
-            if let Some(lines) = self.longer(var, value) {
+            if let Some(lines) = self.longer(var, value).or_else(|| self.take_local(var, value)) {
                 return lines;
             }
         }
@@ -167,8 +167,12 @@ impl Lowerer<'_> {
             );
         }
 
+        if let Some(lines) = self.put_boxed_take(place, value) {
+            return lines;
+        }
+
         let computes = computes(value);
-        let value = self.owned(value);
+        let value = self.box_arg(value, self.is_boxed_field(place));
         let target = self.place(place);
         let place = match target.rep {
             Rep::MutRef => target.expr.deref(),

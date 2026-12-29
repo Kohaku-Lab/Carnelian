@@ -12,6 +12,7 @@ main.crn:7:7: type: a `Loop` would hold a `Loop`, and that one another
   |
 7 | class Loop:
   |       ^^^^
+  = make it optional:        Loop | None
   = hold any number of them: list[Loop]
 
 main.crn:11:37: type: a list says what it holds

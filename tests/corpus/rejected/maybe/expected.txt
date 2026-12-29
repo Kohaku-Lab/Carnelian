@@ -1,31 +1,47 @@
-main.crn:9:7: type: a `Node` cannot hold a `Node | None` so far
+main.crn:9:7: type: a `DirectLoop` would hold a `DirectLoop`, and that one another
   |
-9 | class Node:
-  |       ^^^^
-  = hold any number of them: list[Node]
+9 | class DirectLoop:
+  |       ^^^^^^^^^^
+  = make it optional:        DirectLoop | None
+  = hold any number of them: list[DirectLoop]
 
-main.crn:19:12: type: this may be None, and `+` works with a number
+main.crn:14:7: type: a `MutualA` would hold a `MutualA`, and that one another
    |
-19 |     return age + 1
+14 | class MutualA:
+   |       ^^^^^^^
+   = make it optional:        MutualA | None
+   = hold any number of them: list[MutualA]
+
+main.crn:18:7: type: a `MutualB` would hold a `MutualB`, and that one another
+   |
+18 | class MutualB:
+   |       ^^^^^^^
+   = make it optional:        MutualB | None
+   = hold any number of them: list[MutualB]
+
+main.crn:22:7: type: a `PairLoop` would hold a `PairLoop`, and that one another
+   |
+22 | class PairLoop:
+   |       ^^^^^^^^
+   = make it optional:        PairLoop | None
+   = hold any number of them: list[PairLoop]
+
+main.crn:29:5: type: `CopyNode` cannot be `Copy`: `next` holds CopyNode | None
+   |
+29 |     next: CopyNode | None = None
+   |     ^^^^
+   = let Rust clone it: remove `Copy`
+
+main.crn:37:12: type: this may be None, and `+` works with a number
+   |
+37 |     return age + 1
    |            ^^^
    = ask for it: if age is not None:
 
-main.crn:23:16: type: this may be None, which has no `upper`
+main.crn:41:16: type: this may be None, which has no `upper`
    |
-23 |     return len(user.boss.upper())
+41 |     return len(user.boss.upper())
    |                ^^^^^^^^^
-   = ask for it: if user.boss is not None:
-
-main.crn:29:20: type: this may be None, which has no `upper`
-   |
-29 |         return len(user.boss.upper())
-   |                    ^^^^^^^^^
-   = ask for it: if user.boss is not None:
-
-main.crn:36:20: type: this may be None, which has no `upper`
-   |
-36 |         return len(user.boss.upper())
-   |                    ^^^^^^^^^
    = ask for it: if user.boss is not None:
 
 main.crn:47:20: type: this may be None, which has no `upper`
@@ -34,80 +50,92 @@ main.crn:47:20: type: this may be None, which has no `upper`
    |                    ^^^^^^^^^
    = ask for it: if user.boss is not None:
 
-main.crn:55:26: type: this may be None, which has no `upper`
+main.crn:54:20: type: this may be None, which has no `upper`
    |
-55 |             total += len(user.boss.upper())
+54 |         return len(user.boss.upper())
+   |                    ^^^^^^^^^
+   = ask for it: if user.boss is not None:
+
+main.crn:65:20: type: this may be None, which has no `upper`
+   |
+65 |         return len(user.boss.upper())
+   |                    ^^^^^^^^^
+   = ask for it: if user.boss is not None:
+
+main.crn:73:26: type: this may be None, which has no `upper`
+   |
+73 |             total += len(user.boss.upper())
    |                          ^^^^^^^^^
    = ask for it: if user.boss is not None:
 
-main.crn:62:16: type: this may be None, and here str is needed
+main.crn:80:16: type: this may be None, and here str is needed
    |
-62 |         return name
+80 |         return name
    |                ^^^^
    = ask for it: if name is not None:
 
-main.crn:63:12: type: this may be None, which has no `upper`
+main.crn:81:12: type: this may be None, which has no `upper`
    |
-63 |     return name.upper()
+81 |     return name.upper()
    |            ^^^^
    = ask for it: if name is not None:
 
-main.crn:70:12: type: this may be None, and here str is needed
+main.crn:88:12: type: this may be None, and here str is needed
    |
-70 |     return name
+88 |     return name
    |            ^^^^
    = ask for it: if name is not None:
 
-main.crn:77:16: type: this may be None, and `+` joins it to str
+main.crn:95:16: type: this may be None, and `+` joins it to str
    |
-77 |         out += last
+95 |         out += last
    |                ^^^^
    = ask for it: if last is not None:
 
-main.crn:82:5: type: `find` can end without giving str | None
-   |
-82 | def find(text: str) -> str | None:
-   |     ^^^^
-   = give it on the last line: return ...
-
-main.crn:88:9: type: nothing says what `x` is when it is not None
-   |
-88 |     x = None
-   |         ^^^^
-   = say its type: x: int | None = None
-
-main.crn:93:12: type: `None` is asked for with `is`
-   |
-93 |     return x == None
-   |            ^^^^^^^^^
-   = ask for it: x is None
-
-main.crn:97:12: type: this is int, and never None
-   |
-97 |     return x is None
-   |            ^
-
-main.crn:100:21: type: `point` may be None, and cannot be `mutable` so far
+main.crn:100:5: type: `find` can end without giving str | None
     |
-100 | def changed(mutable point: Point | None):
+100 | def find(text: str) -> str | None:
+    |     ^^^^
+    = give it on the last line: return ...
+
+main.crn:106:9: type: nothing says what `x` is when it is not None
+    |
+106 |     x = None
+    |         ^^^^
+    = say its type: x: int | None = None
+
+main.crn:111:12: type: `None` is asked for with `is`
+    |
+111 |     return x == None
+    |            ^^^^^^^^^
+    = ask for it: x is None
+
+main.crn:115:12: type: this is int, and never None
+    |
+115 |     return x is None
+    |            ^
+
+main.crn:118:21: type: `point` may be None, and cannot be `mutable` so far
+    |
+118 | def changed(mutable point: Point | None):
     |                     ^^^^^
     = ask for it before the call: mutable point: Point
 
-main.crn:107:9: type: `lead` belongs to the caller, who would see the change
+main.crn:125:9: type: `lead` belongs to the caller, who would see the change
     |
-107 |         lead.x = 3
+125 |         lead.x = 3
     |         ^^^^^^
     = change one of your own: own = clone(lead)
 
-main.crn:114:5: type: `point` is also `other`, and both would change
+main.crn:132:5: type: `point` is also `other`, and both would change
     |
-114 |     point.x = 2
+132 |     point.x = 2
     |     ^^^^^^^
     = give `other` a value of its own before: other = clone(other)
     = change one of your own:                 own = clone(point)
 
-main.crn:119:15: type: `>5` does not say how to write int | None
+main.crn:137:15: type: `>5` does not say how to write int | None
     |
-119 |     return f"{x:>5}"
+137 |     return f"{x:>5}"
     |               ^
     = make a text of it first: str(...)

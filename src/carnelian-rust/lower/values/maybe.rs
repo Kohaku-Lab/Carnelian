@@ -2,6 +2,7 @@
 
 use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Sign};
+use crate::lower::plan::place as in_memory;
 use crate::lower::types::owned;
 use crate::lower::values::{text, Rep};
 use crate::program::{self, Comparison, ExprKind};
@@ -13,13 +14,37 @@ impl Lowerer<'_> {
         match &value.kind {
             ExprKind::Nothing => Expr::name("None"),
             ExprKind::Some(one) => Expr::call("Some", self.read_exactly(one)),
+
             _ => {
+                let boxed = self.is_boxed_field(value);
                 let made = self.value(value);
                 match made.rep {
                     Rep::Inside => made.expr,
+                    _ if boxed => made.expr.method("as_deref", vec![]),
                     _ => look_inside(made.expr, inner),
                 }
             }
+        }
+    }
+
+    /// Lowers a constructor or field argument, boxing it into `Option<Box<T>>` when `is_boxed`.
+    pub fn box_arg(&mut self, value: &program::Expr, is_boxed: bool) -> Expr {
+        if !is_boxed {
+            return self.owned(value);
+        }
+        if let Some((_, made)) = self.instead.as_ref().filter(|(at, _)| *at == in_memory(value)) {
+            let expr = made.expr.clone();
+            return match self.is_boxed_field(value) {
+                true => expr,
+                false => expr.method("map", vec![Expr::name("Box::new")]),
+            };
+        }
+
+        match &value.kind {
+            ExprKind::Nothing => Expr::name("None"),
+            ExprKind::Some(inner) => Expr::call("Some", Expr::call("Box::new", self.owned(inner))),
+            _ if self.is_boxed_field(value) => self.plain(value).method("clone", vec![]),
+            _ => self.owned(value).method("map", vec![Expr::name("Box::new")]),
         }
     }
 
@@ -55,11 +80,13 @@ impl Lowerer<'_> {
 
     /// An `Option` with a value of type `ty` or a reference to it, and how what is in it is held.
     pub fn inside(&mut self, value: &program::Expr, ty: &Type) -> (Expr, Rep) {
+        let boxed = self.is_boxed_field(value);
         let made = self.value(value);
 
         match made.rep {
             Rep::Plain | Rep::New => (made.expr, made.rep),
             Rep::Inside => (made.expr, reference(ty)),
+            _ if boxed => (made.expr.method("as_deref", vec![]), reference(ty)),
             _ => (look_inside(made.expr, ty), reference(ty)),
         }
     }

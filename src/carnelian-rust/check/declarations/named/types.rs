@@ -109,12 +109,34 @@ impl Checker {
 
     /// Whether every value of this type would need one of `target` inside of it.
     pub fn needs(&self, ty: &Type, target: &str, seen: &mut Vec<String>) -> bool {
-        match ty.bare() {
-            Type::Tuple(parts) => parts.iter().any(|part| self.needs(part, target, seen)),
+        self.needs_inner(ty, target, seen, true)
+    }
+
+    /// Whether every value of this type needs `target` without crossing any `T | None` boundary.
+    pub fn needs_direct(&self, ty: &Type, target: &str, seen: &mut Vec<String>) -> bool {
+        self.needs_inner(ty, target, seen, false)
+    }
+
+    /// Walks fields and tuple parts to detect recursive cycles, optionally crossing `Type::Maybe`.
+    fn needs_inner(
+        &self,
+        ty: &Type,
+        target: &str,
+        seen: &mut Vec<String>,
+        through_maybe: bool,
+    ) -> bool {
+        let inner = match (ty, through_maybe) {
+            (Type::Maybe(_), false) => return false,
+            (ty, true) => ty.bare(),
+            (ty, false) => ty,
+        };
+
+        match inner {
+            Type::Tuple(parts) => {
+                parts.iter().any(|part| self.needs_inner(part, target, seen, through_maybe))
+            }
             ty => {
-                let Some(name) = ty.key() else {
-                    return false;
-                };
+                let Some(name) = ty.key() else { return false };
                 if name == target {
                     return true;
                 }
@@ -123,7 +145,12 @@ impl Checker {
                 }
 
                 seen.push(name.to_owned());
-                self.parts_of_type(name).iter().any(|part| self.needs(&part.ty, target, seen))
+                let found = self
+                    .parts_of_type(name)
+                    .iter()
+                    .any(|part| self.needs_inner(&part.ty, target, seen, through_maybe));
+                seen.pop();
+                found
             }
         }
     }

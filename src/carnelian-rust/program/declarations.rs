@@ -236,6 +236,8 @@ pub struct Param {
     pub ty: Type,
     /// Whether the type was left open, so that even a small value is lent.
     pub is_open: bool,
+    /// Whether this optional field breaks a recursive type cycle and is stored as `Option<Box<T>>`.
+    pub boxed: bool,
     pub default: Option<Default>,
     /// Where the program writes it, if it does.
     pub span: Option<Span>,

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::check::methods_name;
+use crate::lower::declarations::classes::{boxed_info, BoxedInfo};
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
 use crate::lower::forms::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
@@ -77,8 +78,9 @@ pub struct Lowerer<'a> {
     pub far: HashMap<(String, String), String>,
     /// Whether a function writes values of a type that is chosen later.
     pub has_open_text: bool,
-    /// The types of the fields of each class.
+    /// The types of the fields of each class, and which fields are stored as `Option<Box<T>>`.
     pub fields: HashMap<String, Vec<Type>>,
+    pub boxed: BoxedInfo,
     /// The parts of each variant of an enum, by the names of both.
     pub variants: HashMap<(String, String), Vec<program::Param>>,
     /// The classes that are errors.
@@ -142,6 +144,31 @@ impl<'a> Lowerer<'a> {
         Expr::Line(Some(LineAt::Same(line)))
     }
 
+    /// Whether `class.field` is stored as `Option<Box<T>>` in Rust.
+    pub fn field_is_boxed(&self, class: &str, field: &str) -> bool {
+        self.boxed.fields.get(class).is_some_and(|set| set.contains(field))
+    }
+
+    /// Whether `expr` is a direct access to a boxed `Option<Box<T>>` field.
+    pub fn is_boxed_field(&self, expr: &program::Expr) -> bool {
+        match &expr.kind {
+            program::ExprKind::Field { of, name } => {
+                of.ty.bare().key().is_some_and(|class| self.field_is_boxed(class, name))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `expr` accesses a field of a class that implements `Drop` (so Rust forbids moves).
+    pub fn is_drop_field(&self, expr: &program::Expr) -> bool {
+        match &expr.kind {
+            program::ExprKind::Field { of, .. } => {
+                of.ty.bare().key().is_some_and(|class| self.boxed.drops.contains(class))
+            }
+            _ => false,
+        }
+    }
+
     /// What is known before the first line of a program.
     pub fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
         Self {
@@ -158,37 +185,37 @@ impl<'a> Lowerer<'a> {
             result: None,
             first: Vec::new(),
             long: long_ones(program),
-
             raises_several: false,
             lends: None,
             imports: program.imports.clone(),
             field_names: of_fields(program, |field| field.name.clone()),
             hidden: classes(program).map(|one| (one.name.clone(), one.hidden())).collect(),
+
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),
             has_open_text: writes_open_text(program),
-
             fields: of_fields(program, |field| field.ty.clone()),
+            boxed: boxed_info(program),
             variants: variants_of(program).into_iter().collect(),
             errors: errors(program),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
+
             shown: BTreeSet::new(),
             shown_distinct: BTreeSet::new(),
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
             parses: BTreeSet::new(),
-
             tries: Vec::new(),
             at_last: Vec::new(),
             loops: Vec::new(),
             blocks: 0,
+
             count_of_loops: 0,
             unset: Vec::new(),
             causes: Vec::new(),
             has_traits: with_traits(program),
             instead: None,
-
             copies: Vec::new(),
             scans: Vec::new(),
             clones: 0,

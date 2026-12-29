@@ -167,6 +167,7 @@ fn param(name: &str, shape: &Shape, known: &Known) -> Option<Param> {
         name,
         ty,
         is_open: false,
+        boxed: false,
         default: None,
         span: None,
     })

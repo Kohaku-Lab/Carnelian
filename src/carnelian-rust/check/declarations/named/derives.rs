@@ -90,7 +90,7 @@ impl Checker {
         }
 
         for part in self.parts_of_type(of) {
-            if part.ty.key() == Some(of) || !self.has_copy(&part.ty) {
+            if part.boxed || part.ty.key() == Some(of) || !self.has_copy(&part.ty) {
                 let field = &part.name;
                 let message = format!("`{of}` cannot be `Copy`: `{field}` holds {}", part.ty);
                 let span = part.span.unwrap_or(name.span);

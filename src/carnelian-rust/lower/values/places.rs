@@ -25,7 +25,8 @@ impl Lowerer<'_> {
                 {
                     return Lowered::new(Expr::Name(name.clone()), Rep::MutRef);
                 }
-                let inside = self.place(of).expr.method("as_mut", vec![]);
+                let method = if self.is_boxed_field(of) { "as_deref_mut" } else { "as_mut" };
+                let inside = self.place(of).expr.method(method, vec![]);
                 Lowered::new(inside.method("unwrap", vec![]), Rep::MutRef)
             }
 

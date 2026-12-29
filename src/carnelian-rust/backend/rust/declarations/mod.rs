@@ -6,6 +6,7 @@ mod file;
 mod functions;
 mod library;
 mod open;
+mod recursive;
 
 pub use file::print;
 pub use functions::public;

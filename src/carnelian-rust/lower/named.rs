@@ -131,6 +131,7 @@ fn enum_variants(one: &program::Enum) -> Vec<Variant> {
         public: false,
         name: name(&part.name),
         ty: if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) },
+        is_plain: part.ty != one.ty && part.ty.is_plain(),
         value: None,
         span: part.span.unwrap_or(span),
     };

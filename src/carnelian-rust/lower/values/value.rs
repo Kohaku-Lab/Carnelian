@@ -245,10 +245,15 @@ impl Lowerer<'_> {
                 return self.found_copy(of, &args[0]);
             }
         }
+        if self.is_boxed_field(value) {
+            return self.read_maybe(value, value.ty.bare()).method("cloned", vec![]);
+        }
         let made = self.value(value);
 
-        // A variable that is not needed again can be given away.
-        match made.rep == Rep::Place && self.plan.is_last(value) {
+        // A variable that is not needed again can be given away (unless moving out of a Drop struct).
+        let can_move =
+            made.rep == Rep::Place && self.plan.is_last(value) && !self.is_drop_field(value);
+        match can_move {
             true => made.expr,
             false => self.kept(made, value),
         }

@@ -146,6 +146,7 @@ impl Checker {
                 name: name.clone(),
                 ty,
                 is_open: false,
+                boxed: false,
                 default: None,
                 span: None,
             })

@@ -1468,3 +1468,43 @@ def main():
     code, _, said = run(folder, base=base, main=bad)
     assert code == 1
     assert "`_secret` stays in its file, because it begins with `_`" in said
+
+
+def test_recursive_class_across_files_and_inheritance(folder: Path):
+    nodes = """
+class Node:
+    value: int
+    next: Node | None = None
+
+    def append_end(mutable self, value: int):
+        if self.next is None:
+            self.next = Node(value)
+        else:
+            self.next.append_end(value)
+"""
+    main = """
+from .nodes import Node
+
+class LabelNode(Node):
+    label: str = ""
+
+def total(head: Node | None) -> int:
+    out = 0
+    cur = head
+    while cur is not None:
+        out += cur.value
+        cur = cur.next
+    return out
+
+def peek(one: any Node) -> int:
+    if one.next is not None:
+        return one.next.value
+    return -1
+
+def main():
+    head = Node(1)
+    head.append_end(2)
+    head.append_end(3)
+    print(total(head), peek(LabelNode(10, Node(20), "x")))
+"""
+    assert run(folder, nodes=nodes, main=main) == (0, "6 20\n", "")

@@ -1,49 +1,76 @@
 //! Classes.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
-use crate::program::{self, is_public, VarId};
-use crate::types::short;
+use crate::program::{self, is_public, Class, Param, Program, VarId};
+use crate::types::{short, Type};
+
+/// Boxed-field and custom-`Drop` lookup tables built once per module.
+pub struct BoxedInfo {
+    pub fields: HashMap<String, HashSet<String>>,
+    pub drops: HashSet<String>,
+}
+
+/// Collects boxed fields and classes that emit iterative `Drop`, across own and imported classes.
+pub fn boxed_info(program: &Program) -> BoxedInfo {
+    let all = || program.classes.iter().chain(&program.others);
+    let fields = all()
+        .filter(|class| class.fields.iter().any(|field| field.boxed))
+        .map(|class| {
+            let names = class.fields.iter().filter(|f| f.boxed).map(|f| f.name.clone()).collect();
+            (class.name.clone(), names)
+        })
+        .collect();
+
+    let drops = all()
+        .filter(|class| class.fields.iter().any(|field| is_self_boxed(class, field)))
+        .map(|class| class.name.clone())
+        .collect();
+    BoxedInfo { fields, drops }
+}
+
+/// Whether `field` holds `Option<Box<Self>>` for `class`.
+pub fn is_self_boxed(class: &Class, field: &Param) -> bool {
+    field.boxed
+        && matches!(
+            field.ty.bare(),
+            Type::Class(name, args)
+                if *name == class.name
+                    && args.len() == class.generics.len()
+                    && args
+                        .iter()
+                        .zip(&class.generics)
+                        .all(|(a, g)| matches!(a, Type::Param(p) if p.name == g.name))
+        )
+}
 
 impl Lowerer<'_> {
     /// A class with its methods.
     pub fn class(&mut self, one: &program::Class) -> Struct {
-        let hidden = one.hidden();
-        let fields = one.fields.iter().enumerate().map(|(at, field)| Field {
-            public: is_public(&field.name),
-            name: name(&field.name),
-            ty: owned(&field.ty),
-            value: field
-                .default
-                .as_ref()
-                .filter(|_| one.maker.is_none() && hidden.contains(&at))
-                .map(|default| self.owned(&default.value)),
-            span: field.span.unwrap_or(one.span),
-        });
-
-        let fields = fields.collect();
+        let fields = self.class_fields(one);
+        let self_boxed: Vec<String> = one
+            .fields
+            .iter()
+            .filter(|field| is_self_boxed(one, field))
+            .map(|field| name(&field.name))
+            .collect();
+        let auto_eq = one.is_equal && !one.says.equal;
 
         let defaults = self.defaults(one);
-        let maker = one.maker.as_ref().map(|maker| {
-            let made = self.function(&at_once(maker), Some(&one.name));
-            let gives = made.gives.map(|gives| match gives.strip_prefix("Result<") {
-                Some(rest) => {
-                    let error = rest.rsplit_once(", ").map_or(rest, |(_, error)| error);
-                    format!("Result<Self, {error}")
-                }
-                None => "Self".to_owned(),
-            });
-            Function { public: true, gives, ..made }
-        });
-
+        let maker = one.maker.as_ref().map(|maker| self.class_maker(maker, &one.name));
         let consts = one.consts.iter().map(|item| self.class_constant(item)).collect();
         let mut methods = self.methods(&one.methods, &one.name);
         let abilities =
             self.abilities(&one.name, &one.generics, &mut methods, &one.kept, one.says, one.span);
+
+        let mut derived = self.derivable(&one.name, auto_eq, &one.derives);
+        if !self_boxed.is_empty() {
+            derived.retain(|one| !matches!(one.as_str(), "Clone" | "PartialEq"));
+        }
 
         Struct {
             public: is_public(&one.name),
@@ -54,7 +81,9 @@ impl Lowerer<'_> {
             fields,
             maker,
             defaults,
-            can: self.derivable(&one.name, one.is_equal && !one.says.equal, &one.derives),
+            can: derived,
+            self_boxed,
+            auto_eq,
             abilities,
 
             is_error: one.is_error,
@@ -92,6 +121,50 @@ impl Lowerer<'_> {
         })
     }
 
+    /// Lowers every field of `one`, boxing recursive optional fields.
+    fn class_fields(&mut self, one: &program::Class) -> Vec<Field> {
+        let hidden = one.hidden();
+
+        one.fields
+            .iter()
+            .enumerate()
+            .map(|(at, field)| {
+                let ty = match field.boxed {
+                    true => format!("Option<Box<{}>>", owned(field.ty.bare())),
+                    false => owned(&field.ty),
+                };
+
+                let value = field
+                    .default
+                    .as_ref()
+                    .filter(|_| one.maker.is_none() && hidden.contains(&at))
+                    .map(|default| self.box_arg(&default.value, field.boxed));
+
+                Field {
+                    public: is_public(&field.name),
+                    name: name(&field.name),
+                    ty,
+                    is_plain: !field.boxed && field.ty.is_plain(),
+                    value,
+                    span: field.span.unwrap_or(one.span),
+                }
+            })
+            .collect()
+    }
+
+    /// Lowers a custom `__init__` into `pub fn new(...) -> Self` (or `Result<Self, _>`).
+    fn class_maker(&mut self, maker: &program::Function, class: &str) -> Function {
+        let made = self.function(&at_once(maker), Some(class));
+        let gives = made.gives.map(|gives| match gives.strip_prefix("Result<") {
+            Some(rest) => {
+                let error = rest.rsplit_once(", ").map_or(rest, |(_, error)| error);
+                format!("Result<Self, {error}")
+            }
+            None => "Self".to_owned(),
+        });
+        Function { public: true, gives, ..made }
+    }
+
     /// What each field of a class begins with, if the program can make one without a word. Then Rust can, too.
     fn defaults(&mut self, one: &program::Class) -> Option<Vec<Expr>> {
         if one.maker.is_some() || one.is_error || !one.generics.is_empty() {
@@ -100,7 +173,8 @@ impl Lowerer<'_> {
 
         let hidden = one.hidden();
         let shown = one.fields.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
-        let values = shown.map(|(_, field)| Some(self.owned(&field.default.as_ref()?.value)));
+        let values =
+            shown.map(|(_, field)| Some(self.box_arg(&field.default.as_ref()?.value, field.boxed)));
         let values: Option<Vec<Expr>> = values.collect();
         values.filter(|all| !all.is_empty())
     }

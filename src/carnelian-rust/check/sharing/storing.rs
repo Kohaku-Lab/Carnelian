@@ -1,6 +1,7 @@
 //! Values that get a place, and values that a function gives.
 
 use crate::check::checker::{Checker, View};
+use crate::check::flow::canonical_place;
 use crate::check::sharing::objects::CALL;
 use crate::check::sharing::{Node, Nodes, Site, Step};
 use crate::diagnostics::{Diagnostic, Kind};
@@ -16,6 +17,9 @@ impl Checker {
 
     /// Notes that `value` is one step inside of `into` from now on.
     pub fn store(&mut self, into: &Expr, step: &Step, value: &Expr) {
+        if is_strict_descendant(into, step, value) {
+            return;
+        }
         let parts = self.nodes(value);
         self.store_nodes(into, step, &parts, &Nodes::new(), value.span);
     }
@@ -244,6 +248,18 @@ impl Checker {
 /// Whether a value is a `None` that stands there. Nothing can change in it.
 fn is_none(value: &Expr) -> bool {
     matches!(value.kind, ExprKind::Nothing)
+}
+
+/// Whether `value` is a strict subtree of `into.step` (e.g. `self.next.next` stored into `self.next`).
+fn is_strict_descendant(into: &Expr, step: &Step, value: &Expr) -> bool {
+    let Step::Field(field) = step else { return false };
+    let (Some(mut base), Some(val)) = (canonical_place(into), canonical_place(value)) else {
+        return false;
+    };
+    base.fields.push(field.clone());
+    val.var == base.var
+        && val.fields.len() > base.fields.len()
+        && val.fields.starts_with(&base.fields)
 }
 
 /// The repair for a value that must not be the same as another.

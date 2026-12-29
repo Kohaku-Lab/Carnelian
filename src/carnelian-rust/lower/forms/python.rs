@@ -219,7 +219,7 @@ impl PyParam {
         }
         let has_own =
             self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Distinct(..)));
-        self.is_kept() || has_own && !self.way.is_changed()
+        self.is_kept() || self.rust.starts_with("Option<Box<") || has_own && !self.way.is_changed()
     }
 
     /// Its name in Python.

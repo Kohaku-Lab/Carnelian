@@ -397,6 +397,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
     impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
         fn write(&self, out: &mut String) {
             out.push('{');
