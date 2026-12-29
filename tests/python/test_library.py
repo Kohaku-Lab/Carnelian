@@ -3,6 +3,7 @@
 import base64
 import collections
 import csv
+import decimal
 import io
 import itertools
 import json
@@ -52,7 +53,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 16
+    assert len(modules) == 17
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -260,6 +261,68 @@ def test_numbers_are_as_in_python(folder: Path):
     assert lines(folder, MATH, values=values, whole=whole) == wanted
 
 
+DECIMAL = """
+from std.decimal import Decimal, parse_decimal
+
+
+def main():
+    for left, right in AMOUNTS:
+        x = parse_decimal(left) or stop
+        y = parse_decimal(right) or stop
+        print(x, -x, x.abs(), x == y, x < y)
+        print(x + y, x - y, x * y, x / y)
+        if not x < Decimal(0):
+            print(x.sqrt())
+    for text, style in ROUNDED:
+        value = parse_decimal(text) or stop
+        unit = parse_decimal("0.01") or stop
+        print(value.quantize(unit, style), value.round_to(2), value.as_int(), value.as_float())
+"""
+
+
+def test_decimal_keeps_the_digits_of_python(folder: Path):
+    amounts = [
+        ("1.10", "2.20"),
+        ("1.0", "1.00"),
+        ("-0.0000", "3.00"),
+        ("0", "-1.000"),
+        ("9999999999999999999999999999", "9876543210987654321098765432"),
+        ("10000000000000000000000000005", "-0.0001"),
+        ("1.23456789012345678901234567851", "1e-1000"),
+        ("1e-1000", "1e+1000"),
+        ("1.4e-7", "-6.25E+4"),
+        ("0.000001", "3"),
+        ("2.000", "7"),
+        ("4.000", "0.0020"),
+        ("-123.50", "-0.05"),
+        ("1E+999998", "0.9"),
+        ("1E-1000026", "1"),
+    ]
+    rounded = [
+        ("1234.565", decimal.ROUND_HALF_EVEN),
+        ("-2.675", decimal.ROUND_HALF_DOWN),
+        ("-2.665", decimal.ROUND_HALF_UP),
+        ("0.000001", decimal.ROUND_UP),
+        ("123.459", decimal.ROUND_DOWN),
+        ("-0.001", decimal.ROUND_FLOOR),
+        ("123.451", decimal.ROUND_CEILING),
+        ("1.0501", decimal.ROUND_05UP),
+        ("-9223372036854775808", decimal.ROUND_HALF_EVEN),
+    ]
+    wanted = []
+    for left, right in amounts:
+        x, y = decimal.Decimal(left), decimal.Decimal(right)
+        wanted.append(f"{x} {-x} {abs(x)} {x == y} {x < y}")
+        wanted.append(f"{x + y} {x - y} {x * y} {x / y}")
+        if x >= 0:
+            wanted.append(str(x.sqrt()))
+    for text, style in rounded:
+        value = decimal.Decimal(text)
+        exact = value.quantize(decimal.Decimal("0.01"), rounding=style)
+        wanted.append(f"{exact} {round(value, 2)} {int(value)} {float(value)}")
+    assert lines(folder, DECIMAL, amounts=amounts, rounded=rounded) == wanted
+
+
 STATISTICS = """
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, multimode, pstdev, pvariance, quantiles, stdev, variance
@@ -437,6 +500,13 @@ def test_collections_give_what_those_of_python_give(folder: Path):
 
 # Calls that have no answer, and what the program says when it stops there.
 STOPS = {
+    "Decimal(1) / Decimal(0)": "decimal division by zero",
+    "Decimal(-1).sqrt()": "no square root",
+    'parse_decimal("1e1000000") or stop': "decimal exponent out of range",
+    'parse_decimal("1e-1000027") or stop': "decimal exponent out of range",
+    '(parse_decimal("1e999999") or stop) * Decimal(10)': "decimal exponent out of range",
+    'Decimal(1).quantize(Decimal(0), "bad")': "unknown decimal rounding",
+    "Decimal(1).round_to(28)": "too many digits for quantize",
     "mean([])": "at least one value",
     "median([])": "at least one value",
     "median_low(nothing)": "at least one value",
@@ -473,6 +543,7 @@ STOPS = {
 STOPPING = """
 from std.cli import Parser
 from std.csv import write_dicts
+from std.decimal import Decimal, parse_decimal
 from std.env import var
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt

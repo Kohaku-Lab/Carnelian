@@ -1,0 +1,75 @@
+"""Checks amounts, arithmetic, rounding and the values of decimal keys."""
+
+from std.decimal import Decimal, DecimalError, ROUND_FLOOR, ROUND_HALF_UP, parse_decimal
+
+
+def _number(text: str) -> Decimal:
+    """Reads one of the given decimal literals."""
+    return parse_decimal(text) or stop
+
+
+def _check_text():
+    """Checks signs, significant zeros, exponents and positions of mistakes."""
+    assert str(Decimal(-45)) == "-45"
+    assert str(_number("  +001_234.00  ")) == "1234.00"
+    assert str(_number("-.750E-10")) == "-7.50E-11"
+    assert str(_number("-0.0")) == "-0.0"
+    assert str(_number("1e6")) == "1E+6"
+    assert _number("-4.99").as_int() == -4
+    assert _number("3.25").as_float() == 3.25
+
+    for text, column in [("", 1), ("-.", 3), (" 1.0.2", 5), ("12e+", 5), ("inf", 1), ("NaN", 1)]:
+        try:
+            parse_decimal(text)
+            assert False, "accepted a bad decimal"
+        except DecimalError as error:
+            assert error.column == column
+
+
+def _check_arithmetic():
+    """Checks the preferred last place and results outside the range of whole numbers."""
+    a = _number("1.10")
+    b = _number("2.20")
+    assert str(a + b) == "3.30"
+    assert str(a - b) == "-1.10"
+    assert str(a * b) == "2.4200"
+    assert str(b / Decimal(2)) == "1.10"
+    assert str(-a) == "-1.10" and (-a).abs() == a
+    assert str(Decimal(1) / Decimal(3)) == "0.3333333333333333333333333333"
+
+    large = _number("9999999999999999999999999999")
+    assert str(large * large) == "9.999999999999999999999999998E+55"
+    assert str(large + Decimal(1)) == "1.000000000000000000000000000E+28"
+    assert str(Decimal(2).sqrt()) == "1.414213562373095048801688724"
+    assert str(_number("4.0000").sqrt()) == "2.00"
+
+
+def _check_keys():
+    """Checks that comparison, keys and hashes ignore differences in notation."""
+    a = _number("1.00")
+    b = _number("1.0")
+    assert a == b and hash(a) == hash(b)
+    assert -a < _number("-0.1") and b < _number("1.00000001")
+    assert _number("-0.00") == Decimal(0)
+    prices = {a: "one", Decimal(0): "zero"}
+    assert prices[b] == "one"
+    assert prices[_number("-0.00")] == "zero"
+
+
+def _check_rounding():
+    """Checks even and odd ties, negative places and a chosen rounding rule."""
+    cents = _number("0.01")
+    assert str(_number("2.345").quantize(cents)) == "2.34"
+    assert str(_number("2.355").round_to(2)) == "2.36"
+    assert str(_number("2.345").quantize(cents, rounding=ROUND_HALF_UP)) == "2.35"
+    assert str(_number("-2.341").quantize(cents, ROUND_FLOOR)) == "-2.35"
+    assert str(Decimal(125).round_to(-1)) == "1.2E+2"
+    assert str(Decimal(1).round_to(2)) == "1.00"
+
+
+def main():
+    """Runs every decimal check."""
+    _check_text()
+    _check_arithmetic()
+    _check_keys()
+    _check_rounding()

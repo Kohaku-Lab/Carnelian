@@ -134,6 +134,26 @@ and a `Deque` does not.
 
 Where Python raises `ValueError` or `OverflowError`, the program stops. What is not a number, and comes in, comes out again.
 
+### `std.decimal`
+
+| Name | What it does |
+|---|---|
+| `Decimal(value=0)` | an exact decimal from an `int` |
+| `parse_decimal(text)` | an exact decimal from ASCII digits, with an optional sign, point and exponent |
+| `DecimalError` | a bad decimal, with `column` counting from one and `message` |
+| `as_int()`, `as_float()` | the whole part or the nearest float |
+| `abs()`, `sqrt()` | magnitude and square root |
+| `round_to(digits)` | rounds to this many places behind the point; negative for tens and above |
+| `quantize(other, rounding=ROUND_HALF_EVEN)` | rounds to the last place of `other` |
+| `ROUND_HALF_EVEN`, `ROUND_HALF_UP`, `ROUND_HALF_DOWN` | nearest; ties to even, away from zero or toward zero |
+| `ROUND_UP`, `ROUND_DOWN`, `ROUND_FLOOR`, `ROUND_CEILING` | away from zero, toward zero, down or up |
+| `ROUND_05UP` | away from zero when truncation leaves a 0 or 5, otherwise toward zero |
+
+`+`, `-`, `*` and `/` take two decimals. Arithmetic rounds to 28 significant digits, with ties going to even.
+`str` keeps trailing zeros: `1.10` plus `2.20` gives `3.30`. Comparison and dict keys ignore those zeros.
+Only finite values are supported. A zero divisor, a first place above `1E+999999`, a last place below `1E-1000026`
+that cannot be rounded into range, or a `quantize` that would need more than 28 digits stops the program.
+
 ### `std.statistics`
 
 | Name | What it does |
