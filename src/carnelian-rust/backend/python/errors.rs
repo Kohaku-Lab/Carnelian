@@ -39,7 +39,8 @@ pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'sta
     one.all_functions().for_each(|function| several(out, function));
 
     // The errors of the program, and those of the language.
-    out.line(2, "let mut made = crn::other(error);", None);
+    let mutable = if one.reads_numbers || !one.errors.is_empty() { "mut " } else { "" };
+    out.line(2, &format!("let {mutable}made = crn::other(error);"), None);
     if one.reads_numbers {
         out.line(2, "if error.is::<super::crn::ParseError>() {", None);
         out.line(3, "made = pyo3::exceptions::PyValueError::new_err(error.to_string());", None);

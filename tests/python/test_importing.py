@@ -91,6 +91,23 @@ def test_a_file_is_built_when_it_changed_and_only_then(folder: Path):
     assert out == "42" and "compiling" in err
 
 
+def test_a_module_that_only_raises_io_errors(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("RUSTFLAGS", "-D warnings")
+    source = """export read to python
+
+def read(path: str) -> str raises IoError:
+    return read_text(path) or raise
+"""
+    write(folder, reader=source)
+    program = """import reader
+try:
+    reader.read('missing.txt')
+except OSError:
+    print('missing')
+"""
+    assert said(folder, program)[0] == "missing"
+
+
 def test_a_class_is_the_same_for_every_file(folder: Path):
     write(folder, price=PRICE, shop=SHOP)
     program = """
