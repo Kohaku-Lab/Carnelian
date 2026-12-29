@@ -347,3 +347,23 @@ A `Duration` is never negative. Taking the longer one from the shorter one stops
 `-` gives the difference between two `Date` or two `DateTime` values as a `TimeDelta`, while `+` shifts by a `TimeDelta`. To shift backward, use `day.earlier(delta)` or `day + -delta`; on a `Date`, `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` subtracts whole `delta.days` (giving `2024-01-02`, as in Python's `date - timedelta`), whereas `Date(2024, 1, 2) + -TimeDelta(hours=1)` negates the span first (giving `2024-01-01`).
 
 Use `TimeDelta` for calendar arithmetic and signed differences; use `Duration` in `std.time` for non-negative measurements and sleeps. Comparing or subtracting a `DateTime` with an offset and one without stops the program, as does calling `to_offset` or `timestamp` on one without an offset. Only fixed UTC offsets in minutes are supported; named time zones such as `Asia/Taipei` need the IANA time zone database and are not included.
+
+### `std.signal`
+
+| Name | What it does |
+|---|---|
+| `watch_interrupt()` | starts the cooperative `SIGINT` or Ctrl+C handler for the rest of the process; repeated calls are safe |
+| `interrupted()` | whether the handler has received an interrupt |
+| `clear_interrupt()` | resets the interrupt flag |
+| `InterruptGuard` | a `with` guard that watches while its block runs and restores the previous handler when it ends |
+
+The handler only stores a boolean in an atomic value, so programs should poll `interrupted()` in
+their own loops and perform cleanup in `with` blocks or `finally` clauses. Leaving a guard does not
+clear `interrupted()`. The previous handler is restored only when the last active guard ends and
+only when `watch_interrupt()` has not been called. Installation is infallible in Carnelian and is a
+no-op on platforms without a supported console signal handler.
+
+On Unix this zero-dependency module calls the C `signal(SIGINT, ...)` interface. The handler is
+reinstalled after each interrupt to cover one-shot SysV implementations. Hosts with `SA_RESTART` or
+`SA_SIGINFO` policies can have platform-specific signal behavior, and a host that needs full
+`sigaction` control should install its own handler before running Carnelian.
