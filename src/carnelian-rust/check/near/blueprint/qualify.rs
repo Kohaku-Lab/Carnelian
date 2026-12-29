@@ -1,298 +1,210 @@
-//! Qualifying class declarations, methods, and statements before exporting a blueprint.
-//!
-//! Every `StmtKind` variant and field is listed explicitly (no `_ =>`, no `..`).
+//! What a class gives to classes in other files.
 
 use std::collections::{BTreeMap, HashSet};
-use std::sync::Arc;
 
 use crate::check::checker::Checker;
-use crate::check::near::blueprint::names::{
-    bind_pattern, bind_target, qualify_bound, qualify_item_name, qualify_type,
-};
-use crate::check::near::blueprint::values::Qualify;
+use crate::check::near::blueprint::names::Qualify;
 use crate::check::near::blueprint::{Blueprint, OWN};
-use crate::source::SourceFile;
-use crate::syntax::tree::{Arm, Class, Expr, Function, Handler, Stmt, StmtKind, WithItem};
+use crate::syntax::tree::{
+    visit_case, visit_expr, visit_pattern, visit_type, Arm, Class, Expr, Function, Handler,
+    MethodKind, Stmt, StmtKind, VisitMut, WithItem,
+};
 
-/// Builds an exportable blueprint for a class of this file.
-pub fn blueprint(checker: &Checker, class: &Class, source: Arc<SourceFile>) -> Blueprint {
+/// The blueprint of a class of this file.
+pub fn blueprint(checker: &Checker, class: &Class) -> Blueprint {
     let mut copy = class.clone();
-    copy.name.text = format!("{OWN}{}", class.name.text);
+    copy.name.text.insert_str(0, OWN);
 
-    let mut blocked = BTreeMap::new();
-    let mut blocked_defaults = BTreeMap::new();
-    let open: HashSet<String> = copy.generics.iter().map(|one| one.name.text.clone()).collect();
+    let open = copy.generics.iter().map(|one| one.name.text.clone()).collect();
+    let (locals, around) = (HashSet::new(), Vec::new());
+    let mut pass = Qualify { checker, open, locals, around, why: None };
+    let (mut blocked, mut blocked_defaults) = (BTreeMap::new(), BTreeMap::new());
 
-    qualify_bases(checker, &mut copy, &open, &mut blocked_defaults);
-    qualify_consts(checker, &mut copy, &open, &mut blocked_defaults);
-    qualify_fields(checker, &mut copy, &open, &mut blocked_defaults);
-
-    for method in &mut copy.methods {
-        let mut why = None;
-        qualify_function(checker, method, &HashSet::new(), &open, &mut why);
-        if let Some(reason) = why {
-            blocked.insert(method.name.text.clone(), reason);
-        }
-    }
-
-    Blueprint { class: copy, source, blocked, blocked_defaults }
-}
-
-/// Qualifies base classes (even private ones, so flattening reaches them) and base traits.
-fn qualify_bases(
-    checker: &Checker,
-    copy: &mut Class,
-    open: &HashSet<String>,
-    blocked_defaults: &mut BTreeMap<String, String>,
-) {
+    // A class above may be private, because the lines of a class below it reach that one, too.
     for base in copy.bases.iter_mut().chain(&mut copy.added) {
         let full = checker.full(&base.name.text);
         if checker.classes.contains(&full) {
             base.name.text = if full.contains("::") { full } else { format!("{OWN}{full}") };
-            continue;
-        }
-        let mut why = None;
-        qualify_type(checker, base, open, &mut why);
-        if let Some(reason) = why {
-            blocked_defaults.insert(base.name.text.clone(), reason);
+        } else {
+            visit_type(base, &mut pass);
+            pass.note(&base.name.text, &mut blocked_defaults);
         }
     }
-}
 
-/// Qualifies class constant values.
-fn qualify_consts(
-    checker: &Checker,
-    copy: &mut Class,
-    open: &HashSet<String>,
-    blocked_defaults: &mut BTreeMap<String, String>,
-) {
     for one in &mut copy.consts {
-        let mut why = None;
-        let mut locals = HashSet::new();
-        Qualify { checker, open, why: &mut why }.expr(&mut one.value, &mut locals);
-        if let Some(reason) = why {
-            blocked_defaults.insert(one.name.text.clone(), reason);
-        }
+        visit_expr(&mut one.value, &mut pass);
+        pass.note(&one.name.text, &mut blocked_defaults);
     }
-}
 
-/// Qualifies field types and field defaults.
-fn qualify_fields(
-    checker: &Checker,
-    copy: &mut Class,
-    open: &HashSet<String>,
-    blocked_defaults: &mut BTreeMap<String, String>,
-) {
     for field in &mut copy.fields {
-        let mut why = None;
-        qualify_type(checker, &mut field.ty, open, &mut why);
-        if let Some(default) = &mut field.default {
-            let mut locals = HashSet::new();
-            Qualify { checker, open, why: &mut why }.expr(default, &mut locals);
-        }
-        if let Some(reason) = why {
-            blocked_defaults.insert(field.name.text.clone(), reason);
-        }
-    }
-}
-
-/// Qualifies one method or inner function, preserving outer local bindings.
-fn qualify_function(
-    checker: &Checker,
-    func: &mut Function,
-    outer_locals: &HashSet<String>,
-    outer_open: &HashSet<String>,
-    why: &mut Option<String>,
-) {
-    let mut open = outer_open.clone();
-    open.extend(func.generics.iter().map(|one| one.name.text.clone()));
-    for generic in &mut func.generics {
-        generic.bounds.iter_mut().for_each(|b| qualify_bound(checker, b, &open, why));
+        visit_type(&mut field.ty, &mut pass);
+        field.default.iter_mut().for_each(|one| visit_expr(one, &mut pass));
+        pass.note(&field.name.text, &mut blocked_defaults);
     }
 
-    if let Some(contract) = &mut func.contract {
-        qualify_type(checker, contract, &open, why);
+    for method in &mut copy.methods {
+        pass.function(method);
+        pass.note(&method.name.text, &mut blocked);
     }
 
-    let mut locals = outer_locals.clone();
-    if func.method_kind == crate::syntax::tree::MethodKind::Class {
-        locals.insert("cls".to_owned());
-    } else if func.method_kind == crate::syntax::tree::MethodKind::Instance {
-        locals.extend(["self".to_owned(), "super".to_owned()]);
-    }
-
-    for param in &mut func.params {
-        qualify_type(checker, &mut param.ty, &open, why);
-        if let Some(default) = &mut param.default {
-            let mut default_locals = outer_locals.clone();
-            Qualify { checker, open: &open, why }.expr(default, &mut default_locals);
-        }
-        locals.insert(param.name.text.clone());
-    }
-
-    if let Some(gives) = &mut func.gives {
-        qualify_type(checker, gives, &open, why);
-    }
-    func.raises.iter_mut().for_each(|e| qualify_item_name(checker, &mut e.text, why));
-    Qualify { checker, open: &open, why }.block(&mut func.body, &mut locals);
+    Blueprint { class: copy, source: checker.own_source.clone(), blocked, blocked_defaults }
 }
 
 impl Qualify<'_> {
-    /// Qualifies statements in a block, tracking names bound locally.
-    fn block(&mut self, lines: &mut [Stmt], locals: &mut HashSet<String>) {
-        lines.iter_mut().for_each(|line| self.stmt(line, locals));
+    /// Keeps the reason why the part with this name cannot go to another file, if there is one.
+    fn note(&mut self, name: &str, blocked: &mut BTreeMap<String, String>) {
+        blocked.extend(self.why.take().map(|why| (name.to_owned(), why)));
     }
 
-    /// Qualifies one statement. Lists every `StmtKind` variant and field explicitly.
-    fn stmt(&mut self, line: &mut Stmt, locals: &mut HashSet<String>) {
+    /// A method, or a function in one. What it gives a name ends with it.
+    fn function(&mut self, function: &mut Function) {
+        let (open, locals) = (self.open.clone(), self.locals.clone());
+        self.open.extend(function.generics.iter().map(|one| one.name.text.clone()));
+
+        // The bounds of the language are no names of a file.
+        let bounds = function.generics.iter_mut().flat_map(|one| &mut one.bounds);
+        bounds
+            .filter(|one| !["Equal", "Ordered", "Key", "Shown"].contains(&one.name.text.as_str()))
+            .for_each(|one| visit_type(one, self));
+
+        // A default is worked out where the parameters have no value yet.
+        for param in &mut function.params {
+            visit_type(&mut param.ty, self);
+            param.default.iter_mut().for_each(|one| visit_expr(one, self));
+        }
+        function.contract.iter_mut().for_each(|ty| visit_type(ty, self));
+        function.gives.iter_mut().for_each(|ty| visit_type(ty, self));
+        function.raises.iter_mut().for_each(|one| self.error_name(one));
+
+        let own: &[&str] = match function.method_kind {
+            MethodKind::Instance => &["self", "super"],
+            MethodKind::Class => &["cls"],
+            MethodKind::Static => &[],
+        };
+        self.locals.extend(own.iter().map(|name| (*name).to_owned()));
+        self.locals.extend(function.params.iter().map(|one| one.name.text.clone()));
+
+        self.block(&mut function.body);
+        (self.open, self.locals) = (open, locals);
+    }
+
+    /// The lines of a block.
+    fn block(&mut self, lines: &mut [Stmt]) {
+        lines.iter_mut().for_each(|line| self.line(line));
+    }
+
+    /// One of the ways that lines can go. The others do not know its names, and `after` them all are there.
+    fn way(&mut self, after: &mut HashSet<String>, lines: impl FnOnce(&mut Self)) {
+        let before = self.locals.clone();
+        lines(self);
+        after.extend(std::mem::replace(&mut self.locals, before));
+    }
+
+    /// Some values, in their order.
+    fn values<'a>(&mut self, values: impl IntoIterator<Item = &'a mut Expr>) {
+        values.into_iter().for_each(|one| visit_expr(one, self));
+    }
+
+    /// One line. A name that it gives means the new thing from the next value on.
+    fn line(&mut self, line: &mut Stmt) {
         match &mut line.kind {
             StmtKind::Pass | StmtKind::Break | StmtKind::Continue => {}
-            StmtKind::Rust(_) => {
-                self.why.get_or_insert_with(|| "has a `rust:` body".to_owned());
-            }
-            StmtKind::Return(one) => one.iter_mut().for_each(|v| self.expr(v, locals)),
-            StmtKind::Delete(one) | StmtKind::Value(one) => self.expr(one, locals),
+            StmtKind::Rust(_) => self.blocks("has a `rust:` body".to_owned()),
 
-            StmtKind::Raise { error, cause } => self.two_opt(error, cause, locals),
-            StmtKind::Assert { condition, message } => self.two_opt(condition, message, locals),
+            StmtKind::Return(value) => self.values(value),
+            StmtKind::Delete(value) | StmtKind::Value(value) => self.values([value]),
+            StmtKind::Raise { error: one, cause: other }
+            | StmtKind::Assert { condition: one, message: other } => {
+                self.values([one].into_iter().chain(other));
+            }
             StmtKind::Put { place, value } | StmtKind::Update { place, op: _, value } => {
-                self.expr(place, locals);
-                self.expr(value, locals);
+                self.values([place, value]);
             }
 
             StmtKind::Assign { name, ty, value } => {
-                ty.iter_mut().for_each(|t| qualify_type(self.checker, t, self.open, self.why));
-                self.expr(value, locals);
-                locals.insert(name.text.clone());
+                ty.iter_mut().for_each(|ty| visit_type(ty, self));
+                self.values([value]);
+                self.new_name(name);
             }
             StmtKind::Unpack { target, rest: _, value } => {
-                self.expr(value, locals);
-                bind_target(target, locals);
-                self.expr(target, locals);
+                self.values([value]);
+                self.locals
+                    .extend(target.leaves().into_iter().filter_map(Expr::name).map(str::to_owned));
+                self.values([target]);
             }
 
             StmtKind::Function(inner) => {
-                locals.insert(inner.name.text.clone());
-                qualify_function(self.checker, inner, locals, self.open, self.why);
+                self.new_name(&mut inner.name);
+                self.function(inner);
             }
 
-            StmtKind::If { branches, otherwise } => self.if_stmt(branches, otherwise, locals),
             StmtKind::While { condition, body } => {
-                self.expr(condition, locals);
-                self.block(body, locals);
+                self.values([condition]);
+                self.block(body);
             }
             StmtKind::For { target, source, body } => {
-                self.expr(source, locals);
-                bind_pattern(target, locals);
-                self.block(body, locals);
+                self.values([source]);
+                visit_pattern(target, self);
+                self.block(body);
             }
+            StmtKind::With { items, body } => self.held(items, body),
 
-            StmtKind::With { items, body } => self.with_stmt(items, body, locals),
+            StmtKind::If { branches, otherwise } => self.choice(branches, otherwise),
+            StmtKind::Match { subject, arms, is_value: _ } => self.found(subject, arms),
             StmtKind::Try { body, handlers, otherwise, finally } => {
-                self.try_stmt(body, handlers, otherwise, finally, locals);
-            }
-            StmtKind::Match { subject, arms, is_value: _ } => {
-                self.match_stmt(subject, arms, locals);
+                self.attempt([body, otherwise], handlers);
+                self.block(finally);
             }
         }
     }
 
-    /// Qualifies a mandatory expression followed by an optional one.
-    fn two_opt(
-        &mut self,
-        first: &mut Expr,
-        second: &mut Option<Expr>,
-        locals: &mut HashSet<String>,
-    ) {
-        self.expr(first, locals);
-        second.iter_mut().for_each(|v| self.expr(v, locals));
-    }
-
-    /// Qualifies `if`/`elif`/`else`, propagating names bound in conditions and branches.
-    fn if_stmt(
-        &mut self,
-        branches: &mut [(Expr, Vec<Stmt>)],
-        otherwise: &mut [Stmt],
-        locals: &mut HashSet<String>,
-    ) {
-        let mut cond_locals = locals.clone();
-        let mut merged = cond_locals.clone();
-
-        for (cond, body) in branches {
-            self.expr(cond, &mut cond_locals);
-            let mut branch = cond_locals.clone();
-            self.block(body, &mut branch);
-            merged.extend(branch);
-        }
-
-        let mut branch = cond_locals;
-        self.block(otherwise, &mut branch);
-        merged.extend(branch);
-        *locals = merged;
-    }
-
-    /// Qualifies `with` items and body, propagating bound names to subsequent lines.
-    fn with_stmt(
-        &mut self,
-        items: &mut [WithItem],
-        body: &mut [Stmt],
-        locals: &mut HashSet<String>,
-    ) {
+    /// `with`, and the lines in it.
+    fn held(&mut self, items: &mut [WithItem], body: &mut [Stmt]) {
         for item in items {
-            self.expr(&mut item.value, locals);
-            item.name.iter().for_each(|n| {
-                locals.insert(n.text.clone());
+            self.values([&mut item.value]);
+            item.name.iter_mut().for_each(|name| self.new_name(name));
+        }
+        self.block(body);
+    }
+
+    /// `if`, with each `elif` and `else`.
+    fn choice(&mut self, branches: &mut [(Expr, Vec<Stmt>)], otherwise: &mut [Stmt]) {
+        let mut after = HashSet::new();
+        for (condition, body) in branches {
+            self.values([condition]);
+            self.way(&mut after, |pass| pass.block(body));
+        }
+
+        self.way(&mut after, |pass| pass.block(otherwise));
+        self.locals = after;
+    }
+
+    /// `match`, with its cases.
+    fn found(&mut self, subject: &mut Expr, arms: &mut [Arm]) {
+        self.values([subject]);
+        let mut after = HashSet::new();
+        for arm in arms {
+            self.way(&mut after, |pass| {
+                visit_case(&mut arm.case, pass);
+                pass.values(&mut arm.guard);
+                pass.block(&mut arm.body);
             });
         }
-        self.block(body, locals);
+        self.locals = after;
     }
 
-    /// Qualifies `try`/`except`/`else`/`finally`, propagating bound names to subsequent lines.
-    fn try_stmt(
-        &mut self,
-        body: &mut [Stmt],
-        handlers: &mut [Handler],
-        otherwise: &mut [Stmt],
-        finally: &mut [Stmt],
-        locals: &mut HashSet<String>,
-    ) {
-        let base = locals.clone();
-        let mut tried = base.clone();
-        self.block(body, &mut tried);
-        let mut merged = tried.clone();
+    /// The lines of a `try` with its `else`, and what catches their errors.
+    fn attempt(&mut self, lines: [&mut Vec<Stmt>; 2], handlers: &mut [Handler]) {
+        let mut after = HashSet::new();
+        self.way(&mut after, |pass| lines.into_iter().for_each(|part| pass.block(part)));
 
         for handler in handlers {
-            handler
-                .errors
-                .iter_mut()
-                .for_each(|e| qualify_item_name(self.checker, &mut e.text, self.why));
-            let mut caught = base.clone();
-            handler.name.iter().for_each(|n| {
-                caught.insert(n.text.clone());
+            self.way(&mut after, |pass| {
+                handler.errors.iter_mut().for_each(|one| pass.error_name(one));
+                handler.name.iter_mut().for_each(|name| pass.new_name(name));
+                pass.block(&mut handler.body);
             });
-            self.block(&mut handler.body, &mut caught);
-            merged.extend(caught);
         }
-
-        self.block(otherwise, &mut tried);
-        merged.extend(tried);
-        self.block(finally, &mut merged);
-        *locals = merged;
-    }
-
-    /// Qualifies `match` arms, propagating names bound in any arm to subsequent lines.
-    fn match_stmt(&mut self, subject: &mut Expr, arms: &mut [Arm], locals: &mut HashSet<String>) {
-        self.expr(subject, locals);
-        let base = locals.clone();
-        let mut merged = base.clone();
-
-        for arm in arms {
-            let mut inner = base.clone();
-            self.case(&mut arm.case, &mut inner);
-            arm.guard.iter_mut().for_each(|g| self.expr(g, &mut inner));
-            self.block(&mut arm.body, &mut inner);
-            merged.extend(inner);
-        }
-        *locals = merged;
+        self.locals = after;
     }
 }

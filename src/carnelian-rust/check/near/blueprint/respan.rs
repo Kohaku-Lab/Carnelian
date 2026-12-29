@@ -4,14 +4,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::check::checker::Checker;
-use crate::check::near::{bare_builtin, BUILTIN};
+use crate::check::near::BUILTIN;
 use crate::program::CopiedSpan;
 use crate::source::{SourceFile, Span};
-use crate::syntax::tree::{
-    visit_class, visit_stmt, Case, Class, Expr, ExprKind, Name, Stmt, VisitMut,
-};
+use crate::syntax::tree::{visit_class, visit_stmt, Class, Expr, Name, Stmt, VisitMut};
 use crate::types::builtins::Function;
-use crate::types::Type;
 
 /// Base byte offset for spans copied from foreign parent classes (larger than any file, below `FAR`).
 const COPIED_BASE: usize = 1 << 28;
@@ -19,22 +16,17 @@ const COPIED_BASE: usize = 1 << 28;
 impl Checker {
     /// Reserves a distinct shifted span range for one foreign ancestor copy and returns its offset.
     pub fn allocate_copied(&mut self, source: Arc<SourceFile>, class_span: Span) -> usize {
-        if self.next_copied < COPIED_BASE {
-            self.next_copied = COPIED_BASE;
-        }
-        let offset = self.next_copied;
+        let offset = self.next_copied.max(COPIED_BASE);
         let len = source.text.len();
-        self.next_copied += len + 64;
+        self.next_copied = offset + len + 64;
         self.copied_spans.push(CopiedSpan::Range { offset, len, source, class_span });
         offset
     }
 
     /// Resolves any span (own or previously shifted) back to its original `(SourceFile, Span)`.
     pub fn resolve_span(&self, span: Span) -> (Arc<SourceFile>, Span) {
-        self.copied_spans.iter().find_map(|entry| entry.resolve_arc(span)).unwrap_or_else(|| {
-            let own = self.own_source.clone().unwrap_or_else(|| Arc::new(SourceFile::new("", "")));
-            (own, span)
-        })
+        let copied = self.copied_spans.iter().find_map(|entry| entry.resolve_arc(span));
+        copied.unwrap_or_else(|| (self.own_source.clone(), span))
     }
 
     /// Whether `span` belongs to a foreign class method copied into this file.
@@ -55,11 +47,6 @@ impl Checker {
         }
         let is_own = self.heads.contains_key(&self.full(name)) || self.taken.contains_key(name);
         (!self.names.contains_key(name) && !is_own).then(|| Function::named(name)).flatten()
-    }
-
-    /// Returns the built-in type this name refers to, accepting `builtin::` prefixes.
-    pub fn builtin_type_named(&self, name: &str) -> Option<Type> {
-        Type::named(bare_builtin(name))
     }
 }
 
@@ -103,14 +90,8 @@ pub fn shift_class(class: &mut Class, offset: usize) {
 /// Assigns strictly increasing spans in execution order to a merged `__init__` body and records
 /// each node's original source file and span in `checker.copied_spans`.
 pub fn renumber_merged(checker: &mut Checker, body: &mut [Stmt], class_span: Span) {
-    let base = checker.next_copied.max(1 << 28);
-    let mut pass = Renumber {
-        checker,
-        cursor: base,
-        entries: BTreeMap::new(),
-        stmt_starts: Vec::new(),
-        expr_starts: Vec::new(),
-    };
+    let base = checker.next_copied.max(COPIED_BASE);
+    let mut pass = Renumber { checker, cursor: base, entries: BTreeMap::new(), starts: Vec::new() };
     body.iter_mut().for_each(|line| visit_stmt(line, &mut pass));
 
     let end = pass.cursor;
@@ -124,8 +105,8 @@ struct Renumber<'a> {
     checker: &'a Checker,
     cursor: usize,
     entries: BTreeMap<usize, (Arc<SourceFile>, Span)>,
-    stmt_starts: Vec<usize>,
-    expr_starts: Vec<usize>,
+    /// Where the lines and values around this place start.
+    starts: Vec<usize>,
 }
 
 impl Renumber<'_> {
@@ -135,20 +116,32 @@ impl Renumber<'_> {
         self.entries.insert(at, resolved);
     }
 
-    /// Allocates a leaf span of at least `width` bytes and records its origin.
+    /// Gives a part that holds no other one its new span, `width` long.
     fn leaf(&mut self, span: &mut Span, width: usize) {
-        let start = self.cursor;
-        let end = start + width.max(1);
-        self.cursor = end + 1;
-        self.record(start, *span);
-        *span = Span::new(start, end);
+        self.enter(*span);
+        self.leave(span, width);
+    }
+
+    /// Starts the new span of a line or a value, before those in it.
+    fn enter(&mut self, span: Span) {
+        self.record(self.cursor, span);
+        self.starts.push(self.cursor);
+        self.cursor += 1;
+    }
+
+    /// Ends the span that was started last, at least `width` long.
+    fn leave(&mut self, span: &mut Span, width: usize) {
+        if let Some(start) = self.starts.pop() {
+            let end = self.cursor.max(start + width);
+            self.cursor = end + 1;
+            *span = Span::new(start, end);
+        }
     }
 }
 
 impl VisitMut for Renumber<'_> {
     fn span(&mut self, span: &mut Span) {
-        let width = span.end.saturating_sub(span.start).max(1);
-        self.leaf(span, width);
+        self.leaf(span, span.end - span.start);
     }
 
     fn name(&mut self, name: &mut Name) {
@@ -156,41 +149,19 @@ impl VisitMut for Renumber<'_> {
     }
 
     fn stmt(&mut self, stmt: &mut Stmt) {
-        let start = self.cursor;
-        self.cursor += 1;
-        self.record(start, stmt.span);
-        self.stmt_starts.push(start);
+        self.enter(stmt.span);
     }
 
     fn leave_stmt(&mut self, stmt: &mut Stmt) {
-        if let Some(start) = self.stmt_starts.pop() {
-            let end = self.cursor.max(start + 1);
-            self.cursor = end + 1;
-            stmt.span = Span::new(start, end);
-        }
+        self.leave(&mut stmt.span, 1);
     }
 
     fn expr(&mut self, expr: &mut Expr) {
-        let start = self.cursor;
-        self.cursor += 1;
-        self.record(start, expr.span);
-        self.expr_starts.push(start);
+        self.enter(expr.span);
     }
 
     fn leave_expr(&mut self, expr: &mut Expr) {
-        if let Some(start) = self.expr_starts.pop() {
-            let min_width = match &expr.kind {
-                ExprKind::Name(text) => text.len().max(1),
-                _ => 1,
-            };
-            let end = self.cursor.max(start + min_width);
-            self.cursor = end + 1;
-            expr.span = Span::new(start, end);
-        }
-    }
-
-    fn case(&mut self, case: &mut Case) {
-        let width = case.span.end.saturating_sub(case.span.start).max(1);
-        self.leaf(&mut case.span, width);
+        let width = expr.name().map_or(1, str::len);
+        self.leave(&mut expr.span, width);
     }
 }

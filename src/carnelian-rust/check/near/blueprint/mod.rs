@@ -4,7 +4,6 @@ mod move_tree;
 mod names;
 mod qualify;
 mod respan;
-mod values;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -58,11 +57,16 @@ pub fn check_blocked_fields(checker: &mut Checker, class: &Class, line: &[&Class
     }
 }
 
+impl Checker {
+    /// Why a method of a class in another file cannot be copied into this one, if it cannot.
+    pub fn blocked(&self, class: &str, method: &str) -> Option<String> {
+        self.blueprints.get(class)?.blocked.get(method).cloned()
+    }
+}
+
 /// Reports when an inherited method of a foreign ancestor cannot cross files.
 pub fn is_blocked_method(checker: &mut Checker, class: &Class, one: &Class, method: &str) -> bool {
-    let Some(why) =
-        checker.blueprints.get(&one.name.text).and_then(|bp| bp.blocked.get(method)).cloned()
-    else {
+    let Some(why) = checker.blocked(&one.name.text, method) else {
         return false;
     };
 

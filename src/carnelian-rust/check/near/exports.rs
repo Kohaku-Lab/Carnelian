@@ -1,14 +1,12 @@
 //! What a file that was checked offers to others.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::Arc;
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{is_far, Contract};
 use crate::check::near::blueprint::{blueprint, moved_blueprint, Blueprint};
 use crate::check::near::moving::{moved, moved_const, moved_head, moved_key, moved_type};
 use crate::program::Const;
-use crate::source::SourceFile;
 use crate::types::{Named, Type, TypeParam};
 
 /// A function or a method, by the name of its class and its own.
@@ -67,7 +65,7 @@ impl Checker {
     }
 
     /// What others can use, now that everything was checked.
-    pub fn exports(&mut self, source: Arc<SourceFile>) -> Exports {
+    pub fn exports(&mut self) -> Exports {
         let mut types: HashMap<String, Type> = self
             .near_types
             .iter()
@@ -86,7 +84,7 @@ impl Checker {
 
         let mut blueprints = self.blueprints.clone();
         for class in &self.own_blueprints {
-            blueprints.insert(class.name.text.clone(), blueprint(self, class, source.clone()));
+            blueprints.insert(class.name.text.clone(), blueprint(self, class));
         }
 
         Exports {

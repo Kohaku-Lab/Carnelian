@@ -1,7 +1,7 @@
 //! A source file, and the lines in it.
 
 /// The name of a file as the user wrote it, and its text.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct SourceFile {
     pub name: String,
     pub text: String,

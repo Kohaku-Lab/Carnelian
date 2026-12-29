@@ -10,11 +10,10 @@ pub use line::{above, written_classes};
 
 use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::apart::apart;
-use crate::check::declarations::shaped::inherit::is_super;
 use crate::check::declarations::shaped::making::INIT;
 use crate::diagnostics::Kind;
 use crate::source::Span;
-use crate::syntax::tree::{Arg, Class, Expr, ExprKind, Function, Name, Param, Stmt, StmtKind};
+use crate::syntax::tree::{Arg, Class, Expr, ExprKind, Name, Param, Stmt, StmtKind};
 use crate::types::short;
 
 /// What the names of such lines begin with.
@@ -49,7 +48,9 @@ fn called_above(line: &Stmt) -> Option<Vec<Arg>> {
         return None;
     };
     match &callee.kind {
-        ExprKind::Attribute { of, name } if is_super(of) && name.text == INIT => Some(args.clone()),
+        ExprKind::Attribute { of, name } if of.is_super() && name.text == INIT => {
+            Some(args.clone())
+        }
         _ => None,
     }
 }
@@ -68,19 +69,15 @@ fn lines_above(
     };
 
     // Without an `__init__` of its own or above it, a class takes a value for each field.
-    let has = |one: &&&Class| one.methods.iter().any(|method| method.name.text == INIT);
-    let Some(at) = line.iter().position(|one| has(&one)) else {
+    let init = |one: &&Class| one.methods.iter().find(|method| method.name.text == INIT).cloned();
+    let Some((at, mut init)) = line.iter().enumerate().find_map(|(at, one)| Some((at, init(one)?)))
+    else {
         let above = rest.iter().rev().flat_map(|one| &one.fields);
         let fields: Vec<Param> = above.chain(&class.fields).cloned().collect();
         return given(checker, args, &fields, "self.", span);
     };
-    let Some(init) = line[at].methods.iter().find(|method| method.name.text == INIT) else {
-        return Vec::new();
-    };
 
-    let reason =
-        checker.blueprints.get(&line[at].name.text).and_then(|bp| bp.blocked.get(INIT)).cloned();
-    if let Some(reason) = reason {
+    if let Some(reason) = checker.blocked(&line[at].name.text, INIT) {
         let parent = short(&line[at].name.text);
         let message = format!("cannot call `super().__init__` of `{parent}` because it {reason}");
         checker.wrong(Kind::Type, span, message);
@@ -89,7 +86,6 @@ fn lines_above(
 
     let prefix = format!("{ABOVE}{depth}.");
     let mut made = given(checker, args, &init.params, &prefix, span);
-    let mut init = Function { is_copy: true, ..init.clone() };
     apart(&mut init, &prefix);
     let (inner, _) = with_lines_above(checker, init.body, &line[at + 1..], depth + 1);
     made.extend(inner);

@@ -1,6 +1,5 @@
 //! Going through lines to change values in them.
 
-use crate::check::declarations::shaped::inherit::is_super;
 use crate::syntax::tree::{visit_stmt, Expr, ExprKind, Stmt, StmtKind, VisitMut};
 
 /// Calls `change` with every value in these lines and in the blocks below them, the outer ones first.
@@ -25,7 +24,7 @@ pub fn uses_super(lines: &[Stmt]) -> Vec<String> {
     for line in lines {
         for value in line.values() {
             value.walk(&mut |one| match &one.kind {
-                ExprKind::Attribute { of, name } if is_super(of) => found.push(name.text.clone()),
+                ExprKind::Attribute { of, name } if of.is_super() => found.push(name.text.clone()),
                 _ => {}
             });
         }

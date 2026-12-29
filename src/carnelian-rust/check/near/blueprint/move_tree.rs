@@ -6,16 +6,9 @@ use crate::syntax::tree::{visit_class, Expr, ExprKind, Name, VisitMut};
 
 /// Moves every qualified reference inside a blueprint as another file sees it via `path`.
 pub fn moved_blueprint(path: &str, one: &Blueprint) -> Blueprint {
-    let mut class = one.class.clone();
-    let mut mover = Mover(path);
-    visit_class(&mut class, &mut mover);
-
-    Blueprint {
-        class,
-        source: one.source.clone(),
-        blocked: one.blocked.clone(),
-        blocked_defaults: one.blocked_defaults.clone(),
-    }
+    let mut moved = one.clone();
+    visit_class(&mut moved.class, &mut Mover(path));
+    moved
 }
 
 /// Rewrites `self::` and `super::` references across a blueprint via `VisitMut`.

@@ -127,11 +127,10 @@ fn visit_format(parts: &mut [FormatPart], visit: &mut impl VisitMut) {
     }
 }
 
-/// Walks a comprehension header chain (`for ... in ... if ...`) mutably.
+/// Walks a comprehension header chain (`for ... in ... if ...`) mutably, in the order in which it runs.
 fn visit_each(each: &mut Each, visit: &mut impl VisitMut) {
-    visit.each(each);
-    visit_pattern(&mut each.target, visit);
     visit_expr(&mut each.source, visit);
+    visit_pattern(&mut each.target, visit);
     each.conditions.iter_mut().for_each(|one| visit_expr(one, visit));
     each.next.iter_mut().for_each(|next| visit_each(next, visit));
 }
