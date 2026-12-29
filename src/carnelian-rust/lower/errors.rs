@@ -29,6 +29,8 @@ pub fn set_names(program: &Program) -> HashMap<String, String> {
     let mut taken: HashSet<String> =
         program.classes.iter().map(|class| type_name(&class.name)).collect();
     taken.extend(program.enums.iter().map(|one| type_name(&one.name)));
+    taken.extend(program.traits.iter().map(|one| type_name(&one.name)));
+    taken.extend(program.distinct.iter().map(|(name, _)| type_name(name)));
     let mut names = HashMap::new();
 
     for (function, class) in program.all_functions() {

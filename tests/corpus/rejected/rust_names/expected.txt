@@ -1,0 +1,40 @@
+main.crn:10:7: name: `Vec_` and `Vec` would both be `Vec_` in Rust
+   |
+10 | class Vec_:
+   |       ^^^^
+
+main.crn:15:5: type: `NEW` in `Bad` cannot be `new` in Rust
+   |
+15 |     NEW = [1, 2]
+   |     ^^^
+   = rename it: MY_NEW
+
+main.crn:19:5: type: `BECAUSE` in `Boom` cannot be `because` in Rust
+   |
+19 |     BECAUSE = [1, 2]
+   |     ^^^^^^^
+   = rename it: MY_BECAUSE
+
+main.crn:25:9: type: `boxed_any_base` is used by Rust for `any Base`
+   |
+25 |     def boxed_any_base(self) -> int:
+   |         ^^^^^^^^^^^^^^
+   = rename it: my_boxed_any_base
+
+main.crn:33:7: type: `AnyBase` is used by Rust for `any Base`
+   |
+33 | class AnyBase:
+   |       ^^^^^^^
+   = rename it: MyAnyBase
+
+main.crn:37:15: type: `Self` cannot be the name of a type parameter
+   |
+37 | def bad_param[Self](x: Self) -> Self:
+   |               ^^^^
+   = rename it: T
+
+main.crn:42:5: type: `LIMIT` is a variable here, and a constant in Rust
+   |
+42 |     rust:
+   |     ^^^^^
+   = give the variable another name: limit = ...

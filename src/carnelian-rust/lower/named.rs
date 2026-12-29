@@ -76,7 +76,7 @@ impl Lowerer<'_> {
 
     /// An enum with its methods.
     pub fn enumeration(&mut self, one: &program::Enum) -> Enum {
-        let variants = enum_variants(one);
+        let variants = enum_variants(self, one);
         let consts = one.consts.iter().map(|item| self.class_constant(item)).collect();
         let mut methods = self.methods(&one.methods, &one.name);
         let mut abilities =
@@ -150,10 +150,11 @@ impl Lowerer<'_> {
 }
 
 /// The variants of an enum with their lowered fields.
-fn enum_variants(one: &program::Enum) -> Vec<Variant> {
+fn enum_variants(lowerer: &Lowerer, one: &program::Enum) -> Vec<Variant> {
     let part = |part: &Param, is_tuple: bool, span| {
         let field_name = name(&part.name);
-        let var_name = if is_tuple { format!("part_{}", part.name) } else { field_name.clone() };
+        let local = lowerer.local_name(&part.name);
+        let var_name = if is_tuple { format!("part_{}", part.name) } else { local.clone() };
         let repr_expr = has_bytes(&part.ty).then(|| {
             let place = if part.ty == one.ty {
                 Expr::name(&var_name).method("as_ref", vec![])
@@ -169,6 +170,7 @@ fn enum_variants(one: &program::Enum) -> Vec<Variant> {
         Field {
             public: false,
             name: field_name,
+            local,
             written: part.name.clone(),
             ty,
             is_plain: part.ty != one.ty && part.ty.is_plain(),

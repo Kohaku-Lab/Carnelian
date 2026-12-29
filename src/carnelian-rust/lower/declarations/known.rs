@@ -8,7 +8,7 @@ use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
 use crate::lower::forms::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
 use crate::lower::named::variants_of;
-use crate::lower::names::type_name;
+use crate::lower::names::{choose, const_name, type_name, RustKind};
 use crate::lower::plan::Plan;
 use crate::lower::python::long_ones;
 use crate::lower::values::{Lowered, Rep};
@@ -68,6 +68,8 @@ pub struct Lowerer<'a> {
     pub lends: Option<bool>,
     /// The path of each type of a crate that has a name in the program.
     pub imports: BTreeMap<String, String>,
+    /// The constants of the file in Rust. Locals and patterns avoid them.
+    pub consts: HashSet<String>,
     /// The names of the fields of each class, and the places of those that are none of what makes one.
     pub field_names: HashMap<String, Vec<String>>,
     pub hidden: HashMap<String, Vec<usize>>,
@@ -169,6 +171,17 @@ impl<'a> Lowerer<'a> {
         }
     }
 
+    /// The Rust name for a local variable or parameter, avoiding any file constant.
+    pub fn local_name(&self, text: &str) -> String {
+        choose(text, RustKind::Local, &self.consts)
+    }
+
+    /// The Rust name for a field of `of`, escaping `cause` on error classes.
+    pub fn field_of(&self, of: &program::Expr, field: &str) -> String {
+        let is_error = of.ty.bare().key().is_some_and(|c| self.errors.contains(c));
+        crate::lower::names::field_name(field, is_error)
+    }
+
     /// What is known before the first line of a program.
     pub fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
         Self {
@@ -180,27 +193,27 @@ impl<'a> Lowerer<'a> {
             types: Vec::new(),
             derefs: HashSet::new(),
             asked: HashMap::new(),
-
             raises: None,
             result: None,
+
             first: Vec::new(),
             long: long_ones(program),
             raises_several: false,
             lends: None,
             imports: program.imports.clone(),
+            consts: program.consts.iter().map(|one| const_name(&one.name)).collect(),
             field_names: of_fields(program, |field| field.name.clone()),
             hidden: classes(program).map(|one| (one.name.clone(), one.hidden())).collect(),
-
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),
             has_open_text: writes_open_text(program),
+
             fields: of_fields(program, |field| field.ty.clone()),
             boxed: boxed_info(program),
             variants: variants_of(program).into_iter().collect(),
-            errors: errors(program),
+            errors: classes(program).filter(|c| c.is_error).map(|c| c.name.clone()).collect(),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
-
             shown: BTreeSet::new(),
             shown_distinct: BTreeSet::new(),
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
@@ -208,9 +221,9 @@ impl<'a> Lowerer<'a> {
             parses: BTreeSet::new(),
             tries: Vec::new(),
             at_last: Vec::new(),
+
             loops: Vec::new(),
             blocks: 0,
-
             count_of_loops: 0,
             unset: Vec::new(),
             causes: Vec::new(),
@@ -224,26 +237,20 @@ impl<'a> Lowerer<'a> {
     }
 }
 
+/// Whether any generic function in `program` writes values of a type parameter as text.
+fn writes_open_text(program: &Program) -> bool {
+    program.all_functions().any(|(one, _)| one.generics.iter().any(|one| one.can.text))
+}
+
 /// The classes of a file, and those that it knows from others.
 fn classes(program: &Program) -> impl Iterator<Item = &Class> {
     program.classes.iter().chain(&program.others)
 }
 
-/// The names of the classes that are errors.
-fn errors(program: &Program) -> HashSet<String> {
-    classes(program).filter(|class| class.is_error).map(|class| class.name.clone()).collect()
-}
-
-/// Whether a function writes values of a type that is chosen later.
-fn writes_open_text(program: &Program) -> bool {
-    let mut functions = program.all_functions();
-    functions.any(|(one, _)| one.generics.iter().any(|one| one.can.text))
-}
-
 /// The names of the methods without a trait that the classes above this one have.
 fn above(program: &Program, class: &Class) -> BTreeSet<String> {
-    let parent = class.parent.as_ref();
-    let Some(one) = parent.and_then(|name| classes(program).find(|one| one.name == *name)) else {
+    let Some(parent) = class.parent.as_ref() else { return BTreeSet::new() };
+    let Some(one) = classes(program).find(|one| one.name == *parent) else {
         return BTreeSet::new();
     };
     let own = one.methods.iter().filter(|method| method.contract.is_none());
@@ -252,8 +259,7 @@ fn above(program: &Program, class: &Class) -> BTreeSet<String> {
 
 /// Something about each field of each class.
 fn of_fields<T>(program: &Program, what: impl Fn(&Param) -> T) -> HashMap<String, Vec<T>> {
-    let all = classes(program);
-    all.map(|class| (class.name.clone(), class.fields.iter().map(&what).collect())).collect()
+    classes(program).map(|c| (c.name.clone(), c.fields.iter().map(&what).collect())).collect()
 }
 
 /// The trait of each method that a type of the language or of a crate gets, by its key and its name.

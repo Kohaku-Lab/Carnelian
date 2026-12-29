@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Helper, Param};
-use crate::lower::names::{has_upper, method_name, name, path};
+use crate::lower::names::{has_upper, is_lower_type, method_name, name, path, type_name};
 use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
@@ -72,10 +72,12 @@ impl Lowerer<'_> {
         let fn_name =
             if class.is_some() { method_name(&function.name) } else { name(&function.name) };
         let non_snake = has_upper(&fn_name)
+            || params.iter().any(|p| has_upper(&p.name))
             || (0..function.vars.len()).any(|at| {
                 !matches!(function.vars[at].role, Role::Me(_) | Role::Waiting)
                     && has_upper(&self.plan.rust(at))
             });
+        let lower_type = function.generics.iter().any(|g| is_lower_type(&type_name(&g.name)));
 
         Function {
             is_async: function.is_async,
@@ -98,6 +100,7 @@ impl Lowerer<'_> {
             is_replaced: function.body.iter().any(replaces),
             is_test: function.is_test,
             has_upper: non_snake,
+            has_lower_type: lower_type,
             body: self.body(function),
             span: function.span,
         }
@@ -152,11 +155,21 @@ impl Lowerer<'_> {
                 _ => ty,
             };
 
-            let raw = name(&one.name);
             let var = first + at;
+            let raw = if var < function.vars.len() {
+                self.plan.rust(var)
+            } else {
+                self.local_name(&one.name)
+            };
+
             let unused =
                 !function.body.is_empty() && !self.plan.has_rust() && !self.plan.is_used(var);
-            let param_name = if unused && !raw.starts_with('_') { format!("_{raw}") } else { raw };
+            let param_name = if unused && !raw.starts_with('_') {
+                format!("_{}", raw.trim_start_matches("r#"))
+            } else {
+                raw
+            };
+
             let mutable =
                 one.mode == Mode::Take && self.plan.changes(var) && !function.body.is_empty();
             Param { mutable, name: param_name, ty }
@@ -166,7 +179,7 @@ impl Lowerer<'_> {
 
     /// Notes what is known about a function before its first line.
     fn enters_function(&mut self, function: &program::Function, class: Option<&str>) {
-        self.plan = Plan::new(function);
+        self.plan = Plan::new(function, &self.consts);
         let vars = function.vars.iter().enumerate();
         let reps = vars.map(|(var, one)| match one.role {
             // One with a line of its own stays there until its last use.

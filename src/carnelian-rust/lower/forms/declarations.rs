@@ -201,6 +201,8 @@ pub struct ErrorSet {
 pub struct Field {
     pub public: bool,
     pub name: String,
+    /// The name of a local variable or parameter that holds its value.
+    pub local: String,
     /// Its name in the program.
     pub written: String,
     pub ty: String,
@@ -211,6 +213,16 @@ pub struct Field {
     /// Its value in each new object, if `new` does not take one.
     pub value: Option<Expr>,
     pub span: Span,
+}
+
+impl Field {
+    /// `name: local`, or `name` where both are the same.
+    pub fn with_local(&self) -> String {
+        match self.name == self.local {
+            true => self.name.clone(),
+            false => format!("{}: {}", self.name, self.local),
+        }
+    }
 }
 
 /// `fn name(params) -> gives { body }`.
@@ -238,6 +250,8 @@ pub struct Function {
     pub is_test: bool,
     /// Whether the function or any of its parameters or locals has an uppercase ASCII letter.
     pub has_upper: bool,
+    /// Whether any generic type parameter does not start with an uppercase ASCII letter.
+    pub has_lower_type: bool,
     pub body: Vec<Stmt>,
     pub span: Span,
 }

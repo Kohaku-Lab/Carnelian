@@ -1,4 +1,6 @@
-"""User names that match Rust prelude constructors stay distinct from Option and Result."""
+"""User names that collide with Rust keywords, prelude items, or module constants."""
+
+LIMIT = 3
 
 
 class Boom(Exception):
@@ -68,9 +70,68 @@ def said(end: End) -> str:
             return "string"
 
 
+class CauseErr(Exception):
+    cause: str
+
+
+class Default:
+    n: int
+
+
+class std:
+    n: int
+
+
+class i64:
+    n: int
+
+
+class Copy:
+    n: int
+
+
+class Wrap[Clone]:
+    value: Clone
+
+
+def keep[type](x: type) -> type:
+    return x
+
+
+def ignore_kw(type: int) -> int:
+    return 1
+
+
+def pair_crate(crate: int, crate_: int) -> int:
+    return crate * 10 + crate_
+
+
+class LimitBox:
+    LIMIT: int = 2
+
+    def add(self, LIMIT: int = 4) -> int:
+        return self.LIMIT + LIMIT
+
+
+trait LimitTrait:
+    def area(self, LIMIT: int) -> int
+
+    def twice(self, LIMIT: int) -> int:
+        return self.area(LIMIT) * 2
+
+
+class LimitSquare(LimitTrait):
+    side: int
+
+    def area(self, LIMIT: int) -> int:
+        return self.side * LIMIT
+
+
 enum Pair:
     Part(Some: int, Ok: int, Err: int)
     Named(crate: int, type: int)
+    Deep(LIMIT: int)
+    Show(out: int)
 
 
 def sum_bindings(Some: int, Ok: int, Err: int) -> int:
@@ -105,14 +166,31 @@ def main():
     match p:
         case Pair.Part(a, b, c):
             print(h, h.Some + h.Ok + h.Err, a + b + c, sum_bindings(1, 2, 3))
-        case Pair.Named(_, _):
+        case _:
             pass
-    print(Boxed(1, 2, 3, 4, 5), Pair.Named(7, 8))
+    print(Boxed(1, 2, 3, 4, 5), Pair.Named(7, 8), Pair.Deep(1), Pair.Show(2))
     try:
         raise_field_err()
     except FieldErr as err:
         print(err.crate)
+    try:
+        raise_cause_err()
+    except CauseErr as err:
+        print(err.cause)
+    print(Default(1), std(2), i64(3), Copy(4), Wrap(5).value, keep(6))
+    print(ignore_kw(9), pair_crate(2, 7))
+    print(LimitBox().add(), LimitBox(5).add(1), LimitSquare(3).twice(4))
+    match Pair.Deep(9):
+        case Pair.Deep(LIMIT):
+            print(LIMIT)
+        case _:
+            pass
+    print([LIMIT for LIMIT in [7, 8]], sorted([3, 1], key=lambda LIMIT: -LIMIT))
 
 
 def raise_field_err() raises FieldErr:
     raise FieldErr(9)
+
+
+def raise_cause_err() raises CauseErr:
+    raise CauseErr("disk")

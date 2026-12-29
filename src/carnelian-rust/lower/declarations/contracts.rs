@@ -31,7 +31,7 @@ impl Lowerer<'_> {
                 bounds.push("crn::Shown".to_owned());
             }
             bounds.extend(one.traits.iter().map(|one| trait_path(one)));
-            format!("{}: {}", one.name, bounds.join(" + "))
+            format!("{}: {}", type_name(&one.name), bounds.join(" + "))
         });
 
         let all = all.collect::<Vec<String>>().join(", ");
@@ -111,10 +111,10 @@ impl Lowerer<'_> {
         });
         let contracts = contracts.collect();
 
-        let args: Vec<&str> = generics.iter().map(|one| one.name.as_str()).collect();
+        let args: Vec<String> = generics.iter().map(|one| type_name(&one.name)).collect();
         let held = generics.iter().map(|one| match one.can.key {
-            true => format!("{}: Eq + std::hash::Hash", one.name),
-            false => one.name.clone(),
+            true => format!("{}: Eq + std::hash::Hash", type_name(&one.name)),
+            false => type_name(&one.name),
         });
         let held: Vec<String> = held.collect();
 

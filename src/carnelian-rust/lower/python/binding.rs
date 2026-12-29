@@ -7,7 +7,7 @@ use crate::lower::errors::{case_name, full_name};
 use crate::lower::forms::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
-use crate::lower::names::{method_name, name, type_name};
+use crate::lower::names::{field_name, method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shown};
 use crate::lower::python::enums::{from_near, outside, python_consts};
 use crate::lower::values::kept;
@@ -103,6 +103,7 @@ impl Lowerer<'_> {
     /// Lowers one class field for Python, boxing recursive optional fields as `Option<Box<T>>`.
     fn python_field(&mut self, field: &Param, is_error: bool) -> PyParam {
         let mut param = self.python_param(field, Way::Value);
+        param.name = field_name(&field.name, is_error);
         if field.boxed {
             if let Some(inner) =
                 param.rust.strip_prefix("Option<").and_then(|s| s.strip_suffix('>'))

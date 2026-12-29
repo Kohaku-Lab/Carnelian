@@ -105,6 +105,13 @@ impl Files {
                     return Found::Missing(why.to_string());
                 }
 
+                for folder in local.parent().into_iter().flat_map(Path::components) {
+                    if folder.as_os_str() == "super" {
+                        let why = format!("{name} cannot be in a folder named `super`");
+                        return Found::Missing(why);
+                    }
+                }
+
                 let path_there = self.root.join(local);
                 let text = match self.opened.get(&path_there) {
                     Some(text) => Ok(text.clone()),

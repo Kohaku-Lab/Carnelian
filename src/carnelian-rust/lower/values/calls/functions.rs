@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{method_name, name, path, type_name};
+use crate::lower::names::{field_name, method_name, name, path, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::{sized, Rep};
 use crate::program::{self, ExprKind};
@@ -139,9 +139,10 @@ impl Lowerer<'_> {
         }
 
         // `new` does not take what stays in the file, and this is that file.
+        let is_error = self.errors.contains(class);
         let fields = names.iter().zip(args).map(|(field, arg)| {
             let is_boxed = self.field_is_boxed(class, field);
-            (name(field), self.box_arg(arg, is_boxed))
+            (field_name(field, is_error), self.box_arg(arg, is_boxed))
         });
         Expr::Record { name: of, fields: fields.collect() }
     }

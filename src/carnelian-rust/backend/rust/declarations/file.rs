@@ -10,6 +10,7 @@ use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::lower::forms::{Const, Helper, Module};
+use crate::lower::is_lower_type;
 use crate::source::SourceFile;
 
 /// The text of a Rust file that comes from `file`.
@@ -87,7 +88,8 @@ fn distinct(out: &mut Rust, name: &str, base: &str, is_public: bool) {
     let copy = if base == "String" { "" } else { ", Copy" };
     let order = if float { "" } else { ", Eq, Ord, Hash" };
     let traits = format!("Clone{copy}, Debug, Default, PartialEq, PartialOrd{order}");
-    out.line(0, &format!("\n#[derive({traits})]"), None);
+    let allow = if is_lower_type(name) { "\n#[allow(non_camel_case_types)]" } else { "" };
+    out.line(0, &format!("\n#[derive({traits})]{allow}"), None);
     let visibility = public(is_public);
     out.line(0, &format!("{visibility}struct {name}(pub {base});"), None);
 

@@ -98,9 +98,10 @@ impl Lowerer<'_> {
                 (self.plain(of).method(&name(field), vec![]), Rep::Ref)
             }
             ExprKind::Field { of, name: field } => {
-                let of = Box::new(self.plain(of));
-                (Expr::Field { of, name: name(field) }, Rep::Place)
+                let name = self.field_of(of, field);
+                (Expr::Field { of: Box::new(self.plain(of)), name }, Rep::Place)
             }
+
             ExprKind::Part { of, at } => {
                 let of = Box::new(self.plain(of));
                 (Expr::Field { of, name: at.to_string() }, Rep::Place)

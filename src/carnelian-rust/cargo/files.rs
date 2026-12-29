@@ -42,9 +42,12 @@ pub fn module_name(path: &Path) -> io::Result<String> {
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let is_letter = |one: char| one.is_alphanumeric() || one == '_';
 
-    if name.starts_with(|one: char| one.is_numeric()) || !name.chars().all(is_letter) {
+    if name == "super"
+        || name.starts_with(|one: char| one.is_numeric())
+        || !name.chars().all(is_letter)
+    {
         let message = format!("{} cannot be the name of a module", path.display());
         return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
     }
-    Ok(crate::lower::name(&name))
+    Ok(crate::lower::module_name(&name))
 }

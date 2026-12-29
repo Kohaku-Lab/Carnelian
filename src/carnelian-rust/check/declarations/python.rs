@@ -6,13 +6,11 @@ use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
 use crate::syntax::tree::{Class, Const, Enum, Function, Item, Name, Trait};
 use crate::types::builtins::ERRORS;
+use crate::types::rust::is_fixed;
 use crate::types::{is_of_project, short, Size, Type};
 
 /// What every exception of Python has.
 const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
-
-/// Names that cannot be raw identifiers in Rust, so PyO3 cannot expose them as parameters.
-const NOT_PARAM: [&str; 7] = ["self", "Self", "super", "crate", "Some", "Ok", "Err"];
 
 impl Checker {
     /// Checks what a declaration shows to Python.
@@ -203,7 +201,7 @@ impl Checker {
 
     /// Checks that an exported parameter name is not one Rust forces PyO3 to rename.
     fn python_param_name(&mut self, name: &Name) {
-        if NOT_PARAM.contains(&name.text.as_str()) {
+        if is_fixed(&name.text) && name.text != "_" {
             let message = format!("`{}` cannot be the name of a parameter for Python", name.text);
             self.wrong_type(name.span, message, "rename it", format!("my_{}", name.text));
         }

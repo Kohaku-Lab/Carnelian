@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::Expr;
-use crate::lower::names::name;
+use crate::lower::names::field_name;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind};
@@ -72,10 +72,11 @@ impl Lowerer<'_> {
 
     /// The object that `__init__` makes of its fields.
     pub fn of_fields(&mut self, class: &str, args: &[program::Expr]) -> Expr {
+        let is_error = self.errors.contains(class);
         let names = self.field_names.get(class).cloned().unwrap_or_default();
         let fields = names.iter().zip(args).map(|(field, arg)| {
             let is_boxed = self.field_is_boxed(class, field);
-            (name(field), self.box_arg(arg, is_boxed))
+            (field_name(field, is_error), self.box_arg(arg, is_boxed))
         });
         Expr::Record { name: "Self".to_owned(), fields: fields.collect() }
     }

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
-use crate::lower::copy_name;
 use crate::lower::forms::{Abilities, Added, Contract, Function, Kinds};
+use crate::lower::{copy_name, is_lower_type};
 use crate::source::Span;
 
 /// Writes a trait.
@@ -22,6 +22,10 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
     if one.public && one.needed.iter().chain(&one.methods).any(|m| m.is_async) {
         out.line(0, "#[allow(async_fn_in_trait)]", origin);
     }
+    if is_lower_type(name) {
+        out.line(0, "#[allow(non_camel_case_types)]", origin);
+    }
+
     out.line(0, &format!("{word}trait {name}: {above} {{"), origin);
     if tests_types {
         test_type(out, None, one.span);
@@ -29,8 +33,15 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
 
     for method in &one.needed {
         doc(out, 1, "///", &method.doc, Some(method.span));
+        if method.has_upper {
+            out.line(1, "#[allow(non_snake_case)]", Some(method.span));
+        }
+        if method.has_lower_type {
+            out.line(1, "#[allow(non_camel_case_types)]", Some(method.span));
+        }
         out.line(1, &format!("{};", head(method)), Some(method.span));
     }
+
     for (at, method) in one.methods.iter().enumerate() {
         if at > 0 || !one.needed.is_empty() {
             out.line(0, "", None);
@@ -51,6 +62,9 @@ pub fn added(out: &mut Rust, one: &Added) {
         out.line(0, &format!("\n/// What this file adds to `{}`.", one.of), origin);
         out.line(0, &format!("trait {} {{", one.name), origin);
         for method in &one.methods {
+            if method.has_upper {
+                out.line(1, "#[allow(non_snake_case)]", Some(method.span));
+            }
             out.line(1, &format!("{};", head(method)), Some(method.span));
         }
         out.line(0, "}", origin);
@@ -80,6 +94,9 @@ pub fn kinds(out: &mut Rust, one: &Kinds, parents: Option<&BTreeMap<String, Stri
             out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
         }
         for method in &one.methods {
+            if method.has_upper {
+                out.line(1, "#[allow(non_snake_case)]", Some(method.span));
+            }
             out.line(1, &format!("{};", head(method)), Some(method.span));
         }
         out.line(0, "}", origin);
@@ -130,11 +147,12 @@ fn test_type(out: &mut Rust, class: Option<(&str, &BTreeMap<String, String>)>, s
 /// Writes how a `Box` of any that has a trait is copied: each one knows how to copy itself.
 fn copied(out: &mut Rust, name: &str, word: &str, span: Span) {
     let method = copy_name(name);
+    let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
     out.line(0, "", None);
     let text = format!(
         "\
 /// Lets a `Box` of any `{name}` be copied.
-{word}trait {name}Copy {{
+{allow}{word}trait {name}Copy {{
     fn {method}(&self) -> Box<dyn {name}>;
 }}
 

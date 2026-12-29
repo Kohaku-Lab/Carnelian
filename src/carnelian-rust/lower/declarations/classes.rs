@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Field, Function, Struct};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{field_name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_bytes};
 use crate::program::{self, is_public, Class, Param, Program, VarId};
@@ -57,7 +57,7 @@ impl Lowerer<'_> {
             .fields
             .iter()
             .filter(|field| is_self_boxed(one, field))
-            .map(|field| name(&field.name))
+            .map(|field| field_name(&field.name, one.is_error))
             .collect();
         let auto_eq = one.is_equal && !one.says.equal;
 
@@ -143,17 +143,21 @@ impl Lowerer<'_> {
                     .filter(|_| one.maker.is_none() && hidden.contains(&at))
                     .map(|default| self.box_arg(&default.value, field.boxed));
 
-                let field_name = name(&field.name);
+                let rust = field_name(&field.name, one.is_error);
+                let local = self.local_name(&rust);
+
                 let repr_expr = has_bytes(&field.ty).then(|| {
                     let place =
-                        Expr::Field { of: Box::new(Expr::name("self")), name: field_name.clone() };
+                        Expr::Field { of: Box::new(Expr::name("self")), name: rust.clone() };
                     wrap_bytes(place.borrow(), &field.ty)
                 });
 
                 Field {
                     public: is_public(&field.name),
-                    name: field_name,
+                    name: rust,
+                    local,
                     written: field.name.clone(),
+
                     ty,
                     is_plain: !field.boxed && field.ty.is_plain(),
                     repr_expr,

@@ -1,0 +1,43 @@
+"""Declarations that collide with Rust names or compiler-generated names are refused."""
+
+LIMIT = 3
+
+
+class Vec:
+    n: int
+
+
+class Vec_:
+    n: int
+
+
+class Bad:
+    NEW = [1, 2]
+
+
+class Boom(Exception):
+    BECAUSE = [1, 2]
+
+
+class Base:
+    x: int
+
+    def boxed_any_base(self) -> int:
+        return self.x
+
+
+class Sub(Base):
+    pass
+
+
+class AnyBase:
+    y: int
+
+
+def bad_param[Self](x: Self) -> Self:
+    return x
+
+
+def bad_rust(LIMIT: int) -> int:
+    rust:
+        LIMIT + 1

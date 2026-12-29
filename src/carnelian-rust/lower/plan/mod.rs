@@ -36,13 +36,13 @@ pub struct Plan {
 
 impl Plan {
     /// The plan for a function.
-    pub fn new(function: &Function) -> Self {
+    pub fn new(function: &Function, consts: &HashSet<String>) -> Self {
         let uses = Uses::new(function);
 
         Plan {
             changes: function.vars.iter().map(|var| var.changes).collect(),
             views: Views::new(function, &uses),
-            names: Names::new(function),
+            names: Names::new(function, consts),
             uses,
             told: Told::new(function),
             lent: function.vars.iter().map(|var| var.is_lent).collect(),

@@ -17,4 +17,6 @@ mod values;
 pub use declarations::lower;
 pub use errors::set_names;
 pub(crate) use names::method_name;
-pub use names::{copy_name, has_upper, name, type_name, variant_name};
+pub use names::{
+    const_name, copy_name, has_upper, is_lower_type, module_name, name, type_name, variant_name,
+};

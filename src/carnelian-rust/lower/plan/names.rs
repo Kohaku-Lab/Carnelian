@@ -16,8 +16,8 @@ pub struct Names {
 
 impl Names {
     /// Finds a name for each variable. Two may have the same as long as no other name means one of
-    /// them: the later one hides the earlier, as it does in the program.
-    pub fn new(function: &Function) -> Self {
+    /// them: the later one hides the earlier, as it does in the program. None has that of a constant.
+    pub fn new(function: &Function, consts: &HashSet<String>) -> Self {
         let vars = &function.vars;
         let mut functions = HashSet::new();
         every_value(&function.body, &mut |value| {
@@ -28,36 +28,19 @@ impl Names {
         let is_named = |var: &&Variable| var.role != Role::Waiting;
         let mut hidden = functions.clone();
         hidden.extend(vars.iter().filter(is_named).map(|var| own_name(&var.name)));
+        hidden.extend(consts.iter().cloned());
+
         let mut taken = functions;
         taken.extend(vars.iter().map(|var| own_name(&var.name)));
+        taken.extend(consts.iter().cloned());
 
         // What waits comes last, when all others have a name that it could hide.
         let mut found = Names { names: vec![String::new(); vars.len()], taken };
         let (named, waiting): (Vec<_>, Vec<_>) =
             vars.iter().enumerate().partition(|(_, var)| is_named(var));
+
         for (at, var) in named.into_iter().chain(waiting) {
-            let mut same = vars[..at].iter().filter(|other| other.name == var.name);
-
-            let rust = match var.role {
-                Role::Me(_) => "self".to_owned(),
-                Role::Waiting => free(&own_name(&var.name), &hidden),
-                _ if same.any(|other| other.has_alias) => found.free(&own_name(&var.name)),
-
-                _ if var.name.contains('.') => {
-                    let own = own_name(&var.name);
-                    let is_same =
-                        |other: &Variable| other.name != var.name && own_name(&other.name) == own;
-                    let is_taken = vars.iter().any(is_same);
-                    if is_taken {
-                        found.free(&own)
-                    } else {
-                        own
-                    }
-                }
-
-                _ => own_name(&var.name),
-            };
-
+            let rust = pick_name(vars, at, var, consts, &hidden, &found);
             found.taken.insert(rust.clone());
             if is_named(&var) {
                 hidden.insert(rust.clone());
@@ -93,6 +76,39 @@ impl Names {
     pub fn says(&self, value: &Expr, rust: &str) -> bool {
         value.vars().into_iter().any(|var| self.names[var] == rust)
             || value.functions().into_iter().any(|function| name(function) == rust)
+    }
+}
+
+/// Chooses a Rust name for one variable, avoiding aliases, file constants, and escaped collisions.
+fn pick_name(
+    vars: &[Variable],
+    at: usize,
+    var: &Variable,
+    consts: &HashSet<String>,
+    hidden: &HashSet<String>,
+    found: &Names,
+) -> String {
+    let own = own_name(&var.name);
+    let same = || vars[..at].iter().filter(|other| other.name == var.name);
+    let escaped_clash = !var.name.contains('.')
+        && own != var.name
+        && vars.iter().enumerate().any(|(i, other)| i != at && other.name == own);
+
+    match var.role {
+        Role::Me(_) => "self".to_owned(),
+        Role::Waiting => free(&own, hidden),
+        _ if same().any(|other| other.has_alias) => found.free(&own),
+        _ if consts.contains(&own) || escaped_clash => found.free(&own),
+
+        _ if var.name.contains('.') => {
+            let clash = |other: &Variable| other.name != var.name && own_name(&other.name) == own;
+            if vars.iter().any(clash) {
+                found.free(&own)
+            } else {
+                own
+            }
+        }
+        _ => own,
     }
 }
 

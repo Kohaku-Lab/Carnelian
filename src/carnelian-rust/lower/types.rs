@@ -32,7 +32,8 @@ pub fn owned(ty: &Type) -> String {
             format!("{}<{}>", type_name(name), args.join(", "))
         }
 
-        Type::Param(one) => one.name.clone(),
+        Type::Param(one) if one.name == "Self" => "Self".to_owned(),
+        Type::Param(one) => type_name(&one.name),
         Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
         Type::Function(_) => {
             let borrowed = read(ty);

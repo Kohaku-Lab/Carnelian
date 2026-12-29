@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::lower::forms::{Const, Struct};
-use crate::lower::has_upper;
+use crate::lower::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {
@@ -20,6 +20,10 @@ pub fn class(out: &mut Rust, one: &Struct) {
     if one.fields.iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
+    if is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
+        out.line(0, "#[allow(non_camel_case_types)]", origin);
+    }
+
     let holds = &one.abilities.holds;
     out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.name), origin);
     for (field, param) in one.fields.iter().zip(&params) {
@@ -28,10 +32,13 @@ pub fn class(out: &mut Rust, one: &Struct) {
     out.line(0, "}\n", origin);
 
     // How it is made.
+    if has_lower_type_param(&one.abilities.args) {
+        out.line(0, "#[allow(non_camel_case_types)]", origin);
+    }
     out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
     class_consts(out, &one.written, &one.consts);
     if one.maker.is_none() {
-        default_new(out, one, &params);
+        default_new(out, one);
     }
 
     if let Some(maker) = &one.maker {
@@ -59,18 +66,18 @@ fn default_impl(out: &mut Rust, one: &Struct) {
 }
 
 /// Writes the generated `new` constructor for a class without a custom `__init__`.
-fn default_new(out: &mut Rust, one: &Struct, params: &[String]) {
+fn default_new(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
-    let taken = one.fields.iter().zip(params).filter(|(field, _)| field.value.is_none());
-    let params: Vec<&str> = taken.map(|(_, param)| param.as_str()).collect();
+    let taken = one.fields.iter().filter(|field| field.value.is_none());
+    let params: Vec<String> = taken.map(|field| format!("{}: {}", field.local, field.ty)).collect();
     let names = one.fields.iter().map(|field| match &field.value {
         Some(made) => format!("{}: {}", field.name, value(made, 0)),
-        None => field.name.clone(),
+        None => field.with_local(),
     });
 
     let names: Vec<String> = names.collect();
     let scope = format!("{}.__init__", one.written);
-    let upper = one.fields.iter().any(|field| field.value.is_none() && has_upper(&field.name));
+    let upper = one.fields.iter().any(|field| field.value.is_none() && has_upper(&field.local));
     out.in_scope(&scope, |out| {
         if upper {
             out.line(1, "#[allow(non_snake_case)]", origin);
@@ -81,13 +88,22 @@ fn default_new(out: &mut Rust, one: &Struct, params: &[String]) {
     });
 }
 
+/// Whether formatted generic arguments `<A, B>` contain a type parameter starting with lowercase.
+fn has_lower_type_param(args: &str) -> bool {
+    let Some(inner) = args.strip_prefix('<').and_then(|s| s.strip_suffix('>')) else {
+        return false;
+    };
+    inner.split(',').any(|param| is_lower_type(param.trim()))
+}
+
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
 
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let generics = generics.replace(": Clone", ": Clone + crn::Repr");
-    line(0, &format!("\nimpl{generics} crn::Repr for {}{args} {{", one.name));
+    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    line(0, &format!("\n{allow}impl{generics} crn::Repr for {}{args} {{", one.name));
     line(1, "fn write(&self, out: &mut String) {");
     if one.abilities.says_repr {
         line(2, "*out += &self.repr();");

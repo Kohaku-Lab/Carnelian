@@ -53,6 +53,7 @@ pub fn check(
     checker.async_functions(&program);
     checker.decorators(module);
     checker.keeps_word(&program);
+    checker.synthetic_names_in_rust(module, &program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
     program.records = checker.records;

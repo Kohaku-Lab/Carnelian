@@ -3,7 +3,7 @@
 use crate::backend::rust::declarations::public;
 use crate::backend::rust::text::Rust;
 use crate::lower::forms::{ErrorSet, Struct};
-use crate::lower::has_upper;
+use crate::lower::{has_upper, is_lower_type};
 
 /// The type of what caused an error.
 const CAUSE: &str = "Box<dyn std::error::Error + Send + Sync>";
@@ -13,22 +13,30 @@ pub fn error(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
 
-    let list = |form: fn(&str, &str) -> String| -> Vec<String> {
-        one.fields.iter().map(|field| form(&field.name, &field.ty)).collect()
+    let list = |form: fn(&crate::lower::forms::Field) -> String| -> Vec<String> {
+        one.fields.iter().map(form).collect()
     };
-    let params = list(|name, ty| format!("{name}: {ty}")).join(", ");
-    let names = list(|name, _| format!("{name}, ")).concat();
+    let params = list(|field| format!("{}: {}", field.local, field.ty)).join(", ");
+    let names = list(|field| format!("{}, ", field.with_local())).concat();
 
     // What it holds.
     let upper = one.fields.iter().any(|field| has_upper(&field.name));
-    let allow = if upper { "#[allow(non_snake_case)]\n" } else { "" };
+    let upper_local = one.fields.iter().any(|field| has_upper(&field.local));
+    let mut allow = String::new();
+    if upper {
+        allow.push_str("#[allow(non_snake_case)]\n");
+    }
+    if is_lower_type(name) {
+        allow.push_str("#[allow(non_camel_case_types)]\n");
+    }
+
     out.line(0, &format!("#[derive(Debug)]\n{allow}{public}struct {name} {{"), origin);
     for field in &one.fields {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
 
     out.line(1, &format!("cause: Option<{CAUSE}>,"), origin);
-    out.line(0, &error_impls(one, &params, &names, upper), origin);
+    out.line(0, &error_impls(one, &params, &names, upper_local), origin);
 }
 
 /// The `new`, `because`, `Display`, and `Error` implementations for an error struct.

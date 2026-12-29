@@ -1,6 +1,7 @@
 //! Types, and what the language brings along.
 
 pub mod builtins;
+pub mod rust;
 
 mod foreign;
 mod named;

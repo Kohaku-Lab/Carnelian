@@ -3,6 +3,7 @@
 use crate::backend::python::functions::{around, call, function, given, signature, taken};
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{PyClass, PyConst, PyFunction, PyParam};
+use crate::lower::is_lower_type;
 
 /// Writes a class with its fields and methods, and how its objects go over.
 pub fn class(out: &mut Rust, one: &PyClass) {
@@ -10,10 +11,11 @@ pub fn class(out: &mut Rust, one: &PyClass) {
     let name = &one.name;
 
     // The object. `is_part` says that somebody else holds what it is a copy of.
+    let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let holder = format!(
         "\
 #[pyo3::pyclass(name = {:?})]
-pub struct {name} {{
+{allow}pub struct {name} {{
     pub(crate) value: super::{name},
     pub(crate) is_part: bool,
 }}",

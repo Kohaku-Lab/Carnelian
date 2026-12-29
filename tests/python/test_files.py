@@ -1568,3 +1568,23 @@ def main():
         "  base.crn:3, in Child.check\n"
         "base.crn:3: there is no item 3 in a list of 1\n"
     )
+
+
+def test_rust_keyword_module_and_folder_names(folder: Path):
+    """Files and folders named after Rust keywords import cleanly; `super` is refused."""
+    main = """from .type import Widget, Copy
+from .crate.fn import build
+
+def main():
+    print(Widget(3), Copy(5), build(4))
+"""
+    files = {
+        "type": "class Widget:\n    n: int\n\ntype Copy = distinct int\n",
+        "crate__fn": "def build(x: int) -> int:\n    return x * 2\n",
+        "main": main,
+    }
+    assert run(folder, **files) == (0, "Widget(n=3) 5 8\n", "")
+
+    bad = "from .super import one\n\ndef main():\n    print(one())\n"
+    code, _, err = run(folder, super="def one() -> int:\n    return 1\n", main=bad)
+    assert code == 1 and "cannot be the name of a module" in err, err

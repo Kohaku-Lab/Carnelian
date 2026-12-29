@@ -20,6 +20,10 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
     if one.has_upper {
         out.line(deep, "#[allow(non_snake_case)]", origin);
     }
+
+    if one.has_lower_type {
+        out.line(deep, "#[allow(non_camel_case_types)]", origin);
+    }
     if one.is_test {
         out.line(deep, "#[cfg(test)]\n#[test]", origin);
     }

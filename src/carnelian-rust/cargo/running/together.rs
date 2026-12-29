@@ -12,7 +12,7 @@ use crate::cargo::messages::Map;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::lower::forms::{Module, Standard};
-use crate::lower::{lower, name};
+use crate::lower::{lower, module_name as rust_module};
 use crate::program::{is_public, Program};
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
@@ -210,9 +210,9 @@ pub(super) fn relative(here: &Path, owner: &Path) -> String {
     let (here, there) = (parts(here), parts(owner));
     let shared = here.iter().zip(&there).take_while(|(a, b)| a == b).count();
     let up = "super::".repeat(here.len() - shared + 1);
-    let down = there[shared..].iter().map(|part| name(part));
+    let down = there[shared..].iter().map(|part| rust_module(part));
 
-    let stem = name(&owner.file_stem().unwrap_or_default().to_string_lossy());
+    let stem = rust_module(&owner.file_stem().unwrap_or_default().to_string_lossy());
     up + &down.chain([stem]).collect::<Vec<_>>().join("::")
 }
 
@@ -262,7 +262,7 @@ pub fn together(first: (&Path, &Rust), others: &[(PathBuf, Rust)]) -> io::Result
     let mut ways = BTreeMap::new();
     for (path, _) in files() {
         let folders = parts(path);
-        let way = folders[shared.len()..].iter().map(|part| name(part));
+        let way = folders[shared.len()..].iter().map(|part| rust_module(part));
         let way = std::iter::once("program".to_owned()).chain(way).chain([module_name(path)?]);
         ways.insert(path.to_owned(), way.collect::<Vec<String>>().join("::"));
     }
@@ -286,7 +286,7 @@ fn write(folder: &Folder, text: &mut String, map: &mut Map) {
     }
 
     for (part, inner) in &folder.folders {
-        *text += &format!("pub mod {} {{\n", name(part));
+        *text += &format!("pub mod {} {{\n", rust_module(part));
         map.skip();
         write(inner, text, map);
         *text += "}\n";
