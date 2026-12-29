@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::check::checker::{Checker, Head};
-use crate::check::declarations::shaped::{held, joined, kinds, makers, shown, ABOVE};
+use crate::check::declarations::shaped::{constants, held, joined, kinds, makers, shown, ABOVE};
 use crate::check::declarations::Contract;
 use crate::check::near::{without_near_paths, Exports, Near, BUILTIN};
 use crate::check::special::says_a_number;
@@ -41,7 +41,7 @@ pub fn check(
     shown(&mut checker, &mut items, &module.exports);
     let mut items = joined(&mut checker, items);
     held(&mut items);
-    checker.resolve_class_const_scopes(&mut items);
+    constants(&mut checker, &mut items);
 
     checker.own_blueprints = items
         .iter()
@@ -51,7 +51,6 @@ pub fn check(
         })
         .collect();
     kinds(&mut checker, &mut items);
-    checker.resolve_inherited_const_scopes(&mut items);
     makers(&mut checker, &mut items);
     let module = &tree::Module { items, ..module.clone() };
 

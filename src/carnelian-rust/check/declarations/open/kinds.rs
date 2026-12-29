@@ -69,14 +69,12 @@ impl Checker {
 
     /// Whether a class is another one, or a kind of it.
     pub fn is_kind_of(&self, class: &str, of: &str) -> bool {
-        let mut here = Some(class);
-        while let Some(name) = here {
-            if name == of {
-                return true;
-            }
-            here = self.parents.get(name).map(String::as_str);
-        }
-        false
+        class == of || self.classes_above(class).any(|above| above == of)
+    }
+
+    /// The classes that a class is a kind of, the nearest first.
+    pub fn classes_above(&self, class: &str) -> impl Iterator<Item = &String> {
+        std::iter::successors(self.parents.get(class), |above| self.parents.get(*above))
     }
 
     /// Whether a value of type `given` can stand where any `of` is wanted.

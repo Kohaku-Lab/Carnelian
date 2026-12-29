@@ -4,7 +4,7 @@ use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
-use crate::syntax::tree::{Class, Enum, Function, Item, Name, Trait};
+use crate::syntax::tree::{Class, Const, Enum, Function, Item, Name, Trait};
 use crate::types::builtins::ERRORS;
 use crate::types::{is_of_project, short, Size, Type};
 
@@ -48,14 +48,7 @@ impl Checker {
             }
         }
 
-        for item in &one.consts {
-            if is_public(&item.name.text) {
-                let key = (one.name.text.clone(), item.name.text.clone());
-                if let Some(found) = self.class_consts.get(&key).cloned() {
-                    self.goes_to_python(&found.value.ty, item.name.span);
-                }
-            }
-        }
+        self.consts_for_python(&one.name.text, &one.consts);
 
         for method in one.methods.iter().filter(|method| is_public(&method.name.text)) {
             let key = (one.name.text.clone(), method.name.text.clone());
@@ -68,6 +61,13 @@ impl Checker {
                 self.wrong_type(method.name.span, message, "give the new one back", write);
             }
             self.function_for_python(method, &head);
+        }
+    }
+
+    /// Checks the public constants of a class or an enum.
+    fn consts_for_python(&mut self, of: &str, written: &[Const]) {
+        for one in self.consts_of(of, written).iter().filter(|one| is_public(&one.name)) {
+            self.goes_to_python(&one.value.ty, one.span);
         }
     }
 
@@ -94,13 +94,8 @@ impl Checker {
             }
         }
 
-        for item in &class.consts {
-            if is_public(&item.name.text) && !head.is_error {
-                let key = (class.name.text.clone(), item.name.text.clone());
-                if let Some(found) = self.class_consts.get(&key).cloned() {
-                    self.goes_to_python(&found.value.ty, item.name.span);
-                }
-            }
+        if !head.is_error {
+            self.consts_for_python(&class.name.text, &class.consts);
         }
 
         let is_shown = |name: &str| is_public(name) || name.starts_with("__");

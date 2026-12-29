@@ -111,10 +111,6 @@ pub struct Checker {
     pub consts: HashMap<String, Const>,
     /// Constants belonging to a class or an enum, keyed by `(owner, name)`.
     pub class_consts: HashMap<(String, String), Const>,
-    /// Own constants declared directly in each class or enum body with their start offsets.
-    pub own_class_consts: HashMap<String, Vec<(String, usize)>>,
-    /// The class or enum and source offset while checking field or method parameter defaults.
-    pub checking_owner: Option<(String, usize)>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
     /// The classes that say by `__hash__` how a dict finds them.

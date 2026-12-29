@@ -17,6 +17,10 @@ class Child(Base):
         return x, A, self.A
 
 
+class Grandchild(Child):
+    A = 5
+
+
 def test_class_body_const_scope():
     assert Base.B == 6
     assert Child.A == 2
@@ -25,3 +29,5 @@ def test_class_body_const_scope():
     child = Child()
     assert child.n == 2
     assert child.more() == (2, 1, 2)
+    assert Grandchild().n == 2
+    assert Grandchild().more() == (2, 1, 5)

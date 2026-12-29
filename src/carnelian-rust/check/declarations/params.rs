@@ -63,9 +63,9 @@ impl Checker {
         };
 
         let is_open = matches!(ty.bare(), Type::Param(_));
-        let default = param.default.as_ref().map(|value| {
-            let at = if is_field { Some(param.name.span.start) } else { None };
-            Default { value: self.default(&name, &ty, value, at), written: write_value(value) }
+        let default = param.default.as_ref().map(|value| Default {
+            value: self.default(&name, &ty, value),
+            written: write_value(value),
         });
 
         if is_field {
@@ -101,20 +101,9 @@ impl Checker {
     }
 
     /// The value a parameter has when none is given.
-    fn default(
-        &mut self,
-        name: &str,
-        ty: &Type,
-        value: &tree::Expr,
-        field_at: Option<usize>,
-    ) -> Expr {
+    fn default(&mut self, name: &str, ty: &Type, value: &tree::Expr) -> Expr {
         if !self.is_written_out(value) {
-            if let Some((owner, at)) = self.checking_owner.clone() {
-                if self.refused_class_const_ref(&owner, value, field_at.unwrap_or(at)) {
-                    return self.broken_at(value.span);
-                }
-            }
-            let message = "a default is written out, such as `10` or `\"\"`";
+            let message = "a default is written out, such as `10`, or a constant above it";
             self.wrong(Kind::Type, value.span, message);
             return self.broken_at(value.span);
         }

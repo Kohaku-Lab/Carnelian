@@ -1,4 +1,4 @@
-use made::{Base, Child};
+use made::{Base, Child, Grandchild};
 
 fn main() {
     let base = Base::new();
@@ -14,4 +14,13 @@ fn main() {
     );
     let child = Child::default();
     println!("{} {:?}", child.n, child.more(Child::A));
+    let grandchild = Grandchild::default();
+    println!(
+        "{} {:?} {} {} {:?}",
+        grandchild.n,
+        grandchild.more(Child::A),
+        Grandchild::B,
+        Grandchild::DOUBLE,
+        Grandchild::tags()
+    );
 }

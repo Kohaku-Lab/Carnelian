@@ -167,15 +167,11 @@ impl Checker {
             for method in methods {
                 let mut targets: Vec<String> =
                     method.contract.iter().filter(|one| one.contains("::")).cloned().collect();
-                let mut above = self.parents.get(of).map(String::as_str);
-
-                while let Some(parent) = above {
-                    let key = (parent.to_owned(), method.name.clone());
-                    if parent.contains("::") && self.methods.contains_key(&key) {
-                        targets.push(parent.to_owned());
-                    }
-                    above = self.parents.get(parent).map(String::as_str);
-                }
+                let above = self.classes_above(of).filter(|class| {
+                    let key = ((*class).clone(), method.name.clone());
+                    class.contains("::") && self.methods.contains_key(&key)
+                });
+                targets.extend(above.cloned());
 
                 if let Some(what) =
                     targets.iter().find_map(|target| self.breaks_word(of, &method.name, target))

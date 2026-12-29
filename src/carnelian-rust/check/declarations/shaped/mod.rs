@@ -2,6 +2,7 @@
 //! they have from the class that they are a kind of, and how `__init__` makes one.
 
 mod above;
+mod constants;
 mod held;
 mod inherit;
 mod joined;
@@ -10,6 +11,7 @@ mod rewrite;
 mod shown;
 
 pub use above::ABOVE;
+pub use constants::constants;
 pub use held::{held, BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
 pub use inherit::kinds;
 pub use joined::joined;

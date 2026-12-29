@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::with_lines_above;
+use crate::check::declarations::shaped::constants::inherit_consts;
 use crate::check::declarations::shaped::making::INIT;
 use crate::check::declarations::shaped::rewrite::{rewritten, uses_super};
 use crate::check::near::{check_blocked_fields, is_blocked_method, renumber_merged, shift_class};
@@ -17,14 +18,7 @@ use crate::types::short;
 
 /// Adds to every class what it has from others. Notes which class is a kind of which.
 pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
-    let mut written: BTreeMap<String, Class> =
-        checker.blueprints.iter().map(|(name, one)| (name.clone(), one.class.clone())).collect();
-    for item in items.iter() {
-        if let Item::Class(class) = item {
-            written.insert(class.name.text.clone(), class.clone());
-        }
-    }
-
+    let written = written_classes(checker, items);
     for item in items {
         let Item::Class(class) = item else {
             continue;
@@ -47,8 +41,18 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
     }
 }
 
+/// The classes of this file and of others as they are written, by name.
+pub fn written_classes(checker: &Checker, items: &[Item]) -> BTreeMap<String, Class> {
+    let far = checker.blueprints.values().map(|one| &one.class);
+    let own = items.iter().filter_map(|item| match item {
+        Item::Class(class) => Some(class),
+        _ => None,
+    });
+    far.chain(own).map(|class| (class.name.text.clone(), class.clone())).collect()
+}
+
 /// The classes that a class is a kind of, the nearest first.
-fn above<'a>(
+pub fn above<'a>(
     checker: &mut Checker,
     class: &Class,
     written: &'a BTreeMap<String, Class>,
@@ -114,7 +118,7 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     let mut fields: Vec<_> = line.iter().rev().flat_map(|one| one.fields.clone()).collect();
     fields.append(&mut class.fields);
     class.fields = fields;
-    crate::check::declarations::named::inherit_consts(class, line);
+    inherit_consts(class, line);
 
     // What a method calls `super()` is the nearest one above the class that has it.
     let mut found: Vec<Function> = Vec::new();

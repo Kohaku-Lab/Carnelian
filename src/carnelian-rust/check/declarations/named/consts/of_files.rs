@@ -1,7 +1,7 @@
 //! Values that have a name in the whole file.
 
 use crate::check::checker::Checker;
-use crate::check::declarations::named::fixed::{not_fixed, of_floats, of_ints};
+use crate::check::declarations::named::consts::fixed::{not_fixed, of_floats, of_ints};
 use crate::check::values::kept_in;
 use crate::diagnostics::Kind;
 use crate::program::{Const, Expr, ExprKind};
