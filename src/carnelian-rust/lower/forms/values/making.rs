@@ -98,8 +98,22 @@ impl Expr {
         }
     }
 
-    /// `self.name(args)`.
+    /// `self.name(args)`. A dot goes through a constant that is made late by itself.
     pub fn method(self, name: &str, args: Vec<Expr>) -> Expr {
-        Expr::Method { on: Box::new(self), name: name.to_owned(), args }
+        let on = match self {
+            Expr::Deref(inner) if inner.is_constant() => inner,
+            on => Box::new(on),
+        };
+        Expr::Method { on, name: name.to_owned(), args }
+    }
+
+    /// Whether it is the name of a constant, which has capital letters.
+    fn is_constant(&self) -> bool {
+        match self {
+            Expr::Name(name) => {
+                !name.rsplit("::").next().unwrap_or(name).contains(char::is_lowercase)
+            }
+            _ => false,
+        }
     }
 }

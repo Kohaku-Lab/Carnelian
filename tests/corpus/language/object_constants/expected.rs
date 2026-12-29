@@ -6,7 +6,7 @@ pub static CENTER: std::sync::LazyLock<Point> = std::sync::LazyLock::new(|| Poin
 
 pub static UP: std::sync::LazyLock<Point> = std::sync::LazyLock::new(|| Point::new(2, 7));
 
-pub static ROAD: std::sync::LazyLock<Line> = std::sync::LazyLock::new(|| Line::new((*CENTER).clone(), Point::new(10, 20), "way".to_owned()));
+pub static ROAD: std::sync::LazyLock<Line> = std::sync::LazyLock::new(|| Line::new(CENTER.clone(), Point::new(10, 20), "way".to_owned()));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Point {
@@ -44,7 +44,7 @@ pub fn main() {
     println!("{} {}", (*ROAD).start.x, (*ROAD).end.y);
     println!("{}", (*ROAD).label);
     println!("{}", CENTER.total());
-    let mut own = (*UP).clone();
+    let mut own = UP.clone();
     own.x = 100;
     println!("{} {}", own.total(), UP.total());
 }

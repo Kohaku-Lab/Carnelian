@@ -122,6 +122,7 @@ impl Lowerer<'_> {
         };
 
         match (&value.kind, size) {
+            (ExprKind::Widened(inner), _) if inner.ty == *ty => self.plain(inner),
             (ExprKind::Int(number), Size::F32) => Expr::Float(shortest(*number as f64)),
             (ExprKind::Float(number), Size::F32) => Expr::Float(shortest(*number)),
             (ExprKind::Int(_) | ExprKind::Float(_), _) => self.plain(value),

@@ -26,7 +26,7 @@ impl Default for Port {
 }
 
 pub fn capped(size: i64) -> i64 {
-    if size < LIMIT { size } else { (crn::int(LIMIT) + (*TAGS).len() as i64).at(13) }
+    if size < LIMIT { size } else { (crn::int(LIMIT) + TAGS.len() as i64).at(13) }
 }
 
 pub fn doubled() -> i64 {
