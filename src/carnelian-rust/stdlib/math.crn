@@ -1,0 +1,299 @@
+"""Common mathematical constants and functions for Carnelian programs.
+
+Floating-point functions follow the behavior of Rust's `f64` operations. Integer
+functions use signed 64-bit integers, which are Carnelian's `int` values.
+"""
+
+
+# The ratio of a circle's circumference to its diameter.
+PI: float = 3.141592653589793
+
+# The base of natural logarithms.
+E: float = 2.718281828459045
+
+# The ratio of a circle's circumference to its radius.
+TAU: float = 6.283185307179586
+
+
+class MathError(Exception):
+    """An input is outside the domain of an integer mathematical function."""
+
+
+# The positive infinity value supplied by the floating-point implementation.
+def infinity() -> float:
+    """Returns positive infinity."""
+    rust:
+        f64::INFINITY
+
+
+# The not-a-number value supplied by the floating-point implementation.
+def nan() -> float:
+    """Returns a not-a-number value."""
+    rust:
+        f64::NAN
+
+
+# The greatest integer no greater than the value.
+def floor(value: float) -> float:
+    """Returns the greatest integer that is no greater than the value."""
+    rust:
+        value.floor()
+
+
+# The least integer no less than the value.
+def ceil(value: float) -> float:
+    """Returns the least integer that is no less than the value."""
+    rust:
+        value.ceil()
+
+
+# The value with its fractional part removed toward zero.
+def trunc(value: float) -> float:
+    """Returns the value with its fractional part removed toward zero."""
+    rust:
+        value.trunc()
+
+
+# The value rounded to a number of decimal places.
+def round_to(value: float, digits: int = 0) -> float:
+    """Rounds the value to the requested number of decimal places."""
+    rust:
+        let factor = 10.0_f64.powi(digits as i32);
+        (value * factor).round() / factor
+
+
+# The magnitude with the sign of another value.
+def copysign(magnitude: float, sign: float) -> float:
+    """Returns the magnitude with the sign of the other value."""
+    rust:
+        magnitude.copysign(sign)
+
+
+# The value limited to an inclusive interval.
+def clamp(value: float, low: float, high: float) -> float:
+    """Limits the value to the inclusive interval from low to high."""
+    if value < low:
+        return low
+    if value > high:
+        return high
+    return value
+
+
+# Whether the value is not a number.
+def is_nan(value: float) -> bool:
+    """Reports whether the value is not a number."""
+    rust:
+        value.is_nan()
+
+
+# Whether the value is positive or negative infinity.
+def is_inf(value: float) -> bool:
+    """Reports whether the value is positive or negative infinity."""
+    rust:
+        value.is_infinite()
+
+
+# Whether the value is neither infinite nor not a number.
+def is_finite(value: float) -> bool:
+    """Reports whether the value is finite."""
+    rust:
+        value.is_finite()
+
+
+# Whether two values are within an absolute or relative tolerance.
+def is_close(left: float, right: float, tolerance: float = 1e-9, relative: float = 1e-9) -> bool:
+    """Reports whether two values are close within absolute and relative tolerances."""
+    rust:
+        if left.is_nan() || right.is_nan() {
+            return false;
+        }
+        if left.is_infinite() || right.is_infinite() {
+            return left == right;
+        }
+        let difference = (left - right).abs();
+        let scale = left.abs().max(right.abs());
+        difference <= tolerance || difference <= relative * scale
+
+
+# The non-negative square root.
+def sqrt(value: float) -> float:
+    """Returns the non-negative square root of the value."""
+    rust:
+        value.sqrt()
+
+
+# The real cube root.
+def cbrt(value: float) -> float:
+    """Returns the real cube root of the value."""
+    rust:
+        value.cbrt()
+
+
+# The value raised to a floating-point power.
+def pow(value: float, exponent: float) -> float:
+    """Returns the value raised to the given power."""
+    rust:
+        value.powf(exponent)
+
+
+# The natural exponential.
+def exp(value: float) -> float:
+    """Returns e raised to the value."""
+    rust:
+        value.exp()
+
+
+# Two raised to a power.
+def exp2(value: float) -> float:
+    """Returns two raised to the value."""
+    rust:
+        value.exp2()
+
+
+# The natural logarithm.
+def log(value: float) -> float:
+    """Returns the natural logarithm of the value."""
+    rust:
+        value.ln()
+
+
+# The base-two logarithm.
+def log2(value: float) -> float:
+    """Returns the base-two logarithm of the value."""
+    rust:
+        value.log2()
+
+
+# The base-ten logarithm.
+def log10(value: float) -> float:
+    """Returns the base-ten logarithm of the value."""
+    rust:
+        value.log10()
+
+
+# The logarithm in a selected base.
+def log_base(value: float, base: float) -> float:
+    """Returns the logarithm of the value in the selected base."""
+    return log(value) / log(base)
+
+
+# The length of the hypotenuse of a right triangle.
+def hypot(horizontal: float, vertical: float) -> float:
+    """Returns the hypotenuse for the two perpendicular lengths."""
+    rust:
+        horizontal.hypot(vertical)
+
+
+# The sine of an angle in radians.
+def sin(angle: float) -> float:
+    """Returns the sine of an angle in radians."""
+    rust:
+        angle.sin()
+
+
+# The cosine of an angle in radians.
+def cos(angle: float) -> float:
+    """Returns the cosine of an angle in radians."""
+    rust:
+        angle.cos()
+
+
+# The tangent of an angle in radians.
+def tan(angle: float) -> float:
+    """Returns the tangent of an angle in radians."""
+    rust:
+        angle.tan()
+
+
+# The inverse sine in radians.
+def asin(value: float) -> float:
+    """Returns the inverse sine in radians."""
+    rust:
+        value.asin()
+
+
+# The inverse cosine in radians.
+def acos(value: float) -> float:
+    """Returns the inverse cosine in radians."""
+    rust:
+        value.acos()
+
+
+# The inverse tangent in radians.
+def atan(value: float) -> float:
+    """Returns the inverse tangent in radians."""
+    rust:
+        value.atan()
+
+
+# The angle of a point from its horizontal and vertical coordinates.
+def atan2(vertical: float, horizontal: float) -> float:
+    """Returns the angle in radians for the given vertical and horizontal coordinates."""
+    rust:
+        vertical.atan2(horizontal)
+
+
+# The hyperbolic sine.
+def sinh(value: float) -> float:
+    """Returns the hyperbolic sine of the value."""
+    rust:
+        value.sinh()
+
+
+# The hyperbolic cosine.
+def cosh(value: float) -> float:
+    """Returns the hyperbolic cosine of the value."""
+    rust:
+        value.cosh()
+
+
+# The hyperbolic tangent.
+def tanh(value: float) -> float:
+    """Returns the hyperbolic tangent of the value."""
+    rust:
+        value.tanh()
+
+
+# An angle converted from radians to degrees.
+def degrees(radians: float) -> float:
+    """Converts an angle from radians to degrees."""
+    rust:
+        radians.to_degrees()
+
+
+# An angle converted from degrees to radians.
+def radians(degrees: float) -> float:
+    """Converts an angle from degrees to radians."""
+    rust:
+        degrees.to_radians()
+
+
+# The greatest common divisor of two integers.
+def gcd(left: int, right: int) -> int:
+    """Returns the greatest common divisor of two integers."""
+    first = left if left >= 0 else -left
+    second = right if right >= 0 else -right
+    while second != 0:
+        first, second = second, first % second
+    return first
+
+
+# The least common multiple of two integers.
+def lcm(left: int, right: int) -> int:
+    """Returns the least common multiple of two integers."""
+    if left == 0 or right == 0:
+        return 0
+    first = left if left >= 0 else -left
+    second = right if right >= 0 else -right
+    return (first // gcd(first, second)) * second
+
+
+# The product of all positive integers through the value.
+def factorial(value: int) -> int raises MathError:
+    """Returns the factorial of a non-negative integer."""
+    if value < 0:
+        raise MathError("factorial is undefined for a negative integer")
+    result = 1
+    for number in range(2, value + 1):
+        result *= number
+    return result
