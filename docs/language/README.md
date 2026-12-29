@@ -96,7 +96,8 @@ enum Shape:
 - `Shape.Circle(2.0)` makes one, and `Shape.Point` is one. In Rust it is an `enum` with the same names.
 - What a kind holds is there only in a `match`, because the value may be of another kind.
 - `==` compares two of them. One that holds only what can be a key can be a key itself. An enum has no order unless
-  it defines `__lt__`, which also gives it `sorted`, `min`, `max` and the `Ordered` bound.
+  it defines `__lt__`, which also gives it `sorted`, `min`, `max` and the `Ordered` bound. It is always true, so
+  asking is an error, unless it has `__bool__`.
 - A kind can hold others of the same enum, by itself or in a list or a dict. With `| None`, in a tuple, or by way of
   another enum, it cannot so far.
 
