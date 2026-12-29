@@ -10,6 +10,6 @@ mod ty;
 
 pub use foreign::Foreign;
 pub use named::{Named, Size};
-pub use names::{said, short};
+pub use names::{in_file, said, short};
 pub use open::{Can, Chosen, Signature, Taken, TypeParam};
 pub use ty::Type;

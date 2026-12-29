@@ -17,3 +17,4 @@ pub use crates::Crates;
 pub use eject::eject;
 pub use near::{Found, Offered};
 pub use program::{start, NoStart};
+pub(crate) use together::Shared;

@@ -6,15 +6,25 @@ use std::path::{Path, PathBuf};
 
 use crate::cargo::files::module_name;
 use crate::check::Exports;
+use crate::program::Library;
 use crate::source::SourceFile;
+use crate::stdlib;
 use crate::syntax::tree::{Import, Origin};
 
 /// What a file offers, and what is needed to call it.
 #[derive(Clone)]
 pub struct Offered {
     pub exports: Exports,
+    pub library: Library,
     /// The types for the errors of its functions that raise several, by the names of these.
     pub sets: BTreeMap<String, String>,
+}
+
+/// A file in the project or an embedded module.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Location {
+    Local(PathBuf),
+    Std(String),
 }
 
 /// The files that were looked into so far.
@@ -23,11 +33,11 @@ pub struct Files {
     /// The folder that the names of files begin in.
     root: PathBuf,
     /// What each file offers, or why it cannot be used.
-    offered: BTreeMap<PathBuf, Result<Offered, String>>,
+    offered: BTreeMap<Location, Result<Offered, String>>,
     /// The files that are being looked into, from the first one on.
-    open: Vec<PathBuf>,
+    open: Vec<Location>,
     /// The files that need each other in a circle.
-    circle: Vec<PathBuf>,
+    circle: Vec<Location>,
     /// Every file that another one takes names from, with its text.
     pub used: Vec<(PathBuf, SourceFile)>,
 }
@@ -35,7 +45,7 @@ pub struct Files {
 /// Another file: known already, still to be looked into, or not to be had.
 pub enum Found {
     Known(Box<Offered>),
-    New(PathBuf, SourceFile),
+    New(Location, SourceFile),
     Missing(String),
 }
 
@@ -47,11 +57,16 @@ impl Files {
 
     /// The file that `import`, which stands in `file`, is about.
     pub fn find(&mut self, file: &SourceFile, import: &Import) -> Found {
-        let path = match path_of(file, import) {
-            Ok(path) => path,
-            Err(why) => return Found::Missing(why),
+        let path = match import.origin {
+            Origin::Std => {
+                let parts: Vec<_> = import.path.iter().map(|part| part.text.as_str()).collect();
+                Location::Std(parts.join("/"))
+            }
+            _ => match path_of(file, import) {
+                Ok(path) => Location::Local(path),
+                Err(why) => return Found::Missing(why),
+            },
         };
-        let name = path.display().to_string().replace('\\', "/");
 
         match self.offered.get(&path) {
             Some(Ok(offered)) => return Found::Known(Box::new(offered.clone())),
@@ -59,24 +74,54 @@ impl Files {
             None => {}
         }
 
-        if self.open.contains(&path) || path == Path::new(&file.name) {
+        let same = matches!(&path, Location::Local(one) if one == Path::new(&file.name));
+        if self.open.contains(&path) || same {
             let from = self.open.iter().position(|one| *one == path).unwrap_or(0);
             self.circle.extend(self.open[from..].iter().cloned());
+            let name = match &path {
+                Location::Local(path) => path.display().to_string().replace('\\', "/"),
+                Location::Std(key) => format!("std/{key}.crn"),
+            };
             return Found::Missing(in_circle(&name));
         }
-        if let Err(why) = module_name(&path) {
-            return Found::Missing(why.to_string());
-        }
 
-        match fs::read_to_string(self.root.join(&path)) {
-            Ok(text) => Found::New(path, SourceFile::new(name, &text)),
-            Err(_) => Found::Missing(format!("there is no {name}")),
+        self.read(path)
+    }
+
+    /// Reads a file from the project or from the compiler.
+    fn read(&self, path: Location) -> Found {
+        match &path {
+            Location::Std(key) => match stdlib::source(key) {
+                Some(other) => Found::New(path, other),
+                None => {
+                    Found::Missing(format!("there is no module `std.{}`", key.replace('/', ".")))
+                }
+            },
+            Location::Local(local) => {
+                let name = local.display().to_string().replace('\\', "/");
+                if let Err(why) = module_name(local) {
+                    return Found::Missing(why.to_string());
+                }
+
+                match fs::read_to_string(self.root.join(local)) {
+                    Ok(text) => Found::New(path, SourceFile::new(name, &text)),
+                    Err(_) => Found::Missing(format!("there is no {name}")),
+                }
+            }
+        }
+    }
+
+    /// The standard library module currently being checked, if any.
+    pub fn standard(&self) -> Option<&str> {
+        match self.open.last()? {
+            Location::Std(path) => Some(path),
+            Location::Local(_) => None,
         }
     }
 
     /// Notes that a file is being looked into.
-    pub fn begin(&mut self, path: &Path) {
-        self.open.push(path.to_owned());
+    pub fn begin(&mut self, path: Location) {
+        self.open.push(path);
     }
 
     /// Notes what the file offers that was begun last. Gives why nobody can have it when it is in a circle.
@@ -89,7 +134,9 @@ impl Files {
             if self.circle.contains(&path) {
                 offered = Err(in_circle(&file.name));
             }
-            self.used.push((path.clone(), file.clone()));
+            if let Location::Local(local) = &path {
+                self.used.push((local.clone(), file.clone()));
+            }
             self.offered.insert(path, offered.clone());
         }
         offered

@@ -393,9 +393,13 @@ the list stops the program.
 ```python
 from .shapes import Circle, area as size_of
 from ..text.boxes import framed
+from std.version.parts import Version
+from std.version.label import label as show
 ```
 
 - `.shapes` is `shapes.crn` beside this file, `.text.boxes` is `text/boxes.crn`, and one more point goes a folder up.
+- `std.` starts at the standard library that comes with the compiler. A file in the project can have the
+  same name. Only `from .version.parts import Version` looks in the folder beside this file.
 - Functions, classes, enums, errors, constants and names for types can be taken. `as` gives another name.
 - A name that begins with `_` stays in its file, also that of a field or a method. A field like that with a default is none
   of what another file, Rust or Python gives to make the object. Two files cannot take names from each other; what both need goes

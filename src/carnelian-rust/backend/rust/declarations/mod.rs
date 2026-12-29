@@ -4,6 +4,7 @@ mod classes;
 mod enums;
 mod file;
 mod functions;
+mod library;
 mod open;
 
 pub use file::print;

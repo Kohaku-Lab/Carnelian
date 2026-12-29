@@ -9,6 +9,19 @@ is less than one for each module, and a new `.crn` file needs no line at all.
 The build script asks cargo to run again when anything in the folder changes. What it writes is only
 written when it is different, because cargo builds again whatever is newer.
 
+## Standard library modules
+
+`src/carnelian-rust/build.rs` finds every `.crn` file below `src/carnelian-rust/stdlib/` (skipping
+`stdlib/tests/`) and generates the embedded table for `stdlib/registry.rs`. Adding a file such as
+`stdlib/encoding/base64.crn` makes it available automatically as `from std.encoding.base64 import ...`
+without editing any Rust file. Inside the library, relative paths stay in the library. Neither kind of
+import looks for a file in the project.
+
+The checker passes on the library modules a file needs along with its exports. The Rust of a single
+file includes them under `__crn_std`. When several files are built together, the first file that
+uses a module defines it and the others refer to it. A class therefore has one Rust type throughout
+the program. The same rule applies when the project leaves Carnelian.
+
 ## Back to the line of the program
 
 Each line of Rust knows the part of the `.crn` file that it comes from (`Rust::origins`). These stand in a file

@@ -8,7 +8,7 @@ use crate::imports::Shape;
 use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
-use crate::types::{said, Type};
+use crate::types::{in_file, said, Type};
 
 /// An `or raise` or `or stop`, while the value before it is read.
 pub struct Frame {
@@ -162,7 +162,7 @@ impl Checker {
             return;
         }
 
-        if error.contains("::") && !error.starts_with("super::") {
+        if error.contains("::") && !in_file(error) {
             return self.error_without_name(error, span);
         }
 

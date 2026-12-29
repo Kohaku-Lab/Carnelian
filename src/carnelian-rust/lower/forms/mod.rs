@@ -9,7 +9,7 @@ mod values;
 
 pub use declarations::{
     Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Module, Param,
-    Struct, Variant,
+    Standard, Struct, Variant,
 };
 pub use helpers::Helper;
 pub use python::{

@@ -8,6 +8,7 @@ those above it in this table (`tests/compiler/layers.rs`).
 | `source` | the text of a file | lines, columns and spans |
 | `diagnostics` | a mistake | the message a user sees |
 | `syntax` | text | the syntax tree, and text again |
+| `stdlib` | a standard library path | the embedded Carnelian source |
 | `types` | | types, and what fits where |
 | `imports` | a Rust crate | its public functions, as signatures |
 | `program` | | a program whose names and types are settled |

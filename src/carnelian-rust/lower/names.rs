@@ -1,6 +1,7 @@
 //! Names of a program that mean something else in Rust.
 
 use crate::check::rust_name;
+use crate::stdlib::ROOT;
 
 /// Words of Rust that are free in the language, and become names as `r#word`.
 const WORDS: [&str; 31] = [
@@ -13,8 +14,8 @@ const WORDS: [&str; 31] = [
 const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "_"];
 
 /// Types that every Rust file knows, and the modules that the compiler adds.
-const TYPES: [&str; 9] =
-    ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn", "python"];
+const TYPES: [&str; 10] =
+    ["Box", "Option", "Result", "Self", "Some", "String", "Vec", "crn", "python", ROOT];
 
 /// Methods that every struct has.
 const METHODS: [&str; 3] = ["because", "clone", "new"];

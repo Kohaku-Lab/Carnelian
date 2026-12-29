@@ -1,0 +1,7 @@
+from std.version.parts import Version, Version as Release
+from std.version.label import label as show
+
+
+def main():
+    std = Version(1, 2)
+    print(show(std), show(Release(3, 4)))

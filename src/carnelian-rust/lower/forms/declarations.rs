@@ -1,15 +1,23 @@
 //! A file, its types and its functions.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lower::forms::{Binding, Expr, Helper, Stmt};
-use crate::source::Span;
+use crate::source::{SourceFile, Span};
+
+/// A standard module, or the Rust path to the file that already defines it.
+#[derive(Clone, Debug)]
+pub enum Standard {
+    Defined(Box<(Module, SourceFile)>),
+    Shared(String),
+}
 
 /// A Rust file.
 #[derive(Clone, Debug)]
 pub struct Module {
     /// Whether nobody keeps the `.crn` file, so that no message may name it.
     pub stands_alone: bool,
+    pub library: BTreeMap<String, Standard>,
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// Helpers whose types the file shows to others.

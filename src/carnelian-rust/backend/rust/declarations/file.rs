@@ -56,6 +56,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
 
     let has_tests = module.functions.iter().any(|one| one.is_test);
     helpers::write(&mut out, &module.helpers, name, has_tests);
+    super::library::write(&mut out, &module.library);
     out
 }
 

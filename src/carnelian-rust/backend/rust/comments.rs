@@ -45,7 +45,7 @@ pub fn with_comments(rust: Rust, file: &SourceFile) -> Rust {
             out.line(0, comment, None);
         }
         if let Some(line) = written.get(at) {
-            out.line(0, line, rust.origins[at]);
+            out.line(0, line, rust.origins.get(at).copied().flatten());
         }
     }
     out

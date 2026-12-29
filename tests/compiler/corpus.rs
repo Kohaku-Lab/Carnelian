@@ -212,3 +212,56 @@ fn what_python_may_use_has_the_expected_stub() {
         expect(&case.join("expected.pyi"), &stub);
     }
 }
+
+/// Runs a command in a test project and gives what it wrote.
+fn output(folder: &Path, command: &str, args: &[&str]) -> String {
+    let ran = Command::new(command)
+        .args(args)
+        .current_dir(folder)
+        .env("CARGO_TARGET_DIR", folder.join("target"))
+        .output()
+        .unwrap();
+    assert!(ran.status.success(), "{args:?}: {}", String::from_utf8_lossy(&ran.stderr));
+    String::from_utf8(ran.stdout).unwrap().replace("\r\n", "\n")
+}
+
+#[test]
+fn a_standard_type_is_shared_across_files_and_survives_eject() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("standard");
+    let src = folder.join("src");
+    let _ = fs::remove_dir_all(&src);
+    fs::create_dir_all(src.join("std/version")).unwrap();
+
+    let root = env!("CARGO_MANIFEST_DIR");
+    let manifest = format!(
+        "[package]\nname = \"standard\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n\n\
+         [build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
+    );
+    fs::write(folder.join("Cargo.toml"), manifest).unwrap();
+    fs::write(folder.join("build.rs"), "fn main() {\n    carnelian::build(\"src\");\n}\n").unwrap();
+
+    let include =
+        |path: &str| format!("include!(concat!(env!(\"OUT_DIR\"), \"/{path}carnelian.rs\"));\n");
+    let main = format!("pub mod std;\n{}fn main() {{ app::main() }}\n", include(""));
+    fs::write(src.join("main.rs"), main).unwrap();
+    fs::write(src.join("std/mod.rs"), "pub mod version;\n").unwrap();
+    fs::write(src.join("std/version/mod.rs"), include("std/version/")).unwrap();
+
+    let local = "from std.version.parts import Version\n\ndef current() -> Version:\n    return Version(4, 2)\n";
+    let app = "from .std.version.parts import current\nfrom std.version.label import label\n\n\
+               def main():\n    print(label(current()))\n";
+    fs::write(src.join("std/version/parts.crn"), local).unwrap();
+    fs::write(src.join("app.crn"), app).unwrap();
+
+    let cli = |args: &[&str]| output(&folder, env!("CARGO_BIN_EXE_carnelian"), args);
+    let run = || output(&folder, env!("CARGO"), &["run", "--offline", "--quiet"]);
+    assert_eq!(cli(&["check", "src/app.crn"]), "");
+    assert_eq!(cli(&["run", "src/app.crn"]), "4.2\n");
+    assert_eq!(run(), "4.2\n");
+
+    cli(&["eject"]);
+    assert!(!read(&folder.join("Cargo.toml")).contains("carnelian"));
+    fs::remove_file(src.join("app.crn")).unwrap();
+    fs::remove_file(src.join("std/version/parts.crn")).unwrap();
+    assert_eq!(run(), "4.2\n");
+}

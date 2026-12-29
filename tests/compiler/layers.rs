@@ -4,10 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The modules from the bottom to the top. One may use those before it.
-const LAYERS: [&str; 11] = [
+const LAYERS: [&str; 12] = [
     "source",
     "diagnostics",
     "syntax",
+    "stdlib",
     "types",
     "imports",
     "program",
@@ -39,7 +40,7 @@ fn modules() -> Vec<String> {
 
 /// Collects a folder with every folder and every Rust file below it.
 fn walk(folder: &Path, folders: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
-    folders.push(folder.to_owned());
+    let before = files.len();
 
     for entry in fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
@@ -48,6 +49,11 @@ fn walk(folder: &Path, folders: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
         } else if path.extension().is_some_and(|end| end == "rs") {
             files.push(path);
         }
+    }
+
+    // A folder of embedded Carnelian sources alone is no Rust module.
+    if files.len() > before || !folder.starts_with(root().join("stdlib")) {
+        folders.push(folder.to_owned());
     }
 }
 

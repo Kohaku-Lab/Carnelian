@@ -3,7 +3,7 @@
 use std::{env, fs, io};
 
 use crate::backend::rust::Rust;
-use crate::cargo::{self, Crates, NoStart};
+use crate::cargo::{self, Crates, NoStart, Shared};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
@@ -36,7 +36,8 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
     };
 
     let mut crates = Crates::near(path);
-    let module = match crate::forms(&file, &mut crates) {
+    let mut shared = Shared::default();
+    let module = match shared.forms(&file, &mut crates, false) {
         Ok(module) => module,
         Err(found) => {
             say(&found, &file, to)?;
@@ -47,8 +48,12 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
     // The Rust of the other files that it takes names from, which nothing is wrong with.
     let mut others = Vec::new();
     for (path, other) in crates.files.used.clone() {
-        if let Ok(rust) = crate::compile_with(&other, &mut crates) {
-            others.push((path, rust));
+        match shared.compile(&other, &mut crates, false) {
+            Ok(rust) => others.push((path, rust)),
+            Err(found) => {
+                say(&found, &other, to)?;
+                return Ok(WRONG);
+            }
         }
     }
 
