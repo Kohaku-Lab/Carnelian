@@ -5,6 +5,8 @@ import collections
 import csv
 import decimal
 import datetime
+import hashlib
+import hmac
 import io
 import itertools
 import json
@@ -18,6 +20,7 @@ import sys
 import tempfile
 import textwrap
 import urllib.parse
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -59,7 +62,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 20
+    assert len(modules) == 21
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -794,6 +797,60 @@ def test_dates_and_times_match_python(folder: Path):
         )
         == wanted
     )
+HASHLIB = """
+from std.hashlib import Sha256, crc32, file_sha256, hmac_sha256, md5, sha1, sha256, sha512
+
+
+def _make(length: int) -> bytes:
+    return bytes([(at * 37 + 13) % 256 for at in range(length)])
+
+
+def main():
+    for size in SIZES:
+        data = _make(size)
+        key = _make(size % 80)
+        h = Sha256()
+        for at in range(0, len(data), 17):
+            h.update(data[at : at + 17])
+        assert h.digest() == sha256(data).digest()
+        print(
+            md5(data).hexdigest(),
+            sha1(data).hexdigest(),
+            sha256(data).hexdigest(),
+            sha512(data).hexdigest(),
+            hmac_sha256(key, data).hexdigest(),
+            crc32(data),
+        )
+    print((file_sha256(SAMPLE) or stop).hexdigest())
+"""
+
+
+def test_hashlib_matches_python(folder: Path):
+    sizes = [0, 1, 55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 150_000]
+    sample_data = bytes((at * 37 + 13) % 256 for at in range(150_000))
+    sample_path = folder / "sample.bin"
+    sample_path.write_bytes(sample_data)
+
+    wanted = []
+    for size in sizes:
+        data = bytes((at * 37 + 13) % 256 for at in range(size))
+        key = bytes((at * 37 + 13) % 256 for at in range(size % 80))
+        wanted.append(
+            " ".join(
+                [
+                    hashlib.md5(data).hexdigest(),
+                    hashlib.sha1(data).hexdigest(),
+                    hashlib.sha256(data).hexdigest(),
+                    hashlib.sha512(data).hexdigest(),
+                    hmac.new(key, data, hashlib.sha256).hexdigest(),
+                    str(zlib.crc32(data)),
+                ]
+            )
+        )
+    wanted.append(hashlib.sha256(sample_data).hexdigest())
+    assert lines(folder, HASHLIB, sizes=sizes, sample=str(sample_path)) == wanted
+
+
 PROCESS = """
 from std.process import ProcessError, run
 

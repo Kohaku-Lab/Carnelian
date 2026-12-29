@@ -74,6 +74,21 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 
 `parse_query` gives the pairs in their order, so that a name may come twice.
 
+### `std.hashlib`
+
+| Name | What it does |
+|---|---|
+| `sha256`, `sha512` | cryptographic hashes of bytes, returning a `Digest` |
+| `md5`, `sha1` | legacy hashes of bytes for checking files, returning a `Digest` |
+| `hmac_sha256(key, message)` | HMAC-SHA256 message authentication code, returning a `Digest` |
+| `crc32(data, value=0)` | unsigned 32-bit CRC-32 checksum, matching `zlib.crc32` |
+| `Sha256(data=None)` | incremental SHA-256 hasher: `update`, `digest`, `hexdigest`, `finish`, `copy` |
+| `file_sha256(path)` | SHA-256 of a file read in chunks, or `IoError` |
+| `Digest` | `digest()`, `hexdigest()`, `len`, `str`, constant-time `==`, dict key |
+
+**`md5` and `sha1` are for checking files and compatibility, not for security.** Use `sha256`, `sha512`, and
+`hmac_sha256` where security matters.
+
 ## Text and lists
 
 ### `std.text`
