@@ -65,12 +65,13 @@ impl Checker {
         }
     }
 
-    /// Whether values of a type can be put in order. A class says by `__lt__` what comes first.
+    /// Whether values of a type can be put in order by a collection or an `Ordered` function.
     pub fn has_order(&self, ty: &Type) -> bool {
         match ty {
             Type::Class(name, open) => {
                 open.is_empty() && self.says(name).less && self.has_equal(ty)
             }
+            Type::Enum(one) => self.says(&one.name).less && self.has_equal(ty),
             ty => ty.has_order(),
         }
     }

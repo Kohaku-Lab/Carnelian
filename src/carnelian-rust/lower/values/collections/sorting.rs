@@ -279,7 +279,7 @@ fn has_float(ty: &Type) -> bool {
 /// Whether a type that is chosen later is in it, or one that says itself which of two comes first.
 fn has_open(ty: &Type) -> bool {
     ty.has(&|one| {
-        matches!(one, Type::Param(_) | Type::Class(..))
+        matches!(one, Type::Param(_) | Type::Class(..) | Type::Enum(_))
             || matches!(one, Type::Distinct(_, base) if !base.is_key())
     })
 }

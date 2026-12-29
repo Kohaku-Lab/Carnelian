@@ -140,6 +140,41 @@ def main():
     assert code != 0 and "def __eq__(self, other: Level) -> bool:" in why, why
 
 
+def test_enum_order_is_available_to_collections_and_open_types(folder: Path):
+    """Checks a custom order and rejects the same operations without it."""
+    ranks = """
+enum Rank:
+    Value(value: int)
+
+    def number(self) -> int:
+        match self:
+            case Rank.Value(n): return n
+
+    def __lt__(self, other: Rank) -> bool:
+        return self.number() > other.number()
+"""
+    main = """
+from .ranks import Rank
+
+def first[T: Ordered](a: T, b: T) -> T:
+    return a if a < b else b
+
+def main():
+    a = Rank.Value(1)
+    b = Rank.Value(3)
+    values = [a, b, Rank.Value(2)]
+    print([item.number() for item in sorted(values)])
+    print(min(a, b).number(), max(values).number(), first(a, b).number())
+    values.sort()
+    print(values[0].number())
+"""
+    code, said, why = run(folder, ranks=ranks, main=main)
+    assert (code, said) == (0, "[3, 2, 1]\n3 1 3\n3\n"), why
+
+    code, _, why = run(folder, ranks=ranks.split("    def __lt__")[0], main=main)
+    assert code != 0 and "Rank has no order" in why and "`first` takes what is Ordered" in why, why
+
+
 def test_a_program_of_several_files_runs(folder: Path):
     files = {"shop": SHOP, "kv__store": STORE, "names": NAMES, "main": MAIN}
     assert run(folder, **files) == (0, PRINTED, "")
