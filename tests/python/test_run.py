@@ -31,6 +31,33 @@ def run(folder: Path, program: str, given: str = "") -> tuple[int, str, str]:
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_assert_false_stops_a_branch(folder: Path):
+    """An impossible branch needs no return and contributes no None to the next line."""
+    program = """def matched(value: int | None) -> int:
+    match value:
+        case None:
+            assert False, "missing {value}"
+        case given:
+            return given
+
+def guarded(value: int | None) -> int:
+    if value is None:
+        assert False
+    return value
+
+def main():
+    print(matched(5), guarded(6))
+    print(matched(None))
+"""
+    assert run(folder, program) == (101, "5 6\n", "main.crn:4: missing {value}\n")
+
+    possible = program.replace("assert False", "assert value is None")
+    code, _, said = run(folder, possible)
+    assert code == 1
+    assert "`matched` can end without giving int" in said
+    assert "this may be None, and here int is needed" in said
+
+
 def test_a_program_runs_where_it_is_started(folder: Path):
     (folder / "words.txt").write_text("tea cup tea", encoding="utf-8")
     program = """

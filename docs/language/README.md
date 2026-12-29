@@ -523,6 +523,7 @@ What a program does wrong is no error to handle: a number that does not fit or a
 the list stops the program.
 
 `assert xs != [], "there has to be one"` stops the program when something is not so.
+Unlike Python with `-O`, Carnelian keeps assertions even in optimized builds. No path continues past `assert False`.
 
 ## Several files
 

@@ -158,6 +158,7 @@ impl Stmt {
             StmtKind::Break | StmtKind::Continue => true,
             StmtKind::Return(_) | StmtKind::Rust(_) => true,
             StmtKind::Raise { .. } | StmtKind::Again { .. } => true,
+            StmtKind::Assert { condition, .. } => matches!(condition.kind, ExprKind::Bool(false)),
             StmtKind::If { body, otherwise, .. } => ends(body) && ends(otherwise),
             StmtKind::Match { arms, .. } => arms.iter().all(|arm| ends(&arm.body)),
             StmtKind::Try(one) => {

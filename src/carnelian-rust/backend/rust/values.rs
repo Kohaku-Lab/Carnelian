@@ -139,9 +139,7 @@ fn longer(one: &Expr, around: u8) -> String {
             let ways = ways.collect::<String>();
             bracketed(format!("match {} {{\n    {good},\n{ways}}}", value(given, 0)), 0, around)
         }
-        Expr::Assert { condition, template, args } => {
-            format!("assert!({}, {template:?}{})", value(condition, 0), more(args))
-        }
+        Expr::Assert { condition, template, args } => assertion(condition, template, args),
 
         Expr::Range { from, to } => {
             let to = to.as_ref().map_or(String::new(), |to| value(to, 1));
@@ -171,6 +169,14 @@ fn longer(one: &Expr, around: u8) -> String {
         }
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
         _ => of_items(one),
+    }
+}
+
+/// An assertion or an unconditional stop, with the same message in either case.
+fn assertion(condition: &Expr, template: &str, args: &[Expr]) -> String {
+    match condition {
+        Expr::Bool(false) => format!("panic!({template:?}{})", more(args)),
+        _ => format!("assert!({}, {template:?}{})", value(condition, 0), more(args)),
     }
 }
 
