@@ -2,9 +2,13 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::{Gone, Loop, State};
-use crate::check::sharing::Nodes;
+use crate::check::sharing::{Heap, Nodes};
 use crate::program::{Expr, ExprKind, Stmt, VarId};
 use crate::source::Span;
+
+/// How often a loop is read with new names for what its variables have alone. After that nothing is
+/// forgotten any more, so that it comes to an end.
+const KEPT: usize = 12;
 
 impl Checker {
     /// Reads a block inside the one at hand. Names that get their first value there are gone after
@@ -42,9 +46,12 @@ impl Checker {
     pub fn meet(&mut self, ways: impl IntoIterator<Item = Option<State>>) {
         let mut met: Option<State> = None;
 
-        for way in ways.into_iter().flatten() {
+        for mut way in ways.into_iter().flatten() {
             match &mut met {
-                Some(met) => met.meet(&way),
+                Some(met) => {
+                    met.heap.unify(&mut way.heap);
+                    met.meet(&way);
+                }
                 None => met = Some(way),
             }
         }
@@ -74,8 +81,9 @@ impl Checker {
         self.state.heap.enter(span);
         let held = self.held.len();
         places.iter().for_each(|gone| self.held.extend(changed_by(&gone.place)));
-        let mut is_large = false;
+        let (mut is_large, mut turn) = (false, 0);
         loop {
+            turn += 1;
             let start = self.state.clone();
             let (items, from, exits) = (Vec::new(), Vec::new(), Vec::new());
             let places = places.clone();
@@ -85,12 +93,9 @@ impl Checker {
             let exits = self.loops.pop().map_or(Vec::new(), |one| one.exits);
 
             // Where the body begins again.
-            let mut end = start.clone();
-            for mut way in exits.into_iter().chain([self.state.clone()]) {
-                way.cut(vars);
-                end.meet(&way);
-            }
-            end.heap.age(span);
+            let mut ways: Vec<State> = exits.into_iter().chain([self.state.clone()]).collect();
+            ways.iter_mut().for_each(|way| way.cut(vars));
+            let mut end = begun_again(start.clone(), ways, span, turn <= KEPT);
             is_large |= end.heap.is_large();
             if is_large {
                 end.heap.settle();
@@ -99,7 +104,7 @@ impl Checker {
 
             // Where the loop is over.
             if end == start || self.again {
-                end.heap.leave(|site| site.is_in(span));
+                end.heap.leave(|site| site.is_in(span) && !site.is_of_turns(span));
                 end.heap.sources.truncate(base);
                 end.heap.vars.resize(self.vars.len(), Nodes::new());
                 self.state = end;
@@ -113,6 +118,20 @@ impl Checker {
             self.state = end;
         }
     }
+}
+
+/// What is known where the loop at `span` begins again, by these ways or for the first time. When it `keeps`
+/// what a variable has alone, that is one object on all of them.
+fn begun_again(mut start: State, mut ways: Vec<State>, span: Span, keeps: bool) -> State {
+    if keeps {
+        let mut heaps: Vec<&mut Heap> = ways.iter_mut().map(|way| &mut way.heap).collect();
+        start.heap.keep(&mut heaps, span);
+    }
+
+    ways.iter().for_each(|way| start.meet(way));
+    start.heap.age(span);
+    start.heap.renew();
+    start
 }
 
 /// The variables that an iterator of a crate changes each time that it gives something.

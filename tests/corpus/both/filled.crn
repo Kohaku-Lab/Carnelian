@@ -51,7 +51,25 @@ def count[T](first: T, others: list[T] = []) -> int:
     return len([first]) + len(others)
 
 
+
+def in_a_case(count: int) -> list[list[int]]:
+    """A name that gets its first value in the only case that goes on, and another one there."""
+    rows: list[list[int]] = []
+    for n in range(count):
+        match n % 3:
+            case 0:
+                continue
+            case _:
+                cells = [n]
+                cells.append(2)
+                rows.append(cells)
+                cells = [0]
+        rows.append([n] + cells)
+    return rows
+
+
 def main():
+    print(in_a_case(5))
     box = Box[int](1)
     print(box.item, Box("a").item, Box([1.5]).item)
     many = Many[str]()

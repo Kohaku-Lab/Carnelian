@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::{Binding, Loop};
-use crate::program::VarId;
+use crate::program::{ExprKind, VarId};
 
 impl Checker {
     /// Whether the program may look at a variable on this line or later.
@@ -11,6 +11,24 @@ impl Checker {
         let mut known = known.filter(|binding| binding.place.root() == Some(var));
 
         known.any(|binding| self.is_used(binding, self.line))
+    }
+
+    /// Forgets what the variables of this turn of a loop have, when the program does not look at them any more
+    /// before the turn is over.
+    pub fn let_go(&mut self) {
+        let Some(start) = self.loops.last().map(|one| one.span.start) else {
+            return;
+        };
+
+        let of_turn = self.names.values().filter(|binding| binding.site >= start);
+        let vars = of_turn.filter_map(|binding| match binding.place.kind {
+            ExprKind::Local(var) => Some(var),
+            _ => None,
+        });
+        let is_item = |var: &VarId| self.loops.iter().any(|one| one.items.contains(var));
+        let gone: Vec<VarId> = vars.filter(|var| !is_item(var) && !self.is_live(*var)).collect();
+
+        gone.into_iter().for_each(|var| self.state.heap.vars[var].clear());
     }
 
     /// Whether the program says a name from the place `from` on. In a loop, what stands before is

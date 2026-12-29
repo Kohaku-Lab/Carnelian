@@ -55,6 +55,14 @@ impl Stmt {
         // The label is free of anything that a debug text could change.
         format!("{self:?}").contains(&format!("Leave {{ label: \"{label}\""))
     }
+
+    /// Whether something in this line says the name of a variable.
+    pub fn says(&self, name: &str) -> bool {
+        // A template says it in braces, alone or before how it is written.
+        let all = format!("{self:?}");
+        let ways = [format!("Name(\"{name}\")"), format!("{{{name}}}"), format!("{{{name}:")];
+        ways.iter().any(|way| all.contains(way))
+    }
 }
 
 /// `pattern if guard => { body }`.

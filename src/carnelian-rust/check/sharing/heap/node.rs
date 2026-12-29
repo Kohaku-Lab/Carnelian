@@ -29,6 +29,8 @@ pub struct Site {
 pub enum Age {
     /// In the turn at hand.
     New,
+    /// In this turn or an earlier one, and still there when the next one begins.
+    Kept,
     /// In an earlier turn.
     Past,
     /// Before the loop at this place began, which is in another one.
@@ -157,7 +159,7 @@ impl Node {
     }
 
     /// What was made, or what it was taken out of, with another age.
-    fn with_age(&self, new: Age) -> Node {
+    pub fn with_age(&self, new: Age) -> Node {
         let mut node = self.clone();
         let mut here = &mut node;
         loop {
@@ -173,7 +175,7 @@ impl Node {
     }
 
     /// Where it was made, and when.
-    fn made_at(&self) -> Option<(Site, Age)> {
+    pub fn made_at(&self) -> Option<(Site, Age)> {
         match self {
             Node::Given { .. } => None,
             Node::Made { site, age, .. } => Some((*site, *age)),

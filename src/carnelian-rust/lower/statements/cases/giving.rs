@@ -30,10 +30,15 @@ pub fn give_from_match(lines: Vec<Stmt>) -> Vec<Stmt> {
     out
 }
 
-/// Whether the last of these lines gives a value to `name`, or never comes to its end.
+/// Whether only the last of these lines gives a value to `name`, or none is ever at its end.
 fn gives(lines: &[Stmt], name: &str) -> Option<()> {
     let is_it = |place: &Expr| matches!(place, Expr::Name(one) if one == name);
-    match &lines.last()?.kind {
+    let (last, before) = lines.split_last()?;
+    if before.iter().any(|line| line.says(name)) {
+        return None;
+    }
+
+    match &last.kind {
         StmtKind::Assign { place, .. } if is_it(place) => Some(()),
         StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue => Some(()),
         _ => None,

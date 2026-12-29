@@ -1,0 +1,125 @@
+"""Lists and objects that are put away in a loop, and new ones that take their names."""
+
+
+class Order:
+    name: str
+    items: list[str] = []
+
+
+def by_zero(items: list[int]) -> list[list[int]]:
+    rows: list[list[int]] = []
+    row: list[int] = []
+    for item in items:
+        if item == 0:
+            rows.append(row)
+            row = []
+        else:
+            row.append(item)
+    rows.append(row)
+    return rows
+
+
+def in_twos(items: list[int]) -> list[list[int]]:
+    rows: list[list[int]] = []
+    row: list[int] = []
+    for item in items:
+        row.append(item)
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    return rows
+
+
+def with_continue(items: list[int]) -> list[list[int]]:
+    rows: list[list[int]] = []
+    row: list[int] = []
+    for item in items:
+        if item < 0:
+            continue
+        if item == 0:
+            rows.append(row)
+            row = []
+            continue
+        if item == 99:
+            break
+        row.append(item)
+    return rows + [row]
+
+
+def in_a_match(words: list[str]) -> list[list[str]]:
+    rows: list[list[str]] = []
+    row: list[str] = []
+    for word in words:
+        match word:
+            case ".":
+                rows.append(row)
+                row = []
+            case "!":
+                rows.append(row)
+                row = ["loud"]
+            case other:
+                row.append(other)
+    rows.append(row)
+    return rows
+
+
+def pages(rows: list[str], size: int) -> list[list[list[str]]]:
+    """Two of them, one in the other."""
+    book: list[list[list[str]]] = []
+    page: list[list[str]] = []
+    for row in rows:
+        cells: list[str] = []
+        cell = ""
+        for one in row:
+            if one == ",":
+                cells.append(cell)
+                cell = ""
+            else:
+                cell += one
+        cells.append(cell)
+        page.append(cells)
+        if len(page) == size:
+            book.append(page)
+            page = []
+    book.append(page)
+    return book
+
+
+def orders(lines: list[str]) -> list[Order]:
+    found: list[Order] = []
+    here = Order("nobody")
+    for line in lines:
+        if line.endswith(":"):
+            found.append(here)
+            here = Order(line.replace(":", ""))
+        else:
+            here.items.append(line)
+    found.append(here)
+    return found
+
+
+def while_there_is_more(count: int) -> list[list[int]]:
+    rows: list[list[int]] = []
+    row: list[int] = []
+    left = count
+    while left > 0:
+        row.append(left)
+        if left % 3 == 0:
+            rows.append(row)
+            row = [0]
+        left -= 1
+    row.append(-1)
+    rows.append(row)
+    return rows
+
+
+def main():
+    print(by_zero([1, 2, 0, 3, 0, 0, 4]), by_zero([]))
+    print(in_twos([1, 2, 3, 4, 5]), in_twos([]))
+    print(with_continue([1, -1, 0, 2, 3, 0, 4, 99, 5]))
+    print(in_a_match("so it goes . on and ! on .".split()))
+    print(pages(["a,b", "c", ",d,"], 2))
+    print([(one.name, one.items) for one in orders(["x", "ann:", "tea", "milk", "bo:", "cid:", "figs"])])
+    print(while_there_is_more(7))

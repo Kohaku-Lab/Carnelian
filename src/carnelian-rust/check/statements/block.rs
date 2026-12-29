@@ -16,6 +16,9 @@ impl Checker {
         for line in lines {
             self.line = line.span.start;
             self.state.heap.results.clear();
+            if !line.blocks().is_empty() {
+                self.let_go();
+            }
             let kinds = self.statement(line);
 
             for kind in kinds {

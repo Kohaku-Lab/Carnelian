@@ -41,6 +41,27 @@ then nobody else has them: `is_a_key` refuses to change one there, since its dic
 at a site inside of the loop is of the `Past`. So a list that is made in the body and appended to `out` is
 another one than those already there. When the loop is over, new and past become one node.
 
+**Meeting.** In
+
+```python
+for item in items:
+    if item == 0:
+        rows.append(row)
+        row = []
+    else:
+        row.append(item)
+```
+
+`row` is one list on each of the two ways, and nobody else has it on either. Joined as they are, the sets would say that `row`
+may be the old list and that `rows` may have the old list, and lose that never both is so. So where ways meet
+(`heap/meeting.rs`), an object that one variable has alone on each of them gets one new name for all, and so does what
+is in it and nowhere else. What had this name before is of the `Past`. Any object may get any name that no other has, so
+this never lets a shared one pass for an own one. Where a loop begins again, the name belongs to the loop and the
+variable, and stays of this turn: it is `Kept` while everything else gets older.
+
+A variable of the turn that no later line looks at has nothing any more (`flow/live.rs`). Otherwise `cells`, which was
+put into `row` a line before, would count as somebody who still has it.
+
 A loop in a loop begins again in every turn of the outer one. What its lines made when it ran before is then
 `Before` it, and no part of what they make now. With the next turn of the outer loop, `Before` becomes `Past`.
 

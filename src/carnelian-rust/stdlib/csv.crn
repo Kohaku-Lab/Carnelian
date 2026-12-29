@@ -79,7 +79,7 @@ def _read(text: str, delimiter: str, quote: str) -> tuple[list[list[str]], list[
         elif ch == "\n":
             if not is_blank:
                 row.append(field)
-            rows.append(clone(row))
+            rows.append(row)
             starts.append(start)
             row = []
             field = ""

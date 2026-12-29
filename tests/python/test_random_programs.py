@@ -1,5 +1,8 @@
 """What the compiler lets through does the same as in Python, whoever shares what.
 
+There are two kinds: functions with everything that shares, and those that fill lists in loops
+and put them away.
+
 `CARNELIAN_SEED` and `CARNELIAN_COUNT` make other programs, and more of them.
 """
 
@@ -10,11 +13,14 @@ import sys
 import tempfile
 from pathlib import Path
 from random import Random
+from types import ModuleType
 
+import pytest
+import random_batches
+import random_programs
 from as_python import as_python
 from crates import build, to_rust
 from random_head import HEAD
-from random_programs import function
 
 SEED = os.environ.get("CARNELIAN_SEED", "1")
 COUNT = int(os.environ.get("CARNELIAN_COUNT", "600"))
@@ -67,9 +73,10 @@ def in_python(program: str, names: list[str]) -> list[str]:
     return said
 
 
-def test_random_programs_do_the_same_as_in_python():
+@pytest.mark.parametrize("writer", [random_programs, random_batches])
+def test_random_programs_do_the_same_as_in_python(writer: ModuleType):
     random = Random(SEED)
-    functions = {f"f{at}": function(f"f{at}", random) for at in range(COUNT)}
+    functions = {f"f{at}": writer.function(f"f{at}", random) for at in range(COUNT)}
 
     folder = Path(tempfile.gettempdir()) / "carnelian-random"
     folder.mkdir(exist_ok=True)

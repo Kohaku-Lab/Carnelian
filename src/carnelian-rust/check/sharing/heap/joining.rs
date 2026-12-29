@@ -36,7 +36,7 @@ impl Heap {
     }
 
     /// Gives every node the name that `name` says. Several may get the same.
-    fn rename(&mut self, name: impl Fn(&Node) -> Node) {
+    pub fn rename(&mut self, name: impl Fn(&Node) -> Node) {
         let all = |nodes: &mut Nodes| *nodes = nodes.iter().map(&name).collect();
 
         self.vars.iter_mut().for_each(all);
