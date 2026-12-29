@@ -14,7 +14,8 @@ pub fn errors(out: &mut Rust, one: &Binding) {
         out.line(1, &made, Some(error.span));
     }
 
-    if one.all_functions().any(|function| !function.raises.is_empty()) {
+    let is_raised = one.all_functions().any(|function| !function.raises.is_empty());
+    if is_raised || !one.errors.is_empty() {
         raised(out, one);
     }
 }
@@ -23,8 +24,16 @@ pub fn errors(out: &mut Rust, one: &Binding) {
 fn raised(out: &mut Rust, one: &Binding) {
     let head = "
 /// An error as Python raises it, with what caused it.
-fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {";
+#[allow(dead_code)]
+pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {";
     out.line(1, head, None);
+
+    // The file that an error is from knows it best.
+    for error in one.near.iter().filter(|error| error.is_error) {
+        out.line(2, &format!("if error.is::<{}>() {{", error.rust), None);
+        out.line(3, &format!("return {}::raised(py, error);", error.binding), None);
+        out.line(2, "}", None);
+    }
 
     // One of several is looked at by itself.
     one.all_functions().for_each(|function| several(out, function));

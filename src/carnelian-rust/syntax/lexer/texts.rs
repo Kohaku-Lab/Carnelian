@@ -1,7 +1,7 @@
 //! Texts in quotes.
 
 use crate::syntax::lexer::scan::Lexer;
-use crate::syntax::token::Kind;
+use crate::syntax::token::{Kind, Token};
 
 impl Lexer<'_> {
     /// Reads a text that begins with `quote` and ends with the same.
@@ -33,6 +33,31 @@ impl Lexer<'_> {
         }
 
         self.push(Kind::Text(text), start);
+    }
+
+    /// Reads `b"..."`.
+    pub fn bytes(&mut self) {
+        let start = self.at;
+        self.at += 1;
+        let quote = self.next().unwrap_or('"');
+        self.quoted(quote);
+
+        // A character of the text is one byte.
+        let Some(Token { kind: Kind::Text(text), span }) = self.tokens.last_mut() else {
+            return;
+        };
+
+        let bytes = text.chars().map(|one| u8::try_from(u32::from(one)));
+        let made = bytes.collect::<Result<Vec<u8>, _>>();
+        span.start = start;
+        let is_wrong = made.is_err();
+        let made = Kind::Bytes(made.unwrap_or_default());
+        if let Some(last) = self.tokens.last_mut() {
+            last.kind = made;
+        }
+        if is_wrong {
+            self.wrong(start, "bytes are written with letters of ASCII, and `\\xff` for others");
+        }
     }
 
     /// Reads a text between three quotes, which may have several lines.
@@ -165,6 +190,21 @@ impl Lexer<'_> {
         matches!(first, Some('"' | '\'')) && !line.any(|one| Some(one) == first)
     }
 
+    /// Reads the number of a character, which has `count` digits. Its `\\` stands at `start`.
+    fn coded(&mut self, start: usize, count: usize) -> Option<char> {
+        let digits: String = self.rest().chars().take(count).collect();
+        let code = (digits.len() == count && digits.chars().all(|one| one.is_ascii_hexdigit()))
+            .then(|| u32::from_str_radix(&digits, 16).ok())
+            .flatten()
+            .and_then(char::from_u32);
+
+        match code {
+            Some(_) => self.at += count,
+            None => self.wrong(start, format!("the number of a character has {count} digits here")),
+        }
+        code
+    }
+
     /// Reads a `\\` and the character it changes.
     fn escaped(&mut self) -> Option<char> {
         let start = self.at;
@@ -178,11 +218,15 @@ impl Lexer<'_> {
             'r' => '\r',
             '0' => '\0',
             '\\' | '\'' | '"' => one,
+            'x' => return self.coded(start, 2),
+
+            'u' => return self.coded(start, 4),
             _ => {
                 self.wrong(start, format!("`\\{one}` means nothing; a backslash is `\\\\`"));
                 return None;
             }
         };
+
         Some(meant)
     }
 }

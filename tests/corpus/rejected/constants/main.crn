@@ -1,0 +1,41 @@
+LIMIT = 10
+LIMIT = 11
+LATE = LATER
+LATER = 2
+CALLED = len("abc")
+HUGE = 9223372036854775807 + 1
+UNKNOWN = None
+WRONG: int = "a"
+NAMES = ["a"]
+ZERO = 1 // 0
+
+type Row = list[int]
+type Loop = list[Loop]
+type Other = Missing
+type Row = str
+
+
+def changed():
+    LIMIT = 3
+    LIMIT += 1
+    NAMES.append("b")
+    own = NAMES
+    own.append("c")
+
+
+def given() -> list[str]:
+    return NAMES
+
+
+def lent(mutable names: list[str]):
+    names.append("x")
+
+
+def passed():
+    lent(NAMES)
+
+
+def asserted(xs: list[int]):
+    assert xs.pop() == 1
+    assert len(xs) == 1, 5
+    assert None

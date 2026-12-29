@@ -124,13 +124,27 @@ fn conversions(out: &mut Rust, one: &ErrorSet) {
         out.line(0, &format!("\n{}", from(ty, name, &format!("{name}::{error}(error)"))), origin);
     }
 
+    for ty in &one.parses {
+        let value = format!("{name}::ParseError(error.into())");
+        out.line(0, &format!("\n{}", from(ty, name, &value)), origin);
+    }
+
     for (other, errors) in &one.from {
-        let case =
-            |error| format!("            {other}::{error}(error) => {name}::{error}(error),\n");
+        let case = |error: &String| {
+            let is_near = error == "ParseError" && other.contains("::");
+            let given = if is_near { "error.into()" } else { "error" };
+            format!("            {other}::{error}(error) => {name}::{error}({given}),\n")
+        };
         let cases: String = errors.iter().map(case).collect();
         let value = format!("match error {{\n{cases}        }}");
         out.line(0, &format!("\n{}", from(other, name, &value)), origin);
     }
+}
+
+/// Writes how the `ParseError` of another file becomes the one of this file.
+pub fn parse_error(out: &mut Rust, other: &str) {
+    let value = "Self { message: error.message }";
+    out.line(0, &format!("\n{}", from(other, "crn::ParseError", value)), None);
 }
 
 /// `impl From<other> for name`, which gives `value` for an `error`.

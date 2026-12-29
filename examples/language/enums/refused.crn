@@ -1,0 +1,21 @@
+"""Programs that are not compiled: a kind that was forgotten, and a part that may not be there."""
+
+
+enum Payment:
+    Cash
+    Card(number: str)
+    Voucher(code: str, worth: float)
+
+
+# Nobody thought of vouchers.
+def label(payment: Payment) -> str:
+    match payment:
+        case Payment.Cash:
+            return "cash"
+        case Payment.Card(number):
+            return f"card {number}"
+
+
+# Only a card has a number.
+def number_of(payment: Payment) -> str:
+    return payment.number

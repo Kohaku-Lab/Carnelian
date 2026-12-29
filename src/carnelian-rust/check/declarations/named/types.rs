@@ -1,0 +1,104 @@
+//! Which types a file declares, before anybody asks what is in them.
+
+use crate::check::checker::Checker;
+use crate::diagnostics::Kind;
+use crate::program::Param;
+use crate::source::Span;
+use crate::syntax::tree::{Item, Name};
+use crate::types::builtins::ERRORS;
+use crate::types::{Named, Type};
+
+impl Checker {
+    /// Notes the names of enums and those for other types.
+    pub fn type_names(&mut self, items: &[Item]) {
+        for item in items {
+            match item {
+                Item::Enum(one) => {
+                    self.free_for_a_type(&one.name);
+                    self.written_enums.insert(one.name.text.clone(), one.clone());
+                    if self.is_python(&one.marks, &one.name) {
+                        self.pythons.insert(one.name.text.clone());
+                    }
+                }
+
+                Item::Alias(one) => {
+                    self.free_for_a_type(&one.name);
+                    self.written_types.insert(one.name.text.clone(), one.ty.clone());
+                }
+                _ => {}
+            }
+        }
+
+        // What a type has to know about the values of an enum.
+        let names: Vec<String> = self.written_enums.keys().cloned().collect();
+        for name in names {
+            let nature = self.nature_of_enum(&name, &mut Vec::new());
+            let ty = Named {
+                name: name.clone(),
+                can_change: nature.can_change,
+                is_key: nature.is_key,
+                is_plain: nature.is_plain,
+            };
+            self.enums.insert(name, ty);
+        }
+    }
+
+    /// Checks that a name does not mean a type of the language.
+    pub fn free_for_a_type(&mut self, name: &Name) {
+        let text = name.text.as_str();
+        if Type::NAMES.contains(&text) || ERRORS.contains(&text) {
+            let message = format!("`{text}` is a type of the language");
+            self.wrong(Kind::Name, name.span, message);
+        }
+    }
+
+    /// The type that a file gives another name, if this is one.
+    pub fn renamed_type(&mut self, name: &str, span: Span) -> Option<Type> {
+        let written = self.written_types.get(name)?.clone();
+        if self.renaming.iter().any(|one| one == name) {
+            self.wrong(Kind::Type, span, format!("`{name}` would be a name for itself"));
+            return Some(Type::Broken);
+        }
+
+        self.renaming.push(name.to_owned());
+        let ty = self.type_of(&written);
+        self.renaming.pop();
+        Some(ty)
+    }
+
+    /// The type of the objects of a class, or of the values of an enum, by its name.
+    pub fn own_type(&self, name: &str) -> Type {
+        match self.enums.get(name) {
+            Some(one) => Type::Enum(Box::new(one.clone())),
+            None => Type::Class(name.to_owned()),
+        }
+    }
+
+    /// Whether every value of this type would need one of `target` inside of it.
+    pub fn needs(&self, ty: &Type, target: &str, seen: &mut Vec<String>) -> bool {
+        match ty.bare() {
+            Type::Tuple(parts) => parts.iter().any(|part| self.needs(part, target, seen)),
+            ty => {
+                let Some(name) = ty.key() else {
+                    return false;
+                };
+                if name == target {
+                    return true;
+                }
+                if seen.iter().any(|one| one == name) {
+                    return false;
+                }
+
+                seen.push(name.to_owned());
+                self.parts_of_type(name).iter().any(|part| self.needs(&part.ty, target, seen))
+            }
+        }
+    }
+
+    /// The fields of a class, or the parts of every variant of an enum.
+    fn parts_of_type(&self, name: &str) -> Vec<Param> {
+        let of_class = self.heads.get(name).filter(|head| head.is_class);
+        let of_enum = self.variants.get(name).into_iter().flatten().map(|(_, head)| head);
+        of_class.into_iter().chain(of_enum).flat_map(|head| head.params.clone()).collect()
+    }
+}

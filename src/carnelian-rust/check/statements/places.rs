@@ -2,12 +2,14 @@
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Step};
+use crate::check::values::{as_it_is, widened};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Op, Role, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::Type;
+use crate::types::builtins::Method;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// `place = value`. The value is worked out first, as in Python.
@@ -35,11 +37,15 @@ impl Checker {
     ) -> Vec<StmtKind> {
         let (left, right) = (Box::new(place.clone()), Box::new(value.clone()));
         let sum = tree::Expr { kind: tree::ExprKind::Binary { op, left, right }, span };
+        self.not_everywhere(place);
 
         // A list gets longer where it is, and its other names see it.
         let target = self.value_to_change(place);
         if let (Type::List(_), Op::Add) = (&target.ty, op) {
             return vec![StmtKind::Value(self.extended(target, place, value))];
+        }
+        if let Type::Set(_) = &target.ty {
+            return self.set_updated(target, place, op, value);
         }
 
         if target.ty == Type::Broken {
@@ -48,6 +54,10 @@ impl Checker {
         }
         if let tree::ExprKind::Name(text) = &place.kind {
             let name = tree::Name { text: text.clone(), span: place.span };
+            let sum = match target.ty {
+                Type::Sized(size) => in_size(size, sum),
+                _ => sum,
+            };
             return vec![self.assign(&name, None, &sum)];
         }
 
@@ -56,7 +66,14 @@ impl Checker {
         let target = self.found_once(target, &mut lines);
         let right = self.value(value);
         self.stays_there(&target, &right);
-        let (kind, ty) = self.calculated(op, target.clone(), right, span);
+        let (kind, ty) = self.calculated(op, widened(target.clone()), right, span);
+        if target.ty.widened() == &ty && target.ty != ty {
+            let inner = Box::new(Expr { kind, ty, span });
+            let made = Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span };
+            lines.extend(self.put_into(target, made, place));
+            return lines;
+        }
+
         if !target.ty.takes(&ty) {
             let message = format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);
             self.wrong(Kind::Type, span, message);
@@ -64,6 +81,38 @@ impl Checker {
 
         lines.extend(self.put_into(target, Expr { kind, ty, span }, place));
         lines
+    }
+
+    /// `target |= value`, where the target is a set. It gets more where it is, and its other names see
+    /// that.
+    fn set_updated(
+        &mut self,
+        target: Expr,
+        place: &tree::Expr,
+        op: Op,
+        value: &tree::Expr,
+    ) -> Vec<StmtKind> {
+        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
+        if op != Op::Either {
+            let message = format!("`{}` would change every name of this set", op.update_mark());
+            let write = format!("{written} = {written} {} ...", op.mark());
+            self.wrong_type(span, message, "make a new one", write);
+            return vec![];
+        }
+
+        let value =
+            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
+        self.change(&target, Change::Itself, &written, span);
+        let (method, of) = (Method::Update, Box::new(target));
+        let kind = ExprKind::Method { method, of, args: vec![value] };
+        vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]
+    }
+
+    /// Checks that what changes is no value of the whole file.
+    fn not_everywhere(&mut self, place: &tree::Expr) {
+        if let tree::ExprKind::Name(text) = &place.kind {
+            self.is_not_const(&tree::Name { text: text.clone(), span: place.span });
+        }
     }
 
     /// `del place`.
@@ -88,11 +137,26 @@ impl Checker {
     }
 
     /// The value at a place that is to be changed. An entry of a dict may not be there yet.
-    fn value_to_change(&mut self, place: &tree::Expr) -> Expr {
-        let target = self.value(place);
+    pub fn value_to_change(&mut self, place: &tree::Expr) -> Expr {
+        let target = as_it_is(self.value(place));
 
-        if target.ty != Type::Broken && !target.is_place() {
-            let message = "this has no name, so nobody would see the change";
+        let is_fixed = match &target.kind {
+            ExprKind::Part { .. } => true,
+            ExprKind::Index { of, .. } => of.ty == Type::Bytes,
+            _ => false,
+        };
+
+        if target.ty != Type::Broken && (is_fixed || !target.is_place()) {
+            let message = match (&target.kind, &target.ty) {
+                (ExprKind::Part { .. }, _) => "a tuple never changes; make a new one",
+                (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
+                (ExprKind::Const(_), _) => {
+                    self.need_place(&target);
+                    return self.broken_at(place.span);
+                }
+                _ => "this has no name, so nobody would see the change",
+            };
+
             self.wrong(Kind::Type, place.span, message);
             return self.broken_at(place.span);
         }
@@ -100,7 +164,7 @@ impl Checker {
     }
 
     /// Puts a value into a part of something.
-    fn put_into(&mut self, target: Expr, value: Expr, written: &tree::Expr) -> Vec<StmtKind> {
+    pub fn put_into(&mut self, target: Expr, value: Expr, written: &tree::Expr) -> Vec<StmtKind> {
         let of = match &target.kind {
             ExprKind::Field { of, .. }
             | ExprKind::Index { of, .. }
@@ -142,6 +206,14 @@ impl Checker {
         }
         place
     }
+}
+
+/// `size(value)`.
+fn in_size(size: Size, value: tree::Expr) -> tree::Expr {
+    let span = value.span;
+    let callee = tree::Expr { kind: tree::ExprKind::Name(size.name().to_owned()), span };
+    let args = vec![tree::Arg { name: None, value }];
+    tree::Expr { kind: tree::ExprKind::Call { callee: Box::new(callee), args }, span }
 }
 
 /// How the program writes what a place is a part of.

@@ -1,10 +1,11 @@
 //! What happens when a value cannot be had.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::errors::full_name;
+use crate::lower::errors::{case_name, full_name, PARSE};
 use crate::lower::forms::{Expr, Helper};
-use crate::program::{self, ExprKind, Rescue};
+use crate::program::{self, Exit, ExprKind, Rescue};
 use crate::source::Span;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// A call that may fail, and what happens then.
@@ -12,58 +13,142 @@ impl Lowerer<'_> {
         &mut self,
         call: &program::Expr,
         raises: &[String],
-        how: &Rescue,
+        (how, exit): (&Rescue, Exit),
         span: Span,
     ) -> Expr {
         let made = self.plain(call);
+        let is_near = !matches!(how, Rescue::Stop) && self.parses_elsewhere(call, raises);
+        let is_simple = exit == Exit::Caller && !self.is_held();
+        let gives = call.ty != Type::None;
 
         match how {
-            Rescue::Pass => {
-                match &call.kind {
-                    ExprKind::Call { function, .. } => self.converts(function, raises),
-                    ExprKind::CallMethod { class, name, .. } => {
-                        self.converts(&full_name(name, Some(class)), raises);
-                    }
-                    _ => {}
-                }
-                Expr::Try(Box::new(made))
-            }
-
-            Rescue::Other(error) => {
-                let cause = self.plan.free("cause");
-                let because = vec![Expr::Name(cause.clone())];
-                let value = Box::new(self.plain(error).method("because", because));
-                let closure = Expr::Closure { params: vec![cause], value };
-                Expr::Try(Box::new(made.method("map_err", vec![closure])))
-            }
             Rescue::Stop => {
                 let line = self.line(span);
                 self.help(Helper::Stop, vec![made, line])
             }
+
+            Rescue::Pass => {
+                if exit == Exit::Caller {
+                    self.passes(call, raises);
+                }
+                match is_simple {
+                    true => Expr::Try(Box::new(made)),
+                    false => {
+                        let ways = self.ways(call, raises, exit, is_near);
+                        Expr::OrLeave { value: Box::new(made), gives, ways }
+                    }
+                }
+            }
+
+            // The first error is the cause of the other one.
+            Rescue::Other(error) => {
+                let cause = self.plan.free("cause");
+                let given = Expr::Name(cause.clone());
+                let is_near = is_near && raises.len() == 1;
+                let because = vec![if is_near { own_parse_error(given) } else { given }];
+                let other = self.plain(error).method("because", because);
+                if is_simple {
+                    let closure = Expr::Closure { params: vec![cause], value: Box::new(other) };
+                    return Expr::Try(Box::new(made.method("map_err", vec![closure])));
+                }
+
+                let leaves = self.thrown_inside(other, class_of(error), exit);
+                Expr::OrLeave { value: Box::new(made), gives, ways: vec![(cause, leaves)] }
+            }
         }
     }
 
+    /// Whether a function of another file raises a `ParseError`, which is a type of that file. This file
+    /// makes its own out of it.
+    fn parses_elsewhere(&mut self, call: &program::Expr, raises: &[String]) -> bool {
+        let of = match &call.kind {
+            ExprKind::Call { function, .. } => function,
+            ExprKind::CallMethod { class, .. } => class,
+            _ => return false,
+        };
+        let Some((path, _)) =
+            of.rsplit_once("::").filter(|_| raises.iter().any(|one| one == PARSE))
+        else {
+            return false;
+        };
+
+        self.parses.insert(format!("{path}::{PARSE}"));
+        self.needs(Helper::ParseError);
+        true
+    }
+
+    /// Notes that the errors of a call become errors of the function at hand.
+    fn passes(&mut self, call: &program::Expr, raises: &[String]) {
+        match &call.kind {
+            ExprKind::Call { function, .. } => self.converts(function, raises),
+            ExprKind::CallMethod { class, name, .. } => {
+                self.converts(&full_name(name, Some(class)), raises);
+            }
+            _ => {}
+        }
+    }
+
+    /// Where each error of a call goes, by a pattern for it. A `ParseError` may be the one of another file.
+    fn ways(
+        &mut self,
+        call: &program::Expr,
+        raises: &[String],
+        exit: Exit,
+        is_near: bool,
+    ) -> Vec<(String, Expr)> {
+        let name = self.plan.free("error");
+        let error = Expr::Name(name.clone());
+
+        let set = match &call.kind {
+            _ if raises.len() < 2 => None,
+            ExprKind::Call { function, .. } => self.sets.get(function).cloned(),
+            ExprKind::CallMethod { class, name, .. } => {
+                self.sets.get(&full_name(name, Some(class))).cloned()
+            }
+            _ => None,
+        };
+
+        let is_together = match exit {
+            Exit::Caller => true,
+            Exit::Try(number) => self.is_for_all(raises, number),
+        };
+        let Some(set) = set.filter(|_| !is_together) else {
+            let error = if is_near && raises.len() == 1 { own_parse_error(error) } else { error };
+            return vec![(name, self.thrown_inside(error, &raises[0], exit))];
+        };
+
+        let ways = raises.iter().map(|one| {
+            let pattern = format!("{set}::{}({name})", case_name(one));
+            let error = match is_near && one == PARSE {
+                true => own_parse_error(error.clone()),
+                false => error.clone(),
+            };
+            (pattern, self.thrown_inside(error, one, exit))
+        });
+        ways.collect()
+    }
+
     /// Goes away from where a value would stand.
-    pub fn leave(&mut self, how: &Rescue, span: Span) -> Expr {
+    pub fn leave(&mut self, how: &Rescue, exit: Exit, span: Span) -> Expr {
         match how {
-            Rescue::Other(error) => Expr::Return(Box::new(self.failed(error))),
+            Rescue::Other(error) => {
+                let made = self.plain(error);
+                self.thrown_inside(made, class_of(error), exit)
+            }
             Rescue::Pass | Rescue::Stop => {
                 let line = self.line(span);
                 self.help(Helper::Nothing, vec![line])
             }
         }
     }
+}
 
-    /// An error as the result of the function.
-    pub fn failed(&mut self, error: &program::Expr) -> Expr {
-        let error = self.plain(error);
+/// The `ParseError` of this file for the one of another.
+fn own_parse_error(error: Expr) -> Expr {
+    Expr::call("crn::ParseError::from", error)
+}
 
-        Expr::call(
-            "Err",
-            match self.raises_several {
-                true => error.method("into", vec![]),
-                false => error,
-            },
-        )
-    }
+/// The class of an error that is made.
+fn class_of(error: &program::Expr) -> &str {
+    error.ty.key().unwrap_or_default()
 }

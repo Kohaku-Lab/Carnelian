@@ -1,6 +1,6 @@
 //! The `.pyi` stub: what an editor and a type checker know about the extension module.
 
-use crate::lower::forms::{Binding, Owns, PyClass, PyFunction, PyParam, Way};
+use crate::lower::forms::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
 use crate::types::Type;
 
 /// The first line of a stub.
@@ -14,6 +14,7 @@ pub fn stubs(all: &[Binding]) -> String {
     let mut parts = Vec::new();
     for one in all {
         parts.extend(one.errors.iter().map(error));
+        parts.extend(one.enums.iter().map(enumeration));
         parts.extend(one.classes.iter().map(class));
         parts.extend(one.functions.iter().map(|one| function(one, None)));
     }
@@ -23,7 +24,7 @@ pub fn stubs(all: &[Binding]) -> String {
     let is_taken = |name: &str| body.contains(&format!("class {name}:"));
     let mut used = Vec::new();
     let mut written = body.clone();
-    for name in ["Mapping", "Sequence"] {
+    for name in ["Mapping", "Sequence", "Set"] {
         let marked = format!("{IMPORTED}{name}");
         if body.contains(&marked) {
             let own = if is_taken(name) { format!("_{name}") } else { name.to_owned() };
@@ -86,12 +87,47 @@ fn class(one: &PyClass) -> String {
     format!("class {}:\n{}{parts}", one.python, doc(&one.doc, 1))
 }
 
-/// A field. A list or a dict in it is only looked at, and changes when it gets another one.
+/// An enum. Each variant that holds something is a class below it, and any other one is a value.
+fn enumeration(one: &PyEnum) -> String {
+    let mut lines = doc(&one.doc, 1);
+
+    for variant in &one.variants {
+        if variant.fields.is_empty() {
+            lines += &format!("    {}: {}\n", variant.python, one.python);
+            continue;
+        }
+
+        let full = format!("{}.{}", one.python, variant.python);
+        lines += &format!("    class {}({}):\n", variant.python, one.python);
+        let names: String =
+            variant.fields.iter().map(|field| format!("{:?}, ", field.python())).collect();
+        lines += &format!("        __match_args__ = ({})\n", names.trim_end());
+        lines += &format!(
+            "        def __new__({}) -> {full}: ...\n",
+            params(&variant.fields, Some("cls"))
+        );
+
+        for field in &variant.fields {
+            let (name, ty) = (field.python(), read(&field.ty));
+            lines += &format!("        @property\n        def {name}(self) -> {ty}: ...\n");
+        }
+    }
+
+    lines += "    def __eq__(self, other: object) -> bool: ...\n";
+    if one.is_key {
+        lines += "    def __hash__(self) -> int: ...\n";
+    }
+    let methods = one.methods.iter().map(|method| function(method, Some("self")));
+    lines += &methods.collect::<String>();
+    format!("class {}:\n{lines}", one.python)
+}
+
+/// A field. A list, a dict or a set in it is only looked at, and changes when it gets another one.
 fn field(one: &PyParam) -> String {
     let (name, ty) = (one.python(), read(&one.ty));
 
     match one.ty.bare() {
-        Type::List(_) | Type::Dict(..) => format!(
+        Type::List(_) | Type::Dict(..) | Type::Set(_) => format!(
             "    @property
     def {name}(self) -> {ty}: ...
     @{name}.setter
@@ -109,7 +145,7 @@ fn function(one: &PyFunction, me: Option<&str>) -> String {
     let gives = match one.owns {
         Owns::Nothing => read(&one.gives),
         Owns::Outside => outside(&one.gives),
-        Owns::All => one.gives.to_string(),
+        Owns::All => own(&one.gives),
     };
 
     let head = format!("{deep}def {}({}) -> {gives}", one.name, params(&one.params, me));
@@ -131,13 +167,18 @@ fn params(all: &[PyParam], me: Option<&str>) -> String {
 /// The type of an argument.
 fn taken(one: &PyParam) -> String {
     match (one.way, &one.ty) {
-        (_, Type::Maybe(inner)) => match &**inner {
-            Type::List(item) => format!("{IMPORTED}Sequence[{item}] | None"),
-            ty => format!("{ty} | None"),
-        },
-        (Way::ChangedList, ty) => ty.to_string(),
-        (_, Type::List(item)) => format!("{IMPORTED}Sequence[{item}]"),
-        (_, ty) => ty.to_string(),
+        (_, Type::Maybe(inner)) => format!("{} | None", argument(inner)),
+        (way, ty) if way.is_changed() => own(ty),
+        (_, ty) => argument(ty),
+    }
+}
+
+/// The type of a value that a function takes and leaves as it is.
+fn argument(ty: &Type) -> String {
+    match ty {
+        Type::List(item) => format!("{IMPORTED}Sequence[{}]", own(item)),
+        Type::Set(item) => format!("{IMPORTED}Set[{}]", own(item)),
+        ty => own(ty),
     }
 }
 
@@ -145,18 +186,37 @@ fn taken(one: &PyParam) -> String {
 fn read(ty: &Type) -> String {
     match ty {
         Type::List(item) => format!("{IMPORTED}Sequence[{}]", read(item)),
-        Type::Dict(key, value) => format!("{IMPORTED}Mapping[{key}, {}]", read(value)),
-        Type::Maybe(inner) => format!("{} | None", read(inner)),
-        ty => ty.to_string(),
+        Type::Set(item) => format!("{IMPORTED}Set[{}]", read(item)),
+        Type::Dict(key, value) => format!("{IMPORTED}Mapping[{}, {}]", own(key), read(value)),
+        ty => with_parts(ty, read),
     }
 }
 
-/// The type of a new list or dict with things in it that can only be looked at.
+/// The type of a new list, dict or set with things in it that can only be looked at.
 fn outside(ty: &Type) -> String {
     match ty {
-        Type::List(item) => format!("list[{}]", read(item)),
-        Type::Dict(key, value) => format!("dict[{key}, {}]", read(value)),
         Type::Maybe(inner) => format!("{} | None", outside(inner)),
-        ty => ty.to_string(),
+        ty => with_parts(ty, read),
+    }
+}
+
+/// The type of a value that nobody else has.
+fn own(ty: &Type) -> String {
+    with_parts(ty, own)
+}
+
+/// A type as Python writes it, where `part` says how those in it are written.
+fn with_parts(ty: &Type, part: fn(&Type) -> String) -> String {
+    match ty {
+        Type::List(item) => format!("list[{}]", part(item)),
+        Type::Set(item) => format!("set[{}]", part(item)),
+        Type::Dict(key, value) => format!("dict[{}, {}]", own(key), part(value)),
+        Type::Tuple(parts) => {
+            format!("tuple[{}]", parts.iter().map(part).collect::<Vec<_>>().join(", "))
+        }
+        Type::Maybe(inner) => format!("{} | None", part(inner)),
+
+        // Python has one int and one float.
+        ty => ty.widened().to_string(),
     }
 }

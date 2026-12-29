@@ -1,16 +1,26 @@
 //! The module `python` at the end of a file.
 
 use crate::backend::python::classes::class;
+use crate::backend::python::enums::{class_of, enumeration};
 use crate::backend::python::errors::errors;
 use crate::backend::python::functions::function;
+use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
-use crate::lower::forms::Binding;
+use crate::lower::forms::{Binding, PyNear};
 use crate::types::Type;
 
+/// How a type of another file goes over.
+const NEAR: &str = include_str!("sources/near.rs");
 /// What every binding needs.
 const SUPPORT: &str = include_str!("sources/support.rs");
+/// What says that a value is a copy, or given twice.
+const COPIES: &str = include_str!("sources/copies.rs");
 /// What one with a dict needs beside it.
 const DICTS: &str = include_str!("sources/dicts.rs");
+/// What one with a set needs.
+const SETS: &str = include_str!("sources/sets.rs");
+/// What one with a tuple needs.
+const TUPLES: &str = include_str!("sources/tuples.rs");
 
 /// Writes what Python may use, as a module with a function `add_to`.
 pub fn binding(out: &mut Rust, one: &Binding) {
@@ -30,6 +40,8 @@ pub mod python {
     for one in &one.classes {
         class(out, one);
     }
+    one.enums.iter().for_each(|one| enumeration(out, one));
+    one.near.iter().for_each(|one| near(out, one));
     for one in &one.functions {
         out.line(0, "", None);
         function(out, one, None);
@@ -37,12 +49,21 @@ pub mod python {
     errors(out, one);
 
     // What all of these use.
-    out.line(1, "\n/// What every binding needs.\n#[allow(dead_code)]\nmod crn {", None);
+    out.line(1, "\n/// What every binding needs.\n#[allow(dead_code)]\npub(crate) mod crn {", None);
     out.line(2, body(SUPPORT), None);
-    if has_dicts(one) {
+    out.line(0, "", None);
+    out.line(2, body(COPIES), None);
+
+    let more = [
+        (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
+        (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
+        (TUPLES, one.has(&|ty| matches!(ty, Type::Tuple(_)))),
+    ];
+    for (source, _) in more.into_iter().filter(|(_, is_needed)| *is_needed) {
         out.line(0, "", None);
-        out.line(2, body(DICTS), None);
+        out.line(2, body(source), None);
     }
+
     out.line(1, "}", None);
     out.line(0, "}", None);
 }
@@ -62,6 +83,27 @@ fn add_to(out: &mut Rust, one: &Binding) {
         out.line(2, &line, Some(class.span));
     }
 
+    for one in &one.enums {
+        let base = format!("module.py().get_type::<{}>()", one.name);
+        let line = format!("crn::add_type(module, {base}, {:?})?;", one.python);
+        out.line(2, &line, Some(one.span));
+
+        for variant in &one.variants {
+            let value = match variant.fields.is_empty() {
+                true => format!(
+                    "Some(super::{}::{}.to_python(module.py(), crn::Owns::All)?)",
+                    one.name, variant.name
+                ),
+                false => "None".to_owned(),
+            };
+
+            let class = format!("module.py().get_type::<{}>()", class_of(one, variant));
+            let line =
+                format!("crn::add_variant(&{base}, {class}, {:?}, {value})?;", variant.python);
+            out.line(2, &line, Some(variant.span));
+        }
+    }
+
     for function in &one.functions {
         let line = format!(
             "module.add_function(pyo3::wrap_pyfunction!(call_{}, module)?)?;",
@@ -74,26 +116,10 @@ fn add_to(out: &mut Rust, one: &Binding) {
     out.line(1, "}", None);
 }
 
-/// The Rust of a source without the line that says what the file is for.
-fn body(source: &str) -> &str {
-    source.split_once("\n\n").map_or(source, |(_, body)| body).trim_end()
-}
-
-/// Whether a dict goes over to Python or comes from there.
-fn has_dicts(one: &Binding) -> bool {
-    let fields = one.classes.iter().chain(&one.errors).flat_map(|class| &class.fields);
-    let params = one.all_functions().flat_map(|function| &function.params);
-    let gives = one.all_functions().map(|function| &function.gives);
-
-    let mut all = fields.chain(params).map(|param| &param.ty).chain(gives);
-    all.any(has_dict)
-}
-
-/// Whether a type has a dict in it.
-fn has_dict(ty: &Type) -> bool {
-    match ty {
-        Type::List(item) | Type::Maybe(item) => has_dict(item),
-        Type::Dict(..) => true,
-        _ => false,
+/// Writes how a value of a type of another file goes over: as the binding of that file does it.
+fn near(out: &mut Rust, one: &PyNear) {
+    if !one.is_error {
+        out.line(0, "", None);
+        out.line(1, &filled(NEAR, &[("TYPE", &one.rust), ("BINDING", &one.binding)]), None);
     }
 }

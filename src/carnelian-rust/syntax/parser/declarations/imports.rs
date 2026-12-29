@@ -1,8 +1,8 @@
-//! What a file takes from Rust crates.
+//! What a file takes from Rust crates and from other files.
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Import, Imported};
+use crate::syntax::tree::{Import, Imported, Origin};
 
 impl Parser {
     /// Whether a line begins here that takes names from somewhere else.
@@ -10,7 +10,7 @@ impl Parser {
         self.is_word("from") || self.is_word("import")
     }
 
-    /// Reads `from rust.path import names` with the end of its line. It stands above the declarations,
+    /// Reads `from path import names` with the end of its line. It stands above the declarations,
     /// of which there are `is_late` some already.
     pub fn import(&mut self, is_late: bool) -> Parsed<Import> {
         let span = self.here().span;
@@ -19,14 +19,20 @@ impl Parser {
             self.found.push(Diagnostic::new(Wrong::Syntax, span, message));
         }
 
-        if !self.eat_word("from") || !self.eat_word("rust") || !self.eat_mark(".") {
-            let message = "a file can take names from Rust crates so far, and from nowhere else";
-            let wrong = Diagnostic::new(Wrong::Syntax, span, message);
-            return self.fail(wrong.or("how it is written", "from rust.regex import Regex"));
-        }
-
         // Where from.
-        let mut path = vec![self.name("the crate")?];
+        let origin = match self.eat_word("from") {
+            true => self.origin(),
+            false => None,
+        };
+        let Some(origin) = origin else {
+            let message = "a file takes names from Rust crates, and from the files around it";
+            let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+            let wrong = wrong.or("take them from a crate", "from rust.regex import Regex");
+            return self
+                .fail(wrong.or("take them from a file beside this one", "from .shop import Item"));
+        };
+
+        let mut path = vec![self.name("the crate or the file")?];
         while self.eat_mark(".") {
             path.push(self.name("the module")?);
         }
@@ -40,7 +46,24 @@ impl Parser {
             names.push(self.imported()?);
         }
         self.end_line()?;
-        Ok(Import { path, names })
+        Ok(Import { origin, path, names })
+    }
+
+    /// Reads `rust.`, or the points before the path of a file.
+    fn origin(&mut self) -> Option<Origin> {
+        if self.eat_word("rust") {
+            return self.eat_mark(".").then_some(Origin::Rust);
+        }
+
+        let mut points = 0;
+        loop {
+            points += match () {
+                () if self.eat_mark("...") => 3,
+                () if self.eat_mark(".") => 1,
+                () => break,
+            };
+        }
+        (points > 0).then(|| Origin::Near(points - 1))
     }
 
     /// Reads `name as alias`.

@@ -6,6 +6,10 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{ErrorSet, Helper};
 use crate::lower::names::type_name;
 use crate::program::{is_public, Function, Program};
+use crate::types::short;
+
+/// The error of the language that each file has a type of its own for.
+pub const PARSE: &str = "ParseError";
 
 /// `LoadPortError` for `load_port`, and `ShopAddError` for `Shop.add`.
 fn set_name(function: &str) -> String {
@@ -24,6 +28,7 @@ fn set_name(function: &str) -> String {
 pub fn set_names(program: &Program) -> HashMap<String, String> {
     let mut taken: HashSet<String> =
         program.classes.iter().map(|class| type_name(&class.name)).collect();
+    taken.extend(program.enums.iter().map(|one| type_name(&one.name)));
     let mut names = HashMap::new();
 
     for (function, class) in program.all_functions() {
@@ -47,9 +52,14 @@ pub fn full_name(function: &str, class: Option<&str>) -> String {
     }
 }
 
+/// What an error is called among several.
+pub fn case_name(error: &str) -> String {
+    type_name(short(error))
+}
+
 impl Lowerer<'_> {
     /// The Rust type of an error.
-    fn error_type(&self, error: &str) -> String {
+    pub fn error_type(&self, error: &str) -> String {
         match error {
             "IoError" => "std::io::Error".to_owned(),
             "ParseError" => "ParseError".to_owned(),
@@ -73,16 +83,22 @@ impl Lowerer<'_> {
         }
 
         let name = self.sets[&full_name(&function.name, class)].clone();
-        let errors = function.raises.iter().map(|error| (type_name(error), self.error_type(error)));
+        let errors = function.raises.iter().map(|error| (case_name(error), self.error_type(error)));
         let from = self.conversions.iter().filter(|(_, to)| *to == name);
         let from = from.map(|((from, raises), _)| {
-            (self.sets[from].clone(), raises.iter().map(|error| type_name(error)).collect())
+            (self.sets[from].clone(), raises.iter().map(|error| case_name(error)).collect())
         });
+
+        let parses = match function.raises.iter().any(|error| error == PARSE) {
+            true => self.parses.iter().cloned().collect(),
+            false => Vec::new(),
+        };
 
         Some(ErrorSet {
             public: is_public(&function.name) && class.is_none_or(is_public),
             name: name.clone(),
             errors: errors.collect(),
+            parses,
             from: from.collect(),
             span: function.span,
         })

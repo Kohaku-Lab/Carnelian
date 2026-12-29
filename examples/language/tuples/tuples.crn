@@ -1,0 +1,58 @@
+"""A few values that belong together."""
+
+
+# `tuple[int, int]` holds two ints, and the function gives both.
+def smallest_and_largest(numbers: list[int]) -> tuple[int, int]:
+    return min(numbers), max(numbers)
+
+
+# Several names take a tuple apart.
+def spread(numbers: list[int]) -> int:
+    low, high = smallest_and_largest(numbers)
+    return high - low
+
+
+# Both sides are worked out first, so two names can change places.
+def fibonacci(count: int) -> list[int]:
+    found: list[int] = []
+    a, b = 0, 1
+    while len(found) < count:
+        found.append(a)
+        a, b = b, a + b
+    return found
+
+
+# So can two places of a list.
+def reversed_words(line: str) -> str:
+    words = line.split()
+    left, right = 0, len(words) - 1
+    while left < right:
+        words[left], words[right] = words[right], words[left]
+        left, right = left + 1, right - 1
+    return " ".join(words)
+
+
+# Tuples are ordered by their first part, then by the next one.
+def ranking(scores: dict[str, int]) -> list[str]:
+    pairs = sorted((-score, name) for name, score in scores.items())
+    return [f"{name} {-score}" for score, name in pairs]
+
+
+# A tuple never changes, so it can be a key.
+def neighbours(field: dict[tuple[int, int], str], x: int, y: int) -> list[str]:
+    around = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)]
+    return [field[place] for place in around if place in field]
+
+
+def main():
+    print(smallest_and_largest([4, 9, 2]), spread([4, 9, 2]))
+    print(fibonacci(8))
+    print(reversed_words("one two three four"))
+    print(ranking({"Bob": 3, "Ann": 7, "Cleo": 3}))
+
+    field = {(0, 0): "tree", (1, 0): "house", (0, 1): "pond"}
+    print(neighbours(field, 0, 0), neighbours(field, 5, 5))
+
+    # `t[0]` gives a part, where a name would say less.
+    corner = (3, 4)
+    print(corner[0] * corner[1], corner == (3, 4))

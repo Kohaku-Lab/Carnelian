@@ -1,8 +1,11 @@
 //! Lists of what can be gone through.
 
 use crate::check::checker::Checker;
-use crate::program::{Comprehension, Each, Expr, ExprKind, Source};
-use crate::syntax::tree::{self, Pattern};
+use crate::check::values::calls::widened;
+use crate::check::values::collections::sources::{Items, Part};
+use crate::program::{Comprehension, Each, Expr, ExprKind, Source, VarId};
+use crate::source::Span;
+use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::Type;
 
@@ -19,21 +22,67 @@ impl Checker {
             other => other,
         };
         let span = value.span;
-        let target = Pattern::Name(tree::Name { text: "one".to_owned(), span });
+        let (each, element) = self.every_item(source, &part, span);
+        let ty = Type::List(Box::new(element.ty.clone()));
+        self.collected(span, ty.clone());
+        let kind = ExprKind::Comprehension(Box::new(Comprehension { element, each }));
+        Expr { kind, ty, span }
+    }
+
+    /// A list of numbers with only so much room, as one of ints or floats.
+    pub fn all_widened(&mut self, list: Expr) -> Expr {
+        let Type::List(item) = &list.ty else {
+            return list;
+        };
+        if item.widened() == &**item {
+            return list;
+        }
+
+        let (part, span) = (Part::of((**item).clone(), &list), list.span);
+        let (each, element) = self.every_item(Source::List(list), &part, span);
+        let element = widened(element);
+        let ty = Type::List(Box::new(element.ty.clone()));
+        Expr { kind: ExprKind::Comprehension(Box::new(Comprehension { element, each })), ty, span }
+    }
+
+    /// Everything that a source gives, one by one, for a collection that is made at `span`.
+    pub fn every_item(&mut self, source: Source, part: &Part, span: Span) -> (Each, Expr) {
+        let target = part.names(span, &mut 0);
 
         let (items, element) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(&target, &part);
-            let element = items.first().map(|item| checker.local(*item, span));
-            let element = element.unwrap_or_else(|| checker.broken_at(span));
+            let items = checker.items(&target, part);
+            let mut vars = items.vars.iter().copied();
+            let element = checker.whole_item(part, &mut vars, span);
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             (items, element)
         });
+        let Items { vars: items, slots } = items;
+        (Each { items, slots, source, conditions: Vec::new() }, element)
+    }
 
-        let ty = Type::List(Box::new(element.ty.clone()));
-        self.collected(span, ty.clone());
-        let each = Each { items, source, conditions: Vec::new() };
-        let kind = ExprKind::Comprehension(Box::new(Comprehension { element, each }));
-        Expr { kind, ty, span }
+    /// An item as one value: a tuple, where it is several values side by side.
+    fn whole_item(
+        &mut self,
+        part: &Part,
+        vars: &mut dyn Iterator<Item = VarId>,
+        span: Span,
+    ) -> Expr {
+        let parts = match part {
+            Part::One { .. } => {
+                return match vars.next() {
+                    Some(var) => self.local(var, span),
+                    None => self.broken_at(span),
+                };
+            }
+            Part::Several(parts) => parts,
+        };
+
+        let mut inner = Vec::new();
+        for part in parts {
+            inner.push(self.whole_item(part, vars, span));
+        }
+        let ty = Type::Tuple(inner.iter().map(|one| one.ty.clone()).collect());
+        Expr { kind: ExprKind::Tuple(inner), ty, span }
     }
 
     /// Says that something can only be gone through, and gives nothing for it.

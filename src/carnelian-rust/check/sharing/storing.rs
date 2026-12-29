@@ -102,6 +102,12 @@ impl Checker {
             }
         }
 
+        if let Some(name) = self.of_whole_file(&stored).filter(|_| {
+            let heap = &self.state.heap;
+            self.lent().iter().any(|var| !heap.reach(&heap.vars[*var]).is_disjoint(targets))
+        }) {
+            wrong = Some(format!("this is also `{name}`, and the caller could change it"));
+        }
         if let Some(message) = wrong {
             self.found.push(copy(Diagnostic::new(Kind::Type, span, message)));
         }
@@ -127,10 +133,14 @@ impl Checker {
             wrong = Some(message.to_owned());
         }
 
+        if let Some(name) = self.of_whole_file(&tree) {
+            wrong = Some(format!("this is also `{name}`, and the caller could change it"));
+        }
         if tree.iter().any(|node| node.param().is_some()) {
             wrong = wrong.or_else(|| self.shared_default(&tree));
             self.keeping.insert(self.at.clone());
         }
+
         if nodes.iter().any(|node| node.param().is_some()) {
             self.returning.insert(self.at.clone());
         }

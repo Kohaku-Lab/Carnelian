@@ -1,0 +1,47 @@
+"""Values and types that have a name in the whole file."""
+
+# A name at the top of a file is there in every function, and never changes.
+SECONDS_IN_AN_HOUR = 60 * 60
+VOWELS = {"a", "e", "i", "o", "u"}
+PRICES: dict[str, float] = {"tea": 2.5, "cake": 4.0}
+
+# It can stand for a default, too.
+LIMIT = 3
+
+# `type` gives a longer type a name.
+type Row = list[float]
+type Table = dict[str, Row]
+
+
+def hours(seconds: int) -> float:
+    return seconds / SECONDS_IN_AN_HOUR
+
+
+def vowels_in(word: str) -> int:
+    return len([letter for letter in list(word) if letter in VOWELS])
+
+
+def first(words: list[str], limit: int = LIMIT) -> list[str]:
+    return words[:limit]
+
+
+def sums(table: Table) -> Row:
+    return [sum(row) for row in table.values()]
+
+
+# To change something like it, a function takes a copy.
+def prices_with(name: str, price: float) -> dict[str, float]:
+    prices = clone(PRICES)
+    prices[name] = price
+    return prices
+
+
+def main():
+    print(hours(5400), vowels_in("carnelian"))
+    print(first(["a", "b", "c", "d"]), first(["a", "b"], 1))
+    print(sums({"mon": [1.5, 2.0], "tue": [4.0]}))
+    print(prices_with("milk", 1.0))
+    print(PRICES)
+
+    # An `assert` ends the program when something is not as it has to be.
+    assert LIMIT > 0, "there has to be room for something"

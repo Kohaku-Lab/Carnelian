@@ -1,0 +1,109 @@
+main.crn:12:11: type: there is no case for any other value
+   |
+12 |     match n:
+   |           ^
+   = say what happens in every other case: case _:
+
+main.crn:20:11: type: there is no case for `Shape.Rect(_, _)`
+   |
+20 |     match shape:
+   |           ^^^^^
+   = say what happens then:                case Shape.Rect(_, _):
+   = say what happens in every other case: case _:
+
+main.crn:28:11: type: there is no case for `(Shape.Circle(_), False)`
+   |
+28 |     match shape, ok:
+   |           ^^^^^^^^^
+   = say what happens then:                case (Shape.Circle(_), False):
+   = say what happens in every other case: case _:
+
+main.crn:38:11: type: there is no case for `[_, _, *_]`
+   |
+38 |     match xs:
+   |           ^^
+   = say what happens then:                case [_, _, *_]:
+   = say what happens in every other case: case _:
+
+main.crn:49:14: type: the cases above take everything that this one is for
+   |
+49 |         case 1:
+   |              ^
+
+main.crn:55:14: type: the cases above take everything that this one is for
+   |
+55 |         case 1 | 1:
+   |              ^^^^^
+
+main.crn:63:14: type: this case is for str, and the value is int
+   |
+63 |         case "a":
+   |              ^^^
+
+main.crn:71:14: type: `Empty` would be a new name, for any `Shape`
+   |
+71 |         case Empty:
+   |              ^^^^^
+   = name the one that is meant: case Shape.Empty:
+
+main.crn:77:14: type: `Shape.Circle` holds something, and this does not say so
+   |
+77 |         case Shape.Circle:
+   |              ^^^^^^^^^^^^
+   = how it is written: case Shape.Circle(radius):
+
+main.crn:79:14: type: `Shape.Rect` holds 2 values, not 1
+   |
+79 |         case Shape.Rect(w):
+   |              ^^^^^^^^^^^^^
+   = a case for each: case Shape.Rect(width, height):
+
+main.crn:81:14: type: `Shape.Empty` holds nothing
+   |
+81 |         case Shape.Empty(x):
+   |              ^^^^^^^^^^^^^^
+   = how it is written: case Shape.Empty:
+
+main.crn:83:20: name: `Shape` has no `Square`
+   |
+83 |         case Shape.Square:
+   |                    ^^^^^^
+
+main.crn:85:38: name: `Shape.Rect` has no such part, or it is there twice
+   |
+85 |         case Shape.Rect(width, depth=d):
+   |                                      ^
+   = how it is written: case Shape.Rect(width, height):
+
+main.crn:93:20: name: each side of `|` gives the same names, and these differ
+   |
+93 |         case [a] | [_, b]:
+   |                    ^^^^^^
+   = write a case for each: case ...:
+
+main.crn:95:18: name: there are two names `x`
+   |
+95 |         case [x, x]:
+   |                  ^
+
+main.crn:97:22: syntax: there can be one `*` in a list of cases
+   |
+97 |         case [*a, 1, *b]:
+   |                      ^^
+
+main.crn:105:14: type: a case cannot look into an object so far
+    |
+105 |         case User(name):
+    |              ^^^^^^^^^^
+    = ask behind the case: case one if one.name == ...:
+
+main.crn:112:17: type: `text` is str, and this is int
+    |
+112 |         case 1: 1
+    |                 ^
+
+main.crn:119:14: type: the tuple holds 2 values, and needs a case for each
+    |
+119 |         case (1, "a", 2):
+    |              ^^^^^^^^^^^
+    = how many there are: case (_, _):

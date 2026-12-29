@@ -24,8 +24,8 @@ impl Checker {
         let written = write_value(of);
         let of = self.value(of);
 
-        if let Type::Class(class) = &of.ty {
-            let key = (class.clone(), name.text.clone());
+        if let Some(class) = of.ty.key() {
+            let key = (class.to_owned(), name.text.clone());
             if let Some(head) = self.methods.get(&key).cloned() {
                 return self.call_method((of, &written), &name.text, &head, args, call);
             }
@@ -72,7 +72,8 @@ impl Checker {
                 arg.value.kind,
                 tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
             );
-            if is_source && matches!(ty, Type::List(_)) && method != Method::Append {
+            let is_whole = matches!(method, Method::Append | Method::Insert);
+            if is_source && matches!(ty, Type::List(_)) && !is_whole {
                 let list = self.as_list(&arg.value);
                 return self.fits(list, ty, &name.text);
             }
@@ -92,7 +93,15 @@ impl Checker {
                 _ => {}
             }
         }
-        (ExprKind::Method { method, of: Box::new(of), args }, form.gives)
+
+        let kind = ExprKind::Method { method, of: Box::new(of), args };
+        if method != Method::Decode {
+            return (kind, form.gives);
+        }
+
+        // Not all bytes are a text.
+        let made = Expr { kind, ty: form.gives, span };
+        self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
     }
 
     /// A list that a method takes, where `ty` is needed.

@@ -2,6 +2,7 @@
 
 mod classes;
 mod docs;
+mod enums;
 mod functions;
 mod imports;
 mod module;

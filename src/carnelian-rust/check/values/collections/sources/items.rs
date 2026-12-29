@@ -6,20 +6,29 @@ use crate::check::checker::Checker;
 use crate::check::sharing::{Nodes, Site, Step};
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, Role, VarId};
+use crate::program::{Expr, ExprKind, Role, Slot, VarId};
 use crate::source::Span;
 use crate::syntax::tree::{self, Pattern};
 use crate::types::Type;
 
+/// The variables for the items of a loop.
+#[derive(Default)]
+pub struct Items {
+    /// All of them, from the left to the right.
+    pub vars: Vec<VarId>,
+    /// The same ones for each thing that is gone through.
+    pub slots: Vec<Slot>,
+}
+
 impl Checker {
     /// Variables for the names behind `for`, each with an item of `part`.
-    pub fn items(&mut self, target: &Pattern, part: &Part) -> Vec<VarId> {
-        let mut found = Vec::new();
+    pub fn items(&mut self, target: &Pattern, part: &Part) -> Items {
+        let mut found = Items::default();
         self.bind(target, part, &mut found);
 
         // A name stands for one thing.
         let mut names = HashSet::new();
-        for item in &found {
+        for item in &found.vars {
             let variable = &self.vars[*item];
             if variable.name != "_" && !names.insert(variable.name.clone()) {
                 let message = format!("there are two names `{}`", variable.name);
@@ -29,61 +38,110 @@ impl Checker {
         }
 
         if let Some(around) = self.loops.last_mut() {
-            around.items = found.clone();
+            around.items = found.vars.clone();
         }
         found
     }
 
     /// Lets the names of a pattern mean the parts of an item.
-    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Vec<VarId>) {
+    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items) {
         match (target, part) {
             (Pattern::Name(name), Part::One { ty, from, .. }) => {
-                let at = from.as_ref().and_then(|_| self.next_source());
-                let items = match at {
-                    Some(at) if ty.can_change() => self.next_item(at, name.span),
-                    _ => Nodes::new(),
-                };
-
+                let (at, items) = self.next_item(ty, from.as_ref(), name.span);
                 let var = self.item_var(name, ty.clone(), from.clone(), items);
-                if let (Some(at), Some(around)) = (at, self.loops.last_mut()) {
-                    around.from.push((var, at));
-                }
-                found.push(var);
+                self.comes_from(var, at);
+                found.vars.push(var);
+                found.slots.push(Slot::One(var));
             }
             (Pattern::Several(names), Part::Several(parts)) if names.len() == parts.len() => {
                 names.iter().zip(parts).for_each(|(name, part)| self.bind(name, part, found));
             }
 
-            (_, part) => {
-                let count = match part {
-                    Part::One { ty: Type::Broken, .. } => 0,
-                    Part::One { .. } => 1,
-                    Part::Several(parts) => parts.len(),
-                };
+            // A tuple has no name here, and each of its parts has one.
+            (Pattern::Several(names), Part::One { ty: ty @ Type::Tuple(parts), from, .. })
+                if names.len() == parts.len() =>
+            {
+                let (at, items) = self.next_item(ty, from.as_ref(), target.span());
+                let whole = self.variable("", ty.clone(), Role::Item, target.span());
+                self.vars[whole].from.clone_from(from);
+                self.state.heap.vars[whole] = items;
+                self.comes_from(whole, at);
 
-                if count > 0 {
-                    let what = if count == 1 { "value" } else { "values" };
-                    let message = format!("each item is {count} {what} here");
-                    let write = format!("for {} in", ["a", "b", "c"][..count.min(3)].join(", "));
-                    self.wrong_type(target.span(), message, "a name for each", write);
-                }
-                target.names().into_iter().for_each(|name| {
-                    found.push(self.item_var(name, Type::Broken, None, Nodes::new()));
-                });
+                let whole = self.local(whole, target.span());
+                let slot = self.bind_parts(target, whole, found);
+                found.slots.push(slot);
             }
+
+            (_, part) => self.no_names(target, part, found),
         }
     }
 
-    /// Where the next thing is that the innermost loop goes through and has no name for.
-    fn next_source(&self) -> Option<usize> {
-        self.loops.last().map(|around| around.base + around.from.len())
+    /// Lets the names of a pattern mean the parts of a tuple, which is at `place`.
+    fn bind_parts(&mut self, target: &Pattern, place: Expr, found: &mut Items) -> Slot {
+        let names = match target {
+            Pattern::Name(name) => {
+                let nodes = self.nodes(&place);
+                let var = self.item_var(name, place.ty.clone(), Some(place), nodes);
+                found.vars.push(var);
+                return Slot::One(var);
+            }
+            Pattern::Several(names) => names,
+        };
+
+        let types = self.parts_for(names.len(), &place.ty, target.span());
+        let slots = names.iter().zip(types).enumerate().map(|(at, (name, ty))| {
+            let (of, span) = (Box::new(place.clone()), place.span);
+            let part = Expr { kind: ExprKind::Part { of, at }, ty, span };
+            self.bind_parts(name, part, found)
+        });
+        Slot::Several(slots.collect())
     }
 
-    /// Takes the next item of what loops go through at `at`, for the name at `span`.
-    fn next_item(&mut self, at: usize, span: Span) -> Nodes {
+    /// Says that a pattern has other names than an item has parts.
+    fn no_names(&mut self, target: &Pattern, part: &Part, found: &mut Items) {
+        let count = match part {
+            Part::One { ty: Type::Broken, .. } => 0,
+            Part::One { ty: Type::Tuple(parts), .. } => parts.len(),
+            Part::One { .. } => 1,
+            Part::Several(parts) => parts.len(),
+        };
+
+        if count > 0 {
+            let what = if count == 1 { "value" } else { "values" };
+            let message = format!("each item is {count} {what} here");
+            let write = format!("for {} in", ["a", "b", "c"][..count.min(3)].join(", "));
+            self.wrong_type(target.span(), message, "a name for each", write);
+        }
+        target.names().into_iter().for_each(|name| {
+            let var = self.item_var(name, Type::Broken, None, Nodes::new());
+            found.vars.push(var);
+        });
+    }
+
+    /// Where the next thing is that the innermost loop goes through and has no name for, and the next
+    /// item of it, for what stands at `span`.
+    fn next_item(&mut self, ty: &Type, from: Option<&Expr>, span: Span) -> (Option<usize>, Nodes) {
+        let at = from.and_then(|_| {
+            let around = self.loops.last()?;
+            Some(around.base + around.from.len())
+        });
+
         let heap = &mut self.state.heap;
-        let items = heap.step(&heap.sources[at], &Step::Item);
-        heap.focus_next(&items, Site::new(span, Site::FOCUS))
+        let nodes = match at {
+            Some(at) if ty.can_change() => {
+                let items = heap.step(&heap.sources[at], &Step::Item);
+                heap.focus_next(&items, Site::new(span, Site::FOCUS))
+            }
+            _ => Nodes::new(),
+        };
+        (at, nodes)
+    }
+
+    /// Notes which of the things that loops go through an item is from.
+    fn comes_from(&mut self, var: VarId, at: Option<usize>) {
+        if let (Some(at), Some(around)) = (at, self.loops.last_mut()) {
+            around.from.push((var, at));
+        }
     }
 
     /// The variable for an item.
@@ -102,5 +160,14 @@ impl Checker {
         self.state.heap.vars[var] = nodes;
         self.name_var(name, var);
         var
+    }
+
+    /// What an item is one of, by the names of the program.
+    pub fn origin(&self, var: VarId) -> Option<Expr> {
+        let from = self.vars[var].from.clone()?;
+        match from.root() {
+            Some(root) if self.vars[root].name.is_empty() => self.origin(root),
+            _ => Some(from),
+        }
     }
 }

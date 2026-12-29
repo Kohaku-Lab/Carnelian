@@ -1,4 +1,4 @@
-//! Dicts.
+//! Dicts and sets.
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::Expr;
@@ -22,5 +22,13 @@ impl Lowerer<'_> {
 
         let entries = entries.iter().map(|(key, value)| (self.owned(key), self.owned(value)));
         Expr::Entries(entries.collect())
+    }
+
+    /// `{a, b}`, a set of type `ty`.
+    pub fn members(&mut self, items: &[program::Expr], ty: &Type) -> Expr {
+        match ty {
+            Type::Set(item) if items.is_empty() => Expr::NoMembersOf(owned(item)),
+            _ => Expr::Members(items.iter().map(|one| self.owned(one)).collect()),
+        }
     }
 }

@@ -101,9 +101,16 @@ impl Lowerer<'_> {
             let value = if made.rep == Rep::Ref { made.expr } else { made.expr.borrow() };
             return self.help(Helper::Repr, vec![value]);
         }
-        if value.ty.can_change() {
+        if value.ty.key().is_some_and(|name| self.errors.contains(name)) {
+            return self.plain(value);
+        }
+
+        if !value.ty.has_text() {
             self.is_shown(&value.ty);
-            let args = vec![self.read(value)];
+            let args = vec![match value.ty.is_plain() {
+                true => self.plain(value).borrow(),
+                false => self.read(value),
+            }];
             return self.help(Helper::Repr, args);
         }
 
@@ -119,9 +126,28 @@ impl Lowerer<'_> {
     fn is_shown(&mut self, ty: &Type) {
         match ty {
             Type::List(item) | Type::Maybe(item) => self.is_shown(item),
-            Type::Dict(_, value) => {
+            Type::Dict(key, value) => {
                 self.needs(Helper::ReprDict);
+                self.is_shown(key);
                 self.is_shown(value);
+            }
+
+            Type::Set(item) => {
+                self.needs(Helper::ReprSet);
+                self.is_shown(item);
+            }
+            Type::Tuple(parts) => {
+                self.needs(Helper::ReprTuple);
+                parts.iter().for_each(|part| self.is_shown(part));
+            }
+
+            Type::Sized(_) => self.needs(Helper::ReprSized),
+            Type::Enum(one) if self.shown.insert(one.name.clone()) => {
+                self.needs(Helper::Repr);
+                let all = self.variants.iter().filter(|((of, _), _)| *of == one.name);
+                let parts: Vec<Type> =
+                    all.flat_map(|(_, parts)| parts).map(|part| part.ty.clone()).collect();
+                parts.iter().for_each(|part| self.is_shown(part));
             }
 
             Type::Class(name) if self.shown.insert(name.clone()) => {

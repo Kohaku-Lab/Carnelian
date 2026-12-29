@@ -1,0 +1,47 @@
+enum Shape:
+    Circle(radius: float)
+    Empty
+    Empty
+
+
+enum Nothing:
+    def a(self) -> int:
+        return 1
+
+
+enum Endless:
+    More(inner: Endless)
+
+
+enum Loop:
+    Some(other: Loop | None)
+    small
+
+
+enum Color:
+    Red
+    Green
+
+
+def values(color: Color) -> int:
+    if color:
+        return 1
+    a = Color
+    b = Color.Blue
+    c = Color.Red()
+    d = Shape.Circle
+    e = Shape.Circle()
+    f = Shape.Circle("a")
+    return color.red
+
+
+def ordered(a: Color, b: Color) -> bool:
+    return a < b
+
+
+def changed(shape: Shape):
+    shape.radius = 2.0
+
+
+class Color:
+    pass

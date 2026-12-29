@@ -17,23 +17,29 @@ impl Lowerer<'_> {
             ExprKind::Float(number) => (Expr::Float(*number), Rep::Plain),
             ExprKind::Bool(one) => (Expr::Bool(*one), Rep::Plain),
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
+            ExprKind::Bytes(bytes) => (Expr::Bytes(bytes.clone()), Rep::Slice),
+            ExprKind::Const(name) => self.named_value(name, &value.ty),
             ExprKind::Nothing => (Expr::name("None"), Rep::New),
             ExprKind::Some(inner) => (Expr::call("Some", self.owned(inner)), Rep::New),
             ExprKind::Known(inner) => self.known(inner, &value.ty),
-            ExprKind::Local(var) => (Expr::Name(self.plan.rust(*var)), self.reps[*var]),
+            ExprKind::Local(var) => (self.variable(*var), self.reps[*var]),
             ExprKind::Hold { var, value, body } => (self.hold(*var, value, body), Rep::New),
 
             ExprKind::ToFloat(inner) => (self.float_of(inner), Rep::Plain),
+            ExprKind::Widened(inner) => (self.widened(inner, value.span), Rep::Plain),
+            ExprKind::Narrowed(inner) => (self.narrowed(inner, &value.ty, value.span), Rep::Plain),
+            ExprKind::Arithmetic { op, left, right } if matches!(value.ty, Type::Set(_)) => {
+                let (left, right) = (self.read(left), self.read(right));
+                (Expr::binary(left, Sign::Op(*op), right), Rep::New)
+            }
             ExprKind::Negate(_) | ExprKind::Arithmetic { .. } => {
                 (self.arithmetic(value), Rep::Plain)
             }
-            ExprKind::Field { of, name } => (self.field(of, name), Rep::Place),
-            ExprKind::Index { of, at } => (self.index(of, at, value), Rep::Ref),
-            ExprKind::Entry { of, key } => {
-                let args = vec![self.read(of), self.key(key), self.line(value.span)];
-                let entry = self.help(Helper::Entry, args);
-                (if value.ty.is_plain() { entry.deref() } else { entry }, Rep::Ref)
-            }
+
+            ExprKind::Field { .. }
+            | ExprKind::Part { .. }
+            | ExprKind::Index { .. }
+            | ExprKind::Entry { .. } => self.part_of(value),
 
             ExprKind::Call { .. }
             | ExprKind::CallMethod { .. }
@@ -47,6 +53,40 @@ impl Lowerer<'_> {
         };
 
         Lowered::new(expr, if value.ty.is_plain() { Rep::Plain } else { rep })
+    }
+
+    /// What is in another value.
+    fn part_of(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        match &value.kind {
+            ExprKind::Field { of, name } => (self.field(of, name), Rep::Place),
+            ExprKind::Part { of, at } => {
+                let of = Box::new(self.plain(of));
+                (Expr::Field { of, name: at.to_string() }, Rep::Place)
+            }
+
+            ExprKind::Index { of, at } if of.ty == Type::Bytes => {
+                let args = vec![self.read(of), self.plain(at), self.line(value.span)];
+                let one = self.help(Helper::Item, args).deref();
+                (Expr::call("i64::from", one), Rep::Plain)
+            }
+
+            ExprKind::Index { of, at } => (self.index(of, at, value), Rep::Ref),
+            ExprKind::Entry { of, key } => {
+                let args = vec![self.read(of), self.key(key), self.line(value.span)];
+                let entry = self.help(Helper::Entry, args);
+                (if value.ty.is_plain() { entry.deref() } else { entry }, Rep::Ref)
+            }
+            _ => unreachable!("only parts of other values come here"),
+        }
+    }
+
+    /// A variable, or what it refers to where that is small.
+    fn variable(&self, var: VarId) -> Expr {
+        let name = Expr::Name(self.plan.rust(var));
+        match self.derefs.contains(&var) {
+            true => name.deref(),
+            false => name,
+        }
     }
 
     /// Something that is called.
@@ -72,6 +112,13 @@ impl Lowerer<'_> {
         match &value.kind {
             ExprKind::List(items) => (self.items(items, &value.ty), Rep::New),
             ExprKind::Dict(entries) => (self.entries(entries, &value.ty), Rep::New),
+            ExprKind::Set(items) => (self.members(items, &value.ty), Rep::New),
+            ExprKind::Tuple(parts) => {
+                (Expr::Tuple(parts.iter().map(|part| self.owned(part)).collect()), Rep::New)
+            }
+
+            ExprKind::Variant { of, name, args } => (self.variant(of, name, args), Rep::New),
+            ExprKind::SetComprehension(made) => (self.set_of(made), Rep::New),
             ExprKind::Slice { of, from, to } => {
                 (self.slice(of, from.as_deref(), to.as_deref()), Rep::Slice)
             }
@@ -114,10 +161,10 @@ impl Lowerer<'_> {
                 (Expr::Choose { condition, yes, no }, Rep::New)
             }
 
-            ExprKind::Handled { call, raises, how } => {
-                (self.handled(call, raises, how, value.span), Rep::New)
+            ExprKind::Handled { call, raises, how, exit } => {
+                (self.handled(call, raises, (how, *exit), value.span), Rep::New)
             }
-            ExprKind::Leave(how) => (self.leave(how, value.span), Rep::New),
+            ExprKind::Leave(how, exit) => (self.leave(how, *exit, value.span), Rep::New),
             _ => self.collection(value),
         }
     }

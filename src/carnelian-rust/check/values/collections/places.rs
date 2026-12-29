@@ -25,6 +25,13 @@ impl Checker {
             return self.broken();
         }
 
+        if let Type::Tuple(parts) = of.ty.clone() {
+            return self.part_at(of, &parts, at);
+        }
+        if of.ty == Type::Bytes {
+            let at = self.place(at);
+            return (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, Type::Int);
+        }
         let item = self.need_list(&of, "an item is taken from");
         let at = self.place(at);
 
@@ -46,16 +53,19 @@ impl Checker {
             self.wrong_type(of.span, message, "take it from the characters", write);
             return self.broken();
         }
-        let item = self.need_list(&of, "a slice is taken from");
+        let ty = match of.ty {
+            Type::Bytes => Type::Bytes,
+            _ => Type::List(Box::new(self.need_list(&of, "a slice is taken from"))),
+        };
 
         let from = from.as_ref().map(|one| Box::new(self.place(one)));
         let to = to.as_ref().map(|one| Box::new(self.place(one)));
 
-        (ExprKind::Slice { of: Box::new(of), from, to }, Type::List(Box::new(item)))
+        (ExprKind::Slice { of: Box::new(of), from, to }, ty)
     }
 
     /// The number of a place in a list.
-    fn place(&mut self, at: &tree::Expr) -> Expr {
+    pub fn place(&mut self, at: &tree::Expr) -> Expr {
         self.expected(at, &Type::Int, |given| {
             format!("a place in a list is int, and this is {given}")
         })

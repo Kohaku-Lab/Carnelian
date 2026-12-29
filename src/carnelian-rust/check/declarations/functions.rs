@@ -102,12 +102,14 @@ impl Checker {
         self.vars.clear();
         self.names.clear();
         self.gone.clear();
+        self.past.clear();
         self.aliases.clear();
         self.state = State::default();
+        self.number_of_tries = 0;
 
         if let (Some(class), Some(mode)) = (class, head.receiver) {
             let name = tree::Name { text: "self".to_owned(), span: function.name.span };
-            self.parameter(&name, Type::Class(class.to_owned()), Role::Me(mode), mode);
+            self.parameter(&name, self.own_type(class), Role::Me(mode), mode);
         }
 
         let mut lines = Vec::new();

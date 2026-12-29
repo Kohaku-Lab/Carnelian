@@ -89,19 +89,25 @@ ENTRY = """
 #[cfg(feature = "python")]
 #[pyo3::pymodule]
 fn {name}(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {{
-    made::python::add_to(module)
+{others}    made::python::add_to(module)
 }}
 """
 
 
-def build_extension(name: str, rust: str) -> ModuleType:
-    """Builds the Rust of a file as the extension module `name`, and imports it."""
+def build_extension(name: str, rust: str, **others: str) -> ModuleType:
+    """Builds the Rust of a file as the extension module `name`, and imports it.
+
+    `others` are the files beside it.
+    """
     folder = Path(tempfile.gettempdir()) / f"carnelian-{name}"
     (folder / "src").mkdir(parents=True, exist_ok=True)
 
     manifest = MANIFEST + EXTENSION.format(name=name)
     (folder / "Cargo.toml").write_text(manifest, encoding="utf-8")
-    source = f"pub mod made {{\n{rust}}}\n{ENTRY.format(name=name)}"
+    beside = "".join(f"pub mod {one} {{\n{text}}}\n" for one, text in others.items())
+    calls = "".join(f"    {one}::python::add_to(module)?;\n" for one in others)
+    entry = ENTRY.format(name=name, others=calls)
+    source = f"pub mod made {{\n{rust}}}\n{beside}{entry}"
     (folder / "src" / "lib.rs").write_text(source, encoding="utf-8")
 
     # Without its feature it is Rust alone, and with it Python can import it.

@@ -1,0 +1,99 @@
+"""What else Python can give and get: enums, tuples, sets, bytes and small numbers."""
+
+LIMIT = 3
+START = (0, 0)
+
+
+@python
+enum Shape:
+    """A figure, or none."""
+
+    Circle(radius: float)
+    Path(points: list[tuple[int, int]], name: str = "way")
+    Group(first: Shape, tags: set[str])
+    Empty
+
+    def area(self) -> float:
+        """How large it is."""
+        match self:
+            case Shape.Circle(r):
+                return 3.0 * r * r
+            case Shape.Group(first, _):
+                return first.area()
+            case _:
+                return 0.0
+
+
+@python
+enum Color:
+    Red
+    Green
+
+
+@python
+class Paper:
+    size: tuple[int, float]
+    colors: set[Color] = set()
+    drawn: list[Shape] = []
+    ink: Color = Color.Red
+    raw: bytes = b"\x00"
+    copies: u8 = 1
+
+
+@python
+def mirrored(pair: tuple[int, str], rest: tuple[list[int], bool]) -> tuple[str, int, list[int]]:
+    number, text = pair
+    numbers, turned = rest
+    return text, number, numbers[:1] if turned else clone(numbers)
+
+
+@python
+def in_both(left: set[int], right: set[int]) -> set[int]:
+    return left & right
+
+
+@python
+def groups(words: list[str]) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for word in words:
+        key = word.lower()
+        found[key] = found.get(key, set()) | {word}
+    return found
+
+
+@python
+def learn(mutable known: set[str], words: set[str], first: str | None = None):
+    known |= words
+    if first is not None:
+        known.add(first)
+
+
+@python
+def reversed_bytes(data: bytes, limit: int = LIMIT) -> bytes:
+    return bytes(sorted(list(data), reverse=True)[:limit])
+
+
+@python
+def larger(number: u8, by: i32 = 2) -> u16:
+    return u16(number * by)
+
+
+@python
+def next_to(shape: Shape, color: Color = Color.Green, at: tuple[int, int] = START) -> Shape:
+    match shape, color:
+        case Shape.Empty, Color.Red:
+            return Shape.Path([at])
+        case Shape.Empty, Color.Green:
+            return Shape.Circle(1)
+        case other, _:
+            return Shape.Group(clone(other), {"next"})
+
+
+@python
+def count(colors: dict[Color, int], pairs: dict[tuple[int, int], str]) -> int:
+    return colors.get(Color.Red, 0) + len(pairs)
+
+
+@python
+def known(shapes: list[Shape], wanted: Shape) -> list[bool]:
+    return [shape == wanted for shape in shapes]

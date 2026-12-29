@@ -18,19 +18,27 @@ carnelian run examples/language/functions/functions.crn
 | [Numbers](language/numbers/numbers.crn) | `int`, `float`, division and rounding |
 | [Choices](language/choices/choices.crn) | `if`, `and` and `or`, what counts as true |
 | [Loops](language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
-| [Lists](language/lists/lists.crn) | comprehensions, slices, sorting, sums |
-| [Dicts](language/dicts/dicts.crn) | looking up, counting, grouping |
-| [None](language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Texts](language/texts/texts.crn) | f-strings, taking texts apart and together |
+| [Lists](language/lists/lists.crn) | comprehensions, slices, sorting, sums |
+| [Tuples](language/tuples/tuples.crn) | several values at once, and names for their parts |
+| [Dicts](language/dicts/dicts.crn) | looking up, counting, grouping |
+| [Sets](language/sets/sets.crn) | what is there or not, and what two have in common |
+| [None](language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Classes](language/classes/classes.crn) | fields, methods, objects in objects |
+| [Matching](language/matching/matching.crn) | `match` with values, lists, names and conditions |
+| [Enums](language/enums/enums.crn) | values that are one of several kinds |
 | [Changes](language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Trying](language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
+| [Constants](language/constants/constants.crn) | names for values and types, `assert` |
+| [Files](language/files/files.crn) | a program of several files |
+| [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Python](language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
-None, changes, sharing and errors also have a `refused.crn`, with programs that are not compiled, and a
-`refused.txt` with the messages they get. `errors.crn` ends with an error on purpose, and `stopped.txt`
+None, matching, enums, changes, sharing, errors and trying also have a `refused.crn`, with programs that are not
+compiled, and a `refused.txt` with the messages they get. `errors.crn` ends with an error on purpose, and `stopped.txt`
 holds what it says then.
 
 `crates.crn` uses the crate `regex`, which cargo loads the first time.
@@ -39,10 +47,23 @@ holds what it says then.
 extension module with the name `shop`. [For Python](../docs/language/README.md#for-python) says how to
 build one.
 
+`files.crn` takes names from `shapes.crn` beside it and from `text/boxes.crn`. `carnelian run` finds them.
+
 ## Programs
 
-Whole programs, from small to larger. Each folder holds a module in Carnelian, a Rust `main.rs` that uses
-it, and what the program prints.
+These are Carnelian alone, in several files. The function `main()` in `main.crn` begins:
+
+| Program | What it does | What it shows |
+|---|---|---|
+| [JSON](programs/json/) | reads JSON, looks into it, and writes it again | an enum that holds itself, methods that call each other |
+| [Tasks](programs/tasks/) | understands typed lines and keeps a list of things to do | `match` on lists, errors of several files |
+
+```sh
+carnelian run examples/programs/json/main.crn
+```
+
+The others are modules for Rust, from small to larger. Each folder holds a module in Carnelian, a Rust `main.rs`
+that uses it, and what the program prints.
 
 | Program | What it does | What it shows |
 |---|---|---|
@@ -54,7 +75,7 @@ it, and what the program prints.
 | [Settings](programs/settings/) | reads and checks a file | errors with causes, files |
 | [Calculator](programs/calculator/) | works out formulas | methods that call each other and raise errors |
 
-To run one:
+To run one of these:
 
 ```sh
 carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs
@@ -65,5 +86,5 @@ The first line writes the module, and `mod word_count;` in `main.rs` uses it. Gi
 
 ## Tests
 
-`tests/python/test_examples.py` builds and runs all of them and compares with `expected.txt`. Where no
-error is raised, Python runs the same `.crn` file and has to give the same.
+`tests/python/test_examples.py` builds and runs all of them and compares with `expected.txt`. Where nothing
+says `or raise` or `or stop`, Python runs the same `.crn` file and has to give the same.

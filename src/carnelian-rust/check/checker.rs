@@ -3,14 +3,16 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::check::crates::Taken;
+use crate::check::failing::{Catching, Caught};
 use crate::check::flow::{Binding, Loop, Mention, State};
 use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{Expr, ExprKind, Mode, Param, Role, Variable};
+use crate::program::{Const, Expr, ExprKind, Mode, Param, Role, Variable};
 use crate::source::Span;
-use crate::types::Type;
+use crate::syntax::tree;
+use crate::types::{Named, Type};
 
 /// What a function takes and gives, or what a class holds.
 #[derive(Clone)]
@@ -34,10 +36,22 @@ pub struct Head {
 pub struct Checker {
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
-    /// The methods, by class and name.
+    /// Every name that the file declares.
+    pub declared: HashSet<String>,
+    /// The methods, by class or enum and name.
     pub methods: HashMap<(String, String), Head>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
+    /// The types that the file gives another name, as they are written, and those of these that are
+    /// being looked up.
+    pub written_types: HashMap<String, tree::TypeName>,
+    pub renaming: Vec<String>,
+    /// The enums as they are written, their types, and what each of their variants holds.
+    pub written_enums: BTreeMap<String, tree::Enum>,
+    pub enums: HashMap<String, Named>,
+    pub variants: HashMap<String, Vec<(String, Head)>>,
+    /// The values that have a name in the whole file.
+    pub consts: HashMap<String, Const>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
     /// Those of them that are errors.
@@ -45,6 +59,9 @@ pub struct Checker {
     pub found: Vec<Diagnostic>,
     /// The crates that the module takes names from.
     pub apis: Apis,
+    /// The full name of what each name from another file means, and the types among them.
+    pub near: HashMap<String, String>,
+    pub near_types: HashMap<String, Type>,
     /// What each name from a crate means.
     pub taken: BTreeMap<String, Taken>,
     /// Whether the next value is gone through.
@@ -67,6 +84,8 @@ pub struct Checker {
     pub names: HashMap<String, Binding>,
     /// Names that had a value only in a block that is over.
     pub gone: HashSet<String>,
+    /// The names of errors whose `except` is over.
+    pub past: HashSet<String>,
     /// What the names meant in each block around this one, from the outside in.
     pub around: Vec<HashMap<String, Binding>>,
     /// What else is known at this line.
@@ -93,6 +112,11 @@ pub struct Checker {
     pub raises: Vec<String>,
     /// What `or raise` and `or stop` around the value at hand say, from the outside in.
     pub rescues: Vec<Frame>,
+    /// Every `try` around the line at hand, from the outside in, and how many the function has so far.
+    pub tries: Vec<Catching>,
+    pub number_of_tries: usize,
+    /// The errors that the `except` around the line at hand are for.
+    pub caught: Vec<Caught>,
     /// Whether the next object that is made stands behind a `raise`.
     pub is_raising: bool,
 }

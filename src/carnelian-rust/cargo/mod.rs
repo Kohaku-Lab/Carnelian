@@ -6,11 +6,14 @@ mod crates;
 mod eject;
 mod files;
 mod messages;
+mod near;
 mod program;
 mod project;
+mod together;
 
 pub use build::build;
 pub use command::cargo;
 pub use crates::Crates;
 pub use eject::eject;
+pub use near::{Found, Offered};
 pub use program::{start, NoStart};

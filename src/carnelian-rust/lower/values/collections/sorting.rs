@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::statements::apart;
 use crate::lower::values::{Lowered, Rep};
-use crate::program::{ExprKind, Key, Sort};
+use crate::program::{Expr as Expression, ExprKind, Key, Sort, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -43,11 +43,19 @@ impl Lowerer<'_> {
 
         // What is compared, for either item.
         let (a, b) = (self.plan.free("a"), self.plan.free("b"));
-        let left = self.key_of(sort, &a);
-        let right = self.key_of(sort, &b);
         let ty = sort.key.as_ref().map_or(&sort.ty, |key| &key.value.ty);
+        let value = match sort.key.as_ref().map(|key| (key.item, &key.value.kind)) {
+            // Several values are compared one after the other, up to the first that differs.
+            Some((item, ExprKind::Tuple(parts))) => {
+                self.ordered_by(sort, item, parts, [&a, &b], span)
+            }
 
-        let value = self.ordered(sort, &left, &right, ty, span);
+            _ => {
+                let (left, right) = (self.key_of(sort, &a), self.key_of(sort, &b));
+                self.ordered(sort, &left, &right, ty, span)
+            }
+        };
+
         let params = [a, b].map(|name| item(sort, name, is_copied)).to_vec();
         let closure = Expr::Closure { params, value: Box::new(value) };
         list.expr.method("sort_by", vec![closure])
@@ -75,6 +83,7 @@ impl Lowerer<'_> {
         let body = vec![
             line(begin),
             line(StmtKind::For {
+                label: None,
                 pattern,
                 source: list.expr.clone().method("iter", vec![]),
                 body: vec![line(StmtKind::Value(push))],
@@ -96,6 +105,33 @@ impl Lowerer<'_> {
         };
         let value = self.help(Helper::SortByKeys, vec![list, Expr::Name(keys), closure]);
         Expr::Block { body, value: Box::new(value) }
+    }
+
+    /// The order of two items by each of these values, which are for the variable `item`.
+    fn ordered_by(
+        &mut self,
+        sort: &Sort,
+        item: VarId,
+        parts: &[Expression],
+        names: [&String; 2],
+        span: Span,
+    ) -> Expr {
+        let orders = parts.iter().map(|part| {
+            let [left, right] = names.map(|name| {
+                let before = self.plan.rename(item, name.clone());
+                let value = self.value(part);
+                self.plan.rename(item, before);
+                value
+            });
+            self.ordered(sort, &left, &right, &part.ty, span)
+        });
+
+        let orders: Vec<Expr> = orders.collect();
+        let then = |all: Expr, next: Expr| {
+            let closure = Expr::Closure { params: Vec::new(), value: Box::new(next) };
+            all.method("then_with", vec![closure])
+        };
+        orders.into_iter().reduce(then).unwrap_or(Expr::Unit)
     }
 
     /// The order of two values, turned around if the sort says so.
@@ -142,11 +178,40 @@ impl Lowerer<'_> {
             return self.help(Helper::Order, vec![left.expr, right.expr, line]);
         }
 
+        // Where a float is among several values, each has an order of its own.
+        if let Type::Tuple(parts) = ty {
+            if parts.iter().any(has_float) {
+                let part = |of: &Lowered, at: usize, ty: &Type| {
+                    let field = Expr::Field { of: Box::new(of.expr.clone()), name: at.to_string() };
+                    Lowered::new(field, if ty.is_plain() { Rep::Plain } else { Rep::Place })
+                };
+                let orders = parts.iter().enumerate().map(|(at, ty)| {
+                    self.compare(&part(&left, at, ty), &part(&right, at, ty), ty, span)
+                });
+
+                let orders: Vec<Expr> = orders.collect();
+                let then = |all: Expr, next: Expr| {
+                    let closure = Expr::Closure { params: Vec::new(), value: Box::new(next) };
+                    all.method("then_with", vec![closure])
+                };
+                return orders.into_iter().reduce(then).unwrap_or(Expr::Unit);
+            }
+        }
+
         let right = match right.rep {
             Rep::Plain => right.expr.borrow(),
             _ => right.read(),
         };
         left.expr.method("cmp", vec![right])
+    }
+}
+
+/// Whether a float is in a value of this type, so that Rust has no order for it.
+fn has_float(ty: &Type) -> bool {
+    match ty {
+        Type::Float => true,
+        Type::Tuple(parts) => parts.iter().any(has_float),
+        _ => false,
     }
 }
 

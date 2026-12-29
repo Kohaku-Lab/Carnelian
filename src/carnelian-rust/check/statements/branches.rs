@@ -20,7 +20,7 @@ impl Checker {
             let all: Vec<&[tree::Stmt]> = bodies.chain([otherwise]).collect();
             for (text, name) in given_everywhere(&all) {
                 if !self.names.contains_key(text) {
-                    lines.push(self.declare(name));
+                    lines.push(self.declare(&name));
                 }
             }
         }
@@ -30,7 +30,7 @@ impl Checker {
     }
 
     /// A variable that has no value yet.
-    fn declare(&mut self, name: &tree::Name) -> StmtKind {
+    pub fn declare(&mut self, name: &tree::Name) -> StmtKind {
         let var = self.variable(&name.text, Type::Broken, Role::Local, name.span);
         self.name_var(name, var);
         self.state.unset.insert(var);

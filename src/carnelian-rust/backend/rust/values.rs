@@ -20,6 +20,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Float(number) => format!("{number:?}"),
         Expr::Bool(one) => one.to_string(),
         Expr::Text(text) => format!("{text:?}"),
+        Expr::Bytes(bytes) => format!("b\"{}\"", bytes.escape_ascii()),
         Expr::Name(name) => name.clone(),
         Expr::Line(line) => line.map_or(String::new(), |line| line.to_string()),
         Expr::Unit => "()".to_owned(),
@@ -41,6 +42,18 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::IsSome { name, value: given } => {
             format!("let Some({name}) = {}", value(given, 0))
         }
+        Expr::IsLet { pattern, value: given } => format!("let {pattern} = {}", value(given, 0)),
+        Expr::Leave { label, value: None } => format!("break '{label}"),
+        Expr::Leave { label, value: Some(given) } => {
+            bracketed(format!("break '{label} {}", value(given, 0)), 0, around)
+        }
+        Expr::HelpAs { helper, ty, args } => {
+            format!("{}::<{ty}>({})", path(*helper), list(args))
+        }
+
+        Expr::Matches { value: given, pattern } => {
+            format!("matches!({}, {pattern})", value(given, 0))
+        }
         Expr::Return(inner) => bracketed(format!("return {}", value(inner, 0)), 0, around),
         Expr::Call { function, args } => format!("{function}({})", list(args)),
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),
@@ -50,20 +63,63 @@ pub fn value(one: &Expr, around: u8) -> String {
     }
 }
 
-/// The text of a value that is made of several others.
-fn longer(one: &Expr, around: u8) -> String {
+/// The text of a value that holds others.
+fn of_items(one: &Expr) -> String {
     match one {
         Expr::NoItems => "Vec::new()".to_owned(),
         Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
         Expr::Items(items) => format!("vec![{}]", list(items)),
-
         Expr::Array(items) => format!("[{}]", list(items)),
+
         Expr::NoEntries => "indexmap::IndexMap::new()".to_owned(),
         Expr::NoEntriesOf(types) => format!("indexmap::IndexMap::<{types}>::new()"),
         Expr::Entries(entries) => {
             let entries =
                 entries.iter().map(|(key, one)| format!("({}, {})", value(key, 0), value(one, 0)));
             format!("indexmap::IndexMap::from([{}])", entries.collect::<Vec<_>>().join(", "))
+        }
+
+        Expr::NoMembers => "indexmap::IndexSet::new()".to_owned(),
+        Expr::NoMembersOf(ty) => format!("indexmap::IndexSet::<{ty}>::new()"),
+        Expr::Members(items) => format!("indexmap::IndexSet::from([{}])", list(items)),
+
+        Expr::Tuple(parts) if parts.len() == 1 => format!("({},)", list(parts)),
+        Expr::Tuple(parts) => format!("({})", list(parts)),
+        Expr::Record { name, fields } if fields.is_empty() => name.clone(),
+        Expr::Record { name, fields } => {
+            let fields = fields.iter().map(|(field, given)| match value(given, 0) {
+                given if given == *field => given,
+                given => format!("{field}: {given}"),
+            });
+            format!("{name} {{ {} }}", fields.collect::<Vec<_>>().join(", "))
+        }
+        _ => unreachable!("only values that hold others come here"),
+    }
+}
+
+/// The text of a value that is made of several others.
+fn longer(one: &Expr, around: u8) -> String {
+    match one {
+        Expr::Labelled { label, body, end } => {
+            let mut inside = Rust::default();
+            block(&mut inside, 1, body);
+            if let Some(end) = end {
+                inside.line(1, &value(end, 0), None);
+            }
+            bracketed(format!("'{label}: {{\n{}}}", inside.text), 0, around)
+        }
+
+        Expr::OrLeave { value: given, gives, ways } => {
+            let good = if *gives { "Ok(value) => value" } else { "Ok(()) => {}" };
+            let ways =
+                ways.iter().map(|(error, way)| format!("    Err({error}) => {},\n", value(way, 0)));
+            let ways: String = ways.collect();
+            let text = format!("match {} {{\n    {good},\n{ways}}}", value(given, 0));
+            bracketed(text, 0, around)
+        }
+        Expr::Assert { condition, template, args } => {
+            let args: String = args.iter().map(|arg| format!(", {}", value(arg, 0))).collect();
+            format!("assert!({}, {template:?}{args})", value(condition, 0))
         }
 
         Expr::Range { from, to } => {
@@ -89,7 +145,7 @@ fn longer(one: &Expr, around: u8) -> String {
             bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
         }
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
-        _ => unreachable!("the other values are short"),
+        _ => of_items(one),
     }
 }
 

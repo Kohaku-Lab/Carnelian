@@ -1,0 +1,78 @@
+main.crn:19:16: error: `Missing` is caught below, and `Closed` is not
+   |
+19 |         return find(name)
+   |                ^^^^^^^^^^
+   = say what happens then: except Closed:
+
+main.crn:27:12: error: nothing in this `try` raises `ParseError`
+   |
+27 |     except ParseError:
+   |            ^^^^^^^^^^
+
+main.crn:34:16: error: this may raise `ParseError`, and nothing says what happens then
+   |
+34 |         return int("1")
+   |                ^^^^^^^^
+   = pass it on to the caller:   int("1") or raise
+   = raise an error of your own: int("1") or raise SomeError(...)
+   = end the program there:      int("1") or stop
+
+main.crn:35:12: type: `Plain` is no error, and only an error is raised
+   |
+35 |     except Plain:
+   |            ^^^^^
+   = make it one: class Plain(Exception):
+
+main.crn:37:12: name: there is no error `Unknown`
+   |
+37 |     except Unknown:
+   |            ^^^^^^^
+
+main.crn:46:12: error: an `except` above is for `ParseError` already
+   |
+46 |     except ParseError:
+   |            ^^^^^^^^^^
+
+main.crn:55:12: type: `n` has a value only on some of the ways that lead here
+   |
+55 |     return n
+   |            ^
+   = give it one before: n = ...
+
+main.crn:63:11: type: `error` is only there in its `except`, as in Python
+   |
+63 |     print(error)
+   |           ^^^^^
+   = keep what you need of it: said = str(error)
+
+main.crn:72:9: error: `finally` is on the way out already, and this goes another way
+   |
+72 |         return 2
+   |         ^^^^^^^^
+
+main.crn:77:5: type: this says no error, and stands in no `except`
+   |
+77 |     raise
+   |     ^^^^^
+   = say which: raise SomeError(...)
+
+main.crn:84:21: name: str has no `name`
+   |
+84 |         print(error.name)
+   |                     ^^^^
+
+main.crn:85:9: type: nobody knows which of several errors goes on here
+   |
+85 |         raise
+   |         ^^^^^
+   = write one for each: except OneError:
+
+main.crn:92:32: error: only the error that an `except` is for can be the cause
+   |
+92 |         raise Closed("a") from name
+   |                                ^^^^
+
+main.crn:100:12: error: an `except` above is for `Missing` already
+    |
+100 |     except Missing:
+    |            ^^^^^^^

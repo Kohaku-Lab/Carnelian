@@ -19,6 +19,15 @@ impl Lowerer<'_> {
         match function {
             Function::Print => return (self.printed(args), Rep::New),
             Function::Min | Function::Max => return self.best(function, args, span),
+            Function::ReadBytes => {
+                let path = self.read(&args[0]);
+                return (Expr::call("std::fs::read", path), Rep::New);
+            }
+
+            Function::WriteBytes => {
+                let args = args.iter().map(|arg| self.read(arg)).collect();
+                return (Expr::Call { function: "std::fs::write".to_owned(), args }, Rep::New);
+            }
             Function::ReadText => return (self.with_texts(Helper::ReadText, args), Rep::New),
             Function::WriteText => return (self.with_texts(Helper::WriteText, args), Rep::New),
             _ => {}
@@ -31,6 +40,15 @@ impl Lowerer<'_> {
             Function::Str => self.str(first),
             Function::Len => (self.len(first), Rep::Plain),
             Function::Clone => (self.owned(first), Rep::New),
+
+            Function::Bytes => match &first.ty {
+                Type::List(item) if **item == Type::Int => {
+                    let args = vec![self.read(first), self.line(span)];
+                    (self.help(Helper::ToBytes, args), Rep::New)
+                }
+                _ => (self.owned(first), Rep::New),
+            },
+
             _ => (self.number(function, first, span), Rep::Plain),
         }
     }
@@ -67,6 +85,9 @@ impl Lowerer<'_> {
             }
             Type::Int => (self.plain(value).method("to_string", vec![]), Rep::New),
             Type::Bool => (self.shown(value), Rep::Slice),
+            ty if ty.key().is_some_and(|name| self.errors.contains(name)) => {
+                (self.plain(value).method("to_string", vec![]), Rep::New)
+            }
             _ => (self.shown(value), Rep::New),
         }
     }
@@ -121,6 +142,7 @@ impl Lowerer<'_> {
             false => {
                 let items = args.iter().map(|arg| match ty {
                     Type::Str => text(self.value(arg)),
+                    ref ty if !ty.is_plain() => self.read(arg),
                     _ => self.plain(arg),
                 });
                 Expr::Array(items.collect()).borrow()
@@ -143,7 +165,8 @@ impl Lowerer<'_> {
         match (ty.is_plain(), is_list) {
             (true, _) => (first.deref(), Rep::Plain),
             (false, true) => (first, Rep::Ref),
-            (false, false) => (first.deref(), Rep::Slice),
+            (false, false) if ty.is_slice() => (first.deref(), Rep::Slice),
+            (false, false) => (first.deref(), Rep::Ref),
         }
     }
 

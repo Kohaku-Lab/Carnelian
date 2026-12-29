@@ -1,10 +1,10 @@
 //! Whether something may be changed where it is.
 
 use crate::check::checker::Checker;
-use crate::check::flow::Loop;
-use crate::check::sharing::{Node, Nodes, Step};
+use crate::check::sharing::objects::CONST;
+use crate::check::sharing::{Node, Nodes, Site};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, Mode, Role, VarId};
+use crate::program::{Const, Expr, Mode, Role, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -21,6 +21,8 @@ pub enum Change {
 enum Witness {
     Caller,
     Var(VarId),
+    /// Everybody, because it is a value of the whole file, which has this name.
+    File(String),
     /// The same variable, or what it is an item of, which has it in two places.
     Itself(VarId),
 }
@@ -49,15 +51,7 @@ impl Checker {
                 continue;
             }
 
-            match ty {
-                Type::List(item) => open.push(*item),
-                Type::Dict(_, value) => open.push(*value),
-                Type::Class(name) => {
-                    let fields = self.heads.get(&name).map(|head| &head.params);
-                    open.extend(fields.into_iter().flatten().map(|field| field.ty.clone()));
-                }
-                _ => {}
-            }
+            open.extend(self.steps_of(&ty).into_iter().map(|(_, ty)| ty));
         }
     }
 
@@ -107,6 +101,9 @@ impl Checker {
     /// Somebody who may look at one of these objects later. They change where `var` has them.
     fn witness(&self, var: VarId, changed: &Nodes) -> Option<Witness> {
         let heap = &self.state.heap;
+        if let Some(name) = self.of_whole_file(changed) {
+            return Some(Witness::File(name));
+        }
         if !heap.caller.is_disjoint(changed) {
             return Some(Witness::Caller);
         }
@@ -129,6 +126,18 @@ impl Checker {
         })
     }
 
+    /// The name of a value of the whole file that has one of these objects.
+    pub fn of_whole_file(&self, nodes: &Nodes) -> Option<String> {
+        let heap = &self.state.heap;
+        let is_it = |one: &&Const| {
+            let node = Node::made(Site::new(one.span, CONST), one.value.ty.clone());
+            let tree = heap.reach(&Nodes::from([node]));
+            tree.iter().any(|node| nodes.contains(node))
+        };
+        let changing = self.consts.values().filter(|one| one.value.ty.can_change());
+        changing.filter(is_it).map(|one| one.name.clone()).min()
+    }
+
     /// Whether somebody may look at a variable on this line or later.
     fn looks_later(&self, var: VarId) -> bool {
         let variable = &self.vars[var];
@@ -137,7 +146,7 @@ impl Checker {
     }
 
     /// A variable, and the ones that it is an item of.
-    fn above(&self, var: VarId) -> Vec<VarId> {
+    pub fn above(&self, var: VarId) -> Vec<VarId> {
         let mut all = vec![var];
         let mut here = var;
         while let Some(from) = self.vars[here].from.as_ref().and_then(Expr::root) {
@@ -173,6 +182,9 @@ impl Checker {
                 format!("`{name}` {how} to the caller, who would see the change")
             }
 
+            Witness::File(name) => {
+                format!("this is also `{name}`, a value of the whole file, which never changes")
+            }
             Witness::Var(other) => {
                 let name = &self.vars[root].name;
                 format!("`{name}` {}, and both would change", self.common(root, *other))
@@ -182,6 +194,7 @@ impl Checker {
                 format!("`{name}` holds the same value twice, and both would change")
             }
         };
+
         let mut wrong = Diagnostic::new(Kind::Type, span, message);
 
         // A parameter can say that it is changed. Everything else can be copied.
@@ -223,56 +236,6 @@ impl Checker {
         } else {
             format!("holds something that is also in `{name}`")
         }
-    }
-
-    /// What is wrong when a loop around goes through something that changes.
-    fn gone_through(
-        &self,
-        root: VarId,
-        changed: &Nodes,
-        how: Change,
-        written: &str,
-        span: Span,
-    ) -> Option<Diagnostic> {
-        let message = format!("this changes `{written}` while a loop goes through it");
-        let wrong = Diagnostic::new(Kind::Type, span, message);
-
-        for around in &self.loops {
-            for (at, gone) in around.places.iter().enumerate() {
-                let source = &self.state.heap.sources[around.base + at];
-                let is_kept = gone.is_keys && how == Change::Entry;
-
-                if !is_kept && !source.is_disjoint(changed) {
-                    return Some(match gone.place.ty {
-                        Type::Dict(..) => wrong.or("go through a list of the keys", "in list(d):"),
-                        _ => wrong.or("go through a list of its own", "in xs[:]:"),
-                    });
-                }
-                if !gone.is_keys && self.is_coming(around, around.base + at, root, changed) {
-                    return Some(wrong.or("go through a copy of everything", "in clone(xs):"));
-                }
-            }
-        }
-        None
-    }
-
-    /// Whether one of these objects is in an item of a loop that is still to come, and the loop
-    /// looks at its items.
-    fn is_coming(&self, around: &Loop, source: usize, root: VarId, changed: &Nodes) -> bool {
-        let heap = &self.state.heap;
-        let item = around.from.iter().find(|(_, at)| *at == source).map(|(item, _)| *item);
-
-        let is_other = around.items.contains(&root) && item != Some(root);
-        let is_used = item.is_some_and(|item| self.is_used_in(around, item));
-        if !is_used && !is_other {
-            return false;
-        }
-
-        let mut coming = heap.step(&heap.sources[source], &Step::Item);
-        if let Some(item) = item {
-            coming.retain(|node| !heap.vars[item].contains(node));
-        }
-        !heap.reach(&coming).is_disjoint(changed)
     }
 
     /// Notes that a variable changes, and what it is an item of.

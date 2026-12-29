@@ -18,8 +18,12 @@ from crates import build, build_extension, to_rust
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 PYTHON = EXAMPLES / "language" / "python"
-TOPICS = sorted(path for path in (EXAMPLES / "language").iterdir() if path != PYTHON)
+FILES = EXAMPLES / "language" / "files"
+TOPICS = sorted(path for path in (EXAMPLES / "language").iterdir() if path not in [PYTHON, FILES])
 PROGRAMS = sorted(path.parent for path in (EXAMPLES / "programs").glob("*/main.rs"))
+
+# Programs of several files, which need no Rust beside them.
+SEVERAL = [FILES / "files.crn", *sorted((EXAMPLES / "programs").glob("*/main.crn"))]
 
 
 def word_count(program: SimpleNamespace) -> str:
@@ -137,6 +141,19 @@ def test_an_example_prints_what_it_should(example: Path, binaries: dict[str, Pat
     assert (ran.returncode != 0) == stops, ran.stderr
 
 
+@pytest.mark.parametrize("main", SEVERAL, ids=lambda main: main.parent.name)
+def test_a_program_of_several_files_prints_what_it_should(main: Path):
+    ran = carnelian("run", main.name, folder=main.parent)
+    assert (ran.returncode, ran.stdout) == (0, expected(main.parent)), ran.stderr
+
+
+def test_python_prints_the_same_for_several_files():
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        as_python((FILES / "files.crn").read_text(encoding="utf-8"), FILES).main()
+    assert said.getvalue() == expected(FILES)
+
+
 def test_an_error_ends_a_program_with_its_message():
     errors = EXAMPLES / "language" / "errors"
     ran = carnelian("run", "errors.crn", folder=errors)
@@ -148,7 +165,7 @@ def test_an_error_ends_a_program_with_its_message():
 @pytest.mark.parametrize("topic", TOPICS, ids=name_of)
 def test_python_prints_the_same_for_a_topic(topic: Path):
     text = source(topic).read_text(encoding="utf-8")
-    can_run = " raises " not in text and "from rust." not in text
+    can_run = " or raise" not in text and "from rust." not in text
     assert can_run == (topic.name not in ["crates", "errors"])
 
     if can_run:
@@ -179,7 +196,8 @@ def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
 
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
-    assert {"changes", "errors", "none", "sharing"} <= {topic.name for topic in refused}
+    names = {"changes", "enums", "errors", "matching", "none", "sharing", "trying"}
+    assert names <= {topic.name for topic in refused}
 
     for topic in refused:
         ran = carnelian("check", "refused.crn", folder=topic)
@@ -188,7 +206,7 @@ def test_what_is_refused_gets_its_message():
 
 
 def test_every_example_is_listed():
-    topics = sorted(topic.name for topic in [*TOPICS, PYTHON])
+    topics = sorted(topic.name for topic in [*TOPICS, PYTHON, FILES])
     programs = [program.name for program in PROGRAMS]
     manifest = (EXAMPLES / "programs" / "Cargo.toml").read_text(encoding="utf-8")
     ignored = (EXAMPLES / "programs" / ".gitignore").read_text(encoding="utf-8")
@@ -199,8 +217,10 @@ def test_every_example_is_listed():
         text = readme.read_text(encoding="utf-8")
         found = re.findall(rf"\]\({start}language/(\w+)/\1\.crn\)", text)
         assert sorted(found) == topics
-        assert sorted(re.findall(rf"\]\({start}programs/(\w+)/\)", text)) == programs
-    assert all((program / "README.md").is_file() for program in PROGRAMS)
+        listed = sorted(re.findall(rf"\]\({start}programs/(\w+)/\)", text))
+        assert listed == sorted([*programs, *(main.parent.name for main in SEVERAL[1:])])
+    folders = [*PROGRAMS, *(main.parent for main in SEVERAL[1:])]
+    assert all((program / "README.md").is_file() for program in folders)
 
 
 def readme_blocks(language: str) -> list[str]:
@@ -218,7 +238,8 @@ def folder() -> Iterator[Path]:
 
 def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     file = folder / "users.crn"
-    file.write_text(readme_blocks("python")[0], encoding="utf-8")
+    program = next(block for block in readme_blocks("python") if "def top_names" in block)
+    file.write_text(program, encoding="utf-8")
 
     shown = readme_blocks("rust")[0]
     assert shown.strip()
@@ -237,10 +258,15 @@ def test_the_readme_shows_real_messages(folder: Path):
         assert (ran.stdout + ran.stderr).strip() == message.strip()
 
 
-def test_the_readme_shows_what_a_run_prints():
-    first, _, output = readme_blocks("console")[0].partition("\n")
-    ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=ROOT)
-    assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
+def test_the_readme_shows_what_a_run_prints(folder: Path):
+    (folder / "todo.crn").write_text(readme_blocks("python")[0], encoding="utf-8")
+
+    runs = readme_blocks("console")
+    assert ["todo.crn" in run for run in runs] == [True, False]
+    for run, place in zip(runs, [folder, ROOT], strict=True):
+        first, _, output = run.partition("\n")
+        ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=place)
+        assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
 def test_the_other_programs_of_the_readme_compile(folder: Path):

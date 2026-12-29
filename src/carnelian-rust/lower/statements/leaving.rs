@@ -4,13 +4,17 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, StmtKind};
 use crate::lower::statements::block::apart;
 use crate::program::{self, ExprKind};
+use crate::source::Span;
 
 impl Lowerer<'_> {
     /// `return value`.
     pub fn returned(&mut self, value: Option<&program::Expr>) -> Vec<StmtKind> {
         let Some(value) = value else {
             let given = self.raises.is_some().then(|| self.well(Expr::Unit));
-            return vec![StmtKind::Return(given)];
+            return vec![match (given, self.is_held()) {
+                (given, false) => StmtKind::Return(given),
+                (given, true) => self.go(given.unwrap_or(Expr::Unit)),
+            }];
         };
 
         let (mut lines, value) = match &value.kind {
@@ -20,8 +24,32 @@ impl Lowerer<'_> {
             }
             _ => apart(self.owned(value)),
         };
-        lines.push(StmtKind::Return(Some(self.well(value))));
+        let value = self.well(value);
+        lines.push(self.go(value));
         lines
+    }
+
+    /// `assert!(condition)`, which says the line and the message of the program.
+    pub fn asserted(
+        &mut self,
+        condition: &program::Expr,
+        message: Option<&program::Expr>,
+        span: Span,
+    ) -> StmtKind {
+        let place = match self.stands_alone {
+            true => String::new(),
+            false => format!("{}:{}: ", self.file.name, self.file.place(span.start).line),
+        };
+        let escaped = |text: &str| text.replace('{', "{{").replace('}', "}}");
+
+        let condition = Box::new(self.plain(condition));
+        let (said, args) = match message.map(|message| (&message.kind, message)) {
+            None => ("this does not hold".to_owned(), vec![]),
+            Some((ExprKind::Text(text), _)) => (escaped(text), vec![]),
+            Some((_, message)) => ("{}".to_owned(), vec![self.plain(message)]),
+        };
+        let template = escaped(&place) + &said;
+        StmtKind::Value(Expr::Assert { condition, template, args })
     }
 
     /// A value as the result of the function, which says that nothing failed if it could.

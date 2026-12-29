@@ -1,0 +1,141 @@
+"""`match` with values that are written out, lists, `None` and conditions."""
+
+
+def named(number: int) -> str:
+    match number:
+        case 0:
+            return "none"
+        case 1 | 2 | 3:
+            return "few"
+        case -1:
+            return "one missing"
+        case n if n < 0:
+            return f"{-n} missing"
+        case _:
+            return "many"
+
+
+def command(words: list[str]) -> str:
+    match words:
+        case []:
+            return "nothing"
+        case ["go", where]:
+            return f"go to {where}"
+        case ["take", *things]:
+            return f"take {len(things)}: {', '.join(things)}"
+        case ["say", ("hi" | "hello") as word, *_]:
+            return word.upper()
+        case [first, *_, last]:
+            return f"{first}..{last}"
+        case [only]:
+            return only
+
+
+def spoken(text: str, loud: bool) -> str:
+    match text, loud:
+        case "", _:
+            return "silence"
+        case "a" | "b", True:
+            return "LETTER"
+        case other, False:
+            return other
+        case _, True:
+            return text.upper()
+
+
+def maybe(value: int | None) -> str:
+    match value:
+        case None:
+            return "-"
+        case 0:
+            return "zero"
+        case n:
+            return str(n + 1)
+
+
+def maybe_text(value: str | None) -> int:
+    match value:
+        case "yes" | "y":
+            return 1
+        case None | "no":
+            return 0
+        case text:
+            return len(text) * 10
+
+
+def grown(mutable rows: list[list[int]]) -> int:
+    match rows:
+        case [first, *_]:
+            first.append(7)
+            return len(first)
+        case []:
+            rows.append([1])
+            return 0
+
+
+def pairs(items: list[tuple[int, str]]) -> list[str]:
+    found: list[str] = []
+    for item in items:
+        match item:
+            case (0, _):
+                continue
+            case (1, name):
+                found.append(name)
+            case (n, "stop"):
+                found.append(str(n))
+                break
+            case (n, name) if n > 5:
+                found.append(name * 2)
+            case _:
+                pass
+    return found
+
+
+def merged(mutable left: list[int], right: list[int], word: str) -> str:
+    match left, right, word:
+        case ([], [], _) | (_, _, "stop"):
+            return "nothing"
+        case [first, *_], [], _:
+            return f"only {first}"
+        case here, [first, *more], "add":
+            here.append(first)
+            return f"{len(here)} and {len(more)}"
+        case _, _, other:
+            return other
+
+
+def floats(x: float) -> str:
+    match x:
+        case 0.5:
+            return "half"
+        case 1:
+            return "one"
+        case _:
+            return f"{x:.2f}"
+
+
+def main():
+    print([named(n) for n in [0, 1, 3, 4, -1, -7]])
+    for line in ["", "go home", "take a b c", "take", "say hello you", "x y z", "alone"]:
+        print(command(line.split()))
+
+    for text in ["", "a", "tea"]:
+        print(spoken(text, True), spoken(text, False))
+
+    print([maybe(None), maybe(0), maybe(4)])
+    print([maybe_text(one) for one in ["yes", "no", "tea"]], maybe_text(None))
+
+    rows = [[1, 2], [3]]
+    count = grown(rows)
+    print(count, rows)
+    empty: list[list[int]] = []
+    count = grown(empty)
+    print(count, empty)
+
+    print(pairs([(0, "a"), (1, "b"), (9, "c"), (2, "d"), (3, "stop"), (1, "e")]))
+    xs = [1]
+    for word in ["stop", "add", "no"]:
+        print(merged(xs, [2, 3], word))
+    print(merged(xs, [], "x"))
+    print(xs)
+    print([floats(0.5), floats(1.0), floats(2.25)])

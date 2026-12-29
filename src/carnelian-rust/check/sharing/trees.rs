@@ -15,8 +15,22 @@ impl Checker {
                 let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
                 fields.map(|one| (Step::Field(one.name.clone()), one.ty.clone())).collect()
             }
+            Type::Tuple(parts) => {
+                let parts = parts.iter().enumerate();
+                parts.map(|(at, ty)| (Step::Field(at.to_string()), ty.clone())).collect()
+            }
+
+            Type::Enum(of) => {
+                let heads = self.variants.get(&of.name).into_iter().flatten();
+                let parts = heads.flat_map(|(name, head)| {
+                    let step = move |part: &str| Step::Field(format!("{name}.{part}"));
+                    head.params.iter().map(move |part| (step(&part.name), part.ty.clone()))
+                });
+                parts.collect()
+            }
             _ => vec![],
         };
+
         let steps = steps.into_iter().filter(|(_, ty)| ty.can_change());
         steps.map(|(step, ty)| (step, ty.bare().clone())).collect()
     }

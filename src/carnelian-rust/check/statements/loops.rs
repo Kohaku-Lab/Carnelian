@@ -1,6 +1,7 @@
 //! `while` and `for`.
 
 use crate::check::checker::Checker;
+use crate::check::values::Items;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Each, Expr, ExprKind, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
@@ -36,23 +37,25 @@ impl Checker {
 
         let (items, body) = self.repeated(part.places(), span, |checker| {
             let items = checker.items(target, &part);
-            let mut lines = checker.own_items(&items);
+            let mut lines = checker.own_items(&items.vars);
             lines.extend(checker.block(body));
             (items, lines)
         });
 
-        target.names().into_iter().for_each(|name| self.stays_hidden(name, span));
+        target.names().into_iter().for_each(|name| self.stays_hidden(name, span, "for one in"));
 
-        let mut values = Vec::new();
-        collect(&body, &mut values);
-        self.items_alone(&items, &values);
-        self.source_stays(&items, &body);
-        StmtKind::For { each: Box::new(Each { items, source, conditions: Vec::new() }), body }
+        let Items { vars: items, slots } = items;
+        self.items_alone(&items, &every_value(&body), "the loop");
+        self.source_stays(&items, &body, "the loop");
+        StmtKind::For {
+            each: Box::new(Each { items, slots, source, conditions: Vec::new() }),
+            body,
+        }
     }
 
-    /// Checks that a name behind `for` had no value that is looked at after the loop at `span`, where
-    /// Python has the last item.
-    fn stays_hidden(&mut self, name: &tree::Name, span: Span) {
+    /// Checks that a name behind `for` or `case` had no value that is looked at after the lines at `span`,
+    /// where Python has the last item. `write` is how another name is written there.
+    pub fn stays_hidden(&mut self, name: &tree::Name, span: Span, write: &str) {
         if !self.names.contains_key(&name.text) {
             return;
         }
@@ -65,13 +68,13 @@ impl Checker {
         if said.any(|mention| mention.at >= span.end || comes_again(mention.at)) {
             let message =
                 format!("`{}` has a value already, and Python would replace it", name.text);
-            self.wrong_type(name.span, message, "use another name", "for one in".to_owned());
+            self.wrong_type(name.span, message, "use another name", write.to_owned());
         }
     }
 
     /// The lines that give an item a variable of its own, where its name gets another value in a
     /// block of the loop.
-    fn own_items(&mut self, items: &[VarId]) -> Vec<Stmt> {
+    pub fn own_items(&mut self, items: &[VarId]) -> Vec<Stmt> {
         let mut lines = Vec::new();
 
         for item in items {
@@ -97,10 +100,10 @@ impl Checker {
     }
 
     /// Checks that none of these values, which stand in a loop, looks at what the loop goes
-    /// through, when it changes the items of that.
-    pub fn items_alone(&mut self, items: &[VarId], values: &[&Expr]) {
+    /// through, when it changes the items of that. `who` is the loop, or the case that has them.
+    pub fn items_alone(&mut self, items: &[VarId], values: &[&Expr], who: &str) {
         for item in items.iter().filter(|item| self.vars[**item].changes) {
-            let Some(from) = self.vars[*item].from.clone() else {
+            let Some(from) = self.origin(*item) else {
                 continue;
             };
             let from = match &from.kind {
@@ -111,7 +114,7 @@ impl Checker {
             let mut places = values.iter().flat_map(|value| value.places());
             if let Some(place) = places.find(|place| place.overlaps(from)) {
                 let name = &self.vars[*item].name;
-                let message = format!("the loop changes `{name}`, and this looks at all of them");
+                let message = format!("{who} changes `{name}`, and this looks at all of them");
                 let wrong = Diagnostic::new(Kind::Type, place.span, message);
                 let write = "for at in range(len(xs)):".to_owned();
                 self.found.push(wrong.or("go through the numbers of the items", write));
@@ -123,17 +126,17 @@ impl Checker {
 
 impl Checker {
     /// Checks that what a loop goes through stays the same one, when the loop changes its items.
-    fn source_stays(&mut self, items: &[VarId], body: &[Stmt]) {
+    pub fn source_stays(&mut self, items: &[VarId], body: &[Stmt], who: &str) {
         for item in items.iter().filter(|item| self.vars[**item].changes) {
-            let Some(from) = &self.vars[*item].from else {
+            let Some(from) = self.origin(*item) else {
                 continue;
             };
-            let Some(span) = replaced_in(body, from) else {
+            let Some(span) = replaced_in(body, &from) else {
                 continue;
             };
 
             let name = &self.vars[*item].name;
-            let message = format!("the loop changes `{name}`, and this replaces what it is in");
+            let message = format!("{who} changes `{name}`, and this replaces what it is in");
             let wrong = Diagnostic::new(Kind::Type, span, message);
             self.found.push(wrong.or("use another name", "other = ..."));
             return;
@@ -147,11 +150,21 @@ fn replaced_in(lines: &[Stmt], place: &Expr) -> Option<Span> {
         let is_it = match &line.kind {
             StmtKind::Set { var, .. } => Some(*var) == place.root(),
             StmtKind::Put { place: target, .. } => target.holds(place),
+            StmtKind::Unpack { slot, .. } => {
+                place.root().is_some_and(|root| slot.vars().contains(&root))
+            }
             _ => false,
         };
         let mut blocks = line.blocks().into_iter();
         is_it.then_some(line.span).or_else(|| blocks.find_map(|block| replaced_in(block, place)))
     })
+}
+
+/// The values in lines and in the blocks below them.
+pub fn every_value(lines: &[Stmt]) -> Vec<&Expr> {
+    let mut values = Vec::new();
+    collect(lines, &mut values);
+    values
 }
 
 /// Collects the values in lines and in the blocks below them.

@@ -1,0 +1,7 @@
+5
+['tea', 'cup', 'pot']
+2 of 4: milk, tea
+['cake'] ['bread', 'cake']
+True
+1 None
+['md', 'txt']

@@ -1,0 +1,17 @@
+"""A program of several files, which take names from each other."""
+
+# `.shapes` is the file `shapes.crn` beside this one, and `.text.boxes` is `text/boxes.crn`.
+from .shapes import Rectangle, scaled, UNIT
+from .text.boxes import framed as in_a_frame, TooWide
+
+
+def main():
+    small = Rectangle(3, 2)
+    large = scaled(small, UNIT * 2)
+    print(small, large, large.area())
+
+    for word in ["tea", "a very long line of words"]:
+        try:
+            print(in_a_frame(word))
+        except TooWide as error:
+            print(f"{error.width} is too wide")

@@ -10,6 +10,8 @@ pub enum Expr {
     Float(f64),
     Bool(bool),
     Text(String),
+    /// `b"..."`
+    Bytes(Vec<u8>),
     Name(String),
     /// The number of a line of the `.crn` file for a message, or nothing when nobody keeps that file.
     Line(Option<usize>),
@@ -29,6 +31,19 @@ pub enum Expr {
     NoEntriesOf(String),
     /// `IndexMap::from([(key, value)])`
     Entries(Vec<(Expr, Expr)>),
+    /// `IndexSet::new()`
+    NoMembers,
+    /// `IndexSet::<ty>::new()`, `ty` being the type of what it holds
+    NoMembersOf(String),
+    /// `IndexSet::from([items])`
+    Members(Vec<Expr>),
+    /// `(a, b)`
+    Tuple(Vec<Expr>),
+    /// `name { field: value }`, or `name` without fields
+    Record {
+        name: String,
+        fields: Vec<(String, Expr)>,
+    },
     /// `from..to`, without an end if there is none
     Range {
         from: Box<Expr>,
@@ -53,10 +68,44 @@ pub enum Expr {
         name: String,
         value: Box<Expr>,
     },
+    /// `let pattern = value`, where a condition stands
+    IsLet {
+        pattern: String,
+        value: Box<Expr>,
+    },
+    /// `matches!(value, pattern)`
+    Matches {
+        value: Box<Expr>,
+        pattern: String,
+    },
     /// `value?`
     Try(Box<Expr>),
     /// `return value`, where a value would stand
     Return(Box<Expr>),
+    /// `break 'label value`
+    Leave {
+        label: String,
+        value: Option<Box<Expr>>,
+    },
+    /// `'label: { body end }`
+    Labelled {
+        label: String,
+        body: Vec<Stmt>,
+        end: Option<Box<Expr>>,
+    },
+    /// `match value { Ok(value) => value, Err(pattern) => leaves }`, with one or more ways to leave
+    OrLeave {
+        value: Box<Expr>,
+        /// Whether there is a value when it does not fail.
+        gives: bool,
+        ways: Vec<(String, Expr)>,
+    },
+    /// `assert!(condition, template, args)`
+    Assert {
+        condition: Box<Expr>,
+        template: String,
+        args: Vec<Expr>,
+    },
     /// `-value`
     Negate(Box<Expr>),
     /// `value as ty`
@@ -78,6 +127,12 @@ pub enum Expr {
     /// A call of a helper.
     Help {
         helper: Helper,
+        args: Vec<Expr>,
+    },
+    /// The same for a helper that gives a value of the type `ty`.
+    HelpAs {
+        helper: Helper,
+        ty: String,
         args: Vec<Expr>,
     },
     /// `on.name(args)`

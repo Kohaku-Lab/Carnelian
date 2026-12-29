@@ -1,6 +1,6 @@
 //! A whole file.
 
-use crate::diagnostics::{Diagnostic, Kind as Wrong};
+use crate::diagnostics::Diagnostic;
 use crate::source::SourceFile;
 use crate::syntax::lexer::lex;
 use crate::syntax::parser::cursor::{Parsed, Parser};
@@ -39,12 +39,6 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
 }
 
 impl Parser {
-    /// Whether `name = value` or `name: type = value` stands here.
-    fn is_value_for_all(&self) -> bool {
-        let next = self.tokens.get(self.at + 1);
-        next.is_some_and(|next| matches!(next.kind, Kind::Mark("=" | ":")))
-    }
-
     /// Reads one declaration.
     fn declaration(&mut self) -> Parsed<Item> {
         let mut marks = Vec::new();
@@ -60,17 +54,22 @@ impl Parser {
             return Ok(Item::Class(self.class(marks)?));
         }
 
+        if self.eat_word("enum") {
+            return Ok(Item::Enum(self.enumeration(marks)?));
+        }
+        if marks.is_empty() {
+            if let Some(item) = self.named_for_all()? {
+                return Ok(item);
+            }
+        }
+
         match self.here().kind {
             _ if !marks.is_empty() => {
                 self.fail_here("a mark stands above `def name(...):` or `class Name:`")
             }
-            Kind::Word(_) if self.is_value_for_all() => {
-                let message = "a file has no values of its own yet";
-                let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
-                self.fail(wrong.or("give it from a function", "def limit() -> int:"))
-            }
             Kind::Indent => self.fail_here("this line is deeper than the one above it"),
-            _ => self.fail_here("a file is made of `def name(...):` and `class Name:`"),
+            _ => self
+                .fail_here("a file is made of `def name(...):`, `class Name:` and `name = value`"),
         }
     }
 }

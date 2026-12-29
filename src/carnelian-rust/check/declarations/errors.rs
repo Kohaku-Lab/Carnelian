@@ -4,6 +4,7 @@ use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::syntax::tree::Name;
 use crate::types::builtins::ERRORS;
+use crate::types::short;
 
 /// The class that every error is a kind of.
 const BASE: &str = "Exception";
@@ -27,11 +28,12 @@ impl Checker {
         let mut raises = Vec::new();
 
         for name in written {
-            if raises.contains(&name.text) {
+            let full = self.full(&name.text);
+            if raises.contains(&full) {
                 let message = format!("`{}` is there twice", name.text);
                 self.wrong(Kind::Name, name.span, message);
             } else if self.is_known_error(name) {
-                raises.push(name.text.clone());
+                raises.push(full);
             }
         }
 
@@ -39,18 +41,19 @@ impl Checker {
     }
 
     /// Whether a name is that of an error. If not, that is said.
-    fn is_known_error(&mut self, name: &Name) -> bool {
-        let is_own = self.errors.contains(&name.text) || self.is_taken_error(&name.text);
+    pub fn is_known_error(&mut self, name: &Name) -> bool {
+        let full = self.full(&name.text);
+        let is_own = self.errors.contains(&full) || self.is_taken_error(&name.text);
         if is_own || ERRORS.contains(&name.text.as_str()) {
             return true;
         }
 
-        if self.classes.contains(&name.text) {
+        if self.classes.contains(&full) {
             let message = format!("`{}` is no error, and only an error is raised", name.text);
             let write = format!("class {}({BASE}):", name.text);
             self.wrong_type(name.span, message, "make it one", write);
         } else {
-            let known: Vec<String> = self.errors.iter().cloned().collect();
+            let known: Vec<String> = self.errors.iter().map(|one| short(one).to_owned()).collect();
             let names = known.iter().map(String::as_str).chain(ERRORS);
             let message = format!("there is no error `{}`", name.text);
             self.unknown(name.span, message, &name.text, names);

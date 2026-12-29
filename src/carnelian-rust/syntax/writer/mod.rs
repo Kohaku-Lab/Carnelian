@@ -1,5 +1,6 @@
 //! The syntax tree as text again, in the one form the language has for it.
 
+mod cases;
 mod declarations;
 mod statements;
 mod values;

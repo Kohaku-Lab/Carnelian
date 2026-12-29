@@ -2,7 +2,7 @@
 
 use crate::syntax::tree::{Arg, Expr, ExprKind, Lambda, Op, NEGATE_BINDS};
 use crate::syntax::writer::values::collections::{
-    comprehension, dict, dict_comprehension, list, slice,
+    comprehension, dict, dict_comprehension, list, slice, with_commas,
 };
 use crate::syntax::writer::values::formats::formatted;
 use crate::syntax::writer::values::logic::logic;
@@ -15,6 +15,7 @@ pub fn value(one: &Expr, around: u8) -> String {
     match &one.kind {
         ExprKind::Int(digits) | ExprKind::Float(digits) => digits.clone(),
         ExprKind::Text(text) => quoted(text),
+        ExprKind::Bytes(bytes) => bytes_text(bytes),
         ExprKind::None => "None".to_owned(),
         ExprKind::Bool(true) => "True".to_owned(),
         ExprKind::Bool(false) => "False".to_owned(),
@@ -25,15 +26,7 @@ pub fn value(one: &Expr, around: u8) -> String {
             bracketed(format!("-{inner}"), NEGATE_BINDS, around)
         }
 
-        ExprKind::Binary { op, left, right } => {
-            // A power belongs to what is behind it first, everything else to what is before it.
-            let (before, behind) = match op {
-                Op::Power => (op.binds() + 1, NEGATE_BINDS),
-                _ => (op.binds(), op.binds() + 1),
-            };
-            let (left, right) = (value(left, before), value(right, behind));
-            bracketed(format!("{left} {} {right}", op.mark()), op.binds(), around)
-        }
+        ExprKind::Binary { op, left, right } => binary(*op, left, right, around),
         ExprKind::Lambda(one) => bracketed(lambda(one), 0, around),
 
         ExprKind::Call { callee, args } => {
@@ -52,12 +45,46 @@ pub fn value(one: &Expr, around: u8) -> String {
 
         ExprKind::Slice { of, from, to } => slice(of, from.as_deref(), to.as_deref()),
         ExprKind::List(items) => list(items),
+        ExprKind::Set(items) => format!("{{{}}}", with_commas(items)),
+        ExprKind::Tuple(items) if items.len() == 1 => format!("({},)", with_commas(items)),
+        ExprKind::Tuple(items) => format!("({})", with_commas(items)),
+
+        ExprKind::SetComprehension(one) => format!("{{{}}}", comprehension(one)),
         ExprKind::Dict(entries) => dict(entries),
         ExprKind::Comprehension(one) => format!("[{}]", comprehension(one)),
         ExprKind::Generator(one) => comprehension(one),
         ExprKind::DictComprehension(one) => dict_comprehension(one),
         ExprKind::Format(parts) => formatted(parts),
     }
+}
+
+/// `left op right`, in brackets where it needs them.
+fn binary(op: Op, left: &Expr, right: &Expr, around: u8) -> String {
+    // A power belongs to what is behind it first, everything else to what is before it.
+    let (before, behind) = match op {
+        Op::Power => (op.binds() + 1, NEGATE_BINDS),
+        _ => (op.binds(), op.binds() + 1),
+    };
+    let (left, right) = (value(left, before), value(right, behind));
+    bracketed(format!("{left} {} {right}", op.mark()), op.binds(), around)
+}
+
+/// A value that stands alone, where a tuple needs no brackets.
+pub fn bare(one: &Expr) -> String {
+    match &one.kind {
+        ExprKind::Tuple(items) if items.len() > 1 => with_commas(items),
+        _ => value(one, 0),
+    }
+}
+
+/// Bytes, with an escape for each that is no plain character.
+fn bytes_text(bytes: &[u8]) -> String {
+    let text = bytes.iter().map(|one| match one {
+        b'\\' | b'"' => format!("\\{}", char::from(*one)),
+        b' '..=b'~' => char::from(*one).to_string(),
+        _ => format!("\\x{one:02x}"),
+    });
+    format!("b\"{}\"", text.collect::<String>())
 }
 
 /// An argument, with its name if it has one.

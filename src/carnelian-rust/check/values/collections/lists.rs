@@ -17,15 +17,20 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let wanted = item_of(wanted);
-        let items: Vec<Expr> = items.iter().map(|one| self.value_as(one, wanted)).collect();
+        let mut made: Vec<Expr> = Vec::new();
+        for one in items {
+            // An empty one holds what those before it hold.
+            let before = made.last().filter(|_| is_empty(one)).map(|one| one.ty.clone());
+            made.push(self.value_as(one, wanted.or(before.as_ref())));
+        }
 
-        let Some(item) = wanted.cloned().or_else(|| common(&items)) else {
+        let Some(item) = wanted.cloned().or_else(|| common(&made)) else {
             let message = "nothing says what this list holds".to_owned();
             self.wrong_type(span, message, "say it with the name", "xs: list[int] = []".to_owned());
             return (ExprKind::Broken, Type::List(Box::new(Type::Broken)));
         };
 
-        let items = items.into_iter().map(|one| self.item(one, &item)).collect();
+        let items = made.into_iter().map(|one| self.item(one, &item)).collect();
         (ExprKind::List(items), Type::List(Box::new(item)))
     }
 
@@ -36,7 +41,10 @@ impl Checker {
         let message = if value.ty == Type::None {
             "this gives nothing, and a list holds values".to_owned()
         } else if !wanted.takes(&value.ty) {
-            format!("the list holds {wanted}, and this is {}", value.ty)
+            self.differs(&value, wanted, |given| {
+                format!("the list holds {wanted}, and this is {given}")
+            });
+            return self.broken_at(value.span);
         } else {
             return value;
         };
@@ -55,6 +63,15 @@ impl Checker {
                 Type::Broken
             }
         }
+    }
+}
+
+/// Whether a value is written as an empty list or dict.
+fn is_empty(one: &tree::Expr) -> bool {
+    match &one.kind {
+        tree::ExprKind::List(items) => items.is_empty(),
+        tree::ExprKind::Dict(entries) => entries.is_empty(),
+        _ => false,
     }
 }
 

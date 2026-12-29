@@ -1,0 +1,50 @@
+"""A list of things to do, which is changed by typed lines."""
+
+from .command import Command, Misunderstood, understood
+from .task import NoSuchTask, Tasks
+
+TODAY = "monday"
+TYPED = """
+add write the report #work ! !
+add buy tea #home
+add water the plants #home !
+show
+done 2
+show #home
+done 9
+remove the last one
+remove one
+remove 1
+sing
+show
+"""
+
+
+def answer(mutable tasks: Tasks, line: str) -> str raises Misunderstood, NoSuchTask:
+    """Does what a line says, and says what became of it."""
+    command = understood(line) or raise
+    match command:
+        case Command.Add(task):
+            return f"added as {tasks.add(task)}"
+        case Command.Finish(number):
+            tasks.finish(number, TODAY) or raise
+            return "well done"
+        case Command.Remove(number):
+            title = tasks.remove(number) or raise
+            return f"removed: {title}"
+        case Command.Show(tag):
+            return "\n".join(tasks.lines(tag))
+        case Command.Nothing:
+            return ""
+
+
+def main():
+    tasks = Tasks()
+    for line in TYPED.strip().split("\n"):
+        print(f"> {line}")
+        try:
+            print(answer(tasks, line))
+        except Misunderstood as error:
+            print(f"Sorry: {error}")
+        except NoSuchTask as error:
+            print(f"There is no task {error.number}.")

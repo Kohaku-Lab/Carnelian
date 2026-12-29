@@ -103,8 +103,10 @@ fn the_parser_ends_on_any_text() {
 fn a_line_that_python_knows_and_this_does_not_yet() {
     let first = |text: &str| mistakes(text).0.remove(0).1;
 
-    assert_eq!(first("LIMIT = 10\n"), "a file has no values of its own yet");
-    assert_eq!(first("def f():\n    a, b = 1, 2\n"), "a line gives a value to one name");
+    assert_eq!(
+        first("from os import path\n"),
+        "a file takes names from Rust crates, and from the files around it"
+    );
     assert_eq!(first("def f():\n    \"\"\"a\n"), "the text does not end; `\"\"\"` is missing");
 
     let formatted = first("def f() -> str:\n    return f\"\"\"a\"\"\"\n");

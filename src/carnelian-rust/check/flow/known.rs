@@ -58,7 +58,7 @@ impl Checker {
     }
 
     /// Notes that a value is not `None`, if it is a name.
-    fn has_value(&mut self, value: &Expr) {
+    pub fn has_value(&mut self, value: &Expr) {
         if let ExprKind::Name(name) = &value.kind {
             self.gets(name, true);
         }

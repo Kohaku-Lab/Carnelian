@@ -1,6 +1,6 @@
 //! The lines of a function.
 
-use crate::program::{Each, Expr, ExprKind, VarId};
+use crate::program::{Arm, Each, Exit, Expr, ExprKind, Slot, VarId};
 use crate::source::Span;
 use crate::syntax::tree::RustLine;
 
@@ -18,8 +18,17 @@ pub enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
-    /// The error goes to the caller.
-    Raise(Expr),
+    /// The error goes away from here. In an `except` it may have the one that came as its cause.
+    Raise {
+        error: Expr,
+        has_cause: bool,
+        exit: Exit,
+    },
+    /// The error that came to an `except` goes on.
+    Again {
+        error: String,
+        exit: Exit,
+    },
     /// A variable that gets its first value in every branch of the next line.
     Declare(VarId),
     /// A variable gets a value.
@@ -28,10 +37,21 @@ pub enum StmtKind {
         value: Expr,
         is_first: bool,
     },
+    /// New variables get the parts of a tuple.
+    Unpack {
+        slot: Slot,
+        value: Expr,
+    },
     /// A part of something gets a value.
     Put {
         place: Expr,
         value: Expr,
+    },
+    /// Two items of a list change places.
+    Swap {
+        of: Expr,
+        first: Expr,
+        second: Expr,
     },
     /// An entry of a dict goes.
     Delete(Expr),
@@ -48,22 +68,66 @@ pub enum StmtKind {
         each: Box<Each>,
         body: Vec<Stmt>,
     },
+    /// The first arm whose case is for the subject.
+    Match {
+        subject: Expr,
+        arms: Vec<Arm>,
+    },
+    Try(Box<Try>),
+    /// The program ends here when the condition does not hold.
+    Assert {
+        condition: Expr,
+        message: Option<Expr>,
+    },
     /// A value nobody takes, such as a call.
     Value(Expr),
     /// All that a function does, written in Rust.
     Rust(Vec<RustLine>),
 }
 
+/// Lines that may fail, and what happens then.
+#[derive(Clone, Debug)]
+pub struct Try {
+    /// Which `try` of the function it is.
+    pub number: usize,
+    pub body: Vec<Stmt>,
+    pub handlers: Vec<Handler>,
+    /// What happens on every way out.
+    pub finally: Vec<Stmt>,
+}
+
+/// The lines for some errors.
+#[derive(Clone, Debug)]
+pub struct Handler {
+    /// The errors that come here.
+    pub errors: Vec<String>,
+    /// Whether the program names one error, so that no other can come.
+    pub is_one: bool,
+    /// The variable for the error, and whether that has only what the error says.
+    pub var: Option<(VarId, bool)>,
+    pub body: Vec<Stmt>,
+}
+
 impl Stmt {
     /// The values right in this line, without those in its blocks.
     pub fn values(&self) -> Vec<&Expr> {
         match &self.kind {
-            StmtKind::Return(Some(value)) | StmtKind::Raise(value) => vec![value],
+            StmtKind::Return(Some(value)) | StmtKind::Unpack { value, .. } => vec![value],
+            StmtKind::Raise { error, .. } => vec![error],
+            StmtKind::Assert { condition, message } => {
+                std::iter::once(condition).chain(message).collect()
+            }
+
             StmtKind::Set { value, .. } | StmtKind::Value(value) => vec![value],
             StmtKind::Put { place, value } => vec![place, value],
+            StmtKind::Swap { of, first, second } => vec![of, first, second],
             StmtKind::Delete(place) => vec![place],
             StmtKind::If { condition, .. } | StmtKind::While { condition, .. } => vec![condition],
             StmtKind::For { each, .. } => each.values(),
+            StmtKind::Match { subject, arms } => {
+                let guards = arms.iter().filter_map(|arm| arm.guard.as_ref());
+                std::iter::once(subject).chain(guards).collect()
+            }
             _ => vec![],
         }
     }
@@ -73,6 +137,15 @@ impl Stmt {
         match &self.kind {
             StmtKind::If { body, otherwise, .. } => vec![body, otherwise],
             StmtKind::While { body, .. } | StmtKind::For { body, .. } => vec![body],
+            StmtKind::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
+            StmtKind::Try(one) => {
+                let caught = one.handlers.iter().map(|handler| handler.body.as_slice());
+                std::iter::once(one.body.as_slice())
+                    .chain(caught)
+                    .chain([one.finally.as_slice()])
+                    .collect()
+            }
+
             _ => vec![],
         }
     }
@@ -83,8 +156,15 @@ impl Stmt {
 
         match &self.kind {
             StmtKind::Break | StmtKind::Continue => true,
-            StmtKind::Return(_) | StmtKind::Raise(_) | StmtKind::Rust(_) => true,
+            StmtKind::Return(_) | StmtKind::Rust(_) => true,
+            StmtKind::Raise { .. } | StmtKind::Again { .. } => true,
             StmtKind::If { body, otherwise, .. } => ends(body) && ends(otherwise),
+            StmtKind::Match { arms, .. } => arms.iter().all(|arm| ends(&arm.body)),
+            StmtKind::Try(one) => {
+                let is_through = ends(&one.body);
+                ends(&one.finally) || is_through && one.handlers.iter().all(|one| ends(&one.body))
+            }
+
             StmtKind::While { condition, body } => {
                 matches!(condition.kind, ExprKind::Bool(true)) && !body.iter().any(Stmt::breaks)
             }
@@ -96,7 +176,9 @@ impl Stmt {
     fn breaks(&self) -> bool {
         match &self.kind {
             StmtKind::Break => true,
-            StmtKind::If { body, otherwise, .. } => body.iter().chain(otherwise).any(Stmt::breaks),
+            StmtKind::If { .. } | StmtKind::Match { .. } | StmtKind::Try(_) => {
+                self.blocks().into_iter().flatten().any(Stmt::breaks)
+            }
             _ => false,
         }
     }

@@ -1,4 +1,4 @@
-//! What the crates offer that a file takes names from.
+//! What the crates offer that a file takes names from, and what other files do.
 
 mod docs;
 mod metadata;
@@ -9,6 +9,7 @@ use std::{env, fs, io};
 
 use crate::cargo::crates::metadata::{package, Package};
 use crate::cargo::files::renew;
+use crate::cargo::near::Files;
 use crate::imports::{Apis, Missing};
 
 /// The crates that were looked into, for the files of one project.
@@ -20,6 +21,8 @@ pub struct Crates {
     apis: Apis,
     /// A line for the `Cargo.toml` of a program that uses each crate.
     needs: BTreeMap<String, String>,
+    /// The other files of the program that were looked into.
+    pub files: Files,
 }
 
 impl Crates {
@@ -28,17 +31,18 @@ impl Crates {
         let file = env::current_dir().unwrap_or_default().join(file);
         let mut folders = file.ancestors().skip(1);
         let project = folders.find(|folder| folder.join("Cargo.toml").is_file());
-        Self::new(project.map(Path::to_owned), false)
+        Self::new(project.map(Path::to_owned), false, PathBuf::new())
     }
 
     /// The crates of the project in a folder.
     pub fn of(project: &Path) -> Self {
-        Self::new(Some(project.to_owned()), true)
+        Self::new(Some(project.to_owned()), true, project.to_owned())
     }
 
     /// No crate so far.
-    fn new(project: Option<PathBuf>, is_strict: bool) -> Self {
-        Self { project, is_strict, apis: Apis::new(), needs: BTreeMap::new() }
+    fn new(project: Option<PathBuf>, is_strict: bool, root: PathBuf) -> Self {
+        let (apis, needs, files) = (Apis::new(), BTreeMap::new(), Files::below(root));
+        Self { project, is_strict, apis, needs, files }
     }
 
     /// What was found.

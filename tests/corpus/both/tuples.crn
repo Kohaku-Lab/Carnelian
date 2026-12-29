@@ -1,0 +1,72 @@
+"""Tuples, names for their parts, and places that change with each other."""
+
+
+class Box:
+    size: tuple[int, int]
+    names: list[str] = []
+
+
+def ends(xs: list[int]) -> tuple[int, int]:
+    return xs[0], xs[-1]
+
+
+def split(text: str) -> tuple[str, list[str], int | None]:
+    words = text.split()
+    if len(words) == 0:
+        return "", [], None
+    return words[0], words[1:], len(words)
+
+
+def fib(n: int) -> int:
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+
+
+def sorted_in_place(mutable xs: list[int]):
+    for i in range(len(xs)):
+        for j in range(len(xs) - 1 - i):
+            if xs[j] > xs[j + 1]:
+                xs[j], xs[j + 1] = xs[j + 1], xs[j]
+
+
+def main():
+    first, last = ends([4, 5, 6])
+    print(first, last, ends([1, 2])[1], ends([1, 2])[-2])
+
+    head, rest, count = split("tea is hot")
+    print(head, rest, count, split(""))
+
+    print([fib(n) for n in range(10)])
+    xs = [5, 3, 9, 1, 3]
+    sorted_in_place(xs)
+    print(xs)
+
+    # Pairs of a list, and a dict with pairs as keys.
+    pairs = [("b", 2), ("a", 2), ("c", 1)]
+    for name, number in pairs:
+        print(name, number)
+    pairs.sort(key=lambda pair: (pair[1], pair[0]))
+    print(pairs, sorted(pairs, reverse=True)[0], max([(1, 2), (1, 3)]))
+    print([name * n for name, n in pairs], {name: n for name, n in pairs})
+
+    grid: dict[tuple[int, int], str] = {(0, 0): "start"}
+    grid[(1, 2)] = "end"
+    print(grid[(0, 0)], (1, 2) in grid, (2, 1) in grid, grid)
+    for (x, y), what in grid.items():
+        print(x + y, what)
+
+    # Parts that change are the same objects.
+    box = Box((2, 3), ["x"])
+    names, size = box.names, box.size
+    names.append("y")
+    wide, high = size
+    print(box, wide * high)
+
+    left, (middle, right) = 1, ("m", [2])
+    right.append(3)
+    print(left, middle, right, (1,), ((1, 2.5), "x"))
+
+    listed = list(enumerate(["a", "b"]))
+    print(listed, list(zip([1, 2], [True, False])), (1, 2) == (1, 2), (1, 2) < (1, 3))

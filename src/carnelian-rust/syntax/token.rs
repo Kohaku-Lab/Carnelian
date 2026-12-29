@@ -13,6 +13,8 @@ pub enum Kind {
     Float(String),
     /// What stands between quotes, with its escapes read.
     Text(String),
+    /// The same behind a `b`, as bytes.
+    Bytes(Vec<u8>),
     /// `f"`
     FormatBegin,
     /// `{` in such a text
@@ -43,10 +45,10 @@ pub struct Token {
 }
 
 /// Every operator and bracket; a longer one stands before those it begins with.
-pub const MARKS: [&str; 39] = [
-    "**=", "//=", "...", "->", "**", "//", "==", "!=", "<=", ">=", "<<", ">>", ":=", "+=", "-=",
-    "*=", "/=", "%=", "(", ")", "[", "]", "{", "}", ",", ":", ".", "+", "-", "*", "/", "%", "<",
-    ">", "=", "|", "@", "&", ";",
+pub const MARKS: [&str; 45] = [
+    "**=", "//=", "<<=", ">>=", "...", "->", "**", "//", "==", "!=", "<=", ">=", "<<", ">>", ":=",
+    "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=", "(", ")", "[", "]", "{", "}", ",", ":", ".",
+    "+", "-", "*", "/", "%", "<", ">", "=", "|", "@", "&", "^", ";",
 ];
 
 /// Every word that cannot be a name.
@@ -109,6 +111,7 @@ impl Kind {
         match self {
             Kind::Word(text) | Kind::Int(text) | Kind::Float(text) => format!("`{text}`"),
             Kind::Text(_) | Kind::FormatBegin | Kind::FormatEnd => "a text".to_owned(),
+            Kind::Bytes(_) => "bytes".to_owned(),
             Kind::FormatOpen => "`{`".to_owned(),
             Kind::FormatClose(_) => "`}`".to_owned(),
             Kind::Mark(mark) => format!("`{mark}`"),

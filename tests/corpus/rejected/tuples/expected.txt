@@ -1,0 +1,88 @@
+main.crn:6:5: type: there are 3 names, and the tuple holds 2 values
+  |
+6 |     a, b, c = pair()
+  |     ^^^^^^^
+
+main.crn:7:5: type: there are 2 names, and the value is one list[int]
+  |
+7 |     d, e = [1, 2]
+  |     ^^^^
+  = nobody knows how long a list is: match xs: ...
+
+main.crn:8:5: type: there are 2 names, and the value is one int
+  |
+8 |     f, g = 3
+  |     ^^^^
+
+main.crn:13:17: type: the parts of a tuple have several types, so the number is written out
+   |
+13 |     return both[at] + both[2]
+   |                 ^^
+   = give each a name: a, b = pair
+
+main.crn:13:28: type: this tuple holds 2 values, and none there
+   |
+13 |     return both[at] + both[2]
+   |                            ^
+
+main.crn:18:5: type: a tuple never changes; make a new one
+   |
+18 |     both[0] = 2
+   |     ^^^^^^^
+
+main.crn:19:5: type: a tuple never changes; make a new one
+   |
+19 |     both[0] += 1
+   |     ^^^^^^^
+
+main.crn:24:5: type: `b` is str, and this is int
+   |
+24 |     b, a = pair()
+   |     ^
+
+main.crn:24:8: type: `a` is int, and this is str
+   |
+24 |     b, a = pair()
+   |        ^
+
+main.crn:27:19: type: a tuple holds up to 8 values, and this would be 9
+   |
+27 | def too_many() -> tuple[int, int, int, int, int, int, int, int, int]:
+   |                   ^^^^^
+   = give them names: class Name:
+
+main.crn:28:12: type: a tuple holds up to 8 values, and this would be 9
+   |
+28 |     return 1, 2, 3, 4, 5, 6, 7, 8, 9
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = give them names: class Name:
+
+main.crn:31:17: type: a tuple says what each of its values is
+   |
+31 | def no_types(x: tuple) -> int:
+   |                 ^^^^^
+   = types: tuple[int, str]
+
+main.crn:39:5: type: `ys` is also in `both`, and both would change
+   |
+39 |     ys.append(2)
+   |     ^^
+   = give `both` a value of its own before: both = clone(both)
+   = change one of your own:                own = [one for one in ys]
+
+main.crn:44:16: type: a tuple is always true
+   |
+44 |     return not x
+   |                ^
+
+main.crn:48:9: type: each item is 2 values here
+   |
+48 |     for a, b, c in [(1, 2)]:
+   |         ^^^^^^^
+   = a name for each: for a, b in
+
+main.crn:50:9: type: each item is 2 values here
+   |
+50 |     for x in {"a": 1}.items():
+   |         ^
+   = a name for each: for a, b in

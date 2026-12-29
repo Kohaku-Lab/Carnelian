@@ -1,0 +1,56 @@
+//! Defaults of parameters, as the binding of a file sees them.
+
+use crate::lower::forms::Expr;
+use crate::program::{self, ExprKind};
+
+/// What stands for a default that Python has no way to write.
+const ELSEWHERE: &str = "...";
+
+/// The value of a default inside of the binding. The types of what is empty in it are known from the
+/// parameter, and the names of the file have a path before them.
+pub fn inside(value: Expr) -> Expr {
+    let one = |value: Box<Expr>| Box::new(inside(*value));
+    let all = |values: Vec<Expr>| values.into_iter().map(inside).collect();
+
+    match value {
+        Expr::NoItemsOf(_) => Expr::NoItems,
+        Expr::NoEntriesOf(_) => Expr::NoEntries,
+        Expr::NoMembersOf(_) => Expr::NoMembers,
+        Expr::Name(name) if name != "None" => Expr::Name(format!("super::{name}")),
+
+        Expr::Items(items) => Expr::Items(all(items)),
+        Expr::Members(items) => Expr::Members(all(items)),
+        Expr::Tuple(parts) => Expr::Tuple(all(parts)),
+        Expr::Entries(entries) => {
+            let entries = entries.into_iter().map(|(key, one)| (inside(key), inside(one)));
+            Expr::Entries(entries.collect())
+        }
+        Expr::Record { name, fields } => {
+            let fields = fields.into_iter().map(|(field, value)| (field, inside(value)));
+            Expr::Record { name: format!("super::{name}"), fields: fields.collect() }
+        }
+
+        Expr::Call { function, args } => Expr::Call { function, args: all(args) },
+        Expr::Method { on, name, args } => Expr::Method { on: one(on), name, args: all(args) },
+        Expr::Borrow(inner) => Expr::Borrow(one(inner)),
+        Expr::Deref(inner) => Expr::Deref(one(inner)),
+        Expr::Negate(inner) => Expr::Negate(one(inner)),
+        value => value,
+    }
+}
+
+/// How a default is shown to Python: as the program writes it, where that means the same there.
+pub fn shown(default: &program::Default) -> String {
+    match has_name(&default.value) {
+        true => ELSEWHERE.to_owned(),
+        false => default.written.clone(),
+    }
+}
+
+/// Whether a value is made of something that the file gives a name.
+fn has_name(value: &program::Expr) -> bool {
+    match &value.kind {
+        ExprKind::Const(_) | ExprKind::Variant { .. } => true,
+        _ => value.children().into_iter().any(has_name),
+    }
+}

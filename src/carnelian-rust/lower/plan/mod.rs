@@ -44,6 +44,11 @@ impl Plan {
         self.changes[var]
     }
 
+    /// Whether something looks at a variable.
+    pub fn is_used(&self, var: VarId) -> bool {
+        self.uses.is_used(var)
+    }
+
     /// Whether the list `var` holds references.
     pub fn is_view(&self, var: VarId) -> bool {
         self.views.contains(&var)

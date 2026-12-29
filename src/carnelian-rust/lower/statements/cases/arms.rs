@@ -1,0 +1,203 @@
+//! The value of a `match`, and the lines for each case.
+
+use std::collections::HashSet;
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{self, Expr, Sign, Stmt, StmtKind};
+use crate::lower::plan::every_value;
+use crate::lower::statements::cases::patterns::{By, Pattern};
+use crate::lower::statements::in_tuple;
+use crate::lower::types::owned;
+use crate::lower::values::{Lowered, Rep};
+use crate::program::{self, Arm, Case, Logic, VarId};
+use crate::source::Span;
+use crate::types::Type;
+
+/// What a `match` compares: one value, or several that stand side by side.
+struct Subjects<'a> {
+    parts: &'a [program::Expr],
+    /// How each of them is given to its patterns.
+    by: Vec<By>,
+    is_apart: bool,
+}
+
+impl Subjects<'_> {
+    /// Which of the values a variable of this case has a part of.
+    fn place_of(&self, case: &Case, var: VarId) -> usize {
+        let count = if self.is_apart { self.parts.len() } else { 0 };
+        (0..count).find(|at| has_in_column(case, *at, var)).unwrap_or(0)
+    }
+}
+
+impl Lowerer<'_> {
+    /// `match subject { pattern => { body } }`.
+    pub fn matched(&mut self, subject: &program::Expr, arms: &[Arm]) -> StmtKind {
+        // Values that stand side by side are looked at where they are.
+        let (parts, is_apart) = match &subject.kind {
+            program::ExprKind::Tuple(parts) => (parts.as_slice(), true),
+            _ => (std::slice::from_ref(subject), false),
+        };
+
+        let by = parts.iter().enumerate().map(|(at, part)| {
+            let changes = |arm: &Arm| {
+                let vars = arm.case.vars().into_iter();
+                let mut vars = vars.filter(|var| !is_apart || has_in_column(&arm.case, at, *var));
+                vars.any(|var| self.plan.changes(var) && !self.is_rest(arms, var))
+            };
+
+            match arms.iter().any(changes) {
+                true => By::Change,
+                false if part.ty.is_plain() => By::Value,
+                false => By::Reference,
+            }
+        });
+        let subjects = Subjects { parts, by: by.collect(), is_apart };
+
+        let has_lists = arms.iter().any(|arm| has_list(&arm.case));
+        let values = parts.iter().zip(&subjects.by);
+        let mut values: Vec<Expr> =
+            values.map(|(part, by)| self.compared_value(part, *by, has_lists)).collect();
+        let subject = if is_apart { Expr::Tuple(values) } else { values.remove(0) };
+
+        let arms = arms.iter().map(|arm| self.arm(arm, &subjects)).collect();
+        StmtKind::Match { takes: None, subject, arms }
+    }
+
+    /// The value as Rust can compare it with patterns.
+    fn compared_value(&mut self, subject: &program::Expr, by: By, has_lists: bool) -> Expr {
+        if by == By::Change {
+            let place = self.place(subject).expr;
+            return match &subject.ty {
+                Type::Maybe(inner) if has_lists && inner.is_slice() => {
+                    place.method("as_deref_mut", vec![])
+                }
+                Type::Maybe(_) => place.method("as_mut", vec![]),
+                Type::List(_) => place.method("as_mut_slice", vec![]),
+                _ => self.lend(subject),
+            };
+        }
+
+        match &subject.ty {
+            ty if ty.is_plain() => self.plain(subject),
+            Type::Maybe(inner) => self.read_maybe(subject, inner),
+            ty if ty.is_slice() => self.read_exactly(subject),
+            _ => self.read(subject),
+        }
+    }
+
+    /// One case, with its lines.
+    fn arm(&mut self, arm: &Arm, subjects: &Subjects) -> forms::Arm {
+        let span = subjects.parts.first().map_or(Span::default(), |one| one.span);
+        let mut used = HashSet::new();
+        every_value(&arm.body, &mut |value| used.extend(value.vars()));
+        used.extend(arm.guard.iter().flat_map(program::Expr::vars));
+
+        let mut found =
+            Pattern { by: subjects.by[0], used: &used, tests: Vec::new(), boxed: Vec::new() };
+        let pattern = match subjects.is_apart {
+            true => self.side_by_side(&arm.case, &subjects.by, &mut found),
+            false => self.pattern(&arm.case, &mut found, true),
+        };
+        let boxed = std::mem::take(&mut found.boxed);
+        let guard = arm.guard.as_ref().map(|guard| self.plain(guard));
+        let both = |left, right| Expr::binary(left, Sign::Logic(Logic::And), right);
+        let guard = found.tests.into_iter().chain(guard).reduce(both);
+
+        // What the lines change is no longer borrowed then.
+        let changed = self.changed_in(&arm.body);
+        let mut body = Vec::new();
+        for var in arm.case.vars().into_iter().filter(|var| used.contains(var)) {
+            let at = subjects.place_of(&arm.case, var);
+            let by = subjects.by[at];
+            if boxed.contains(&var) {
+                body.push(Stmt { kind: self.reached(var, by), span });
+            }
+
+            let is_rest = rests(&arm.case).contains(&var);
+            let is_own = is_rest && (by == By::Change || self.plan.changes(var));
+            let is_disturbed =
+                by != By::Value && changed.iter().any(|place| place.overlaps(&subjects.parts[at]));
+            if is_own || is_disturbed && !self.plan.changes(var) {
+                let kind = self.copied(var, is_rest);
+                body.push(Stmt { kind, span });
+            }
+        }
+
+        body.extend(self.block(&arm.body));
+        self.derefs.retain(|var| !arm.case.vars().contains(var));
+        forms::Arm { pattern, guard, body }
+    }
+
+    /// The pattern for values that stand side by side, each of which is given in its own way.
+    fn side_by_side(&mut self, case: &Case, by: &[By], found: &mut Pattern) -> String {
+        match case {
+            Case::Tuple(cases) => {
+                let cases = cases.iter().zip(by).map(|(case, by)| {
+                    found.by = *by;
+                    self.pattern(case, found, true)
+                });
+                in_tuple(cases.collect())
+            }
+
+            Case::Either(all) => {
+                let sides = all.iter().map(|one| self.side_by_side(one, by, found));
+                sides.collect::<Vec<String>>().join(" | ")
+            }
+            _ => "_".to_owned(),
+        }
+    }
+
+    /// `let name: &ty = name;` for a value that stands on its own, which is reached through what it stands
+    /// in.
+    fn reached(&self, var: VarId, by: By) -> StmtKind {
+        let sign = if by == By::Change { "&mut " } else { "&" };
+        let name = self.plan.rust(var);
+        let ty = Some(format!("{sign}{}", owned(&self.types[var])));
+        let value = Some(Expr::name(&name));
+        StmtKind::Let { mutable: false, name, ty, value }
+    }
+
+    /// `let name = name.clone();`, for a variable that a pattern gave a reference.
+    fn copied(&mut self, var: VarId, is_rest: bool) -> StmtKind {
+        let (name, ty) = (self.plan.rust(var), self.types[var].clone());
+        let made = Expr::name(&name);
+        let value = match self.derefs.remove(&var) {
+            true => made.deref(),
+            false if is_rest => made.method("to_vec", vec![]),
+            false => Lowered::new(made, self.reps[var]).owned(&ty),
+        };
+
+        if self.reps[var] != Rep::Plain {
+            self.reps[var] = Rep::Place;
+        }
+        StmtKind::Let { mutable: self.plan.changes(var), name, ty: None, value: Some(value) }
+    }
+
+    /// Whether a variable has the items that others leave, which is a list of its own.
+    fn is_rest(&self, arms: &[Arm], var: VarId) -> bool {
+        arms.iter().any(|arm| rests(&arm.case).contains(&var))
+    }
+}
+
+/// The variables for what other cases leave of a list.
+fn rests(case: &Case) -> Vec<VarId> {
+    let own = match case {
+        Case::List { rest: Some(Some(var)), .. } => Some(*var),
+        _ => None,
+    };
+    own.into_iter().chain(case.children().into_iter().flat_map(rests)).collect()
+}
+
+/// Whether a case looks at the items of a list.
+fn has_list(case: &Case) -> bool {
+    matches!(case, Case::List { .. }) || case.children().into_iter().any(has_list)
+}
+
+/// Whether the case for the value at `at` of several gives this variable.
+fn has_in_column(case: &Case, at: usize, var: VarId) -> bool {
+    match case {
+        Case::Tuple(cases) => cases.get(at).is_some_and(|case| case.vars().contains(&var)),
+        Case::Either(all) => all.iter().any(|one| has_in_column(one, at, var)),
+        _ => false,
+    }
+}

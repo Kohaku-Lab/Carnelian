@@ -2,6 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::lower::statements::cases::give_from_match;
 use crate::program::{self, ExprKind};
 use crate::types::Type;
 
@@ -55,24 +56,34 @@ impl Lowerer<'_> {
         asked.iter().for_each(|var| {
             self.asked.remove(var);
         });
-        block
+        give_from_match(block)
     }
 
     /// The lines of Rust for one line.
     fn statement(&mut self, line: &program::Stmt) -> Vec<StmtKind> {
         match &line.kind {
             program::StmtKind::Pass | program::StmtKind::Rust(_) => vec![],
-            program::StmtKind::Break => vec![StmtKind::Break],
-            program::StmtKind::Continue => vec![StmtKind::Continue],
+            program::StmtKind::Break => self.out_of_loop(true, line.span),
+            program::StmtKind::Continue => self.out_of_loop(false, line.span),
             program::StmtKind::Value(value) => self.alone(value),
             program::StmtKind::Return(value) => self.returned(value.as_ref()),
-            program::StmtKind::Raise(error) => {
-                vec![StmtKind::Return(Some(self.failed(error)))]
+            program::StmtKind::Raise { error, has_cause, exit } => {
+                self.raised(error, *has_cause, *exit)
+            }
+
+            program::StmtKind::Again { error, exit } => self.raised_again(error, *exit),
+            program::StmtKind::Try(one) => self.trying(one, line.span),
+            program::StmtKind::Assert { condition, message } => {
+                vec![self.asserted(condition, message.as_ref(), line.span)]
             }
 
             program::StmtKind::Declare(var) => self.declare(*var),
             program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
+            program::StmtKind::Unpack { slot, value } => vec![self.unpacked(slot, value)],
             program::StmtKind::Put { place, value } => self.put(place, value),
+            program::StmtKind::Swap { of, first, second } => {
+                self.swapped(of, first, second, line.span)
+            }
             program::StmtKind::Delete(place) => self.delete(place),
 
             program::StmtKind::If { condition, body, otherwise } => {
@@ -80,6 +91,7 @@ impl Lowerer<'_> {
             }
             program::StmtKind::While { condition, body } => vec![self.while_loop(condition, body)],
             program::StmtKind::For { each, body } => vec![self.for_loop(each, body)],
+            program::StmtKind::Match { subject, arms } => vec![self.matched(subject, arms)],
         }
     }
 
@@ -124,6 +136,10 @@ fn end_without_return(body: &mut Vec<Stmt>) {
         StmtKind::If { body, otherwise, .. } if !otherwise.is_empty() => {
             end_without_return(body);
             end_without_return(otherwise);
+        }
+
+        StmtKind::Match { arms, .. } => {
+            arms.iter_mut().for_each(|arm| end_without_return(&mut arm.body));
         }
 
         StmtKind::Return(value) => match value.take() {

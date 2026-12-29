@@ -1,13 +1,10 @@
 //! Classes with their fields and methods.
 
-use std::collections::HashSet;
-
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{Class, Default, Expr, ExprKind, Mode, Param};
 use crate::syntax::tree::{self, Item};
 use crate::syntax::write_param;
-use crate::types::builtins::ERRORS;
 use crate::types::Type;
 
 impl Checker {
@@ -17,11 +14,7 @@ impl Checker {
             return;
         };
 
-        let text = name.text.as_str();
-        if Type::NAMES.contains(&text) || ERRORS.contains(&text) {
-            let message = format!("`{}` is a type of the language", name.text);
-            self.wrong(Kind::Name, name.span, message);
-        }
+        self.free_for_a_type(name);
         self.classes.insert(name.text.clone());
         if self.is_python(item.marks(), name) {
             self.pythons.insert(name.text.clone());
@@ -51,15 +44,20 @@ impl Checker {
         Head { params, receiver, written, gives, raises, is_class: true, is_error }
     }
 
-    /// Notes what the methods of a class take and give.
-    pub fn method_heads(&mut self, class: &tree::Class) {
-        for method in &class.methods {
+    /// Notes what the methods of the class or the enum `of` take and give.
+    pub fn method_heads(
+        &mut self,
+        of: &tree::Name,
+        fields: &[tree::Param],
+        methods: &[tree::Function],
+    ) {
+        for method in methods {
             let name = &method.name;
-            let key = (class.name.text.clone(), name.text.clone());
+            let key = (of.text.clone(), name.text.clone());
 
-            let is_field = class.fields.iter().any(|field| field.name.text == name.text);
+            let is_field = fields.iter().any(|field| field.name.text == name.text);
             if is_field || self.methods.contains_key(&key) {
-                let message = format!("`{}` has another `{}`", class.name.text, name.text);
+                let message = format!("`{}` has another `{}`", of.text, name.text);
                 self.wrong(Kind::Name, name.span, message);
             }
             if name.text.starts_with("__") {
@@ -97,7 +95,8 @@ impl Checker {
     pub fn class(&mut self, class: &tree::Class, head: Head) -> Class {
         let name = class.name.text.clone();
 
-        if self.holds_itself(&name) {
+        let mut seen = vec![name.clone()];
+        if head.params.iter().any(|field| self.needs(&field.ty, &name, &mut seen)) {
             let is_maybe = head.params.iter().any(|field| matches!(field.ty, Type::Maybe(_)));
             let message = match is_maybe {
                 true => format!("a `{name}` cannot hold a `{name} | None` so far"),
@@ -119,23 +118,5 @@ impl Checker {
         let is_python = self.pythons.contains(&name);
         let doc = class.doc.clone();
         Class { name, doc, is_error, is_python, fields: head.params, methods, span }
-    }
-
-    /// Whether every object of a class would need another one of it inside.
-    fn holds_itself(&self, class: &str) -> bool {
-        let mut seen = HashSet::new();
-        let mut open = vec![class];
-
-        while let Some(name) = open.pop() {
-            for field in self.heads.get(name).map_or(&[][..], |head| &head.params) {
-                match field.ty.bare() {
-                    Type::Class(inner) if inner == class => return true,
-                    Type::Class(inner) if seen.insert(inner) => open.push(inner),
-                    _ => {}
-                }
-            }
-        }
-
-        false
     }
 }

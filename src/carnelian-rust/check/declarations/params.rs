@@ -74,7 +74,7 @@ impl Checker {
 
     /// The value a parameter has when none is given.
     fn default(&mut self, name: &str, ty: &Type, value: &tree::Expr) -> Expr {
-        if !is_written_out(value) {
+        if !self.is_written_out(value) {
             let message = "a default is written out, such as `10` or `\"\"`";
             self.wrong(Kind::Type, value.span, message);
             return self.broken_at(value.span);
@@ -84,16 +84,29 @@ impl Checker {
     }
 }
 
-/// Whether a value stands there as it is, without names and calls.
-fn is_written_out(value: &tree::Expr) -> bool {
-    match &value.kind {
-        tree::ExprKind::Int(_) | tree::ExprKind::Float(_) => true,
-        tree::ExprKind::Text(_) | tree::ExprKind::Bool(_) | tree::ExprKind::None => true,
-        tree::ExprKind::Negate(inner) => is_written_out(inner),
-        tree::ExprKind::List(items) => items.iter().all(is_written_out),
-        tree::ExprKind::Dict(entries) => {
-            entries.iter().all(|(key, one)| is_written_out(key) && is_written_out(one))
+impl Checker {
+    /// Whether a value stands there as it is, or has a name in the whole file.
+    fn is_written_out(&self, value: &tree::Expr) -> bool {
+        let is_written_out = |one: &tree::Expr| self.is_written_out(one);
+        match &value.kind {
+            tree::ExprKind::Int(_) | tree::ExprKind::Float(_) => true,
+            tree::ExprKind::Text(_) | tree::ExprKind::Bytes(_) => true,
+            tree::ExprKind::Bool(_) | tree::ExprKind::None => true,
+            tree::ExprKind::Negate(inner) => is_written_out(inner),
+            tree::ExprKind::Name(name) => self.is_const(name),
+            tree::ExprKind::Attribute { of, .. } => self.enum_named(of).is_some(),
+
+            tree::ExprKind::List(items)
+            | tree::ExprKind::Tuple(items)
+            | tree::ExprKind::Set(items) => items.iter().all(is_written_out),
+            tree::ExprKind::Dict(entries) => {
+                entries.iter().all(|(key, one)| is_written_out(key) && is_written_out(one))
+            }
+            tree::ExprKind::Call { callee, args } => {
+                matches!(&callee.kind, tree::ExprKind::Name(name) if name == "set")
+                    && args.is_empty()
+            }
+            _ => false,
         }
-        _ => false,
     }
 }

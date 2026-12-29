@@ -18,14 +18,15 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 ## Functions
 
 - Each parameter has a type. Without `->` a function gives nothing back.
-- A parameter may have a default, which is written out: a number, a text, `True`, `False` or a list
-  of these. A call can say what an argument is for: `top_names(users, limit=3)`.
+- A parameter may have a default, which is written out: a number, a text, `True`, `False`, a list
+  of these, one of an enum, or a [constant](#names-of-the-whole-file). A call can say what an argument is for: `top_names(users, limit=3)`.
 - A name that begins with `_` stays inside its file; every other function, class and field is public
   in Rust. Rust has no defaults, so a caller there gives every value.
 
 - A text on the first line says what a function does, as in Python. It is there in Rust as `///`, and in Python
   as `__doc__`. A class and a whole file can have one too. `#` begins a comment that stays here.
 - `carnelian run FILE.crn` runs the function `main()` of a file.
+- A function `test_...()` without parameters is run by `cargo test`, and `assert` says in it what has to be.
 
 ## Classes
 
@@ -43,6 +44,70 @@ class Item:
     def label(self) -> str:
         return f"{self.name}: {self.count}"
 ```
+
+## Enums
+
+An enum is for a value that is one of several kinds. Each line names a kind, with what it holds, or nothing.
+
+```python
+enum Shape:
+    Circle(radius: float)
+    Rectangle(width: float, height: float)
+    Point
+
+    def area(self) -> float:
+        match self:
+            case Shape.Circle(r):
+                return 3.14 * r * r
+            case Shape.Rectangle(width, height):
+                return width * height
+            case Shape.Point:
+                return 0.0
+```
+
+- `Shape.Circle(2.0)` makes one, and `Shape.Point` is one. In Rust it is an `enum` with the same names.
+- What a kind holds is there only in a `match`, because the value may be of another kind.
+- `==` compares two of them. One that holds only what can be a key can be a key itself. An enum has no order and is
+  always true.
+- A kind can hold others of the same enum, by itself or in a list or a dict. With `| None`, in a tuple, or by way of
+  another enum, it cannot so far.
+
+## Match
+
+`match` looks at a value and does what stands behind the first case that fits:
+
+```python
+def answer(words: list[str]) -> str:
+    match words:
+        case []:
+            return "Say something."
+        case ["go", "north" | "south" as where]:
+            return f"You go {where}."
+        case ["take", *things] if len(things) > 1:
+            return "One thing at a time."
+        case [verb, *_]:
+            return f"Nobody knows how to {verb}."
+```
+
+| Case | It fits |
+|---|---|
+| `0`, `"go"`, `True`, `None`, `b"x"` | that value |
+| `name` | everything, which then has this name |
+| `_` | everything |
+| `a \| b` | what one of both is for |
+| `[first, *rest]` | a list that is long enough |
+| `(x, 0)` | a tuple, part by part; `match a, b:` looks at two values |
+| `Shape.Circle(r)`, `Shape.Rectangle(width=w)` | that kind of an enum; `Shape.Circle()` whatever it holds |
+| `case as name` | the same, and the whole has a name |
+| `... if condition` | when the condition is true, too |
+
+- **Every value has a case.** One that is missing is a compile error that names it, and so is a case that nothing can
+  come to. Where a condition stands behind a case, another one has to be there for when it is false.
+- `x = match shape:` gives a value, and so does `return match shape:`. Each case has one behind it: `case 0: "none"`.
+- A name in a case is the thing itself: `points.append(1)` changes the enum or the list that it is in.
+- A name alone is never a constant. `case Point:` would be a new name for any shape, so it is refused.
+- A case does not look into an object so far, nor into a list or an enum of the same kind that stands inside of another
+  value. Give it a name, and `match` that.
 
 ## What a function changes
 
@@ -68,7 +133,11 @@ save a copy, and never changes what a program does.
 | `bool` | `True`, `False` | `bool` |
 | `str` | text in `"` or `'`, or in `"""` on several lines | `String`, `&str` as a parameter |
 | `list[T]` | `[a, b]` | `Vec<T>`, `&[T]` as a parameter |
-| `dict[K, V]` | `{"a": 1}`; a key is `int`, `str` or `bool` | `IndexMap<K, V>` |
+| `dict[K, V]` | `{"a": 1}`; a [key](#dicts) never changes | `IndexMap<K, V>` |
+| `set[T]` | `{1, 2}`, `set()` | `IndexSet<T>` |
+| `tuple[A, B]` | `(1, "a")`, up to 8 values | `(A, B)` |
+| `bytes` | `b"\x89PNG"` | `Vec<u8>`, `&[u8]` as a parameter |
+| `u8`, `u16`, `u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `f32` | [numbers with less room](#bytes-bits-and-small-numbers) | the same |
 | `T \| None` | a `T`, or `None` | `Option<T>`, `Option<&T>` as a parameter |
 
 ## Numbers
@@ -77,6 +146,8 @@ save a copy, and never changes what a program does.
 `-4`. A result that does not fit into `int` stops the program and names the line, and so does a division
 by zero or an int to a power below 0. `int(1.9)` leaves out what is behind the point, `round(x)` gives the
 nearest int, and `float(n)` makes a float.
+
+`|`, `&`, `^`, `<<` and `>>` work on the bits of ints. `0xff`, `0o17`, `0b101` and `1_000` are ints too.
 
 ## Lines that decide
 
@@ -87,6 +158,7 @@ nearest int, and `float(n)` makes a float.
   `for i, (a, b) in enumerate(zip(xs, ys)):`.
 - A name that gets its first value in every branch has one after the `if`. One that gets it in only some
   has none, and using it is a compile error.
+- `:` may have one line right behind it: `if n < 0: return 0`.
 - A loop cannot make longer or shorter what it goes through. `for x in xs[:]` goes through a list of
   its own.
 
@@ -103,6 +175,24 @@ nearest int, and `float(n)` makes a float.
 
 `x = 1` gives a name a value, and `x: float = 1` says the type too. A name keeps the type it has
 first. An empty list needs one: `xs: list[int] = []`.
+
+`a, b = 1, "x"` gives several at once, and so does `for name, count in pairs:`. The right side is worked out first, so
+`a, b = b, a` lets two names change places, and `xs[i], xs[j] = xs[j], xs[i]` two items. There are as many names as
+values, and both are known before the program runs.
+
+### Names of the whole file
+
+```python
+LIMIT = 60 * 60
+VOWELS = {"a", "e", "i", "o", "u"}
+
+type Row = list[float]
+```
+
+- A value at the left edge is there in the whole file and never changes. It is written out, or made of others above
+  it. In Rust a number is a `const`, a text a `&str`, and everything else is made when it is needed first.
+- To change something like it, take a copy: `own = clone(VOWELS)`.
+- `type` gives a type another name.
 
 ## None
 
@@ -146,6 +236,23 @@ def greet(user: User | None) -> str:
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
   second value then, and `d.get(key)` gives `None`.
 - `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
+- A key is something that never changes: an `int`, a `bool`, a `str`, `bytes`, or a tuple or an enum of such things.
+  A `float` is none, because two that look equal may differ.
+
+## Sets
+
+- `{1, 2}` holds each value once, `set()` holds none, and `set(xs)` takes them from a list. What can be a key of a
+  dict can be in a set. They stay in the order in which they came.
+- `x in s` looks it up at once. `a & b`, `a | b`, `a - b` and `a ^ b` make a new one, and `{len(w) for w in words}`
+  does too.
+- `s.add(x)`, `s.discard(x)`, `s.remove(x)`, `s.update(xs)` and `s.clear()` change it. `remove` stops the program when
+  the value is not there.
+
+## Tuples
+
+`(1, "a")` holds a few values that belong together, each with its own type. `return low, high` gives two, and
+`low, high = ends(xs)` takes them apart. `t[0]` is a part; the number is written out, because each part has its own
+type. A tuple never changes. Two are ordered by their first part, then by the next.
 
 ## Texts
 
@@ -156,6 +263,16 @@ def greet(user: User | None) -> str:
   A character has no number in a text: `text.chars()` gives a list of them.
 - `print(a, b)` writes a line. A list, a dict and an object look as they do in Python: `[1, 2]`,
   `{'tea': 4.5}`, `Item(name='tea', count=3)`.
+
+## Bytes, bits and small numbers
+
+`b"\x00a"` is data. `data[0]` is an int, `data[1:3]` and `a + b` are bytes, and `for one in data:` goes through ints.
+`text.encode()` gives the bytes of a text; `data.decode()` gives the text, or raises `ParseError`. `data.hex()` writes the
+digits, `bytes([1, 2])` makes some from ints, and `read_bytes` and `write_bytes` go to a file.
+
+`u8`, `i32`, `f32` and the like say how much room a number has where it is kept: in a list, in an object, or on the way
+to Rust. Once it is read it is an `int` or a `float`, so nobody meets a sum that does not fit into a byte. To keep one
+again the program says so: `sizes.append(u8(n))` stops when `n` does not fit, and `x: u8 = 300` is a compile error.
 
 ## Several values
 
@@ -207,11 +324,54 @@ or the program is not compiled:
 - `int(text)` and `float(text)` raise `ParseError`. `read_text(path)` and `write_text(path, text)`
   raise `IoError`.
 
+### Doing something about it
+
+```python
+def total(prices: dict[str, float], name: str, count: str) -> str:
+    try:
+        price = find(prices, name) * int(count)
+    except Missing as error:
+        return f"there is no {error.name}"
+    except ParseError:
+        return "how many?"
+    else:
+        return f"{price:.2f}"
+    finally:
+        print("done")
+```
+
+- The lines go on at the `except` for the error, as in Python. In a `try` a call needs no `or raise` when an `except`
+  is for each of its errors; `or raise E(...)` and `raise E(...)` go to that `except`, too.
+- An error that no `except` is for is a compile error, unless the function `raises` it. So is an `except` for an error
+  that cannot come.
+- `except (A, B) as error:` is for both, and `except Exception as error:` for every one. The error can then be
+  written as text.
+- In an `except`, `raise` lets the same error go on. Another error that is raised there has the first as its cause;
+  `raise E(...) from error` says so, and `from None` leaves it out.
+- `finally` is done on every way out. It cannot leave by a way of its own, and `or stop` does not come by it.
+- What a program does wrong, such as `xs[9]`, is no error, and no `except` is for it.
+
 In Rust such a function gives a `Result`. One error stands for itself, `IoError` is `std::io::Error`,
 and several become an `enum` named after the function, here `LoadPortError`.
 
 What a program does wrong is no error to handle: a number that does not fit or a place that is not in
 the list stops the program.
+
+`assert xs != [], "there has to be one"` stops the program when something is not so.
+
+## Several files
+
+```python
+from .shapes import Circle, area as size_of
+from ..text.boxes import framed
+```
+
+- `.shapes` is `shapes.crn` beside this file, `.text.boxes` is `text/boxes.crn`, and one more point goes a folder up.
+- Functions, classes, enums, errors, constants and names for types can be taken. `as` gives another name.
+- A name that begins with `_` stays in its file. Two files cannot take names from each other; what both need goes
+  into a third one.
+- `carnelian run` finds the files that a program needs. In Rust each is a module, and one uses the other by its path:
+  `super::shapes::Circle`.
 
 ## Rust in a program
 
@@ -360,7 +520,12 @@ whole package that is built this way.
   `RuntimeError`.
 - `mutable` changes the object, list or dict of Python. Objects inside a list or a dict cannot be changed that
   way; the compiler says so.
-- Every class that Python meets needs the mark too, and so does every error.
+- Every class that Python meets needs the mark too, and so does every enum and every error.
+- An enum becomes a class with one below it for each kind. `Shape.Circle(2)` makes one, `Shape.Empty` is one, and
+  `case Shape.Circle(r):` works in the `match` of Python. They never change, so there is nothing to copy, and a
+  method that changes one is not for Python.
+- A `set` is a set, a `tuple` a tuple and `bytes` are bytes. A `u8` is an int that has to fit.
+- What is marked in another file of the program is the same class everywhere. `add_to` of each file is called.
 
 An object lives in Rust, and Python holds it. Two things follow from that, and both are unlike Python:
 

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind, VarId};
+use crate::program::{Exit, Expr, ExprKind, Function, Stmt, StmtKind, VarId};
 
 /// The uses of the variables of a function.
 #[derive(Default)]
@@ -18,6 +18,10 @@ pub struct Uses {
     latest: HashMap<VarId, Option<usize>>,
     /// The loops around each variable where it got its first value.
     homes: HashMap<VarId, Vec<usize>>,
+    /// The variables that the names of a `match` around are parts of.
+    held: Vec<VarId>,
+    /// How many `finally` are around the line at hand.
+    at_last: usize,
     /// The loops around the line at hand.
     loops: Vec<usize>,
     count: usize,
@@ -43,22 +47,15 @@ impl Uses {
         self.last.contains(&place(value))
     }
 
+    /// Whether something looks at a variable.
+    pub fn is_used(&self, var: VarId) -> bool {
+        self.latest.contains_key(&var)
+    }
+
     /// Goes through the lines of a block.
     fn block(&mut self, lines: &[Stmt]) {
         for line in lines {
-            match &line.kind {
-                StmtKind::Declare(var) => {
-                    self.homes.insert(*var, self.loops.clone());
-                }
-
-                StmtKind::Set { var, is_first, .. } => {
-                    *self.assigned.entry(*var).or_default() += 1;
-                    if *is_first {
-                        self.homes.insert(*var, self.loops.clone());
-                    }
-                }
-                _ => {}
-            }
+            self.gives(line);
 
             let is_loop = matches!(line.kind, StmtKind::While { .. } | StmtKind::For { .. });
             let is_while = matches!(line.kind, StmtKind::While { .. });
@@ -73,22 +70,62 @@ impl Uses {
             if is_while {
                 self.line(line);
             }
+
+            // What names look into is not given away.
+            let held = self.held.len();
+            if let StmtKind::Match { subject, .. } = &line.kind {
+                self.held.extend(subject.root());
+            }
+
+            // What stands behind `finally` still comes after a line that leaves.
+            let has_finally = matches!(&line.kind, StmtKind::Try(one) if !one.finally.is_empty());
+            self.at_last += usize::from(has_finally);
             line.blocks().into_iter().for_each(|block| self.block(block));
+            self.at_last -= usize::from(has_finally);
+            self.held.truncate(held);
             if is_loop {
                 self.loops.pop();
             }
         }
     }
 
+    /// Notes the variables that a line gives a value.
+    fn gives(&mut self, line: &Stmt) {
+        match &line.kind {
+            StmtKind::Declare(var) => {
+                self.homes.insert(*var, self.loops.clone());
+            }
+
+            StmtKind::Unpack { slot, .. } => {
+                for var in slot.vars() {
+                    *self.assigned.entry(var).or_default() += 1;
+                    self.homes.insert(var, self.loops.clone());
+                }
+            }
+
+            StmtKind::Set { var, is_first, .. } => {
+                *self.assigned.entry(*var).or_default() += 1;
+                if *is_first {
+                    self.homes.insert(*var, self.loops.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Notes the uses in one line.
     fn line(&mut self, line: &Stmt) {
-        let leaves = matches!(line.kind, StmtKind::Return(_) | StmtKind::Raise(_));
+        let leaves = match line.kind {
+            StmtKind::Return(_) | StmtKind::Raise { exit: Exit::Caller, .. } => self.at_last == 0,
+            _ => false,
+        };
 
         let mut found: Vec<(VarId, usize, bool)> = Vec::new();
         for value in line.values() {
             collect(value, false, &mut found);
             value.walk(&mut |one| {
-                if let ExprKind::Comprehension(made) = &one.kind {
+                if let ExprKind::Comprehension(made) | ExprKind::SetComprehension(made) = &one.kind
+                {
                     let sources = made.each.source.values();
                     self.sources.extend(sources.into_iter().filter_map(Expr::root));
                 }
@@ -103,7 +140,8 @@ impl Uses {
             };
 
             // What leaves the function comes last on its way, whatever stands below.
-            let is_free = is_alone && !is_again && (is_home || leaves);
+            let is_held = self.held.contains(var);
+            let is_free = is_alone && !is_again && !is_held && (is_home || leaves);
             if leaves && is_free {
                 self.last.insert(*at);
                 self.latest.insert(*var, Some(*at));
@@ -124,6 +162,7 @@ fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool)>) 
     let runs_often = matches!(
         value.kind,
         ExprKind::Comprehension(_)
+            | ExprKind::SetComprehension(_)
             | ExprKind::DictComprehension(_)
             | ExprKind::Test(_)
             | ExprKind::Sort(_)

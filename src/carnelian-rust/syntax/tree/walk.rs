@@ -39,9 +39,13 @@ impl Expr {
                 std::iter::once(&**of).chain(ends).collect()
             }
 
-            ExprKind::List(items) => items.iter().collect(),
+            ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Set(items) => {
+                items.iter().collect()
+            }
             ExprKind::Dict(entries) => entries.iter().flat_map(|(key, one)| [key, one]).collect(),
-            ExprKind::Comprehension(one) | ExprKind::Generator(one) => {
+            ExprKind::Comprehension(one)
+            | ExprKind::Generator(one)
+            | ExprKind::SetComprehension(one) => {
                 one.each.values().into_iter().chain([&one.element]).collect()
             }
             ExprKind::DictComprehension(one) => {
@@ -50,6 +54,14 @@ impl Expr {
 
             ExprKind::Format(parts) => parts.iter().filter_map(FormatPart::value).collect(),
             _ => vec![],
+        }
+    }
+
+    /// The values in a tuple and in the tuples in it, or this value itself.
+    pub fn leaves(&self) -> Vec<&Expr> {
+        match &self.kind {
+            ExprKind::Tuple(parts) => parts.iter().flat_map(Expr::leaves).collect(),
+            _ => vec![self],
         }
     }
 
@@ -83,16 +95,31 @@ impl Stmt {
     /// The values right in this line, without those in its blocks.
     pub fn values(&self) -> Vec<&Expr> {
         match &self.kind {
-            StmtKind::Return(Some(value)) | StmtKind::Raise(value) => vec![value],
+            StmtKind::Return(Some(value)) => vec![value],
+            StmtKind::Raise { error, cause } => std::iter::once(error).chain(cause).collect(),
             StmtKind::Assign { value, .. } | StmtKind::Value(value) => vec![value],
             StmtKind::Put { place, value } | StmtKind::Update { place, value, .. } => {
                 vec![place, value]
             }
+
             StmtKind::Delete(place) => vec![place],
+            StmtKind::Unpack { target, value } => {
+                let is_name = |one: &&Expr| matches!(one.kind, ExprKind::Name(_));
+                let places = target.leaves().into_iter().filter(|one| !is_name(one));
+                places.chain([value]).collect()
+            }
+            StmtKind::With { items, .. } => items.iter().map(|item| &item.value).collect(),
+            StmtKind::Assert { condition, message } => {
+                std::iter::once(condition).chain(message).collect()
+            }
 
             StmtKind::If { branches, .. } => branches.iter().map(|(one, _)| one).collect(),
             StmtKind::While { condition, .. } => vec![condition],
             StmtKind::For { source, .. } => vec![source],
+            StmtKind::Match { subject, arms, .. } => {
+                let guards = arms.iter().filter_map(|arm| arm.guard.as_ref());
+                std::iter::once(subject).chain(guards).collect()
+            }
             _ => vec![],
         }
     }
@@ -104,7 +131,17 @@ impl Stmt {
                 let bodies = branches.iter().map(|(_, body)| body.as_slice());
                 bodies.chain([otherwise.as_slice()]).collect()
             }
+
             StmtKind::While { body, .. } | StmtKind::For { body, .. } => vec![body],
+            StmtKind::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
+            StmtKind::With { body, .. } => vec![body],
+            StmtKind::Try { body, handlers, otherwise, finally } => {
+                let caught = handlers.iter().map(|one| one.body.as_slice());
+                std::iter::once(body.as_slice())
+                    .chain(caught)
+                    .chain([otherwise.as_slice(), finally.as_slice()])
+                    .collect()
+            }
             _ => vec![],
         }
     }

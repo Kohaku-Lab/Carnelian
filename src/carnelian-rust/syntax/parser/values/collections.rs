@@ -1,5 +1,6 @@
 //! Lists and dicts, and parts of them.
 
+use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::tree::{Comprehension, DictComprehension, Each, Expr, ExprKind};
 
@@ -23,9 +24,17 @@ impl Parser {
         Ok(Expr { kind, span: start.to(self.behind()) })
     }
 
-    /// Reads `{key: value}` or `{key: value for target in source}`.
+    /// Reads `{key: value}` or `{key: value for target in source}`, or the same for a set.
     pub fn dict_value(&mut self) -> Parsed<Expr> {
         let start = self.step();
+        if !self.is_mark("}") {
+            let at = self.at;
+            let first = self.value()?;
+            if !self.is_mark(":") {
+                return self.set_value(start, first);
+            }
+            self.at = at;
+        }
         let mut entries = self.list("}", Self::entry)?;
 
         let kind = match entries.pop() {
@@ -40,6 +49,22 @@ impl Parser {
         };
 
         self.need("}", "after the dict")?;
+        Ok(Expr { kind, span: start.to(self.behind()) })
+    }
+
+    /// Reads the rest of `{a, b}` or `{a for target in source}`, which began at `start`.
+    fn set_value(&mut self, start: Span, first: Expr) -> Parsed<Expr> {
+        let kind = if self.is_word("for") {
+            ExprKind::SetComprehension(Box::new(self.comprehension(first)?))
+        } else {
+            let mut items = vec![first];
+            if self.eat_mark(",") {
+                items.extend(self.list("}", Self::value)?);
+            }
+            ExprKind::Set(items)
+        };
+
+        self.need("}", "after the set")?;
         Ok(Expr { kind, span: start.to(self.behind()) })
     }
 
@@ -80,7 +105,7 @@ impl Parser {
     pub fn subscript(&mut self, of: Box<Expr>) -> Parsed<ExprKind> {
         let first = match self.is_mark(":") {
             true => None,
-            false => Some(Box::new(self.value()?)),
+            false => Some(Box::new(self.values()?)),
         };
 
         let kind = match first {

@@ -1,0 +1,102 @@
+class Missing(Exception):
+    name: str
+
+
+class Closed(Exception):
+    pass
+
+
+class Plain:
+    pass
+
+
+def find(name: str) -> int raises Missing, Closed:
+    raise Missing(name)
+
+
+def left_over(name: str) -> int:
+    try:
+        return find(name)
+    except Missing:
+        return 0
+
+
+def nothing_raises() -> int:
+    try:
+        n = 1
+    except ParseError:
+        n = 2
+    return n
+
+
+def no_error() -> int:
+    try:
+        return int("1")
+    except Plain:
+        return 1
+    except Unknown:
+        return 2
+
+
+def twice() -> int:
+    try:
+        return int("1")
+    except ParseError:
+        return 1
+    except ParseError:
+        return 2
+
+
+def maybe_there(text: str) -> int:
+    try:
+        n = int(text)
+    except ParseError:
+        print("no")
+    return n
+
+
+def hidden(text: str):
+    try:
+        n = int(text)
+    except ParseError as error:
+        print(error)
+    print(error)
+
+
+def out_of_finally(text: str) -> int:
+    try:
+        n = int(text)
+    except ParseError:
+        n = 1
+    finally:
+        return 2
+    return n
+
+
+def alone():
+    raise
+
+
+def several(name: str) raises Missing, Closed:
+    try:
+        find(name)
+    except (Missing, Closed) as error:
+        print(error.name)
+        raise
+
+
+def wrong_cause(name: str) raises Closed:
+    try:
+        find(name)
+    except (Missing, Closed) as error:
+        raise Closed("a") from name
+
+
+def every(name: str) -> int:
+    try:
+        return find(name)
+    except Exception as error:
+        print(error)
+    except Missing:
+        return 1
+    return 0

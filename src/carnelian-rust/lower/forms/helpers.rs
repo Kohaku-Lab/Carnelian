@@ -7,8 +7,10 @@ pub enum Helper {
     Abs,
     /// Writes a bool as text.
     BoolText,
-    /// Gives a `usize` as an int of the language.
+    /// Gives a count of Rust as an int of the language.
     Count,
+    /// Reads a text from bytes.
+    Decode,
     /// Divides two floats.
     Divide,
     /// Divides two ints, as near as a float can be.
@@ -31,6 +33,8 @@ pub enum Helper {
     FloorDivide,
     /// Puts commas between the thousands.
     Grouped,
+    /// Writes bytes as digits.
+    Hex,
     /// Puts an item into a list.
     Insert,
     /// Begins a calculation that notices when a number does not fit.
@@ -67,14 +71,24 @@ pub enum Helper {
     Remainder,
     /// Takes an entry out of a dict.
     Remove,
+    /// Takes something out of a set.
+    RemoveMember,
     /// Makes a list of one that comes several times.
     Repeat,
     /// Writes a list or an object as text.
     Repr,
     /// Writes a dict as text.
     ReprDict,
+    /// Writes a set as text.
+    ReprSet,
+    /// Writes numbers that have only so much room as text.
+    ReprSized,
+    /// Writes a tuple as text.
+    ReprTuple,
     /// Rounds a float to an int.
     Round,
+    /// Lets a calculation work with the bits of an int.
+    IntBits,
     /// Gives a stretch of a list, counted from either end.
     Slice,
     /// Gives a stretch of a list, to change its items.
@@ -93,6 +107,10 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
+    /// Lets two items of a list change places.
+    Swap,
+    /// Makes bytes of ints.
+    ToBytes,
     /// Gives a float without what is behind its point.
     Whole,
     /// Writes a file.
@@ -107,7 +125,10 @@ impl Helper {
         match self {
             Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
-            Helper::ReprDict => &[Helper::Repr],
+            Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {
+                &[Helper::Repr]
+            }
+            Helper::Decode => &[Helper::ParseError],
             _ => &[],
         }
     }

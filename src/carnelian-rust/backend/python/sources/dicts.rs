@@ -10,6 +10,13 @@ impl<K: ToPython, V: ToPython> ToPython for indexmap::IndexMap<K, V> {
     }
 }
 
+impl<K: FromPython + std::hash::Hash + Eq, V: FromPython> FromPython for indexmap::IndexMap<K, V> {
+    fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let entries = given.cast::<pyo3::types::PyDict>()?.iter();
+        entries.map(|(key, one)| Ok((K::from_python(&key)?, V::from_python(&one)?))).collect()
+    }
+}
+
 /// Gives a dict of Python the entries that it has after a call.
 pub fn dict_changed<K: ToPython, V: ToPython>(
     dict: &Bound<'_, pyo3::types::PyDict>,

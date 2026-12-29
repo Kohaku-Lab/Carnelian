@@ -1,0 +1,11 @@
+refused.crn:6:11: type: there is no case for any other value
+  |
+6 |     match count:
+  |           ^^^^^
+  = say what happens in every other case: case _:
+
+refused.crn:18:14: type: the cases above take everything that this one is for
+   |
+18 |         case 0:
+   |              ^
+

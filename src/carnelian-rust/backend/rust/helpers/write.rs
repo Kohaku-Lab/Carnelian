@@ -14,7 +14,7 @@ pub fn path(helper: Helper) -> String {
 
 /// Writes the helpers a file needs. `name` is the `.crn` file that a stop names. Without one it names the
 /// line of the Rust that called the helper.
-pub fn write(out: &mut Rust, needed: &BTreeSet<Helper>, name: Option<&str>) {
+pub fn write(out: &mut Rust, needed: &BTreeSet<Helper>, name: Option<&str>, for_tests: bool) {
     if needed.is_empty() {
         return;
     }
@@ -32,7 +32,9 @@ pub fn write(out: &mut Rust, needed: &BTreeSet<Helper>, name: Option<&str>) {
     });
     let sources: Vec<String> = sources.collect();
 
-    out.line(0, "\nmod crn {", None);
+    // What only a test calls is not there otherwise.
+    let mark = if for_tests { "#[allow(dead_code)]\n" } else { "" };
+    out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, sources.join("\n").trim_end(), None);
     out.line(0, "}", None);
 }

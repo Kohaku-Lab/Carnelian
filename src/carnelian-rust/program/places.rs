@@ -17,6 +17,7 @@ impl Expr {
             ExprKind::Local(var) => Some(*var),
             ExprKind::Known(of)
             | ExprKind::Field { of, .. }
+            | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
             | ExprKind::Slice { of, .. } => of.root(),
@@ -28,7 +29,9 @@ impl Expr {
     pub fn is_steady(&self) -> bool {
         match &self.kind {
             ExprKind::Local(_) => true,
-            ExprKind::Known(of) | ExprKind::Field { of, .. } => of.is_steady(),
+            ExprKind::Known(of) | ExprKind::Field { of, .. } | ExprKind::Part { of, .. } => {
+                of.is_steady()
+            }
             _ => false,
         }
     }
@@ -38,7 +41,7 @@ impl Expr {
     pub fn is_direct(&self) -> bool {
         match &self.kind {
             ExprKind::Local(_) => true,
-            ExprKind::Field { of, .. } => of.is_direct(),
+            ExprKind::Field { of, .. } | ExprKind::Part { of, .. } => of.is_direct(),
             _ => false,
         }
     }
@@ -49,6 +52,7 @@ impl Expr {
             ExprKind::Local(_) => true,
             ExprKind::Known(of)
             | ExprKind::Field { of, .. }
+            | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. } => of.is_place(),
             _ => false,
@@ -62,7 +66,9 @@ impl Expr {
 
         match &self.kind {
             ExprKind::Local(_) => true,
-            ExprKind::Known(of) | ExprKind::Field { of, .. } => of.is_fixed(),
+            ExprKind::Known(of) | ExprKind::Field { of, .. } | ExprKind::Part { of, .. } => {
+                of.is_fixed()
+            }
             ExprKind::Index { of, at } => of.is_fixed() && is_known(at),
             ExprKind::Entry { of, key } => of.is_fixed() && is_known(key),
             _ => false,
@@ -73,6 +79,7 @@ impl Expr {
     fn steps(&self) -> Vec<Step> {
         let (of, step) = match &self.kind {
             ExprKind::Field { of, name } => (of, Step::Field(name.clone())),
+            ExprKind::Part { of, at } => (of, Step::Field(at.to_string())),
             ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => (of, Step::Item),
             ExprKind::Known(of) | ExprKind::Slice { of, .. } => return of.steps(),
             _ => return Vec::new(),
@@ -107,11 +114,14 @@ impl Expr {
         let mut here = self;
         loop {
             let (of, inside) = match &here.kind {
-                ExprKind::Known(of) | ExprKind::Field { of, .. } => (of, None),
+                ExprKind::Known(of) | ExprKind::Field { of, .. } | ExprKind::Part { of, .. } => {
+                    (of, None)
+                }
                 ExprKind::Index { of, at } => (of, Some(at)),
                 ExprKind::Entry { of, key } => (of, Some(key)),
                 _ => return places,
             };
+
             places.extend(inside.into_iter().flat_map(|one| one.places()));
             here = of;
         }

@@ -1,0 +1,59 @@
+"""Tasks, and the list that holds them."""
+
+
+enum State:
+    Open
+    Done(on: str)
+
+
+class NoSuchTask(Exception):
+    number: int
+
+
+class Task:
+    """Something to do. A larger number is more urgent."""
+
+    title: str
+    urgency: int = 1
+    tags: set[str] = set()
+    state: State = State.Open
+
+    def shown(self) -> str:
+        tags = "".join([f" #{tag}" for tag in sorted(self.tags)])
+        match self.state:
+            case State.Open:
+                return f"[ ] {self.title}{'!' * (self.urgency - 1)}{tags}"
+            case State.Done(on):
+                return f"[x] {self.title} ({on}){tags}"
+
+
+class Tasks:
+    tasks: list[Task] = []
+
+    def add(mutable self, task: Task) -> int:
+        """Puts a task at the end, and gives its number."""
+        self.tasks.append(clone(task))
+        return len(self.tasks)
+
+    def finish(mutable self, number: int, day: str) raises NoSuchTask:
+        self._need(number) or raise
+        self.tasks[number - 1].state = State.Done(day)
+
+    def remove(mutable self, number: int) -> str raises NoSuchTask:
+        """Takes a task away, and gives its title."""
+        self._need(number) or raise
+        return self.tasks.pop(number - 1).title
+
+    def lines(self, tag: str | None) -> list[str]:
+        """A line for each task, or for each with a tag. The most urgent come first."""
+        lines: list[tuple[int, str]] = []
+        for at, task in enumerate(self.tasks):
+            if tag is None or tag in task.tags:
+                lines.append((task.urgency, f"{at + 1}. {task.shown()}"))
+
+        lines.sort(key=lambda line: line[0], reverse=True)
+        return [line for _, line in lines]
+
+    def _need(self, number: int) raises NoSuchTask:
+        if not 1 <= number <= len(self.tasks):
+            raise NoSuchTask(number)

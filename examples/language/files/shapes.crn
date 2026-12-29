@@ -1,0 +1,15 @@
+"""Rectangles, for `files.crn`."""
+
+UNIT = 1
+
+
+class Rectangle:
+    width: int
+    height: int
+
+    def area(self) -> int:
+        return self.width * self.height
+
+
+def scaled(one: Rectangle, by: int) -> Rectangle:
+    return Rectangle(one.width * by, one.height * by)

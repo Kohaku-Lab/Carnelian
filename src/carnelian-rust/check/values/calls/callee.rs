@@ -7,11 +7,11 @@ use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{said, short, Size, Type};
 
 impl Checker {
-    /// A call.
-    pub fn call(&mut self, call: &tree::Expr) -> (ExprKind, Type) {
+    /// A call. `wanted` tells an empty set what it holds.
+    pub fn call(&mut self, call: &tree::Expr, wanted: Option<&Type>) -> (ExprKind, Type) {
         let tree::ExprKind::Call { callee, args } = &call.kind else {
             return self.broken();
         };
@@ -19,14 +19,7 @@ impl Checker {
         let name = match &callee.kind {
             tree::ExprKind::Name(name) => name,
             tree::ExprKind::Attribute { of, name } => {
-                let path = match &of.kind {
-                    tree::ExprKind::Name(of) if self.meaning(of).is_none() => self.taken_type(of),
-                    _ => None,
-                };
-                return match path.map(str::to_owned) {
-                    Some(path) => self.call_of_type(&path, name, args, call),
-                    None => self.method(of, name, args, call),
-                };
+                return self.call_of_part(of, name, args, call);
             }
 
             _ => {
@@ -41,19 +34,46 @@ impl Checker {
             return self.not_called(args);
         }
 
-        if let Some(head) = self.heads.get(name).cloned() {
-            return self.call_of(name, &head, args, call);
+        let full = self.full(name);
+        if let Some(head) = self.heads.get(&full).cloned() {
+            return self.call_of(&full, &head, args, call);
         }
         if let Some(taken) = self.taken.get(name).cloned() {
             return self.call_taken(name, &taken, args, call);
         }
 
+        if let Some(size) = Size::named(name) {
+            return self.of_size(size, args, call);
+        }
         match Function::named(name) {
+            Some(Function::Set) => self.new_set(args, wanted, call),
             Some(function) => self.builtin(function, args, call),
             None => {
                 self.no_function(name, callee.span);
                 self.not_called(args)
             }
+        }
+    }
+
+    /// `of.name(args)`: a variant, what a type of a crate has, or a method.
+    fn call_of_part(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        if let Some(one) = self.enum_named(of) {
+            return self.variant(&one, name, Some(args), call);
+        }
+        let path = match &of.kind {
+            tree::ExprKind::Name(of) if self.meaning(of).is_none() => self.taken_type(of),
+            _ => None,
+        };
+
+        match path.map(str::to_owned) {
+            Some(path) => self.call_of_type(&path, name, args, call),
+            None => self.method(of, name, args, call),
         }
     }
 
@@ -67,7 +87,7 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let is_raising = std::mem::take(&mut self.is_raising);
         if head.is_error && !is_raising {
-            let message = format!("a `{name}` can only be made to be raised");
+            let message = format!("a `{}` can only be made to be raised", short(name));
             self.wrong(Kind::Type, call.span, message);
         }
 
@@ -94,7 +114,8 @@ impl Checker {
         args: &[tree::Arg],
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let key = (Some(of.ty.to_string()), name.to_owned());
+        let class = of.ty.key().unwrap_or_default().to_owned();
+        let key = (Some(class.clone()), name.to_owned());
         let (args, waiting) = self.arguments(&key, head, args, call.span);
         let changes = head.receiver == Some(Mode::Mutable);
 
@@ -106,7 +127,6 @@ impl Checker {
         let all: Vec<&Expr> = std::iter::once(&object).chain(&args).collect();
         self.call_effects(&key, &all, &head.gives, call.span);
 
-        let class = of.ty.to_string();
         let (name, of) = (name.to_owned(), Box::new(of));
         self.called(ExprKind::CallMethod { class, name, of, changes, args }, head, waiting, call)
     }
@@ -140,6 +160,18 @@ impl Checker {
             return of.is_place();
         }
 
+        if let ExprKind::Const(name) = &of.kind {
+            let name = said(name);
+            let message = format!("`{name}` is a value of the whole file, and never changes");
+            self.wrong_type(
+                of.span,
+                message,
+                "change one of your own",
+                format!("own = clone({name})"),
+            );
+            return false;
+        }
+
         let message = "this has no name, so nobody would see the change".to_owned();
         self.wrong_type(of.span, message, "give it one first", "own = ...".to_owned());
         false
@@ -147,7 +179,9 @@ impl Checker {
 
     /// Says that there is no function with this name.
     fn no_function(&mut self, name: &str, span: Span) {
-        let known: Vec<String> = self.heads.keys().chain(self.taken.keys()).cloned().collect();
+        let own = self.heads.keys().filter(|name| !name.contains("::"));
+        let known = own.chain(self.taken.keys()).chain(self.near.keys());
+        let known: Vec<String> = known.cloned().collect();
         let builtins = Function::ALL.iter().map(|(name, _)| *name);
         let names = known.iter().map(String::as_str).chain(builtins);
 

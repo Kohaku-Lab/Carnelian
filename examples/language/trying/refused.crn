@@ -1,0 +1,27 @@
+"""Programs that are not compiled: an error that nobody thought of, and one that never comes."""
+
+
+class NoSuchItem(Exception):
+    name: str
+
+
+def price_of(prices: dict[str, str], name: str) -> float raises NoSuchItem, ParseError:
+    if name not in prices:
+        raise NoSuchItem(name)
+    return float(prices[name]) or raise
+
+
+# The price may be no number.
+def shown(prices: dict[str, str], name: str) -> str:
+    try:
+        return f"{price_of(prices, name):.2f}"
+    except NoSuchItem:
+        return "not for sale"
+
+
+# Nothing here can fail like that.
+def doubled(count: int) -> int:
+    try:
+        return count * 2
+    except ParseError:
+        return 0

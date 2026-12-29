@@ -1,6 +1,8 @@
 //! Blocks, and one line of them.
 
 use crate::check::checker::Checker;
+use crate::check::failing::Written;
+use crate::check::flow::given_by;
 use crate::diagnostics::Kind;
 use crate::program::{Stmt, StmtKind};
 use crate::source::Span;
@@ -34,22 +36,41 @@ impl Checker {
                 self.changes_all_that_is_lent();
                 vec![StmtKind::Rust(lines.clone())]
             }
+
             tree::StmtKind::Break => self.exit(StmtKind::Break, "break", line.span),
             tree::StmtKind::Continue => self.exit(StmtKind::Continue, "continue", line.span),
-            tree::StmtKind::Return(value) => vec![self.returned(value.as_ref(), line.span)],
-            tree::StmtKind::Raise(error) => vec![StmtKind::Raise(self.raising(error))],
+            tree::StmtKind::Return(value) => {
+                let line = self.returned(value.as_ref(), line.span);
+                self.leaves(0);
+                vec![line]
+            }
+
+            tree::StmtKind::Raise { error, cause } => {
+                vec![self.raised_line(error, cause.as_ref(), line.span)]
+            }
+            tree::StmtKind::Assert { condition, message } => {
+                vec![self.asserted(condition, message.as_ref())]
+            }
             tree::StmtKind::Value(value) if matches!(value.kind, tree::ExprKind::None) => vec![],
             tree::StmtKind::Value(value) => vec![StmtKind::Value(self.value(value))],
 
             tree::StmtKind::Assign { name, ty, value } => {
                 vec![self.assign(name, ty.as_ref(), value)]
             }
+            tree::StmtKind::Unpack { target, value } => self.unpack(target, value),
             tree::StmtKind::Put { place, value } => self.put(place, value),
             tree::StmtKind::Update { place, op, value } => {
                 self.update(place, *op, value, line.span)
             }
             tree::StmtKind::Delete(place) => self.delete(place),
 
+            _ => self.with_lines_below(line),
+        }
+    }
+
+    /// What a line becomes that has others below it.
+    fn with_lines_below(&mut self, line: &tree::Stmt) -> Vec<StmtKind> {
+        match &line.kind {
             tree::StmtKind::If { branches, otherwise } => self.branches(branches, otherwise),
             tree::StmtKind::While { condition, body } => {
                 vec![self.while_loop(condition, body, line.span)]
@@ -57,12 +78,31 @@ impl Checker {
             tree::StmtKind::For { target, source, body } => {
                 vec![self.for_loop(target, source, body, line.span)]
             }
+
+            tree::StmtKind::Try { body, handlers, otherwise, finally } => {
+                let mut lines = Vec::new();
+                for (text, name) in given_by(line) {
+                    if !self.names.contains_key(text) {
+                        lines.push(self.declare(&name));
+                    }
+                }
+                lines.push(self.trying(&Written { body, handlers, otherwise, finally }));
+                lines
+            }
+
+            tree::StmtKind::With { .. } => {
+                self.wrong(Kind::Syntax, line.span, "`with` is not there yet");
+                vec![]
+            }
+            tree::StmtKind::Match { subject, arms, .. } => self.matched(subject, arms, line.span),
+            _ => unreachable!("only lines with others below them come here"),
         }
     }
 
     /// `break` or `continue`, which `word` says.
     fn exit(&mut self, kind: StmtKind, word: &str, span: Span) -> Vec<StmtKind> {
         let state = self.state.clone();
+        self.leaves_in_loop();
 
         match self.loops.last_mut() {
             Some(around) => around.exits.push(state),

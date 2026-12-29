@@ -29,7 +29,8 @@ impl Lowerer<'_> {
             Expr::Bool(true) => None,
             condition => Some(condition),
         };
-        StmtKind::While { condition, body: self.block(body) }
+        let (label, body) = self.in_loop(body);
+        StmtKind::While { label, condition, body }
     }
 
     /// `for pattern in source { body }`.
@@ -39,7 +40,8 @@ impl Lowerer<'_> {
         let changed = self.changed_in(body);
 
         let (pattern, source) = self.walk(each, &used, &changed);
-        StmtKind::For { pattern, source, body: self.block(body) }
+        let (label, body) = self.in_loop(body);
+        StmtKind::For { label, pattern, source, body }
     }
 
     /// Lines inside of these conditions.
@@ -67,6 +69,7 @@ impl Lowerer<'_> {
                 program::StmtKind::Put { place, .. } | program::StmtKind::Delete(place) => {
                     found.push(place.clone());
                 }
+                program::StmtKind::Swap { of, .. } => found.push(of.clone()),
 
                 program::StmtKind::For { each, .. }
                     if each.items.iter().any(|item| self.plan.changes(*item)) =>

@@ -1,0 +1,121 @@
+"""Enums: with values, without, inside of each other, and with methods."""
+
+
+enum Shape:
+    Circle(radius: float)
+    Rect(width: float, height: float)
+    Named(name: str, points: list[int])
+    Empty
+
+    def area(self) -> float:
+        match self:
+            case Shape.Circle(r):
+                return 3.0 * r * r
+            case Shape.Rect(width, height=h):
+                return width * h
+            case Shape.Named(points=ps):
+                return float(sum(ps))
+            case Shape.Empty:
+                return 0.0
+
+    def is_empty(self) -> bool:
+        return self == Shape.Empty
+
+
+enum Color:
+    Red
+    Green
+    Blue
+
+
+enum Tree:
+    Leaf
+    Node(left: Tree, value: int, right: Tree)
+
+    def total(self) -> int:
+        match self:
+            case Tree.Leaf:
+                return 0
+            case Tree.Node(left, value, right):
+                return left.total() + value + right.total()
+
+
+class Drawing:
+    shapes: list[Shape] = []
+    ink: Color = Color.Red
+    best: Shape | None = None
+
+
+def grown(tree: Tree, value: int) -> Tree:
+    match tree:
+        case Tree.Leaf:
+            return Tree.Node(Tree.Leaf, value, Tree.Leaf)
+        case Tree.Node(left, here, right):
+            if value < here:
+                return Tree.Node(grown(left, value), here, clone(right))
+            return Tree.Node(clone(left), here, grown(right, value))
+
+
+def next_color(color: Color) -> Color:
+    match color:
+        case Color.Red:
+            return Color.Green
+        case Color.Green:
+            return Color.Blue
+        case Color.Blue:
+            return Color.Red
+
+
+def described(shape: Shape | None) -> str:
+    match shape:
+        case None:
+            return "nothing"
+        case Shape.Circle(r) if r > 10.0:
+            return "a big circle"
+        case Shape.Circle() | Shape.Rect():
+            return "a shape"
+        case Shape.Named(name, points):
+            match points:
+                case [first, *_]:
+                    return f"{name} from {first}"
+                case []:
+                    return name
+        case Shape.Empty:
+            return "empty"
+
+
+def add_point(mutable shape: Shape, point: int):
+    match shape:
+        case Shape.Named(points=points):
+            points.append(point)
+        case _:
+            pass
+
+
+def main():
+    shapes = [Shape.Circle(2.0), Shape.Rect(2.0, 3.0), Shape.Named("path", [1, 2]), Shape.Empty]
+    for shape in shapes:
+        print(shape, shape.area(), shape.is_empty(), described(shape))
+    print(described(None), described(Shape.Circle(11.0)), described(Shape.Named("dot", [])))
+
+    path = Shape.Named("way", [])
+    add_point(path, 5)
+    add_point(path, 6)
+    print(path, path == Shape.Named("way", [5, 6]), path != Shape.Empty)
+
+    color = Color.Red
+    seen: dict[Color, int] = {}
+    for _ in range(5):
+        seen[color] = seen.get(color, 0) + 1
+        color = next_color(color)
+    print(seen, color, Color.Blue in seen)
+
+    tree = Tree.Leaf
+    for value in [5, 2, 8, 1]:
+        tree = grown(tree, value)
+    print(tree.total(), tree)
+
+    drawing = Drawing()
+    drawing.shapes.append(Shape.Empty)
+    drawing.best = Shape.Circle(1.5)
+    print(drawing, described(drawing.best))

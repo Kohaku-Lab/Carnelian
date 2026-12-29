@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Site, Step};
-use crate::program::{Expr, ExprKind};
+use crate::program::{Expr, ExprKind, Param};
 use crate::source::Span;
 use crate::types::builtins::Method;
 use crate::types::Type;
@@ -13,6 +13,8 @@ pub const CALL: usize = 1;
 const COLLECTED: usize = 2;
 /// The first `part` for the defaults of a new object.
 const DEFAULT: usize = 20;
+/// The `part` for a value of the whole file, whose site is where its name stands.
+pub const CONST: usize = 14;
 
 impl Checker {
     /// The objects that a value may be. What it makes is made only once on a line.
@@ -24,7 +26,9 @@ impl Checker {
         match &value.kind {
             ExprKind::Local(var) => self.state.heap.vars[*var].clone(),
             ExprKind::Field { of, name } => self.part(of, &Step::Field(name.clone())),
+            ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),
             ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
+            ExprKind::Const(name) => self.of_the_file(name),
 
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
@@ -32,7 +36,7 @@ impl Checker {
             | ExprKind::Known(inner) => self.nodes(inner),
             ExprKind::Hold { body, .. } => self.nodes(body),
             ExprKind::Handled { call, .. } => self.nodes(call),
-            ExprKind::Leave(_) | ExprKind::Nothing | ExprKind::Broken => Nodes::new(),
+            ExprKind::Leave(..) | ExprKind::Nothing | ExprKind::Broken => Nodes::new(),
 
             ExprKind::Choice { yes, no, .. } => {
                 let (mut all, no) = (self.nodes(yes), self.nodes(no));
@@ -46,6 +50,22 @@ impl Checker {
             }
             _ => self.made(value),
         }
+    }
+
+    /// The object that a name of the whole file means. Everybody has it, so it never changes.
+    fn of_the_file(&mut self, name: &str) -> Nodes {
+        let Some(one) = self.consts.get(name) else {
+            return Nodes::new();
+        };
+
+        let node = Node::made(Site::new(one.span, CONST), one.value.ty.clone());
+        let nodes = Nodes::from([node.clone()]);
+        if !self.state.heap.inside.contains_key(&node) {
+            self.plant(&node);
+        }
+        let all = self.state.heap.reach(&nodes);
+        self.state.heap.caller.extend(all);
+        nodes
     }
 
     /// What may be one step inside of a value.
@@ -67,7 +87,19 @@ impl Checker {
             ExprKind::Dict(entries) => {
                 self.hold(&node, entries.iter().map(|(_, one)| (Step::Item, one)));
             }
-            ExprKind::Make { class, args } => self.object(&node, class, args, value.span),
+            ExprKind::Tuple(parts) => {
+                let parts = parts.iter().enumerate();
+                self.hold(&node, parts.map(|(at, one)| (Step::Field(at.to_string()), one)));
+            }
+
+            ExprKind::Make { class, args } => {
+                let fields = self.heads.get(class).map_or(Vec::new(), |head| head.params.clone());
+                self.object(&node, &fields, "", args, value.span);
+            }
+            ExprKind::Variant { of, name, args } => {
+                let fields = self.parts_of(of, name);
+                self.object(&node, &fields, &format!("{name}."), args, value.span);
+            }
 
             // A new list of what is in another.
             ExprKind::Slice { of, .. } => self.items_from(&node, &[&**of]),
@@ -95,6 +127,13 @@ impl Checker {
         nodes
     }
 
+    /// What a variant of an enum holds.
+    fn parts_of(&self, of: &str, name: &str) -> Vec<Param> {
+        let heads = self.variants.get(of).into_iter().flatten();
+        let head = heads.filter(|(one, _)| one == name).map(|(_, head)| &head.params);
+        head.flatten().cloned().collect()
+    }
+
     /// Puts values into a new object. What several of them have in common is there twice.
     fn hold<'a>(&mut self, node: &Node, parts: impl Iterator<Item = (Step, &'a Expr)>) {
         let parts: Vec<(Step, Nodes)> =
@@ -115,9 +154,9 @@ impl Checker {
         }
     }
 
-    /// A new object of a class. Its defaults are made anew for each.
-    fn object(&mut self, node: &Node, class: &str, args: &[Expr], span: Span) {
-        let fields = self.heads.get(class).map_or(Vec::new(), |head| head.params.clone());
+    /// A new object with these fields, whose steps begin with `before`. Its defaults are made anew for
+    /// each.
+    fn object(&mut self, node: &Node, fields: &[Param], before: &str, args: &[Expr], span: Span) {
         let mut parts = Vec::new();
 
         for (at, (field, arg)) in fields.iter().zip(args).enumerate() {
@@ -129,7 +168,7 @@ impl Checker {
                 self.plant(&default);
                 Nodes::from([default])
             };
-            parts.push((Step::Field(field.name.clone()), nodes));
+            parts.push((Step::Field(format!("{before}{}", field.name)), nodes));
         }
         self.fill_new(node, parts);
     }
@@ -137,6 +176,11 @@ impl Checker {
     /// Fills a new list with the items of others.
     fn items_from(&mut self, node: &Node, lists: &[&Expr]) {
         let lists: Vec<Nodes> = lists.iter().map(|list| self.nodes(list)).collect();
+        self.new_from(node, &lists);
+    }
+
+    /// Fills a new list with the items of others, each of which may be several.
+    pub fn new_from(&mut self, node: &Node, lists: &[Nodes]) {
         let heap = &self.state.heap;
         let parts = lists.iter().map(|list| (Step::Item, heap.step(list, &Step::Item))).collect();
         let often: Vec<Nodes> = lists.iter().map(|list| heap.often_in(list)).collect();
@@ -203,13 +247,19 @@ impl Checker {
 fn part_of(kind: &ExprKind) -> usize {
     match kind {
         ExprKind::Call { .. } | ExprKind::CallMethod { .. } | ExprKind::Method { .. } => CALL,
-        ExprKind::Comprehension(_) | ExprKind::DictComprehension(_) => COLLECTED,
+        ExprKind::Comprehension(_)
+        | ExprKind::SetComprehension(_)
+        | ExprKind::DictComprehension(_) => COLLECTED,
         ExprKind::Slice { .. } => 3,
         ExprKind::Sorted(_) => 4,
         ExprKind::Join { .. } => 5,
+
         ExprKind::Make { .. } => 6,
         ExprKind::List(_) => 7,
         ExprKind::Dict(_) => 8,
+        ExprKind::Tuple(_) => 11,
+        ExprKind::Variant { .. } => 12,
+        ExprKind::Set(_) => 13,
         _ => 9,
     }
 }

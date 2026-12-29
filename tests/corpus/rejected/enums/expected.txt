@@ -1,0 +1,87 @@
+main.crn:4:5: name: `Shape` has another `Empty`
+  |
+4 |     Empty
+  |     ^^^^^
+
+main.crn:7:6: type: nothing is a `Nothing`, because it has no variants
+  |
+7 | enum Nothing:
+  |      ^^^^^^^
+
+main.crn:12:6: type: every `Endless` would hold another one, without an end
+   |
+12 | enum Endless:
+   |      ^^^^^^^
+
+main.crn:17:10: type: `Loop` holds itself here, by way of Loop | None
+   |
+17 |     Some(other: Loop | None)
+   |          ^^^^^
+   = hold any number of them: list[Loop]
+
+main.crn:18:5: type: `small` begins like a value, and is one of an enum
+   |
+18 |     small
+   |     ^^^^^
+   = begin with a big letter: Small
+
+main.crn:27:8: type: a `Color` is always true
+   |
+27 |     if color:
+   |        ^^^^^
+
+main.crn:29:9: type: `Color` is an enum, and here a value is needed
+   |
+29 |     a = Color
+   |         ^^^^^
+   = name one of it: Color.Name
+
+main.crn:30:15: name: `Color` has no `Blue`
+   |
+30 |     b = Color.Blue
+   |               ^^^^
+
+main.crn:31:9: type: `Color.Red` holds nothing
+   |
+31 |     c = Color.Red()
+   |         ^^^^^^^^^^^
+   = it stands alone: Color.Red
+
+main.crn:32:9: type: `Shape.Circle` holds something, and this does not say what
+   |
+32 |     d = Shape.Circle
+   |         ^^^^^^^^^^^^
+   = what it takes: Shape.Circle(radius: float)
+
+main.crn:33:9: type: `Shape.Circle` also needs `radius`
+   |
+33 |     e = Shape.Circle()
+   |         ^^^^^^^^^^^^^^
+   = what it takes: Shape.Circle(radius: float)
+
+main.crn:34:22: type: `radius` is float, and this is str
+   |
+34 |     f = Shape.Circle("a")
+   |                      ^^^
+
+main.crn:35:18: type: Color has no `red`
+   |
+35 |     return color.red
+   |                  ^^^
+   = look at what it holds: match ...:
+
+main.crn:39:12: type: `<` cannot compare Color and Color
+   |
+39 |     return a < b
+   |            ^^^^^
+
+main.crn:43:11: type: Shape has no `radius`
+   |
+43 |     shape.radius = 2.0
+   |           ^^^^^^
+   = look at what it holds: match ...:
+
+main.crn:46:7: name: there is another `Color` above
+   |
+46 | class Color:
+   |       ^^^^^

@@ -1,0 +1,87 @@
+"""Values that are one of several kinds."""
+
+
+# Each line is a kind. A kind can hold values of its own, or none.
+enum Shape:
+    Circle(radius: float)
+    Rectangle(width: float, height: float)
+    Point
+
+    # Every kind has a case. Without one of them this is not compiled.
+    def area(self) -> float:
+        match self:
+            case Shape.Circle(r):
+                return 3.14 * r * r
+            case Shape.Rectangle(width, height):
+                return width * height
+            case Shape.Point:
+                return 0.0
+
+
+enum Direction:
+    North
+    East
+    South
+    West
+
+
+# A kind without values is compared with `==`, and can be a key.
+def turned(now: Direction) -> Direction:
+    match now:
+        case Direction.North:
+            return Direction.East
+        case Direction.East:
+            return Direction.South
+        case Direction.South:
+            return Direction.West
+        case Direction.West:
+            return Direction.North
+
+
+# A case can name the parts it needs, and leave out the others.
+def widest(shapes: list[Shape]) -> float:
+    best = 0.0
+    for shape in shapes:
+        match shape:
+            case Shape.Circle(radius=r):
+                best = max(best, r * 2.0)
+            case Shape.Rectangle(width=w):
+                best = max(best, w)
+            case _:
+                pass
+    return best
+
+
+# A kind can hold others of the same enum: here a sum of sums.
+enum Formula:
+    Number(value: int)
+    Sum(left: Formula, right: Formula)
+    Product(left: Formula, right: Formula)
+
+
+def worked_out(formula: Formula) -> int:
+    match formula:
+        case Formula.Number(n):
+            return n
+        case Formula.Sum(a, b):
+            return worked_out(a) + worked_out(b)
+        case Formula.Product(a, b):
+            return worked_out(a) * worked_out(b)
+
+
+def main():
+    shapes = [Shape.Circle(1.0), Shape.Rectangle(4.0, 2.5), Shape.Point]
+    for shape in shapes:
+        print(shape, shape.area())
+    print(widest(shapes))
+
+    steps: dict[Direction, int] = {}
+    now = Direction.North
+    for _ in range(6):
+        steps[now] = steps.get(now, 0) + 1
+        now = turned(now)
+    print(steps)
+    print(now == Direction.South)
+
+    two = Formula.Number(2)
+    print(worked_out(Formula.Product(two, Formula.Sum(two, Formula.Number(5)))))

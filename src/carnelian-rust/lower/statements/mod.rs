@@ -3,8 +3,9 @@
 mod asked;
 mod assign;
 mod block;
+mod cases;
 mod flow;
 mod leaving;
 
-pub use assign::parts;
+pub use assign::{in_tuple, parts};
 pub use block::apart;

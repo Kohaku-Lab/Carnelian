@@ -13,6 +13,7 @@ impl Lexer<'_> {
         match self.next() {
             None | Some('\n') => return self.line_end(),
             Some('f') if self.rest()[1..].starts_with(['"', '\'']) => self.formatted(),
+            Some('b') if self.rest()[1..].starts_with(['"', '\'']) => self.bytes(),
             Some(one) if one.is_alphabetic() || one == '_' => self.word(),
             Some(one) if one.is_ascii_digit() => self.number(),
             Some(one) if one == '"' || one == '\'' => self.quoted(one),
@@ -51,6 +52,9 @@ def ",
     /// Reads a number.
     fn number(&mut self) {
         let start = self.at;
+        if self.based_number() {
+            return;
+        }
         self.digits();
 
         let point = self.rest().strip_prefix('.').is_some_and(begins_with_digit);
@@ -63,6 +67,27 @@ def ",
         let written = self.text[start..self.at].replace('_', "");
         let kind = if point || exponent { Kind::Float(written) } else { Kind::Int(written) };
         self.push(kind, start);
+    }
+
+    /// Reads a number such as `0xff`, `0b101` or `0o17`, if one stands here.
+    fn based_number(&mut self) -> bool {
+        let base = match self.rest().get(..2) {
+            Some("0x" | "0X") => 16,
+            Some("0b" | "0B") => 2,
+            Some("0o" | "0O") => 8,
+            _ => return false,
+        };
+
+        let start = self.at;
+        self.at += 2;
+        let digits = self.take_while(|one| one.is_ascii_alphanumeric() || one == '_');
+        let digits = digits.replace('_', "");
+        if digits.is_empty() || !digits.chars().all(|one| one.is_digit(base)) {
+            self.wrong(start, "this is no number");
+        }
+        let written = self.text[start..start + 2].to_lowercase() + &digits;
+        self.push(Kind::Int(written), start);
+        true
     }
 
     /// Steps over digits and the underscores between them.

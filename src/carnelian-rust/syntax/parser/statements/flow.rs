@@ -1,13 +1,22 @@
-//! Lines with a block below them: `if`, `while` and `for`.
+//! Lines with a block below them: `if`, `while` and `for`, and others.
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::tree::{Pattern, StmtKind};
 
 impl Parser {
-    /// Reads `if`, `while` or `for` with its blocks, if one stands here.
+    /// Reads such a line with its blocks, if one stands here.
     pub fn flow(&mut self) -> Parsed<Option<StmtKind>> {
         if self.eat_word("if") {
             return self.branches().map(Some);
+        }
+        if self.eat_word("try") {
+            return self.trying().map(Some);
+        }
+        if self.eat_word("with") {
+            return self.with().map(Some);
+        }
+        if self.eat_word("match") {
+            return self.cases().map(Some);
         }
 
         if self.eat_word("while") {

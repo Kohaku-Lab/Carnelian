@@ -1,0 +1,9 @@
+['none', 'a few', 'many']
+['3.5 below zero', 'just freezing', '21.0 above zero']
+free 5 euros 8 euros
+Say something.
+You go north.
+You take the lamp.
+3 things are too many.
+Nobody knows how to dance.
+not played 12 points

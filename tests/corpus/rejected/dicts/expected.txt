@@ -9,12 +9,12 @@ main.crn:6:14: type: the keys are str, and this is int
 6 |     return d[1]
   |              ^
 
-main.crn:9:27: type: a key is int, str or bool, and this is list[int]
+main.crn:9:27: type: list[int] cannot be a key or in a set, because it can change
   |
 9 | def key_that_changes() -> dict[list[int], int]:
   |                           ^^^^
 
-main.crn:10:12: type: a key is int, str or bool, and this is list[int]
+main.crn:10:12: type: list[int] cannot be a key or in a set, because it can change
    |
 10 |     return {[1]: 2}
    |            ^^^^^^^^

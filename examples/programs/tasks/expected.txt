@@ -1,0 +1,28 @@
+> add write the report #work ! !
+added as 1
+> add buy tea #home
+added as 2
+> add water the plants #home !
+added as 3
+> show
+1. [ ] write the report!! #work
+3. [ ] water the plants! #home
+2. [ ] buy tea #home
+> done 2
+well done
+> show #home
+3. [ ] water the plants! #home
+2. [x] buy tea (monday) #home
+> done 9
+There is no task 9.
+> remove the last one
+Sorry: what does remove mean here?
+> remove one
+Sorry: one is not the number of a task
+> remove 1
+removed: write the report
+> sing
+Sorry: what does sing mean here?
+> show
+2. [ ] water the plants! #home
+1. [x] buy tea (monday) #home

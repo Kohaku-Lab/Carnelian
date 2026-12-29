@@ -1,0 +1,65 @@
+"""Choosing by what a value looks like."""
+
+
+# The first case that fits is taken, and `_` is for everything else.
+def size(count: int) -> str:
+    match count:
+        case 0:
+            return "none"
+        case 1 | 2 | 3:
+            return "a few"
+        case _:
+            return "many"
+
+
+# A name in a case stands for what is there, and `if` asks more about it.
+def temperature(degrees: float) -> str:
+    match degrees:
+        case d if d < 0.0:
+            return f"{-d} below zero"
+        case 0.0:
+            return "just freezing"
+        case d:
+            return f"{d} above zero"
+
+
+# `text = match ...:` gives a value, and each case says which.
+def ticket(age: int, is_member: bool) -> str:
+    price = match age, is_member:
+        case a, _ if a < 6: 0
+        case _, True: 5
+        case _: 8
+    return "free" if price == 0 else f"{price} euros"
+
+
+# A list can be taken apart. `*things` is what the other places leave.
+def answer(line: str) -> str:
+    match line.split():
+        case []:
+            return "Say something."
+        case ["go", "north" | "south" as where]:
+            return f"You go {where}."
+        case ["take", thing]:
+            return f"You take the {thing}."
+        case ["take", *things]:
+            return f"{len(things)} things are too many."
+        case [verb, *_]:
+            return f"Nobody knows how to {verb}."
+
+
+# `None` is a case of its own, and behind it the value is there.
+def shown(score: int | None) -> str:
+    match score:
+        case None:
+            return "not played"
+        case points:
+            return f"{points} points"
+
+
+def main():
+    print([size(count) for count in [0, 2, 9]])
+    print([temperature(degrees) for degrees in [-3.5, 0.0, 21.0]])
+    print(ticket(4, False), ticket(30, True), ticket(30, False))
+    for line in ["", "go north", "take lamp", "take lamp and rope", "dance all night"]:
+        print(answer(line))
+    print(shown(None), shown(12))

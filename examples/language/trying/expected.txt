@@ -1,0 +1,7 @@
+12 0
+['2 tea for 6', 'goodbye']
+['there is no milk', 'goodbye']
+['some is no number', 'goodbye']
+3
+closed: come back tomorrow
+7

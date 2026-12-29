@@ -19,10 +19,17 @@ const METHODS: [&str; 3] = ["because", "clone", "new"];
 
 /// The Rust name for the class `text`.
 pub fn type_name(text: &str) -> String {
-    if TYPES.contains(&text) {
-        format!("{text}_")
-    } else {
-        name(text)
+    path(text, |text| match TYPES.contains(&text) {
+        true => format!("{text}_"),
+        false => name(text),
+    })
+}
+
+/// The Rust name for something that may be in another file: `last` says how the last part is called.
+pub fn path(text: &str, last: impl Fn(&str) -> String) -> String {
+    match text.rsplit_once("::") {
+        Some((before, text)) => format!("{before}::{}", last(text)),
+        None => last(text),
     }
 }
 

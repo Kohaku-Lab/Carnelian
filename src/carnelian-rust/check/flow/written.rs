@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::syntax::tree::{ExprKind, Name, Stmt, StmtKind};
+use crate::syntax::tree::{Expr, ExprKind, Name, Stmt, StmtKind};
 
 /// A name that is said.
 #[derive(Clone, Debug)]
@@ -29,47 +29,92 @@ pub fn mentions(lines: &[Stmt]) -> Vec<Mention> {
     found
 }
 
-/// The names that have a value after these branches, whichever of them was taken.
-pub fn given_everywhere<'a>(branches: &[&'a [Stmt]]) -> BTreeMap<&'a str, &'a Name> {
-    let mut reached = branches.iter().filter(|lines| !ends(lines)).map(|lines| given(lines));
-    let Some(mut names) = reached.next() else {
-        return BTreeMap::new();
-    };
+/// Names, each with where it gets its first value.
+type Given<'a> = BTreeMap<&'a str, Name>;
 
-    for others in reached {
-        names.retain(|name, _| others.contains_key(name));
-    }
+/// The names that have a value after these branches, whichever of them was taken.
+pub fn given_everywhere<'a>(branches: &[&'a [Stmt]]) -> Given<'a> {
+    let reached = branches.iter().filter(|lines| !ends(lines));
+    in_all(reached.map(|lines| given(lines)))
+}
+
+/// The names that have a value after a line, on every way through it.
+pub fn given_by(line: &Stmt) -> Given<'_> {
+    given(std::slice::from_ref(line))
+}
+
+/// The names that all of these have.
+fn in_all<'a>(mut ways: impl Iterator<Item = Given<'a>>) -> Given<'a> {
+    let mut names = ways.next().unwrap_or_default();
+    ways.for_each(|others| names.retain(|name, _| others.contains_key(name)));
     names
 }
 
 /// The names that these lines give a value for sure.
-fn given(lines: &[Stmt]) -> BTreeMap<&str, &Name> {
-    let mut names = BTreeMap::new();
+fn given(lines: &[Stmt]) -> Given<'_> {
+    let mut names: Given = BTreeMap::new();
 
     for line in lines {
-        match &line.kind {
-            StmtKind::Assign { name, .. } => {
-                names.entry(name.text.as_str()).or_insert(name);
+        let found = match &line.kind {
+            StmtKind::Assign { name, .. } => Given::from([(name.text.as_str(), name.clone())]),
+            StmtKind::Unpack { target, .. } => {
+                target.leaves().into_iter().filter_map(as_name).collect()
             }
+            StmtKind::With { body, .. } => given(body),
 
             StmtKind::If { branches, otherwise } if !otherwise.is_empty() => {
                 let branches = branches.iter().map(|(_, body)| body.as_slice());
                 let all: Vec<&[Stmt]> = branches.chain([otherwise.as_slice()]).collect();
-                names.extend(given_everywhere(&all));
+                given_everywhere(&all)
             }
-            _ => {}
-        }
-    }
+            StmtKind::Match { arms, .. } => {
+                let all: Vec<&[Stmt]> = arms.iter().map(|arm| arm.body.as_slice()).collect();
+                given_everywhere(&all)
+            }
 
+            StmtKind::Try { body, handlers, otherwise, finally } => {
+                let through = (!ends(body) && !ends(otherwise)).then(|| {
+                    let mut names = given(body);
+                    names.extend(given(otherwise));
+                    names
+                });
+                let caught = handlers.iter().filter(|one| !ends(&one.body));
+                let caught = caught.map(|one| given(&one.body));
+
+                let mut names = in_all(through.into_iter().chain(caught));
+                names.extend(given(finally));
+                names
+            }
+            _ => continue,
+        };
+        found.into_iter().for_each(|(name, first)| {
+            names.entry(name).or_insert(first);
+        });
+    }
     names
+}
+
+/// A name that stands where a value could.
+fn as_name(one: &Expr) -> Option<(&str, Name)> {
+    match &one.kind {
+        ExprKind::Name(text) => Some((text, Name { text: text.clone(), span: one.span })),
+        _ => None,
+    }
 }
 
 /// Whether the line after these is never reached.
 fn ends(lines: &[Stmt]) -> bool {
     lines.iter().any(|line| match &line.kind {
-        StmtKind::Return(_) | StmtKind::Raise(_) | StmtKind::Break | StmtKind::Continue => true,
+        StmtKind::Return(_) | StmtKind::Raise { .. } | StmtKind::Break | StmtKind::Continue => true,
         StmtKind::If { branches, otherwise } => {
             ends(otherwise) && branches.iter().all(|(_, body)| ends(body))
+        }
+
+        StmtKind::Match { arms, .. } => arms.iter().all(|arm| ends(&arm.body)),
+        StmtKind::With { body, .. } => ends(body),
+        StmtKind::Try { body, handlers, otherwise, finally } => {
+            let is_through = ends(body) || ends(otherwise);
+            ends(finally) || is_through && handlers.iter().all(|one| ends(&one.body))
         }
         _ => false,
     })

@@ -42,10 +42,13 @@ impl Lowered {
             (Rep::Place | Rep::Ref | Rep::MutRef, _) => self.expr.method("clone", vec![]),
             (Rep::Inside, ty) => match ty.bare() {
                 Type::Str => self.expr.method("map", vec![Expr::name("str::to_owned")]),
-                Type::List(_) => self.expr.method("map", vec![Expr::name("<[_]>::to_vec")]),
+                Type::List(_) | Type::Bytes => {
+                    self.expr.method("map", vec![Expr::name("<[_]>::to_vec")])
+                }
                 _ => self.expr.method("cloned", vec![]),
             },
-            (Rep::Slice, Type::List(_)) => self.expr.method("to_vec", vec![]),
+
+            (Rep::Slice, Type::List(_) | Type::Bytes) => self.expr.method("to_vec", vec![]),
             (Rep::Slice, _) => self.expr.method("to_owned", vec![]),
         }
     }

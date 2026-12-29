@@ -1,11 +1,12 @@
 //! Any value.
 
 use crate::check::checker::Checker;
+use crate::check::values::calls::{widened, written_in};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// A value with its type.
@@ -25,10 +26,24 @@ impl Checker {
         if !wanted.takes(&value.ty) {
             match wanted.takes(value.ty.bare()) {
                 true => self.may_be_none(&value, &format!("and here {wanted} is needed")),
-                false => self.wrong(Kind::Type, value.span, differs(&value.ty)),
+                false => self.differs(&value, wanted, differs),
             }
         }
         value
+    }
+
+    /// Says that a value is not of type `wanted`.
+    pub fn differs(&mut self, value: &Expr, wanted: &Type, differs: impl FnOnce(&Type) -> String) {
+        match wanted.bare() {
+            Type::Sized(size) if value.ty.is_number() => {
+                if matches!(value.kind, ExprKind::Int(_)) && !self.has_room(value, *size) {
+                    return;
+                }
+                let write = format!("{}(...)", size.name());
+                self.wrong_type(value.span, differs(&value.ty), "make it one", write);
+            }
+            _ => self.wrong(Kind::Type, value.span, differs(&value.ty)),
+        }
     }
 
     /// Says that a value may be `None`, which does not fit for the reason `why`.
@@ -82,6 +97,7 @@ impl Checker {
             tree::ExprKind::Int(digits) => self.int(digits, span),
             tree::ExprKind::Float(digits) => self.float(digits, span),
             tree::ExprKind::Text(text) => (ExprKind::Text(text.clone()), Type::Str),
+            tree::ExprKind::Bytes(bytes) => (ExprKind::Bytes(bytes.clone()), Type::Bytes),
             tree::ExprKind::Bool(one) => (ExprKind::Bool(*one), Type::Bool),
             tree::ExprKind::Name(name) => self.name(name, span),
             tree::ExprKind::None => self.nothing(wanted),
@@ -100,26 +116,47 @@ impl Checker {
             }
             tree::ExprKind::Rescue { value, how } => self.rescued(value, how, wanted, span),
 
-            tree::ExprKind::Call { .. } => self.call(value),
-            tree::ExprKind::Attribute { of, name } => self.field(of, name),
+            tree::ExprKind::Call { .. } => self.call(value, inside),
+            tree::ExprKind::Attribute { of, name } => match self.enum_named(of) {
+                Some(one) => self.variant(&one, name, None, value),
+                None => self.field(of, name),
+            },
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
             tree::ExprKind::Slice { of, from, to } => self.slice(of, from, to),
+            tree::ExprKind::Lambda(_) => {
+                self.wrong(Kind::Type, span, "a `lambda` can only be the `key` of a sort");
+                self.broken()
+            }
+            _ => self.made_of_others(value, inside),
+        };
+
+        // A number that has only so much room is an int or a float, unless the program says it is not.
+        let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);
+        match inside == Some(&made.ty) || makes_a_size(written) {
+            true => made,
+            false => widened(made),
+        }
+    }
+
+    /// A value that is made of others, where `inside` is the type that is wanted.
+    fn made_of_others(&mut self, value: &tree::Expr, inside: Option<&Type>) -> (ExprKind, Type) {
+        let span = value.span;
+
+        match &value.kind {
             tree::ExprKind::List(items) => self.list(items, inside, span),
+            tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),
+            tree::ExprKind::Set(items) => self.set(items, inside, span),
+            tree::ExprKind::SetComprehension(one) => self.set_comprehension(one, inside, span),
+
             tree::ExprKind::Dict(entries) => self.dict(entries, inside, span),
             tree::ExprKind::Comprehension(one) | tree::ExprKind::Generator(one) => {
                 self.comprehension(one, inside, span)
             }
             tree::ExprKind::DictComprehension(one) => self.dict_comprehension(one, inside, span),
             tree::ExprKind::Format(parts) => self.formatted(parts),
-
-            tree::ExprKind::Lambda(_) => {
-                self.wrong(Kind::Type, span, "a `lambda` can only be the `key` of a sort");
-                self.broken()
-            }
-        };
-
-        self.in_its_place(Expr { kind, ty, span }, written, is_source)
+            _ => unreachable!("only values that are made of others come here"),
+        }
     }
 
     /// What stands for a value that is wrong.
@@ -130,6 +167,16 @@ impl Checker {
     /// A value that is wrong, with its place.
     pub fn broken_at(&self, span: Span) -> Expr {
         Expr { kind: ExprKind::Broken, ty: Type::Broken, span }
+    }
+}
+
+/// Whether a value is `u8(...)`, or the same for another size.
+fn makes_a_size(value: &tree::Expr) -> bool {
+    match &value.kind {
+        tree::ExprKind::Call { callee, .. } => {
+            matches!(&callee.kind, tree::ExprKind::Name(name) if Size::named(name).is_some())
+        }
+        _ => false,
     }
 }
 
@@ -152,6 +199,9 @@ pub fn fitted(value: Expr, wanted: &Type) -> Expr {
         return Expr { kind: ExprKind::Some(Box::new(value)), ty: wanted.clone(), span };
     }
 
+    if let Type::Sized(size) = wanted {
+        return written_in(value, *size);
+    }
     if *wanted != Type::Float || value.ty != Type::Int {
         return value;
     }

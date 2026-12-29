@@ -15,6 +15,8 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
     let (takes, gives, written) = match of {
         Type::List(item) => of_list(method, of, item, count),
         Type::Dict(key, value) => of_dict(method, key, value, count),
+        Type::Set(item) => of_set(method, item),
+        Type::Bytes => of_bytes(method),
         _ => of_text(method, count),
     };
     Form { takes, gives, written }
@@ -57,6 +59,27 @@ fn of_dict(
     }
 }
 
+/// The form of a method of a set, which holds `item`.
+fn of_set(method: Method, item: &Type) -> (Vec<Type>, Type, &'static str) {
+    let item = item.clone();
+
+    match method {
+        Method::Add => (vec![item], Type::None, "s.add(x)"),
+        Method::Discard => (vec![item], Type::None, "s.discard(x)"),
+        Method::Remove => (vec![item], Type::None, "s.remove(x)"),
+        Method::Update => (vec![Type::List(Box::new(item))], Type::None, "s.update(xs)"),
+        _ => (vec![], Type::None, "s.clear()"),
+    }
+}
+
+/// The form of a method of bytes.
+fn of_bytes(method: Method) -> (Vec<Type>, Type, &'static str) {
+    match method {
+        Method::Decode => (vec![], Type::Str, "data.decode()"),
+        _ => (vec![], Type::Str, "data.hex()"),
+    }
+}
+
 /// The form of a method of a text.
 fn of_text(method: Method, count: usize) -> (Vec<Type>, Type, &'static str) {
     let texts = Type::List(Box::new(Type::Str));
@@ -70,6 +93,7 @@ fn of_text(method: Method, count: usize) -> (Vec<Type>, Type, &'static str) {
 
         Method::StartsWith => (vec![Type::Str], Type::Bool, "text.startswith(start)"),
         Method::EndsWith => (vec![Type::Str], Type::Bool, "text.endswith(end)"),
+        Method::Encode => (vec![], Type::Bytes, "text.encode()"),
         Method::Lower => (vec![], Type::Str, "text.lower()"),
         Method::Upper => (vec![], Type::Str, "text.upper()"),
         _ => (vec![], Type::Str, "text.strip()"),

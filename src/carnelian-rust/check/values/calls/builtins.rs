@@ -10,7 +10,7 @@ use crate::source::Span;
 use crate::syntax::tree::{self, Pattern};
 use crate::syntax::write_value;
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Checker {
     /// `function(args)`, which the program writes as `call`.
@@ -31,7 +31,7 @@ impl Checker {
         let is_right = match function {
             Function::Print => true,
             Function::Min | Function::Max => !args.is_empty(),
-            Function::WriteText => args.len() == 2,
+            Function::WriteBytes | Function::WriteText => args.len() == 2,
             _ => args.len() == 1,
         };
 
@@ -51,21 +51,30 @@ impl Checker {
             return self.new_list(&args[0].value, call.span);
         }
 
+        let args = self.given_to(function, args);
+        match function {
+            Function::Min | Function::Max => self.best(function, args, call),
+            _ => self.of_values(function, args, call),
+        }
+    }
+
+    /// The values that a function gets, of which one that is gone through is a list.
+    fn given_to(&mut self, function: Function, args: &[tree::Arg]) -> Vec<Expr> {
         let takes_list = match function {
-            Function::Sum => true,
+            Function::Bytes | Function::Sum => true,
             Function::Min | Function::Max => args.len() == 1,
             _ => false,
         };
 
         let args = args.iter().map(|arg| match takes_list {
+            true if function == Function::Sum => {
+                let list = self.as_list(&arg.value);
+                self.all_widened(list)
+            }
             true => self.as_list(&arg.value),
             false => self.value(&arg.value),
         });
-        let args: Vec<Expr> = args.collect();
-        match function {
-            Function::Min | Function::Max => self.best(function, args, call),
-            _ => self.of_values(function, args, call),
-        }
+        args.collect()
     }
 
     /// `list(value)`, which is always a new list.
@@ -92,7 +101,8 @@ impl Checker {
             Function::Abs | Function::Clone => first.clone(),
             Function::Float => Type::Float,
             Function::Str | Function::ReadText => Type::Str,
-            Function::Print | Function::WriteText => Type::None,
+            Function::Bytes | Function::ReadBytes => Type::Bytes,
+            Function::Print | Function::WriteBytes | Function::WriteText => Type::None,
             Function::Sum => match &first {
                 Type::List(item) => (**item).clone(),
                 _ => Type::Broken,
@@ -103,16 +113,31 @@ impl Checker {
         if args.iter().any(|arg| arg.ty == Type::Broken) {
             return (ExprKind::Broken, gives);
         }
-        args.iter().for_each(|arg| self.right_value(function, arg));
+        if function == Function::WriteBytes {
+            self.path_and_bytes(&args, call.span);
+        } else {
+            args.iter().for_each(|arg| self.right_value(function, arg));
+        }
 
         let error = match (function, &first) {
             (Function::Int | Function::Float, Type::Str) => "ParseError",
             (Function::ReadText | Function::WriteText, _) => "IoError",
+            (Function::ReadBytes | Function::WriteBytes, _) => "IoError",
             _ => return (ExprKind::Builtin { function, args }, gives),
         };
         let kind = ExprKind::Builtin { function, args };
         let made = Expr { kind, ty: gives, span: call.span };
         self.handled(made, &[error.to_owned()], &write_value(call))
+    }
+
+    /// Checks that `write_bytes` gets a path and bytes.
+    fn path_and_bytes(&mut self, args: &[Expr], span: Span) {
+        let types: Vec<&Type> = args.iter().map(|arg| &arg.ty).collect();
+        if types != [&Type::Str, &Type::Bytes] {
+            let message = "`write_bytes` takes a path and bytes".to_owned();
+            let write = "write_bytes(path, text.encode())".to_owned();
+            self.wrong_type(span, message, "how it is written", write);
+        }
     }
 
     /// Checks that a function of the language gets what it works with.
@@ -121,20 +146,30 @@ impl Checker {
 
         let (fits, works) = match function {
             Function::Len => {
-                let has_length = matches!(ty, Type::List(_) | Type::Dict(..) | Type::Str);
-                (has_length, "counts a list, a dict or a str")
+                let has_length = match ty {
+                    Type::List(_) | Type::Dict(..) | Type::Set(_) => true,
+                    ty => matches!(ty, Type::Str | Type::Bytes),
+                };
+                (has_length, "counts a list, a dict, a set or a str")
             }
             Function::Sum => {
                 let is_right = matches!(ty, Type::List(item) if item.is_number());
                 (is_right, "adds up a list of int or float")
             }
 
+            Function::Bytes => {
+                let is_right = matches!(ty, Type::List(item) if is_byte(item));
+                (is_right, "takes ints from 0 to 255")
+            }
             Function::Print | Function::Str => return self.need_text(arg),
             Function::Abs | Function::Round => (ty.is_number(), "takes a number"),
             Function::Int | Function::Float => (ty.has_text(), "takes a number or a str"),
-            Function::ReadText | Function::WriteText => (*ty == Type::Str, "takes a str"),
+            Function::ReadBytes | Function::ReadText | Function::WriteText => {
+                (*ty == Type::Str, "takes a str")
+            }
             _ => (*ty != Type::None, "takes a value"),
         };
+
         if !fits {
             self.wrong(Kind::Type, arg.span, format!("`{name}` {works}, and this is {ty}"));
         }
@@ -166,12 +201,18 @@ impl Checker {
     }
 }
 
+/// Whether a value of this type may be one of bytes.
+fn is_byte(ty: &Type) -> bool {
+    matches!(ty, Type::Int | Type::Sized(Size::U8))
+}
+
 /// How a function of the language is written.
 fn written(function: Function) -> &'static str {
     match function {
         Function::Abs => "abs(x)",
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
+        Function::Bytes => "bytes(xs)",
         Function::Clone => "clone(x)",
         Function::Float => "float(x)",
         Function::Int => "int(x)",
@@ -180,10 +221,12 @@ fn written(function: Function) -> &'static str {
 
         Function::Max => "max(xs)",
         Function::Min => "min(xs)",
+        Function::ReadBytes => "read_bytes(path)",
         Function::ReadText => "read_text(path)",
         Function::Round => "round(x)",
         Function::Str => "str(x)",
         Function::Sum => "sum(xs)",
+        Function::WriteBytes => "write_bytes(path, data)",
         Function::WriteText => "write_text(path, text)",
         _ => "print(x)",
     }

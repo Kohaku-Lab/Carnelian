@@ -27,7 +27,7 @@ impl Lowerer<'_> {
 
         let line = Stmt { kind: push, span: made.element.span };
         let body = self.when(&made.each.conditions, vec![line]);
-        vec![new(out, Expr::NoItems), StmtKind::For { pattern, source, body }]
+        vec![new(out, Expr::NoItems), StmtKind::For { label: None, pattern, source, body }]
     }
 
     /// The dict as one value.
@@ -39,8 +39,21 @@ impl Lowerer<'_> {
         let insert = StmtKind::Value(Expr::name(&out).method("insert", entry));
 
         let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
-        let lines = vec![new(&out, Expr::NoEntries), StmtKind::For { pattern, source, body }];
+        let lines =
+            vec![new(&out, Expr::NoEntries), StmtKind::For { label: None, pattern, source, body }];
         in_a_block(lines, Expr::Name(out), span)
+    }
+
+    /// The set as one value.
+    pub fn set_of(&mut self, made: &Comprehension) -> Expr {
+        let (out, span) = (self.plan.free("out"), made.element.span);
+        let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
+
+        let member = vec![self.owned(&made.element)];
+        let insert = StmtKind::Value(Expr::name(&out).method("insert", member));
+        let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
+        let turns = StmtKind::For { label: None, pattern, source, body };
+        in_a_block(vec![new(&out, Expr::NoMembers), turns], Expr::Name(out), span)
     }
 
     /// Whether something holds for one item, or for all of them.
@@ -49,7 +62,7 @@ impl Lowerer<'_> {
         let values = test.each.conditions.iter().chain([&test.condition]);
         for value in values {
             value.walk(&mut |one| {
-                can_leave |= matches!(one.kind, ExprKind::Handled { .. } | ExprKind::Leave(_));
+                can_leave |= matches!(one.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));
             });
         }
         match can_leave {
@@ -93,7 +106,7 @@ impl Lowerer<'_> {
 
         let body = self.when(&test.each.conditions, vec![decide]);
         let begin = new(&found, Expr::Bool(test.is_all));
-        let lines = vec![begin, StmtKind::For { pattern, source, body }];
+        let lines = vec![begin, StmtKind::For { label: None, pattern, source, body }];
         in_a_block(lines, Expr::Name(found), span)
     }
 

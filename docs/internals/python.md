@@ -1,7 +1,7 @@
 # The binding for Python
 
 What is marked `@python` gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
-says what may go over, `lower/python.rs` decides how, and `backend/python/` writes it, together with the
+says what may go over, `lower/python/` decides how, and `backend/python/` writes it, together with the
 `.pyi` stub, from the same forms (`lower/forms/python.rs`). So the stub cannot say anything else than the
 binding does.
 
@@ -14,7 +14,7 @@ would cost as much as making the index.
 The price is that a field comes out as a copy. PyO3 alone gives a plain list there, and
 `user.tags.append("x")` does nothing without a word. Here such a copy refuses to change:
 
-- a list or dict is of a subclass whose changing methods raise (`ListCopy`, `DictCopy`), so it is still a
+- a list, dict or set is of a subclass whose changing methods raise (`ListCopy`, `DictCopy`, `SetCopy`), so it is still a
   `list` for `isinstance`, `==` and `json`;
 - an object has a flag, `is_part`, which its setters and its `mutable` methods look at.
 
@@ -22,6 +22,18 @@ The price is that a field comes out as a copy. PyO3 alone gives a plain list the
 
 The stub says the same: a field that is a list is a `Sequence` to read and takes a list, so a type
 checker finds the `append` before anybody runs it.
+
+## Enums
+
+An enum is a class that holds the value, with a class below it for each kind. Python makes objects of those, so
+`isinstance(x, Shape.Circle)` and `case Shape.Circle(r):` work, and `__match_args__` has the order of the parts. A
+kind that holds nothing is one object that is made once. All of them are `frozen`: nothing in Python can change one, so a
+part that comes out can only be a copy that says so.
+
+## Types of other files
+
+The class belongs to the binding of its own file. Another binding gives such a value to that one
+(`sources/near.rs`), so that Python sees one class. `add_to` has to be called for both.
 
 ## How much of a result is new
 

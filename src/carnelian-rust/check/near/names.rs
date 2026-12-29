@@ -1,0 +1,113 @@
+//! What a file takes from others, under its own names.
+
+use crate::check::checker::Checker;
+use crate::check::near::{Exports, Near};
+use crate::diagnostics::Kind;
+use crate::program::is_public;
+use crate::source::Span;
+use crate::syntax::tree::{Import, Imported, Origin};
+use crate::types::short;
+
+/// Where the values of other files stand, as far as this one can tell: behind everything.
+const FAR: usize = usize::MAX / 2;
+
+impl Checker {
+    /// Notes the names that an import takes from another file.
+    pub fn import_near(&mut self, import: &Import, near: &Near) {
+        let Some(path) = near_path(import) else {
+            return;
+        };
+        let span = import.path.last().map_or(Span::default(), |name| name.span);
+
+        let exports = match near.get(&path) {
+            Some(Ok(exports)) => exports,
+            Some(Err(why)) => return self.wrong(Kind::Name, span, why.clone()),
+            None => {
+                let message = "nobody looked for this file".to_owned();
+                return self.wrong(Kind::Name, span, message);
+            }
+        };
+
+        self.knows(exports);
+        import.names.iter().for_each(|one| self.name_near(one, &path, exports));
+    }
+
+    /// Notes everything that another file says about its names. They all have a path before them.
+    fn knows(&mut self, exports: &Exports) {
+        let one = exports.clone();
+        self.heads.extend(one.heads);
+        self.methods.extend(one.methods);
+        self.classes.extend(one.classes);
+        self.errors.extend(one.errors);
+        self.pythons.extend(one.pythons);
+        self.enums.extend(one.enums);
+        self.variants.extend(one.variants);
+
+        // A value of another file stands nowhere in this one.
+        for (name, mut value) in one.consts {
+            let at = FAR + self.consts.len();
+            value.span = Span::new(at, at + 1);
+            self.consts.entry(name).or_insert(value);
+        }
+
+        self.keeping.extend(one.keeping);
+        self.returning.extend(one.returning);
+        self.storing.extend(one.storing);
+        self.changing.extend(one.changing);
+    }
+
+    /// Lets a name of this file mean what another file has under its own.
+    fn name_near(&mut self, one: &Imported, path: &str, exports: &Exports) {
+        let (name, own) = (&one.name, one.known_as());
+        let full = format!("{path}::{}", name.text);
+
+        let is_there = exports.heads.contains_key(&full)
+            || exports.enums.contains_key(&full)
+            || exports.consts.contains_key(&full)
+            || exports.types.contains_key(&full);
+        if !is_there {
+            let all = exports.heads.keys().chain(exports.enums.keys()).chain(exports.consts.keys());
+            let inside = format!("{path}::");
+            let known = all.chain(exports.types.keys()).filter_map(|key| key.strip_prefix(&inside));
+            let known: Vec<String> = known.map(str::to_owned).collect();
+
+            let message = format!("`{}` has no `{}`", short(path), name.text);
+            let known = known.iter().map(String::as_str);
+            return self.unknown(name.span, message, &name.text, known);
+        }
+
+        if !is_public(&name.text) {
+            let message = format!("`{}` stays in its file, because it begins with `_`", name.text);
+            return self.wrong(Kind::Name, name.span, message);
+        }
+
+        // A name stands for one thing.
+        self.free_for_a_type(own);
+        if !self.declared.insert(own.text.clone()) || self.taken.contains_key(&own.text) {
+            let message = format!("there is another `{}` above", own.text);
+            let write = format!("{} as Other", name.text);
+            return self.wrong_type(own.span, message, "give it another name", write);
+        }
+
+        if let Some(ty) = exports.types.get(&full) {
+            self.near_types.insert(own.text.clone(), ty.clone());
+        }
+        self.near.insert(own.text.clone(), full);
+    }
+
+    /// The name under which everything is known about what `name` means in this file.
+    pub fn full(&self, name: &str) -> String {
+        self.near.get(name).map_or(name, String::as_str).to_owned()
+    }
+}
+
+/// The path to the file that an import is about, as Rust writes it.
+pub fn near_path(import: &Import) -> Option<String> {
+    let Origin::Near(above) = import.origin else {
+        return None;
+    };
+
+    let up = std::iter::repeat_n("super", above + 1);
+    let path = import.path.iter().map(|name| name.text.as_str());
+    Some(up.chain(path).collect::<Vec<&str>>().join("::"))
+}

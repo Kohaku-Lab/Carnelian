@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::collections::lists::item_of;
+use crate::check::values::collections::sources::Items;
 use crate::check::values::value::fitted;
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Test};
 use crate::source::Span;
@@ -24,7 +25,7 @@ impl Checker {
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             element
         });
-        self.items_alone(&each.items, &[&element]);
+        self.items_alone(&each.items, &[&element], "the loop");
 
         let ty = Type::List(Box::new(element.ty.clone()));
         self.collected(span, ty.clone());
@@ -51,7 +52,7 @@ impl Checker {
             (key, value)
         });
         self.need_key(&key.ty, key.span);
-        self.items_alone(&each.items, &[&key, &value]);
+        self.items_alone(&each.items, &[&key, &value], "the loop");
 
         let ty = dict_of(&key, &value);
         self.collected(span, ty.clone());
@@ -62,13 +63,13 @@ impl Checker {
     pub fn test(&mut self, is_all: bool, one: &tree::Comprehension, span: Span) -> ExprKind {
         let (each, condition) =
             self.each(&one.each, span, |checker| checker.condition(&one.element));
-        self.items_alone(&each.items, &[&condition]);
+        self.items_alone(&each.items, &[&condition], "the loop");
 
         ExprKind::Test(Box::new(Test { is_all, condition, each }))
     }
 
     /// `for target in source if condition`, and what `inside` makes of each item.
-    fn each<T>(
+    pub fn each<T>(
         &mut self,
         each: &tree::Each,
         span: Span,
@@ -76,17 +77,17 @@ impl Checker {
     ) -> (Each, T) {
         let (source, part) = self.source(&each.source);
 
-        let (items, conditions, made) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(&each.target, &part);
+        let ((items, slots), conditions, made) = self.repeated(part.places(), span, |checker| {
+            let Items { vars: items, slots } = checker.items(&each.target, &part);
             let mut conditions: Vec<Expr> = Vec::new();
             for one in &each.conditions {
                 conditions.push(checker.condition(one));
                 checker.assume(one, true);
             }
-            (items, conditions, inside(checker))
+            ((items, slots), conditions, inside(checker))
         });
 
-        (Each { items, source, conditions }, made)
+        (Each { items, slots, source, conditions }, made)
     }
 }
 

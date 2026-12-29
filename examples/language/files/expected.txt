@@ -1,0 +1,5 @@
+Rectangle(width=3, height=2) Rectangle(width=6, height=4) 24
++-----+
+| tea |
++-----+
+29 is too wide

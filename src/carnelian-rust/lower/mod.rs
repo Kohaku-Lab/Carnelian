@@ -4,6 +4,8 @@ pub mod forms;
 
 mod declarations;
 mod errors;
+mod failing;
+mod named;
 mod names;
 mod plan;
 mod python;
@@ -12,4 +14,5 @@ mod types;
 mod values;
 
 pub use declarations::lower;
+pub use errors::set_names;
 pub use names::name;

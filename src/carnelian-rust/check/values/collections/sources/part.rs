@@ -2,6 +2,8 @@
 
 use crate::check::flow::Gone;
 use crate::program::Expr;
+use crate::source::Span;
+use crate::syntax::tree::{Name, Pattern};
 use crate::types::Type;
 
 /// What an item is.
@@ -26,6 +28,21 @@ impl Part {
     /// An item that comes from nowhere else.
     pub fn new(ty: Type) -> Part {
         Part::One { ty, from: None, is_key: false }
+    }
+
+    /// Names for an item, or for each value of it. `count` says how many there are already.
+    pub fn names(&self, span: Span, count: &mut usize) -> Pattern {
+        match self {
+            Part::One { .. } => {
+                let known = ["one", "other", "third", "fourth"];
+                let text = known.get(*count).map_or(format!("part_{count}"), |one| one.to_string());
+                *count += 1;
+                Pattern::Name(Name { text, span })
+            }
+            Part::Several(parts) => {
+                Pattern::Several(parts.iter().map(|part| part.names(span, count)).collect())
+            }
+        }
     }
 
     /// Everything that items come from.

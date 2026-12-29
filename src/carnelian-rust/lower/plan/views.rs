@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use crate::lower::plan::uses::Uses;
-use crate::program::{Each, Expr, ExprKind, Function, Source, Stmt, StmtKind, VarId, Variable};
+use crate::program::{
+    Each, Expr, ExprKind, Function, Slot, Source, Stmt, StmtKind, VarId, Variable,
+};
 use crate::types::builtins::Function as Builtin;
 
 /// The lists of a function that can hold references to what they are made from.
@@ -44,6 +46,10 @@ fn can_refer(value: &Expr, vars: &[Variable], uses: &Uses, views: &HashSet<VarId
         return false;
     };
 
+    if !matches!(made.each.slots.as_slice(), [Slot::One(_)]) {
+        return false;
+    }
+
     // What could be `None` is taken out of an `Option`, and no reference to the item itself.
     let mut is_asked = false;
     made.element.walk(&mut |one| is_asked |= matches!(one.kind, ExprKind::Known(_)));
@@ -72,6 +78,7 @@ impl Copies<'_> {
             }
             match &line.kind {
                 StmtKind::For { each, .. } => self.each(each),
+                StmtKind::Swap { of, .. } => self.found.extend(of.root()),
                 _ => line.values().into_iter().for_each(|value| self.value(value, false)),
             }
             line.blocks().into_iter().for_each(|block| self.block(block));
@@ -114,7 +121,7 @@ impl Copies<'_> {
                 from.iter().chain(to).for_each(|end| self.value(end, false));
             }
 
-            ExprKind::Comprehension(one) => {
+            ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
                 self.each(&one.each);
                 self.value(&one.element, false);
             }

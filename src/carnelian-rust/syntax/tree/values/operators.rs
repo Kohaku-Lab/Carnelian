@@ -10,6 +10,16 @@ pub enum Op {
     FloorDivide,
     Remainder,
     Power,
+    /// `|`
+    Either,
+    /// `&`
+    Both,
+    /// `^`
+    Differ,
+    /// `<<`
+    Left,
+    /// `>>`
+    Right,
 }
 
 /// How tightly the `-` before a value binds, on the scale of `Op::binds`.
@@ -17,7 +27,7 @@ pub const NEGATE_BINDS: u8 = 30;
 
 impl Op {
     /// Every operator.
-    pub const ALL: [Op; 7] = [
+    pub const ALL: [Op; 12] = [
         Op::Add,
         Op::Subtract,
         Op::Multiply,
@@ -25,6 +35,11 @@ impl Op {
         Op::FloorDivide,
         Op::Remainder,
         Op::Power,
+        Op::Either,
+        Op::Both,
+        Op::Differ,
+        Op::Left,
+        Op::Right,
     ];
 
     /// The operator as it is written.
@@ -36,7 +51,13 @@ impl Op {
             Op::Divide => "/",
             Op::FloorDivide => "//",
             Op::Remainder => "%",
+
             Op::Power => "**",
+            Op::Either => "|",
+            Op::Both => "&",
+            Op::Differ => "^",
+            Op::Left => "<<",
+            Op::Right => ">>",
         }
     }
 
@@ -49,13 +70,23 @@ impl Op {
             Op::Divide => "/=",
             Op::FloorDivide => "//=",
             Op::Remainder => "%=",
+
             Op::Power => "**=",
+            Op::Either => "|=",
+            Op::Both => "&=",
+            Op::Differ => "^=",
+            Op::Left => "<<=",
+            Op::Right => ">>=",
         }
     }
 
     /// How tightly it binds; the tighter one is done first.
     pub fn binds(self) -> u8 {
         match self {
+            Op::Either => 6,
+            Op::Differ => 7,
+            Op::Both => 8,
+            Op::Left | Op::Right => 9,
             Op::Add | Op::Subtract => 10,
             Op::Multiply | Op::Divide | Op::FloorDivide | Op::Remainder => 20,
             Op::Power => 40,

@@ -36,7 +36,9 @@ impl Checker {
         let message = match &value.ty {
             Type::Bool | Type::Broken => return value,
             Type::None => "this gives nothing, and here it has to be true or not".to_owned(),
-            Type::Class(name) => format!("a `{name}` is always true"),
+            Type::Class(_) | Type::Enum(_) | Type::Tuple(_) => {
+                return self.is_always_true(&value, span);
+            }
             Type::Rust(one) => format!("a `{}` is always true", one.name()),
             _ => return Expr { kind: ExprKind::Truth(Box::new(value)), ty: Type::Bool, span },
         };
@@ -241,12 +243,13 @@ impl Checker {
     /// `item in of`.
     fn contained(&mut self, item: Expr, of: Expr) -> ExprKind {
         let wanted = match &of.ty {
-            Type::List(item) => (**item).clone(),
+            Type::List(item) | Type::Set(item) => (**item).clone(),
+            Type::Bytes => Type::Int,
             Type::Dict(key, _) => (**key).clone(),
             Type::Str => Type::Str,
             other => {
                 let message =
-                    format!("`in` looks into a list, a dict or a str, and this is {other}");
+                    format!("`in` looks into a list, a dict, a set or a str, and not {other}");
                 self.wrong(Kind::Type, of.span, message);
                 return ExprKind::Broken;
             }
@@ -259,7 +262,8 @@ impl Checker {
         }
 
         let item = fitted(item, &wanted);
-        if !wanted.takes(&item.ty) {
+        let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
+        if !wanted.takes(&item.ty) && !is_number_in_list {
             let message = format!("a {} is never in a {}", item.ty, of.ty);
             self.wrong(Kind::Type, item.span, message);
         }

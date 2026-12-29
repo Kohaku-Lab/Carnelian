@@ -2,17 +2,24 @@
 
 `"def"` is written as it stands, `[ a ]` may be missing, `{ a }` comes any number of times, and
 `a | b` is one of the two. `NEWLINE` ends a line that says something; `INDENT` and `DEDENT` begin
-and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits and `FLOAT` has a point
-or an exponent, both with `_` between the digits where that helps the reader. `TEXT` stands between
-`"` or `'` on one line, or between three of them on several, with `\n`, `\t`, `\r`, `\0`, `\\`, `\"` and `\'` in it. `FORMAT` is such a
-text behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for a brace.
+and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits, also behind `0x`, `0o` or
+`0b`, and `FLOAT` has a point or an exponent, all with `_` between the digits where that helps the
+reader. `TEXT` stands between `"` or `'` on one line, or between three of them on several, with `\n`,
+`\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. `BYTES` is such a text behind a `b`.
+`FORMAT` is one behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for
+a brace.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
-module    = [ TEXT NEWLINE ] { import } { class | function } ;
-import    = "from" "rust" "." NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
+module    = [ TEXT NEWLINE ] { import } { class | enum | function | constant | alias } ;
+import    = "from" ( "rust" "." | "." { "." } ) NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
 imported  = NAME [ "as" NAME ] ;
 mark      = "@" NAME NEWLINE ;
+constant  = variable-of-all NEWLINE ;
+variable-of-all = NAME [ ":" type ] "=" values ;
+alias     = "type" NAME "=" type NEWLINE ;
+enum      = { mark } "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
+variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
 class     = { mark } "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;
 method    = "def" NAME "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head body ;
@@ -24,15 +31,34 @@ variable  = NAME ":" type [ "=" value ] ;
 type      = NAME [ "[" type { "," type } [ "," ] "]" ] [ "|" "None" ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
-block     = ":" NEWLINE INDENT statement { statement } DEDENT ;
-statement = line NEWLINE | flow ;
-line      = "pass" | "break" | "continue" | "return" [ value ] | "raise" value | "del" value
-          | NAME [ ":" type ] "=" value | target "=" value | target update value | value ;
+block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;
+statement = line NEWLINE | flow | taker "match" value ":" NEWLINE INDENT found { found } DEDENT ;
+taker     = "return" | NAME [ ":" type ] "=" | target "=" ;
+found     = "case" cases [ "if" value ] ":" value NEWLINE ;
+line      = "pass" | "break" | "continue" | "return" [ values ] | "raise" [ value [ "from" value ] ]
+          | "del" value | "assert" value [ "," value ]
+          | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
+          | target update value | value ;
+values    = value { "," value } ;
 target    = NAME | NAME "." NAME | NAME "[" value "]" ;
-update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" ;
+targets   = several "," several { "," several } ;
+several   = target | "(" target "," target { "," target } ")" ;
+update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
 flow      = "if" value block { "elif" value block } [ "else" block ]
           | "while" value block
-          | "for" names "in" value block ;
+          | "for" names "in" value block
+          | "try" block ( handler { handler } [ "else" block ] [ "finally" block ] | "finally" block )
+          | "with" context { "," context } block
+          | "match" value ":" NEWLINE INDENT arm { arm } DEDENT ;
+handler   = "except" ( NAME | "(" NAME { "," NAME } ")" ) [ "as" NAME ] block ;
+context   = value [ "as" NAME ] ;
+arm       = "case" cases [ "if" value ] block ;
+cases     = case | case "," case { "," piece } ;
+piece     = case | "*" NAME ;
+case      = part-case { "|" part-case } [ "as" NAME ] ;
+part-case = "None" | "True" | "False" | TEXT | BYTES | [ "-" ] ( INT | FLOAT ) | NAME | NAME "." NAME [ parts ] | NAME parts
+          | "[" [ piece { "," piece } [ "," ] ] "]" | "(" case ")" | "(" case "," [ piece { "," piece } ] ")" ;
+parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," NAME "=" case } ] ")" ;
 names     = name { "," name } ;
 name      = NAME | "(" name "," name { "," name } ")" ;
 
@@ -41,8 +67,12 @@ lambda    = "lambda" [ NAME { "," NAME } ] ":" value ;
 either    = both { "or" ( both | "raise" [ part ] | "stop" ) } ;
 both      = inverse { "and" inverse } ;
 inverse   = compared | "not" inverse ;
-compared  = sum ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) sum } | "is" [ "not" ] "None" ) ;
+compared  = bits ( { ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) bits } | "is" [ "not" ] "None" ) ;
 
+bits      = differ { "|" differ } ;
+differ    = shared { "^" shared } ;
+shared    = shifted { "&" shifted } ;
+shifted   = sum { ( "<<" | ">>" ) sum } ;
 sum       = term { ( "+" | "-" ) term } ;
 term      = factor { ( "*" | "/" | "//" | "%" ) factor } ;
 factor    = power | "-" factor ;
@@ -52,11 +82,14 @@ part      = atom { call | "." NAME | place } ;
 call      = "(" [ arguments [ "," ] ] ")" | "(" value each ")" ;
 arguments = value { "," value } { "," named } | named { "," named } ;
 named     = NAME "=" value ;
-place     = "[" value "]" | "[" [ value ] ":" [ value ] "]" ;
+place     = "[" values "]" | "[" [ value ] ":" [ value ] "]" ;
 
-atom      = INT | FLOAT | TEXT | FORMAT | "True" | "False" | "None" | NAME | "(" value ")" | list | dict ;
+atom      = INT | FLOAT | TEXT | BYTES | FORMAT | "True" | "False" | "None" | NAME | "(" value ")"
+          | tuple | list | dict | set ;
+tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
 list      = "[" [ value { "," value } [ "," ] ] "]" | "[" value each "]" ;
 dict      = "{" [ entry { "," entry } [ "," ] ] "}" | "{" entry each "}" ;
+set       = "{" value { "," value } [ "," ] "}" | "{" value each "}" ;
 entry     = value ":" value ;
 each      = "for" names "in" either { "if" either } ;
 ```

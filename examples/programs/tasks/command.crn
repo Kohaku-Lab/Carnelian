@@ -1,0 +1,51 @@
+"""What somebody types, and what it means."""
+
+from .task import Task
+
+
+enum Command:
+    Add(task: Task)
+    Finish(number: int)
+    Remove(number: int)
+    Show(tag: str | None)
+    Nothing
+
+
+class Misunderstood(Exception):
+    pass
+
+
+def understood(line: str) -> Command raises Misunderstood:
+    """The command in a line. A `#` begins a tag, and each `!` makes a task more urgent."""
+    match line.split():
+        case []:
+            return Command.Nothing
+        case ["add", *words]:
+            return Command.Add(_task(words)) or raise
+        case ["done", number]:
+            return Command.Finish(_number(number)) or raise
+        case ["remove", number]:
+            return Command.Remove(_number(number)) or raise
+        case ["show"]:
+            return Command.Show(None)
+        case ["show", tag]:
+            return Command.Show(tag.replace("#", ""))
+        case [word, *_]:
+            raise Misunderstood(f"what does {word} mean here?")
+
+
+def _task(words: list[str]) -> Task raises Misunderstood:
+    title = [word for word in words if word != "!" and not word.startswith("#")]
+    if len(title) == 0:
+        raise Misunderstood("a task needs a title")
+
+    urgency = 1 + len([word for word in words if word == "!"])
+    tags = {word.replace("#", "") for word in words if word.startswith("#")}
+    return Task(" ".join(title), urgency, tags)
+
+
+def _number(text: str) -> int raises Misunderstood:
+    try:
+        return int(text)
+    except ParseError:
+        raise Misunderstood(f"{text} is not the number of a task")

@@ -1,0 +1,43 @@
+"""Reads some JSON, looks into it, and writes it again."""
+
+from .reader import JsonError, read
+from .value import Json
+
+ORDER = """
+{"name": "Ann \\"A\\" Lee", "paid": true, "note": null,
+ "items": [{"what": "tea", "price": 2.50, "count": 3}, {"what": "cake", "price": 4, "count": 1}],
+ "tags": []}
+"""
+
+
+def number(value: Json | None) -> float:
+    """The number that a value is, or 0."""
+    match value:
+        case Json.Number(n):
+            return n
+        case _:
+            return 0.0
+
+
+def total(order: Json) -> float:
+    """What all items of an order cost."""
+    match order.get("items"):
+        case Json.List(items):
+            return sum([number(one.get("price")) * number(one.get("count")) for one in items])
+        case _:
+            return 0.0
+
+
+def main():
+    order = read(ORDER) or stop
+    print(order.written())
+    print(f"total: {total(order):.2f}")
+
+    again = read(order.written()) or stop
+    print(again == order)
+
+    for text in ["[1, 2", "{\"a\" 1}", "[tea]", "\"\\x\"", "1 2"]:
+        try:
+            print(read(text).written())
+        except JsonError as error:
+            print(f"{text}: {error.message}, at {error.at}")

@@ -1,7 +1,7 @@
 //! The lines of a function.
 
 use crate::source::Span;
-use crate::syntax::tree::{Expr, Name, Op, Pattern, TypeName};
+use crate::syntax::tree::{Arm, Expr, Name, Op, Pattern, TypeName};
 
 /// A line, and where it stands.
 #[derive(Clone, Debug)]
@@ -17,8 +17,11 @@ pub enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
-    /// `raise error`
-    Raise(Expr),
+    /// `raise error from cause`
+    Raise {
+        error: Expr,
+        cause: Option<Expr>,
+    },
     /// `name: ty = value`
     Assign {
         name: Name,
@@ -28,6 +31,11 @@ pub enum StmtKind {
     /// `place = value`, where the place is a part of something
     Put {
         place: Expr,
+        value: Expr,
+    },
+    /// `a, b = value`, where `target` is a tuple of places
+    Unpack {
+        target: Expr,
         value: Expr,
     },
     /// `place op= value`
@@ -53,10 +61,49 @@ pub enum StmtKind {
         source: Expr,
         body: Vec<Stmt>,
     },
+    /// `match subject:`
+    Match {
+        subject: Expr,
+        arms: Vec<Arm>,
+        /// Whether each case has a value behind it. The body of each then is the line that takes it.
+        is_value: bool,
+    },
+    /// `try:` with every `except`, and the lines of `else` and `finally`
+    Try {
+        body: Vec<Stmt>,
+        handlers: Vec<Handler>,
+        otherwise: Vec<Stmt>,
+        finally: Vec<Stmt>,
+    },
+    /// `with value as name:`
+    With {
+        items: Vec<WithItem>,
+        body: Vec<Stmt>,
+    },
+    /// `assert condition, message`
+    Assert {
+        condition: Expr,
+        message: Option<Expr>,
+    },
     /// A value nobody takes, such as a call.
     Value(Expr),
     /// `rust:` with the lines below it. It is all that a function does.
     Rust(Vec<RustLine>),
+}
+
+/// `except errors as name:`
+#[derive(Clone, Debug)]
+pub struct Handler {
+    pub errors: Vec<Name>,
+    pub name: Option<Name>,
+    pub body: Vec<Stmt>,
+}
+
+/// `value as name` behind `with`.
+#[derive(Clone, Debug)]
+pub struct WithItem {
+    pub value: Expr,
+    pub name: Option<Name>,
 }
 
 /// A line of Rust in a program, without the space that all of them have.

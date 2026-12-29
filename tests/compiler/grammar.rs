@@ -134,31 +134,23 @@ impl Maker<'_> {
     /// Writes a token, or follows the rule with this name.
     fn named(&mut self, name: &str, deep: usize) {
         match name {
-            "NAME" => {
-                let names = ["a", "total", "_x1", "名字"];
-                let at = self.pick(names.len());
-                self.word(names[at]);
-            }
+            "NAME" => self.one_of(&["a", "total", "_x1", "名字"]),
             "INT" => {
-                let number = self.pick(2000).to_string();
-                self.word(&number);
+                let number = self.pick(2000);
+                match number.is_multiple_of(9) {
+                    true => self.word(&format!("{number:#x}")),
+                    false => self.word(&number.to_string()),
+                }
             }
+            "FLOAT" => self.one_of(&["1.5", "0.25", "2e3"]),
 
-            "FLOAT" => {
-                let numbers = ["1.5", "0.25", "2e3"];
-                let at = self.pick(numbers.len());
-                self.word(numbers[at]);
-            }
             "TEXT" => {
-                let texts = [r#""a""#, r#"'b "c"'"#, r#""\n\\""#, "\"\"\"a\n\n  b\"\"\""];
-                let at = self.pick(texts.len());
-                self.word(texts[at]);
+                let several = "\"\"\"a\n\n  b\"\"\"";
+                self.one_of(&[r#""a""#, r#"'b "c"'"#, r#""\n\\\x41\u1234""#, several]);
             }
-
+            "BYTES" => self.one_of(&[r#"b"a\n""#, r#"b'\xff'"#]),
             "FORMAT" => {
-                let texts = [r#"f"a {b} {{c}}""#, r#"f'{a["b"]:.2f}{ {1: 2}[1] }'"#, r#"f"""#];
-                let at = self.pick(texts.len());
-                self.word(texts[at]);
+                self.one_of(&[r#"f"a {b} {{c}}""#, r#"f'{a["b"]:.2f}{ {1: 2}[1] }'"#, r#"f"""#]);
             }
 
             "RUST" => {
@@ -175,6 +167,12 @@ impl Maker<'_> {
                 self.follow(&rules[rule], deep + 1);
             }
         }
+    }
+
+    /// Writes one of these words.
+    fn one_of(&mut self, words: &[&str]) {
+        let at = self.pick(words.len());
+        self.word(words[at]);
     }
 
     /// Writes a word, with the space that belongs before it.
@@ -209,14 +207,15 @@ fn the_parser_reads_what_the_grammar_makes() {
 #[test]
 fn the_grammar_names_only_what_there_is() {
     let rules = rules();
-    let tokens = ["NAME", "INT", "FLOAT", "TEXT", "FORMAT", "RUST", "NEWLINE", "INDENT", "DEDENT"];
+    let tokens =
+        ["NAME", "INT", "FLOAT", "TEXT", "BYTES", "FORMAT", "RUST", "NEWLINE", "INDENT", "DEDENT"];
     let brackets = ["=", ";", "|", "(", ")", "[", "]", "{", "}"];
 
     for piece in pieces() {
         let known = match piece.strip_prefix('"') {
             Some(word) => {
                 let word = word.trim_end_matches('"');
-                ["self", "rust"].contains(&word)
+                ["self", "rust", "type"].contains(&word)
                     || KEYWORDS.contains(&word)
                     || MARKS.contains(&word)
             }

@@ -13,6 +13,7 @@ impl Parser {
             Kind::Int(digits) => ExprKind::Int(digits),
             Kind::Float(digits) => ExprKind::Float(digits),
             Kind::Text(text) => ExprKind::Text(text),
+            Kind::Bytes(bytes) => ExprKind::Bytes(bytes),
 
             Kind::Word(text) if text == "True" => ExprKind::Bool(true),
             Kind::Word(text) if text == "False" => ExprKind::Bool(false),
@@ -32,12 +33,36 @@ impl Parser {
         Ok(Expr { kind, span })
     }
 
-    /// Reads a value in brackets; its place includes them.
+    /// Reads a value in brackets, or a tuple; its place includes them.
     fn bracketed(&mut self) -> Parsed<Expr> {
         let start = self.step();
-        let inner = self.value()?;
+        let mut all = self.list(")", Self::value)?;
+        let is_open = self.tokens[self.at - 1].kind == Kind::Mark(",");
         self.need(")", "after the value in brackets")?;
 
-        Ok(Expr { span: start.to(self.behind()), ..inner })
+        let span = start.to(self.behind());
+        Ok(match (all.len(), is_open) {
+            (1, false) => Expr { span, ..all.remove(0) },
+            _ => Expr { kind: ExprKind::Tuple(all), span },
+        })
+    }
+
+    /// Reads a value, or several with commas between them, which are a tuple.
+    pub fn values(&mut self) -> Parsed<Expr> {
+        let first = self.value()?;
+        if !self.is_mark(",") {
+            return Ok(first);
+        }
+
+        let start = first.span;
+        let mut all = vec![first];
+        while self.eat_mark(",") {
+            let is_over = matches!(self.here().kind, Kind::Newline | Kind::Mark("=" | ":" | "]"));
+            if is_over {
+                break;
+            }
+            all.push(self.value()?);
+        }
+        Ok(Expr { kind: ExprKind::Tuple(all), span: start.to(self.behind()) })
     }
 }

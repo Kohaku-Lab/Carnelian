@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::program::{Each, Expr, ExprKind, Piece, Rescue, Source, VarId};
+use crate::program::{Each, Expr, ExprKind, Piece, Rescue, Slot, Source, VarId};
 use crate::types::builtins::Function;
 
 impl Expr {
@@ -11,9 +11,11 @@ impl Expr {
         match &self.kind {
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) => vec![],
             ExprKind::Text(_) | ExprKind::Local(_) | ExprKind::Broken => vec![],
-            ExprKind::Nothing => vec![],
+            ExprKind::Nothing | ExprKind::Bytes(_) | ExprKind::Const(_) => vec![],
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
+            ExprKind::Widened(inner) | ExprKind::Narrowed(inner) => vec![inner],
+            ExprKind::Part { of, .. } => vec![of],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
             ExprKind::Lend(inner) | ExprKind::Give(inner) => vec![inner],
             ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
@@ -30,6 +32,9 @@ impl Expr {
             ExprKind::Call { args, .. }
             | ExprKind::Make { args, .. }
             | ExprKind::Builtin { args, .. }
+            | ExprKind::Variant { args, .. }
+            | ExprKind::Set(args)
+            | ExprKind::Tuple(args)
             | ExprKind::List(args) => args.iter().collect(),
             ExprKind::Join { left, right } => vec![left, right],
             ExprKind::Method { of, args, .. } | ExprKind::CallMethod { of, args, .. } => {
@@ -39,7 +44,7 @@ impl Expr {
             ExprKind::Handled { call, how, .. } => {
                 std::iter::once(&**call).chain(how.error()).collect()
             }
-            ExprKind::Leave(how) => how.error().into_iter().collect(),
+            ExprKind::Leave(how, _) => how.error().into_iter().collect(),
             ExprKind::Rust(call) => call.values(),
 
             _ => self.children_of_lists(),
@@ -53,7 +58,7 @@ impl Expr {
                 let ends = from.iter().chain(to).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()
             }
-            ExprKind::Comprehension(one) => {
+            ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
                 one.each.values().into_iter().chain([&one.element]).collect()
             }
             ExprKind::DictComprehension(one) => {
@@ -90,7 +95,10 @@ impl Expr {
             ExprKind::Local(var) | ExprKind::Hold { var, .. } => {
                 vars.insert(*var);
             }
-            ExprKind::Comprehension(one) => vars.extend(&one.each.items),
+            ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {
+                vars.extend(&one.each.items);
+            }
+
             ExprKind::DictComprehension(one) => vars.extend(&one.each.items),
             ExprKind::Test(one) => vars.extend(&one.each.items),
             ExprKind::Sort(one) | ExprKind::Sorted(one) => {
@@ -126,7 +134,7 @@ impl Expr {
                     | ExprKind::CallMethod { .. }
                     | ExprKind::Rust(_)
                     | ExprKind::Handled { .. }
-                    | ExprKind::Leave(_)
+                    | ExprKind::Leave(..)
                     | ExprKind::Sort(_)
                     | ExprKind::Builtin { function: Function::Print, .. }
             ) || one.changed().is_some();
@@ -174,12 +182,23 @@ impl Source {
         match self {
             Source::List(of) | Source::Chars(of) | Source::Rust { of, .. } => vec![of],
             Source::Keys(of) | Source::Values(of) | Source::Items(of) => vec![of],
+            Source::Set(of) | Source::Bytes(of) => vec![of],
             Source::Range { from, to, step } => {
                 let ends = from.iter().chain([to]).chain(step);
                 ends.map(|end| &**end).collect()
             }
             Source::Enumerate { of, from } => of.values().into_iter().chain(from).collect(),
             Source::Zip(parts) => parts.iter().flat_map(Source::values).collect(),
+        }
+    }
+}
+
+impl Slot {
+    /// The variables in it.
+    pub fn vars(&self) -> Vec<VarId> {
+        match self {
+            Slot::One(var) => vec![*var],
+            Slot::Several(slots) => slots.iter().flat_map(Slot::vars).collect(),
         }
     }
 }

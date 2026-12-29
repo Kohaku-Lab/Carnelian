@@ -6,8 +6,14 @@ use crate::syntax::token::Kind;
 use crate::syntax::tree::Stmt;
 
 impl Parser {
-    /// Reads the `:` at the end of a line and the deeper lines below it, which belong to `what`.
+    /// Reads the `:` at the end of a line and the deeper lines below it, which belong to `what`. One
+    /// line may stand right behind the `:` instead.
     pub fn block(&mut self, what: &str) -> Parsed<Vec<Stmt>> {
+        if self.is_mark(":") && self.tokens[self.at + 1].kind != Kind::Newline {
+            self.step();
+            return Ok(vec![self.line()?]);
+        }
+
         self.begin_block(what)?;
         Ok(self.lines(Self::statement))
     }
@@ -21,6 +27,10 @@ impl Parser {
         if !self.eat(&Kind::Indent) {
             let message = format!("{what} has no lines below it");
             let wrong = Diagnostic::new(Wrong::Syntax, colon, message);
+            if what == "`match`" {
+                self.recover_cases();
+                return self.fail(wrong.or("indent its cases", "    case ...:"));
+            }
             return self.fail(wrong.or("indent what belongs to it, or do nothing", "    pass"));
         }
 

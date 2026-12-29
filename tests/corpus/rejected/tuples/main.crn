@@ -1,0 +1,51 @@
+def pair() -> tuple[int, str]:
+    return 1, "a"
+
+
+def wrong_count():
+    a, b, c = pair()
+    d, e = [1, 2]
+    f, g = 3
+
+
+def wrong_place(at: int) -> int:
+    both = pair()
+    return both[at] + both[2]
+
+
+def changed():
+    both = pair()
+    both[0] = 2
+    both[0] += 1
+
+
+def wrong_type(a: int, b: str):
+    a, b = pair()
+    b, a = pair()
+
+
+def too_many() -> tuple[int, int, int, int, int, int, int, int, int]:
+    return 1, 2, 3, 4, 5, 6, 7, 8, 9
+
+
+def no_types(x: tuple) -> int:
+    return 1
+
+
+def shared():
+    xs = [1]
+    both = (xs, [2])
+    ys, zs = both
+    ys.append(2)
+    print(both, zs)
+
+
+def truth(x: tuple[int, int]) -> bool:
+    return not x
+
+
+def names():
+    for a, b, c in [(1, 2)]:
+        print(a, b, c)
+    for x in {"a": 1}.items():
+        print(x)

@@ -1,0 +1,13 @@
+refused.crn:12:11: type: there is no case for `Payment.Voucher(_, _)`
+   |
+12 |     match payment:
+   |           ^^^^^^^
+   = say what happens then:                case Payment.Voucher(_, _):
+   = say what happens in every other case: case _:
+
+refused.crn:21:20: type: Payment has no `number`
+   |
+21 |     return payment.number
+   |                    ^^^^^^
+   = look at what it holds: match ...:
+

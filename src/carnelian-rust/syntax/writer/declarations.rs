@@ -1,8 +1,10 @@
 //! What stands at the left edge of a file.
 
-use crate::syntax::tree::{Class, Function, Import, Item, Mode, Module, Param, TypeName};
+use crate::syntax::tree::{
+    Class, Enum, Function, Import, Item, Mode, Module, Origin, Param, TypeName,
+};
 use crate::syntax::writer::statements::block;
-use crate::syntax::writer::values::{quoted, value};
+use crate::syntax::writer::values::{bare, quoted, value};
 
 /// The text of a file.
 pub fn write(module: &Module) -> String {
@@ -32,7 +34,7 @@ fn doc(text: &str, deep: usize) -> String {
     format!("{space}\"\"\"{}{end}\"\"\"\n", lines.collect::<Vec<String>>().join("\n"))
 }
 
-/// `from rust.path import names`, with its line end.
+/// `from path import names`, with its line end.
 fn import(one: &Import) -> String {
     let path: Vec<&str> = one.path.iter().map(|name| name.text.as_str()).collect();
     let names = one.names.iter().map(|one| match &one.alias {
@@ -41,7 +43,11 @@ fn import(one: &Import) -> String {
     });
 
     let names = names.collect::<Vec<String>>().join(", ");
-    format!("from rust.{} import {names}\n", path.join("."))
+    let origin = match one.origin {
+        Origin::Rust => "rust.".to_owned(),
+        Origin::Near(above) => ".".repeat(above + 1),
+    };
+    format!("from {origin}{} import {names}\n", path.join("."))
 }
 
 /// A declaration, with a line end behind its last line.
@@ -51,6 +57,12 @@ fn item(one: &Item) -> String {
     let text = match one {
         Item::Class(one) => class(one),
         Item::Function(one) => function(one, 0),
+        Item::Enum(one) => enumeration(one),
+        Item::Const(one) => {
+            let ty = one.ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
+            format!("{}{ty} = {}\n", one.name.text, bare(&one.value))
+        }
+        Item::Alias(one) => format!("type {} = {}\n", one.name.text, type_name(&one.ty)),
     };
     marks + &text
 }
@@ -70,6 +82,24 @@ fn class(one: &Class) -> String {
 
     let body = if parts.is_empty() { "    pass\n".to_owned() } else { parts.join("\n") };
     format!("class {}{base}:\n{body}", one.name.text)
+}
+
+/// An enum with its variants and methods.
+fn enumeration(one: &Enum) -> String {
+    let variants = one.variants.iter().map(|variant| {
+        let parts: Vec<String> = variant.parts.iter().map(param).collect();
+        let parts = match parts.is_empty() {
+            true => String::new(),
+            false => format!("({})", parts.join(", ")),
+        };
+        format!("    {}{parts}\n", variant.name.text)
+    });
+    let methods: Vec<String> = one.methods.iter().map(|method| function(method, 1)).collect();
+    let doc = one.doc.iter().map(|text| doc(text, 1)).collect();
+
+    let parts = [doc, variants.collect::<String>(), methods.join("\n")];
+    let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    format!("enum {}:\n{}", one.name.text, parts.join("\n"))
 }
 
 /// A function with its body, `deep` steps from the left edge.

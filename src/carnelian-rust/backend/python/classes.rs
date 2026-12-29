@@ -1,6 +1,6 @@
 //! Classes: the object of Rust in one of Python.
 
-use crate::backend::python::functions::{function, signature};
+use crate::backend::python::functions::{function, given, signature, taken};
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{PyClass, PyParam};
 
@@ -14,8 +14,8 @@ pub fn class(out: &mut Rust, one: &PyClass) {
         "\
 #[pyo3::pyclass(name = {:?})]
 pub struct {name} {{
-    value: super::{name},
-    is_part: bool,
+    pub(crate) value: super::{name},
+    pub(crate) is_part: bool,
 }}",
         one.python
     );
@@ -46,9 +46,8 @@ pub struct {name} {{
 /// Writes how Python makes an object.
 fn make(out: &mut Rust, one: &PyClass) {
     let origin = Some(one.span);
-    let params: Vec<String> =
-        one.fields.iter().map(|field| format!("{}: {}", field.name, field.rust)).collect();
-    let names: Vec<&str> = one.fields.iter().map(|field| field.name.as_str()).collect();
+    let params: Vec<String> = one.fields.iter().map(taken).collect();
+    let names: Vec<String> = one.fields.iter().map(given).collect();
 
     out.line(2, "#[new]", origin);
     out.line(2, &signature(&one.fields, None), origin);
@@ -61,7 +60,11 @@ fn make(out: &mut Rust, one: &PyClass) {
 
 /// Writes how Python reads and sets a field.
 fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
-    let (python, name, ty) = (field.python(), &field.name, &field.rust);
+    let (python, name) = (field.python(), &field.name);
+    let (ty, value) = match field.is_given() {
+        true => (format!("crn::Given<{}>", field.rust), "value.value"),
+        false => (field.rust.clone(), "value"),
+    };
 
     let text = format!(
         "\
@@ -72,7 +75,7 @@ fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::Py
 
 #[setter({python})]
 fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
-    self.changed()?.{name} = value;
+    self.changed()?.{name} = {value};
     Ok(())
 }}"
     );
@@ -119,7 +122,7 @@ fn goes_over(out: &mut Rust, one: &PyClass) {
         "\
 impl {name} {{
     /// The object, to be changed.
-    fn changed(&mut self) -> pyo3::PyResult<&mut super::{name}> {{
+    pub(crate) fn changed(&mut self) -> pyo3::PyResult<&mut super::{name}> {{
         match self.is_part {{
             true => Err(crn::is_a_copy({python:?})),
             false => Ok(&mut self.value),
@@ -133,6 +136,12 @@ impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for super::{name} {{
     fn extract(given: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> pyo3::PyResult<Self> {{
         let object = given.cast::<{name}>()?.try_borrow().map_err(|_| crn::is_twice())?;
         Ok(Clone::clone(&object.value))
+    }}
+}}
+
+impl crn::FromPython for super::{name} {{
+    fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {{
+        given.extract()
     }}
 }}
 

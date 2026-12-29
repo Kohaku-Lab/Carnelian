@@ -4,9 +4,9 @@ use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
-use crate::syntax::tree::{Class, Function, Item, Name};
+use crate::syntax::tree::{Class, Enum, Function, Item, Name};
 use crate::types::builtins::ERRORS;
-use crate::types::Type;
+use crate::types::{short, Size, Type};
 
 /// The mark above what Python may use.
 pub const PYTHON: &str = "python";
@@ -32,18 +32,46 @@ impl Checker {
     }
 
     /// Checks what a declaration shows to Python.
-    pub fn for_python(&mut self, item: &Item, head: &Head) {
-        match item {
-            Item::Function(function) => {
+    pub fn for_python(&mut self, item: &Item, head: Option<&Head>) {
+        match (item, head) {
+            (Item::Function(function), Some(head)) => {
                 if self.is_python(&function.marks, &function.name) {
                     self.function_for_python(function, head);
                 }
             }
-            Item::Class(class) => {
+
+            (Item::Class(class), Some(head)) => {
                 if self.pythons.contains(&class.name.text) {
                     self.class_for_python(class, head);
                 }
             }
+            (Item::Enum(one), _) if self.pythons.contains(&one.name.text) => {
+                self.enum_for_python(one);
+            }
+            _ => {}
+        }
+    }
+
+    /// Checks what the variants of an enum hold, and its public methods.
+    fn enum_for_python(&mut self, one: &Enum) {
+        let heads = self.variants.get(&one.name.text).cloned().unwrap_or_default();
+        for (variant, (_, head)) in one.variants.iter().zip(&heads) {
+            for (written, part) in variant.parts.iter().zip(&head.params) {
+                self.goes_to_python(&part.ty, written.ty.name.span);
+            }
+        }
+
+        for method in one.methods.iter().filter(|method| is_public(&method.name.text)) {
+            let key = (one.name.text.clone(), method.name.text.clone());
+            let Some(head) = self.methods.get(&key).cloned() else {
+                continue;
+            };
+            if head.receiver == Some(Mode::Mutable) {
+                let message = format!("a `{}` of Python never changes", one.name.text);
+                let write = format!("-> {}:", one.name.text);
+                self.wrong_type(method.name.span, message, "give the new one back", write);
+            }
+            self.function_for_python(method, &head);
         }
     }
 
@@ -85,8 +113,8 @@ impl Checker {
 
         for error in &function.raises {
             let is_known = ERRORS.contains(&error.text.as_str());
-            if !is_known && self.errors.contains(&error.text) {
-                self.is_marked(&error.text, error.span);
+            if !is_known && self.errors.contains(&self.full(&error.text)) {
+                self.is_marked(&self.full(&error.text), error.span);
             }
             if self.is_taken_error(&error.text) {
                 let message = format!("Python has nothing for the error `{}`", error.text);
@@ -102,6 +130,7 @@ impl Checker {
         let can_change_inside = match &param.ty {
             Type::List(item) => item.can_change(),
             Type::Dict(_, value) => value.can_change(),
+            Type::Tuple(_) | Type::Enum(_) => true,
             _ => false,
         };
 
@@ -115,11 +144,23 @@ impl Checker {
     /// Checks that Python may use every class in a type.
     fn goes_to_python(&mut self, ty: &Type, span: Span) {
         match ty {
+            Type::List(item) if **item == Type::Sized(Size::U8) => {
+                let message = "Python has the same for this as for bytes".to_owned();
+                self.wrong_type(span, message, "take or give these", "bytes".to_owned());
+            }
+
             Type::List(item) | Type::Maybe(item) => self.goes_to_python(item, span),
-            Type::Dict(_, value) => self.goes_to_python(value, span),
+            Type::Set(item) => self.goes_to_python(item, span),
+            Type::Tuple(parts) => parts.iter().for_each(|part| self.goes_to_python(part, span)),
+            Type::Dict(key, value) => {
+                self.goes_to_python(key, span);
+                self.goes_to_python(value, span);
+            }
+            Type::Enum(one) => self.is_marked(&one.name, span),
 
             Type::Class(name) if self.errors.contains(name) => {
-                let message = format!("`{name}` is an error, and Python can only catch it");
+                let message =
+                    format!("`{}` is an error, and Python can only catch it", short(name));
                 self.wrong(Kind::Type, span, message);
             }
             Type::Class(name) => self.is_marked(name, span),
@@ -134,8 +175,10 @@ impl Checker {
     /// Checks that a class has the mark.
     fn is_marked(&mut self, name: &str, span: Span) {
         if !self.pythons.contains(name) {
-            let message = format!("Python meets `{name}` here, and may not use it");
-            self.wrong_type(span, message, "say so above the class", format!("@{PYTHON}"));
+            let message = format!("Python meets `{}` here, and may not use it", short(name));
+            let kind = if self.enums.contains_key(name) { "enum" } else { "class" };
+            let how = format!("say so above the {kind}");
+            self.wrong_type(span, message, &how, format!("@{PYTHON}"));
         }
     }
 }

@@ -44,7 +44,16 @@ pub fn start(path: &str, to: &mut Streams) -> io::Result<i32> {
         }
     };
 
-    let why = match cargo::start(path, &module, &crate::rust(&module, &file), &crates) {
+    // The Rust of the other files that it takes names from, which nothing is wrong with.
+    let mut others = Vec::new();
+    for (path, other) in crates.files.used.clone() {
+        if let Ok(rust) = crate::compile_with(&other, &mut crates) {
+            others.push((path, rust));
+        }
+    }
+
+    let rust = crate::rust(&module, &file);
+    let why = match cargo::start(&file.name, &module, &rust, &others, &crates) {
         Ok(code) => return Ok(code),
         Err(why) => why,
     };

@@ -2,6 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::Binding;
+use crate::check::values::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Role, StmtKind, VarId};
 use crate::syntax::tree;
@@ -15,6 +16,7 @@ impl Checker {
         ty: Option<&tree::TypeName>,
         value: &tree::Expr,
     ) -> StmtKind {
+        self.is_not_const(name);
         let before = self.names.get(&name.text).cloned();
         let known = self.type_of_name(&name.text);
         let said = ty.map(|written| self.type_of(written));
@@ -30,6 +32,23 @@ impl Checker {
         let value = self.assigned(&name.text, wanted.as_ref(), value);
         let ty = wanted.unwrap_or_else(|| value.ty.clone());
 
+        let has_value = matches!(value.kind, ExprKind::Some(_));
+        let line = self.let_name(name, before, ty, value);
+        self.gets(&name.text, has_value);
+        line
+    }
+
+    /// Gives a name a value that is there already.
+    pub fn assign_made(&mut self, name: &tree::Name, value: Expr) -> StmtKind {
+        let before = self.names.get(&name.text).cloned();
+        let given = value.ty.clone();
+        let ty = self.type_of_name(&name.text).unwrap_or(given.clone());
+
+        let value = fitted(value, &ty);
+        if !ty.takes(&value.ty) {
+            let message = format!("`{}` is {ty}, and this is {given}", name.text);
+            self.wrong(Kind::Type, name.span, message);
+        }
         let has_value = matches!(value.kind, ExprKind::Some(_));
         let line = self.let_name(name, before, ty, value);
         self.gets(&name.text, has_value);

@@ -28,6 +28,7 @@ impl Checker {
     fn has_method(&self, of: &Type, name: &str) -> bool {
         let is_its = match of {
             Type::Class(class) => self.methods.contains_key(&(class.clone(), name.to_owned())),
+            Type::Enum(one) => self.methods.contains_key(&(one.name.clone(), name.to_owned())),
             Type::Rust(one) => {
                 self.type_at(&one.path).is_some_and(|one| one.functions.contains_key(name))
             }
@@ -57,14 +58,19 @@ impl Checker {
 
         let methods = Method::of(&of.ty).iter().map(|(name, _)| name.to_string());
         let mut known: Vec<String> = methods.collect();
-        if let Type::Class(class) = &of.ty {
+        let is_enum = matches!(of.ty, Type::Enum(_));
+        if let Some(class) = of.ty.key() {
             let fields = self.heads.get(class).map_or(&[][..], |head| &head.params);
             known.extend(fields.iter().map(|field| field.name.clone()));
-            let methods = self.methods.keys().filter(|(of, _)| of == class);
+            let methods = self.methods.keys().filter(|(of, _)| *of == class);
             known.extend(methods.map(|(_, name)| name.clone()));
         }
 
         let message = format!("{} has no `{}`", of.ty, name.text);
+        if is_enum && known.is_empty() {
+            let write = "match ...:".to_owned();
+            return self.wrong_type(name.span, message, "look at what it holds", write);
+        }
         self.unknown(name.span, message, &name.text, known.iter().map(String::as_str));
     }
 }

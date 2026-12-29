@@ -15,6 +15,11 @@ impl Lowerer<'_> {
                 Lowered::new(Expr::Field { of: Box::new(of), name }, Rep::Place)
             }
 
+            ExprKind::Part { of, at } => {
+                let of = Box::new(self.place(of).expr);
+                Lowered::new(Expr::Field { of, name: at.to_string() }, Rep::Place)
+            }
+
             ExprKind::Known(of) => {
                 let inside = self.place(of).expr.method("as_mut", vec![]);
                 Lowered::new(inside.method("unwrap", vec![]), Rep::MutRef)
@@ -46,6 +51,8 @@ impl Lowerer<'_> {
     pub fn key(&mut self, key: &program::Expr) -> Expr {
         match key.ty {
             Type::Str => text(self.value(key)),
+            Type::Bytes => self.read_exactly(key),
+            ref ty if !ty.is_plain() => self.read(key),
             _ => self.plain(key).borrow(),
         }
     }

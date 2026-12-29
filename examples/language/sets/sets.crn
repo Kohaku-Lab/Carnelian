@@ -1,0 +1,47 @@
+"""Things that are there or not, each of them once."""
+
+
+# A set holds each value once. `len` counts them.
+def different(words: list[str]) -> int:
+    return len(set(words))
+
+
+# `in` looks up a value quickly, however many there are.
+def without_common(words: list[str], common: set[str]) -> list[str]:
+    return [word for word in words if word not in common]
+
+
+# `&` is what two sets have in common, and `|` is all that is in one of them.
+def compared(mine: set[str], yours: set[str]) -> str:
+    both = mine & yours
+    return f"{len(both)} of {len(mine | yours)}: {', '.join(sorted(both))}"
+
+
+# `add` puts a value in, and nothing happens when it is there already.
+def first_repeated(numbers: list[int]) -> int | None:
+    seen: set[int] = set()
+    for n in numbers:
+        if n in seen:
+            return n
+        seen.add(n)
+    return None
+
+
+# A set in one line, as for a list.
+def endings(names: list[str]) -> set[str]:
+    return {name.split(".")[-1] for name in names if "." in name}
+
+
+def main():
+    line = "the tea and the cup and the pot".split()
+    print(different(line))
+    print(without_common(line, {"the", "and"}))
+
+    # `-` takes away, and `^` is what only one of them has.
+    mine, yours = {"tea", "milk", "cake"}, {"milk", "bread", "tea"}
+    print(compared(mine, yours))
+    print(sorted(mine - yours), sorted(mine ^ yours))
+    print({"tea", "milk"} == {"milk", "tea"})
+
+    print(first_repeated([3, 1, 4, 1, 5]), first_repeated([1, 2]))
+    print(sorted(endings(["a.txt", "b.md", "c.txt", "README"])))

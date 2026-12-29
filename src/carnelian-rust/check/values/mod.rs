@@ -10,4 +10,7 @@ mod operators;
 mod rescue;
 mod value;
 
+pub use calls::{as_it_is, widened};
+pub use collections::Items;
 pub use rescue::Frame;
+pub use value::fitted;

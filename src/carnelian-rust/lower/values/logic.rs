@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison};
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
     /// Whether a value counts as true.
@@ -65,10 +65,28 @@ impl Lowerer<'_> {
             return self.plain(of).method("contains_key", vec![key]);
         }
 
+        if let Type::Set(_) = of.ty {
+            let key = self.key(item);
+            return self.plain(of).method("contains", vec![key]);
+        }
+
+        // The numbers of bytes, and others with only so much room, are compared as ints.
+        let size = match &of.ty {
+            Type::Bytes => Some(Size::U8),
+            Type::List(inner) => match (&**inner, item.ty.is_number()) {
+                (Type::Sized(size), true) => Some(*size),
+                _ => None,
+            },
+            _ => None,
+        };
+
         let list = self.plain(of);
+        if let Some(size) = size {
+            return self.contains_size(list, size, item);
+        }
 
         match &item.ty {
-            Type::Str | Type::List(_) => {
+            ty if ty.is_slice() => {
                 let one = self.plan.free("one");
                 let equal = Sign::Comparison(Comparison::Equal);
                 let value = Expr::binary(Expr::Name(one.clone()), equal, self.value(item).seen());
@@ -79,6 +97,24 @@ impl Lowerer<'_> {
             Type::Maybe(_) => list.method("contains", vec![self.owned(item).borrow()]),
             _ => list.method("contains", vec![self.read(item)]),
         }
+    }
+
+    /// Whether a number is in a list of numbers with only so much room.
+    fn contains_size(&mut self, list: Expr, size: Size, item: &program::Expr) -> Expr {
+        let one = self.plan.free("one");
+        let equal = Sign::Comparison(Comparison::Equal);
+        let (left, right) = (Expr::Name(one.clone()).deref(), self.plain(item));
+
+        let value = match size {
+            Size::U64 | Size::Usize => {
+                let right = Expr::call("Ok", right);
+                Expr::binary(Expr::call("i64::try_from", left), equal, right)
+            }
+            Size::F32 => Expr::binary(Expr::call("f64::from", left), equal, right),
+            _ => Expr::binary(Expr::call("i64::from", left), equal, right),
+        };
+        let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
+        list.method("iter", vec![]).method("any", vec![closure])
     }
 }
 

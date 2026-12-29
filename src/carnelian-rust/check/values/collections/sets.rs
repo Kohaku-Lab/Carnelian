@@ -1,0 +1,109 @@
+//! Sets, how they are written and how they are made of something else.
+
+use crate::check::checker::Checker;
+use crate::check::values::collections::lists::common;
+use crate::check::values::value::fitted;
+use crate::diagnostics::Kind;
+use crate::program::{Comprehension, Expr, ExprKind};
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::Type;
+
+impl Checker {
+    /// `{a, b}`.
+    pub fn set(
+        &mut self,
+        items: &[tree::Expr],
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let wanted = item_of(wanted);
+        let items: Vec<Expr> = items.iter().map(|one| self.value_as(one, wanted)).collect();
+
+        let Some(item) = wanted.cloned().or_else(|| common(&items)) else {
+            let message = "nothing says what this set holds".to_owned();
+            self.wrong_type(
+                span,
+                message,
+                "say it with the name",
+                "s: set[int] = set()".to_owned(),
+            );
+            return self.broken();
+        };
+        self.need_key(&item, span);
+
+        let items = items.into_iter().map(|one| self.in_set(one, &item)).collect();
+        (ExprKind::Set(items), Type::Set(Box::new(item)))
+    }
+
+    /// `{element for target in source if condition}`.
+    pub fn set_comprehension(
+        &mut self,
+        one: &tree::Comprehension,
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let wanted = item_of(wanted);
+        let (each, element) = self.each(&one.each, span, |checker| {
+            let element = checker.value_as(&one.element, wanted);
+            let item = wanted.cloned().unwrap_or_else(|| element.ty.clone());
+            checker.in_set(element, &item)
+        });
+        self.need_key(&element.ty, element.span);
+        self.items_alone(&each.items, &[&element], "the loop");
+
+        let ty = Type::Set(Box::new(element.ty.clone()));
+        self.collected(span, ty.clone());
+        (ExprKind::SetComprehension(Box::new(Comprehension { element, each })), ty)
+    }
+
+    /// `set()` or `set(xs)`, which is always a new one.
+    pub fn new_set(
+        &mut self,
+        args: &[tree::Arg],
+        wanted: Option<&Type>,
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        match args {
+            [] => self.set(&[], wanted, call.span),
+            [tree::Arg { name: None, value }] => {
+                if let tree::ExprKind::Generator(one) = &value.kind {
+                    return self.set_comprehension(one, wanted, call.span);
+                }
+
+                let (source, part) = self.source(value);
+                let (each, element) = self.every_item(source, &part, value.span);
+                self.need_key(&element.ty, element.span);
+                let ty = Type::Set(Box::new(element.ty.clone()));
+                self.collected(call.span, ty.clone());
+                (ExprKind::SetComprehension(Box::new(Comprehension { element, each })), ty)
+            }
+
+            _ => {
+                let message = "`set` takes one value, which is gone through".to_owned();
+                self.wrong_type(call.span, message, "what it takes", "set(xs)".to_owned());
+                self.not_called(args)
+            }
+        }
+    }
+
+    /// A value as one of a set that holds `wanted`.
+    fn in_set(&mut self, value: Expr, wanted: &Type) -> Expr {
+        let value = fitted(value, wanted);
+        if wanted.takes(&value.ty) && value.ty != Type::None {
+            return value;
+        }
+
+        let message = format!("the set holds {wanted}, and this is {}", value.ty);
+        self.wrong(Kind::Type, value.span, message);
+        self.broken_at(value.span)
+    }
+}
+
+/// What a set of type `set` holds.
+fn item_of(set: Option<&Type>) -> Option<&Type> {
+    match set {
+        Some(Type::Set(item)) => Some(item),
+        _ => None,
+    }
+}

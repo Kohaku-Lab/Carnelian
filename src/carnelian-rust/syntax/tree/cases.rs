@@ -1,0 +1,68 @@
+//! What stands behind `case`.
+
+use crate::source::Span;
+use crate::syntax::tree::{Expr, Name, Stmt};
+
+/// One `case` of a `match`, with the lines that belong to it.
+#[derive(Clone, Debug)]
+pub struct Arm {
+    pub case: Case,
+    /// What has to hold besides, behind `if`.
+    pub guard: Option<Expr>,
+    pub body: Vec<Stmt>,
+}
+
+/// What a value is compared with, and where that stands.
+#[derive(Clone, Debug)]
+pub struct Case {
+    pub kind: CaseKind,
+    pub span: Span,
+}
+
+/// How a value has to be made.
+#[derive(Clone, Debug)]
+pub enum CaseKind {
+    /// `_`
+    Any,
+    /// A name for the value, whatever it is.
+    Name(Name),
+    /// A number, a text, `True`, `False` or `None`.
+    Value(Expr),
+    /// `[a, b]`
+    List(Vec<Case>),
+    /// `(a, b)`
+    Tuple(Vec<Case>),
+    /// `*name` in a list, for all that the others leave. Without a name it is `*_`.
+    Rest(Option<Name>),
+    /// `Shape.Circle(r)`, `Point(x=0)`
+    Made {
+        path: Vec<Name>,
+        /// What is in the brackets, if there are some.
+        parts: Option<Vec<CasePart>>,
+    },
+    /// `a | b`
+    Either(Vec<Case>),
+    /// `case as name`
+    As(Box<Case>, Name),
+}
+
+/// A case for a part of an object, which may say which part.
+#[derive(Clone, Debug)]
+pub struct CasePart {
+    pub name: Option<Name>,
+    pub case: Case,
+}
+
+impl Case {
+    /// The cases right inside this one.
+    pub fn children(&self) -> Vec<&Case> {
+        match &self.kind {
+            CaseKind::List(all) | CaseKind::Tuple(all) | CaseKind::Either(all) => {
+                all.iter().collect()
+            }
+            CaseKind::Made { parts, .. } => parts.iter().flatten().map(|part| &part.case).collect(),
+            CaseKind::As(inner, _) => vec![inner],
+            _ => vec![],
+        }
+    }
+}

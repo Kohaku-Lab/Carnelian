@@ -1,0 +1,43 @@
+main.crn:8:11: syntax: `except` says which errors it is for
+  |
+8 |     except:
+  |           ^
+  = name them: except IoError as error:
+
+main.crn:13:8: syntax: this `try` does not say what happens when something fails
+   |
+13 |     try:
+   |        ^
+   = say it for an error: except IoError as error:
+
+main.crn:18:5: syntax: only a name, a field or an item can be given a value
+   |
+18 |     1, a = 2, 3
+   |     ^
+
+main.crn:19:5: syntax: only a name, a field or an item can be given a value
+   |
+19 |     f(), b = 1, 2
+   |     ^^^
+
+main.crn:23:12: syntax: the part `radius` has no type
+   |
+23 |     Circle(radius)
+   |            ^^^^^^
+   = say what it is: radius: int
+
+main.crn:24:7: syntax: the line should end here, and goes on with `=`
+   |
+24 |     x = 1
+   |       ^
+
+main.crn:27:1: syntax: a file is made of `def name(...):`, `class Name:` and `name = value`
+   |
+27 | type Row: list[int]
+   | ^^^^
+
+main.crn:31:13: syntax: `match` has no lines below it
+   |
+31 |     match n:
+   |             ^
+   = indent its cases:     case ...:

@@ -5,8 +5,12 @@ use crate::syntax::writer::values::value::{value, TIGHTEST};
 
 /// `[a, b]`.
 pub fn list(items: &[Expr]) -> String {
-    let items: Vec<String> = items.iter().map(|one| value(one, 0)).collect();
-    format!("[{}]", items.join(", "))
+    format!("[{}]", with_commas(items))
+}
+
+/// `a, b`.
+pub fn with_commas(items: &[Expr]) -> String {
+    items.iter().map(|one| value(one, 0)).collect::<Vec<String>>().join(", ")
 }
 
 /// `{key: value}`.

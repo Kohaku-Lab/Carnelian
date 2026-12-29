@@ -1,14 +1,17 @@
 //! The syntax tree: a program as it was written, before anything is known about its names.
 
+mod cases;
 mod declarations;
 mod statements;
 mod values;
 mod walk;
 
+pub use cases::{Arm, Case, CaseKind, CasePart};
 pub use declarations::{
-    Class, Function, Import, Imported, Item, Mode, Module, Name, Param, Receiver, TypeName,
+    Alias, Class, Const, Enum, Function, Import, Imported, Item, Mode, Module, Name, Origin, Param,
+    Receiver, TypeName, Variant,
 };
-pub use statements::{RustLine, Stmt, StmtKind};
+pub use statements::{Handler, RustLine, Stmt, StmtKind, WithItem};
 pub use values::{
     Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,
     Logic, Op, Pattern, Rescue, NEGATE_BINDS,

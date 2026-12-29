@@ -6,6 +6,7 @@ use crate::program::{Expr, ExprKind, Mode, Param, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
+use crate::types::short;
 
 impl Checker {
     /// A value for each parameter of `head`, in their order, and the variables that have to get
@@ -17,7 +18,11 @@ impl Checker {
         args: &[tree::Arg],
         span: Span,
     ) -> (Vec<Expr>, Vec<(VarId, Expr)>) {
-        let name = key.1.as_str();
+        let name = match key.0.as_ref().filter(|of| self.enums.contains_key(*of)) {
+            Some(of) => format!("{}.{}", short(of), key.1),
+            None => short(&key.1).to_owned(),
+        };
+        let name = name.as_str();
         let mut given: Vec<Option<Expr>> = vec![None; head.params.len()];
         let mut has_place = true;
         let mut order = Vec::new();

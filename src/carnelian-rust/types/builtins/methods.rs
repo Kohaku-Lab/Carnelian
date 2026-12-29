@@ -29,6 +29,22 @@ pub enum Method {
     /// `d.values()`
     Values,
 
+    /// `s.add(x)`
+    Add,
+    /// `s.discard(x)`
+    Discard,
+    /// `s.remove(x)`
+    Remove,
+    /// `s.update(xs)`
+    Update,
+
+    /// `data.decode()`
+    Decode,
+    /// `data.hex()`
+    Hex,
+
+    /// `text.encode()`
+    Encode,
     /// `text.chars()`
     Chars,
     /// `text.endswith(end)`
@@ -70,9 +86,22 @@ const OF_DICTS: [(&str, Method); 6] = [
     ("values", Method::Values),
 ];
 
+/// The methods of a set.
+const OF_SETS: [(&str, Method); 5] = [
+    ("add", Method::Add),
+    ("clear", Method::Clear),
+    ("discard", Method::Discard),
+    ("remove", Method::Remove),
+    ("update", Method::Update),
+];
+
+/// The methods of bytes.
+const OF_BYTES: [(&str, Method); 2] = [("decode", Method::Decode), ("hex", Method::Hex)];
+
 /// The methods of a text.
-const OF_TEXTS: [(&str, Method); 9] = [
+const OF_TEXTS: [(&str, Method); 10] = [
     ("chars", Method::Chars),
+    ("encode", Method::Encode),
     ("endswith", Method::EndsWith),
     ("join", Method::Join),
     ("lower", Method::Lower),
@@ -90,6 +119,8 @@ impl Method {
             Type::List(_) => &OF_LISTS,
             Type::Dict(..) => &OF_DICTS,
             Type::Str => &OF_TEXTS,
+            Type::Set(_) => &OF_SETS,
+            Type::Bytes => &OF_BYTES,
             _ => &[],
         }
     }
@@ -101,16 +132,11 @@ impl Method {
 
     /// Whether it changes what it is called on.
     pub fn changes(self) -> bool {
-        matches!(
-            self,
-            Method::Append
-                | Method::Clear
-                | Method::Extend
-                | Method::Insert
-                | Method::Pop
-                | Method::Reverse
-                | Method::Sort
-        )
+        let is_of_a_set = matches!(self, Method::Add | Method::Discard | Method::Remove);
+        let is_of_a_list = matches!(self, Method::Append | Method::Extend | Method::Insert);
+
+        let is_of_both = matches!(self, Method::Clear | Method::Pop | Method::Update);
+        is_of_a_set || is_of_a_list || is_of_both || matches!(self, Method::Reverse | Method::Sort)
     }
 
     /// Whether it gives something that can only be gone through.

@@ -7,13 +7,21 @@ use crate::source::Span;
 use crate::types::Type;
 
 /// A whole module.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Program {
     /// The text that says what it is for.
     pub doc: Option<String>,
     /// The types of crates that have a name here, with the path of each.
     pub imports: BTreeMap<String, String>,
+    /// The classes and enums of other files that are known here, without their methods. The name of each
+    /// has the path to its file before it.
+    pub others: Vec<Class>,
+    pub other_enums: Vec<Enum>,
+    /// The types for the errors of the functions of other files that raise several, by the names of these.
+    pub sets: BTreeMap<String, String>,
+    pub consts: Vec<Const>,
     pub classes: Vec<Class>,
+    pub enums: Vec<Enum>,
     pub functions: Vec<Function>,
 }
 
@@ -24,8 +32,46 @@ impl Program {
             .classes
             .iter()
             .flat_map(|class| class.methods.iter().map(|one| (one, Some(class.name.as_str()))));
-        self.functions.iter().map(|one| (one, None)).chain(methods)
+        let of_enums = self
+            .enums
+            .iter()
+            .flat_map(|one| one.methods.iter().map(|method| (method, Some(one.name.as_str()))));
+        self.functions.iter().map(|one| (one, None)).chain(methods).chain(of_enums)
     }
+}
+
+/// A value that has a name in the whole file.
+#[derive(Clone, Debug)]
+pub struct Const {
+    pub name: String,
+    pub value: Expr,
+    /// Where its name stands.
+    pub span: Span,
+}
+
+/// An enum with its variants and methods.
+#[derive(Clone, Debug)]
+pub struct Enum {
+    pub name: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
+    /// Whether Python may use it.
+    pub is_python: bool,
+    pub variants: Vec<Variant>,
+    pub methods: Vec<Function>,
+    /// What a type has to know about its values.
+    pub ty: Type,
+    /// Where its name stands.
+    pub span: Span,
+}
+
+/// One of the things that a value of an enum may be.
+#[derive(Clone, Debug)]
+pub struct Variant {
+    pub name: String,
+    pub parts: Vec<Param>,
+    /// Where its name stands.
+    pub span: Span,
 }
 
 /// A class with its fields and methods.

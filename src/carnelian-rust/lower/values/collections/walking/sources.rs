@@ -1,35 +1,13 @@
-//! Going through something, and what each item is called.
+//! What is gone through, as an iterator of Rust.
 
 use std::collections::HashSet;
 
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::values::collections::walking::items::{By, Walk};
 use crate::lower::values::Rep;
-use crate::program::{self, Each, ExprKind, Source, VarId};
-
-/// How an item is taken from what holds it.
-#[derive(Clone, Copy, PartialEq)]
-enum By {
-    /// The item itself.
-    Value,
-    /// A reference to it.
-    Reference,
-    /// A reference to a reference to it.
-    Twice,
-    /// A reference that can change it.
-    Change,
-}
-
-/// What is known while the parts of a source are gone through.
-struct Walk<'a> {
-    /// The variables for the items that are still to come.
-    items: std::slice::Iter<'a, VarId>,
-    /// The variables that the body looks at.
-    used: &'a HashSet<VarId>,
-    /// The places that the body changes.
-    changed: &'a [program::Expr],
-}
+use crate::program::{self, Each, ExprKind, Slot, Source, VarId};
 
 impl Lowerer<'_> {
     /// What stands behind `for` and behind `in`.
@@ -39,7 +17,7 @@ impl Lowerer<'_> {
         used: &HashSet<VarId>,
         changed: &[program::Expr],
     ) -> (String, Expr) {
-        let mut walk = Walk { items: each.items.iter(), used, changed };
+        let mut walk = Walk { items: each.slots.iter(), used, changed };
         self.source(&each.source, &mut walk, false)
     }
 
@@ -50,7 +28,7 @@ impl Lowerer<'_> {
         used: &HashSet<VarId>,
         changed: &[program::Expr],
     ) -> (String, Expr) {
-        let mut walk = Walk { items: each.items.iter(), used, changed };
+        let mut walk = Walk { items: each.slots.iter(), used, changed };
         self.source(&each.source, &mut walk, true)
     }
 
@@ -58,7 +36,8 @@ impl Lowerer<'_> {
     /// iterator.
     fn source(&mut self, source: &Source, walk: &mut Walk, chained: bool) -> (String, Expr) {
         match source {
-            Source::List(of) => self.list(of, walk, chained),
+            Source::List(of) | Source::Set(of) => self.list(of, walk, chained),
+            Source::Bytes(of) => self.numbers(of, walk),
             Source::Range { from, to, step } => {
                 let range = self.range(from.as_deref(), to, step.as_deref());
                 (self.item(walk, By::Value), range)
@@ -101,7 +80,10 @@ impl Lowerer<'_> {
 
     /// What an iterator of a crate gives, which is an `item` in Rust.
     fn iterator(&mut self, of: &program::Expr, item: &Shape, walk: &mut Walk) -> (String, Expr) {
-        let next = walk.items.as_slice().first().copied();
+        let next = match walk.items.as_slice().first() {
+            Some(Slot::One(var)) => Some(*var),
+            _ => None,
+        };
         let pattern = self.item(walk, By::Value);
 
         let (one, rep) = self.given(Expr::name("one"), item, of.span);
@@ -187,7 +169,7 @@ impl Lowerer<'_> {
 
     /// The keys of a dict with their values.
     fn entries_of(&mut self, of: &program::Expr, walk: &mut Walk) -> (String, Expr) {
-        let changes = walk.items.as_slice().get(1).is_some_and(|value| self.plan.changes(*value));
+        let changes = walk.items.as_slice().get(1).is_some_and(|value| self.slot_changes(value));
         let is_apart = walk.disturbs(of);
 
         let (key, value, of) = if changes {
@@ -224,42 +206,13 @@ impl Lowerer<'_> {
         }
     }
 
-    /// The pattern for the next item, which is held as it is taken.
-    fn item(&mut self, walk: &mut Walk, by: By) -> String {
-        let Some(item) = walk.items.next() else {
-            return "_".to_owned();
+    /// The numbers of bytes.
+    fn numbers(&mut self, of: &program::Expr, walk: &mut Walk) -> (String, Expr) {
+        let bytes = match walk.disturbs(of) {
+            true => self.owned(of).method("into_iter", vec![]),
+            false => self.plain(of).method("iter", vec![]).method("copied", vec![]),
         };
-        let is_plain = self.reps[*item] == Rep::Plain;
-
-        if !is_plain {
-            self.reps[*item] = match by {
-                By::Value => Rep::Place,
-                By::Reference | By::Twice => Rep::Ref,
-                By::Change => Rep::MutRef,
-            };
-        }
-        if !walk.used.contains(item) {
-            return "_".to_owned();
-        }
-
-        let rust = self.plan.rust(*item);
-        match by {
-            By::Value | By::Change => rust,
-            By::Reference if !is_plain => rust,
-            _ => format!("&{rust}"),
-        }
-    }
-}
-
-impl Walk<'_> {
-    /// Whether the body changes something in what is gone through.
-    fn disturbs(&self, source: &program::Expr) -> bool {
-        self.changed.iter().any(|place| place.overlaps(source))
-    }
-
-    /// Whether the body changes the next item where it is.
-    fn next_changes(&self, lowerer: &Lowerer) -> bool {
-        self.items.as_slice().first().is_some_and(|item| lowerer.plan.changes(*item))
+        (self.item(walk, By::Value), bytes.method("map", vec![Expr::name("i64::from")]))
     }
 }
 

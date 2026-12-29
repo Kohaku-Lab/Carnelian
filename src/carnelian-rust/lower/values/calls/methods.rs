@@ -23,9 +23,45 @@ impl Lowerer<'_> {
                 let item = self.owned(&args[0]);
                 (self.changed(of, args, "push", vec![item]), Rep::New)
             }
+            Method::Add => {
+                let item = self.owned(&args[0]);
+                (self.changed(of, args, "insert", vec![item]), Rep::New)
+            }
+
+            Method::Discard => {
+                let item = self.key(&args[0]);
+                (self.changed(of, args, "shift_remove", vec![item]), Rep::New)
+            }
+            Method::Remove => {
+                let given = vec![self.key(&args[0]), self.line(span)];
+                (self.taken(Helper::RemoveMember, of, args, given), Rep::New)
+            }
+
+            Method::Update => {
+                let made = self.value(&args[0]);
+                let more = match made.rep {
+                    Rep::New => made.expr,
+                    _ => made.expr.method("iter", vec![]).method("cloned", vec![]),
+                };
+                (self.changed(of, args, "extend", vec![more]), Rep::New)
+            }
+
             Method::Clear => (self.changed(of, args, "clear", vec![]), Rep::New),
             Method::Reverse => (self.changed(of, args, "reverse", vec![]), Rep::New),
             Method::Extend => (self.extended(of, args), Rep::New),
+            _ => self.taken_or_read(method, of, args, span),
+        }
+    }
+
+    /// A method that a helper does, or one that only looks.
+    fn taken_or_read(
+        &mut self,
+        method: Method,
+        of: &program::Expr,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
+        match method {
             Method::Insert => {
                 let given = vec![self.plain(&args[0]), self.owned(&args[1])];
                 (self.taken(Helper::Insert, of, args, given), Rep::New)
@@ -38,6 +74,17 @@ impl Lowerer<'_> {
                 let at = args.first().map_or(Expr::Int(-1), |at| self.plain(at));
                 let given = vec![at, self.line(span)];
                 (self.taken(Helper::Pop, of, args, given), Rep::New)
+            }
+
+            Method::Decode | Method::Hex => {
+                let helper = if method == Method::Hex { Helper::Hex } else { Helper::Decode };
+                let of = self.read(of);
+                (self.help(helper, vec![of]), Rep::New)
+            }
+
+            Method::Encode => {
+                let bytes = text(self.value(of)).method("as_bytes", vec![]);
+                (bytes.method("to_vec", vec![]), Rep::New)
             }
             Method::Get if args.len() == 1 => (self.found(of, &args[0]), Rep::Inside),
             Method::Get => (self.get(of, &args[0], &args[1]), Rep::New),
@@ -113,7 +160,7 @@ impl Lowerer<'_> {
 
             ty if ty.is_plain() => found.method("copied", vec![]),
             Type::Str => found.method("map", vec![Expr::name("String::as_str")]),
-            Type::List(_) => found.method("map", vec![Expr::name("Vec::as_slice")]),
+            Type::List(_) | Type::Bytes => found.method("map", vec![Expr::name("Vec::as_slice")]),
             _ => found,
         }
     }

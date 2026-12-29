@@ -1,8 +1,9 @@
 //! Blocks and the lines in them.
 
-use crate::syntax::tree::{Expr, Stmt, StmtKind};
+use crate::syntax::tree::{Expr, ExprKind, Handler, Stmt, StmtKind};
+use crate::syntax::writer::cases::cases;
 use crate::syntax::writer::declarations::type_name;
-use crate::syntax::writer::values::{pattern, value};
+use crate::syntax::writer::values::{bare, pattern, value};
 
 /// Lines that stand `deep` steps from the left edge.
 pub fn block(lines: &[Stmt], deep: usize) -> String {
@@ -14,19 +15,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
     let space = "    ".repeat(deep);
 
     match &line.kind {
-        StmtKind::If { branches, otherwise } => {
-            let mut out = String::new();
-            for (at, (condition, body)) in branches.iter().enumerate() {
-                let word = if at == 0 { "if" } else { "elif" };
-                let condition = value(condition, 0);
-                out += &format!("{space}{word} {condition}:\n{}", block(body, deep + 1));
-            }
-
-            if !otherwise.is_empty() {
-                out += &format!("{space}else:\n{}", block(otherwise, deep + 1));
-            }
-            out
-        }
+        StmtKind::If { branches, otherwise } => branches_text(branches, otherwise, deep),
 
         StmtKind::While { condition, body } => {
             format!("{space}while {}:\n{}", value(condition, 0), block(body, deep + 1))
@@ -35,6 +24,27 @@ fn statement(line: &Stmt, deep: usize) -> String {
             let (target, source) = (pattern(target), value(source, 0));
             format!("{space}for {target} in {source}:\n{}", block(body, deep + 1))
         }
+
+        StmtKind::With { items, body } => {
+            let items = items.iter().map(|item| match &item.name {
+                Some(name) => format!("{} as {}", value(&item.value, 0), name.text),
+                None => value(&item.value, 0),
+            });
+            let items = items.collect::<Vec<String>>().join(", ");
+            format!("{space}with {items}:\n{}", block(body, deep + 1))
+        }
+
+        StmtKind::Try { body, handlers, otherwise, finally } => {
+            let mut out = format!("{space}try:\n{}", block(body, deep + 1));
+            out.extend(handlers.iter().map(|one| handler(one, deep)));
+            for (word, lines) in [("else", otherwise), ("finally", finally)] {
+                if !lines.is_empty() {
+                    out += &format!("{space}{word}:\n{}", block(lines, deep + 1));
+                }
+            }
+            out
+        }
+        StmtKind::Match { subject, arms, is_value } => cases(subject, arms, *is_value, deep),
 
         StmtKind::Rust(lines) => {
             let lines = lines.iter().map(|line| match line.text.is_empty() || line.in_text {
@@ -47,25 +57,66 @@ fn statement(line: &Stmt, deep: usize) -> String {
     }
 }
 
+/// `if`, `elif` and `else` with their lines.
+fn branches_text(branches: &[(Expr, Vec<Stmt>)], otherwise: &[Stmt], deep: usize) -> String {
+    let space = "    ".repeat(deep);
+    let mut out = String::new();
+    for (at, (condition, body)) in branches.iter().enumerate() {
+        let word = if at == 0 { "if" } else { "elif" };
+        let condition = value(condition, 0);
+        out += &format!("{space}{word} {condition}:\n{}", block(body, deep + 1));
+    }
+
+    if !otherwise.is_empty() {
+        out += &format!("{space}else:\n{}", block(otherwise, deep + 1));
+    }
+    out
+}
+
+/// `except errors as name:` with its lines.
+fn handler(one: &Handler, deep: usize) -> String {
+    let space = "    ".repeat(deep);
+    let errors: Vec<&str> = one.errors.iter().map(|name| name.text.as_str()).collect();
+    let errors = match errors[..] {
+        [only] => only.to_owned(),
+        _ => format!("({})", errors.join(", ")),
+    };
+    let name = one.name.as_ref().map_or(String::new(), |name| format!(" as {}", name.text));
+    format!("{space}except {errors}{name}:\n{}", block(&one.body, deep + 1))
+}
+
 /// A line without a block, without its indentation.
 fn simple(line: &Stmt) -> String {
     let set = |place: &Expr, mark: &str, given: &Expr| {
-        format!("{} {mark} {}", value(place, 0), value(given, 0))
+        format!("{} {mark} {}", value(place, 0), bare(given))
     };
 
     match &line.kind {
         StmtKind::Break => "break".to_owned(),
         StmtKind::Continue => "continue".to_owned(),
         StmtKind::Return(None) => "return".to_owned(),
-        StmtKind::Return(Some(given)) => format!("return {}", value(given, 0)),
-        StmtKind::Raise(error) => format!("raise {}", value(error, 0)),
+        StmtKind::Return(Some(given)) => format!("return {}", bare(given)),
+        StmtKind::Raise { error: Expr { kind: ExprKind::None, .. }, .. } => "raise".to_owned(),
+        StmtKind::Raise { error, cause } => {
+            let cause =
+                cause.as_ref().map_or(String::new(), |one| format!(" from {}", value(one, 0)));
+            format!("raise {}{cause}", value(error, 0))
+        }
+
         StmtKind::Delete(place) => format!("del {}", value(place, 0)),
         StmtKind::Value(alone) => value(alone, 0),
 
         StmtKind::Assign { name, ty, value: given } => {
             let ty = ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
-            format!("{}{ty} = {}", name.text, value(given, 0))
+            format!("{}{ty} = {}", name.text, bare(given))
         }
+        StmtKind::Unpack { target, value } => format!("{} = {}", bare(target), bare(value)),
+        StmtKind::Assert { condition, message } => {
+            let message =
+                message.as_ref().map_or(String::new(), |one| format!(", {}", value(one, 0)));
+            format!("assert {}{message}", value(condition, 0))
+        }
+
         StmtKind::Put { place, value: given } => set(place, "=", given),
         StmtKind::Update { place, op, value: given } => set(place, op.update_mark(), given),
         _ => "pass".to_owned(),

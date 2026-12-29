@@ -1,0 +1,25 @@
+{
+  "name": "Ann \"A\" Lee",
+  "paid": true,
+  "note": null,
+  "items": [
+    {
+      "what": "tea",
+      "price": 2.5,
+      "count": 3
+    },
+    {
+      "what": "cake",
+      "price": 4,
+      "count": 1
+    }
+  ],
+  "tags": []
+}
+total: 11.50
+True
+[1, 2: `,` is missing, at 5
+{"a" 1}: `:` is missing, at 5
+[tea]: `true` is missing, at 2
+"\x": nobody knows this escape, at 2
+1 2: there is something behind the value, at 2

@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs, io};
 
-use crate::backend::rust::Rust;
 use crate::cargo::files::renew;
-use crate::cargo::messages::{shown, Map, Shown};
+use crate::cargo::messages::{shown, Shown};
+use crate::cargo::together::Together;
 
 /// A project in the folder for things that may be deleted. The same file gets the same one again, so
 /// that cargo builds only what is new.
@@ -18,9 +18,9 @@ pub struct Project {
 }
 
 impl Project {
-    /// The project for the file at `path`, with its Rust and the `main.rs` around that. `needs` are the
+    /// The project for the file at `path`, with the Rust of its program and the `main.rs` around that. `needs` are the
     /// lines about the crates that it uses.
-    pub fn new(path: &str, rust: &Rust, main: &str, needs: &str) -> io::Result<Self> {
+    pub fn new(path: &str, all: &Together, main: &str, needs: &str) -> io::Result<Self> {
         let path = fs::canonicalize(path)?;
         let mut hasher = DefaultHasher::new();
         path.hash(&mut hasher);
@@ -28,15 +28,11 @@ impl Project {
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
         let program = folder.join("src/program.rs");
-        renew(&folder.join("Cargo.toml"), &manifest(&name, &rust.text, needs))?;
-        renew(&program, &rust.text)?;
+        renew(&folder.join("Cargo.toml"), &manifest(&name, &all.text, needs))?;
+        renew(&program, &all.text)?;
         renew(&folder.join("src/main.rs"), main)?;
 
-        // Where its lines come from.
-        let mut map = Map::default();
-        map.add(&path.display().to_string(), rust);
-        map.write(&program)?;
-
+        all.map.write(&program)?;
         Ok(Self { folder, name })
     }
 

@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, ExprKind, Piece, Spec};
+use crate::program::{is_public, Expr, ExprKind, Piece, Spec};
 use crate::syntax::tree::FormatPart;
 use crate::types::Type;
 
@@ -24,11 +24,13 @@ impl Checker {
 
     /// Checks that a value can be written as text.
     pub fn need_text(&mut self, value: &Expr) {
-        if !self.can_show(&value.ty) {
+        let is_error = matches!(&value.ty, Type::Class(name) if self.errors.contains(name));
+        if !is_error && !self.can_show(&value.ty) {
             let message = format!("{} is not written as text", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
             self.found.push(match &value.ty {
                 Type::Class(_) => wrong.or("write a field of it", "x.message"),
+                Type::Bytes => wrong.or("write its digits", "x.hex()"),
                 _ => wrong,
             });
         }
@@ -36,11 +38,32 @@ impl Checker {
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
     fn can_show(&self, ty: &Type) -> bool {
+        self.shows(ty, &mut Vec::new())
+    }
+
+    /// The same, where the enums in `seen` are looked into already.
+    fn shows(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
         match ty {
-            Type::Maybe(inner) => self.can_show(inner),
-            Type::List(item) => self.can_show(item),
-            Type::Dict(_, value) => self.can_show(value),
-            Type::Class(name) => !self.errors.contains(name),
+            Type::Maybe(inner) => self.shows(inner, seen),
+            Type::List(item) | Type::Set(item) => self.shows(item, seen),
+            Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, seen)),
+            Type::Sized(_) => true,
+            Type::Enum(one) if seen.contains(&one.name) => true,
+            Type::Enum(one) => {
+                seen.push(one.name.clone());
+                let heads = self.variants.get(&one.name).into_iter().flatten();
+                let mut parts = heads.flat_map(|(_, head)| &head.params);
+                parts.all(|part| self.shows(&part.ty, seen))
+            }
+
+            Type::Dict(_, value) => self.shows(value, seen),
+            Type::Class(name) => {
+                // What stays in another file cannot be written here.
+                let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+                let is_open =
+                    !name.contains("::") || fields.into_iter().all(|one| is_public(&one.name));
+                is_open && !self.errors.contains(name)
+            }
             ty => ty.has_text(),
         }
     }
@@ -52,7 +75,7 @@ impl Checker {
             (_, Type::Broken) => true,
             (None, _) => false,
             (Some(spec), Type::Int | Type::Float) => !spec.has_zeros || spec.align.is_none(),
-            (_, ty) if ty.can_change() || *ty.bare() != *ty => written.is_empty(),
+            (_, ty) if !ty.has_text() => written.is_empty(),
             (Some(spec), _) => {
                 !spec.has_zeros && !spec.is_grouped && !spec.is_percent && spec.digits.is_none()
             }
@@ -61,7 +84,7 @@ impl Checker {
         if !is_right {
             let message = format!("`{written}` does not say how to write {}", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
-            if value.ty.can_change() || *value.ty.bare() != value.ty {
+            if !value.ty.has_text() {
                 self.found.push(wrong.or("make a text of it first", "str(...)"));
                 return Spec::default();
             }

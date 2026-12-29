@@ -1,0 +1,7 @@
+Shape.Circle(radius=1.0) 3.14
+Shape.Rectangle(width=4.0, height=2.5) 10.0
+Shape.Point 0.0
+4.0
+{Direction.North: 2, Direction.East: 2, Direction.South: 1, Direction.West: 1}
+True
+14

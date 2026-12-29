@@ -1,0 +1,19 @@
+"""Programs that are not compiled: a case that is missing, and one that is never reached."""
+
+
+# What happens for 2?
+def shown(count: int) -> str:
+    match count:
+        case 0:
+            return "none"
+        case 1:
+            return "one"
+
+
+# A name takes everything, so nothing comes to the last case.
+def is_zero(count: int) -> bool:
+    match count:
+        case n:
+            return n == 0
+        case 0:
+            return True

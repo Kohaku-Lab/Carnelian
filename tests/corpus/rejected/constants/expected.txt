@@ -1,0 +1,103 @@
+main.crn:2:1: name: there is another `LIMIT` above
+  |
+2 | LIMIT = 11
+  | ^^^^^
+
+main.crn:3:8: type: a value of the whole file is written out, or made of others above it
+  |
+3 | LATE = LATER
+  |        ^^^^^
+
+main.crn:5:10: type: a value of the whole file is written out, or made of others above it
+  |
+5 | CALLED = len("abc")
+  |          ^^^
+
+main.crn:6:8: type: this does not fit, or is only known when the program runs
+  |
+6 | HUGE = 9223372036854775807 + 1
+  |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+main.crn:7:11: type: nothing says what `UNKNOWN` is when it is not None
+  |
+7 | UNKNOWN = None
+  |           ^^^^
+  = say its type: UNKNOWN: int | None = None
+
+main.crn:8:14: type: `WRONG` is int, and this is str
+  |
+8 | WRONG: int = "a"
+  |              ^^^
+
+main.crn:10:8: type: this does not fit, or is only known when the program runs
+   |
+10 | ZERO = 1 // 0
+   |        ^^^^^^
+
+main.crn:13:18: type: `Loop` would be a name for itself
+   |
+13 | type Loop = list[Loop]
+   |                  ^^^^
+
+main.crn:14:14: name: there is no type `Missing`
+   |
+14 | type Other = Missing
+   |              ^^^^^^^
+
+main.crn:15:6: name: there is another `Row` above
+   |
+15 | type Row = str
+   |      ^^^
+
+main.crn:19:5: type: `LIMIT` is a value of the whole file, and never changes
+   |
+19 |     LIMIT = 3
+   |     ^^^^^
+   = use another name: own = ...
+
+main.crn:21:5: type: `NAMES` is a value of the whole file, and never changes
+   |
+21 |     NAMES.append("b")
+   |     ^^^^^
+   = change one of your own: own = clone(NAMES)
+
+main.crn:23:5: type: this is also `NAMES`, a value of the whole file, which never changes
+   |
+23 |     own.append("c")
+   |     ^^^
+   = change one of your own: own = [one for one in own]
+
+main.crn:27:12: type: this is also `NAMES`, and the caller could change it
+   |
+27 |     return NAMES
+   |            ^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:35:10: type: `NAMES` is a value of the whole file, and never changes
+   |
+35 |     lent(NAMES)
+   |          ^^^^^
+   = change one of your own: own = clone(NAMES)
+
+main.crn:39:12: type: `xs` belongs to the caller, who would see the change
+   |
+39 |     assert xs.pop() == 1
+   |            ^^
+   = say so in the first line: mutable xs: list[int]
+   = change one of your own:   own = [one for one in xs]
+
+main.crn:39:12: type: an `assert` only looks at things, and this changes something
+   |
+39 |     assert xs.pop() == 1
+   |            ^^^^^^^^^^^^^
+   = do it before: found = ...
+
+main.crn:40:26: type: what an `assert` says is str, and this is int
+   |
+40 |     assert len(xs) == 1, 5
+   |                          ^
+
+main.crn:41:12: type: this gives nothing, and here it has to be true or not
+   |
+41 |     assert None
+   |            ^^^^

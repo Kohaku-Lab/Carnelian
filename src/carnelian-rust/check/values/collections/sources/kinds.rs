@@ -41,7 +41,8 @@ impl Checker {
 
     /// Whether a name still means the function of the language.
     fn is_builtin(&self, name: &str) -> bool {
-        !self.names.contains_key(name) && !self.heads.contains_key(name)
+        let is_own = self.heads.contains_key(&self.full(name));
+        !self.names.contains_key(name) && !is_own
     }
 
     /// Whether `of.name` may be a method of the program.
@@ -72,11 +73,17 @@ impl Checker {
                 let part = Part::key((**key).clone(), &of);
                 return (Source::Keys(of), part);
             }
+            Type::Set(item) => {
+                let part = Part::of((**item).clone(), &of);
+                return (Source::Set(of), part);
+            }
             Type::Str => return (Source::Chars(of), Part::new(Type::Str)),
+            Type::Bytes => return (Source::Bytes(of), Part::new(Type::Int)),
 
             Type::Broken => Part::new(Type::Broken),
             other => {
-                let message = format!("`for` goes through a list, a dict or a str, not {other}");
+                let message =
+                    format!("`for` goes through a list, a dict, a set or a str, not {other}");
                 self.wrong(Kind::Type, of.span, message);
                 Part::new(Type::Broken)
             }

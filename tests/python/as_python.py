@@ -2,37 +2,134 @@
 
 import copy
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from types import SimpleNamespace
 
 WORDS = re.compile(r"\b(?:mutable|take) (?=\w+:|self\b)")
+RAISES = re.compile(r"^(\s*def .*?) raises [\w, ]+:$", re.MULTILINE)
+NEAR = re.compile(r"^from (\.+)([\w.]+) import (.*)$", re.MULTILINE)
+GIVEN = re.compile(r"^( *)(return|\w+ =) (match .*:\n(?:\1    case .*\n)+)", re.MULTILINE)
+TYPE = re.compile(r"^type (\w+) = ", re.MULTILINE)
+ENUM = re.compile(r"^enum (\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
+VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
+
+# The least and the most that a number with only so much room can be.
+SIZES = {f"i{bits}": (-(1 << bits - 1), (1 << bits - 1) - 1) for bits in (8, 16, 32)}
+SIZES |= {f"u{bits}": (0, (1 << bits) - 1) for bits in (8, 16, 32, 64)}
 
 
 def clone(value: object) -> object:
     """A copy with nothing in it that is anywhere else, not even in the copy itself."""
-    if isinstance(value, list):
-        return [clone(one) for one in value]
+    if isinstance(value, list | tuple):
+        return type(value)(clone(one) for one in value)
     if isinstance(value, dict):
         return {key: clone(one) for key, one in value.items()}
+    if isinstance(value, set):
+        return set(value)
     if hasattr(value, "__dataclass_fields__"):
         return type(value)(*(clone(getattr(value, name)) for name in value.__dataclass_fields__))
     return value
 
 
+def sized(name: str, least: int, most: int) -> Callable[[int], int]:
+    """The function that makes a number of a size."""
+
+    def make(value: int) -> int:
+        if not least <= value <= most:
+            raise OverflowError(f"{value} does not fit into {name}")
+        return value
+
+    return make
+
+
 def as_class(one: type) -> type:
     """A class that is made from its fields. Each object gets defaults of its own."""
     for name, default in list(vars(one).items()):
-        if not name.startswith("__") and isinstance(default, list | dict):
+        if not name.startswith("__") and isinstance(default, list | dict | set):
             setattr(one, name, field(default_factory=lambda value=default: copy.deepcopy(value)))
     return dataclass(one)
 
 
-def as_python(source: str) -> SimpleNamespace:
-    """The names of a program."""
-    names: dict[str, object] = {"clone": clone}
+def as_exception(one: type) -> type:
+    """An error with its fields, or with only a message."""
+    names = list(vars(one).get("__annotations__", {}))
+
+    def make(self: Exception, *values: object) -> None:
+        Exception.__init__(self, *values)
+        self.__dict__.update(zip(names, values, strict=False))
+
+    one.__init__ = make
+    return one
+
+
+def variant(of: type, name: str, parts: list[str]) -> object:
+    """The class for a variant of an enum, or its only value when it holds nothing."""
+
+    def shown(self: object) -> str:
+        said = ", ".join(f"{part}={getattr(self, part)!r}" for part in parts)
+        return f"{of.__name__}.{name}" + (f"({said})" if parts else "")
+
+    of.is_enum = True
+    body = {"__annotations__": dict.fromkeys(parts, object), "__repr__": shown}
+    made = dataclass(type(name, (of,), body), repr=False, unsafe_hash=True)
+    return made if parts else made()
+
+
+def as_enum(found: re.Match[str]) -> str:
+    """An enum as a class with its methods, and its variants below that."""
+    name, body = found.groups()
+    head, methods, rest = body.partition("    def ")
+    lines = [f"class {name}:", f"    pass\n\n{methods}{rest}"]
+    for one, parts in VARIANT.findall(head):
+        names = [part.split(":")[0].strip() for part in re.sub(r"\[.*?\]", "", parts).split(",")]
+        names = [part for part in names if part]
+        lines.append(f"{name}.{one} = _variant({name}, {one!r}, {names})")
+    return "\n".join(lines) + "\n"
+
+
+def as_lines(found: re.Match[str]) -> str:
+    """A `match` that gives a value, as one that gives it in each case."""
+    space, taker, body = found.groups()
+    head, *cases = body.splitlines()
+    lines = [space + head]
+    for case in cases:
+        pattern, _, value = case.partition(": ")
+        lines += [f"{pattern}:", f"{space}        {taker} {value}"]
+    return "\n".join(lines) + "\n"
+
+
+def near(source: str, folder: Path, files: dict[Path, SimpleNamespace]) -> dict[str, object]:
+    """What a file takes from others, under its own names."""
+    names = {}
+    for points, path, taken in NEAR.findall(source):
+        above = folder.parents[len(points) - 2] if len(points) > 1 else folder
+        file = above.joinpath(*path.split(".")).with_suffix(".crn")
+        if file not in files:
+            files[file] = as_python(file.read_text(encoding="utf-8"), file.parent, files)
+        for one in taken.split(","):
+            name, _, alias = one.strip().partition(" as ")
+            names[alias or name] = getattr(files[file], name)
+    return names
+
+
+def as_python(
+    source: str, folder: Path = Path(), files: dict[Path, SimpleNamespace] | None = None
+) -> SimpleNamespace:
+    """The names of a program. `folder` holds the files that it takes names from."""
+    names: dict[str, object] = {"clone": clone, "_variant": variant, "f32": float}
+    names |= {"ParseError": ValueError, "IoError": OSError}
+    names |= {name: sized(name, *room) for name, room in SIZES.items()}
+    names |= near(source, folder, {} if files is None else files)
+    known = set(names)
+
+    source = ENUM.sub(as_enum, RAISES.sub(r"\1:", NEAR.sub("", source)))
+    source = GIVEN.sub(as_lines, TYPE.sub(r"\1 = ", source))
     exec("from __future__ import annotations\n" + WORDS.sub("", source), names)
 
     for name, one in list(names.items()):
-        if isinstance(one, type):
-            names[name] = as_class(one)
+        if not isinstance(one, type) or name in known or hasattr(one, "is_enum"):
+            continue
+        names[name] = as_exception(one) if issubclass(one, Exception) else as_class(one)
     return SimpleNamespace(**names)

@@ -40,6 +40,9 @@ Two limits keep it that way, and one does not stand in for the other. A long fil
 folder with many files is hard to search, however short they are; it hides which of them belong
 together. `tests/compiler/style.rs` holds both numbers.
 
+`check/cases`, `check/failing` and `check/near` are subjects of the check alone: the cases of a `match`, errors
+and what catches them, and what other files offer.
+
 ## Adding something to the language
 
 1. Write a case in `tests/corpus/language/` and one in `tests/corpus/rejected/`.

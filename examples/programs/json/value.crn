@@ -1,0 +1,59 @@
+"""What a JSON text can say, and how it is written."""
+
+
+enum Json:
+    """A value of JSON."""
+
+    Null
+    Bool(value: bool)
+    Number(value: float)
+    Text(value: str)
+    List(items: list[Json])
+    Object(entries: dict[str, Json])
+
+    def written(self, deep: int = 0) -> str:
+        """The value as text, with a line for each thing in it."""
+        match self:
+            case Json.Null:
+                return "null"
+            case Json.Bool(value):
+                return "true" if value else "false"
+            case Json.Number(value):
+                return _number(value)
+            case Json.Text(value):
+                return quoted(value)
+            case Json.List(items):
+                return _between("[", [one.written(deep + 1) for one in items], "]", deep)
+            case Json.Object(entries):
+                lines = [f"{quoted(key)}: {one.written(deep + 1)}" for key, one in entries.items()]
+                return _between("{", lines, "}", deep)
+
+    def get(self, key: str) -> Json | None:
+        """What an object has under a key."""
+        match self:
+            case Json.Object(entries):
+                return clone(entries.get(key))
+            case _:
+                return None
+
+
+def quoted(text: str) -> str:
+    """A text in quotes, with a backslash before what would end it."""
+    written = text
+    for one, code in [("\\", "\\\\"), ("\"", "\\\""), ("\n", "\\n"), ("\t", "\\t")]:
+        written = written.replace(one, code)
+    return f"\"{written}\""
+
+
+def _number(value: float) -> str:
+    is_whole = abs(value) < 1e15 and value == round(value)
+    return str(round(value)) if is_whole else str(value)
+
+
+def _between(first: str, lines: list[str], last: str, deep: int) -> str:
+    if len(lines) == 0:
+        return first + last
+
+    space = "  " * (deep + 1)
+    inside = ",\n".join([space + line for line in lines])
+    return f"{first}\n{inside}\n{'  ' * deep}{last}"

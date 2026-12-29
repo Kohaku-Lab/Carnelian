@@ -165,7 +165,9 @@ fn rust_that_stands_alone_does_the_same() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/language");
     let topics = fs::read_dir(root).unwrap().map(|entry| entry.unwrap().path());
     let topics: Vec<PathBuf> = topics.filter(|topic| topic.join("expected.txt").exists()).collect();
-    let topics: Vec<PathBuf> = topics.into_iter().filter(|topic| name(topic) != "python").collect();
+    let stands_alone = |topic: &PathBuf| !["files", "python"].contains(&name(topic));
+    let topics: Vec<PathBuf> = topics.into_iter().filter(stands_alone).collect();
+
     for topic in &topics {
         let text = read(&topic.join(format!("{}.crn", name(topic))));
         let rust = alone(&SourceFile::new("main.crn", &text));

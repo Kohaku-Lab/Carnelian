@@ -1,6 +1,7 @@
 //! One line, and what it gives a value.
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
+use crate::source::Span;
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
 use crate::syntax::tree::{Expr, ExprKind, Name, Op, Stmt, StmtKind};
@@ -17,9 +18,18 @@ impl Parser {
             return Ok(Stmt { kind, span: start.to(self.behind()) });
         }
 
+        self.line()
+    }
+
+    /// Reads a line that no other lines belong to, or a `match` that gives a value.
+    pub fn line(&mut self) -> Parsed<Stmt> {
+        let start = self.here().span;
         let kind = self.simple()?;
         let span = start.to(self.behind());
-        self.end_line()?;
+
+        if !matches!(kind, StmtKind::Match { .. }) {
+            self.end_line()?;
+        }
         Ok(Stmt { kind, span })
     }
 
@@ -36,15 +46,36 @@ impl Parser {
         }
 
         if self.eat_word("return") {
+            if self.is_word("match") {
+                return self.case_values(|value| StmtKind::Return(Some(value)));
+            }
             let value = match self.here().kind {
                 Kind::Newline => None,
-                _ => Some(self.value()?),
+                _ => Some(self.values()?),
             };
             return Ok(StmtKind::Return(value));
         }
 
         if self.eat_word("raise") {
-            return Ok(StmtKind::Raise(self.value()?));
+            if self.here().kind == Kind::Newline {
+                let error = Expr { kind: ExprKind::None, span: self.behind() };
+                return Ok(StmtKind::Raise { error, cause: None });
+            }
+            let error = self.value()?;
+            let cause = match self.eat_word("from") {
+                true => Some(self.value()?),
+                false => None,
+            };
+            return Ok(StmtKind::Raise { error, cause });
+        }
+
+        if self.eat_word("assert") {
+            let condition = self.value()?;
+            let message = match self.eat_mark(",") {
+                true => Some(self.value()?),
+                false => None,
+            };
+            return Ok(StmtKind::Assert { condition, message });
         }
         if self.eat_word("del") {
             return Ok(StmtKind::Delete(self.value()?));
@@ -55,16 +86,11 @@ impl Parser {
 
     /// Reads a value, or a place that gets one.
     fn assignment(&mut self) -> Parsed<StmtKind> {
-        let target = self.value()?;
+        let target = self.values()?;
 
         if let Some(op) = Op::ALL.into_iter().find(|op| self.is_mark(op.update_mark())) {
             self.step();
             return Ok(StmtKind::Update { place: target, op, value: self.value()? });
-        }
-        if self.is_mark(",") {
-            let message = "a line gives a value to one name";
-            let wrong = Diagnostic::new(Wrong::Syntax, self.here().span, message);
-            return self.fail(wrong.or("write a line for each", "first = ..."));
         }
         if !self.is_mark("=") && !self.is_mark(":") {
             return Ok(StmtKind::Value(target));
@@ -74,13 +100,29 @@ impl Parser {
             ExprKind::Name(text) => self.named(Name { text, span: target.span }),
             ExprKind::Attribute { .. } | ExprKind::Index { .. } => {
                 self.need("=", "before the value")?;
-                Ok(StmtKind::Put { place: target, value: self.value()? })
+                if self.is_word("match") {
+                    return self
+                        .case_values(|value| StmtKind::Put { place: target.clone(), value });
+                }
+                Ok(StmtKind::Put { place: target, value: self.values()? })
             }
-            _ => {
-                let message = "only a name, a field or an item can be given a value";
-                self.fail(Diagnostic::new(Wrong::Syntax, target.span, message))
+
+            ExprKind::Tuple(_) => {
+                self.need("=", "before the value")?;
+                let places = target.leaves();
+                if let Some(wrong) = places.iter().find(|one| !is_target(one)) {
+                    return self.no_target(wrong.span);
+                }
+                Ok(StmtKind::Unpack { target, value: self.values()? })
             }
+            _ => self.no_target(target.span),
         }
+    }
+
+    /// Says that what stands at `span` cannot be given a value.
+    fn no_target<T>(&mut self, span: Span) -> Parsed<T> {
+        let message = "only a name, a field or an item can be given a value";
+        self.fail(Diagnostic::new(Wrong::Syntax, span, message))
     }
 
     /// Reads the rest of `name: type = value`.
@@ -91,7 +133,18 @@ impl Parser {
         };
 
         self.need("=", "before the value")?;
-        let value: Expr = self.value()?;
+        if self.is_word("match") {
+            return self.case_values(|value| {
+                let (name, ty) = (name.clone(), ty.clone());
+                StmtKind::Assign { name, ty, value }
+            });
+        }
+        let value: Expr = self.values()?;
         Ok(StmtKind::Assign { name, ty, value })
     }
+}
+
+/// Whether a value can be given to this.
+fn is_target(one: &Expr) -> bool {
+    matches!(one.kind, ExprKind::Name(_) | ExprKind::Attribute { .. } | ExprKind::Index { .. })
 }

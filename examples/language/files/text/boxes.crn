@@ -1,0 +1,20 @@
+"""Frames around a text, for `files.crn`."""
+
+# `..shapes` is a file in the folder above.
+from ..shapes import Rectangle
+
+# A name that begins with `_` stays in its file.
+_WIDEST = 20
+
+
+class TooWide(Exception):
+    width: int
+
+
+def framed(text: str) -> str raises TooWide:
+    size = Rectangle(len(text) + 4, 3)
+    if size.width > _WIDEST:
+        raise TooWide(size.width)
+
+    line = "+" + "-" * (size.width - 2) + "+"
+    return "\n".join([line, f"| {text} |", line])

@@ -1,5 +1,6 @@
 //! What is known at a line, on every way that leads there.
 
+mod around;
 mod blocks;
 mod known;
 mod live;
@@ -9,4 +10,4 @@ mod written;
 
 pub use names::Binding;
 pub use state::{Gone, Loop, State};
-pub use written::{given_everywhere, mentions, Mention};
+pub use written::{given_by, given_everywhere, mentions, Mention};

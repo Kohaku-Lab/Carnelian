@@ -1,0 +1,33 @@
+from .nowhere import Item
+from ..above.other import thing
+
+
+def bare():
+    try:
+        pass
+    except:
+        pass
+
+
+def no_way_out():
+    try:
+        pass
+
+
+def targets():
+    1, a = 2, 3
+    f(), b = 1, 2
+
+
+enum Shape:
+    Circle(radius)
+    x = 1
+
+
+type Row: list[int]
+
+
+def deep(n: int) -> int:
+    match n:
+    case 1:
+        return 1

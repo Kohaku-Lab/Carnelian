@@ -2,9 +2,10 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::named::needs_size;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
-use crate::program::{self, ExprKind, VarId};
+use crate::program::{self, ExprKind, Slot, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -33,13 +34,48 @@ impl Lowerer<'_> {
 
         // Rust learns nothing from a `None` alone.
         let is_none = matches!(value.kind, ExprKind::Nothing);
-        let ty = is_none.then(|| owned(&value.ty));
+        let ty = (is_none || needs_size(value)).then(|| owned(&value.ty));
         let value = self.owned(value);
         let mutable = self.plan.changes(var);
         vec![match is_first {
             true => StmtKind::Let { mutable, name, ty, value: Some(value) },
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
+    }
+
+    /// `let (a, b) = value;`.
+    pub fn unpacked(&mut self, slot: &Slot, value: &program::Expr) -> StmtKind {
+        let ty = needs_size(value).then(|| owned(&value.ty));
+        let value = Some(self.owned(value));
+        StmtKind::Let { mutable: false, name: self.slot_pattern(slot), ty, value }
+    }
+
+    /// The pattern for the parts of a tuple that somebody has.
+    fn slot_pattern(&self, slot: &Slot) -> String {
+        match slot {
+            Slot::One(var) if !self.plan.is_used(*var) => "_".to_owned(),
+            Slot::One(var) if self.plan.changes(*var) => format!("mut {}", self.plan.rust(*var)),
+            Slot::One(var) => self.plan.rust(*var),
+            Slot::Several(slots) => {
+                in_tuple(slots.iter().map(|slot| self.slot_pattern(slot)).collect())
+            }
+        }
+    }
+
+    /// `of[first], of[second] = of[second], of[first]`.
+    pub fn swapped(
+        &mut self,
+        of: &program::Expr,
+        first: &program::Expr,
+        second: &program::Expr,
+        span: Span,
+    ) -> Vec<StmtKind> {
+        let given = vec![self.plain(first), self.plain(second), self.line(span)];
+        let (lines, given) = self.before(of, &[first, second], given, false);
+
+        let args = std::iter::once(self.lend(of)).chain(given).collect();
+        let swap = StmtKind::Value(self.help(Helper::Swap, args));
+        lines.into_iter().map(|line| line.kind).chain([swap]).collect()
     }
 
     /// `var = var + text`, as an addition to the text that is there.
@@ -98,6 +134,14 @@ impl Lowerer<'_> {
         let of = self.lend(of);
         let line = self.line(span);
         self.help(Helper::Remove, vec![of, key, line])
+    }
+}
+
+/// `(a, b)`, or `(a,)` for one part.
+pub fn in_tuple(parts: Vec<String>) -> String {
+    match parts.as_slice() {
+        [only] => format!("({only},)"),
+        parts => format!("({})", parts.join(", ")),
     }
 }
 

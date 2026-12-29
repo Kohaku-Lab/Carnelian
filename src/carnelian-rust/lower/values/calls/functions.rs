@@ -2,14 +2,14 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{method_name, name, type_name};
+use crate::lower::names::{method_name, name, path, type_name};
 use crate::program;
 
 impl Lowerer<'_> {
     /// `function(args)`.
     pub fn call(&mut self, function: &str, args: &[program::Expr]) -> Expr {
         let (lines, args) = self.arguments(None, args);
-        block(lines, Expr::Call { function: name(function), args })
+        block(lines, Expr::Call { function: path(function, name), args })
     }
 
     /// `of.method(args)`.

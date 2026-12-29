@@ -1,0 +1,75 @@
+"""Doing something about an error."""
+
+
+class NoSuchItem(Exception):
+    name: str
+
+
+class ShopClosed(Exception):
+    pass
+
+
+def price_of(prices: dict[str, int], name: str) -> int raises NoSuchItem:
+    if name not in prices:
+        raise NoSuchItem(name)
+    return prices[name]
+
+
+# When something in the `try` fails, the `except` for that error goes on.
+def number_or(text: str, default: int) -> int:
+    try:
+        return int(text)
+    except ParseError:
+        return default
+
+
+# `as error` gives the error a name. `else` is for when nothing failed, and `finally` for every case.
+def buy(prices: dict[str, int], name: str, count: str) -> list[str]:
+    said: list[str] = []
+    try:
+        total = price_of(prices, name) * int(count)
+    except NoSuchItem as error:
+        said.append(f"there is no {error.name}")
+    except ParseError:
+        said.append(f"{count} is no number")
+    else:
+        said.append(f"{count} {name} for {total}")
+    finally:
+        said.append("goodbye")
+    return said
+
+
+# Which errors can come is known, so only those that no `except` is for go on to the caller.
+def price_today(is_open: bool, prices: dict[str, int], name: str) -> int raises ShopClosed:
+    try:
+        if not is_open:
+            raise ShopClosed("come back tomorrow")
+        return price_of(prices, name)
+    except NoSuchItem:
+        return 0
+
+
+# A loop can go on with the next one.
+def sum_of_numbers(words: list[str]) -> int:
+    total = 0
+    for word in words:
+        try:
+            total += int(word)
+        except ParseError:
+            continue
+    return total
+
+
+def main():
+    print(number_or("12", 0), number_or("twelve", 0))
+
+    prices = {"tea": 3, "cake": 4}
+    for name, count in [("tea", "2"), ("milk", "1"), ("cake", "some")]:
+        print(buy(prices, name, count))
+
+    for is_open in [True, False]:
+        try:
+            print(price_today(is_open, prices, "tea"))
+        except ShopClosed as error:
+            print("closed:", error)
+    print(sum_of_numbers(["3", "apples", "and", "4", "pears"]))

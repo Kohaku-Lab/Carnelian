@@ -8,8 +8,11 @@ use crate::types::Type;
 #[derive(Clone, Debug)]
 pub struct Binding {
     pub classes: Vec<PyClass>,
+    pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,
     pub functions: Vec<PyFunction>,
+    /// Types of other files that have a binding.
+    pub near: Vec<PyNear>,
     /// Whether a text can be no number, which is an error of its own.
     pub reads_numbers: bool,
 }
@@ -26,6 +29,45 @@ pub struct PyClass {
     pub fields: Vec<PyParam>,
     pub methods: Vec<PyFunction>,
     pub span: Span,
+}
+
+/// An enum with what Python sees of it.
+#[derive(Clone, Debug)]
+pub struct PyEnum {
+    /// Its name in Rust.
+    pub name: String,
+    /// Its name in Python.
+    pub python: String,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
+    /// Whether a dict of Python can have it as a key.
+    pub is_key: bool,
+    pub variants: Vec<PyVariant>,
+    pub methods: Vec<PyFunction>,
+    pub span: Span,
+}
+
+/// One of an enum.
+#[derive(Clone, Debug)]
+pub struct PyVariant {
+    /// Its name in Rust.
+    pub name: String,
+    /// Its name in Python.
+    pub python: String,
+    pub fields: Vec<PyParam>,
+    /// For each field, whether it is a value of the same enum.
+    pub is_inside: Vec<bool>,
+    pub span: Span,
+}
+
+/// A type of another file.
+#[derive(Clone, Debug)]
+pub struct PyNear {
+    /// Its name in Rust, from inside of the binding.
+    pub rust: String,
+    /// The module that has the binding of its file.
+    pub binding: String,
+    pub is_error: bool,
 }
 
 /// A function or a method.
@@ -96,12 +138,14 @@ pub enum Way {
     ChangedList,
     /// As a value of its own that goes back into the dict of Python.
     ChangedDict,
+    /// As a value of its own that goes back into the set of Python.
+    ChangedSet,
 }
 
 impl Way {
-    /// Whether the call changes a list or a dict of Python.
+    /// Whether the call changes a list, a dict or a set of Python.
     pub fn is_changed(self) -> bool {
-        matches!(self, Way::ChangedList | Way::ChangedDict)
+        matches!(self, Way::ChangedList | Way::ChangedDict | Way::ChangedSet)
     }
 }
 
@@ -120,6 +164,12 @@ impl PyParam {
         !self.meets.is_empty() && !self.way.is_changed()
     }
 
+    /// Whether it comes as `crn::Given`, which knows more than PyO3 or keeps the object.
+    pub fn is_given(&self) -> bool {
+        let has_set = self.ty.has(&|ty| matches!(ty, Type::Set(_)));
+        self.is_kept() || has_set && !self.way.is_changed()
+    }
+
     /// Its name in Python.
     pub fn python(&self) -> &str {
         self.name.trim_start_matches("r#")
@@ -129,7 +179,20 @@ impl PyParam {
 impl Binding {
     /// Every function and method.
     pub fn all_functions(&self) -> impl Iterator<Item = &PyFunction> {
-        let classes = self.classes.iter();
-        classes.flat_map(|class| &class.methods).chain(&self.functions)
+        let classes = self.classes.iter().flat_map(|class| &class.methods);
+        let enums = self.enums.iter().flat_map(|one| &one.methods);
+        classes.chain(enums).chain(&self.functions)
+    }
+
+    /// Whether a type like this goes over to Python, or comes from there.
+    pub fn has(&self, is_it: &dyn Fn(&Type) -> bool) -> bool {
+        let fields = self.classes.iter().chain(&self.errors).flat_map(|class| &class.fields);
+        let variants = self.enums.iter().flat_map(|one| &one.variants);
+        let parts = variants.flat_map(|variant| &variant.fields);
+        let params = self.all_functions().flat_map(|function| &function.params);
+        let gives = self.all_functions().map(|function| &function.gives);
+
+        let mut all = fields.chain(parts).chain(params).map(|param| &param.ty).chain(gives);
+        all.any(|ty| ty.has(is_it))
     }
 }

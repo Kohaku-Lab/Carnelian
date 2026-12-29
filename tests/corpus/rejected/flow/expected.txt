@@ -33,7 +33,7 @@ main.crn:32:9: type: each item is 2 values here
    |         ^
    = a name for each: for a, b in
 
-main.crn:37:14: type: `for` goes through a list, a dict or a str, not int
+main.crn:37:14: type: `for` goes through a list, a dict, a set or a str, not int
    |
 37 |     for x in 3:
    |              ^

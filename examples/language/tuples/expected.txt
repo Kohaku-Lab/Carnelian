@@ -1,0 +1,6 @@
+(2, 9) 7
+[0, 1, 1, 2, 3, 5, 8, 13]
+four three two one
+['Ann 7', 'Bob 3', 'Cleo 3']
+['house', 'pond'] []
+12 True

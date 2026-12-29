@@ -12,12 +12,22 @@ pub struct Module {
     pub items: Vec<Item>,
 }
 
-/// `from rust.path import names`.
+/// `from rust.path import names`, or `from .path import names`.
 #[derive(Clone, Debug)]
 pub struct Import {
-    /// The crate, and the modules in it that lead to the names.
+    pub origin: Origin,
+    /// The crate or the file, and the modules that lead to the names.
     pub path: Vec<Name>,
     pub names: Vec<Imported>,
+}
+
+/// Where the path of an import begins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// `rust.`: at the crates.
+    Rust,
+    /// `.`: at the folder of the file, or with more points so many folders above it.
+    Near(usize),
 }
 
 /// `name as alias`.
@@ -38,7 +48,44 @@ impl Imported {
 #[derive(Clone, Debug)]
 pub enum Item {
     Class(Class),
+    Enum(Enum),
     Function(Function),
+    Const(Const),
+    Alias(Alias),
+}
+
+/// `enum name:` with its variants and methods.
+#[derive(Clone, Debug)]
+pub struct Enum {
+    /// The names behind an `@` above it.
+    pub marks: Vec<Name>,
+    pub name: Name,
+    /// The text that says what it is for.
+    pub doc: Option<String>,
+    pub variants: Vec<Variant>,
+    pub methods: Vec<Function>,
+}
+
+/// One of the things that a value of an enum may be, with what it holds then.
+#[derive(Clone, Debug)]
+pub struct Variant {
+    pub name: Name,
+    pub parts: Vec<Param>,
+}
+
+/// `name: type = value`, for the whole file.
+#[derive(Clone, Debug)]
+pub struct Const {
+    pub name: Name,
+    pub ty: Option<TypeName>,
+    pub value: Expr,
+}
+
+/// `type name = type`.
+#[derive(Clone, Debug)]
+pub struct Alias {
+    pub name: Name,
+    pub ty: TypeName,
 }
 
 impl Item {
@@ -46,7 +93,9 @@ impl Item {
     pub fn marks(&self) -> &[Name] {
         match self {
             Item::Class(class) => &class.marks,
+            Item::Enum(one) => &one.marks,
             Item::Function(function) => &function.marks,
+            Item::Const(_) | Item::Alias(_) => &[],
         }
     }
 
@@ -54,7 +103,10 @@ impl Item {
     pub fn name(&self) -> &Name {
         match self {
             Item::Class(class) => &class.name,
+            Item::Enum(one) => &one.name,
             Item::Function(function) => &function.name,
+            Item::Const(one) => &one.name,
+            Item::Alias(one) => &one.name,
         }
     }
 }

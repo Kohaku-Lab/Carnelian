@@ -1,6 +1,7 @@
 //! Operators and what they work with.
 
 use crate::check::checker::Checker;
+use crate::check::values::calls::widened;
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
@@ -32,7 +33,8 @@ impl Checker {
         let left = self.value(left);
 
         // An empty list beside another holds the same.
-        let wanted = matches!(left.ty, Type::List(_)).then(|| left.ty.clone());
+        let is_many = matches!(left.ty, Type::List(_) | Type::Set(_));
+        let wanted = is_many.then(|| left.ty.clone());
         let right = self.value_as(right, wanted.as_ref());
         self.calculated(op, left, right, span)
     }
@@ -45,10 +47,19 @@ impl Checker {
         right: Expr,
         span: Span,
     ) -> (ExprKind, Type) {
+        let (left, right) = (widened(left), widened(right));
         let ty = match (op, &left.ty, &right.ty) {
             (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
 
-            (tree::Op::Add, Type::Str | Type::List(_), _) => return self.joined(left, right, span),
+            (_, Type::Set(_), _) | (_, _, Type::Set(_)) => {
+                return self.of_sets(op, left, right, span);
+            }
+            (tree::Op::Either | tree::Op::Both | tree::Op::Differ, _, _)
+            | (tree::Op::Left | tree::Op::Right, _, _) => return self.of_bits(op, left, right),
+            (tree::Op::Add, Type::Str | Type::Bytes | Type::List(_), _) => {
+                return self.joined(left, right, span)
+            }
+
             (tree::Op::Multiply, Type::Str | Type::List(_), Type::Int) => {
                 return self.repeats(left, right)
             }
@@ -72,6 +83,35 @@ impl Checker {
         let fit = |one| if is_of_ints { one } else { fitted(one, &ty) };
         let (left, right) = (Box::new(fit(left)), Box::new(fit(right)));
         (ExprKind::Arithmetic { op, left, right }, ty)
+    }
+
+    /// What two sets have together, in common, or not in common.
+    fn of_sets(&mut self, op: tree::Op, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
+        let ty = left.ty.clone();
+        let is_for_sets =
+            matches!(op, tree::Op::Either | tree::Op::Both | tree::Op::Differ | tree::Op::Subtract);
+
+        if !is_for_sets || !ty.takes(&right.ty) {
+            let message = format!("`{}` does not work with {ty} and {}", op.mark(), right.ty);
+            let write = "a | b, a & b, a - b".to_owned();
+            self.wrong_type(span, message, "what two sets can do", write);
+            return self.broken();
+        }
+        let (left, right) = (Box::new(left), Box::new(right));
+        (ExprKind::Arithmetic { op, left, right }, ty)
+    }
+
+    /// The bits of two ints.
+    fn of_bits(&mut self, op: tree::Op, left: Expr, right: Expr) -> (ExprKind, Type) {
+        let wrong = [&left, &right].into_iter().find(|one| one.ty != Type::Int);
+        if let Some(one) = wrong {
+            let message = format!("`{}` works with two ints or two sets", op.mark());
+            self.wrong(Kind::Type, one.span, format!("{message}, and this is {}", one.ty));
+            return self.broken();
+        }
+
+        let (left, right) = (Box::new(left), Box::new(right));
+        (ExprKind::Arithmetic { op, left, right }, Type::Int)
     }
 
     /// Two texts or two lists, one behind the other.

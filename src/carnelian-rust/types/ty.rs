@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::types::Foreign;
+use crate::types::{short, Foreign, Named, Size};
 
 /// What a value is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -11,11 +11,19 @@ pub enum Type {
     Float,
     Bool,
     Str,
+    Bytes,
+    /// A number that has only so much room. It is an int or a float again when something is worked out.
+    Sized(Size),
     List(Box<Type>),
+    Set(Box<Type>),
+    /// Several values side by side, each of its own type.
+    Tuple(Vec<Type>),
     /// Keys and their values.
     Dict(Box<Type>, Box<Type>),
     /// A class of the program, by its name.
     Class(String),
+    /// An enum of the program.
+    Enum(Box<Named>),
     /// A type of a Rust crate.
     Rust(Box<Foreign>),
     /// A value of this type, or `None`.
@@ -29,7 +37,10 @@ pub enum Type {
 
 impl Type {
     /// The names of all types that no program has to declare.
-    pub const NAMES: [&'static str; 7] = ["int", "float", "bool", "str", "list", "dict", "None"];
+    pub const NAMES: [&'static str; 19] = [
+        "int", "float", "bool", "str", "bytes", "list", "dict", "set", "tuple", "None", "i8",
+        "i16", "i32", "u8", "u16", "u32", "u64", "usize", "f32",
+    ];
 
     /// The type with this name, if it stands alone without brackets.
     pub fn named(name: &str) -> Option<Type> {
@@ -38,8 +49,9 @@ impl Type {
             "float" => Some(Type::Float),
             "bool" => Some(Type::Bool),
             "str" => Some(Type::Str),
+            "bytes" => Some(Type::Bytes),
             "None" => Some(Type::None),
-            _ => None,
+            name => Size::named(name).map(Type::Sized),
         }
     }
 
@@ -59,6 +71,31 @@ impl Type {
         }
     }
 
+    /// The name of the class or the enum that this is.
+    pub fn key(&self) -> Option<&str> {
+        match self {
+            Type::Class(name) => Some(name),
+            Type::Enum(one) => Some(&one.name),
+            _ => None,
+        }
+    }
+
+    /// Whether this is such a type, or one of those that it is written with.
+    pub fn has(&self, is_it: &dyn Fn(&Type) -> bool) -> bool {
+        let is_inside = match self {
+            Type::List(item) | Type::Set(item) | Type::Maybe(item) => item.has(is_it),
+            Type::Dict(key, value) => key.has(is_it) || value.has(is_it),
+            Type::Tuple(parts) => parts.iter().any(|part| part.has(is_it)),
+            _ => false,
+        };
+        is_inside || is_it(self)
+    }
+
+    /// Whether Rust looks at it as at a slice: a text, bytes or a list.
+    pub fn is_slice(&self) -> bool {
+        matches!(self, Type::Str | Type::Bytes | Type::List(_))
+    }
+
     /// The type of a crate that this is, or may be beside `None`.
     pub fn foreign(&self) -> Option<&Foreign> {
         match self.bare() {
@@ -71,7 +108,8 @@ impl Type {
     pub fn foreign_in(&self, is_it: fn(&Foreign) -> bool) -> Option<&Foreign> {
         match self {
             Type::Rust(one) => Some(&**one).filter(|one| is_it(one)),
-            Type::List(inner) | Type::Maybe(inner) => inner.foreign_in(is_it),
+            Type::List(inner) | Type::Maybe(inner) | Type::Set(inner) => inner.foreign_in(is_it),
+            Type::Tuple(parts) => parts.iter().find_map(|part| part.foreign_in(is_it)),
             Type::Dict(_, value) => value.foreign_in(is_it),
             _ => None,
         }
@@ -82,11 +120,26 @@ impl Type {
         match (self, given) {
             (Type::Broken, _) | (_, Type::Broken) => true,
             (Type::List(wanted), Type::List(given)) => wanted.takes(given),
+            (Type::Set(wanted), Type::Set(given)) => wanted.takes(given),
+            (Type::Tuple(wanted), Type::Tuple(given)) => {
+                let mut parts = wanted.iter().zip(given);
+                wanted.len() == given.len() && parts.all(|(wanted, given)| wanted.takes(given))
+            }
+
             (Type::Dict(key, value), Type::Dict(given_key, given)) => {
                 key.takes(given_key) && value.takes(given)
             }
             (Type::Maybe(wanted), Type::Maybe(given)) => wanted.takes(given),
             _ => self == given,
+        }
+    }
+
+    /// The type that a value has when something is worked out with it.
+    pub fn widened(&self) -> &Type {
+        match self {
+            Type::Sized(size) if size.is_float() => &Type::Float,
+            Type::Sized(_) => &Type::Int,
+            ty => ty,
         }
     }
 
@@ -97,17 +150,33 @@ impl Type {
 
     /// Whether two of them can be put in order.
     pub fn has_order(&self) -> bool {
-        self.is_number() || matches!(self, Type::Bool | Type::Str)
+        match self {
+            Type::Tuple(parts) => parts.iter().all(Type::has_order),
+            Type::Bool | Type::Str | Type::Bytes => true,
+            Type::Sized(size) => !size.is_float(),
+            ty => ty.is_number(),
+        }
     }
 
     /// Whether a value can change while it stays the same one.
     pub fn can_change(&self) -> bool {
-        matches!(self.bare(), Type::List(_) | Type::Dict(..) | Type::Class(_))
+        match self.bare() {
+            Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(_) => true,
+            Type::Tuple(parts) => parts.iter().any(Type::can_change),
+            Type::Enum(one) => one.can_change,
+            _ => false,
+        }
     }
 
     /// Whether it can be the key of a dict.
     pub fn is_key(&self) -> bool {
-        matches!(self, Type::Int | Type::Bool | Type::Str | Type::Broken)
+        match self {
+            Type::Int | Type::Bool | Type::Str | Type::Bytes | Type::Broken => true,
+            Type::Sized(size) => !size.is_float(),
+            Type::Tuple(parts) => parts.iter().all(Type::is_key),
+            Type::Enum(one) => one.is_key,
+            _ => false,
+        }
     }
 
     /// Whether it has a text that everybody writes the same way.
@@ -117,7 +186,12 @@ impl Type {
 
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
-        !matches!(self.bare(), Type::Str | Type::Rust(_)) && !self.can_change()
+        match self.bare() {
+            Type::Str | Type::Bytes | Type::Rust(_) => false,
+            Type::Tuple(parts) => parts.iter().all(Type::is_plain),
+            Type::Enum(one) => one.is_plain,
+            ty => !ty.can_change(),
+        }
     }
 }
 
@@ -129,9 +203,18 @@ impl fmt::Display for Type {
             Type::Bool => out.write_str("bool"),
             Type::Str => out.write_str("str"),
 
+            Type::Bytes => out.write_str("bytes"),
+            Type::Sized(size) => out.write_str(size.name()),
+
             Type::List(item) => write!(out, "list[{item}]"),
+            Type::Set(item) => write!(out, "set[{item}]"),
+            Type::Tuple(parts) => {
+                let parts: Vec<String> = parts.iter().map(Type::to_string).collect();
+                write!(out, "tuple[{}]", parts.join(", "))
+            }
             Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
-            Type::Class(name) => out.write_str(name),
+            Type::Class(name) => out.write_str(short(name)),
+            Type::Enum(one) => out.write_str(short(&one.name)),
             Type::Rust(one) => out.write_str(one.name()),
             Type::Maybe(inner) => write!(out, "{inner} | None"),
 

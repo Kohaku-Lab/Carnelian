@@ -5,4 +5,7 @@ mod builtins;
 mod callee;
 mod forms;
 mod methods;
+mod sizes;
 mod sorting;
+
+pub use sizes::{as_it_is, widened, written_in};

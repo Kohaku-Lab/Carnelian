@@ -19,6 +19,10 @@ pub enum StmtKind {
     Break,
     /// `continue;`
     Continue,
+    /// `continue 'label;`
+    ContinueAt(String),
+    /// `enum name { case(ty) }`, for one of several errors, each of which `is_read` by somebody.
+    OneOf { name: String, cases: Vec<(String, String)>, is_read: bool },
     /// `value`, as the value of the block.
     Last(Expr),
     /// `value;`
@@ -31,14 +35,32 @@ pub enum StmtKind {
     LetSome { name: String, value: Expr, otherwise: Vec<Stmt> },
     /// `place = value;`
     Assign { place: Expr, value: Expr },
-    /// `for pattern in source { body }`
-    For { pattern: String, source: Expr, body: Vec<Stmt> },
-    /// `while condition { body }`, or `loop { body }`
-    While { condition: Option<Expr>, body: Vec<Stmt> },
+    /// `'label: for pattern in source { body }`
+    For { label: Option<String>, pattern: String, source: Expr, body: Vec<Stmt> },
+    /// `'label: while condition { body }`, or `loop { body }`
+    While { label: Option<String>, condition: Option<Expr>, body: Vec<Stmt> },
     /// A line that the user wrote in Rust.
     Rust(String),
     /// Such a line that begins inside of a text, with all of its space.
     RustInText(String),
+    /// `match subject { arms }`, behind what `takes` its value, such as `let name = `
+    Match { takes: Option<String>, subject: Expr, arms: Vec<Arm> },
     /// `if condition { body } else { otherwise }`
     If { condition: Expr, body: Vec<Stmt>, otherwise: Vec<Stmt> },
+}
+
+impl Stmt {
+    /// Whether something in this line leaves the block with this label.
+    pub fn leaves(&self, label: &str) -> bool {
+        // The label is free of anything that a debug text could change.
+        format!("{self:?}").contains(&format!("Leave {{ label: \"{label}\""))
+    }
+}
+
+/// `pattern if guard => { body }`.
+#[derive(Clone, Debug)]
+pub struct Arm {
+    pub pattern: String,
+    pub guard: Option<Expr>,
+    pub body: Vec<Stmt>,
 }

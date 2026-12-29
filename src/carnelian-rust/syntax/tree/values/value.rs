@@ -18,6 +18,8 @@ pub enum ExprKind {
     /// A number with a point or an exponent, as it was written.
     Float(String),
     Text(String),
+    /// `b"..."`
+    Bytes(Vec<u8>),
     Bool(bool),
     None,
     Name(String),
@@ -76,6 +78,12 @@ pub enum ExprKind {
         to: Option<Box<Expr>>,
     },
     List(Vec<Expr>),
+    /// `(a, b)`
+    Tuple(Vec<Expr>),
+    /// `{a, b}`
+    Set(Vec<Expr>),
+    /// `{element for target in source}`
+    SetComprehension(Box<Comprehension>),
     /// `{key: value}`
     Dict(Vec<(Expr, Expr)>),
     Comprehension(Box<Comprehension>),

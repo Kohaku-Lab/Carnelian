@@ -26,12 +26,17 @@ pub mod source;
 pub mod syntax;
 pub mod types;
 
+use std::collections::BTreeMap;
+
 use backend::rust::Rust;
 pub use cargo::{build, eject, Crates};
+use cargo::{Found, Offered};
+use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
 use lower::forms::Module;
 use program::Program;
 use source::SourceFile;
+use syntax::tree::Import;
 
 /// The Rust of a `.crn` file, or everything that is wrong with it.
 pub fn compile(file: &SourceFile) -> Result<Rust, Vec<Diagnostic>> {
@@ -87,18 +92,60 @@ pub fn replacement(file: &SourceFile, crates: &mut Crates) -> Result<Rust, Vec<D
 
 /// The program of a file, or everything that is wrong with it.
 fn program(file: &SourceFile, crates: &mut Crates) -> Result<Program, Vec<Diagnostic>> {
+    checked(file, crates).map(|(program, _)| program)
+}
+
+/// The program of a file with what it offers to others, or everything that is wrong with it.
+fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports), Vec<Diagnostic>> {
     let (module, found) = syntax::parse(file);
     if !found.is_empty() {
         return Err(found);
     }
 
-    let names = module.imports.iter().filter_map(|import| import.path.first());
-    names.for_each(|name| crates.look_into(&name.text));
-    let (program, found) = check::check(&module, crates.apis());
+    // What it takes from crates and from other files.
+    let (mut near, mut sets) = (Near::new(), BTreeMap::new());
+    for import in &module.imports {
+        let Some(path) = near_path(import) else {
+            import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
+            continue;
+        };
+
+        let offered = offered(file, import, crates).map(|offered| {
+            let own = offered.sets.iter().map(|(one, set)| (moved(&path, one), moved(&path, set)));
+            sets.extend(own);
+            offered.exports.seen_by(&path)
+        });
+        near.insert(path, offered);
+    }
+
+    let (mut program, found, exports) = check::check(&module, crates.apis(), &near);
+    program.sets = sets;
     match found.is_empty() {
-        true => Ok(program),
+        true => Ok((program, exports)),
         false => Err(found),
     }
+}
+
+/// What the file offers that an import in `file` is about, or why it cannot be used.
+fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Offered, String> {
+    let (path, other) = match crates.files.find(file, import) {
+        Found::Known(offered) => return Ok(*offered),
+        Found::Missing(why) => return Err(why),
+        Found::New(path, other) => (path, other),
+    };
+
+    crates.files.begin(&path);
+    let offered = match checked(&other, crates) {
+        Ok((program, exports)) => {
+            let own = lower::set_names(&program).into_iter();
+            Ok(Offered { exports, sets: own.chain(program.sets).collect() })
+        }
+        Err(found) => {
+            let count = if found.len() == 1 { "a mistake" } else { "mistakes" };
+            Err(format!("there is {count} in {0}, which `carnelian check {0}` shows", other.name))
+        }
+    };
+    crates.files.end(&other, offered)
 }
 
 /// Version of the crate and of the wheel.

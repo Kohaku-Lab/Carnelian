@@ -3,10 +3,61 @@
 A statically typed language that reads like Python and compiles to Rust. Somebody who does not know its
 rules can still read what a program does.
 
-**Status: early.** `.crn` files work [beside the `.rs` files of a Cargo project](docs/language/README.md#in-a-cargo-project),
-and Python can use them with [`@python`](docs/language/README.md#for-python). Each file stands alone so far.
+```python
+"""A list of things to do, which is changed by typed lines."""
 
-## A first example
+
+enum Command:
+    Add(title: str)
+    Done(number: int)
+    Show
+
+
+class Misunderstood(Exception):
+    pass
+
+
+def understood(line: str) -> Command raises Misunderstood:
+    match line.split():
+        case ["add", *words]:
+            return Command.Add(" ".join(words))
+        case ["done", number]:
+            return Command.Done(int(number)) or raise Misunderstood("done needs a number")
+        case ["show"]:
+            return Command.Show
+        case _:
+            raise Misunderstood(f"nobody knows what to do with: {line}")
+
+
+def main():
+    tasks: list[str] = []
+    for line in ["add buy tea", "add water the plants", "done 1", "done it", "sing", "show"]:
+        try:
+            match understood(line):
+                case Command.Add(title):
+                    tasks.append(title)
+                case Command.Done(number):
+                    print("well done:", tasks.pop(number - 1))
+                case Command.Show:
+                    print("still to do:", ", ".join(tasks))
+        except Misunderstood as error:
+            print("sorry,", error)
+```
+
+```console
+$ carnelian run todo.crn
+well done: buy tea
+sorry, done needs a number
+sorry, nobody knows what to do with: sing
+still to do: water the plants
+```
+
+Rust and Python are both at home here. A `.crn` file stands beside the `.rs` files of a Cargo project, uses
+Rust crates, and gives functions and classes to Python.
+
+**Status: early.** What the [table below](#what-works) names works and is tested; the language still changes.
+
+## The Rust it becomes
 
 ```python
 class User:
@@ -21,7 +72,7 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
     return [u.name for u in active[:limit]]
 ```
 
-`carnelian build` makes this Rust of it:
+`carnelian build` makes Rust that a person can read, too:
 
 ```rust
 #[derive(Clone, Debug, PartialEq)]
@@ -53,8 +104,12 @@ pub fn top_names(users: &[User], limit: i64) -> Vec<String> {
 }
 ```
 
-`crn` is a small module at the end of the same file. It holds only the helpers that this file needs: here
-`slice`, which counts as Python does, and `order`, which stops at a NaN and names the line, the `9`.
+There is no runtime to depend on. `crn` is a small module at the end of the same file, with only the helpers that
+this file needs: here `slice`, which counts as Python does, and `order`, which stops at a NaN and names the
+line, the `9`.
+
+Nobody has to think about who owns what. A list that is only looked at is borrowed, as `users` is above, and a
+copy is made only where something has to be kept.
 
 ## Errors
 
@@ -73,18 +128,54 @@ def load_port(path: str) -> int raises ConfigError, ParseError:
 
 def port_or_stop(path: str) -> int:
     return load_port(path) or stop
+
+
+def port_or_default(path: str) -> int:
+    try:
+        return load_port(path)
+    except (ConfigError, ParseError) as error:
+        print(f"{path}: {error}")
+        return 8080
 ```
 
 - `or raise` passes the error on to the caller.
 - `or raise ConfigError(...)` raises an error of your own, and the first one is its cause.
 - `or stop` ends the program and names the line, the error and its causes.
+- `try`, `except`, `else` and `finally` do what they do in Python.
 
 In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` is an `enum` of the two.
 
 ## What is refused
 
 Where a program could do something that its reader does not expect, it is not compiled, and the message
-offers the words that repair it. A function that changes what it is given has to say so:
+offers the words that repair it. A kind that nobody thought of is found before the program runs:
+
+```python
+# Refused: what about vouchers?
+enum Payment:
+    Cash
+    Card(number: str)
+    Voucher(code: str)
+
+
+def label(payment: Payment) -> str:
+    match payment:
+        case Payment.Cash:
+            return "cash"
+        case Payment.Card(number):
+            return f"card {number}"
+```
+
+```text
+refused.crn:9:11: type: there is no case for `Payment.Voucher(_)`
+  |
+9 |     match payment:
+  |           ^^^^^^^
+  = say what happens then:                case Payment.Voucher(_):
+  = say what happens in every other case: case _:
+```
+
+A function that changes what it is given has to say so:
 
 ```python
 # Refused: the list of the caller would change.
@@ -102,7 +193,7 @@ refused.crn:3:5: type: `scores` belongs to the caller, who would see the change
   = change one of your own:   own = [one for one in scores]
 ```
 
-So is a call that can fail, when nothing says what happens then:
+And so is a call that can fail, when nothing says what happens then:
 
 ```python
 # Refused: the file may not be there.
@@ -120,20 +211,42 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
   = end the program there:      read_text(path) or stop
 ```
 
+## With Rust and with Python
+
+A Rust crate is used without a line about it. The compiler reads what it offers from the crate itself:
+
+```python
+from rust.regex import Regex
+
+
+@python
+def numbers(text: str) -> list[str]:
+    """Every number in a text."""
+    digits = Regex("[0-9]+") or stop
+    return [found.as_str() for found in digits.find_iter(text)]
+```
+
+- `@python` lets Python call the function, as part of a wheel with type stubs. Classes, enums and errors go over
+  the same way, and Python can use `match` on such an enum. [For Python](docs/language/README.md#for-python)
+- In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
+  other. [In a Cargo project](docs/language/README.md#in-a-cargo-project)
+- Where a few lines have to be Rust, a function can be [written in it](docs/language/README.md#rust-in-a-program).
+- `carnelian eject` leaves a project with the Rust it became, and without Carnelian.
+  [Leaving again](docs/language/README.md#leaving-again)
+
 ## What works
 
-| Today | Not yet |
-|---|---|
-| functions with defaults and named arguments | constants and other code outside of functions |
-| classes with fields and methods | inheritance, traits, enums, `match` |
-| `int`, `float`, `bool`, `str`, `list`, `dict`, `T \| None` | `set`, `tuple`, generic functions |
-| comprehensions, slices, sorting, f-strings | several names in one `=` |
-| `raises`, `or raise`, `or stop` | `try` and `except`, `with` |
-| `mutable`, `take`, `clone` | |
-| `rust:`, a function written in Rust | |
-| types and functions of [Rust crates](docs/language/README.md#rust-crates), by `from rust.regex import Regex` | the generic ones, and those that change a value |
-| modules beside `.rs` files in a Cargo project, by a line in `build.rs` | a module uses another one |
-| Rust calls a module, and Python does (`@python`) | |
+| | Today | Not yet |
+|---|---|---|
+| Functions | defaults, named arguments, `mutable`, `take` | generic ones, `lambda` outside of a sort, functions in functions |
+| Types | `int`, `float`, `bool`, `str`, `bytes`, `list`, `dict`, `set`, `tuple`, `T \| None`, `u8` to `f32`, names for types | an `int` without a limit |
+| Classes | fields, methods | inheritance, `trait`, `struct`, special methods such as `__add__` |
+| Enums | with and without values, methods, recursive ones | |
+| Choosing | `if`, `match` where every case is checked, `x = match ...:` | cases that look into an object |
+| Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `assert` | `with` |
+| Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
+| Files | several, which take names from each other; constants | |
+| [Rust crates](docs/language/README.md#rust-crates) | types and functions, by `from rust.regex import Regex` | generic ones, those that change a value, the standard library |
 
 [The language](docs/language/README.md) describes all that works, and
 [the grammar](docs/language/grammar.md) is beside it. An `int` has 64 bits: a result that does not fit stops
@@ -149,33 +262,32 @@ source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
 ```
 
-Then run an example. `carnelian run` runs the function `main()` of a file:
+Then run an example. `carnelian run` runs the function `main()` of a file, together with the files that it takes
+names from:
 
 ```console
-$ carnelian run examples/language/functions/functions.crn
-Hello, Ann!
-7.5
-105.0
-120.0
-52.5
-45 40
-365 366
+$ carnelian run examples/language/enums/enums.crn
+Shape.Circle(radius=1.0) 3.14
+Shape.Rectangle(width=4.0, height=2.5) 10.0
+Shape.Point 0.0
+4.0
+{Direction.North: 2, Direction.East: 2, Direction.South: 1, Direction.West: 1}
+True
+14
 ```
 
-`carnelian check FILE.crn` says what is wrong with a file and does not run it. `carnelian eject` lets a project
-[go on without Carnelian](docs/language/README.md#leaving-again), with the Rust it became.
-
-To use a module from Rust, let `build.rs` turn the `.crn` files into Rust;
-[In a Cargo project](docs/language/README.md#in-a-cargo-project) says how. By hand it goes like this:
-
-```sh
-carnelian build examples/programs/word_count/word_count.crn -o examples/programs/word_count/word_count.rs
-cargo run --manifest-path examples/programs/Cargo.toml --bin word_count
-```
+| Command | What it does |
+|---|---|
+| `carnelian run FILE.crn` | runs a program |
+| `carnelian check FILE.crn` | says what is wrong with a file, and does not run it |
+| `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o` |
+| `carnelian cargo ...` | runs cargo, with errors at the line of the `.crn` file |
+| `carnelian stubs FILE.crn` | writes the type stub for Python |
+| `carnelian eject` | lets a project go on without Carnelian |
 
 ## Examples
 
-The language, one topic in each file:
+The language, one topic in each file, in reading order:
 
 | Topic | What it shows |
 |---|---|
@@ -183,18 +295,33 @@ The language, one topic in each file:
 | [Numbers](examples/language/numbers/numbers.crn) | `int`, `float`, division and rounding |
 | [Choices](examples/language/choices/choices.crn) | `if`, `and` and `or`, what counts as true |
 | [Loops](examples/language/loops/loops.crn) | `for`, `while`, `range`, `enumerate`, `zip` |
-| [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
-| [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |
-| [None](examples/language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Texts](examples/language/texts/texts.crn) | f-strings, taking texts apart and together |
+| [Lists](examples/language/lists/lists.crn) | comprehensions, slices, sorting, sums |
+| [Tuples](examples/language/tuples/tuples.crn) | several values at once, and names for their parts |
+| [Dicts](examples/language/dicts/dicts.crn) | looking up, counting, grouping |
+| [Sets](examples/language/sets/sets.crn) | what is there or not, and what two have in common |
+| [None](examples/language/none/none.crn) | what may not be there: `T \| None`, `is None`, `or` |
 | [Classes](examples/language/classes/classes.crn) | fields, methods, objects in objects |
+| [Matching](examples/language/matching/matching.crn) | `match` with values, lists, names and conditions |
+| [Enums](examples/language/enums/enums.crn) | values that are one of several kinds |
 | [Changes](examples/language/changes/changes.crn) | what a function may change: `mutable`, `take` |
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Trying](examples/language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
+| [Constants](examples/language/constants/constants.crn) | names for values and types, `assert` |
+| [Files](examples/language/files/files.crn) | a program of several files |
+| [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Python](examples/language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
-Whole programs, each with a Rust `main.rs` that uses it:
+Whole programs that are Carnelian alone. `carnelian run examples/programs/json/main.crn` runs the first:
+
+| Program | What it does |
+|---|---|
+| [JSON](examples/programs/json/) | reads JSON, looks into it, and writes it again |
+| [Tasks](examples/programs/tasks/) | understands typed lines and keeps a list of things to do |
+
+Modules that a Rust `main.rs` beside them uses:
 
 | Program | What it does |
 |---|---|

@@ -1,0 +1,75 @@
+//! Enums as Python sees them, and what it knows from the bindings of other files.
+
+use crate::lower::declarations::Lowerer;
+use crate::lower::forms::{PyEnum, PyFunction, PyNear, PyVariant, Way};
+use crate::lower::names::type_name;
+use crate::lower::types::owned;
+use crate::program::{is_public, Enum, Program};
+use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// An enum with its variants and methods.
+    pub fn python_enum(&mut self, one: &Enum) -> PyEnum {
+        let variants = one.variants.iter().map(|variant| {
+            let fields = variant.parts.iter();
+            PyVariant {
+                name: type_name(&variant.name),
+                python: variant.name.clone(),
+                fields: fields.map(|part| self.python_param(part, Way::Value)).collect(),
+                is_inside: variant.parts.iter().map(|part| part.ty == one.ty).collect(),
+                span: variant.span,
+            }
+        });
+        let variants = variants.collect();
+
+        let methods = one.methods.iter().filter(|method| is_public(&method.name));
+        let methods: Vec<PyFunction> =
+            methods.map(|method| self.python_function(method, Some(&one.name))).collect();
+
+        PyEnum {
+            name: type_name(&one.name),
+            python: one.name.clone(),
+            doc: one.doc.clone(),
+            is_key: one.ty.is_key(),
+            variants,
+            methods,
+            span: one.span,
+        }
+    }
+}
+
+/// The types of other files that this one may show to Python.
+pub fn from_near(program: &Program) -> Vec<PyNear> {
+    let classes = program.others.iter().filter(|one| one.is_python);
+    let classes = classes.map(|one| (&one.name, one.is_error));
+    let enums = program.other_enums.iter().filter(|one| one.is_python);
+
+    let all = classes.chain(enums.map(|one| (&one.name, false)));
+    let made = all.filter_map(|(name, is_error)| {
+        let rust = format!("super::{}", type_name(name));
+        let (file, _) = rust.rsplit_once("::")?;
+        Some(PyNear { binding: format!("{file}::python"), rust, is_error })
+    });
+    made.collect()
+}
+
+/// The Rust type of a value, seen from a module inside of the file.
+pub fn outside(ty: &Type) -> String {
+    match ty {
+        Type::List(item) => format!("Vec<{}>", outside(item)),
+        Type::Set(item) => format!("indexmap::IndexSet<{}>", outside(item)),
+        Type::Dict(key, value) => {
+            format!("indexmap::IndexMap<{}, {}>", outside(key), outside(value))
+        }
+        Type::Tuple(parts) => {
+            let parts: String = parts.iter().map(|part| outside(part) + ",").collect();
+            format!("({parts})")
+        }
+
+        Type::Maybe(inner) => format!("Option<{}>", outside(inner)),
+        ty => match ty.key() {
+            Some(name) => format!("super::{}", type_name(name)),
+            None => owned(ty),
+        },
+    }
+}

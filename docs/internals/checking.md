@@ -1,7 +1,7 @@
 # Checking
 
-The check goes through a module three times: the names of the classes, then the heads of classes and
-functions, then the bodies. So a field can have a type that stands below it, and a function can call
+The check goes through a module several times: the names of the types, the enums and the values of the whole
+file, then the heads of classes and functions, then the bodies. So a field can have a type that stands below it, and a function can call
 one that does.
 
 ## One mistake is said once
@@ -68,6 +68,52 @@ tested for being true instead, and a bare `or raise` has nothing to pass on.
 
 The error behind `or raise` is made only when something fails, in a closure of Rust. So nothing in it
 may fail itself or call a function; that belongs on a line before.
+
+## Try
+
+A call that may fail has an exit (`program::Exit`): the caller, or the `try` with a number. `Checker::raising` finds it
+from the inside to the outside, by the errors that each `try` around catches. Errors of one call go to one place;
+where some of them have an `except` and others do not, the message says which are missing.
+
+An `except` begins with what may be so at every place where the `try` could fail (`Catching::came`). So a name that
+got its value in the `try` has none there, unless it had one before. `finally` begins with all ways that lead out. What
+comes out of it is known only when no way led past it.
+
+`else` stands behind the lines of the `try`, and its errors go past the `except`s: the `try` is closed before it is
+read (`Catching::is_open`).
+
+## Cases
+
+`check/cases/coverage.rs` answers one question: is there a value that these cases leave out? A case is a row, and
+a list of rows is a matrix. The first column is split by the ways in which its value can be made (`True` and
+`False`, the kinds of an enum, the lengths of a list), and each way asks again with the columns that it adds. An
+answer is an example, which the message shows. The same question with the case at hand in front says whether anything
+still comes to it. A column that no case looks at is not split, and that ends at a type that holds itself.
+
+The names of a case are places in the value, as `row = rows[i]` is, so a change through one is a change of the value.
+The nodes of [sharing](sharing.md) go down with the case, step by step.
+
+A mistake in one case would make others wrong too. Then nothing is said about what is left out.
+
+## Values of the whole file
+
+`check/declarations/named/consts.rs` works out what is written: `60 * 60` is `3600` in the Rust. What it cannot
+work out is not allowed there, so a constant cannot fail while the program runs.
+
+## Numbers with less room
+
+`Type::Sized` is a type of places, not of values. `Checker::value_as` makes each value that is read wider at once
+(`ExprKind::Widened`), and nothing after it has to know such a type but a store. A store takes only what `u8(...)`
+made (`ExprKind::Narrowed`), or digits that fit.
+
+## Other files
+
+A file is checked alone, with what the others offer (`check/near/exports.rs`): heads, types, constants, and what each
+function keeps, gives back and changes. All names in it get the path that leads there from here (`moved`), and that is
+also how Rust names them: `super::shop::Item`. So a class has one name in a file, whichever way it came.
+
+`lib.rs` looks into a file when another one needs it, and keeps what it found. Files that need each other in a circle
+are refused, because each would have to be known first.
 
 ## Values that are worked out once
 

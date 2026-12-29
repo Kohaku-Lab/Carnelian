@@ -1,4 +1,4 @@
-//! What a function gives.
+//! What a function gives, and what it counts on.
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
@@ -8,6 +8,25 @@ use crate::syntax::tree;
 use crate::types::Type;
 
 impl Checker {
+    /// `assert condition, message`, which ends the program when the condition does not hold.
+    pub fn asserted(&mut self, asked: &tree::Expr, message: Option<&tree::Expr>) -> StmtKind {
+        let condition = self.condition(asked);
+        if !condition.changed_places().is_empty() {
+            let message = "an `assert` only looks at things, and this changes something".to_owned();
+            self.wrong_type(asked.span, message, "do it before", "found = ...".to_owned());
+        }
+
+        let message = self.supposing(asked, false, |checker| {
+            message.map(|message| {
+                checker.expected(message, &Type::Str, |given| {
+                    format!("what an `assert` says is str, and this is {given}")
+                })
+            })
+        });
+        self.assume(asked, true);
+        StmtKind::Assert { condition, message }
+    }
+
     /// A `return`, which gives what the function promises.
     pub fn returned(&mut self, value: Option<&tree::Expr>, line: Span) -> StmtKind {
         let gives = self.gives.clone();

@@ -1,0 +1,50 @@
+class User:
+    name: str
+
+
+def items(a: set[int], b: set[str], user: User):
+    c = {1, "a"}
+    d = {1.5}
+    e = {user}
+    f = set()
+    g = a | b
+    h = a + a
+    i = a[0]
+    j = "x" in a
+
+
+def types(a: set[float], b: set[list[int]], c: set):
+    pass
+
+
+def changes(a: set[int], mutable b: set[int]):
+    a.add(1)
+    b.append(2)
+    b &= a
+    for one in b:
+        b.add(one + 1)
+
+
+def data(raw: bytes, text: str):
+    raw[0] = 1
+    print(raw)
+    a = raw + text
+    b = raw == text
+    c = raw.decode()
+    d = bytes([1.5])
+
+
+def sizes(a: u8, b: int, c: i64, d: list[u8]):
+    e: u8 = b
+    f: u8 = 256
+    g = u8(-1)
+    h = u8("a")
+    d.append(a + 1)
+    i: list[u8] = [1, 2, 300]
+    d = [b]
+
+
+def bits(a: float, b: int):
+    c = a | b
+    d = b << 1.5
+    e = b & True

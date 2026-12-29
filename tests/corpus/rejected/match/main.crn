@@ -1,0 +1,122 @@
+enum Shape:
+    Circle(radius: float)
+    Rect(width: float, height: float)
+    Empty
+
+
+class User:
+    name: str
+
+
+def missing_number(n: int) -> str:
+    match n:
+        case 0:
+            return "zero"
+        case 1:
+            return "one"
+
+
+def missing_variant(shape: Shape) -> float:
+    match shape:
+        case Shape.Circle(r):
+            return r
+        case Shape.Empty:
+            return 0.0
+
+
+def missing_deep(shape: Shape | None, ok: bool) -> int:
+    match shape, ok:
+        case None, _:
+            return 0
+        case Shape.Circle(_), True:
+            return 1
+        case Shape.Rect(_, _) | Shape.Empty, _:
+            return 2
+
+
+def missing_list(xs: list[int]) -> int:
+    match xs:
+        case []:
+            return 0
+        case [one]:
+            return one
+
+
+def never(n: int) -> int:
+    match n:
+        case x:
+            return x
+        case 1:
+            return 1
+
+
+def twice(n: int) -> int:
+    match n:
+        case 1 | 1:
+            return 1
+        case _:
+            return 0
+
+
+def other_type(n: int) -> int:
+    match n:
+        case "a":
+            return 1
+        case _:
+            return 0
+
+
+def a_name(shape: Shape) -> int:
+    match shape:
+        case Empty:
+            return 1
+
+
+def parts(shape: Shape) -> float:
+    match shape:
+        case Shape.Circle:
+            return 1.0
+        case Shape.Rect(w):
+            return w
+        case Shape.Empty(x):
+            return 0.0
+        case Shape.Square:
+            return 2.0
+        case Shape.Rect(width, depth=d):
+            return d
+        case _:
+            return 3.0
+
+
+def sides(xs: list[int]) -> int:
+    match xs:
+        case [a] | [_, b]:
+            return 1
+        case [x, x]:
+            return 2
+        case [*a, 1, *b]:
+            return 3
+        case _:
+            return 4
+
+
+def look_into(user: User) -> str:
+    match user:
+        case User(name):
+            return name
+
+
+def one_value(n: int) -> str:
+    text = match n:
+        case 0: "none"
+        case 1: 1
+        case _: "many"
+    return text
+
+
+def tuples(pair: tuple[int, str]) -> int:
+    match pair:
+        case (1, "a", 2):
+            return 1
+        case (n, _):
+            return n

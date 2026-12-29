@@ -1,7 +1,8 @@
 //! Values with their types.
 
-use crate::imports::Shape;
-use crate::program::{Comparison, Logic, Op, RustCall, VarId};
+use crate::program::{
+    Comparison, Comprehension, DictComprehension, Logic, Op, RustCall, Sort, Test, VarId,
+};
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
@@ -21,6 +22,9 @@ pub enum ExprKind {
     Float(f64),
     Bool(bool),
     Text(String),
+    Bytes(Vec<u8>),
+    /// A value that the file gives a name.
+    Const(String),
     Local(VarId),
     /// `value`, held by a variable while `body` is worked out
     Hold {
@@ -41,6 +45,10 @@ pub enum ExprKind {
     },
     /// An int as a float.
     ToFloat(Box<Expr>),
+    /// A number that has only so much room, as an int or a float.
+    Widened(Box<Expr>),
+    /// An int or a float where there is only so much room. The program stops when it does not fit.
+    Narrowed(Box<Expr>),
     Negate(Box<Expr>),
     /// Two ints, or two floats.
     Arithmetic {
@@ -78,6 +86,19 @@ pub enum ExprKind {
         name: String,
     },
     List(Vec<Expr>),
+    Set(Vec<Expr>),
+    Tuple(Vec<Expr>),
+    /// The value at a place in a tuple.
+    Part {
+        of: Box<Expr>,
+        at: usize,
+    },
+    /// One of an enum, with a value for each of its parts.
+    Variant {
+        of: String,
+        name: String,
+        args: Vec<Expr>,
+    },
     Dict(Vec<(Expr, Expr)>),
     /// The value of a dict for a key.
     Entry {
@@ -133,9 +154,10 @@ pub enum ExprKind {
         call: Box<Expr>,
         raises: Vec<String>,
         how: Rescue,
+        exit: Exit,
     },
     /// Stands where a value would, and goes away from here instead.
-    Leave(Rescue),
+    Leave(Rescue, Exit),
     /// A function of the language.
     Builtin {
         function: Function,
@@ -149,6 +171,7 @@ pub enum ExprKind {
     },
     Comprehension(Box<Comprehension>),
     DictComprehension(Box<DictComprehension>),
+    SetComprehension(Box<Comprehension>),
     Sort(Box<Sort>),
     /// A new list in order.
     Sorted(Box<Sort>),
@@ -171,28 +194,12 @@ pub enum Rescue {
     Stop,
 }
 
-/// A list with an `element` for each item.
-#[derive(Clone, Debug)]
-pub struct Comprehension {
-    pub element: Expr,
-    pub each: Each,
-}
-
-/// A dict with a `key` and a `value` for each item.
-#[derive(Clone, Debug)]
-pub struct DictComprehension {
-    pub key: Expr,
-    pub value: Expr,
-    pub each: Each,
-}
-
-/// `condition` for the items, up to the first that decides.
-#[derive(Clone, Debug)]
-pub struct Test {
-    /// Whether it has to hold for all of them; otherwise one is enough.
-    pub is_all: bool,
-    pub condition: Expr,
-    pub each: Each,
+/// Who gets an error that is raised.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Exit {
+    Caller,
+    /// The `try` with this number, which has an `except` for it.
+    Try(usize),
 }
 
 /// A part of a text with values in it.
@@ -217,62 +224,4 @@ pub struct Spec {
     /// How many digits stand behind the point.
     pub digits: Option<usize>,
     pub is_percent: bool,
-}
-
-/// What is gone through, and what each item is called.
-#[derive(Clone, Debug)]
-pub struct Each {
-    pub items: Vec<VarId>,
-    pub source: Source,
-    pub conditions: Vec<Expr>,
-}
-
-/// What can be gone through.
-#[derive(Clone, Debug)]
-pub enum Source {
-    List(Expr),
-    /// `range(from, to, step)`
-    Range {
-        from: Option<Box<Expr>>,
-        to: Box<Expr>,
-        step: Option<Box<Expr>>,
-    },
-    /// The items of something with their numbers, from `from` on.
-    Enumerate {
-        of: Box<Source>,
-        from: Option<Expr>,
-    },
-    /// Several things side by side, up to the end of the shortest.
-    Zip(Vec<Source>),
-    /// The characters of a text.
-    Chars(Expr),
-    /// The keys of a dict.
-    Keys(Expr),
-    /// The values of a dict.
-    Values(Expr),
-    /// The keys of a dict with their values.
-    Items(Expr),
-    /// What an iterator of a crate gives, which is an `item` in Rust.
-    Rust {
-        of: Expr,
-        item: Shape,
-    },
-}
-
-/// A list and its order.
-#[derive(Clone, Debug)]
-pub struct Sort {
-    pub list: Expr,
-    /// The type of an item.
-    pub ty: Type,
-    /// What to compare; without one, the items themselves.
-    pub key: Option<Key>,
-    pub reverse: Option<Expr>,
-}
-
-/// `value` for an `item`.
-#[derive(Clone, Debug)]
-pub struct Key {
-    pub item: VarId,
-    pub value: Expr,
 }

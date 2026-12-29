@@ -1,0 +1,76 @@
+//! Enums, and the names that a file gives to values and types.
+
+use crate::syntax::parser::cursor::{Parsed, Parser};
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{Alias, Const, Enum, Function, Item, Name, Variant};
+
+/// What a line of an enum is.
+enum Member {
+    Variant(Variant),
+    Method(Function),
+}
+
+impl Parser {
+    /// Reads an enum behind its `enum`. `marks` stand above it.
+    pub fn enumeration(&mut self, marks: Vec<Name>) -> Parsed<Enum> {
+        let name = self.name("the enum")?;
+        self.begin_block("the enum")?;
+        let doc = self.doc()?;
+
+        let mut made = Enum { marks, name, doc, variants: Vec::new(), methods: Vec::new() };
+        for line in self.lines(Self::enum_member) {
+            match line {
+                Member::Variant(variant) => made.variants.push(variant),
+                Member::Method(method) => made.methods.push(method),
+            }
+        }
+        Ok(made)
+    }
+
+    /// Reads `Name`, `Name(part: type)` or a method.
+    fn enum_member(&mut self) -> Parsed<Member> {
+        if self.eat_word("def") {
+            return Ok(Member::Method(self.function(Vec::new())?));
+        }
+
+        let name = self.name("one of the enum")?;
+        let mut parts = Vec::new();
+        if self.eat_mark("(") {
+            parts = self.list(")", |parser| parser.param("the part"))?;
+            self.need(")", "after the parts")?;
+        }
+        self.end_line()?;
+        Ok(Member::Variant(Variant { name, parts }))
+    }
+
+    /// Reads `name = value`, `name: type = value` or `type name = type`, if one stands here.
+    pub fn named_for_all(&mut self) -> Parsed<Option<Item>> {
+        let next = |far: usize| self.tokens.get(self.at + far).map(|one| &one.kind);
+        let is_word = |far: usize| matches!(next(far), Some(Kind::Word(_)));
+
+        // A name for a type.
+        if self.is_word("type") && is_word(1) && next(2) == Some(&Kind::Mark("=")) {
+            self.step();
+            let name = self.name("the type")?;
+            self.step();
+            let ty = self.type_name()?;
+            self.end_line()?;
+            return Ok(Some(Item::Alias(Alias { name, ty })));
+        }
+
+        // A name for a value.
+        if !is_word(0) || !matches!(next(1), Some(Kind::Mark("=" | ":"))) {
+            return Ok(None);
+        }
+
+        let name = self.name("the value")?;
+        let ty = match self.eat_mark(":") {
+            true => Some(self.type_name()?),
+            false => None,
+        };
+        self.need("=", "before the value")?;
+        let value = self.values()?;
+        self.end_line()?;
+        Ok(Some(Item::Const(Const { name, ty, value })))
+    }
+}

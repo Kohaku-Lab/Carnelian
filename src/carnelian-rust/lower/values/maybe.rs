@@ -24,13 +24,13 @@ impl Lowerer<'_> {
     }
 
     /// A value with the very type of a parameter that is only read. Rust does not adapt it in a `Some`.
-    fn read_exactly(&mut self, value: &program::Expr) -> Expr {
+    pub fn read_exactly(&mut self, value: &program::Expr) -> Expr {
         match value.ty {
             Type::Str => text(self.value(value)),
-            Type::List(_) => {
+            Type::List(_) | Type::Bytes => {
                 let made = self.value(value);
                 match made.rep {
-                    Rep::Slice => made.expr,
+                    Rep::Slice if !matches!(made.expr, Expr::Bytes(_)) => made.expr,
                     _ => made.expr.method("as_slice", vec![]),
                 }
             }
@@ -73,12 +73,17 @@ impl Lowerer<'_> {
         let differs = Sign::Comparison(Comparison::Differs);
 
         let holds = match inner {
-            Type::Class(_) | Type::Rust(_) => return self.plain(value).method("is_some", vec![]),
+            Type::Class(_) | Type::Rust(_) | Type::Enum(_) | Type::Tuple(_) => {
+                return self.plain(value).method("is_some", vec![])
+            }
             Type::Bool => one,
             Type::Int => Expr::binary(one, differs, Expr::Int(0)),
+            Type::Sized(size) if !size.is_float() => Expr::binary(one, differs, Expr::Int(0)),
+            Type::Sized(_) => Expr::binary(one, differs, Expr::Float(0.0)),
             Type::Float => Expr::binary(one, differs, Expr::Float(0.0)),
             _ => one.method("is_empty", vec![]).turned(),
         };
+
         let closure = Expr::Closure { params: vec![name], value: Box::new(holds) };
         self.read(value).method("is_some_and", vec![closure])
     }
@@ -87,7 +92,7 @@ impl Lowerer<'_> {
 /// How a reference to a value of this type is held.
 fn reference(ty: &Type) -> Rep {
     match ty {
-        Type::Str | Type::List(_) => Rep::Slice,
+        ty if ty.is_slice() => Rep::Slice,
         _ => Rep::Ref,
     }
 }
@@ -95,7 +100,7 @@ fn reference(ty: &Type) -> Rep {
 /// `Option<&T>` for an `Option<T>` that somebody has. `inner` is the type of the value in it.
 pub fn look_inside(value: Expr, inner: &Type) -> Expr {
     match inner {
-        Type::Str | Type::List(_) => value.method("as_deref", vec![]),
+        ty if ty.is_slice() => value.method("as_deref", vec![]),
         _ => value.method("as_ref", vec![]),
     }
 }

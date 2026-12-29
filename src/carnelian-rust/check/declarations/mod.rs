@@ -4,6 +4,7 @@ mod classes;
 mod errors;
 mod functions;
 mod module;
+mod named;
 mod params;
 mod python;
 mod types;

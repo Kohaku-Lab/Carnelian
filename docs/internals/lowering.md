@@ -86,6 +86,55 @@ Rust.
 `ParseError` is a helper, and a function may show it to others, so the file has `pub use
 crn::ParseError`.
 
+## Try
+
+Rust has no `try`, and a block with a label does the same:
+
+```rust
+let failed = 'tried1: {
+    let at = match find(&names, "tea") {
+        Ok(value) => value,
+        Err(error) => break 'tried1 Some(error),
+    };
+    None
+};
+if let Some(error) = failed { ... }
+```
+
+- Where the lines never come to their end, there always is an error, and no `Option`.
+- An `except` for one error has its type; one for several has `Box<dyn Error + Send + Sync>`. Several `except`s make an
+  `enum` in the block, so that each error finds its lines.
+- `finally` is written once. What leaves early gives its result to a second block, `'left1`, and goes on behind the
+  lines of `finally`. `break` and `continue` have those lines right before them instead, because they go to one of
+  several places.
+- Rust wants a label on every `break` out of a block that has one, so a loop gets a name then: `'loop1`.
+
+## Match
+
+A `match` of the language becomes one of Rust, case by case. Rust compares a `String` and a `Vec` only as `&str` and as a
+slice, so the value is given as one: `match words.as_slice()`. A text deeper inside has no such form. It gets a name, and
+a condition behind the pattern compares it.
+
+What is only looked at is matched by reference. A small number in it is then a reference too, which `Plan::derefs`
+knows. When the lines change what the value is in, the names get copies before that.
+
+Several values side by side stay where they are, as a tuple of references, and each is given in its own way.
+
+`x = match ...:` has a value in each case; each `match` gives it by `let x = match ... { ... };`.
+
+## Enums
+
+A kind that holds the enum itself holds a `Box`, since Rust has to know how large it is. The box is only in the
+pattern and where one is made; names in a case look past it.
+
+## Files that need each other
+
+`ParseError` belongs to each file, so that a file needs no other one. A call of a function in another file turns the one of
+that file into its own (`Lowerer::parses`).
+
+`carnelian run` puts all files into one, with a module for each and one for each folder (`cargo/together.rs`), and
+the paths by `super` fit there as they do in a project.
+
 ## Keys that do something
 
 `sort` asks for a key as often as it compares. Python works out each key once, and in order. A key that

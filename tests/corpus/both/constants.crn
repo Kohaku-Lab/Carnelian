@@ -1,0 +1,60 @@
+"""Values and types that have a name in the whole file."""
+
+LIMIT = 10
+HALF: float = LIMIT / 4
+NAME = "tea" + "pot"
+EVEN = not True
+PAIRS = [("a", 1), ("b", 2)]
+PRICES: dict[str, float] = {"tea": 2.5, "cup": 4.0}
+MASK = 0xff ^ 1 << 1
+WORDS = {"the", "a"}
+NOBODY: str | None = None
+START = (0, -1)
+MAGIC = b"\x7fELF"
+SMALL: u8 = 7
+
+type Row = list[int]
+type Table = dict[str, Row]
+
+
+enum Level:
+    Low
+    High(by: int)
+
+
+DEFAULT = Level.High(3)
+
+
+def cut(xs: Row, limit: int = LIMIT, level: Level = DEFAULT) -> Row:
+    match level:
+        case Level.Low:
+            return xs[:1]
+        case Level.High(by):
+            return xs[: limit // by]
+
+
+def total(table: Table) -> int:
+    return sum([sum(row) for row in table.values()])
+
+
+def is_common(word: str) -> bool:
+    return word in WORDS
+
+
+def price(name: str) -> float:
+    return PRICES.get(name, HALF)
+
+
+def main():
+    print(LIMIT, HALF, NAME, EVEN, PAIRS, PRICES, MASK, NOBODY, START, SMALL + 1)
+    print(cut([1, 2, 3, 4, 5]), cut([1, 2, 3], level=Level.Low), cut([1, 2], 3))
+    print(total({"x": [1, 2], "y": [LIMIT]}), is_common("a"), is_common(NAME))
+    print(price("tea"), price("milk"), len(MAGIC), MAGIC[0])
+
+    for name, count in PAIRS:
+        print(name * count)
+    own = clone(PAIRS)
+    own.append((NAME, LIMIT))
+    print(len(own), len(PAIRS), DEFAULT == Level.High(3))
+    assert LIMIT == 10, "the limit is fixed"
+    assert START[0] == 0

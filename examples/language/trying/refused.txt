@@ -1,0 +1,11 @@
+refused.crn:17:19: error: `NoSuchItem` is caught below, and `ParseError` is not
+   |
+17 |         return f"{price_of(prices, name):.2f}"
+   |                   ^^^^^^^^^^^^^^^^^^^^^^
+   = say what happens then: except ParseError:
+
+refused.crn:26:12: error: nothing in this `try` raises `ParseError`
+   |
+26 |     except ParseError:
+   |            ^^^^^^^^^^
+

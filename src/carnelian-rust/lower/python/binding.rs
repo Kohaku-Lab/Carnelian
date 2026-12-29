@@ -1,12 +1,13 @@
 //! What Python may use of a program.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::errors::full_name;
+use crate::lower::errors::{case_name, full_name};
 use crate::lower::forms::{
-    Binding, Expr, Helper, Owns, PyClass, PyDefault, PyFunction, PyParam, Way,
+    Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
 use crate::lower::names::{method_name, name, type_name};
-use crate::lower::types::owned;
+use crate::lower::python::defaults::{inside, shown};
+use crate::lower::python::enums::{from_near, outside};
 use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::types::Type;
 
@@ -24,9 +25,20 @@ impl Lowerer<'_> {
         let functions: Vec<PyFunction> =
             functions.map(|one| self.python_function(one, None)).collect();
 
+        let enums = program.enums.iter().filter(|one| one.is_python);
+        let enums: Vec<PyEnum> = enums.map(|one| self.python_enum(one)).collect();
+
         let is_empty = classes.is_empty() && errors.is_empty() && functions.is_empty();
+        let is_empty = is_empty && enums.is_empty();
         let reads_numbers = self.helpers.contains(&Helper::ParseError);
-        (!is_empty).then_some(Binding { classes, errors, functions, reads_numbers })
+        (!is_empty).then(|| Binding {
+            classes,
+            enums,
+            errors,
+            functions,
+            near: from_near(program),
+            reads_numbers,
+        })
     }
 
     /// A class. Python cannot call the methods of an error.
@@ -52,7 +64,7 @@ impl Lowerer<'_> {
     }
 
     /// A function, or a method of `class`.
-    fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
+    pub fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
         let params = one.params.iter().map(|param| self.python_param(param, way(param)));
         let mut params: Vec<PyParam> = params.collect();
         let itself = class.filter(|_| one.receiver == Some(Mode::Mutable));
@@ -62,7 +74,7 @@ impl Lowerer<'_> {
         let raised = self.raised_type(&full_name(&one.name, class), &one.raises);
 
         // What it raises, and how much of its result is new.
-        let raises = one.raises.iter().map(|error| type_name(error)).collect();
+        let raises = one.raises.iter().map(|error| case_name(error)).collect();
         let owns = match one.keeps {
             Keeps::Nothing => Owns::All,
             Keeps::Inside => Owns::Outside,
@@ -88,13 +100,13 @@ impl Lowerer<'_> {
     }
 
     /// A parameter that is given in this way.
-    fn python_param(&mut self, one: &Param, way: Way) -> PyParam {
+    pub fn python_param(&mut self, one: &Param, way: Way) -> PyParam {
         let default = one.default.as_ref().map(|default| PyDefault {
             value: match way {
-                Way::Text => self.read(&default.value),
-                _ => without_types(self.owned(&default.value)),
+                Way::Text => inside(self.read(&default.value)),
+                _ => inside(self.owned(&default.value)),
             },
-            written: default.written.clone(),
+            written: shown(default),
         });
 
         PyParam {
@@ -106,25 +118,6 @@ impl Lowerer<'_> {
             meets: Vec::new(),
             is_public: true,
         }
-    }
-}
-
-/// A default without the types of what is empty in it. Those are known from the parameter, and have other
-/// names in the binding.
-fn without_types(value: Expr) -> Expr {
-    match value {
-        Expr::NoItemsOf(_) => Expr::NoItems,
-        Expr::NoEntriesOf(_) => Expr::NoEntries,
-
-        Expr::Call { function, args } if function == "Some" => {
-            Expr::Call { function, args: args.into_iter().map(without_types).collect() }
-        }
-        Expr::Items(items) => Expr::Items(items.into_iter().map(without_types).collect()),
-        Expr::Entries(entries) => {
-            let entries = entries.into_iter().map(|(key, one)| (key, without_types(one)));
-            Expr::Entries(entries.collect())
-        }
-        value => value,
     }
 }
 
@@ -157,7 +150,10 @@ fn meet(params: &mut [PyParam], itself: Option<&str>) {
 fn may_hold(ty: &Type, changed: &Type) -> bool {
     let inside = match ty {
         Type::Maybe(inner) => return **inner == *changed || may_hold(inner, changed),
-        Type::List(item) => item,
+        Type::Tuple(parts) => {
+            return parts.iter().any(|part| part == changed || may_hold(part, changed));
+        }
+        Type::List(item) | Type::Set(item) => item,
         Type::Dict(_, value) => value,
         _ => return false,
     };
@@ -169,25 +165,14 @@ fn way(param: &Param) -> Way {
     match (param.mode, &param.ty) {
         (Mode::Read, Type::Str) => Way::Text,
         (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,
-        (Mode::Read, Type::List(_) | Type::Dict(..)) => Way::Look,
         (Mode::Read, Type::Class(_)) => Way::Object,
+        (Mode::Read, Type::Enum(_)) if !param.ty.is_plain() => Way::Object,
+        (Mode::Read, ty) if !ty.is_plain() => Way::Look,
 
         (Mode::Mutable, Type::List(_)) => Way::ChangedList,
         (Mode::Mutable, Type::Dict(..)) => Way::ChangedDict,
+        (Mode::Mutable, Type::Set(_)) => Way::ChangedSet,
         (Mode::Mutable, _) => Way::ChangedObject,
         _ => Way::Value,
-    }
-}
-
-/// The Rust type of a value, seen from a module inside of the file.
-fn outside(ty: &Type) -> String {
-    match ty {
-        Type::List(item) => format!("Vec<{}>", outside(item)),
-        Type::Dict(key, value) => {
-            format!("indexmap::IndexMap<{}, {}>", outside(key), outside(value))
-        }
-        Type::Class(name) => format!("super::{}", type_name(name)),
-        Type::Maybe(inner) => format!("Option<{}>", outside(inner)),
-        ty => owned(ty),
     }
 }

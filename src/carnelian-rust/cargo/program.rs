@@ -1,11 +1,13 @@
 //! Running a file that has a `main`.
 
 use std::io;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::backend::rust::Rust;
 use crate::cargo::crates::Crates;
 use crate::cargo::project::Project;
+use crate::cargo::together::together;
 use crate::lower::forms::Module;
 
 /// Why a program did not start.
@@ -18,11 +20,20 @@ pub enum NoStart {
     Failed(io::Error),
 }
 
-/// Builds a file, which uses `crates`, and runs its `main`. Gives the exit code.
-pub fn start(path: &str, module: &Module, rust: &Rust, crates: &Crates) -> Result<i32, NoStart> {
+/// Builds the file at `path`, which uses `crates` and the files in `others`, and runs its `main`. Gives
+/// the exit code.
+pub fn start(
+    path: &str,
+    module: &Module,
+    rust: &Rust,
+    others: &[(PathBuf, Rust)],
+    crates: &Crates,
+) -> Result<i32, NoStart> {
     let main = main_of(module).ok_or(NoStart::NoMain)?;
+    let all = together((Path::new(path), rust), others).map_err(NoStart::Failed)?;
+    let main = main.replace("program::main()", &format!("{}::main()", all.main));
 
-    let project = Project::new(path, rust, &main, &crates.needs()).map_err(NoStart::Failed)?;
+    let project = Project::new(path, &all, &main, &crates.needs()).map_err(NoStart::Failed)?;
     let program = project.build().map_err(NoStart::Failed)?;
     let program = program.map_err(|(said, is_own)| NoStart::Broken { said, is_own })?;
 

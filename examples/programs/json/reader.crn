@@ -1,0 +1,125 @@
+"""Reads a JSON text."""
+
+from .value import Json
+
+ESCAPES = {"n": "\n", "t": "\t", "\"": "\"", "\\": "\\", "/": "/"}
+IN_NUMBERS = {"-", "+", ".", "e", "E", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
+SPACES = {" ", "\n", "\t", "\r"}
+
+
+class JsonError(Exception):
+    """What is wrong with a text, and where."""
+
+    message: str
+    at: int
+
+
+def read(text: str) -> Json raises JsonError:
+    """The value that a text says."""
+    reader = Reader(text.chars())
+    value = reader.value() or raise
+    reader.skip_spaces()
+    if reader.at < len(reader.letters):
+        raise JsonError("there is something behind the value", reader.at)
+    return value
+
+
+class Reader:
+    """A text, and how far it is read."""
+
+    letters: list[str]
+    at: int = 0
+
+    def next(self) -> str:
+        """The letter that comes next, or an empty text at the end."""
+        return self.letters[self.at] if self.at < len(self.letters) else ""
+
+    def skip_spaces(mutable self):
+        while self.next() in SPACES:
+            self.at += 1
+
+    def need(mutable self, word: str) raises JsonError:
+        """Goes past a word that has to be there."""
+        for letter in word.chars():
+            if self.next() != letter:
+                raise JsonError(f"`{word}` is missing", self.at)
+            self.at += 1
+
+    def value(mutable self) -> Json raises JsonError:
+        self.skip_spaces()
+        match self.next():
+            case "n":
+                self.need("null") or raise
+                return Json.Null
+            case "t":
+                self.need("true") or raise
+                return Json.Bool(True)
+            case "f":
+                self.need("false") or raise
+                return Json.Bool(False)
+            case "\"":
+                return Json.Text(self.text()) or raise
+            case "[":
+                return self.items() or raise
+            case "{":
+                return self.entries() or raise
+            case _:
+                return self.number() or raise
+
+    def number(mutable self) -> Json raises JsonError:
+        begin = self.at
+        while self.next() in IN_NUMBERS:
+            self.at += 1
+
+        try:
+            return Json.Number(float("".join(self.letters[begin:self.at])))
+        except ParseError:
+            raise JsonError("a value is missing", begin)
+
+    def text(mutable self) -> str raises JsonError:
+        self.need("\"") or raise
+        found: list[str] = []
+        while True:
+            letter = self.next()
+            self.at += 1
+            match letter:
+                case "":
+                    raise JsonError("the text has no end", self.at - 1)
+                case "\"":
+                    return "".join(found)
+                case "\\":
+                    meant = ESCAPES.get(self.next())
+                    if meant is None:
+                        raise JsonError("nobody knows this escape", self.at)
+                    found.append(meant)
+                    self.at += 1
+                case _:
+                    found.append(letter)
+
+    def goes_on(mutable self, end: str, is_first: bool) -> bool raises JsonError:
+        """Whether another item comes before the `end`, which it goes past."""
+        self.skip_spaces()
+        if self.next() == end:
+            self.at += 1
+            return False
+        if not is_first:
+            self.need(",") or raise
+        return True
+
+    def items(mutable self) -> Json raises JsonError:
+        self.need("[") or raise
+        items: list[Json] = []
+        while self.goes_on("]", len(items) == 0) or raise:
+            items.append(self.value()) or raise
+        return Json.List(items)
+
+    def entries(mutable self) -> Json raises JsonError:
+        self.need("{") or raise
+        entries: dict[str, Json] = {}
+        while self.goes_on("}", len(entries) == 0) or raise:
+            self.skip_spaces()
+            key = self.text() or raise
+            self.skip_spaces()
+            self.need(":") or raise
+            entries[key] = self.value() or raise
+        return Json.Object(entries)

@@ -1,0 +1,48 @@
+"""Data as a file holds it: bytes, bits, and numbers with only so much room."""
+
+
+# `encode` gives the bytes of a text. A letter can be more than one.
+def lengths(text: str) -> tuple[int, int]:
+    return len(text), len(text.encode())
+
+
+# Each of the bytes is a number from 0 to 255.
+def checksum(data: bytes) -> int:
+    total = 0
+    for one in data:
+        total = (total * 31 + one) % 65521
+    return total
+
+
+# `&` and `>>` look at the bits of a number, `|` and `<<` put them together.
+def parts_of(color: int) -> tuple[int, int, int]:
+    return color >> 16 & 0xff, color >> 8 & 0xff, color & 0xff
+
+
+def color_of(red: int, green: int, blue: int) -> int:
+    return red << 16 | green << 8 | blue
+
+
+# A `u8` takes one byte in a list or an object. Once it is read, it is an int.
+class Picture:
+    width: u16
+    points: list[u8]
+
+    def brighter(self, by: int) -> list[int]:
+        return [min(point + by, 255) for point in self.points]
+
+
+# `u8(...)` makes one, and stops the program when the number does not fit.
+def gray(width: int, height: int, light: int) -> Picture:
+    return Picture(u16(width), [u8(light) for _ in range(width * height)])
+
+
+def main():
+    print(lengths("tea"), lengths("茶"))
+
+    data = b"\x89PNG" + bytes([13, 10])
+    print(len(data), data[0], data[1:4].hex(), data.hex())
+    print(checksum(data), 0x0a in data)
+
+    print(parts_of(0xff8800), color_of(255, 136, 0) == 0xff8800)
+    print(gray(2, 2, 250), gray(2, 1, 250).brighter(10))

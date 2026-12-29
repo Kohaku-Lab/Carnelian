@@ -4,6 +4,9 @@ mod comprehensions;
 mod dicts;
 mod lists;
 mod places;
+mod sets;
 mod sources;
+mod tuples;
 
 pub use lists::common;
+pub use sources::Items;

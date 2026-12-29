@@ -46,7 +46,8 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
 
 /// Whether PyO3 can give the result to Python without more.
 fn goes_as_it_is(one: &PyFunction) -> bool {
-    one.owns == Owns::All && !has_class(&one.gives)
+    let is_ours = |ty: &Type| ty.key().is_some() || matches!(ty, Type::Set(_));
+    one.owns == Owns::All && !one.gives.has(&is_ours)
 }
 
 /// The first line of a function.
@@ -73,7 +74,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
 pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
     let taken = params.iter().map(|param| match &param.default {
-        Some(default) if param.is_kept() => {
+        Some(default) if param.is_given() => {
             format!("{} = crn::Given::new({})", param.name, value(&default.value, 0))
         }
         Some(default) => format!("{} = {}", param.name, value(&default.value, 0)),
@@ -90,13 +91,30 @@ pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
     format!("#[pyo3(signature = ({}), text_signature = {shown:?})]", taken.join(", "))
 }
 
+/// The value of a parameter that comes as a value of its own.
+pub fn given(param: &PyParam) -> String {
+    match param.is_given() {
+        true => format!("{}.value", param.name),
+        false => param.name.clone(),
+    }
+}
+
+/// The class that holds the objects of a Rust type. It stands in the binding of the file with that type.
+fn holder(rust: &str) -> String {
+    let own = rust.strip_prefix("super::").unwrap_or(rust);
+    match (own.contains("::"), rust.rsplit_once("::")) {
+        (true, Some((file, name))) => format!("{file}::python::{name}"),
+        _ => own.to_owned(),
+    }
+}
+
 /// `name: type`, as the function takes it from Python.
-fn taken(param: &PyParam) -> String {
+pub fn taken(param: &PyParam) -> String {
     let (name, rust) = (&param.name, &param.rust);
-    let class = rust.trim_start_matches("super::");
+    let class = holder(rust);
 
     match param.way {
-        Way::Value | Way::Look | Way::Maybe if param.is_kept() => {
+        Way::Value | Way::Look | Way::Maybe if param.is_given() => {
             format!("{name}: crn::Given<{rust}>")
         }
         Way::Value | Way::Look | Way::Maybe => format!("{name}: {rust}"),
@@ -105,6 +123,7 @@ fn taken(param: &PyParam) -> String {
         Way::ChangedObject => format!("mut {name}: pyo3::PyRefMut<'_, {class}>"),
         Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),
         Way::ChangedDict => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyDict>"),
+        Way::ChangedSet => format!("{name}: &pyo3::Bound<'_, pyo3::types::PySet>"),
     }
 }
 
@@ -136,11 +155,15 @@ fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
         let (name, now) = (&param.name, now(one, param));
         match param.way {
             Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
-            Way::ChangedList | Way::ChangedDict => {
+            Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
                 let ty = &param.rust;
                 before.push(format!("let mut {now} = crn::changing::<{ty}>({name})?;"));
 
-                let kind = if param.way == Way::ChangedList { "list" } else { "dict" };
+                let kind = match param.way {
+                    Way::ChangedList => "list",
+                    Way::ChangedDict => "dict",
+                    _ => "set",
+                };
                 after.push(format!("crn::{kind}_changed({name}, &{now})?;"));
             }
             _ => {}
@@ -152,22 +175,18 @@ fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
 /// The call of the function in Rust.
 fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
-        Way::Value if param.is_kept() => format!("{}.value", param.name),
-        Way::Look if param.is_kept() => format!("&{}.value", param.name),
-
+        Way::Value => given(param),
+        Way::Look => format!("&{}", given(param)),
         Way::Maybe => {
-            let value = if param.is_kept() { ".value" } else { "" };
-            let method = match param.ty.bare() {
-                Type::Str | Type::List(_) => "as_deref",
-                _ => "as_ref",
-            };
-            format!("{}{value}.{method}()", param.name)
+            let method = if param.ty.bare().is_slice() { "as_deref" } else { "as_ref" };
+            format!("{}.{method}()", given(param))
         }
 
-        Way::Value | Way::Text | Way::ChangedObject => param.name.clone(),
-        Way::Look => format!("&{}", param.name),
+        Way::Text | Way::ChangedObject => param.name.clone(),
         Way::Object => format!("&{}.value", param.name),
-        Way::ChangedList | Way::ChangedDict => format!("&mut {}", now(one, param)),
+        Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
+            format!("&mut {}", now(one, param))
+        }
     });
     let args = args.collect::<Vec<String>>().join(", ");
 
@@ -191,13 +210,4 @@ fn free(one: &PyFunction, name: &str) -> String {
 /// The name for the value that a list or dict has during the call.
 fn now(one: &PyFunction, param: &PyParam) -> String {
     free(one, &format!("{}_now", param.python()))
-}
-
-/// Whether a type has a class in it.
-fn has_class(ty: &Type) -> bool {
-    match ty {
-        Type::List(item) | Type::Maybe(item) => has_class(item),
-        Type::Dict(_, value) => has_class(value),
-        ty => matches!(ty, Type::Class(_)),
-    }
 }

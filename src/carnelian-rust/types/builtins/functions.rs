@@ -9,6 +9,8 @@ pub enum Function {
     All,
     /// `any(xs)`
     Any,
+    /// `bytes(xs)`
+    Bytes,
     /// `clone(x)`
     Clone,
     /// `enumerate(xs)`
@@ -29,16 +31,22 @@ pub enum Function {
     Print,
     /// `range(from, to, step)`
     Range,
+    /// `read_bytes(path)`
+    ReadBytes,
     /// `read_text(path)`
     ReadText,
     /// `round(x)`
     Round,
+    /// `set(xs)`
+    Set,
     /// `sorted(xs, key=..., reverse=...)`
     Sorted,
     /// `str(x)`
     Str,
     /// `sum(xs)`
     Sum,
+    /// `write_bytes(path, data)`
+    WriteBytes,
     /// `write_text(path, text)`
     WriteText,
     /// `zip(xs, ys)`
@@ -47,10 +55,11 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 20] = [
+    pub const ALL: [(&'static str, Function); 24] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
+        ("bytes", Function::Bytes),
         ("clone", Function::Clone),
         ("enumerate", Function::Enumerate),
         ("float", Function::Float),
@@ -61,11 +70,14 @@ impl Function {
         ("min", Function::Min),
         ("print", Function::Print),
         ("range", Function::Range),
+        ("read_bytes", Function::ReadBytes),
         ("read_text", Function::ReadText),
         ("round", Function::Round),
+        ("set", Function::Set),
         ("sorted", Function::Sorted),
         ("str", Function::Str),
         ("sum", Function::Sum),
+        ("write_bytes", Function::WriteBytes),
         ("write_text", Function::WriteText),
         ("zip", Function::Zip),
     ];

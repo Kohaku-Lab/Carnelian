@@ -16,6 +16,16 @@ impl Parser {
         }
     }
 
+    /// Goes past the cases of a `match` that stand no deeper than it.
+    pub fn recover_cases(&mut self) {
+        while self.is_word("case") {
+            self.skip_line();
+            if self.here().kind == Kind::Indent {
+                self.skip_block();
+            }
+        }
+    }
+
     /// Whether the thing that failed was read to the end of a line, or failed at deeper lines.
     fn at_line_start(&self, start: usize) -> bool {
         let read_a_line = self.at > start
