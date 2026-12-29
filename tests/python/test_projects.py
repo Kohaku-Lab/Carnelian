@@ -312,6 +312,56 @@ def test_a_member_of_a_workspace_has_the_features_that_are_asked_for(folder: Pat
     assert checked.returncode == 0, checked.stderr
 
 
+def test_a_cargo_project_can_enable_std_hash(folder: Path):
+    manifest = f"""[package]
+name = 'hash_project'
+version = '0.0.0'
+edition = '2021'
+
+[workspace]
+
+[dependencies]
+carnelian-std = {{ path = '{(ROOT / 'src' / 'carnelian-std').as_posix()}', features = ['hash'] }}
+
+[build-dependencies]
+carnelian = {{ path = '{ROOT.as_posix()}' }}
+"""
+    files = {
+        "Cargo.toml": manifest,
+        "build.rs": 'fn main() { carnelian::build("src"); }\n',
+        "src/lib.rs": (
+            'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\npub use hash::digest;\n'
+        ),
+        "src/hash.crn": """
+from std.hash import sha256
+
+
+def digest(data: bytes) -> bytes:
+    return sha256(data)
+""",
+        "tests/hash.rs": """
+use hash_project::digest;
+
+#[test]
+fn hash_is_available_from_a_cargo_project() {
+    assert_eq!(
+        digest(b"abc"),
+        vec![
+            0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae,
+            0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61,
+            0xf2, 0x00, 0x15, 0xad,
+        ]
+    );
+}
+""",
+    }
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+    tested = run("cargo", "test", "--quiet", at=folder)
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+
+
 def use_wheel(project: Path, folder: Path):
     """Builds the wheel of a project, and runs the tests of the project with it."""
     built = run(sys.executable, "-m", "maturin", "build", "--out", folder / "made", at=project)

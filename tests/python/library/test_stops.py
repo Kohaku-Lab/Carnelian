@@ -1,8 +1,25 @@
 """What has no answer stops the program, and says why."""
 
+import re
 from pathlib import Path
 
 from programs import run
+
+HASH_STOPS = {
+    'len(blake2b(b"", -1))': "digest size",
+    'len(blake2b(b"", 0))': "digest size",
+    'len(blake2s(b"", 33))': "digest size",
+    'len(groestl(b"", 65))': "digest size",
+    'len(kupyna(b"", 0))': "digest size",
+    'len(bash_hash(b"", 5))': "multiple of 4",
+    'len(shake_128(b"", -1))': "non-negative",
+    'len(turboshake_128(b"", 32, domain=0))': "domain",
+    'len(turboshake_256(b"", 32, domain=128))': "domain",
+    'len(ascon_cxof128(b"", 32, bytes([0] * 257)))': "customization",
+    'len(bash_prg_hash(b"", 32, level=120))': "level",
+    'len(bash_prg_hash(b"", 32, capacity=3))': "capacity",
+    'len(bash_prg_hash(b"", 32, header=b"x"))': "header",
+}
 
 STOPS = {
     "sqrt(-1.0)": "there is no result for -1.0",
@@ -71,6 +88,7 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    **HASH_STOPS,
 }
 
 
@@ -80,6 +98,8 @@ from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
 from std.env import var
+from std.hash import ascon_cxof128, bash_hash, bash_prg_hash, blake2b, blake2s, groestl, kupyna
+from std.hash import shake_128, turboshake_128, turboshake_256
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
 from std.process import run
@@ -117,3 +137,5 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
         code, said, why = run(program, CASE=str(at))
         assert code != 0 and said == "", call
         assert message in why and "panicked" not in why, f"{call}: {why}"
+        if call in HASH_STOPS:
+            assert re.fullmatch(r"std/hash\.crn:\d+: [^:\n]+\n", why), f"{call}: {why}"

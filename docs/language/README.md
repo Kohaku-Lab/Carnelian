@@ -671,6 +671,8 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
 ```
 
+For [`std.hash`](../library/README.md#stdhash), add `features = ["hash"]` to the same `carnelian-std` dependency.
+
 Some standard library modules need features of `carnelian-std`. For instance, `carnelian_std::random::os_random`
 in a `rust:` block needs `features = ["random"]` on the same dependency. `carnelian run` and Python imports add
 what they need themselves. In a Cargo project `build` and `eject` tell you the line to add when cargo can show
