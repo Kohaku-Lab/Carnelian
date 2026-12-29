@@ -24,9 +24,13 @@ impl Parser {
             true => self.origin(),
             false => None,
         };
+
         let Some(origin) = origin else {
-            let message = "a file takes names from Rust crates, and from the files around it";
+            let message =
+                "a file takes names from the standard library, Rust crates or other files";
             let wrong = Diagnostic::new(Wrong::Syntax, span, message);
+            let wrong = wrong
+                .or("take them from the standard library", "from std.version.parts import Version");
             let wrong = wrong.or("take them from a crate", "from rust.regex import Regex");
             return self
                 .fail(wrong.or("take them from a file beside this one", "from .shop import Item"));
@@ -49,10 +53,14 @@ impl Parser {
         Ok(Import { origin, path, names })
     }
 
-    /// Reads `rust.`, or the points before the path of a file.
+    /// Reads `rust.`, `std.` or the points before the path of a file.
     fn origin(&mut self) -> Option<Origin> {
         if self.eat_word("rust") {
             return self.eat_mark(".").then_some(Origin::Rust);
+        }
+
+        if self.eat_word("std") {
+            return self.eat_mark(".").then_some(Origin::Std);
         }
 
         let mut points = 0;

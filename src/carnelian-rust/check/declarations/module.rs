@@ -1,7 +1,5 @@
 //! A module: first what each function takes and each class holds, then what is in the functions.
 
-use std::collections::BTreeMap;
-
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::{held, joined, kinds, makers, ABOVE};
 use crate::check::declarations::Contract;
@@ -23,7 +21,7 @@ pub fn check(
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let mut checker = Checker { apis: apis.clone(), ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
-        module.imports.iter().partition(|import| matches!(import.origin, Origin::Near(_)));
+        module.imports.iter().partition(|import| import.origin != Origin::Rust);
 
     // Without what another file has, every line that uses it would be a mistake, too.
     from_near.into_iter().for_each(|import| checker.import_near(import, near));
@@ -180,15 +178,8 @@ impl Checker {
             imports: types.map(|(name, path)| (name.clone(), path.to_owned())).collect(),
             others: self.others(),
             other_enums: self.other_enums(),
-            sets: BTreeMap::new(),
             brought: self.brought(),
-
-            consts: Vec::new(),
-            traits: Vec::new(),
-            added: Vec::new(),
-            classes: Vec::new(),
-            enums: Vec::new(),
-            functions: Vec::new(),
+            ..Program::default()
         };
 
         for (item, head) in module.items.iter().zip(heads) {

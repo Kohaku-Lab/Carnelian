@@ -20,6 +20,7 @@ repository.workspace = true
 description = "A statically typed language that reads like Python and compiles to Rust"
 readme = "README.md"
 include = ["/src/carnelian-rust/**", "/README.md", "/LICENSE"]
+build = "src/carnelian-rust/build.rs"
 # Test targets are listed below; tests/ also holds the Python suite and whole projects.
 autotests = false
 autobins = false

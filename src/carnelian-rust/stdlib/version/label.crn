@@ -1,0 +1,7 @@
+"""The version number as text."""
+
+from .parts import Version
+
+
+def label(version: Version) -> str:
+    return f"{version.major}.{version.minor}"

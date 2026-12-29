@@ -1,7 +1,9 @@
 //! A program, from its values to its functions.
 
+use std::collections::BTreeMap;
+
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Enum, Helper, Module, Struct};
+use crate::lower::forms::{Enum, Helper, Module, Standard, Struct};
 use crate::program::{self, Program};
 use crate::source::SourceFile;
 
@@ -35,6 +37,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
 
     Module {
         stands_alone,
+        library: library(program, stands_alone),
         doc: program.doc.clone(),
         shows,
         uses: lowerer.uses.iter().cloned().collect(),
@@ -54,6 +57,19 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         helpers: lowerer.helpers,
         python,
     }
+}
+
+/// The Rust of each standard library module the program needs.
+fn library(program: &Program, stands_alone: bool) -> BTreeMap<String, Standard> {
+    program
+        .library
+        .iter()
+        .map(|(path, one)| {
+            let (program, file) = one.as_ref();
+            let module = lower(program, file, stands_alone);
+            (path.clone(), Standard::Defined(Box::new((module, file.clone()))))
+        })
+        .collect()
 }
 
 impl Lowerer<'_> {

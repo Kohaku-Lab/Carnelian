@@ -13,8 +13,8 @@ pub use crate::syntax::tree::{Comparison, Logic, Mode, Op};
 pub use cases::{Arm, Case};
 pub use crates::{RustCall, RustName};
 pub use declarations::{
-    is_public, Added, Class, Const, Default, Enum, Function, Keeps, Param, Program, Says, Trait,
-    Variant,
+    is_public, Added, Class, Const, Default, Enum, Function, Keeps, Library, Param, Program, Says,
+    Trait, Variant,
 };
 pub use statements::{Handler, Stmt, StmtKind, Try};
 pub use values::{

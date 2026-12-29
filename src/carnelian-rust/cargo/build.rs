@@ -6,6 +6,7 @@ use std::{env, fs, io, process};
 use crate::cargo::crates::Crates;
 use crate::cargo::files::{module_name, renew};
 use crate::cargo::messages::Map;
+use crate::cargo::Shared;
 use crate::diagnostics::render;
 use crate::source::SourceFile;
 
@@ -26,7 +27,7 @@ pub fn build(folder: impl AsRef<Path>) {
         eprintln!("carnelian: `carnelian::build` is for a build.rs, which cargo runs");
         process::exit(1);
     };
-    match folders(folder, Path::new(&out)) {
+    match folders(folder, Path::new(&out), &mut Shared::default()) {
         Ok(0) => {}
         Ok(_) => process::exit(1),
         Err(why) => {
@@ -37,23 +38,23 @@ pub fn build(folder: impl AsRef<Path>) {
 }
 
 /// Writes the Rust for a folder to `out`, and that for each folder in it. Gives the number of mistakes.
-fn folders(folder: &Path, out: &Path) -> io::Result<usize> {
+fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> {
     let mut paths: Vec<PathBuf> =
         fs::read_dir(folder)?.map(|one| Ok(one?.path())).collect::<io::Result<_>>()?;
     paths.sort();
 
     let is_program = |path: &&PathBuf| path.extension().is_some_and(|end| end == "crn");
     let programs: Vec<&PathBuf> = paths.iter().filter(is_program).collect();
-    let mut wrong = modules(&programs, &out.join(MADE))?;
+    let mut wrong = modules(&programs, &out.join(MADE), shared)?;
 
     for inner in paths.iter().filter(|path| path.is_dir()) {
-        wrong += folders(inner, &out.join(inner.file_name().unwrap_or_default()))?;
+        wrong += folders(inner, &out.join(inner.file_name().unwrap_or_default()), shared)?;
     }
     Ok(wrong)
 }
 
 /// Writes a module for each file to `made`. Gives the number of mistakes, which are said.
-fn modules(programs: &[&PathBuf], made: &Path) -> io::Result<usize> {
+fn modules(programs: &[&PathBuf], made: &Path, shared: &mut Shared) -> io::Result<usize> {
     let mut text = String::new();
     let mut map = Map::default();
     let mut wrong = 0;
@@ -64,7 +65,7 @@ fn modules(programs: &[&PathBuf], made: &Path) -> io::Result<usize> {
         let name = path.display().to_string().replace('\\', "/");
         let file = SourceFile::new(name, &fs::read_to_string(path)?);
 
-        let rust = match crate::compile_with(&file, &mut crates) {
+        let rust = match shared.compile(&file, &mut crates, false) {
             Ok(rust) => rust,
             Err(found) => {
                 found.iter().for_each(|one| eprintln!("{}", render(one, &file)));

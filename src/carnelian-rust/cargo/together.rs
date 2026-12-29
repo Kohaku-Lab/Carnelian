@@ -7,7 +7,74 @@ use std::{fs, io};
 use crate::backend::rust::Rust;
 use crate::cargo::files::module_name;
 use crate::cargo::messages::Map;
-use crate::lower::name;
+use crate::cargo::Crates;
+use crate::diagnostics::Diagnostic;
+use crate::lower::forms::{Module, Standard};
+use crate::lower::{lower, name};
+use crate::source::SourceFile;
+use crate::stdlib::ROOT;
+
+/// The first file that defines each standard module in a project.
+#[derive(Default)]
+pub struct Shared {
+    owners: BTreeMap<String, PathBuf>,
+}
+
+impl Shared {
+    /// Lowers a file, referring to standard modules already written by their Rust paths.
+    pub fn forms(
+        &mut self,
+        file: &SourceFile,
+        crates: &mut Crates,
+        stands_alone: bool,
+    ) -> Result<Module, Vec<Diagnostic>> {
+        let mut program = crate::program(file, crates)?;
+        let here = Path::new(&file.name);
+        let mut shared = BTreeMap::new();
+
+        program.library.retain(|key, _| {
+            if let Some(owner) = self.owners.get(key) {
+                let path = format!("{}::{ROOT}::{}", relative(here, owner), key.replace('/', "::"));
+                shared.insert(key.clone(), Standard::Shared(path));
+                return false;
+            }
+
+            self.owners.insert(key.clone(), here.to_owned());
+            true
+        });
+
+        let mut module = lower(&program, file, stands_alone);
+        module.library.extend(shared);
+        Ok(module)
+    }
+
+    /// The Rust of one file among the files of a project.
+    pub fn compile(
+        &mut self,
+        file: &SourceFile,
+        crates: &mut Crates,
+        stands_alone: bool,
+    ) -> Result<Rust, Vec<Diagnostic>> {
+        let module = self.forms(file, crates, stands_alone)?;
+        let rust = crate::rust(&module, file);
+
+        Ok(match stands_alone {
+            true => crate::backend::rust::with_comments(rust, file),
+            false => rust,
+        })
+    }
+}
+
+/// The Rust path from a file to another file of the same program.
+fn relative(here: &Path, owner: &Path) -> String {
+    let (here, there) = (parts(here), parts(owner));
+    let shared = here.iter().zip(&there).take_while(|(a, b)| a == b).count();
+    let up = "super::".repeat(here.len() - shared + 1);
+    let down = there[shared..].iter().map(|part| name(part));
+
+    let stem = name(&owner.file_stem().unwrap_or_default().to_string_lossy());
+    up + &down.chain([stem]).collect::<Vec<_>>().join("::")
+}
 
 /// The Rust of a program, with the way to its first file.
 pub struct Together {

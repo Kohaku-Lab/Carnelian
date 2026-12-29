@@ -45,6 +45,7 @@ fn import(one: &Import) -> String {
 
     let names = names.collect::<Vec<String>>().join(", ");
     let origin = match one.origin {
+        Origin::Std => "std.".to_owned(),
         Origin::Rust => "rust.".to_owned(),
         Origin::Near(above) => ".".repeat(above + 1),
     };

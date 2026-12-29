@@ -12,7 +12,7 @@ pub struct Module {
     pub items: Vec<Item>,
 }
 
-/// `from rust.path import names`, or `from .path import names`.
+/// Names from a Rust crate, the standard library or another file.
 #[derive(Clone, Debug)]
 pub struct Import {
     pub origin: Origin,
@@ -26,6 +26,8 @@ pub struct Import {
 pub enum Origin {
     /// `rust.`: at the crates.
     Rust,
+    /// `std.` starts at the standard library.
+    Std,
     /// `.`: at the folder of the file, or with more points so many folders above it.
     Near(usize),
 }

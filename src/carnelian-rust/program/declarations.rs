@@ -1,10 +1,14 @@
 //! What a module holds.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::program::{Expr, Mode, Stmt, Variable};
-use crate::source::Span;
+use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
+
+/// The standard library modules reachable from a file, each with its source.
+pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
 
 /// A whole module.
 #[derive(Clone, Debug, Default)]
@@ -13,6 +17,7 @@ pub struct Program {
     pub doc: Option<String>,
     /// The types of crates that have a name here, with the path of each.
     pub imports: BTreeMap<String, String>,
+    pub library: Library,
     /// The classes and enums of other files that are known here, without their methods. The name of each
     /// has the path to its file before it.
     pub others: Vec<Class>,

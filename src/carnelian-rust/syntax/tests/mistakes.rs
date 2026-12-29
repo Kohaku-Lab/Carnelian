@@ -105,7 +105,7 @@ fn a_line_that_python_knows_and_this_does_not_yet() {
 
     assert_eq!(
         first("from os import path\n"),
-        "a file takes names from Rust crates, and from the files around it"
+        "a file takes names from the standard library, Rust crates or other files"
     );
     assert_eq!(first("def f():\n    \"\"\"a\n"), "the text does not end; `\"\"\"` is missing");
 

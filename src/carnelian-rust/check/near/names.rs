@@ -5,6 +5,7 @@ use crate::check::near::{Exports, Near};
 use crate::diagnostics::Kind;
 use crate::program::is_public;
 use crate::source::Span;
+use crate::stdlib::ROOT;
 use crate::syntax::tree::{Import, Imported, Origin};
 use crate::types::short;
 
@@ -78,7 +79,11 @@ impl Checker {
             let known = all.chain(exports.types.keys()).filter_map(|key| key.strip_prefix(&inside));
             let known: Vec<String> = known.map(str::to_owned).collect();
 
-            let message = format!("`{}` has no `{}`", short(path), name.text);
+            let source = match path.strip_prefix(ROOT) {
+                Some(rest) => format!("std{}", rest.replace("::", ".")),
+                None => short(path).to_owned(),
+            };
+            let message = format!("`{source}` has no `{}`", name.text);
             let known = known.iter().map(String::as_str);
             return self.unknown(name.span, message, &name.text, known);
         }
@@ -110,11 +115,13 @@ impl Checker {
 
 /// The path to the file that an import is about, as Rust writes it.
 pub fn near_path(import: &Import) -> Option<String> {
-    let Origin::Near(above) = import.origin else {
-        return None;
+    let (start, count) = match import.origin {
+        Origin::Rust => return None,
+        Origin::Std => (ROOT, 1),
+        Origin::Near(above) => ("super", above + 1),
     };
 
-    let up = std::iter::repeat_n("super", above + 1);
+    let up = std::iter::repeat_n(start, count);
     let path = import.path.iter().map(|name| name.text.as_str());
     Some(up.chain(path).collect::<Vec<&str>>().join("::"))
 }

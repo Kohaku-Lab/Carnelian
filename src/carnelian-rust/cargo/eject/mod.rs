@@ -12,6 +12,7 @@ use crate::cargo::crates::Crates;
 use crate::cargo::eject::manifest::{called_folder, without_call, without_carnelian};
 use crate::cargo::eject::modules::{replace_includes, Replaced};
 use crate::cargo::files::{below, module_name};
+use crate::cargo::Shared;
 use crate::diagnostics::render;
 use crate::source::SourceFile;
 
@@ -107,12 +108,13 @@ fn stubs(project: &Path) -> io::Result<Vec<Change>> {
 /// A file of Rust for each `.crn` file in a folder and below it, or what is wrong with them.
 fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, String>> {
     let mut crates = Crates::of(project);
+    let mut shared = Shared::default();
     let (mut changes, mut wrong) = (Vec::new(), Vec::new());
 
     for path in below(&project.join(folder), "crn")? {
         let path = path.strip_prefix(project).unwrap_or(&path).to_owned();
         let file = SourceFile::new(shown(&path), &fs::read_to_string(project.join(&path))?);
-        let rust = match crate::replacement(&file, &mut crates) {
+        let rust = match shared.compile(&file, &mut crates, true) {
             Ok(rust) => rust.text,
             Err(found) => {
                 wrong.extend(found.iter().map(|one| render(one, &file)));
