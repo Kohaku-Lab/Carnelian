@@ -82,13 +82,23 @@ values may stand in each other.
 
 | Name | What it does |
 |---|---|
+| `parse_csv[Sale](text)` | a `list[Sale]`, matching header names to public fields |
+| `to_csv(sales)` | the header and one row per object, in field declaration order |
 | `read_rows(path)`, `read_dicts(path)` | lists or dictionaries from a UTF-8 file |
 | `parse_rows(text)`, `parse_dicts(text)` | the same from text |
 | `write_rows(rows)` | CSV text with quotes where needed |
 | `write_dicts(headers, rows)` | CSV text with a first row of field names |
 | `CsvError` | what is wrong with the CSV, with `line`, `column` and `message` |
 
-All six functions take `delimiter=","` and `quote='"'`. Readers preserve line breaks within quotes; writers end rows
+Use `sales = parse_csv[Sale](text) or raise` for classes with `str`, `int`, `float`, `bool` or optional fields.
+A missing column uses the field default, then `None` for an optional field. Duplicate names, missing required
+columns and rows of the wrong width raise `CsvError`. Extra columns are ignored; pass `allow_extra=False` to reject them.
+
+For `str | None`, a bare empty field is `None` and `""` is an empty string. For other optional fields both mean
+`None`. Booleans are `true` or `false`, in any case. A blank line is an empty field in a one-column table and
+is skipped in wider tables. `to_csv` writes the header even for an empty list.
+
+All functions take `delimiter=","` and `quote='"'`. Readers preserve line breaks within quotes; writers end rows
 with `\r\n`. Reading a file can also raise `IoError` or `ParseError` for invalid UTF-8.
 
 ### `std.encoding`

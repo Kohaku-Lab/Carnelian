@@ -1,6 +1,4 @@
-"""Reads and writes CSV text as rows of strings or dictionaries.
-Use read_bytes(path).decode() to preserve embedded carriage returns from files.
-"""
+"""Reads and writes CSV text as objects, rows of strings or dictionaries."""
 
 
 class CsvError(Exception):
@@ -27,13 +25,23 @@ def _validate(delimiter: str, quote: str) raises CsvError:
         raise CsvError(1, 1, "delimiter and quote must differ")
 
 
-enum _State:
-    """The current position in a CSV record."""
+def parse_csv[T](
+    text: str, delimiter: str = ",", quote: str = '"', allow_extra: bool = True
+) -> list[T] raises CsvError:
+    """Reads one object per row, matching columns by name from the header."""
+    rust:
+        _validate(delimiter, quote)?;
+        carnelian_std::CsvReader::new(text, delimiter, quote).parse(allow_extra)
+            .map_err(|(line, column, message)| CsvError::new(line, column, message, String::new()))
 
-    Plain
-    Quoted
-    Closed
-    AfterCR
+
+def to_csv[T](rows: list[T], delimiter: str = ",", quote: str = '"') -> str:
+    """Writes a header and the public fields of each object in declaration order."""
+    rust:
+        if let Err(error) = _validate(delimiter, quote) {
+            panic!("{error}");
+        }
+        carnelian_std::CsvWriter::encode(rows, delimiter, quote, crn::float_text)
 
 
 def read_rows(
@@ -75,70 +83,10 @@ def _read(
     text: str, delimiter: str, quote: str
 ) -> tuple[list[list[str]], list[int]] raises CsvError:
     """Reads the rows of a text, and the line where each begins."""
-    _validate(delimiter, quote) or raise
-    rows: list[list[str]] = []
-    starts: list[int] = []
-    row: list[str] = []
-    field = ""
-    state = _State.Plain
-    is_blank = True
-    line, column, start = 1, 1, 1
-
-    for at, ch in enumerate(text):
-        if at == 0 and ch == "\ufeff":
-            continue
-        if state == _State.AfterCR and ch != "\n":
-            raise CsvError(line, column - 1, "expected LF after CR")
-
-        is_blank = is_blank and ch in "\r\n"
-        if state == _State.Quoted:
-            if ch == quote:
-                state = _State.Closed
-            else:
-                field += ch
-        elif ch == quote:
-            if state == _State.Closed:
-                field += quote
-            elif field:
-                raise CsvError(line, column, "unexpected quote in unquoted field")
-            state = _State.Quoted
-        elif ch == "\r":
-            state = _State.AfterCR
-        elif ch == delimiter:
-            row.append(field)
-            field = ""
-            state = _State.Plain
-        elif ch == "\n":
-            if not is_blank:
-                row.append(field)
-            rows.append(row)
-            starts.append(start)
-            row = []
-            field = ""
-            state = _State.Plain
-            is_blank = True
-            start = line + 1
-        elif state == _State.Closed:
-            raise CsvError(line, column, "unexpected character after closing quote")
-        else:
-            field += ch
-
-        if ch == "\n":
-            line += 1
-            column = 1
-        else:
-            column += 1
-
-    if state == _State.AfterCR:
-        raise CsvError(line, column - 1, "expected LF after CR")
-    if state == _State.Quoted:
-        raise CsvError(line, column, "unclosed quoted field")
-
-    if not is_blank:
-        row.append(field)
-        rows.append(row)
-        starts.append(start)
-    return rows, starts
+    rust:
+        _validate(delimiter, quote)?;
+        carnelian_std::CsvReader::new(text, delimiter, quote).rows()
+            .map_err(|(line, column, message)| CsvError::new(line, column, message, String::new()))
 
 
 def parse_dicts(

@@ -10,7 +10,7 @@ mod values;
 
 pub use declarations::{
     Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Param, Record,
-    Struct, Union, Variant,
+    RecordField, Struct, Union, Variant,
 };
 pub use helpers::Helper;
 pub use module::{Copy, Module, Scan, Standard, Why};

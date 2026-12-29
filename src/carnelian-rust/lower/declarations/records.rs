@@ -1,18 +1,20 @@
 //! Record fields and the bounds of functions that read and write them.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Helper, Record, Struct};
+use crate::lower::forms::{Helper, Record, RecordField, Struct};
 use crate::lower::names::name;
 use crate::program::{is_public, Class, Function, Program};
 use crate::stdlib::{conversion, Direction};
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// Collects public fields and defaults for the requested conversions.
     pub fn mapped(&mut self, class: &Class, program: &Program) -> Struct {
         let mut made = self.class(class);
         let uses = |mode| program.records.contains(&(class.name.clone(), mode));
-        let (read, write) = (uses(Direction::Read), uses(Direction::Write));
-        if !read && !write {
+        let (from_json, to_json) = (uses(Direction::FromJson), uses(Direction::ToJson));
+        let (from_csv, to_csv) = (uses(Direction::FromCsv), uses(Direction::ToCsv));
+        if !from_json && !to_json && !from_csv && !to_csv {
             return made;
         }
 
@@ -20,11 +22,17 @@ impl Lowerer<'_> {
             let default = field
                 .default
                 .as_ref()
-                .filter(|_| read)
+                .filter(|_| from_json || from_csv)
                 .map(|d| self.box_arg(&d.value, field.boxed));
-            (field.name.clone(), name(&field.name), default)
+
+            RecordField {
+                name: field.name.clone(),
+                rust: name(&field.name),
+                default,
+                optional: matches!(field.ty, Type::Maybe(_)),
+            }
         });
-        made.record = Record { read, write, fields: fields.collect() };
+        made.record = Record { from_json, to_json, from_csv, to_csv, fields: fields.collect() };
         made
     }
 
@@ -37,12 +45,10 @@ impl Lowerer<'_> {
 
         if module == Some("json") {
             self.needs(Helper::JsonRecords);
+        }
+        if matches!(direction, Direction::ToJson | Direction::ToCsv) {
             self.needs(Helper::FloatText);
         }
-        let bound = match direction {
-            Direction::Read => "FromJson",
-            Direction::Write => "ToJson",
-        };
-        format!("<T: carnelian_std::{bound}>")
+        format!("<T: carnelian_std::{direction:?}>")
     }
 }

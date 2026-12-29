@@ -3,15 +3,19 @@
 /// The conversion needed by a record function.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Direction {
-    Read,
-    Write,
+    FromJson,
+    ToJson,
+    FromCsv,
+    ToCsv,
 }
 
 /// The operation for a function declared by a standard library module.
 pub fn conversion(module: &str, name: &str) -> Option<Direction> {
     match (module, name) {
-        ("json", "parse_json") => Some(Direction::Read),
-        ("json", "write_json" | "to_json") => Some(Direction::Write),
+        ("json", "parse_json") => Some(Direction::FromJson),
+        ("json", "write_json" | "to_json") => Some(Direction::ToJson),
+        ("csv", "parse_csv") => Some(Direction::FromCsv),
+        ("csv", "to_csv") => Some(Direction::ToCsv),
         _ => None,
     }
 }

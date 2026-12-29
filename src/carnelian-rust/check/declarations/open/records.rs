@@ -30,6 +30,11 @@ impl Checker {
         span: Span,
         seen: &mut HashSet<String>,
     ) {
+        let csv = matches!(direction, Direction::FromCsv | Direction::ToCsv);
+        if csv && !matches!(ty, Type::Class(_, _) | Type::Broken) {
+            return self.wrong(Kind::Type, span, format!("a CSV row needs a class, not {ty}"));
+        }
+
         match ty {
             Type::Int | Type::Float | Type::Str | Type::Bool | Type::Broken => (),
             Type::Enum(one) if one.name == "__crn_std::json::Json" => (),
@@ -49,7 +54,11 @@ impl Checker {
                 }
                 self.record_class(name, direction, span, seen);
             }
-            _ => self.wrong(Kind::Type, span, format!("{ty} cannot be represented in JSON")),
+
+            _ => {
+                let format = if csv { "CSV" } else { "JSON" };
+                self.wrong(Kind::Type, span, format!("{ty} cannot be represented in {format}"))
+            }
         }
     }
 
@@ -65,7 +74,10 @@ impl Checker {
         let required_private =
             head.params.iter().any(|p| !is_public(&p.name) && p.default.is_none());
 
-        if direction == Direction::Read && (head.makes.is_some() || required_private) {
+        let csv = matches!(direction, Direction::FromCsv | Direction::ToCsv);
+        let reads = matches!(direction, Direction::FromJson | Direction::FromCsv);
+
+        if reads && (head.makes.is_some() || required_private) {
             let reason =
                 if head.makes.is_some() { "has its own __init__" } else { "needs a private field" };
             let message = format!("{} {reason}", head.gives);
@@ -73,14 +85,27 @@ impl Checker {
                 span,
                 message,
                 "read a class with public fields first",
-                "parse_json[Data](text)".into(),
+                if csv { "parse_csv[Data](text)" } else { "parse_json[Data](text)" }.into(),
             );
         }
 
-        let fields = head.params.clone();
+        let fields: Vec<_> = head.params.iter().filter(|p| is_public(&p.name)).cloned().collect();
+        if csv && fields.is_empty() {
+            return self.wrong(Kind::Type, span, "a CSV row needs at least one public field");
+        }
         self.records.insert((name.to_owned(), direction));
-        for field in fields.iter().filter(|p| is_public(&p.name)) {
-            self.record_type(&field.ty, direction, span, seen);
+
+        for field in fields {
+            if !csv {
+                self.record_type(&field.ty, direction, span, seen);
+            } else if !matches!(
+                field.ty.bare(),
+                Type::Int | Type::Float | Type::Str | Type::Bool | Type::Broken
+            ) {
+                let message = format!("CSV field `{}` has type {}", field.name, field.ty);
+                let hint = "use str, int, float, bool or their optional types";
+                self.wrong(Kind::Type, span, format!("{message}; {hint}"));
+            }
         }
     }
 }

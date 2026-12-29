@@ -117,6 +117,109 @@ def main():
     ]
 
 
+def test_csv_records(folder: Path):
+    """Reads reordered columns into objects and writes the public fields in order."""
+    (folder / "sales.crn").write_text(
+        """class Sale:
+    name: str | None
+    price: float
+    stock: int | None = 4
+    used: bool = False
+    _secret: str = "none"
+""",
+        encoding="utf-8",
+    )
+    program = r"""
+from .sales import Sale
+from std.csv import parse_csv, to_csv
+from std.json import to_json
+
+class Note:
+    text: str | None
+
+def main():
+    sales = parse_csv[Sale](DATA) or stop
+    print(to_json(sales))
+    print(to_json(to_csv(sales)))
+    empty: list[Sale] = []
+    print(to_json(to_csv(empty)))
+    defaults = parse_csv[Sale]("price\n0") or stop
+    print(to_json(defaults))
+    notes = parse_csv[Note](NOTES, "§", "«") or stop
+    print(to_json(notes))
+    print(to_json(to_csv(notes, "§", "«")))
+"""
+    data = '\ufeffprice,name,stock,used,other\r\n1.5,,,true,x\n2,"","",False,y\n3,"茶,杯",4,TRUE,z'
+    notes = "text\r\n\r\n««\r\n«a§b««c«\r\n"
+    values = [json.loads(line) for line in lines(folder, program, data=data, notes=notes)]
+    assert values == [
+        [
+            {"name": None, "price": 1.5, "stock": None, "used": True},
+            {"name": "", "price": 2.0, "stock": None, "used": False},
+            {"name": "茶,杯", "price": 3.0, "stock": 4, "used": True},
+        ],
+        'name,price,stock,used\r\n,1.5,,true\r\n"",2.0,,false\r\n"茶,杯",3.0,4,true\r\n',
+        "name,price,stock,used\r\n",
+        [{"name": None, "price": 0.0, "stock": 4, "used": False}],
+        [{"text": None}, {"text": ""}, {"text": "a§b«c"}],
+        notes,
+    ]
+
+
+def test_csv_record_errors(folder: Path):
+    """Reports the physical line and character column, including after a multiline field."""
+    program = """
+from std.csv import parse_csv, CsvError
+
+class Sale:
+    name: str
+    stock: int
+
+def main():
+    for text in CASES:
+        try:
+            parse_csv[Sale](text, allow_extra=False)
+        except CsvError as error:
+            print(error)
+"""
+    cases = [
+        "",
+        "name",
+        "name,name",
+        "name,stock,id",
+        'name,stock\n"foo\n茶"',
+        "name,stock\nfoo,1,x",
+        'name,stock\n"foo\n茶",none',
+    ]
+    assert lines(folder, program, cases=cases) == [
+        "line 1, column 1: missing CSV header",
+        "line 1, column 1: missing required column stock",
+        "line 1, column 6: duplicate column name",
+        "line 1, column 12: unexpected column id",
+        "line 3, column 3: expected 2 fields, got 1",
+        "line 2, column 7: expected 2 fields, got 3",
+        'line 3, column 4: stock: expected int, got "none"',
+    ]
+
+
+def test_csv_rejects_nested_fields(folder: Path):
+    """A CSV field must fit in one cell."""
+    program = folder / "nested.crn"
+    program.write_text(
+        """from std.csv import parse_csv
+
+class Sale:
+    tags: list[str]
+
+def main():
+    parse_csv[Sale]("tags") or stop
+""",
+        encoding="utf-8",
+    )
+    code, _, why = run(program)
+    assert code == 1 and "CSV field `tags` has type list[str]" in why, why
+
+
 def test_error_locations(folder: Path):
     """Printed errors include the filename when reading from a file."""
     source = folder / "broken.txt"

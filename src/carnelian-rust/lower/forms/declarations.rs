@@ -37,9 +37,20 @@ pub struct Struct {
 /// The record conversions requested for one class.
 #[derive(Clone, Debug, Default)]
 pub struct Record {
-    pub read: bool,
-    pub write: bool,
-    pub fields: Vec<(String, String, Option<Expr>)>,
+    pub from_json: bool,
+    pub to_json: bool,
+    pub from_csv: bool,
+    pub to_csv: bool,
+    pub fields: Vec<RecordField>,
+}
+
+/// One public field as named in input and in generated Rust.
+#[derive(Clone, Debug)]
+pub struct RecordField {
+    pub name: String,
+    pub rust: String,
+    pub default: Option<Expr>,
+    pub optional: bool,
 }
 
 /// `const name: ty = value;`, or a `static` that is made when it is needed first.
