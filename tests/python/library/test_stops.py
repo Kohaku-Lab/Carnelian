@@ -199,4 +199,5 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
         assert code != 0 and said == "", call
         assert message in why and "panicked" not in why, f"{call}: {why}"
         if call in HASH_STOPS:
-            assert re.fullmatch(r"std/hashlib\.crn:\d+: [^:\n]+\n", why), f"{call}: {why}"
+            trace = r"Traceback .*\n  \S+/stopping\.crn:\d+, in main\nstd/hashlib\.crn:\d+: .+\n"
+            assert re.fullmatch(trace, why), f"{call}: {why}"
