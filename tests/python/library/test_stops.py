@@ -114,10 +114,12 @@ STOPS = {
     "speedup(1.0, infinity())": "candidate must be finite and above 0",
     "speedup(1.0, -infinity())": "candidate must be finite and above 0",
     "speedup(1e308, 1e-308)": "speedup is too large for a float",
+    "float(len(with_capacity(-1)))": "a capacity is never negative",
 }
 
 
 STOPPING = """
+from std.bytes import with_capacity
 from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta

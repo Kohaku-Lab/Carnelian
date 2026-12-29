@@ -8,6 +8,7 @@ import hmac
 import io
 import itertools
 import json
+import struct
 import textwrap
 import urllib.parse
 from pathlib import Path
@@ -353,3 +354,63 @@ def main():
         hashes = [hashlib.shake_128(data), hashlib.shake_256(data)]
         wanted.append(" ".join(one.hexdigest(size) for one in hashes))
     assert lines(folder, program, data=data, sizes=sizes) == wanted
+
+
+STRUCT = """
+from std.bytes import ByteBuffer, BytesError
+from std.math import infinity
+
+
+def main() raises BytesError:
+    for little in [True, False]:
+        buffer = ByteBuffer()
+        if little:
+            buffer.push_u8(255) or raise
+            buffer.put_u16_le(65535) or raise
+            buffer.put_i16_le(-32768) or raise
+            buffer.put_u32_le(4294967295) or raise
+            buffer.put_i32_le(-2147483648) or raise
+            buffer.put_u64_le(9223372036854775807)
+            buffer.put_i64_le(-9223372036854775808)
+            buffer.put_f32_le(-0.0)
+            buffer.put_f64_le(infinity())
+        else:
+            buffer.push_u8(255) or raise
+            buffer.put_u16_be(65535) or raise
+            buffer.put_i16_be(-32768) or raise
+            buffer.put_u32_be(4294967295) or raise
+            buffer.put_i32_be(-2147483648) or raise
+            buffer.put_u64_be(9223372036854775807)
+            buffer.put_i64_be(-9223372036854775808)
+            buffer.put_f32_be(-0.0)
+            buffer.put_f64_be(infinity())
+        print(list(buffer.to_bytes()))
+"""
+
+
+def test_byte_data_formats_match_struct(folder: Path):
+    little = struct.pack(
+        "<B H h I i Q q f d",
+        255,
+        65535,
+        -32768,
+        4294967295,
+        -2147483648,
+        2**63 - 1,
+        -(2**63),
+        -0.0,
+        float("inf"),
+    )
+    big = struct.pack(
+        ">B H h I i Q q f d",
+        255,
+        65535,
+        -32768,
+        4294967295,
+        -2147483648,
+        2**63 - 1,
+        -(2**63),
+        -0.0,
+        float("inf"),
+    )
+    assert lines(folder, STRUCT) == [str(list(little)), str(list(big))]
