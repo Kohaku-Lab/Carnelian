@@ -1,0 +1,51 @@
+"""Checks descriptive statistics and paired observations."""
+
+from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
+from std.statistics import mode, multimode, pstdev, pvariance, quantiles, stdev, variance
+
+
+def _check_middle():
+    """Checks the middle of an odd or even number of values and ties for the mode."""
+    values = [4.0, 2.0, 7.0, 1.0]
+    assert median(values) == 3.0
+    assert median(values[:3]) == 4.0
+    assert median_low(values) == 2.0 and median_high(values) == 4.0
+    assert values == [4.0, 2.0, 7.0, 1.0]
+
+    assert mode([3, 2, 2, 3]) == 3
+    assert multimode(["z", "a", "x", "a", "z"]) == ["z", "a"]
+    assert multimode([2.0, -0.0, 0.0, 2.0]) == [2.0, -0.0]
+    empty: list[int] = []
+    assert multimode(empty) == empty
+
+
+def _check_spread():
+    """Checks cancellation, exact squares and roots outside the range of the variance."""
+    assert mean([1e16, 1.0, -1e16]) == 1.0 / 3.0
+    assert mean([1e308, 1e308]) == 1e308
+    values = [1e16, 1e16 + 2.0]
+    assert variance(values) == 2.0 and pvariance(values) == 1.0
+    assert stdev(values) == 1.4142135623730951
+    assert pstdev([1e308, -1e308]) == 1e308
+    assert pstdev([1e-300, -1e-300]) == 1e-300
+    assert pvariance([5.0]) == 0.0
+
+
+def _check_cuts_and_pairs():
+    """Checks quartiles, correlation and the line through the observations."""
+    assert quantiles([10.0, 20.0]) == [7.5, 15.0, 22.5]
+    assert quantiles([20.0, 10.0], method="inclusive") == [12.5, 15.0, 17.5]
+    assert quantiles([3.0], n=3) == [3.0, 3.0]
+
+    x = [1.0, 2.0, 3.0]
+    y = [3.0, 1.0, -1.0]
+    assert correlation(x, y) == -1.0
+    assert linear_regression(x, y) == (-2.0, 5.0)
+    assert linear_regression(x, x, proportional=True) == (1.0, 0.0)
+
+
+def main():
+    """Runs all statistics checks."""
+    _check_middle()
+    _check_spread()
+    _check_cuts_and_pairs()

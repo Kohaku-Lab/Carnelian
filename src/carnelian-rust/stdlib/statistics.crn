@@ -1,0 +1,329 @@
+"""Averages, spread and the relation between two lists of observations."""
+
+from std.math import isfinite, sqrt
+
+
+def mean(data: list[float]) -> float:
+    """The arithmetic mean, always a float."""
+    assert data, "mean needs at least one value"
+    return _average(data, len(data))
+
+
+def median(data: list[float]) -> float:
+    """The middle value, or the average of the middle two."""
+    assert data, "median needs at least one value"
+    values = sorted(data)
+    at = len(values) // 2
+    if len(values) % 2:
+        return values[at]
+    return (values[at - 1] + values[at]) / 2
+
+
+def median_low[T: Ordered](data: list[T]) -> T:
+    """The middle value, taking the smaller of two."""
+    assert data, "median_low needs at least one value"
+    return sorted(data)[(len(data) - 1) // 2]
+
+
+def median_high[T: Ordered](data: list[T]) -> T:
+    """The middle value, taking the larger of two."""
+    assert data, "median_high needs at least one value"
+    return sorted(data)[len(data) // 2]
+
+
+def mode[T: Ordered](data: list[T]) -> T:
+    """The first of the most frequent values."""
+    assert data, "mode needs at least one value"
+    return multimode(data)[0]
+
+
+def multimode[T: Ordered](data: list[T]) -> list[T]:
+    """All the most frequent values in order of first appearance."""
+    order = sorted(range(len(data)), key=lambda at: data[at])
+    first: list[int] = []
+    most = 0
+    start = 0
+    while start < len(order):
+        end = start + 1
+        while end < len(order) and data[order[start]] == data[order[end]]:
+            end += 1
+
+        count = end - start
+        if count > most:
+            first.clear()
+            most = count
+        if count == most:
+            first.append(order[start])
+        start = end
+    return [clone(data[at]) for at in sorted(first)]
+
+
+def variance(data: list[float]) -> float:
+    """The sample variance."""
+    return _spread(data, 1, False)
+
+
+def pvariance(data: list[float]) -> float:
+    """The population variance."""
+    return _spread(data, 0, False)
+
+
+def stdev(data: list[float]) -> float:
+    """The sample standard deviation."""
+    return _spread(data, 1, True)
+
+
+def pstdev(data: list[float]) -> float:
+    """The population standard deviation."""
+    return _spread(data, 0, True)
+
+
+def quantiles(data: list[float], n: int = 4, method: str = "exclusive") -> list[float]:
+    """The n - 1 cuts between intervals of equal probability."""
+    assert n >= 1, "quantiles needs at least one interval"
+    assert data, "quantiles needs at least one value"
+    assert method in ["inclusive", "exclusive"], "expected inclusive or exclusive"
+    if len(data) == 1:
+        return [data[0]] * (n - 1)
+
+    values = sorted(data)
+    margin = 1 if method == "exclusive" else 0
+    steps = len(values) - 1 + 2 * margin
+    cuts: list[float] = []
+    for i in range(1, n):
+        point = i * steps - margin * n
+        left = min(max(point // n, 0), len(values) - 2)
+        weight = point - left * n
+        cuts.append((values[left] * (n - weight) + values[left + 1] * weight) / n)
+    return cuts
+
+
+def correlation(x: list[float], y: list[float]) -> float:
+    """Pearson's correlation coefficient for two lists of observations."""
+    _check_pair(x, y)
+    dx = _center(x)
+    dy = _center(y)
+    scale = _sqrt_product(_dot(dx, dx), _dot(dy, dy))
+    assert scale != 0.0, "correlation needs two lists that vary"
+    return _dot(dx, dy) / scale
+
+
+def linear_regression(
+    x: list[float], y: list[float], proportional: bool = False
+) -> tuple[float, float]:
+    """The slope and intercept of the least squares line, through zero if proportional."""
+    _check_pair(x, y)
+    if proportional:
+        return _slope(x, y), 0.0
+
+    xbar = _average(x, 1) / len(x)
+    ybar = _average(y, 1) / len(y)
+    slope = _slope([a - xbar for a in x], [b - ybar for b in y])
+    return slope, ybar - slope * xbar
+
+
+def _check_pair(x: list[float], y: list[float]):
+    """Checks that there are at least two complete pairs."""
+    assert len(x) == len(y), "the lists must have the same length"
+    assert len(x) >= 2, "need at least two pairs"
+
+
+def _center(data: list[float]) -> list[float]:
+    """Distances from the mean of the rounded sum."""
+    center = _average(data, 1) / len(data)
+    return [value - center for value in data]
+
+
+def _slope(x: list[float], y: list[float]) -> float:
+    """The slope of a line through the origin."""
+    squares = _dot(x, x)
+    assert squares != 0.0, "the slope needs a nonzero sum of squares"
+    return _dot(x, y) / squares
+
+
+def _sqrt_product(x: float, y: float) -> float:
+    """The square root of the product with a correction for rounding."""
+    if x == 0.0 or y == 0.0:
+        return 0.0
+    product = x * y
+    if not isfinite(product) or product == 0.0:
+        scale = 2.0**-512 if product else 2.0**537
+        return _sqrt_product(scale * x, scale * y) / scale
+
+    root = sqrt(product)
+    return root + _dot([x, root], [y, -root]) / (2.0 * root)
+
+
+def _average(data: list[float], divisor: int) -> float:
+    """The exact sum divided by the given count, rounded once."""
+    _check_finite(data)
+    return _rounded(_total(data, []), 1088, divisor, 1, False)
+
+
+def _dot(x: list[float], y: list[float]) -> float:
+    """The sum of the products of corresponding values."""
+    result = _sum_products(x, y)
+    assert isfinite(result), "the sum of products is too large for a float"
+    return result
+
+
+def _sum_products(x: list[float], y: list[float]) -> float:
+    """A dot product with the low parts of products and sums, as in math.sumprod."""
+    rust:
+        let add = |a: f64, b: f64| {
+            let value = a + b;
+            let right = value - a;
+            (value, (a - (value - right)) + (b - right))
+        };
+
+        let (mut high, mut low, mut tail) = (0.0, 0.0, 0.0);
+        for (&a, &b) in x.iter().zip(y) {
+            let product = a * b;
+            let error = a.mul_add(b, -product);
+            let (total, lost) = add(high, product);
+            let (extra, rest) = add(low, lost + error);
+            high = total;
+            low = extra;
+            tail += rest;
+        }
+        let (total, lost) = add(high, low);
+        total + (tail + lost)
+
+
+def _spread(data: list[float], lost: int, root: bool) -> float:
+    """The variance or its square root for the given degrees of freedom."""
+    count = len(data)
+    assert count > lost, "not enough values for the spread"
+    _check_finite(data)
+    numerator = _scatter(_total(data, []), _total(data, data), count)
+    return _rounded(numerator, 2176, count, count - lost, root)
+
+
+def _check_finite(data: list[float]):
+    """Checks that every observation is finite."""
+    assert all(isfinite(value) for value in data), "expected finite observations"
+
+
+def _total(x: list[float], y: list[float]) -> list[int]:
+    """Exact sum in units of 2**-1088, or sum of products in units of 2**-2176."""
+    rust:
+        let parts = |value: f64| {
+            let bits = value.abs().to_bits();
+            let exponent = (bits >> 52) as usize;
+            let leading = if exponent == 0 { 0 } else { 1 << 52 };
+            let mantissa = leading | (bits & ((1 << 52) - 1));
+            (u128::from(mantissa), exponent.max(1) + 13)
+        };
+
+        let mut sum = vec![0i128; if y.is_empty() { 136 } else { 272 }];
+        for (at, &a) in x.iter().enumerate() {
+            let (mut value, mut shift) = parts(a);
+            let mut negative = a < 0.0;
+            if !y.is_empty() {
+                let (b, by) = parts(y[at]);
+                value *= b;
+                shift += by;
+                negative ^= y[at] < 0.0;
+            }
+
+            value <<= shift % 16;
+            for digit in &mut sum[shift / 16..] {
+                if value == 0 { break; }
+                let low = (value & 65535) as i128;
+                *digit += if negative { -low } else { low };
+                value >>= 16;
+            }
+        }
+
+        let mut carry = 0;
+        sum.into_iter().map(|part| {
+            let whole = part + carry;
+            carry = whole / 65536;
+            (whole % 65536) as i64
+        }).collect()
+
+
+def _scatter(total: list[int], squares: list[int], count: int) -> list[int]:
+    """The exact numerator n * sum(x²) - sum(x)² in units of 2**-2176."""
+    rust:
+        let mut result: Vec<i128> = squares.iter().map(|&x| i128::from(x) * i128::from(count)).collect();
+        for (i, &left) in total.iter().enumerate() {
+            if left == 0 { continue; }
+            for (j, &right) in total.iter().enumerate() {
+                result[i + j] -= i128::from(left * right);
+            }
+        }
+
+        let mut carry = 0;
+        result.into_iter().map(|part| {
+            let whole = part + carry;
+            carry = whole >> 16;
+            (whole & 65535) as i64
+        }).collect()
+
+
+def _rounded(parts: list[int], places: int, first: int, second: int, root: bool) -> float:
+    """The nearest float to a binary fraction or its square root."""
+    result = _nearest(parts, places, first, second, root)
+    assert isfinite(result), "the result is too large for a float"
+    return result
+
+
+def _nearest(parts: list[int], places: int, first: int, second: int, root: bool) -> float:
+    """Rounds the quotient to 53 bits, with ties going to the even one."""
+    rust:
+        let sign = match parts.iter().rev().find(|&&part| part != 0) {
+            Some(part) => part.signum(),
+            None => return 0.0,
+        };
+        let mut carry = 0;
+        let mut digits: Vec<u128> = parts.iter().map(|&part| {
+            let whole = sign * part + carry;
+            carry = whole >> 16;
+            (whole & 65535) as u128
+        }).collect();
+
+        let mut tail = false;
+        for divisor in [first as u128, second as u128] {
+            let mut remainder = 0;
+            for digit in digits.iter_mut().rev() {
+                let whole = (remainder << 16) | *digit;
+                *digit = whole / divisor;
+                remainder = whole % divisor;
+            }
+            tail |= remainder != 0;
+        }
+
+        // The place of the rounding bit and the bits at and above it.
+        let Some(top) = digits.iter().rposition(|&d| d != 0) else { return 0.0 * sign as f64 };
+        let highest = 16 * top as i64 + i64::from(digits[top].ilog2());
+        let power = if root { 2 } else { 1 };
+        let unit = (highest / power - 52).max(places / power - 1074);
+        let cut = (power * (unit - 1)) as usize;
+        let mut high = 0u128;
+        for (at, &digit) in digits.iter().enumerate() {
+            let bit = 16 * at;
+            if bit >= cut {
+                if digit != 0 { high |= digit << (bit - cut); }
+            } else if cut - bit < 16 {
+                high |= digit >> (cut - bit);
+                tail |= (digit & ((1 << (cut - bit)) - 1)) != 0;
+            } else {
+                tail |= digit != 0;
+            }
+        }
+        if root {
+            let floor = high.isqrt();
+            tail |= floor * floor != high;
+            high = floor;
+        }
+
+        let up = high & 1 != 0 && (tail || high & 2 != 0);
+        let rounded = (high >> 1) + u128::from(up);
+        let exponent = unit - places / power;
+        let scale = if exponent < -1022 {
+            f64::from_bits(1 << (exponent + 1074))
+        } else {
+            2.0_f64.powi(exponent as i32)
+        };
+        sign as f64 * rounded as f64 * scale

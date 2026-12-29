@@ -134,6 +134,23 @@ and a `Deque` does not.
 
 Where Python raises `ValueError` or `OverflowError`, the program stops. What is not a number, and comes in, comes out again.
 
+### `std.statistics`
+
+| Name | What it does |
+|---|---|
+| `mean`, `median` | the arithmetic mean and the middle value, both floats |
+| `median_low`, `median_high` | the lower and upper middle values |
+| `mode`, `multimode` | the first most frequent value, or all of them in order of first appearance |
+| `variance`, `stdev` | sample variance and standard deviation, from at least two values |
+| `pvariance`, `pstdev` | the same for a whole population, from at least one value |
+| `quantiles(data, n=4, method="exclusive")` | the `n - 1` cuts; `"inclusive"` counts the extremes as the ends of the population |
+| `correlation(x, y)` | Pearson's correlation coefficient |
+| `linear_regression(x, y, proportional=False)` | `(slope, intercept)` of the least squares line; `proportional=True` sets the intercept to zero |
+
+Give a list of finite floats. The two middle values and the modes also work with other ordered types, such as text.
+The mean, variance and standard deviation round only the result, so `mean([1e16, 1.0, -1e16])` gives `1.0 / 3.0`.
+Only `multimode` accepts an empty list. For the last two functions give at least two pairs.
+
 ### `std.random`
 
 | Name | What it does |

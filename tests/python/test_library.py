@@ -10,6 +10,7 @@ import logging
 import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -259,6 +260,51 @@ def test_numbers_are_as_in_python(folder: Path):
     assert lines(folder, MATH, values=values, whole=whole) == wanted
 
 
+STATISTICS = """
+from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
+from std.statistics import mode, multimode, pstdev, pvariance, quantiles, stdev, variance
+
+
+def main():
+    for data in SAMPLES:
+        print(mean(data), median(data), median_low(data), median_high(data))
+        print(mode(data), multimode(data))
+        print(variance(data), pvariance(data), stdev(data), pstdev(data))
+        print(quantiles(data), quantiles(data, n=5, method="inclusive"))
+    for x, y in PAIRS:
+        print(correlation(x, y), linear_regression(x, y))
+"""
+
+
+def test_statistics_round_as_in_python(folder: Path):
+    s = statistics
+    samples = [
+        [1e16, 1.0, -1e16],
+        [1e16, 1e16 + 2.0],
+        [0.1, 0.3, 0.2, 0.1, 0.2],
+        [1.0, 1.0000000000000002],
+        [3.0, 3.0],
+        [5e-324, 0.0, 5e-324],
+        [1e-150, -1e-150, 2e-150],
+        [1.5, 2.5, -9.25, 4.0],
+    ]
+    pairs = [
+        (samples[0], [0.0, 1.0, 2.0]),
+        (samples[-1], [1.1, 3.4, 2.8, 5.6]),
+        ([1.0, 2.0, 3.0], [6.0, 4.0, 2.0]),
+    ]
+    wanted = []
+    for data in samples:
+        wanted.append(f"{s.mean(data)} {s.median(data)} {s.median_low(data)} {s.median_high(data)}")
+        wanted.append(f"{s.mode(data)} {s.multimode(data)}")
+        spread = [s.variance(data), s.pvariance(data), s.stdev(data), s.pstdev(data)]
+        wanted.append(" ".join(map(str, spread)))
+        wanted.append(f"{s.quantiles(data)} {s.quantiles(data, n=5, method='inclusive')}")
+    for x, y in pairs:
+        wanted.append(f"{s.correlation(x, y)} {tuple(s.linear_regression(x, y))}")
+    assert lines(folder, STATISTICS, samples=samples, pairs=pairs) == wanted
+
+
 ENCODING = """
 from std.encoding.base64 import decode, encode, encode_url
 from std.encoding.url import encode_query, parse_query, percent_encode
@@ -391,6 +437,22 @@ def test_collections_give_what_those_of_python_give(folder: Path):
 
 # Calls that have no answer, and what the program says when it stops there.
 STOPS = {
+    "mean([])": "at least one value",
+    "median([])": "at least one value",
+    "median_low(nothing)": "at least one value",
+    "median_high(nothing)": "at least one value",
+    "mode(nothing)": "at least one value",
+    "variance([1.0])": "not enough values",
+    "pvariance([])": "not enough values",
+    "stdev([0.0])": "not enough values",
+    "pstdev([])": "not enough values",
+    "quantiles([], n=3)": "at least one value",
+    "quantiles([1.0], n=0)": "at least one interval",
+    "correlation([1.0], [2.0])": "at least two pairs",
+    "correlation([1.0, 2.0], [1.0, 1.0])": "two lists that vary",
+    "linear_regression([1.0, 2.0], [2.0])": "same length",
+    "linear_regression([1.0, 1.0], [1.0, 2.0])": "nonzero sum of squares",
+    "linear_regression([1e-170, -1e-170], [1.0, 2.0])": "nonzero sum of squares",
     "sqrt(-1.0)": "there is no result for -1.0",
     "log(0.0)": "too large",
     "exp(1000.0)": "too large",
@@ -416,6 +478,8 @@ from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
 from std.random import choice, rng_from_seed, sample
 from std.seq import chunked
+from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
+from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import from_secs
 
