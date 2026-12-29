@@ -87,7 +87,8 @@ impl Checker {
     pub fn says(&self, name: &str) -> Says {
         let has = |method: &str| self.methods.contains_key(&(name.to_owned(), method.to_owned()));
         let (equal, hash, less) = (has("__eq__"), has("__hash__"), has("__lt__"));
-        Says { equal, hash, less, text: has("__str__"), repr: has("__repr__") }
+        let (text, repr) = (has("__str__"), has("__repr__"));
+        Says { equal, hash, less, at_most: has("__le__"), text, repr }
     }
 
     /// The paths in Rust of what stands in `@derive(...)`.

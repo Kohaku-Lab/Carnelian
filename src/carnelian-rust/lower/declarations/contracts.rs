@@ -136,6 +136,7 @@ impl Lowerer<'_> {
             is_error: self.errors.contains(name),
             says_hash: says.hash && generics.is_empty(),
             says_less: says.less && generics.is_empty(),
+            says_at_most: says.at_most,
             says_text: says.text,
             says_repr: says.repr,
         }

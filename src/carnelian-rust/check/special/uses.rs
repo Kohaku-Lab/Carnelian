@@ -3,7 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::{with_types, SELF};
 use crate::check::values::{fitted, opened};
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Comparison, Expr, ExprKind, Mode};
 use crate::source::Span;
 use crate::types::Type;
@@ -80,20 +80,44 @@ impl Checker {
                 self.special(right, "__lt__", vec![left.clone()], span).map(|one| one.kind)
             }
 
+            Comparison::LessOrEqual if self.method_of(&left.ty, "__le__").is_some() => {
+                self.special(left, "__le__", vec![right.clone()], span).map(|one| one.kind)
+            }
+            Comparison::GreaterOrEqual
+                if self.method_of(&left.ty, "__le__").is_some()
+                    && (!left.does_something() || !right.does_something()) =>
+            {
+                self.special(right, "__le__", vec![left.clone()], span).map(|one| one.kind)
+            }
+
             Comparison::Greater | Comparison::LessOrEqual | Comparison::GreaterOrEqual => {
-                self.method_of(&left.ty, "__lt__")?;
-                let message =
-                    format!("`__lt__` says what `<` means, and not what `{}` does", op.mark());
-                let write = match op {
-                    Comparison::LessOrEqual => "not b < a",
-                    Comparison::GreaterOrEqual => "not a < b",
-                    _ => "b < a",
-                };
-                self.wrong_type(span, message, "say it by `<`", write.to_owned());
-                Some(ExprKind::Broken)
+                self.no_such_comparison(op, left, span)
             }
 
             _ => None,
         }
+    }
+
+    /// Says how to write a comparison that no method of the class does.
+    fn no_such_comparison(&mut self, op: Comparison, left: &Expr, span: Span) -> Option<ExprKind> {
+        let has_more = self.method_of(&left.ty, "__le__").is_some();
+        if !has_more {
+            self.method_of(&left.ty, "__lt__")?;
+        }
+
+        // Both sides do something, so nobody can turn them around.
+        if op == Comparison::Greater || has_more {
+            let message = "what is on both sides does something, and the right one would be first";
+            let write = "first = ...".to_owned();
+            self.wrong_type(span, message.to_owned(), "do one of them on a line before", write);
+            return Some(ExprKind::Broken);
+        }
+
+        let message = format!("`__lt__` says what `<` means, and not what `{}` does", op.mark());
+        let write = if op == Comparison::LessOrEqual { "not b < a" } else { "not a < b" };
+        let head = format!("def __le__(self, other: {}) -> bool:", left.ty);
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        self.found.push(wrong.or("say it in the class", head).or("say it by `<`", write));
+        Some(ExprKind::Broken)
     }
 }

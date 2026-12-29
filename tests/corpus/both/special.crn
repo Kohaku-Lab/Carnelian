@@ -37,6 +37,9 @@ class Version:
             return self.major < other.major
         return self.minor < other.minor
 
+    def __le__(self, other: Version) -> bool:
+        return self < other or self == other
+
     def __repr__(self) -> str:
         return f"v{self.major}.{self.minor}"
 
@@ -160,6 +163,7 @@ def main():
 
     old = Version(1, 2, "old")
     new = Version(1, 10)
+    print(old <= new, old >= new, old >= Version(1, 2), new <= old)
     print(old < new, old > new, old == Version(1, 2), old != new, [old, new])
     print(old, Version(1, 10) in [old, new], [old] == [Version(1, 2)])
 

@@ -216,6 +216,7 @@ their values. It can raise an error, and then making an object can fail as every
 | `__repr__(self) -> str` | the same where there is no `__str__`, and a list that has it inside |
 | `__eq__(self, other: Same) -> bool` | `==`, `!=`, `in`; without it, two are equal when all fields are |
 | `__lt__(self, other: Same) -> bool` | `<`, `>`, `sorted`, `min`, `max` |
+| `__le__(self, other: Same) -> bool` | `<=`, `>=` |
 | `__add__`, `__sub__`, `__mul__`, `__truediv__`, `__floordiv__`, `__mod__`, `__pow__` | `+`, `-`, `*`, `/`, `//`, `%`, `**`, with any type on the right |
 | `__neg__(self)` | `-x` |
 | `__hash__(self) -> int` | `hash(x)`, and a dict or a set that has it as a [key](#objects-as-keys) |
@@ -228,7 +229,7 @@ their values. It can raise an error, and then making an object can fail as every
 | `__enter__(mutable self)`, `__exit__(mutable self)` | [`with`](#with) |
 
 - `x += y` is `x = x + y`, and the name then means the new one.
-- `__lt__` says what `<` and `>` do, and not what `<=` does. That is `not b < a`.
+- `__lt__` says what `<` and `>` do, and not what `<=` does. `__le__` says that, or a program writes `not b < a`.
 - No line says what happens when such a method fails, so none of them raises an error, except `__init__` and `__call__`.
 - In Rust they have names that say the same: `plus`, `is_less`, `text`. `==` and `{}` work there, too.
 

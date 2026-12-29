@@ -164,7 +164,7 @@ Every `T` is `Clone` in Rust, because a value that is kept may have to be copied
 `PartialEq`, `Key` is `Eq + Hash`, and `Shown` a small trait among the helpers, since Rust writes `True` and `1.0` in
 another way. A number that is written out is an `i32` for Rust when nothing says more, so a call says it: `last::<i64>(...)`.
 
-A class with `__lt__` gets `PartialOrd`, by `is_less`. With an order it can stand where `Ordered` is asked for.
+A class with `__lt__` gets `PartialOrd`, by `is_less`, and by `is_at_most` when it has `__le__`. With an order it can stand where `Ordered` is asked for.
 
 ## Methods that the language calls
 

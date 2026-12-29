@@ -135,12 +135,24 @@ impl PartialOrd for {} {{
 
     fn gt(&self, other: &Self) -> bool {{
         other.is_less(self)
-    }}
-}}",
+    }}",
         one.name
     );
     out.line(0, "", None);
     out.line(0, &text, Some(one.span));
+
+    // What `<=` and `>=` do for a type that says so itself.
+    let more = [
+        ("fn le(&self, other: &Self) -> bool {", "self.is_at_most(other)"),
+        ("fn ge(&self, other: &Self) -> bool {", "other.is_at_most(self)"),
+    ];
+    for (head, line) in more.into_iter().filter(|_| one.says_at_most) {
+        out.line(0, "", None);
+        out.line(1, head, Some(one.span));
+        out.line(2, line, Some(one.span));
+        out.line(1, "}", Some(one.span));
+    }
+    out.line(0, "}", Some(one.span));
 }
 
 /// Writes that a type has a trait of one method, which has a head and one line.

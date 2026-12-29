@@ -71,6 +71,8 @@ pub struct Says {
     /// It has a number for a dict to find it by.
     pub hash: bool,
     pub less: bool,
+    /// It says what `<=` does, too.
+    pub at_most: bool,
     pub text: bool,
     pub repr: bool,
 }

@@ -15,12 +15,13 @@ struct Row {
 }
 
 /// All of them.
-const TABLE: [Row; 23] = [
+const TABLE: [Row; 24] = [
     row("__str__", "def __str__(self) -> str:", "text"),
     row("__repr__", "def __repr__(self) -> str:", "repr"),
     row("__eq__", "def __eq__(self, other: Self) -> bool:", "equals"),
     row("__hash__", "def __hash__(self) -> int:", "hashed"),
     row("__lt__", "def __lt__(self, other: Self) -> bool:", "is_less"),
+    row("__le__", "def __le__(self, other: Self) -> bool:", "is_at_most"),
     row("__len__", "def __len__(self) -> int:", "len"),
     row("__bool__", "def __bool__(self) -> bool:", "is_true"),
     row("__contains__", "def __contains__(self, item: T) -> bool:", "contains"),

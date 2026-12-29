@@ -60,6 +60,7 @@ def test_operators(shelves: ModuleType):
     one, two = shelves.Money(150), shelves.Money(50)
 
     assert one + two == shelves.Money(200) and one != two
+    assert two <= one and one >= two and not one <= two
     assert two < one and one > two and not one < two
     assert (repr(one * 2), repr(-one), str(two)) == ("3.00 EUR", "-1.50 EUR", "0.50 EUR")
     assert (bool(one), bool(shelves.Money(0)), one(), one(times=3)) == (True, False, 300, 450)

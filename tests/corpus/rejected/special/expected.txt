@@ -26,7 +26,8 @@ main.crn:47:11: type: `__lt__` says what `<` means, and not what `<=` does
    |
 47 |     print(a <= b, a + b, a[0], len(a), -a)
    |           ^^^^^^
-   = say it by `<`: not b < a
+   = say it in the class: def __le__(self, other: Version) -> bool:
+   = say it by `<`:       not b < a
 
 main.crn:47:19: type: `+` works with int and float, and this is Version
    |

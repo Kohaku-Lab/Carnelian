@@ -102,6 +102,8 @@ pub struct Abilities {
     pub says_hash: bool,
     /// Whether it says which of two comes first, and Rust can know that, too.
     pub says_less: bool,
+    /// Whether it says itself what `<=` does.
+    pub says_at_most: bool,
     pub says_text: bool,
     pub says_repr: bool,
     pub span: Span,

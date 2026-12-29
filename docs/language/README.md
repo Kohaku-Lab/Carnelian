@@ -572,16 +572,16 @@ lets through was given to rustc, which refused none:
 
 | Crate | Public | Can be called | | Crate | Public | Can be called |
 |---|---|---|---|---|---|---|
-| `semver` | 13 | 100% | | `csv` | 130 | 55% |
-| `walkdir` | 27 | 78% | | `uuid` | 103 | 53% |
-| `chrono` | 345 | 76% | | `serde_json` | 112 | 50% |
-| `regex` | 117 | 70% | | `tokio` | 791 | 47% |
-| `clap` | 489 | 68% | | `rand` | 28 | 43% |
-| `url` | 58 | 60% | | `rayon` | 22 | 32% |
-| `reqwest` | 139 | 61% | | `itertools` | 80 | 24% |
-| | | | | `ndarray` | 300 | 7% |
+| `semver` | 13 | 100% | | `uuid` | 103 | 55% |
+| `regex` | 141 | 92% | | `tokio` | 791 | 54% |
+| `walkdir` | 27 | 78% | | `serde_json` | 112 | 51% |
+| `chrono` | 345 | 76% | | `rand` | 28 | 43% |
+| `csv` | 130 | 75% | | `rayon` | 22 | 32% |
+| `clap` | 489 | 68% | | `itertools` | 80 | 24% |
+| `url` | 58 | 67% | | `ndarray` | 300 | 7% |
+| `reqwest` | 139 | 62% | | | | |
 
-All together that is 1,442 of 2,754, or 52%. Methods of traits and macros are not counted. The most frequent reasons for
+All together that is 1,576 of 2,778, or 57%. Methods of traits and macros are not counted. The most frequent reasons for
 the others:
 
 - They ask for more of a type than the language can say, as nearly all of `ndarray` does.
