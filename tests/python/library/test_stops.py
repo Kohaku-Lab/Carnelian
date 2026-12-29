@@ -121,8 +121,8 @@ STOPS = {
     'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
     r'unified_diff("a", "b", to_label="two\nlines")': "a diff label must fit on one line",
     'with_name("a/b", ".")': "a name has no separators",
-    'with_name("a/b", "C:d")': "a name has no separators",
-    'with_extension("a.txt", "txt.")': "an extension has no separator or trailing dot",
+    'with_name("a/b", "c/d")': "a name has no separators",
+    'with_extension("a.txt", "txt.")': "an extension has no trailing dot",
 }
 
 
@@ -174,7 +174,8 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
     )
     program.write_text(text.lstrip(), encoding="utf-8")
 
-    assert run(program, CASE="-1")[:2] == (0, "begin\n"), run(program, CASE="-1")[2]
+    code, said, why = run(program, CASE=str(len(cases)))
+    assert (code, said) == (0, "begin\n"), why
     for at, (call, message) in enumerate(STOPS.items()):
         code, said, why = run(program, CASE=str(at))
         assert code != 0 and said == "", call

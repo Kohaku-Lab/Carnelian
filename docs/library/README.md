@@ -17,7 +17,7 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 | Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
 | Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
 | Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
-| Work with the system | [Files and folders](#stdfs), [environment](#stdenv), [processes](#stdprocess) |
+| Work with the system | [Files and folders](#stdfs), [paths](#stdpath), [environment](#stdenv), [processes](#stdprocess) |
 | Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
 | Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
 
@@ -397,26 +397,21 @@ Paths are texts, as for `open`. Taking them apart is what `std.path` does.
 
 ### `std.path`
 
+`join(root, "reports", name)` gives a path you can pass to `open` or `std.fs`.
+
 | Name | What it does |
 |---|---|
-| `separator` | the operating system path separator |
-| `join`, `join_all` | joins path texts, with rooted components replacing what came before |
-| `parent`, `name`, `stem`, `extension`, `parts` | takes apart a path lexically; `extension` includes its leading dot |
-| `with_name`, `with_extension` | replaces the final name or suffix and stops on a root or invalid replacement |
-| `normalize` | collapses `.`, `..` and repeated separators without filesystem access |
-| `relative_to` | gives the path below a base, or `None` when it is outside |
-| `is_absolute` | recognizes POSIX roots and Windows drive roots |
+| `join(base, *parts)` | joins the parts in order; an absolute path starts over |
+| `parent(path)`, `name(path)` | the containing directory and final file name |
+| `stem(path)`, `extension(path)` | `tea.tar.gz` gives `tea.tar` and `.gz` |
+| `with_name(path, new_name)` | replaces the final name with one file name |
+| `with_extension(path, ext)` | replaces the suffix with `txt` or `.txt`, or removes it with `""` |
+| `parts(path)`, `separator()`, `is_absolute(path)` | components, host separator and whether the path is absolute |
+| `relative_to(path, base)` | the remaining path under `base`, `.` for `base` itself, or `None` |
 
-`std.path` is pure and lexical. It accepts both `/` and `\` in every input and writes `/` in results,
-so its values can be passed directly to `open`, `std.fs` and `std.env`. It does not resolve links, inspect
-the filesystem or raise `IoError`. Empty paths have parent `.` and normalize to `.`, roots have an empty
-name, and dotfiles such as `.bashrc` have no extension. A drive path such as `C:/x` is absolute, while
-`C:x` is drive-relative. `with_extension` accepts `txt` or `.txt`, removes a suffix for an empty
-extension, and rejects extensions containing separators or ending in a dot. `relative_to` normalizes
-both inputs before comparing them, then returns `None` when roots or components do not match. Windows
-drive-preserving joins match drive letters case-sensitively, and a trailing empty component preserves a
-trailing `/` as in `os.path.join`. UNC and repeated `//` roots are not distinguished. Names made only of
-dots, names beginning with only dots before their first suffix, and names ending in a dot have no extension.
+These calls follow the host's path rules without opening files. On Unix, `\` is part of a name.
+`relative_to` checks whole components and rejects `..` in the remainder. It does not follow links;
+use `real_path` from `std.fs` to resolve them.
 
 ### `std.env`
 

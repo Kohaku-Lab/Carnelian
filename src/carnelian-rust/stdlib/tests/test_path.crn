@@ -1,90 +1,37 @@
-"""Runnable tests for pure lexical path operations."""
+"""Check native paths without touching the filesystem."""
 
-from std.path import (
-    extension,
-    is_absolute,
-    join,
-    join_all,
-    name,
-    normalize,
-    parent,
-    parts,
-    separator,
-)
-from std.path import relative_to, stem, with_extension, with_name
+from std.path import extension, is_absolute, join, name, parent, parts, relative_to, separator
+from std.path import stem, with_extension, with_name
 
 
 def main():
-    """Checks roots, components, names, suffixes, joins and lexical normalization."""
-    assert separator() == "/" or separator() == "\\"
-    assert name("") == "" and name(".") == "" and name("/") == "" and name("a/b/") == "b"
-    assert name("..") == ".." and name("..file") == "..file" and name("...") == "..."
-    assert parent("") == "." and parent("a") == "." and parent("a/b") == "a"
-    assert parent("/") == "/" and parent("C:\\") == "C:/"
-
-    assert stem(".gitignore") == ".gitignore"
+    """Check joins, names and relative paths on the current platform."""
+    path = join("data", "reports", "notes.tar.gz")
+    assert parts(path) == ["data", "reports", "notes.tar.gz"]
+    assert parent(path) == join("data", "reports")
+    assert name(path) == "notes.tar.gz"
+    assert stem(path) == "notes.tar" and extension(path) == ".gz"
     assert extension(".gitignore") == ""
-    assert stem("..") == ".." and extension("..") == ""
-    assert stem("..file") == "..file" and extension("..file") == ""
-    assert stem("...") == "..." and extension("...") == ""
-    assert stem("file.") == "file." and extension("file.") == ""
-    assert with_extension("file.", "") == "file."
-    assert with_extension("file.", ".txt") == "file..txt"
-    assert with_extension("..", "") == ".."
-    assert with_extension("a/..", "") == "a/.."
-    assert stem(".tar.gz") == ".tar" and extension(".tar.gz") == ".gz"
-    assert stem("archive.tar.gz") == "archive.tar" and extension("archive.tar.gz") == ".gz"
-    assert with_extension("archive.tar.gz", ".zip") == "archive.tar.zip"
-    assert with_extension("archive.tar.gz", "zip") == "archive.tar.zip"
-    assert with_extension("archive.tar.gz", "") == "archive.tar"
-    assert with_name("a/b.txt", "c.md") == "a/c.md"
-    assert with_name("C:file", "other") == "C:other"
-    assert with_name("a/foo:/b", "c") == "a/foo:/c"
+    assert parent("report") == "."
+    assert name("") == ""
 
-    assert join("a", "b") == "a/b"
-    assert join("a", "/b") == "/b"
-    assert join("a", "") == "a/"
-    assert join("foo:", "bar") == "foo:/bar"
-    assert join("a/foo:", "bar") == "a/foo:/bar"
-    assert join("1:", "a") == "1:/a"
-    assert join("a\\foo:", "") == "a/foo:/"
-    assert join("C:/a", "C:b") == "C:/a/b"
-    assert join("C:/a", "/b") == "C:/b"
-    assert join("C:a", "C:b") == "C:a/b"
-    assert join("C:a", "D:b") == "D:b"
-    assert join("C:", "b") == "C:b"
-    assert join("C:/", "C:") == "C:/"
-    assert join("C:/a/", "C:") == "C:/a/"
-    assert join_all(["a", "b", "c"]) == "a/b/c"
-    assert join_all(["C:", "a", "b"]) == "C:a/b"
-    assert join_all(["C:/a", "C:b", "c"]) == "C:/a/b/c"
-    assert join_all(["a", "/b", "c"]) == "/b/c"
-    assert join_all([]) == ""
+    assert with_name(path, "new.txt") == join("data", "reports", "new.txt")
+    assert with_extension(path, "zip") == join("data", "reports", "notes.tar.zip")
+    assert with_extension(path, ".zip") == with_extension(path, "zip")
+    assert with_extension(path, "") == join("data", "reports", "notes.tar")
 
-    assert normalize("") == "."
-    assert normalize(".") == "."
-    assert normalize("a//b/./c/../d") == "a/b/d"
-    assert normalize("../../a/../b") == "../../b"
-    assert normalize("/a/../../b") == "/b"
-    assert normalize("C:\\a\\..\\b") == "C:/b"
-    assert normalize("C:") == "C:"
-    assert normalize("C:file") == "C:file"
-
-    assert relative_to("a/b/c", "a") == "b/c"
+    assert relative_to(path, "data") == join("reports", "notes.tar.gz")
+    assert relative_to(path, "dat") is None
+    assert relative_to("a/../b", "a") is None
     assert relative_to("a/./b", "a/b") == "."
-    assert relative_to("a/b", "a/c") is None
-    assert relative_to("/a/b", "/") == "a/b"
-    assert relative_to("C:\\a\\b", "C:/a") == "b"
-    assert relative_to("a/../b", ".") == "b"
-    assert relative_to("C:a", "D:") is None
-    assert relative_to("a/b", ".") == "a/b"
-    assert relative_to("..", ".") is None
-    assert name("a/.") == "a" and parent("a/.") == "."
-    assert not is_absolute("1:/a")
+    assert relative_to(path, ".") == path
 
-    assert not is_absolute("") and not is_absolute("a/b")
-    assert is_absolute("/") and is_absolute("C:\\")
-    assert parts("") == [] and parts(".") == []
-    assert parts("/a//b/") == ["/", "a", "b"]
-    assert parts("C:\\a\\b") == ["C:/", "a", "b"]
-    assert parts("a/../b") == ["a", "..", "b"]
+    if separator() == "\\":
+        assert is_absolute("C:/file") and not is_absolute("C:file")
+        assert not is_absolute("/file")
+        assert is_absolute(r"\\server\share\file")
+        assert join("C:/data", "D:/file") == "D:/file"
+    else:
+        assert name(r"a\b") == r"a\b"
+        assert join("data", "/file") == "/file"
+        assert not is_absolute("C:/file")

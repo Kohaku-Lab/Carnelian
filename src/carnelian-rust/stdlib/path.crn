@@ -1,241 +1,94 @@
-"""Pure lexical operations on POSIX and Windows-style paths.
-
-Paths are text only, so these functions never inspect the filesystem. Both `/` and `\\` are
-accepted as separators. Results use `/` as their canonical separator, while `separator()` gives
-the separator of the operating system running the program. A drive such as `C:/` is absolute;
-`C:folder` is drive-relative. Comparisons are case-sensitive, including drive letters.
-Names made only of dots, names whose first suffix is preceded only by dots, and names ending in a dot
-have no extension.
-"""
-
-
-def _root_parts(path: str) -> tuple[str, list[str]]:
-    """The root and non-empty components of a path with separators made uniform."""
-    rust:
-        let path = path.replace('\\', "/");
-        let bytes = path.as_bytes();
-        let drive = bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':');
-        let absolute_drive = drive && bytes.get(2) == Some(&b'/');
-        let root_end = if absolute_drive { 3 } else if drive { 2 } else if path.starts_with('/') { 1 } else { 0 };
-        let root = path[..root_end].to_owned();
-        let rest = &path[root_end..];
-        let parts = rest
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .map(str::to_owned)
-            .collect();
-        (root, parts)
-
-
-def _render(root: str, parts: list[str]) -> str:
-    """Writes components after a root, using the canonical separator."""
-    written = "/".join(parts)
-    if root == "":
-        return written if written != "" else "."
-    return root + written
-
-
-def _is_absolute_root(root: str) -> bool:
-    """Whether a parsed root is absolute."""
-    return root.endswith("/")
-
-
-def _is_drive_only(path: str) -> bool:
-    """Whether text is exactly an ASCII drive designator such as `C:`."""
-    rust:
-        let bytes = path.as_bytes();
-        bytes.len() == 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
-
-
-def _drive_prefix(root: str) -> str:
-    """Returns the drive designator from a parsed root, when it has one."""
-    rust:
-        let bytes = root.as_bytes();
-        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-            root[..2].to_owned()
-        } else {
-            "".to_owned()
-        }
-
-
-def _drive_tail(path: str) -> str:
-    """Removes a drive designator from text, when it has one."""
-    rust:
-        let bytes = path.as_bytes();
-        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-            path[2..].to_owned()
-        } else {
-            path.to_owned()
-        }
+"""Build and inspect paths using the host operating system's rules, without opening files."""
 
 
 def separator() -> str:
-    """The operating system's native path separator, `/` or `\\`."""
+    """The host's default path separator."""
     rust:
         std::path::MAIN_SEPARATOR_STR.to_owned()
 
 
-def join(base: str, other: str) -> str:
-    """Joins two paths with POSIX roots and Windows drive-preserving semantics.
-
-    A final empty component keeps a trailing separator, as `os.path.join` does. Dots and
-    redundant separators stay in place; use `normalize` when lexical cleanup is wanted.
-    """
-    if base == "":
-        return other.replace("\\", "/")
-    if other == "":
-        if base.endswith("/") or base.endswith("\\"):
-            return base.replace("\\", "/")
-        if _is_drive_only(base):
-            return base
-        return base.replace("\\", "/") + "/"
-    base = base.replace("\\", "/")
-    other = other.replace("\\", "/")
-    base_root, _ = _root_parts(base)
-    other_root, _ = _root_parts(other)
-    base_drive = _drive_prefix(base_root)
-    other_drive = _drive_prefix(other_root)
-    if other_drive != "":
-        if other_root.endswith("/"):
-            return other
-        if base_drive != other_drive:
-            return other
-        tail = _drive_tail(other)
-        if tail == "":
-            return base if base.endswith("/") or _is_drive_only(base) else base + "/"
-        return base + ("" if base.endswith("/") or _is_drive_only(base) else "/") + tail
-    if other_root == "/":
-        return base_drive + other if base_drive != "" else other
-    return base + ("" if base.endswith("/") or _is_drive_only(base) else "/") + other
-
-
-def join_all(parts: list[str]) -> str:
-    """Joins all paths from left to right with the rules of `join`, or gives an empty string for no parts."""
-    result = ""
-    for part in parts:
-        result = join(result, part)
-    return result
+def join(base: str, *parts: str) -> str:
+    """Join path components, starting over at an absolute path."""
+    rust:
+        let mut path = std::path::PathBuf::from(base);
+        path.extend(parts);
+        path.into_os_string().into_string().unwrap()
 
 
 def parent(path: str) -> str:
-    """The lexical parent, with `.` for a relative path without a parent and a root for a root path."""
-    root, raw_parts = _root_parts(path)
-    components = [part for part in raw_parts if part != "."]
-    if components:
-        components.pop()
-        return _render(root, components)
-    return root if root != "" else "."
+    """The enclosing directory, or the root itself for a root path."""
+    rust:
+        let path = std::path::Path::new(path);
+        let parent = path.parent().unwrap_or(path);
+        if parent.as_os_str().is_empty() { ".".to_owned() } else { parent.to_str().unwrap().to_owned() }
 
 
 def name(path: str) -> str:
-    """The final component, ignoring trailing separators, or an empty string for an empty or root path."""
-    _, raw_parts = _root_parts(path)
-    components = [part for part in raw_parts if part != "."]
-    return components[-1] if components else ""
-
-
-def _split_suffix(file_name: str) -> tuple[str, str]:
-    """Splits a final name, with no suffix for leading-dot or trailing-dot names."""
+    """The final file name, or empty text if there is none."""
     rust:
-        let Some(at) = file_name.rfind('.') else {
-            return (file_name.to_owned(), "".to_owned());
-        };
-        if file_name[..at].bytes().all(|b| b == b'.') {
-            return (file_name.to_owned(), "".to_owned());
-        }
-        if at == file_name.len() - 1 {
-            return (file_name.to_owned(), "".to_owned());
-        }
-        (file_name[..at].to_owned(), file_name[at..].to_owned())
+        std::path::Path::new(path).file_name().unwrap_or_default().to_str().unwrap().to_owned()
 
 
 def stem(path: str) -> str:
-    """The final component without its last suffix, leaving a dotfile such as `.bashrc` unchanged."""
-    file_stem, _ = _split_suffix(name(path))
-    return file_stem
+    """The name without its last extension."""
+    rust:
+        std::path::Path::new(path).file_stem().unwrap_or_default().to_str().unwrap().to_owned()
 
 
 def extension(path: str) -> str:
-    """The final suffix, including its leading dot; dot-only and trailing-dot names have none."""
-    _, file_extension = _split_suffix(name(path))
-    return file_extension
+    """The last extension including its dot, or empty text when absent."""
+    rust:
+        match std::path::Path::new(path).extension() {
+            Some(ext) => format!(".{}", ext.to_str().unwrap()),
+            None => String::new(),
+        }
 
 
 def with_name(path: str, new_name: str) -> str:
-    """Replaces the final component with `new_name`; rejects empty, `.`, `..`, separators, and rooted or drive names."""
-    assert (
-        new_name != ""
-        and new_name != "."
-        and new_name != ".."
-        and "/" not in new_name
-        and "\\" not in new_name
-        and _root_parts(new_name)[0] == ""
-    ), "a name has no separators, is not a dot, and is not rooted"
-    root, raw_parts = _root_parts(path)
-    components = [part for part in raw_parts if part != "."]
-    assert components, "a path with a final component is required"
-    components[-1] = new_name
-    return _render(root, components)
+    """Replace the final name with one file name."""
+    assert name(path), "a path with a final name is required"
+    assert new_name and name(new_name) == new_name, "a name has no separators and is not a dot"
+    return _replace_name(path, new_name)
+
+
+def _replace_name(path: str, new_name: str) -> str:
+    """Replace a file name while keeping its directory."""
+    rust:
+        std::path::Path::new(path).with_file_name(new_name).into_os_string().into_string().unwrap()
 
 
 def with_extension(path: str, ext: str) -> str:
-    """Replaces the last suffix; `ext` is empty or has no separators or trailing dot."""
-    assert (
-        "/" not in ext and "\\" not in ext and not ext.endswith(".")
-    ), "an extension has no separator or trailing dot"
-    root, raw_parts = _root_parts(path)
-    components = [part for part in raw_parts if part != "."]
-    assert components, "a path with a final component is required"
-    old_stem, _ = _split_suffix(components[-1])
-    new_extension = "" if ext == "" else (ext if ext.startswith(".") else "." + ext)
-    components[-1] = old_stem + new_extension
-    return _render(root, components)
-
-
-def normalize(path: str) -> str:
-    """Collapses `.`, `..` and redundant separators, preserving leading `..` on relative paths and roots on absolute ones."""
-    root, source = _root_parts(path)
-    kept: list[str] = []
-    for part in source:
-        if part == ".":
-            continue
-        if part == ".." and kept and kept[-1] != "..":
-            kept.pop()
-        elif part == ".." and not _is_absolute_root(root):
-            kept.append(part)
-        elif part != "..":
-            kept.append(part)
-    return _render(root, kept)
-
-
-def relative_to(path: str, base: str) -> str | None:
-    """The path relative to `base`, or `None` unless the normalized path is below that base."""
-    path_root, raw_path_parts = _root_parts(normalize(path))
-    base_root, raw_base_parts = _root_parts(normalize(base))
-    path_parts = [part for part in raw_path_parts if part != "."]
-    base_parts = [part for part in raw_base_parts if part != "."]
-    if path_root != base_root or len(base_parts) > len(path_parts):
-        return None
-    for at in range(len(base_parts)):
-        if path_parts[at] != base_parts[at]:
-            return None
-    rest = path_parts[len(base_parts) :]
-    if rest and rest[0] == "..":
-        return None
-    return _render("", rest)
+    """Replace the final extension, or remove it when ext is empty."""
+    suffix = ext.removeprefix(".")
+    assert not ext.endswith("."), "an extension has no trailing dot"
+    return with_name(path, stem(path) + ("." + suffix if suffix else ""))
 
 
 def is_absolute(path: str) -> bool:
-    """Whether a path starts at a POSIX root or an absolute Windows drive root."""
-    root, _ = _root_parts(path)
-    return _is_absolute_root(root)
+    """Whether the path is independent of the current directory."""
+    rust:
+        std::path::Path::new(path).is_absolute()
 
 
 def parts(path: str) -> list[str]:
-    """The root, when present, followed by non-empty lexical components, retaining `..` components."""
-    root, components = _root_parts(path)
-    result: list[str] = []
-    if root != "":
-        result.append(root)
-    result.extend([component for component in components if component != "."])
-    return result
+    """The components of a path, including its drive or root when present."""
+    rust:
+        std::path::Path::new(path).iter().map(|part| part.to_str().unwrap().to_owned()).collect()
+
+
+def relative_to(path: str, base: str) -> str | None:
+    """The path below base, a dot for base itself, or None outside it."""
+    rust:
+        use std::path::{Component, Path};
+        let path = Path::new(path);
+        let base = Path::new(base);
+        let path = path.strip_prefix(".").unwrap_or(path);
+        let base = base.strip_prefix(".").unwrap_or(base);
+        let rest = path.strip_prefix(base).ok()?;
+        if !rest.components().all(|part| matches!(part, Component::Normal(_))) {
+            return None;
+        }
+        if rest.as_os_str().is_empty() {
+            return Some(".".to_owned());
+        }
+        Some(rest.to_str().unwrap().to_owned())

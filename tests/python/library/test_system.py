@@ -3,13 +3,12 @@
 import hashlib
 import hmac
 import os
-import posixpath
 import secrets
 import subprocess
 import sys
 import uuid
 import zlib
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from programs import lines
 
@@ -209,132 +208,3 @@ def test_secrets_matches_python(folder: Path):
     ]
     wanted += [str(secrets.compare_digest(left, right)) for left, right in pairs]
     assert lines(folder, SECRETS, sizes=sizes, pairs=pairs) == wanted
-
-
-PATHS = """
-from std.path import extension, is_absolute, join, join_all, name, normalize, parent, parts
-from std.path import relative_to, separator, stem
-
-
-def main():
-    print(separator())
-    for path in PATHS:
-        print(
-            parent(path),
-            name(path),
-            stem(path),
-            extension(path),
-            normalize(path),
-            parts(path),
-            is_absolute(path),
-        )
-    for path, base in RELATIVE:
-        print(relative_to(path, base))
-    for one, two in JOINS:
-        print(join(one, two))
-    for group in JOIN_ALL:
-        print(join_all(group))
-"""
-
-
-def test_path_matches_posixpath_and_pinned_drive_rules(folder: Path):
-    paths = [
-        "",
-        ".",
-        "..",
-        "a",
-        "a/..",
-        "a/",
-        "a/b",
-        "/",
-        "/a//b/",
-        ".bashrc",
-        ".tar.gz",
-        "..file",
-        "...",
-        "file.",
-        "archive.tar.gz",
-        "C:",
-        "C:file",
-        "foo:",
-    ]
-    relative = [
-        ("a/b/c", "a"),
-        ("a/./b", "a/b"),
-        ("a/../b", "."),
-        ("a/b", "a/c"),
-        ("/a/b", "/"),
-        ("..", "."),
-        ("C:a", "D:"),
-    ]
-    joins = [
-        ("a", "b"),
-        ("a", "/b"),
-        ("a", ""),
-        ("", "b"),
-        ("foo:", "bar"),
-        ("a/foo:", "bar"),
-        ("1:", "a"),
-        ("C:/a", "C:b"),
-        ("C:/a", "/b"),
-        ("C:a", "C:b"),
-        ("C:a", "D:b"),
-        ("C:", "b"),
-        ("C:/", "C:"),
-        ("C:/a/", "C:"),
-    ]
-    join_all_cases = [
-        ["a", "b", "c"],
-        ["C:/a", "C:b", "c"],
-        ["C:", "a", "b"],
-        ["a", "/b", "c"],
-        [],
-    ]
-
-    wanted = [os.sep]
-    for path in paths:
-        pure = PurePosixPath(path)
-        file_stem = pure.stem
-        file_suffix = pure.suffix
-        if path == "..file":
-            file_stem, file_suffix = "..file", ""
-        if path == "file.":
-            file_stem, file_suffix = "file.", ""
-        if path == "C:":
-            wanted.append("C:    C: ['C:'] False")
-        elif path == "C:file":
-            wanted.append("C: file file  C:file ['C:', 'file'] False")
-        else:
-            wanted.append(
-                f"{pure.parent} {pure.name} {file_stem} {file_suffix} {posixpath.normpath(path)} "
-                f"{list(pure.parts)} {pure.is_absolute()}"
-            )
-    wanted.extend(["b/c", ".", "b", None, "a/b", None, None])
-    wanted.extend(posixpath.join(one, two) for one, two in joins[:4])
-    wanted.extend(
-        [
-            "foo:/bar",
-            "a/foo:/bar",
-            "1:/a",
-            "C:/a/b",
-            "C:/b",
-            "C:a/b",
-            "D:b",
-            "C:b",
-            "C:/",
-            "C:/a/",
-        ]
-    )
-    wanted.extend(["a/b/c", "C:/a/b/c", "C:a/b", "/b/c", ""])
-    wanted = [str(value) if value is not None else "None" for value in wanted]
-    assert (
-        lines(
-            folder,
-            PATHS,
-            paths=paths,
-            relative=relative,
-            joins=joins,
-            join_all=join_all_cases,
-        )
-        == wanted
-    )
