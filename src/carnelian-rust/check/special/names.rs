@@ -1,7 +1,7 @@
 //! Which of these methods there are, and how each is written.
 
 use crate::check::checker::{Checker, Head};
-use crate::diagnostics::Kind;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Mode, Param};
 use crate::syntax::tree::{Function, Name, Op};
 use crate::types::Type;
@@ -67,30 +67,33 @@ pub fn rust_name(name: &str) -> &str {
 }
 
 impl Checker {
-    /// Checks that a method of the class `of` whose name begins with `__` is one that the language calls,
-    /// and is written as that has to be.
+    /// Check a special method's signature and whether either name would shadow the other in Rust.
     pub fn is_special(&mut self, of: &Name, method: &Function, head: &Head) {
         let name = &method.name;
-        if !name.text.starts_with("__") {
-            return;
-        }
-
-        let Some(row) = TABLE.iter().find(|row| row.name == name.text) else {
+        let Some(row) = TABLE.iter().find(|row| row.name == name.text || row.rust == name.text)
+        else {
+            if !name.text.starts_with("__") {
+                return;
+            }
             let known = TABLE.iter().map(|row| row.name);
             let message = format!("`{}` has no special meaning", name.text);
             return self.unknown(name.span, message, &name.text, known);
         };
 
-        if !is_written_like(row, &of.text, head, method.gives_itself) {
+        let special = name.text == row.name;
+        let other = if special { row.rust } else { row.name };
+        if self.methods.contains_key(&(of.text.clone(), other.to_owned())) {
+            let message = format!("`{}` and `{}` have the same name in Rust", row.name, row.rust);
+            let span = if method.is_copy { of.span } else { name.span };
+            let wrong = Diagnostic::new(Kind::Name, span, message);
+            let label = format!("rename `{}`", row.rust);
+            self.found.push(wrong.or(label, format!("my_{}", row.rust)));
+        }
+
+        if special && !is_written_like(row, &of.text, head, method.gives_itself) {
             let message = format!("the language calls `{}`, and in another way", name.text);
             let write = row.head.replace("Self", &of.text);
             self.wrong_type(name.span, message, "how it is written", write);
-        }
-
-        let key = (of.text.clone(), row.rust.to_owned());
-        if self.methods.contains_key(&key) {
-            let message = format!("`{}` and `{}` are the same in Rust", name.text, row.rust);
-            self.wrong(Kind::Name, name.span, message);
         }
     }
 }

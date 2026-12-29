@@ -130,6 +130,53 @@ fn what_follows_from_a_mistake_is_not_said() {
     assert_eq!(mistake("return -zebra(amount) + 1").words, "zebra");
 }
 
+/// Special methods whose generated Rust names are also available as ordinary names.
+const SPECIAL: [(&str, &str); 26] = [
+    ("str", "text"),
+    ("int", "integer"),
+    ("float", "floating"),
+    ("abs", "absolute"),
+    ("repr", "repr"),
+    ("eq", "equals"),
+    ("hash", "hashed"),
+    ("lt", "is_less"),
+    ("le", "is_at_most"),
+    ("len", "len"),
+    ("bool", "is_true"),
+    ("contains", "contains"),
+    ("getitem", "item"),
+    ("setitem", "set_item"),
+    ("call", "call"),
+    ("iter", "items"),
+    ("enter", "enter"),
+    ("exit", "exit"),
+    ("neg", "negated"),
+    ("add", "plus"),
+    ("sub", "minus"),
+    ("mul", "times"),
+    ("truediv", "divided"),
+    ("floordiv", "floor_divided"),
+    ("mod", "remainder"),
+    ("pow", "power"),
+];
+
+/// A special method and its Rust name conflict in either order.
+#[test]
+fn special_methods_need_their_rust_names() {
+    for (name, plain) in SPECIAL {
+        let special = format!("__{name}__");
+        let message = format!("`{special}` and `{plain}` have the same name in Rust");
+        let method = |name: &str| format!("    def {name}(self):\n        pass\n");
+        let (a, b) = (method(&special), method(plain));
+
+        for (first, last, where_at) in [(&a, &b, plain), (&b, &a, special.as_str())] {
+            let errors = mistakes(&format!("class A:\n    x: int\n{first}{last}"));
+            let wanted = said(where_at, &message, &format!("my_{plain}"));
+            assert!(errors.contains(&wanted), "{special}: {errors:?}");
+        }
+    }
+}
+
 #[test]
 fn a_name_stands_for_one_thing() {
     let found = mistakes("def f(a: int, a: int):\n    pass\n\ndef f():\n    pass\n");

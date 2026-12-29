@@ -97,6 +97,45 @@ def run(folder: Path, **files: str) -> tuple[int, str, str]:
     return ran.returncode, ran.stdout, ran.stderr
 
 
+@pytest.mark.parametrize("special_first", [True, False])
+def test_special_method_names_cannot_collide(folder: Path, special_first: bool):
+    """Check ordinary and special methods in one type, an extension and inherited code."""
+    first = '    def __str__(self) -> str:\n        return "special"\n'
+    second = '    def text(self) -> str:\n        return "regular"\n'
+    if not special_first:
+        first, second = second, first
+
+    base = "class Base:\n    value: int\n" + first
+    for program in [
+        base + second,
+        "enum Choice:\n    Yes\n    No\n" + first + second,
+        base + "\nimplement Base:\n" + second,
+        "from .base import Base\n\nclass Child(Base):\n" + second,
+    ]:
+        code, _, said = run(folder, base=base, main=program + "\ndef main():\n    pass\n")
+        assert code == 1, said
+        assert "`__str__` and `text` have the same name in Rust" in said
+        assert "rename `text`: my_text" in said
+
+
+def test_the_constructor_and_new_have_different_rust_names(folder: Path):
+    """An ordinary new method coexists with the constructor."""
+    program = """
+class A:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+    def new(self) -> int:
+        return self.x
+
+def main():
+    print(A(7).new())
+"""
+    assert run(folder, main=program) == (0, "7\n", "")
+
+
 def test_plain_enum_comparisons_take_the_other_value(folder: Path):
     """Checks both direct calls and trait comparisons of an imported enum."""
     levels = """

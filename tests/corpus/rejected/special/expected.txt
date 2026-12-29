@@ -22,6 +22,12 @@ main.crn:19:37: type: the language calls `__str__`, and no line says what happen
    |                                     ^^^^^^^
    = end the program there: or stop
 
+main.crn:36:9: name: `__getitem__` and `item` have the same name in Rust
+   |
+36 |     def item(self) -> int:
+   |         ^^^^
+   = rename `item`: my_item
+
 main.crn:47:11: type: `__lt__` says what `<` means, and not what `<=` does
    |
 47 |     print(a <= b, a + b, a[0], len(a), -a)
