@@ -85,3 +85,31 @@ main.crn:80:5: type: `head` belongs to the caller, who would see the change
 80 |     while head is not None:
    |     ^^^^^^^^^^^^^^^^^^^^^^^
    = change one of your own: own = clone(head)
+
+main.crn:93:13: type: `chain` holds something that is also `kept`, and both would change
+   |
+93 |             chain.head.next = kept
+   |             ^^^^^^^^^^^^^^^
+   = give `kept` a value of its own before: kept = clone(kept)
+   = walk recursively on the class:         if self.next is not None: self.next....
+   = change one of your own:                own = clone(chain.head)
+
+main.crn:93:31: type: this would put something into itself
+   |
+93 |             chain.head.next = kept
+   |                               ^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:106:13: type: `chain` holds something that is also `kept`, and both would change
+    |
+106 |             chain.head.next = kept
+    |             ^^^^^^^^^^^^^^^
+    = give `kept` a value of its own before: kept = clone(kept)
+    = walk recursively on the class:         if self.next is not None: self.next....
+    = change one of your own:                own = clone(chain.head)
+
+main.crn:106:31: type: this would put something into itself
+    |
+106 |             chain.head.next = kept
+    |                               ^^^^
+    = put in a value of its own: clone(...)

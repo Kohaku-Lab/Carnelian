@@ -56,6 +56,36 @@ class Chain:
             self.head = rest
         self.head = before
 
+    def remove_even(mutable self) -> int:
+        kept: Node | None = None
+        removed = 0
+        while self.head is not None:
+            rest = self.head.next
+            if self.head.value % 2 != 0:
+                self.head.next = kept
+                kept = self.head
+            else:
+                removed += 1
+            self.head = rest
+        self.head = kept
+        return removed
+
+    def partition(mutable self, pivot: int) -> Node | None:
+        small: Node | None = None
+        large: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            if at.value < pivot:
+                at.next = small
+                small = at
+            else:
+                at.next = large
+                large = at
+            at = after
+        self.head = small
+        return large
+
     def first(self) -> int:
         if self.head is None:
             return -1
@@ -129,6 +159,15 @@ def main():
 
     chain.turn_field()
     print(chain.first(), chain.last())
+
+    dropped = chain.remove_even()
+    print(dropped, chain.first(), chain.last())
+
+    part = Chain()
+    for v in [5, 1, 8, 2]:
+        part.push_back(v)
+    big = part.partition(5)
+    print(part.first(), big is not None)
 
     small = Chain()
     small.push_back(1)

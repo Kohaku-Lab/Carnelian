@@ -83,3 +83,27 @@ def turn_taken(take head: Node | None) -> Node | None:
         before = head
         head = rest
     return before
+
+
+def read_next_after_take(mutable chain: Chain):
+    kept: Node | None = None
+    while chain.head is not None:
+        rest = chain.head.next
+        if chain.head.next is not None:
+            chain.head.next = kept
+            kept = chain.head
+        chain.head = rest
+    chain.head = kept
+
+
+def return_in_filter(mutable chain: Chain):
+    kept: Node | None = None
+    while chain.head is not None:
+        rest = chain.head.next
+        if chain.head.value == 0:
+            return
+        if chain.head.value > 0:
+            chain.head.next = kept
+            kept = chain.head
+        chain.head = rest
+    chain.head = kept

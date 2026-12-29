@@ -11,5 +11,5 @@ mod storing;
 mod trees;
 
 pub use changing::Change;
-pub use cursors::RelinkSpec;
+pub use cursors::{RelinkSpec, RelinkStepSpec};
 pub use heap::{Heap, Node, Nodes, Site, Step};

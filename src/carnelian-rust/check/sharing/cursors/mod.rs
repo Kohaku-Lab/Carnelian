@@ -2,8 +2,9 @@
 
 mod relink;
 mod relink_check;
+mod relink_safe;
 
-pub use relink::RelinkSpec;
+pub use relink::{RelinkSpec, RelinkStepSpec};
 
 use crate::check::checker::Checker;
 use crate::program::{Expr, ExprKind, Mode, Role, Stmt, StmtKind, VarId};

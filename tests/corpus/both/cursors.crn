@@ -24,6 +24,16 @@ class Node:
             self.next = rest
         self.next = before
 
+    def filter_tail(mutable self, value: int):
+        kept: Node | None = None
+        while self.next is not None:
+            rest = self.next.next
+            if self.next.value != value:
+                self.next.next = kept
+                kept = self.next
+            self.next = rest
+        self.next = kept
+
 
 class Chain:
     head: Node | None = None
@@ -90,6 +100,61 @@ class Chain:
             at = after
         self.head = before
         return steps
+
+    def remove_all(mutable self, value: int):
+        kept: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            if self.head.value != value:
+                self.head.next = kept
+                kept = self.head
+            self.head = rest
+        self.head = kept
+
+    def remove_local(mutable self, value: int) -> int:
+        kept: Node | None = None
+        removed = 0
+        at = self.head
+        while at is not None:
+            after = at.next
+            if at.value != value:
+                at.next = kept
+                kept = at
+            else:
+                removed += 1
+            at = after
+        self.head = kept
+        return removed
+
+    def remove_negated(mutable self, value: int) -> int:
+        kept: Node | None = None
+        removed = 0
+        while self.head is not None:
+            rest = self.head.next
+            if self.head.value == value:
+                removed += 1
+            else:
+                self.head.next = kept
+                kept = self.head
+            self.head = rest
+        self.head = kept
+        return removed
+
+    def partition(mutable self, pivot: int) -> Node | None:
+        small: Node | None = None
+        large: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            if at.value < pivot:
+                at.next = small
+                small = at
+            else:
+                at.next = large
+                large = at
+            at = after
+        self.head = small
+        return large
 
     def to_list(self) -> list[int]:
         out: list[int] = []
@@ -195,3 +260,23 @@ def main():
     for v in [3, 7, 1, 9, 4, 6]:
         tree.insert(v)
     print(tree.inorder())
+
+    filt = Chain()
+    for v in [1, 2, 3, 2, 4, 2, 5]:
+        filt.push_back(v)
+    filt.remove_all(2)
+    print(filt.to_list())
+    dropped = filt.remove_local(4)
+    print(dropped, filt.to_list())
+    dropped2 = filt.remove_negated(1)
+    print(dropped2, filt.to_list())
+
+    part = Chain()
+    for v in [5, 1, 8, 2, 7, 3]:
+        part.push_back(v)
+    big = part.partition(5)
+    print(part.to_list(), node_values(big))
+
+    tail = Node(10, Node(20, Node(30, Node(20, Node(40)))))
+    tail.filter_tail(20)
+    print(node_values(tail))

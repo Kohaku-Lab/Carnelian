@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{entered, mentions, State};
+use crate::check::sharing::RelinkStepSpec;
 use crate::diagnostics::Kind;
-use crate::program::{Function, Keeps, MethodKind, Mode, Relink, Role, Stmt, VarId};
+use crate::program::{Function, Keeps, MethodKind, Mode, Relink, RelinkStep, Role, Stmt, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_param;
@@ -168,9 +169,25 @@ impl Checker {
             .relinks
             .iter()
             .filter_map(|s| {
-                let (rest, acc) = (var_at(s.rest_site)?, var_at(s.acc_site)?);
-                let take_var = s.take_site.and_then(var_at);
-                Some(Relink { loop_span: s.loop_span, take_var, field: s.field.clone(), rest, acc })
+                let (rest, take_var) = (var_at(s.rest_site)?, s.take_site.and_then(var_at));
+
+                let step = match s.step {
+                    RelinkStepSpec::Always { acc_site } => {
+                        RelinkStep::Always { acc: var_at(acc_site)? }
+                    }
+                    RelinkStepSpec::Branch { then_site, else_site } => RelinkStep::Branch {
+                        then_acc: then_site.and_then(var_at),
+                        else_acc: else_site.and_then(var_at),
+                    },
+                };
+
+                Some(Relink {
+                    loop_span: s.loop_span,
+                    take_var,
+                    field: s.field.clone(),
+                    rest,
+                    step,
+                })
             })
             .collect();
         (cursors, relinks)

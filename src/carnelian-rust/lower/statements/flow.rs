@@ -8,7 +8,7 @@ use crate::lower::names::name as rust_name;
 use crate::lower::plan::every_value;
 use crate::lower::statements::assign::unbox_option;
 use crate::lower::values::Rep;
-use crate::program::{self, Each, ExprKind, Relink};
+use crate::program::{self, Each, ExprKind, Relink, RelinkStep, VarId};
 use crate::source::Span;
 
 impl Lowerer<'_> {
@@ -74,19 +74,23 @@ impl Lowerer<'_> {
         let node = self.plan.fresh("node");
         let prev = self.asked.insert(place_key.clone(), (node.clone(), Rep::Place));
 
-        let (prefix, tail) = body.split_at(body.len() - 4);
+        let step_len = match relink.step {
+            RelinkStep::Always { .. } => 4,
+            RelinkStep::Branch { .. } => 3,
+        };
+        let (prefix, tail) = body.split_at(body.len() - step_len);
         let mut lines = self.block(prefix);
-        self.restore_asked(vec![(place_key, prev)]);
         lines.extend(self.relink_tail(relink, &node, target, boxed, tail));
+        self.restore_asked(vec![(place_key, prev)]);
 
         let condition =
             Some(Expr::IsLet { pattern: format!("Some(mut {node})"), value: Box::new(src) });
         StmtKind::While { label: None, condition, body: lines }
     }
 
-    /// Emits the 4 zero-clone pointer-reversal statements at the end of a relinking loop.
+    /// Emits the zero-clone pointer-relinking tail (unconditional or conditional).
     fn relink_tail(
-        &self,
+        &mut self,
         relink: &Relink,
         node: &str,
         target: Expr,
@@ -94,37 +98,88 @@ impl Lowerer<'_> {
         tail: &[program::Stmt],
     ) -> Vec<Stmt> {
         let rest_name = self.plan.rust(relink.rest);
-        let acc_name = self.plan.rust(relink.acc);
         let field_name = rust_name(&relink.field);
-        let node_field =
-            || Expr::Field { of: Box::new(Expr::Name(node.to_owned())), name: field_name.clone() };
+        let take_next =
+            Expr::Field { of: Box::new(Expr::Name(node.to_owned())), name: field_name.clone() }
+                .method("take", vec![]);
 
-        let s1 = StmtKind::Let {
-            mutable: false,
-            name: rest_name.clone(),
-            ty: None,
-            value: Some(unbox_option(node_field().method("take", vec![]))),
-        };
+        let mut lines = vec![Stmt {
+            kind: StmtKind::Let {
+                mutable: false,
+                name: rest_name.clone(),
+                ty: None,
+                value: Some(unbox_option(take_next)),
+            },
+            span: tail[0].span,
+        }];
 
-        let s2 = StmtKind::Assign {
-            place: node_field(),
-            value: Expr::Name(acc_name.clone()).method("map", vec![Expr::name("Box::new")]),
-        };
-        let s3 = StmtKind::Assign {
-            place: Expr::Name(acc_name),
-            value: Expr::call("Some", Expr::Name(node.to_owned())),
-        };
+        match relink.step {
+            RelinkStep::Always { acc } => {
+                lines.extend(self.relink_attach(acc, node, &field_name, &tail[1..3]));
+            }
+            RelinkStep::Branch { then_acc, else_acc } => {
+                let program::StmtKind::If { condition, body, otherwise } = &tail[1].kind else {
+                    unreachable!("branch relink has an `if` statement")
+                };
+
+                let cond = self.plain(condition);
+                let then_body = self.relink_branch(body, then_acc, node, &field_name);
+                let else_body = self.relink_branch(otherwise, else_acc, node, &field_name);
+                lines.push(Stmt {
+                    kind: StmtKind::If { condition: cond, body: then_body, otherwise: else_body },
+                    span: tail[1].span,
+                });
+            }
+        }
 
         let rest_val = match boxed {
             true => Expr::Name(rest_name).method("map", vec![Expr::name("Box::new")]),
             false => Expr::Name(rest_name),
         };
-        let s4 = StmtKind::Assign { place: target, value: rest_val };
-        [s1, s2, s3, s4]
-            .into_iter()
-            .zip(tail)
-            .map(|(kind, s)| Stmt { kind, span: s.span })
-            .collect()
+        lines.push(Stmt {
+            kind: StmtKind::Assign { place: target, value: rest_val },
+            span: tail.last().expect("relink tail non-empty").span,
+        });
+        lines
+    }
+
+    /// Lowers one branch of a conditional relinking `if`/`else`.
+    fn relink_branch(
+        &mut self,
+        branch: &[program::Stmt],
+        acc: Option<VarId>,
+        node: &str,
+        field_name: &str,
+    ) -> Vec<Stmt> {
+        let Some(acc) = acc else {
+            return self.block(branch);
+        };
+        let (pre, end) = branch.split_at(branch.len() - 2);
+        let mut lines = self.block(pre);
+        lines.extend(self.relink_attach(acc, node, field_name, end));
+        lines
+    }
+
+    /// Emits `node.<field> = acc.map(Box::new); acc = Some(node);`.
+    fn relink_attach(
+        &self,
+        acc: VarId,
+        node: &str,
+        field_name: &str,
+        pair: &[program::Stmt],
+    ) -> [Stmt; 2] {
+        let acc_name = self.plan.rust(acc);
+        let place =
+            Expr::Field { of: Box::new(Expr::Name(node.to_owned())), name: field_name.to_owned() };
+        let link = StmtKind::Assign {
+            place,
+            value: Expr::Name(acc_name.clone()).method("map", vec![Expr::name("Box::new")]),
+        };
+        let push = StmtKind::Assign {
+            place: Expr::Name(acc_name),
+            value: Expr::call("Some", Expr::Name(node.to_owned())),
+        };
+        [Stmt { kind: link, span: pair[0].span }, Stmt { kind: push, span: pair[1].span }]
     }
 
     /// `for pattern in source { body }`.

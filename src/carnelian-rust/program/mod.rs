@@ -28,7 +28,7 @@ pub use values::{
     Closure, Comprehension, DictComprehension, Each, Exit, Expr, ExprKind, Failing, Key, Piece,
     Rescue, Slot, Sort, Source, Spec, StaticCall, Test,
 };
-pub use variables::{Relink, Role, VarId, Variable};
+pub use variables::{Relink, RelinkStep, Role, VarId, Variable};
 
 /// Shifted spans from copied ancestor code or a monotonically renumbered merged `__init__`.
 #[derive(Clone, Debug)]

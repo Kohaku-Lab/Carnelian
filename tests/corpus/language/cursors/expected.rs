@@ -120,6 +120,42 @@ impl Chain {
         self.head = before;
     }
 
+    pub fn remove_even(&mut self) -> i64 {
+        let mut kept: Option<Node> = None;
+        let mut removed = 0;
+        while let Some(mut node) = self.head.take() {
+            let rest = node.next.take().map(|one| *one);
+            if (crn::int(node.value) % 2).at(64) != 0 {
+                node.next = kept.map(Box::new);
+                kept = Some(node);
+            } else {
+                removed = (crn::int(removed) + 1).at(68);
+            }
+            self.head = rest;
+        }
+        self.head = kept;
+        removed
+    }
+
+    pub fn partition(&mut self, pivot: i64) -> Option<Node> {
+        let mut small: Option<Node> = None;
+        let mut large: Option<Node> = None;
+        let mut at = self.head.take();
+        while let Some(mut node) = at.take() {
+            let after = node.next.take().map(|one| *one);
+            if node.value < pivot {
+                node.next = small.map(Box::new);
+                small = Some(node);
+            } else {
+                node.next = large.map(Box::new);
+                large = Some(node);
+            }
+            at = after;
+        }
+        self.head = small;
+        large
+    }
+
     pub fn first(&self) -> i64 {
         let Some(head) = self.head.as_ref() else {
             return -1;
@@ -273,6 +309,14 @@ pub fn main() {
     println!("{} {} {}", chain.size, chain.first(), chain.last());
     chain.turn_field();
     println!("{} {}", chain.first(), chain.last());
+    let dropped = chain.remove_even();
+    println!("{dropped} {} {}", chain.first(), chain.last());
+    let mut part = Chain::new(None, 0);
+    for &v in &vec![5, 1, 8, 2] {
+        part.push_back(v);
+    }
+    let big = part.partition(5);
+    println!("{} {}", part.first(), crn::bool_text(big.is_some()));
     let mut small = Chain::new(None, 0);
     small.push_back(1);
     small.push_back(2);
@@ -351,5 +395,28 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
+    }
+
+    /// `a / b`, rounded down.
+    fn whole_part(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let whole = a.checked_div(b).ok_or(TOO_LARGE)?;
+        Ok(if a % b != 0 && (a < 0) != (b < 0) { whole - 1 } else { whole })
+    }
+
+    /// What is left of `a` after that, which has the sign of `b`.
+    fn rest(a: i64, b: i64) -> Result<i64, &'static str> {
+        if b == 0 {
+            return Err("division by zero");
+        }
+        let rest = a.wrapping_rem(b);
+        Ok(if rest != 0 && (rest < 0) != (b < 0) { rest + b } else { rest })
+    }
+
+    steps! {
+        Div div whole_part;
+        Rem rem rest;
     }
 }

@@ -2,7 +2,8 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::canonical_place;
-use crate::check::sharing::cursors::relink::{while_some_place, RelinkSpec};
+use crate::check::sharing::cursors::relink::RelinkSpec;
+use crate::check::sharing::cursors::relink_safe::while_some_place;
 use crate::check::sharing::{Change, Node, Nodes, Site, Step};
 use crate::program::{Expr, ExprKind, Role, StmtKind, VarId};
 use crate::source::Span;
@@ -47,48 +48,49 @@ impl Checker {
         self.change(&place, Change::Itself, &place_name, span);
 
         let inner_ty = place.ty.bare().clone();
-        let acc = self.vars.iter().position(|v| v.role == Role::Local && v.site == spec.acc_site);
+        let accs: Vec<VarId> = spec
+            .acc_sites()
+            .into_iter()
+            .filter_map(|site| {
+                self.vars.iter().position(|v| v.role == Role::Local && v.site == site)
+            })
+            .collect();
+
         let checked = self.nested(|checker| {
             checker.assume(condition, true);
-            checker.seed_relink_heap(&place, &inner_ty, &spec.field, acc, span);
+            checker.seed_relink_heap(&place, &inner_ty, &spec.field, &accs, span);
             checker.block(body)
         });
 
-        self.finish_relink_heap(&place, &inner_ty, acc, span);
+        self.finish_relink_heap(&place, &inner_ty, &accs, span);
         StmtKind::While { condition: asked, body: checked }
     }
 
-    /// Seeds disjoint abstract nodes for the current node, its remainder, and the reversed prefix.
+    /// Seeds disjoint abstract nodes for the current node, its remainder, and each accumulator.
     fn seed_relink_heap(
         &mut self,
         place: &Expr,
         inner_ty: &Type,
         field: &str,
-        acc: Option<VarId>,
+        accs: &[VarId],
         span: Span,
     ) {
         let cur = Node::made(Site::new(span, 0), inner_ty.clone());
-        let acc_node = Node::made(Site::new(span, 1), inner_ty.clone());
-        let rest = Node::made(Site::new(span, 2), inner_ty.clone());
-        for node in [&cur, &acc_node, &rest] {
-            self.state.heap.begin(node);
-        }
+        let rest = Node::made(Site::new(span, 1), inner_ty.clone());
+        self.state.heap.begin(&cur);
+        self.state.heap.begin(&rest);
 
         self.state.heap.put(&cur, &Step::Field(field.to_owned()), Nodes::from([rest]));
         self.set_place_nodes(place, Nodes::from([cur]));
-        if let Some(acc) = acc {
-            self.state.heap.vars[acc] = Nodes::from([acc_node]);
+        for (at, &acc) in accs.iter().enumerate() {
+            let node = Node::made(Site::new(span, 10 + at), inner_ty.clone());
+            self.state.heap.begin(&node);
+            self.state.heap.vars[acc] = Nodes::from([node]);
         }
     }
 
-    /// Clears `place` (now `None`) and binds `acc` to a fresh owned chain node after the loop.
-    fn finish_relink_heap(
-        &mut self,
-        place: &Expr,
-        inner_ty: &Type,
-        acc: Option<VarId>,
-        span: Span,
-    ) {
+    /// Clears `place` (now `None`) and binds each accumulator to a fresh owned chain node.
+    fn finish_relink_heap(&mut self, place: &Expr, inner_ty: &Type, accs: &[VarId], span: Span) {
         self.set_place_nodes(place, Nodes::new());
         if let Some(pk) = canonical_place(place) {
             self.state
@@ -96,8 +98,8 @@ impl Checker {
                 .retain(|kp, _| !(kp.var == pk.var && kp.fields.starts_with(&pk.fields)));
         }
 
-        if let Some(acc) = acc {
-            let out = Node::made(Site::new(span, 3), inner_ty.clone());
+        for (at, &acc) in accs.iter().enumerate() {
+            let out = Node::made(Site::new(span, 20 + at), inner_ty.clone());
             self.state.heap.begin(&out);
             self.state.heap.vars[acc] = Nodes::from([out]);
             self.vars[acc].changes = true;
