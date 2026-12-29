@@ -87,6 +87,7 @@ pub struct Checker {
     pub own_blueprints: Vec<tree::Class>,
     /// Classes of this file used with `any Class`.
     pub any_classes: BTreeSet<String>,
+    pub tests_types: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
     pub above_methods: HashSet<(String, String)>,
     /// Origin map for spans shifted from foreign parent classes.

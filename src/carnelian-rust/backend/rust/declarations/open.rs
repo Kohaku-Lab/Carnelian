@@ -10,7 +10,7 @@ use crate::lower::forms::{Abilities, Added, Contract, Function, Kinds};
 use crate::source::Span;
 
 /// Writes a trait.
-pub fn contract(out: &mut Rust, one: &Contract) {
+pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
     let origin = Some(one.span);
     doc(out, 0, "///", &one.doc, origin);
     let (word, name) = (public(one.public), &one.name);
@@ -19,7 +19,9 @@ pub fn contract(out: &mut Rust, one: &Contract) {
         false => "Clone + std::fmt::Debug + 'static".to_owned(),
     };
     out.line(0, &format!("{word}trait {name}: {above} {{"), origin);
-    test_type(out, None, one.span);
+    if tests_types {
+        test_type(out, None, one.span);
+    }
 
     for method in &one.needed {
         doc(out, 1, "///", &method.doc, Some(method.span));
@@ -56,7 +58,7 @@ pub fn added(out: &mut Rust, one: &Added) {
 }
 
 /// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
-pub fn kinds(out: &mut Rust, one: &Kinds, parents: &BTreeMap<String, String>) {
+pub fn kinds(out: &mut Rust, one: &Kinds, parents: Option<&BTreeMap<String, String>>) {
     let name = &one.name;
     if one.defines {
         let origin = Some(one.span);
@@ -66,7 +68,9 @@ pub fn kinds(out: &mut Rust, one: &Kinds, parents: &BTreeMap<String, String>) {
         let head_line =
             format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
         out.line(0, &head_line, origin);
-        test_type(out, None, one.span);
+        if parents.is_some() {
+            test_type(out, None, one.span);
+        }
 
         for (field, ty, _) in &one.fields {
             out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
@@ -80,7 +84,10 @@ pub fn kinds(out: &mut Rust, one: &Kinds, parents: &BTreeMap<String, String>) {
 
     for (kind, span) in &one.kinds {
         out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(*span));
-        test_type(out, Some((kind, parents)), *span);
+        if let Some(parents) = parents {
+            test_type(out, Some((kind, parents)), *span);
+        }
+
         for (field, ty, is_plain) in &one.fields {
             let sign = if *is_plain { "" } else { "&" };
             out.line(1, &format!("fn {field}(&self) -> {ty} {{"), Some(*span));
@@ -196,12 +203,14 @@ pub fn abilities(
     out: &mut Rust,
     one: &Abilities,
     is_open_text: bool,
-    parents: &BTreeMap<String, String>,
+    parents: Option<&BTreeMap<String, String>>,
 ) {
     let origin = Some(one.span);
     for (of, all) in &one.contracts {
         out.line(0, &format!("\nimpl {of} for {} {{", one.name), origin);
-        test_type(out, Some((&one.name, parents)), one.span);
+        if let Some(parents) = parents {
+            test_type(out, Some((&one.name, parents)), one.span);
+        }
         methods(out, all);
         out.line(0, "}", origin);
     }

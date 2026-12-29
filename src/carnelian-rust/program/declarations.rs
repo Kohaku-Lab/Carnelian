@@ -30,6 +30,8 @@ pub struct Program {
     pub distinct: Vec<(String, Type)>,
     /// The classes of this file that need a trait for `any`, because this or another file uses it.
     pub any_classes: BTreeSet<String>,
+    /// Whether runtime type tests need dynamic dispatch in this project.
+    pub tests_types: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,
     pub consts: Vec<Const>,

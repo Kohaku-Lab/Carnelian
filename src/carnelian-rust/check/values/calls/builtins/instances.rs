@@ -89,6 +89,7 @@ impl Checker {
             return self.broken();
         }
 
+        self.tests_types = true;
         (ExprKind::IsInstance { of: Box::new(value), target }, Type::Bool)
     }
 

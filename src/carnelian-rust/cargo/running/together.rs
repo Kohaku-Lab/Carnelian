@@ -24,6 +24,7 @@ pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
     any_needed: BTreeMap<PathBuf, BTreeSet<String>>,
     std_any_needed: BTreeMap<String, BTreeSet<String>>,
+    tests_types: bool,
     pub library: Library,
 }
 
@@ -35,6 +36,9 @@ impl Shared {
 
     /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
     pub fn note_program(&mut self, program: &Program, here: &Path) {
+        self.tests_types |=
+            program.tests_types || program.library.values().any(|p| p.0.tests_types);
+
         let all = || program.classes.iter().chain(&program.others);
         for class in all() {
             let mut parent = class.parent.as_deref();
@@ -76,12 +80,16 @@ impl Shared {
     ) -> Module {
         let here = Path::new(&file.name);
         self.note_program(program, here);
+        program.tests_types = self.tests_types;
         if let Some(extra) = self.any_needed.get(&norm_path(here)) {
             program.any_classes.extend(extra.iter().cloned());
         }
 
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
+            if self.tests_types {
+                Arc::make_mut(entry).0.tests_types = true;
+            }
             if let Some(extra) = self.std_any_needed.get(key) {
                 Arc::make_mut(entry).0.any_classes.extend(extra.iter().cloned());
             }

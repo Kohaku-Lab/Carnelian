@@ -104,12 +104,12 @@ fn types(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
-        contract(out, one);
+        contract(out, one, module.parents.is_some());
     }
     for one in &module.enums {
         out.line(0, "", None);
         enumeration(out, one);
-        abilities(out, &one.abilities, has_open_text && one.is_shown, &module.parents);
+        abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
 
     structures(out, module, has_open_text);
@@ -152,9 +152,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if one.is_shown {
             shown(out, one);
         }
-        abilities(out, &one.abilities, has_open_text && one.is_shown, &module.parents);
+        abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
-    module.kinds.iter().for_each(|one| kinds(out, one, &module.parents));
+    module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref()));
     module.added.iter().for_each(|one| added(out, one));
 }
 

@@ -245,6 +245,7 @@ impl Checker {
             }
         }
 
+        program.tests_types = self.tests_types;
         program
     }
 

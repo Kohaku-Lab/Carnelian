@@ -44,7 +44,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         contracts,
         added,
         kinds,
-        parents: parents(program),
+        parents: program.tests_types.then(|| parents(program)),
         structs,
         enums,
         shown_structs,
