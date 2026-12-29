@@ -8,11 +8,62 @@ import hmac
 import io
 import itertools
 import json
+import struct
 import textwrap
 import urllib.parse
 from pathlib import Path
 
 from programs import lines
+
+
+def test_json_files(folder: Path):
+    """Compares file output with Python and distinguishes a bad file from a missing one."""
+    source = folder / "input.json"
+    target = folder / "output.json"
+    source.write_text('{"name": "Ω"}', encoding="utf-8")
+    program = """
+from std.json import JsonError, read_json, write_json
+
+
+def main():
+    try:
+        read_json(TARGET)
+    except IoError:
+        print("missing")
+    except JsonError:
+        assert False
+
+    value = read_json(SOURCE) or stop
+    write_json(TARGET, value, indent=2) or stop
+    write_text(SOURCE, "[") or stop
+    try:
+        read_json(SOURCE)
+    except JsonError:
+        print("bad json")
+    except IoError:
+        assert False
+"""
+    assert lines(folder, program, source=str(source), target=str(target)) == ["missing", "bad json"]
+    assert target.read_bytes() == json.dumps({"name": "Ω"}, ensure_ascii=False, indent=2).encode()
+
+
+def test_csv_files(folder: Path):
+    """Checks custom separators and quoted line breaks against Python's CSV reader."""
+    path = folder / "names.csv"
+    text = "name;note\r\nAnn;'one;two\r\nthree'\r\n"
+    path.write_bytes(text.encode())
+    program = """
+from std.csv import read_dicts, read_rows
+
+
+def main():
+    print(read_rows(PATH, delimiter=";", quote="'") or stop)
+    print(read_dicts(PATH, delimiter=";", quote="'") or stop)
+"""
+    rows = list(csv.reader(io.StringIO(text), delimiter=";", quotechar="'"))
+    records = list(csv.DictReader(io.StringIO(text), delimiter=";", quotechar="'"))
+    assert lines(folder, program, path=str(path)) == [str(rows), str(records)]
+
 
 JSON = """
 from std.json import JsonError, parse, stringify
@@ -303,3 +354,41 @@ def main():
         hashes = [hashlib.shake_128(data), hashlib.shake_256(data)]
         wanted.append(" ".join(one.hexdigest(size) for one in hashes))
     assert lines(folder, program, data=data, sizes=sizes) == wanted
+
+
+STRUCT = """
+from std.bytes import ByteBuffer, ByteOrder, BytesError
+from std.math import infinity
+
+
+def main() raises BytesError:
+    for order in [ByteOrder.Little, ByteOrder.Big]:
+        buffer = ByteBuffer(order)
+        buffer.write_uint(255, 1) or raise
+        buffer.write_uint(65535, 2) or raise
+        buffer.write_int(-32768, 2) or raise
+        buffer.write_uint(4294967295, 4) or raise
+        buffer.write_int(-2147483648, 4) or raise
+        buffer.write_uint(9223372036854775807, 8) or raise
+        buffer.write_int(-9223372036854775808, 8) or raise
+        buffer.write_float(-0.0, 4) or raise
+        buffer.write_float(infinity(), 8) or raise
+        print(list(buffer.to_bytes()))
+"""
+
+
+def test_byte_data_formats_match_struct(folder: Path):
+    """Compares each byte order with Python's struct module."""
+    values = (
+        255,
+        65535,
+        -32768,
+        4294967295,
+        -2147483648,
+        2**63 - 1,
+        -(2**63),
+        -0.0,
+        float("inf"),
+    )
+    expected = [struct.pack(order + "B H h I i Q q f d", *values) for order in "<>"]
+    assert lines(folder, STRUCT) == [str(list(data)) for data in expected]

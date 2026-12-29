@@ -1,14 +1,39 @@
 //! What is true.
 
-use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Sign};
+use crate::lower::declarations::{asked_place, Lowerer};
+use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::names::name;
 use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
-use crate::program::{self, Comparison};
+use crate::program::{self, Comparison, ExprKind, VarId};
 use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
+    /// `{ let var = value; body }`, or `{ value; body }` when `var` is unused.
+    pub(super) fn hold(&mut self, var: VarId, value: &program::Expr, body: &program::Expr) -> Expr {
+        let span = value.span;
+        let kind = match self.plan.is_used(var) {
+            true => StmtKind::Let {
+                mutable: false,
+                name: self.plan.rust(var),
+                ty: None,
+                value: Some(self.owned(value)),
+            },
+            false => StmtKind::Value(self.owned(value)),
+        };
+        let mut lines = vec![Stmt { kind, span }];
+
+        // One block is enough for several values.
+        let last = match self.owned(body) {
+            Expr::Block { body, value } => {
+                lines.extend(body);
+                value
+            }
+            last => Box::new(last),
+        };
+        Expr::Block { body: lines, value: last }
+    }
+
     /// Matches an enum variant without extracting or moving its fields.
     pub fn is_variant(&mut self, of: &program::Expr, variant: &str) -> Expr {
         let pattern = format!("{}::{} {{ .. }}", owned(of.ty.bare()), name(variant));
@@ -49,6 +74,11 @@ impl Lowerer<'_> {
         right: &program::Expr,
     ) -> Expr {
         let sign = Sign::Comparison(op);
+        if matches!(op, Comparison::Equal | Comparison::Differs) {
+            if let Some(expr) = self.compared_known(sign, left, right) {
+                return expr;
+            }
+        }
 
         match (&left.ty, &right.ty) {
             // The helper gives a float that stands to zero as the int stands to the float.
@@ -170,6 +200,37 @@ impl Lowerer<'_> {
         };
         let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
         list.method("iter", vec![]).method("any", vec![closure])
+    }
+
+    /// Compares an unbound `Known(opt)` against a plain value via `opt.as_ref() == Some(&v)`
+    /// to avoid an unnecessary `.unwrap()`.
+    fn compared_known(
+        &mut self,
+        sign: Sign,
+        left: &program::Expr,
+        right: &program::Expr,
+    ) -> Option<Expr> {
+        if left.ty != right.ty || matches!(left.ty, Type::Any(..)) {
+            return None;
+        }
+        let is_unbound = |expr: &program::Expr| {
+            asked_place(expr).is_none_or(|place| !self.asked.contains_key(&place))
+        };
+
+        if let ExprKind::Known(inner) = &left.kind {
+            if is_unbound(inner) && !matches!(right.kind, ExprKind::Known(_)) {
+                let rhs = Expr::call("Some", self.read_exactly(right));
+                return Some(Expr::binary(self.read(inner), sign, rhs));
+            }
+        }
+
+        if let ExprKind::Known(inner) = &right.kind {
+            if is_unbound(inner) && !matches!(left.kind, ExprKind::Known(_)) {
+                let lhs = Expr::call("Some", self.read_exactly(left));
+                return Some(Expr::binary(lhs, sign, self.read(inner)));
+            }
+        }
+        None
     }
 }
 

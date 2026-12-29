@@ -33,10 +33,14 @@ impl Lowerer<'_> {
 
     /// A constant of a class or an enum; container constants become lowercased associated methods.
     pub fn class_constant(&mut self, one: &program::Const) -> Const {
+        let copies = self.copies.len();
         let mut made = self.constant(one);
         if made.is_made {
             made.name = name(&one.name.to_lowercase());
+
+            // One from a class above is that one, and no copy of it.
             if matches!(one.value.kind, ExprKind::ClassConst { .. }) {
+                self.copies.truncate(copies);
                 made.value = self.read(&one.value);
                 made.is_forward = true;
             }

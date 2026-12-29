@@ -1,0 +1,131 @@
+class Leaf:
+    name: str
+    tags: list[str] = []
+
+    def rename(mutable self, next: str):
+        self.name = next
+
+
+class Mid:
+    leaf: Leaf | None = None
+    count: int = 0
+
+
+class Box:
+    head: Leaf | None = None
+    mid: Mid | None = None
+    note: str | None = None
+    score: int | None = None
+    size: int = 0
+    log: list[str] = []
+
+    def head_name(self) -> str:
+        if self.head is not None:
+            return self.head.name
+        return "none"
+
+    def head_or_empty(self) -> str:
+        if self.head is None:
+            return "empty"
+        return self.head.name
+
+    def head_if_else(self) -> str:
+        if self.head is None:
+            return "missing"
+        else:
+            return self.head.name
+
+    def bump_and_read(mutable self) -> str:
+        if self.head is not None:
+            self.size += 1
+            self.log.append(self.head.name)
+            return self.head.name
+        return "none"
+
+    def mutate_head(mutable self, label: str, tag: str) -> str:
+        if self.head is not None:
+            self.head.rename(label)
+            self.head.tags.append(tag)
+            return f"{self.head.name}:{len(self.head.tags)}"
+        return "none"
+
+    def replace_head(mutable self) -> str:
+        if self.head is not None:
+            first = self.head.name
+            self.head = Leaf("fresh")
+            second = self.head.name
+            return f"{first}->{second}"
+        self.head = Leaf("created")
+        return self.head.name
+
+    def drain_note(mutable self) -> str:
+        out = ""
+        while self.note is not None:
+            out += self.note
+            self.note = None
+        return out
+
+    def deep_name(self) -> str:
+        if self.mid is not None and self.mid.leaf is not None:
+            return self.mid.leaf.name
+        return "deep-none"
+
+    def deep_nested(mutable self) -> str:
+        if self.mid is not None:
+            if self.mid.leaf is not None:
+                self.mid.leaf.name = "updated"
+                return self.mid.leaf.name
+        return "deep-none"
+
+
+    def add_score(mutable self, delta: int) -> int:
+        if self.score is not None:
+            self.score += delta
+            return self.score
+        return 0
+
+
+class NamedBox(Box):
+    pass
+
+
+def show_any(one: any Box) -> str:
+    if one.note is not None:
+        return one.note.upper()
+    return "none"
+
+
+def main():
+    empty = Box()
+    print(empty.head_name(), empty.head_or_empty(), empty.head_if_else(), empty.deep_name())
+
+    box = Box(Leaf("alpha"), Mid(Leaf("beta")), "hi", 10)
+    print(box.head_name(), box.head_or_empty(), box.head_if_else())
+    bumped = box.bump_and_read()
+    print(bumped, box.size, box.log)
+    print(box.add_score(5), empty.add_score(5))
+    print(box.mutate_head("gamma", "t1"))
+    print(box.replace_head(), empty.replace_head())
+    drained = box.drain_note()
+    print(drained, box.note)
+    before = box.deep_name()
+    updated = box.deep_nested()
+    print(before, updated, box.deep_name())
+
+    # Short-circuit and ternary expressions.
+    print(box.head.name if box.head is not None else "no")
+    print(empty.mid is not None and empty.mid.leaf is not None)
+    print(box.head is not None and box.head.name == "fresh")
+    if box.head:
+        print("truthy", box.head.name)
+    if isinstance(box.head, Leaf):
+        print("isinstance", box.head.name)
+
+    # Comprehension filter and assert narrowing.
+    boxes = [Box(Leaf("a")), Box(), Box(Leaf("b"))]
+    print([b.head.name for b in boxes if b.head is not None])
+    assert box.head is not None
+    print("asserted", box.head.name)
+
+    # `any Class` field narrowing.
+    print(show_any(NamedBox(note="ok")), show_any(NamedBox()))

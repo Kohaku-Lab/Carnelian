@@ -1,6 +1,18 @@
 """Runnable checks for the environment and standard I/O modules."""
 
-from std.env import args, arch, cwd, environ, home_dir, os_name, program, raw_args, set_cwd, var
+from std.env import (
+    args,
+    arch,
+    cwd,
+    environ,
+    home_dir,
+    os_name,
+    program,
+    raw_args,
+    set_cwd,
+    variable,
+    variable_or,
+)
 from std.io import (
     eprint,
     flush_stderr,
@@ -22,9 +34,10 @@ def check_environment():
     assert program() != ""
 
     environment = environ()
-    missing = var("CARNELIAN_VARIABLE_THAT_SHOULD_NOT_EXIST")
+    missing = variable("CARNELIAN_VARIABLE_THAT_SHOULD_NOT_EXIST")
     assert missing is None
-    path = var("PATH")
+    assert variable_or("CARNELIAN_VARIABLE_THAT_SHOULD_NOT_EXIST", "default") == "default"
+    path = variable("PATH")
     if path is not None:
         assert path in [value for value in environment.values()]
 
@@ -64,5 +77,5 @@ def check_input():
 def main():
     check_environment()
     check_output()
-    if var("CARNELIAN_HAS_INPUT") == "yes":
+    if variable("CARNELIAN_HAS_INPUT") == "yes":
         check_input()

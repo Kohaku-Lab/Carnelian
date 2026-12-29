@@ -2,6 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
+use crate::check::values::value::known;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -36,6 +37,18 @@ impl Checker {
         name: &tree::Name,
         whole: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if matches!(&of.kind, tree::ExprKind::Name(word) if word == "cls") {
+            if let Some(owner) = self.cls_owner.clone() {
+                if self.enums.contains_key(&owner) {
+                    return match self.class_const(&owner, name) {
+                        Some(found) => found,
+                        None => self.variant(&owner, name, None, whole),
+                    };
+                }
+                return self.class_attribute(&owner, name);
+            }
+        }
+
         if let Some(one) = self.enum_named(of) {
             return match self.class_const(&one, name) {
                 Some(found) => found,
@@ -94,7 +107,17 @@ impl Checker {
 
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
             self.is_of_this_file(&of.ty, name);
-            return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
+            let made = Expr {
+                kind: ExprKind::Field { of: Box::new(of), name: name.text.clone() },
+                ty,
+                span: whole.span,
+            };
+
+            if self.is_known_place(&made) {
+                let narrowed = known(made);
+                return (narrowed.kind, narrowed.ty);
+            }
+            return (made.kind, made.ty);
         }
 
         if let Some(found) = self.instance_const(&of, name) {

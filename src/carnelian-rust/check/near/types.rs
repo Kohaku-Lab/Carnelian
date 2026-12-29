@@ -61,6 +61,7 @@ impl Checker {
                 above_of: None,
 
                 contract: self.contract_of(class, name),
+                method_kind: head.method_kind,
                 receiver: head.receiver,
                 params: head.params.clone(),
                 vars: Vec::new(),

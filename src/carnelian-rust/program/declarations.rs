@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{CopiedSpan, Expr, Mode, Stmt, Variable};
+use crate::program::{CopiedSpan, Expr, Keeps, Lent, MethodKind, Mode, Passing, Stmt, Variable};
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
@@ -210,6 +210,8 @@ pub struct Function {
     pub above_of: Option<String>,
     /// The trait of the program that a method is for.
     pub contract: Option<String>,
+    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
+    pub method_kind: MethodKind,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,
@@ -225,43 +227,11 @@ pub struct Function {
     pub span: Span,
 }
 
-/// A result that looks at what the function was given, instead of being a value of its own.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lent {
-    /// Whether it is a new list with such items, and not one such value.
-    pub is_list: bool,
-    /// Whether whoever calls the function chooses the type of what it looks at.
-    pub is_open: bool,
-    /// Whether it may look at `self`.
-    pub me: bool,
-    /// The places of the parameters that it may look at.
-    pub params: Vec<usize>,
-}
-
-impl Lent {
-    /// The values among those that a function is given that the result may look at.
-    pub fn sources<'a>(&'a self, me: Option<&'a Expr>, args: &'a [Expr]) -> Vec<&'a Expr> {
-        let me = me.filter(|_| self.me);
-        me.into_iter().chain(self.params.iter().filter_map(|at| args.get(*at))).collect()
-    }
-}
-
-/// How much of a result somebody else has too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Keeps {
-    /// All of it is new.
-    Nothing,
-    /// It is new, and something in it may not be.
-    Inside,
-    /// It may be something that the function was given.
-    Itself,
-}
-
 /// What a function takes, or a class holds, under a name.
 #[derive(Clone, Debug)]
 pub struct Param {
     pub mode: Mode,
-    pub passing: crate::program::Passing,
+    pub passing: Passing,
     pub name: String,
     pub ty: Type,
     /// Whether the type was left open, so that even a small value is lent.

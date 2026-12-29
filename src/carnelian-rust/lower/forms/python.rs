@@ -1,6 +1,7 @@
 //! What Python may use of a file.
 
 use crate::lower::forms::Expr;
+use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::source::Span;
 use crate::types::Type;
@@ -100,6 +101,8 @@ pub struct PyFunction {
     pub rust: String,
     /// The text that says what it does.
     pub doc: Option<String>,
+    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
+    pub method_kind: MethodKind,
     /// Whether a method changes its object.
     pub changes: bool,
     /// Whether others of Python run meanwhile.

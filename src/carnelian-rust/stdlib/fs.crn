@@ -42,7 +42,7 @@ def list_dir(path: str) -> list[str] raises IoError:
         Ok(names)
 
 
-def all_below(path: str) -> list[str] raises IoError:
+def list_tree(path: str) -> list[str] raises IoError:
     """The paths of all that is in a folder and in the folders below it, each folder before what is in it.
 
     It does not go through links, so that it always comes to an end.
@@ -132,6 +132,11 @@ def _copy(source: str, target: str) -> int raises IoError:
     """Copies a file over another one."""
     rust:
         Ok(std::fs::copy(source, target)? as i64)
+
+
+def append_text(path: str, text: str) raises IoError:
+    """Appends UTF-8 text to a file or creates it, without adding a newline."""
+    append_bytes(path, text.encode()) or raise
 
 
 def append_bytes(path: str, data: bytes) raises IoError:

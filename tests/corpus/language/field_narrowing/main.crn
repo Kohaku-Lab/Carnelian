@@ -1,0 +1,38 @@
+"""Narrowing fields checked for None produces idiomatic if let / let ... else."""
+
+
+class Item:
+    name: str
+    tags: list[str] = []
+
+
+class Box:
+    head: Item | None = None
+    size: int = 0
+
+    def label(self) -> str:
+        if self.head is not None:
+            return self.head.name
+        return "none"
+
+    def guard(self) -> str:
+        if self.head is None:
+            return "none"
+        return self.head.name
+
+    def branch(self) -> str:
+        if self.head is None:
+            return "none"
+        else:
+            return self.head.name
+
+    def add_tag(mutable self, tag: str):
+        if self.head is not None:
+            self.size += 1
+            self.head.tags.append(tag)
+
+
+def main():
+    box = Box(Item("a"))
+    box.add_tag("x")
+    print(box.label(), box.guard(), box.branch(), box.size)

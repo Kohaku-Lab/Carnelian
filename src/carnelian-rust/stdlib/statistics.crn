@@ -78,6 +78,32 @@ def pstdev(data: list[float]) -> float:
     return _spread(data, 0, True)
 
 
+def percentile(data: list[float], percent: int) -> float:
+    """Interpolate between observations, with 0 at the minimum and 100 at the maximum."""
+    assert data, "percentile needs at least one value"
+    assert 0 <= percent <= 100, "percent must be between 0 and 100"
+    _check_finite(data)
+
+    if all(data[i - 1] <= data[i] for i in range(1, len(data))):
+        return _percentile(data, percent)
+    return _percentile(sorted(data), percent)
+
+
+def _percentile(ordered: list[float], percent: int) -> float:
+    """Find a percentile in sorted observations without overflowing at either extreme."""
+    lower, remainder = divmod(percent * (len(ordered) - 1), 100)
+    left = ordered[lower]
+    if remainder == 0:
+        return left
+
+    right = ordered[lower + 1]
+    if left < 0.0 < right:
+        return left * ((100 - remainder) / 100.0) + right * (remainder / 100.0)
+    if remainder <= 50:
+        return left + (right - left) * (remainder / 100.0)
+    return right - (right - left) * ((100 - remainder) / 100.0)
+
+
 def quantiles(data: list[float], n: int = 4, method: str = "exclusive") -> list[float]:
     """The n - 1 cuts between intervals of equal probability."""
     assert n >= 1, "quantiles needs at least one interval"

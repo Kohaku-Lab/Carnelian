@@ -152,6 +152,7 @@ impl Lowerer<'_> {
             name: one.name.clone(),
             doc: one.doc.clone(),
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
+            method_kind: one.method_kind,
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
             releases: one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one)),

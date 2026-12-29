@@ -312,6 +312,45 @@ def main():
     assert "shown(str(value))" in why
 
 
+def test_imported_decorators_preserve_their_signature_and_purity(folder: Path):
+    common = """def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+def noisy(f: (int) -> int) -> (int) -> int:
+    print("created")
+    return f
+"""
+    main = """from .common import twice as repeat
+
+WRAPPED = 2
+
+
+def original(x: int) -> int:
+    return x + WRAPPED
+
+
+@repeat
+def advance(original: int) -> int:
+    return original + 1
+
+
+@repeat
+def more(x: int) -> int:
+    return original(x) + WRAPPED
+
+
+def main():
+    print(advance(4), more(4))
+"""
+    assert run(folder, common=common, main=main) == (0, "6 12\n", "")
+    code, _, err = run(folder, common=common, main=main.replace("twice as", "noisy as"))
+    assert code != 0 and "runs code while building its wrapper" in err
+    other = common.replace("(int) -> int", "(str) -> str")
+    code, _, err = run(folder, common=other, main=main)
+    assert code != 0 and "must take and return the same function" in err
+
+
 def test_a_callback_returned_from_another_file_can_be_stored(folder: Path):
     source = """class Handler:
     run: (int) -> int
@@ -1384,3 +1423,48 @@ def main():
         code, _, said = run(folder, base=base, main=bad)
         assert code == 1
         assert f"`{name}` stays in its file, because it begins with `_`" in said
+
+
+def test_static_and_class_methods_across_files(folder: Path):
+    base = """
+class User:
+    PREFIX = "user:"
+    name: str
+
+    @staticmethod
+    def is_valid(text: str) -> bool:
+        return len(text) > 0
+
+    @staticmethod
+    def _secret() -> int:
+        return 1
+
+    @classmethod
+    def parse(cls, text: str) -> User:
+        return cls(text.removeprefix(cls.PREFIX))
+
+enum Color:
+    Red
+    Green
+
+    @classmethod
+    def primary(cls) -> Color:
+        return cls.Red
+"""
+    main = """
+from .base import User, Color
+
+class Admin(User):
+    PREFIX = "admin:"
+
+def main():
+    u = User.parse("user:ann")
+    a = Admin.parse("admin:root")
+    print(u.name, a.name, User.is_valid("ok"), Admin.is_valid(""), Color.primary())
+"""
+    assert run(folder, base=base, main=main) == (0, "ann root True False Color.Red\n", "")
+
+    bad = "from .base import User\n\ndef main():\n    print(User._secret())\n"
+    code, _, said = run(folder, base=base, main=bad)
+    assert code == 1
+    assert "`_secret` stays in its file, because it begins with `_`" in said

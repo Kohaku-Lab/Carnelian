@@ -8,6 +8,7 @@ mod names;
 mod state;
 mod written;
 
+pub use known::canonical_place;
 pub use names::Binding;
-pub use state::{Gone, Loop, State};
+pub use state::{Gone, KnownPlace, Loop, State};
 pub use written::{entered, given_by, given_everywhere, mentions, Entered, Mention};

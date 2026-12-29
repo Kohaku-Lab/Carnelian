@@ -1,12 +1,15 @@
 //! What somebody else keeps, so that a function may lend it.
 
 mod gathered;
+mod lent;
 
 use std::collections::{HashMap, HashSet};
 
 use crate::program::{Expr, ExprKind, Mode, Role, Stmt, StmtKind, VarId, Variable};
 use crate::source::Span;
 use crate::types::builtins::Method;
+
+pub use lent::{Keeps, Lent};
 
 /// What is known about the names of a function, and what it returns.
 pub struct Kept<'a> {

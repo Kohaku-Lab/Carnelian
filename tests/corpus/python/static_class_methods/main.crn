@@ -1,0 +1,53 @@
+"""Static and class methods exported to Python."""
+
+export BadUser, User, Color to python
+
+
+class BadUser(Exception):
+    """The user name is invalid."""
+
+
+class User:
+    """A user with factory helpers."""
+
+    PREFIX = "user:"
+    name: str
+
+    @staticmethod
+    def is_valid(text: str) -> bool:
+        """Whether a name is acceptable."""
+        return len(text) > 0 and ":" not in text
+
+    @staticmethod
+    def _helper() -> int:
+        return 1
+
+    @classmethod
+    def parse(cls, text: str, prefix: str = "user:") -> User:
+        """Builds a user by trimming the prefix."""
+        return cls(text.removeprefix(prefix))
+
+    @classmethod
+    def checked(cls, text: str) -> User raises BadUser:
+        if not cls.is_valid(text):
+            raise BadUser("bad name")
+        return cls(text)
+
+
+enum Color:
+    """A color with factory helpers."""
+
+    Red
+    Rgb(r: int, g: int, b: int)
+
+    @staticmethod
+    def is_bright(r: int) -> bool:
+        return r > 128
+
+    @classmethod
+    def primary(cls) -> Color:
+        return cls.Red
+
+    @classmethod
+    def gray(cls, v: int) -> Color:
+        return cls.Rgb(v, v, v)

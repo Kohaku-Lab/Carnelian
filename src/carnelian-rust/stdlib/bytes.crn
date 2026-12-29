@@ -1,0 +1,200 @@
+"""Reading and writing binary numbers and text in an explicit byte order."""
+
+
+enum ByteOrder:
+    """The order of the bytes of a number, starting with its least or most significant byte."""
+
+    Little
+    Big
+
+
+class BytesError(Exception):
+    """A number or a byte string that does not fit its requested format."""
+
+
+class ByteBuffer:
+    """A growing sequence of bytes in the chosen order."""
+
+    _order: ByteOrder
+    _data: list[u8]
+
+    def __init__(self, order: ByteOrder, capacity: int = 0):
+        """Makes an empty buffer with space for at least capacity bytes."""
+        assert capacity >= 0, "a capacity is never negative"
+        self._order = order
+        self._data = _empty(capacity)
+
+    def write_bytes(mutable self, data: bytes):
+        """Appends the bytes in their original order."""
+        rust:
+            self._data.extend_from_slice(data);
+
+    def write_text(mutable self, text: str):
+        """Appends the UTF-8 bytes of the text."""
+        rust:
+            self._data.extend_from_slice(text.as_bytes());
+
+    def write_uint(mutable self, value: u64, width: int) raises BytesError:
+        """Appends an unsigned integer in one to eight bytes."""
+        rust:
+            let width = _integer_width(width)?;
+            if value > (u64::MAX >> (64 - width * 8)) {
+                return Err(BytesError::new(format!("{value} does not fit in {width} unsigned bytes")));
+            }
+            self._write(value, width);
+            Ok(())
+
+    def write_int(mutable self, value: int, width: int) raises BytesError:
+        """Appends a signed integer in one to eight bytes."""
+        rust:
+            let width = _integer_width(width)?;
+            let high = i64::MAX >> (64 - width * 8);
+            if !(-high - 1..=high).contains(&value) {
+                return Err(BytesError::new(format!("{value} does not fit in {width} signed bytes")));
+            }
+            self._write(value as u64, width);
+            Ok(())
+
+    def write_float(mutable self, value: float, width: int) raises BytesError:
+        """Appends an IEEE-754 number in four or eight bytes."""
+        rust:
+            let bits = match _float_width(width)? {
+                4 => u64::from((value as f32).to_bits()),
+                _ => value.to_bits(),
+            };
+            self._write(bits, width);
+            Ok(())
+
+    def _write(mutable self, bits: u64, width: int):
+        """Appends the low bytes of a number in the buffer's byte order."""
+        rust:
+            let n = width as usize;
+            match self._order {
+                ByteOrder::Little => self._data.extend_from_slice(&bits.to_le_bytes()[..n]),
+                ByteOrder::Big => self._data.extend_from_slice(&bits.to_be_bytes()[8 - n..]),
+            }
+
+    def to_bytes(self) -> bytes:
+        """An independent copy of the bytes in the buffer."""
+        return bytes(self._data)
+
+    def __len__(self) -> int:
+        """The number of bytes in the buffer."""
+        return len(self._data)
+
+    def clear(mutable self):
+        """Removes every byte while keeping the reserved space."""
+        self._data.clear()
+
+
+class ByteReader:
+    """A cursor that advances after each successful read."""
+
+    _data: bytes
+    _order: ByteOrder
+    _at: int
+
+    def __init__(self, take data: bytes, order: ByteOrder):
+        """Starts at the first byte of data."""
+        self._data = data
+        self._order = order
+        self._at = 0
+
+    def position(self) -> int:
+        """The offset of the next byte."""
+        return self._at
+
+    def remaining(self) -> int:
+        """The number of unread bytes."""
+        return len(self._data) - self._at
+
+    def skip(mutable self, count: int) raises BytesError:
+        """Advances by count bytes."""
+        self._check_count(count) or raise
+        self._at += count
+
+    def read_bytes(mutable self, count: int) -> bytes raises BytesError:
+        """Reads exactly count bytes."""
+        start = self._at
+        self.skip(count) or raise
+        return self._data[start : self._at]
+
+    def read_text(mutable self, count: int) -> str raises BytesError:
+        """Reads exactly count bytes as UTF-8."""
+        self._check_count(count) or raise
+        text = self._data[self._at : self._at + count].decode() or raise BytesError("invalid UTF-8")
+        self._at += count
+        return text
+
+    def read_uint(mutable self, width: int) -> u64 raises BytesError:
+        """Reads an unsigned integer in one to eight bytes."""
+        rust:
+            self._read(_integer_width(width)?)
+
+    def read_int(mutable self, width: int) -> int raises BytesError:
+        """Reads a signed integer in one to eight bytes."""
+        rust:
+            let bits = self._read(_integer_width(width)?)?;
+            let shift = 64 - width * 8;
+            Ok(((bits << shift) as i64) >> shift)
+
+    def read_float(mutable self, width: int) -> float raises BytesError:
+        """Reads an IEEE-754 number in four or eight bytes."""
+        rust:
+            let bits = self._read(_float_width(width)?)?;
+            Ok(match width {
+                4 => f64::from(f32::from_bits(bits as u32)),
+                _ => f64::from_bits(bits),
+            })
+
+    def read_rest(mutable self) -> bytes:
+        """Reads all remaining bytes."""
+        rest = self._data[self._at :]
+        self._at = len(self._data)
+        return rest
+
+    def _check_count(self, count: int) raises BytesError:
+        """Checks that the next count bytes are available."""
+        if count < 0:
+            raise BytesError("a byte count is never negative")
+        if count > self.remaining():
+            raise BytesError("the binary data ends too soon")
+
+    def _read(mutable self, width: int) -> u64 raises BytesError:
+        """Reads the bits of the next number in the chosen byte order."""
+        rust:
+            let start = self._at as usize;
+            self.skip(width)?;
+            let data = &self._data[start..self._at as usize];
+            let mut bytes = [0; 8];
+
+            Ok(match self._order {
+                ByteOrder::Little => {
+                    bytes[..data.len()].copy_from_slice(data);
+                    u64::from_le_bytes(bytes)
+                }
+                ByteOrder::Big => {
+                    bytes[8 - data.len()..].copy_from_slice(data);
+                    u64::from_be_bytes(bytes)
+                }
+            })
+
+
+def _integer_width(width: int) -> int raises BytesError:
+    """Checks the width of an integer in bytes."""
+    if not 1 <= width <= 8:
+        raise BytesError("an integer takes 1 to 8 bytes")
+    return width
+
+
+def _float_width(width: int) -> int raises BytesError:
+    """Checks the width of a floating-point number in bytes."""
+    if width != 4 and width != 8:
+        raise BytesError("a float takes 4 or 8 bytes")
+    return width
+
+
+def _empty(capacity: int) -> list[u8]:
+    """An empty byte list with space reserved for capacity bytes."""
+    rust:
+        Vec::with_capacity(capacity as usize)

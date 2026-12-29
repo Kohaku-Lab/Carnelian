@@ -70,6 +70,7 @@ impl Checker {
             self.changing.extend(types.into_iter().map(|ty| (self.at.clone(), ty)));
         }
         self.changed(place, root, &changed, Change::Itself, written, span);
+        self.invalidate_under(place, &changed);
     }
 
     /// Notes that these objects change, which are in `place`, a part of `root`.

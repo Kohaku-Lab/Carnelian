@@ -95,7 +95,10 @@ impl Parser {
         while self.eat_mark("@") {
             let mark = self.name("the mark")?;
             if mark.text != "derive" {
-                if mark.text == "python" || self.here().kind != Kind::Newline {
+                let is_other =
+                    ["python", "staticmethod", "classmethod"].contains(&mark.text.as_str());
+
+                if is_other || self.here().kind != Kind::Newline {
                     self.no_mark(&mark);
                 } else {
                     decorators.push(mark);
@@ -121,7 +124,10 @@ impl Parser {
 
         let mut wrong =
             Diagnostic::new(Wrong::Syntax, mark.span, format!("there is no `@{}`", mark.text));
-        if mark.text == "python" {
+        if matches!(mark.text.as_str(), "staticmethod" | "classmethod") {
+            let message = format!("`@{}` stands above a method of a class or an enum", mark.text);
+            wrong = Diagnostic::new(Wrong::Syntax, mark.span, message);
+        } else if mark.text == "python" {
             // The name that the mark was for.
             let mut words = self.tokens[self.at..].iter().map(|one| &one.kind).skip_while(|kind| {
                 !matches!(kind, Kind::Word(word) if ["def", "class", "struct", "enum"].contains(&word.as_str()))

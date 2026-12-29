@@ -35,3 +35,20 @@ def deep(n: int) -> int:
 
 implement Shape:
     ADDED = 1
+
+
+@staticmethod
+def top_static() -> int:
+    return 1
+
+
+trait BadTrait:
+    @staticmethod
+    def nope() -> int
+
+
+class Stacked:
+    @staticmethod
+    @classmethod
+    def both(cls) -> int:
+        return 1

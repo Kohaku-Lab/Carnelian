@@ -15,11 +15,20 @@ impl Lowerer<'_> {
         body: &[program::Stmt],
         otherwise: &[program::Stmt],
     ) -> StmtKind {
-        let (condition, body) = match self.if_some(condition, body) {
-            Some(asked) => asked,
-            None => (self.plain(condition), self.block(body)),
-        };
-        let otherwise = self.block(otherwise);
+        if let Some((condition, body)) = self.if_some(condition, body) {
+            let otherwise = self.block(otherwise);
+            return StmtKind::If { condition, body, otherwise };
+        }
+
+        if !otherwise.is_empty() {
+            if let Some((condition, then_body)) = self.if_none_else(condition, otherwise) {
+                let else_body = self.block(body);
+                return StmtKind::If { condition, body: then_body, otherwise: else_body };
+            }
+        }
+
+        let (condition, body, otherwise) =
+            (self.plain(condition), self.block(body), self.block(otherwise));
         StmtKind::If { condition, body, otherwise }
     }
 

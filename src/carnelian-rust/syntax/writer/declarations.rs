@@ -1,8 +1,8 @@
 //! What stands at the left edge of a file.
 
 use crate::syntax::tree::{
-    Class, Enum, Export, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param,
-    Passing, Trait, TypeForm, TypeName,
+    Class, Enum, Export, Function, Generic, Implement, Import, Item, MethodKind, Mode, Module,
+    Origin, Param, Passing, Trait, TypeForm, TypeName,
 };
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, quoted, value};
@@ -190,16 +190,25 @@ fn enumeration(one: &Enum) -> String {
 /// A function with its body, `deep` steps from the left edge.
 pub fn function(one: &Function, deep: usize) -> String {
     let space = "    ".repeat(deep);
+    let mark = match one.method_kind {
+        MethodKind::Instance => String::new(),
+        MethodKind::Static => format!("{space}@staticmethod\n"),
+        MethodKind::Class => format!("{space}@classmethod\n"),
+    };
     let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
     let marks: String =
         one.decorators.iter().map(|name| format!("{space}@{}\n", name.text)).collect();
-    format!("{marks}{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
+    format!("{mark}{marks}{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
 }
 
 /// The first line of a function, without its `:`.
 pub fn head(one: &Function) -> String {
     let name = format!("{}{}", one.name.text, generics(&one.generics));
-    let receiver = one.receiver.iter().map(|receiver| format!("{}self", mode(receiver.mode)));
+    let receiver = one.receiver.iter().map(|receiver| {
+        let word = if receiver.is_cls { "cls" } else { "self" };
+        format!("{}{word}", mode(receiver.mode))
+    });
+
     let mut params: Vec<String> = receiver.collect();
     let mut named = false;
     for one in &one.params {

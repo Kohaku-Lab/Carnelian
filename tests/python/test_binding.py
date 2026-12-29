@@ -337,3 +337,22 @@ def test_class_and_enum_constants_go_over_to_python():
     assert module.Color.Red.LIMIT == 3 and module.Color.Red != module.Color.Green
     assert not hasattr(module.Color, "_HIDDEN")
     assert module.capped(20) == 10 and module.capped(4) == 4
+
+
+def test_static_and_class_methods_go_over_to_python():
+    """Public @staticmethod and @classmethod export to Python; private ones stay hidden."""
+    module = build_extension(
+        "static_class_methods", to_rust(TEAM.parent / "static_class_methods" / "main.crn")
+    )
+    ann = module.User.parse("user:ann")
+    assert ann.name == "ann"
+    assert ann.parse("custom:bob", prefix="custom:").name == "bob"
+    assert module.User.is_valid("ok") and not module.User.is_valid("a:b")
+    assert ann.is_valid("ok")
+    assert not hasattr(module.User, "_helper")
+    assert module.User.checked("eve").name == "eve"
+    refused(lambda: module.User.checked("a:b"), module.BadUser)
+
+    assert module.Color.is_bright(200) and not module.Color.is_bright(10)
+    assert module.Color.primary() == module.Color.Red
+    assert module.Color.gray(7) == module.Color.Rgb(7, 7, 7)

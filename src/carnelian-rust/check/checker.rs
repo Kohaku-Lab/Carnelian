@@ -12,7 +12,9 @@ use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{Const, CopiedSpan, Expr, ExprKind, Mode, Param, Role, VarId, Variable};
+use crate::program::{
+    Const, CopiedSpan, Expr, ExprKind, MethodKind, Mode, Param, Role, VarId, Variable,
+};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
@@ -36,6 +38,8 @@ pub struct Head {
     pub generics: Vec<TypeParam>,
     /// For a class that says itself how one is made, what that takes. The `params` are its fields.
     pub makes: Option<Box<Head>>,
+    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
+    pub method_kind: MethodKind,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     /// The parameters as they were written.
@@ -47,6 +51,8 @@ pub struct Head {
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub is_class: bool,
+    /// Whether the function creates a wrapper without running user code.
+    pub only_wraps: bool,
     /// Whether it is a test, which is only there when tests run.
     pub is_test: bool,
     /// Whether it is a class that can be raised.
@@ -111,6 +117,8 @@ pub struct Checker {
     pub consts: HashMap<String, Const>,
     /// Constants belonging to a class or an enum, keyed by `(owner, name)`.
     pub class_consts: HashMap<(String, String), Const>,
+    /// The class or enum that `cls` refers to inside a `@classmethod` body.
+    pub cls_owner: Option<String>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
     /// The classes that say by `__hash__` how a dict finds them.

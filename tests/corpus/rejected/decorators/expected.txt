@@ -10,7 +10,7 @@ main.crn:18:2: type: `@twice` must take and return the same function of type (st
    |  ^^^^^
    = use this signature: def twice(f: (str) -> str) -> (str) -> str:
 
-main.crn:23:2: type: `@missing` must name a function defined earlier in this file
+main.crn:23:2: type: `@missing` must name an imported function or one defined above
    |
 23 | @missing
    |  ^^^^^^^

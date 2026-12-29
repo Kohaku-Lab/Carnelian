@@ -142,9 +142,9 @@ class Decimal:
         """Rounds to the last place of the other decimal."""
         return _quantize(self, other._place, rounding)
 
-    def round_to(self, digits: int) -> Decimal:
-        """Rounds to this many places behind the point, with ties going to even."""
-        return _quantize(self, -digits, ROUND_HALF_EVEN)
+    def round_to(self, digits: int, rounding: str = ROUND_HALF_EVEN) -> Decimal:
+        """Rounds to this many places behind the point, by default with ties going to even."""
+        return _quantize(self, -digits, rounding)
 
     def abs(self) -> Decimal:
         """The magnitude, rounded to 28 significant digits."""

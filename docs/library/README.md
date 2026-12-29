@@ -8,6 +8,21 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 [part of the language](../language/README.md#files). What Rust brings along is a step away, too, as
 [`from rust.std...`](../language/README.md#what-rust-brings-along).
 
+## Find a module by task
+
+| I want to… | Start here |
+|---|---|
+| Read or write data | [JSON](#stdjson), [CSV](#stdcsv), [Base64, hex and URLs](#stdencoding) |
+| Work with text or lists | [Text](#stdtext), [sequences](#stdseq), [queues and counters](#stdcollections) |
+| Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
+| Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
+| Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
+| Work with the system | [Files and folders](#stdfs), [environment](#stdenv), [processes](#stdprocess) |
+| Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
+| Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
+
+## Example: average temperatures by town
+
 ```python
 from std.csv import CsvError, parse_dicts
 from std.json import Json
@@ -26,9 +41,8 @@ def means(text: str) -> str raises CsvError:
 
 ## What they have in common
 
-- **A name from Python means what it means there.** `floor` gives an `int`, `round_to(2.675, 2)` is `2.67`, and JSON is
-  written with the same digits. `tests/python/library/` compares them with the modules of Python. What does
-  something else has another name: `position` gives `None` where `find` would give `-1`.
+- **Use Python's names for the same meanings.** Differences are noted below. For example, `position` gives `None`
+  where `find` gives `-1`.
 - **A mistake in the program stops it**, and names the line, as `items[9]` does: `sqrt(-1.0)`, a chunk of 0 items,
   an option that was never declared.
 - **Something wrong with what comes from outside is an error** that `raises` shows: a text that is no JSON, a file that is
@@ -39,8 +53,12 @@ def means(text: str) -> str raises CsvError:
 
 ### `std.json`
 
+`settings = read_json("settings.json") or raise` reads a file. Use `parse(text)` for text already in memory.
+
 | Name | What it does |
 |---|---|
+| `read_json(path)` | reads one value, or raises `IoError` or `JsonError` |
+| `write_json(path, value, indent=None)` | writes one value as UTF-8, replacing any previous contents, or raises `IoError` |
 | `parse(text)` | the `Json` that a text stands for, or `JsonError` with `line`, `column` and `message` |
 | `stringify(value, indent=None)` | the text for it, on one line or on many; `value.to_json(indent)` does the same |
 | `Json` | `Null`, `Bool(value)`, `Int(value)`, `Float(value)`, `Text(value)`, `List(items)` or `Object(fields)` |
@@ -53,38 +71,63 @@ values may stand in each other.
 
 ### `std.csv`
 
+`rows = read_dicts("sales.csv") or raise` uses the first row as field names.
+
 | Name | What it does |
 |---|---|
-| `parse_rows(text)` | a `list[str]` for each row, or `CsvError` with `line`, `column` and `message` |
-| `parse_dicts(text)` | a dict for each row, with the names of the first one |
-| `write_rows(rows)` | the text for rows, with quotes where they are needed |
-| `write_dicts(headers, rows)` | the same from dicts, with a first row of names |
-| `CsvError` | a text that is no CSV |
+| `read_rows(path)`, `read_dicts(path)` | lists or dictionaries from a UTF-8 file |
+| `parse_rows(text)`, `parse_dicts(text)` | the same from text |
+| `write_rows(rows)` | CSV text with quotes where needed |
+| `write_dicts(headers, rows)` | CSV text with a first row of field names |
+| `CsvError` | what is wrong with the CSV, with `line`, `column` and `message` |
 
-`delimiter=";"` and `quote="'"` choose other characters. A line ends with `\n` or `\r\n`; what is written has `\r\n`, as in
-Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).decode()` keeps it.
+All six functions take `delimiter=","` and `quote='"'`. Readers preserve line breaks within quotes; writers end rows
+with `\r\n`. Reading a file can also raise `IoError` or `ParseError` for invalid UTF-8.
 
 ### `std.encoding`
 
-| Name | What it does |
+With `from std.encoding.base64 import encode`, `encode(b"tea")` gives `"dGVh"`.
+
+| Module | Calls |
 |---|---|
-| `std.encoding.base64` | `encode`, `decode`, `encode_url`, `decode_url`; `padded=False` goes without `=`; `EncodingError` |
-| `std.encoding.hex` | `encode`, `encode_upper`, `decode`, and `digit` for one byte; `HexError` |
-| `std.encoding.url` | `percent_encode`, `percent_decode`, `parse_query`, `encode_query`; `UrlError` |
+| `std.encoding.base64` | `encode(data, padded=True)`, `decode(text, padded=True)`; `EncodingError` |
+| URL-safe Base64 | `encode_url(data, padded=True)`, `decode_url(text, padded=True)`; use `padded=False` without `=` |
+| `std.encoding.hex` | `encode(data)`, `encode_upper(data)`, `decode(text)`, `digit(letter)` for one byte; `HexError` |
+| `std.encoding.url` | `percent_encode(text)`, `percent_decode(text)`, `parse_query(query)`, `encode_query(pairs)`; `UrlError` |
 
 `parse_query` gives the pairs in their order, so that a name may come twice.
 
-### `std.hashlib`
+### `std.bytes`
+
+`reader = ByteReader(data, ByteOrder.Big)` starts at the first byte. `reader.read_uint(4) or raise` reads four bytes.
 
 | Name | What it does |
 |---|---|
-| `sha224`, `sha256`, `sha384`, `sha512` | SHA-2 hashes of bytes |
-| `sha3_224`, `sha3_256`, `sha3_384`, `sha3_512` | SHA-3 hashes of bytes |
-| `md5`, `sha1` | legacy hashes for compatibility, **not for security** |
-| `blake2b`, `blake2s` | BLAKE2 with `digest_size` from 1 to 64 or 1 to 32 bytes respectively, defaulting to the maximum |
-| `blake3` | BLAKE3 with `length=32` output bytes by default |
+| `ByteOrder.Big`, `ByteOrder.Little` | most or least significant byte first |
+| `ByteReader(data, order)` | `read_uint(width)`, `read_int(width)`, `read_float(width)` |
+| `read_bytes(count)`, `read_text(count)` | reads that many bytes as raw data or UTF-8 |
+| `position()`, `remaining()`, `skip(count)`, `read_rest()` | reports or advances the cursor |
+| `ByteBuffer(order, capacity=0)` | `write_uint(value, width)`, `write_int(value, width)`, `write_float(value, width)` |
+| `write_bytes(data)`, `write_text(text)` | appends raw bytes or UTF-8 text |
+| `to_bytes()`, `len(buffer)`, `clear()` | copies the bytes, counts them or empties the buffer |
+| `BytesError` | invalid width, integer overflow, truncated data, negative count or malformed UTF-8 |
+
+Width counts bytes: 1–8 for integers, 4 or 8 for floats. Failed reads leave the cursor in place. For all 64 unsigned
+bits, keep the result as `value: u64 = reader.read_uint(8) or raise`. `write_uint` takes a `u64` or an integer literal.
+
+### `std.hashlib`
+
+`sha256(data).hexdigest()` gives a SHA-256 digest as lowercase hexadecimal text.
+
+| Name | What it does |
+|---|---|
+| `sha224(data=b"")`, `sha256(data=b"")`, `sha384(data=b"")`, `sha512(data=b"")` | SHA-2 hashes of bytes |
+| `sha3_224(data=b"")`, `sha3_256(data=b"")`, `sha3_384(data=b"")`, `sha3_512(data=b"")` | SHA-3 hashes of bytes |
+| `md5(data=b"")`, `sha1(data=b"")` | legacy hashes for compatibility, **not for security** |
+| `blake2b(data=b"", digest_size=64)`, `blake2s(data=b"", digest_size=32)` | 1–64 or 1–32 bytes respectively |
+| `blake3(data=b"", length=32)` | BLAKE3 with `length` output bytes |
 | `Hash(name, data=b"")` | any of the hashes above by name, such as `Hash("sha256")` |
-| `shake_128`, `shake_256` | a `Shake` hash with `digest(length)` and `hexdigest(length)`; length counts bytes |
+| `shake_128(data=b"")`, `shake_256(data=b"")` | a `Shake` hash with `digest(length)` and `hexdigest(length)`; length counts bytes |
 | `file_digest(path, digest)` | a `Hash` of a file read in chunks, or `IoError`; `digest` is the algorithm name |
 | `hmac(key, message, digestmod)` | a `Hash` for message authentication; `digestmod` names any `Hash` algorithm except `blake3` |
 | `crc32(data, value=0)` | unsigned 32-bit CRC-32 checksum, matching `zlib.crc32` |
@@ -115,6 +158,8 @@ A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependenc
 
 ### `std.uuid`
 
+`identifier = uuid4() or raise` makes a random ID. `str(identifier)` includes hyphens; `identifier.hex()` omits them.
+
 | Name | What it does |
 |---|---|
 | `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, `<=`, dict key |
@@ -130,39 +175,75 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 
 ### `std.text`
 
+`split_once("a=b=c", "=")` gives `("a", "b=c")`.
+
 | Name | What it does |
 |---|---|
-| `split_lines` | the lines, with their ends when `keep_ends=True` |
-| `split_once`, `rsplit_once` | what stands before and behind the first or the last separator, or `None` |
-| `trim_start`, `trim_end` | `lstrip` and `rstrip` |
-| `trim_prefix`, `trim_suffix` | `removeprefix` and `removesuffix` |
-| `position`, `last_position`, `count` | where a text is in another, or `None`, and how often |
-| `pad_left`, `pad_right`, `center` | a text as wide as wanted: `rjust`, `ljust` and `center` |
-| `indent`, `dedent`, `wrap_words` | several lines: something before each, nothing before all, or as wide as wanted |
-| `upper_first`, `title_case`, `reverse_chars` | other letters, or the same from the end |
-| `is_whitespace`, `is_ascii_digit`, `is_ascii_alpha`, `is_ascii_alnum` | what a text consists of |
+| `split_lines(text, keep_ends=False)` | the lines, optionally with their endings |
+| `split_once(text, separator)`, `rsplit_once(text, separator)` | split at the first or last separator, or give `None` |
+| `trim_start(text)`, `trim_end(text)` | strip whitespace on one side |
+| `trim_prefix(text, prefix)`, `trim_suffix(text, suffix)` | like `text.removeprefix(prefix)` and `text.removesuffix(suffix)` |
+| `position(text, needle, start=0)`, `last_position(text, needle)` | index or `None` where `text.find(needle)` gives `-1` |
+| `count(text, needle)` | number of occurrences |
+| `pad_left(text, width, fill=" ")`, `pad_right(text, width, fill=" ")`, `center(text, width, fill=" ")` | pad to width |
+| `indent(text, prefix, skip_blank=True)`, `dedent(text)` | add a prefix to lines or remove common indentation |
+| `wrap_words(text, width)` | a list of lines wrapped at word boundaries |
+| `upper_first(text)`, `title_case(text)`, `reverse_chars(text)` | capitalize the first letter, title-case words or reverse text |
+| `is_whitespace(text)`, `is_ascii_digit(text)`, `is_ascii_alpha(text)`, `is_ascii_alnum(text)` | test the characters |
+
+`upper_first("aBC")` gives `"ABC"`; `"aBC".capitalize()` gives `"Abc"`.
+
+### `std.regex`
+
+`find(r"\d+", "é12")` finds `12` at character positions `1:3`.
+
+| Name | What it does |
+|---|---|
+| `is_match(pattern, text)` | whether the pattern matches anywhere in the text |
+| `find(pattern, text)`, `find_all(pattern, text)` | the first `Match` or `None`, or a list of non-overlapping matches |
+| `Match` | `text`, `start`, `end`; the match owns its text and counts characters as in `text[start:end]` |
+| `replace_first(pattern, text, replacement)`, `replace_all(pattern, text, replacement)` | replace one or all matches |
+| `split(pattern, text)` | the pieces between matches |
+| `Regex(pattern)` | a compiled pattern with the same methods, as in `digits.find(text)` |
+| `parse_regex(text)` | a compiled pattern from external input, or `RegexError` |
+
+An invalid pattern stops the program. Use `parse_regex` for patterns supplied by users. Patterns follow
+[Rust regex syntax](https://docs.rs/regex/latest/regex/#syntax). In replacements `$1` and `${name}` refer to
+captured text and `$$` gives a dollar sign. In a Cargo project run `cargo add regex`.
 
 ### `std.seq`
 
+For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplicates(xs)` gives `[1, 2, 1]`.
+
 | Name | What it does |
 |---|---|
-| `chunked`, `windowed`, `flatten`, `interleave` | lists of lists, and back |
-| `grouped`, `frequencies`, `partition` | what belongs together: by a key, by itself, or by yes and no |
-| `unique`, `dedup`, `reversed` | each value once, no value twice in a row, from the end |
-| `find`, `find_index`, `count_where` | the first item that fits, its place, and how many do |
-| `take_while`, `drop_while` | the beginning that fits, and what is behind it |
-| `bisect_left`, `bisect_right` | where a value belongs in a sorted list |
-| `fold` | one value from all items |
+| `unique(items)` | keeps the first occurrence of each key, in order |
+| `remove_adjacent_duplicates(items)` | keeps the first item of each run of equal items |
+| `chunked(items, size)` | splits a list into groups; the last may be shorter |
+| `windowed(items, size, step=1)` | gives full windows starting `step` items apart |
+| `flatten(groups)`, `interleave(first, second)`, `reversed(items)` | joins groups, alternates two lists, or reverses a list |
+| `grouped(items, key)`, `frequencies(items)` | groups by a key or counts each item |
+| `partition(items, predicate)` | two lists: matches first, then the rest |
+| `find(items, predicate)`, `find_index(items, predicate)` | the first match or its index, or `None` |
+| `count_where(items, predicate)` | counts matches |
+| `take_while(items, predicate)`, `drop_while(items, predicate)` | keeps or skips the matching prefix |
+| `bisect_left(items, value)`, `bisect_right(items, value)` | insertion index before or after equals in sorted items |
+| `fold(items, initial, step)` | combines the running result and the next item |
 
 `grouped` puts all items with the same key together. `itertools.groupby` of Python only does that with neighbours.
 
 ### `std.collections`
 
+`Counter(["tea", "tea", "milk"]).most_common(1)` gives `[("tea", 2)]`.
+
 | Name | What it does |
 |---|---|
-| `Heap(items)` | gives the smallest item first: `push`, `pop`, `peek`, `pop_all` |
-| `Deque(items)` | a queue with two ends: `push_back`, `push_front`, `pop_back`, `pop_front`, `front`, `back`, `get`, `to_list` |
-| `Counter(items)` | how often each item is there: `counts["a"]`, `add`, `add_many`, `most_common`, `total`, `merge`, `subtract` |
+| `Heap(items=[])` | smallest first: `push(item)`, `peek()`, `pop()`, `pop_all()` |
+| `Deque(items=[])` | queue at both ends: `push_front(item)`, `push_back(item)`, `pop_front()`, `pop_back()` |
+| `front()`, `back()`, `get(at)`, `to_list()` | read a deque without removing anything |
+| `clear()`, `is_empty()` | empty a heap or deque, or check whether it is empty |
+| `Counter(items=[])` | counts occurrences: `counts["tea"]`, `most_common(limit=None)`, `total()`, `keys()`, `items()` |
+| `add(item, amount=1)`, `add_many(items)`, `merge(other)`, `subtract(other)` | update a counter |
 
 All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
 and a `Deque` does not.
@@ -171,22 +252,29 @@ and a `Deque` does not.
 
 ### `std.math`
 
+`hypot(3, 4)` gives `5.0`.
+
 | Name | What it does |
 |---|---|
 | `PI`, `E`, `TAU`, `infinity()`, `nan()` | constants |
-| `floor`, `ceil`, `trunc` | an `int` below, above, or without what is behind the point |
+| `floor(value)`, `ceil(value)`, `trunc(value)` | round down, up or towards zero to an `int` |
 | `round_to(value, digits)` | `round(value, digits)` of Python |
-| `isclose`, `isnan`, `isinf`, `isfinite` | questions about a float |
-| `sqrt`, `cbrt`, `pow`, `hypot` | roots and powers |
-| `exp`, `exp2`, `log`, `log2`, `log10`, `log_base` | exponents and logarithms |
-| `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh` | angles in radians |
-| `degrees`, `radians` | an angle in the other unit |
-| `clamp`, `copysign` | a value within two bounds, or with another sign |
-| `gcd`, `lcm`, `factorial` | whole numbers |
+| `isclose(left, right, rel_tol=1e-9, abs_tol=0.0)` | compare within a tolerance |
+| `isnan(value)`, `isinf(value)`, `isfinite(value)` | test a float |
+| `sqrt(value)`, `cbrt(value)`, `pow(value, exponent)`, `hypot(across, up)` | roots, powers and distance |
+| `exp(value)`, `exp2(value)`, `log(value)`, `log2(value)`, `log10(value)`, `log_base(value, base)` | exponents and logarithms |
+| `sin(angle)`, `cos(angle)`, `tan(angle)` | angles in radians |
+| `asin(value)`, `acos(value)`, `atan(value)`, `atan2(up, across)` | angles in radians as results |
+| `sinh(value)`, `cosh(value)`, `tanh(value)` | hyperbolic functions |
+| `degrees(angle)`, `radians(angle)` | an angle in the other unit |
+| `clamp(value, low, high)`, `copysign(magnitude, sign)` | a value within two bounds or with another sign |
+| `gcd(left, right)`, `lcm(left, right)`, `factorial(value)` | whole numbers |
 
 Where Python raises `ValueError` or `OverflowError`, the program stops. What is not a number, and comes in, comes out again.
 
 ### `std.decimal`
+
+`price.round_to(2)` rounds to cents. `price.round_to(2, rounding=ROUND_UP)` rounds away from zero.
 
 | Name | What it does |
 |---|---|
@@ -195,7 +283,7 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 | `DecimalError` | a bad decimal, with `column` counting from one and `message` |
 | `int(x)`, `float(x)` | the whole part or the nearest float; also `x.as_int()` and `x.as_float()` |
 | `abs(x)`, `x.sqrt()` | magnitude (also `x.abs()`) and square root; `bool(x)` tests for a nonzero amount |
-| `round_to(digits)` | rounds to this many places behind the point; negative for tens and above |
+| `round_to(digits, rounding=ROUND_HALF_EVEN)` | rounds to this many places behind the point; negative for tens and above |
 | `quantize(other, rounding=ROUND_HALF_EVEN)` | rounds to the last place of `other` |
 | `ROUND_HALF_EVEN`, `ROUND_HALF_UP`, `ROUND_HALF_DOWN` | nearest; ties to even, away from zero or toward zero |
 | `ROUND_UP`, `ROUND_DOWN`, `ROUND_FLOOR`, `ROUND_CEILING` | away from zero, toward zero, down or up |
@@ -209,13 +297,16 @@ Only finite values are supported. Places run from `1E+999999` down to `1E-100002
 
 ### `std.statistics`
 
+`percentile([10.0, 20.0], 95)` gives `19.5`.
+
 | Name | What it does |
 |---|---|
-| `mean`, `median` | the arithmetic mean and the middle value, both floats |
-| `median_low`, `median_high` | the lower and upper middle values |
-| `mode`, `multimode` | the first most frequent value, or all of them in order of first appearance |
-| `variance`, `stdev` | sample variance and standard deviation, from at least two values |
-| `pvariance`, `pstdev` | the same for a whole population, from at least one value |
+| `mean(data)`, `median(data)` | the arithmetic mean and the middle value, both floats |
+| `median_low(data)`, `median_high(data)` | the lower and upper middle values |
+| `mode(data)`, `multimode(data)` | the first most frequent value, or all of them in order of first appearance |
+| `variance(data)`, `stdev(data)` | sample variance and standard deviation, from at least two values |
+| `pvariance(data)`, `pstdev(data)` | the same for a whole population, from at least one value |
+| `percentile(data, percent)` | linear interpolation from the minimum (0) to the maximum (100); `percent` is an integer |
 | `quantiles(data, n=4, method="exclusive")` | the `n - 1` cuts; `"inclusive"` counts the extremes as the ends of the population |
 | `correlation(x, y)` | Pearson's correlation coefficient |
 | `linear_regression(x, y, proportional=False)` | `(slope, intercept)` of the least squares line; `proportional=True` sets the intercept to zero |
@@ -226,6 +317,8 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 
 ### `std.bench`
 
+`measure(100, work)` calls `work()` once to warm up and times the next 100 calls.
+
 | Name | What it does |
 |---|---|
 | `Stats` | stores `runs`, `min_ms`, `median_ms`, `mean_ms`, `p95_ms`, `max_ms` and `stdev_ms` |
@@ -233,15 +326,11 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 | `measure(runs, work, warmup=1)` | makes `warmup` untimed calls, times `runs` calls with `std.time.Instant` and returns `Stats` |
 | `speedup(baseline_ms, candidate_ms)` | divides a positive baseline duration by a positive candidate duration |
 
-`measure(100, work)` calls `work()` once to warm up and 100 more times for the measurements. Use `warmup=0` to skip
-the first call. Give back what the function works out, or Rust may leave the work out. Even if the work only writes
-a file, return a number such as the byte count. The timer passes each result to `std::hint::black_box` before
-stopping the clock. This discourages optimization but cannot prevent every shortcut. Measure an optimized build.
+Give back what the function works out, or Rust may leave the work out. For a file write, return the byte count.
+Use `warmup=0` to skip the warmup. Measure an optimized build.
 
-`Stats.summary()` gives a one-line text description. `str(stats)` gives the same text, and `stats == other` compares
-all seven fields. The median averages the two middle sorted values without overflowing. The 95th percentile uses the
-exact index `19 * (n - 1) / 20` and linearly interpolates between adjacent values. `stdev_ms` is the sample standard
-deviation and is `0.0` for one sample.
+`stats.summary()` and `str(stats)` give a one-line report. `p95_ms` is `percentile(samples, 95)` from
+[`std.statistics`](#stdstatistics). `stdev_ms` is the sample standard deviation, or `0.0` for one sample.
 
 The program stops for empty, negative or non-finite samples, non-positive `runs`, negative `warmup`, non-positive or
 non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too large for a float.
@@ -260,6 +349,8 @@ Passwords and tokens belong in `std.secrets`.
 
 ### `std.secrets`
 
+`token = token_urlsafe() or raise` makes a token for a URL. `nbytes` counts input bytes, not output characters.
+
 | Name | What it does |
 |---|---|
 | `token_bytes(nbytes=32)` | `nbytes` cryptographically strong random bytes from the operating system, or `IoError` |
@@ -276,41 +367,52 @@ or an empty list stops the program.
 
 ### `std.fs`
 
+`names = list_dir(".") or raise` gives the names in the current folder, in alphabetical order.
+
 | Name | What it does |
 |---|---|
-| `exists`, `is_file`, `is_dir`, `file_size` | what is at a path |
-| `list_dir`, `all_below` | the names in a folder, or all paths below it |
-| `mkdir`, `mkdir_all` | makes a folder, or all that lead to it |
-| `copy_file`, `replace` | copies a file, or gives it another path; both replace what is there |
-| `append_bytes` | writes behind what is in a file |
-| `remove_file`, `remove_dir`, `remove_dir_all` | removes a file, an empty folder, or a folder with everything in it |
-| `temp_dir`, `real_path` | the folder for short-lived files, and a path without links and `..` |
+| `exists(path)`, `is_file(path)`, `is_dir(path)`, `file_size(path)` | what is at a path and its size in bytes |
+| `list_dir(path)` | the names in this folder only |
+| `list_tree(path)` | all paths below it, each folder before its contents, without following links |
+| `mkdir(path)`, `mkdir_all(path)` | makes a folder, or all that lead to it |
+| `copy_file(source, target)`, `replace(source, target)` | copies or moves a file, replacing any existing target file |
+| `append_text(path, text)`, `append_bytes(path, data)` | appends UTF-8 text or bytes without a newline, creating the file if needed |
+| `remove_file(path)`, `remove_dir(path)`, `remove_dir_all(path)` | removes a file, an empty folder, or a whole tree |
+| `temp_dir()`, `real_path(path)` | the folder for short-lived files, and a path without links and `..` |
 
 Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` of `rust.std.path` do.
 
 ### `std.env`
 
+`variable_or("HOST", "localhost")` gives the default only when `HOST` is absent, not when its value is empty.
+
 | Name | What it does |
 |---|---|
 | `args()`, `raw_args()`, `program()` | the words behind the name of the program, all words, and that name |
-| `var(name)`, `environ()` | an environment variable or `None`, and all of them |
+| `variable(name)`, `variable_or(name, default)` | an environment variable, or `None` or the default if absent |
+| `environ()` | all environment variables as a dictionary |
 | `cwd()`, `set_cwd(path)`, `home_dir()` | folders |
 | `os_name()`, `arch()` | such as `windows` and `x86_64` |
 | `exit_now(code)` | ends the process at once, without `finally` and without what an open file still has to write |
 
 ### `std.io`
 
+`name = prompt("Name: ") or raise` reads one line, or gives `None` at end of input.
+
 | Name | What it does |
 |---|---|
 | `prompt(message)`, `read_line()` | a line from the user, or `None` when there are no more |
 | `read_stdin()`, `read_stdin_bytes()` | everything that comes in |
-| `write_stdout`, `write_stderr`, `flush_stdout`, `flush_stderr` | writes without a line end, and says when that fails |
+| `write_stdout(text)`, `write_stderr(text)`, `flush_stdout()`, `flush_stderr()` | writes without a line end, and says when that fails |
 | `eprint(text)` | a line for standard error |
 
 ### `std.process`
 
+`version = output_of(["git", "--version"]) or raise` keeps the final newline.
+
 | Name | What it does |
 |---|---|
+| `output_of(command)` | standard output as UTF-8 text, or `ProcessError` on a nonzero exit |
 | `run(args, input=None, cwd=None, env=None, timeout=None)` | runs a program directly without a shell, and captures its output |
 | `Output` | `code`, `stdout`, `stderr`, `ok()`, `stdout_text()`, `stderr_text()`, `check()` |
 | `ProcessError` | raised by `check()` when the exit code is not 0: `code`, `stderr`, `stderr_text()` |
@@ -323,15 +425,21 @@ read, not even the keyboard.
 
 ### `std.cli`
 
+`given = parser.parse() or raise` reads the command line. `parser.parse([])` explicitly parses no arguments.
+
 | Name | What it does |
 |---|---|
-| `Parser(program, about)` | what a program takes: `flag`, `option`, `positional`, then `parse(args())` |
-| `Parsed` | what it got: `flag`, `option`, `option_or`, `option_int`, `option_float`, `options`, `positional`, `positionals`, `rest` |
+| `Parser(name, description="")` | a command with `-h` and `--help` built in |
+| `flag(name, short="", help="")` | declares a switch |
+| `option(name, short="", help="", default=None, required=False, multiple=False)` | declares an option that takes a value |
+| `positional(name, help="", required=True, multiple=False)` | declares an argument by position |
+| `keep_rest()`, `help_text()` | accepts words after `--`, or gives the usage text |
+| `parse(argv=None)` | gives a `Parsed` from arguments without the program name |
+| `Parsed` | `help_requested`, `flag(name)`, `option(name)`, `option_or(name, fallback)`, `option_int(name)`, `option_float(name)`, `options(name)`, `positional(name)`, `positionals(name)`, `rest()` |
 | `CliError` | what the user wrote wrong |
 
 ```python
 from std.cli import CliError, Parser
-from std.env import args
 
 
 def main() raises CliError:
@@ -340,7 +448,7 @@ def main() raises CliError:
     parser.option("times", "n", "how often", default="1")
     parser.flag("loud", "l", "in capital letters")
 
-    given = parser.parse(args()) or raise
+    given = parser.parse() or raise
     if given.help_requested:
         print(parser.help_text())
         return
@@ -352,9 +460,11 @@ def main() raises CliError:
 
 ### `std.logging`
 
+`warning("sold out")` reports a warning from the default logger.
+
 | Name | What it does |
 |---|---|
-| `debug`, `info`, `warning`, `error` | send a message with `module="root"` and `fields={}` by default |
+| `debug`, `info`, `warning`, `error` | each takes `(message, module="root", fields={})` |
 | `log(level, message, module="root", fields={})` | send a message at the given severity |
 | `set_level(level)`, `level()` | set or read the lowest level for standard error, initially `WARNING` |
 | `is_enabled(level, module="root")` | whether this message would reach the current destination |
@@ -362,17 +472,8 @@ def main() raises CliError:
 | `parse_level(text)` | one of the five levels by name, ignoring case, or `None`; also accepts `warn` and `err` |
 | `Logger(name="root", level=None, fields={})` | a logger with a name, a local threshold and fields for every message |
 
-```python
-from std.logging import Logger, warning
-
-
-def stock(item: str):
-    warning("stock check", module="shop")
-    shop = Logger("shop.stock", fields={"item": item})
-    shop.warning("sold out", fields={"count": "0"})
-```
-
-For `stock("green tea")`, the second line on standard error looks like
+`shop = Logger("shop.stock", fields={"item": "green tea"})` binds an item to every message.
+`shop.warning("sold out", fields={"count": "0"})` writes a line such as
 `2026-12-30 05:12:33.123Z WARNING shop.stock: sold out item="green tea" count=0`. The time is UTC.
 Names and messages escape line breaks and control characters, leaving backslashes alone. Field keys and values
 are strings. Empty strings and those with whitespace, controls, `=`, `"` or `\` are quoted, with quotes and
@@ -395,29 +496,44 @@ messages to Python's `logging`.
 
 ### `std.time`
 
+`seconds(0.25)` gives the same duration as `milliseconds(250)`. To time work, save `start = Instant()` and read
+`start.elapsed().total_seconds()` afterwards.
+
 | Name | What it does |
 |---|---|
-| `Instant()` | this moment, for measuring: `elapsed()`, `duration_since(earlier)` |
-| `Duration(nanos)` | a span of time: `as_secs()`, `as_secs_float()`, `as_millis()`, `+`, `-`, `<`, `<=` |
-| `from_secs`, `from_millis`, `from_micros`, `from_nanos`, `from_secs_float` | makes one |
-| `sleep(seconds)`, `sleep_duration(duration)` | waits |
-| `unix_timestamp`, `unix_timestamp_millis`, `unix_timestamp_float` | the time since the beginning of 1970 |
-
-A `Duration` is never negative. Taking the longer one from the shorter one stops the program, and `saturating_sub` gives nothing. Use `Duration` for measuring elapsed time and waiting; use `TimeDelta` in `std.datetime` for signed calendar differences.
+| `Instant()` | reads a monotonic clock; `elapsed()` and `duration_since(earlier)` give a `Duration` |
+| `seconds(value)` | a duration rounded to the nearest nanosecond |
+| `milliseconds(value)`, `microseconds(value)`, `nanoseconds(value)` | a duration from an integer count |
+| `Duration(nanos)` | a non-negative span; supports `+`, `-`, `<`, `<=`, `==` and `is_zero()` |
+| `total_seconds()` | seconds including the fraction |
+| `whole_seconds()`, `whole_milliseconds()`, `whole_microseconds()`, `whole_nanoseconds()` | whole units, dropping any fraction |
+| `saturating_sub(other)` | subtracts `other`, giving `Duration(0)` where `-` would go negative and stop |
+| `sleep(value)`, `sleep_duration(duration)` | waits for a number of seconds or a duration |
+| `unix_timestamp()`, `unix_timestamp_millis()`, `unix_timestamp_float()` | whole seconds, milliseconds or fractional seconds since 1970-01-01 UTC |
 
 ### `std.datetime`
 
+`today_utc()` gives today's date in UTC. For tomorrow, use `today_utc() + TimeDelta(days=1)`.
+
 | Name | What it does |
 |---|---|
-| `Date(year, month, day)` | a calendar day for years 1 to 9999: `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `to_ordinal()`, `isoformat()`, `strftime`, `replace`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
-| `today()`, `from_ordinal`, `from_iso_calendar` | makes a `Date` from today in UTC, an ordinal, or an ISO week date |
-| `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `<=`, `==`, `str` |
-| `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
-| `now_utc()`, `from_timestamp` | makes a `DateTime` from the UTC clock or a Unix timestamp (default offset `0`, UTC) |
+| `Date(year, month, day)` | a calendar day in years 1 to 9999 |
+| `from_ordinal(ordinal)`, `from_iso_calendar(year, week, weekday)` | a date from an ordinal or ISO week date |
+| `DateTime(year, month, day, hour=0, minute=0, second=0, microsecond=0, offset_minutes=None)` | a date and time with an optional UTC offset |
+| `now_utc()`, `from_timestamp(seconds, offset_minutes=0)` | a `DateTime` from the clock or a Unix timestamp |
+| `TimeDelta(days=0, seconds=0, microseconds=0, milliseconds=0, minutes=0, hours=0, weeks=0)` | a signed span with `total_seconds()` and `abs()` |
+| `replace_offset(offset_minutes)` | keeps the clock reading: `12:00+00:00` with `480` becomes `12:00+08:00` |
+| `to_offset(offset_minutes)` | keeps the instant: `12:00+00:00` with `480` becomes `20:00+08:00` |
 | `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it (with offset minutes in `00`–`59`), or raises `DateTimeError` |
 | `strptime(text, format)` | reads a `DateTime` using `%Y %m %d %H %M %S %f %z %j %y %a %A %b %B %p %I %%`, or raises `DateTimeError` |
 | `DateTimeError` | a text that is not a valid date, time, offset, or format |
 
-`-` gives the difference between two `Date` or two `DateTime` values as a `TimeDelta`, while `+` shifts by a `TimeDelta`. To shift backward, use `day.earlier(delta)` or `day + -delta`; on a `Date`, `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` subtracts whole `delta.days` (giving `2024-01-02`, as in Python's `date - timedelta`), whereas `Date(2024, 1, 2) + -TimeDelta(hours=1)` negates the span first (giving `2024-01-01`).
+Both types are dict keys and support `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `isoformat()`,
+`strftime(format)` and `replace(year=..., month=..., day=...)`. `Date` adds `to_ordinal()`. `DateTime` adds `date()`,
+`timestamp()` and a separator for `isoformat(sep="T")`. Offsets are fixed minutes, not named time zones.
+Comparing or subtracting two times requires both to have an offset or both to omit it. `timestamp()` and `to_offset`
+need an offset.
 
-Use `TimeDelta` for calendar arithmetic and signed differences; use `Duration` in `std.time` for non-negative measurements and sleeps. Comparing or subtracting a `DateTime` with an offset and one without stops the program, as does calling `to_offset` or `timestamp` on one without an offset. Only fixed UTC offsets in minutes are supported; named time zones such as `Asia/Taipei` need the IANA time zone database and are not included.
+Subtract two dates or two datetimes for a `TimeDelta`. `+` shifts forward and `earlier(delta)` shifts backward.
+A date uses the whole days of the span: `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` stays on January 2,
+while adding `-TimeDelta(hours=1)` uses the normalized day count of `-1` and gives January 1.

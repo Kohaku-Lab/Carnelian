@@ -1,0 +1,7 @@
+//! A module: first what each function takes and each class holds, then what is in the functions.
+
+mod heads;
+mod said;
+mod whole;
+
+pub use whole::check;

@@ -30,6 +30,22 @@ enum _State:
     AfterCR
 
 
+def read_rows(
+    path: str, delimiter: str = ",", quote: str = '"'
+) -> list[list[str]] raises IoError, ParseError, CsvError:
+    """Reads rows from a UTF-8 file, preserving line breaks inside quoted fields."""
+    text = read_bytes(path).decode() or raise
+    return parse_rows(text, delimiter, quote) or raise
+
+
+def read_dicts(
+    path: str, delimiter: str = ",", quote: str = '"'
+) -> list[dict[str, str]] raises IoError, ParseError, CsvError:
+    """Reads a UTF-8 file using the first row as field names."""
+    text = read_bytes(path).decode() or raise
+    return parse_dicts(text, delimiter, quote) or raise
+
+
 def parse_rows(
     text: str, delimiter: str = ",", quote: str = '"'
 ) -> list[list[str]] raises CsvError:

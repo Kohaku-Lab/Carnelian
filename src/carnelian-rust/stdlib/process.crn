@@ -65,6 +65,13 @@ class Output:
             raise ProcessError(self.code, clone(self.stderr))
 
 
+def output_of(command: list[str]) -> str raises IoError, TimeoutError, ProcessError, ParseError:
+    """Runs a command and returns its UTF-8 output on success, including the final newline."""
+    result = run(command) or raise
+    result.check() or raise
+    return result.stdout_text() or raise
+
+
 def run(
     args: list[str],
     input: bytes | None = None,

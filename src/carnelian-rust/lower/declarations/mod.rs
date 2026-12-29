@@ -8,4 +8,4 @@ mod functions;
 mod known;
 
 pub use file::lower;
-pub use known::Lowerer;
+pub use known::{asked_place, AskedPlace, Lowerer};

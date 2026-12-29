@@ -1,7 +1,16 @@
 """Checks descriptive statistics and paired observations."""
 
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
-from std.statistics import mode, multimode, pstdev, pvariance, quantiles, stdev, variance
+from std.statistics import (
+    mode,
+    multimode,
+    percentile,
+    pstdev,
+    pvariance,
+    quantiles,
+    stdev,
+    variance,
+)
 
 
 def _check_middle():
@@ -31,6 +40,21 @@ def _check_spread():
     assert pvariance([5.0]) == 0.0
 
 
+def _check_percentile():
+    """Check endpoints, interpolation, large values and the original input order."""
+    values = [40.0, 0.0, 10.0, 30.0, 20.0]
+    assert percentile(values, 95) == 38.0
+    assert percentile(values, 0) == 0.0
+    assert percentile(values, 100) == 40.0
+    assert percentile(values, 50) == median(values)
+    assert values == [40.0, 0.0, 10.0, 30.0, 20.0]
+
+    assert percentile([2.0], 95) == 2.0
+    assert percentile([1e308, 1e308], 95) == 1e308
+    assert percentile([-1e308, 1e308], 50) == 0.0
+    assert percentile([-1e308, 0.0], 99) == -1e306
+
+
 def _check_cuts_and_pairs():
     """Checks quartiles, correlation and the line through the observations."""
     assert quantiles([10.0, 20.0]) == [7.5, 15.0, 22.5]
@@ -48,4 +72,5 @@ def main():
     """Runs all statistics checks."""
     _check_middle()
     _check_spread()
+    _check_percentile()
     _check_cuts_and_pairs()

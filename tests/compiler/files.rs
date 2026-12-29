@@ -91,6 +91,8 @@ fn single_file_build_emits_any_trait_for_nearby_subclass() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_any_trait");
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
+    let manifest = "[package]\nname = \"nearby\"\nversion = \"0.0.0\"\n";
+    fs::write(folder.join("Cargo.toml"), manifest).unwrap();
 
     fs::write(folder.join("animals.crn"), "class Animal:\n    name: str\n").unwrap();
     let dogs = "from .animals import Animal\n\nclass Dog(Animal):\n    pass\n";
@@ -103,6 +105,7 @@ fn single_file_build_emits_any_trait_for_nearby_subclass() {
     let _ = fs::remove_dir_all(&sibling);
     fs::create_dir_all(sibling.join("lib")).unwrap();
     fs::create_dir_all(sibling.join("pets")).unwrap();
+    fs::write(sibling.join("Cargo.toml"), manifest).unwrap();
     fs::write(sibling.join("lib/animals.crn"), "class Animal:\n    name: str\n").unwrap();
     let far_dogs = "from ..lib.animals import Animal\n\nclass Dog(Animal):\n    pass\n";
     fs::write(sibling.join("pets/dogs.crn"), far_dogs).unwrap();

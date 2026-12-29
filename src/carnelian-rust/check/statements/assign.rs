@@ -224,6 +224,9 @@ impl Checker {
         self.land(var, &value);
         self.replaced(&self.local(var, name.span), true);
         self.moved(var);
+        if !is_first {
+            self.invalidate_var(var);
+        }
 
         StmtKind::Set { var, value, is_first }
     }

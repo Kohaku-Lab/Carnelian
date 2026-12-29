@@ -1,6 +1,6 @@
 //! Which functions may wrap another function at its declaration.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use crate::check::checker::{Checker, Head, View};
 use crate::program::{Mode, Passing};
@@ -10,13 +10,13 @@ use crate::types::{Signature, Taken, Type};
 impl Checker {
     /// Checks each decorator against the function immediately below it.
     pub fn decorators(&mut self, module: &Module) {
-        let mut prior: BTreeMap<String, (&Function, Head)> = BTreeMap::new();
+        let mut prior = BTreeSet::new();
         for item in &module.items {
             let Item::Function(function) = item else { continue };
-            let Some(head) = self.heads.get(&function.name.text).cloned() else { continue };
 
             for mark in &function.decorators {
-                if let Some(why) = cannot_wrap(&head) {
+                let head = &self.heads[&function.name.text];
+                if let Some(why) = cannot_wrap(head) {
                     let message = format!(
                         "`{}` {why}; a decorator needs a fixed signature",
                         function.name.text
@@ -26,11 +26,13 @@ impl Checker {
                     continue;
                 }
 
-                let expected = signature(&head);
+                let expected = signature(head);
                 let write = format!("def {}(f: {expected}) -> {expected}:", mark.text);
-                let Some((wrapper, factory)) = prior.get(&mark.text) else {
+                let known = prior.contains(&mark.text) || self.near.contains_key(&mark.text);
+                let factory = self.heads.get(&self.full(&mark.text));
+                let Some(factory) = factory.filter(|_| known) else {
                     let message = format!(
-                        "`@{}` must name a function defined earlier in this file",
+                        "`@{}` must name an imported function or one defined above",
                         mark.text
                     );
                     self.wrong_type(mark.span, message, "write it above", write);
@@ -46,14 +48,14 @@ impl Checker {
                     continue;
                 }
 
-                if !only_wraps(wrapper) {
+                if !factory.only_wraps {
                     let message = format!("`@{}` runs code while building its wrapper, which is built only on first use", mark.text);
-                    let repair = wrapper_example(&head, factory);
+                    let repair = wrapper_example(head, factory);
                     let what = "move the work into the inner function";
                     self.wrong_type(mark.span, message, what, repair);
                 }
             }
-            prior.insert(function.name.text.clone(), (function, head));
+            prior.insert(&function.name.text);
         }
     }
 }
@@ -115,7 +117,7 @@ fn matches_signature(factory: &Head, expected: &Type) -> bool {
 }
 
 /// Whether initialization only returns a lambda, the input callback or a local function.
-fn only_wraps(wrapper: &Function) -> bool {
+pub(crate) fn only_wraps(wrapper: &Function) -> bool {
     let Some((last, before)) = wrapper.body.split_last() else { return false };
     let Some(first) = wrapper.params.first() else { return false };
     let mut known = vec![first.name.text.as_str()];

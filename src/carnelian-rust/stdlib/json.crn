@@ -141,6 +141,17 @@ class JsonError(Exception):
     message: str
 
 
+def read_json(path: str) -> Json raises IoError, JsonError:
+    """Reads one JSON value from a UTF-8 file."""
+    text = read_text(path) or raise
+    return parse(text) or raise
+
+
+def write_json(path: str, value: Json, indent: int | None = None) raises IoError:
+    """Writes one JSON value to a UTF-8 file, replacing any existing contents."""
+    write_text(path, value.to_json(indent)) or raise
+
+
 def parse(text: str) -> Json raises JsonError:
     """The one value that a text stands for."""
     reader = _Reader(text.encode())

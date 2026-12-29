@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::crates::{traits_said, Written};
 use crate::check::sharing::{Change, Step};
-use crate::check::values::calls::arguments::many;
+use crate::check::values::calls::counts::many;
 use crate::check::values::calls::forms::form;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
@@ -20,6 +20,9 @@ impl Checker {
         let written = write_value(of);
         let of = self.value(of);
         if let Some(head) = self.method_of(&of.ty, &name.text) {
+            if head.method_kind != crate::program::MethodKind::Instance {
+                return self.call_instance_associated(of, name, &head, how);
+            }
             self.is_of_this_file(&of.ty, name);
             return self.call_method((of, &written), &name.text, &head, how);
         }

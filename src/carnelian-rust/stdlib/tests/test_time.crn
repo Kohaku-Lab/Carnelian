@@ -1,52 +1,44 @@
 """Runnable checks for the standard time module."""
 
-from std.time import (
-    Duration,
-    Instant,
-    from_micros,
-    from_millis,
-    from_nanos,
-    from_secs,
-    from_secs_float,
-    sleep,
-)
+from std.time import Duration, Instant, microseconds, milliseconds, nanoseconds, seconds, sleep
 from std.time import sleep_duration, unix_timestamp, unix_timestamp_float, unix_timestamp_millis
 
 
 def check_duration_constructors():
-    """Checks duration constructors and unit accessors."""
-    seconds = from_secs(2)
-    assert seconds.as_secs() == 2
-    assert seconds.as_millis() == 2_000
-    assert seconds.as_micros() == 2_000_000
-    assert seconds.as_nanos() == 2_000_000_000
-    assert seconds.as_secs_float() == 2.0
+    """Check whole units, fractional seconds and truncation."""
+    span = seconds(2) + milliseconds(12) + microseconds(34) + nanoseconds(56)
+    assert span.whole_seconds() == 2
+    assert span.whole_milliseconds() == 2_012
+    assert span.whole_microseconds() == 2_012_034
+    assert span.whole_nanoseconds() == 2_012_034_056
+    assert span.total_seconds() == 2.012034056
 
-    millis = from_millis(12)
-    micros = from_micros(34)
-    nanos = from_nanos(56)
-    fractional = from_secs_float(0.125)
-    assert millis.as_nanos() == 12_000_000
-    assert micros.as_nanos() == 34_000
-    assert nanos.as_nanos() == 56
-    assert fractional.as_nanos() == 125_000_000
-    assert from_secs_float(0.0).is_zero()
-    assert from_secs(9_223_372_036).as_secs() == 9_223_372_036
+    assert seconds(0.25) == milliseconds(250)
+    assert seconds(1.000000002).whole_nanoseconds() == 1_000_000_002
+    assert seconds(0.0).is_zero()
     assert Duration(0).is_zero()
+
+
+def check_large_durations():
+    """Preserve whole units even when floats cannot represent the nanosecond count."""
+    assert seconds(9_223_372_035).whole_nanoseconds() == 9_223_372_035_000_000_000
+    assert milliseconds(9_223_372_036_853).whole_nanoseconds() == 9_223_372_036_853_000_000
+    assert microseconds(9_223_372_036_854_775).whole_nanoseconds() == 9_223_372_036_854_775_000
+    assert nanoseconds(9_223_372_036_854_775_807).whole_nanoseconds() == 9_223_372_036_854_775_807
 
 
 def check_duration_operations():
     """Checks duration arithmetic, comparison, and display."""
-    one = from_millis(1)
-    two = from_millis(2)
-    assert (one + two).as_millis() == 3
-    assert (two - one).as_millis() == 1
+    one = milliseconds(1)
+    two = milliseconds(2)
+    assert (one + two).whole_milliseconds() == 3
+    assert (two - one).whole_milliseconds() == 1
     assert (one - one).is_zero()
     assert one.saturating_sub(two).is_zero()
     assert two.saturating_sub(one) == one
     assert one < two
-    assert one <= two and two >= one and one <= from_millis(1) and one >= from_millis(1)
-    assert one == from_millis(1)
+    assert one <= two and two >= one and one <= milliseconds(1) and one >= milliseconds(1)
+    assert one == milliseconds(1)
     assert str(one) == "1000000ns"
 
 
@@ -58,30 +50,31 @@ def check_monotonic_clock():
     elapsed = after.duration_since(before)
     assert before < after
     assert before <= after and after >= before and before <= before
-    assert elapsed.as_millis() >= 5
+    assert elapsed.whole_milliseconds() >= 5
     assert before.duration_since(after).is_zero()
     assert elapsed <= before.elapsed()
 
-    short = from_millis(10)
+    short = milliseconds(10)
     started = Instant()
     sleep_duration(short)
-    assert started.elapsed().as_millis() >= 5
+    assert started.elapsed().whole_milliseconds() >= 5
 
 
 def check_unix_clock():
     """Checks Unix timestamp functions agree within their units."""
-    seconds = unix_timestamp()
+    first = unix_timestamp()
     millis = unix_timestamp_millis()
     fractional = unix_timestamp_float()
     after = unix_timestamp()
-    assert seconds > 1_700_000_000
-    assert seconds <= millis // 1_000 <= after
-    assert float(seconds) <= fractional < float(after + 1)
+    assert first > 1_700_000_000
+    assert first <= millis // 1_000 <= after
+    assert float(first) <= fractional < float(after + 1)
 
 
 def main():
     """Runs every time check."""
     check_duration_constructors()
+    check_large_durations()
     check_duration_operations()
     check_monotonic_clock()
     check_unix_clock()

@@ -27,8 +27,8 @@ STOPS = {
     "float(floor(nan()))": "",
     "float(factorial(-1))": "no factorial",
     "float(factorial(21))": "",
-    "from_secs(-1).as_secs_float()": "never negative",
-    "(from_secs(1) - from_secs(2)).as_secs_float()": "never negative",
+    "seconds(-1).total_seconds()": "never negative",
+    "(seconds(1) - seconds(2)).total_seconds()": "never negative",
     "float(len(chunked([1], 0)))": "at least one item",
     "float(choice(rng_from_seed(1), nothing))": "nothing to choose from",
     "float(len(sample(rng_from_seed(1), [1], 2)))": "at most all",
@@ -52,6 +52,11 @@ STOPS = {
     "pvariance([])": "not enough values",
     "stdev([0.0])": "not enough values",
     "pstdev([])": "not enough values",
+    "percentile([], 50)": "at least one value",
+    "percentile([1.0], -1)": "between 0 and 100",
+    "percentile([1.0], 101)": "between 0 and 100",
+    "percentile([1.0, nan()], 0)": "finite observations",
+    "percentile([infinity()], 100)": "finite observations",
     "quantiles([], n=3)": "at least one value",
     "quantiles([1.0], n=0)": "at least one interval",
     "correlation([1.0], [2.0])": "at least two pairs",
@@ -109,15 +114,17 @@ STOPS = {
     "speedup(1.0, infinity())": "candidate must be finite and above 0",
     "speedup(1.0, -infinity())": "candidate must be finite and above 0",
     "speedup(1e308, 1e-308)": "speedup is too large for a float",
+    "float(len(ByteBuffer(ByteOrder.Big, capacity=-1)))": "a capacity is never negative",
 }
 
 
 STOPPING = """
+from std.bytes import ByteBuffer, ByteOrder
 from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
-from std.env import var
+from std.env import variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, infinity, log, nan, sqrt
@@ -127,9 +134,9 @@ from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
 from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
-from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
+from std.statistics import mode, percentile, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
-from std.time import from_secs
+from std.time import seconds
 from std.uuid import Uuid
 
 
@@ -140,7 +147,7 @@ def work() -> int:
 def main():
     nothing: list[int] = []
     no_args: list[str] = []
-    match int(var("CASE") or "") or stop:
+    match int(variable_or("CASE", "")) or stop:
 CASES
         case _:
             print("begin")

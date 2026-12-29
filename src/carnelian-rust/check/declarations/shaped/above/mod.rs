@@ -4,6 +4,9 @@
 //! of the call. Its names are its own: they become `above.name`, which no program can write.
 
 mod apart;
+mod line;
+
+pub use line::{above, written_classes};
 
 use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::apart::apart;

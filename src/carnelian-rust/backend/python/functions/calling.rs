@@ -1,12 +1,13 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::functions::params::{given, signature, taken};
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
 };
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
-use crate::program::Passing;
+use crate::program::{MethodKind, Passing};
 use crate::types::Type;
 
 /// Writes a function, or a method of `class`.
@@ -17,8 +18,8 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     // Its head.
     doc(out, deep, "///", &one.doc, origin);
     let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
-    if class.is_none() {
-        line(deep, "#[pyo3::pyfunction]");
+    if let Some(attr) = attr_of(class, one.method_kind) {
+        line(deep, attr);
     }
     if one.gives_itself {
         return entered(one).iter().for_each(|text| line(deep, text));
@@ -71,9 +72,25 @@ fn kept(one: &PyFunction, call: String) -> String {
     }
 }
 
+/// The PyO3 attribute placed above a function or method.
+fn attr_of(class: Option<&str>, kind: MethodKind) -> Option<&'static str> {
+    match (class.is_none(), kind) {
+        (true, _) => Some("#[pyo3::pyfunction]"),
+        (false, MethodKind::Static) => Some("#[staticmethod]"),
+        (false, MethodKind::Class) => Some("#[classmethod]"),
+        (false, MethodKind::Instance) => None,
+    }
+}
+
 /// What tells PyO3 the name of a function and its parameters. A special method it knows by its name.
 fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
-    let mark = signature(&one.params, class.map(|_| "$self"));
+    let me = match (class, one.method_kind) {
+        (None, _) | (Some(_), MethodKind::Static) => None,
+        (Some(_), MethodKind::Class) => Some("$cls"),
+        (Some(_), MethodKind::Instance) => Some("$self"),
+    };
+    let mark = signature(&one.params, me);
+
     match is_special(one) {
         true if one.name == "__call__" => {
             let taken = mark.split(", text_signature").next().unwrap_or_default();
@@ -92,11 +109,18 @@ fn goes_as_it_is(one: &PyFunction) -> bool {
 
 /// The first line of a function.
 fn head(one: &PyFunction, is_method: bool) -> String {
-    let receiver = is_method.then(|| match (one.changes, one.meets_itself) {
-        (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
-        (true, _) => "&mut self".to_owned(),
-        _ => "&self".to_owned(),
-    });
+    let receiver = match (is_method, one.method_kind) {
+        (false, _) | (true, MethodKind::Static) => None,
+        (true, MethodKind::Class) => {
+            Some(format!("_{}: &pyo3::Bound<'_, pyo3::types::PyType>", free(one, "cls")))
+        }
+
+        (true, MethodKind::Instance) => Some(match (one.changes, one.meets_itself) {
+            (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
+            (true, _) => "&mut self".to_owned(),
+            _ => "&self".to_owned(),
+        }),
+    };
 
     // The interpreter, where an error or an object is made.
     let needs_py = !goes_as_it_is(one) || !one.raises.is_empty() || one.releases;
@@ -105,6 +129,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     let params = receiver.into_iter().chain(interpreter).chain(one.params.iter().map(taken));
     let more = more_params(&one.name).iter().map(|param| (*param).to_owned());
     let params: Vec<String> = params.chain(more).collect();
+
     let gives = match (other_result(&one.name), goes_as_it_is(one)) {
         (Some(gives), _) => gives,
         (None, true) => one.gives_rust.as_str(),
@@ -112,73 +137,6 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     };
     let word = if is_special(one) { "" } else { "call_" };
     format!("fn {word}{}({}) -> pyo3::PyResult<{gives}> {{", one.name, params.join(", "))
-}
-
-/// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
-pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
-    let taken = params.iter().map(|param| match &param.default {
-        Some(default) if param.is_given() => {
-            format!("{} = crn::Given::new({})", param.name, value(&default.value, 0))
-        }
-        Some(default) => format!("{} = {}", param.name, value(&default.value, 0)),
-        None => format!("{}{}", param.passing.prefix(), param.name),
-    });
-    let shown = params.iter().map(|param| match &param.default {
-        Some(default) => format!("{}={}", param.python(), default.written),
-        None => format!("{}{}", param.passing.prefix(), param.python()),
-    });
-
-    let mut taken: Vec<String> = taken.collect();
-    let mut shown: Vec<String> = me.map(str::to_owned).into_iter().chain(shown).collect();
-    if let Some(at) = PyParam::star_before(params) {
-        taken.insert(at, "*".to_owned());
-        shown.insert(at + usize::from(me.is_some()), "*".to_owned());
-    }
-    let shown = format!("({})", shown.join(", "));
-    format!("#[pyo3(signature = ({}), text_signature = {shown:?})]", taken.join(", "))
-}
-
-/// The value of a parameter that comes as a value of its own.
-pub fn given(param: &PyParam) -> String {
-    match param.is_given() {
-        true => format!("{}.value", param.name),
-        false => param.name.clone(),
-    }
-}
-
-/// The class that holds the objects of a Rust type. It stands in the binding of the file with that type.
-fn holder(rust: &str) -> String {
-    let own = rust.strip_prefix("super::").unwrap_or(rust);
-    match (own.contains("::"), rust.rsplit_once("::")) {
-        (true, Some((file, name))) => format!("{file}::python::{name}"),
-        _ => own.to_owned(),
-    }
-}
-
-/// `name: type`, as the function takes it from Python.
-pub fn taken(param: &PyParam) -> String {
-    let (name, rust) = (&param.name, &param.rust);
-    match param.passing {
-        Passing::Args => return format!("{name}: &pyo3::Bound<'_, pyo3::types::PyTuple>"),
-        Passing::Options => {
-            return format!("{name}: Option<&pyo3::Bound<'_, pyo3::types::PyDict>>")
-        }
-        _ => {}
-    }
-    let class = holder(rust);
-
-    match param.way {
-        Way::Value | Way::Look | Way::Maybe if param.is_given() => {
-            format!("{name}: crn::Given<{rust}>")
-        }
-        Way::Value | Way::Look | Way::Maybe => format!("{name}: {rust}"),
-        Way::Text => format!("{name}: &str"),
-        Way::Object => format!("{name}: pyo3::PyRef<'_, {class}>"),
-        Way::ChangedObject => format!("mut {name}: pyo3::PyRefMut<'_, {class}>"),
-        Way::ChangedList => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyList>"),
-        Way::ChangedDict => format!("{name}: &pyo3::Bound<'_, pyo3::types::PyDict>"),
-        Way::ChangedSet => format!("{name}: &pyo3::Bound<'_, pyo3::types::PySet>"),
-    }
 }
 
 /// The lines before the call, which get what can be changed, and those that give it back.
@@ -254,10 +212,11 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     });
     let args = args.collect::<Vec<String>>().join(", ");
 
-    let of = match (class, one.changes) {
-        (None, _) => "super::".to_owned(),
-        (Some(_), true) => format!("{}.", free(one, "me")),
-        (Some(_), false) => "self.value.".to_owned(),
+    let of = match (class, one.method_kind, one.changes) {
+        (None, _, _) => "super::".to_owned(),
+        (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
+        (Some(_), MethodKind::Instance, true) => format!("{}.", free(one, "me")),
+        (Some(_), MethodKind::Instance, false) => "self.value.".to_owned(),
     };
     format!("{of}{}({args})", one.rust)
 }

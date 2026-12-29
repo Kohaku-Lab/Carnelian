@@ -59,6 +59,11 @@ impl Checker {
         written: Written,
     ) -> (ExprKind, Type) {
         let Written { args, brackets, wanted, call } = written;
+        if name == "cls" {
+            if let Some(owner) = self.cls_owner.clone() {
+                return self.call_cls(&owner, callee.span, written);
+            }
+        }
         if self.meaning(name).is_some() {
             return self.call_of_value(name, callee, args, call);
         }
@@ -157,22 +162,35 @@ impl Checker {
         }
     }
 
-    /// `of.name(args)`: a variant, what a type of a crate has, or a method.
+    /// `of.name(args)`: `cls.name`, a static/class method, a variant, a crate call, or a method.
     fn call_of_part(
         &mut self,
         of: &tree::Expr,
         name: &tree::Name,
         written: Written,
     ) -> (ExprKind, Type) {
+        if matches!(&of.kind, tree::ExprKind::Name(word) if word == "cls") {
+            if let Some(owner) = self.cls_owner.clone() {
+                return self.call_on_owner(&owner, None, name, written);
+            }
+        }
+
         if let Some(one) = self.enum_named(of) {
+            if self.methods.contains_key(&(one.clone(), name.text.clone())) {
+                return self.call_on_owner(&one, None, name, written);
+            }
             return self.variant(&one, name, Some(written.args), written.call);
         }
 
-        // `HashMap[str, int].new()` says what the type is made for.
-        let (of_type, _) = match &of.kind {
+        // `Stack[int].empty()` or `HashMap[str, int].new()` says what the type is made for.
+        let (of_type, class_brackets) = match &of.kind {
             tree::ExprKind::Index { of, at } => (&**of, Some(at)),
             _ => (of, None),
         };
+        if let Some(class) = self.class_named(of_type) {
+            return self.call_on_owner(&class, class_brackets.map(|v| &**v), name, written);
+        }
+
         let path = match &of_type.kind {
             tree::ExprKind::Name(of) if self.meaning(of).is_none() => self.taken_type(of),
             _ => None,

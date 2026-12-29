@@ -3,10 +3,8 @@
 //! Every class gets a copy of the methods that it does not have itself. A method that calls another one of
 //! `self` finds that of the class at hand then, as it does in Python.
 
-use std::collections::BTreeMap;
-
 use crate::check::checker::Checker;
-use crate::check::declarations::shaped::above::with_lines_above;
+use crate::check::declarations::shaped::above::{above, with_lines_above, written_classes};
 use crate::check::declarations::shaped::constants::inherit_consts;
 use crate::check::declarations::shaped::making::INIT;
 use crate::check::declarations::shaped::rewrite::{rewritten, uses_super};
@@ -41,77 +39,6 @@ pub fn kinds(checker: &mut Checker, items: &mut [Item]) {
     }
 }
 
-/// The classes of this file and of others as they are written, by name.
-pub fn written_classes(checker: &Checker, items: &[Item]) -> BTreeMap<String, Class> {
-    let far = checker.blueprints.values().map(|one| &one.class);
-    let own = items.iter().filter_map(|item| match item {
-        Item::Class(class) => Some(class),
-        _ => None,
-    });
-    far.chain(own).map(|class| (class.name.text.clone(), class.clone())).collect()
-}
-
-/// The classes that a class is a kind of, the nearest first.
-pub fn above<'a>(
-    checker: &mut Checker,
-    class: &Class,
-    written: &'a BTreeMap<String, Class>,
-) -> Vec<&'a Class> {
-    let mut line: Vec<&Class> = Vec::new();
-    let mut here = class;
-
-    loop {
-        let mut parents =
-            here.bases.iter().filter_map(|base| written.get(&checker.full(&base.name.text)));
-        let Some(next) = parents.next() else {
-            return line;
-        };
-
-        // Only the class itself says what is wrong with it.
-        if let (Some(other), true) = (parents.next(), line.is_empty()) {
-            let (name, one, two) =
-                (&class.name.text, short(&next.name.text), short(&other.name.text));
-            let message = format!("`{name}` is a kind of one class, and `{two}` is another");
-            checker.wrong_type(
-                class.name.span,
-                message,
-                &format!("keep {one}, and share by a trait"),
-                format!("trait {two}:"),
-            );
-        }
-
-        if line.is_empty() && !check_parent(checker, class, next) {
-            return Vec::new();
-        }
-
-        let is_circle = next.name.text == class.name.text
-            || line.iter().any(|one| one.name.text == next.name.text);
-        if is_circle {
-            let message = format!("`{}` would be a kind of itself", class.name.text);
-            checker.wrong(Kind::Type, class.name.span, message);
-            return Vec::new();
-        }
-        line.push(next);
-        here = next;
-    }
-}
-
-/// Checks that the nearest class above is neither a struct nor generic. Returns false when flattening must stop.
-fn check_parent(checker: &mut Checker, class: &Class, next: &Class) -> bool {
-    let name = short(&next.name.text);
-    if next.is_struct {
-        let message = format!("`{name}` is a struct, and nothing is a kind of it");
-        checker.wrong_type(class.name.span, message, "make it a class", format!("class {name}:"));
-    }
-    if !next.generics.is_empty() {
-        let message = format!("`{name}` leaves a type open, and nothing is a kind of it");
-        let write = format!("{}: {name}[...]", name.to_lowercase());
-        checker.wrong_type(class.name.span, message, "have one, and call it", write);
-        return false;
-    }
-    true
-}
-
 /// Gives a class the constants, fields and methods of those above it.
 fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     check_blocked_fields(checker, class, line);
@@ -132,7 +59,7 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
         }
 
         needed_above(checker, class.name.span, &method, line, &mut found);
-        found.push(with_super(method, line));
+        found.push(with_super(checker, method, line));
     }
 
     copy_methods(checker, class, line, &mut found);
@@ -153,6 +80,12 @@ fn copy_methods(checker: &mut Checker, class: &Class, line: &[&Class], found: &m
             }
 
             let mut copy = Function { is_copy: true, ..method.clone() };
+            if copy.method_kind == crate::syntax::tree::MethodKind::Class {
+                if let Some(gives) = &mut copy.gives {
+                    replace_class_type(gives, &one.name.text, &class.name.text);
+                }
+            }
+
             if copy.name.text == INIT {
                 let (body, inlined) = with_lines_above(checker, copy.body, &line[at + 1..], 0);
                 copy.body = body;
@@ -161,7 +94,7 @@ fn copy_methods(checker: &mut Checker, class: &Class, line: &[&Class], found: &m
                 }
             }
             needed_above(checker, class.name.span, &copy, &line[at + 1..], found);
-            found.push(with_super(copy, &line[at + 1..]));
+            found.push(with_super(checker, copy, &line[at + 1..]));
         }
     }
 }
@@ -194,6 +127,9 @@ fn needed_above(
     found: &mut Vec<Function>,
 ) {
     for called in uses_super(&method.body) {
+        if method.method_kind != crate::syntax::tree::MethodKind::Instance {
+            continue;
+        }
         let Some((at, one, above)) = nearest(&called, line) else {
             continue;
         };
@@ -225,7 +161,7 @@ fn needed_above(
         };
 
         needed_above(checker, span, &copy, &line[at + 1..], found);
-        found.push(with_super(copy, &line[at + 1..]));
+        found.push(with_super(checker, copy, &line[at + 1..]));
     }
 }
 
@@ -257,7 +193,8 @@ fn name_above(class: &Class, method: &str, line: &[&Class], at: usize) -> String
 }
 
 /// The method with `self._gate_passes` for each `super().passes`.
-fn with_super(mut method: Function, line: &[&Class]) -> Function {
+fn with_super(checker: &mut Checker, mut method: Function, line: &[&Class]) -> Function {
+    let is_instance = method.method_kind == crate::syntax::tree::MethodKind::Instance;
     rewritten(&mut method.body, &mut |one: &mut Expr| {
         let ExprKind::Attribute { of, name } = &mut one.kind else {
             return;
@@ -268,11 +205,28 @@ fn with_super(mut method: Function, line: &[&Class]) -> Function {
 
         // Where nothing above has it, the check says so.
         if let Some((at, class, _)) = nearest(&name.text, line) {
+            if !is_instance {
+                let parent = short(&class.name.text);
+                let message = "`super()` needs an object".to_owned();
+                let write = format!("{parent}.{}(...)", name.text);
+                checker.wrong_type(of.span, message, "name the parent class", write);
+                of.kind = ExprKind::Name(class.name.text.clone());
+                return;
+            }
+
             name.text = name_above(class, &name.text, line, at);
             of.kind = ExprKind::Name("self".to_owned());
         }
     });
     method
+}
+
+/// Replaces references to `parent` with `child` in the return type of an inherited `@classmethod`.
+fn replace_class_type(ty: &mut TypeName, parent: &str, child: &str) {
+    if ty.name.text == parent || ty.name.text == short(parent) {
+        ty.name.text = child.to_owned();
+    }
+    ty.args.iter_mut().for_each(|arg| replace_class_type(arg, parent, child));
 }
 
 /// Whether a value is `super()`.

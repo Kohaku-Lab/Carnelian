@@ -25,9 +25,13 @@ pub fn makers(checker: &mut Checker, items: &mut [Item]) {
         let Item::Class(class) = item else {
             continue;
         };
-        let Some(at) = class.methods.iter().position(|method| method.name.text == INIT) else {
+        let Some(at) = class.methods.iter().position(|method| {
+            method.name.text == INIT
+                && method.method_kind == crate::syntax::tree::MethodKind::Instance
+        }) else {
             continue;
         };
+
         let method = class.methods.remove(at);
         class.maker = Some(Box::new(maker(checker, class, method)));
     }

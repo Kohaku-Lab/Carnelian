@@ -68,6 +68,7 @@ impl Checker {
         let fixed = not_fixed(&one.value, &|name| self.is_const(name), &|name| {
             self.is_made_of_fields(name)
         });
+
         let value = if let Some(span) = fixed {
             self.not_constant(one, span);
             Expr { ty: said.unwrap_or(Type::Broken), ..self.broken_at(name.span) }

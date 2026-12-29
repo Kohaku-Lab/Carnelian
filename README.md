@@ -365,7 +365,7 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 | Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
 | Files | several, which take names from each other; constants | |
-| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `statistics`, `decimal`, `random`, `secrets`, `hashlib`, `uuid`, `time`, `datetime`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `process`, `logging`, `cli` and `encoding` | regular expressions, time zones by name |
+| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `statistics`, `decimal`, `random`, `secrets`, `hashlib`, `uuid`, `time`, `datetime`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `process`, `logging`, `cli`, `encoding`, `regex` and `bytes` | time zones by name |
 | [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; those of Rust itself, by `from rust.std.fs import File` | `async` ones; [less than half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
 
 [The language](docs/language/README.md) describes what works,

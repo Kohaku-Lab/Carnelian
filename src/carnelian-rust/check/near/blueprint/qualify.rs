@@ -115,7 +115,12 @@ fn qualify_function(
     }
 
     let mut locals = outer_locals.clone();
-    locals.extend(["self".to_owned(), "super".to_owned()]);
+    if func.method_kind == crate::syntax::tree::MethodKind::Class {
+        locals.insert("cls".to_owned());
+    } else if func.method_kind == crate::syntax::tree::MethodKind::Instance {
+        locals.extend(["self".to_owned(), "super".to_owned()]);
+    }
+
     for param in &mut func.params {
         qualify_type(checker, &mut param.ty, &open, why);
         if let Some(default) = &mut param.default {

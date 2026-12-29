@@ -206,7 +206,8 @@ impl Lowerer<'_> {
 
 /// Whether a method belongs on a class's `Any<Class>` trait.
 fn is_kind_method(method: &program::Function, public: bool) -> bool {
-    method.above_of.is_none()
+    method.method_kind == program::MethodKind::Instance
+        && method.above_of.is_none()
         && method.contract.is_none()
         && method.generics.is_empty()
         && (!public

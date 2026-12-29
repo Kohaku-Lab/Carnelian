@@ -6,3 +6,5 @@ mod derives;
 mod enums;
 mod nature;
 mod types;
+
+pub(super) use decorators::only_wraps;

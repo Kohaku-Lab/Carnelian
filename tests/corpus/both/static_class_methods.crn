@@ -1,0 +1,117 @@
+class BadUser(Exception):
+    pass
+
+
+class User:
+    PREFIX = "user:"
+    name: str
+    role: str = "member"
+
+    @staticmethod
+    def is_valid(text: str) -> bool:
+        return len(text) > 0 and ":" not in text
+
+    @classmethod
+    def parse(cls, text: str) -> User:
+        body = text.removeprefix(cls.PREFIX)
+        return cls(body)
+
+    @classmethod
+    def guest(cls) -> User:
+        return cls.parse(cls.PREFIX + "guest")
+
+    @classmethod
+    def checked(cls, text: str) -> User raises BadUser:
+        body = text.removeprefix(cls.PREFIX)
+        if not cls.is_valid(body):
+            raise BadUser("bad user")
+        return cls(body)
+
+    def label(self) -> str:
+        return f"{self.PREFIX}{self.name} ({self.role})"
+
+
+implement User:
+    @staticmethod
+    def tag(name: str) -> str:
+        return f"[{name}]"
+
+    @classmethod
+    def system(cls) -> User:
+        return cls("system", "sys")
+
+
+class Admin(User):
+    PREFIX = "admin:"
+
+
+class Box[T]:
+    value: T
+
+    @staticmethod
+    def wrap(x: T) -> Box[T]:
+        return Box(x)
+
+    @classmethod
+    def pair(cls, a: T, b: T) -> list[Box[T]]:
+        return [cls(a), cls(b)]
+
+
+enum Color:
+    DEFAULT = "red"
+    Red
+    Rgb(r: int, g: int, b: int)
+
+    @staticmethod
+    def is_bright(r: int) -> bool:
+        return r > 128
+
+    @classmethod
+    def primary(cls) -> Color:
+        return cls.Red
+
+    @classmethod
+    def gray(cls, v: int) -> Color:
+        return cls.Rgb(v, v, v)
+
+
+def make_user(mutable log: list[str], name: str) -> User:
+    log.append(name)
+    return User(name)
+
+
+def main():
+    ann = User.parse("user:ann")
+    guest = User.guest()
+    sys_user = User.system()
+    print(ann.label(), guest.label(), sys_user.label())
+    print(User.is_valid("ok"), User.is_valid("a:b"), ann.is_valid("ok"), User.tag("u"))
+    print(ann.parse("user:bob").label())
+
+    root = Admin.parse("admin:root")
+    aguest = Admin.guest()
+    print(root.label(), aguest.label(), Admin.is_valid("root"))
+
+    try:
+        good = User.checked("user:eve")
+        print(good.label())
+    except BadUser:
+        print("unexpected")
+    try:
+        bad = User.checked("user:a:b")
+        print(bad.label())
+    except BadUser:
+        print("caught")
+
+    log: list[str] = []
+    ok = make_user(log, "once").is_valid("hi")
+    print(ok, log)
+
+    b1 = Box.wrap(3)
+    b2 = Box[int].wrap(4)
+    b3 = b1.wrap(5)
+    ps = Box.pair("hi", "yo")
+    print(b1.value, b2.value, b3.value, len(ps), ps[0].value, ps[1].value)
+
+    print(Color.is_bright(200), Color.is_bright(50), Color.primary(), Color.gray(7))
+    print(Color.Red.primary() == Color.Red)

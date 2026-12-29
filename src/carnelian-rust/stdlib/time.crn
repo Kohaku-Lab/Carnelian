@@ -11,23 +11,23 @@ class Duration:
         assert nanos >= 0, "a duration is never negative"
         self._nanos = nanos
 
-    def as_secs(self) -> int:
+    def whole_seconds(self) -> int:
         """The whole seconds."""
         return self._nanos // 1_000_000_000
 
-    def as_secs_float(self) -> float:
+    def total_seconds(self) -> float:
         """The seconds with their fraction."""
         return self._nanos / 1_000_000_000
 
-    def as_millis(self) -> int:
+    def whole_milliseconds(self) -> int:
         """The whole milliseconds."""
         return self._nanos // 1_000_000
 
-    def as_micros(self) -> int:
+    def whole_microseconds(self) -> int:
         """The whole microseconds."""
         return self._nanos // 1_000
 
-    def as_nanos(self) -> int:
+    def whole_nanoseconds(self) -> int:
         """The nanoseconds."""
         return self._nanos
 
@@ -36,7 +36,7 @@ class Duration:
         return self._nanos == 0
 
     def saturating_sub(self, other: Duration) -> Duration:
-        """What is left without `other`, or nothing when that is longer."""
+        """What is left without `other`, or a zero duration when that is longer."""
         return Duration(max(self._nanos - other._nanos, 0))
 
     def __add__(self, other: Duration) -> Duration:
@@ -64,29 +64,27 @@ class Duration:
         return f"{self._nanos}ns"
 
 
-def from_secs(seconds: int) -> Duration:
-    """A span of whole seconds."""
-    return Duration(seconds * 1_000_000_000)
+def seconds(value: float) -> Duration:
+    """A non-negative number of seconds, rounded to the nearest nanosecond."""
+    assert value >= 0.0, "a duration is never negative"
+    whole = int(value)
+    fraction = round((value - whole) * 1_000_000_000)
+    return Duration(whole * 1_000_000_000 + fraction)
 
 
-def from_millis(milliseconds: int) -> Duration:
+def milliseconds(value: int) -> Duration:
     """A span of whole milliseconds."""
-    return Duration(milliseconds * 1_000_000)
+    return Duration(value * 1_000_000)
 
 
-def from_micros(microseconds: int) -> Duration:
+def microseconds(value: int) -> Duration:
     """A span of whole microseconds."""
-    return Duration(microseconds * 1_000)
+    return Duration(value * 1_000)
 
 
-def from_nanos(nanoseconds: int) -> Duration:
+def nanoseconds(value: int) -> Duration:
     """A span of nanoseconds."""
-    return Duration(nanoseconds)
-
-
-def from_secs_float(seconds: float) -> Duration:
-    """A span of seconds with a fraction. What is no number or does not fit stops the program."""
-    return Duration(round(seconds * 1e9))
+    return Duration(value)
 
 
 def _nanos_now() -> int:
@@ -111,7 +109,7 @@ class Instant:
         return Instant().duration_since(self)
 
     def duration_since(self, earlier: Instant) -> Duration:
-        """The time from an earlier moment to this one, or nothing when that is the later one."""
+        """The time from an earlier moment to this one, or a zero duration when that is the later one."""
         return Duration(max(self._nanos - earlier._nanos, 0))
 
     def __lt__(self, other: Instant) -> bool:
@@ -127,15 +125,15 @@ class Instant:
         return self._nanos == other._nanos
 
 
-def sleep(seconds: float):
+def sleep(value: float):
     """Waits for seconds with a fraction. A negative number stops the program."""
-    sleep_duration(from_secs_float(seconds))
+    sleep_duration(seconds(value))
 
 
 def sleep_duration(duration: Duration):
     """Waits for a span of time."""
     rust:
-        std::thread::sleep(std::time::Duration::from_nanos(duration.as_nanos().unsigned_abs()));
+        std::thread::sleep(std::time::Duration::from_nanos(duration.whole_nanoseconds().unsigned_abs()));
 
 
 def _unix_nanos() -> int:

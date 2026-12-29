@@ -1,7 +1,7 @@
 //! Scanning nearby `.crn` files so single-file builds emit needed cross-file `any` traits.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{self, Path, PathBuf};
 
 use crate::cargo::{Crates, Shared};
 use crate::source::SourceFile;
@@ -37,7 +37,7 @@ pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut S
 /// Picks the folder to scan for subclasses: the project manifest root, cwd for relative paths, or parent.
 fn search_root(target: &Path) -> PathBuf {
     let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let start = fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+    let start = path::absolute(parent).unwrap_or_else(|_| parent.to_path_buf());
 
     for dir in start.ancestors() {
         if dir.join("Cargo.toml").is_file() || dir.join("pyproject.toml").is_file() {

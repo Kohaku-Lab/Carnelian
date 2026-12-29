@@ -1,17 +1,17 @@
 //! Parts of something that get a value.
 
+mod collections;
 mod slices;
 mod writeback;
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Step};
-use crate::check::values::{as_it_is, widened};
+use crate::check::values::{as_it_is, fitted, widened};
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Op, Role, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::builtins::Method;
 use crate::types::{Size, Type};
 
 impl Checker {
@@ -23,7 +23,11 @@ impl Checker {
         if let tree::ExprKind::Slice { of, from, to, step } = &place.kind {
             return self.put_slice(of, from, to, step, value, place.span);
         }
-        let target = self.value_to_change(place);
+
+        let target = match self.value_to_change(place) {
+            Expr { kind: ExprKind::Known(inner), .. } => *inner,
+            target => target,
+        };
         if target.ty == Type::Broken {
             self.value(value);
             return vec![];
@@ -73,79 +77,49 @@ impl Checker {
             return vec![self.assign(&name, None, &sum)];
         }
 
-        // The place is found once.
+        self.update_place(target, place, op, value, span)
+    }
+
+    /// Updates a field, index, or dict entry in place with `op=`.
+    fn update_place(
+        &mut self,
+        target: Expr,
+        place: &tree::Expr,
+        op: Op,
+        value: &tree::Expr,
+        span: Span,
+    ) -> Vec<StmtKind> {
+        let slot = match &target.kind {
+            ExprKind::Known(inner) => Some((**inner).clone()),
+            _ => None,
+        };
         let mut lines = Vec::new();
         let target = self.found_once(target, &mut lines);
         let right = self.value(value);
         self.stays_there(&target, &right);
+
         let (kind, ty) = self.calculated(op, widened(target.clone()), right, span);
-        if target.ty.widened() == &ty && target.ty != ty {
+        let made = if target.ty.widened() == &ty && target.ty != ty {
             let inner = Box::new(Expr { kind, ty, span });
-            let made = Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span };
-            lines.extend(self.put_into(target, made, place, true));
-            return lines;
-        }
+            Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span }
+        } else {
+            if !target.ty.takes(&ty) {
+                let message =
+                    format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);
+                self.wrong(Kind::Type, span, message);
+            }
+            Expr { kind, ty, span }
+        };
 
-        if !target.ty.takes(&ty) {
-            let message = format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);
-            self.wrong(Kind::Type, span, message);
-        }
-
-        lines.extend(self.put_into(target, Expr { kind, ty, span }, place, true));
+        let (target, made) = match slot {
+            Some(inner) => {
+                let made = fitted(made, &inner.ty);
+                (self.found_once(inner, &mut lines), made)
+            }
+            None => (target, made),
+        };
+        lines.extend(self.put_into(target, made, place, true));
         lines
-    }
-
-    /// `target |= value`, where the target is a set. It gets more where it is, and its other names see
-    /// that.
-    fn set_updated(
-        &mut self,
-        target: Expr,
-        place: &tree::Expr,
-        op: Op,
-        value: &tree::Expr,
-    ) -> Vec<StmtKind> {
-        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
-        if op != Op::Either {
-            let message = format!("`{}` would change every name of this set", op.update_mark());
-            let write = format!("{written} = {written} {} ...", op.mark());
-            self.wrong_type(span, message, "make a new one", write);
-            return vec![];
-        }
-
-        let value =
-            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
-        self.change(&target, Change::Itself, &written, span);
-        let (method, of) = (Method::Update, Box::new(target));
-        let kind = ExprKind::Method { method, of, args: vec![value] };
-        vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]
-    }
-
-    /// `target |= value`, where the target is a dict.
-    fn dict_updated(
-        &mut self,
-        target: Expr,
-        place: &tree::Expr,
-        op: Op,
-        value: &tree::Expr,
-    ) -> Vec<StmtKind> {
-        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
-        if op != Op::Either {
-            let message = format!("`{}` does not work on {ty}", op.update_mark());
-            self.wrong_type(span, message, "what a dict can do", format!("{written} |= ..."));
-            return vec![];
-        }
-
-        let value =
-            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
-        self.change(&target, Change::Itself, &written, span);
-        self.store_items(&target, &value);
-        if matches!(&ty, Type::Dict(key, _) if key.can_change()) {
-            self.store_keys(&target, &value);
-        }
-
-        let (method, of) = (Method::Update, Box::new(target));
-        let kind = ExprKind::Method { method, of, args: vec![value] };
-        vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]
     }
 
     /// Checks that what changes is no value of the whole file.
@@ -254,6 +228,11 @@ impl Checker {
         }
         self.store(&of, &step, &value);
         self.replaced(&target, true);
+
+        if let ExprKind::Field { name, .. } = &target.kind {
+            let has_value = matches!(value.kind, ExprKind::Some(_));
+            self.invalidate_field(&of, name, &target, has_value);
+        }
         vec![StmtKind::Put { place: target, value }]
     }
 

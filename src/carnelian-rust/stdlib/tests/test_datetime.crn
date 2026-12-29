@@ -12,7 +12,7 @@ from std.datetime import (
     parse_date,
     parse_datetime,
     strptime,
-    today,
+    today_utc,
 )
 
 
@@ -140,7 +140,7 @@ def check_date():
     holidays: dict[Date, str] = {Date(2024, 1, 1): "New Year", leap: "Leap Day"}
     assert holidays[Date(2024, 2, 29)] == "Leap Day"
 
-    now_day = today()
+    now_day = today_utc()
     assert 2020 <= now_day.year <= 2100
 
 
@@ -184,10 +184,13 @@ def check_datetime():
     )
     assert eve + -TimeDelta(hours=24) == eve.earlier(TimeDelta(hours=24))
 
-    # Replace and with_offset.
+    # Change the offset or convert the instant.
     assert naive.replace(hour=0, microsecond=0) == DateTime(2024, 6, 15, 0, 30, 45)
-    assert naive.with_offset(0) == DateTime(2024, 6, 15, 12, 30, 45, 500, offset_minutes=0)
-    assert utc.with_offset(None) == DateTime(2024, 6, 15, 4, 30, 45, 500)
+    assert naive.replace_offset(0) == DateTime(2024, 6, 15, 12, 30, 45, 500, offset_minutes=0)
+    assert utc.replace_offset(None) == DateTime(2024, 6, 15, 4, 30, 45, 500)
+    noon = DateTime(2024, 6, 15, 12, offset_minutes=0)
+    assert noon.replace_offset(480).hour == 12
+    assert noon.to_offset(480).hour == 20
 
     # Timestamps and current UTC clock.
     assert from_timestamp(0.0) == DateTime(1970, 1, 1, 0, 0, 0, 0, offset_minutes=0)

@@ -1,0 +1,79 @@
+//! What stands in values: functions without a name, what happens to an error, and the pieces of a text.
+
+use crate::program::{Expr, Lent, Stmt, VarId};
+use crate::types::Type;
+
+/// A function that looks at the variables around it.
+#[derive(Clone, Debug)]
+pub struct Closure {
+    pub params: Vec<VarId>,
+    /// Whether each of them has a type that was left open.
+    pub opens: Vec<bool>,
+    /// The variables around it that it looks at.
+    pub looks: Vec<Expr>,
+    pub body: Vec<Stmt>,
+    /// What stands behind the lines, for a `lambda`.
+    pub value: Option<Expr>,
+    pub gives: Type,
+    /// The error that it may raise, where a crate asks for one that may.
+    pub raises: Option<String>,
+}
+
+/// What happens when a value cannot be had.
+#[derive(Clone, Debug)]
+pub enum Rescue {
+    /// The error goes to the caller.
+    Pass,
+    /// This error goes to the caller, with the first one as its cause.
+    Other(Box<Expr>),
+    /// The program ends.
+    Stop,
+}
+
+/// Who gets an error that is raised.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Exit {
+    Caller,
+    /// The `try` with this number, which has an `except` for it.
+    Try(usize),
+}
+
+/// A part of a text with values in it.
+#[derive(Clone, Debug)]
+pub enum Piece {
+    Text(String),
+    Value { value: Expr, spec: Spec },
+}
+
+/// How a value is written in a text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Spec {
+    /// Whether to write the value as in a program.
+    pub repr: bool,
+    /// What fills up the width.
+    pub fill: Option<char>,
+    /// `<`, `>` or `^`.
+    pub align: Option<char>,
+    pub width: usize,
+    /// Whether zeros fill it up, behind the sign.
+    pub has_zeros: bool,
+    /// Whether commas stand between the thousands.
+    pub is_grouped: bool,
+    /// How many digits stand behind the point.
+    pub digits: Option<usize>,
+    pub is_percent: bool,
+}
+
+/// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
+#[derive(Clone, Debug)]
+pub struct StaticCall {
+    pub class: String,
+    pub name: String,
+    /// What the open types of the class are.
+    pub class_types: Vec<Type>,
+    /// What those of the method are.
+    pub types: Vec<Type>,
+    pub args: Vec<Expr>,
+    /// What the result looks at, when it is a `view`.
+    pub lent: Option<Box<Lent>>,
+}

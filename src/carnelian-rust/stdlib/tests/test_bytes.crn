@@ -1,0 +1,98 @@
+"""Checks binary layouts, numeric boundaries and the cursor after a failed read."""
+
+from std.bytes import ByteBuffer, ByteOrder, ByteReader, BytesError
+
+
+def check_integers(order: ByteOrder) raises BytesError:
+    """Checks integer widths and the upper half of the unsigned 64-bit range."""
+    buffer = ByteBuffer(order, capacity=64)
+    for width in range(1, 9):
+        buffer.write_int(-128, width) or raise
+        buffer.write_uint(255, width) or raise
+    reader = ByteReader(buffer.to_bytes(), order)
+    for width in range(1, 9):
+        signed = reader.read_int(width) or raise
+        unsigned = reader.read_uint(width) or raise
+        assert signed == -128 and unsigned == 255
+    assert reader.remaining() == 0
+
+    buffer.clear()
+    high = ByteReader(b"\xff" * 8, order)
+    value: u64 = high.read_uint(8) or raise
+    buffer.write_uint(value, 8) or raise
+    assert buffer.to_bytes() == b"\xff" * 8
+
+
+def check_layout() raises BytesError:
+    """Checks known big- and little-endian byte strings independently of writing."""
+    big = ByteReader(b"\x12\x34\x56\xfb\x2e\x3f\xc0\x00\x00", ByteOrder.Big)
+    large = big.read_uint(3) or raise
+    signed = big.read_int(2) or raise
+    single = big.read_float(4) or raise
+    assert large == 0x123456 and signed == -1234 and single == 1.5
+
+    little = ByteReader(b"\x34\x12\x00\x00\x00\x00\x00\x00\xf8\x3f", ByteOrder.Little)
+    small = little.read_uint(2) or raise
+    double = little.read_float(8) or raise
+    assert small == 0x1234 and double == 1.5
+
+
+def check_text() raises BytesError:
+    """Checks byte counts and the UTF-8 boundary of a text field."""
+    buffer = ByteBuffer(ByteOrder.Big)
+    buffer.write_text("Ω")
+    buffer.write_bytes(b"abc")
+    assert len(buffer) == 5
+    reader = ByteReader(buffer.to_bytes(), ByteOrder.Big)
+    buffer.clear()
+    assert len(buffer) == 0
+
+    try:
+        reader.read_text(1)
+        assert False, "not a complete character"
+    except BytesError:
+        assert reader.position() == 0
+    text = reader.read_text(2) or raise
+    first = reader.read_bytes(1) or raise
+    reader.skip(1) or raise
+    rest = reader.read_rest()
+    assert text == "Ω" and first == b"a" and rest == b"c"
+    assert reader.position() == 5
+
+
+def check_failures():
+    """Invalid reads and writes leave the cursor and the buffer unchanged."""
+    reader = ByteReader(b"abc", ByteOrder.Big)
+    for width in [-1, 0, 4, 9]:
+        try:
+            reader.read_uint(width)
+            assert False, "invalid or truncated width"
+        except BytesError:
+            assert reader.position() == 0
+
+    buffer = ByteBuffer(ByteOrder.Little)
+    try:
+        buffer.write_float(1.0, 3)
+        assert False, "invalid float width"
+    except BytesError:
+        assert len(buffer) == 0
+    try:
+        buffer.write_uint(256, 1)
+        assert False, "unsigned overflow"
+    except BytesError:
+        assert len(buffer) == 0
+    for value in [-129, 128]:
+        try:
+            buffer.write_int(value, 1)
+            assert False, "signed overflow"
+        except BytesError:
+            assert len(buffer) == 0
+
+
+def main() raises BytesError:
+    """Runs the binary format checks."""
+    check_integers(ByteOrder.Big) or raise
+    check_integers(ByteOrder.Little) or raise
+    check_layout() or raise
+    check_text() or raise
+    check_failures()

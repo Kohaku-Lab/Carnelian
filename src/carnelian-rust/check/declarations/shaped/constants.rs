@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::check::checker::Checker;
-use crate::check::declarations::shaped::inherit::{above, written_classes};
+use crate::check::declarations::shaped::above::{above, written_classes};
 use crate::syntax::tree::{visit_expr, Class, Const, Expr, ExprKind, Item, Name, VisitMut};
 
 /// Writes `Class.NAME` for each constant of a class that its body names: in other constants, and in the defaults
