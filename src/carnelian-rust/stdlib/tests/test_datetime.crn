@@ -78,6 +78,8 @@ def check_timedelta():
     assert a * -2 == TimeDelta(hours=-3)
     assert a * 0 == zero
     assert TimeDelta(microseconds=1) * 5_000_000 == TimeDelta(seconds=5)
+    assert str(TimeDelta(microseconds=-1) * 1_000_000_000_000_000) == "-11575 days, 22:13:20"
+    assert str(TimeDelta(milliseconds=10_000_000_000_000_000)) == "115740740 days, 17:46:40"
     assert b < a and -a < zero < b
 
     seen: dict[TimeDelta, str] = {a: "long", b: "short"}
@@ -201,6 +203,8 @@ def check_iso_parsing():
     assert (parse_date("20240229") or stop) == Date(2024, 2, 29)
     assert (parse_date("2024-W01-1") or stop) == Date(2024, 1, 1)
     assert (parse_date("2024W011") or stop) == Date(2024, 1, 1)
+    assert (parse_date("2019-W01") or stop) == Date(2018, 12, 31)
+    assert (parse_date("2020W53") or stop) == Date(2020, 12, 28)
     assert (parse_date("2020-W53-7") or stop) == Date(2021, 1, 3)
 
     for bad in [
@@ -223,6 +227,8 @@ def check_iso_parsing():
     assert (parse_datetime("2024-01-02") or stop) == DateTime(2024, 1, 2)
     assert (parse_datetime("20240102") or stop) == DateTime(2024, 1, 2)
     assert (parse_datetime("2024-W01-2T03") or stop) == DateTime(2024, 1, 2, 3)
+    assert (parse_datetime("2024-W01T16:20") or stop) == DateTime(2024, 1, 1, 16, 20)
+    assert (parse_datetime("2024W01T16") or stop) == DateTime(2024, 1, 1, 16, 0)
     assert (parse_datetime("2024-01-02 03:04") or stop) == DateTime(2024, 1, 2, 3, 4)
     assert (parse_datetime("2024-01-02T030405") or stop) == DateTime(2024, 1, 2, 3, 4, 5)
     assert (parse_datetime("2024-01-02T03:04:05.123456789") or stop) == DateTime(
@@ -292,6 +298,13 @@ def check_formatting_and_strptime():
     assert (strptime("68-01-01", "%y-%m-%d") or stop) == DateTime(2068, 1, 1)
     assert (strptime("69-01-01", "%y-%m-%d") or stop) == DateTime(1969, 1, 1)
     assert (strptime("2024 60", "%Y %j") or stop) == DateTime(2024, 2, 29)
+    assert (strptime("2024-01-12 060", "%Y-%m-%d %j") or stop) == DateTime(2024, 2, 29)
+    assert (strptime("2024- 2", "%Y-%d") or stop) == DateTime(2024, 1, 2)
+    assert (strptime("2024t01", "%YT%m") or stop) == DateTime(2024, 1, 1)
+    assert (strptime("202412", "%Y%m%d") or stop) == DateTime(2024, 1, 2)
+    assert (strptime("0100 +012300.000", "%H%M %z") or stop) == DateTime(
+        1900, 1, 1, 1, 0, 0, 0, offset_minutes=83
+    )
     assert (strptime("tuesday january 2 2024 Z", "%A %B %d %Y %z") or stop) == DateTime(
         2024, 1, 2, 0, 0, 0, 0, offset_minutes=0
     )
@@ -314,6 +327,8 @@ def check_formatting_and_strptime():
         ("2024-01-02", "%Y-%m-%"),
         ("2024-01-02 extra", "%Y-%m-%d"),
         ("202401", "%Y %m"),
+        ("2024-2023", "%Y-%Y"),
+        ("2024- 02", "%Y-%d"),
     ]:
         assert must_reject_strptime(
             text, format

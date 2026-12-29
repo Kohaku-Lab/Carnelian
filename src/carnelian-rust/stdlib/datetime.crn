@@ -159,15 +159,37 @@ class TimeDelta:
         weeks: int = 0,
     ):
         """A normalized span of time. Results outside ±999,999,999 days stop the program."""
-        total_us = microseconds + milliseconds * 1_000
-        carry_s = total_us // _MICROS_PER_SEC
-        us = total_us % _MICROS_PER_SEC
+        # Reduce each unit before scaling so large inputs whose final span fits never overflow i64.
+        sec_from_us = microseconds // _MICROS_PER_SEC
+        rem_us = microseconds % _MICROS_PER_SEC
 
-        total_s = seconds + minutes * 60 + hours * 3_600 + carry_s
-        carry_d = total_s // _SECS_PER_DAY
-        secs = total_s % _SECS_PER_DAY
+        sec_from_ms = milliseconds // 1_000
+        us_from_ms = (milliseconds % 1_000) * 1_000
 
-        total_d = days + weeks * 7 + carry_d
+        us_sum = rem_us + us_from_ms
+        us_carry = us_sum // _MICROS_PER_SEC
+        us = us_sum % _MICROS_PER_SEC
+
+        days_from_s = (
+            seconds // _SECS_PER_DAY
+            + minutes // 1_440
+            + hours // 24
+            + sec_from_us // _SECS_PER_DAY
+            + sec_from_ms // _SECS_PER_DAY
+        )
+        rem_s = (
+            seconds % _SECS_PER_DAY
+            + (minutes % 1_440) * 60
+            + (hours % 24) * 3_600
+            + sec_from_us % _SECS_PER_DAY
+            + sec_from_ms % _SECS_PER_DAY
+            + us_carry
+        )
+        carry_d = rem_s // _SECS_PER_DAY
+        secs = rem_s % _SECS_PER_DAY
+
+        days_from_w = _checked_mul_days(weeks, 7)
+        total_d = days + days_from_w + days_from_s + carry_d
         assert -_MAX_DELTA_DAYS <= total_d <= _MAX_DELTA_DAYS, "time delta is out of range"
 
         self.days = total_d
@@ -207,23 +229,35 @@ class TimeDelta:
 
     def __mul__(self, factor: int) -> TimeDelta:
         """This span repeated `factor` times."""
-        if factor == 0:
+        if factor == 0 or not self:
             return TimeDelta()
 
-        # Split large factors so intermediate microsecond products never overflow i64.
-        high = factor // _MICROS_PER_SEC
-        low = factor % _MICROS_PER_SEC
+        negative = self.days < 0
+        mag = -self if negative else clone(self)
+        if factor < 0:
+            negative = not negative
+            assert factor != -9_223_372_036_854_775_808, "time delta is out of range"
+            scale = -factor
+        else:
+            scale = factor
 
-        us_low = self.microseconds * low
-        carry_s = us_low // _MICROS_PER_SEC
+        # Split `scale` by unit sizes so intermediate products never overflow i64.
+        us_q = scale // _MICROS_PER_SEC
+        us_r = scale % _MICROS_PER_SEC
+        us_low = mag.microseconds * us_r
         us = us_low % _MICROS_PER_SEC
+        s_from_us = us_low // _MICROS_PER_SEC + mag.microseconds * (us_q % _SECS_PER_DAY)
+        d_from_us = _checked_mul_days(mag.microseconds, us_q // _SECS_PER_DAY)
 
-        sec_from_us = self.microseconds * high + carry_s
-        s_total = self.seconds * factor + sec_from_us
-        carry_d = s_total // _SECS_PER_DAY
+        s_q = scale // _SECS_PER_DAY
+        s_r = scale % _SECS_PER_DAY
+        s_total = mag.seconds * s_r + s_from_us
         secs = s_total % _SECS_PER_DAY
+        d_from_s = _checked_mul_days(mag.seconds, s_q) + s_total // _SECS_PER_DAY
 
-        return TimeDelta(self.days * factor + carry_d, secs, us)
+        d_total = _checked_mul_days(mag.days, scale) + d_from_s + d_from_us
+        result = TimeDelta(d_total, secs, us)
+        return -result if negative else result
 
     def __eq__(self, other: TimeDelta) -> bool:
         """Whether both spans are equal."""
@@ -262,6 +296,17 @@ class TimeDelta:
         if self.microseconds != 0:
             text = f"{text}.{self.microseconds:06}"
         return text
+
+
+def _checked_mul_days(a: int, b: int) -> int:
+    """Multiplies two ints for a day count, stopping cleanly when the product exceeds valid range."""
+    if a == 0 or b == 0:
+        return 0
+    limit = _MAX_DELTA_DAYS + 1
+    assert abs(a) <= limit and abs(b) <= limit, "time delta is out of range"
+    product = a * b
+    assert abs(product) <= limit, "time delta is out of range"
+    return product
 
 
 class Date:
@@ -723,7 +768,7 @@ def _validate_iso_week_date(year: int, week: int, weekday: int) -> Date raises D
 
 
 def _parse_date_bytes(data: bytes) -> Date raises DateTimeError:
-    """Parses `YYYY-MM-DD`, `YYYYMMDD`, `YYYY-Www-D`, or `YYYYWwwD`."""
+    """Parses `YYYY-MM-DD`, `YYYYMMDD`, `YYYY-Www-D`, `YYYYWwwD`, `YYYY-Www`, or `YYYYWww`."""
     size = len(data)
     if size == 10 and data[4] == 45:
         year = _parse_fixed_digits(data, 0, 4) or raise
@@ -741,6 +786,9 @@ def _parse_date_bytes(data: bytes) -> Date raises DateTimeError:
 
     if size == 8:
         year = _parse_fixed_digits(data, 0, 4) or raise
+        if data[4] == 45 and data[5] == 87:
+            week = _parse_fixed_digits(data, 6, 2) or raise
+            return _validate_iso_week_date(year, week, 1) or raise
         if data[4] == 87:
             week = _parse_fixed_digits(data, 5, 2) or raise
             weekday = _parse_fixed_digits(data, 7, 1) or raise
@@ -748,6 +796,11 @@ def _parse_date_bytes(data: bytes) -> Date raises DateTimeError:
         month = _parse_fixed_digits(data, 4, 2) or raise
         day = _parse_fixed_digits(data, 6, 2) or raise
         return _validate_date(year, month, day) or raise
+
+    if size == 7 and data[4] == 87:
+        year = _parse_fixed_digits(data, 0, 4) or raise
+        week = _parse_fixed_digits(data, 5, 2) or raise
+        return _validate_iso_week_date(year, week, 1) or raise
 
     raise DateTimeError("invalid ISO 8601 date")
 
@@ -838,10 +891,21 @@ def _parse_iso_offset(data: bytes, start: int) -> tuple[int, int] raises DateTim
 def parse_datetime(text: str) -> DateTime raises DateTimeError:
     """Parses an ISO 8601 date or datetime as `datetime.fromisoformat` of Python 3.13 takes it."""
     data = text.encode()
-    if len(data) < 8:
+    if len(data) < 7:
         raise DateTimeError("invalid ISO 8601 datetime")
 
-    date_len = 10 if data[4] == 45 else 8
+    if len(data) >= 8 and data[4] == 45 and data[5] == 87:
+        if len(data) >= 10 and data[8] == 45 and _ascii_digit(data[9]) is not None:
+            date_len = 10
+        else:
+            date_len = 8
+    elif data[4] == 87:
+        date_len = 8 if len(data) >= 8 and _ascii_digit(data[7]) is not None else 7
+    elif data[4] == 45:
+        date_len = 10
+    else:
+        date_len = 8
+
     if len(data) < date_len:
         raise DateTimeError("invalid ISO 8601 datetime")
 
@@ -1008,10 +1072,81 @@ def _char_digit(ch: str) -> int | None:
     return None
 
 
-def _read_bounded_int(
-    chars: list[str], start: int, min_digits: int, max_digits: int, low: int, high: int, label: str
-) -> tuple[int, int] raises DateTimeError:
-    """Reads the longest digit run in `min_digits..max_digits` whose value lies in `low..high`."""
+enum _Token:
+    """One element of a compiled `strptime` format."""
+
+    Space
+    Literal(ch: str)
+    Directive(code: str)
+
+
+def _tokenize_format(format: str) -> list[_Token] raises DateTimeError:
+    """Splits a `strptime` format into tokens and rejects unknown or duplicate directives."""
+    chars = format.chars()
+    tokens: list[_Token] = []
+    seen: set[str] = set()
+    fi = 0
+
+    while fi < len(chars):
+        ch = chars[fi]
+        if _is_space(ch):
+            while fi < len(chars) and _is_space(chars[fi]):
+                fi += 1
+            tokens.append(_Token.Space)
+            continue
+
+        if ch != "%":
+            tokens.append(_Token.Literal(ch.lower()))
+            fi += 1
+            continue
+
+        if fi + 1 >= len(chars):
+            raise DateTimeError("format ends with a lone `%`")
+        code = chars[fi + 1]
+        fi += 2
+
+        if code == "%":
+            tokens.append(_Token.Literal("%"))
+            continue
+
+        if code not in [
+            "Y",
+            "y",
+            "m",
+            "d",
+            "H",
+            "I",
+            "M",
+            "S",
+            "f",
+            "j",
+            "p",
+            "a",
+            "A",
+            "b",
+            "B",
+            "z",
+        ]:
+            raise DateTimeError(f"unknown format directive `%{code}`")
+        if code in seen:
+            raise DateTimeError(f"duplicate format directive `%{code}`")
+        seen.add(code)
+        tokens.append(_Token.Directive(code))
+
+    return tokens
+
+
+def _bounded_candidates(
+    chars: list[str],
+    start: int,
+    min_digits: int,
+    max_digits: int,
+    low: int,
+    high: int,
+    allow_leading_space: bool = False,
+) -> list[tuple[int, int]]:
+    """Candidate `(value, next_pos)` pairs in greedy order (longest first)."""
+    found: list[tuple[int, int]] = []
     limit = min(max_digits, len(chars) - start)
     for count in range(limit, min_digits - 1, -1):
         value = 0
@@ -1023,62 +1158,182 @@ def _read_bounded_int(
                 break
             value = value * 10 + d
         if valid and low <= value <= high:
-            return value, start + count
-    raise DateTimeError(f"invalid {label} at position {start + 1}")
+            found.append((value, start + count))
+
+    if allow_leading_space and start + 1 < len(chars) and chars[start] == " ":
+        d = _char_digit(chars[start + 1])
+        if d is not None and low <= d <= high:
+            found.append((d, start + 2))
+    return found
 
 
-def _match_word(
-    chars: list[str], start: int, words: list[str], label: str
-) -> tuple[int, int] raises DateTimeError:
-    """Matches one of `words` case-insensitively at `start`, returning `(index, next_pos)`."""
+def _word_candidates(chars: list[str], start: int, words: list[str]) -> list[tuple[int, int]]:
+    """Matches one of `words` case-insensitively at `start`."""
     for index, word in enumerate(words):
         if word == "":
             continue
         end = start + len(word)
         if end <= len(chars) and "".join(chars[start:end]).lower() == word.lower():
-            return index, end
-    raise DateTimeError(f"invalid {label} at position {start + 1}")
+            return [(index, end)]
+    return []
 
 
-def _read_strptime_offset(chars: list[str], start: int) -> tuple[int, int] raises DateTimeError:
-    """Reads `%z`: `Z`, `±HHMM`, `±HH:MM`, or zero-second `±HHMM00` / `±HH:MM:00`."""
+def _offset_candidates(chars: list[str], start: int) -> list[tuple[int, int]]:
+    """Matches `%z`: `Z`, `±HHMM`, `±HH:MM`, or zero-second `±HHMM00[.000]` / `±HH:MM:00[.000]`."""
     if start >= len(chars):
-        raise DateTimeError(f"expected UTC offset at position {start + 1}")
+        return []
     if chars[start] == "Z":
-        return 0, start + 1
+        return [(0, start + 1)]
 
     if chars[start] == "+":
         sign = 1
     elif chars[start] == "-":
         sign = -1
     else:
-        raise DateTimeError(f"invalid UTC offset at position {start + 1}")
+        return []
 
     at = start + 1
-    hours, at = _read_bounded_int(chars, at, 2, 2, 0, 23, "offset hour") or raise
+    hours_list = _bounded_candidates(chars, at, 2, 2, 0, 23)
+    if not hours_list:
+        return []
+    hours, at = hours_list[0]
+
     has_colon = at < len(chars) and chars[at] == ":"
     if has_colon:
         at += 1
-    minutes, at = _read_bounded_int(chars, at, 2, 2, 0, 59, "offset minute") or raise
+    minutes_list = _bounded_candidates(chars, at, 2, 2, 0, 59)
+    if not minutes_list:
+        return []
+    minutes, at = minutes_list[0]
 
-    if has_colon and at + 3 <= len(chars) and chars[at] == ":":
-        secs, at = _read_bounded_int(chars, at + 1, 2, 2, 0, 59, "offset second") or raise
-        if secs != 0:
-            raise DateTimeError("UTC offset with sub-minute precision is not supported")
-    elif not has_colon and at + 2 <= len(chars) and _char_digit(chars[at]) is not None:
-        secs, at = _read_bounded_int(chars, at, 2, 2, 0, 59, "offset second") or raise
-        if secs != 0:
-            raise DateTimeError("UTC offset with sub-minute precision is not supported")
+    offset = sign * (hours * 60 + minutes)
+    found: list[tuple[int, int]] = []
 
-    return sign * (hours * 60 + minutes), at
+    sec_at = at
+    has_secs = False
+    if has_colon and sec_at + 3 <= len(chars) and chars[sec_at] == ":":
+        secs_list = _bounded_candidates(chars, sec_at + 1, 2, 2, 0, 59)
+        if secs_list and secs_list[0][0] == 0:
+            has_secs = True
+            sec_at = secs_list[0][1]
+    elif not has_colon and sec_at + 2 <= len(chars) and _char_digit(chars[sec_at]) is not None:
+        secs_list = _bounded_candidates(chars, sec_at, 2, 2, 0, 59)
+        if secs_list and secs_list[0][0] == 0:
+            has_secs = True
+            sec_at = secs_list[0][1]
+
+    if has_secs:
+        if sec_at + 1 < len(chars) and chars[sec_at] == ".":
+            frac_end = sec_at + 1
+            all_zero = True
+            while frac_end < len(chars) and frac_end - (sec_at + 1) < 6:
+                d = _char_digit(chars[frac_end])
+                if d is None:
+                    break
+                if d != 0:
+                    all_zero = False
+                frac_end += 1
+            if frac_end > sec_at + 1 and all_zero:
+                found.append((offset, frac_end))
+        else:
+            found.append((offset, sec_at))
+
+    found.append((offset, at))
+    return found
+
+
+def _directive_candidates(code: str, chars: list[str], start: int) -> list[tuple[int, int]]:
+    """Returns candidate `(value, next_pos)` pairs for a `strptime` directive."""
+    match code:
+        case "Y":
+            return _bounded_candidates(chars, start, 4, 4, 1, 9999)
+        case "y":
+            raw = _bounded_candidates(chars, start, 2, 2, 0, 99)
+            return [(2000 + v if v <= 68 else 1900 + v, end) for v, end in raw]
+        case "m":
+            return _bounded_candidates(chars, start, 1, 2, 1, 12)
+        case "d":
+            return _bounded_candidates(chars, start, 1, 2, 1, 31, True)
+        case "H":
+            return _bounded_candidates(chars, start, 1, 2, 0, 23, True)
+        case "I":
+            return _bounded_candidates(chars, start, 1, 2, 1, 12, True)
+        case "M":
+            return _bounded_candidates(chars, start, 1, 2, 0, 59)
+        case "S":
+            return _bounded_candidates(chars, start, 1, 2, 0, 59)
+        case "f":
+            found: list[tuple[int, int]] = []
+            limit = min(6, len(chars) - start)
+            for count in range(limit, 0, -1):
+                micros = 0
+                valid = True
+                for offset in range(count):
+                    d = _char_digit(chars[start + offset])
+                    if d is None:
+                        valid = False
+                        break
+                    micros = micros * 10 + d
+                if valid:
+                    for _ in range(6 - count):
+                        micros *= 10
+                    found.append((micros, start + count))
+            return found
+        case "j":
+            return _bounded_candidates(chars, start, 1, 3, 1, 366)
+        case "p":
+            return _word_candidates(chars, start, ["am", "pm"])
+        case "a":
+            return _word_candidates(chars, start, _WEEKDAYS_SHORT)
+        case "A":
+            return _word_candidates(chars, start, _WEEKDAYS_FULL)
+        case "b":
+            return _word_candidates(chars, start, _MONTHS_SHORT)
+        case "B":
+            return _word_candidates(chars, start, _MONTHS_FULL)
+        case "z":
+            return _offset_candidates(chars, start)
+        case _:
+            return []
+
+
+def _match_tokens(
+    tokens: list[_Token], fi: int, text: list[str], ti: int
+) -> list[tuple[str, int]] | None:
+    """Recursively matches `tokens[fi:]` against `text[ti:]` with greedy backtracking."""
+    if fi == len(tokens):
+        return [] if ti == len(text) else None
+
+    match tokens[fi]:
+        case _Token.Space:
+            if ti >= len(text) or not _is_space(text[ti]):
+                return None
+            end = ti + 1
+            while end < len(text) and _is_space(text[end]):
+                end += 1
+            for stop_at in range(end, ti, -1):
+                rest = _match_tokens(tokens, fi + 1, text, stop_at)
+                if rest is not None:
+                    return rest
+            return None
+        case _Token.Literal(ch):
+            if ti >= len(text) or text[ti].lower() != ch:
+                return None
+            return _match_tokens(tokens, fi + 1, text, ti + 1)
+        case _Token.Directive(code):
+            for value, next_ti in _directive_candidates(code, text, ti):
+                rest = _match_tokens(tokens, fi + 1, text, next_ti)
+                if rest is not None:
+                    return [(code, value)] + rest
+            return None
 
 
 def strptime(text: str, format: str) -> DateTime raises DateTimeError:
     """Parses `text` according to `format` using locale-independent `%` directives."""
-    text_chars = text.chars()
-    fmt_chars = format.chars()
-    ti = 0
-    fi = 0
+    tokens = _tokenize_format(format) or raise
+    matched = _match_tokens(tokens, 0, text.chars(), 0)
+    if matched is None:
+        raise DateTimeError(f"text `{text}` does not match format `{format}`")
 
     year: int | None = None
     month: int | None = None
@@ -1092,105 +1347,35 @@ def strptime(text: str, format: str) -> DateTime raises DateTimeError:
     microsecond = 0
     offset_minutes: int | None = None
 
-    while fi < len(fmt_chars):
-        ch = fmt_chars[fi]
-        if _is_space(ch):
-            while fi < len(fmt_chars) and _is_space(fmt_chars[fi]):
-                fi += 1
-            if ti >= len(text_chars) or not _is_space(text_chars[ti]):
-                raise DateTimeError(f"expected whitespace at position {ti + 1}")
-            while ti < len(text_chars) and _is_space(text_chars[ti]):
-                ti += 1
-            continue
-
-        if ch != "%":
-            if ti >= len(text_chars) or text_chars[ti] != ch:
-                raise DateTimeError(f"expected `{ch}` at position {ti + 1}")
-            fi += 1
-            ti += 1
-            continue
-
-        if fi + 1 >= len(fmt_chars):
-            raise DateTimeError("format ends with a lone `%`")
-        code = fmt_chars[fi + 1]
-        fi += 2
-
+    for code, value in matched:
         match code:
-            case "%":
-                if ti >= len(text_chars) or text_chars[ti] != "%":
-                    raise DateTimeError(f"expected `%` at position {ti + 1}")
-                ti += 1
-            case "Y":
-                parsed_y, ti = _read_bounded_int(text_chars, ti, 4, 4, 1, 9999, "year") or raise
-                year = parsed_y
-            case "y":
-                parsed_yy, ti = (
-                    _read_bounded_int(text_chars, ti, 2, 2, 0, 99, "two-digit year") or raise
-                )
-                year = 2000 + parsed_yy if parsed_yy <= 68 else 1900 + parsed_yy
-            case "m":
-                parsed_m, ti = _read_bounded_int(text_chars, ti, 1, 2, 1, 12, "month") or raise
-                month = parsed_m
+            case "Y" | "y":
+                year = value
+            case "m" | "b" | "B":
+                month = value
             case "d":
-                parsed_d, ti = _read_bounded_int(text_chars, ti, 1, 2, 1, 31, "day") or raise
-                day = parsed_d
+                day = value
             case "H":
-                parsed_h, ti = _read_bounded_int(text_chars, ti, 1, 2, 0, 23, "hour") or raise
-                hour24 = parsed_h
+                hour24 = value
             case "I":
-                parsed_i, ti = (
-                    _read_bounded_int(text_chars, ti, 1, 2, 1, 12, "12-hour clock hour") or raise
-                )
-                hour12 = parsed_i
+                hour12 = value
             case "M":
-                minute, ti = _read_bounded_int(text_chars, ti, 1, 2, 0, 59, "minute") or raise
+                minute = value
             case "S":
-                second, ti = _read_bounded_int(text_chars, ti, 1, 2, 0, 59, "second") or raise
+                second = value
             case "f":
-                start_f = ti
-                micros = 0
-                count = 0
-                while ti < len(text_chars) and count < 6:
-                    d = _char_digit(text_chars[ti])
-                    if d is None:
-                        break
-                    micros = micros * 10 + d
-                    count += 1
-                    ti += 1
-                if count == 0:
-                    raise DateTimeError(f"expected microseconds at position {start_f + 1}")
-                for _ in range(6 - count):
-                    micros *= 10
-                microsecond = micros
+                microsecond = value
             case "j":
-                parsed_j, ti = (
-                    _read_bounded_int(text_chars, ti, 1, 3, 1, 366, "day of year") or raise
-                )
-                doy = parsed_j
+                doy = value
             case "p":
-                am_pm, ti = _match_word(text_chars, ti, ["am", "pm"], "AM/PM") or raise
-                is_pm = am_pm == 1
-            case "a":
-                _, ti = _match_word(text_chars, ti, _WEEKDAYS_SHORT, "weekday") or raise
-            case "A":
-                _, ti = _match_word(text_chars, ti, _WEEKDAYS_FULL, "weekday") or raise
-            case "b":
-                parsed_bm, ti = _match_word(text_chars, ti, _MONTHS_SHORT, "month") or raise
-                month = parsed_bm
-            case "B":
-                parsed_fm, ti = _match_word(text_chars, ti, _MONTHS_FULL, "month") or raise
-                month = parsed_fm
+                is_pm = value == 1
             case "z":
-                parsed_z, ti = _read_strptime_offset(text_chars, ti) or raise
-                offset_minutes = parsed_z
+                offset_minutes = value
             case _:
-                raise DateTimeError(f"unknown format directive `%{code}`")
-
-    if ti != len(text_chars):
-        raise DateTimeError(f"unconverted data remains at position {ti + 1}")
+                pass
 
     final_year = 1900 if year is None else year
-    if doy is not None and (month is None or day is None):
+    if doy is not None:
         ordinal = _ordinal(final_year, 1, 1) + doy - 1
         if not _MIN_ORDINAL <= ordinal <= _MAX_ORDINAL:
             raise DateTimeError("day of year is out of range for years 1..9999")

@@ -633,6 +633,8 @@ def test_dates_and_times_match_python(folder: Path):
         "20240229",
         "2024-W01-1",
         "2024W011",
+        "2019-W01",
+        "2020W53",
         "2020-W53-7",
         "0001-01-01",
         "9999-12-31",
@@ -651,6 +653,8 @@ def test_dates_and_times_match_python(folder: Path):
         "20240102",
         "2024-W01-2",
         "2024W012",
+        "2024-W01T16:20",
+        "2024W01T16",
         "2024-01-02T03",
         "2024-01-02T03:04",
         "2024-01-02 03:04:05",
@@ -679,6 +683,13 @@ def test_dates_and_times_match_python(folder: Path):
         ("68-01-01", "%y-%m-%d"),
         ("69-01-01", "%y-%m-%d"),
         ("2024 060", "%Y %j"),
+        ("2024-01-12 060", "%Y-%m-%d %j"),
+        ("2024- 2", "%Y-%d"),
+        ("2024- 02", "%Y-%d"),
+        ("2024t01", "%YT%m"),
+        ("202412", "%Y%m%d"),
+        ("0100 +012300.000", "%H%M %z"),
+        ("2024-2023", "%Y-%Y"),
         ("2024-01-02 12:30 AM", "%Y-%m-%d %I:%M %p"),
         ("2024-01-02 12:30 PM", "%Y-%m-%d %I:%M %p"),
         ("2024-01-02 01:30 pm", "%Y-%m-%d %I:%M %p"),
@@ -762,7 +773,7 @@ def test_dates_and_times_match_python(folder: Path):
     for text, pattern in strptime_cases:
         try:
             wanted.append(datetime.datetime.strptime(text, pattern).isoformat())
-        except ValueError:
+        except (ValueError, re.error):
             wanted.append("wrong")
 
     assert (
