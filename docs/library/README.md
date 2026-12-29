@@ -175,6 +175,22 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 
 `upper_first("aBC")` gives `"ABC"`; `"aBC".capitalize()` gives `"Abc"`.
 
+### `std.regex`
+
+| Name | What it does |
+|---|---|
+| `Regex` | a compiled regular expression backed by Rust's linear-time `regex` crate |
+| `RegexError` | an invalid pattern, with the diagnostic from Rust's `regex` crate |
+| `Match` | matched `text`, with `start` and `end` character indices and equality and display methods |
+| `compile`, `is_match`, `find`, `find_all` | compile a pattern, ask whether it matches, or get the first or all matches |
+| `replace`, `replace_all` | replace the first or every match, with `$1`, `${name}` and `$$` expansion |
+| `split` | split text around every match |
+
+`Regex` also provides `pattern`, `is_match`, `find`, `find_all`, `replace`, `replace_all` and `split` methods. Match positions
+count Unicode characters like Carnelian `str` indexing, and `end` is exclusive. Cargo projects using `std.regex` must add the Rust
+crate to `Cargo.toml`, for example with `cargo add regex`. Replacement strings expand `$1` and `${name}` capture references, while `$$`
+writes a literal dollar sign.
+
 ### `std.seq`
 
 For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplicates(xs)` gives `[1, 2, 1]`.

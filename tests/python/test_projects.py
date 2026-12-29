@@ -559,3 +559,65 @@ def test_nothing_changes_when_a_project_cannot_leave(folder: Path):
     there = files | {project / "src/rank.rs": b""}
     (project / "src/rank.rs").write_bytes(b"")
     refused("src/rank.rs is there already")
+
+
+def test_a_project_using_std_regex_declares_the_regex_crate(folder: Path):
+    """Checks strict Cargo projects with and without the crate used by std.regex."""
+
+    def make(name: str, with_regex: bool) -> Path:
+        project = folder / name
+        (project / "src").mkdir(parents=True)
+        dependencies = '\nregex = "1"' if with_regex else ""
+        (project / "Cargo.toml").write_text(
+            f"""[package]
+name = "{name}"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}{dependencies}
+
+[build-dependencies]
+carnelian = {{ path = "{ROOT.as_posix()}" }}
+""",
+            encoding="utf-8",
+        )
+        (project / "build.rs").write_text(
+            """fn main() {
+    println!("cargo:rerun-if-changed=src");
+    carnelian::build("src");
+}
+""",
+            encoding="utf-8",
+        )
+        (project / "src" / "lib.rs").write_text(
+            'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\n', encoding="utf-8"
+        )
+        (project / "src" / "regex.crn").write_text(
+            """from std.regex import RegexError, is_match
+
+
+def main() raises RegexError:
+    print(is_match("a+", "aaa") or raise)
+""",
+            encoding="utf-8",
+        )
+        return project
+
+    with_crate = make("regex_with_crate", True)
+    checked = run("cargo", "check", "--quiet", at=with_crate)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    left = run(sys.executable, "-m", "carnelian", "eject", at=with_crate)
+    assert left.returncode == 0, left.stderr
+    checked = run("cargo", "check", "--quiet", at=with_crate)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+    without_crate = make("regex_without_crate", False)
+    checked = run("cargo", "check", "--quiet", at=without_crate)
+    said = checked.stdout + checked.stderr
+    assert checked.returncode != 0
+    assert "this project does not use the crate `regex`" in said
+    assert "cargo add regex" in said
