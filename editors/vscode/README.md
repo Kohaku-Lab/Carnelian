@@ -1,0 +1,24 @@
+# Carnelian for VS Code
+
+Colors for `.crn` files, and what is wrong with them while you write: each mistake at its place, with the words that repair
+it. Names that a file takes from another one are checked against what is written there now, saved or not.
+
+It needs the command `carnelian`. When that is not on the path, the setting `carnelian.command` says where it is:
+
+```json
+"carnelian.command": ["C:/shop/.venv/Scripts/carnelian.exe"]
+```
+
+`["python", "-m", "carnelian"]` works, too. After an update, the command *Carnelian: Start the server again* takes the new one.
+
+## Build it
+
+```sh
+cd editors/vscode
+npm install
+npm test
+npm run package
+code --install-extension carnelian-0.0.1.vsix
+```
+
+Other editors can start the same server: `carnelian serve` speaks the Language Server Protocol over standard input and output.

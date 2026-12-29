@@ -264,3 +264,8 @@ __marimo__/
 
 # Local design and working notes
 /plans/
+
+# The extension for VS Code
+/editors/vscode/node_modules/
+/editors/vscode/dist/
+*.vsix

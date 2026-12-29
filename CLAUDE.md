@@ -25,6 +25,7 @@ not.
 - `src/carnelian-binding/`: `carnelian._rs`, a small crate of its own, so the compiler never
   knows PyO3.
 - `src/carnelian/`: the Python package over it.
+- `editors/vscode/`: the extension for VS Code: colors, and a client for `carnelian serve`. `npm test` in it.
 - `tests/`: `compiler/` (Rust), `python/` (pytest), `corpus/` (cases), `projects/` (whole projects).
 
 ## Commands

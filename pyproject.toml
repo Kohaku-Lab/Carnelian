@@ -37,7 +37,12 @@ carnelian = "carnelian.__main__:main"
 manifest-path = "src/carnelian-binding/Cargo.toml"
 python-source = "src"
 module-name = "carnelian._rs"
-include = ["src/carnelian/**/*.pyi", "src/carnelian/py.typed"]
+include = [
+    "src/carnelian/**/*.pyi",
+    "src/carnelian/py.typed",
+    # The compiler carries the files of this crate, and is no dependent of it.
+    { path = "src/carnelian-std/**/*", format = "sdist" },
+]
 
 [tool.black]
 line-length = 100

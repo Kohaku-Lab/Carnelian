@@ -1,0 +1,254 @@
+{
+  "name": "Carnelian",
+  "scopeName": "source.carnelian",
+  "fileTypes": ["crn"],
+  "patterns": [
+    { "include": "#rust" },
+    { "include": "#declarations" },
+    { "include": "#lines" },
+    { "include": "#values" }
+  ],
+  "repository": {
+    "rust": {
+      "comment": "The body of a function that is written in Rust, up to the first line that is no deeper.",
+      "begin": "^(\\s*)(rust)(:)\\s*$",
+      "beginCaptures": {
+        "2": { "name": "keyword.control.rust.carnelian" },
+        "3": { "name": "punctuation.section.block.begin.carnelian" }
+      },
+      "end": "^(?!\\1\\s|\\s*$)",
+      "contentName": "meta.embedded.block.rust",
+      "patterns": [{ "include": "source.rust" }]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "comment": "def name[T](...) -> type raises Errors:",
+          "match": "\\b(def)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": { "name": "storage.type.function.carnelian" },
+            "2": { "name": "entity.name.function.carnelian" }
+          }
+        },
+        {
+          "match": "\\b(class|struct|enum|trait)\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": { "name": "storage.type.class.carnelian" },
+            "2": { "name": "entity.name.type.class.carnelian" }
+          }
+        },
+        {
+          "match": "^\\s*(implement)\\b(?:\\s+([A-Za-z_]\\w*)(?=\\s+for\\b)\\s+(for))?",
+          "captures": {
+            "1": { "name": "storage.type.implement.carnelian" },
+            "2": { "name": "entity.other.inherited-class.carnelian" },
+            "3": { "name": "storage.type.implement.carnelian" }
+          }
+        },
+        {
+          "match": "^(type)\\s+([A-Za-z_]\\w*)(?=\\s*=)",
+          "captures": {
+            "1": { "name": "storage.type.alias.carnelian" },
+            "2": { "name": "entity.name.type.alias.carnelian" }
+          }
+        },
+        {
+          "match": "^\\s*(@)([A-Za-z_]\\w*)",
+          "captures": {
+            "1": { "name": "punctuation.definition.decorator.carnelian" },
+            "2": { "name": "entity.name.function.decorator.carnelian" }
+          }
+        }
+      ]
+    },
+    "lines": {
+      "patterns": [
+        {
+          "comment": "export names to python",
+          "begin": "^(export)(?=\\s+[A-Za-z_])",
+          "beginCaptures": { "1": { "name": "keyword.control.export.carnelian" } },
+          "end": "\\b(to)\\s+(python)\\b|$",
+          "endCaptures": {
+            "1": { "name": "keyword.control.export.carnelian" },
+            "2": { "name": "support.other.python.carnelian" }
+          },
+          "patterns": [{ "include": "#names" }]
+        },
+        {
+          "comment": "from rust.regex import Regex",
+          "match": "^(from)\\s+(\\.*[\\w.]*)\\s+(import)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.import.carnelian" },
+            "2": { "name": "entity.name.namespace.carnelian" },
+            "3": { "name": "keyword.control.import.carnelian" }
+          }
+        }
+      ]
+    },
+    "values": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#texts" },
+        { "include": "#numbers" },
+        { "include": "#words" },
+        { "include": "#types" },
+        { "include": "#calls" },
+        { "include": "#operators" },
+        { "include": "#names" }
+      ]
+    },
+    "comments": {
+      "match": "(#).*$",
+      "name": "comment.line.number-sign.carnelian",
+      "captures": { "1": { "name": "punctuation.definition.comment.carnelian" } }
+    },
+    "texts": {
+      "patterns": [
+        {
+          "begin": "\\bf(\"\"\"|''')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.interpolated.carnelian",
+          "patterns": [{ "include": "#escapes" }, { "include": "#holes" }]
+        },
+        {
+          "begin": "\\bf(\"|')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1|$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.interpolated.carnelian",
+          "patterns": [{ "include": "#escapes" }, { "include": "#holes" }]
+        },
+        {
+          "begin": "\\br(\"\"\"|''')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.regexp.carnelian",
+          "patterns": [{ "match": "\\\\." }]
+        },
+        {
+          "begin": "\\br(\"|')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1|$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.regexp.carnelian",
+          "patterns": [{ "match": "\\\\." }]
+        },
+        {
+          "comment": "A text that stands alone says what something is for.",
+          "begin": "^\\s*(\"\"\")",
+          "beginCaptures": { "1": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\"\"\"",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.quoted.docstring.carnelian",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "begin": "(?:\\bb)?(\"\"\"|''')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.quoted.triple.carnelian",
+          "patterns": [{ "include": "#escapes" }]
+        },
+        {
+          "begin": "(?:\\bb)?(\"|')",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.carnelian" } },
+          "end": "\\1|$",
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.carnelian" } },
+          "name": "string.quoted.carnelian",
+          "patterns": [{ "include": "#escapes" }]
+        }
+      ]
+    },
+    "escapes": {
+      "match": "\\\\(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)",
+      "name": "constant.character.escape.carnelian"
+    },
+    "holes": {
+      "patterns": [
+        { "match": "\\{\\{|\\}\\}", "name": "constant.character.escape.carnelian" },
+        {
+          "begin": "\\{",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.carnelian" } },
+          "end": "(:[^{}\"']*)?(\\})|(?=$)",
+          "endCaptures": {
+            "1": { "name": "constant.other.format.carnelian" },
+            "2": { "name": "punctuation.section.interpolation.end.carnelian" }
+          },
+          "contentName": "meta.interpolation.carnelian source.carnelian",
+          "patterns": [{ "include": "#values" }]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "match": "\\b0(?:x[0-9A-Fa-f_]+|o[0-7_]+|b[01_]+)\\b", "name": "constant.numeric.integer.carnelian" },
+        { "match": "\\b\\d[\\d_]*(?:\\.\\d[\\d_]*(?:[eE][+-]?\\d+)?|[eE][+-]?\\d+)", "name": "constant.numeric.float.carnelian" },
+        { "match": "\\b\\d[\\d_]*\\b", "name": "constant.numeric.integer.carnelian" }
+      ]
+    },
+    "words": {
+      "patterns": [
+        {
+          "comment": "What happens when something fails stands out from the `or` between two conditions.",
+          "match": "\\b(or)\\s+(raise|stop)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.exception.carnelian" },
+            "2": { "name": "keyword.control.exception.carnelian" }
+          }
+        },
+        { "match": "\\b(?:raises|raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
+        { "match": "\\b(?:mutable|take|any)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
+        { "match": "\\b(?:mutable|take)\\b", "name": "storage.modifier.carnelian" },
+        { "match": "\\b(?:and|or|not|in|is)\\b", "name": "keyword.operator.logical.carnelian" },
+        {
+          "match": "\\b(?:as|assert|async|await|break|case|continue|del|elif|else|for|from|global|if|import|implement|lambda|match|nonlocal|pass|return|stop|while|with|yield)\\b",
+          "name": "keyword.control.carnelian"
+        },
+        { "match": "\\b(?:def|class|struct|enum|trait)\\b", "name": "storage.type.carnelian" },
+        { "match": "\\b(?:True|False|None)\\b", "name": "constant.language.carnelian" },
+        { "match": "\\b(?:self|super)\\b", "name": "variable.language.carnelian" }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "comment": "A small name is a type where no call begins, and `int(text)` makes one of a text.",
+          "match": "\\b(?:int|float|bool|str|bytes|list|dict|set|tuple|[iu](?:8|16|32|64)|f32)\\b",
+          "name": "support.type.carnelian"
+        },
+        { "match": "\\b_?[A-Z][A-Z0-9_]+\\b", "name": "constant.other.carnelian" },
+        { "match": "\\b_?[A-Z]\\w*\\b", "name": "entity.name.type.carnelian" }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "match": "(?<!\\.)\\b(abs|all|any|clone|enumerate|hash|len|max|min|open|print|range|read_bytes|read_text|round|sorted|sum|write_bytes|write_text|zip)(?=\\()",
+          "name": "support.function.builtin.carnelian"
+        },
+        { "match": "\\b[a-z_]\\w*(?=\\()", "name": "entity.name.function.call.carnelian" },
+        {
+          "comment": "greet(name=...), where the name is that of a parameter",
+          "match": "(?<=[(,])\\s*([a-z_]\\w*)(?=\\s*=(?!=))",
+          "captures": { "1": { "name": "variable.parameter.carnelian" } }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        { "match": "->", "name": "punctuation.separator.annotation.result.carnelian" },
+        { "match": "==|!=|<=|>=|<(?!<)|>(?!>)", "name": "keyword.operator.comparison.carnelian" },
+        { "match": "(?:\\*\\*|//|<<|>>|[-+*/%|&^])?=", "name": "keyword.operator.assignment.carnelian" },
+        { "match": "\\*\\*|//|<<|>>|[-+*/%|&^]", "name": "keyword.operator.arithmetic.carnelian" }
+      ]
+    },
+    "names": {
+      "match": "\\b[A-Za-z_]\\w*\\b",
+      "name": "variable.other.carnelian"
+    }
+  }
+}

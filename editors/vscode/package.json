@@ -1,0 +1,82 @@
+{
+  "name": "carnelian",
+  "displayName": "Carnelian",
+  "description": "Colors and mistakes while you write Carnelian, which reads like Python and compiles to Rust",
+  "version": "0.0.1",
+  "publisher": "kohaku-lab",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kohaku-Lab/Carnelian",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "carnelian",
+        "aliases": [
+          "Carnelian"
+        ],
+        "extensions": [
+          ".crn"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "carnelian",
+        "scopeName": "source.carnelian",
+        "path": "./syntaxes/carnelian.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.rust": "rust"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "carnelian.restart",
+        "title": "Carnelian: Start the server again"
+      }
+    ],
+    "configuration": {
+      "title": "Carnelian",
+      "properties": {
+        "carnelian.command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "carnelian"
+          ],
+          "scope": "machine-overridable",
+          "markdownDescription": "The command that runs Carnelian, with its first arguments, such as `[\"python\", \"-m\", \"carnelian\"]`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --external:vscode --minify --outfile=dist/extension.js",
+    "test": "node --test",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.28.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.0.0"
+  }
+}

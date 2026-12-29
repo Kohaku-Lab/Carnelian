@@ -405,6 +405,13 @@ True
 | `carnelian cargo ...` | runs cargo, with errors at the line of the `.crn` file |
 | `carnelian stubs FILE.crn` | writes the type stub for Python |
 | `carnelian eject` | lets a project go on without Carnelian |
+| `carnelian serve` | tells an editor what is wrong, while you write |
+
+### In an editor
+
+The extension for VS Code in [`editors/vscode`](editors/vscode/README.md) has the colors, and shows each mistake at its place
+with the words that repair it, before the file is saved. Any other editor that speaks the Language Server Protocol can start
+`carnelian serve` itself.
 
 ## Examples
 
@@ -484,6 +491,7 @@ Modules that a Rust `main.rs` beside them uses:
 | `docs/library/` | the modules of the standard library, which are in `src/carnelian-rust/stdlib/` |
 | `docs/internals/` | how the compiler works, and why |
 | `examples/` | the language by topic, and whole programs |
+| `editors/vscode/` | the extension for VS Code |
 
 ## Development
 

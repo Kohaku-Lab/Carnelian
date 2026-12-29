@@ -13,6 +13,7 @@
 //! - lower: program to the few forms the backends know
 //! - backend: Rust source, and its Python binding
 //! - cargo: runs cargo and maturin, and brings their errors back to the `.crn` file
+//! - serve: a language server for editors
 //! - cli: the `carnelian` command
 
 pub mod backend;
@@ -23,6 +24,7 @@ pub mod diagnostics;
 pub mod imports;
 pub mod lower;
 pub mod program;
+pub mod serve;
 pub mod source;
 mod stdlib;
 pub mod syntax;

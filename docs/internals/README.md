@@ -16,11 +16,12 @@ those above it in this table (`tests/compiler/layers.rs`).
 | `lower` | a program | the forms the backends know |
 | `backend` | forms | Rust, and the binding for Python |
 | `cargo` | a project | a build, with errors at the line of the `.crn` file |
+| `serve` | what an editor says | what is wrong with its open files |
 | `cli` | arguments | what the command says |
 
 More about one of them: [parsing](parsing.md), [checking](checking.md), [sharing](sharing.md),
 [lowering](lowering.md), [Rust crates](crates.md), [the binding for Python](python.md), [cargo](cargo.md),
-[testing](testing.md).
+[editors](editors.md), [testing](testing.md).
 
 ## The same parts in every stage
 

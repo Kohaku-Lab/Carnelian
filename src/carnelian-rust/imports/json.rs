@@ -1,6 +1,7 @@
-//! Reading JSON, as far as cargo and rustdoc write it.
+//! Reading JSON, as far as cargo, rustdoc and editors write it, and writing it.
 
 use std::collections::HashMap;
+use std::fmt::{Display, Formatter, Write};
 use std::iter::Peekable;
 use std::str::Chars;
 
@@ -82,6 +83,49 @@ impl Json {
             _ => &[],
         }
     }
+}
+
+impl Display for Json {
+    fn fmt(&self, out: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Json::Null => out.write_str("null"),
+            Json::Bool(one) => write!(out, "{one}"),
+            Json::Number(number) => write!(out, "{number}"),
+            Json::Text(text) => quoted(text, out),
+
+            Json::List(items) => {
+                let mark = |at: usize| if at == 0 { "[" } else { "," };
+                for (at, item) in items.iter().enumerate() {
+                    write!(out, "{}{item}", mark(at))?;
+                }
+                out.write_str(if items.is_empty() { "[]" } else { "]" })
+            }
+
+            Json::Object(entries) => {
+                let mark = |at: usize| if at == 0 { "{" } else { "," };
+                for (at, (name, value)) in entries.iter().enumerate() {
+                    out.write_str(mark(at))?;
+                    quoted(name, out)?;
+                    write!(out, ":{value}")?;
+                }
+                out.write_str(if entries.is_empty() { "{}" } else { "}" })
+            }
+        }
+    }
+}
+
+/// Writes a text between `"`.
+fn quoted(text: &str, out: &mut Formatter<'_>) -> std::fmt::Result {
+    out.write_char('"')?;
+    for one in text.chars() {
+        match one {
+            '"' | '\\' => write!(out, "\\{one}")?,
+            '\n' => out.write_str("\\n")?,
+            one if one < ' ' => write!(out, "\\u{:04x}", one as u32)?,
+            one => out.write_char(one)?,
+        }
+    }
+    out.write_char('"')
 }
 
 /// Steps over the space before a value.

@@ -1,0 +1,126 @@
+//! The server: takes what the editor says, and tells it what is wrong when nothing more comes.
+
+use std::io::{self, BufReader, Read, Write};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::Duration;
+
+use crate::imports::Json;
+use crate::serve::documents::Documents;
+use crate::serve::messages::{answer, notice, object, read, text, unknown, write};
+use crate::serve::places::shown;
+
+/// How long nobody has to write until the files are checked.
+const PAUSE: Duration = Duration::from_millis(150);
+
+/// Serves one editor until it says `exit` or goes away. Gives whether it said `shutdown` before.
+pub fn serve(from: impl Read + Send + 'static, to: &mut impl Write) -> io::Result<bool> {
+    let (send, messages) = channel();
+    thread::spawn(move || {
+        let mut from = BufReader::new(from);
+        while let Ok(Some(message)) = read(&mut from) {
+            if send.send(message).is_err() {
+                return;
+            }
+        }
+    });
+
+    let mut server = Server { to, documents: Documents::default(), is_new: false, is_over: false };
+    server.run(&messages)?;
+    Ok(server.is_over)
+}
+
+/// What the server knows.
+struct Server<'a, W: Write> {
+    to: &'a mut W,
+    documents: Documents,
+    /// Whether something changed since the files were checked.
+    is_new: bool,
+    /// Whether the editor said `shutdown`.
+    is_over: bool,
+}
+
+impl<W: Write> Server<'_, W> {
+    /// Takes one message after the other.
+    fn run(&mut self, messages: &Receiver<Json>) -> io::Result<()> {
+        loop {
+            let next = match self.is_new {
+                true => messages.recv_timeout(PAUSE),
+                false => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+
+            match next {
+                Ok(message) if message.get("method").text() == "exit" => return Ok(()),
+                Ok(message) => self.take(&message)?,
+                Err(RecvTimeoutError::Timeout) => self.check()?,
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+        }
+    }
+
+    /// Does what a message says.
+    fn take(&mut self, message: &Json) -> io::Result<()> {
+        let (method, id) = (message.get("method").text(), message.get("id"));
+        let params = message.get("params");
+        let document = params.get("textDocument");
+        let address = document.get("uri").text();
+
+        match method {
+            "initialize" => return write(self.to, &answer(id, abilities())),
+            "shutdown" => {
+                self.is_over = true;
+                return write(self.to, &answer(id, Json::Null));
+            }
+
+            "textDocument/didOpen" => self.documents.put(address, document.get("text").text()),
+            "textDocument/didChange" => {
+                // The whole text comes each time.
+                if let Some(change) = params.get("contentChanges").items().last() {
+                    self.documents.put(address, change.get("text").text());
+                }
+            }
+            "textDocument/didClose" => {
+                self.documents.close(address);
+                self.tell(address, Vec::new())?;
+            }
+            "textDocument/didSave" => {}
+
+            _ if *id != Json::Null && !method.is_empty() => {
+                return write(self.to, &unknown(id, method));
+            }
+            _ => return Ok(()),
+        }
+        self.is_new = true;
+        Ok(())
+    }
+
+    /// Checks every open file, since one can be about another.
+    fn check(&mut self) -> io::Result<()> {
+        self.is_new = false;
+        for address in self.documents.addresses() {
+            if let Some((file, found)) = self.documents.check(&address) {
+                self.tell(&address, found.iter().map(|one| shown(&file, one)).collect())?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Tells the editor everything that is wrong with a file.
+    fn tell(&mut self, address: &str, found: Vec<Json>) -> io::Result<()> {
+        let params = object([("uri", text(address)), ("diagnostics", Json::List(found))]);
+        write(self.to, &notice("textDocument/publishDiagnostics", params))
+    }
+}
+
+/// What this server can do.
+fn abilities() -> Json {
+    // Files are told of when they are opened and closed, and come as a whole when they change.
+    let files = object([
+        ("openClose", Json::Bool(true)),
+        ("change", Json::Number(1.0)),
+        ("save", Json::Bool(true)),
+    ]);
+    let all = object([("textDocumentSync", files), ("positionEncoding", text("utf-16"))]);
+    let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
+    object([("capabilities", all), ("serverInfo", who)])
+}

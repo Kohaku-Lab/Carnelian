@@ -32,6 +32,8 @@ pub enum Location {
 pub struct Files {
     /// The folder that the names of files begin in.
     root: PathBuf,
+    /// What is written in files that an editor has open, which may not be on the disk yet.
+    pub opened: BTreeMap<PathBuf, String>,
     /// What each file offers, or why it cannot be used.
     offered: BTreeMap<Location, Result<Offered, String>>,
     /// The files that are being looked into, from the first one on.
@@ -103,7 +105,12 @@ impl Files {
                     return Found::Missing(why.to_string());
                 }
 
-                match fs::read_to_string(self.root.join(local)) {
+                let path_there = self.root.join(local);
+                let text = match self.opened.get(&path_there) {
+                    Some(text) => Ok(text.clone()),
+                    None => fs::read_to_string(path_there),
+                };
+                match text {
                     Ok(text) => Found::New(path, SourceFile::new(name, &text)),
                     Err(_) => Found::Missing(format!("there is no {name}")),
                 }
