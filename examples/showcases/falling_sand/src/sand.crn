@@ -1,0 +1,278 @@
+"""A deterministic Noita-style falling-sand playground."""
+
+from std.random import Rng, rng_from_seed
+from std.seq import frequencies
+from std.time import Instant
+
+export BoundsError, Cell, World to python
+
+
+enum Cell:
+    """One material in the sandbox."""
+
+    Empty
+    Sand
+    Water
+    Stone
+    Wood
+    Fire
+    Steam
+    Acid
+
+
+class BoundsError(Exception):
+    """A brush or world dimension was outside the sandbox."""
+
+
+# How many cells a liquid runs sideways in one tick.
+REACH = 4
+
+
+class World:
+    """A fast cellular automaton world."""
+
+    width: int
+    height: int
+    grid: list[Cell]
+    steps: int
+    _rng: Rng
+    _changed: list[bool]
+
+    def __init__(self, width: int, height: int) raises BoundsError:
+        """Makes an empty world."""
+        if width < 4 or height < 4 or width > 512 or height > 512:
+            raise BoundsError("world dimensions must be between 4 and 512")
+
+        self.width = width
+        self.height = height
+        self.grid = [Cell.Empty for _ in range(width * height)]
+        self.steps = 0
+        self._rng = rng_from_seed(2463534242)
+        self._changed = [False for _ in range(width * height)]
+
+    def paint(mutable self, x: int, y: int, radius: int, cell: Cell) raises BoundsError:
+        """Fills a disc with one material. A radius of 0 is a single cell."""
+        if radius < 0:
+            raise BoundsError("brush radius cannot be negative")
+        if not self._inside(x, y):
+            raise BoundsError("brush center is outside the world")
+        if x < radius or y < radius or radius >= self.width - x or radius >= self.height - y:
+            raise BoundsError("brush reaches outside the world")
+
+        for dy in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                if dx * dx + dy * dy <= radius * radius:
+                    place = self._index(x + dx, y + dy)
+                    self.grid[place] = cell
+
+    def clear(mutable self):
+        """Makes the world as it was when it was new."""
+        self.grid = [Cell.Empty for _ in range(self.width * self.height)]
+        self.steps = 0
+        self._rng = rng_from_seed(2463534242)
+
+    def step(mutable self, ticks: int = 1):
+        """Lets time go on. What a tick has changed is left alone until the next one."""
+        for _ in range(ticks):
+            # Every other tick goes from right to left, so that neither side is preferred.
+            leftward = self.steps % 2 == 1
+            for row in range(self.height - 1, -1, -1):
+                for offset in range(self.width):
+                    column = self.width - 1 - offset if leftward else offset
+                    if not self._changed[self._index(column, row)]:
+                        self._update_cell(column, row)
+
+            self._changed = [False for _ in range(self.width * self.height)]
+            self.steps += 1
+
+    def counts(self) -> dict[str, int]:
+        """How many cells each material has."""
+        result = frequencies([self._name(cell) for cell in self.grid])
+        for name in ["Empty", "Sand", "Water", "Stone", "Wood", "Fire", "Steam", "Acid"]:
+            if name not in result:
+                result[name] = 0
+        return result
+
+    def benchmark(mutable self, ticks: int = 1) -> float:
+        """Advance the world and return the elapsed seconds measured natively."""
+        started = Instant()
+        self.step(ticks)
+        return started.elapsed().as_secs_float()
+
+    def render_rgba(self) -> bytes:
+        """The world as packed RGBA pixels, row by row from the top."""
+        pixels: list[int] = []
+        for cell in self.grid:
+            red, green, blue = self._color(cell)
+            alpha = 180 if cell == Cell.Steam else 255
+            pixels.extend([red, green, blue, alpha])
+        return bytes(pixels)
+
+    def render_ansi(self) -> str:
+        """The world as truecolor half blocks, two rows of cells in each line."""
+        output = "\x1b[H"
+        for row in range(0, self.height, 2):
+            for column in range(self.width):
+                upper = self._cell(column, row)
+                lower = self._cell(column, row + 1) if row + 1 < self.height else Cell.Empty
+                output += self._ansi_pair(upper, lower)
+            output += "\x1b[0m\n"
+        return output
+
+    def _index(self, x: int, y: int) -> int:
+        """The place of a cell in the grid."""
+        return y * self.width + x
+
+    def _inside(self, x: int, y: int) -> bool:
+        """Whether there is such a cell."""
+        return 0 <= x < self.width and 0 <= y < self.height
+
+    def _side(mutable self) -> int:
+        """Left or right, by chance."""
+        return -1 if self._rng.range(0, 2) == 0 else 1
+
+    def _cell(self, x: int, y: int) -> Cell:
+        """The material at a place."""
+        return self.grid[self._index(x, y)]
+
+    def _change(mutable self, x: int, y: int, cell: Cell):
+        """Puts a material at a place, which is then done for this tick."""
+        place = self._index(x, y)
+        self.grid[place] = cell
+        self._changed[place] = True
+
+    def _swap(mutable self, ax: int, ay: int, bx: int, by: int):
+        """Lets two cells change places."""
+        first = self._cell(ax, ay)
+        second = self._cell(bx, by)
+        self._change(ax, ay, second)
+        self._change(bx, by, first)
+
+    def _neighbors(self, x: int, y: int) -> list[tuple[int, int]]:
+        """The places beside, above and below that are inside the world."""
+        near = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+        return [(nx, ny) for nx, ny in near if self._inside(nx, ny)]
+
+    def _sinks(self, cell: Cell, into: Cell) -> bool:
+        """Whether a falling material takes the place of another."""
+        if into == Cell.Empty or into == Cell.Steam:
+            return True
+        return cell == Cell.Sand and into == Cell.Water
+
+    def _fall(mutable self, x: int, y: int, cell: Cell) -> bool:
+        """Moves a material straight down, or else diagonally, and says whether it moved."""
+        if y + 1 >= self.height:
+            return False
+        if self._sinks(cell, self._cell(x, y + 1)):
+            self._swap(x, y, x, y + 1)
+            return True
+
+        side = self._side()
+        for nx in [x + side, x - side]:
+            if self._inside(nx, y + 1) and self._sinks(cell, self._cell(nx, y + 1)):
+                self._swap(x, y, nx, y + 1)
+                return True
+        return False
+
+    def _flow(mutable self, x: int, y: int, cell: Cell):
+        """Lets a liquid fall, or else run sideways as far as it is free."""
+        if self._fall(x, y, cell):
+            return
+
+        side = self._side()
+        target = x
+        for distance in range(1, REACH + 1):
+            nx = x + side * distance
+            if not self._inside(nx, y) or self._cell(nx, y) != Cell.Empty:
+                break
+            target = nx
+
+        if target != x:
+            self._swap(x, y, target, y)
+
+    def _update_water(mutable self, x: int, y: int):
+        """Water turns the fire beside it into steam, and flows."""
+        for nx, ny in self._neighbors(x, y):
+            if self._cell(nx, ny) == Cell.Fire:
+                self._change(nx, ny, Cell.Steam)
+        self._flow(x, y, Cell.Water)
+
+    def _update_fire(mutable self, x: int, y: int):
+        """Fire burns out by chance, or spreads to wood."""
+        if self._rng.range(0, 7) == 0:
+            self._change(x, y, Cell.Empty)
+            if y > 0 and self._cell(x, y - 1) == Cell.Empty:
+                self._change(x, y - 1, Cell.Steam)
+            return
+
+        for nx, ny in self._neighbors(x, y):
+            if self._cell(nx, ny) == Cell.Wood and self._rng.range(0, 3) == 0:
+                self._change(nx, ny, Cell.Fire)
+
+    def _update_acid(mutable self, x: int, y: int):
+        """Acid eats the solids beside it, is used up by chance, and flows."""
+        for nx, ny in self._neighbors(x, y):
+            near = self._cell(nx, ny)
+            if near == Cell.Stone or near == Cell.Wood or near == Cell.Sand:
+                self._change(nx, ny, Cell.Empty)
+                if self._rng.range(0, 3) == 0:
+                    self._change(x, y, Cell.Empty)
+                    return
+
+        self._flow(x, y, Cell.Acid)
+
+    def _update_steam(mutable self, x: int, y: int):
+        """Steam fades by chance, or rises."""
+        if self._rng.range(0, 11) == 0:
+            self._change(x, y, Cell.Empty)
+        elif y > 0 and self._cell(x, y - 1) == Cell.Empty:
+            self._swap(x, y, x, y - 1)
+
+    def _update_cell(mutable self, x: int, y: int):
+        """Does what the material at a place does in one tick."""
+        cell = self._cell(x, y)
+        match cell:
+            case Cell.Sand:
+                self._fall(x, y, cell)
+            case Cell.Water:
+                self._update_water(x, y)
+            case Cell.Fire:
+                self._update_fire(x, y)
+            case Cell.Acid:
+                self._update_acid(x, y)
+            case Cell.Steam:
+                self._update_steam(x, y)
+            case Cell.Empty | Cell.Stone | Cell.Wood:
+                pass
+
+    def _name(self, cell: Cell) -> str:
+        """The name that a material has in `counts`."""
+        return match cell:
+            case Cell.Empty: "Empty"
+            case Cell.Sand: "Sand"
+            case Cell.Water: "Water"
+            case Cell.Stone: "Stone"
+            case Cell.Wood: "Wood"
+            case Cell.Fire: "Fire"
+            case Cell.Steam: "Steam"
+            case Cell.Acid: "Acid"
+
+    def _ansi_pair(self, upper: Cell, lower: Cell) -> str:
+        """Two cells as one character: the upper is its color, the lower the one behind it."""
+        top = self._color(upper)
+        bottom = self._color(lower)
+        return (
+            f"\x1b[38;2;{top[0]};{top[1]};{top[2]}m\x1b[48;2;{bottom[0]};{bottom[1]};{bottom[2]}m▀"
+        )
+
+    def _color(self, cell: Cell) -> tuple[int, int, int]:
+        """The red, green and blue of a material."""
+        return match cell:
+            case Cell.Empty: (8, 12, 22)
+            case Cell.Sand: (238, 190, 74)
+            case Cell.Water: (44, 130, 235)
+            case Cell.Stone: (105, 112, 128)
+            case Cell.Wood: (145, 76, 34)
+            case Cell.Fire: (255, 75, 25)
+            case Cell.Steam: (190, 220, 235)
+            case Cell.Acid: (110, 240, 70)
