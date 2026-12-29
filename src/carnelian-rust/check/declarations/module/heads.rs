@@ -65,6 +65,7 @@ impl Checker {
             consts.iter().for_each(|one| self.constructor_heads(&one.value, module));
         }
         self.all_class_constants(&module.items);
+        self.consts_in_rust(&module.items);
 
         let heads: Vec<Option<Head>> = module.items.iter().map(|item| self.head(item)).collect();
         for item in &module.items {

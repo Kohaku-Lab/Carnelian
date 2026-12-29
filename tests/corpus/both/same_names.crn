@@ -1,0 +1,116 @@
+"""Variables, parameters and fields with the name of a small constant."""
+
+limit = 3
+n = 3
+place = 4
+value = 5
+why = 6
+tags = ["a"]
+
+
+class Bad(Exception):
+    text: str
+
+
+enum Tone:
+    High
+    Low(n: int)
+    Deep(limit: int)
+
+
+class Box:
+    n: int
+    limit: int = 2
+
+    def add(self, limit: int = limit) -> int:
+        return self.n + self.limit + limit
+
+
+class Made:
+    size: int
+
+    def __init__(self, limit: int):
+        self.size = limit
+
+
+trait Shape:
+    def area(self, limit: int) -> int
+
+    def twice(self, limit: int) -> int:
+        return self.area(limit) * 2
+
+
+class Square(Shape):
+    side: int
+
+    def area(self, limit: int) -> int:
+        return self.side * limit
+
+
+def heard(tone: Tone) -> int:
+    match tone:
+        case Tone.Low(n):
+            return n
+        case Tone.Deep(limit):
+            return limit
+        case _:
+            return limit
+
+
+def counted(count: int) -> int:
+    match count:
+        case 1:
+            return 0
+        case limit if limit > 10:
+            return limit
+        case _:
+            return -1
+
+
+def first(limit: int | None, items: list[int]) -> int:
+    if limit is not None:
+        return limit
+    match items:
+        case [n, *tags]:
+            return n + len(tags)
+        case _:
+            return 0
+
+
+def total(*limit: int) -> int:
+    out = 0
+    for n in limit:
+        out += n
+    return out
+
+
+def risky(limit: int) -> int raises Bad:
+    if limit > 1:
+        raise Bad("too many")
+    return limit
+
+
+def said() -> str:
+    try:
+        return str(risky(3))
+    except Bad as why:
+        return why.text
+
+
+def inner() -> int:
+    def more(limit: int) -> int:
+        return limit + n
+
+    return more(4)
+
+
+def main():
+    print(heard(Tone.Low(8)), heard(Tone.Deep(9)), heard(Tone.High), Tone.Deep(1))
+    print(counted(1), counted(3), counted(44), first(1, []), first(None, [5, 6]))
+    print(Box(4).add(), Box(4, limit=5).add(limit=1), Made(7).size, Square(2).twice(4))
+    print(total(1, 2), said(), inner())
+
+    counts = {"a": [1]}
+    counts["a"][0] += 1
+    print(counts, sorted([3, 1], key=lambda limit: -limit), [limit for limit in [7, 8]])
+    print(limit, n, place, value, why, tags)

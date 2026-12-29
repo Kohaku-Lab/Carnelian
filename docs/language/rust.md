@@ -214,6 +214,7 @@ several produce an enum such as `LoadPortError` for `load_port`.
 - `class` and `struct` become structs with `new`. A class with defaults for all fields also has `Default`.
   An optional recursive field like `next: Node | None` uses `Option<Box<Node>>`. A number such as `Item.LIMIT`
   becomes `Item::LIMIT` and a list constant `Item.TAGS` becomes `Item::tags()`.
+- A constant has capital letters: `limit = 3` becomes `LIMIT`.
 - Enums keep their variant names. A union such as `int | str` becomes an enum shared by the project's modules.
   `type Id = int | str` names that enum `Id`. `type EventNo = distinct u64` creates a tuple struct.
 - A `view T` result is `&T`, `view T | None` is `Option<&T>` and `list[view T]` is `Vec<&T>`.
