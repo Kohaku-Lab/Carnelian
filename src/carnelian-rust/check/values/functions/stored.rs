@@ -98,7 +98,18 @@ impl Checker {
             let Some(var) = seen.root() else { continue };
             let variable = &self.vars[var];
             let name = variable.name.clone();
-            let later = self.vars.iter().any(|other| other.name == name && other.site > span.end);
+
+            let scope = loops.iter().filter(|around| {
+                let inside = |site| around.start <= site && site < around.end;
+                inside(variable.site) && inside(span.start)
+            });
+            let end = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
+            let later = self.vars.iter().any(|other| {
+                other.name == name
+                    && other.site > span.end
+                    && other.site < end
+                    && other.role != Role::Item
+            });
 
             let safe = matches!(
                 seen.ty,
@@ -111,32 +122,17 @@ impl Checker {
                     | Type::Function(_)
             );
 
-            let repeated = loops.iter().any(|around| {
-                let inside = |site| around.start <= site && site < around.end;
-                inside(variable.site) && inside(span.start)
-            });
-            if !safe || variable.role == Role::Item || variable.changes || later || repeated {
-                let per_turn = repeated || variable.role == Role::Item;
-                self.capture_error(closure, span, var, safe, per_turn);
+            if !safe || variable.changes || later {
+                self.capture_error(closure, span, var, safe);
             }
         }
     }
 
     /// Offers a factory with the actual signature and the independent value it needs.
-    fn capture_error(
-        &mut self,
-        closure: &Closure,
-        span: Span,
-        var: VarId,
-        safe: bool,
-        repeated: bool,
-    ) {
+    fn capture_error(&mut self, closure: &Closure, span: Span, var: VarId, safe: bool) {
         let name = &self.vars[var].name;
-        let message = if repeated {
-            format!("`{name}` gets a new value each time around, and every function would see the last one")
-        } else {
-            format!("a stored function needs a value that stays the same, but looks at `{name}`")
-        };
+        let message =
+            format!("a stored function needs a value that stays the same, but looks at `{name}`");
 
         let args = closure.params.iter().map(|var| self.vars[*var].ty.to_string());
         let args = args.collect::<Vec<_>>().join(", ");
@@ -144,10 +140,9 @@ impl Checker {
             Type::None => String::new(),
             ty => format!(" -> {ty}"),
         };
-        let how = match (safe, repeated) {
-            (false, _) => "extract the needed value first and pass it to a factory",
-            (true, true) => "keep the value of each round",
-            _ => "pass an independent value to a factory",
+        let how = match safe {
+            false => "extract the needed value first and pass it to a factory",
+            true => "pass an independent value to a factory",
         };
 
         let parameter = if safe {

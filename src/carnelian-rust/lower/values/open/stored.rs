@@ -14,7 +14,8 @@ impl Lowerer<'_> {
         let mut before = Vec::new();
         for capture in &one.looks {
             let Some(var) = capture.root() else { continue };
-            if capture.ty.is_plain() {
+            let copied = self.derefs.contains(&var);
+            if capture.ty.is_plain() && !copied {
                 continue;
             }
 
@@ -23,8 +24,9 @@ impl Lowerer<'_> {
             let name = self.plan.rust(var);
             let kind = StmtKind::Let { mutable: false, name, ty: None, value };
             body.push(Stmt { kind, span: capture.span });
-            before.push((var, self.reps[var]));
-            self.reps[var] = Rep::Place;
+            before.push((var, self.reps[var], copied));
+            self.derefs.remove(&var);
+            self.reps[var] = if copied { Rep::Plain } else { Rep::Place };
         }
 
         let function = match self.closure(one) {
@@ -37,9 +39,13 @@ impl Lowerer<'_> {
         };
 
         let function = Box::new(function);
-        for (var, rep) in before {
+        for (var, rep, copied) in before {
             self.reps[var] = rep;
+            if copied {
+                self.derefs.insert(var);
+            }
         }
+
         let value = Expr::Stored { function, ty: owned(ty) };
         if body.is_empty() {
             value

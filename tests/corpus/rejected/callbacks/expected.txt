@@ -16,55 +16,19 @@ main.crn:16:12: type: a stored function needs a value that stays the same, but l
    |            ^^^^^^^^^^^^^^^
    = extract the needed value first and pass it to a factory: def make(item: int) -> (int) -> int:
 
-main.crn:20:13: type: `i` gets a new value each time around, and every function would see the last one
+main.crn:21:31: type: a stored function needs a value that stays the same, but looks at `n`
    |
-20 |     return [lambda x: x + i for i in range(3)]
-   |             ^^^^^^^^^^^^^^^
-   = keep the value of each round: def make(i: int) -> (int) -> int:
-
-main.crn:25:31: type: a stored function needs a value that stays the same, but looks at `n`
-   |
-25 |     xs: list[(int) -> int] = [lambda x: x + n]
+21 |     xs: list[(int) -> int] = [lambda x: x + n]
    |                               ^^^^^^^^^^^^^^^
    = pass an independent value to a factory: def make(n: int) -> (int) -> int:
 
-main.crn:31:11: type: (int) -> int is not written as text
+main.crn:27:11: type: (int) -> int is not written as text
    |
-31 |     print(f)
+27 |     print(f)
    |           ^
 
-main.crn:38:19: type: `n` gets a new value each time around, and every function would see the last one
+main.crn:34:19: type: a stored function needs a value that stays the same, but looks at `n`
    |
-38 |         fs.append(lambda: n)
+34 |         fs.append(lambda: n)
    |                   ^^^^^^^^^
-   = keep the value of each round: def make(n: int) -> () -> int:
-
-main.crn:47:19: type: `n` gets a new value each time around, and every function would see the last one
-   |
-47 |         fs.append(lambda: n)
-   |                   ^^^^^^^^^
-   = keep the value of each round: def make(n: int) -> () -> int:
-
-main.crn:57:13: type: `n` gets a new value each time around, and every function would see the last one
-   |
-57 |         def give() -> int:
-   |             ^^^^
-   = keep the value of each round: def make(n: int) -> () -> int:
-
-main.crn:68:19: type: `a` gets a new value each time around, and every function would see the last one
-   |
-68 |         fs.append(lambda: a * 10 + b)
-   |                   ^^^^^^^^^^^^^^^^^^
-   = keep the value of each round: def make(a: int) -> () -> int:
-
-main.crn:68:19: type: `b` gets a new value each time around, and every function would see the last one
-   |
-68 |         fs.append(lambda: a * 10 + b)
-   |                   ^^^^^^^^^^^^^^^^^^
-   = keep the value of each round: def make(b: int) -> () -> int:
-
-main.crn:77:23: type: `n` gets a new value each time around, and every function would see the last one
-   |
-77 |             fs.append(lambda: n)
-   |                       ^^^^^^^^^
-   = keep the value of each round: def make(n: int) -> () -> int:
+   = pass an independent value to a factory: def make(n: int) -> () -> int:

@@ -39,8 +39,11 @@ def names(users: list[User], least: float) -> list[str]:
 - What such a function gives is new each time, because whoever calls it cannot know what it looks at. `clone(...)`
   makes it so.
 - A function can be kept in a list, dict or field and returned by another function. A stored function may keep
-  numbers, texts, bytes and other stored functions. It cannot keep a changing value or an item of a loop. Pass a
-  value to a factory instead, so each call gets its own binding.
+  numbers, texts, bytes and other stored functions. It cannot keep a changing value.
+- **Each turn of a loop has its own bindings.** A function stored by `for i in range(3): fs.append(lambda: i)`
+  remembers that turn's `i`. Calling the three functions gives `0`, `1`, `2`, not Python's `2`, `2`, `2`. The
+  same applies to a local such as `n = i * 2`, to inner functions and to comprehensions. Assigning another value
+  to the captured name later in the same turn is a compile error.
 - A callback cannot raise an error or take something `mutable`, and a `def` in a function cannot call itself.
   A function is not a key, cannot be compared or printed, and does not cross the Python boundary.
 
