@@ -1,0 +1,373 @@
+"""Priority queues, double-ended queues, frequency counts and bounded caches."""
+
+
+def _sift_down[T: Ordered](mutable data: list[T], root: int):
+    """Moves the root down until neither child is smaller."""
+    at = root
+    while 2 * at + 1 < len(data):
+        child = 2 * at + 1
+        if child + 1 < len(data) and data[child + 1] < data[child]:
+            child += 1
+        if not data[child] < data[at]:
+            break
+
+        data[at], data[child] = data[child], data[at]
+        at = child
+
+
+class Heap[T: Ordered]:
+    """A binary min-heap with the smallest item at the root."""
+
+    _data: list[T] | None = None
+
+    def push(mutable self, item: T):
+        """Adds an item in logarithmic time."""
+        data = self._data
+        if data is not None:
+            at = len(data)
+            data.append(item)
+            while at > 0:
+                parent = (at - 1) // 2
+                if not data[at] < data[parent]:
+                    break
+                data[at], data[parent] = data[parent], data[at]
+                at = parent
+            return
+
+        self._data = [item]
+
+    def pop(mutable self) -> T | None:
+        """Removes the smallest item or returns None if empty."""
+        data = self._data
+        if data is None or not data:
+            return None
+        if len(data) == 1:
+            return clone(data.pop())
+
+        smallest = clone(data[0])
+        last = data.pop()
+        data[0] = last
+        _sift_down(data, 0)
+        return smallest
+
+    def peek(self) -> T | None:
+        """Returns the smallest item without removing it, or None if empty."""
+        data = self._data
+        if data is None or not data:
+            return None
+        return data[0]
+
+    def size(self) -> int:
+        """Counts all items, including duplicates."""
+        data = self._data
+        return 0 if data is None else len(data)
+
+    def __len__(self) -> int:
+        """Gives the number of items for len()."""
+        return self.size()
+
+    def is_empty(self) -> bool:
+        """Reports whether there are no items."""
+        return self.size() == 0
+
+    def clear(mutable self):
+        """Removes every item."""
+        self._data = None
+
+    def pop_all(mutable self) -> list[T]:
+        """Empties the heap and returns all items in ascending order."""
+        result: list[T] = []
+        while not self.is_empty():
+            item = self.pop()
+            if item is not None:
+                result.append(clone(item))
+        return result
+
+    def into_sorted(mutable self) -> list[T]:
+        """Drains the heap into a sorted list."""
+        return self.pop_all()
+
+
+def heap_from[T: Ordered](items: list[T]) -> Heap[T]:
+    """Builds a min-heap in linear time, leaving the input in its original order."""
+    data = clone(items)
+    at = len(data) // 2
+    while at > 0:
+        at -= 1
+        _sift_down(data, at)
+    return Heap[T](data)
+
+
+class Deque[T]:
+    """A growing ring buffer with amortized constant-time operations at either end."""
+
+    _slots: list[T | None] | None = None
+    _head: int = 0
+    _size: int = 0
+
+    def _grow(mutable self):
+        """Copies the occupied slots in order and reserves space for more."""
+        slots: list[T | None] = []
+        for i in range(self._size):
+            slots.append(clone(self.get(i)))
+        for i in range(max(1, self._size)):
+            slots.append(None)
+
+        self._slots = slots
+        self._head = 0
+
+    def _push(mutable self, item: T, first: bool):
+        """Fills the slot just before the front or just after the back."""
+        current = self._slots
+        if current is None or self._size == len(current):
+            self._grow()
+
+        slots = self._slots
+        if slots is not None:
+            offset = -1 if first else self._size
+            at = (self._head + offset) % len(slots)
+            slots[at] = item
+            if first:
+                self._head = at
+            self._size += 1
+
+    def push_back(mutable self, item: T):
+        """Adds an item after the back."""
+        self._push(item, False)
+
+    def push_front(mutable self, item: T):
+        """Adds an item before the front."""
+        self._push(item, True)
+
+    def _pop(mutable self, first: bool) -> T | None:
+        """Removes an end item and releases its slot."""
+        slots = self._slots
+        if slots is None or self._size == 0:
+            return None
+
+        capacity = len(slots)
+        at = self._head if first else (self._head + self._size - 1) % capacity
+        item = clone(slots[at])
+        slots[at] = None
+        if first:
+            self._head = (self._head + 1) % capacity
+        self._size -= 1
+        return item
+
+    def pop_back(mutable self) -> T | None:
+        """Removes the back item or returns None if empty."""
+        return self._pop(False)
+
+    def pop_front(mutable self) -> T | None:
+        """Removes the front item or returns None if empty."""
+        return self._pop(True)
+
+    def front(self) -> T | None:
+        """Returns the front item or None if empty."""
+        return self.get(0)
+
+    def back(self) -> T | None:
+        """Returns the back item or None if empty."""
+        return self.get(-1)
+
+    def get(self, index: int) -> T | None:
+        """Returns an item by index, counting negatives from the back, or None out of range."""
+        slots = self._slots
+        if slots is None or index < -self._size or index >= self._size:
+            return None
+
+        offset = index if index >= 0 else self._size + index
+        return slots[(self._head + offset) % len(slots)]
+
+    def size(self) -> int:
+        """Counts the items in the deque."""
+        return self._size
+
+    def is_empty(self) -> bool:
+        """Reports whether there are no items."""
+        return self._size == 0
+
+    def clear(mutable self):
+        """Removes every item and releases the buffer."""
+        self._slots = None
+        self._head = 0
+        self._size = 0
+
+    def to_list(self) -> list[T]:
+        """Copies the items in order from front to back."""
+        result: list[T] = []
+        for i in range(self._size):
+            item = self.get(i)
+            if item is not None:
+                result.append(clone(item))
+        return result
+
+
+class Counter[T: Key]:
+    """Signed counts in first-seen order, including zero and negative entries."""
+
+    _counts: dict[T, int] | None = None
+
+    def __eq__(self, other: Counter[T]) -> bool:
+        """Compares the stored keys and counts regardless of insertion order."""
+        return self._counts == other._counts
+
+    def add(mutable self, item: T, amount: int = 1):
+        """Increases an item's count by the given amount."""
+        counts = self._counts
+        if counts is not None:
+            counts[item] = counts.get(item, 0) + amount
+            return
+        self._counts = {item: amount}
+
+    def add_many(mutable self, items: list[T]):
+        """Counts each occurrence in the list."""
+        for item in items:
+            self.add(item)
+
+    def count(self, item: T) -> int:
+        """Returns the item's count or zero for an unseen item."""
+        counts = self._counts
+        return 0 if counts is None else counts.get(item, 0)
+
+    def total(self) -> int:
+        """Sums all counts, including negative counts."""
+        counts = self._counts
+        result = 0
+        if counts is not None:
+            for amount in counts.values():
+                result += amount
+        return result
+
+    def unique_count(self) -> int:
+        """Counts the distinct keys, including those with a zero count."""
+        counts = self._counts
+        return 0 if counts is None else len(counts)
+
+    def keys(self) -> list[T]:
+        """Lists the keys in first-seen order."""
+        counts = self._counts
+        if counts is None:
+            return []
+        return list(counts)
+
+    def items(self) -> list[tuple[T, int]]:
+        """Lists key and count pairs in first-seen order."""
+        counts = self._counts
+        if counts is None:
+            return []
+        return [(clone(item), counts[item]) for item in counts]
+
+    def most_common(self, limit: int | None = None) -> list[tuple[T, int]]:
+        """Ranks keys by descending count, keeping first-seen order for ties."""
+        if limit is not None and limit <= 0:
+            return []
+
+        ranked = self.items()
+        ranked.sort(key=lambda pair: pair[1], reverse=True)
+        if limit is not None and limit < len(ranked):
+            return ranked[:limit]
+        return ranked
+
+    def merge(mutable self, other: Counter[T]):
+        """Adds the counts of another counter."""
+        for item, amount in other.items():
+            self.add(item, amount)
+
+    def subtract(mutable self, other: Counter[T]):
+        """Subtracts another counter's counts, retaining zeros and negatives."""
+        for item, amount in other.items():
+            self.add(item, -amount)
+
+
+def counter_from[T: Key](items: list[T]) -> Counter[T]:
+    """Counts the occurrences of each item in a list."""
+    result = Counter[T]()
+    result.add_many(items)
+    return result
+
+
+class LruCache[K: Key, V]:
+    """A bounded cache ordered from least to most recently used, with linear lookup."""
+
+    _capacity: int
+    _entries: list[tuple[K, V]] | None = None
+
+    def _find(self, key: K) -> int:
+        """Finds a key starting at the most recently used end, or returns -1."""
+        entries = self._entries
+        if entries is not None:
+            at = len(entries)
+            while at > 0:
+                at -= 1
+                if entries[at][0] == key:
+                    return at
+        return -1
+
+    def get(mutable self, key: K) -> V | None:
+        """Returns the value and marks it as recently used, or returns None on a miss."""
+        at = self._find(key)
+        entries = self._entries
+        if entries is None or at < 0:
+            return None
+
+        if at == len(entries) - 1:
+            return entries[at][1]
+
+        pair = entries.pop(at)
+        value = clone(pair[1])
+        entries.append(pair)
+        return value
+
+    def peek(self, key: K) -> V | None:
+        """Looks up a value without changing eviction order."""
+        at = self._find(key)
+        entries = self._entries
+        if entries is None or at < 0:
+            return None
+        return entries[at][1]
+
+    def put(mutable self, key: K, value: V):
+        """Inserts or refreshes a key, evicting the least recently used entry if full."""
+        if self._capacity <= 0:
+            return
+
+        at = self._find(key)
+        entries = self._entries
+        if entries is not None:
+            if at >= 0:
+                entries.pop(at)
+            elif len(entries) == self._capacity:
+                entries.pop(0)
+            entries.append((key, value))
+            return
+        self._entries = [(key, value)]
+
+    def contains(self, key: K) -> bool:
+        """Checks membership without changing eviction order."""
+        return self._find(key) >= 0
+
+    def remove(mutable self, key: K) -> V | None:
+        """Removes the key and returns its value or None if absent."""
+        at = self._find(key)
+        entries = self._entries
+        if entries is None or at < 0:
+            return None
+        return entries.pop(at)[1]
+
+    def size(self) -> int:
+        """Counts the cached entries."""
+        entries = self._entries
+        return 0 if entries is None else len(entries)
+
+    def capacity(self) -> int:
+        """Returns the entry limit. Nonpositive limits disable storage."""
+        return max(0, self._capacity)
+
+    def is_empty(self) -> bool:
+        """Reports whether the cache has no entries."""
+        return self.size() == 0
+
+    def clear(mutable self):
+        """Removes all entries and keeps the capacity."""
+        self._entries = None

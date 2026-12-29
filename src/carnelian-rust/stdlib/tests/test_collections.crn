@@ -1,0 +1,264 @@
+"""Exercises the public collections API through a relative import."""
+
+from std.collections import Heap, heap_from, Deque, Counter, counter_from, LruCache
+
+
+def _check_heap():
+    """Checks empty operations, duplicate priorities, interleaved changes and reuse."""
+    heap = Heap[int]()
+    assert heap.is_empty() and len(heap) == 0
+    assert heap.peek() is None
+    missing = heap.pop()
+    assert missing is None
+    empty = heap.pop_all()
+    assert len(empty) == 0
+
+    for value in [9, 2, 6, 1, 0, 4, 0, -3, 3, 5]:
+        heap.push(value)
+    assert heap.size() == 10 and len(heap) == 10
+    assert heap.peek() == -3
+    smallest = heap.pop()
+    assert smallest == -3
+    assert heap.peek() == 0
+    heap.push(-1)
+    ordered = heap.into_sorted()
+    assert ordered == [-1, 0, 0, 1, 2, 3, 4, 5, 6, 9]
+    assert heap.is_empty()
+
+    heap.push(5)
+    heap.clear()
+    assert heap.peek() is None and len(heap) == 0
+    heap.push(0)
+    last = heap.pop()
+    assert last == 0 and heap.is_empty()
+
+
+def _check_heap_from():
+    """Checks heap construction and the minimum after each removal."""
+    values = ["c", "b", "f", "a", "d", "b", "e"]
+    words = heap_from(values)
+    assert values == ["c", "b", "f", "a", "d", "b", "e"]
+    for expected in sorted(values):
+        assert words.peek() == expected
+        found = words.pop()
+        assert found == expected
+    assert words.is_empty()
+
+    heap = heap_from[int]([])
+    assert heap.is_empty()
+    for i in range(128):
+        heap.push((i * 53) % 128)
+    result = heap.pop_all()
+    assert result == list(range(128))
+
+
+def _check_deque():
+    """Checks empty ends, indexing from either end and snapshots."""
+    queue = Deque[str]()
+    assert queue.is_empty() and queue.size() == 0
+    assert queue.front() is None and queue.back() is None
+    assert queue.get(0) is None and queue.get(-1) is None
+    first = queue.pop_front()
+    last = queue.pop_back()
+    assert first is None and last is None
+    assert len(queue.to_list()) == 0
+
+    queue.push_front("b")
+    queue.push_back("c")
+    queue.push_front("a")
+    assert queue.front() == "a" and queue.back() == "c"
+    assert queue.get(1) == "b" and queue.get(-2) == "b"
+    assert queue.get(-3) == "a" and queue.get(-4) is None
+    assert queue.get(3) is None
+
+    snapshot = queue.to_list()
+    last = queue.pop_back()
+    first = queue.pop_front()
+    assert last == "c" and first == "a"
+    assert snapshot == ["a", "b", "c"]
+    assert queue.size() == 1 and queue.front() == queue.back()
+    queue.clear()
+    assert queue.is_empty() and len(queue.to_list()) == 0
+    queue.push_back("")
+    sole = queue.pop_front()
+    assert sole == "" and queue.is_empty()
+
+
+def _check_deque_wrap():
+    """Rotates a full buffer in both directions and grows it while wrapped."""
+    queue = Deque[int]()
+    for i in range(8):
+        queue.push_back(i)
+    for i in range(35):
+        first = queue.pop_front()
+        assert first == i
+        queue.push_back(i + 8)
+    assert queue.to_list() == list(range(35, 43))
+
+    queue.push_front(34)
+    for i in range(43, 50):
+        queue.push_back(i)
+    for i in range(21):
+        last = queue.pop_back()
+        assert last == 49 - i
+        queue.push_front(33 - i)
+    assert queue.to_list() == list(range(13, 29))
+
+    queue.push_back(29)
+    for i in range(17):
+        assert queue.get(i) == 13 + i
+    for i in range(13, 30):
+        first = queue.pop_front()
+        assert first == i
+    assert queue.is_empty()
+    assert queue.get(0) is None and queue.front() is None
+    queue.push_front(0)
+    last = queue.pop_back()
+    assert last == 0 and queue.is_empty()
+
+
+def _check_counter():
+    """Checks first-seen order, ties, signed counts and limits."""
+    counts = Counter[str]()
+    assert counts.unique_count() == 0 and counts.total() == 0
+    assert counts.count("absent") == 0
+    assert len(counts.keys()) == 0 and len(counts.items()) == 0
+    assert len(counts.most_common()) == 0
+
+    counts.add("z")
+    counts.add_many(["a", "b", "a", "z", "c"])
+    counts.add("b", amount=3)
+    counts.add("c", -1)
+    assert counts.count("b") == 4 and counts.total() == 8
+    assert counts.keys() == ["z", "a", "b", "c"]
+    assert counts.items() == [("z", 2), ("a", 2), ("b", 4), ("c", 0)]
+    assert counts.unique_count() == 4
+    assert counts.most_common() == [("b", 4), ("z", 2), ("a", 2), ("c", 0)]
+    assert counts.most_common(limit=2) == [("b", 4), ("z", 2)]
+    assert counts.most_common(100) == counts.most_common(None)
+    assert len(counts.most_common(0)) == 0
+    assert len(counts.most_common(-2)) == 0
+    assert counts.keys() == ["z", "a", "b", "c"]
+
+
+def _check_counter_arithmetic():
+    """Checks that merging and subtracting leave the other counter unchanged."""
+    left = counter_from([1, 2, 1])
+    right = counter_from([2, 3, 3])
+    left.merge(right)
+    assert left.items() == [(1, 2), (2, 2), (3, 2)]
+    assert left.total() == 6
+    left.subtract(right)
+    left.subtract(right)
+    assert left.items() == [(1, 2), (2, 0), (3, -2)]
+    assert left.unique_count() == 3 and left.total() == 0
+    assert right.items() == [(2, 1), (3, 2)]
+
+    empty = counter_from[int]([])
+    left.merge(empty)
+    left.subtract(empty)
+    assert left.count(3) == -2
+    empty.subtract(right)
+    assert empty.total() == -3
+    assert empty.most_common(1) == [(2, -1)]
+
+
+def _check_lru():
+    """Distinguishes reads that refresh recency from passive lookups and misses."""
+    cache = LruCache[str, int](3)
+    assert cache.capacity() == 3 and cache.is_empty()
+    assert cache.peek("a") is None and not cache.contains("a")
+    miss = cache.get("a")
+    removed = cache.remove("a")
+    assert miss is None and removed is None
+
+    cache.put("a", 0)
+    cache.put("b", 1)
+    cache.put("c", 2)
+    assert cache.size() == 3
+    hit = cache.get("a")
+    assert hit == 0
+    assert cache.peek("b") == 1 and cache.contains("b")
+    miss = cache.get("missing")
+    assert miss is None
+    cache.put("d", 3)
+    assert not cache.contains("b")
+    assert cache.contains("c") and cache.contains("a")
+
+    cache.put("c", 22)
+    assert cache.size() == 3 and cache.peek("c") == 22
+    cache.put("e", 4)
+    assert cache.peek("a") is None
+    assert cache.peek("c") == 22 and cache.peek("d") == 3
+    removed = cache.remove("c")
+    assert removed == 22 and cache.size() == 2
+    removed = cache.remove("c")
+    assert removed is None
+    cache.put("f", 5)
+    cache.put("g", 6)
+    assert not cache.contains("d") and cache.contains("e")
+
+    cache.clear()
+    assert cache.capacity() == 3 and cache.size() == 0
+    assert cache.peek("e") is None
+    cache.put("x", 7)
+    assert cache.peek("x") == 7
+
+
+def _check_lru_limits():
+    """Checks disabled caches and replacement at capacity one."""
+    for limit in [0, -1]:
+        disabled = LruCache[int, str](limit)
+        disabled.put(1, "one")
+        assert disabled.capacity() == 0 and disabled.is_empty()
+        assert disabled.peek(1) is None
+
+    single = LruCache[int, str](1)
+    single.put(1, "one")
+    single.put(1, "")
+    hit = single.get(1)
+    assert hit == "" and single.size() == 1
+    single.put(2, "two")
+    assert single.peek(1) is None and single.peek(2) == "two"
+    removed = single.remove(2)
+    assert removed == "two" and single.is_empty()
+
+
+def _check_composite_types():
+    """Exercises tuple priorities and keys, and lists as stored values."""
+    counts = counter_from([(1, "a"), (2, "b"), (1, "a")])
+    assert counts.count((1, "a")) == 2
+    assert counts.most_common(1) == [((1, "a"), 2)]
+    assert counts == counter_from([(2, "b"), (1, "a"), (1, "a")])
+
+    cache = LruCache[tuple[int, str], list[int]](2)
+    cache.put((0, ""), [1, 2, 3])
+    cache.put((1, "b"), [4])
+    numbers = cache.get((0, ""))
+    assert numbers == [1, 2, 3]
+    cache.put((2, "c"), [5])
+    assert cache.peek((1, "b")) is None
+    assert cache.peek((0, "")) == [1, 2, 3]
+
+    queue = Deque[list[int]]()
+    queue.push_front([1, 2])
+    queue.push_back([3, 4])
+    assert queue.to_list() == [[1, 2], [3, 4]]
+
+    tasks = heap_from([(3, "z"), (1, "b"), (1, "a")])
+    best = tasks.pop()
+    assert best == (1, "a")
+    assert tasks.peek() == (1, "b")
+
+
+def main():
+    """Runs every collection test."""
+    _check_heap()
+    _check_heap_from()
+    _check_deque()
+    _check_deque_wrap()
+    _check_counter()
+    _check_counter_arithmetic()
+    _check_lru()
+    _check_lru_limits()
+    _check_composite_types()
