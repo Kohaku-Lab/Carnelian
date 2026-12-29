@@ -320,7 +320,7 @@ def test_the_readme_shows_real_messages(folder: Path):
 
 
 def test_the_readme_shows_what_a_run_prints():
-    (run,) = readme_blocks("console")
+    (run,) = [block for block in readme_blocks("console") if block.startswith("$ carnelian run")]
     first, _, output = run.partition("\n")
     ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=ROOT)
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
