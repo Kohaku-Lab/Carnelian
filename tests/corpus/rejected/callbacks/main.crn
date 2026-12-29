@@ -18,3 +18,50 @@ def changed() -> int:
 
 def unprintable(f: (int) -> int):
     print(f)
+
+
+def loop_local():
+    fs: list[() -> int] = []
+    for i in range(3):
+        n = i * 2
+        fs.append(lambda: n)
+    print(fs[0](), fs[1](), fs[2]())
+
+
+def while_local():
+    fs: list[() -> int] = []
+    i = 0
+    while i < 3:
+        n = i * 2
+        fs.append(lambda: n)
+        i += 1
+    print(fs[0](), fs[1](), fs[2]())
+
+
+def loop_def():
+    fs: list[() -> int] = []
+    for i in range(3):
+        n = i * 2
+
+        def give() -> int:
+            return n
+
+        fs.append(give)
+    print(fs[0](), fs[1](), fs[2]())
+
+
+def loop_pair():
+    fs: list[() -> int] = []
+    for i, word in enumerate(["a", "bb", "ccc"]):
+        a, b = len(word), i
+        fs.append(lambda: a * 10 + b)
+    print(fs[0](), fs[1](), fs[2]())
+
+
+def nested():
+    fs: list[() -> int] = []
+    for i in range(3):
+        n = i * 2
+        for j in range(2):
+            fs.append(lambda: n)
+    print(fs[0](), fs[1](), fs[2]())

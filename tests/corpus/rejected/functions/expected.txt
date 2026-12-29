@@ -47,7 +47,7 @@ main.crn:55:9: type: a stored function needs a value that stays the same, but lo
    |
 55 |     def below(x: int) -> bool:
    |         ^^^^^
-   = pass an independent value to a factory: def make(limit: ...) -> (...) -> ...:
+   = pass an independent value to a factory: def make(limit: int) -> (int) -> bool:
 
 main.crn:58:5: type: `below` looks at this, and would see the change
    |

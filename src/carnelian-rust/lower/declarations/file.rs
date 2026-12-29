@@ -19,9 +19,9 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let kinds = lowerer.kinds(program);
     let added = program.added.iter().map(|one| lowerer.added(one)).collect();
     let mut functions: Vec<_> =
-        program.functions.iter().map(|one| lowerer.function(one, None)).collect();
-    let callbacks = super::callbacks::aliases(&mut functions, &mut structs, &file.text);
+        program.functions.iter().map(|f| lowerer.function(f, None)).collect();
 
+    // What follows is about other files, too, whose copies are not those of this one.
     let (copies, scans) = (lowerer.copies_so_far(), lowerer.scans_so_far());
     let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
@@ -38,7 +38,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         shows: lowerer.shows(program),
         uses: lowerer.uses.iter().cloned().collect(),
         distinct,
-        callbacks,
+        callbacks: super::callbacks::aliases(&mut functions, &mut structs, &file.text),
         python,
         shown_distinct: lowerer.shown_distinct,
 

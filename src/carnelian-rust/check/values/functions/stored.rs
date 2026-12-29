@@ -14,6 +14,7 @@ struct Stored<'a> {
     definitions: Vec<(VarId, &'a Closure, Span)>,
     captures: Vec<(&'a Closure, Span)>,
     vars: BTreeSet<VarId>,
+    loops: Vec<Span>,
 }
 
 impl Checker {
@@ -87,12 +88,12 @@ impl Checker {
         }
 
         for (closure, span) in stored.captures {
-            self.check_captures(closure, span);
+            self.check_captures(closure, span, &stored.loops);
         }
     }
 
     /// Rejects captured places whose later values a stored function would miss.
-    fn check_captures(&mut self, closure: &Closure, span: Span) {
+    fn check_captures(&mut self, closure: &Closure, span: Span, loops: &[Span]) {
         for seen in &closure.looks {
             let Some(var) = seen.root() else { continue };
             let variable = &self.vars[var];
@@ -110,11 +111,23 @@ impl Checker {
                     | Type::Function(_)
             );
 
-            if !safe || variable.role == Role::Item || variable.changes || later {
+            let repeated = loops.iter().any(|around| {
+                let inside = |site| around.start <= site && site < around.end;
+                inside(variable.site) && inside(span.start)
+            });
+            if !safe || variable.role == Role::Item || variable.changes || later || repeated {
                 let message = format!(
                     "a stored function needs a value that stays the same, but looks at `{name}`"
                 );
-                let write = format!("def make({name}: ...) -> (...) -> ...:");
+
+                let args = closure.params.iter().map(|var| self.vars[*var].ty.to_string());
+                let args = args.collect::<Vec<_>>().join(", ");
+                let result = match &closure.gives {
+                    Type::None => String::new(),
+                    ty => format!(" -> {ty}"),
+                };
+
+                let write = format!("def make({name}: {}) -> ({args}){result}:", seen.ty);
                 self.wrong_type(span, message, "pass an independent value to a factory", write);
             }
         }
@@ -125,6 +138,10 @@ impl<'a> Stored<'a> {
     /// Records the local definitions and the uses that keep a callback.
     fn lines(&mut self, lines: &'a [Stmt]) {
         for line in lines {
+            if matches!(line.kind, StmtKind::For { .. } | StmtKind::While { .. }) {
+                self.loops.push(line.span);
+            }
+
             if let StmtKind::Set { var, value, .. } = &line.kind {
                 if let ExprKind::Closure(one) = &value.kind {
                     self.definitions.push((*var, one, value.span));

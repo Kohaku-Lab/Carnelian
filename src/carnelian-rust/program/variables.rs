@@ -46,10 +46,8 @@ pub enum Role {
 impl Variable {
     /// A variable with one name, which stands at `site`.
     pub fn new(name: &str, ty: Type, role: Role, site: usize) -> Self {
-        let name = name.to_owned();
-
         Self {
-            name,
+            name: name.to_owned(),
             ty,
             role,
             site,
