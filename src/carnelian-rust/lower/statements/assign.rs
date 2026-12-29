@@ -46,15 +46,8 @@ impl Lowerer<'_> {
             }
         }
 
-        // Pieces of a text need no texts of their own.
-        if is_first && self.plan.holds_pieces(var) {
-            if let Some(pieces) = self.pieces(value) {
-                return vec![StmtKind::Let { mutable: false, name, ty: None, value: Some(pieces) }];
-            }
-        }
-
         if is_first {
-            if let Some(line) = self.look(var, value) {
+            if let Some(line) = self.lent_line(var, value) {
                 return vec![line];
             }
         }
@@ -70,6 +63,17 @@ impl Lowerer<'_> {
             false if computes => StmtKind::compute(Expr::Name(name), value),
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
+    }
+
+    /// The first line of a variable that owns nothing: it holds the pieces of a text, or looks into something.
+    fn lent_line(&mut self, var: VarId, value: &program::Expr) -> Option<StmtKind> {
+        if self.plan.holds_pieces(var) {
+            if let Some(pieces) = self.pieces(value) {
+                let name = self.plan.rust(var);
+                return Some(StmtKind::Let { mutable: false, name, ty: None, value: Some(pieces) });
+            }
+        }
+        self.look(var, value)
     }
 
     /// `let (a, b) = value;`.
