@@ -45,6 +45,7 @@ impl Heap {
         all(&mut self.caller);
         all(&mut self.twice);
         all(&mut self.several);
+        all(&mut self.repeating);
 
         let often = self.often.iter();
         self.often =

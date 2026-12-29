@@ -49,6 +49,14 @@ class Board:
                 found.extend(one.parts)
         return found
 
+    def keep(mutable self, name: str):
+        kept = [clone(one) for one in self.rounds() if one.name == name]
+        self.tasks = [one for one in self.tasks if one.name != name]
+        self.tasks.extend(kept[:1])
+
+    def rounds(self) -> list[view Task]:
+        return self.tasks + self.tasks[:1]
+
     def biggest(self) -> view Task | None:
         found = -1
         for at, one in enumerate(self.tasks):
@@ -147,6 +155,10 @@ def main():
         print(found.name, found.size, all.parts_of("fold"), all.parts_of("x"))
 
     print(board().parts(), board().pairs(), board().names()[1][0:2])
+
+    fewer = board()
+    fewer.keep(fewer.names()[0])
+    print(fewer.names(), len(fewer.rounds()))
 
     twice = around(all.tasks)
     print([one.name for one in twice], len(twice), twice[0].size)

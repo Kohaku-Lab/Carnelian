@@ -17,7 +17,7 @@ impl Checker {
             let before: Vec<bool> = self.loops.iter().map(|one| one.is_ending).collect();
             self.ends_loops(&lines[at..]);
             self.line = line.span.start;
-            self.state.heap.results.clear();
+            self.state.heap.begin_line();
             if !line.blocks().is_empty() {
                 self.let_go();
             }

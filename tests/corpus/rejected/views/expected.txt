@@ -84,8 +84,20 @@ main.crn:81:5: type: `both` holds the same value twice, and both would change
    |     ^^^^^^^
    = change one of your own: own = [one for one in both[0]]
 
-main.crn:86:15: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
+main.crn:87:5: type: `own` holds the same value twice, and both would change
    |
-86 |     one: view str = names[0]
+87 |     own[0].append(2)
+   |     ^^^^^^
+   = change one of your own: own = [one for one in own[0]]
+
+main.crn:94:5: type: `own` holds the same value twice, and both would change
+   |
+94 |     own[0].append(2)
+   |     ^^^^^^
+   = change one of your own: own = [one for one in own[0]]
+
+main.crn:99:15: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
+   |
+99 |     one: view str = names[0]
    |               ^^^
    = leave it out: str

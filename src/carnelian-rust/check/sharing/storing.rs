@@ -22,7 +22,8 @@ impl Checker {
     pub fn store_items(&mut self, into: &Expr, list: &Expr) {
         let from = self.nodes(list);
         let parts = self.state.heap.step(&from, &Step::Item);
-        let often = self.state.heap.often_in(&from);
+        let mut often = self.state.heap.often_in(&from);
+        often.extend(self.state.heap.repeat(&from));
         self.store_nodes(into, &Step::Item, &parts, &often, list.span);
     }
 

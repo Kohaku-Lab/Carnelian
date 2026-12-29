@@ -34,12 +34,18 @@ def as_black_does(text: str) -> str | None:
         return None
 
 
+def said_of(path: Path) -> str:
+    """What the compiler says of a program that is wrong on purpose."""
+    said = path.with_name("expected.txt")
+    return said.read_text(encoding="utf-8") if "rejected" in path.parts else ""
+
+
 def test_what_is_also_python_looks_as_black_has_it(folder: Path):
     expected = {}
     for path in [*ROOT.glob("examples/**/*.crn"), *ROOT.glob("tests/corpus/**/*.crn")]:
         text = path.read_text(encoding="utf-8")
         made = as_black_does(text)
-        if made is not None:
+        if made is not None and "syntax:" not in said_of(path):
             name = "__".join(path.relative_to(ROOT).parts)
             (folder / name).write_text(text, encoding="utf-8")
             expected[name] = made

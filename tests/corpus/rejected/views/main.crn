@@ -82,6 +82,19 @@ def changed_twice() -> int:
     return len(both[1])
 
 
+def copied_twice() -> int:
+    own = [one for one in repeated([[1]])]
+    own[0].append(2)
+    return len(own[1])
+
+
+def put_twice() -> int:
+    own: list[list[int]] = []
+    own.extend(repeated([[1]]))
+    own[0].append(2)
+    return len(own[1])
+
+
 def in_a_field(names: list[str]):
     one: view str = names[0]
     print(one)

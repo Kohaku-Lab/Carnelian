@@ -24,6 +24,8 @@ pub struct Heap {
     pub twice: Nodes,
     /// The steps that may lead to the same object more than once.
     pub often: BTreeSet<(Node, Step, Node)>,
+    /// The lists that a function lends which may have the same item more than once.
+    pub repeating: Nodes,
     /// Nodes that stand for several objects, although their names do not say so.
     pub several: Nodes,
 }
@@ -57,8 +59,11 @@ impl Heap {
     }
 
     /// Adds what may be one step inside of a node. What is there already may be there twice, unless
-    /// it is a field of one object.
+    /// it is a field of one object. What comes from a list that repeats may come again.
     pub fn add(&mut self, node: &Node, step: &Step, more: &Nodes) {
+        let repeated = self.step(&self.repeating, &Step::Item);
+        self.twice.extend(repeated.intersection(more).cloned());
+
         let is_single = self.is_one(node) && matches!(step, Step::Field(_));
         let there = self.inside.entry(node.clone()).or_default().entry(step.clone()).or_default();
 
@@ -82,11 +87,28 @@ impl Heap {
         self.often.iter().filter(is_item).map(|(.., child)| child.clone()).collect()
     }
 
+    /// Notes that the items which come from such a list are now twice where they went.
+    pub fn repeat(&mut self, lists: &Nodes) -> Nodes {
+        let repeating = lists.intersection(&self.repeating).cloned().collect();
+        let items = self.step(&repeating, &Step::Item);
+        self.twice.extend(items.iter().cloned());
+        items
+    }
+
     /// Begins an object that is new.
     pub fn begin(&mut self, node: &Node) {
         self.inside.insert(node.clone(), BTreeMap::new());
         self.often.retain(|(from, ..)| from != node);
         self.several.remove(node);
+        self.repeating.remove(node);
+    }
+
+    /// Begins a new line, for which nobody has the values that no name got.
+    pub fn begin_line(&mut self) {
+        self.results.clear();
+        if !self.repeating.is_empty() {
+            self.clean();
+        }
     }
 
     /// Forgets the objects that nobody has any more.
@@ -98,6 +120,7 @@ impl Heap {
         self.inside.retain(|node, _| known.contains(node));
         self.twice.retain(|node| known.contains(node));
         self.several.retain(|node| known.contains(node));
+        self.repeating.retain(|node| known.contains(node));
         self.often.retain(|(node, _, child)| known.contains(node) && known.contains(child));
     }
 
@@ -132,5 +155,6 @@ impl Heap {
         self.twice.extend(other.twice.iter().cloned());
         self.often.extend(other.often.iter().cloned());
         self.several.extend(other.several.iter().cloned());
+        self.repeating.extend(other.repeating.iter().cloned());
     }
 }

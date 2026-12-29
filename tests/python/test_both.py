@@ -3,6 +3,7 @@
 import contextlib
 import io
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -24,11 +25,7 @@ def binaries() -> dict[str, Path]:
     return build("both", programs)
 
 
-def test_input_prompt_line_ends_and_eof(tmp_path: Path):
-    """Checks a prompt, an empty line, a final unterminated line and end of input."""
-    source = tmp_path / "questions.crn"
-    source.write_text(
-        """def main():
+QUESTIONS = """def main():
     print(input("Name: ") or stop)
     print(input() or stop)
     print(input() or stop)
@@ -36,10 +33,17 @@ def test_input_prompt_line_ends_and_eof(tmp_path: Path):
         input()
     except IoError:
         print("done")
-""",
-        encoding="utf-8",
-    )
-    rust = f"mod made {{\n{to_rust(source)}}}\nfn main() {{ made::main() }}\n"
+"""
+
+
+def test_input_prompt_line_ends_and_eof():
+    """Checks a prompt, an empty line, a final unterminated line and end of input."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "questions.crn"
+        source.write_text(QUESTIONS, encoding="utf-8")
+        made = to_rust(source)
+
+    rust = f"mod made {{\n{made}}}\nfn main() {{ made::main() }}\n"
     path = build("questions", {"questions": rust})["questions"]
     ran = subprocess.run([path], input=b"Ann\r\n\nlast", capture_output=True, check=True)
     assert ran.stdout.splitlines() == [b"Name: Ann", b"", b"last", b"done"]

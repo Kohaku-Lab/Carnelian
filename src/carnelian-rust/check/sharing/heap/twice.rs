@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::check::sharing::heap::{Heap, Nodes};
+use crate::check::sharing::heap::{Heap, Nodes, Step};
 
 impl Heap {
     /// Notes what two trees that become one have in common.
@@ -28,7 +28,9 @@ impl Heap {
         }
 
         let is_doubled = |node: &&_| ways.get(*node).is_some_and(|count| *count > 1);
-        self.twice.iter().filter(is_doubled).cloned().collect()
+        let repeating = tree.intersection(&self.repeating).cloned().collect();
+        let repeated = self.step(&repeating, &Step::Item);
+        self.twice.iter().filter(is_doubled).cloned().chain(repeated).collect()
     }
 
     /// Whether a change of `changed` in the tree below `roots` is one in two places of it.

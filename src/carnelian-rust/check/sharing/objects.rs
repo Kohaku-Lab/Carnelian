@@ -204,9 +204,10 @@ impl Checker {
             parts.extend(lists.iter().map(|list| (Step::Key, heap.step(list, &Step::Key))));
         }
         let often: Vec<Nodes> = lists.iter().map(|list| heap.often_in(list)).collect();
+        let repeated: Vec<Nodes> = lists.iter().map(|list| self.state.heap.repeat(list)).collect();
 
         self.fill_new(node, parts);
-        let often = often.into_iter().flatten();
+        let often = often.into_iter().chain(repeated).flatten();
         self.state.heap.often.extend(often.map(|one| (node.clone(), Step::Item, one)));
     }
 

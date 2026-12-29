@@ -57,6 +57,9 @@ fn programs(folder: &Path, found: &mut Vec<PathBuf>) {
 
 /// Whether a line of Rust copies something. A text that stands there is no copy.
 fn copies(line: &str) -> bool {
+    if line.trim() == "Box::new(self.clone())" {
+        return false;
+    }
     let mut line = line.to_owned();
 
     // The last ones are how a type is copied, and stand in no function of the program.
@@ -65,7 +68,6 @@ fn copies(line: &str) -> bool {
         "\".to_vec()",
         ".as_bytes().to_vec()",
         ".error.clone()",
-        "Box::new(self.clone())",
         "self.as_ref().boxed_",
     ] {
         line = line.replace(known, "");

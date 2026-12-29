@@ -32,6 +32,7 @@ impl Heap {
 
         let shared = self.twice.clone();
         more(&mut self.twice);
+        more(&mut self.repeating);
         for (node, steps) in &mut self.inside {
             if !below.contains(node) {
                 steps.values_mut().for_each(more);
