@@ -2,14 +2,15 @@
 
 from std.env import cwd
 from std.fs import (
-    all_below,
     append_bytes,
+    append_text,
     copy_file,
     exists,
     file_size,
     is_dir,
     is_file,
     list_dir,
+    list_tree,
     mkdir,
     mkdir_all,
 )
@@ -34,6 +35,15 @@ def _is_refused(source: str, target: str) -> bool:
 def check_files(root: str) raises IoError:
     """Writes, copies, renames and removes files."""
     data, copied, renamed = f"{root}/nested/data.txt", f"{root}/nested/copy.txt", f"{root}/z.txt"
+    append_text(data, "λ") or raise
+    append_text(data, "\r\nend") or raise
+    assert (read_bytes(data) or raise) == "λ\r\nend".encode()
+    try:
+        append_text(root, "not a file")
+        assert False, "the target is a directory"
+    except IoError:
+        pass
+
     write_text(data, "hello") or raise
     append_bytes(data, b" world\n") or raise
     assert is_file(data) and not is_dir(data)
@@ -57,13 +67,13 @@ def check_folders(root: str) raises IoError:
     """Lists what is in a folder and below it."""
     names = list_dir(root) or raise
     assert names == ["nested", "z.txt"]
-    below = [path.replace("\\", "/") for path in all_below(root) or raise]
+    below = [path.replace("\\", "/") for path in list_tree(root) or raise]
     assert below == [f"{root}/nested", f"{root}/nested/data.txt", f"{root}/z.txt"]
 
     real = real_path(f"{root}/nested/../z.txt") or raise
     assert real.endswith("z.txt") and ".." not in real and not real.startswith("\\\\?")
     try:
-        all_below(f"{root}/missing")
+        list_tree(f"{root}/missing")
         assert False, "there is no such folder"
     except IoError:
         pass

@@ -323,15 +323,18 @@ or an empty list stops the program.
 
 ### `std.fs`
 
+`names = list_dir(".") or raise` gives the names in the current folder, in alphabetical order.
+
 | Name | What it does |
 |---|---|
-| `exists`, `is_file`, `is_dir`, `file_size` | what is at a path |
-| `list_dir`, `all_below` | the names in a folder, or all paths below it |
-| `mkdir`, `mkdir_all` | makes a folder, or all that lead to it |
-| `copy_file`, `replace` | copies a file, or gives it another path; both replace what is there |
-| `append_bytes` | writes behind what is in a file |
-| `remove_file`, `remove_dir`, `remove_dir_all` | removes a file, an empty folder, or a folder with everything in it |
-| `temp_dir`, `real_path` | the folder for short-lived files, and a path without links and `..` |
+| `exists(path)`, `is_file(path)`, `is_dir(path)`, `file_size(path)` | what is at a path and its size in bytes |
+| `list_dir(path)` | the names in this folder only |
+| `list_tree(path)` | all paths below it, each folder before its contents, without following links |
+| `mkdir(path)`, `mkdir_all(path)` | makes a folder, or all that lead to it |
+| `copy_file(source, target)`, `replace(source, target)` | copies or moves a file, replacing any existing target file |
+| `append_text(path, text)`, `append_bytes(path, data)` | appends UTF-8 text or bytes without a newline, creating the file if needed |
+| `remove_file(path)`, `remove_dir(path)`, `remove_dir_all(path)` | removes a file, an empty folder, or a whole tree |
+| `temp_dir()`, `real_path(path)` | the folder for short-lived files, and a path without links and `..` |
 
 Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` of `rust.std.path` do.
 
