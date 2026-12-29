@@ -93,7 +93,7 @@ impl Lowerer<'_> {
                 Mode::Mutable => "&mut self",
                 Mode::Read | Mode::Take => "&self",
             }),
-            generics: self.generics(&function.generics),
+            generics: self.function_generics(function, class),
             params: self.params(function, class),
             gives,
         };

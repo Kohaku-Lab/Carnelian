@@ -147,26 +147,51 @@ def read_json(path: str) -> Json raises IoError, JsonError:
     return parse(text) or raise
 
 
-def write_json(path: str, value: Json, indent: int | None = None) raises IoError:
-    """Writes one JSON value to a UTF-8 file, replacing any existing contents."""
-    write_text(path, value.to_json(indent)) or raise
+def write_json[T](path: str, value: T, indent: int | None = None) raises IoError:
+    """Writes one value to a UTF-8 file, replacing any existing contents."""
+    write_text(path, to_json(value, indent)) or raise
+
+
+def to_json[T](value: T, indent: int | None = None) -> str:
+    """The JSON text of a value, including the public fields of objects."""
+    rust:
+        Json::from(value.to_row()).to_json(indent)
+
+
+def parse_json[T](text: str, allow_extra: bool = True) -> T raises JsonError:
+    """Reads a JSON document as the requested type, matching fields by name."""
+    rust:
+        use carnelian_std::ToRow;
+        let mut reader = _Reader::new(text.as_bytes().to_vec(), true, 0, Vec::new(), Vec::new());
+        let value = reader.document()?.to_row();
+        T::from_row(&value, allow_extra).map_err(|error| {
+            reader.at = reader.starts[error.position];
+            JsonError::new(reader.line(), reader.column(), error.to_string())
+        })
 
 
 def parse(text: str) -> Json raises JsonError:
     """The one value that a text stands for."""
-    reader = _Reader(text.encode())
-    value = reader.value(0) or raise
-    reader.skip_spaces()
-    if reader.at != len(reader.data):
-        raise JsonError(reader.line(), reader.column(), "there is something behind the value")
-    return value
+    reader = _Reader(text.encode(), False)
+    return reader.document() or raise
 
 
 class _Reader:
     """Reads values, one byte after the other."""
 
     data: bytes
+    typed: bool
     at: int = 0
+    starts: list[int] = []
+    path: list[str] = []
+
+    def document(mutable self) -> Json raises JsonError:
+        """Reads exactly one value and checks for trailing input."""
+        value = self.value(0) or raise
+        self.skip_spaces()
+        if self.at != len(self.data):
+            raise JsonError(self.line(), self.column(), "there is something behind the value")
+        return value
 
     def next(self) -> int:
         """The byte here, or 0 at the end, which no value begins or goes on with."""
@@ -209,6 +234,8 @@ class _Reader:
     def value(mutable self, deep: int) -> Json raises JsonError:
         """Reads a value that stands in `deep` others."""
         self.skip_spaces()
+        if self.typed:
+            self.starts.append(self.at)
         if deep > _DEEPEST:
             raise JsonError(
                 self.line(), self.column(), f"more than {_DEEPEST} values stand in each other"
@@ -354,7 +381,11 @@ class _Reader:
             return Json.List(items)
 
         while True:
+            if self.typed:
+                self.path.append(f"[{len(items)}]")
             items.append(self.value(deep + 1) or raise)
+            if self.typed:
+                self.path.pop()
             self.skip_spaces()
             if self.takes(_BRACKET_END):
                 return Json.List(items)
@@ -375,11 +406,22 @@ class _Reader:
                 raise JsonError(
                     self.line(), self.column(), "the name of a field is missing, which is a text"
                 )
+            at = self.at
             key = self.text() or raise
+            if self.typed:
+                self.path.append(f".{key}" if self.path else key)
+                if key in fields:
+                    self.at = at
+                    raise JsonError(
+                        self.line(), self.column(), f"duplicate field {''.join(self.path)}"
+                    )
+
             self.skip_spaces()
             if not self.takes(_COLON):
                 raise JsonError(self.line(), self.column(), "`:` is missing")
             fields[key] = self.value(deep + 1) or raise
+            if self.typed:
+                self.path.pop()
 
             self.skip_spaces()
             if self.takes(_BRACE_END):

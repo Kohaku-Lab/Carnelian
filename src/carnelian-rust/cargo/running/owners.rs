@@ -1,12 +1,39 @@
-//! The module that defines each union shared by files of one program.
+//! The modules that define shared unions and record conversions.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::together::{norm_path, relative, resolve_near};
 use crate::lower::forms::Module;
 use crate::program::Program;
 use crate::types::Named;
+
+/// The conversions requested for classes defined in other modules.
+#[derive(Default)]
+pub struct Records(BTreeMap<PathBuf, BTreeSet<(String, crate::stdlib::Direction)>>);
+
+impl Records {
+    /// Notes which imported classes need conversions.
+    pub fn note(&mut self, program: &Program, here: &Path) {
+        for (name, direction) in &program.records {
+            if let Some((path, class)) = resolve_near(here, name) {
+                self.0.entry(path).or_default().insert((class, *direction));
+            }
+        }
+    }
+
+    /// Whether a file is needed for record conversions.
+    pub fn needs(&self, path: &Path) -> bool {
+        self.0.contains_key(path)
+    }
+
+    /// Adds conversions used by callers in other modules.
+    pub fn share(&self, program: &mut Program, here: &Path) {
+        if let Some(extra) = self.0.get(&norm_path(here)) {
+            program.records.extend(extra.iter().cloned());
+        }
+    }
+}
 
 /// The defining file of each union, keyed by the types of its members.
 #[derive(Default)]

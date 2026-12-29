@@ -1,0 +1,171 @@
+"""Typed data files and the locations of malformed fields."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from programs import lines, run
+
+MODEL = """
+class Customer:
+    id: int
+    name: str
+    phone: str | None
+
+    def to_row(self) -> str:
+        return self.name
+
+class Order:
+    customer: Customer
+    amount: float
+    paid: bool = False
+    tags: list[str] = []
+
+class Report:
+    orders: list[Order]
+    stock: dict[str, int]
+    title: str | None = "Daily"
+    _token: str = "private"
+
+class Unused:
+    id: int
+"""
+
+
+def test_json_file_records(folder: Path):
+    """Reads a real file into nested, imported classes and reports the offending value."""
+    (folder / "model.crn").write_text(MODEL, encoding="utf-8")
+    source = folder / "orders.json"
+    target = folder / "summary.json"
+    orders = [
+        {"amount": 2, "customer": {"name": name, "id": i}}
+        for i, name in enumerate(["Ann", "Chloé", "雨"])
+    ]
+    payload = {"orders": orders, "stock": {"tea": 3}, "vendor": "shop"}
+    source.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    program = """
+from std.json import JsonError, parse_json as load, write_json
+from .model import Report
+
+def main():
+    try:
+        report = load[Report](read_text(SOURCE) or stop)
+        report.orders[0].tags.append("new")
+        write_json(TARGET, report) or stop
+    except JsonError as error:
+        print(error.line, error.column, error.message)
+"""
+    assert lines(folder, program, source=str(source), target=str(target)) == []
+    result = json.loads(target.read_text(encoding="utf-8"))
+    assert result == {
+        "orders": [
+            {
+                "customer": {**item["customer"], "phone": None},
+                "amount": 2.0,
+                "paid": False,
+                "tags": ["new"] if i == 0 else [],
+            }
+            for i, item in enumerate(orders)
+        ],
+        "stock": {"tea": 3},
+        "title": "Daily",
+    }
+
+    orders[2]["customer"]["id"] = "unknown"
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    source.write_text(text, encoding="utf-8")
+    before = text.split('"unknown"')[0]
+    line, column = before.count("\n") + 1, len(before.split("\n")[-1]) + 1
+    assert lines(folder, program, source=str(source), target=str(target)) == [
+        f'{line} {column} orders[2].customer.id: expected int, got "unknown"'
+    ]
+
+
+def test_optional_json_and_strict_input(folder: Path):
+    """Checks defaults, explicit null, strict nested fields and duplicate names."""
+    program = """
+from std.json import parse_json, to_json, JsonError
+
+class Config:
+    port: int
+    host: str | None = "localhost"
+
+def main():
+    for data in CASES:
+        try:
+            items = parse_json[list[Config]](data, allow_extra=False)
+            print(to_json(items))
+        except JsonError as error:
+            print(error.message)
+"""
+    cases = [
+        '[{"port":0,"host":null}]',
+        '[{"port":3,"hosts":"x"}]',
+        '[{"port":null}]',
+        "[{}]",
+        '[{"port":1,"port":2}]',
+    ]
+    assert lines(folder, program, cases=cases) == [
+        cases[0],
+        "[0].hosts: unexpected field",
+        "[0].port: expected int, got null",
+        "[0].port: missing required field",
+        "duplicate field [0].port",
+    ]
+
+
+def test_custom_constructor_is_not_bypassed(folder: Path):
+    """A custom initializer controls how its class is made."""
+    program = folder / "custom.crn"
+    program.write_text(
+        """from std.json import parse_json
+
+class User:
+    name: str
+
+    def __init__(self, text: str):
+        self.name = text.strip()
+
+def main():
+    parse_json[User]("{}") or stop
+""",
+        encoding="utf-8",
+    )
+    code, _, why = run(program)
+    assert code == 1 and "__init__" in why and "parse_json[Data]" in why, why
+
+
+def test_only_used_conversions_are_generated(folder: Path):
+    """A read needs no writer and an unrelated class needs neither implementation."""
+    program = folder / "model.crn"
+    source = "from std.json import parse_json\n" + MODEL + """
+def report(text: str) -> Report:
+    return parse_json[Report](text) or stop
+"""
+    program.write_text(source, encoding="utf-8")
+    command = [sys.executable, "-m", "carnelian", "build", str(program)]
+    rust = subprocess.check_output(command, text=True, encoding="utf-8")
+    assert "impl carnelian_std::FromRow for Report" in rust
+    assert "impl carnelian_std::ToRow for Report" not in rust
+    assert "FromRow for Unused" not in rust and "ToRow for Unused" not in rust
+
+
+def test_write_only_through_a_factory(folder: Path):
+    """The class defining the returned object needs only its writer."""
+    model = folder / "item.crn"
+    model.write_text("class Item:\n    id: int\n", encoding="utf-8")
+    (folder / "factory.crn").write_text(
+        "from .item import Item\n\ndef make() -> Item:\n    return Item(9)\n", encoding="utf-8"
+    )
+    program = """
+from .factory import make
+from std.json import to_json
+
+def main():
+    print(to_json(make()))
+"""
+    assert lines(folder, program) == ['{"id":9}']
+    command = [sys.executable, "-m", "carnelian", "build", str(model)]
+    rust = subprocess.check_output(command, text=True, encoding="utf-8")
+    assert "impl carnelian_std::ToRow for Item" in rust and "FromRow for Item" not in rust

@@ -13,6 +13,7 @@ const TABLE: &[Row] = &[
     (Helper::ParseBigInt, "parse_bigint", include_str!("sources/numbers/big/parse.rs")),
     (Helper::ReprBigInt, "ReprBigInt", include_str!("sources/numbers/big/repr.rs")),
     (Helper::ShownBigInt, "ShownBigInt", include_str!("sources/numbers/big/shown.rs")),
+    (Helper::JsonRecords, "json_records", include_str!("sources/records/json.rs")),
     (Helper::Best, "best", include_str!("sources/reductions/best.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
     (Helper::Check, "check", include_str!("sources/stops/check.rs")),

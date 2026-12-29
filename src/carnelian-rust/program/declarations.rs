@@ -34,6 +34,8 @@ pub struct Program {
     pub union_names: BTreeMap<String, Vec<String>>,
     /// The classes of this file that need a trait for `any`, because this or another file uses it.
     pub any_classes: BTreeSet<String>,
+    /// Classes that are read from or written to records in this file.
+    pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     /// Whether runtime type tests need dynamic dispatch in this project.
     pub tests_types: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.

@@ -53,10 +53,17 @@ def means(text: str) -> str raises CsvError:
 
 ### `std.json`
 
-`settings = read_json("settings.json") or raise` reads a file. Use `parse(text)` for text already in memory.
+`user = parse_json[User](text) or raise` reads a class by field name. For a settings file, reject misspelled keys
+with `parse_json[Config](read_text(path) or raise, allow_extra=False) or raise`.
+
+A missing field gets its declared default, or `None` for an optional field. An explicit `null` means `None`.
+Objects can contain other objects, lists and dictionaries with string keys. An error names the field, for example
+`orders[2].customer.id: expected int, got "unknown"`.
 
 | Name | What it does |
 |---|---|
+| `parse_json[T](text, allow_extra=True)` | reads a typed value; unknown fields are ignored by default |
+| `to_json(value, indent=None)` | writes public fields as JSON text in declaration order |
 | `read_json(path)` | reads one value, or raises `IoError` or `JsonError` |
 | `write_json(path, value, indent=None)` | writes one value as UTF-8, replacing any previous contents, or raises `IoError` |
 | `parse(text)` | the `Json` that a text stands for, or `JsonError` with `line`, `column` and `message` |

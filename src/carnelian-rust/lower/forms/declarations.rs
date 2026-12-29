@@ -14,6 +14,7 @@ pub struct Struct {
     pub doc: Option<String>,
     pub consts: Vec<Const>,
     pub fields: Vec<Field>,
+    pub record: Record,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,
     /// What `new` takes for one that nothing is said about, if there is a value for each.
@@ -31,6 +32,14 @@ pub struct Struct {
     pub is_shown: bool,
     pub methods: Vec<Function>,
     pub span: Span,
+}
+
+/// The record conversions requested for one class.
+#[derive(Clone, Debug, Default)]
+pub struct Record {
+    pub read: bool,
+    pub write: bool,
+    pub fields: Vec<(String, String, Option<Expr>)>,
 }
 
 /// `const name: ty = value;`, or a `static` that is made when it is needed first.

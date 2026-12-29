@@ -1,6 +1,6 @@
 //! A file, from its first line to its last.
 
-use crate::backend::rust::declarations::classes::{class, error_methods, shown};
+use crate::backend::rust::declarations::classes::{class, error_methods, records, shown};
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::{abilities, added, contract, kinds};
@@ -167,6 +167,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if one.is_shown {
             shown(out, one);
         }
+        records(out, one);
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
     module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref()));

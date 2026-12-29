@@ -14,7 +14,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let mut lowerer = Lowerer::new(program, file, stands_alone);
     let consts = program.consts.iter().map(|one| lowerer.constant(one)).collect();
     let mut enums: Vec<Enum> = program.enums.iter().map(|one| lowerer.enumeration(one)).collect();
-    let mut structs: Vec<Struct> = program.classes.iter().map(|one| lowerer.class(one)).collect();
+    let mut structs: Vec<_> = program.classes.iter().map(|c| lowerer.mapped(c, program)).collect();
     let contracts = program.traits.iter().map(|one| lowerer.contract(one)).collect();
     let kinds = lowerer.kinds(program);
     let added = program.added.iter().map(|one| lowerer.added(one)).collect();

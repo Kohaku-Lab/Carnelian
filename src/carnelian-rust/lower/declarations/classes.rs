@@ -73,6 +73,7 @@ impl Lowerer<'_> {
         }
 
         Struct {
+            record: Default::default(),
             public: is_public(&one.name),
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),

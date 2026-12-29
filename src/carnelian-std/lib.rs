@@ -4,6 +4,7 @@
 //! the same short time wherever it stands.
 
 mod dict;
+mod records;
 mod set;
 
 #[cfg(feature = "bigint")]
@@ -23,4 +24,5 @@ pub mod term;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;
+pub use records::{FieldError, FromRow, Record, Row, ToRow};
 pub use set::{IntoMembers, Members, Set};

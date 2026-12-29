@@ -10,6 +10,8 @@ pub enum Helper {
     ParseBigInt,
     ReprBigInt,
     ShownBigInt,
+    /// Conversion between a JSON document and a typed record.
+    JsonRecords,
     /// The best item of a comprehension so far.
     Best,
     /// Writes a bool as text.

@@ -40,7 +40,7 @@ pub fn check(
     // What is in them. What a result may hold is known only after its function was read, so all of
     // them are read again until that says nothing new.
     let found = checker.found.len();
-    let program = loop {
+    let mut program = loop {
         let known = checker.known();
         checker.found.truncate(found);
 
@@ -54,6 +54,7 @@ pub fn check(
     checker.keeps_word(&program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
+    program.records = checker.records;
     (program, checker.found, exports)
 }
 
@@ -126,7 +127,7 @@ impl Checker {
                 (Item::Implement(one), _) => program.added.extend(self.added(one)),
                 (Item::Trait(one), _) => program.traits.push(self.trait_with_lines(one)),
                 (Item::Const(one), _) => {
-                    program.consts.extend(self.consts.get(&one.name.text).cloned());
+                    program.consts.extend(self.consts.get(&one.name.text).cloned())
                 }
                 _ => {}
             }

@@ -24,7 +24,7 @@ pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut S
             continue;
         };
 
-        if !text.contains(stem) {
+        if !text.contains(stem) && !text.contains("std.json") {
             continue;
         }
         let other = SourceFile::new(path.display().to_string().replace('\\', "/"), &text);
