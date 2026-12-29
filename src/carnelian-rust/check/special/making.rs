@@ -38,7 +38,9 @@ impl Checker {
         let args = args.iter().zip(&fields).map(|(arg, field)| {
             let own = format!("self.{}", field.name);
             if self.meaning(&own).is_some() {
-                return self.for_field(&arg.value, &field.ty);
+                let value = self.for_field(&arg.value, &field.ty);
+                self.names.remove(&own);
+                return value;
             }
 
             let message = match needed {

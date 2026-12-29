@@ -1,6 +1,20 @@
 """Calls on self after all fields have a value."""
 
 
+class Shop:
+    """Starts with one name added through its own method."""
+
+    names: list[str]
+    count: int = 0
+
+    def __init__(self, first: str):
+        self.names = []
+        self.add(first)
+
+    def add(mutable self, name: str):
+        self.names.append(name)
+
+
 class Account:
     balance: int
     opened: bool = False
@@ -56,6 +70,8 @@ class Total:
 
 def main():
     """Shows calls that look at self and calls that change it."""
+    shop = Shop("tea")
+    print(shop.names, shop.count)
     print(Length("hi").size, Length("abc").size)
     print(Total([1, 2, 3]).value, Total([1]).value)
     for amount in range(-2, 5):
