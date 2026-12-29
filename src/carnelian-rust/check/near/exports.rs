@@ -123,46 +123,25 @@ impl Exports {
         let name = |text: &String| moved(path, text);
         let names = |all: &HashSet<String>| all.iter().map(name).collect();
         let keys = |all: &HashSet<Key>| all.iter().map(|key| moved_key(path, key)).collect();
-        let kept = self.kept.iter();
-
-        let methods = self
-            .methods
-            .iter()
-            .map(|((class, method), head)| ((name(class), method.clone()), moved_head(path, head)));
-        let enums = self.enums.iter().map(|(text, one)| {
-            let one = Named { name: name(text), ..one.clone() };
-            (name(text), one)
-        });
-
-        let variants = self.variants.iter().map(|(text, heads)| {
-            let heads = heads.iter().map(|(one, head)| (one.clone(), moved_head(path, head)));
-            (name(text), heads.collect())
-        });
-        let changing = self.changing.iter();
 
         Exports {
             heads: renamed(path, &self.heads, |one| moved_head(path, one)),
-            methods: methods.collect(),
+            methods: moved_methods(path, &self.methods),
             classes: names(&self.classes),
             copied: names(&self.copied),
             declared_eq: names(&self.declared_eq),
             open_classes: renamed(path, &self.open_classes, Clone::clone),
 
             traits: renamed(path, &self.traits, Clone::clone),
-            kept: kept.map(|(text, all)| (name(text), all.iter().map(name).collect())).collect(),
+            kept: renamed(path, &self.kept, |all| all.iter().map(name).collect()),
             entering: renamed(path, &self.entering, |one| *one),
             parents: renamed(path, &self.parents, name),
-
-            blueprints: self
-                .blueprints
-                .iter()
-                .map(|(text, one)| (moved(path, text), moved_blueprint(path, one)))
-                .collect(),
+            blueprints: moved_blueprints(path, &self.blueprints),
             errors: names(&self.errors),
             pythons: names(&self.pythons),
 
-            enums: enums.collect(),
-            variants: variants.collect(),
+            enums: renamed(path, &self.enums, |one| Named { name: name(&one.name), ..one.clone() }),
+            variants: moved_variants(path, &self.variants),
             consts: renamed(path, &self.consts, |one| moved_const(path, one)),
             types: renamed(path, &self.types, |ty| moved_type(path, ty)),
 
@@ -170,11 +149,40 @@ impl Exports {
             returning: keys(&self.returning),
             doubling: keys(&self.doubling),
             storing: keys(&self.storing),
-            changing: changing
+            changing: self
+                .changing
+                .iter()
                 .map(|(key, ty)| (moved_key(path, key), moved_type(path, ty)))
                 .collect(),
         }
     }
+}
+
+/// Moves method heads under the path another file uses.
+fn moved_methods(
+    path: &str,
+    all: &HashMap<(String, String), Head>,
+) -> HashMap<(String, String), Head> {
+    all.iter()
+        .map(|((class, method), head)| {
+            ((moved(path, class), method.clone()), moved_head(path, head))
+        })
+        .collect()
+}
+
+/// Moves enum variant heads under the path another file uses.
+fn moved_variants(
+    path: &str,
+    all: &HashMap<String, Vec<(String, Head)>>,
+) -> HashMap<String, Vec<(String, Head)>> {
+    renamed(path, all, |heads| {
+        heads.iter().map(|(one, head)| (one.clone(), moved_head(path, head))).collect()
+    })
+}
+
+/// Moves class blueprints under the path another file uses.
+fn moved_blueprints(path: &str, all: &BTreeMap<String, Blueprint>) -> BTreeMap<String, Blueprint> {
+    all.iter().map(|(text, one)| (moved(path, text), moved_blueprint(path, one))).collect()
 }
 
 /// The same under the names that another file has for them, from which `path` leads here.

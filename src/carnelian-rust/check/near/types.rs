@@ -63,6 +63,7 @@ impl Checker {
                 params: head.params.clone(),
                 vars: Vec::new(),
                 gives: head.gives.clone(),
+                lent: self.lent_by(head),
                 raises: head.raises.clone(),
                 body: Vec::new(),
                 span: Span::default(),

@@ -93,20 +93,7 @@ impl Checker {
         head: Head,
         class: Option<&str>,
     ) -> Function {
-        if let (None, Some(receiver)) = (class, &function.receiver) {
-            self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
-        }
-
-        self.at = (class.map(str::to_owned), function.name.text.clone());
-        self.is_in_test = class.is_none() && head.is_test;
-        self.gives = head.gives.clone();
-        self.view = head.view;
-        self.raises = head.raises.clone();
-        self.mentions = mentions(&function.body);
-        self.entered = entered(&function.body);
-        self.apart.clear();
-        self.told.clear();
-
+        self.prepare_function(function, &head, class);
         let body = self.body(function, &head, class);
         self.all_are_told();
 
@@ -120,6 +107,8 @@ impl Checker {
             self.has_something_to_lend(lent, &head, written.name.span);
         }
 
+        let is_spare = function.is_copy && !function.is_added
+            || function.gives_itself && function.body.len() == 1;
         Function {
             name: function.name.text.clone(),
             doc: function.doc.clone(),
@@ -131,8 +120,7 @@ impl Checker {
             generics: head.generics,
             contract: None,
             gives_itself: function.gives_itself,
-            is_spare: function.is_copy && !function.is_added
-                || function.gives_itself && function.body.len() == 1,
+            is_spare,
             above_of: function.above_of.clone(),
 
             receiver: head.receiver,
@@ -144,6 +132,23 @@ impl Checker {
             body,
             span: function.name.span,
         }
+    }
+
+    /// Resets per-function checker state before reading the body.
+    fn prepare_function(&mut self, function: &tree::Function, head: &Head, class: Option<&str>) {
+        if let (None, Some(receiver)) = (class, &function.receiver) {
+            self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
+        }
+        self.at = (class.map(str::to_owned), function.name.text.clone());
+        self.is_in_test = class.is_none() && head.is_test;
+        self.gives = head.gives.clone();
+        self.view = head.view;
+
+        self.raises = head.raises.clone();
+        self.mentions = mentions(&function.body);
+        self.entered = entered(&function.body);
+        self.apart.clear();
+        self.told.clear();
     }
 
     /// Takes `self` and the parameters as the only names. Gives the lines for those that need a
