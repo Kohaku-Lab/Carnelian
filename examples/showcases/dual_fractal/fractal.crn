@@ -1,0 +1,115 @@
+"""The Mandelbrot set and a Julia set, computed and drawn in the terminal by Python or by Carnelian."""
+
+
+class View:
+    """A window onto the complex plane, and how many pixels show it."""
+
+    width: int
+    height: int
+    left: float
+    right: float
+    bottom: float
+    top: float
+
+    def __init__(
+        self, width: int, height: int, left: float, right: float, bottom: float, top: float
+    ):
+        self.width = width
+        self.height = height
+        self.left = left
+        self.right = right
+        self.bottom = bottom
+        self.top = top
+
+    def point(self, x: int, y: int) -> tuple[float, float]:
+        """The point of the plane at the middle of a pixel."""
+        real = self.left + (self.right - self.left) * (x + 0.5) / self.width
+        imag = self.top - (self.top - self.bottom) * (y + 0.5) / self.height
+        return real, imag
+
+
+def steps_inside(zr: float, zi: float, cr: float, ci: float, limit: int) -> int:
+    """How many times `z = z * z + c` is done before z is further than 2 from zero."""
+    for step in range(limit):
+        if zr * zr + zi * zi > 4.0:
+            return step
+        real = zr * zr - zi * zi + cr
+        zi = 2.0 * zr * zi + ci
+        zr = real
+    return limit
+
+
+def mandelbrot(view: View, limit: int) -> list[int]:
+    """The steps of each pixel, row after row: z begins at zero, and c is the point."""
+    counts: list[int] = []
+    for y in range(view.height):
+        for x in range(view.width):
+            real, imag = view.point(x, y)
+            counts.append(steps_inside(0.0, 0.0, real, imag, limit))
+    return counts
+
+
+def julia(view: View, limit: int) -> list[int]:
+    """The steps of each pixel, row after row: z begins at the point, and c stays the same."""
+    counts: list[int] = []
+    for y in range(view.height):
+        for x in range(view.width):
+            real, imag = view.point(x, y)
+            counts.append(steps_inside(real, imag, -0.74543, 0.11301, limit))
+    return counts
+
+
+def checksum(counts: list[int]) -> int:
+    """One number that changes when any of the counts does, made as FNV-1a makes it."""
+    result = 2166136261
+    for count in counts:
+        result = (result ^ count) * 16777619 % 4294967296
+    return result
+
+
+def channel(steps: int, limit: int, low: int, high: int) -> int:
+    """How much of a color a pixel has, from `low` at the first step to `high` near the last."""
+    left = limit - steps
+    return high - (high - low) * left * left // (limit * limit)
+
+
+def color(steps: int, limit: int) -> str:
+    """The color of a pixel, as a terminal takes it: violet to gold, and nearly black inside."""
+    if steps >= limit:
+        return "8;8;16"
+    red = channel(steps, limit, 24, 255)
+    green = channel(steps, limit, 8, 220)
+    blue = channel(steps, limit, 72, 120)
+    return f"{red};{green};{blue}"
+
+
+def picture(counts: list[int], width: int, limit: int) -> str:
+    """Two rows of pixels in each line of text: `▀` has one color above and another below."""
+    lines: list[str] = []
+    for start in range(0, len(counts), 2 * width):
+        line = ""
+        for at in range(start, start + width):
+            above = color(counts[at], limit)
+            below = color(counts[at + width], limit)
+            line += f"\x1b[38;2;{above};48;2;{below}m▀"
+        lines.append(line + "\x1b[0m")
+    return "\n".join(lines)
+
+
+def main():
+    """Draws both sets, and computes them again with more pixels for the checksum."""
+    limit = 48
+    small = View(96, 64, -2.25, 0.75, -1.0, 1.0)
+    print("Mandelbrot")
+    print(picture(mandelbrot(small, limit), small.width, limit))
+
+    around = View(96, 64, -1.65, 1.65, -1.1, 1.1)
+    print("\nJulia, c = -0.74543 + 0.11301i")
+    print(picture(julia(around, limit), around.width, limit))
+
+    # The work that takes the time.
+    limit = 100
+    large = View(720, 480, -2.25, 0.75, -1.0, 1.0)
+    wide = View(720, 480, -1.65, 1.65, -1.1, 1.1)
+    print(f"\nmandelbrot 720x480: checksum {checksum(mandelbrot(large, limit))}")
+    print(f"julia 720x480: checksum {checksum(julia(wide, limit))}")
