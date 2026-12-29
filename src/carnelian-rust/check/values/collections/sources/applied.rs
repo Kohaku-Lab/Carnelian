@@ -76,7 +76,8 @@ impl Checker {
 
         let (element, conditions) =
             if filter { (item(&name), vec![body]) } else { (body, Vec::new()) };
-        let each = Each { target: Pattern::Name(name), source: source.clone(), conditions };
+        let each =
+            Each { target: Pattern::Name(name), source: source.clone(), conditions, next: None };
         Some(Comprehension { element, each })
     }
 }
