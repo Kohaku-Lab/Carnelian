@@ -350,6 +350,25 @@ def main() raises CliError:
         print(text.upper() if given.flag("loud") else text)
 ```
 
+### `std.log`
+
+| Name | What it does |
+|---|---|
+| `Level` | `Debug`, `Info`, `Warn` and `Error` severities, with upper-case `name` and `str` representations |
+| `parse_level` | reads a case-insensitive `debug`, `info`, `warn` or `warning`, `err` or `error`, or gives `None` |
+| `set_level`, `level`, `is_enabled` | configures and checks the process-wide minimum severity, which starts at `Level.Info` |
+| `log`, `debug`, `info`, `warn`, `error` | writes one structured record to standard error, with optional string fields |
+| `Logger` | a named logger with `set_level`, `level`, `is_enabled`, timestamps, bound fields, `with_field`, `with_fields`, `format_record`, and severity methods |
+
+Records use `[LEVEL] message key=value`. A logger adds `[name]`, and timestamps add Unix seconds with milliseconds.
+Field keys and values that are empty or contain whitespace, `=`, quotes, backslashes or ASCII control characters are quoted
+and escaped. Messages and names escape backslashes, line breaks, tabs and ASCII control characters, and a name escapes `]`.
+An empty message has no extra space, so a record can be `[INFO]` or `[INFO] key=value`.
+
+`std.log` is a structured logger with typed `Level`, reusable `Logger` values, a default `Level.Info`, and no Cargo feature.
+It is separate from [`std.logging`](#stdlogging), which is a Python-style `logging` shim. `std.logging` integrates with Rust's
+`log` crate when `features = ["log"]` is enabled, starts at `WARNING`, and has an independent global threshold.
+
 ### `std.logging`
 
 | Name | What it does |
