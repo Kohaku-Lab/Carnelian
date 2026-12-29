@@ -99,14 +99,21 @@ With `from std.encoding.base64 import encode`, `encode(b"tea")` gives `"dGVh"`.
 
 ### `std.bytes`
 
+`reader = ByteReader(data, ByteOrder.Big)` starts at the first byte. `reader.read_uint(4) or raise` reads four bytes.
+
 | Name | What it does |
 |---|---|
-| `ByteBuffer` | mutable byte storage with endian-aware `push_u8`, `push_bytes`, `put_u16_*`, `put_i16_*`, `put_u32_*`, `put_i32_*`, `put_u64_*`, `put_i64_*`, `put_f32_*`, `put_f64_*`, `to_bytes`, `clear`, `is_empty` and `len` |
-| `ByteReader` | checked cursor with `position`, `remaining`, `is_empty`, `skip`, `read_bytes`, `read_text`, `read_u8`, all signed and unsigned integer widths, `read_f32_*`, `read_f64_*` and `read_rest` |
-| `BytesError` | an invalid count, truncated data, malformed UTF-8 or out-of-range integer |
-| `with_capacity` | an empty buffer with reserved capacity. A negative capacity stops the program |
+| `ByteOrder.Big`, `ByteOrder.Little` | most or least significant byte first |
+| `ByteReader(data, order)` | `read_uint(width)`, `read_int(width)`, `read_float(width)` |
+| `read_bytes(count)`, `read_text(count)` | reads that many bytes as raw data or UTF-8 |
+| `position()`, `remaining()`, `skip(count)`, `read_rest()` | reports or advances the cursor |
+| `ByteBuffer(order, capacity=0)` | `write_uint(value, width)`, `write_int(value, width)`, `write_float(value, width)` |
+| `write_bytes(data)`, `write_text(text)` | appends raw bytes or UTF-8 text |
+| `to_bytes()`, `len(buffer)`, `clear()` | copies the bytes, counts them or empties the buffer |
+| `BytesError` | invalid width, integer overflow, truncated data, negative count or malformed UTF-8 |
 
-Reader counts that are negative or beyond the remaining data raise `BytesError` and leave the cursor unchanged. `put_f32_*` follows IEEE-754 conversion, so a finite value outside the `f32` range becomes infinity. `put_u64_*` takes `u64`, which preserves all 64 bits. Integer literals such as `42` work directly. An `int` variable needs `u64(...)`. Reading a `u64` at or above `2**63` requires an explicit `u64` annotation in Carnelian because automatic widening to `int` stops the program.
+Width counts bytes: 1–8 for integers, 4 or 8 for floats. Failed reads leave the cursor in place. For all 64 unsigned
+bits, keep the result as `value: u64 = reader.read_uint(8) or raise`. `write_uint` takes a `u64` or an integer literal.
 
 ### `std.hashlib`
 

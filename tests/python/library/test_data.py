@@ -357,40 +357,29 @@ def main():
 
 
 STRUCT = """
-from std.bytes import ByteBuffer, BytesError
+from std.bytes import ByteBuffer, ByteOrder, BytesError
 from std.math import infinity
 
 
 def main() raises BytesError:
-    for little in [True, False]:
-        buffer = ByteBuffer()
-        if little:
-            buffer.push_u8(255) or raise
-            buffer.put_u16_le(65535) or raise
-            buffer.put_i16_le(-32768) or raise
-            buffer.put_u32_le(4294967295) or raise
-            buffer.put_i32_le(-2147483648) or raise
-            buffer.put_u64_le(9223372036854775807)
-            buffer.put_i64_le(-9223372036854775808)
-            buffer.put_f32_le(-0.0)
-            buffer.put_f64_le(infinity())
-        else:
-            buffer.push_u8(255) or raise
-            buffer.put_u16_be(65535) or raise
-            buffer.put_i16_be(-32768) or raise
-            buffer.put_u32_be(4294967295) or raise
-            buffer.put_i32_be(-2147483648) or raise
-            buffer.put_u64_be(9223372036854775807)
-            buffer.put_i64_be(-9223372036854775808)
-            buffer.put_f32_be(-0.0)
-            buffer.put_f64_be(infinity())
+    for order in [ByteOrder.Little, ByteOrder.Big]:
+        buffer = ByteBuffer(order)
+        buffer.write_uint(255, 1) or raise
+        buffer.write_uint(65535, 2) or raise
+        buffer.write_int(-32768, 2) or raise
+        buffer.write_uint(4294967295, 4) or raise
+        buffer.write_int(-2147483648, 4) or raise
+        buffer.write_uint(9223372036854775807, 8) or raise
+        buffer.write_int(-9223372036854775808, 8) or raise
+        buffer.write_float(-0.0, 4) or raise
+        buffer.write_float(infinity(), 8) or raise
         print(list(buffer.to_bytes()))
 """
 
 
 def test_byte_data_formats_match_struct(folder: Path):
-    little = struct.pack(
-        "<B H h I i Q q f d",
+    """Compares each byte order with Python's struct module."""
+    values = (
         255,
         65535,
         -32768,
@@ -401,16 +390,5 @@ def test_byte_data_formats_match_struct(folder: Path):
         -0.0,
         float("inf"),
     )
-    big = struct.pack(
-        ">B H h I i Q q f d",
-        255,
-        65535,
-        -32768,
-        4294967295,
-        -2147483648,
-        2**63 - 1,
-        -(2**63),
-        -0.0,
-        float("inf"),
-    )
-    assert lines(folder, STRUCT) == [str(list(little)), str(list(big))]
+    expected = [struct.pack(order + "B H h I i Q q f d", *values) for order in "<>"]
+    assert lines(folder, STRUCT) == [str(list(data)) for data in expected]
