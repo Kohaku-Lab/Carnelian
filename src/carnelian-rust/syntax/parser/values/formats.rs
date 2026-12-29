@@ -2,12 +2,12 @@
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Expr, ExprKind, FormatPart};
+use crate::syntax::tree::FormatPart;
 
 impl Parser {
-    /// Reads `f"..."`.
-    pub fn formatted(&mut self) -> Parsed<Expr> {
-        let start = self.step();
+    /// Reads the parts of one `f"..."`.
+    pub fn format_parts(&mut self) -> Parsed<Vec<FormatPart>> {
+        self.step();
 
         let mut parts = Vec::new();
         loop {
@@ -34,6 +34,6 @@ impl Parser {
         }
 
         self.eat(&Kind::FormatEnd);
-        Ok(Expr { kind: ExprKind::Format(parts), span: start.to(self.behind()) })
+        Ok(parts)
     }
 }

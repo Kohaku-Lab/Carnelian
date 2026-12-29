@@ -177,10 +177,15 @@ fn places(leaves: &[Leaf], at: usize, here: &Around) -> (u8, u8) {
     let is_between = leaves[..at].iter().map(step).sum::<isize>() > 0;
     if here.lambdas > 0
         || here.is_target && !leaf.is(",")
-        || matches!(leaf.kind, Kind::Text | Kind::Open | Kind::Close)
+        || matches!(leaf.kind, Kind::Open | Kind::Close)
     {
         return (0, 0);
     }
+    if leaf.kind == Kind::Text {
+        let is_joined = last.is_some_and(|last| last.kind == Kind::Text);
+        return (if is_joined { 5 } else { 0 }, 0);
+    }
+
     let is_after = |word: &str| last.is_some_and(|last| last.is(word));
 
     let before = match leaf.text.as_str() {

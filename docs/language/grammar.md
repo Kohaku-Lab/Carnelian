@@ -72,7 +72,7 @@ arm       = "case" cases [ "if" value ] block ;
 cases     = case | case "," case { "," piece } ;
 piece     = case | "*" NAME ;
 case      = part-case { "|" part-case } [ "as" NAME ] ;
-part-case = "None" | "True" | "False" | TEXT | BYTES | [ "-" ] ( INT | FLOAT ) | NAME | NAME "." NAME [ parts ] | NAME parts
+part-case = "None" | "True" | "False" | TEXT { TEXT } | bytes | [ "-" ] ( INT | FLOAT ) | NAME | NAME "." NAME [ parts ] | NAME parts
           | "[" [ piece { "," piece } [ "," ] ] "]" | "(" case ")" | "(" case "," [ piece { "," piece } ] ")" ;
 parts     = "(" [ case { "," case } { "," NAME "=" case } | NAME "=" case { "," NAME "=" case } ] ")" ;
 names     = name { "," name } ;
@@ -100,8 +100,10 @@ arguments = value { "," value } { "," named } | named { "," named } ;
 named     = NAME "=" value ;
 place     = "[" values "]" | "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 
-atom      = INT | FLOAT | TEXT | BYTES | FORMAT | "True" | "False" | "None" | NAME | "(" value ")"
+atom      = INT | FLOAT | text | bytes | "True" | "False" | "None" | NAME | "(" value ")"
           | tuple | list | dict | set | "(" NAME ":=" value ")" ;
+text      = ( TEXT | FORMAT ) { TEXT | FORMAT } ;
+bytes     = BYTES { BYTES } ;
 tuple     = "(" value "," [ value { "," value } [ "," ] ] ")" ;
 list      = "[" [ list-part { "," list-part } [ "," ] ] "]" | "[" value each "]" ;
 list-part = [ "*" ] value ;

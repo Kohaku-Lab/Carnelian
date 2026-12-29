@@ -35,3 +35,16 @@ fn a_program_with_a_mistake_is_left_alone() {
     let wrong = format(&SourceFile::new("test.crn", "def f(:\n"));
     assert!(matches!(wrong, Err(NoLayout::Wrong(found)) if !found.is_empty()));
 }
+
+#[test]
+fn adjacent_texts_stay_spaced_and_split_when_wide() {
+    let short = "def f() -> str:\n    return \"hello \"'world'\n";
+    assert_eq!(laid_out(short), "def f() -> str:\n    return \"hello \" \"world\"\n");
+
+    let a = "a".repeat(60);
+    let b = "b".repeat(60);
+    let wide = format!("def f() -> str:\n    return \"{a}\" \"{b}\"\n");
+    let expected =
+        format!("def f() -> str:\n    return (\n        \"{a}\"\n        \"{b}\"\n    )\n");
+    assert_eq!(laid_out(&wide), expected);
+}

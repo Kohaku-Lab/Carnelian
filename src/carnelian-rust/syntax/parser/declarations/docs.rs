@@ -6,15 +6,24 @@ use crate::syntax::token::Kind;
 impl Parser {
     /// Reads a text that stands on a line of its own, if one is here.
     pub fn doc(&mut self) -> Parsed<Option<String>> {
-        let Kind::Text(text) = &self.here().kind else {
-            return Ok(None);
-        };
-        if !self.tokens.get(self.at + 1).is_some_and(|next| next.kind == Kind::Newline) {
+        if !matches!(self.here().kind, Kind::Text(_)) {
             return Ok(None);
         }
 
-        let text = without_margin(text);
-        self.step();
+        let mut end = self.at;
+        while matches!(self.tokens.get(end).map(|one| &one.kind), Some(Kind::Text(_))) {
+            end += 1;
+        }
+        if !self.tokens.get(end).is_some_and(|next| next.kind == Kind::Newline) {
+            return Ok(None);
+        }
+
+        let mut text = String::new();
+        while let Kind::Text(part) = self.here().kind.clone() {
+            text.push_str(&part);
+            self.step();
+        }
+        let text = without_margin(&text);
         self.end_line()?;
         Ok(Some(text).filter(|text| !text.is_empty()))
     }

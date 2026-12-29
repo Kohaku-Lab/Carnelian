@@ -110,6 +110,19 @@ fn a_line_that_python_knows_and_this_does_not_yet() {
 
     let formatted = first("def f() -> str:\n    return f\"\"\"a\"\"\"\n");
     assert_eq!(formatted, "a text with values in it stands on one line");
+
+    assert_eq!(
+        first("def f() -> str:\n    return \"a\" b\"b\"\n"),
+        "str and bytes cannot be joined; put `b` before both, or neither"
+    );
+    assert_eq!(
+        first("def f() -> bytes:\n    return b\"a\" \"b\"\n"),
+        "bytes and str cannot be joined; put `b` before both, or neither"
+    );
+    assert_eq!(
+        first("def f(x: str):\n    match x:\n        case \"a\" f\"{x}\":\n            pass\n"),
+        "a case is a value that is written out, and not a formatted text"
+    );
 }
 
 #[test]

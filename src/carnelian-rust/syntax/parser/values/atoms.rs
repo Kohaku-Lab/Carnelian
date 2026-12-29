@@ -2,7 +2,7 @@
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::{is_keyword, Kind, Token};
-use crate::syntax::tree::{Expr, ExprKind};
+use crate::syntax::tree::{Expr, ExprKind, FormatPart};
 
 impl Parser {
     /// Reads a number, a text, a name or something in brackets.
@@ -12,8 +12,8 @@ impl Parser {
         let kind = match kind {
             Kind::Int(digits) => ExprKind::Int(digits),
             Kind::Float(digits) => ExprKind::Float(digits),
-            Kind::Text(text) => ExprKind::Text(text),
-            Kind::Bytes(bytes) => ExprKind::Bytes(bytes),
+            Kind::Text(_) | Kind::FormatBegin => return self.text_atom(),
+            Kind::Bytes(_) => return self.bytes_atom(),
 
             Kind::Word(text) if text == "True" => ExprKind::Bool(true),
             Kind::Word(text) if text == "False" => ExprKind::Bool(false),
@@ -23,7 +23,6 @@ impl Parser {
             Kind::Mark("(") => return self.bracketed(),
             Kind::Mark("[") => return self.list_value(),
             Kind::Mark("{") => return self.dict_value(),
-            Kind::FormatBegin => return self.formatted(),
             other => {
                 return self.fail_here(format!("a value is missing; here is {}", other.say()));
             }
@@ -31,6 +30,73 @@ impl Parser {
 
         self.step();
         Ok(Expr { kind, span })
+    }
+
+    /// Reads one or more adjacent texts and formatted texts, joining them into one.
+    fn text_atom(&mut self) -> Parsed<Expr> {
+        let start = self.here().span;
+        let mut plain = String::new();
+        let mut parts: Option<Vec<FormatPart>> = None;
+
+        loop {
+            match self.here().kind.clone() {
+                Kind::Text(more) => {
+                    self.step();
+                    match &mut parts {
+                        Some(list) => push_text(list, more),
+                        None => plain.push_str(&more),
+                    }
+                }
+
+                Kind::FormatBegin => {
+                    let more = self.format_parts()?;
+                    let list = parts.get_or_insert_with(|| {
+                        let first = std::mem::take(&mut plain);
+                        if first.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![FormatPart::Text(first)]
+                        }
+                    });
+
+                    for part in more {
+                        match part {
+                            FormatPart::Text(text) => push_text(list, text),
+                            other => list.push(other),
+                        }
+                    }
+                }
+
+                Kind::Bytes(_) => {
+                    return self.fail_here(
+                        "str and bytes cannot be joined; put `b` before both, or neither",
+                    );
+                }
+                _ => break,
+            }
+        }
+
+        let kind = match parts {
+            Some(parts) => ExprKind::Format(parts),
+            None => ExprKind::Text(plain),
+        };
+        Ok(Expr { kind, span: start.to(self.behind()) })
+    }
+
+    /// Reads one or more adjacent bytes literals, joining them into one.
+    fn bytes_atom(&mut self) -> Parsed<Expr> {
+        let start = self.here().span;
+        let mut all = Vec::new();
+
+        while let Kind::Bytes(more) = self.here().kind.clone() {
+            self.step();
+            all.extend(more);
+        }
+        if matches!(self.here().kind, Kind::Text(_) | Kind::FormatBegin) {
+            return self
+                .fail_here("bytes and str cannot be joined; put `b` before both, or neither");
+        }
+        Ok(Expr { kind: ExprKind::Bytes(all), span: start.to(self.behind()) })
     }
 
     /// Reads a value in brackets, or a tuple; its place includes them.
@@ -73,5 +139,16 @@ impl Parser {
             all.push(self.value()?);
         }
         Ok(Expr { kind: ExprKind::Tuple(all), span: start.to(self.behind()) })
+    }
+}
+
+/// Appends literal text to format parts, merging with a trailing text part.
+fn push_text(parts: &mut Vec<FormatPart>, text: String) {
+    if text.is_empty() {
+        return;
+    }
+    match parts.last_mut() {
+        Some(FormatPart::Text(prev)) => prev.push_str(&text),
+        _ => parts.push(FormatPart::Text(text)),
     }
 }

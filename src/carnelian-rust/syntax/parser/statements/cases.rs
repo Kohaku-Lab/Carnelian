@@ -186,6 +186,10 @@ impl Parser {
         }
 
         let value = self.atom()?;
+        if matches!(value.kind, ExprKind::Format(_)) {
+            let message = "a case is a value that is written out, and not a formatted text";
+            return self.fail(Diagnostic::new(Wrong::Syntax, value.span, message));
+        }
         if !is_negative {
             return Ok(value);
         }

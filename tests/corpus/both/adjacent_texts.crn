@@ -1,0 +1,50 @@
+"""Adjacent string, f-string, and bytes literal concatenation, compared with Python."""
+
+
+def greeting(name: str, count: int) -> str:
+    "Greets a person " "with a count."
+    return "Hello, " f"{name}! " "You have " f"{count} " 'items.'
+
+
+def label(code: str) -> str:
+    match code:
+        case "ab" "cd":
+            return "matched"
+        case _:
+            return "other"
+
+
+def main():
+    plain = "hello " "world"
+    mixed_quotes = 'single ' "double"
+    with_raw = r"C:\new\file" " path"
+    multiline = (
+        "first line\n"
+        "second line\n"
+        "third line"
+    )
+    print(plain)
+    print(mixed_quotes)
+    print(with_raw)
+    print(multiline)
+
+    method_on_joined = "hello " "world".upper()
+    print(method_on_joined)
+
+    print(greeting("Ada", 3))
+    x = 7
+    y = 9
+    print(f"{x}" f"+{y}=" f"{x + y}")
+    print("prefix " f"{x:03}" " suffix")
+    print("dbg: " f"{x=}" " " f"{plain!r}")
+
+    raw = b"ab" b"cd" b"\x00\xff"
+    multi_bytes = (
+        b"one-"
+        b"two"
+    )
+    print(raw.hex(), multi_bytes.hex())
+
+    items = ["a" "b", "c" "d"]
+    print(items)
+    print(label("abcd"), label("ab"))

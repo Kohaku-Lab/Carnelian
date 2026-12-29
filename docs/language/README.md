@@ -321,6 +321,8 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
 - `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
 - In `r"\S+"` a backslash is a letter like any other, which patterns and paths of Windows need.
+- Texts standing side by side join into one: `"hello " "world"` is `"hello world"`, and so are
+  adjacent `f"..."` or `b"..."` literals (including across lines inside parentheses).
 - `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes any value as text.
 - There are `split`, `splitlines`, `join`, `strip`, `lower`, `upper`, `title`, `capitalize`, `replace`,
   `startswith`, `endswith`, `removeprefix`, `removesuffix`, `find`, `index`, `count`, `zfill`, `ljust`, `rjust`,
