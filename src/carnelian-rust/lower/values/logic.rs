@@ -83,6 +83,9 @@ impl Lowerer<'_> {
         right: &program::Expr,
     ) -> Expr {
         let sign = Sign::Comparison(op);
+        if let Some(made) = self.compared_length(op, left, right) {
+            return made;
+        }
         if matches!(op, Comparison::Equal | Comparison::Differs) {
             if let Some(expr) = self.compared_known(sign, left, right) {
                 return expr;

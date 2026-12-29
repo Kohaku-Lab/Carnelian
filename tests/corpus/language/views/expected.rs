@@ -156,7 +156,7 @@ impl Queue {
 
 /// The longer of two texts.
 pub fn longer<'a>(one: &'a str, other: &'a str) -> &'a str {
-    if (one.chars().count() as i64) >= other.chars().count() as i64 { one } else { other }
+    if one.chars().count() >= other.chars().count() { one } else { other }
 }
 
 /// The tags of an event.

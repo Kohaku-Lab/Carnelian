@@ -146,7 +146,7 @@ pub fn says_its_version(tool: &str, words: &[String]) -> Result<bool, std::io::E
     }
     let said = asked.output()?;
     let short = std::process::Command::new(tool).arg("-V").env("LANG", "C").output()?;
-    let same = said.stdout.as_slice() == short.stdout.as_slice() && (said.stderr.as_slice().len() as i64) == 0;
+    let same = said.stdout.as_slice() == short.stdout.as_slice() && said.stderr.as_slice().is_empty();
     Ok(said.status.success() && same)
 }
 
