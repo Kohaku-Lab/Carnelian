@@ -40,6 +40,13 @@ enum Tree:
                 return left.total() + value + right.total()
 
 
+def first_big(limit: float) -> int:
+    count = 0
+    while Shape.Circle(float(count)) != Shape.Circle(limit):
+        count += 1
+    return count
+
+
 class Drawing:
     shapes: list[Shape] = []
     ink: Color = Color.Red
@@ -119,3 +126,11 @@ def main():
     drawing.shapes.append(Shape.Empty)
     drawing.best = Shape.Circle(1.5)
     print(drawing, described(drawing.best))
+
+    match Shape.Rect(2.0, 3.0):
+        case Shape.Rect(width, height):
+            print(width + height)
+        case _:
+            pass
+    if Shape.Circle(1.0) == Shape.Circle(1.0) and drawing.best == Shape.Circle(1.5):
+        print("same", first_big(3.0))
