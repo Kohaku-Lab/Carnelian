@@ -31,8 +31,13 @@ impl Checker {
 
     /// The functions of the trait with this path.
     pub fn trait_at(&self, path: &str) -> Option<&BTreeMap<String, Callable>> {
+        Some(&self.rust_trait(path)?.functions)
+    }
+
+    /// The contract of a trait imported from Rust.
+    pub fn rust_trait(&self, path: &str) -> Option<&crate::imports::RustTrait> {
         match self.item_at(path)? {
-            Item::Trait(functions) => Some(functions),
+            Item::Trait(one) => Some(one),
             _ => None,
         }
     }

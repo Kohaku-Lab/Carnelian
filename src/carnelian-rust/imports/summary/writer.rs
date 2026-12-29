@@ -23,10 +23,15 @@ pub fn write(api: &Api) -> String {
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
 
-            Item::Trait(functions) => {
-                lines.push(format!("trait {path}"));
-                lines.extend(functions.iter().map(|(name, one)| function(name, one)));
+            Item::Trait(one) => {
+                let rule = match &one.blocked {
+                    Some(why) => format!("blocked {why}"),
+                    None => format!("needs {}", one.required.join(" ")),
+                };
+                lines.push(format!("trait {path} {rule}"));
+                lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
+
             Item::Function(one) => lines.push(function(path, one)),
             Item::Constant(one) => lines.push(format!("const {path} {}", shape(one))),
             // Only the project itself has them, of which nobody writes a summary.

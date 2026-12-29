@@ -15,3 +15,4 @@ pub use blueprint::{
 pub use exports::{Exports, Near};
 pub use moving::moved;
 pub use names::near_path;
+pub(crate) use own::type_of as stored_type;

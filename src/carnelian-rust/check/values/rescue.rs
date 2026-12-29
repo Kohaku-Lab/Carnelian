@@ -20,6 +20,11 @@ pub struct Frame {
 }
 
 impl Checker {
+    /// Whether the error is consumed directly by `or stop`.
+    pub fn stops_here(&self) -> bool {
+        self.rescues.last().is_some_and(|frame| matches!(frame.how, Rescue::Stop))
+    }
+
     /// `value or how`. It is for every call in `value` that may fail. When there is none, it is for
     /// a value that does not count as true.
     pub fn rescued(

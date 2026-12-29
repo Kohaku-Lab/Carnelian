@@ -45,6 +45,12 @@ impl Checker {
             return own || of == CLONE || is_of_open(&one.can, of);
         }
 
+        if let Some(kept) = ty.key().and_then(|key| self.kept.get(key)) {
+            if kept.contains(&format!("::{of}")) {
+                return true;
+            }
+        }
+
         // What Rust itself knows about the types that the language has.
         if let Some(has_it) = self.of_itself(ty, of, deep) {
             return has_it;

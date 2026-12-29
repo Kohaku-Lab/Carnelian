@@ -1,0 +1,33 @@
+main.crn:8:11: type: `Missing` needs `write` for `Write`
+  |
+8 | implement Write for Missing:
+  |           ^^^^^
+  = add this method: def write(mutable self, buf: bytes) -> usize raises IoError:
+
+main.crn:17:11: type: `Wrong` needs `flush` for `Write`
+   |
+17 | implement Write for Wrong:
+   |           ^^^^^
+   = add this method: def flush(mutable self) raises IoError:
+
+main.crn:18:9: type: `write` does not match `Write`
+   |
+18 |     def write(self, buf: bytes) -> int:
+   |         ^^^^^
+   = use this signature: def write(mutable self, buf: bytes) -> usize raises IoError:
+
+main.crn:21:9: type: `Write` has no method `close`
+   |
+21 |     def close(self):
+   |         ^^^^^
+   = add it separately: implement Wrong:
+
+main.crn:26:9: type: cannot implement `Read.read`: it needs a writable byte slice, but bytes are immutable
+   |
+26 |     def read(self):
+   |         ^^^^
+
+main.crn:30:11: type: implement a Rust trait on your own class or enum
+   |
+30 | implement Write for str:
+   |           ^^^^^

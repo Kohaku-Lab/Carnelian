@@ -37,7 +37,7 @@ pub struct Api {
 pub enum Item {
     Type(RustType),
     /// A trait, with the functions that each type with it has.
-    Trait(BTreeMap<String, Callable>),
+    Trait(RustTrait),
     /// A function, or why the language cannot call it.
     Function(Callable),
     /// Another name for a type, in the project itself.
@@ -46,6 +46,15 @@ pub enum Item {
     Constant(Shape),
     /// Something else, in words.
     Other(String),
+}
+
+/// What Rust offers through a trait and what an implementation must supply.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RustTrait {
+    pub functions: BTreeMap<String, Callable>,
+    pub required: Vec<String>,
+    /// Why this trait cannot be implemented here.
+    pub blocked: Option<String>,
 }
 
 /// What a function takes and gives, or why the language cannot call it.

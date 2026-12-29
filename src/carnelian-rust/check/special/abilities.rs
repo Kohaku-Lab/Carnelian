@@ -119,6 +119,12 @@ impl Checker {
     /// The trait of another file for each method that a type has by it.
     pub fn brought(&self) -> BTreeMap<(String, String), String> {
         let mut found = BTreeMap::new();
+        for (key, head) in &self.methods {
+            if let Some(path) = &head.rust_contract {
+                found.insert(key.clone(), path.clone());
+            }
+        }
+
         for (of, kept) in &self.kept {
             for one in kept.iter().filter(|one| one.contains("::")) {
                 let methods = self.methods.keys().filter(|(of, _)| of == one);

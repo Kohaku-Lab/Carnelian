@@ -1,0 +1,12 @@
+"""A label supplied to the Rust shop."""
+
+from rust.shop import Label as ShelfLabel
+
+
+class Tag:
+    name: str
+
+
+implement ShelfLabel for Tag:
+    def label(self) -> str:
+        return self.name.upper()

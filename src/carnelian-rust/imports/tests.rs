@@ -96,7 +96,7 @@ fn standard(path: &str, name: &str) -> Signature {
     let api = Api::standard();
     let functions = match &api.items[path] {
         Item::Type(one) => &one.functions,
-        Item::Trait(functions) => functions,
+        Item::Trait(one) => &one.functions,
         other => panic!("{other:?}"),
     };
     functions[name].clone().unwrap()

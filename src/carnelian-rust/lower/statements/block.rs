@@ -8,16 +8,16 @@ use crate::types::Type;
 
 impl Lowerer<'_> {
     /// The lines of a function.
-    pub fn body(&mut self, lines: &[program::Stmt]) -> Vec<Stmt> {
+    pub fn body(&mut self, function: &program::Function) -> Vec<Stmt> {
+        let lines = &function.body;
         let mut body = self.block(lines);
 
         // A function that may fail says at its end that it did not.
         let is_over = lines.iter().any(program::Stmt::ends_block);
-        if let (false, Some(last)) = (is_over, lines.last()) {
-            if self.raises.is_some() {
-                let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
-                body.push(Stmt { kind, span: last.span });
-            }
+        if !is_over && self.raises.is_some() {
+            let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
+            let span = lines.last().map_or(function.span, |last| last.span);
+            body.push(Stmt { kind, span });
         }
 
         end_without_return(&mut body);

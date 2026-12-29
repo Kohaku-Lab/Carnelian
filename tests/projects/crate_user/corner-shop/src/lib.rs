@@ -17,6 +17,20 @@ impl fmt::Display for Trouble {
 
 impl std::error::Error for Trouble {}
 
+/// The text printed on a shelf label.
+pub trait Label {
+    fn label(&self) -> String;
+
+    fn shelf(&self) -> String {
+        format!("[{}]", self.label())
+    }
+}
+
+/// Renders the label through a generic Rust call.
+pub fn render<T: Label>(item: T) -> String {
+    item.shelf()
+}
+
 /// Something to buy.
 #[derive(Clone, Debug)]
 pub struct Item {

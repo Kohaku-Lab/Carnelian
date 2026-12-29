@@ -70,7 +70,7 @@ impl Lowerer<'_> {
             raises: self.raises.is_some(),
             is_replaced: function.body.iter().any(replaces),
             is_test: function.is_test,
-            body: self.body(&function.body),
+            body: self.body(function),
             span: function.span,
         }
     }

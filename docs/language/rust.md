@@ -111,6 +111,37 @@ def people(db: Connection) -> int raises SqlError:
 `[T: FromSql]` requires the crate's `FromSql` trait. `scalar[int]` selects the result type. The `or raise` inside
 the lambda returns an error to `query_row`, which passes it back to the caller.
 
+### Implement a Rust trait
+
+Give a class or enum the methods a crate asks for. Here `csv` writes to a byte counter instead of a file:
+
+```python
+from rust.csv import Writer
+from rust.std.io import Write
+
+
+class Counter:
+    count: int = 0
+
+
+implement Write for Counter:
+    def write(mutable self, buf: bytes) -> usize raises IoError:
+        self.count += len(buf)
+        return usize(len(buf))
+
+    def flush(mutable self) raises IoError:
+        pass
+
+
+def main():
+    writer = Writer.from_writer(Counter())
+    writer.write_record([b"2", b"Milk, hot"]) or stop
+    saved = writer.into_inner() or stop
+    print(saved.count)  # 14, including quotes and the newline
+```
+
+`Write` supplies `write_all`. If you leave out a required method, the compiler gives you its `def` line.
+
 ## Rust in a program
 
 A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.

@@ -49,7 +49,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
 
         "trait" => {
             last.clone_from(&name);
-            api.items.insert(name, Item::Trait(BTreeMap::new()));
+            api.items.insert(name, Item::Trait(contract(words)?));
         }
         "const" => {
             let one = shape(&mut words)?;
@@ -76,6 +76,17 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
     Some(())
 }
 
+/// What the trait requires from an implementation.
+fn contract(mut words: SplitWhitespace) -> Option<crate::imports::RustTrait> {
+    let mut one = crate::imports::RustTrait::default();
+    match words.next()? {
+        "needs" => one.required = words.map(str::to_owned).collect(),
+        "blocked" => one.blocked = Some(rest(words)),
+        _ => return None,
+    }
+    Some(one)
+}
+
 /// Puts a function where it belongs. One with a path stands alone.
 fn belongs(api: &mut Api, last: &str, name: String, one: Callable) {
     if name.contains("::") {
@@ -84,7 +95,7 @@ fn belongs(api: &mut Api, last: &str, name: String, one: Callable) {
     }
     match api.items.get_mut(last) {
         Some(Item::Type(of)) => drop(of.functions.insert(name, one)),
-        Some(Item::Trait(functions)) => drop(functions.insert(name, one)),
+        Some(Item::Trait(of)) => drop(of.functions.insert(name, one)),
         _ => {}
     }
 }

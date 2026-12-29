@@ -137,7 +137,7 @@ fn parts_of(data: &Data) -> Vec<&Shape> {
 }
 
 /// The type of a field, just as Rust holds it. Nothing for what the language would hold in another way.
-fn type_of(shape: &Shape, known: &Known) -> Option<Type> {
+pub(crate) fn type_of(shape: &Shape, known: &Known) -> Option<Type> {
     let one = |shape: &Shape| type_of(shape, known);
     Some(match shape {
         Shape::Bool => Type::Bool,

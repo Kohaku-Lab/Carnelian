@@ -43,6 +43,8 @@ pub struct Head {
     pub method_kind: MethodKind,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
+    /// The Rust trait that declares this method.
+    pub rust_contract: Option<String>,
     /// The parameters as they were written.
     pub written: Vec<String>,
     /// For a class, the class itself.
