@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
-use crate::lower::names::name;
+use crate::lower::names::variant_name;
 use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison, ExprKind, VarId};
@@ -36,7 +36,7 @@ impl Lowerer<'_> {
 
     /// Matches an enum variant without extracting or moving its fields.
     pub fn is_variant(&mut self, of: &program::Expr, variant: &str) -> Expr {
-        let pattern = format!("{}::{} {{ .. }}", owned(of.ty.bare()), name(variant));
+        let pattern = format!("{}::{} {{ .. }}", owned(of.ty.bare()), variant_name(variant));
         let pattern =
             if matches!(of.ty, Type::Maybe(_)) { format!("Some({pattern})") } else { pattern };
         let args = vec![self.plain(of), Expr::Name(pattern)];
