@@ -155,7 +155,7 @@ def test_a_rust_logger_controls_the_log_but_not_standard_error(folder: Path):
     ran = run("cargo", "run", "--quiet", at=project)
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout == "INFO shop: starting\nERROR root: failure\n"
-    assert re.sub(r"^\d+\.\d+ ", "", ran.stderr, flags=re.MULTILINE) == (
+    assert re.sub(r"^\S+ \S+Z ", "", ran.stderr, flags=re.MULTILINE) == (
         "WARNING ignored: missing\nERROR root: failure\n"
     )
 

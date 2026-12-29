@@ -81,8 +81,9 @@ def test_levels_match_python_logging(folder: Path):
 
     code, said, why = run(TESTS / "test_logging.crn")
     assert code == 0 and not said, why
-    assert all(re.match(r"^\d{10,}\.\d{3} ", line) for line in why.splitlines())
-    assert re.sub(r"^\d+\.\d+ ", "", why, flags=re.MULTILINE) == output.getvalue()
+    timestamp = r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}Z "
+    assert all(re.match(timestamp, line) for line in why.splitlines())
+    assert re.sub(timestamp, "", why, flags=re.MULTILINE) == output.getvalue()
 
     program = folder / "bad.crn"
     source = "from std.logging import set_level\n\ndef main():\n    set_level(12)\n"

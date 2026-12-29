@@ -218,7 +218,7 @@ def main() raises CliError:
 | `set_level(level)` | chooses the lowest level for standard error, initially `WARNING` |
 | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF` | from all messages to none |
 
-Standard error gets a line such as `1744205700.015 WARNING shop.stock: sold out`. The time is Unix time in seconds.
+Standard error gets a line such as `2026-12-30 05:12:33.123Z WARNING shop.stock: sold out`. The time is UTC.
 A Cargo project needs `features = ["log"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
 
 When a Rust host enables `log`, its logger and filters alone decide what to write. The module is both the target and

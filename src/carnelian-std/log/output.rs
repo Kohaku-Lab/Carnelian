@@ -2,7 +2,9 @@
 
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
+
+use super::timestamp::utc;
 
 use ::log::{logger, max_level, Level, LevelFilter, Record, STATIC_MAX_LEVEL};
 
@@ -44,9 +46,8 @@ pub fn emit(level: i64, message: &str, module: &str) {
     }
 }
 
-/// Writes the Unix time in seconds with milliseconds, the level, the module and the message.
+/// Writes the UTC time with milliseconds, the level, the module and the message.
 fn stderr(label: &str, message: &str, module: &str) {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    let (seconds, millis) = (now.as_secs(), now.subsec_millis());
-    let _ = writeln!(io::stderr().lock(), "{seconds}.{millis:03} {label} {module}: {message}");
+    let now = utc(SystemTime::now());
+    let _ = writeln!(io::stderr().lock(), "{now} {label} {module}: {message}");
 }
