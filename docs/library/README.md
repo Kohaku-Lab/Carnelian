@@ -53,8 +53,12 @@ def means(text: str) -> str raises CsvError:
 
 ### `std.json`
 
+`settings = read_json("settings.json") or raise` reads a file. Use `parse(text)` for text already in memory.
+
 | Name | What it does |
 |---|---|
+| `read_json(path)` | reads one value, or raises `IoError` or `JsonError` |
+| `write_json(path, value, indent=None)` | writes one value as UTF-8, replacing any previous contents, or raises `IoError` |
 | `parse(text)` | the `Json` that a text stands for, or `JsonError` with `line`, `column` and `message` |
 | `stringify(value, indent=None)` | the text for it, on one line or on many; `value.to_json(indent)` does the same |
 | `Json` | `Null`, `Bool(value)`, `Int(value)`, `Float(value)`, `Text(value)`, `List(items)` or `Object(fields)` |

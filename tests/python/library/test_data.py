@@ -14,6 +14,38 @@ from pathlib import Path
 
 from programs import lines
 
+
+def test_json_files(folder: Path):
+    """Compares file output with Python and distinguishes a bad file from a missing one."""
+    source = folder / "input.json"
+    target = folder / "output.json"
+    source.write_text('{"name": "Ω"}', encoding="utf-8")
+    program = """
+from std.json import JsonError, read_json, write_json
+
+
+def main():
+    try:
+        read_json(TARGET)
+    except IoError:
+        print("missing")
+    except JsonError:
+        assert False
+
+    value = read_json(SOURCE) or stop
+    write_json(TARGET, value, indent=2) or stop
+    write_text(SOURCE, "[") or stop
+    try:
+        read_json(SOURCE)
+    except JsonError:
+        print("bad json")
+    except IoError:
+        assert False
+"""
+    assert lines(folder, program, source=str(source), target=str(target)) == ["missing", "bad json"]
+    assert target.read_bytes() == json.dumps({"name": "Ω"}, ensure_ascii=False, indent=2).encode()
+
+
 JSON = """
 from std.json import JsonError, parse, stringify
 
