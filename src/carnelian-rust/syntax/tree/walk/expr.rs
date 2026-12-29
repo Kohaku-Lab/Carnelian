@@ -14,12 +14,18 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Text(_) | ExprKind::Bytes(_) => {}
         ExprKind::Bool(_) | ExprKind::None | ExprKind::Name(_) => {}
 
-        ExprKind::Bind { name, value } => visit_named(name, value, visit),
+        ExprKind::Bind { name, value } => {
+            visit_expr(value, visit);
+            visit.new_name(name);
+        }
         ExprKind::Unpacked { dict: _, value } => visit_expr(value, visit),
         ExprKind::Negate(one) | ExprKind::Not(one) | ExprKind::IsNone { of: one, is_not: _ } => {
             visit_expr(one, visit);
         }
-        ExprKind::Attribute { of, name } => visit_named(name, of, visit),
+        ExprKind::Attribute { of, name } => {
+            visit_expr(of, visit);
+            visit.name(name);
+        }
         ExprKind::Binary { op: _, left, right }
         | ExprKind::Logic { op: _, left, right }
         | ExprKind::Index { of: left, at: right } => visit_pair(left, right, visit),
@@ -46,12 +52,6 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         ExprKind::Format(parts) => visit_format(parts, visit),
     }
     visit.leave_expr(expr);
-}
-
-/// Walks an expression paired with a name token (attribute or bind).
-fn visit_named(name: &mut crate::syntax::tree::Name, expr: &mut Expr, visit: &mut impl VisitMut) {
-    visit_expr(expr, visit);
-    visit.name(name);
 }
 
 /// Walks a chained comparison mutably.
@@ -107,7 +107,7 @@ fn visit_call(callee: &mut Expr, args: &mut [Arg], visit: &mut impl VisitMut) {
 
 /// Walks a lambda expression mutably.
 fn visit_lambda(lambda: &mut Lambda, visit: &mut impl VisitMut) {
-    lambda.params.iter_mut().for_each(|p| visit.name(p));
+    lambda.params.iter_mut().for_each(|p| visit.new_name(p));
     visit_expr(&mut lambda.value, visit);
 }
 
@@ -139,7 +139,7 @@ fn visit_each(each: &mut Each, visit: &mut impl VisitMut) {
 /// Walks a `for` target pattern mutably.
 pub fn visit_pattern(pattern: &mut Pattern, visit: &mut impl VisitMut) {
     match pattern {
-        Pattern::Name(name) => visit.name(name),
+        Pattern::Name(name) => visit.new_name(name),
         Pattern::Several(parts) => parts.iter_mut().for_each(|one| visit_pattern(one, visit)),
     }
 }
@@ -149,8 +149,8 @@ pub fn visit_case(case: &mut Case, visit: &mut impl VisitMut) {
     visit.case(case);
     match &mut case.kind {
         CaseKind::Any => {}
-        CaseKind::Name(name) => visit.name(name),
-        CaseKind::Rest(name) => name.iter_mut().for_each(|n| visit.name(n)),
+        CaseKind::Name(name) => visit.new_name(name),
+        CaseKind::Rest(name) => name.iter_mut().for_each(|n| visit.new_name(n)),
         CaseKind::Value(value) => visit_expr(value, visit),
 
         CaseKind::List(all) | CaseKind::Tuple(all) | CaseKind::Either(all) => {
@@ -169,7 +169,7 @@ pub fn visit_case(case: &mut Case, visit: &mut impl VisitMut) {
 
         CaseKind::As(inner, name) => {
             visit_case(inner, visit);
-            visit.name(name);
+            visit.new_name(name);
         }
     }
 }

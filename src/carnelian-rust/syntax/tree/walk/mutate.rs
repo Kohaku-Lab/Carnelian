@@ -17,6 +17,10 @@ pub trait VisitMut {
     fn name(&mut self, name: &mut Name) {
         self.span(&mut name.span);
     }
+    /// Visits a name where it is given to something, such as a variable or a parameter.
+    fn new_name(&mut self, name: &mut Name) {
+        self.name(name);
+    }
     /// Visits a written type before recursing into its children.
     fn type_name(&mut self, ty: &mut TypeName) {
         self.name(&mut ty.name);
@@ -76,7 +80,7 @@ pub fn visit_class(class: &mut Class, visit: &mut impl VisitMut) {
 pub fn visit_function(func: &mut Function, visit: &mut impl VisitMut) {
     visit.function(func);
     func.decorators.iter_mut().for_each(|name| visit.name(name));
-    visit.name(&mut func.name);
+    visit.new_name(&mut func.name);
     func.exported.iter_mut().for_each(|n| visit.name(n));
     func.receiver.iter_mut().for_each(|r| visit.span(&mut r.span));
     func.contract.iter_mut().for_each(|c| visit_type(c, visit));
@@ -95,7 +99,7 @@ pub fn visit_function(func: &mut Function, visit: &mut impl VisitMut) {
 /// Walks a parameter or field mutably.
 fn visit_param(param: &mut Param, visit: &mut impl VisitMut) {
     let Param { mode: _, passing: _, name, ty, default } = param;
-    visit.name(name);
+    visit.new_name(name);
     visit_type(ty, visit);
     default.iter_mut().for_each(|one| visit_expr(one, visit));
 }
@@ -122,7 +126,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
         }
 
         StmtKind::Assign { name, ty, value } => {
-            visit.name(name);
+            visit.new_name(name);
             ty.iter_mut().for_each(|ty| visit_type(ty, visit));
             visit_expr(value, visit);
         }
@@ -188,7 +192,7 @@ fn visit_with(
 ) {
     for item in items {
         visit_expr(&mut item.value, visit);
-        item.name.iter_mut().for_each(|n| visit.name(n));
+        item.name.iter_mut().for_each(|n| visit.new_name(n));
     }
     body.iter_mut().for_each(|one| visit_stmt(one, visit));
 }
@@ -204,7 +208,7 @@ fn visit_try(
     body.iter_mut().for_each(|one| visit_stmt(one, visit));
     for handler in handlers {
         handler.errors.iter_mut().for_each(|e| visit.error_name(e));
-        handler.name.iter_mut().for_each(|n| visit.name(n));
+        handler.name.iter_mut().for_each(|n| visit.new_name(n));
         handler.body.iter_mut().for_each(|one| visit_stmt(one, visit));
     }
     otherwise.iter_mut().for_each(|one| visit_stmt(one, visit));
