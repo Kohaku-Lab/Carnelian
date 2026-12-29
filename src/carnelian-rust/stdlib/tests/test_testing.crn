@@ -1,0 +1,72 @@
+"""Runnable checks for the structured testing assertions."""
+
+from std.testing import (
+    assert_close,
+    assert_contains,
+    assert_contains_text,
+    assert_eq,
+    assert_false,
+    assert_ne,
+    assert_none,
+    assert_some,
+    assert_true,
+)
+from std.math import infinity
+
+
+class User:
+    """A user value used to exercise shown classes in testing assertions."""
+
+    name: str
+    score: int
+
+    def __eq__(self, other: User) -> bool:
+        """Compare users by name and score."""
+        return self.name == other.name and self.score == other.score
+
+    def __str__(self) -> str:
+        """Show a user's name and score."""
+        return f"{self.name}:{self.score}"
+
+
+def main():
+    assert_eq(3, 3)
+    assert_eq("same", "same", message="equal text")
+    assert_eq([1, 2], [1, 2])
+    user = User("ann", 7)
+    assert_true(user == User("ann", 7))
+    assert_eq(str(user), "ann:7")
+
+    assert_ne(3, 4)
+    assert_ne("left", "right", message="different text")
+    assert_close(1.0, 1.0 + 1e-10)
+    assert_close(0.0, 1e-8, abs_tol=1e-7)
+    assert_close(10.0, 10.5, rel_tol=0.1, message="within ten percent")
+    assert_close(infinity(), infinity())
+    assert_close(-infinity(), -infinity())
+
+    assert_contains([1, 2, 3], 2)
+    assert_contains(["red", "blue"], "blue", message="a colour is present")
+    assert_contains_text("carnelian testing", "testing")
+    missing: int | None = None
+    assert_none(missing)
+    assert_none[int](missing)
+    # Keep the explicit type argument while giving the compiler an optional value to borrow.
+    assert_none[int](None if missing is None else missing)
+    assert_none[int](missing, message="there is no result")
+    assert_true(True)
+    assert_false(False, message="the flag is off")
+
+    found = assert_some(42)
+    assert_eq(found, 42)
+    found_text = assert_some(str(42), message="text exists")
+    assert_eq(found_text, "42")
+    maybe_number: int | None = 42
+    assert_eq(assert_some(maybe_number), 42)
+    maybe_user: User | None = user
+    found_user = assert_some(maybe_user)
+    assert_true(found_user == user)
+
+    assert_true(2 + 2 == 4)
+    assert_false(2 + 2 == 5)
+    assert_true(True, message="all testing assertions passed")

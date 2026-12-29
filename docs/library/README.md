@@ -347,3 +347,25 @@ A `Duration` is never negative. Taking the longer one from the shorter one stops
 `-` gives the difference between two `Date` or two `DateTime` values as a `TimeDelta`, while `+` shifts by a `TimeDelta`. To shift backward, use `day.earlier(delta)` or `day + -delta`; on a `Date`, `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` subtracts whole `delta.days` (giving `2024-01-02`, as in Python's `date - timedelta`), whereas `Date(2024, 1, 2) + -TimeDelta(hours=1)` negates the span first (giving `2024-01-01`).
 
 Use `TimeDelta` for calendar arithmetic and signed differences; use `Duration` in `std.time` for non-negative measurements and sleeps. Comparing or subtracting a `DateTime` with an offset and one without stops the program, as does calling `to_offset` or `timestamp` on one without an offset. Only fixed UTC offsets in minutes are supported; named time zones such as `Asia/Taipei` need the IANA time zone database and are not included.
+
+## Testing
+
+### `std.testing`
+
+| Name | What it does |
+|---|---|
+| `fail` | stop a test with a diagnostic message |
+| `assert_eq`, `assert_ne` | require two shown values to be equal or different |
+| `assert_close` | require two floats to be close under relative and absolute tolerances |
+| `assert_contains` | require a shown value to occur in a list |
+| `assert_contains_text` | require a substring to occur in text |
+| `assert_none`, `assert_some` | require an optional value to be `None`, or return its value when it is present |
+| `assert_true`, `assert_false` | require a boolean condition to be true or false |
+
+`assert_eq`, `assert_ne` and `assert_contains` accept values that are both `Equal` and `Shown`. `assert_none` accepts
+`Shown` values. `Shown` currently includes `int`, `float`, `bool`, `str`, and lists or optional values whose contained
+values can be shown. Generic assertions do not currently accept dicts, sets, tuples, bytes, classes, enums, or types
+that come from another file as `Shown` values.
+
+Each assertion stops the program with a readable diagnostic that includes the relevant values and an optional custom
+message. `assert_some` returns the unwrapped value for convenient use in a test.

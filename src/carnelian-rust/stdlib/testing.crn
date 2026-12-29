@@ -1,0 +1,73 @@
+"""Assertions for clear, structured checks in Carnelian tests."""
+
+from std.math import isclose
+
+
+def _with_message(default: str, message: str) -> str:
+    """Add a caller's message to an assertion diagnostic when one was given."""
+    if message == "":
+        return default
+    return f"{default}: {message}"
+
+
+def fail(message: str = ""):
+    """Stop the test with the supplied diagnostic message."""
+    assert False, message if message != "" else "test failed"
+
+
+def assert_eq[T: Equal and Shown](actual: T, expected: T, message: str = ""):
+    """Require two values to be equal and show both values when they differ."""
+    assert actual == expected, _with_message(f"expected {expected}, got {actual}", message)
+
+
+def assert_ne[T: Equal and Shown](actual: T, unexpected: T, message: str = ""):
+    """Require two values to differ and show both values when they are equal."""
+    assert actual != unexpected, _with_message(
+        f"did not expect {unexpected}, got {actual}", message
+    )
+
+
+def assert_close(
+    actual: float,
+    expected: float,
+    rel_tol: float = 1e-9,
+    abs_tol: float = 0.0,
+    message: str = "",
+):
+    """Require two floats to be close under relative and absolute tolerances."""
+    assert isclose(actual, expected, rel_tol, abs_tol), _with_message(
+        f"expected {expected}, got {actual} (rel_tol={rel_tol}, abs_tol={abs_tol})", message
+    )
+
+
+def assert_contains[T: Equal and Shown](items: list[T], needle: T, message: str = ""):
+    """Require a list to contain a value and show the list when it does not."""
+    assert needle in items, _with_message(f"expected {items} to contain {needle}", message)
+
+
+def assert_contains_text(text: str, needle: str, message: str = ""):
+    """Require text to contain a substring and show both texts when it does not."""
+    assert needle in text, _with_message(f"expected {text} to contain {needle}", message)
+
+
+def assert_none[T: Shown](value: T | None, message: str = ""):
+    """Require an optional value to be None and show an unexpected value."""
+    if value is None:
+        return
+    assert False, _with_message(f"expected None, got {value}", message)
+
+
+def assert_some[T](value: T | None, message: str = "") -> T:
+    """Return an optional value or stop with a diagnostic when it is None."""
+    assert value is not None, _with_message("expected Some value, got None", message)
+    return value
+
+
+def assert_true(condition: bool, message: str = ""):
+    """Require a condition to be true."""
+    assert condition, _with_message("expected True, got False", message)
+
+
+def assert_false(condition: bool, message: str = ""):
+    """Require a condition to be false."""
+    assert not condition, _with_message("expected False, got True", message)
