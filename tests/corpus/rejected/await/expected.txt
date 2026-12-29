@@ -54,3 +54,9 @@ main.crn:54:11: type: `main` starts the runtime and cannot be called here
 54 |     await main()
    |           ^^^^^^
    = move its body to: async def run():
+
+main.crn:58:28: type: an iterator adapter cannot wait for a result
+   |
+58 |     for n in map(lambda x: await later(x), xs):
+   |                            ^^^^^^^^^^^^^^
+   = write a comprehension: [await f(x) for x in xs]

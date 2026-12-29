@@ -95,6 +95,7 @@ impl Lowerer<'_> {
 
         let values = test.each.conditions.iter().chain([&test.condition]);
         for value in values {
+            can_leave |= value.waits();
             value.walk(&mut |one| {
                 can_leave |= matches!(one.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));
             });

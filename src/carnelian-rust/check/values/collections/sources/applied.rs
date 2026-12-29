@@ -28,6 +28,17 @@ impl Checker {
 
         let mut unsafe_body = made.each.source.may_fail();
         for value in made.each.conditions.iter().chain([&made.element]) {
+            if value.waits() {
+                let message = "an iterator adapter cannot wait for a result".to_owned();
+                let example = if filter {
+                    "[x for x in xs if await test(x)]"
+                } else {
+                    "[await f(x) for x in xs]"
+                };
+                self.wrong_type(value.span, message, "write a comprehension", example.to_owned());
+                return wrong();
+            }
+
             unsafe_body |= !value.changed_vars().is_empty();
             value.walk(&mut |part| {
                 unsafe_body |= matches!(part.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));

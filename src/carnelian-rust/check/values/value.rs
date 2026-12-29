@@ -292,9 +292,7 @@ pub fn fitted(value: Expr, wanted: &Type) -> Expr {
 
 /// The value where it is not `None`.
 pub fn known(value: Expr) -> Expr {
-    let Type::Maybe(inner) = &value.ty else {
-        return value;
-    };
+    let Type::Maybe(inner) = &value.ty else { return value };
 
     let (ty, span) = ((**inner).clone(), value.span);
     Expr { kind: ExprKind::Known(Box::new(value)), ty, span }

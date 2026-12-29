@@ -16,6 +16,23 @@ pub struct Expr {
     pub span: Span,
 }
 
+impl Expr {
+    /// Whether evaluating this expression can suspend its enclosing function.
+    pub fn waits(&self) -> bool {
+        let mut waits = false;
+        self.walk(&mut |one| {
+            waits |= match &one.kind {
+                ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => {
+                    *is_async
+                }
+                ExprKind::CallStatic(call) => call.is_async,
+                _ => false,
+            };
+        });
+        waits
+    }
+}
+
 /// Where a value comes from.
 #[derive(Clone, Debug)]
 pub enum ExprKind {

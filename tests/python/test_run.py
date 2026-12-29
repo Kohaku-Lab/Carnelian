@@ -31,6 +31,26 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_waits_outside_iterator_closures(folder: Path):
+    """Both tests stop at the second item, and sorting computes its direction only once."""
+    program = """async def twice(n: int) -> int:
+    print(n)
+    return n * 2
+
+
+async def main():
+    xs = [1, 2, 3]
+    print(any(await twice(x) == 4 for x in xs))
+    print(all(x < 2 for x in xs if await twice(x) > 0))
+    xs.sort(key=lambda x: await twice(x), reverse=await twice(7) == 14)
+    print(xs)
+    counts: dict[str, int] = {}
+    print(counts.setdefault("a", await twice(4)))
+"""
+    expected = "1\n2\nTrue\n1\n2\nFalse\n7\n1\n2\n3\n[3, 2, 1]\n4\n8\n"
+    assert run(folder, program) == (0, expected, "")
+
+
 def test_async_main_waits_for_each_call_and_reports_errors(folder: Path):
     """A mutable list remains usable across a wait, including across files."""
     (folder / "prices.crn").write_text(

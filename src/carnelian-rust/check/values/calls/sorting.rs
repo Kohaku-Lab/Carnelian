@@ -30,7 +30,7 @@ impl Checker {
         let sort = self.order(list, args, span);
         self.key_leaves(&sort, written);
         self.change(&sort.list, Change::Itself, written, sort.list.span);
-        (ExprKind::Sort(Box::new(sort)), Type::None)
+        self.sorted_value(sort, Type::None, span)
     }
 
     /// `sorted(xs, key=..., reverse=...)`.
@@ -45,7 +45,22 @@ impl Checker {
         let list = self.as_list(value);
         let sort = self.order(list, args, call.span);
         let ty = Type::List(Box::new(sort.ty.clone()));
-        (ExprKind::Sorted(Box::new(sort)), ty)
+        self.sorted_value(sort, ty, call.span)
+    }
+
+    /// Computes an awaited direction once, outside the comparison function.
+    fn sorted_value(&mut self, mut sort: Sort, ty: Type, span: Span) -> (ExprKind, Type) {
+        let make = if ty == Type::None { ExprKind::Sort } else { ExprKind::Sorted };
+        let kind = |sort| make(Box::new(sort));
+        if !sort.reverse.as_ref().is_some_and(Expr::waits) {
+            return (kind(sort), ty);
+        }
+
+        let reverse = sort.reverse.take().unwrap();
+        self.once("descending", reverse, |_, local| {
+            sort.reverse = Some(local);
+            Expr { kind: kind(sort), ty, span }
+        })
     }
 
     /// `min(xs, key=...)` or `max(xs, key=...)`: the first item of the list in that order. Of several that
