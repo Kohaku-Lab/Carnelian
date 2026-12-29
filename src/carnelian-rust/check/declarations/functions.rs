@@ -214,6 +214,7 @@ impl Checker {
         self.raises = head.raises.clone();
         self.mentions = mentions(&function.body);
         self.entered = entered(&function.body);
+        self.empty.clear();
         self.apart.clear();
         self.in_place.clear();
         self.parts.clear();

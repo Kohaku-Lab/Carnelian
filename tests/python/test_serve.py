@@ -214,6 +214,13 @@ def test_hover_and_definition_use_checked_types(editor: Editor):
     assert editor.at("hover", 4, 12) is None
 
 
+def test_hover_knows_a_local_collections_inferred_type(editor: Editor):
+    """Hover on the empty declaration shows the type of its later items."""
+    editor.open("main.crn", 'def f():\n    found = []\n    found.append("tea")\n')
+    assert editor.wrong("main.crn") == [[]]
+    assert editor.at("hover", 1, 6)["contents"][0]["value"] == "found: list[str]"
+
+
 def test_unfinished_function_does_not_hide_the_next(editor: Editor):
     """An unfinished call does not hide the declarations below it."""
     editor.open(

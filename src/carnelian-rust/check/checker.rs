@@ -10,6 +10,7 @@ use crate::check::flow::{Binding, Entered, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
 use crate::check::sharing::RelinkSpec;
+use crate::check::statements::Empty;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
@@ -193,6 +194,8 @@ pub struct Checker {
     pub aliases: Vec<Binding>,
     /// Where names stand that need a variable of their own.
     pub apart: HashSet<usize>,
+    /// The type learned for each local empty collection, by declaration site.
+    pub empty: HashMap<usize, Empty>,
     /// The names that have to mean the place itself, because something changes there, by where they stand.
     pub in_place: HashSet<usize>,
     /// The names that mean a part of what the function only reads, by where they stand.

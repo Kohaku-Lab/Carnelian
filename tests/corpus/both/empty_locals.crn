@@ -1,0 +1,47 @@
+"""Local collections get their types at the first use that supplies them."""
+
+
+class User:
+    name: str
+
+
+def names(users: list[User]) -> list[str]:
+    found = []
+    for user in users:
+        found.append(user.name)
+    return found
+
+
+def initial() -> list[int]:
+    result = []
+    return result
+
+
+def count(xs: list[int]) -> int:
+    return len(xs)
+
+
+def main():
+    print(names([User("Ann"), User("Bo")]))
+    print(initial())
+    pending = []
+    print(count(pending))
+    chosen = []
+    chosen.insert(0, 3)
+    more = []
+    more.extend(chosen)
+    print(more[0])
+    words = []
+    words.extend(["tea", "coffee"])
+    print(words)
+    sizes = {}
+    for word in words:
+        sizes[word] = len(word)
+    print(sizes)
+    used = set()
+    used.add(5)
+    print(used)
+    later = []
+    print(len(later))
+    later = [8]
+    print(later)

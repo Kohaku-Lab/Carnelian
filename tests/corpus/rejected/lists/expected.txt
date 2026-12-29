@@ -25,7 +25,7 @@ main.crn:12:13: type: nothing says what this list holds
    |
 12 |     empty = []
    |             ^^
-   = say it with the name: xs: list[int] = []
+   = say it with the name: empty: list[int] = []
 
 main.crn:13:13: type: this list mixes types
    |

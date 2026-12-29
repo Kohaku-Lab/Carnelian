@@ -6,6 +6,7 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Each, Expr, ExprKind, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::builtins::Function;
 
 /// What changes the items that it goes through, for a message.
 pub const LOOP: &str = "the loop";
@@ -63,19 +64,16 @@ impl Checker {
 
     /// Whether the loop reads its items without changing or retaining any object.
     fn read_only_loop(&self, target: &tree::Pattern, body: &[tree::Stmt]) -> bool {
-        use crate::syntax::tree::{ExprKind, StmtKind};
-        use crate::types::builtins::Function;
-
         if target.names().iter().any(|name| self.meaning(&name.text).is_some()) {
             return false;
         }
 
         for line in body {
             match &line.kind {
-                StmtKind::For { target, body, .. } if self.read_only_loop(target, body) => {}
-                StmtKind::Pass | StmtKind::Value(_) => {}
-                StmtKind::Update { place, .. } => {
-                    let ExprKind::Name(name) = &place.kind else { return false };
+                tree::StmtKind::For { target, body, .. } if self.read_only_loop(target, body) => {}
+                tree::StmtKind::Pass | tree::StmtKind::Value(_) => {}
+                tree::StmtKind::Update { place, .. } => {
+                    let tree::ExprKind::Name(name) = &place.kind else { return false };
                     if !self.meaning(name).is_some_and(|binding| binding.place.ty.is_number()) {
                         return false;
                     }
@@ -86,7 +84,7 @@ impl Checker {
             for value in line.values() {
                 let mut reads = true;
                 value.walk(&mut |one| {
-                    if let ExprKind::Call { callee, .. } = &one.kind {
+                    if let tree::ExprKind::Call { callee, .. } = &one.kind {
                         let function = callee.name().and_then(|name| self.builtin_named(name));
                         reads &= matches!(
                             function,

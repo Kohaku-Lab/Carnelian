@@ -25,13 +25,16 @@ impl Checker {
         differs: impl FnOnce(&Type) -> String,
     ) -> Expr {
         let value = self.value_as(value, Some(wanted));
+        self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.as_function(fitted(self.as_any(value, wanted), wanted), wanted);
 
         if !wanted.takes(&value.ty) {
+            let before = self.found.len();
             match wanted.takes(value.ty.bare()) {
                 true => self.may_be_none(&value, &format!("and here {wanted} is needed")),
                 false => self.differs(&value, wanted, differs),
             }
+            self.collection_origin(&value, before, value.span.start);
         }
         value
     }

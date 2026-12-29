@@ -1,0 +1,21 @@
+def wrong():
+    found = []
+    found.append(1)
+    found.append("apple")
+    places = {}
+    places["home"] = 1
+    places["away"] = "out"
+    used = set()
+    used.add("a")
+    used.add(2)
+
+
+def early():
+    pending = []
+    print(pending[0])
+    pending.append(2)
+
+
+def missing():
+    result = []
+    print(len(result))

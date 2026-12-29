@@ -28,8 +28,15 @@ impl Checker {
             }
         }
 
-        let wanted = known.or(said);
-        let value = self.assigned(&name.text, wanted.as_ref(), value);
+        let wanted = known.or(said).or_else(|| self.empty_local(name, value));
+        let previous = before.as_ref().map(|one| &one.place);
+        let found = self.found.len();
+        let hint = wanted.as_ref().filter(|_| !previous.is_some_and(|of| self.awaits_type(of)));
+        let value = self.assigned(&name.text, hint, value);
+        if let Some(of) = previous {
+            self.infer_collection(of, &value.ty, name.span);
+            self.collection_origin(of, found, value.span.start);
+        }
         let ty = wanted.unwrap_or_else(|| value.ty.clone());
 
         self.let_name(name, before, ty, value)

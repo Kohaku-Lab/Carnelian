@@ -1,0 +1,26 @@
+main.crn:4:18: type: `append` takes int here, and this is str (list[int] inferred on line 3)
+  |
+4 |     found.append("apple")
+  |                  ^^^^^^^
+
+main.crn:7:22: type: `places["away"]` is int, and this is str (dict[str, int] inferred on line 6)
+  |
+7 |     places["away"] = "out"
+  |                      ^^^^^
+
+main.crn:10:14: type: `add` takes str here, and this is int (set[str] inferred on line 9)
+   |
+10 |     used.add(2)
+   |              ^
+
+main.crn:14:15: type: nothing says what this list holds
+   |
+14 |     pending = []
+   |               ^^
+   = say it with the name: pending: list[int] = []
+
+main.crn:20:14: type: nothing says what this list holds
+   |
+20 |     result = []
+   |              ^^
+   = say it with the name: result: list[int] = []

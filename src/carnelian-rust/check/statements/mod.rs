@@ -3,9 +3,11 @@
 mod assign;
 mod block;
 mod branches;
+mod inference;
 mod leaving;
 mod loops;
 mod places;
 mod unpacking;
 
+pub use inference::Empty;
 pub use loops::{every_value, LOOP};

@@ -17,6 +17,9 @@ use crate::types::{Size, Type};
 impl Checker {
     /// `place = value`. The value is worked out first, as in Python.
     pub fn put(&mut self, place: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
+        if !self.empty.is_empty() && self.first_entry(place, value) {
+            return Vec::new();
+        }
         if let Some(lines) = self.put_item(place, value) {
             return lines;
         }
@@ -24,6 +27,7 @@ impl Checker {
             return self.put_slice(of, from, to, step, value, place.span);
         }
 
+        let before = self.found.len();
         let target = match self.value_to_change(place) {
             Expr { kind: ExprKind::Known(inner), .. } => *inner,
             target => target,
@@ -37,6 +41,9 @@ impl Checker {
         let value = self.expected(value, &ty, |given| {
             format!("`{}` is {ty}, and this is {given}", write_value(place))
         });
+        if let ExprKind::Entry { of, .. } = &target.kind {
+            self.collection_origin(of, before, place.span.start);
+        }
         self.put_into(target, value, place, false)
     }
 

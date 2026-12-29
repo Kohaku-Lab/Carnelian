@@ -20,6 +20,7 @@ impl Checker {
         self.is_source = true;
         let found = self.found.len();
         let mut of = self.value(source);
+        self.needs_items(&of);
         if self.is_reader(&of.ty) {
             of = self.lines_of(of, source);
         }

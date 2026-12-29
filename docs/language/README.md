@@ -63,7 +63,14 @@ dict with known keys to fill fixed parameters. A variable number of arguments go
 ## Names and types
 
 A name keeps its type. `cups = 3` infers `int`; `price: float = 3` converts the integer to `3.0`.
-An empty collection needs an item type: `orders: list[str] = []`.
+Inside a function, the first use that tells what `[]`, `{}` or `set()` holds gives it its type.
+
+```python
+orders = []
+orders.append("tea")  # orders is a list[str]
+```
+
+If you need the item type sooner, write `orders: list[str] = []`.
 
 | Type | Example |
 |---|---|

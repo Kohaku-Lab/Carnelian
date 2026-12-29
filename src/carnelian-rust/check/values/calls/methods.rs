@@ -75,10 +75,16 @@ impl Checker {
         args: &[tree::Arg],
         span: Span,
     ) -> (ExprKind, Type) {
+        let before = self.found.len();
         let form = form(method, &of.ty, args.len());
         let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
+        if let Some(item) = args.last() {
+            self.collection_origin(&of, before, item.span.start);
+        }
+        self.infer_method(&of, method, &args, name.span);
+
         if let Type::List(item) = &of.ty {
             if matches!(method, Method::Index | Method::Count | Method::Remove)
                 && !self.has_equal(item)
@@ -209,6 +215,11 @@ impl Checker {
         let checked = args.iter().zip(&form.takes).map(|(arg, ty)| {
             if matches!(of_ty, Type::Set(_)) && method == Method::Update {
                 return self.set_update_arg(&arg.value, of_ty, ty, &name.text);
+            }
+
+            if method == Method::Extend && matches!(ty, Type::List(item) if **item == Type::Broken)
+            {
+                return self.as_list(&arg.value);
             }
 
             // A list may come from anything that is gone through.

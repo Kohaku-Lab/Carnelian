@@ -18,7 +18,7 @@ main.crn:9:9: type: nothing says what this set holds
   |
 9 |     f = set()
   |         ^^^^^
-  = say it with the name: s: set[int] = set()
+  = say it with the name: f: set[int] = set()
 
 main.crn:10:9: type: `|` does not work with set[int] and set[str]
    |
