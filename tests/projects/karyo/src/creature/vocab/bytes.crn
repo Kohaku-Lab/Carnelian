@@ -1,0 +1,263 @@
+"""MessagePack, as far as rows and doors need it: everything but its kinds of its own. Numbers and lengths
+are written in the shortest form, so one value has one row of bytes."""
+
+
+enum Head:
+    """The next value, or the beginning of it: `size` bytes, `count` values or `count` pairs follow."""
+
+    Nil
+    Bool(value: bool)
+    Uint(value: u64)
+    Int(value: int)
+    Float(value: float)
+    Text(size: usize)
+    Bin(size: usize)
+    List(count: usize)
+    Map(count: usize)
+
+
+class Found:
+    """What stands at a place, and how many bytes that took."""
+
+    head: Head
+    size: usize
+
+
+def put_uint(mutable out: list[u8], value: u64):
+    if value < 0x80:
+        put_last(out, value, 1)
+    elif value < 0x100:
+        put_marked(out, 0xCC, value, 1)
+    elif value < 0x1_0000:
+        put_marked(out, 0xCD, value, 2)
+    elif value < 0x1_0000_0000:
+        put_marked(out, 0xCE, value, 4)
+    else:
+        put_marked(out, 0xCF, value, 8)
+
+
+def put_int(mutable out: list[u8], value: int):
+    if value >= 0:
+        put_uint(out, bits(value))
+    elif value >= -0x20:
+        put_last(out, bits(value), 1)
+    elif value >= -0x80:
+        put_marked(out, 0xD0, bits(value), 1)
+    elif value >= -0x8000:
+        put_marked(out, 0xD1, bits(value), 2)
+    elif value >= -0x8000_0000:
+        put_marked(out, 0xD2, bits(value), 4)
+    else:
+        put_marked(out, 0xD3, bits(value), 8)
+
+
+def put_float(mutable out: list[u8], value: float):
+    put_marked(out, 0xCB, float_bits(value), 8)
+
+
+def put_text_head(mutable out: list[u8], size: usize):
+    if size < 32:
+        out.append(u8(0xA0 + size))
+    elif size < 0x100:
+        put_marked(out, 0xD9, u64(size), 1)
+    else:
+        put_long(out, 0xDA, size)
+
+
+def put_bin_head(mutable out: list[u8], size: usize):
+    if size < 0x100:
+        put_marked(out, 0xC4, u64(size), 1)
+    else:
+        put_long(out, 0xC5, size)
+
+
+def put_list_head(mutable out: list[u8], count: usize):
+    """`count` values follow."""
+    if count < 16:
+        out.append(u8(0x90 + count))
+    else:
+        put_long(out, 0xDC, count)
+
+
+def put_map_head(mutable out: list[u8], count: usize):
+    """`count` pairs of values follow."""
+    if count < 16:
+        out.append(u8(0x80 + count))
+    else:
+        put_long(out, 0xDE, count)
+
+
+def put_long(mutable out: list[u8], mark: u8, size: usize):
+    """A length of two bytes, or of four. The mark for four follows that for two."""
+    if size < 0x1_0000:
+        put_marked(out, mark, u64(size), 2)
+    else:
+        put_marked(out, u8(mark + 1), u64(size), 4)
+
+
+def put_marked(mutable out: list[u8], mark: u8, value: u64, count: usize):
+    out.append(mark)
+    put_last(out, value, count)
+
+
+def head_of(data: bytes) -> Found | None:
+    """What `data` begins with. None: that is nothing that a row has, or not all of it is there."""
+    if not data:
+        return None
+
+    mark = data[0]
+    if mark < 0x80:
+        return Found(Head.Uint(u64(mark)), 1)
+    if mark < 0x90:
+        return Found(Head.Map(usize(mark & 0x0F)), 1)
+    if mark < 0xA0:
+        return Found(Head.List(usize(mark & 0x0F)), 1)
+    if mark < 0xC0:
+        return Found(Head.Text(usize(mark & 0x1F)), 1)
+    if mark >= 0xE0:
+        return Found(Head.Int(mark - 0x100), 1)
+    return marked(data, mark)
+
+
+def marked(data: bytes, mark: int) -> Found | None:
+    """The same for a mark that says how many bytes its number or its length has."""
+    match mark:
+        case 0xC0:
+            return Found(Head.Nil, 1)
+        case 0xC2 | 0xC3:
+            return Found(Head.Bool(mark == 0xC3), 1)
+        case 0xCA | 0xCB:
+            size = 4 if mark == 0xCA else 8
+            number = number_in(data, size)
+            if number is None:
+                return None
+            return Found(Head.Float(float_of(number, size)), usize(1 + size))
+        case 0xCC | 0xCD | 0xCE | 0xCF:
+            size = 1 << (mark - 0xCC)
+            number = number_in(data, size)
+            if number is None:
+                return None
+            return Found(Head.Uint(number), usize(1 + size))
+        case 0xD0 | 0xD1 | 0xD2 | 0xD3:
+            size = 1 << (mark - 0xD0)
+            number = number_in(data, size)
+            if number is None:
+                return None
+            return Found(Head.Int(signed(number, size)), usize(1 + size))
+        case _:
+            return long(data, mark)
+
+
+def long(data: bytes, mark: int) -> Found | None:
+    """The same for a mark with a length behind it, of one, two or four bytes."""
+    size = length_size(mark)
+    number = number_in(data, size) if size > 0 else None
+    if number is None:
+        return None
+
+    count = usize(number)
+    if mark <= 0xC6:
+        return Found(Head.Bin(count), usize(1 + size))
+    if mark <= 0xDB:
+        return Found(Head.Text(count), usize(1 + size))
+    if mark <= 0xDD:
+        return Found(Head.List(count), usize(1 + size))
+    return Found(Head.Map(count), usize(1 + size))
+
+
+def length_size(mark: int) -> int:
+    """How many bytes the length has. 0: the mark is one of the kinds that no row has."""
+    match mark:
+        case 0xC4 | 0xD9:
+            return 1
+        case 0xC5 | 0xDA | 0xDC | 0xDE:
+            return 2
+        case 0xC6 | 0xDB | 0xDD | 0xDF:
+            return 4
+        case _:
+            return 0
+
+
+def counting(head: Head) -> u64 | None:
+    """A counting number, in whatever form its writer has given it."""
+    match head:
+        case Head.Uint(value):
+            return value
+        case Head.Int(value):
+            return bits(value) if value >= 0 else None
+        case Head.Float(value):
+            # From 2 ** 53 on a float does not tell one number from the next.
+            is_exact = 0.0 <= value and value < 9007199254740992.0
+            return u64(int(value)) if is_exact and value % 1.0 == 0.0 else None
+        case _:
+            return None
+
+
+def size_of_value(data: bytes) -> usize | None:
+    """How many bytes the next value has, with everything in it."""
+    at = 0
+    left = 1
+    while left > 0:
+        found = head_of(data[at:])
+        if found is None:
+            return None
+
+        at += found.size
+        left -= 1
+        match found.head:
+            case Head.Text(size):
+                if size > len(data) - at or not is_text(data[at : at + size]):
+                    return None
+                at += size
+            case Head.Bin(size):
+                if size > len(data) - at:
+                    return None
+                at += size
+            case Head.List(count):
+                left += count
+            case Head.Map(count):
+                left += 2 * count
+            case _:
+                pass
+    return usize(at)
+
+
+def is_text(data: bytes) -> bool:
+    """Whether these bytes are UTF-8."""
+    rust:
+        std::str::from_utf8(data).is_ok()
+
+
+def put_last(mutable out: list[u8], value: u64, count: usize):
+    """The last `count` bytes of a number, the largest first."""
+    rust:
+        out.extend_from_slice(&value.to_be_bytes()[8 - count..]);
+
+
+def number_in(data: bytes, size: int) -> u64 | None:
+    """The number in the `size` bytes behind the mark."""
+    rust:
+        let bytes = data.get(1..=size as usize)?;
+        Some(bytes.iter().fold(0, |sum, byte| sum << 8 | u64::from(*byte)))
+
+
+def bits(value: int) -> u64:
+    rust:
+        value as u64
+
+
+def signed(number: u64, size: int) -> int:
+    """The number with its sign, which is the first bit of the `size` bytes it had."""
+    rust:
+        let free = 64 - 8 * size;
+        ((number << free) as i64) >> free
+
+
+def float_bits(value: float) -> u64:
+    rust:
+        value.to_bits()
+
+
+def float_of(number: u64, size: int) -> float:
+    rust:
+        if size == 4 { f64::from(f32::from_bits(number as u32)) } else { f64::from_bits(number) }

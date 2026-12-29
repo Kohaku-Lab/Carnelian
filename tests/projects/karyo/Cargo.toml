@@ -1,4 +1,4 @@
-# Two parts of a crate that is in use, written in Carnelian.
+# Three parts of a crate that is in use, written in Carnelian.
 [package]
 name = "karyo-parts"
 version = "0.0.0"

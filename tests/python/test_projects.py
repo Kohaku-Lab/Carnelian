@@ -170,10 +170,10 @@ def test_a_cargo_project_uses_modules():
     assert "2 passed" in tested.stdout
 
 
-def test_two_parts_of_a_crate_in_use_pass_its_own_tests():
+def test_three_parts_of_a_crate_in_use_pass_its_own_tests():
     tested = run("cargo", "test", "--quiet", at=PROJECTS / "karyo")
     assert tested.returncode == 0, tested.stdout + tested.stderr
-    assert "9 passed" in tested.stdout
+    assert "12 passed" in tested.stdout
 
 
 def test_a_file_and_the_rust_beside_it_use_the_types_of_each_other():
