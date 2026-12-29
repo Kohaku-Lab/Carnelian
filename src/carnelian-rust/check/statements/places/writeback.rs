@@ -18,7 +18,7 @@ fn lookup(line: &Stmt) -> Option<Lookup<'_>> {
     let StmtKind::Assign { name, ty: None, value } = &line.kind else { return None };
     let ExprKind::Call { callee, args } = &value.kind else { return None };
     let ExprKind::Attribute { of, name: method } = &callee.kind else { return None };
-    let ExprKind::Name(dict) = &of.kind else { return None };
+    let dict = of.name()?;
     let [Arg { name: None, value: key }, Arg { name: None, value: default }] = args.as_slice()
     else {
         return None;
@@ -37,8 +37,7 @@ fn appended<'a>(line: &'a Stmt, name: &str) -> Option<&'a Expr> {
     let ExprKind::Attribute { of, name: method } = &callee.kind else { return None };
     let [Arg { name: None, value }] = args.as_slice() else { return None };
 
-    let same = matches!(&of.kind, ExprKind::Name(text) if text == name);
-    (same && method.text == "append").then_some(value)
+    (of.name() == Some(name) && method.text == "append").then_some(value)
 }
 
 impl Checker {
@@ -91,8 +90,8 @@ impl Checker {
 
         let StmtKind::Put { place, value } = &put.kind else { return None };
         let ExprKind::Index { of, at } = &place.kind else { return None };
-        if !matches!(&of.kind, ExprKind::Name(text) if text == lookup.dict)
-            || !matches!(&value.kind, ExprKind::Name(text) if text == lookup.temp)
+        if of.name() != Some(lookup.dict)
+            || value.name() != Some(lookup.temp)
             || !plain(lookup.key)
             || write_value(at) != write_value(lookup.key)
             || !plain(item)
@@ -103,12 +102,8 @@ impl Checker {
         let other_use = self.mentions.iter().any(|one| {
             one.name == lookup.temp && !(append.span.start..put.span.end).contains(&one.at)
         });
-        if other_use
-            || matches!(&item.kind, ExprKind::Name(name) if name == lookup.temp || name == lookup.dict)
-        {
-            return None;
-        }
-        Some(combined(&lookup, get.span.to(put.span), item))
+        let is_free = !other_use && item.name() != Some(lookup.temp);
+        is_free.then(|| combined(&lookup, get.span.to(put.span), item))
     }
 
     /// Offers the in-place form when a modification of a temporary list was refused.

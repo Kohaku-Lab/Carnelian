@@ -2,25 +2,25 @@ main.crn:8:16: type: a stored function needs a value that stays the same, but lo
   |
 8 |         return lambda: self.count
   |                ^^^^^^^^^^^^^^^^^^
-  = extract the needed value first and pass it to a factory: def make(count: int) -> () -> int:
+  = give a function the value, and return this one: def make(count: int) -> () -> int:
 
 main.crn:12:12: type: a stored function needs a value that stays the same, but looks at `c`
    |
 12 |     return lambda: c.count
    |            ^^^^^^^^^^^^^^^
-   = extract the needed value first and pass it to a factory: def make(count: int) -> () -> int:
+   = give a function the value, and return this one: def make(count: int) -> () -> int:
 
 main.crn:16:12: type: a stored function needs a value that stays the same, but looks at `xs`
    |
 16 |     return lambda n: xs[n]
    |            ^^^^^^^^^^^^^^^
-   = extract the needed value first and pass it to a factory: def make(item: int) -> (int) -> int:
+   = give a function the value, and return this one: def make(item: int) -> (int) -> int:
 
 main.crn:21:31: type: a stored function needs a value that stays the same, but looks at `n`
    |
 21 |     xs: list[(int) -> int] = [lambda x: x + n]
    |                               ^^^^^^^^^^^^^^^
-   = pass an independent value to a factory: def make(n: int) -> (int) -> int:
+   = give a function the value, and return this one: def make(n: int) -> (int) -> int:
 
 main.crn:27:11: type: (int) -> int is not written as text
    |
@@ -31,4 +31,4 @@ main.crn:34:19: type: a stored function needs a value that stays the same, but l
    |
 34 |         fs.append(lambda: n)
    |                   ^^^^^^^^^
-   = pass an independent value to a factory: def make(n: int) -> () -> int:
+   = give a function the value, and return this one: def make(n: int) -> () -> int:

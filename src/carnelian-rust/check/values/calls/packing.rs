@@ -221,11 +221,14 @@ fn packed(dict: bool, parts: Vec<(bool, Expr)>, call: Span) -> Expr {
 
 /// Marks dictionaries whose keys have to be checked at the call site.
 fn check_options(head: &Head, given: &mut Given) {
-    let Some(at) = head.params.iter().position(|p| p.passing == Passing::Options) else { return };
     let reserved = head.params.iter().filter(|p| !p.passing.collects()).map(|p| p.name.clone());
-    let arg = &mut given.args[at];
-    if let ExprKind::Spread(parts) = &mut arg.kind {
-        arg.kind = ExprKind::Options { parts: std::mem::take(parts), reserved: reserved.collect() };
+    let reserved: Vec<String> = reserved.collect();
+
+    for (param, arg) in head.params.iter().zip(&mut given.args) {
+        if let (Passing::Options, ExprKind::Spread(parts)) = (param.passing, &mut arg.kind) {
+            let (parts, reserved) = (std::mem::take(parts), reserved.clone());
+            arg.kind = ExprKind::Options { parts, reserved };
+        }
     }
 }
 

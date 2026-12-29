@@ -140,18 +140,15 @@ impl Checker {
             Type::None => String::new(),
             ty => format!(" -> {ty}"),
         };
-        let how = match safe {
-            false => "extract the needed value first and pass it to a factory",
-            true => "pass an independent value to a factory",
-        };
 
-        let parameter = if safe {
-            format!("{name}: {}", self.vars[var].ty)
-        } else {
-            needed_part(closure, var).unwrap_or_else(|| format!("value: {}", closure.gives))
+        let parameter = match safe {
+            true => format!("{name}: {}", self.vars[var].ty),
+            false => {
+                needed_part(closure, var).unwrap_or_else(|| format!("value: {}", closure.gives))
+            }
         };
         let write = format!("def make({parameter}) -> ({args}){result}:");
-        self.wrong_type(span, message, how, write);
+        self.wrong_type(span, message, "give a function the value, and return this one", write);
     }
 }
 
