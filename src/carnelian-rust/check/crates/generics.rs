@@ -139,7 +139,16 @@ impl Checker {
     pub fn head_of(&self, signature: &Signature, known: &Chosen) -> Result<Head, String> {
         let params = signature.params.iter().map(|(name, shape)| {
             let (mode, ty) = self.taken_as(signature, shape, known)?;
-            Ok(Param { mode, name: name.clone(), ty, is_open: false, default: None, span: None })
+
+            Ok(Param {
+                mode,
+                passing: Default::default(),
+                name: name.clone(),
+                ty,
+                is_open: false,
+                default: None,
+                span: None,
+            })
         });
         let params = params.collect::<Result<Vec<Param>, String>>()?;
 

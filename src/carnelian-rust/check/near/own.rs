@@ -161,7 +161,15 @@ fn type_of(shape: &Shape, known: &Known) -> Option<Type> {
 /// A field as a class has it.
 fn param(name: &str, shape: &Shape, known: &Known) -> Option<Param> {
     let (mode, ty, name) = (Mode::Read, type_of(shape, known)?, name.to_owned());
-    Some(Param { mode, name, ty, is_open: false, default: None, span: None })
+    Some(Param {
+        mode,
+        passing: Default::default(),
+        name,
+        ty,
+        is_open: false,
+        default: None,
+        span: None,
+    })
 }
 
 /// How a message writes a field. One of a tuple has no name.

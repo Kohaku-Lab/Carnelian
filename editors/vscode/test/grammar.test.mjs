@@ -91,6 +91,11 @@ test("a name in a condition gets a value", () => {
   assert.equal(scope("if (n := len(xs)) > 3:", ":="), "keyword.operator.assignment");
 });
 
+test("the stars in parameters and calls are operators", () => {
+  assert.equal(scope("def f(*xs: int, **opts: str):", "*"), "keyword.operator.arithmetic");
+  assert.equal(scope("f(*xs, **opts)", "**"), "keyword.operator.arithmetic");
+});
+
 test("stars in collection literals are operators", () => {
   assert.equal(scope("head, *tail = xs", "*"), "keyword.operator.arithmetic");
   assert.equal(scope("[0, *xs]", "*"), "keyword.operator.arithmetic");

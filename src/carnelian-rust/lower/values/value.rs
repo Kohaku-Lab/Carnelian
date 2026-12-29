@@ -160,6 +160,10 @@ impl Lowerer<'_> {
             ExprKind::List(items) => (self.items(items, &value.ty), Rep::New),
             ExprKind::Dict(entries) => (self.entries(entries, &value.ty), Rep::New),
             ExprKind::Spread(parts) => (self.spread(parts, &value.ty, value.span), Rep::New),
+            ExprKind::Options { parts, reserved } => {
+                (self.options(parts, reserved, value.span), Rep::New)
+            }
+
             ExprKind::Set(items) => (self.members(items, &value.ty), Rep::New),
             ExprKind::Tuple(parts) => {
                 (Expr::Tuple(parts.iter().map(|part| self.owned(part)).collect()), Rep::New)

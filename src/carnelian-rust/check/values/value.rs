@@ -200,6 +200,12 @@ impl Checker {
                 self.broken()
             }
 
+            tree::ExprKind::Unpacked { value, .. } => {
+                let message = "this call cannot unpack arguments here".to_owned();
+                self.wrong_type(span, message, "give one value", crate::syntax::write_value(value));
+                self.broken()
+            }
+
             tree::ExprKind::List(items) => self.list(items, inside, span),
             tree::ExprKind::Expanded { dict, parts } => self.expanded(*dict, parts, inside, span),
             tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),

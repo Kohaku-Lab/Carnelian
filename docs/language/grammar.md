@@ -30,12 +30,14 @@ trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise }
 implement = "implement" type [ "for" type ] ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
 method    = promised body ;
 promise   = promised NEWLINE ;
-promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head ;
+promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
 
-function  = "def" NAME [ generics ] "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
+function  = "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 head      = [ "->" result ] [ "raises" NAME { "," NAME } ] ;
 result    = [ "view" ] type | NAME "[" "view" type "]" ;
+parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;
 parameter = [ "mutable" | "take" ] variable ;
+starred-parameters = "**" NAME ":" type | "*" ( NAME ":" type | "," parameter ) { "," parameter } [ "," "**" NAME ":" type ] ;
 variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
@@ -97,8 +99,9 @@ power     = part [ "**" factor ] ;
 
 part      = atom { call | "." NAME | place } ;
 call      = "(" [ arguments [ "," ] ] ")" | "(" value each ")" ;
-arguments = value { "," value } { "," named } | named { "," named } ;
-named     = NAME "=" value ;
+arguments = positional { "," positional } { "," named } | named { "," named } ;
+positional = [ "*" ] value ;
+named     = NAME "=" value | "**" value ;
 place     = "[" values "]" | "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 
 atom      = INT | FLOAT | text | bytes | "True" | "False" | "None" | NAME | "(" value ")"

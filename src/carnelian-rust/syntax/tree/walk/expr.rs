@@ -15,6 +15,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         ExprKind::Bool(_) | ExprKind::None | ExprKind::Name(_) => {}
 
         ExprKind::Bind { name, value } => visit_named(name, value, visit),
+        ExprKind::Unpacked { dict: _, value } => visit_expr(value, visit),
         ExprKind::Negate(one) | ExprKind::Not(one) | ExprKind::IsNone { of: one, is_not: _ } => {
             visit_expr(one, visit);
         }

@@ -6,6 +6,7 @@ use crate::backend::python::functions::special::{
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
+use crate::program::Passing;
 use crate::types::Type;
 
 /// Writes a function, or a method of `class`.
@@ -120,15 +121,19 @@ pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
             format!("{} = crn::Given::new({})", param.name, value(&default.value, 0))
         }
         Some(default) => format!("{} = {}", param.name, value(&default.value, 0)),
-        None => param.name.clone(),
+        None => format!("{}{}", param.passing.prefix(), param.name),
     });
     let shown = params.iter().map(|param| match &param.default {
         Some(default) => format!("{}={}", param.python(), default.written),
-        None => param.python().to_owned(),
+        None => format!("{}{}", param.passing.prefix(), param.python()),
     });
 
-    let taken: Vec<String> = taken.collect();
-    let shown: Vec<String> = me.map(str::to_owned).into_iter().chain(shown).collect();
+    let mut taken: Vec<String> = taken.collect();
+    let mut shown: Vec<String> = me.map(str::to_owned).into_iter().chain(shown).collect();
+    if let Some(at) = PyParam::star_before(params) {
+        taken.insert(at, "*".to_owned());
+        shown.insert(at + usize::from(me.is_some()), "*".to_owned());
+    }
     let shown = format!("({})", shown.join(", "));
     format!("#[pyo3(signature = ({}), text_signature = {shown:?})]", taken.join(", "))
 }
@@ -153,6 +158,13 @@ fn holder(rust: &str) -> String {
 /// `name: type`, as the function takes it from Python.
 pub fn taken(param: &PyParam) -> String {
     let (name, rust) = (&param.name, &param.rust);
+    match param.passing {
+        Passing::Args => return format!("{name}: &pyo3::Bound<'_, pyo3::types::PyTuple>"),
+        Passing::Options => {
+            return format!("{name}: Option<&pyo3::Bound<'_, pyo3::types::PyDict>>")
+        }
+        _ => {}
+    }
     let class = holder(rust);
 
     match param.way {
@@ -178,9 +190,10 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     for param in &one.params {
         for other in &param.meets {
             let other = if other == "self" { &itself } else { other };
-            let object = match param.is_kept() {
-                true => format!("{}.object()", param.name),
-                false => format!("Some({}.as_any().as_unbound())", param.name),
+            let object = match param.passing {
+                Passing::Options => format!("{}.map(|d| d.as_any().as_unbound())", param.name),
+                _ if param.is_given() => format!("{}.object()", param.name),
+                _ => format!("Some({}.as_any().as_unbound())", param.name),
             };
             before.push(format!("crn::apart({object}, {other}.as_ptr())?;"));
         }
@@ -195,6 +208,13 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
 
     for param in &one.params {
         let (name, now) = (&param.name, now(one, param));
+        let ty = &param.rust;
+        match param.passing {
+            Passing::Args => before.push(format!("let {name}: {ty} = crn::FromPython::from_python({name}.as_any())?;")),
+            Passing::Options => before.push(format!("let {name}: {ty} = match {name} {{ Some(d) => crn::FromPython::from_python(d.as_any())?, None => carnelian_std::Dict::new() }};")),
+            _ => {}
+        }
+
         match param.way {
             Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
             Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),

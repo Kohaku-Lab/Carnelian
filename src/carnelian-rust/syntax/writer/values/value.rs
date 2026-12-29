@@ -20,6 +20,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         ExprKind::Bool(true) => "True".to_owned(),
         ExprKind::Bool(false) => "False".to_owned(),
         ExprKind::Name(name) => name.clone(),
+        ExprKind::Unpacked { dict, value: given } => unpacked(*dict, given),
         ExprKind::Bind { name, value: given } => format!("({} := {})", name.text, value(given, 0)),
 
         ExprKind::Negate(inner) => {
@@ -89,6 +90,12 @@ fn bytes_text(bytes: &[u8]) -> String {
         _ => format!("\\x{one:02x}"),
     });
     format!("b\"{}\"", text.collect::<String>())
+}
+
+/// An iterable or dictionary that supplies arguments.
+fn unpacked(dict: bool, given: &Expr) -> String {
+    let stars = if dict { "**" } else { "*" };
+    format!("{stars}{}", value(given, 0))
 }
 
 /// An argument, with its name if it has one.

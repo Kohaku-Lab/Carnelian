@@ -23,7 +23,7 @@ impl Checker {
             }
 
             had_default |= param.default.is_some() && !is_made;
-            if had_default && param.default.is_none() {
+            if had_default && param.default.is_none() && param.passing == tree::Passing::Either {
                 let message = format!("`{name}` comes after one with a default, and has none");
                 self.wrong(Kind::Type, span, message);
             }
@@ -36,7 +36,14 @@ impl Checker {
     /// A parameter or a field with its type and its default.
     fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
         let (name, mode) = (param.name.text.clone(), param.mode);
+        let passing = param.passing;
         let ty = self.type_of(&param.ty);
+        let ty = match passing {
+            tree::Passing::Args => Type::List(Box::new(ty)),
+            tree::Passing::Options => Type::Dict(Box::new(Type::Str), Box::new(ty)),
+            _ => ty,
+        };
+
         let is_open = matches!(ty.bare(), Type::Param(_));
         let default = param.default.as_ref().map(|value| Default {
             value: self.default(&name, &ty, value),
@@ -54,7 +61,7 @@ impl Checker {
             self.mutable(param, &ty);
         }
 
-        Param { mode, name, ty, is_open, default, span: Some(param.name.span) }
+        Param { mode, passing, name, ty, is_open, default, span: Some(param.name.span) }
     }
 
     /// Checks that a `mutable` parameter can be one.

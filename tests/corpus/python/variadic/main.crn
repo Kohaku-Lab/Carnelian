@@ -1,0 +1,26 @@
+"""Positional and named collections in Python."""
+
+export total, only, collect, Item, add to python
+
+
+class Item:
+    value: int
+
+    def plus(self, *items: int, scale: int = 1) -> int:
+        return (self.value + sum(items)) * scale
+
+
+def add(mutable target: Item, *others: Item):
+    target.value += sum(one.value for one in others)
+
+
+def total(base: int, *items: int, scale: int = 1, **options: int) -> int:
+    return (base + sum(items) + options.get("extra", 0)) * scale
+
+
+def only(x: int = 7, *, limit: int) -> int:
+    return min(x, limit)
+
+
+def collect(*words: str) -> str:
+    return ",".join(words)

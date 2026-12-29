@@ -2,6 +2,7 @@
 
 mod cases;
 mod declarations;
+mod parameters;
 mod statements;
 mod values;
 mod walk;
@@ -11,6 +12,7 @@ pub use declarations::{
     Alias, Class, Const, Enum, Export, Function, Generic, Implement, Import, Imported, Item, Mode,
     Module, Name, Origin, Param, Receiver, Trait, TypeForm, TypeName, Variant, OWN,
 };
+pub use parameters::Passing;
 pub use statements::{Handler, RustLine, Stmt, StmtKind, WithItem};
 pub use values::{
     Arg, Comparison, Comprehension, DictComprehension, Each, Expr, ExprKind, FormatPart, Lambda,

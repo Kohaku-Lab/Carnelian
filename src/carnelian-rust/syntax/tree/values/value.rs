@@ -62,6 +62,11 @@ pub enum ExprKind {
         value: Box<Expr>,
         how: Rescue,
     },
+    /// A `*values` or `**names` argument of a call.
+    Unpacked {
+        dict: bool,
+        value: Box<Expr>,
+    },
     Call {
         callee: Box<Expr>,
         args: Vec<Arg>,

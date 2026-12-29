@@ -2,7 +2,7 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Function, Mode, Param, Receiver, TypeForm, TypeName};
+use crate::syntax::tree::{Function, Mode, Param, Passing, Receiver, TypeForm, TypeName};
 
 impl Parser {
     /// Reads a function behind its `def`.
@@ -27,7 +27,7 @@ impl Parser {
 
         self.need("(", "after the name of the function")?;
         let receiver = self.receiver();
-        let params = self.list(")", param)?;
+        let params = self.parameters(param)?;
         self.need(")", "after the parameters")?;
 
         let gives = match self.eat_mark("->") {
@@ -62,6 +62,58 @@ impl Parser {
         })
     }
 
+    /// Reads parameters in order, marking all names behind `*` as keyword only.
+    fn parameters(
+        &mut self,
+        mut read: impl FnMut(&mut Self) -> Parsed<Param>,
+    ) -> Parsed<Vec<Param>> {
+        let mut named = false;
+        let mut out = Vec::new();
+
+        while !self.is_mark(")") {
+            let passing = if self.eat_mark("**") {
+                Passing::Options
+            } else if self.eat_mark("*") {
+                if named {
+                    return self.fail_here("a function takes `*` only once; remove the second one");
+                }
+
+                named = true;
+                self.after_star()?
+            } else if named {
+                Passing::Keyword
+            } else {
+                Passing::Either
+            };
+
+            let mut param = read(self)?;
+            param.passing = passing;
+            if passing.collects() && (param.default.is_some() || param.mode != Mode::Read) {
+                return self.fail_here("a starred parameter needs no mode or default; write `*xs: int` or `**options: int`");
+            }
+
+            out.push(param);
+            if !self.eat_mark(",") {
+                break;
+            }
+            if passing == Passing::Options && !self.is_mark(")") {
+                return self.fail_here("`**options` must be the last parameter");
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether the star collects items or begins the keyword-only parameters.
+    fn after_star(&mut self) -> Parsed<Passing> {
+        if !self.eat_mark(",") {
+            return Ok(Passing::Args);
+        }
+        if self.is_mark(")") || self.is_mark("**") || self.is_mark("*") {
+            return self.fail_here("a bare `*` needs a parameter after it; remove `*,`");
+        }
+        Ok(Passing::Keyword)
+    }
+
     /// Reads the lines of a function behind its `head`.
     pub fn function_body(&mut self, head: Function) -> Parsed<Function> {
         self.begin_block("the function")?;
@@ -91,7 +143,7 @@ impl Parser {
             or_none: false,
             is_view: false,
         };
-        Ok(Param { mode, name, ty, default: None })
+        Ok(Param { mode, passing: Passing::Either, name, ty, default: None })
     }
 
     /// Reads `self` or `mutable self` and the comma behind it, if one stands here.
@@ -136,6 +188,6 @@ impl Parser {
             true => Some(self.value()?),
             false => None,
         };
-        Ok(Param { mode, name, ty, default })
+        Ok(Param { mode, passing: Passing::Either, name, ty, default })
     }
 }

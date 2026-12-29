@@ -1,0 +1,17 @@
+"""Only one positional collection, a final keyword collection, and no defaults on either."""
+
+
+def twice(*one: int, *two: int):
+    pass
+
+
+def after(**options: int, x: str):
+    pass
+
+
+def defaults(*xs: int = 1):
+    pass
+
+
+def bare(*,):
+    pass

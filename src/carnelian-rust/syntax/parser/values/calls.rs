@@ -43,8 +43,22 @@ impl Parser {
         self.need(")", "after the arguments")?;
 
         // After the first name, every argument needs one.
-        let named = args.iter().skip_while(|arg| arg.name.is_none());
-        if let Some(late) = named.clone().find(|arg| arg.name.is_none()) {
+        let mut keyword = false;
+        let mut options = false;
+        for late in &args {
+            if let ExprKind::Unpacked { dict, .. } = late.value.kind {
+                if !dict && options {
+                    let message = "`*items` must come before `**options`";
+                    return self.fail(Diagnostic::new(Wrong::Syntax, late.value.span, message));
+                }
+                options |= dict;
+                continue;
+            }
+
+            keyword |= late.name.is_some();
+            if late.name.is_some() || !keyword && !options {
+                continue;
+            }
             let message = "this comes after an argument with a name, and has none";
             return self.fail(Diagnostic::new(Wrong::Syntax, late.value.span, message));
         }
@@ -52,8 +66,17 @@ impl Parser {
         Ok(args)
     }
 
-    /// Reads `value` or `name=value`.
+    /// Reads one positional, named or expanded argument.
     fn arg(&mut self) -> Parsed<Arg> {
+        let dict = self.is_mark("**");
+        if dict || self.is_mark("*") {
+            let start = self.step();
+            let value = Box::new(self.value()?);
+            let span = start.to(value.span);
+            let kind = ExprKind::Unpacked { dict, value };
+            return Ok(Arg { name: None, value: Expr { kind, span } });
+        }
+
         let is_named = matches!(&self.here().kind, Kind::Word(word) if !is_keyword(word))
             && self.tokens[self.at + 1].kind == Kind::Mark("=");
         if !is_named {

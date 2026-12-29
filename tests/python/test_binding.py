@@ -22,6 +22,31 @@ def team() -> ModuleType:
     return build_extension("team", to_rust(TEAM / "main.crn"))
 
 
+def test_positional_and_named_collections():
+    """Python collects extra arguments and enforces keyword-only parameters."""
+    module = build_extension("variadic", to_rust(TEAM.parent / "variadic" / "main.crn"))
+    assert module.total(1) == 1
+    assert module.total(1, 2, 3, extra=4, scale=2) == 20
+    assert module.total(1, *[2, 3], **{"extra": 4}) == 10
+    assert module.only(limit=5) == 5
+    assert module.collect("x", "y") == "x,y"
+    assert str(inspect.signature(module.total)) == "(base, *items, scale=1, **options)"
+    item = module.Item(3)
+    assert item.plus(1, 2, scale=2) == 12
+    module.add(item, module.Item(4), module.Item(5))
+    assert item.value == 12
+    with pytest.raises(ValueError):
+        module.add(item, item)
+    for invalid in [
+        lambda: module.only(1, 2),
+        lambda: module.only(),
+        lambda: module.total(1, "bad"),
+        lambda: module.total(1, x="bad"),
+    ]:
+        with pytest.raises(TypeError):
+            invalid()
+
+
 def test_distinct_scalars_go_over_as_values():
     """Nominal scalar types keep their base representation and range in Python."""
     module = build_extension("distinct", to_rust(TEAM.parent / "distinct" / "main.crn"))

@@ -1,0 +1,19 @@
+main.crn:4:23: syntax: a function takes `*` only once; remove the second one
+  |
+4 | def twice(*one: int, *two: int):
+  |                       ^^^
+
+main.crn:8:27: syntax: `**options` must be the last parameter
+  |
+8 | def after(**options: int, x: str):
+  |                           ^
+
+main.crn:12:26: syntax: a starred parameter needs no mode or default; write `*xs: int` or `**options: int`
+   |
+12 | def defaults(*xs: int = 1):
+   |                          ^
+
+main.crn:16:12: syntax: a bare `*` needs a parameter after it; remove `*,`
+   |
+16 | def bare(*,):
+   |            ^

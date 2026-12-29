@@ -1,7 +1,7 @@
 //! Dicts and sets.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, StmtKind};
+use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::types::owned;
 use crate::lower::values::collections::comprehensions::{in_a_block, new};
 use crate::program::{self, ExprKind};
@@ -54,6 +54,14 @@ impl Lowerer<'_> {
         }
 
         in_a_block(lines, Expr::Name(name), span)
+    }
+
+    /// Combines named arguments whose keys are known only when the program runs.
+    pub fn options(&mut self, parts: &[program::Expr], reserved: &[String], span: Span) -> Expr {
+        let maps = Expr::Array(parts.iter().map(|part| self.owned(part)).collect());
+        let fixed = Expr::Array(reserved.iter().cloned().map(Expr::Text).collect()).borrow();
+        let args = vec![maps, fixed, self.line(span)];
+        self.help(Helper::Options, args)
     }
 
     /// `{a, b}`, a set of type `ty`.

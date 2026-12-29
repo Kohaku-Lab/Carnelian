@@ -285,7 +285,8 @@ impl Checker {
 pub fn is_the_same(asked: &Head, own: &Head, me: &Type) -> bool {
     let chosen = [(SELF.to_owned(), me.clone())].into();
     let is_like = |(one, other): (&Param, &Param)| {
-        one.mode == other.mode && one.ty.with(&chosen) == other.ty && one.name == other.name
+        let same = one.mode == other.mode && one.passing == other.passing;
+        same && one.name == other.name && one.ty.with(&chosen) == other.ty
     };
 
     let is_mutable = |head: &Head| head.receiver == Some(Mode::Mutable);

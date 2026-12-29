@@ -11,6 +11,8 @@ pub enum Helper {
     BoolText,
     /// A code point as a character.
     Chr,
+    /// Collects named arguments, rejecting duplicate names.
+    Options,
     /// One character or byte as a number.
     Ord,
     OrdByte,

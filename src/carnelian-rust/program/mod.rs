@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use crate::source::{SourceFile, Span};
 
-pub use crate::syntax::tree::{Comparison, Logic, Mode, Op};
+pub use crate::syntax::tree::{Comparison, Logic, Mode, Op, Passing};
 pub use cases::{Arm, Case};
 pub use crates::{FileCall, RustCall, RustName};
 pub use declarations::{

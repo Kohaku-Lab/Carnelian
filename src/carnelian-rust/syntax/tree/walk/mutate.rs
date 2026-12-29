@@ -78,9 +78,10 @@ pub fn visit_function(func: &mut Function, visit: &mut impl VisitMut) {
 
 /// Walks a parameter or field mutably.
 fn visit_param(param: &mut Param, visit: &mut impl VisitMut) {
-    visit.name(&mut param.name);
-    visit_type(&mut param.ty, visit);
-    param.default.iter_mut().for_each(|one| visit_expr(one, visit));
+    let Param { mode: _, passing: _, name, ty, default } = param;
+    visit.name(name);
+    visit_type(ty, visit);
+    default.iter_mut().for_each(|one| visit_expr(one, visit));
 }
 
 /// Walks a written type mutably.

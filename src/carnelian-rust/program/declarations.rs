@@ -256,6 +256,7 @@ pub enum Keeps {
 #[derive(Clone, Debug)]
 pub struct Param {
     pub mode: Mode,
+    pub passing: crate::program::Passing,
     pub name: String,
     pub ty: Type,
     /// Whether the type was left open, so that even a small value is lent.

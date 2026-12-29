@@ -1,6 +1,10 @@
 left, right = 1, 2
 
 
+def total(*xs: int, scale: int = 1, **options: int):
+    print(*xs, sep=", ")
+
+
 def f():
     if (n := len(xs)) > 3:
         print(n)

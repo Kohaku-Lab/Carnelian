@@ -2,7 +2,7 @@
 
 use crate::syntax::tree::{
     Class, Enum, Export, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param,
-    Trait, TypeForm, TypeName,
+    Passing, Trait, TypeForm, TypeName,
 };
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, quoted, value};
@@ -187,7 +187,16 @@ pub fn function(one: &Function, deep: usize) -> String {
 pub fn head(one: &Function) -> String {
     let name = format!("{}{}", one.name.text, generics(&one.generics));
     let receiver = one.receiver.iter().map(|receiver| format!("{}self", mode(receiver.mode)));
-    let params: Vec<String> = receiver.chain(one.params.iter().map(param)).collect();
+    let mut params: Vec<String> = receiver.collect();
+    let mut named = false;
+    for one in &one.params {
+        if one.passing == Passing::Keyword && !named {
+            params.push("*".to_owned());
+        }
+        named |= one.passing != Passing::Either;
+        params.push(param(one));
+    }
+
     let gives = match &one.gives {
         Some(ty) => format!(" -> {}", type_name(ty)),
         None => String::new(),
@@ -222,7 +231,7 @@ pub fn param(one: &Param) -> String {
         TypeForm::LeftOut => String::new(),
         _ => format!(": {}", type_name(&one.ty)),
     };
-    format!("{}{}{ty}{default}", mode(one.mode), one.name.text)
+    format!("{}{}{}{ty}{default}", one.passing.prefix(), mode(one.mode), one.name.text)
 }
 
 /// A type with the types in its brackets.

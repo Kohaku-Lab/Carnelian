@@ -1,7 +1,7 @@
 //! What stands at the left edge of a file.
 
 use crate::source::Span;
-use crate::syntax::tree::{Expr, Stmt};
+use crate::syntax::tree::{Expr, Passing, Stmt};
 
 /// A whole file.
 #[derive(Clone, Debug)]
@@ -246,6 +246,7 @@ pub enum Mode {
 #[derive(Clone, Debug)]
 pub struct Param {
     pub mode: Mode,
+    pub passing: Passing,
     pub name: Name,
     pub ty: TypeName,
     pub default: Option<Expr>,

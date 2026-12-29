@@ -1,0 +1,37 @@
+"""Arguments collected by position and name."""
+
+
+def total(base: int, *items: int, scale: int = 1, **options: int) -> int:
+    return (base + sum(items) + options.get("extra", 0)) * scale
+
+
+def split(x: int, *, low: int, high: int = 9) -> bool:
+    return low < x < high
+
+
+def fixed(a: int, b: int) -> int:
+    return a - b
+
+
+def order(x: int) -> int:
+    print(x)
+    return x
+
+
+def main():
+    xs = [2, 3]
+    options = {"extra": 4}
+    print(total(1), total(1, 2, 3, scale=2, extra=4))
+    print(total(1, *xs, **options))
+    print(total(1, *xs, 7, *xs, extra=2, **{"more": 1}))
+    print(total(order(1), order(2), extra=order(3), scale=order(4), other=order(5)))
+    print(total(extra=order(1), base=order(2), other=order(3)))
+    print(total(scale=order(2), *[order(1), order(3)], extra=order(4)))
+    print(split(5, low=1), split(5, **{"low": 4, "high": 5}))
+    print(fixed(*[9, 3]), fixed(*(4, 5)), fixed(**{"b": 2, "a": 10}))
+    print(*xs, sep=", ")
+    print("a", *xs, "z", sep="|", end="!")
+    print(*[True, False], sep="/")
+    print(*range(3), sep=";")
+    empty: list[int] = []
+    print(*empty, end="nothing\n")

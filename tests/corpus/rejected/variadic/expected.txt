@@ -1,0 +1,50 @@
+main.crn:17:11: type: `fixed` also needs `a` and `b`
+   |
+17 |     print(fixed(*xs))
+   |           ^^^^^^^^^^
+   = what it takes: fixed(a: int, b: int)
+
+main.crn:17:17: type: `*xs` cannot fill fixed parameters of `fixed`
+   |
+17 |     print(fixed(*xs))
+   |                 ^^^
+   = give each argument: fixed(xs[0], xs[1])
+
+main.crn:18:11: type: `fixed` also needs `a` and `b`
+   |
+18 |     print(fixed(**d))
+   |           ^^^^^^^^^^
+   = what it takes: fixed(a: int, b: int)
+
+main.crn:18:17: type: `**d` cannot fill fixed parameters of `fixed`
+   |
+18 |     print(fixed(**d))
+   |                 ^^^
+   = name each argument: fixed(a=d["a"], b=d["b"])
+
+main.crn:19:16: type: `limit` must be given by name
+   |
+19 |     print(only(42))
+   |                ^^
+   = name the argument: limit=42
+
+main.crn:20:17: type: the list holds int, and this is str
+   |
+20 |     print(extra("bad"))
+   |                 ^^^^^
+
+main.crn:21:22: type: `n` is given twice
+   |
+21 |     print(extra(n=1, n=2))
+   |                      ^
+
+main.crn:22:19: type: the dict holds int, and this is str
+   |
+22 |     print(extra(n="bad"))
+   |                   ^^^^^
+
+main.crn:36:18: type: this has something in common with what the call changes
+   |
+36 |     change(item, item)
+   |                  ^^^^
+   = put in a value of its own: clone(...)

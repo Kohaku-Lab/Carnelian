@@ -27,6 +27,7 @@ impl Qualify<'_> {
                 self.expr(value, locals);
                 locals.insert(name.text.clone());
             }
+            ExprKind::Unpacked { dict: _, value } => self.expr(value, locals),
             ExprKind::Negate(one)
             | ExprKind::Not(one)
             | ExprKind::IsNone { of: one, is_not: _ } => self.expr(one, locals),

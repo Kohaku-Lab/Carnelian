@@ -132,6 +132,14 @@ fn without_lines(text: &str) -> String {
 }
 
 #[test]
+fn positional_collections_need_only_rust() {
+    let source = "def added(*xs: int) -> int:\n    return sum(xs)\n";
+    let rust = compile(&SourceFile::new("plain.crn", source)).unwrap();
+    assert!(rust.text.contains("pub fn added(xs: &[i64]) -> i64"));
+    assert!(!rust.text.contains("carnelian_std"));
+}
+
+#[test]
 fn a_program_becomes_the_expected_rust() {
     for case in cases("language") {
         let file = program(&case);

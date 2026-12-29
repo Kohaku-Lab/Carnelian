@@ -41,7 +41,16 @@ impl Checker {
             let default = Some(Default { value, written: "\"\"".to_owned() });
             let mode = Mode::Read;
             let name = "message".to_owned();
-            params.push(Param { mode, name, ty, is_open: false, default, span: None });
+
+            params.push(Param {
+                mode,
+                passing: crate::program::Passing::Either,
+                name,
+                ty,
+                is_open: false,
+                default,
+                span: None,
+            });
             written.push("message: str".to_owned());
         }
 

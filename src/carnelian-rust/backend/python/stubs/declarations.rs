@@ -3,6 +3,7 @@
 use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
 use crate::backend::python::stubs::literals::literal;
 use crate::lower::forms::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
+use crate::program::Passing;
 use crate::types::Type;
 
 /// The first line of a stub.
@@ -166,18 +167,29 @@ fn function(one: &PyFunction, me: Option<&str>) -> String {
 
 /// The parameters with their types and defaults, behind `me`.
 fn params(all: &[PyParam], me: Option<&str>) -> Vec<String> {
+    let star = PyParam::star_before(all);
     let all = all.iter().map(|one| {
         let default = one.default.as_ref();
         let default =
             default.map_or(String::new(), |default| format!(" = {}", literal(&default.written)));
-        format!("{}: {}{default}", one.python(), taken(one))
+        format!("{}{}: {}{default}", one.passing.prefix(), one.python(), taken(one))
     });
 
-    me.map(str::to_owned).into_iter().chain(all).collect()
+    let mut args: Vec<_> = me.map(str::to_owned).into_iter().chain(all).collect();
+    if let Some(at) = star {
+        args.insert(at + usize::from(me.is_some()), "*".to_owned());
+    }
+    args
 }
 
 /// The type of an argument.
 fn taken(one: &PyParam) -> String {
+    match (one.passing, &one.ty) {
+        (Passing::Args, Type::List(item)) | (Passing::Options, Type::Dict(_, item)) => {
+            return argument(item)
+        }
+        _ => {}
+    }
     match (one.way, &one.ty) {
         (_, Type::Maybe(inner)) => format!("{} | None", argument(inner)),
         (way, ty) if way.is_changed() => own(ty),

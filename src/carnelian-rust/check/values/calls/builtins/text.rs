@@ -1,6 +1,7 @@
 //! Printing values, reading a line and converting Unicode characters.
 
 use crate::check::checker::Checker;
+use crate::check::values::calls::packing::{expanded, unpacks};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::syntax::write_value;
@@ -16,6 +17,10 @@ impl Checker {
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         if function == Function::Print {
+            if args.iter().any(unpacks) {
+                let flat = expanded(args);
+                return self.print_many(&flat, call);
+            }
             return self.print_call(args, call);
         }
         let arg = match args {
@@ -55,7 +60,7 @@ impl Checker {
     }
 
     /// Keeps positional values and the two options in the order the caller wrote them.
-    fn print_call(&mut self, args: &[tree::Arg], call: &tree::Expr) -> (ExprKind, Type) {
+    pub(super) fn print_call(&mut self, args: &[tree::Arg], call: &tree::Expr) -> (ExprKind, Type) {
         let mut values = Vec::new();
         let mut options = Vec::new();
         for arg in args {

@@ -60,13 +60,16 @@ impl Checker {
     pub fn as_value(&mut self, name: &str, head: &Head, span: Span) -> (ExprKind, Type) {
         self.is_there_for(name, head, span);
         let changes = head.params.iter().any(|param| param.mode != Mode::Read);
+        let special =
+            head.params.iter().any(|param| param.passing != crate::program::Passing::Either);
         let what = match () {
+            () if special => "requires starred or keyword arguments",
             () if changes => "changes or keeps what it is given",
             () if !head.raises.is_empty() => "may fail",
             () => "leaves a type open",
         };
 
-        if changes || !head.raises.is_empty() || !head.generics.is_empty() {
+        if special || changes || !head.raises.is_empty() || !head.generics.is_empty() {
             let message = format!("`{}` {what}, and such a function cannot", short(name));
             let write = format!("lambda x: {}(...)", short(name));
             self.wrong_type(span, message, "say what to do instead", write);

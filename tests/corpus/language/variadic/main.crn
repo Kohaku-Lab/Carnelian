@@ -1,0 +1,22 @@
+"""Rust passes each positional or named collection as one argument."""
+
+
+def total(base: int, *items: int, scale: int = 1, **options: int) -> int:
+    return (base + sum(items) + options.get("extra", 0)) * scale
+
+
+def dynamic(options: dict[str, int]) -> int:
+    return total(1, 2, suffix=3, **options)
+
+
+class Series:
+    base: int
+
+    def plus(self, *xs: int) -> int:
+        return self.base + sum(xs)
+
+
+def main():
+    values = [4, 5]
+    print(Series(1).plus(*values))
+    print(total(1, *values, scale=2, extra=9))

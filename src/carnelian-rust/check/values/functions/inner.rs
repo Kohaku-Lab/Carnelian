@@ -63,6 +63,10 @@ impl Checker {
             self.wrong_type(span, message, "put it beside this one", write);
         };
 
+        if one.params.iter().any(|param| param.passing != tree::Passing::Either) {
+            wrong("takes no starred or keyword-only parameters");
+        }
+
         if !one.generics.is_empty() {
             wrong("leaves no type open");
         }

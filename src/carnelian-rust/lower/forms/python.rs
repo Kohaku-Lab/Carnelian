@@ -1,6 +1,7 @@
 //! What Python may use of a file.
 
 use crate::lower::forms::Expr;
+use crate::program::Passing;
 use crate::source::Span;
 use crate::types::Type;
 
@@ -111,6 +112,7 @@ pub struct PyFunction {
 /// What a function takes, or a class holds.
 #[derive(Clone, Debug)]
 pub struct PyParam {
+    pub passing: Passing,
     /// Its name in Rust.
     pub name: String,
     pub ty: Type,
@@ -183,6 +185,12 @@ impl PyClass {
 }
 
 impl PyParam {
+    /// The place of a bare star before the keyword-only arguments, if needed.
+    pub fn star_before(params: &[Self]) -> Option<usize> {
+        let at = params.iter().position(|one| one.passing != Passing::Either)?;
+        (params[at].passing == Passing::Keyword).then_some(at)
+    }
+
     /// Whether the object of Python is needed beside its value.
     pub fn is_kept(&self) -> bool {
         !self.meets.is_empty() && !self.way.is_changed()
@@ -190,6 +198,9 @@ impl PyParam {
 
     /// Whether it comes as `crn::Given`, which knows more than PyO3 or keeps the object.
     pub fn is_given(&self) -> bool {
+        if self.passing.collects() {
+            return false;
+        }
         let has_own =
             self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Distinct(..)));
         self.is_kept() || has_own && !self.way.is_changed()

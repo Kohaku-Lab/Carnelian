@@ -64,6 +64,7 @@ impl Expr {
     /// The values right inside one that works on a list.
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
+            ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
             ExprKind::Slice { of, from, to, step } => {
                 let ends = from.iter().chain(to).chain(step).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()

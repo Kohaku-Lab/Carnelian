@@ -1,0 +1,36 @@
+"""Expansions have to match the signature before the program runs."""
+
+
+def fixed(a: int, b: int) -> int:
+    return a + b
+
+
+def only(*, limit: int = 1) -> int:
+    return limit
+
+
+def extra(*items: int, **options: int) -> int:
+    return sum(items) + len(options)
+
+
+def invalid(xs: list[int], d: dict[str, int]):
+    print(fixed(*xs))
+    print(fixed(**d))
+    print(only(42))
+    print(extra("bad"))
+    print(extra(n=1, n=2))
+    print(extra(n="bad"))
+
+
+class Item:
+    value: int
+
+
+def change(mutable target: Item, *others: Item):
+    target.value += 1
+    print(others)
+
+
+def aliased():
+    item = Item(3)
+    change(item, item)

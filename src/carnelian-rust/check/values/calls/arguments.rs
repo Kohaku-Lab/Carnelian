@@ -25,7 +25,7 @@ pub struct Given {
 
 impl Checker {
     /// What a call of `head` is given, which also tells what its open types are.
-    pub fn arguments(
+    pub(super) fn fixed_args(
         &mut self,
         key: &(Option<String>, String),
         head: &Head,
@@ -79,10 +79,14 @@ impl Checker {
         };
 
         let left_out = (0..given.len()).filter(|at| given[*at].is_none()).collect();
-        let mut args = self.with_defaults(&head, given, span);
-        let waiting = self.waiting(&head, &order, &mut args);
+        let mut complete = self.with_defaults(&head, given, span);
+        let waiting = match head.params.iter().any(|p| p.passing.collects()) {
+            true => self.packed_order(&head, args, &mut complete),
+            false => self.waiting(&head, &order, &mut complete),
+        };
+
         let types = choice.names.iter().filter_map(|name| choice.chosen.get(name).cloned());
-        Given { args, left_out, waiting, head, types: types.collect() }
+        Given { args: complete, left_out, waiting, head, types: types.collect() }
     }
 
     /// The value for a parameter, as the call gives it.
@@ -172,12 +176,10 @@ impl Checker {
         Expr { kind, ty, span }
     }
 
-    /// Takes out the arguments that have to be worked out before the call, because `order`, the
-    /// one they were written in, is not that of the parameters.
+    /// Preserves the order of effects across named arguments.
     fn waiting(&mut self, head: &Head, order: &[usize], args: &mut [Expr]) -> Vec<(VarId, Expr)> {
         let is_active = |arg: &Expr| !matches!(arg.kind, ExprKind::Lend(_)) && arg.does_something();
-        let active = order.iter().filter(|at| is_active(&args[**at]));
-        let active: Vec<usize> = active.copied().collect();
+        let active: Vec<_> = order.iter().copied().filter(|at| is_active(&args[*at])).collect();
         if active.is_sorted() {
             return Vec::new();
         }

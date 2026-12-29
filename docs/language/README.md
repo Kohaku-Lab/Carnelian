@@ -34,6 +34,24 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
 - A function `test_...()` that takes and gives nothing is run by `cargo test`, and `assert` says in it what has to be. It
   is only there for that, so only another test can call it.
 
+### Extra arguments and names
+
+```python
+def total(base: int, *items: int, scale: int = 1, **options: int) -> int:
+    return (base + sum(items) + options.get("extra", 0)) * scale
+```
+
+- `total(1, 2, 3, scale=2, extra=4)` gives `20`. Each `*items` argument is an `int`; inside the function
+  `items` is a read-only `list[int]`. Extra named values form a `dict[str, int]` named `options`.
+- After `*items` names are required. `def show(text: str, *, width: int):` requires `width=` without collecting
+  extra values. `**options` is always last. Neither collection has a default or a `mutable` or `take` mode.
+- `total(1, *numbers, **extras)` gives the items and entries separately. Use written lists, tuples or dictionaries
+  with literal keys to fill fixed parameters. A variable number of arguments needs a starred parameter. If the
+  names in `extras` include a fixed parameter or an argument already given, the call stops. `print(*xs, sep=", ")`
+  prints the items with a separator between successive ones.
+- Python sees the same parameters. Rust passes every parameter in declaration order:
+  `total(1, &[2, 3], 2, &carnelian_std::Dict::from([("extra".to_owned(), 4)]))`. `*items` alone needs no crate.
+
 ## Classes
 
 A class holds fields and has methods. `User("ann", 1.5)` makes an object, with the defaults where a

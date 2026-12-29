@@ -116,7 +116,9 @@ impl Checker {
                 self.items_from(&node, &[&**of]);
             }
             ExprKind::Sorted(sort) => self.items_from(&node, &[&sort.list]),
-            ExprKind::Spread(parts) => self.items_from(&node, &parts.iter().collect::<Vec<_>>()),
+            ExprKind::Options { parts, reserved: _ } | ExprKind::Spread(parts) => {
+                self.items_from(&node, &parts.iter().collect::<Vec<_>>())
+            }
             ExprKind::Join { left, right } | ExprKind::Arithmetic { left, right, .. } => {
                 self.items_from(&node, &[&**left, &**right]);
             }
@@ -260,7 +262,7 @@ fn part_of(kind: &ExprKind) -> usize {
         | ExprKind::DictComprehension(_) => COLLECTED,
         ExprKind::Slice { .. } => 3,
         ExprKind::Sorted(_) => 4,
-        ExprKind::Join { .. } | ExprKind::Spread(_) => 5,
+        ExprKind::Join { .. } | ExprKind::Spread(_) | ExprKind::Options { .. } => 5,
 
         ExprKind::Make { .. } => 6,
         ExprKind::List(_) => 7,
