@@ -12,3 +12,15 @@ main.crn:12:5: name: `FIRST` and `first` in `Port` would both be `FIRST` in Rust
    |
 12 |     FIRST = 2
    |     ^^^^^
+
+main.crn:17:18: type: `limit` could be the one of the file or the field
+   |
+17 |     other: int = limit
+   |                  ^^^^^
+   = give one of them another name: LIMIT = ...
+
+main.crn:24:18: type: `limit` could be the one of the file or the field
+   |
+24 |     third: int = limit
+   |                  ^^^^^
+   = give one of them another name: LIMIT = ...

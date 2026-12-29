@@ -10,3 +10,15 @@ def SIZE() -> int:
 class Port:
     first = 1
     FIRST = 2
+
+
+class Box:
+    limit: int = limit
+    other: int = limit
+
+    def add(self, size: int = size) -> int:
+        return size
+
+
+class Small(Box):
+    third: int = limit

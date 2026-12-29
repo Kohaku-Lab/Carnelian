@@ -1,15 +1,19 @@
 //! Constants of classes: what a bare name means in the body of a class, and what a class has from those above.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::{above, written_classes};
+use crate::source::Span;
 use crate::syntax::tree::{visit_expr, Class, Const, Expr, ExprKind, Item, Name, VisitMut};
 
 /// Writes `Class.NAME` for each constant of a class that its body names: in other constants, and in the defaults
 /// of fields and parameters.
 pub fn constants(checker: &mut Checker, items: &mut [Item]) {
     let written = written_classes(checker, items);
+    let of_file = items.iter().filter(|item| matches!(item, Item::Const(_)));
+    let of_file: HashSet<String> = of_file.map(|item| item.name().text.clone()).collect();
+
     for item in items {
         let (line, owner, consts, fields, methods) = match item {
             Item::Class(one) => {
@@ -27,9 +31,15 @@ pub fn constants(checker: &mut Checker, items: &mut [Item]) {
         };
 
         // One from above is there from the beginning, and an own one below its line.
-        let from_above = line.into_iter().flat_map(given_on).map(|one| (one.name.text.clone(), 0));
+        let from_above =
+            line.iter().flat_map(|one| given_on(one)).map(|one| (one.name.text.clone(), 0));
         let own = consts.iter().map(|one| (one.name.text.clone(), one.name.span.start));
         let places: HashMap<String, usize> = from_above.chain(own).collect();
+
+        let from_above = line.iter().flat_map(|one| &one.fields).map(|one| (&one.name, 0));
+        let own = fields.iter().map(|one| (&one.name, one.name.span.start));
+        let field_places: HashMap<String, usize> =
+            from_above.chain(own).map(|(name, place)| (name.text.clone(), place)).collect();
 
         let params = methods.iter_mut().flat_map(|method| &mut method.params);
         let defaults = fields
@@ -39,7 +49,11 @@ pub fn constants(checker: &mut Checker, items: &mut [Item]) {
         let values = consts.iter_mut().map(|one| (one.name.span.start, &mut one.value));
 
         for (at, value) in values.chain(defaults) {
-            visit_expr(value, &mut Named { checker, owner: &owner.text, places: &places, at });
+            let (places, fields, of_file) = (&places, &field_places, &of_file);
+            visit_expr(
+                value,
+                &mut Named { checker, owner: &owner.text, places, fields, of_file, at },
+            );
         }
     }
 }
@@ -81,7 +95,28 @@ struct Named<'a> {
     checker: &'a mut Checker,
     owner: &'a str,
     places: &'a HashMap<String, usize>,
+    fields: &'a HashMap<String, usize>,
+    of_file: &'a HashSet<String>,
     at: usize,
+}
+
+impl Named<'_> {
+    /// Refuses a constant of the file where a field of the class has its name, too.
+    fn is_no_field(&mut self, word: &str, span: Span) {
+        let is_of_file = self.of_file.contains(word) || self.checker.is_const(word);
+        let is_field = self.fields.get(word).is_some_and(|place| *place != self.at);
+        if !is_of_file || !is_field {
+            return;
+        }
+
+        let message = format!("`{word}` could be the one of the file or the field");
+        let large = word.to_uppercase();
+        let write = match large == word {
+            true => format!("{}: ...", word.to_lowercase()),
+            false => format!("{large} = ..."),
+        };
+        self.checker.wrong_type(span, message, "give one of them another name", write);
+    }
 }
 
 impl VisitMut for Named<'_> {
@@ -90,7 +125,7 @@ impl VisitMut for Named<'_> {
             return;
         };
         let Some(place) = self.places.get(word) else {
-            return;
+            return self.is_no_field(&word.clone(), expr.span);
         };
 
         if *place < self.at {
