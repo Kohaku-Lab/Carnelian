@@ -21,7 +21,8 @@ from std.datetime import (
 
 def main():
     fmt = "%Y-%m-%d %H:%M:%S %f %z %j %y %a %A %b %B %p %I %%"
-    fmt_early = "%Y-%m-%d %H:%M:%S %f %z %j %a %A %b %B %p %I %%"
+    # What `%Y` gives for a year before 1000 depends on the system that Python runs on.
+    fmt_early = "%m-%d %H:%M:%S %f %z %j %a %A %b %B %p %I %%"
     for y, m, d in DAYS:
         day = Date(y, m, d)
         iso_y, iso_w, iso_wd = day.iso_calendar()
@@ -212,7 +213,8 @@ def test_dates_and_times_match_python(folder: Path):
     ]
 
     fmt = "%Y-%m-%d %H:%M:%S %f %z %j %y %a %A %b %B %p %I %%"
-    fmt_early = "%Y-%m-%d %H:%M:%S %f %z %j %a %A %b %B %p %I %%"
+    # What `%Y` gives for a year before 1000 depends on the system that Python runs on.
+    fmt_early = "%m-%d %H:%M:%S %f %z %j %a %A %b %B %p %I %%"
     wanted = []
     for y, m, d in dates:
         day = datetime.date(y, m, d)

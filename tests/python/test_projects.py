@@ -45,7 +45,11 @@ def copy(name: str, folder: Path) -> Path:
     manifest = project / "Cargo.toml"
     text = manifest.read_text(encoding="utf-8")
     assert '"../../.."' in text
-    manifest.write_text(text.replace("../../..", ROOT.as_posix()), encoding="utf-8")
+    text = text.replace("../../..", ROOT.as_posix())
+
+    # Cargo takes two projects of one name and version for the same, wherever they are.
+    text = re.sub(r'^version = ".*"$', 'version = "9.0.0"', text, count=1, flags=re.MULTILINE)
+    manifest.write_text(text, encoding="utf-8")
     return project
 
 
