@@ -1,5 +1,7 @@
 //! What the methods of the language take and give.
 
+mod texts;
+
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -17,9 +19,27 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
         Type::Dict(key, value) => of_dict(method, of, key, value, count),
         Type::Set(item) => of_set(method, of, item),
         Type::Bytes => of_bytes(method),
-        _ => of_text(method, count),
+        _ => texts::of_text(method, count),
     };
     Form { takes, gives, written }
+}
+
+/// Whether `label` is an accepted keyword argument at position `at` for `method`.
+pub fn accepts_keyword(method: Method, at: usize, label: &str) -> bool {
+    (method == Method::SplitLines && label == "keepends")
+        || (method == Method::ExpandTabs && label == "tabsize")
+        || (matches!(method, Method::Split | Method::Rsplit)
+            && ((at == 0 && label == "sep") || (at == 1 && label == "maxsplit")))
+}
+
+/// A hint pointing to the Carnelian way when a Python method is intentionally omitted.
+pub fn replaced_method(ty: &Type, name: &str) -> Option<(&'static str, &'static str)> {
+    match (ty, name) {
+        (Type::Str, "format") => Some(("use an f-string", "f\"...{value}...\"")),
+        (Type::Str, "isnumeric" | "isdecimal") => Some(("use `isdigit`", "text.isdigit()")),
+        (Type::Str, "translate" | "maketrans") => Some(("use `replace`", "text.replace(old, new)")),
+        _ => None,
+    }
 }
 
 /// The form of a method of a list, which holds `item`.
@@ -112,76 +132,5 @@ fn of_bytes(method: Method) -> (Vec<Type>, Type, &'static str) {
     match method {
         Method::Decode => (vec![], Type::Str, "data.decode()"),
         _ => (vec![], Type::Str, "data.hex()"),
-    }
-}
-
-/// The form of a method of a text.
-fn of_text(method: Method, count: usize) -> (Vec<Type>, Type, &'static str) {
-    let texts = Type::List(Box::new(Type::Str));
-
-    match method {
-        Method::Chars => (vec![], texts, "text.chars()"),
-        Method::Split if count == 0 => (vec![], texts, "text.split()"),
-        Method::Split => (vec![Type::Str], texts, "text.split(between)"),
-        Method::SplitLines if count == 0 => (vec![], texts, "text.splitlines()"),
-        Method::SplitLines => (vec![Type::Bool], texts, "text.splitlines(keepends)"),
-        Method::Join => (vec![texts], Type::Str, "between.join(texts)"),
-        Method::Replace => (vec![Type::Str, Type::Str], Type::Str, "text.replace(old, new)"),
-
-        Method::Find => of_text_search("text.find", count),
-        Method::Index => of_text_search("text.index", count),
-        Method::Count => of_text_search("text.count", count),
-        Method::Ljust => of_text_pad("text.ljust", count),
-        Method::Rjust => of_text_pad("text.rjust", count),
-        Method::Center => of_text_pad("text.center", count),
-
-        Method::StartsWith => (vec![Type::Str], Type::Bool, "text.startswith(start)"),
-        Method::EndsWith => (vec![Type::Str], Type::Bool, "text.endswith(end)"),
-        Method::RemovePrefix => (vec![Type::Str], Type::Str, "text.removeprefix(prefix)"),
-        Method::RemoveSuffix => (vec![Type::Str], Type::Str, "text.removesuffix(suffix)"),
-        Method::Zfill => (vec![Type::Int], Type::Str, "text.zfill(width)"),
-
-        Method::IsDigit => (vec![], Type::Bool, "text.isdigit()"),
-        Method::IsAlpha => (vec![], Type::Bool, "text.isalpha()"),
-        Method::IsSpace => (vec![], Type::Bool, "text.isspace()"),
-        Method::Encode => (vec![], Type::Bytes, "text.encode()"),
-        Method::Lower => (vec![], Type::Str, "text.lower()"),
-        Method::Upper => (vec![], Type::Str, "text.upper()"),
-        Method::Title => (vec![], Type::Str, "text.title()"),
-        Method::Capitalize => (vec![], Type::Str, "text.capitalize()"),
-        _ => (vec![], Type::Str, "text.strip()"),
-    }
-}
-
-/// The form of `find`, `index`, or `count` on a text with 1, 2, or 3 arguments.
-fn of_text_search(name: &'static str, count: usize) -> (Vec<Type>, Type, &'static str) {
-    match (name, count) {
-        ("text.find", 1) => (vec![Type::Str], Type::Int, "text.find(sub)"),
-        ("text.find", 2) => (vec![Type::Str, Type::Int], Type::Int, "text.find(sub, start)"),
-        ("text.find", _) => {
-            (vec![Type::Str, Type::Int, Type::Int], Type::Int, "text.find(sub, start, end)")
-        }
-
-        ("text.index", 1) => (vec![Type::Str], Type::Int, "text.index(sub)"),
-        ("text.index", 2) => (vec![Type::Str, Type::Int], Type::Int, "text.index(sub, start)"),
-        ("text.index", _) => {
-            (vec![Type::Str, Type::Int, Type::Int], Type::Int, "text.index(sub, start, end)")
-        }
-
-        (_, 1) => (vec![Type::Str], Type::Int, "text.count(sub)"),
-        (_, 2) => (vec![Type::Str, Type::Int], Type::Int, "text.count(sub, start)"),
-        _ => (vec![Type::Str, Type::Int, Type::Int], Type::Int, "text.count(sub, start, end)"),
-    }
-}
-
-/// The form of `ljust`, `rjust`, or `center` on a text with 1 or 2 arguments.
-fn of_text_pad(name: &'static str, count: usize) -> (Vec<Type>, Type, &'static str) {
-    match (name, count) {
-        ("text.ljust", 1) => (vec![Type::Int], Type::Str, "text.ljust(width)"),
-        ("text.ljust", _) => (vec![Type::Int, Type::Str], Type::Str, "text.ljust(width, fill)"),
-        ("text.rjust", 1) => (vec![Type::Int], Type::Str, "text.rjust(width)"),
-        ("text.rjust", _) => (vec![Type::Int, Type::Str], Type::Str, "text.rjust(width, fill)"),
-        (_, 1) => (vec![Type::Int], Type::Str, "text.center(width)"),
-        _ => (vec![Type::Int, Type::Str], Type::Str, "text.center(width, fill)"),
     }
 }

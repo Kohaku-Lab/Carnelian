@@ -2,6 +2,7 @@
 
 use crate::program::{Expr, ExprKind, VarId};
 use crate::types::builtins::{Function, Method};
+use crate::types::Type;
 
 /// One step from a value to a part of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,11 +44,21 @@ impl Expr {
 
     /// The text that this cuts into pieces, without the space at its ends, if it does so.
     pub fn cut_text(&self) -> Option<&Expr> {
-        let ExprKind::Method { method: Method::Split, of, .. } = &self.kind else {
+        let ExprKind::Method { method: Method::Split, of, args } = &self.kind else {
             return None;
         };
+        let is_plain_split = of.ty == Type::Str
+            && args.len() <= 1
+            && args.first().is_none_or(|arg| match &arg.kind {
+                ExprKind::Some(inner) => inner.ty == Type::Str,
+                _ => arg.ty == Type::Str,
+            });
+        if !is_plain_split {
+            return None;
+        }
+
         match &of.kind {
-            ExprKind::Method { method: Method::Strip, of, .. } => Some(of),
+            ExprKind::Method { method: Method::Strip, of, args } if args.is_empty() => Some(of),
             _ => Some(of),
         }
     }

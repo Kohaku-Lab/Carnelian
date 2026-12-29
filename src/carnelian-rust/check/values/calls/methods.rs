@@ -3,14 +3,13 @@
 use crate::check::checker::Checker;
 use crate::check::crates::{traits_said, Written};
 use crate::check::sharing::{Change, Step};
-use crate::check::values::calls::counts::many;
 use crate::check::values::calls::forms::form;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::builtins::{Function, Method};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Checker {
@@ -182,101 +181,6 @@ impl Checker {
             (Method::PopItem, _) if gives.can_change() => self.take_entry(of, gives, span),
             _ => {}
         }
-    }
-
-    /// Checks argument count, names, and types for a method of the language.
-    fn method_args(
-        &mut self,
-        method: Method,
-        of_ty: &Type,
-        form: &crate::check::values::calls::forms::Form,
-        name: &tree::Name,
-        args: &[tree::Arg],
-    ) -> Option<Vec<Expr>> {
-        let bad_name = args.iter().find_map(|arg| {
-            let label = arg.name.as_ref()?;
-            (!(method == Method::SplitLines && label.text == "keepends")).then_some(label)
-        });
-
-        if form.takes.len() != args.len() || bad_name.is_some() {
-            let (wanted, given) = (many(form.takes.len()), many(args.len()));
-            let message = match bad_name {
-                Some(label) => format!("`{}` takes no `{}`", name.text, label.text),
-                None => format!("`{}` takes {wanted}, and gets {given}", name.text),
-            };
-            self.wrong_type(name.span, message, "how it is written", form.written.to_owned());
-            self.not_called(args);
-            return None;
-        }
-
-        let checked = args.iter().zip(&form.takes).map(|(arg, ty)| {
-            if matches!(of_ty, Type::Set(_)) && method == Method::Update {
-                return self.set_update_arg(&arg.value, of_ty, ty, &name.text);
-            }
-
-            if method == Method::Extend && matches!(ty, Type::List(item) if **item == Type::Broken)
-            {
-                return self.as_list(&arg.value);
-            }
-
-            // A list may come from anything that is gone through.
-            let is_source = matches!(
-                arg.value.kind,
-                tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. }
-            );
-            let is_whole = matches!(method, Method::Append | Method::Insert);
-            if is_source && matches!(ty, Type::List(_)) && !is_whole {
-                let list = self.as_list(&arg.value);
-                return self.fits(list, ty, &name.text);
-            }
-
-            self.expected(&arg.value, ty, |given| {
-                format!("`{}` takes {ty} here, and this is {given}", name.text)
-            })
-        });
-        Some(checked.collect())
-    }
-
-    /// Checks the argument of `s.update(other)`, which may be a set, a list, or an iterable.
-    fn set_update_arg(&mut self, value: &tree::Expr, set: &Type, list: &Type, name: &str) -> Expr {
-        let is_empty_set = matches!(
-            &value.kind,
-            tree::ExprKind::Call { callee, args }
-                if args.is_empty()
-                    && matches!(&callee.kind, tree::ExprKind::Name(n) if self.builtin_named(n) == Some(Function::Set))
-        );
-        if is_empty_set {
-            return self.value_as(value, Some(set));
-        }
-
-        let is_source =
-            matches!(value.kind, tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. });
-        if is_source {
-            let items = self.as_list(value);
-            return self.fits(items, list, name);
-        }
-
-        let is_empty_list = matches!(&value.kind, tree::ExprKind::List(items) if items.is_empty());
-        let wanted = if is_empty_list { list } else { set };
-        let one = self.value_as(value, Some(wanted));
-        if one.ty == Type::Broken || set.takes(&one.ty) || list.takes(&one.ty) {
-            return one;
-        }
-
-        let message = format!("`{name}` takes {set} or {list} here, and this is {}", one.ty);
-        self.wrong(Kind::Type, one.span, message);
-        self.broken_at(one.span)
-    }
-
-    /// A list that a method takes, where `ty` is needed.
-    fn fits(&mut self, list: Expr, ty: &Type, name: &str) -> Expr {
-        if ty.takes(&list.ty) {
-            return list;
-        }
-
-        let message = format!("`{name}` takes {ty} here, and this is {}", list.ty);
-        self.wrong(Kind::Type, list.span, message);
-        self.broken_at(list.span)
     }
 
     /// `target += value`, where the target is a list.

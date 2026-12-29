@@ -71,54 +71,52 @@ pub enum Method {
 
     /// `text.encode()`
     Encode,
-    /// `text.capitalize()`
+    /// `text.capitalize()`, `casefold()`, `swapcase()`, `title()`, `lower()`, `upper()`
     Capitalize,
-    /// `text.center(width, fill)`
-    Center,
-    /// `text.chars()`
-    Chars,
-    /// `text.count(sub, start, end)` / `xs.count(x)`
-    Count,
-    /// `text.endswith(end)`
-    EndsWith,
-    /// `text.find(sub, start, end)`
-    Find,
-    /// `text.index(sub, start, end)` / `xs.index(x)`
-    Index,
-    /// `text.isalpha()`
-    IsAlpha,
-    /// `text.isdigit()`
-    IsDigit,
-    /// `text.isspace()`
-    IsSpace,
-    /// `text.join(texts)`
-    Join,
-    /// `text.ljust(width, fill)`
-    Ljust,
-    /// `text.lower()`
-    Lower,
-    /// `text.removeprefix(prefix)`
-    RemovePrefix,
-    /// `text.removesuffix(suffix)`
-    RemoveSuffix,
-    /// `text.replace(old, new)`
-    Replace,
-    /// `text.rjust(width, fill)`
-    Rjust,
-    /// `text.split()`, `text.split(between)`
-    Split,
-    /// `text.splitlines(keepends)`
-    SplitLines,
-    /// `text.startswith(start)`
-    StartsWith,
-    /// `text.strip()`
-    Strip,
-    /// `text.title()`
+    Casefold,
+    Swapcase,
     Title,
-    /// `text.upper()`
+    Lower,
     Upper,
-    /// `text.zfill(width)`
+    /// `text.center()`, `expandtabs()`, `ljust()`, `rjust()`, `zfill()`
+    Center,
+    ExpandTabs,
+    Ljust,
+    Rjust,
     Zfill,
+    /// `text.chars()`, `join()`, `replace()`
+    Chars,
+    Join,
+    Replace,
+    /// `text.count()`, `find()`, `rfind()`, `index()`, `rindex()`
+    Count,
+    Find,
+    Rfind,
+    Index,
+    Rindex,
+    /// `text.startswith()`, `endswith()`, `removeprefix()`, `removesuffix()`
+    StartsWith,
+    EndsWith,
+    RemovePrefix,
+    RemoveSuffix,
+    /// `text.isalnum()`, `isalpha()`, `isascii()`, `isdigit()`, `islower()`, `isspace()`, `isupper()`
+    IsAlnum,
+    IsAlpha,
+    IsAscii,
+    IsDigit,
+    IsLower,
+    IsSpace,
+    IsUpper,
+    /// `text.partition()`, `rpartition()`, `split()`, `rsplit()`, `splitlines()`
+    Partition,
+    Rpartition,
+    Split,
+    Rsplit,
+    SplitLines,
+    /// `text.strip()`, `lstrip()`, `rstrip()`
+    Strip,
+    Lstrip,
+    Rstrip,
 }
 
 /// The methods of a list.
@@ -175,29 +173,43 @@ const OF_SETS: [(&str, Method); 17] = [
 const OF_BYTES: [(&str, Method); 2] = [("decode", Method::Decode), ("hex", Method::Hex)];
 
 /// The methods of a text.
-const OF_TEXTS: [(&str, Method); 25] = [
+const OF_TEXTS: [(&str, Method); 39] = [
     ("capitalize", Method::Capitalize),
+    ("casefold", Method::Casefold),
     ("center", Method::Center),
     ("chars", Method::Chars),
     ("count", Method::Count),
     ("encode", Method::Encode),
     ("endswith", Method::EndsWith),
+    ("expandtabs", Method::ExpandTabs),
     ("find", Method::Find),
     ("index", Method::Index),
+    ("isalnum", Method::IsAlnum),
     ("isalpha", Method::IsAlpha),
+    ("isascii", Method::IsAscii),
     ("isdigit", Method::IsDigit),
+    ("islower", Method::IsLower),
     ("isspace", Method::IsSpace),
+    ("isupper", Method::IsUpper),
     ("join", Method::Join),
     ("ljust", Method::Ljust),
     ("lower", Method::Lower),
+    ("lstrip", Method::Lstrip),
+    ("partition", Method::Partition),
     ("removeprefix", Method::RemovePrefix),
     ("removesuffix", Method::RemoveSuffix),
     ("replace", Method::Replace),
+    ("rfind", Method::Rfind),
+    ("rindex", Method::Rindex),
     ("rjust", Method::Rjust),
+    ("rpartition", Method::Rpartition),
+    ("rsplit", Method::Rsplit),
+    ("rstrip", Method::Rstrip),
     ("split", Method::Split),
     ("splitlines", Method::SplitLines),
     ("startswith", Method::StartsWith),
     ("strip", Method::Strip),
+    ("swapcase", Method::Swapcase),
     ("title", Method::Title),
     ("upper", Method::Upper),
     ("zfill", Method::Zfill),

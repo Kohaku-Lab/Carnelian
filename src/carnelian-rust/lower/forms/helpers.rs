@@ -28,10 +28,17 @@ pub enum Helper {
     /// Standard input and output with a prompt or line ending.
     Input,
     PrintWith,
-    /// Uppercases the first character of a text and lowercases the rest.
+    /// Text case conversions.
     Capitalize,
-    /// Centers a text within a character width.
+    Casefold,
+    Swapcase,
+    Title,
+    /// Padding and tab expansion on texts.
     Center,
+    ExpandTabs,
+    Ljust,
+    Rjust,
+    Zfill,
     /// One character of a text by index.
     CharAt,
     /// Writes what is still waiting, and closes a file.
@@ -89,11 +96,10 @@ pub enum Helper {
     IntPower,
     /// Keeps only members of a set that are also in another.
     IntersectSet,
-    /// Checks whether a text has only alphabetic characters.
+    /// Text character-class predicates.
     IsAlpha,
-    /// Checks whether a text has only digit characters.
+    IsCase,
     IsDigit,
-    /// Checks whether a text has only whitespace characters.
     IsSpace,
     /// Gives an item of a list, counted from either end.
     Item,
@@ -109,8 +115,6 @@ pub enum Helper {
     ListIndex,
     /// Removes the first matching item from a list.
     ListRemove,
-    /// Left-aligns a text within a character width.
-    Ljust,
     /// Stops because a value is empty.
     Nothing,
     /// Opens a file to read it.
@@ -145,9 +149,9 @@ pub enum Helper {
     Remove,
     /// Takes something out of a set.
     RemoveMember,
-    /// Removes a leading prefix from a text, once.
+    /// Removes a leading prefix or trailing suffix, or partitions a text.
+    Partition,
     RemovePrefix,
-    /// Removes a trailing suffix from a text, once.
     RemoveSuffix,
     /// Makes a list of one that comes several times.
     Repeat,
@@ -161,8 +165,6 @@ pub enum Helper {
     ReprSized,
     /// Writes a tuple as text.
     ReprTuple,
-    /// Right-aligns a text within a character width.
-    Rjust,
     /// Gives one of several pieces of a text.
     Piece,
     /// Gives a key of a dict a value that is made of the one before.
@@ -187,11 +189,10 @@ pub enum Helper {
     SliceStep,
     /// Puts a list in the order of keys that were worked out before.
     SortByKeys,
-    /// Cuts a text at every place where another stands.
+    /// Splits a text by separator, limit, line boundary, or whitespace.
     Split,
-    /// Cuts a text at every Unicode line boundary.
     SplitLines,
-    /// Cuts a text where there is space.
+    SplitN,
     SplitSpace,
     /// Gives a value, or stops with the error that is there instead.
     Stop,
@@ -203,18 +204,15 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
-    /// Counts non-overlapping substring occurrences in a text.
+    /// Substring search and counting by character index.
     TextCount,
-    /// Finds a substring in a text by character index.
     TextFind,
-    /// Finds a required substring in a text by character index.
     TextIndex,
+    TextRfind,
+    TextRindex,
     /// Slices characters from a text.
     TextSlice,
-    /// Copies characters from a stepped slice of a text.
     TextSliceStep,
-    /// Converts a text to title case.
-    Title,
     /// An integer sum as the terms arrive.
     Total,
     /// A compensated sum as the terms arrive.
@@ -231,8 +229,6 @@ pub enum Helper {
     Write,
     /// Writes a file.
     WriteText,
-    /// Pads a text on the left with zeros.
-    Zfill,
     /// Fills up a number with zeros.
     Zeros,
 }
@@ -241,8 +237,9 @@ impl Helper {
     /// The helpers that this one needs.
     pub fn needs(self) -> &'static [Helper] {
         match self {
-            Helper::SplitSpace => &[Helper::Words],
+            Helper::SplitSpace | Helper::SplitN => &[Helper::Words],
             Helper::TextIndex => &[Helper::TextFind],
+            Helper::TextRindex => &[Helper::TextRfind],
             Helper::SliceStep | Helper::SliceSet | Helper::SliceDel | Helper::TextSliceStep => {
                 &[Helper::SliceIndices]
             }

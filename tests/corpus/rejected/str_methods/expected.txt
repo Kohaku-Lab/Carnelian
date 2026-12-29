@@ -1,0 +1,35 @@
+main.crn:2:16: type: str has no `format`
+  |
+2 |     print("{}".format(1))
+  |                ^^^^^^
+  = use an f-string: f"...{value}..."
+
+main.crn:3:17: type: str has no `isnumeric`
+  |
+3 |     print("123".isnumeric())
+  |                 ^^^^^^^^^
+  = use `isdigit`: text.isdigit()
+
+main.crn:4:17: type: str has no `isdecimal`
+  |
+4 |     print("123".isdecimal())
+  |                 ^^^^^^^^^
+  = use `isdigit`: text.isdigit()
+
+main.crn:5:17: type: str has no `translate`
+  |
+5 |     print("abc".translate("a"))
+  |                 ^^^^^^^^^
+  = use `replace`: text.replace(old, new)
+
+main.crn:6:17: type: str has no `maketrans`
+  |
+6 |     print("abc".maketrans("a", "b"))
+  |                 ^^^^^^^^^
+  = use `replace`: text.replace(old, new)
+
+main.crn:7:15: type: str has no `maketrans`
+  |
+7 |     print(str.maketrans("a", "b"))
+  |               ^^^^^^^^^
+  = use `replace`: text.replace(old, new)

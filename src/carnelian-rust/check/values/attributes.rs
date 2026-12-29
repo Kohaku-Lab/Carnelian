@@ -268,6 +268,12 @@ impl Checker {
             return self.wrong_type(name.span, message, "check its type first", write);
         }
 
+        if let Some((label, write)) =
+            crate::check::values::calls::forms::replaced_method(&of.ty, &name.text)
+        {
+            return self.wrong_type(name.span, message, label, write.to_owned());
+        }
+
         if is_enum && known.is_empty() {
             let write = "match ...:".to_owned();
             return self.wrong_type(name.span, message, "look at what it holds", write);

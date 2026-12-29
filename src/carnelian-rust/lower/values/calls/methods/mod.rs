@@ -1,6 +1,7 @@
 //! Methods of the language.
 
 mod collections;
+mod text_parts;
 mod texts;
 
 use crate::lower::declarations::Lowerer;

@@ -12,8 +12,22 @@ impl Lowerer<'_> {
         let ExprKind::Method { method: Method::Split, of, args, .. } = &value.kind else {
             return None;
         };
+        if of.ty != crate::types::Type::Str || args.len() > 1 {
+            return None;
+        }
+
+        let between = match args.as_slice() {
+            [] => None,
+            [arg] => match &arg.kind {
+                ExprKind::Some(inner) => Some(&**inner),
+                _ if arg.ty == crate::types::Type::Str => Some(arg),
+                _ => return None,
+            },
+            _ => return None,
+        };
+
         let of = self.read(of);
-        let [between] = args.as_slice() else {
+        let Some(between) = between else {
             return Some(self.help(Helper::Words, vec![of]));
         };
 

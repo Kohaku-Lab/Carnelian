@@ -12,22 +12,79 @@ def check_search():
     text = "café café!"
     print(text.find("é"), text.find("é", 4), text.find("é", 0, 3), text.find("z"))
     print(text.find("", 0), text.find("", 10), text.find("", 11), text.find("é", -5, -1))
+    print(text.rfind("é"), text.rfind("é", 0, 5), text.rfind("é", 5), text.rfind("z"))
+    print(text.rfind("", 0), text.rfind("", 0, 4), text.rfind("", 11), "".rfind(""))
     print(text.index("café"), text.index("café", 1), text.index("é", -4))
+    print(text.rindex("café"), text.rindex("é", 0, 5), "漢a漢".rindex("漢"))
     print(text.count("é"), text.count("é", 4), text.count("é", 0, 4), "aaa".count("aa"))
     print("abc".count(""), "abc".count("", 3), "abc".count("", 5), "".count(""))
 
 
 def check_predicates():
-    samples = ["", "0123", "²³", "½", "Ⅳ", "abc", "café漢字", "abc1", " \t\n\r\x0b\x0c\x1f", " a "]
+    samples = [
+        "",
+        "0123",
+        "²³",
+        "½",
+        "Ⅳ",
+        "abc",
+        "ABC",
+        "AbC",
+        "ABC123!",
+        "abc123!",
+        "café漢字",
+        "A漢",
+        "a漢",
+        "abc1",
+        " \t\n\r\x0b\x0c\x1f",
+        " a ",
+        "ß",
+    ]
     for one in samples:
-        print(one.isdigit(), one.isalpha(), one.isspace())
+        print(
+            one.isdigit(),
+            one.isalpha(),
+            one.isspace(),
+            one.isalnum(),
+            one.isascii(),
+            one.isupper(),
+            one.islower(),
+        )
 
 
 def check_case_and_lines():
-    for one in ["", "hello WORLD", "ßAB", "123abc", "they're bill's UK", "a漢b", "straße"]:
-        print(one.capitalize(), "|", one.title())
+    for one in ["", "hello WORLD", "ßAB", "123abc", "they're bill's UK", "a漢b", "straße", "Σς"]:
+        print(one.capitalize(), "|", one.title(), "|", one.casefold(), "|", one.swapcase())
     for raw in ["", "\n", "a\nb\n", "a\r\nb\rc\r\r\nd", "a\x0bb\x0cc\u2028d\u2029e"]:
         print(raw.splitlines(), raw.splitlines(True), raw.splitlines(keepends=True))
+    for raw in ["", "a\tb", "漢\ta\tbc", "a\nb\tc\rd\te"]:
+        print(
+            f"{raw.expandtabs()!r}",
+            f"{raw.expandtabs(4)!r}",
+            f"{raw.expandtabs(0)!r}",
+            f"{raw.expandtabs(tabsize=2)!r}",
+        )
+
+
+def check_trim_split_and_partition():
+    print(f"{'  \t\x1fhi\n '.lstrip()!r}", f"{'  \t\x1fhi\n '.rstrip()!r}", f"{''.lstrip()!r}")
+    print(
+        f"{'0012.300'.strip('0.')!r}",
+        f"{'0012.300'.lstrip('0.')!r}",
+        f"{'0012.300'.rstrip('0.')!r}",
+    )
+    print(f"{'。。漢。。'.strip('。')!r}", f"{'abc'.rstrip('')!r}", f"{''.strip('a')!r}")
+
+    print("a/b/c".split("/", 1), "a/b/c".rsplit("/", 1), "a/b/c".rsplit("/", 0))
+    print("a/b/c".rsplit("/", -1), "a/b/c".rsplit("/"), "  a  b  c  ".rsplit())
+    print("  a  b  c  ".split(None, 1), "  a  b  c  ".rsplit(None, 1))
+    print("  a  b  c  ".rsplit(maxsplit=1), "   ".rsplit(None, 1), "".rsplit(None, 1))
+    print("漢/字/串".rsplit("/", 1), "a/b/c".split("/", maxsplit=1))
+
+    for one in ["", "a:b:c", "abc", "漢:字:串"]:
+        print(one.partition(":"), one.rpartition(":"))
+    sep = ":"
+    print("a:b:c".partition(sep), "a:b:c".rpartition(sep), "abc".rpartition(sep))
 
 
 def check_prefix_suffix_and_pad():
@@ -47,4 +104,5 @@ def main():
     check_search()
     check_predicates()
     check_case_and_lines()
+    check_trim_split_and_partition()
     check_prefix_suffix_and_pad()

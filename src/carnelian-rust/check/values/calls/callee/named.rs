@@ -175,6 +175,10 @@ impl Checker {
             }
         }
 
+        if let Some(result) = self.builtin_replaced(of, name, written.args) {
+            return result;
+        }
+
         if let Some(one) = self.enum_named(of) {
             if self.methods.contains_key(&(one.clone(), name.text.clone())) {
                 return self.call_on_owner(&one, None, name, written);
@@ -200,6 +204,29 @@ impl Checker {
             Some(path) => self.call_of_type(&path, name, written),
             None => self.method(of, name, written),
         }
+    }
+
+    /// Reports an omitted Python static method called on a built-in type name (`str.maketrans`, etc.).
+    fn builtin_replaced(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        args: &[tree::Arg],
+    ) -> Option<(ExprKind, Type)> {
+        let tree::ExprKind::Name(word) = &of.kind else { return None };
+        if self.meaning(word).is_some() {
+            return None;
+        }
+        let ty = match word.as_str() {
+            "str" => Type::Str,
+            "bytes" => Type::Bytes,
+            "int" => Type::Int,
+            _ => return None,
+        };
+
+        let (label, write) = crate::check::values::calls::forms::replaced_method(&ty, &name.text)?;
+        self.wrong_type(name.span, format!("{ty} has no `{}`", name.text), label, write.to_owned());
+        Some(self.not_called(args))
     }
 
     /// Says that there is no function with this name.

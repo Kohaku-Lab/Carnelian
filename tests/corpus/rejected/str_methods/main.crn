@@ -1,0 +1,7 @@
+def main():
+    print("{}".format(1))
+    print("123".isnumeric())
+    print("123".isdecimal())
+    print("abc".translate("a"))
+    print("abc".maketrans("a", "b"))
+    print(str.maketrans("a", "b"))
