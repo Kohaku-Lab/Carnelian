@@ -199,7 +199,7 @@ pub fn everything(path: &str, more: &str) -> Result<f64, EverythingError> {
 }
 
 pub fn never() -> Result<(), ConfigError> {
-    Err(ConfigError::new("".to_owned()))
+    Err(ConfigError::new(String::new()))
 }
 
 pub fn whole(number: f64) -> i64 {

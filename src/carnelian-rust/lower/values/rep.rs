@@ -83,7 +83,7 @@ impl Lowered {
             (Rep::Slice, Type::Any(of, is_class)) => {
                 self.expr.method(&copy_name(&any_name(of, *is_class)), vec![])
             }
-            (Rep::Slice, _) => self.expr.method("to_owned", vec![]),
+            (Rep::Slice, _) => self.expr.to_text(),
         }
     }
 

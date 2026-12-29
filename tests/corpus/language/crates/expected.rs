@@ -85,7 +85,7 @@ pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
 }
 
 pub fn longest(pattern: &regex::Regex, text: &str) -> String {
-    let mut best = "".to_owned();
+    let mut best = String::new();
     for (at, found) in (0_i64..).zip(pattern.find_iter(text)) {
         if crn::count(found.len(), 52) > best.chars().count() as i64 {
             best = format!("{} ({at})", found.as_str());
@@ -154,7 +154,7 @@ pub fn first_line(word: &regex::Regex, lines: &[String]) -> String {
             }
         }
     }
-    "".to_owned()
+    String::new()
 }
 
 mod crn {

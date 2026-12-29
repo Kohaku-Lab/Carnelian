@@ -71,7 +71,7 @@ pub fn words(text: &str) -> Result<Vec<Word>, NoWords> {
         found.push(Word::new(part.to_owned(), 1));
     }
     if found.is_empty() {
-        return Err(NoWords::new("".to_owned()));
+        return Err(NoWords::new(String::new()));
     }
     Ok(found)
 }

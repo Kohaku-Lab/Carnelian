@@ -236,6 +236,16 @@ impl Expr {
         }
     }
 
+    /// `self.to_owned()`, or `String::new()` for `""`.
+    pub fn to_text(self) -> Expr {
+        match self {
+            Expr::Text(text) if text.is_empty() => {
+                Expr::Call { function: "String::new".to_owned(), args: vec![] }
+            }
+            text => text.method("to_owned", vec![]),
+        }
+    }
+
     /// `left sign right`.
     pub fn binary(left: Expr, sign: Sign, right: Expr) -> Expr {
         Expr::Binary { sign, left: Box::new(left), right: Box::new(right) }

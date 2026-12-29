@@ -65,7 +65,7 @@ pub fn least(words: &[String]) -> Result<f64, ParseError> {
 
 pub fn selected() -> Vec<String> {
     let mut out = Vec::new();
-    for w in vec!["".to_owned(), "a".to_owned(), "b".to_owned()] {
+    for w in vec![String::new(), "a".to_owned(), "b".to_owned()] {
         if !w.is_empty() {
             out.push(w);
         }
@@ -126,7 +126,7 @@ pub fn main() {
         }
         total.finish(42)
     });
-    let words = vec!["".to_owned(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), "".to_owned()];
+    let words = vec![String::new(), "two".to_owned(), "skip".to_owned(), "one".to_owned(), String::new()];
     println!("{} {} {}", joined(&words, ":"), best(&words), {
         let mut joined_ = String::new();
         for word in &words {
@@ -138,7 +138,7 @@ pub fn main() {
         let item = crn::item(&words, 1, 45).clone();
         ["one", "two"].contains(&item.as_str())
     }));
-    println!("{}", crn::stop(integers(&["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
+    println!("{}", crn::stop(integers(&["1".to_owned(), String::new(), "3".to_owned()]), 46));
     let failed = 'tried1: {
         println!("{}", match integers(&["1".to_owned(), "oops".to_owned()]) {
             Ok(value) => value,

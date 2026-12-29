@@ -16,7 +16,7 @@ impl Lowerer<'_> {
             Piece::Value { .. } => None,
         });
         if let Some(texts) = texts.collect::<Option<Vec<&str>>>() {
-            return Expr::Text(texts.concat()).method("to_owned", vec![]);
+            return Expr::Text(texts.concat()).to_text();
         }
 
         let mut template = Template::default();
