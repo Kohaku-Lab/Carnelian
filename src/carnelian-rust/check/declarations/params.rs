@@ -48,6 +48,7 @@ impl Checker {
                 mode,
                 passing,
                 name,
+                boxed: false,
                 ty: Type::Broken,
                 is_open: false,
                 default: None,
@@ -79,7 +80,16 @@ impl Checker {
             self.mutable(param, &ty);
         }
 
-        Param { mode, passing, name, ty, is_open, default, span: Some(param.name.span) }
+        Param {
+            mode,
+            passing,
+            name,
+            ty,
+            is_open,
+            boxed: false,
+            default,
+            span: Some(param.name.span),
+        }
     }
 
     /// Checks that a `mutable` parameter can be one.

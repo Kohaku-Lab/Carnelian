@@ -441,6 +441,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
     /// The items from `from` up to `to`, each counted from the end when it is negative.
     pub fn slice<T>(all: &[T], from: i64, to: i64) -> &[T] {
         let len = all.len() as i64;

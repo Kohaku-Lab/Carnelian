@@ -39,6 +39,9 @@ impl Checker {
             ExprKind::Const(name) => self.of_the_file(name),
             ExprKind::ClassConst { of, name } => self.of_class_const(of, name),
 
+            ExprKind::Known(inner) if inner.ty.union().is_some() => {
+                self.part(inner, &Step::Field(format!("{}.0", value.ty.tag())))
+            }
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
             | ExprKind::Some(inner)
@@ -125,7 +128,8 @@ impl Checker {
                 self.object(&node, &fields, "", args, value.span);
             }
             ExprKind::Variant { of, name, args } => {
-                let fields = self.parts_of(of, name);
+                let mut heads = self.variants[of].iter();
+                let fields = heads.find(|(one, _)| one == name).unwrap().1.params.clone();
                 self.object(&node, &fields, &format!("{name}."), args, value.span);
             }
 
@@ -163,13 +167,6 @@ impl Checker {
         let fields = self.heads.get(class).into_iter().flat_map(|head| &head.params);
         let fields = fields.map(|field| Param { ty: self.inside(ty, &field.ty), ..field.clone() });
         fields.collect()
-    }
-
-    /// What a variant of an enum holds.
-    fn parts_of(&self, of: &str, name: &str) -> Vec<Param> {
-        let heads = self.variants.get(of).into_iter().flatten();
-        let head = heads.filter(|(one, _)| one == name).map(|(_, head)| &head.params);
-        head.flatten().cloned().collect()
     }
 
     /// Puts values into a new object. What several of them have in common is there twice.

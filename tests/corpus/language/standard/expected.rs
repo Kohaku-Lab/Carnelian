@@ -378,6 +378,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
     /// The value, or a stop that names the line, the error and what caused it.
     pub fn stop<T, E: std::error::Error>(result: Result<T, E>, line: u32) -> T {
         let error = match result {

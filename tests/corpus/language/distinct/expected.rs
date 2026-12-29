@@ -47,6 +47,12 @@ impl std::fmt::Display for Count {
     }
 }
 
+impl crn::Repr for Count {
+    fn write(&self, out: &mut String) {
+        crn::Repr::write(&self.0, out);
+    }
+}
+
 impl crn::Repr for EventNo {
     fn write(&self, out: &mut String) {
         crn::Repr::write(&self.0, out);
@@ -71,6 +77,20 @@ pub enum Entry {
     Issued { ticket: Ticket },
 }
 
+impl crn::Repr for Entry {
+    fn write(&self, out: &mut String) {
+        match self {
+            Self::Empty => *out += "Entry.Empty",
+            Self::Issued { ticket } => {
+                *out += "Entry.Issued(";
+                *out += "ticket=";
+                crn::Repr::write(ticket, out);
+                *out += ")";
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Copy, Default, Eq)]
 pub struct Ticket {
     pub number: EventNo,
@@ -80,6 +100,17 @@ pub struct Ticket {
 impl Ticket {
     pub fn new(number: EventNo, count: Count) -> Self {
         Self { number, count }
+    }
+}
+
+impl crn::Repr for Ticket {
+    fn write(&self, out: &mut String) {
+        *out += "Ticket(";
+        *out += "number=";
+        crn::Repr::write(&self.number, out);
+        *out += ", count=";
+        crn::Repr::write(&self.count, out);
+        *out += ")";
     }
 }
 
@@ -104,17 +135,17 @@ pub fn main() {
     let ticket = Ticket::new(number, Count(2));
     let mut board = Board::new(vec![ticket.clone()], Some(Entry::Empty));
     board.status = Some(Entry::Issued { ticket: ticket.clone() });
-    assert!(board.status.as_ref() != Some(&Entry::Empty), "main.crn:36: this does not hold");
-    assert!(number < next_ticket(&ticket).number, "main.crn:37: this does not hold");
-    assert!(EventNo(5) == number && number.0 == 5, "main.crn:38: this does not hold");
+    crn::check(board.status.as_ref().unwrap(), &Entry::Empty, |a, b| a != b, "main.crn:36: assert board.status != Entry.Empty");
+    crn::check(&number, &next_ticket(&ticket).number, |a, b| a < b, "main.crn:37: assert number < next_ticket(ticket).number");
+    assert!(EventNo(5) == number && number.0 == 5, "main.crn:38: assert EventNo(5) == number and int(number) == 5");
     println!("{number} {} {} {}", number.to_string(), ticket.count, crn::repr(&vec![number]));
     let names = carnelian_std::Dict::from([(number, Label("open".to_owned()))]);
-    assert!(crn::entry(&names, &number, 41) == &Label("open".to_owned()), "main.crn:41: this does not hold");
-    assert!(crn::hash(crn::entry(&names, &number, 42).0.as_str()) == crn::hash("open") && crn::hash(&(number.0 as i64)) == crn::hash(&5), "main.crn:42: this does not hold");
+    crn::check(crn::entry(&names, &number, 41), &Label("open".to_owned()), |a, b| a == b, "main.crn:41: assert names[number] == Label(\"open\")");
+    assert!(crn::hash(crn::entry(&names, &number, 42).0.as_str()) == crn::hash("open") && crn::hash(&(number.0 as i64)) == crn::hash(&5), "main.crn:42: assert hash(names[number]) == hash(\"open\") and hash(number) == hash(5)");
     println!("{} {} {}", crn::repr(&names), crn::entry(&names, &number, 43), crn::entry(&names, &number, 43).to_string());
-    assert!(Label("a".to_owned()) < Label("b".to_owned()), "main.crn:44: this does not hold");
-    assert!(carnelian_std::Set::from([number]).contains(&EventNo(5)), "main.crn:45: this does not hold");
-    assert!(f64::from(Level(1.5).0) == 1.5, "main.crn:46: this does not hold");
+    crn::check(&Label("a".to_owned()), &Label("b".to_owned()), |a, b| a < b, "main.crn:44: assert Label(\"a\") < Label(\"b\")");
+    crn::check(&EventNo(5), &carnelian_std::Set::from([number]), |a, b| b.contains(a), "main.crn:45: assert EventNo(5) in {number}");
+    crn::check(&f64::from(Level(1.5).0), &1.5, |a, b| a == b, "main.crn:46: assert float(Level(1.5)) == 1.5");
     println!("{} {} {}", Reading(3.0), Level(1.25), crn::float_text(Reading(3.0).0));
     println!("{}", crn::repr(&({
         let mut own = vec![EventNo(7), number];
@@ -132,6 +163,17 @@ mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
+    }
+
+    /// Check a pair and show both values if the comparison fails.
+    #[track_caller]
+    pub fn check<A: Repr + ?Sized, B: Repr + ?Sized>(
+        left: &A,
+        right: &B,
+        holds: impl FnOnce(&A, &B) -> bool,
+        line: &str,
+    ) {
+        assert!(holds(left, right), "{line}\n  left = {}, right = {}", repr(left), repr(right));
     }
 
     /// The count as an int, or a stop that names the line when it does not fit into one.
@@ -397,6 +439,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
     impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
         fn write(&self, out: &mut String) {
             out.push('{');
@@ -407,6 +455,24 @@ mod crn {
                 key.write(out);
                 *out += ": ";
                 value.write(out);
+            }
+            out.push('}');
+        }
+    }
+
+    impl<T: Repr> Repr for carnelian_std::Set<T> {
+        fn write(&self, out: &mut String) {
+            if self.is_empty() {
+                *out += "set()";
+                return;
+            }
+
+            out.push('{');
+            for (at, one) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                one.write(out);
             }
             out.push('}');
         }

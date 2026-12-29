@@ -1,0 +1,88 @@
+//! A union, conversions from its members and the text of each value.
+
+use crate::backend::rust::text::Rust;
+use crate::lower::forms::{Enum, Union};
+
+/// Defines the union once and exposes it under each name used here.
+pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {
+    let mut line = |level, text: &str| out.line(level, text, Some(one.span));
+    let name = union.aliases.first().unwrap_or(&one.name);
+    if let Some(from) = &union.from {
+        line(0, &format!("pub use {from}::{};", one.name));
+    } else {
+        line(0, &format!("#[derive({})]", one.can.join(", ")));
+        line(0, &format!("pub enum {name} {{"));
+        for variant in &one.variants {
+            line(1, &format!("{}({}),", variant.name, variant.fields[0].ty));
+        }
+        line(0, "}");
+
+        for variant in &one.variants {
+            let ty = &variant.fields[0].ty;
+            line(0, &format!("\nimpl From<{ty}> for {name} {{"));
+            line(1, &format!("fn from(value: {ty}) -> Self {{"));
+            line(2, &format!("Self::{}(value)", variant.name));
+            line(1, "}");
+            line(0, "}");
+        }
+        if union.compare_numbers {
+            equality(&mut line, one, name);
+        }
+    }
+
+    let local = if union.from.is_some() { &one.name } else { name };
+    for alias in union.aliases.iter().chain([&one.name]).filter(|alias| *alias != local) {
+        line(0, &format!("pub use self::{local} as {alias};"));
+    }
+    if one.is_shown {
+        text(&mut line, one, name, shown);
+    }
+}
+
+/// Compares the numeric value even when the two variants differ.
+fn equality(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str) {
+    line(0, &format!("\nimpl PartialEq for {name} {{"));
+    line(1, "fn eq(&self, other: &Self) -> bool {");
+    line(2, "match (self, other) {");
+    for variant in &one.variants {
+        let tag = &variant.name;
+        line(3, &format!("(Self::{tag}(a), Self::{tag}(b)) => a == b,"));
+    }
+
+    line(3, "(Self::Int(i), Self::Float(f)) | (Self::Float(f), Self::Int(i)) => {");
+    line(4, "crn::exact(*i, *f) == 0.0");
+    line(3, "}");
+    if one.variants.len() > 2 {
+        line(3, "_ => false,");
+    }
+    line(2, "}");
+    line(1, "}");
+    line(0, "}");
+}
+
+/// Shows the member itself, quoting text inside collections.
+fn text(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str, shown: bool) {
+    line(0, &format!("\nimpl crn::Repr for {name} {{"));
+    line(1, "fn write(&self, out: &mut String) {");
+    line(2, "match self {");
+    for variant in &one.variants {
+        let tag = &variant.name;
+        line(3, &format!("Self::{tag}(value) => crn::Repr::write(value, out),"));
+    }
+    line(2, "}");
+    line(1, "}");
+    line(0, "}");
+
+    if shown {
+        line(0, &format!("\nimpl crn::Shown for {name} {{"));
+        line(1, "fn shown(&self) -> String {");
+        line(2, "match self {");
+        for variant in &one.variants {
+            let tag = &variant.name;
+            line(3, &format!("Self::{tag}(value) => crn::Shown::shown(value),"));
+        }
+        line(2, "}");
+        line(1, "}");
+        line(0, "}");
+    }
+}

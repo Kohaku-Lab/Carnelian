@@ -303,4 +303,10 @@ mod crn {
             }
         }
     }
+
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
 }

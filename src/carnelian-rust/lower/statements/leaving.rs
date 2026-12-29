@@ -2,11 +2,12 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::PARSE;
-use crate::lower::forms::{Expr, StmtKind};
+use crate::lower::forms::{Expr, Helper, Sign, StmtKind};
 use crate::lower::statements::block::apart;
-use crate::lower::values::Hold;
-use crate::program::{self, Exit, ExprKind, Rescue};
+use crate::lower::values::{sized, Hold};
+use crate::program::{self, Comparison, Exit, ExprKind, Rescue};
 use crate::source::Span;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// `return value`.
@@ -44,6 +45,7 @@ impl Lowerer<'_> {
         &mut self,
         condition: &program::Expr,
         message: Option<&program::Expr>,
+        show_values: bool,
         span: Span,
     ) -> StmtKind {
         let place = match self.stands_alone {
@@ -55,14 +57,95 @@ impl Lowerer<'_> {
         };
         let escaped = |text: &str| text.replace('{', "{{").replace('}', "}}");
 
-        let condition = Box::new(self.plain(condition));
         let (said, args) = match message.map(|message| (&message.kind, message)) {
-            None => ("this does not hold".to_owned(), vec![]),
+            None => {
+                let source = format!("assert {}", self.written(condition));
+                if show_values {
+                    if let Some(check) = self.check_pair(condition, &format!("{place}{source}")) {
+                        return StmtKind::Value(check);
+                    }
+                }
+                (escaped(&source), vec![])
+            }
+
             Some((ExprKind::Text(text), _)) => (escaped(text), vec![]),
             Some((_, message)) => ("{}".to_owned(), vec![self.plain(message)]),
         };
+
+        let condition = Box::new(self.plain(condition));
         let template = escaped(&place) + &said;
         StmtKind::Value(Expr::Assert { condition, template, args })
+    }
+
+    /// Compare two values once, keeping them available for the diagnostic.
+    fn check_pair(&mut self, condition: &program::Expr, line: &str) -> Option<Expr> {
+        let (test, negate) = match &condition.kind {
+            ExprKind::Not(inner) => (&inner.kind, true),
+            kind => (kind, false),
+        };
+
+        let (a, b) = (Expr::name("a"), Expr::name("b"));
+        let (left, right, check) = match test {
+            ExprKind::Compare { op, left, right } => {
+                let check = self.test_comparison(*op, &left.ty, &right.ty);
+                (left.as_ref(), right.as_ref(), check)
+            }
+            ExprKind::CallMethod { name, of, args, .. } if name == "__eq__" => {
+                let check = Expr::binary(a, Sign::Comparison(Comparison::Equal), b);
+                (of.as_ref(), &args[0], check)
+            }
+
+            ExprKind::Contains { of, item } => {
+                let check = match &of.ty {
+                    Type::Str => b.method("contains", vec![a]),
+                    Type::List(inner) if inner.is_slice() => self.contains_slice(b, a),
+                    Type::List(inner) if **inner == item.ty => b.method("contains", vec![a]),
+
+                    Type::Dict(..) => b.method("contains_key", vec![a]),
+                    Type::Set(_) => b.method("contains", vec![a]),
+                    _ => return None,
+                };
+                (item.as_ref(), of.as_ref(), check)
+            }
+            _ => return None,
+        };
+
+        let check = if negate { check.turned() } else { check };
+        let params = vec!["a".to_owned(), "b".to_owned()];
+        let check = Expr::Closure { params, value: Box::new(check) };
+        let args =
+            vec![self.operand(left), self.operand(right), check, Expr::Text(line.to_owned())];
+        Some(self.help(Helper::Check, args))
+    }
+
+    /// A comparison on the two arguments of the assertion helper.
+    fn test_comparison(&mut self, op: Comparison, left: &Type, right: &Type) -> Expr {
+        let (a, b) = (Expr::name("a"), Expr::name("b"));
+        let sign = Sign::Comparison(op);
+
+        match (left, right) {
+            (Type::Int, Type::Float) => {
+                let order = self.help(Helper::Exact, vec![a.deref(), b.deref()]);
+                Expr::binary(order, sign, Expr::Float(0.0))
+            }
+            (Type::Float, Type::Int) => {
+                let order = self.help(Helper::Exact, vec![b.deref(), a.deref()]);
+                Expr::binary(Expr::Float(0.0), sign, order)
+            }
+
+            (Type::Set(_), _) => Self::compare_sets(op, a, b),
+            _ => Expr::binary(a, sign, b),
+        }
+    }
+
+    /// A reference to a value in an assertion.
+    fn operand(&mut self, value: &program::Expr) -> Expr {
+        self.is_shown(&value.ty);
+        if value.ty.is_plain() || matches!(value.ty, Type::Maybe(_)) {
+            sized(self.read(value)).borrow()
+        } else {
+            self.read_exactly(value)
+        }
     }
 
     /// Whether a value is a call that gives the errors of the function at hand, and nothing more is done to it.

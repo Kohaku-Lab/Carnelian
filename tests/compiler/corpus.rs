@@ -256,14 +256,15 @@ fn a_standard_type_is_shared_across_files_and_survives_eject() {
 
     let include =
         |path: &str| format!("include!(concat!(env!(\"OUT_DIR\"), \"/{path}carnelian.rs\"));\n");
-    let main = format!("pub mod std;\n{}fn main() {{ app::main() }}\n", include(""));
+    let main = format!("pub mod std;\n{}fn main() {{\n    let id: app::IntOrStr = std::time::key();\n    assert_eq!(id, 3.into());\n    app::main()\n}}\n", include(""));
     fs::write(src.join("main.rs"), main).unwrap();
     fs::write(src.join("std/mod.rs"), include("std/")).unwrap();
 
     let local = "from std.time import Duration, milliseconds\n\n\
-                 def current() -> Duration:\n    return milliseconds(4)\n";
+                 def current() -> Duration:\n    return milliseconds(4)\n\n\n\
+                 def key() -> int | str:\n    return 3\n";
     let app = "from .std.time import current\nfrom std.encoding.url import percent_decode\n\
-               from std.time import Duration\n\n\
+               from std.time import Duration\n\ntype Id = str | int\n\n\
                def twice(one: Duration) -> Duration:\n    return one + one\n\n\
                def main():\n    print(twice(current()), percent_decode(\"%2E\") or stop)\n";
     fs::write(src.join("std/time.crn"), local).unwrap();

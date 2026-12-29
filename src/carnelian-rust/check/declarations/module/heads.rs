@@ -29,7 +29,8 @@ impl Checker {
         }
         self.type_names(&module.items);
 
-        let heads = self.heads_of_items(module);
+        let mut heads = self.heads_of_items(module);
+        self.mark_boxed_fields(module, &mut heads);
         self.what_types_have(module);
         for (item, head) in module.items.iter().zip(&heads) {
             self.for_python(item, head.as_ref());
@@ -77,7 +78,7 @@ impl Checker {
                 }
                 Item::Enum(one) => self.method_heads(&one.name, &[], &one.methods),
 
-                Item::Alias(one) => {
+                Item::Alias(one) if one.distinct => {
                     self.type_of(&one.ty);
                 }
                 Item::Implement(one) => self.implements_far(one),

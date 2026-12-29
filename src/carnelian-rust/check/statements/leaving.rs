@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
-use crate::program::StmtKind;
+use crate::program::{ExprKind, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -24,7 +24,14 @@ impl Checker {
             })
         });
         self.assume(asked, true);
-        StmtKind::Assert { condition, message }
+
+        let test = match &condition.kind {
+            ExprKind::Not(inner) => inner.as_ref(),
+            _ => &condition,
+        };
+        let show_values =
+            message.is_none() && test.children().iter().all(|part| self.can_show(&part.ty));
+        StmtKind::Assert { condition, message, show_values }
     }
 
     /// A `return`, which gives what the function promises.

@@ -186,7 +186,12 @@ impl Lowerer<'_> {
             .map(|field| {
                 let is_plain = field.ty.is_plain();
                 let sign = if is_plain { "" } else { "&" };
-                (name(&field.name), format!("{sign}{}", owned(&field.ty)), is_plain)
+                let ty = match field.boxed {
+                    true => format!("Option<Box<{}>>", owned(field.ty.bare())),
+                    false => owned(&field.ty),
+                };
+
+                (name(&field.name), format!("{sign}{ty}"), is_plain)
             })
             .collect();
 

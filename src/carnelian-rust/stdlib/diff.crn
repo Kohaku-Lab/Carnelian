@@ -1,0 +1,56 @@
+"""Line-by-line changes and unified diffs between two texts."""
+
+from .text import split_lines
+
+
+enum Change:
+    """One line that stays, is added, or is removed."""
+
+    Equal(line: str)
+    Insert(line: str)
+    Delete(line: str)
+
+
+def diff_lines(before: str, after: str) -> list[Change]:
+    """Lists changes from one text to another, ignoring line endings."""
+    return _compare(split_lines(before), split_lines(after))
+
+
+def _compare(before: list[str], after: list[str]) -> list[Change]:
+    """The changes between two sequences of lines."""
+    rust:
+        use carnelian_std::diff::{ChangeTag, TextDiff};
+
+        let old: Vec<_> = before.iter().map(String::as_str).collect();
+        let new: Vec<_> = after.iter().map(String::as_str).collect();
+        TextDiff::from_slices(&old, &new).iter_all_changes().map(|change| {
+            let line = change.value().to_owned();
+            match change.tag() {
+                ChangeTag::Equal => Change::Equal { line },
+                ChangeTag::Insert => Change::Insert { line },
+                ChangeTag::Delete => Change::Delete { line },
+            }
+        }).collect()
+
+
+def unified_diff(
+    before: str,
+    after: str,
+    from_label: str = "before",
+    to_label: str = "after",
+    context: int = 3,
+) -> str:
+    """A unified diff that keeps line endings and marks a missing final newline."""
+    assert context >= 0, "context must not be negative"
+    for label in [from_label, to_label]:
+        assert "\n" not in label and "\r" not in label, "a diff label must fit on one line"
+
+    return _unified(before, after, from_label, to_label, context)
+
+
+def _unified(before: str, after: str, from_label: str, to_label: str, context: int) -> str:
+    """Formats the changed lines with their surrounding context."""
+    rust:
+        let diff = carnelian_std::diff::TextDiff::from_lines(before, after);
+        let context = context.min(before.len().max(after.len()) as i64) as usize;
+        diff.unified_diff().header(from_label, to_label).context_radius(context).to_string()

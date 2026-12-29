@@ -1,0 +1,9 @@
+"""Check the interrupt flag before a signal arrives."""
+
+from std.signal import interrupted
+
+
+def main():
+    """Several calls share one watcher."""
+    assert not interrupted()
+    assert not interrupted()

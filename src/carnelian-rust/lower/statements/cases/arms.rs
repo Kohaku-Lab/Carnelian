@@ -66,8 +66,11 @@ impl Lowerer<'_> {
     fn compared_value(&mut self, subject: &program::Expr, by: By, has_lists: bool) -> Expr {
         if by == By::Change {
             let place = self.place(subject).expr;
+
             return match &subject.ty {
-                Type::Maybe(inner) if has_lists && inner.is_slice() => {
+                Type::Maybe(inner)
+                    if (has_lists && inner.is_slice()) || self.is_boxed_field(subject) =>
+                {
                     place.method("as_deref_mut", vec![])
                 }
                 Type::Maybe(_) => place.method("as_mut", vec![]),

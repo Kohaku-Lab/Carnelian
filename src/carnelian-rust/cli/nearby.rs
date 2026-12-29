@@ -29,7 +29,7 @@ pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut S
         }
         let other = SourceFile::new(path.display().to_string().replace('\\', "/"), &text);
         if let Ok(program) = crate::program(&other, crates) {
-            shared.note_program(&program, &path);
+            shared.note_traits(&program, &path);
         }
     }
 }

@@ -29,7 +29,7 @@ impl Checker {
         }
 
         let asked = subject;
-        let subject = self.value(subject);
+        let subject = self.value(subject).whole_union();
         let subject = self.held(subject, arms, &mut lines);
         if subject.ty == Type::None {
             self.wrong(
@@ -124,6 +124,8 @@ impl Checker {
             let case = checker.case(&arm.case, &subject.ty, &mut found);
             is_wrong = checker.found.len() > count;
             let vars = case.vars();
+            checker.narrow_case(subject, &case);
+
             if is_past_none || says_a_value(&case) {
                 checker.has_value(asked);
             }
@@ -184,9 +186,31 @@ impl Checker {
         }
     }
 
+    /// What a type pattern says about its subject and any name for it.
+    fn narrow_case(&mut self, subject: &Expr, case: &Case) {
+        match case {
+            Case::Some(inner) => self.narrow_case(subject, inner),
+            Case::As(inner, var) => {
+                self.narrow_case(subject, inner);
+                self.narrow_case(&self.local(*var, subject.span), inner);
+            }
+            Case::Variant { name, .. } => self.selected(subject, name),
+            _ => {}
+        }
+    }
+
     /// The types of the parts of every variant.
     fn what_variants_hold(&self) -> Variants {
-        let types = |head: &Head| head.params.iter().map(|part| part.ty.clone()).collect();
+        let types = |head: &Head| {
+            let mut fields = &head.params;
+            if head.gives.union().is_some() {
+                if let Type::Class(class, _) = &fields[0].ty {
+                    fields = &self.heads[class].params;
+                }
+            }
+            fields.iter().map(|part| part.ty.clone()).collect()
+        };
+
         let all = self.variants.iter().map(|(of, heads)| {
             (of.clone(), heads.iter().map(|(name, head)| (name.clone(), types(head))).collect())
         });

@@ -85,6 +85,11 @@ pub enum Expr {
         value: Box<Expr>,
         pattern: String,
     },
+    /// The value of a union after a type test.
+    Payload {
+        value: Box<Expr>,
+        variant: String,
+    },
     /// `value?`
     Try(Box<Expr>),
     /// `return value`, where a value would stand

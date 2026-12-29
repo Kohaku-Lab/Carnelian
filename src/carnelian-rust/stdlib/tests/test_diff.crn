@@ -1,0 +1,141 @@
+"""Tests for line edits and unified diffs."""
+
+from std.diff import Change, diff_lines, unified_diff
+
+
+def _lines(changes: list[Change]) -> list[str]:
+    """Return the lines carried by an edit script."""
+    lines: list[str] = []
+    for change in changes:
+        match change:
+            case Change.Equal(line):
+                lines.append(f"={line}")
+            case Change.Insert(line):
+                lines.append(f"+{line}")
+            case Change.Delete(line):
+                lines.append(f"-{line}")
+    return lines
+
+
+def _apply(before: list[str], changes: list[Change]) -> list[str]:
+    """Apply an edit script to its old lines and return the new lines."""
+    result: list[str] = []
+    old = 0
+    for change in changes:
+        match change:
+            case Change.Equal(line):
+                assert before[old] == line
+                result.append(line)
+                old += 1
+            case Change.Delete(line):
+                assert before[old] == line
+                old += 1
+            case Change.Insert(line):
+                result.append(line)
+    assert old == len(before)
+    return result
+
+
+def check_identical_and_empty():
+    """Check identical texts, empty scripts and equality of changes."""
+    assert diff_lines("", "") == []
+    assert diff_lines("same\n", "same\n") == [Change.Equal("same")]
+    assert unified_diff("same\n", "same\n") == ""
+    assert unified_diff("", "") == ""
+    assert Change.Equal("same") == Change.Equal("same")
+    assert Change.Equal("same") != Change.Delete("same")
+    seen: dict[Change, int] = {Change.Equal("same"): 1}
+    assert seen[Change.Equal("same")] == 1
+
+
+def check_empty_insert_delete_and_replacement():
+    """Check insertion, deletion, replacement and edit-script application."""
+    assert _lines(diff_lines("", "a\nb")) == ["+a", "+b"]
+    assert _lines(diff_lines("a\nb", "")) == ["-a", "-b"]
+    assert _lines(diff_lines("old", "new")) == ["-old", "+new"]
+    assert _apply(["a", "b"], diff_lines("a\nb", "a\nx\nb")) == ["a", "x", "b"]
+
+
+def check_unified_context_and_hunks():
+    """Check context windows and hunk ranges."""
+    before = "a\nb\nc\nd\ne\nf\ng\n"
+    after = "a\nB\nc\nd\ne\nF\ng\n"
+    assert unified_diff(before, after, context=0) == (
+        "--- before\n+++ after\n" + "@@ -2 +2 @@\n-b\n+B\n" + "@@ -6 +6 @@\n-f\n+F\n"
+    )
+    assert unified_diff(before, after, context=1) == (
+        "--- before\n+++ after\n"
+        + "@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n"
+        + "@@ -5,3 +5,3 @@\n e\n-f\n+F\n g\n"
+    )
+    assert unified_diff(before, after, context=3) == (
+        "--- before\n+++ after\n" + "@@ -1,7 +1,7 @@\n a\n-b\n+B\n c\n d\n e\n-f\n+F\n g\n"
+    )
+    assert unified_diff("a\nb\nc\n", "a\nB\nc\n", from_label="old", to_label="new", context=0) == (
+        "--- old\n+++ new\n@@ -2 +2 @@\n-b\n+B\n"
+    )
+
+
+def check_adjacent_changes_merge_and_round_trip():
+    """Check adjacent edits, context-zero hunks and exact merge boundaries."""
+    before = ["a", "b", "c", "d"]
+    after = ["a", "B", "C", "d"]
+    changes = diff_lines("\n".join(before), "\n".join(after))
+    assert _lines(changes) == ["=a", "-b", "-c", "+B", "+C", "=d"]
+    assert _apply(before, changes) == after
+    assert unified_diff("a\nb\nc\nd\n", "a\nB\nC\nd\n", context=0) == (
+        "--- before\n+++ after\n@@ -2,2 +2,2 @@\n-b\n-c\n+B\n+C\n"
+    )
+    assert unified_diff("a\nb\nc\nd\ne\n", "a\nB\nc\nd\nE\n", context=1) == (
+        "--- before\n+++ after\n" + "@@ -1,5 +1,5 @@\n a\n-b\n+B\n c\n d\n-e\n+E\n"
+    )
+    assert unified_diff("a\nb\nc\nd\ne\nf\n", "a\nB\nc\nd\ne\nF\n", context=1) == (
+        "--- before\n+++ after\n"
+        + "@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n"
+        + "@@ -5,2 +5,2 @@\n e\n-f\n+F\n"
+    )
+
+
+def check_mid_file_insert_delete():
+    """Check pure middle insertion and deletion with no context."""
+    assert unified_diff("a\nb\nc\n", "a\nx\nb\nc\n", context=0) == (
+        "--- before\n+++ after\n@@ -1,0 +2 @@\n+x\n"
+    )
+    assert unified_diff("a\nx\nb\nc\n", "a\nb\nc\n", context=0) == (
+        "--- before\n+++ after\n@@ -2 +1,0 @@\n-x\n"
+    )
+
+
+def check_line_endings_and_no_final_newline():
+    """Check CR, CRLF, and missing-final-newline behavior."""
+    assert diff_lines("a\r\nb\r", "a\nb\n") == [Change.Equal("a"), Change.Equal("b")]
+    assert unified_diff("a", "b") == (
+        "--- before\n+++ after\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n\\ No newline at end of file\n"
+    )
+    assert unified_diff("a\n", "a") == (
+        "--- before\n+++ after\n@@ -1 +1 @@\n-a\n+a\n\\ No newline at end of file\n"
+    )
+    assert unified_diff("a", "a\n") == (
+        "--- before\n+++ after\n@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n"
+    )
+    assert (
+        unified_diff("a\rb\r", "a\rB\r") == "--- before\n+++ after\n@@ -1,2 +1,2 @@\n a\r-b\r+B\r"
+    )
+    assert unified_diff("a\r\nb\r\n", "a\r\nB\r\n") == (
+        "--- before\n+++ after\n@@ -1,2 +1,2 @@\n a\r\n-b\r\n+B\r\n"
+    )
+    assert unified_diff("", "x\n") == "--- before\n+++ after\n@@ -0,0 +1 @@\n+x\n"
+    assert unified_diff("x\n", "") == "--- before\n+++ after\n@@ -1 +0,0 @@\n-x\n"
+    assert unified_diff(
+        "a\nb\nc\nd\ne\nf\n", "a\nB\nc\nd\ne\nF\n", context=9_223_372_036_854_775_807
+    ) == ("--- before\n+++ after\n@@ -1,6 +1,6 @@\n a\n-b\n+B\n c\n d\n e\n-f\n+F\n")
+
+
+def main():
+    """Run all diff tests."""
+    check_identical_and_empty()
+    check_empty_insert_delete_and_replacement()
+    check_unified_context_and_hunks()
+    check_adjacent_changes_merge_and_round_trip()
+    check_mid_file_insert_delete()
+    check_line_endings_and_no_final_newline()

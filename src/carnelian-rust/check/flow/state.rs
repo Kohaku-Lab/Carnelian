@@ -1,17 +1,25 @@
 //! What the check knows at one line, and what it knows where two ways meet.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::check::sharing::Heap;
 use crate::diagnostics::Diagnostic;
 use crate::program::{Expr, VarId};
 use crate::source::Span;
+use crate::types::Type;
 
 /// A variable or field chain (`x`, `self.head`, `a.b.c`) known not to be `None`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct KnownPlace {
     pub var: VarId,
     pub fields: Vec<String>,
+}
+
+/// The alternatives ruled out by tests along a path.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Facts {
+    pub present: bool,
+    pub excluded: BTreeSet<Type>,
 }
 
 /// What is known at a line.
@@ -21,8 +29,8 @@ pub struct State {
     pub heap: Heap,
     /// The variables that have no value yet.
     pub unset: HashSet<VarId>,
-    /// The variables and field chains that are not `None`.
-    pub known: BTreeSet<KnownPlace>,
+    /// The types ruled out for variables and field chains.
+    pub known: BTreeMap<KnownPlace, Facts>,
 }
 
 /// A loop, while its body is read.
@@ -59,13 +67,18 @@ impl State {
     pub fn meet(&mut self, other: &State) {
         self.heap.meet(&other.heap);
         self.unset.extend(&other.unset);
-        self.known.retain(|name| other.known.contains(name));
+        self.known.retain(|place, facts| {
+            let Some(also) = other.known.get(place) else { return false };
+            facts.present &= also.present;
+            facts.excluded.retain(|ty| also.excluded.contains(ty));
+            facts.present || !facts.excluded.is_empty()
+        });
     }
 
     /// Forgets the variables from `count` on.
     pub fn cut(&mut self, count: usize) {
         self.heap.vars.truncate(count);
         self.unset.retain(|var| *var < count);
-        self.known.retain(|place| place.var < count);
+        self.known.retain(|place, _| place.var < count);
     }
 }

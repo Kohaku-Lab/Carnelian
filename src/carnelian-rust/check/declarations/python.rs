@@ -215,6 +215,10 @@ impl Checker {
                 self.goes_to_python(key, span);
                 self.goes_to_python(value, span);
             }
+            Type::Enum(one) if !one.members.is_empty() => {
+                let message = format!("Python cannot take or return {ty}");
+                self.wrong_type(span, message, "use one type", one.members[0].to_string());
+            }
             Type::Enum(one) => self.is_marked(&one.name, span),
 
             Type::Class(name, _) if self.errors.contains(name) => {

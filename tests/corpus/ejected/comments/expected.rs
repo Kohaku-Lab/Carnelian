@@ -255,6 +255,18 @@ pub mod python {
             }
         }
 
+        impl<T: FromPython> FromPython for Box<T> {
+            fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
+                T::from_python(given).map(Box::new)
+            }
+        }
+
+        impl<T: ToPython> ToPython for Box<T> {
+            fn to_python(&self, py: Python<'_>, owns: Owns) -> PyResult<Py<PyAny>> {
+                (**self).to_python(py, owns)
+            }
+        }
+
         /// Gives a list of Python the items that it has after a call.
         pub fn list_changed<T: ToPython>(
             list: &Bound<'_, pyo3::types::PyList>,

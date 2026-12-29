@@ -413,6 +413,12 @@ mod crn {
         }
     }
 
+    impl<T: Repr> Repr for Box<T> {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
     /// A piece, counted from the end when `at` is negative, or a stop that names the line.
     pub fn piece<'a>(all: &[&'a str], at: i64, line: u32) -> &'a str {
         let place = if at < 0 { at + all.len() as i64 } else { at };

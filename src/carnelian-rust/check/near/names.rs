@@ -59,7 +59,16 @@ impl Checker {
         self.errors.extend(one.errors);
         self.pythons.extend(one.pythons);
         self.enums.extend(one.enums);
-        self.variants.extend(one.variants);
+
+        for (key, variants) in one.variants {
+            if let Some((_, head)) =
+                variants.first().filter(|(_, head)| head.gives.union().is_some())
+            {
+                self.note_union(&head.gives, Span::default());
+            } else {
+                self.variants.insert(key, variants);
+            }
+        }
 
         // A value of another file stands nowhere in this one.
         for (name, mut value) in one.consts {

@@ -6,6 +6,7 @@ mod linked;
 mod program;
 mod project;
 mod together;
+mod unions;
 
 pub use extension::{extension, Extension};
 pub use program::{start, NoStart};

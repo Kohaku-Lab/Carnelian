@@ -17,7 +17,7 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 | Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
 | Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
 | Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
-| Work with the system | [Files and folders](#stdfs), [environment](#stdenv), [processes](#stdprocess) |
+| Work with the system | [Files and folders](#stdfs), [paths](#stdpath), [environment](#stdenv), [processes](#stdprocess), [Ctrl+C](#stdsignal) |
 | Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
 | Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
 
@@ -110,9 +110,10 @@ With `from std.encoding.base64 import encode`, `encode(b"tea")` gives `"dGVh"`.
 | `ByteBuffer(order, capacity=0)` | `write_uint(value, width)`, `write_int(value, width)`, `write_float(value, width)` |
 | `write_bytes(data)`, `write_text(text)` | appends raw bytes or UTF-8 text |
 | `to_bytes()`, `len(buffer)`, `clear()` | copies the bytes, counts them or empties the buffer |
-| `BytesError` | invalid width, integer overflow, truncated data, negative count or malformed UTF-8 |
+| `BytesError` | an integer does not fit or there are too few bytes left |
 
-Width counts bytes: 1–8 for integers, 4 or 8 for floats. Failed reads leave the cursor in place. For all 64 unsigned
+Width counts bytes: 1–8 for integers, 4 or 8 for floats. An invalid width or negative count stops the program.
+`read_text` raises `ParseError` for invalid UTF-8. Failed reads leave the cursor in place. For all 64 unsigned
 bits, keep the result as `value: u64 = reader.read_uint(8) or raise`. `write_uint` takes a `u64` or an integer literal.
 
 ### `std.hashlib`
@@ -248,6 +249,18 @@ For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplic
 All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
 and a `Deque` does not.
 
+### `std.diff`
+
+`diff_lines("tea", "milk")` gives `[Change.Delete("tea"), Change.Insert("milk")]`.
+
+| Name | What it does |
+|---|---|
+| `Change` | `Equal(line)`, `Insert(line)` or `Delete(line)` |
+| `diff_lines(before, after)` | the changes between two texts, ignoring line endings |
+| `unified_diff(before, after, from_label="before", to_label="after", context=3)` | a patch that keeps line endings and marks a missing final newline |
+
+A Cargo project needs `features = ["diff"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
+
 ## Numbers
 
 ### `std.math`
@@ -380,7 +393,25 @@ or an empty list stops the program.
 | `remove_file(path)`, `remove_dir(path)`, `remove_dir_all(path)` | removes a file, an empty folder, or a whole tree |
 | `temp_dir()`, `real_path(path)` | the folder for short-lived files, and a path without links and `..` |
 
-Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` of `rust.std.path` do.
+Paths are texts, as for `open`. Taking them apart is what `std.path` does.
+
+### `std.path`
+
+`join(root, "reports", name)` gives a path you can pass to `open` or `std.fs`.
+
+| Name | What it does |
+|---|---|
+| `join(base, *parts)` | joins the parts in order; an absolute path starts over |
+| `parent(path)`, `name(path)` | the containing directory and final file name |
+| `stem(path)`, `extension(path)` | `tea.tar.gz` gives `tea.tar` and `.gz` |
+| `with_name(path, new_name)` | replaces the final name with one file name |
+| `with_extension(path, ext)` | replaces the suffix with `txt` or `.txt`, or removes it with `""` |
+| `parts(path)`, `separator()`, `is_absolute(path)` | components, host separator and whether the path is absolute |
+| `relative_to(path, base)` | the remaining path under `base`, `.` for `base` itself, or `None` |
+
+These calls follow the host's path rules without opening files. On Unix, `\` is part of a name.
+`relative_to` checks whole components and rejects `..` in the remainder. It does not follow links;
+use `real_path` from `std.fs` to resolve them.
 
 ### `std.env`
 
@@ -537,3 +568,12 @@ need an offset.
 Subtract two dates or two datetimes for a `TimeDelta`. `+` shifts forward and `earlier(delta)` shifts backward.
 A date uses the whole days of the span: `Date(2024, 1, 2).earlier(TimeDelta(hours=1))` stays on January 2,
 while adding `-TimeDelta(hours=1)` uses the normalized day count of `-1` and gives January 1.
+
+### `std.signal`
+
+`while not interrupted():` lets a loop finish its current step on Ctrl+C. Put cleanup after the loop or in `finally`.
+
+The first call starts watching for the whole process and stops the program if installation fails. After Ctrl+C,
+`interrupted()` stays true. A second interrupt exits immediately with status 130. On Windows, Ctrl+Break counts too.
+
+A Cargo project needs `features = ["signal"]` on its `carnelian-std` dependency.

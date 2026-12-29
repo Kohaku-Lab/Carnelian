@@ -54,13 +54,8 @@ impl Lowerer<'_> {
 
     /// A class. Python cannot call the methods of an error.
     fn python_class(&mut self, one: &Class, program: &Program) -> PyClass {
-        let fields = one.fields.iter().map(|field| {
-            let mut param = self.python_param(field, Way::Value);
-            param.is_public = is_public(&field.name);
-            param.is_hidden = !one.is_error && field.is_hidden();
-            param
-        });
-        let fields = fields.collect();
+        let fields =
+            one.fields.iter().map(|field| self.python_field(field, one.is_error)).collect();
 
         let maker = one.maker.as_ref().map(|maker| {
             let made = self.python_function(maker, None);
@@ -101,6 +96,21 @@ impl Lowerer<'_> {
             methods,
             span: one.span,
         }
+    }
+
+    /// Lowers one class field for Python, boxing recursive optional fields as `Option<Box<T>>`.
+    fn python_field(&mut self, field: &Param, is_error: bool) -> PyParam {
+        let mut param = self.python_param(field, Way::Value);
+        if field.boxed {
+            if let Some(inner) =
+                param.rust.strip_prefix("Option<").and_then(|s| s.strip_suffix('>'))
+            {
+                param.rust = format!("Option<Box<{inner}>>");
+            }
+        }
+        param.is_public = is_public(&field.name);
+        param.is_hidden = !is_error && field.is_hidden();
+        param
     }
 
     /// The methods that the type `of` has from its traits, without lines of its own for them.

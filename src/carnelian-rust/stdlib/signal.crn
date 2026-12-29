@@ -1,0 +1,7 @@
+"""Let the program finish its work on Ctrl+C."""
+
+
+def interrupted() -> bool:
+    """Start watching on the first call and report whether Ctrl+C has been pressed."""
+    rust:
+        carnelian_std::signal::interrupted()

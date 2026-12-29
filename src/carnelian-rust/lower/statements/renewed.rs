@@ -1,12 +1,14 @@
 //! Entries of a dict that get a value made of the one before, which looks for the key once.
 
-use crate::lower::declarations::Lowerer;
+use crate::lower::declarations::{asked_place, AskedPlace, Lowerer};
 use crate::lower::forms::{Expr, Helper, StmtKind, Why};
+use crate::lower::names::name as rust_name;
 use crate::lower::plan::place as in_memory;
 use crate::lower::statements::assign::computes;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// `all[key] = value`, or the same for something in the entry, where `value` looks at that place once.
@@ -94,6 +96,107 @@ impl Lowerer<'_> {
             }
             _ => value.is_place() && self.written(place) == self.written(value),
         }
+    }
+
+    /// O(1) zero-clone splice for a local variable (`cur = Tree(i, cur, None)` / `cur = cur.next`).
+    pub fn take_local(&mut self, var: VarId, value: &program::Expr) -> Option<Vec<StmtKind>> {
+        let local = program::Expr {
+            kind: ExprKind::Local(var),
+            ty: self.types[var].clone(),
+            span: value.span,
+        };
+        self.put_boxed_take(&local, value)
+    }
+
+    /// O(1) zero-clone splice (`self.head = self.head.next` and `self.head = Node(v, self.head)`).
+    pub fn put_boxed_take(
+        &mut self,
+        place: &program::Expr,
+        value: &program::Expr,
+    ) -> Option<Vec<StmtKind>> {
+        let place_key = asked_place(place)?;
+        if !matches!(place.ty, Type::Maybe(_)) {
+            return None;
+        }
+        if let Some(lines) = self.pop_boxed_next(place, &place_key, value) {
+            return Some(lines);
+        }
+        self.push_boxed_front(place, &place_key, value)
+    }
+
+    /// `self.head = self.head.next` / `node.next = node.next.next` via `.take()`.
+    fn pop_boxed_next(
+        &mut self,
+        place: &program::Expr,
+        place_key: &AskedPlace,
+        value: &program::Expr,
+    ) -> Option<Vec<StmtKind>> {
+        let ExprKind::Field { of, name } = &value.kind else { return None };
+        let is_step = matches!(
+            &of.kind,
+            ExprKind::Known(inner) if asked_place(inner).as_ref() == Some(place_key)
+        );
+        if !is_step || !self.is_boxed_field(value) {
+            return None;
+        }
+
+        let target = self.place(place).expr;
+        let method = if self.is_boxed_field(place) { "as_deref_mut" } else { "as_mut" };
+        let taken = Expr::Field {
+            of: Box::new(target.clone().method(method, vec![]).method("unwrap", vec![])),
+            name: rust_name(name),
+        }
+        .method("take", vec![]);
+
+        let rhs = match self.is_boxed_field(place) {
+            true => taken,
+            false => {
+                let unbox = Expr::Closure {
+                    params: vec!["one".to_owned()],
+                    value: Box::new(Expr::name("one").deref()),
+                };
+                taken.method("map", vec![unbox])
+            }
+        };
+        Some(vec![StmtKind::Assign { place: target, value: rhs }])
+    }
+
+    /// `self.head = Node(v, self.head)` / `node.next = Node(v, node.next)` via `.take()`.
+    fn push_boxed_front(
+        &mut self,
+        place: &program::Expr,
+        place_key: &AskedPlace,
+        value: &program::Expr,
+    ) -> Option<Vec<StmtKind>> {
+        let ExprKind::Some(inner) = &value.kind else { return None };
+        let ExprKind::Make { args, .. } = &inner.kind else { return None };
+        let matches: Vec<&program::Expr> =
+            args.iter().filter(|arg| asked_place(arg).as_ref() == Some(place_key)).collect();
+        let [prev_arg] = matches.as_slice() else { return None };
+
+        let mut uses = 0;
+        value.walk(&mut |one| {
+            uses += usize::from(asked_place(one).as_ref() == Some(place_key));
+        });
+        if uses != 1 {
+            return None;
+        }
+
+        let target = self.place(place).expr;
+        let prev_name = self.plan.fresh("prev");
+        let take_line = StmtKind::Let {
+            mutable: false,
+            name: prev_name.clone(),
+            ty: None,
+            value: Some(target.clone().method("take", vec![])),
+        };
+
+        let saved = self
+            .instead
+            .replace((in_memory(prev_arg), Lowered::new(Expr::Name(prev_name), Rep::New)));
+        let rhs = self.box_arg(value, self.is_boxed_field(place));
+        self.instead = saved;
+        Some(vec![take_line, StmtKind::Assign { place: target, value: rhs }])
     }
 }
 

@@ -1,0 +1,37 @@
+"""Check native paths without touching the filesystem."""
+
+from std.path import extension, is_absolute, join, name, parent, parts, relative_to, separator
+from std.path import stem, with_extension, with_name
+
+
+def main():
+    """Check joins, names and relative paths on the current platform."""
+    path = join("data", "reports", "notes.tar.gz")
+    assert parts(path) == ["data", "reports", "notes.tar.gz"]
+    assert parent(path) == join("data", "reports")
+    assert name(path) == "notes.tar.gz"
+    assert stem(path) == "notes.tar" and extension(path) == ".gz"
+    assert extension(".gitignore") == ""
+    assert parent("report") == "."
+    assert name("") == ""
+
+    assert with_name(path, "new.txt") == join("data", "reports", "new.txt")
+    assert with_extension(path, "zip") == join("data", "reports", "notes.tar.zip")
+    assert with_extension(path, ".zip") == with_extension(path, "zip")
+    assert with_extension(path, "") == join("data", "reports", "notes.tar")
+
+    assert relative_to(path, "data") == join("reports", "notes.tar.gz")
+    assert relative_to(path, "dat") is None
+    assert relative_to("a/../b", "a") is None
+    assert relative_to("a/./b", "a/b") == "."
+    assert relative_to(path, ".") == path
+
+    if separator() == "\\":
+        assert is_absolute("C:/file") and not is_absolute("C:file")
+        assert not is_absolute("/file")
+        assert is_absolute(r"\\server\share\file")
+        assert join("C:/data", "D:/file") == "D:/file"
+    else:
+        assert name(r"a\b") == r"a\b"
+        assert join("data", "/file") == "/file"
+        assert not is_absolute("C:/file")

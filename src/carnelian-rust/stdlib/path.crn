@@ -1,0 +1,94 @@
+"""Build and inspect paths using the host operating system's rules, without opening files."""
+
+
+def separator() -> str:
+    """The host's default path separator."""
+    rust:
+        std::path::MAIN_SEPARATOR_STR.to_owned()
+
+
+def join(base: str, *parts: str) -> str:
+    """Join path components, starting over at an absolute path."""
+    rust:
+        let mut path = std::path::PathBuf::from(base);
+        path.extend(parts);
+        path.into_os_string().into_string().unwrap()
+
+
+def parent(path: str) -> str:
+    """The enclosing directory, or the root itself for a root path."""
+    rust:
+        let path = std::path::Path::new(path);
+        let parent = path.parent().unwrap_or(path);
+        if parent.as_os_str().is_empty() { ".".to_owned() } else { parent.to_str().unwrap().to_owned() }
+
+
+def name(path: str) -> str:
+    """The final file name, or empty text if there is none."""
+    rust:
+        std::path::Path::new(path).file_name().unwrap_or_default().to_str().unwrap().to_owned()
+
+
+def stem(path: str) -> str:
+    """The name without its last extension."""
+    rust:
+        std::path::Path::new(path).file_stem().unwrap_or_default().to_str().unwrap().to_owned()
+
+
+def extension(path: str) -> str:
+    """The last extension including its dot, or empty text when absent."""
+    rust:
+        match std::path::Path::new(path).extension() {
+            Some(ext) => format!(".{}", ext.to_str().unwrap()),
+            None => String::new(),
+        }
+
+
+def with_name(path: str, new_name: str) -> str:
+    """Replace the final name with one file name."""
+    assert name(path), "a path with a final name is required"
+    assert new_name and name(new_name) == new_name, "a name has no separators and is not a dot"
+    return _replace_name(path, new_name)
+
+
+def _replace_name(path: str, new_name: str) -> str:
+    """Replace a file name while keeping its directory."""
+    rust:
+        std::path::Path::new(path).with_file_name(new_name).into_os_string().into_string().unwrap()
+
+
+def with_extension(path: str, ext: str) -> str:
+    """Replace the final extension, or remove it when ext is empty."""
+    suffix = ext.removeprefix(".")
+    assert not ext.endswith("."), "an extension has no trailing dot"
+    return with_name(path, stem(path) + ("." + suffix if suffix else ""))
+
+
+def is_absolute(path: str) -> bool:
+    """Whether the path is independent of the current directory."""
+    rust:
+        std::path::Path::new(path).is_absolute()
+
+
+def parts(path: str) -> list[str]:
+    """The components of a path, including its drive or root when present."""
+    rust:
+        std::path::Path::new(path).iter().map(|part| part.to_str().unwrap().to_owned()).collect()
+
+
+def relative_to(path: str, base: str) -> str | None:
+    """The path below base, a dot for base itself, or None outside it."""
+    rust:
+        use std::path::{Component, Path};
+        let path = Path::new(path);
+        let base = Path::new(base);
+        let path = path.strip_prefix(".").unwrap_or(path);
+        let base = base.strip_prefix(".").unwrap_or(base);
+        let rest = path.strip_prefix(base).ok()?;
+        if !rest.components().all(|part| matches!(part, Component::Normal(_))) {
+            return None;
+        }
+        if rest.as_os_str().is_empty() {
+            return Some(".".to_owned());
+        }
+        Some(rest.to_str().unwrap().to_owned())

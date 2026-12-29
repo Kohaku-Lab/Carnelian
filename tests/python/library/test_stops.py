@@ -115,19 +115,29 @@ STOPS = {
     "speedup(1.0, -infinity())": "candidate must be finite and above 0",
     "speedup(1e308, 1e-308)": "speedup is too large for a float",
     "float(len(ByteBuffer(ByteOrder.Big, capacity=-1)))": "a capacity is never negative",
+    "reader.read_int(9) or stop": "an integer takes 1 to 8 bytes",
+    "reader.read_float(3) or stop": "a float takes 4 or 8 bytes",
+    "len(reader.read_bytes(-1) or stop)": "a byte count is never negative",
+    'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
+    r'unified_diff("a", "b", to_label="two\nlines")': "a diff label must fit on one line",
+    'with_name("a/b", ".")': "a name has no separators",
+    'with_name("a/b", "c/d")': "a name has no separators",
+    'with_extension("a.txt", "txt.")': "an extension has no trailing dot",
 }
 
 
 STOPPING = """
-from std.bytes import ByteBuffer, ByteOrder
+from std.bytes import ByteBuffer, ByteOrder, ByteReader
 from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
+from std.diff import unified_diff
 from std.env import variable_or
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, infinity, log, nan, sqrt
+from std.path import with_extension, with_name
 from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
@@ -145,6 +155,7 @@ def work() -> int:
 
 
 def main():
+    reader = ByteReader(b"", ByteOrder.Big)
     nothing: list[int] = []
     no_args: list[str] = []
     match int(variable_or("CASE", "")) or stop:
@@ -163,7 +174,8 @@ def test_what_has_no_answer_stops_the_program(folder: Path):
     )
     program.write_text(text.lstrip(), encoding="utf-8")
 
-    assert run(program, CASE="99")[:2] == (0, "begin\n"), run(program, CASE="99")[2]
+    code, said, why = run(program, CASE=str(len(cases)))
+    assert (code, said) == (0, "begin\n"), why
     for at, (call, message) in enumerate(STOPS.items()):
         code, said, why = run(program, CASE=str(at))
         assert code != 0 and said == "", call

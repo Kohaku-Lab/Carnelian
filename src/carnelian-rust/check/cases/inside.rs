@@ -59,30 +59,37 @@ impl Checker {
         found: &mut Found,
     ) -> Case {
         let short = Type::Enum(Box::new(of.clone())).to_string();
-        let [first, name] = path else {
+        let Some(name) = self.case_name(path, of) else {
             return self.no_variant(case, &short, found);
         };
 
-        let is_it = self.full(&first.text) == of.name;
-        if !is_it && self.renamed_as(&first.text) != Some(&of.name) {
-            return self.no_variant(case, &short, found);
-        }
-
-        let Some(head) = self.variant_head(&of.name, name) else {
+        let Some(head) = self.variant_head(&of.name, &name) else {
             return self.nameless(case, found);
         };
 
-        // Each part with the case that is for it.
-        let written = format!("{short}.{}", name.text);
+        let mut whole = found.nodes.clone();
+        let (head, prefix, written) = if of.members.is_empty() {
+            (head, format!("{}.", name.text), format!("{short}.{}", name.text))
+        } else if let Type::Class(class, _) = &head.params[0].ty {
+            let step = Step::Field(format!("{}.0", name.text));
+            whole = self.state.heap.step(&whole, &step);
+            (self.heads[class].clone(), String::new(), path[0].text.clone())
+        } else {
+            (head, format!("{}.", name.text), path[0].text.clone())
+        };
+
         let Some(cases) = self.in_order(case, &written, &head, parts) else {
             return self.nameless(case, found);
         };
 
-        let whole = found.nodes.clone();
         let was_inside = std::mem::replace(&mut found.is_inside, true);
-
         let made = head.params.iter().zip(cases).map(|(part, one)| match one {
             Some(one) => {
+                if prefix.is_empty() {
+                    let field = tree::Name { text: part.name.clone(), span: one.span };
+                    self.is_of_this_file(&head.gives, &field);
+                }
+
                 // One of the same enum is on its own, and Rust cannot look there.
                 let is_name = matches!(one.kind, CaseKind::Any | CaseKind::Name(_));
                 if matches!(&part.ty, Type::Enum(inner) if inner.name == of.name) && !is_name {
@@ -91,7 +98,7 @@ impl Checker {
                     self.not_yet(one.span, &what, write);
                 }
 
-                let step = Step::Field(format!("{}.{}", name.text, part.name));
+                let step = Step::Field(format!("{prefix}{}", part.name));
                 self.case_at(one, &part.ty, &whole, &step, found)
             }
             None => Case::Any,
@@ -100,6 +107,23 @@ impl Checker {
         let parts = made.collect();
         found.is_inside = was_inside;
         Case::Variant { of: of.name.clone(), name: name.text.clone(), parts }
+    }
+
+    /// The variant named by `Shape.Circle` or the member tested by `int(n)`.
+    fn case_name(&mut self, path: &[tree::Name], of: &Named) -> Option<tree::Name> {
+        if !of.members.is_empty() {
+            let [name] = path else { return None };
+            let ty = self.test_type(&name.text, name.span)?;
+            return of
+                .members
+                .contains(&ty)
+                .then(|| tree::Name { text: ty.tag(), span: name.span });
+        }
+
+        let [first, name] = path else { return None };
+        let same =
+            self.full(&first.text) == of.name || self.renamed_as(&first.text) == Some(&of.name);
+        same.then(|| name.clone())
     }
 
     /// The case for each part of a variant. Without one it takes any value.
@@ -117,7 +141,8 @@ impl Checker {
         };
 
         let Some(parts) = parts.filter(|_| !names.is_empty()) else {
-            if parts.is_none() == names.is_empty() {
+            let empty_class = matches!(head.gives, Type::Class(..)) && matches!(parts, Some([]));
+            if parts.is_none() == names.is_empty() || empty_class {
                 return Some(Vec::new());
             }
             let message = match names.is_empty() {

@@ -98,6 +98,56 @@ def main():
     assert "this temporary may share what the method changes" in said
 
 
+@pytest.mark.parametrize(
+    ("expression", "details"),
+    [
+        ("f(3) == f(4)", "left = 3, right = 4"),
+        ('"te" in ["tea"]', "left = 'te', right = ['tea']"),
+        ("3 not in [2, 3]", "left = 3, right = [2, 3]"),
+        ("3.5 < 3", "left = 3.5, right = 3.0"),
+        ("[1, 2] == [1]", "left = [1, 2], right = [1]"),
+        ("False and f(1) == 2", ""),
+        ("1 < 0 < f(2)", ""),
+    ],
+)
+def test_assert_shows_the_expression_and_operands(folder: Path, expression: str, details: str):
+    """Report the operands without changing their evaluation order or short-circuiting."""
+    program = f"""def f(n: int) -> int:
+    print(n)
+    return n
+
+def main():
+    assert {expression}
+"""
+    code, out, err = run(folder, program)
+    assert code == 101, err
+    assert out == ("3\n4\n" if expression.startswith("f(") else "")
+    expected = f"main.crn:6: assert {expression}\n"
+    assert err == expected + (f"  {details}\n" if details else "")
+
+
+def test_assert_uses_the_original_comparison(folder: Path):
+    """Mixed numbers compare exactly and an object's method still decides equality."""
+    program = """class Part:
+    count: int
+
+    def __eq__(self, other: Part) -> bool:
+        return self.count % 2 == other.count % 2
+
+def main():
+    large = 9007199254740993
+    assert large > 9007199254740992.0
+    assert 9007199254740992.0 < large
+    assert Part(1) == Part(3)
+    assert Part(1) == Part(2)
+"""
+    code, _, err = run(folder, program)
+    assert code == 101, err
+    assert err == (
+        "main.crn:12: assert Part(1) == Part(2)\n" "  left = Part(count=1), right = Part(count=2)\n"
+    )
+
+
 def test_assert_false_stops_a_branch(folder: Path):
     """An impossible branch needs no return and contributes no None to the next line."""
     program = """def matched(value: int | None) -> int:

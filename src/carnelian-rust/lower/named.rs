@@ -1,7 +1,7 @@
 //! Values that have a name in the whole file, and enums.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Const, Enum, Expr, Field, Variant};
+use crate::lower::forms::{Const, Enum, Expr, Field, Helper, Union, Variant};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
@@ -84,7 +84,18 @@ impl Lowerer<'_> {
         let methods = methods.into_iter().map(|(_, method)| method).collect();
 
         // What Rust can do with every value of it.
-        let is_equal = one.is_equal && !one.says.equal;
+        let union = one.ty.union().map(|of| {
+            let compare_numbers = one.is_equal
+                && of.members.contains(&Type::Int)
+                && of.members.contains(&Type::Float);
+            if compare_numbers {
+                self.needs(Helper::Exact);
+            }
+            Union { compare_numbers, ..Union::default() }
+        });
+
+        let manual = union.as_ref().is_some_and(|one| one.compare_numbers);
+        let is_equal = one.is_equal && !one.says.equal && !manual;
         let mut asked = Vec::new();
         if one.ty.is_plain() {
             asked.push("Copy".to_owned());
@@ -95,6 +106,7 @@ impl Lowerer<'_> {
         asked.extend(one.derives.clone());
 
         Enum {
+            union,
             public: is_public(&one.name),
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
@@ -113,6 +125,12 @@ impl Lowerer<'_> {
     /// `Shape::Circle { radius: value }`.
     pub fn variant(&mut self, of: &str, which: &str, args: &[program::Expr]) -> Expr {
         let parts = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
+        if parts.as_ref().and_then(|fields| fields.first()).is_some_and(|field| field.name == "0") {
+            let function = format!("{}::{}", type_name(of), type_name(which));
+            let args = args.iter().map(|arg| self.owned(arg)).collect();
+            return Expr::Call { function, args };
+        }
+
         let fields = parts.unwrap_or_default().into_iter().zip(args).map(|(part, arg)| {
             let value = self.owned(arg);
             let is_inside = part.ty.key() == Some(of) && matches!(part.ty, Type::Enum(_));
@@ -131,6 +149,7 @@ fn enum_variants(one: &program::Enum) -> Vec<Variant> {
         public: false,
         name: name(&part.name),
         ty: if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) },
+        is_plain: part.ty != one.ty && part.ty.is_plain(),
         value: None,
         span: part.span.unwrap_or(span),
     };

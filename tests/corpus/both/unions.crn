@@ -1,0 +1,55 @@
+type Id = int | str
+
+
+class Row:
+    key: Id
+
+
+def choose(number: bool) -> str | int:
+    return 5 if number else "key"
+
+
+def render(x: Id) -> str:
+    match x:
+        case int(n):
+            return str(n + 1)
+        case str(s):
+            return s.upper()
+
+
+def numbers(a: int | float, b: float | int) -> bool:
+    return a == b
+
+
+def narrowed(x: int | str | float | None) -> str:
+    if x is None:
+        return "empty"
+    if isinstance(x, int):
+        return str(x + 100)
+    if isinstance(x, float):
+        return str(x * 2.0)
+    return x.upper()
+
+
+def width(row: Row) -> int:
+    if isinstance(row.key, int):
+        return row.key + 2 if row.key == 9 else 0
+    return len(row.key)
+
+
+def main():
+    print(narrowed(1), narrowed("tea"), narrowed(3.0), narrowed(None))
+    print(width(Row("yes")), width(Row(9)))
+    seen: dict[Id, int] = {1: 10, "1": 20}
+    print(seen[1], seen["1"], 1 in seen)
+    ids: list[Id] = [1, "two", choose(True), Row("three").key]
+    for key in ids:
+        print(key, render(key), key == 1, "two" == key)
+    print(ids, ids == [1, "two", 5, "three"], ["first", 9] != ids)
+    key: int | str = 5
+    print(key + 1)
+    key = "five"
+    print(key.upper(), f"{choose(False)!r} {choose(True)}")
+    a: int | float = 1
+    b: int | float = 1.0
+    print([a, b], numbers(1, 1.0), numbers(9007199254740993, 9007199254740992.0))

@@ -145,7 +145,7 @@ impl Lowerer<'_> {
             ExprKind::Unit => (Expr::Unit, Rep::Plain),
             ExprKind::Open { value, optional } => (self.opened(value, *optional), Rep::Ref),
             ExprKind::AsAny(inner) => (self.as_any(inner, &value.ty), Rep::New),
-            ExprKind::Closure(one) => (self.closure(one), Rep::New),
+            ExprKind::Closure(one) => (self.closure(one, false), Rep::New),
             ExprKind::CallValue { of, args } => (self.call_value(of, args), Rep::New),
             ExprKind::Lend(place) => (self.lend(place), Rep::MutRef),
             ExprKind::Give(inner) => (self.owned(inner), Rep::New),
@@ -245,10 +245,15 @@ impl Lowerer<'_> {
                 return self.found_copy(of, &args[0]);
             }
         }
+        if self.is_boxed_field(value) {
+            return self.read_maybe(value, value.ty.bare()).method("cloned", vec![]);
+        }
         let made = self.value(value);
 
-        // A variable that is not needed again can be given away.
-        match made.rep == Rep::Place && self.plan.is_last(value) {
+        // A variable that is not needed again can be given away (unless moving out of a Drop struct).
+        let can_move =
+            made.rep == Rep::Place && self.plan.is_last(value) && !self.is_drop_field(value);
+        match can_move {
             true => made.expr,
             false => self.kept(made, value),
         }

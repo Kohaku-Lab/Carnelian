@@ -9,6 +9,8 @@ pub enum Helper {
     Best,
     /// Writes a bool as text.
     BoolText,
+    /// Compares two values and describes both on failure.
+    Check,
     /// A code point as a character.
     Chr,
     /// Collects named arguments, rejecting duplicate names.
@@ -243,7 +245,7 @@ impl Helper {
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {
                 &[Helper::Repr]
             }
-            Helper::Shown => &[Helper::Repr],
+            Helper::Check | Helper::Shown => &[Helper::Repr],
             Helper::Decode => &[Helper::ParseError],
             _ => &[],
         }

@@ -36,12 +36,13 @@ impl Checker {
             return ExprKind::Broken;
         }
 
-        // One that may be `None` is equal to a value when it is that value.
-        let may_be = [&left.ty, &right.ty].into_iter().find(|ty| matches!(ty, Type::Maybe(_)));
-        let (left, right) = match may_be.cloned() {
-            Some(ty) if is_equality && left.ty.bare() == right.ty.bare() => {
-                (fitted(left, &ty), fitted(right, &ty))
-            }
+        // Wrap a single member for comparison with its union or optional type.
+        let target = [&left.ty, &right.ty].into_iter().find(|ty| {
+            ty.bare().union().is_some()
+                || matches!(ty, Type::Maybe(_)) && left.ty.bare() == right.ty.bare()
+        });
+        let (left, right) = match target.cloned() {
+            Some(ty) if is_equality => (fitted(left, &ty), fitted(right, &ty)),
             _ => (left, right),
         };
 

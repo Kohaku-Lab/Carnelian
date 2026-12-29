@@ -12,6 +12,14 @@ enum Step {
 }
 
 impl Expr {
+    /// The original union when the context needs the full set of alternatives.
+    pub fn whole_union(self) -> Expr {
+        match self.kind {
+            ExprKind::Known(inner) if inner.ty.union().is_some() => *inner,
+            _ => self,
+        }
+    }
+
     /// The variable that holds this value, or that this value is a part of.
     pub fn root(&self) -> Option<VarId> {
         match &self.kind {

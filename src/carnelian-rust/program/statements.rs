@@ -78,6 +78,7 @@ pub enum StmtKind {
     Assert {
         condition: Expr,
         message: Option<Expr>,
+        show_values: bool,
     },
     /// A value nobody takes, such as a call.
     Value(Expr),
@@ -114,7 +115,7 @@ impl Stmt {
         match &self.kind {
             StmtKind::Return(Some(value)) | StmtKind::Unpack { value, .. } => vec![value],
             StmtKind::Raise { error, .. } => vec![error],
-            StmtKind::Assert { condition, message } => {
+            StmtKind::Assert { condition, message, .. } => {
                 std::iter::once(condition).chain(message).collect()
             }
 

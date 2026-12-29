@@ -99,22 +99,24 @@ impl Lowerer<'_> {
 
     /// A value that Rust writes the way Python does.
     pub fn shown(&mut self, value: &program::Expr) -> Expr {
-        if let Type::Maybe(inner) = &value.ty {
-            if **inner == Type::Str {
-                let none = Expr::Text("None".to_owned());
-                return self.read(value).method("unwrap_or", vec![none]);
-            }
+        if matches!(&value.ty, Type::Maybe(inner) if **inner == Type::Str) {
+            return self.read(value).method("unwrap_or", vec![Expr::Text("None".to_owned())]);
+        }
 
-            self.is_shown(inner);
+        if value.ty.bare().union().is_some() || matches!(value.ty, Type::Maybe(_)) {
+            self.is_shown(&value.ty);
             let made = self.value(value);
-            let value = if made.rep == Rep::Ref { made.expr } else { made.expr.borrow() };
-            return self.help(Helper::Repr, vec![value]);
-        }
-        if value.ty.key().is_some_and(|name| self.errors.contains(name)) {
-            return self.plain(value);
+            let arg = if made.rep == Rep::Ref { made.expr } else { made.expr.borrow() };
+            if value.ty.bare().union().is_some() {
+                self.needs(Helper::Shown);
+                return Expr::call("crn::Shown::shown", arg);
+            }
+            return self.help(Helper::Repr, vec![arg]);
         }
 
-        if let Type::Distinct(..) = value.ty {
+        if matches!(value.ty, Type::Distinct(..))
+            || value.ty.key().is_some_and(|name| self.errors.contains(name))
+        {
             return self.plain(value);
         }
         if let Type::Rust(_) = value.ty {
@@ -127,11 +129,9 @@ impl Lowerer<'_> {
 
         if !value.ty.has_text() {
             self.is_shown(&value.ty);
-            let args = vec![match value.ty.is_plain() {
-                true => self.plain(value).borrow(),
-                false => self.read(value),
-            }];
-            return self.help(Helper::Repr, args);
+            let arg =
+                if value.ty.is_plain() { self.plain(value).borrow() } else { self.read(value) };
+            return self.help(Helper::Repr, vec![arg]);
         }
 
         let plain = self.plain(value);
@@ -191,7 +191,8 @@ impl Lowerer<'_> {
         if value.ty == Type::None {
             return Expr::Text("None".to_owned());
         }
-        if !matches!(value.ty.bare(), Type::Str | Type::Distinct(..)) {
+        let ty = value.ty.bare();
+        if ty.union().is_none() && !matches!(ty, Type::Str | Type::Distinct(..)) {
             return self.shown(value);
         }
 

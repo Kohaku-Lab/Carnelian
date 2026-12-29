@@ -194,8 +194,12 @@ impl Lowerer<'_> {
 
         let (value, rep) = match mode {
             BindMode::Read => self.inside(of, of.ty.bare()),
-            BindMode::Mut => (self.place(of).expr.method("as_mut", vec![]), Rep::MutRef),
+            BindMode::Mut => {
+                let method = if self.is_boxed_field(of) { "as_deref_mut" } else { "as_mut" };
+                (self.place(of).expr.method(method, vec![]), Rep::MutRef)
+            }
         };
+
         let rust_name = match place.fields.last() {
             Some(field) => self.plan.fresh(field),
             None => self.plan.rust(place.var),

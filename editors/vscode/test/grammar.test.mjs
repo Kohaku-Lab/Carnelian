@@ -91,6 +91,12 @@ test("a function decorator has a name", () => {
   assert.equal(scope("@trace", "trace"), "entity.name.function.decorator");
 });
 
+test("each alternative in a union keeps its type color", () => {
+  const definition = "type Id = int | str";
+  assert.equal(scope(definition, "int"), "support.type");
+  assert.equal(scope(definition, "str"), "support.type");
+});
+
 test("a name in a condition gets a value", () => {
   assert.equal(scope("if (n := len(xs)) > 3:", ":="), "keyword.operator.assignment");
 });

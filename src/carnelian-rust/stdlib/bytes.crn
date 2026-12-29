@@ -9,7 +9,7 @@ enum ByteOrder:
 
 
 class BytesError(Exception):
-    """A number or a byte string that does not fit its requested format."""
+    """An integer that does not fit or a read past the end of the data."""
 
 
 class ByteBuffer:
@@ -37,7 +37,7 @@ class ByteBuffer:
     def write_uint(mutable self, value: u64, width: int) raises BytesError:
         """Appends an unsigned integer in one to eight bytes."""
         rust:
-            let width = _integer_width(width)?;
+            let width = _integer_width(width);
             if value > (u64::MAX >> (64 - width * 8)) {
                 return Err(BytesError::new(format!("{value} does not fit in {width} unsigned bytes")));
             }
@@ -47,7 +47,7 @@ class ByteBuffer:
     def write_int(mutable self, value: int, width: int) raises BytesError:
         """Appends a signed integer in one to eight bytes."""
         rust:
-            let width = _integer_width(width)?;
+            let width = _integer_width(width);
             let high = i64::MAX >> (64 - width * 8);
             if !(-high - 1..=high).contains(&value) {
                 return Err(BytesError::new(format!("{value} does not fit in {width} signed bytes")));
@@ -55,15 +55,14 @@ class ByteBuffer:
             self._write(value as u64, width);
             Ok(())
 
-    def write_float(mutable self, value: float, width: int) raises BytesError:
+    def write_float(mutable self, value: float, width: int):
         """Appends an IEEE-754 number in four or eight bytes."""
         rust:
-            let bits = match _float_width(width)? {
+            let bits = match _float_width(width) {
                 4 => u64::from((value as f32).to_bits()),
                 _ => value.to_bits(),
             };
             self._write(bits, width);
-            Ok(())
 
     def _write(mutable self, bits: u64, width: int):
         """Appends the low bytes of a number in the buffer's byte order."""
@@ -119,29 +118,29 @@ class ByteReader:
         self.skip(count) or raise
         return self._data[start : self._at]
 
-    def read_text(mutable self, count: int) -> str raises BytesError:
+    def read_text(mutable self, count: int) -> str raises BytesError, ParseError:
         """Reads exactly count bytes as UTF-8."""
         self._check_count(count) or raise
-        text = self._data[self._at : self._at + count].decode() or raise BytesError("invalid UTF-8")
+        text = self._data[self._at : self._at + count].decode() or raise
         self._at += count
         return text
 
     def read_uint(mutable self, width: int) -> u64 raises BytesError:
         """Reads an unsigned integer in one to eight bytes."""
         rust:
-            self._read(_integer_width(width)?)
+            self._read(_integer_width(width))
 
     def read_int(mutable self, width: int) -> int raises BytesError:
         """Reads a signed integer in one to eight bytes."""
         rust:
-            let bits = self._read(_integer_width(width)?)?;
+            let bits = self._read(_integer_width(width))?;
             let shift = 64 - width * 8;
             Ok(((bits << shift) as i64) >> shift)
 
     def read_float(mutable self, width: int) -> float raises BytesError:
         """Reads an IEEE-754 number in four or eight bytes."""
         rust:
-            let bits = self._read(_float_width(width)?)?;
+            let bits = self._read(_float_width(width))?;
             Ok(match width {
                 4 => f64::from(f32::from_bits(bits as u32)),
                 _ => f64::from_bits(bits),
@@ -155,8 +154,7 @@ class ByteReader:
 
     def _check_count(self, count: int) raises BytesError:
         """Checks that the next count bytes are available."""
-        if count < 0:
-            raise BytesError("a byte count is never negative")
+        assert count >= 0, "a byte count is never negative"
         if count > self.remaining():
             raise BytesError("the binary data ends too soon")
 
@@ -180,17 +178,15 @@ class ByteReader:
             })
 
 
-def _integer_width(width: int) -> int raises BytesError:
+def _integer_width(width: int) -> int:
     """Checks the width of an integer in bytes."""
-    if not 1 <= width <= 8:
-        raise BytesError("an integer takes 1 to 8 bytes")
+    assert 1 <= width <= 8, "an integer takes 1 to 8 bytes"
     return width
 
 
-def _float_width(width: int) -> int raises BytesError:
+def _float_width(width: int) -> int:
     """Checks the width of a floating-point number in bytes."""
-    if width != 4 and width != 8:
-        raise BytesError("a float takes 4 or 8 bytes")
+    assert width == 4 or width == 8, "a float takes 4 or 8 bytes"
     return width
 
 

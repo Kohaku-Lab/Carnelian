@@ -113,7 +113,7 @@ fn at_least(list: &Expr, count: usize) -> StmtKind {
 
     let kind = ExprKind::Text(format!("not enough items to unpack: expected at least {count}"));
     let message = Some(Expr { kind, ty: Type::Str, span });
-    StmtKind::Assert { condition, message }
+    StmtKind::Assert { condition, message, show_values: false }
 }
 
 /// Items from either end, with a fresh slice in the middle.

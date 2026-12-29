@@ -117,6 +117,7 @@ fn first(path: &str, data: &Data, has: &dyn Fn(&str, &str) -> bool) -> Type {
     match data {
         Data::Fields(_) => Type::Class(name, Vec::new()),
         Data::Variants(_) => Type::Enum(Box::new(Named {
+            members: Vec::new(),
             is_key: has(path, "std::hash::Hash") && has(path, "std::cmp::Eq"),
             is_plain: has(path, "std::marker::Copy"),
             can_change: false,
@@ -167,6 +168,7 @@ fn param(name: &str, shape: &Shape, known: &Known) -> Option<Param> {
         name,
         ty,
         is_open: false,
+        boxed: false,
         default: None,
         span: None,
     })

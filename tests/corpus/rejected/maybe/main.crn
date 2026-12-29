@@ -6,9 +6,27 @@ class User:
         self.boss = None
 
 
-class Node:
+class DirectLoop:
     value: int
-    next: Node | None = None
+    next: DirectLoop
+
+
+class MutualA:
+    b: MutualB
+
+
+class MutualB:
+    a: MutualA
+
+
+class PairLoop:
+    pair: tuple[PairLoop | None, int]
+
+
+@derive(Copy)
+class CopyNode:
+    value: int
+    next: CopyNode | None = None
 
 
 class Point:

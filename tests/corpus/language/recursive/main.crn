@@ -1,0 +1,63 @@
+"""Recursive class fields box automatically and use iterative Drop, Clone, and PartialEq."""
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+    def append_end(mutable self, value: int):
+        if self.next is None:
+            self.next = Node(value)
+        else:
+            self.next.append_end(value)
+
+
+class LinkedList:
+    head: Node | None = None
+
+    def push_front(mutable self, value: int):
+        self.head = Node(value, self.head)
+
+    def pop_front(mutable self) -> int | None:
+        if self.head is None:
+            return None
+        val = self.head.value
+        self.head = self.head.next
+        return val
+
+    def total(self) -> int:
+        out = 0
+        cur = self.head
+        while cur is not None:
+            out += cur.value
+            cur = cur.next
+        return out
+
+
+class Tree:
+    value: int
+    left: Tree | None = None
+    right: Tree | None = None
+
+
+def build_skewed(n: int) -> Tree | None:
+    cur: Tree | None = None
+    for i in range(n):
+        cur = Tree(i, cur, None)
+    return cur
+
+
+def main():
+    items = LinkedList()
+    for i in range(100000):
+        items.push_front(i)
+    copy = clone(items)
+    same = items == copy
+    first = items.pop_front()
+    print(copy.total(), same, first, items == copy)
+
+    skewed = build_skewed(20000)
+    skewed_copy = clone(skewed)
+    small = Node(1)
+    small.append_end(2)
+    print(skewed == skewed_copy, small)

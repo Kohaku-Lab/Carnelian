@@ -1,17 +1,39 @@
 //! Types that a program declares, and numbers of a size.
 
 use crate::syntax::tree::OWN;
+use crate::types::Type;
 
 /// An enum of the program, with what a type has to know about its values.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Named {
     pub name: String,
+    /// The alternatives of a union, empty for an explicit enum.
+    pub members: Vec<Type>,
     /// Whether something in a value can change.
     pub can_change: bool,
     /// Whether a value can be the key of a dict.
     pub is_key: bool,
     /// Whether a value is so small that it is copied freely.
     pub is_plain: bool,
+}
+
+impl Type {
+    /// The alternatives when the type is a union.
+    pub fn union(&self) -> Option<&Named> {
+        match self {
+            Type::Enum(one) if !one.members.is_empty() => Some(one),
+            _ => None,
+        }
+    }
+
+    /// The variant that holds this type in a union.
+    pub fn tag(&self) -> String {
+        let mut name = self.to_string();
+        if let Some(first) = name.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        name
+    }
 }
 
 /// How much room a number has.

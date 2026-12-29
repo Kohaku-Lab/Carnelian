@@ -5,6 +5,7 @@ use crate::check::flow::KnownPlace;
 use crate::check::sharing::{Nodes, Step};
 use crate::program::{self, ExprKind as Checked, Logic, VarId};
 use crate::syntax::tree::{Expr, ExprKind};
+use crate::types::Type;
 
 /// Extracts the root variable and field chain of a checked expression, ignoring `Known` wrappers.
 pub fn canonical_place(expr: &program::Expr) -> Option<KnownPlace> {
@@ -25,9 +26,18 @@ impl Checker {
     pub fn assume(&mut self, condition: &Expr, holds: bool) {
         match &condition.kind {
             ExprKind::IsNone { of, is_not } if *is_not == holds => self.has_value(of),
-            ExprKind::Call { callee, args } if holds && self.checks_type(callee) => {
+            ExprKind::Call { callee, args } if self.checks_type(callee) => {
                 if let [value, _] = args.as_slice() {
-                    self.has_value(&value.value);
+                    if let Some(place) = self.written_place(&value.value) {
+                        let facts = self.state.known.entry(place).or_default();
+                        facts.present |= holds;
+
+                        if let Some((members, target)) = self.union_tests.get(&condition.span.start)
+                        {
+                            let excluded = members.iter().filter(|ty| (*ty == target) != holds);
+                            facts.excluded.extend(excluded.cloned());
+                        }
+                    }
                 }
             }
             ExprKind::Name(_) | ExprKind::Attribute { .. } if holds => self.has_value(condition),
@@ -36,6 +46,11 @@ impl Checker {
             // Both sides are as they are only here: `a and b` holds, or `a or b` does not.
             ExprKind::Logic { op, left, right } if (*op == Logic::And) == holds => {
                 self.assume(left, holds);
+                if let Some(lost) = self.invalidated.get(&left.span.end) {
+                    for place in lost {
+                        self.state.known.remove(place);
+                    }
+                }
                 self.assume(right, holds);
             }
             _ => {}
@@ -49,17 +64,46 @@ impl Checker {
         holds: bool,
         inside: impl FnOnce(&mut Self) -> T,
     ) -> T {
-        let before = self.state.known.clone();
+        let mut before = self.state.known.clone();
         self.assume(condition, holds);
+        let tested: Vec<_> = self.state.known.keys().cloned().collect();
 
         let made = inside(self);
+        let lost: Vec<_> =
+            tested.into_iter().filter(|p| !self.state.known.contains_key(p)).collect();
+        if !lost.is_empty() {
+            before.retain(|place, _| !lost.contains(place));
+            self.invalidated.insert(condition.span.end, lost);
+        }
         self.state.known = before;
         made
     }
 
-    /// Whether a checked place (variable or field chain) is known not to be `None`.
-    pub fn is_known_place(&self, expr: &program::Expr) -> bool {
-        canonical_place(expr).is_some_and(|place| self.state.known.contains(&place))
+    /// Reads a place as the single type left by the tests leading here.
+    pub fn narrowed(&self, mut expr: program::Expr) -> program::Expr {
+        let facts = canonical_place(&expr).and_then(|place| self.state.known.get(&place));
+        let Some(facts) = facts else { return expr };
+        if facts.present {
+            if let Type::Maybe(ty) = &expr.ty {
+                let (ty, span) = ((**ty).clone(), expr.span);
+                expr = program::Expr { kind: Checked::Known(Box::new(expr)), ty, span };
+            }
+        }
+
+        let Some(one) = expr.ty.union() else { return expr };
+        let mut left = one.members.iter().filter(|ty| !facts.excluded.contains(*ty));
+        let (Some(ty), None) = (left.next(), left.next()) else { return expr };
+        let (ty, span) = (ty.clone(), expr.span);
+        program::Expr { kind: Checked::Known(Box::new(expr)), ty, span }
+    }
+
+    /// The only member possible after matching a variant or storing it.
+    pub fn selected(&mut self, subject: &program::Expr, tag: &str) {
+        let Some(union) = subject.ty.bare().union() else { return };
+        let Some(place) = canonical_place(subject) else { return };
+        let facts = self.state.known.entry(place).or_default();
+        facts.present = true;
+        facts.excluded = union.members.iter().filter(|ty| ty.tag() != tag).cloned().collect();
     }
 
     /// Notes whether the new value of a name is not `None`, invalidating any fields beneath it.
@@ -70,15 +114,15 @@ impl Checker {
 
         self.state
             .known
-            .retain(|one| !(one.var == place.var && one.fields.starts_with(&place.fields)));
+            .retain(|one, _| !(one.var == place.var && one.fields.starts_with(&place.fields)));
         if has_value {
-            self.state.known.insert(place);
+            self.state.known.entry(place).or_default().present = true;
         }
     }
 
     /// Forgets everything known about `var` and any field chains rooted at `var`.
     pub fn invalidate_var(&mut self, var: VarId) {
-        self.state.known.retain(|one| one.var != var);
+        self.state.known.retain(|one, _| one.var != var);
     }
 
     /// Invalidates narrowed fields affected by writing `of.field` (`target`), and records
@@ -96,7 +140,7 @@ impl Checker {
         let drop: Vec<KnownPlace> = self
             .state
             .known
-            .iter()
+            .keys()
             .filter(|kp| self.field_write_affects(kp, target_place.as_ref(), field, &of_nodes))
             .cloned()
             .collect();
@@ -106,7 +150,7 @@ impl Checker {
 
         if has_value {
             if let Some(tp) = target_place {
-                self.state.known.insert(tp);
+                self.state.known.entry(tp).or_default().present = true;
             }
         }
     }
@@ -118,7 +162,7 @@ impl Checker {
         let drop: Vec<KnownPlace> = self
             .state
             .known
-            .iter()
+            .keys()
             .filter(|kp| self.mutation_affects(kp, place_key.as_ref(), changed))
             .cloned()
             .collect();
@@ -129,13 +173,13 @@ impl Checker {
 
     /// Forgets all narrowed fields (for example across an inline `rust:` block).
     pub fn invalidate_all_fields(&mut self) {
-        self.state.known.retain(|one| one.fields.is_empty());
+        self.state.known.retain(|one, facts| one.fields.is_empty() && facts.excluded.is_empty());
     }
 
     /// Notes that a written name or field chain is not `None`.
     pub fn has_value(&mut self, value: &Expr) {
         if let Some(place) = self.written_place(value) {
-            self.state.known.insert(place);
+            self.state.known.entry(place).or_default().present = true;
         }
     }
 

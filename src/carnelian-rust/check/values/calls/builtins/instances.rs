@@ -21,7 +21,7 @@ impl Checker {
             self.wrong_type(call.span, message, "how it is written", "isinstance(x, T)".to_owned());
             return self.broken();
         };
-        let value = self.value(value);
+        let value = self.value(value).whole_union();
         if value.ty == Type::Broken {
             return self.broken();
         }
@@ -54,10 +54,11 @@ impl Checker {
         self.instance_of(value, name, call.span)
     }
 
-    /// Resolves a type name and checks whether it is a possible type of the value.
-    fn instance_of(&mut self, value: Expr, name: &str, span: Span) -> (ExprKind, Type) {
+    /// Resolves a runtime type test or a case for a union member.
+    pub fn test_type(&mut self, name: &str, span: Span) -> Option<Type> {
         let full = self.full(name);
         let ty = self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, span));
+
         let target = if let Some(ty) = self.builtin_type_named(name).or(ty) {
             ty
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
@@ -66,10 +67,23 @@ impl Checker {
             Type::Any(full, false)
         } else {
             self.wrong(Kind::Type, span, format!("`{name}` does not name a type"));
-            return self.broken();
+            return None;
         };
+        Some(target)
+    }
 
+    /// Checks whether the target is a possible type of the value.
+    fn instance_of(&mut self, value: Expr, name: &str, span: Span) -> (ExprKind, Type) {
+        let Some(target) = self.test_type(name, span) else { return self.broken() };
         let subject = value.ty.bare();
+        if let Some(union) = subject.union() {
+            if union.members.contains(&target) {
+                self.union_tests.insert(span.start, (union.members.clone(), target.clone()));
+                let kind = ExprKind::IsVariant { of: Box::new(value), variant: target.tag() };
+                return (kind, Type::Bool);
+            }
+        }
+
         let same =
             *subject == target || target.key().is_some_and(|name| self.is_one_of(subject, name));
         if same && matches!(value.ty, Type::Maybe(_)) {

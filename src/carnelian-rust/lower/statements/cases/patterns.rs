@@ -111,6 +111,12 @@ impl Lowerer<'_> {
         let head = format!("{}::{}", type_name(of), type_name(which));
         let fields = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
         let fields = fields.unwrap_or_default();
+        if let [field] = fields.as_slice() {
+            if let ("0", Type::Class(class, _)) = (field.name.as_str(), &field.ty) {
+                let record = self.record_pattern(class, parts, found);
+                return format!("{head}({record})");
+            }
+        }
 
         // The parts of a tuple have numbers.
         let is_tuple = fields.first().is_some_and(|field| field.name == "0");
@@ -141,6 +147,28 @@ impl Lowerer<'_> {
             false if is_tuple => format!("{head}({})", all.join(", ")),
             false => format!("{head} {{ {} }}", all.join(", ")),
         }
+    }
+
+    /// The fields requested by a class pattern inside a union.
+    fn record_pattern(&mut self, class: &str, parts: &[Case], found: &mut Pattern) -> String {
+        let mut all = Vec::new();
+        for (at, case) in parts.iter().enumerate() {
+            let field = name(&self.field_names[class][at]);
+            let pattern = self.pattern(case, found, false);
+            match pattern.as_str() {
+                "_" => {}
+                same if same == field => all.push(field),
+                _ => all.push(format!("{field}: {pattern}")),
+            }
+        }
+
+        if all.is_empty() {
+            return "_".to_owned();
+        }
+        if all.len() < parts.len() {
+            all.push("..".to_owned());
+        }
+        format!("{} {{ {} }}", type_name(class), all.join(", "))
     }
 
     /// `name @ pattern`.

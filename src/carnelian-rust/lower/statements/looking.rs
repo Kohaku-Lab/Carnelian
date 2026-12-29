@@ -39,6 +39,12 @@ impl Lowerer<'_> {
             return Some(StmtKind::Let { mutable, name, ty: None, value });
         }
 
+        if self.plan.looks(var) && self.is_boxed_field(value) {
+            self.reps[var] = Rep::Inside;
+            let value = Some(self.read_maybe(value, value.ty.bare()));
+            return Some(StmtKind::Let { mutable, name, ty: None, value });
+        }
+
         let made = self.plan.looks(var).then(|| self.value(value))?;
         if matches!(made.rep, Rep::New | Rep::Plain) {
             let value = Some(made.expr);

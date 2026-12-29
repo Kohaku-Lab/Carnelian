@@ -1,0 +1,141 @@
+class Node:
+    value: int
+    next: Node | None = None
+
+    def append_end(mutable self, value: int):
+        if self.next is None:
+            self.next = Node(value)
+        else:
+            self.next.append_end(value)
+
+    def remove_next(mutable self) -> int | None:
+        if self.next is None:
+            return None
+        removed = self.next.value
+        self.next = self.next.next
+        return removed
+
+
+class LinkedList:
+    head: Node | None = None
+
+    def push_front(mutable self, value: int):
+        self.head = Node(value, self.head)
+
+    def push_back(mutable self, value: int):
+        if self.head is None:
+            self.head = Node(value)
+        else:
+            self.head.append_end(value)
+
+    def pop_front(mutable self) -> int | None:
+        if self.head is None:
+            return None
+        val = self.head.value
+        self.head = self.head.next
+        return val
+
+    def items(self) -> list[int]:
+        out: list[int] = []
+        cur = self.head
+        while cur is not None:
+            out.append(cur.value)
+            cur = cur.next
+        return out
+
+
+class Tree:
+    value: int
+    left: Tree | None = None
+    right: Tree | None = None
+
+    def insert(mutable self, value: int):
+        if value < self.value:
+            if self.left is None:
+                self.left = Tree(value)
+            else:
+                self.left.insert(value)
+        else:
+            if self.right is None:
+                self.right = Tree(value)
+            else:
+                self.right.insert(value)
+
+    def total(self) -> int:
+        out = self.value
+        if self.left is not None:
+            out += self.left.total()
+        if self.right is not None:
+            out += self.right.total()
+        return out
+
+
+class Even:
+    value: int
+    next: Odd | None = None
+
+
+class Odd:
+    value: int
+    next: Even | None = None
+
+
+class Cell[T]:
+    value: T
+    next: Cell[T] | None = None
+
+
+class TaggedNode(Node):
+    tag: str = ""
+
+
+def peek_any(one: any Node) -> int:
+    if one.next is not None:
+        return one.next.value
+    return -1
+
+
+def match_next(mutable node: Node) -> int:
+    match node.next:
+        case None:
+            return 0
+        case child:
+            child.value += 10
+            return child.value
+
+
+def main():
+    items = LinkedList()
+    items.push_front(2)
+    items.push_front(1)
+    items.push_back(3)
+    items.push_back(4)
+    print(items.items())
+
+    copy = clone(items)
+    print(items == copy)
+    print(items.pop_front(), items.items(), copy.items(), items == copy)
+
+    chain = Node(1, Node(2, Node(3)))
+    removed = chain.remove_next()
+    print(removed, chain)
+    bumped = match_next(chain)
+    print(bumped, chain)
+
+    root = Tree(5)
+    for n in [2, 8, 1, 3, 7]:
+        root.insert(n)
+    other = clone(root)
+    print(root.total(), root == other)
+    other.insert(9)
+    print(other.total(), root == other)
+
+    alt = Even(0, Odd(1, Even(2)))
+    if alt.next is not None and alt.next.next is not None:
+        print(alt.value, alt.next.value, alt.next.next.value)
+
+    words = Cell("a", Cell("b"))
+    if words.next is not None:
+        print(words.value, words.next.value)
+
+    print(peek_any(TaggedNode(10, Node(20), "t")), peek_any(TaggedNode(10)))

@@ -28,13 +28,36 @@ impl Checker {
         }
         let near = said.first().map(|one| one.ty.clone());
         let early = early.iter().map(|one| self.value_as(one, wanted.or(near.as_ref())));
-        let made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
+        let mut made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
+        if wanted.is_none() && shared_union(&made) {
+            made = made.into_iter().map(Expr::whole_union).collect();
+        }
 
         let Some(item) = wanted.cloned().or_else(|| common(&made)) else {
             let message = "nothing says what this list holds".to_owned();
             self.wrong_type(span, message, "say it with the name", "xs: list[int] = []".to_owned());
             return (ExprKind::Broken, Type::List(Box::new(Type::Broken)));
         };
+
+        if wanted.is_none()
+            && made.iter().any(|one| one.ty != item)
+            && !made.iter().all(|one| one.ty.is_number())
+        {
+            let mut types: Vec<_> = made.iter().map(|one| &one.ty).collect();
+            types.sort();
+            types.dedup();
+
+            if types.iter().all(|ty| {
+                matches!(ty, Type::Str | Type::Int | Type::Float | Type::Bytes | Type::Bool)
+            }) {
+                let kinds = types.iter().map(|ty| ty.to_string()).collect::<Vec<_>>().join(" | ");
+                let values =
+                    items.iter().map(crate::syntax::write_value).collect::<Vec<_>>().join(", ");
+                let write = format!("xs: list[{kinds}] = [{values}]");
+                self.wrong_type(span, "this list mixes types".to_owned(), "say which ones", write);
+                return self.broken();
+            }
+        }
 
         let items = made.into_iter().map(|one| self.item(one, &item)).collect();
         (ExprKind::List(items), Type::List(Box::new(item)))
@@ -70,6 +93,20 @@ impl Checker {
             }
         }
     }
+}
+
+/// Whether differently narrowed items have the same declared union type.
+fn shared_union(items: &[Expr]) -> bool {
+    let Some(first) = items.first() else { return false };
+    if items.iter().all(|item| item.ty == first.ty) {
+        return false;
+    }
+    let mut types = items.iter().map(|item| match &item.kind {
+        ExprKind::Known(inner) if inner.ty.union().is_some() => &inner.ty,
+        _ => &item.ty,
+    });
+    let ty = types.next().unwrap();
+    ty.union().is_some() && types.all(|other| other == ty)
 }
 
 /// Whether a value is written as an empty list or dict.

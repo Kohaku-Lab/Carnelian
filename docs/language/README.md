@@ -83,6 +83,27 @@ A class can say in `__init__` how an object begins, be a kind of another class, 
 with it. A `struct` is a class that only holds things. All of that is in
 [functions, types and what they share](abstractions.md).
 
+## Unions
+
+`int | str` holds an integer or a string. Give it a name if you use it often:
+
+```python
+type Id = int | str
+
+
+def label(key: Id) -> str:
+    match key:
+        case int(n):
+            return str(n + 1)
+        case str(text):
+            return text.upper()
+```
+
+A `match` must cover every alternative. With `if isinstance(key, int):`, `key` is an `int` in the branch and a
+`str` in the `else`. Write the alternatives on a mixed list: `keys: list[Id] = [1, "tea"]`.
+For a class, `case User(name):` binds its field, `case User():` tests its type, and `case User() as user:` names the object.
+Printing and equality use the value itself: `1` equals `1.0`, not `"1"`.
+
 ## Enums
 
 An enum is for a value that is one of several kinds. Each line names a kind, with what it holds, or nothing.
@@ -291,8 +312,8 @@ def greet(user: User | None) -> str:
 - `x or 0` gives the second value for `None`, and also for whatever else counts as false, as in Python.
   `x or raise Missing("x")` and `x or stop` work the same way.
 - `None` alone does not say what else there may be, so the first line does: `best: int | None = None`.
-- A parameter that may be `None` cannot be `mutable` so far, and a class cannot have a field of its own type
-  beside `None`; a list of them can be empty.
+- A class can hold an optional field of its own type, such as `next: Node | None = None`. A parameter that may be
+  `None` cannot be `mutable`.
 
 ## Lists
 
@@ -542,7 +563,8 @@ and several become an `enum` named after the function, here `LoadPortError`.
 What a program does wrong is no error to handle: a number that does not fit or a place that is not in
 the list stops the program.
 
-`assert xs != [], "there has to be one"` stops the program when something is not so.
+`assert total == 10` stops the program on failure and shows the expression and the two values.
+A compound condition shows the expression. Give your own message instead with `assert xs != [], "there has to be one"`.
 Unlike Python with `-O`, Carnelian keeps assertions even in optimized builds. No path continues past `assert False`.
 
 ## Several files

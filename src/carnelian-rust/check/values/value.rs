@@ -251,6 +251,15 @@ fn makes_a_size(value: &tree::Expr) -> bool {
 
 /// The value as `wanted`, where an int stands for a float, and any value for one that may be `None`.
 pub fn fitted(value: Expr, wanted: &Type) -> Expr {
+    if let Some(union) = wanted.union() {
+        if union.members.contains(&value.ty) {
+            let (span, name) = (value.span, value.ty.tag());
+            let kind = ExprKind::Variant { of: union.name.clone(), name, args: vec![value] };
+            return Expr { kind, ty: wanted.clone(), span };
+        }
+        return value;
+    }
+
     if let Type::Maybe(inner) = wanted {
         if matches!(value.kind, ExprKind::Nothing) {
             return Expr { ty: wanted.clone(), ..value };

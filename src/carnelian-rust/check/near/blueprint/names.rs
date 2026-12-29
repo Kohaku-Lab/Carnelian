@@ -31,7 +31,7 @@ pub fn qualify_type(
 ) {
     ty.args.iter_mut().for_each(|arg| qualify_type(checker, arg, open, why));
     match &mut ty.form {
-        TypeForm::Named | TypeForm::Any | TypeForm::LeftOut => {}
+        TypeForm::Named | TypeForm::Any | TypeForm::Union | TypeForm::LeftOut => {}
         TypeForm::Function(gives) => {
             gives.iter_mut().for_each(|g| qualify_type(checker, g, open, why));
         }

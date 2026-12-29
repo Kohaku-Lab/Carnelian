@@ -1,0 +1,2 @@
+4999950000 True 99999 False
+True Node(value=1, next=Node(value=2, next=None))

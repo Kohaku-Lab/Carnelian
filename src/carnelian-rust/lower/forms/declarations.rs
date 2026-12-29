@@ -98,6 +98,10 @@ pub struct Struct {
     pub defaults: Option<Vec<Expr>>,
     /// The traits that Rust derives for it.
     pub can: Vec<String>,
+    /// Names of fields holding `Option<Box<Self>>` (requiring iterative `Drop`, `Clone`, `PartialEq`).
+    pub self_boxed: Vec<String>,
+    /// Whether structural `PartialEq` is generated (iteratively when `self_boxed` is non-empty).
+    pub auto_eq: bool,
     pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
@@ -198,6 +202,8 @@ pub struct Kinds {
 /// `enum name { variants }`.
 #[derive(Clone, Debug)]
 pub struct Enum {
+    /// Rust names and the defining module of a shared union.
+    pub union: Option<Union>,
     pub public: bool,
     pub name: String,
     /// Its name in the program.
@@ -213,6 +219,14 @@ pub struct Enum {
     pub is_shown: bool,
     pub methods: Vec<Function>,
     pub span: Span,
+}
+
+/// A union's names in Rust and whether its numbers need mixed comparison.
+#[derive(Clone, Debug, Default)]
+pub struct Union {
+    pub aliases: Vec<String>,
+    pub from: Option<String>,
+    pub compare_numbers: bool,
 }
 
 /// `name { fields }` in an enum.
@@ -245,6 +259,8 @@ pub struct Field {
     pub public: bool,
     pub name: String,
     pub ty: String,
+    /// Whether this field's type is `Copy` in Rust.
+    pub is_plain: bool,
     /// Its value in each new object, if `new` does not take one.
     pub value: Option<Expr>,
     pub span: Span,

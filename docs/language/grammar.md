@@ -47,8 +47,9 @@ starred-parameters = "**" NAME ":" type | "*" ( NAME ":" type | "," parameter ) 
 variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;
 generic   = NAME [ ":" type { "and" type } ] ;
-type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] [ "|" "None" ]
+type      = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] { "|" named-type } [ "|" "None" ]
           | "(" [ type { "," type } ] ")" [ "->" type ] ;
+named-type = [ "any" ] NAME [ "[" type { "," type } [ "," ] "]" ] ;
 
 body      = ":" NEWLINE INDENT [ TEXT NEWLINE ] ( statement { statement } | "rust" ":" NEWLINE RUST ) DEDENT ;
 block     = ":" ( NEWLINE INDENT statement { statement } DEDENT | line NEWLINE ) ;

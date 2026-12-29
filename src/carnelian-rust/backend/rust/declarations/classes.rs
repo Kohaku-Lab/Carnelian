@@ -2,6 +2,7 @@
 
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
+use crate::backend::rust::declarations::recursive;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::lower::forms::{Const, Struct};
@@ -48,16 +49,20 @@ pub fn class(out: &mut Rust, one: &Struct) {
         function(out, 1, method);
     }
     out.line(0, "}", origin);
+    default_impl(out, one);
+    recursive::impls(out, one);
+}
 
-    if let Some(defaults) = &one.defaults {
-        let values: Vec<String> = defaults.iter().map(|one| value(one, 0)).collect();
-        let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
-        line(0, &format!("\nimpl Default for {} {{", one.name));
-        line(1, "fn default() -> Self {");
-        line(2, &format!("Self::new({})", values.join(", ")));
-        line(1, "}");
-        line(0, "}");
-    }
+/// Writes `impl Default` when every public field of `one` has a default value.
+fn default_impl(out: &mut Rust, one: &Struct) {
+    let Some(defaults) = &one.defaults else { return };
+    let values: Vec<String> = defaults.iter().map(|one| value(one, 0)).collect();
+    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
+    line(0, &format!("\nimpl Default for {} {{", one.name));
+    line(1, "fn default() -> Self {");
+    line(2, &format!("Self::new({})", values.join(", ")));
+    line(1, "}");
+    line(0, "}");
 }
 
 /// Writes how an object is written as text, which is how the program makes it.
