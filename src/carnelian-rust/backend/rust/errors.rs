@@ -73,14 +73,14 @@ fn shown(one: &Struct) -> String {
     if one.abilities.says_text {
         return "out.write_str(&self.text())".to_owned();
     }
-    if one.fields.len() == 1 && one.fields[0].name == "message" {
+    if one.fields.len() == 1 && one.fields[0].written == "message" {
         return format!(
             "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"
         );
     }
 
     let holds: Vec<String> =
-        one.fields.iter().map(|field| format!("{}={{:?}}", field.name)).collect();
+        one.fields.iter().map(|field| format!("{}={{:?}}", field.written)).collect();
     let values: String = one.fields.iter().map(|field| format!(", self.{}", field.name)).collect();
     format!("write!(out, \"{name}({})\"{values})", holds.join(", "))
 }

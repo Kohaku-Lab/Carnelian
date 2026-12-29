@@ -133,6 +133,8 @@ pub struct PyParam {
     pub passing: Passing,
     /// Its name in Rust.
     pub name: String,
+    /// Its name in the program.
+    pub written: String,
     pub ty: Type,
     /// The Rust type of a value that somebody owns.
     pub rust: String,
@@ -227,7 +229,7 @@ impl PyParam {
 
     /// Its name in Python.
     pub fn python(&self) -> &str {
-        self.name.trim_start_matches("r#")
+        &self.written
     }
 }
 

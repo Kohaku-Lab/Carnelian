@@ -145,6 +145,7 @@ impl Lowerer<'_> {
                 Field {
                     public: is_public(&field.name),
                     name: name(&field.name),
+                    written: field.name.clone(),
                     ty,
                     is_plain: !field.boxed && field.ty.is_plain(),
                     value,

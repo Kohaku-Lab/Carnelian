@@ -197,6 +197,7 @@ impl Lowerer<'_> {
         PyParam {
             passing: one.passing,
             name: name(&one.name),
+            written: one.name.clone(),
             ty: one.ty.clone(),
             rust: outside(&one.ty),
             way,

@@ -37,8 +37,21 @@ class Holder:
     Err: int
 
 
+class Boxed:
+    crate: int
+    super: int
+    Self: int
+    self: int
+    type: int
+
+
+class FieldErr(Exception):
+    crate: int
+
+
 enum Pair:
     Part(Some: int, Ok: int, Err: int)
+    Named(crate: int, type: int)
 
 
 def sum_bindings(Some: int, Ok: int, Err: int) -> int:
@@ -70,4 +83,15 @@ def main():
     p = Pair.Part(4, 5, 6)
     match p:
         case Pair.Part(a, b, c):
-            print(h.Some + h.Ok + h.Err, a + b + c, sum_bindings(1, 2, 3))
+            print(h, h.Some + h.Ok + h.Err, a + b + c, sum_bindings(1, 2, 3))
+        case Pair.Named(_, _):
+            pass
+    print(Boxed(1, 2, 3, 4, 5), Pair.Named(7, 8))
+    try:
+        raise_field_err()
+    except FieldErr as err:
+        print(err.crate)
+
+
+def raise_field_err() raises FieldErr:
+    raise FieldErr(9)

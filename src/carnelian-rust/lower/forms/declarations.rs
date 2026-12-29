@@ -190,6 +190,8 @@ pub struct ErrorSet {
 pub struct Field {
     pub public: bool,
     pub name: String,
+    /// Its name in the program.
+    pub written: String,
     pub ty: String,
     /// Whether this field's type is `Copy` in Rust.
     pub is_plain: bool,

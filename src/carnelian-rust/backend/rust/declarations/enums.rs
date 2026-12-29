@@ -94,8 +94,7 @@ fn parts_shown(line: &mut impl FnMut(usize, &str), variant: &Variant, written: &
             true if at == 0 => {}
             true => line(4, "*out += \", \";"),
             false => {
-                let title = name.trim_start_matches("r#");
-                line(4, &format!("*out += \"{before}{title}=\";"));
+                line(4, &format!("*out += \"{before}{}=\";", field.written));
             }
         }
 

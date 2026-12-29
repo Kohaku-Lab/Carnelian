@@ -11,6 +11,9 @@ use crate::types::{is_of_project, short, Size, Type};
 /// What every exception of Python has.
 const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
 
+/// Names that cannot be raw identifiers in Rust, so PyO3 cannot expose them as parameters.
+const NOT_PARAM: [&str; 7] = ["self", "Self", "super", "crate", "Some", "Ok", "Err"];
+
 impl Checker {
     /// Checks what a declaration shows to Python.
     pub fn for_python(&mut self, item: &Item, head: Option<&Head>) {
@@ -45,6 +48,7 @@ impl Checker {
         for (variant, (_, head)) in one.variants.iter().zip(&heads) {
             for (written, part) in variant.parts.iter().zip(&head.params) {
                 self.goes_to_python(&part.ty, written.ty.name.span);
+                self.python_param_name(&written.name);
             }
         }
 
@@ -85,6 +89,9 @@ impl Checker {
             let is_given = head.makes.is_none() && (head.is_error || !param.is_hidden());
             if is_public(&param.name) || is_given {
                 self.goes_to_python(&param.ty, field.ty.name.span);
+            }
+            if is_given && !head.is_error {
+                self.python_param_name(&field.name);
             }
 
             if head.is_error && EXCEPTION.contains(&param.name.as_str()) {
@@ -163,6 +170,7 @@ impl Checker {
     fn function_for_python(&mut self, function: &Function, head: &Head) {
         for (written, param) in function.params.iter().zip(&head.params) {
             self.goes_to_python(&param.ty, written.ty.name.span);
+            self.python_param_name(&written.name);
             self.change_is_seen(param, written.name.span);
         }
 
@@ -180,6 +188,14 @@ impl Checker {
                 let write = "or raise SomeError(...)".to_owned();
                 self.wrong_type(error.span, message, "raise one of your own", write);
             }
+        }
+    }
+
+    /// Checks that an exported parameter name is not one Rust forces PyO3 to rename.
+    fn python_param_name(&mut self, name: &Name) {
+        if NOT_PARAM.contains(&name.text.as_str()) {
+            let message = format!("`{}` cannot be the name of a parameter for Python", name.text);
+            self.wrong_type(name.span, message, "rename it", format!("my_{}", name.text));
         }
     }
 

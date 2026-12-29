@@ -153,6 +153,7 @@ fn enum_variants(one: &program::Enum) -> Vec<Variant> {
     let part = |part: &Param, span| Field {
         public: false,
         name: name(&part.name),
+        written: part.name.clone(),
         ty: if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) },
         is_plain: part.ty != one.ty && part.ty.is_plain(),
         value: None,

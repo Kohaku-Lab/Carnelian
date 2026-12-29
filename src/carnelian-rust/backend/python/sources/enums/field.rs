@@ -1,7 +1,8 @@
 //! How Python reads what a variant holds.
 
 /// The part `{PYTHON}`.
-#[getter({PYTHON})]
+#[getter]
+#[allow(non_snake_case)]
 fn get_{PYTHON}(
     itself: pyo3::PyRef<'_, Self>,
     py: pyo3::Python<'_>,

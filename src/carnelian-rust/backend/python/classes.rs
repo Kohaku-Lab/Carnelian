@@ -113,15 +113,21 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
         false => (field.rust.clone(), "value"),
     };
 
+    let allow = if python.bytes().any(|b| b.is_ascii_uppercase()) {
+        "#[allow(non_snake_case)]\n"
+    } else {
+        ""
+    };
+
     let text = format!(
         "\
-#[getter({python})]
-fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
+#[getter]
+{allow}fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
     self.value.{name}.to_python(py, crn::Owns::Nothing)
 }}
 
-#[setter({python})]
-fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
+#[setter]
+{allow}fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
     self.changed()?.{name} = {value};
     Ok(())
 }}"

@@ -288,3 +288,67 @@ except RuntimeError as err:
     )
     assert lines[2].endswith("shop.crn:7, in Shop.charge")
     assert all("program::" not in line and "crn::" not in line for line in lines)
+
+
+def test_exported_rust_keyword_fields_keep_python_names_and_refuse_fixed_params(folder: Path):
+    """Rust-keyword fields keep their Python names; fixed Rust words are refused as params."""
+    write(
+        folder,
+        names="""export Bag, Choice, FieldErr, fail_err, pick to python
+
+class Bag:
+    crate: int
+    type: int
+    fn: int
+
+    def __init__(self, first: int, type: int, fn: int):
+        self.crate = first
+        self.type = type
+        self.fn = fn
+
+enum Choice:
+    One(type: int, fn: int)
+
+class FieldErr(Exception):
+    crate: int
+
+def fail_err() raises FieldErr:
+    raise FieldErr(9)
+
+def pick(type: int = 4, fn: int = 5) -> int:
+    return type * 10 + fn
+""",
+        bad="export bad to python\n\ndef bad(crate: int) -> int:\n    return crate\n",
+    )
+    program = """
+import names
+
+bag = names.Bag(1, type=2, fn=3)
+print(bag.crate, bag.type, bag.fn, repr(bag))
+bag.crate = 9
+bag.type = 8
+print(bag.crate, bag.type)
+
+choice = names.Choice.One(type=5, fn=6)
+print(choice.type, choice.fn, repr(choice))
+print(names.pick(type=2, fn=3), names.pick())
+
+try:
+    names.fail_err()
+except names.FieldErr as err:
+    print("ERR:" + str(err))
+
+try:
+    import bad
+except ImportError as err:
+    print("BAD:" + str("`crate` cannot be the name of a parameter for Python" in str(err)))
+"""
+    out, _ = said(folder, program)
+    assert out == (
+        "1 2 3 Bag(crate=1, type=2, fn=3)\n"
+        "9 8\n"
+        "5 6 Choice.One(type=5, fn=6)\n"
+        "23 45\n"
+        "ERR:FieldErr(crate=9)\n"
+        "BAD:True"
+    )

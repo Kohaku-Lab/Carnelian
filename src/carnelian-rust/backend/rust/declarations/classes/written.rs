@@ -98,8 +98,7 @@ pub fn shown(out: &mut Rust, one: &Struct) {
 
     for (at, field) in one.fields.iter().enumerate() {
         let before = if at > 0 { ", " } else { "" };
-        let name = field.name.trim_start_matches("r#");
-        line(2, &format!("*out += \"{before}{name}=\";"));
+        line(2, &format!("*out += \"{before}{}=\";", field.written));
         line(2, &format!("crn::Repr::write(&self.{}, out);", field.name));
     }
 
