@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::statements::parts;
+use crate::lower::values::calls::best::better;
 use crate::lower::values::Rep;
 use crate::program::{self, Op, Piece, Spec};
 use crate::types::Type;
@@ -56,12 +57,10 @@ impl Lowerer<'_> {
             return self.help(Helper::Repeat, args);
         }
 
+        let is_settled = self.plan.ints.is_settled(times);
         let times = match self.plain(times) {
             Expr::Int(number) => Expr::Int(number.max(0)),
-            times => {
-                let args = vec![times, Expr::Int(0)];
-                Expr::Call { function: "i64::max".to_owned(), args }.cast("usize")
-            }
+            times => better("max", (is_settled, times), (false, Expr::Int(0))).cast("usize"),
         };
         self.plain(of).method("repeat", vec![times])
     }

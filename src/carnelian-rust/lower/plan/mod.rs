@@ -1,5 +1,6 @@
 //! What is known about the variables of a function before it is lowered.
 
+mod ints;
 mod last;
 mod names;
 mod told;
@@ -12,6 +13,7 @@ pub use views::lent_roots;
 
 use std::collections::HashSet;
 
+use crate::lower::plan::ints::Ints;
 use crate::lower::plan::names::Names;
 use crate::lower::plan::told::Told;
 use crate::lower::plan::uses::Uses;
@@ -27,6 +29,8 @@ pub struct Plan {
     views: Views,
     names: Names,
     uses: Uses,
+    /// Which ints have a type in Rust.
+    pub ints: Ints,
     /// What a user is told about them.
     pub told: Told,
     /// Whether something looks into each variable.
@@ -47,6 +51,7 @@ impl Plan {
             views: Views::new(function, &uses),
             names: Names::new(function, consts),
             uses,
+            ints: Ints::new(function),
             told: Told::new(function),
             lent: function.vars.iter().map(|var| var.is_lent).collect(),
             cursors: function.cursors.clone(),

@@ -626,7 +626,7 @@ impl Duration {
 
     /// What is left without `other`, or a zero duration when that is longer.
     pub fn saturating_sub(&self, other: &Duration) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - other._nanos).at(40), 0))
+        Duration::new((crn::int(self._nanos) - other._nanos).at(40).max(0))
     }
 
     /// Both, one behind the other.
@@ -731,7 +731,7 @@ impl Instant {
 
     /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(131), 0))
+        Duration::new((crn::int(self._nanos) - earlier._nanos).at(131).max(0))
     }
 
     /// Whether it is the earlier one.

@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
-use crate::lower::values::{text, Lowered, Rep};
+use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind};
 use crate::source::Span;
 use crate::types::builtins::Function;
@@ -202,75 +202,6 @@ impl Lowerer<'_> {
                 self.help(Helper::SumFloats, args)
             }
         }
-    }
-
-    /// `min(...)` or `max(...)`.
-    fn best(&mut self, function: Function, args: &[program::Expr], span: Span) -> (Expr, Rep) {
-        let is_list = args.len() == 1;
-        let ty = match &args[0].ty {
-            Type::List(item) if is_list => (**item).clone(),
-            ty => ty.clone(),
-        };
-
-        // Rust has a function for two ints.
-        if let (Type::Int, false) = (&ty, is_list) {
-            let function = if function == Function::Min { "i64::min" } else { "i64::max" };
-            let best = args.iter().map(|arg| self.plain(arg)).reduce(|best, next| Expr::Call {
-                function: function.to_owned(),
-                args: vec![best, next],
-            });
-            return (best.unwrap_or(Expr::Unit), Rep::Plain);
-        }
-
-        let streamed = match args {
-            [program::Expr { kind: ExprKind::Comprehension(made), .. }]
-                if ty == Type::Float || Self::simple_order(&ty) =>
-            {
-                Some(made)
-            }
-            _ => None,
-        };
-        let closure = self.best_order(function, &ty, span, streamed.is_some());
-        if let Some(made) = streamed {
-            return self.winner(made, closure, span);
-        }
-
-        let all = match is_list {
-            true => self.read(&args[0]),
-            false => {
-                let items = args.iter().map(|arg| match ty {
-                    Type::Str => text(self.value(arg)),
-                    ref ty if !ty.is_plain() => self.read(arg),
-                    _ => self.plain(arg),
-                });
-                Expr::Array(items.collect()).borrow()
-            }
-        };
-
-        let line = self.line(span);
-        let first = self.help(Helper::First, vec![all, line, closure]);
-        match (ty.is_plain(), is_list) {
-            (true, _) => (first.deref(), Rep::Plain),
-            (false, true) => (first, Rep::Ref),
-            (false, false) if ty.is_slice() => (first.deref(), Rep::Slice),
-            (false, false) => (first.deref(), Rep::Ref),
-        }
-    }
-
-    /// The order in which a minimum or maximum comes first.
-    fn best_order(&mut self, function: Function, ty: &Type, span: Span, streamed: bool) -> Expr {
-        let (a, b) = (self.plan.free("a"), self.plan.free("b"));
-        let rep = if ty.is_plain() { Rep::Plain } else { Rep::Ref };
-        let [left, right] = [&a, &b].map(|one| Lowered::new(Expr::name(one), rep));
-        let (first, second) = if function == Function::Min { (left, right) } else { (right, left) };
-        let order = if streamed && *ty == Type::Float {
-            first.expr.method("partial_cmp", vec![second.expr.borrow()])
-        } else {
-            self.compare(&first, &second, ty, span)
-        };
-
-        let params = [a, b].map(|name| if ty.is_plain() { format!("&{name}") } else { name });
-        Expr::Closure { params: params.to_vec(), value: Box::new(order) }
     }
 
     /// A call of a helper that reads texts.

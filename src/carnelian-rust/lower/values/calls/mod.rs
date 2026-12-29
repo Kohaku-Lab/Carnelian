@@ -1,6 +1,7 @@
 //! Calls of functions, classes and methods.
 
 mod arguments;
+mod best;
 mod builtins;
 mod bytes_repr;
 mod crates;
