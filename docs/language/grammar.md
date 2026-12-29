@@ -23,12 +23,16 @@ constant  = ( variable-of-all | NAME "," NAME { "," NAME } "=" values ) NEWLINE 
 variable-of-all = NAME [ ":" type ] "=" values ;
 alias     = "type" NAME "=" [ "distinct" ] type NEWLINE ;
 enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] enum-member { enum-member } DEDENT ;
-enum-member = variant | NAME "=" values NEWLINE | method ;
+enum-member = variant | NAME "=" values NEWLINE | class-method ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
 class     = [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
-member    = "pass" NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | method ;
+member    = "pass" NEWLINE | variable NEWLINE | NAME "=" values NEWLINE | class-method ;
 trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise } { method } DEDENT ;
-implement = "implement" type [ "for" type ] ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
+implement = "implement" type ":" NEWLINE INDENT ( "pass" NEWLINE | class-method { class-method } ) DEDENT
+          | "implement" type "for" type ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
+class-method = method
+             | "@staticmethod" NEWLINE function
+             | "@classmethod" NEWLINE "def" NAME [ generics ] "(" "cls" [ "," parameter { "," parameter } ] ")" head body ;
 method    = promised body ;
 promise   = promised NEWLINE ;
 promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;

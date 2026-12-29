@@ -3,7 +3,7 @@
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Class, Const, Function, Implement, Name, Param, Trait};
+use crate::syntax::tree::{Class, Const, Function, Implement, MethodKind, Name, Param, Trait};
 
 /// What a line of a class is.
 enum Member {
@@ -67,6 +67,12 @@ impl Parser {
         // A method with a `:` has its lines here, and one without has to come with the type.
         let (mut needed, mut methods) = (Vec::new(), Vec::new());
         let lines = self.lines(|parser| {
+            if parser.eat_mark("@") {
+                let mark = parser.name("the mark")?;
+                let message =
+                    format!("a trait only declares instance methods, not `@{}`", mark.text);
+                return parser.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
+            }
             if !parser.eat_word("def") {
                 return parser.fail_here("a trait is made of `def name(self, ...)`");
             }
@@ -94,6 +100,7 @@ impl Parser {
         };
 
         self.begin_block("`implement`")?;
+        let has_contract = contract.is_some();
         let lines = self.lines(|parser| match parser.member()? {
             Member::Field(field) => {
                 let message = "`implement` adds methods, and a field stands with its class";
@@ -102,6 +109,18 @@ impl Parser {
             Member::Const(one) => {
                 let message = "`implement` adds methods, and a constant stands with its class";
                 parser.fail(Diagnostic::new(Wrong::Syntax, one.name.span, message))
+            }
+
+            Member::Method(method)
+                if has_contract && method.method_kind != MethodKind::Instance =>
+            {
+                let mark = match method.method_kind {
+                    MethodKind::Static => "@staticmethod",
+                    _ => "@classmethod",
+                };
+
+                let message = format!("a trait implementation cannot have `{mark}`");
+                parser.fail(Diagnostic::new(Wrong::Syntax, method.name.span, message))
             }
             line => Ok(line),
         });
@@ -115,6 +134,19 @@ impl Parser {
 
     /// Reads a field, a class constant, a method or `pass`.
     fn member(&mut self) -> Parsed<Member> {
+        let method_kind = self.method_marks()?;
+        if method_kind != MethodKind::Instance {
+            if !self.eat_word("def") {
+                let mark = if method_kind == MethodKind::Static {
+                    "@staticmethod"
+                } else {
+                    "@classmethod"
+                };
+                return self.fail_here(format!("`{mark}` stands above `def`"));
+            }
+            return Ok(Member::Method(Function { method_kind, ..self.function()? }));
+        }
+
         if self.eat_word("def") {
             return Ok(Member::Method(self.function()?));
         }

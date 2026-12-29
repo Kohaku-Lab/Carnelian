@@ -190,16 +190,24 @@ fn enumeration(one: &Enum) -> String {
 /// A function with its body, `deep` steps from the left edge.
 pub fn function(one: &Function, deep: usize) -> String {
     let space = "    ".repeat(deep);
+    let mark = match one.method_kind {
+        crate::syntax::tree::MethodKind::Instance => String::new(),
+        crate::syntax::tree::MethodKind::Static => format!("{space}@staticmethod\n"),
+        crate::syntax::tree::MethodKind::Class => format!("{space}@classmethod\n"),
+    };
     let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
     let marks: String =
         one.decorators.iter().map(|name| format!("{space}@{}\n", name.text)).collect();
-    format!("{marks}{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
+    format!("{mark}{marks}{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
 }
 
 /// The first line of a function, without its `:`.
 pub fn head(one: &Function) -> String {
     let name = format!("{}{}", one.name.text, generics(&one.generics));
-    let receiver = one.receiver.iter().map(|receiver| format!("{}self", mode(receiver.mode)));
+    let receiver = one.receiver.iter().map(|receiver| {
+        let word = if receiver.is_cls { "cls" } else { "self" };
+        format!("{}{word}", mode(receiver.mode))
+    });
     let mut params: Vec<String> = receiver.collect();
     let mut named = false;
     for one in &one.params {

@@ -6,6 +6,7 @@ use crate::backend::python::functions::special::{
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
+use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::types::Type;
 
@@ -17,8 +18,8 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     // Its head.
     doc(out, deep, "///", &one.doc, origin);
     let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
-    if class.is_none() {
-        line(deep, "#[pyo3::pyfunction]");
+    if let Some(attr) = attr_of(class, one.method_kind) {
+        line(deep, attr);
     }
     if one.gives_itself {
         return entered(one).iter().for_each(|text| line(deep, text));
@@ -71,9 +72,25 @@ fn kept(one: &PyFunction, call: String) -> String {
     }
 }
 
+/// The PyO3 attribute placed above a function or method.
+fn attr_of(class: Option<&str>, kind: MethodKind) -> Option<&'static str> {
+    match (class.is_none(), kind) {
+        (true, _) => Some("#[pyo3::pyfunction]"),
+        (false, MethodKind::Static) => Some("#[staticmethod]"),
+        (false, MethodKind::Class) => Some("#[classmethod]"),
+        (false, MethodKind::Instance) => None,
+    }
+}
+
 /// What tells PyO3 the name of a function and its parameters. A special method it knows by its name.
 fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
-    let mark = signature(&one.params, class.map(|_| "$self"));
+    let me = match (class, one.method_kind) {
+        (None, _) | (Some(_), MethodKind::Static) => None,
+        (Some(_), MethodKind::Class) => Some("$cls"),
+        (Some(_), MethodKind::Instance) => Some("$self"),
+    };
+    let mark = signature(&one.params, me);
+
     match is_special(one) {
         true if one.name == "__call__" => {
             let taken = mark.split(", text_signature").next().unwrap_or_default();
@@ -92,11 +109,18 @@ fn goes_as_it_is(one: &PyFunction) -> bool {
 
 /// The first line of a function.
 fn head(one: &PyFunction, is_method: bool) -> String {
-    let receiver = is_method.then(|| match (one.changes, one.meets_itself) {
-        (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
-        (true, _) => "&mut self".to_owned(),
-        _ => "&self".to_owned(),
-    });
+    let receiver = match (is_method, one.method_kind) {
+        (false, _) | (true, MethodKind::Static) => None,
+        (true, MethodKind::Class) => {
+            Some(format!("_{}: &pyo3::Bound<'_, pyo3::types::PyType>", free(one, "cls")))
+        }
+
+        (true, MethodKind::Instance) => Some(match (one.changes, one.meets_itself) {
+            (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
+            (true, _) => "&mut self".to_owned(),
+            _ => "&self".to_owned(),
+        }),
+    };
 
     // The interpreter, where an error or an object is made.
     let needs_py = !goes_as_it_is(one) || !one.raises.is_empty() || one.releases;
@@ -105,6 +129,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     let params = receiver.into_iter().chain(interpreter).chain(one.params.iter().map(taken));
     let more = more_params(&one.name).iter().map(|param| (*param).to_owned());
     let params: Vec<String> = params.chain(more).collect();
+
     let gives = match (other_result(&one.name), goes_as_it_is(one)) {
         (Some(gives), _) => gives,
         (None, true) => one.gives_rust.as_str(),
@@ -254,10 +279,11 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     });
     let args = args.collect::<Vec<String>>().join(", ");
 
-    let of = match (class, one.changes) {
-        (None, _) => "super::".to_owned(),
-        (Some(_), true) => format!("{}.", free(one, "me")),
-        (Some(_), false) => "self.value.".to_owned(),
+    let of = match (class, one.method_kind, one.changes) {
+        (None, _, _) => "super::".to_owned(),
+        (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
+        (Some(_), MethodKind::Instance, true) => format!("{}.", free(one, "me")),
+        (Some(_), MethodKind::Instance, false) => "self.value.".to_owned(),
     };
     format!("{of}{}({args})", one.rust)
 }

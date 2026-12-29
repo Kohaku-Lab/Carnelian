@@ -2,7 +2,7 @@
 
 use crate::program::{
     Closure, Comparison, Comprehension, DictComprehension, Exit, Lent, Logic, Op, Piece, Rescue,
-    RustCall, Sort, Test, VarId,
+    RustCall, Sort, StaticCall, Test, VarId,
 };
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
@@ -107,6 +107,8 @@ pub enum ExprKind {
         /// What the result looks at, when it is a `view`.
         lent: Option<Box<Lent>>,
     },
+    /// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
+    CallStatic(Box<StaticCall>),
     /// A call of a function of this module.
     Call {
         function: String,

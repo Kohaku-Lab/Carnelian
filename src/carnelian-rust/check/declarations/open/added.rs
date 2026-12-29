@@ -45,6 +45,18 @@ impl Checker {
 
         for method in &one.methods {
             let (name, span) = (&method.name.text, method.name.span);
+            if method.method_kind != crate::program::MethodKind::Instance {
+                let mark = match method.method_kind {
+                    crate::program::MethodKind::Static => "@staticmethod",
+                    _ => "@classmethod",
+                };
+
+                let message = format!("`implement {ty}` cannot have `{mark}`");
+                let write = format!("def {name}(...):");
+                self.wrong_type(span, message, "write a function instead", write);
+                continue;
+            }
+
             if name.starts_with("__") {
                 let message = format!("the language itself knows what `{name}` is for {ty}");
                 self.wrong(Kind::Name, span, message);

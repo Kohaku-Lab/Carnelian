@@ -9,8 +9,9 @@ mod walk;
 
 pub use cases::{Arm, Case, CaseKind, CasePart};
 pub use declarations::{
-    Alias, Class, Const, Enum, Export, Function, Generic, Implement, Import, Imported, Item, Mode,
-    Module, Name, Origin, Param, Receiver, Trait, TypeForm, TypeName, Variant, OWN,
+    Alias, Class, Const, Enum, Export, Function, Generic, Implement, Import, Imported, Item,
+    MethodKind, Mode, Module, Name, Origin, Param, Receiver, Trait, TypeForm, TypeName, Variant,
+    OWN,
 };
 pub use parameters::Passing;
 pub use statements::{Handler, RustLine, Stmt, StmtKind, WithItem};

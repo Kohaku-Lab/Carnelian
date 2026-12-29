@@ -45,6 +45,15 @@ impl Checker {
 
     /// The value a name stands for.
     pub fn name(&mut self, name: &str, span: Span) -> (ExprKind, Type) {
+        if name == "cls" && self.cls_owner.is_some() {
+            let message = "`cls` is not a value here; call it or read a constant from it";
+            let wrong = crate::diagnostics::Diagnostic::new(Kind::Type, span, message)
+                .or("make an object", "cls(...)")
+                .or("read a class constant or method", "cls.NAME");
+            self.found.push(wrong);
+            return self.broken();
+        }
+
         if let Some(mut place) = self.place_of(name, false) {
             if self.is_known_place(&place) {
                 place.span = span;

@@ -46,3 +46,18 @@ main.crn:37:5: syntax: `implement` adds methods, and a constant stands with its 
    |
 37 |     ADDED = 1
    |     ^^^^^
+
+main.crn:40:2: syntax: `@staticmethod` stands above a method of a class or an enum
+   |
+40 | @staticmethod
+   |  ^^^^^^^^^^^^
+
+main.crn:46:6: syntax: a trait only declares instance methods, not `@staticmethod`
+   |
+46 |     @staticmethod
+   |      ^^^^^^^^^^^^
+
+main.crn:52:6: syntax: a method can have only one of `@staticmethod` or `@classmethod`
+   |
+52 |     @classmethod
+   |      ^^^^^^^^^^^

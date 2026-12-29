@@ -1,0 +1,93 @@
+class Bad:
+    name: str
+
+    @staticmethod
+    def s_self(self) -> int:
+        return 1
+
+    @staticmethod
+    def s_cls(cls) -> int:
+        return 1
+
+    @staticmethod
+    def __init__(name: str):
+        pass
+
+    @staticmethod
+    def __str__() -> str:
+        return "bad"
+
+    @classmethod
+    def __eq__(cls, other: Bad) -> bool:
+        return True
+
+    @classmethod
+    def c_none() -> int:
+        return 1
+
+    @classmethod
+    def c_self(self) -> int:
+        return 1
+
+    @classmethod
+    def c_typed(cls: Bad) -> int:
+        return 1
+
+    @classmethod
+    def c_mut(mutable cls) -> int:
+        return 1
+
+    @classmethod
+    def c_value(cls) -> int:
+        x = cls
+        return 1
+
+    def bare_cls(cls) -> int:
+        return 1
+
+
+enum Tone:
+    High
+
+    @classmethod
+    def bad_make(cls) -> Tone:
+        return cls()
+
+
+class Animal:
+    name: str
+
+    @staticmethod
+    def kind() -> str:
+        return "animal"
+
+    @classmethod
+    def make(cls, name: str) -> Animal:
+        return cls(name)
+
+    def speak(self) -> str:
+        return self.name
+
+
+class Dog(Animal):
+    breed: str
+
+    @classmethod
+    def super_bad(cls) -> str:
+        return super().kind()
+
+
+implement int:
+    @staticmethod
+    def zero() -> int:
+        return 0
+
+
+def top_cls(cls) -> int:
+    return 1
+
+
+def calls(one: any Animal):
+    print(one.kind())
+    print(Animal.speak())
+    print(Animal.missing())

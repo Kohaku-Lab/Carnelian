@@ -205,7 +205,9 @@ pub struct Function {
     pub releases: Option<bool>,
     pub name: Name,
     pub generics: Vec<Generic>,
-    /// The `self` of a method.
+    /// Whether `@staticmethod` or `@classmethod` stands above this method.
+    pub method_kind: MethodKind,
+    /// The `self` or `cls` of a method.
     pub receiver: Option<Receiver>,
     pub params: Vec<Param>,
     /// The type after `->`; without one the function gives nothing.
@@ -227,9 +229,19 @@ pub struct Function {
     pub above_of: Option<String>,
 }
 
-/// `self` or `mutable self`.
+/// Whether a method belongs to an instance, the class itself, or neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MethodKind {
+    #[default]
+    Instance,
+    Static,
+    Class,
+}
+
+/// `self`, `mutable self`, or `cls`.
 #[derive(Clone, Debug)]
 pub struct Receiver {
+    pub is_cls: bool,
     pub mode: Mode,
     pub span: Span,
 }

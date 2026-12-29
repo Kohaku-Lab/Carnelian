@@ -78,6 +78,10 @@ directly and `Item.LIMIT` works inside `Item`. Inside a method body, a bare name
 constants as `self.LIMIT` or `Item.LIMIT`. In Rust a plain or text class constant is an associated `const`, and a
 container constant is a lazy method on the type.
 
+`@staticmethod` marks a method without `self`, and `@classmethod` takes `cls` to build an instance (`cls(...)`), read a
+constant (`cls.LIMIT`), or call another class method (`User.parse(text)`). Both work on classes, enums, and
+`implement Type:`, and an inherited `@classmethod` binds `cls` to the subclass.
+
 A class can say in `__init__` how an object begins, be a kind of another class, and say what `+`, `len` or `print` do
 with it. A `struct` is a class that only holds things. All of that is in
 [functions, types and what they share](abstractions.md).

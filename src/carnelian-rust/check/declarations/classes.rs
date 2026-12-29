@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
-use crate::program::{Class, Default, Expr, ExprKind, Function, Mode, Param};
+use crate::program::{Class, Default, Expr, ExprKind, Function, MethodKind, Mode, Param};
 use crate::syntax::tree::{self, Item};
 use crate::syntax::write_param;
 use crate::types::Type;
@@ -98,6 +98,7 @@ impl Checker {
             let prev = self.checking_owner.replace((of.text.clone(), name.span.start));
             let mut head = self.function_head(method);
             self.checking_owner = prev;
+            head.method_kind = method.method_kind;
             head.receiver = self.receiver(method);
             self.is_special(of, method, &head);
             self.raises_nothing(method);
@@ -108,16 +109,90 @@ impl Checker {
         }
     }
 
-    /// What a method may do with its `self`. When it has none, that is said.
+    /// What a method may do with its receiver, checking `@staticmethod` and `@classmethod` rules.
     fn receiver(&mut self, method: &tree::Function) -> Option<Mode> {
         let (name, span) = (&method.name.text, method.name.span);
+        if method.method_kind != MethodKind::Instance
+            && name.starts_with("__")
+            && name.ends_with("__")
+        {
+            let mark = match method.method_kind {
+                MethodKind::Static => "@staticmethod",
+                _ => "@classmethod",
+            };
 
+            let message = format!("`{name}` cannot have `{mark}`");
+            self.wrong_type(
+                span,
+                message,
+                "leave out the decorator",
+                format!("def {name}(self, ...):"),
+            );
+            return None;
+        }
+
+        match method.method_kind {
+            MethodKind::Static => self.static_receiver(method),
+            MethodKind::Class => self.class_receiver(method),
+            MethodKind::Instance => self.instance_receiver(method),
+        }
+    }
+
+    /// Checks that a `@staticmethod` has neither `self` nor `cls`.
+    fn static_receiver(&mut self, method: &tree::Function) -> Option<Mode> {
+        if let Some(receiver) = &method.receiver {
+            let word = if receiver.is_cls { "cls" } else { "self" };
+            let message = format!("a `@staticmethod` takes no `{word}`");
+            let write = format!("def {}(...):", method.name.text);
+            self.wrong_type(receiver.span, message, "leave it out", write);
+        }
+        None
+    }
+
+    /// Checks that a `@classmethod` begins with a plain untyped `cls`.
+    fn class_receiver(&mut self, method: &tree::Function) -> Option<Mode> {
+        let (name, span) = (&method.name.text, method.name.span);
+        let write = format!("def {name}(cls, ...):");
+
+        match &method.receiver {
+            Some(receiver) if receiver.is_cls && receiver.mode == Mode::Read => {}
+            Some(receiver) if receiver.is_cls => {
+                let message = "`cls` never changes, so it takes no `mutable` or `take`".to_owned();
+                self.wrong_type(receiver.span, message, "write `cls` alone", write);
+            }
+            Some(receiver) => {
+                let message = "a `@classmethod` begins with `cls`, not `self`".to_owned();
+                self.wrong_type(receiver.span, message, "begin with `cls`", write);
+            }
+
+            None if method.params.first().is_some_and(|p| p.name.text == "cls") => {
+                let param = &method.params[0];
+                let message = "`cls` takes no type".to_owned();
+                self.wrong_type(param.ty.name.span, message, "leave out the type", write);
+            }
+            None => {
+                let message = format!("`{name}` is a `@classmethod`, and does not say `cls`");
+                self.wrong_type(span, message, "begin with it", write);
+            }
+        }
+        None
+    }
+
+    /// Checks that an instance method begins with `self` or `mutable self`.
+    fn instance_receiver(&mut self, method: &tree::Function) -> Option<Mode> {
+        let (name, span) = (&method.name.text, method.name.span);
         let (message, write) = match &method.receiver {
-            Some(receiver) if receiver.mode != Mode::Take => return Some(receiver.mode),
+            Some(r) if r.is_cls => {
+                let message = format!("`{name}` takes `cls`, which needs `@classmethod`");
+                self.wrong_type(r.span, message, "add above it", "@classmethod".to_owned());
+                return Some(Mode::Read);
+            }
+            Some(r) if r.mode != Mode::Take => return Some(r.mode),
             Some(_) => {
                 let message = "an object stays where it is when a method is called".to_owned();
                 (message, format!("def {name}(self):"))
             }
+
             None => {
                 let message = format!("`{name}` belongs to an object, and does not say `self`");
                 (message, format!("def {name}(self, ...):"))
@@ -192,10 +267,14 @@ impl Checker {
             };
 
             // What is wrong in a same-file copied method was said on the parent.
-            // Errors in foreign copied methods only happen here and must be kept.
+            // Errors in foreign copied methods or copied classmethods (where `cls` binds to `of`)
+            // can happen only here and must be kept.
             let found = self.found.len();
             let mut made = self.function(method, head, Some(of));
-            if method.is_copy && !self.is_copied_span(method.name.span) {
+            let keep =
+                self.is_copied_span(method.name.span) || method.method_kind == MethodKind::Class;
+
+            if method.is_copy && !keep {
                 self.found.truncate(found);
             }
             made.contract = self.contract_of(of, &method.name.text);

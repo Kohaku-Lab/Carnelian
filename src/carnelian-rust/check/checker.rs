@@ -12,7 +12,9 @@ use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{Const, CopiedSpan, Expr, ExprKind, Mode, Param, Role, VarId, Variable};
+use crate::program::{
+    Const, CopiedSpan, Expr, ExprKind, MethodKind, Mode, Param, Role, VarId, Variable,
+};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
@@ -36,6 +38,8 @@ pub struct Head {
     pub generics: Vec<TypeParam>,
     /// For a class that says itself how one is made, what that takes. The `params` are its fields.
     pub makes: Option<Box<Head>>,
+    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
+    pub method_kind: MethodKind,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     /// The parameters as they were written.
@@ -117,6 +121,8 @@ pub struct Checker {
     pub own_class_consts: HashMap<String, Vec<(String, usize)>>,
     /// The class or enum and source offset while checking field or method parameter defaults.
     pub checking_owner: Option<(String, usize)>,
+    /// The class or enum that `cls` refers to inside a `@classmethod` body.
+    pub cls_owner: Option<String>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
     /// The classes that say by `__hash__` how a dict finds them.

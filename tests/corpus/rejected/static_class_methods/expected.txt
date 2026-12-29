@@ -1,0 +1,113 @@
+main.crn:5:16: type: a `@staticmethod` takes no `self`
+  |
+5 |     def s_self(self) -> int:
+  |                ^^^^
+  = leave it out: def s_self(...):
+
+main.crn:9:15: type: a `@staticmethod` takes no `cls`
+  |
+9 |     def s_cls(cls) -> int:
+  |               ^^^
+  = leave it out: def s_cls(...):
+
+main.crn:13:9: type: `__init__` cannot have `@staticmethod`
+   |
+13 |     def __init__(name: str):
+   |         ^^^^^^^^
+   = leave out the decorator: def __init__(self, ...):
+
+main.crn:17:9: type: `__str__` cannot have `@staticmethod`
+   |
+17 |     def __str__() -> str:
+   |         ^^^^^^^
+   = leave out the decorator: def __str__(self, ...):
+
+main.crn:21:9: type: `__eq__` cannot have `@classmethod`
+   |
+21 |     def __eq__(cls, other: Bad) -> bool:
+   |         ^^^^^^
+   = leave out the decorator: def __eq__(self, ...):
+
+main.crn:25:9: type: `c_none` is a `@classmethod`, and does not say `cls`
+   |
+25 |     def c_none() -> int:
+   |         ^^^^^^
+   = begin with it: def c_none(cls, ...):
+
+main.crn:29:16: type: a `@classmethod` begins with `cls`, not `self`
+   |
+29 |     def c_self(self) -> int:
+   |                ^^^^
+   = begin with `cls`: def c_self(cls, ...):
+
+main.crn:33:22: type: `cls` takes no type
+   |
+33 |     def c_typed(cls: Bad) -> int:
+   |                      ^^^
+   = leave out the type: def c_typed(cls, ...):
+
+main.crn:37:15: type: `cls` never changes, so it takes no `mutable` or `take`
+   |
+37 |     def c_mut(mutable cls) -> int:
+   |               ^^^^^^^^^^^
+   = write `cls` alone: def c_mut(cls, ...):
+
+main.crn:42:13: type: `cls` is not a value here; call it or read a constant from it
+   |
+42 |         x = cls
+   |             ^^^
+   = make an object:                  cls(...)
+   = read a class constant or method: cls.NAME
+
+main.crn:45:18: type: `bare_cls` takes `cls`, which needs `@classmethod`
+   |
+45 |     def bare_cls(cls) -> int:
+   |                  ^^^
+   = add above it: @classmethod
+
+main.crn:54:16: type: `Tone` is an enum, so `cls(...)` cannot make one
+   |
+54 |         return cls()
+   |                ^^^
+   = name one of its variants: cls.Variant(...)
+
+main.crn:66:16: type: `Dog` also needs `breed`
+   |
+66 |         return cls(name)
+   |                ^^^^^^^^^
+   = what it takes: Dog(name: str, breed: str)
+
+main.crn:77:16: type: `super()` needs an object
+   |
+77 |         return super().kind()
+   |                ^^^^^^^
+   = name the parent class: Animal.kind(...)
+
+main.crn:82:9: type: `implement int` cannot have `@staticmethod`
+   |
+82 |     def zero() -> int:
+   |         ^^^^
+   = write a function instead: def zero(...):
+
+main.crn:86:13: type: `cls` is only for a `@classmethod`
+   |
+86 | def top_cls(cls) -> int:
+   |             ^^^
+   = give it a type: cls: int
+
+main.crn:91:15: type: `kind` belongs to `Animal`, and cannot be called on `any Animal`
+   |
+91 |     print(one.kind())
+   |               ^^^^
+   = call it on the class: Animal.kind(...)
+
+main.crn:92:18: type: `speak` belongs to each `Animal`, not the class
+   |
+92 |     print(Animal.speak())
+   |                  ^^^^^
+   = call it on an object: one.speak(...)
+
+main.crn:93:18: name: `Animal` has no `missing`
+   |
+93 |     print(Animal.missing())
+   |                  ^^^^^^^

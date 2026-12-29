@@ -1,6 +1,6 @@
 //! What stands in values: functions without a name, what happens to an error, and the pieces of a text.
 
-use crate::program::{Expr, Stmt, VarId};
+use crate::program::{Expr, Lent, Stmt, VarId};
 use crate::types::Type;
 
 /// A function that looks at the variables around it.
@@ -62,4 +62,18 @@ pub struct Spec {
     /// How many digits stand behind the point.
     pub digits: Option<usize>,
     pub is_percent: bool,
+}
+
+/// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
+#[derive(Clone, Debug)]
+pub struct StaticCall {
+    pub class: String,
+    pub name: String,
+    /// What the open types of the class are.
+    pub class_types: Vec<Type>,
+    /// What those of the method are.
+    pub types: Vec<Type>,
+    pub args: Vec<Expr>,
+    /// What the result looks at, when it is a `view`.
+    pub lent: Option<Box<Lent>>,
 }

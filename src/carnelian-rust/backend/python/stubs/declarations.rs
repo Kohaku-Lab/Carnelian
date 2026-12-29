@@ -3,6 +3,7 @@
 use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
 use crate::backend::python::stubs::literals::literal;
 use crate::lower::forms::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
+use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::types::Type;
 
@@ -19,7 +20,7 @@ pub fn stubs(all: &[Binding]) -> String {
         parts.extend(one.errors.iter().map(error));
         parts.extend(one.enums.iter().map(enumeration));
         parts.extend(one.classes.iter().map(class));
-        parts.extend(one.functions.iter().map(|one| function(one, None)));
+        parts.extend(one.functions.iter().map(|one| function(one, 0, None)));
     }
     imports(all, declarations(parts))
 }
@@ -147,14 +148,28 @@ fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>) -> String {
         if lines.ends_with("\"\"\"\n") {
             lines.push('\n');
         }
-        lines += &function(method, Some("self"));
+        match method.method_kind {
+            MethodKind::Instance => lines += &function(method, 1, Some("self")),
+            MethodKind::Static => {
+                lines += "    @staticmethod\n";
+                lines += &function(method, 1, None);
+            }
+
+            MethodKind::Class => {
+                let mut cls = "cls".to_owned();
+                while method.params.iter().any(|p| p.python() == cls) {
+                    cls.insert(0, '_');
+                }
+                lines += "    @classmethod\n";
+                lines += &function(method, 1, Some(&cls));
+            }
+        }
     }
     lines
 }
 
-/// A function, or a method that begins with `me`.
-fn function(one: &PyFunction, me: Option<&str>) -> String {
-    let deep = usize::from(me.is_some());
+/// A function, or a method at indentation `deep` that begins with `me`.
+fn function(one: &PyFunction, deep: usize, me: Option<&str>) -> String {
     let gives = match one.owns {
         Owns::Nothing => read(&one.gives),
         Owns::Outside => outside(&one.gives),

@@ -128,7 +128,7 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
         }
 
         needed_above(checker, class.name.span, &method, line, &mut found);
-        found.push(with_super(method, line));
+        found.push(with_super(checker, method, line));
     }
 
     copy_methods(checker, class, line, &mut found);
@@ -149,6 +149,12 @@ fn copy_methods(checker: &mut Checker, class: &Class, line: &[&Class], found: &m
             }
 
             let mut copy = Function { is_copy: true, ..method.clone() };
+            if copy.method_kind == crate::syntax::tree::MethodKind::Class {
+                if let Some(gives) = &mut copy.gives {
+                    replace_class_type(gives, &one.name.text, &class.name.text);
+                }
+            }
+
             if copy.name.text == INIT {
                 let (body, inlined) = with_lines_above(checker, copy.body, &line[at + 1..], 0);
                 copy.body = body;
@@ -157,7 +163,7 @@ fn copy_methods(checker: &mut Checker, class: &Class, line: &[&Class], found: &m
                 }
             }
             needed_above(checker, class.name.span, &copy, &line[at + 1..], found);
-            found.push(with_super(copy, &line[at + 1..]));
+            found.push(with_super(checker, copy, &line[at + 1..]));
         }
     }
 }
@@ -190,6 +196,9 @@ fn needed_above(
     found: &mut Vec<Function>,
 ) {
     for called in uses_super(&method.body) {
+        if method.method_kind != crate::syntax::tree::MethodKind::Instance {
+            continue;
+        }
         let Some((at, one, above)) = nearest(&called, line) else {
             continue;
         };
@@ -221,7 +230,7 @@ fn needed_above(
         };
 
         needed_above(checker, span, &copy, &line[at + 1..], found);
-        found.push(with_super(copy, &line[at + 1..]));
+        found.push(with_super(checker, copy, &line[at + 1..]));
     }
 }
 
@@ -253,7 +262,8 @@ fn name_above(class: &Class, method: &str, line: &[&Class], at: usize) -> String
 }
 
 /// The method with `self._gate_passes` for each `super().passes`.
-fn with_super(mut method: Function, line: &[&Class]) -> Function {
+fn with_super(checker: &mut Checker, mut method: Function, line: &[&Class]) -> Function {
+    let is_instance = method.method_kind == crate::syntax::tree::MethodKind::Instance;
     rewritten(&mut method.body, &mut |one: &mut Expr| {
         let ExprKind::Attribute { of, name } = &mut one.kind else {
             return;
@@ -264,11 +274,28 @@ fn with_super(mut method: Function, line: &[&Class]) -> Function {
 
         // Where nothing above has it, the check says so.
         if let Some((at, class, _)) = nearest(&name.text, line) {
+            if !is_instance {
+                let parent = short(&class.name.text);
+                let message = "`super()` needs an object".to_owned();
+                let write = format!("{parent}.{}(...)", name.text);
+                checker.wrong_type(of.span, message, "name the parent class", write);
+                of.kind = ExprKind::Name(class.name.text.clone());
+                return;
+            }
+
             name.text = name_above(class, &name.text, line, at);
             of.kind = ExprKind::Name("self".to_owned());
         }
     });
     method
+}
+
+/// Replaces references to `parent` with `child` in the return type of an inherited `@classmethod`.
+fn replace_class_type(ty: &mut TypeName, parent: &str, child: &str) {
+    if ty.name.text == parent || ty.name.text == short(parent) {
+        ty.name.text = child.to_owned();
+    }
+    ty.args.iter_mut().for_each(|arg| replace_class_type(arg, parent, child));
 }
 
 /// Whether a value is `super()`.

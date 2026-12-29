@@ -21,6 +21,18 @@ impl Lowerer<'_> {
                 self.call(function, types, args)
             }
 
+            ExprKind::CallStatic(one) => {
+                let (lines, args) = self.arguments(None, &one.args);
+                let class_types = in_brackets(&one.class_types);
+                let types = in_brackets(&one.types);
+                let function = format!(
+                    "{}{class_types}::{}{types}",
+                    type_name(&one.class),
+                    method_name(&one.name)
+                );
+                block(lines, Expr::Call { function, args })
+            }
+
             ExprKind::CallMethod { class, name, of, changes, types, args, .. } => {
                 let types = in_brackets(types);
                 if let Some(contract) = self.far_trait(class, name) {

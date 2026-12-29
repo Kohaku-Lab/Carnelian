@@ -37,6 +37,18 @@ impl Checker {
         name: &tree::Name,
         whole: &tree::Expr,
     ) -> (ExprKind, Type) {
+        if matches!(&of.kind, tree::ExprKind::Name(word) if word == "cls") {
+            if let Some(owner) = self.cls_owner.clone() {
+                if self.enums.contains_key(&owner) {
+                    return match self.class_const(&owner, name) {
+                        Some(found) => found,
+                        None => self.variant(&owner, name, None, whole),
+                    };
+                }
+                return self.class_attribute(&owner, name);
+            }
+        }
+
         if let Some(one) = self.enum_named(of) {
             return match self.class_const(&one, name) {
                 Some(found) => found,

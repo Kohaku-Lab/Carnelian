@@ -2,7 +2,10 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Function, Mode, Param, Passing, Receiver, TypeForm, TypeName};
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{
+    Function, MethodKind, Mode, Param, Passing, Receiver, TypeForm, TypeName,
+};
 
 impl Parser {
     /// Reads a function behind its `def`.
@@ -48,6 +51,7 @@ impl Parser {
             releases: None,
             name,
             generics,
+            method_kind: MethodKind::Instance,
             receiver,
             params,
             gives,
@@ -147,19 +151,52 @@ impl Parser {
         Ok(Param { mode, passing: Passing::Either, name, ty, default: None })
     }
 
-    /// Reads `self` or `mutable self` and the comma behind it, if one stands here.
+    /// Reads `@staticmethod` or `@classmethod` above a method, rejecting duplicates or unknown marks.
+    pub fn method_marks(&mut self) -> Parsed<MethodKind> {
+        let mut kind = MethodKind::Instance;
+        while self.eat_mark("@") {
+            let mark = self.name("the mark")?;
+            let found = match mark.text.as_str() {
+                "staticmethod" => MethodKind::Static,
+                "classmethod" => MethodKind::Class,
+                other => {
+                    let message = format!("there is no `@{other}` for a method");
+                    return self.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
+                }
+            };
+
+            if kind != MethodKind::Instance {
+                let message = "a method can have only one of `@staticmethod` or `@classmethod`";
+                return self.fail(Diagnostic::new(Wrong::Syntax, mark.span, message));
+            }
+            if !matches!(self.here().kind, Kind::Newline | Kind::End) {
+                let message = format!("`@{}` takes nothing behind it", mark.text);
+                return self.fail(Diagnostic::new(Wrong::Syntax, self.here().span, message));
+            }
+
+            self.end_line()?;
+            kind = found;
+        }
+        Ok(kind)
+    }
+
+    /// Reads `self`, `mutable self`, or untyped `cls` and the comma behind it, if one stands here.
     fn receiver(&mut self) -> Option<Receiver> {
         let start = self.at;
         let mode = self.mode();
 
-        if !self.eat_word("self") {
+        let is_cls = if self.eat_word("self") {
+            false
+        } else if self.eat_word("cls") && !self.is_mark(":") {
+            true
+        } else {
             self.at = start;
             return None;
-        }
+        };
 
         let span = self.tokens[start].span.to(self.behind());
         self.eat_mark(",");
-        Some(Receiver { mode, span })
+        Some(Receiver { is_cls, mode, span })
     }
 
     /// Reads `mutable` or `take`, if one stands here.

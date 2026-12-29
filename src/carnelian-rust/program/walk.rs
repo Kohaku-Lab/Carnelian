@@ -67,6 +67,7 @@ impl Expr {
             | ExprKind::Tuple(args)
             | ExprKind::List(args) => args.iter().collect(),
 
+            ExprKind::CallStatic(one) => one.args.iter().collect(),
             ExprKind::Slice { of, from, to, step } => {
                 let ends = from.iter().chain(to).chain(step).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()
@@ -104,6 +105,9 @@ impl Expr {
     pub fn lends(&self) -> Option<(&Lent, Vec<&Expr>)> {
         match &self.kind {
             ExprKind::Call { args, lent: Some(lent), .. } => Some((lent, lent.sources(None, args))),
+            ExprKind::CallStatic(one) => {
+                one.lent.as_deref().map(|lent| (lent, lent.sources(None, &one.args)))
+            }
             ExprKind::CallMethod { of, args, lent: Some(lent), .. } => {
                 Some((lent, lent.sources(Some(of), args)))
             }
@@ -154,8 +158,11 @@ impl Expr {
         let mut found = false;
         self.walk(&mut |one| {
             let is_call = match one.kind {
-                ExprKind::Call { .. } | ExprKind::CallMethod { .. } => true,
+                ExprKind::Call { .. } | ExprKind::CallStatic(_) | ExprKind::CallMethod { .. } => {
+                    true
+                }
                 ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
+
                 ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
                 ExprKind::Builtin { function, .. } => {
                     matches!(function, Function::Print | Function::PrintWith(_) | Function::Input)

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{CopiedSpan, Expr, Keeps, Lent, Mode, Passing, Stmt, Variable};
+use crate::program::{CopiedSpan, Expr, Keeps, Lent, MethodKind, Mode, Passing, Stmt, Variable};
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
@@ -210,6 +210,8 @@ pub struct Function {
     pub above_of: Option<String>,
     /// The trait of the program that a method is for.
     pub contract: Option<String>,
+    /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
+    pub method_kind: MethodKind,
     /// What a method may do with its `self`.
     pub receiver: Option<Mode>,
     pub params: Vec<Param>,

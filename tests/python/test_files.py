@@ -1423,3 +1423,48 @@ def main():
         code, _, said = run(folder, base=base, main=bad)
         assert code == 1
         assert f"`{name}` stays in its file, because it begins with `_`" in said
+
+
+def test_static_and_class_methods_across_files(folder: Path):
+    base = """
+class User:
+    PREFIX = "user:"
+    name: str
+
+    @staticmethod
+    def is_valid(text: str) -> bool:
+        return len(text) > 0
+
+    @staticmethod
+    def _secret() -> int:
+        return 1
+
+    @classmethod
+    def parse(cls, text: str) -> User:
+        return cls(text.removeprefix(cls.PREFIX))
+
+enum Color:
+    Red
+    Green
+
+    @classmethod
+    def primary(cls) -> Color:
+        return cls.Red
+"""
+    main = """
+from .base import User, Color
+
+class Admin(User):
+    PREFIX = "admin:"
+
+def main():
+    u = User.parse("user:ann")
+    a = Admin.parse("admin:root")
+    print(u.name, a.name, User.is_valid("ok"), Admin.is_valid(""), Color.primary())
+"""
+    assert run(folder, base=base, main=main) == (0, "ann root True False Color.Red\n", "")
+
+    bad = "from .base import User\n\ndef main():\n    print(User._secret())\n"
+    code, _, said = run(folder, base=base, main=bad)
+    assert code == 1
+    assert "`_secret` stays in its file, because it begins with `_`" in said

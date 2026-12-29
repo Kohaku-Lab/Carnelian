@@ -3,7 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{entered, mentions, State};
 use crate::diagnostics::Kind;
-use crate::program::{Function, Keeps, Mode, Role, Stmt, VarId};
+use crate::program::{Function, Keeps, MethodKind, Mode, Role, Stmt, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_param;
@@ -98,6 +98,7 @@ impl Checker {
     ) -> Function {
         self.prepare_function(function, &head, class);
         let body = self.body(function, &head, class);
+        self.cls_owner = None;
         self.all_are_told();
 
         if !function.body.is_empty() {
@@ -124,6 +125,7 @@ impl Checker {
             keeps: self.keeps(),
             generics: head.generics,
             contract: None,
+            method_kind: function.method_kind,
             gives_itself: function.gives_itself,
             is_spare,
             above_of: function.above_of.clone(),
@@ -142,8 +144,16 @@ impl Checker {
     /// Resets per-function checker state before reading the body.
     fn prepare_function(&mut self, function: &tree::Function, head: &Head, class: Option<&str>) {
         if let (None, Some(receiver)) = (class, &function.receiver) {
-            self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
+            if receiver.is_cls {
+                let message = "`cls` is only for a `@classmethod`".to_owned();
+                self.wrong_type(receiver.span, message, "give it a type", "cls: int".to_owned());
+            } else {
+                self.wrong(Kind::Type, receiver.span, "only a method in a class has `self`");
+            }
         }
+
+        self.cls_owner =
+            (function.method_kind == MethodKind::Class).then(|| class.map(str::to_owned)).flatten();
         self.at = (class.map(str::to_owned), function.name.text.clone());
         self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();

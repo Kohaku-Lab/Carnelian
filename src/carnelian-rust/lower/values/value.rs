@@ -48,6 +48,7 @@ impl Lowerer<'_> {
             | ExprKind::Entry { .. } => self.part_of(value),
 
             ExprKind::Call { .. }
+            | ExprKind::CallStatic(_)
             | ExprKind::CallMethod { .. }
             | ExprKind::Fields { .. }
             | ExprKind::Unit
@@ -128,7 +129,7 @@ impl Lowerer<'_> {
     /// Something that is called.
     fn called(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
-            ExprKind::Call { .. } | ExprKind::CallMethod { .. } => {
+            ExprKind::Call { .. } | ExprKind::CallStatic(_) | ExprKind::CallMethod { .. } => {
                 let made = self.call_itself(value);
                 match value.lends() {
                     Some((lent, _)) => self.for_caller(made, lent, value),

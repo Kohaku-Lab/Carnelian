@@ -2,7 +2,7 @@
 
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Alias, Const, Enum, Function, Item, Name, Variant};
+use crate::syntax::tree::{Alias, Const, Enum, Function, Item, MethodKind, Name, Variant};
 
 /// What a line of an enum is.
 enum Member {
@@ -42,6 +42,19 @@ impl Parser {
 
     /// Reads `Name`, `Name(part: type)`, `NAME = value` or a method.
     fn enum_member(&mut self) -> Parsed<Member> {
+        let method_kind = self.method_marks()?;
+        if method_kind != MethodKind::Instance {
+            if !self.eat_word("def") {
+                let mark = if method_kind == MethodKind::Static {
+                    "@staticmethod"
+                } else {
+                    "@classmethod"
+                };
+                return self.fail_here(format!("`{mark}` stands above `def`"));
+            }
+            return Ok(Member::Method(Box::new(Function { method_kind, ..self.function()? })));
+        }
+
         if self.eat_word("def") {
             return Ok(Member::Method(Box::new(self.function()?)));
         }
