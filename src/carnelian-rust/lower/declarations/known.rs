@@ -42,6 +42,8 @@ pub struct Lowerer<'a> {
     pub result: Option<String>,
     /// Whether that type is for several errors.
     pub raises_several: bool,
+    /// Whether the function gives a list of what it lends, or one such value, if it lends something.
+    pub lends: Option<bool>,
     /// The path of each type of a crate that has a name in the program.
     pub imports: BTreeMap<String, String>,
     /// The names of the fields of each class, and the places of those that are none of what makes one.
@@ -118,6 +120,7 @@ impl<'a> Lowerer<'a> {
             long: long_ones(program),
 
             raises_several: false,
+            lends: None,
             imports: program.imports.clone(),
             field_names: of_fields(program, |field| field.name.clone()),
             hidden: classes(program).map(|one| (one.name.clone(), one.hidden())).collect(),

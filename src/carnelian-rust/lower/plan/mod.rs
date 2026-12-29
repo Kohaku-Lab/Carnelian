@@ -63,6 +63,11 @@ impl Plan {
         self.views.all.contains(&var)
     }
 
+    /// Whether `var` is a reference to something that stays where it is.
+    pub fn looks(&self, var: VarId) -> bool {
+        self.views.looks.contains(&var)
+    }
+
     /// Whether the list `var` holds pieces of a text.
     pub fn holds_pieces(&self, var: VarId) -> bool {
         self.views.pieces.contains(&var)
@@ -74,7 +79,7 @@ impl Plan {
         let is_seen = |root: VarId| {
             has_others && self.uses.sources.contains(&root) || self.views.texts.contains(&root)
         };
-        let is_lent = |root: VarId| self.lent[root];
+        let is_lent = |root: VarId| self.lent[root] || self.views.seen.contains(&root);
         let has_other_use = value.root().is_some_and(|root| is_seen(root) || is_lent(root));
         self.uses.is_last(value) && !has_other_use
     }

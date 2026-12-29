@@ -133,7 +133,7 @@ impl Lowerer<'_> {
             let is_rest = rests(&arm.case).contains(&var);
             let is_own = is_rest && (by == By::Change || self.plan.changes(var));
 
-            let is_it = |place: &program::Expr| place.overlaps(&subjects.parts[at]);
+            let is_it = |place: &program::Expr| subjects.parts[at].is_touched_by(place);
             let is_disturbed = match by {
                 By::Value => false,
                 By::Reference => changed.iter().any(is_it),

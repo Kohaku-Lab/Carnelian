@@ -208,3 +208,17 @@ def test_a_field_that_stays_in_its_file_is_not_there(values: ModuleType):
     assert not hasattr(meter, "_ticks")
     refused(lambda: values.Meter("m", []), TypeError)
     refused(lambda: values.Meter("m", _ticks=[]), TypeError)
+
+
+def test_what_is_lent_is_a_value_for_python(values: ModuleType):
+    papers = [values.Paper((1, 2.0)), values.Paper((3, 4.0))]
+    drawer = values.Drawer(["ab", "long one", "other"], papers)
+
+    assert drawer.first() == "ab" and values.longer("a", "bc") == "bc"
+    assert drawer.long() == ["long one", "other"] and drawer.paper(2) is None
+    assert drawer.paper(1).size == (3, 4.0) and list(drawer.all()) == drawer.names
+
+    # A list that is a part of an object is a copy, which says so when somebody changes it.
+    refused(lambda: drawer.all().append("x"), TypeError)
+    drawer.names = []
+    assert "empty" in refused(drawer.first, values.Lost)

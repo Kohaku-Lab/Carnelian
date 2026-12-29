@@ -3,12 +3,20 @@
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_type};
 use crate::types::Type;
 
 impl Checker {
     /// The type that was written.
     pub fn type_of(&mut self, written: &tree::TypeName) -> Type {
+        if written.is_view {
+            let message =
+                "only what a function gives is a `view`: `-> view T` or `-> list[view T]`";
+            let own = tree::TypeName { is_view: false, ..written.clone() };
+            let write = write_type(&own);
+            self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
+        }
+
         let ty = self.bare_type(written);
         match written.or_none {
             true => ty.or_none(),

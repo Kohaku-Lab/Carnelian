@@ -10,6 +10,7 @@ use crate::lower::forms::{
 use crate::lower::names::{method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shown};
 use crate::lower::python::enums::{from_near, outside};
+use crate::lower::values::kept;
 use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::types::Type;
 
@@ -152,6 +153,7 @@ impl Lowerer<'_> {
                 None => one.gives.clone(),
             },
             gives_rust: outside(&one.gives),
+            kept: one.lent.as_ref().map(|lent| kept(&one.gives, lent)),
             owns,
             raises,
             raises_as: raised.filter(|_| is_several),

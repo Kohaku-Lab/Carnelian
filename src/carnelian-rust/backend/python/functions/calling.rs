@@ -32,9 +32,10 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     let (before, after) = around(one);
     before.iter().for_each(|text| line(deep + 1, text));
 
+    let call = kept(one, call(one, class));
     let call = match one.releases {
-        true => format!("{}.detach(|| {})", free(one, "py"), call(one, class)),
-        false => call(one, class),
+        true => format!("{}.detach(|| {call})", free(one, "py")),
+        false => call,
     };
     let mut ran = format!("crn::run(|| {call})");
     if !after.is_empty() {
@@ -55,6 +56,18 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     ran = as_asked(&one.name, ran, &py);
     line(deep + 1, &ran);
     line(deep, "}");
+}
+
+/// A call whose result Python can keep, also where the function only lends it.
+fn kept(one: &PyFunction, call: String) -> String {
+    let Some(kept) = &one.kept else {
+        return call;
+    };
+    let kept = value(kept, 0);
+    match one.raises.is_empty() {
+        true => kept.replacen("one", &call, 1),
+        false => format!("{call}.map(|one| {kept})"),
+    }
 }
 
 /// What tells PyO3 the name of a function and its parameters. A special method it knows by its name.

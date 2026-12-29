@@ -276,5 +276,6 @@ pub fn is_the_same(asked: &Head, own: &Head, me: &Type) -> bool {
     fits && asked.params.len() == own.params.len()
         && asked.params.iter().zip(&own.params).all(is_like)
         && asked.gives.with(&chosen) == own.gives
+        && asked.view == own.view
         && asked.raises == own.raises
 }

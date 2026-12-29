@@ -17,12 +17,19 @@ impl Parser {
             return self.function_type();
         }
 
-        // `any` is a function too, so only a name behind it makes it this word.
-        let is_any = matches!(&self.tokens[self.at + 1].kind, Kind::Word(word) if word != "and");
+        // `any` and `view` may be names, so only a name behind one makes it this word.
+        let is_before_name = |parser: &Self| matches!(&parser.tokens[parser.at + 1].kind, Kind::Word(word) if word != "and");
+        let is_view = self.is_word("view") && is_before_name(self);
+        if is_view {
+            self.step();
+        }
+
+        let is_any = is_before_name(self);
         let form = match self.is_word("any") && is_any {
             true => TypeForm::Any,
             false => TypeForm::Named,
         };
+
         if matches!(form, TypeForm::Any) {
             self.step();
         }
@@ -35,7 +42,7 @@ impl Parser {
         }
 
         let or_none = self.or_none()?;
-        Ok(TypeName { form, name, args, or_none })
+        Ok(TypeName { form, name, args, or_none, is_view })
     }
 
     /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
@@ -49,7 +56,8 @@ impl Parser {
             false => None,
         };
         let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
-        Ok(TypeName { form: TypeForm::Function(gives), name, args, or_none: false })
+        let form = TypeForm::Function(gives);
+        Ok(TypeName { form, name, args, or_none: false, is_view: false })
     }
 
     /// Reads `[T, U: Ordered and Key]`, if it stands here.

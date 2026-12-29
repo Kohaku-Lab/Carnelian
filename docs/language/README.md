@@ -328,8 +328,34 @@ shop.crn:14:27: copy: `user` is copied
 
 - `take` before a parameter says that the function keeps what it is given. Whoever calls it gives the value away when it is not
   needed there any more, and nothing is copied.
+- `-> view T` says that a function gives something to look at, which stays where it is. See [below](#results-to-look-at).
 - A copy in a loop is marked, because it is made in each turn.
 - Numbers and other small values are not listed: to copy them costs nothing.
+
+### Results to look at
+
+A function that gives a part of what it was given has to copy it, because a result belongs to whoever called. With `view` before
+the type it lends that part instead, and nothing is copied:
+
+```python
+class Queue:
+    events: list[Event]
+
+    def waiting(self) -> list[view Event]:
+        return [one for one in self.events if one.is_waiting]
+
+    def first(self) -> view Event | None:
+        return self.events[0] if self.events else None
+```
+
+- `view T` is one value, `view T | None` one or none, and `list[view T]` a new list with such items. In Rust they are `&T`,
+  `Option<&T>` and `Vec<&T>`.
+- Whoever calls the function writes nothing else than before. Where the value is only looked at, it stays a reference. Where it is
+  kept, or what it is in changes later, a copy is made there, so the result of a program is the same with and without `view`.
+- What is returned has to be a part of `self` or of a parameter: a field, an item, what another `view` gives, or a name for one of
+  these. A text that is written out is one, too. Something that is made in the function is not, and that is a compile error.
+- Numbers and other small values are always copied, so there is no `view int`.
+- For Python the result is a value of its own, as every other.
 
 ## Errors
 

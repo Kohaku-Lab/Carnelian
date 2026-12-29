@@ -85,8 +85,12 @@ impl Checker {
         let mut result = Nodes::from([new]);
         if self.does(&self.keeping, key) {
             self.spread(&result, pool);
+
+            // It may also be one of these things itself.
             let is_it = |one: &&Node| self.stands_for(gives.bare(), one.ty());
-            result.extend(pool.iter().filter(is_it).cloned());
+            if self.does(&self.returning, key) {
+                result.extend(pool.iter().filter(is_it).cloned());
+            }
         }
         self.state.heap.results.insert(site, result);
     }

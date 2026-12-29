@@ -1,6 +1,10 @@
 # Made by Carnelian. Change the `.crn` files, and run `carnelian stubs`.
 from collections.abc import Sequence, Set
 
+class Lost(Exception):
+    """Nothing is there."""
+    message: str
+
 class Shape:
     """A figure, or none."""
     class Circle(Shape):
@@ -55,6 +59,26 @@ class Paper:
     def __new__(cls, size: tuple[int, float], colors: Set[Color] = set(), drawn: Sequence[Shape] = [], ink: Color = ..., raw: bytes = b"\x00", copies: int = 1) -> Paper: ...
     def __eq__(self, other: object) -> bool: ...
 
+class Drawer:
+    @property
+    def names(self) -> Sequence[str]: ...
+    @names.setter
+    def names(self, value: Sequence[str]) -> None: ...
+    @property
+    def papers(self) -> Sequence[Paper]: ...
+    @papers.setter
+    def papers(self, value: Sequence[Paper]) -> None: ...
+    def __new__(cls, names: Sequence[str], papers: Sequence[Paper]) -> Drawer: ...
+    def __eq__(self, other: object) -> bool: ...
+    def first(self) -> str:
+        """The first name."""
+    def paper(self, at: int) -> Paper | None:
+        """One of the papers."""
+    def long(self) -> list[str]:
+        """The names with more than three characters."""
+    def all(self) -> Sequence[str]:
+        """Every name."""
+
 def mirrored(pair: tuple[int, str], rest: tuple[list[int], bool]) -> tuple[str, int, list[int]]: ...
 
 def in_both(left: Set[int], right: Set[int]) -> set[int]: ...
@@ -72,3 +96,6 @@ def next_to(shape: Shape, color: Color = ..., at: tuple[int, int] = ...) -> Shap
 def count(colors: dict[Color, int], pairs: dict[tuple[int, int], str]) -> int: ...
 
 def known(shapes: Sequence[Shape], wanted: Shape) -> list[bool]: ...
+
+def longer(one: str, other: str) -> str:
+    """The longer of two texts."""

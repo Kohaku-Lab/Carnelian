@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::named::needs_size;
 use crate::lower::types::owned;
-use crate::lower::values::Rep;
+use crate::lower::values::{Hold, Rep};
 use crate::program::{self, ExprKind, Slot, VarId};
 use crate::source::Span;
 use crate::types::Type;
@@ -23,7 +23,8 @@ impl Lowerer<'_> {
         // A new list is built under its own name.
         if let ExprKind::Comprehension(made) = &value.kind {
             if is_first && !self.plan.says(value, &name) {
-                return self.build(made, &name, self.plan.is_view(var));
+                let hold = if self.plan.is_view(var) { Hold::Seen } else { Hold::Own };
+                return self.build(made, &name, hold);
             }
         }
         if !is_first {
@@ -39,6 +40,12 @@ impl Lowerer<'_> {
             }
         }
 
+        if is_first {
+            if let Some(line) = self.look(var, value) {
+                return vec![line];
+            }
+        }
+
         // Rust learns nothing from a `None` alone.
         let is_none = matches!(value.kind, ExprKind::Nothing);
         let ty = (is_none || needs_size(value)).then(|| owned(&value.ty));
@@ -48,6 +55,24 @@ impl Lowerer<'_> {
             true => StmtKind::Let { mutable, name, ty, value: Some(value) },
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
+    }
+
+    /// The line for a name that only looks at what a function lends, which stays where it is as long as nothing changes
+    /// there.
+    fn look(&mut self, var: VarId, value: &program::Expr) -> Option<StmtKind> {
+        let (mutable, name) = (self.plan.changes(var), self.plan.rust(var));
+        if self.plan.is_view(var) && value.lends().is_some() {
+            let value = Some(self.call_itself(value));
+            return Some(StmtKind::Let { mutable, name, ty: None, value });
+        }
+
+        let made = self.plan.looks(var).then(|| self.value(value))?;
+        if matches!(made.rep, Rep::New | Rep::Plain) {
+            let value = Some(made.expr);
+            return Some(StmtKind::Let { mutable, name, ty: None, value });
+        }
+        self.reps[var] = if made.rep == Rep::Place { Rep::Ref } else { made.rep };
+        Some(StmtKind::Let { mutable, name, ty: None, value: Some(made.read()) })
     }
 
     /// `let (a, b) = value;`.

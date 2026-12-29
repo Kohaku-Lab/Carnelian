@@ -12,6 +12,7 @@ mod sharing;
 mod special;
 mod statements;
 mod values;
+mod views;
 
 pub use declarations::check;
 pub use declarations::{methods_name, INIT};

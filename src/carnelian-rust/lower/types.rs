@@ -86,6 +86,14 @@ pub fn read(ty: &Type) -> String {
     }
 }
 
+/// The Rust type of a result that looks at what the function was given.
+pub fn lent(ty: &Type, is_list: bool) -> String {
+    match ty {
+        Type::List(item) if is_list => format!("Vec<{}>", read(item)),
+        ty => read(ty),
+    }
+}
+
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {

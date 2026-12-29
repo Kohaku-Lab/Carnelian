@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
+use crate::lower::forms::Expr;
 use crate::lower::statements::in_tuple;
 use crate::lower::values::Rep;
 use crate::program::{self, Slot, VarId};
@@ -52,6 +53,25 @@ impl Lowerer<'_> {
 
             None => "_".to_owned(),
         }
+    }
+
+    /// The items of a new list that a function lends, which are references to what stays elsewhere.
+    pub fn lent_items(
+        &mut self,
+        of: &program::Expr,
+        walk: &mut Walk,
+        chained: bool,
+    ) -> Option<(String, Expr)> {
+        let (list, is_slice) = self.lent_list(of)?;
+
+        let next = walk.items.as_slice().first().cloned();
+        let pattern = self.item(walk, By::Reference);
+        if let (Some(Slot::One(next)), true) = (next, is_slice) {
+            self.reps[next] = Rep::Slice;
+        }
+
+        let list = if chained { list.method("into_iter", vec![]) } else { list };
+        Some((pattern, list))
     }
 
     /// The pattern for the parts of a tuple. Rust gives a reference to each when it has one to the whole.
@@ -114,7 +134,7 @@ impl Lowerer<'_> {
 impl Walk<'_> {
     /// Whether the body changes something in what is gone through.
     pub fn disturbs(&self, source: &program::Expr) -> bool {
-        self.changed.iter().any(|place| place.overlaps(source))
+        self.changed.iter().any(|place| source.is_touched_by(place))
     }
 
     /// Whether the body changes the next item where it is.

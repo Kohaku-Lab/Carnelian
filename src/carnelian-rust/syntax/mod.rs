@@ -13,7 +13,7 @@ pub use lexer::comments;
 pub(crate) use lexer::Texts;
 pub use parser::parse;
 pub use token::{KEYWORDS, MARKS};
-pub use writer::{write, write_head, write_param, write_value};
+pub use writer::{write, write_head, write_param, write_type, write_value};
 
 #[cfg(test)]
 mod tests;

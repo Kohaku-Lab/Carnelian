@@ -202,7 +202,7 @@ impl Lowerer<'_> {
 
     /// `len(of)`.
     fn len(&mut self, of: &program::Expr) -> Expr {
-        let list = self.plain(of);
+        let list = self.looked_through(of);
 
         let count = match of.ty {
             Type::Str => list.method("chars", vec![]).method("count", vec![]),

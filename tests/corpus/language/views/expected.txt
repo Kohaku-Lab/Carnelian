@@ -1,0 +1,21 @@
+wash
+fold
+0 wash
+1 dry
+2 fold
+2 fold fold
+wash dry fold
+wash
+fold
+wash
+3
+4
+wash
+iron
+fold
+6
+b
+4
+xy
+now
+nothing nobody waits nobody waits

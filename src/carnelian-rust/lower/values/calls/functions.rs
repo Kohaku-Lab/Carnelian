@@ -2,13 +2,39 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{name, path, type_name};
+use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::sized;
-use crate::program;
+use crate::program::{self, ExprKind};
 use crate::types::{is_of_project, Type};
 
 impl Lowerer<'_> {
+    /// A call of a function or a method of the program, as Rust gives it.
+    pub fn call_itself(&mut self, value: &program::Expr) -> Expr {
+        match &value.kind {
+            ExprKind::Call { function, types, is_told, args, .. } => {
+                let types = match (&value.ty, function.ends_with("::new")) {
+                    (Type::Class(_, args), true) => args,
+                    _ if *is_told && !has_loose_number(types, args) => &Vec::new(),
+                    _ => types,
+                };
+                self.call(function, types, args)
+            }
+
+            ExprKind::CallMethod { class, name, of, changes, types, args, .. } => {
+                let types = in_brackets(types);
+                if let Some(contract) = self.far_trait(class, name) {
+                    let function = format!("{contract}::{}{types}", method_name(name));
+                    return self.call_far(function, of, *changes, args);
+                }
+                self.brings(&of.ty, name);
+                let method = format!("{}{types}", method_name(name));
+                self.call_method(&method, of, *changes, args)
+            }
+            _ => self.plain(value),
+        }
+    }
+
     /// `function(args)`.
     /// `types` are its open ones, where the arguments do not tell.
     pub fn call(&mut self, function: &str, types: &[Type], args: &[program::Expr]) -> Expr {
@@ -124,4 +150,13 @@ pub fn block(body: Vec<Stmt>, value: Expr) -> Expr {
         true => value,
         false => Expr::Block { body, value: Box::new(value) },
     }
+}
+
+/// Whether one of these numbers would get a size of its own, where an open type is all that Rust knows.
+fn has_loose_number(types: &[Type], args: &[program::Expr]) -> bool {
+    let mut is_there = false;
+    for arg in args {
+        arg.walk(&mut |one| is_there |= matches!(one.kind, ExprKind::Int(_)));
+    }
+    is_there && types.iter().any(|ty| ty.has(&|one| *one == Type::Int))
 }

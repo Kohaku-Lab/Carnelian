@@ -103,12 +103,14 @@ impl Lowerer<'_> {
     /// A value nobody takes.
     fn alone(&mut self, value: &program::Expr) -> Vec<StmtKind> {
         let made = match &value.kind {
-            // Nobody asks what a crate gives, so it stays as it is.
+            // Nobody asks what a crate gives or what a function lends, so it stays as it is.
             ExprKind::Handled { call, raises, how, exit }
-                if matches!(call.kind, ExprKind::Rust(_)) =>
+                if matches!(call.kind, ExprKind::Rust(_)) || call.lends().is_some() =>
             {
                 self.handled(call, raises, (how, *exit), value.span)
             }
+
+            _ if value.lends().is_some() => self.call_itself(value),
             _ => self.plain(value),
         };
         let does_something = value.does_something();

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::program::{Each, Expr, ExprKind, Piece, Rescue, Slot, Source, VarId};
+use crate::program::{Each, Expr, ExprKind, Lent, Piece, Rescue, Slot, Source, VarId};
 use crate::source::Span;
 use crate::types::builtins::Function;
 
@@ -89,6 +89,17 @@ impl Expr {
         see(self);
         for child in self.children() {
             child.walk(see);
+        }
+    }
+
+    /// What a call lends, with the values that it may look at, if its result is a `view`.
+    pub fn lends(&self) -> Option<(&Lent, Vec<&Expr>)> {
+        match &self.kind {
+            ExprKind::Call { args, lent: Some(lent), .. } => Some((lent, lent.sources(None, args))),
+            ExprKind::CallMethod { of, args, lent: Some(lent), .. } => {
+                Some((lent, lent.sources(Some(of), args)))
+            }
+            _ => None,
         }
     }
 

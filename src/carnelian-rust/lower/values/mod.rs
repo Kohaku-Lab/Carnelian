@@ -11,6 +11,7 @@ mod rep;
 mod rescue;
 mod value;
 
+pub use calls::{kept, Hold};
 pub use maybe::look_inside;
 pub use open::sized;
 pub use rep::{text, Lowered, Rep};

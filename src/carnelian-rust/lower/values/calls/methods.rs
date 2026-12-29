@@ -199,7 +199,7 @@ impl Lowerer<'_> {
         span: Span,
     ) -> (Expr, Rep) {
         if method == Method::Join {
-            let texts = self.plain(&args[0]);
+            let texts = self.looked_through(&args[0]);
             return (texts.method("join", vec![text(self.value(of))]), Rep::New);
         }
         let args: Vec<Expr> = args.iter().map(|arg| text(self.value(arg))).collect();

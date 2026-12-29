@@ -17,7 +17,10 @@ impl Lowerer<'_> {
         how: (&Rescue, Exit),
         span: Span,
     ) -> Expr {
-        let made = self.plain(call);
+        let made = match call.lends() {
+            Some(_) => self.call_itself(call),
+            None => self.plain(call),
+        };
         self.settled(made, call, raises, how, span)
     }
 

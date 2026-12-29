@@ -31,6 +31,13 @@ impl Lowerer<'_> {
             return (self.help(Helper::Piece, args), Rep::Slice);
         }
 
+        if let Some((list, is_slice)) = self.lent_list(of) {
+            let args = vec![list.borrow(), self.plain(at), self.line(value.span)];
+            let item = self.help(Helper::Item, args);
+            let made = self.lent_item(item, &value.ty, is_slice);
+            return (made.expr, made.rep);
+        }
+
         if let (ExprKind::Sorted(sort), ExprKind::Int(0)) = (&of.kind, &at.kind) {
             if let Some(first) = self.first_of(sort, value.span) {
                 return (if value.ty.is_plain() { first.deref() } else { first }, Rep::Ref);

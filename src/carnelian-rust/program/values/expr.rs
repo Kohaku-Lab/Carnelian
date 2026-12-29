@@ -1,7 +1,8 @@
 //! Values with their types.
 
 use crate::program::{
-    Comparison, Comprehension, DictComprehension, Logic, Op, RustCall, Sort, Stmt, Test, VarId,
+    Comparison, Comprehension, DictComprehension, Lent, Logic, Op, RustCall, Sort, Stmt, Test,
+    VarId,
 };
 use crate::source::Span;
 use crate::types::builtins::{Function, Method};
@@ -83,6 +84,8 @@ pub enum ExprKind {
         /// The types that nothing but the program says.
         types: Vec<Type>,
         args: Vec<Expr>,
+        /// What the result looks at, when it is a `view`.
+        lent: Option<Box<Lent>>,
     },
     /// A call of a function of this module.
     Call {
@@ -91,6 +94,7 @@ pub enum ExprKind {
         types: Vec<Type>,
         is_told: bool,
         args: Vec<Expr>,
+        lent: Option<Box<Lent>>,
     },
     /// A call of a function or a method of a crate.
     Rust(Box<RustCall>),

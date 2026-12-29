@@ -187,6 +187,10 @@ impl Lowerer<'_> {
             return (self.item(walk, By::Value), list);
         }
 
+        if let Some(lent) = self.lent_items(of, walk, chained) {
+            return lent;
+        }
+
         // Pieces do, as long as their text stays.
         let has_name = of.cut_text().is_none();
         let is_cut_apart = !has_name && of.places().iter().any(|place| walk.disturbs(place));

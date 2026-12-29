@@ -128,6 +128,22 @@ impl Expr {
         self.holds(other) || other.holds(self)
     }
 
+    /// Whether a change of `place` can be seen in this value once it is there: in a place, in a part of one, or in
+    /// what a function lends.
+    pub fn is_touched_by(&self, place: &Expr) -> bool {
+        if self.root().is_some() {
+            return place.overlaps(self);
+        }
+        let is_touched = |one: &&Expr| one.is_touched_by(place);
+        match &self.kind {
+            ExprKind::Handled { call, .. } => call.is_touched_by(place),
+            _ => match self.lends() {
+                Some((_, sources)) => sources.iter().any(is_touched),
+                None => self.part_of().is_some_and(|of| of.is_touched_by(place)),
+            },
+        }
+    }
+
     /// The places in this value, each as long as it was written.
     pub fn places(&self) -> Vec<&Expr> {
         if !self.is_place() {

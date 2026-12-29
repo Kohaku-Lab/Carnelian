@@ -27,16 +27,16 @@ impl Checker {
             one.can.stays = is_of_crate && is_only_lent(function, &one.name);
         }
 
-        let (params, gives) = self.with_open(&generics, |checker| {
-            let gives = function.gives.as_ref().map_or(Type::None, |written| {
-                let gives = checker.type_of(written);
+        let (params, (gives, view)) = self.with_open(&generics, |checker| {
+            let gives = function.gives.as_ref().map(|written| {
+                let (gives, view) = checker.result_type(written);
                 if gives.foreign().is_some_and(|one| one.borrows) {
                     checker.can_keep(&gives, written.name.span);
                 }
                 checker.can_leave(&gives, written.name.span);
-                gives
+                (gives, view)
             });
-            (checker.params(&function.params, "parameters", false), gives)
+            (checker.params(&function.params, "parameters", false), gives.unwrap_or_default())
         });
 
         let is_alone = function.receiver.is_none() && function.params.is_empty();
@@ -51,6 +51,7 @@ impl Checker {
             generics,
             written: function.params.iter().map(write_param).collect(),
             gives,
+            view,
             raises: self.raised(&function.raises),
             ..Head::default()
         }
@@ -99,6 +100,7 @@ impl Checker {
         self.at = (class.map(str::to_owned), function.name.text.clone());
         self.is_in_test = class.is_none() && head.is_test;
         self.gives = head.gives.clone();
+        self.view = head.view;
         self.raises = head.raises.clone();
         self.mentions = mentions(&function.body);
         self.entered = entered(&function.body);
@@ -112,6 +114,11 @@ impl Checker {
             self.gives_something(function, &body);
         }
         self.need_no_copy(&body);
+        let lent = self.lent_by(&head);
+        self.lends_out(&body);
+        if let (Some(lent), Some(written)) = (&lent, &function.gives) {
+            self.has_something_to_lend(lent, &head, written.name.span);
+        }
 
         Function {
             name: function.name.text.clone(),
@@ -130,6 +137,7 @@ impl Checker {
             params: head.params,
             vars: std::mem::take(&mut self.vars),
             gives: head.gives,
+            lent,
             raises: head.raises,
             body,
             span: function.name.span,

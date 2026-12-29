@@ -15,7 +15,7 @@ impl Lowerer<'_> {
             Type::Int => Expr::binary(self.plain(value), differs, Expr::Int(0)),
             Type::Float => Expr::binary(self.plain(value), differs, Expr::Float(0.0)),
             Type::Maybe(inner) => self.truth_inside(value, inner),
-            _ => self.plain(value).method("is_empty", vec![]).turned(),
+            _ => self.looked_through(value).method("is_empty", vec![]).turned(),
         }
     }
 

@@ -1,0 +1,125 @@
+//! Which lists can hold references instead of copies, and which names can be one.
+
+mod copies;
+mod looking;
+
+use std::collections::HashSet;
+
+use crate::lower::plan::uses::Uses;
+use crate::lower::plan::views::copies::Copies;
+use crate::lower::plan::views::looking::{all_stay, can_look, lent_roots};
+use crate::program::{Expr, ExprKind, Function, Slot, Source, Stmt, StmtKind, VarId};
+use crate::types::Type;
+
+/// The lists of a function that need not hold values of their own.
+#[derive(Default)]
+pub struct Views {
+    /// Those that hold references to what they are made from.
+    pub all: HashSet<VarId>,
+    /// Those among them whose items are pieces of a text.
+    pub pieces: HashSet<VarId>,
+    /// The variables with the texts of these pieces.
+    pub texts: HashSet<VarId>,
+    /// The variables that are references to something that stays where it is.
+    pub looks: HashSet<VarId>,
+    /// Those that hold what these look at.
+    pub seen: HashSet<VarId>,
+}
+
+impl Views {
+    /// Finds them in a function.
+    pub fn new(function: &Function, uses: &Uses) -> Self {
+        let mut copies =
+            Copies { vars: &function.vars, found: HashSet::new(), sorted: HashSet::new() };
+        copies.block(&function.body);
+
+        let mut views = Self::default();
+        find(&function.body, uses, &copies, &mut views);
+        views
+    }
+
+    /// Notes the list `var`, which is made as `value`. Pieces are put in order as texts of their own.
+    fn add(&mut self, var: VarId, value: &Expr, copies: &Copies) {
+        if let Some((lent, _)) = value.lends() {
+            let is_text = matches!(&value.ty, Type::List(item) if **item == Type::Str);
+            if is_text && !lent.is_open {
+                self.pieces.insert(var);
+            }
+            self.all.insert(var);
+            self.seen.extend(lent_roots(value).into_iter().flatten());
+            return;
+        }
+
+        let holds_pieces = match &value.kind {
+            ExprKind::Comprehension(made) => {
+                let roots = made.each.source.values().into_iter().filter_map(Expr::root);
+                roots.into_iter().any(|root| self.pieces.contains(&root))
+            }
+            _ => true,
+        };
+        if holds_pieces && copies.sorted.contains(&var) {
+            return;
+        }
+
+        self.all.insert(var);
+        if holds_pieces {
+            self.pieces.insert(var);
+            self.texts.extend(value.cut_text().and_then(Expr::root));
+        }
+    }
+}
+
+/// Looks for such lists in these lines, from the first one on.
+fn find(lines: &[Stmt], uses: &Uses, copies: &Copies, views: &mut Views) {
+    for line in lines {
+        if let StmtKind::Set { var, value, is_first: true } = &line.kind {
+            let is_once = uses.assigned.get(var) == Some(&1) && !copies.found.contains(var);
+            if is_once && can_refer(value, uses, copies, views) {
+                views.add(*var, value, copies);
+            }
+
+            let is_kept = uses.assigned.get(var) == Some(&1) && !copies.vars[*var].changes;
+            if is_kept && can_look(value, uses, copies, views) {
+                views.looks.insert(*var);
+                views.seen.extend(lent_roots(value).into_iter().flatten());
+            }
+        }
+        line.blocks().into_iter().for_each(|block| find(block, uses, copies, views));
+    }
+}
+
+/// Whether what `value` makes can hold references to what it is made from.
+fn can_refer(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bool {
+    if let (Some((lent, _)), Type::List(item)) = (value.lends(), &value.ty) {
+        let is_known = lent.is_open || **item == Type::Str || !item.is_slice();
+        return lent.is_list
+            && is_known
+            && !item.is_plain()
+            && all_stay(value, uses, copies, views);
+    }
+
+    let stays = |root: VarId| {
+        let is_once = uses.assigned.get(&root).is_none_or(|count| *count == 1);
+        views.all.contains(&root) || is_once && !copies.vars[root].changes
+    };
+    if let Some(text) = value.cut_text() {
+        return text.is_fixed() && !text.asks() && text.root().is_some_and(stays);
+    }
+
+    let ExprKind::Comprehension(made) = &value.kind else {
+        return false;
+    };
+    let (Source::List(source), [item]) = (&made.each.source, made.each.items.as_slice()) else {
+        return false;
+    };
+
+    if !matches!(made.each.slots.as_slice(), [Slot::One(_)]) {
+        return false;
+    }
+
+    // What could be `None` is taken out of an `Option`, and no reference to the item itself.
+    let is_item =
+        !made.element.asks() && made.element.is_place() && made.element.root() == Some(*item);
+    let is_part = !made.element.ty.is_plain() && is_item;
+    is_part && source.root().is_some_and(stays) && !copies.vars[*item].changes
+}

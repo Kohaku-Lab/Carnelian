@@ -224,6 +224,7 @@ pub fn param(one: &Param) -> String {
 pub fn type_name(one: &TypeName) -> String {
     let args: Vec<String> = one.args.iter().map(type_name).collect();
     let or_none = if one.or_none { " | None" } else { "" };
+    let view = if one.is_view { "view " } else { "" };
 
     let word = match &one.form {
         TypeForm::Function(gives) => {
@@ -234,7 +235,7 @@ pub fn type_name(one: &TypeName) -> String {
         _ => "",
     };
     match args.is_empty() {
-        true => format!("{word}{}{or_none}", one.name.text),
-        false => format!("{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
+        true => format!("{view}{word}{}{or_none}", one.name.text),
+        false => format!("{view}{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
     }
 }

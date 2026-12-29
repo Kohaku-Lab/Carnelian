@@ -88,6 +88,7 @@ impl Parser {
             name: name.clone(),
             args: Vec::new(),
             or_none: false,
+            is_view: false,
         };
         Ok(Param { mode, name, ty, default: None })
     }

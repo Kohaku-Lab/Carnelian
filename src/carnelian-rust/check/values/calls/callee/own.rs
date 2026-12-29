@@ -37,6 +37,7 @@ impl Checker {
             false => (None, name.to_owned()),
         };
         let said = if is_made { (None, name.to_owned()) } else { key.clone() };
+        let lent = self.lent_by(head).map(Box::new);
         let Given { args, left_out, waiting, head, types } =
             self.arguments(&said, head, choice, args, call.span);
         let (name, head) = (name.to_owned(), &head);
@@ -53,11 +54,12 @@ impl Checker {
                 types: Vec::new(),
                 is_told: true,
                 args,
+                lent: None,
             }
         } else {
             let all: Vec<&Expr> = args.iter().collect();
             self.call_effects(&key, &all, &head.gives, call.span);
-            ExprKind::Call { function: name, types, is_told: is_said, args }
+            ExprKind::Call { function: name, types, is_told: is_said, args, lent }
         };
 
         self.called(kind, head, waiting, call)
@@ -81,6 +83,7 @@ impl Checker {
 
         // What no argument tells has to be written in Rust, too.
         let is_said = !choice.is_written && says_all(head, &choice);
+        let lent = self.lent_by(head).map(Box::new);
         let Given { args, waiting, head, types, .. } =
             self.arguments(&key, head, choice, how.args, call.span);
         let types = if is_said { Vec::new() } else { types };
@@ -97,7 +100,7 @@ impl Checker {
 
         let (name, of) = (name.to_owned(), Box::new(of));
         self.called(
-            ExprKind::CallMethod { class, name, of, changes, types, args },
+            ExprKind::CallMethod { class, name, of, changes, types, args, lent },
             head,
             waiting,
             call,

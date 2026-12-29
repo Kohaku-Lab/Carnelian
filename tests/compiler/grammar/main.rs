@@ -66,8 +66,19 @@ fn say(mut wrong: Vec<String>, count: usize) {
 }
 
 /// The words that say something only where they stand, and are names elsewhere.
-const WORDS: [&str; 10] =
-    ["self", "rust", "std", "type", "any", "@derive", "export", "to", "python", "release_gil"];
+const WORDS: [&str; 11] = [
+    "self",
+    "rust",
+    "std",
+    "type",
+    "any",
+    "view",
+    "@derive",
+    "export",
+    "to",
+    "python",
+    "release_gil",
+];
 
 #[test]
 fn the_grammar_names_only_what_there_is() {

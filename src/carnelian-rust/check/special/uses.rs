@@ -52,7 +52,8 @@ impl Checker {
         self.call_effects(&key, &all, &head.gives, span);
 
         let (name, of) = (name.to_owned(), Box::new(of.clone()));
-        let kind = ExprKind::CallMethod { class, name, of, changes, types: Vec::new(), args };
+        let kind =
+            ExprKind::CallMethod { class, name, of, changes, types: Vec::new(), args, lent: None };
         Some(Expr { kind, ty: head.gives.clone(), span })
     }
 

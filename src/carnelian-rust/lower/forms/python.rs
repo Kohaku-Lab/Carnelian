@@ -96,6 +96,8 @@ pub struct PyFunction {
     pub gives: Type,
     /// The Rust type of what it gives.
     pub gives_rust: String,
+    /// What makes `one`, which the function only lends, a value of its own.
+    pub kept: Option<Expr>,
     pub owns: Owns,
     /// The Rust names of the errors it raises.
     pub raises: Vec<String>,

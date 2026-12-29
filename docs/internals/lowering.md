@@ -65,6 +65,19 @@ hold references when
 
 Otherwise the items are copied once, where the list is built. The result is the same either way.
 
+## Results that are lent
+
+`-> view T` is part of what a function says, so whoever calls it never looks at its lines. `Checker::lent_by` (`check/views.rs`) works
+out from the types which parameters the result may look at: `self`, and each that may have such a value in it. Both sides use that
+`Lent`: the function for its lifetimes, which are only named where Rust does not find them itself, and the call for what has to stay.
+
+Whether a returned value is really kept by somebody else is checked at the end of the function, when it is known which names change.
+
+A call gives a value with `Rep::Ref`, `Rep::Slice` or `Rep::Inside`, so it is copied by the same rules as a field. A list of references
+is another type than a list, so `lower/values/lent.rs` makes a list of its own of it, except where the items are only gone through,
+counted or picked. A name for a result stays a reference when nothing that it looks at changes in the function
+(`Views::looks` in `lower/plan/views.rs`).
+
 ## None
 
 `T | None` is an `Option`, and `Option<&T>` where it is only read. The check has put a value that is not `None` into

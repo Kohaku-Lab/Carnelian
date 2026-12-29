@@ -32,7 +32,8 @@ promise   = promised NEWLINE ;
 promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head ;
 
 function  = "def" NAME [ generics ] "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
-head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
+head      = [ "->" result ] [ "raises" NAME { "," NAME } ] ;
+result    = [ "view" ] type | NAME "[" "view" type "]" ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;
 generics  = "[" generic { "," generic } "]" ;

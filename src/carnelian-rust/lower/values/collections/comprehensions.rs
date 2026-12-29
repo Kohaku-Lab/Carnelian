@@ -4,25 +4,27 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
+use crate::lower::values::Hold;
 use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Test};
 use crate::source::Span;
 
 impl Lowerer<'_> {
     /// The list as one value.
-    pub fn block_of(&mut self, made: &Comprehension) -> Expr {
+    pub fn block_of(&mut self, made: &Comprehension, hold: Hold) -> Expr {
         let out = self.plan.free("out");
-        let lines = self.build(made, &out, false);
+        let lines = self.build(made, &out, hold);
         in_a_block(lines, Expr::Name(out), made.element.span)
     }
 
-    /// The lines that build the list under the name `out`. A view holds references.
-    pub fn build(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<StmtKind> {
+    /// The lines that build the list under the name `out`.
+    pub fn build(&mut self, made: &Comprehension, out: &str, hold: Hold) -> Vec<StmtKind> {
         let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
         let first = std::mem::take(&mut self.first);
 
-        let element = match is_view {
-            true => self.read(&made.element),
-            false => self.owned(&made.element),
+        let element = match hold {
+            Hold::Own => self.owned(&made.element),
+            Hold::Seen => self.read(&made.element),
+            Hold::Lent => self.read_exactly(&made.element),
         };
         let push = StmtKind::Value(Expr::name(out).method("push", vec![element]));
 

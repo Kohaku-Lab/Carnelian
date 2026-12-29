@@ -5,6 +5,7 @@ mod builtins;
 mod crates;
 mod formats;
 mod functions;
+mod lent;
 mod methods;
 
-pub use functions::in_brackets;
+pub use lent::{kept, Hold};

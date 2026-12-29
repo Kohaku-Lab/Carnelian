@@ -4,6 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::errors::PARSE;
 use crate::lower::forms::{Expr, StmtKind};
 use crate::lower::statements::block::apart;
+use crate::lower::values::Hold;
 use crate::program::{self, Exit, ExprKind, Rescue};
 use crate::source::Span;
 
@@ -22,8 +23,10 @@ impl Lowerer<'_> {
         let (mut lines, value) = match &value.kind {
             ExprKind::Comprehension(made) => {
                 let out = self.plan.free("out");
-                (self.build(made, &out, false), Expr::Name(out))
+                let hold = if self.lends.is_some() { Hold::Lent } else { Hold::Own };
+                (self.build(made, &out, hold), Expr::Name(out))
             }
+            _ if self.lends.is_some() => apart(self.lent(value)),
             _ => apart(self.owned(value)),
         };
 

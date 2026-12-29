@@ -2,6 +2,7 @@
 
 export Shape, Color, Meter, Paper, mirrored, in_both, groups, learn, reversed_bytes to python
 export larger, next_to, count, known to python
+export Drawer, Lost, longer to python
 
 
 LIMIT = 3
@@ -103,3 +104,36 @@ def count(colors: dict[Color, int], pairs: dict[tuple[int, int], str]) -> int:
 
 def known(shapes: list[Shape], wanted: Shape) -> list[bool]:
     return [shape == wanted for shape in shapes]
+
+
+class Lost(Exception):
+    """Nothing is there."""
+
+
+# What these lend is a value of its own for Python.
+class Drawer:
+    names: list[str]
+    papers: list[Paper]
+
+    def first(self) -> view str raises Lost:
+        """The first name."""
+        if not self.names:
+            raise Lost("the drawer is empty")
+        return self.names[0]
+
+    def paper(self, at: int) -> view Paper | None:
+        """One of the papers."""
+        return self.papers[at] if at < len(self.papers) else None
+
+    def long(self) -> list[view str]:
+        """The names with more than three characters."""
+        return [name for name in self.names if len(name) > 3]
+
+    def all(self) -> view list[str]:
+        """Every name."""
+        return self.names
+
+
+def longer(one: str, other: str) -> view str:
+    """The longer of two texts."""
+    return one if len(one) >= len(other) else other

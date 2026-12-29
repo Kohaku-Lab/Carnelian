@@ -269,4 +269,6 @@ pub struct TypeName {
     pub args: Vec<TypeName>,
     /// Whether `| None` stands behind it.
     pub or_none: bool,
+    /// Whether `view` stands before it.
+    pub is_view: bool,
 }

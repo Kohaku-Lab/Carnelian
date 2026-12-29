@@ -2,11 +2,9 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
-use crate::lower::names::method_name;
 use crate::lower::names::name;
 use crate::lower::plan::place;
-use crate::lower::values::calls::in_brackets;
-use crate::lower::values::{Lowered, Rep};
+use crate::lower::values::{Hold, Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
 use crate::types::builtins::Method;
@@ -115,24 +113,12 @@ impl Lowerer<'_> {
     /// Something that is called.
     fn called(&mut self, value: &program::Expr) -> (Expr, Rep) {
         match &value.kind {
-            ExprKind::Call { function, types, is_told, args } => {
-                let types = match (&value.ty, function.ends_with("::new")) {
-                    (Type::Class(_, args), true) => args,
-                    _ if *is_told && !has_loose_number(types, args) => &Vec::new(),
-                    _ => types,
-                };
-                (self.call(function, types, args), Rep::New)
-            }
-
-            ExprKind::CallMethod { class, name, of, changes, types, args } => {
-                let types = in_brackets(types);
-                if let Some(contract) = self.far_trait(class, name) {
-                    let function = format!("{contract}::{}{types}", method_name(name));
-                    return (self.call_far(function, of, *changes, args), Rep::New);
+            ExprKind::Call { .. } | ExprKind::CallMethod { .. } => {
+                let made = self.call_itself(value);
+                match value.lends() {
+                    Some((lent, _)) => self.for_caller(made, lent, value),
+                    None => (made, Rep::New),
                 }
-                self.brings(&of.ty, name);
-                let method = format!("{}{types}", method_name(name));
-                (self.call_method(&method, of, *changes, args), Rep::New)
             }
 
             ExprKind::Rust(call) => self.rust_call(call, value.span),
@@ -173,7 +159,7 @@ impl Lowerer<'_> {
             ExprKind::Repeat { of, times } => (self.repeated(of, times), Rep::New),
             ExprKind::Format(pieces) => (self.formatted(pieces), Rep::New),
 
-            ExprKind::Comprehension(made) => (self.block_of(made), Rep::New),
+            ExprKind::Comprehension(made) => (self.block_of(made, Hold::Own), Rep::New),
             ExprKind::DictComprehension(made) => (self.dict_of(made), Rep::New),
             ExprKind::Test(test) => (self.test(test), Rep::Plain),
             ExprKind::Sort(sort) => (self.sort(sort, value.span), Rep::Plain),
@@ -210,11 +196,15 @@ impl Lowerer<'_> {
 
             ExprKind::Handled { call, raises, how, exit } => {
                 let made = self.handled(call, raises, (how, *exit), value.span);
-                match &call.kind {
-                    ExprKind::Rust(one) if one.raises => self.given(made, &one.gives, value.span),
+                match (&call.kind, call.lends()) {
+                    (_, Some((lent, _))) => self.for_caller(made, lent, call),
+                    (ExprKind::Rust(one), _) if one.raises => {
+                        self.given(made, &one.gives, value.span)
+                    }
                     _ => (made, Rep::New),
                 }
             }
+
             ExprKind::Leave(how, exit) => (self.leave(how, *exit, value.span), Rep::New),
             _ => self.collection(value),
         }
@@ -288,13 +278,4 @@ impl Lowerer<'_> {
     pub fn line(&self, span: Span) -> Expr {
         Expr::Line((!self.stands_alone).then(|| self.file.place(span.start).line))
     }
-}
-
-/// Whether one of these numbers would get a size of its own, where an open type is all that Rust knows.
-fn has_loose_number(types: &[Type], args: &[program::Expr]) -> bool {
-    let mut is_there = false;
-    for arg in args {
-        arg.walk(&mut |one| is_there |= matches!(one.kind, ExprKind::Int(_)));
-    }
-    is_there && types.iter().any(|ty| ty.has(&|one| *one == Type::Int))
 }

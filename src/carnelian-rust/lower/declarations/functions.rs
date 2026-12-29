@@ -5,34 +5,59 @@ use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Param};
 use crate::lower::names::{method_name, name};
 use crate::lower::plan::Plan;
-use crate::lower::types::{owned, param};
+use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
-use crate::program::{self, is_public, Mode, Role, Variable};
+use crate::program::{self, is_public, Lent, Mode, Role, Variable};
 use crate::types::Type;
+
+/// What stands before the body of a function.
+struct Head {
+    receiver: Option<&'static str>,
+    generics: String,
+    params: Vec<Param>,
+    gives: Option<String>,
+}
+
+impl Head {
+    /// Names the lifetime of what a result looks at, where Rust does not see it from the rest.
+    fn says_what_lives(&mut self, lent: &Lent) {
+        let borrows = self.params.iter().enumerate().filter(|(_, one)| one.ty.contains('&'));
+        let borrows: Vec<usize> = borrows.map(|(at, _)| at).collect();
+
+        let is_clear = match self.receiver {
+            Some(_) => lent.params.is_empty(),
+            None => borrows == lent.params && borrows.len() == 1,
+        };
+        if is_clear {
+            return;
+        }
+
+        let named = |ty: &str| ty.replacen('&', "&'a ", 1);
+        self.receiver = self.receiver.map(|own| if lent.me { "&'a self" } else { own });
+        lent.params.iter().for_each(|at| self.params[*at].ty = named(&self.params[*at].ty));
+        self.gives = self.gives.as_deref().map(named);
+
+        self.generics = match self.generics.strip_prefix('<') {
+            Some(others) => format!("<'a, {others}"),
+            None => "<'a>".to_owned(),
+        };
+    }
+}
 
 impl Lowerer<'_> {
     /// A function with its body. A method belongs to `class`.
     pub fn function(&mut self, function: &program::Function, class: Option<&str>) -> Function {
         self.enters_function(function, class);
-
-        let gives = match (&function.gives, &self.raises) {
-            (Type::None, None) => None,
-            (ty, None) => Some(owned(ty)),
-            (ty, Some(error)) => Some(format!("Result<{}, {error}>", owned(ty))),
-        };
+        let Head { receiver, generics, params, gives } = self.head(function, class);
         self.result.clone_from(&gives);
-        let params = self.params(function, class);
 
         Function {
             public: is_public(&function.name) || is_special(&function.name),
-            generics: self.generics(&function.generics),
+            generics,
             is_spare: function.is_spare && !is_public(&function.name),
             name: if class.is_some() { method_name(&function.name) } else { name(&function.name) },
             doc: function.doc.clone(),
-            receiver: function.receiver.map(|mode| match mode {
-                Mode::Mutable => "&mut self",
-                Mode::Read | Mode::Take => "&self",
-            }),
+            receiver,
             params,
 
             gives,
@@ -42,6 +67,35 @@ impl Lowerer<'_> {
             body: self.body(&function.body),
             span: function.span,
         }
+    }
+
+    /// What stands before the body of a function.
+    fn head(&mut self, function: &program::Function, class: Option<&str>) -> Head {
+        let ty = match &function.lent {
+            Some(one) => lent(&function.gives, one.is_list),
+            None => owned(&function.gives),
+        };
+
+        let gives = match (&function.gives, &self.raises) {
+            (Type::None, None) => None,
+            (_, None) => Some(ty),
+            (_, Some(error)) => Some(format!("Result<{ty}, {error}>")),
+        };
+
+        let mut made = Head {
+            receiver: function.receiver.map(|mode| match mode {
+                Mode::Mutable => "&mut self",
+                Mode::Read | Mode::Take => "&self",
+            }),
+            generics: self.generics(&function.generics),
+            params: self.params(function, class),
+            gives,
+        };
+
+        if let Some(one) = &function.lent {
+            made.says_what_lives(one);
+        }
+        made
     }
 
     /// What a function takes.
@@ -77,6 +131,7 @@ impl Lowerer<'_> {
 
         self.raises = self.raised_type(&full_name(&function.name, class), &function.raises);
         self.raises_several = function.raises.len() > 1;
+        self.lends = function.lent.as_ref().map(|one| one.is_list);
         self.derefs.clear();
         for (var, one) in function.vars.iter().enumerate() {
             if matches!(one.role, Role::Me(_)) && one.ty.is_plain() {

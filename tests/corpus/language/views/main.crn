@@ -1,0 +1,140 @@
+"""Results that look at what a function was given, and copy nothing."""
+
+
+class Empty(Exception):
+    """Nobody waits."""
+
+
+class Event:
+    """Something that waits for its turn."""
+
+    name: str
+    tags: list[str]
+    after: str | None = None
+
+
+class Queue:
+    """What waits, in its order."""
+
+    events: list[Event]
+    names: dict[str, Event]
+
+    def waiting(self, tag: str) -> list[view Event]:
+        """Those with a tag."""
+        return [one for one in self.events if tag in one.tags]
+
+    def titles(self) -> list[view str]:
+        """What they are called."""
+        return [one.name for one in self.events]
+
+    def first(self) -> view Event | None:
+        """The one whose turn it is."""
+        if not self.events:
+            return None
+        return self.events[0]
+
+    def title(self) -> view str:
+        """What the first one is called."""
+        first = self.first()
+        return "nothing" if first is None else first.name
+
+    def called(self, name: str) -> view Event | None:
+        """The one with a name."""
+        return self.names.get(name)
+
+    def last(self) -> view Event raises Empty:
+        """The one at the end."""
+        if not self.events:
+            raise Empty("nobody waits")
+        return self.events[-1]
+
+    def urgent(self) -> list[view Event]:
+        """Those with one certain tag."""
+        return self.waiting("now")
+
+    def put(mutable self, event: Event):
+        """Adds one at the end."""
+        self.names[event.name] = event
+        self.events.append(clone(event))
+
+
+def longer(one: str, other: str) -> view str:
+    """The longer of two texts."""
+    return one if len(one) >= len(other) else other
+
+
+def tags_of(events: list[Event], name: str) -> view list[str] | None:
+    """The tags of an event."""
+    for event in events:
+        if event.name == name:
+            return event.tags
+    return None
+
+
+def pick[T](items: list[T], at: int) -> view T:
+    """One of several things."""
+    return items[at]
+
+
+def firsts[T](rows: list[list[T]]) -> list[view T]:
+    """The first of each row."""
+    return [row[0] for row in rows]
+
+
+def filled() -> Queue:
+    """A queue with three events."""
+    queue = Queue([], {})
+    queue.put(Event("wash", ["now", "wet"]))
+    queue.put(Event("dry", ["dry"], after="wash"))
+    queue.put(Event("fold", ["now", "dry"], after="dry"))
+    return queue
+
+
+def looks() -> list[str]:
+    """Goes through what is lent, in each of the ways."""
+    queue = filled()
+    out: list[str] = []
+
+    for event in queue.waiting("now"):
+        out.append(event.name)
+    for at, title in enumerate(queue.titles()):
+        out.append(f"{at} {title}")
+
+    urgent = queue.urgent()
+    out.append(f"{len(urgent)} {urgent[1].name} {queue.titles()[-1]}")
+    out.append(" ".join(queue.titles()))
+    out.append(longer(queue.title(), "to"))
+    out.append(",".join([one.name for one in urgent if "wet" not in one.tags]))
+    return out
+
+
+def keeps() -> list[str]:
+    """Keeps what was lent, while the queue changes."""
+    queue = filled()
+    title = queue.title()
+    names = queue.titles()
+    queue.put(Event("iron", ["hot"]))
+
+    out = [title, str(len(names)), str(len(queue.titles()))]
+    match queue.called("dry"):
+        case None:
+            out.append("gone")
+        case event:
+            out.append(event.after or "at once")
+
+    last = queue.last() or stop
+    out.append(last.name)
+    out.append((filled().last() or stop).name)
+    return out
+
+
+def opens() -> list[str]:
+    """Chooses the types."""
+    numbers, words = [4, 5, 6], ["a", "b"]
+    one, word = pick(numbers, 1), pick(words, -1)
+    rows = firsts([[1, 2], [3]])
+    texts = firsts([["x"], ["y", "z"]])
+
+    tags = tags_of(filled().events, "fold")
+    found = "none" if tags is None else tags[0]
+    return [str(one + 1), word, str(sum(rows)), "".join(texts), found]

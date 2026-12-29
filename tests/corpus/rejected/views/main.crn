@@ -1,0 +1,61 @@
+"""Views of what nobody keeps, and changes while something looks."""
+
+
+class Box:
+    items: list[list[int]]
+    names: list[str]
+
+    def first(self) -> view list[int]:
+        return self.items[0]
+
+    def made(self) -> view list[int]:
+        return [1, 2]
+
+    def named(self) -> list[view str]:
+        out: list[str] = []
+        for name in self.names:
+            out.append(name)
+        return out
+
+    def small(self) -> view int:
+        return len(self.items)
+
+    def upper(self) -> view str:
+        return self.names[0].upper()
+
+    def push(mutable self, item: int):
+        self.items.append([item])
+
+
+def size(names: view list[str]) -> int:
+    return len(names)
+
+
+def nobody(count: int) -> view str:
+    return "a" * count
+
+
+def local(names: list[str]) -> view str:
+    own = clone(names)
+    return own[0]
+
+
+def changed(mutable box: Box) -> int:
+    first = box.first()
+    first.append(3)
+    return len(box.items[0])
+
+
+def changed_there(mutable box: Box):
+    box.first().append(3)
+
+
+def later(mutable box: Box) -> int:
+    first = box.first()
+    box.items[0].append(3)
+    return len(first)
+
+
+def in_a_field(names: list[str]):
+    one: view str = names[0]
+    print(one)

@@ -201,7 +201,7 @@
           }
         },
         { "match": "\\b(?:raises|raise|try|except|finally)\\b", "name": "keyword.control.exception.carnelian" },
-        { "match": "\\b(?:mutable|take|any)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
+        { "match": "\\b(?:mutable|take|any|view)\\b(?=\\s+[A-Za-z_])", "name": "storage.modifier.carnelian" },
         { "match": "\\b(?:mutable|take)\\b", "name": "storage.modifier.carnelian" },
         { "match": "\\b(?:and|or|not|in|is)\\b", "name": "keyword.operator.logical.carnelian" },
         {

@@ -85,7 +85,9 @@ impl Checker {
             let key = (None, name.to_owned());
             let all: Vec<&Expr> = args.iter().collect();
             checker.call_effects(&key, &all, &head.gives, span);
-            ExprKind::Call { function: name.to_owned(), types: Vec::new(), is_told: true, args }
+            let (function, types) = (name.to_owned(), Vec::new());
+            let lent = checker.lent_by(head).map(Box::new);
+            ExprKind::Call { function, types, is_told: true, args, lent }
         })
     }
 

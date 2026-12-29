@@ -5,7 +5,7 @@ mod declarations;
 mod statements;
 mod values;
 
-pub use declarations::{head as write_head, param as write_param, write};
+pub use declarations::{head as write_head, param as write_param, type_name as write_type, write};
 
 use crate::syntax::tree::Expr;
 

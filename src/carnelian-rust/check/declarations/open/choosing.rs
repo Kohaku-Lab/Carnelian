@@ -174,6 +174,7 @@ fn as_type(value: &tree::Expr) -> Option<tree::TypeName> {
         name: tree::Name { text: name.to_owned(), span: value.span },
         args,
         or_none,
+        is_view: false,
     };
 
     match &value.kind {
