@@ -74,6 +74,17 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 
 `parse_query` gives the pairs in their order, so that a name may come twice.
 
+### `std.bytes`
+
+| Name | What it does |
+|---|---|
+| `ByteBuffer` | mutable byte storage with endian-aware `push_u8`, `push_bytes`, `put_u16_*`, `put_i16_*`, `put_u32_*`, `put_i32_*`, `put_u64_*`, `put_i64_*`, `put_f32_*`, `put_f64_*`, `to_bytes`, `clear`, `is_empty` and `len` |
+| `ByteReader` | checked cursor with `position`, `remaining`, `is_empty`, `skip`, `read_bytes`, `read_text`, `read_u8`, all signed and unsigned integer widths, `read_f32_*`, `read_f64_*` and `read_rest` |
+| `BytesError` | an invalid count, truncated data, malformed UTF-8 or out-of-range integer |
+| `with_capacity` | an empty buffer with reserved capacity. A negative capacity stops the program |
+
+Reader counts that are negative or beyond the remaining data raise `BytesError` and leave the cursor unchanged. `put_f32_*` follows IEEE-754 conversion, so a finite value outside the `f32` range becomes infinity. `put_u64_*` takes `u64`, which preserves all 64 bits. Integer literals such as `42` work directly. An `int` variable needs `u64(...)`. Reading a `u64` at or above `2**63` requires an explicit `u64` annotation in Carnelian because automatic widening to `int` stops the program.
+
 ### `std.hashlib`
 
 | Name | What it does |

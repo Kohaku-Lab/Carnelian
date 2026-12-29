@@ -1,0 +1,442 @@
+"""Binary packing helpers and mutable byte buffers.
+
+`int` is Carnelian's signed 64-bit number, while `u64` holds all 64 bits. The unsigned 64-bit
+writers take `u64`, so a value read by `read_u64_*` can be written back without losing bit 63.
+Integer literals such as `42` can be passed directly. A value stored in an `int` needs an
+explicit `u64(...)` conversion, and values at or above `2**63` need an explicit `u64` annotation
+when they are read because automatic widening to `int` stops the program.
+
+Negative or truncated reader counts raise `BytesError` and leave the cursor unchanged. A negative
+`with_capacity` stops the program. `put_f32_*` follows Rust's IEEE-754 cast behavior, so a finite
+value outside the `f32` range becomes positive or negative infinity.
+"""
+
+
+class BytesError(Exception):
+    """Binary data is truncated, malformed, or outside a requested numeric range."""
+
+
+class ByteBuffer:
+    """A mutable sequence of bytes that can be built with endian-aware writers."""
+
+    _data: list[u8]
+
+    def __init__(self):
+        """Make an empty buffer."""
+        self._data = []
+
+    def push_u8(mutable self, value: int) raises BytesError:
+        """Append one byte, rejecting values outside 0 through 255."""
+        _check(value, 0, 255, "u8") or raise
+        self._data.append(u8(value))
+
+    def push_bytes(mutable self, data: bytes):
+        """Append all bytes in `data`."""
+        rust:
+            self._data.extend_from_slice(data);
+
+    def put_u16_le(mutable self, value: int) raises BytesError:
+        """Append an unsigned 16-bit integer in little-endian order."""
+        _check(value, 0, 65_535, "u16") or raise
+        _append_u16(self, u16(value), True)
+
+    def put_u16_be(mutable self, value: int) raises BytesError:
+        """Append an unsigned 16-bit integer in big-endian order."""
+        _check(value, 0, 65_535, "u16") or raise
+        _append_u16(self, u16(value), False)
+
+    def put_i16_le(mutable self, value: int) raises BytesError:
+        """Append a signed 16-bit integer in little-endian order."""
+        _check(value, -32_768, 32_767, "i16") or raise
+        _append_i16(self, i16(value), True)
+
+    def put_i16_be(mutable self, value: int) raises BytesError:
+        """Append a signed 16-bit integer in big-endian order."""
+        _check(value, -32_768, 32_767, "i16") or raise
+        _append_i16(self, i16(value), False)
+
+    def put_u32_le(mutable self, value: int) raises BytesError:
+        """Append an unsigned 32-bit integer in little-endian order."""
+        _check(value, 0, 4_294_967_295, "u32") or raise
+        _append_u32(self, u32(value), True)
+
+    def put_u32_be(mutable self, value: int) raises BytesError:
+        """Append an unsigned 32-bit integer in big-endian order."""
+        _check(value, 0, 4_294_967_295, "u32") or raise
+        _append_u32(self, u32(value), False)
+
+    def put_i32_le(mutable self, value: int) raises BytesError:
+        """Append a signed 32-bit integer in little-endian order."""
+        _check(value, -2_147_483_648, 2_147_483_647, "i32") or raise
+        _append_i32(self, i32(value), True)
+
+    def put_i32_be(mutable self, value: int) raises BytesError:
+        """Append a signed 32-bit integer in big-endian order."""
+        _check(value, -2_147_483_648, 2_147_483_647, "i32") or raise
+        _append_i32(self, i32(value), False)
+
+    def put_u64_le(mutable self, value: u64):
+        """Append all bits of an unsigned 64-bit integer in little-endian order."""
+        _append_u64(self, value, True)
+
+    def put_u64_be(mutable self, value: u64):
+        """Append all bits of an unsigned 64-bit integer in big-endian order."""
+        _append_u64(self, value, False)
+
+    def put_i64_le(mutable self, value: int):
+        """Append a signed 64-bit integer in little-endian order."""
+        rust:
+            self._data.extend_from_slice(&value.to_le_bytes());
+
+    def put_i64_be(mutable self, value: int):
+        """Append a signed 64-bit integer in big-endian order."""
+        rust:
+            self._data.extend_from_slice(&value.to_be_bytes());
+
+    def put_f32_le(mutable self, value: float):
+        """Append IEEE-754 single-precision bits in little-endian order."""
+        rust:
+            self._data.extend_from_slice(&(value as f32).to_le_bytes());
+
+    def put_f32_be(mutable self, value: float):
+        """Append IEEE-754 single-precision bits in big-endian order."""
+        rust:
+            self._data.extend_from_slice(&(value as f32).to_be_bytes());
+
+    def put_f64_le(mutable self, value: float):
+        """Append IEEE-754 double-precision bits in little-endian order."""
+        rust:
+            self._data.extend_from_slice(&value.to_le_bytes());
+
+    def put_f64_be(mutable self, value: float):
+        """Append IEEE-754 double-precision bits in big-endian order."""
+        rust:
+            self._data.extend_from_slice(&value.to_be_bytes());
+
+    def to_bytes(self) -> bytes:
+        """Return a copy of the bytes currently in the buffer."""
+        return bytes(self._data)
+
+    def __len__(self) -> int:
+        """Return the number of bytes in the buffer."""
+        return len(self._data)
+
+    def is_empty(self) -> bool:
+        """Whether the buffer has no bytes."""
+        return not self._data
+
+    def clear(mutable self):
+        """Remove every byte while keeping the allocated capacity."""
+        self._data.clear()
+
+    def __eq__(self, other: ByteBuffer) -> bool:
+        """Whether both buffers contain the same bytes."""
+        return self._data == other._data
+
+
+class ByteReader:
+    """A checked cursor for reading endian-aware values from immutable bytes."""
+
+    _data: bytes
+    _at: int
+
+    def __init__(self, data: bytes):
+        """Make a reader positioned at the first byte of `data`."""
+        self._data = clone(data)
+        self._at = 0
+
+    def position(self) -> int:
+        """Return the offset of the next byte."""
+        return self._at
+
+    def remaining(self) -> int:
+        """Return the number of unread bytes."""
+        return len(self._data) - self._at
+
+    def is_empty(self) -> bool:
+        """Whether no unread bytes remain."""
+        return self._at == len(self._data)
+
+    def skip(mutable self, count: int) raises BytesError:
+        """Advance by `count` bytes, rejecting negative or truncated skips."""
+        self._advance(count) or raise
+
+    def read_bytes(mutable self, count: int) -> bytes raises BytesError:
+        """Read exactly `count` bytes, rejecting negative or truncated reads."""
+        start = self._advance(count) or raise
+        return self._data[start : start + count]
+
+    def read_text(mutable self, count: int) -> str raises BytesError:
+        """Read exactly `count` bytes as UTF-8 without advancing on malformed text."""
+        self._check_count(count) or raise
+        text = _decode_utf8(self._data[self._at : self._at + count]) or raise
+        self._at += count
+        return text
+
+    def read_u8(mutable self) -> u8 raises BytesError:
+        """Read one unsigned byte."""
+        start = self._advance(1) or raise
+        return _read_u8(self, start)
+
+    def read_u16_le(mutable self) -> u16 raises BytesError:
+        """Read an unsigned 16-bit integer in little-endian order."""
+        start = self._advance(2) or raise
+        return _read_u16_le(self, start)
+
+    def read_u16_be(mutable self) -> u16 raises BytesError:
+        """Read an unsigned 16-bit integer in big-endian order."""
+        start = self._advance(2) or raise
+        return _read_u16_be(self, start)
+
+    def read_i16_le(mutable self) -> i16 raises BytesError:
+        """Read a signed 16-bit integer in little-endian order."""
+        start = self._advance(2) or raise
+        return _read_i16_le(self, start)
+
+    def read_i16_be(mutable self) -> i16 raises BytesError:
+        """Read a signed 16-bit integer in big-endian order."""
+        start = self._advance(2) or raise
+        return _read_i16_be(self, start)
+
+    def read_u32_le(mutable self) -> u32 raises BytesError:
+        """Read an unsigned 32-bit integer in little-endian order."""
+        start = self._advance(4) or raise
+        return _read_u32_le(self, start)
+
+    def read_u32_be(mutable self) -> u32 raises BytesError:
+        """Read an unsigned 32-bit integer in big-endian order."""
+        start = self._advance(4) or raise
+        return _read_u32_be(self, start)
+
+    def read_i32_le(mutable self) -> i32 raises BytesError:
+        """Read a signed 32-bit integer in little-endian order."""
+        start = self._advance(4) or raise
+        return _read_i32_le(self, start)
+
+    def read_i32_be(mutable self) -> i32 raises BytesError:
+        """Read a signed 32-bit integer in big-endian order."""
+        start = self._advance(4) or raise
+        return _read_i32_be(self, start)
+
+    def read_u64_le(mutable self) -> u64 raises BytesError:
+        """Read every bit of an unsigned 64-bit integer in little-endian order."""
+        start = self._advance(8) or raise
+        return _read_u64_le(self, start)
+
+    def read_u64_be(mutable self) -> u64 raises BytesError:
+        """Read every bit of an unsigned 64-bit integer in big-endian order."""
+        start = self._advance(8) or raise
+        return _read_u64_be(self, start)
+
+    def read_i64_le(mutable self) -> int raises BytesError:
+        """Read a signed 64-bit integer in little-endian order."""
+        start = self._advance(8) or raise
+        return _read_i64_le(self, start)
+
+    def read_i64_be(mutable self) -> int raises BytesError:
+        """Read a signed 64-bit integer in big-endian order."""
+        start = self._advance(8) or raise
+        return _read_i64_be(self, start)
+
+    def read_f32_le(mutable self) -> f32 raises BytesError:
+        """Read an IEEE-754 single-precision value in little-endian order."""
+        start = self._advance(4) or raise
+        return _read_f32_le(self, start)
+
+    def read_f32_be(mutable self) -> f32 raises BytesError:
+        """Read an IEEE-754 single-precision value in big-endian order."""
+        start = self._advance(4) or raise
+        return _read_f32_be(self, start)
+
+    def read_f64_le(mutable self) -> float raises BytesError:
+        """Read an IEEE-754 double-precision value in little-endian order."""
+        start = self._advance(8) or raise
+        return _read_f64_le(self, start)
+
+    def read_f64_be(mutable self) -> float raises BytesError:
+        """Read an IEEE-754 double-precision value in big-endian order."""
+        start = self._advance(8) or raise
+        return _read_f64_be(self, start)
+
+    def read_rest(mutable self) -> bytes:
+        """Read and return every byte still left in the reader."""
+        rest = self._data[self._at :]
+        self._at = len(self._data)
+        return rest
+
+    def _check_count(self, count: int) raises BytesError:
+        """Reject a negative or truncated count without moving the cursor."""
+        if count < 0:
+            raise BytesError("a byte count is never negative")
+        if count > self.remaining():
+            raise BytesError("the binary data ends too soon")
+
+    def _advance(mutable self, count: int) -> int raises BytesError:
+        """Check a count, move the cursor, and return the previous offset."""
+        self._check_count(count) or raise
+        start = self._at
+        self._at += count
+        return start
+
+
+def with_capacity(capacity: int) -> ByteBuffer:
+    """Make an empty byte buffer with the requested non-negative capacity."""
+    assert capacity >= 0, "a capacity is never negative"
+    buffer = ByteBuffer()
+    _reserve(buffer, capacity)
+    return buffer
+
+
+def _reserve(mutable buffer: ByteBuffer, capacity: int):
+    """Reserve storage for a buffer without changing its length."""
+    rust:
+        buffer._data.reserve(capacity as usize);
+
+
+def _check(value: int, low: int, high: int, name: str) raises BytesError:
+    """Reject a number outside an inclusive packing range."""
+    if not low <= value <= high:
+        raise BytesError(f"{name} is outside its range")
+
+
+def _append_u16(mutable buffer: ByteBuffer, value: u16, little: bool):
+    """Append a checked unsigned 16-bit word without allocating a temporary vector."""
+    rust:
+        if little { buffer._data.extend_from_slice(&value.to_le_bytes()); }
+        else { buffer._data.extend_from_slice(&value.to_be_bytes()); }
+
+
+def _append_i16(mutable buffer: ByteBuffer, value: i16, little: bool):
+    """Append a checked signed 16-bit word without allocating a temporary vector."""
+    rust:
+        if little { buffer._data.extend_from_slice(&value.to_le_bytes()); }
+        else { buffer._data.extend_from_slice(&value.to_be_bytes()); }
+
+
+def _append_u32(mutable buffer: ByteBuffer, value: u32, little: bool):
+    """Append a checked unsigned 32-bit word without allocating a temporary vector."""
+    rust:
+        if little { buffer._data.extend_from_slice(&value.to_le_bytes()); }
+        else { buffer._data.extend_from_slice(&value.to_be_bytes()); }
+
+
+def _append_i32(mutable buffer: ByteBuffer, value: i32, little: bool):
+    """Append a checked signed 32-bit word without allocating a temporary vector."""
+    rust:
+        if little { buffer._data.extend_from_slice(&value.to_le_bytes()); }
+        else { buffer._data.extend_from_slice(&value.to_be_bytes()); }
+
+
+def _append_u64(mutable buffer: ByteBuffer, value: u64, little: bool):
+    """Append every bit of an unsigned 64-bit word without allocating a temporary vector."""
+    rust:
+        if little { buffer._data.extend_from_slice(&value.to_le_bytes()); }
+        else { buffer._data.extend_from_slice(&value.to_be_bytes()); }
+
+
+def _read_u8(reader: ByteReader, start: int) -> u8:
+    """Read one byte directly from a reader backing slice."""
+    rust:
+        reader._data[start as usize]
+
+
+def _read_u16_le(reader: ByteReader, start: int) -> u16:
+    """Read a little-endian unsigned 16-bit word directly from a reader backing slice."""
+    rust:
+        u16::from_le_bytes(reader._data[start as usize..start as usize + 2].try_into().unwrap())
+
+
+def _read_u16_be(reader: ByteReader, start: int) -> u16:
+    """Read a big-endian unsigned 16-bit word directly from a reader backing slice."""
+    rust:
+        u16::from_be_bytes(reader._data[start as usize..start as usize + 2].try_into().unwrap())
+
+
+def _read_i16_le(reader: ByteReader, start: int) -> i16:
+    """Read a little-endian signed 16-bit word directly from a reader backing slice."""
+    rust:
+        i16::from_le_bytes(reader._data[start as usize..start as usize + 2].try_into().unwrap())
+
+
+def _read_i16_be(reader: ByteReader, start: int) -> i16:
+    """Read a big-endian signed 16-bit word directly from a reader backing slice."""
+    rust:
+        i16::from_be_bytes(reader._data[start as usize..start as usize + 2].try_into().unwrap())
+
+
+def _read_u32_le(reader: ByteReader, start: int) -> u32:
+    """Read a little-endian unsigned 32-bit word directly from a reader backing slice."""
+    rust:
+        u32::from_le_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_u32_be(reader: ByteReader, start: int) -> u32:
+    """Read a big-endian unsigned 32-bit word directly from a reader backing slice."""
+    rust:
+        u32::from_be_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_i32_le(reader: ByteReader, start: int) -> i32:
+    """Read a little-endian signed 32-bit word directly from a reader backing slice."""
+    rust:
+        i32::from_le_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_i32_be(reader: ByteReader, start: int) -> i32:
+    """Read a big-endian signed 32-bit word directly from a reader backing slice."""
+    rust:
+        i32::from_be_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_u64_le(reader: ByteReader, start: int) -> u64:
+    """Read a little-endian unsigned 64-bit word directly from a reader backing slice."""
+    rust:
+        u64::from_le_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _read_u64_be(reader: ByteReader, start: int) -> u64:
+    """Read a big-endian unsigned 64-bit word directly from a reader backing slice."""
+    rust:
+        u64::from_be_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _read_i64_le(reader: ByteReader, start: int) -> int:
+    """Read a little-endian signed 64-bit word directly from a reader backing slice."""
+    rust:
+        i64::from_le_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _read_i64_be(reader: ByteReader, start: int) -> int:
+    """Read a big-endian signed 64-bit word directly from a reader backing slice."""
+    rust:
+        i64::from_be_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _read_f32_le(reader: ByteReader, start: int) -> f32:
+    """Read little-endian IEEE-754 single precision directly from a reader backing slice."""
+    rust:
+        f32::from_le_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_f32_be(reader: ByteReader, start: int) -> f32:
+    """Read big-endian IEEE-754 single precision directly from a reader backing slice."""
+    rust:
+        f32::from_be_bytes(reader._data[start as usize..start as usize + 4].try_into().unwrap())
+
+
+def _read_f64_le(reader: ByteReader, start: int) -> float:
+    """Read little-endian IEEE-754 double precision directly from a reader backing slice."""
+    rust:
+        f64::from_le_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _read_f64_be(reader: ByteReader, start: int) -> float:
+    """Read big-endian IEEE-754 double precision directly from a reader backing slice."""
+    rust:
+        f64::from_be_bytes(reader._data[start as usize..start as usize + 8].try_into().unwrap())
+
+
+def _decode_utf8(data: bytes) -> str raises BytesError:
+    """Decode bytes as UTF-8 and turn malformed text into a bytes error."""
+    rust:
+        String::from_utf8(data.to_vec()).map_err(|_| BytesError::new("the bytes are not UTF-8".to_owned()))

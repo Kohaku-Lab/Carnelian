@@ -1,0 +1,448 @@
+"""Runnable checks for binary packing and checked byte cursors."""
+
+from std.bytes import ByteBuffer, ByteReader, BytesError, with_capacity
+from std.math import infinity, isnan, nan
+
+
+def check_buffer_basics() raises BytesError:
+    """Checks construction, mutation, copying, equality, and clearing."""
+    empty = ByteBuffer()
+    reserved = with_capacity(64)
+    assert empty.is_empty()
+    assert len(empty) == 0
+    assert reserved == empty
+
+    reserved.push_u8(1) or raise
+    reserved.push_bytes(b"abc")
+    assert reserved.to_bytes() == b"\x01abc"
+    assert len(reserved) == 4
+    assert not reserved.is_empty()
+    assert ByteBuffer() == empty
+    other = ByteBuffer()
+    other.push_bytes(b"\x01abc")
+    assert reserved == other
+    reserved.clear()
+    assert reserved.is_empty()
+    assert len(reserved) == 0
+
+
+def check_integer_writers() raises BytesError:
+    """Checks every integer width in both byte orders."""
+    buffer = ByteBuffer()
+    buffer.push_u8(0) or raise
+    buffer.push_u8(255) or raise
+    buffer.put_u16_le(0x1234) or raise
+    buffer.put_u16_be(0x1234) or raise
+    buffer.put_i16_le(-1_234) or raise
+    buffer.put_i16_be(-1_234) or raise
+    buffer.put_u32_le(0x89ABCDEF) or raise
+    buffer.put_u32_be(0x89ABCDEF) or raise
+    buffer.put_i32_le(-12_345_678) or raise
+    buffer.put_i32_be(-12_345_678) or raise
+    buffer.put_u64_le(9_223_372_036_854_775_807)
+    buffer.put_u64_be(9_223_372_036_854_775_807)
+    buffer.put_i64_le(-123_456_789_012_345_678)
+    buffer.put_i64_be(-123_456_789_012_345_678)
+
+    reader = ByteReader(buffer.to_bytes())
+    first_byte = reader.read_u8() or raise
+    assert first_byte == 0 and reader.position() == 1
+    second_byte = reader.read_u8() or raise
+    assert second_byte == 255 and reader.position() == 2
+    u16_le = reader.read_u16_le() or raise
+    u16_be = reader.read_u16_be() or raise
+    i16_le = reader.read_i16_le() or raise
+    i16_be = reader.read_i16_be() or raise
+    u32_le = reader.read_u32_le() or raise
+    u32_be = reader.read_u32_be() or raise
+    i32_le = reader.read_i32_le() or raise
+    i32_be = reader.read_i32_be() or raise
+    word_le = reader.read_u64_le() or raise
+    word_be = reader.read_u64_be() or raise
+    i64_le = reader.read_i64_le() or raise
+    i64_be = reader.read_i64_be() or raise
+    assert u16_le == 0x1234 and u16_be == 0x1234
+    assert i16_le == -1_234 and i16_be == -1_234
+    assert u32_le == 0x89ABCDEF and u32_be == 0x89ABCDEF
+    assert i32_le == -12_345_678 and i32_be == -12_345_678
+    assert word_le == 9_223_372_036_854_775_807
+    assert word_be == 9_223_372_036_854_775_807
+    assert i64_le == -123_456_789_012_345_678 and i64_be == -123_456_789_012_345_678
+    assert reader.is_empty()
+    assert reader.remaining() == 0
+
+
+def check_float_writers() raises BytesError:
+    """Checks single and double precision values in both byte orders."""
+    buffer = ByteBuffer()
+    buffer.put_f32_le(1.5)
+    buffer.put_f32_be(-2.25)
+    buffer.put_f64_le(1.0 / 3.0)
+    buffer.put_f64_be(-2.25)
+
+    reader = ByteReader(buffer.to_bytes())
+    f32_le = reader.read_f32_le() or raise
+    f32_be = reader.read_f32_be() or raise
+    f64_le = reader.read_f64_le() or raise
+    f64_be = reader.read_f64_be() or raise
+    assert f32_le == 1.5
+    assert f32_be == -2.25
+    assert f64_le == 1.0 / 3.0
+    assert f64_be == -2.25
+
+
+def check_reader_cursor() raises BytesError:
+    """Checks offsets, skips, rest reads, and UTF-8 validation."""
+    reader = ByteReader(b"abc\xc3\xa9rest")
+    assert reader.position() == 0
+    assert reader.remaining() == 9
+    reader.skip(3) or raise
+    assert reader.position() == 3
+    text = reader.read_text(2) or raise
+    rest = reader.read_rest()
+    assert text == "é"
+    assert rest == b"rest"
+    assert reader.is_empty()
+    assert reader.remaining() == 0
+
+    invalid = ByteReader(b"\xff")
+    try:
+        invalid.read_text(1) or raise
+        assert False
+    except BytesError:
+        pass
+
+
+def check_wav_header() raises BytesError:
+    """Checks a small RIFF/WAV header round-trip."""
+    header = ByteBuffer()
+    header.push_bytes(b"RIFF")
+    header.put_u32_le(36) or raise
+    header.push_bytes(b"WAVEfmt ")
+    header.put_u32_le(16) or raise
+    header.put_u16_le(1) or raise
+    header.put_u16_le(1) or raise
+    header.put_u32_le(44_100) or raise
+    header.put_u32_le(88_200) or raise
+    header.put_u16_le(2) or raise
+    header.put_u16_le(16) or raise
+
+    reader = ByteReader(header.to_bytes())
+    riff = reader.read_bytes(4) or raise
+    size = reader.read_u32_le() or raise
+    wave = reader.read_bytes(8) or raise
+    fmt_size = reader.read_u32_le() or raise
+    format_tag = reader.read_u16_le() or raise
+    channels = reader.read_u16_le() or raise
+    sample_rate = reader.read_u32_le() or raise
+    byte_rate = reader.read_u32_le() or raise
+    block_align = reader.read_u16_le() or raise
+    bits = reader.read_u16_le() or raise
+    assert riff == b"RIFF" and size == 36 and wave == b"WAVEfmt "
+    assert fmt_size == 16 and format_tag == 1 and channels == 1
+    assert sample_rate == 44_100 and byte_rate == 88_200
+    assert block_align == 2 and bits == 16
+    assert reader.is_empty()
+
+
+def check_errors() raises BytesError:
+    """Checks range errors, negative counts, and truncated input."""
+    buffer = ByteBuffer()
+    try:
+        buffer.push_u8(256) or raise
+        assert False
+    except BytesError:
+        pass
+    try:
+        buffer.put_i16_le(32_768) or raise
+        assert False
+    except BytesError:
+        pass
+    try:
+        buffer.put_u32_be(-1) or raise
+        assert False
+    except BytesError:
+        pass
+    reader = ByteReader(b"\x01")
+    try:
+        reader.read_u16_le() or raise
+        assert False
+    except BytesError:
+        pass
+    try:
+        reader.read_bytes(-1) or raise
+        assert False
+    except BytesError:
+        pass
+    try:
+        reader.skip(2) or raise
+        assert False
+    except BytesError:
+        pass
+
+
+def main() raises BytesError:
+    """Runs every byte-library check."""
+    check_buffer_basics() or raise
+    check_integer_writers() or raise
+    check_float_writers() or raise
+    check_reader_cursor() or raise
+    check_wav_header() or raise
+    check_errors() or raise
+    check_boundaries_and_wire_bytes() or raise
+    check_float_wire_bytes() or raise
+    check_zero_reads_and_copying() or raise
+
+
+def check_boundaries_and_wire_bytes() raises BytesError:
+    """Checks every integer endpoint and exact little and big endian bytes."""
+    buffer = ByteBuffer()
+    buffer.put_u16_le(0) or raise
+    buffer.put_u16_be(65_535) or raise
+    buffer.put_i16_le(-32_768) or raise
+    buffer.put_i16_be(32_767) or raise
+    buffer.put_u32_le(0) or raise
+    buffer.put_u32_be(4_294_967_295) or raise
+    buffer.put_i32_le(-2_147_483_648) or raise
+    buffer.put_i32_be(2_147_483_647) or raise
+    buffer.put_i64_le(-9_223_372_036_854_775_808)
+    buffer.put_i64_be(9_223_372_036_854_775_807)
+    max_reader = ByteReader(b"\xff\xff\xff\xff\xff\xff\xff\xff")
+    max_word: u64 = max_reader.read_u64_le() or raise
+    buffer.put_u64_le(max_word)
+    buffer.put_u64_be(max_word)
+    assert buffer.to_bytes() == bytes(
+        [
+            0,
+            0,
+            255,
+            255,
+            0,
+            128,
+            127,
+            255,
+            0,
+            0,
+            0,
+            0,
+            255,
+            255,
+            255,
+            255,
+            0,
+            0,
+            0,
+            128,
+            127,
+            255,
+            255,
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            128,
+            127,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+            255,
+        ]
+    )
+
+    reader = ByteReader(buffer.to_bytes())
+    u16_le = reader.read_u16_le() or raise
+    u16_be = reader.read_u16_be() or raise
+    i16_le = reader.read_i16_le() or raise
+    i16_be = reader.read_i16_be() or raise
+    u32_le = reader.read_u32_le() or raise
+    u32_be = reader.read_u32_be() or raise
+    i32_le = reader.read_i32_le() or raise
+    i32_be = reader.read_i32_be() or raise
+    i64_le = reader.read_i64_le() or raise
+    i64_be = reader.read_i64_be() or raise
+    assert u16_le == 0 and u16_be == 65_535
+    assert i16_le == -32_768 and i16_be == 32_767
+    assert u32_le == 0 and u32_be == 4_294_967_295
+    assert i32_le == -2_147_483_648 and i32_be == 2_147_483_647
+    assert i64_le == -9_223_372_036_854_775_808
+    assert i64_be == 9_223_372_036_854_775_807
+    word_le: u64 = reader.read_u64_le() or raise
+    word_be: u64 = reader.read_u64_be() or raise
+    assert word_le == max_word and word_be == max_word
+    assert reader.is_empty()
+
+
+def check_float_wire_bytes() raises BytesError:
+    """Checks special IEEE-754 values and exact single and double precision bytes."""
+    buffer = ByteBuffer()
+    buffer.put_f32_le(-0.0)
+    buffer.put_f32_be(infinity())
+    buffer.put_f32_le(-infinity())
+    buffer.put_f32_be(nan())
+    buffer.put_f32_le(1.401298464324817e-45)
+    buffer.put_f32_be(3.4028234663852886e38)
+    buffer.put_f64_le(-0.0)
+    buffer.put_f64_be(infinity())
+    buffer.put_f64_le(-infinity())
+    buffer.put_f64_be(nan())
+    buffer.put_f64_le(5e-324)
+    assert buffer.to_bytes() == bytes(
+        [
+            0,
+            0,
+            0,
+            128,
+            127,
+            128,
+            0,
+            0,
+            0,
+            0,
+            128,
+            255,
+            127,
+            192,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            127,
+            127,
+            255,
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            128,
+            127,
+            240,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            240,
+            255,
+            127,
+            248,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        ]
+    )
+    reader = ByteReader(buffer.to_bytes())
+    f32_neg_zero = reader.read_f32_le() or raise
+    f32_inf = reader.read_f32_be() or raise
+    f32_neg_inf = reader.read_f32_le() or raise
+    f32_nan = reader.read_f32_be() or raise
+    f32_subnormal = reader.read_f32_le() or raise
+    f32_max = reader.read_f32_be() or raise
+    f64_neg_zero = reader.read_f64_le() or raise
+    f64_inf = reader.read_f64_be() or raise
+    f64_neg_inf = reader.read_f64_le() or raise
+    f64_nan = reader.read_f64_be() or raise
+    f64_subnormal = reader.read_f64_le() or raise
+    assert f32_neg_zero == -0.0
+    assert f32_inf == infinity() and f32_neg_inf == -infinity()
+    assert isnan(f32_nan)
+    assert f32_subnormal > 0.0 and f32_max > 3.4e38
+    assert f64_neg_zero == -0.0
+    assert f64_inf == infinity() and f64_neg_inf == -infinity()
+    assert isnan(f64_nan) and f64_subnormal > 0.0
+
+
+def check_zero_reads_and_copying() raises BytesError:
+    """Checks zero-length operations, failed reads, cursor invariance, and copies."""
+    reader = ByteReader(b"")
+    empty_bytes = reader.read_bytes(0) or raise
+    empty_text = reader.read_text(0) or raise
+    reader.skip(0) or raise
+    empty_rest = reader.read_rest()
+    assert empty_bytes == b"" and empty_text == "" and empty_rest == b""
+    assert reader.position() == 0 and reader.remaining() == 0
+
+    try:
+        reader.read_u8() or raise
+        assert False
+    except BytesError:
+        pass
+    assert reader.position() == 0 and reader.remaining() == 0
+
+    for count in [-1, 1]:
+        before = reader.position()
+        try:
+            reader.read_bytes(count) or raise
+            assert False
+        except BytesError:
+            pass
+        assert reader.position() == before and reader.remaining() == 0
+
+    invalid = ByteReader(b"\xffx")
+    try:
+        invalid.read_text(1) or raise
+        assert False
+    except BytesError:
+        pass
+    assert invalid.position() == 0 and invalid.remaining() == 2
+    try:
+        invalid.read_u32_le() or raise
+        assert False
+    except BytesError:
+        pass
+    assert invalid.position() == 0 and invalid.remaining() == 2
+
+    buffer = ByteBuffer()
+    buffer.push_bytes(b"abc")
+    copy = buffer.to_bytes()
+    buffer.push_u8(100) or raise
+    assert copy == b"abc"
+    buffer.clear()
+    buffer.push_bytes(copy)
+    assert buffer.to_bytes() == b"abc"
