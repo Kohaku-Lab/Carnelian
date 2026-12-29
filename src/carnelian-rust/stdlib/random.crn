@@ -1,0 +1,150 @@
+"""Deterministic pseudo-random values and collection helpers."""
+
+
+class RandomError(Exception):
+    """A random operation received a range, probability, or count it cannot use."""
+
+    pass
+
+
+class Rng:
+    """A reproducible SplitMix64 generator with explicit 64-bit state."""
+
+    state: int
+
+    def __init__(self, state: int):
+        """Create a generator from its internal state."""
+        self.state = state
+
+    def _next_word(mutable self) -> u64:
+        """Advance the generator and return all 64 random state bits."""
+        rust:
+            let mut state = u64::from_ne_bytes(self.state.to_ne_bytes());
+            state = state.wrapping_add(0x9e3779b97f4a7c15);
+            self.state = i64::from_ne_bytes(state.to_ne_bytes());
+            let mut word = state;
+            word = (word ^ (word >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            word = (word ^ (word >> 27)).wrapping_mul(0x94d049bb133111eb);
+            word ^ (word >> 31)
+
+    def next_int(mutable self) -> int:
+        """Return a non-negative random `int` in `[0, 2**63)`."""
+        rust:
+            (self._next_word() >> 1) as i64
+
+    def range(mutable self, low: int, high: int) -> int raises RandomError:
+        """Return an unbiased integer in the half-open interval `[low, high)`."""
+        rust:
+            if low >= high {
+                return Err(RandomError::new("low must be below high".to_owned()));
+            }
+            let width = (high as i128 - low as i128) as u128;
+            let threshold = ((1_u128 << 64) - width) % width;
+            loop {
+                let word = self._next_word() as u128;
+                if word >= threshold {
+                    return Ok((low as i128 + (word % width) as i128) as i64);
+                }
+            }
+
+    def inclusive(mutable self, low: int, high: int) -> int raises RandomError:
+        """Return an unbiased integer in the closed interval `[low, high]`."""
+        rust:
+            if low > high {
+                return Err(RandomError::new("low must not exceed high".to_owned()));
+            }
+            let width = high as i128 - low as i128 + 1;
+            if width == (1_i128 << 64) {
+                return Ok(self._next_word() as i64);
+            }
+            let width = width as u128;
+            let threshold = ((1_u128 << 64) - width) % width;
+            loop {
+                let word = self._next_word() as u128;
+                if word >= threshold {
+                    return Ok((low as i128 + (word % width) as i128) as i64);
+                }
+            }
+
+    def next_float(mutable self) -> float:
+        """Return a uniform float in `[0.0, 1.0)` with 53 random mantissa bits."""
+        rust:
+            (self._next_word() >> 11) as f64 * (1.0 / 9007199254740992.0)
+
+    def uniform(mutable self, low: float, high: float) -> float raises RandomError:
+        """Return a uniform float in `[low, high)`, when both bounds are finite."""
+        rust:
+            if !low.is_finite() || !high.is_finite() || low > high {
+                return Err(RandomError::new("uniform bounds must be finite and ordered".to_owned()));
+            }
+            if low == high {
+                return Ok(low);
+            }
+            let unit = self.next_float();
+            Ok(low * (1.0 - unit) + high * unit)
+
+    def next_bool(mutable self, probability: float = 0.5) -> bool raises RandomError:
+        """Return true with the given probability in the closed interval `[0.0, 1.0]`."""
+        rust:
+            if !probability.is_finite() || probability < 0.0 || probability > 1.0 {
+                return Err(RandomError::new("probability must be between 0.0 and 1.0".to_owned()));
+            }
+            if probability == 1.0 {
+                return Ok(true);
+            }
+            Ok(self.next_float() < probability)
+
+    def bytes(mutable self, count: int) -> bytes raises RandomError:
+        """Return `count` pseudo-random bytes."""
+        rust:
+            if count < 0 {
+                return Err(RandomError::new("byte count must not be negative".to_owned()));
+            }
+            let mut out = Vec::with_capacity(count as usize);
+            for _ in 0..count as usize {
+                out.push((self._next_word() & 0xff) as u8);
+            }
+            Ok(out)
+
+
+def rng_from_seed(seed: int) -> Rng:
+    """Create a deterministic generator from the signed bits of `seed`."""
+    rust:
+        Rng::new(seed)
+
+
+def rng_from_os() -> Rng:
+    """Create a generator from OS hash state, time, and process identity."""
+    rust:
+        use std::hash::{BuildHasher, Hasher};
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        hasher.write_u128(now.as_nanos());
+        hasher.write_u32(std::process::id());
+        Rng::new(i64::from_ne_bytes(hasher.finish().to_ne_bytes()))
+
+
+def choice[T](mutable rng: Rng, items: list[T]) -> T raises RandomError:
+    """Choose one item uniformly, or raise `RandomError` for an empty list."""
+    if not items:
+        raise RandomError("cannot choose from an empty list")
+    at = rng.range(0, len(items)) or raise
+    return clone(items[at])
+
+
+def shuffle[T](mutable rng: Rng, mutable items: list[T]):
+    """Shuffle a list in place with the unbiased Fisher-Yates algorithm."""
+    for at in range(len(items) - 1, 0, -1):
+        other = rng.range(0, at + 1) or stop
+        items[at], items[other] = items[other], items[at]
+
+
+def sample[T](mutable rng: Rng, items: list[T], count: int) -> list[T] raises RandomError:
+    """Return `count` distinct items chosen uniformly without replacement."""
+    if count < 0 or count > len(items):
+        raise RandomError("sample count must be between zero and the list length")
+    pool = clone(items)
+    shuffle(rng, pool)
+    return pool[:count]

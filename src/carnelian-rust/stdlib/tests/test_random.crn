@@ -1,0 +1,132 @@
+"""Runnable checks for the standard random module."""
+
+from std.random import RandomError, choice, rng_from_os, rng_from_seed, sample, shuffle
+
+
+def check_determinism():
+    """Equal seeds produce equal streams and different seeds diverge."""
+    first = rng_from_seed(12345)
+    second = rng_from_seed(12345)
+    third = rng_from_seed(12346)
+    for _ in range(20):
+        left = first.next_int()
+        right = second.next_int()
+        assert left == right
+    left = first.next_int()
+    right = third.next_int()
+    assert left != right
+
+
+def check_ranges():
+    """Half-open and closed ranges stay within their requested bounds."""
+    rng = rng_from_seed(7)
+    seen: set[int] = set()
+    for _ in range(1000):
+        value = rng.range(-3, 4) or stop
+        assert -3 <= value < 4
+        seen.add(value)
+        value = rng.inclusive(-3, 3) or stop
+        assert -3 <= value <= 3
+    assert len(seen) == 7
+
+
+def check_distribution():
+    """A small bucket sample reaches every bucket and remains roughly balanced."""
+    rng = rng_from_seed(99)
+    counts = [0, 0, 0, 0]
+    for _ in range(4000):
+        counts[rng.range(0, 4) or stop] += 1
+    for count in counts:
+        assert 700 < count < 1300
+
+
+def check_float_bool_and_bytes():
+    """Float, boolean, and byte helpers obey their bounds and lengths."""
+    rng = rng_from_seed(42)
+    for _ in range(100):
+        value = rng.next_float()
+        assert 0.0 <= value < 1.0
+        value = rng.uniform(10.0, 20.0) or stop
+        assert 10.0 <= value < 20.0
+    value = rng.next_bool(0.0) or stop
+    assert value == False
+    value = rng.next_bool(1.0) or stop
+    assert value == True
+    data = rng.bytes(37) or stop
+    assert len(data) == 37
+
+
+def check_collections():
+    """Shuffle preserves a list and sampling has distinct members."""
+    rng = rng_from_seed(321)
+    original = [1, 2, 3, 4, 5, 6]
+    shuffled = clone(original)
+    shuffle(rng, shuffled)
+    assert sorted(shuffled) == original
+    picked = sample(rng, original, 4) or stop
+    assert len(picked) == 4
+    assert len(set(picked)) == 4
+    selected = choice(rng, original) or stop
+    assert selected in original
+
+
+def check_os_seed():
+    """The operating-system factory returns a usable generator."""
+    rng = rng_from_os()
+    value = rng.next_int()
+    assert 0 <= value
+    data = rng.bytes(1) or stop
+    assert len(data) == 1
+
+
+def check_errors():
+    """Invalid ranges, choices, probabilities, bytes, and sample counts raise."""
+    rng = rng_from_seed(1)
+    try:
+        rng.range(2, 2)
+        assert False
+    except RandomError:
+        pass
+    try:
+        rng.inclusive(2, 1)
+        assert False
+    except RandomError:
+        pass
+    try:
+        rng.uniform(2.0, 1.0)
+        assert False
+    except RandomError:
+        pass
+    try:
+        rng.next_bool(1.1)
+        assert False
+    except RandomError:
+        pass
+    try:
+        rng.bytes(-1)
+        assert False
+    except RandomError:
+        pass
+    try:
+        empty: list[int] = []
+        choice[int](rng, empty)
+        assert False
+    except RandomError:
+        pass
+    try:
+        sample(rng, [1, 2], 3)
+        assert False
+    except RandomError:
+        pass
+
+
+def main():
+    """Run all random module checks."""
+    check_determinism()
+    check_ranges()
+    check_distribution()
+    check_float_bool_and_bytes()
+    check_collections()
+    check_os_seed()
+    check_errors()
+    print("random tests passed")
