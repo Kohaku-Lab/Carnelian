@@ -1,61 +1,141 @@
 # Carnelian
 
-A statically typed language that reads like Python and compiles to Rust. Somebody who does not know its
-rules can still read what a program does.
+Write it like Python, and use it from Rust and from Python. Carnelian is a statically typed language that compiles to Rust
+which a person can read.
 
 ```python
-"""A list of things to do, which is changed by typed lines."""
+"""Reads the log of a shop, and tells who spent the most."""
+
+from rust.regex import Regex
+
+export Event, BadLine, read_log, best_customers to python
 
 
-enum Command:
-    Add(title: str)
-    Done(number: int)
-    Show
+enum Event:
+    Login(user: str)
+    Paid(user: str, amount: float)
 
 
-class Misunderstood(Exception):
-    pass
+class BadLine(Exception):
+    number: int
 
 
-def understood(line: str) -> Command raises Misunderstood:
-    match line.split():
-        case ["add", *words]:
-            return Command.Add(" ".join(words))
-        case ["done", number]:
-            return Command.Done(int(number)) or raise Misunderstood("done needs a number")
-        case ["show"]:
-            return Command.Show
-        case _:
-            raise Misunderstood(f"nobody knows what to do with: {line}")
+def read_log(path: str) -> list[Event] raises IoError, BadLine:
+    """The events of a log. Lines with no time in front are left out."""
+    time = Regex(r"^\d{2}:\d{2} ") or stop
+    events: list[Event] = []
+
+    with (open(path) or raise) as file:
+        for number, line in enumerate(file or raise, 1):
+            if not time.is_match(line):
+                continue
+            match line.split():
+                case [_, "login", user]:
+                    events.append(Event.Login(user))
+                case [_, "paid", user, amount]:
+                    events.append(Event.Paid(user, float(amount) or raise BadLine(number)))
+                case _:
+                    raise BadLine(number)
+    return events
 
 
-def main():
-    tasks: list[str] = []
-    for line in ["add buy tea", "add water the plants", "done 1", "done it", "sing", "show"]:
-        try:
-            match understood(line):
-                case Command.Add(title):
-                    tasks.append(title)
-                case Command.Done(number):
-                    print("well done:", tasks.pop(number - 1))
-                case Command.Show:
-                    print("still to do:", ", ".join(tasks))
-        except Misunderstood as error:
-            print("sorry,", error)
+def best_customers(events: list[Event], limit: int = 3) -> list[str]:
+    """Who spent the most, and how much."""
+    spent: dict[str, float] = {}
+    for event in events:
+        match event:
+            case Event.Paid(user, amount):
+                spent[user] = spent.get(user, 0.0) + amount
+            case Event.Login(_):
+                pass
+
+    best = sorted(spent.items(), key=lambda one: one[1], reverse=True)[:limit]
+    return [f"{user} spent {total:.2f}" for user, total in best]
 ```
 
-```console
-$ carnelian run todo.crn
-well done: buy tea
-sorry, done needs a number
-sorry, nobody knows what to do with: sing
-still to do: water the plants
+`Regex` is [the crate](https://crates.io/crates/regex), and nobody wrote a binding for it. `raises` and `or raise` stand
+wherever something can go wrong, and a call that says nothing about it is not compiled. Let this be `shop.log`:
+
+```log
+09:00 login ann
+09:02 paid ann 12.50
+-- a new day --
+09:05 paid bo 30
+09:07 login cid
+09:12 paid ann 5
 ```
 
-Rust and Python are both at home here. A `.crn` file stands beside the `.rs` files of a Cargo project, uses
-Rust crates, and gives functions and classes to Python.
+**Python** imports the module like any other. It comes with types for the editor, and an error is an exception:
+
+```py
+from shop import BadLine, best_customers, read_log
+
+try:
+    events = read_log("shop.log")
+    print(best_customers(events, limit=2))  # ['bo spent 30.00', 'ann spent 17.50']
+except BadLine as error:
+    print(f"line {error.number} makes no sense")
+```
+
+**Rust** calls the same file. There it is a module with functions, an `enum` and a `Result`:
+
+```rust
+use shop::{best_customers, read_log, Event};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let events = read_log("shop.log")?;
+    let logins = events.iter().filter(|event| matches!(event, Event::Login { .. })).count();
+    println!("{logins} logins, {:?}", best_customers(&events, 2));
+    Ok(())
+}
+```
+
+### What you did not write
+
+| In the program | In the Rust that it becomes |
+|---|---|
+| `raises IoError, BadLine` | an `enum` of the two, with `Display`, `Error` and a `From` for each |
+| `float(amount) or raise BadLine(number)` | a `match`, and the first error is kept as the cause of the new one |
+| `events: list[Event]` | `&[Event]`, because the function only looks at them |
+| `export ... to python` | the binding, the type stub, and an exception for the error |
+
+These 47 lines become about 140 lines of Rust, and the binding comes on top. There is no runtime, and `carnelian eject` leaves you
+with the Rust alone.
+
+Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 840 ms, and this 13 ms
+([measure it](tests/speed/places.py)). Reading a file line by line gains little so far.
 
 **Status: early.** What the [table below](#what-works) names works and is tested; the language still changes.
+
+## Any Rust crate, without the punctuation
+
+To ask a database for one number, Rust writes this:
+
+```rust
+Ok(db.query_row(sql, [], |row| row.get(0))?)
+```
+
+In Carnelian the same crate gets a method for it, once:
+
+```python
+from rust.rusqlite import Connection, Error as SqlError
+from rust.rusqlite.types import FromSql
+
+
+implement Connection:
+    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+        """The only value that a question gives."""
+        return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
+
+
+def is_empty(db: Connection) -> bool raises SqlError:
+    users = db.scalar[int]("SELECT COUNT(*) FROM users") or raise
+    return users == 0
+```
+
+`from rust.` reads what a crate offers from the crate itself, and the compiler checks each call against it. What Rust brings
+along is there in the same way: `from rust.std.fs import File`. [How much of a crate](docs/language/README.md#how-much-of-a-crate)
+can be used is measured.
 
 ## The Rust it becomes
 
@@ -110,6 +190,72 @@ line, the `9`.
 
 Nobody has to think about who owns what. A list that is only looked at is borrowed, as `users` is above, and a
 copy is made only where something has to be kept.
+
+## What is refused
+
+Where a program could do something that its reader does not expect, it is not compiled, and the message
+offers the words that repair it. A kind that nobody thought of is found before the program runs:
+
+```python
+# Refused: what about vouchers?
+enum Payment:
+    Cash
+    Card(number: str)
+    Voucher(code: str)
+
+
+def label(payment: Payment) -> str:
+    match payment:
+        case Payment.Cash:
+            return "cash"
+        case Payment.Card(number):
+            return f"card {number}"
+```
+
+```text
+refused.crn:9:11: type: there is no case for `Payment.Voucher(_)`
+  |
+9 |     match payment:
+  |           ^^^^^^^
+  = say what happens then:                case Payment.Voucher(_):
+  = say what happens in every other case: case _:
+```
+
+A function that changes what it is given has to say so:
+
+```python
+# Refused: the list of the caller would change.
+def best(scores: list[float], count: int) -> list[float]:
+    scores.sort(reverse=True)
+    return scores[:count]
+```
+
+```text
+refused.crn:3:5: type: `scores` belongs to the caller, who would see the change
+  |
+3 |     scores.sort(reverse=True)
+  |     ^^^^^^
+  = say so in the first line: mutable scores: list[float]
+  = change one of your own:   own = [one for one in scores]
+```
+
+And so is a call that can fail, when nothing says what happens then:
+
+```python
+# Refused: the file may not be there.
+def first_line(path: str) -> str:
+    return read_text(path).split("\n")[0]
+```
+
+```text
+refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens then
+  |
+3 |     return read_text(path).split("\n")[0]
+  |            ^^^^^^^^^^^^^^^
+  = pass it on to the caller:   read_text(path) or raise
+  = raise an error of your own: read_text(path) or raise SomeError(...)
+  = end the program there:      read_text(path) or stop
+```
 
 ## Errors
 
@@ -195,93 +341,11 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: &dyn Fn(&T) -> f64) -> Vec<
 
 [Functions, types and what they share](docs/language/abstractions.md) has all of it.
 
-## What is refused
-
-Where a program could do something that its reader does not expect, it is not compiled, and the message
-offers the words that repair it. A kind that nobody thought of is found before the program runs:
-
-```python
-# Refused: what about vouchers?
-enum Payment:
-    Cash
-    Card(number: str)
-    Voucher(code: str)
-
-
-def label(payment: Payment) -> str:
-    match payment:
-        case Payment.Cash:
-            return "cash"
-        case Payment.Card(number):
-            return f"card {number}"
-```
-
-```text
-refused.crn:9:11: type: there is no case for `Payment.Voucher(_)`
-  |
-9 |     match payment:
-  |           ^^^^^^^
-  = say what happens then:                case Payment.Voucher(_):
-  = say what happens in every other case: case _:
-```
-
-A function that changes what it is given has to say so:
-
-```python
-# Refused: the list of the caller would change.
-def best(scores: list[float], count: int) -> list[float]:
-    scores.sort(reverse=True)
-    return scores[:count]
-```
-
-```text
-refused.crn:3:5: type: `scores` belongs to the caller, who would see the change
-  |
-3 |     scores.sort(reverse=True)
-  |     ^^^^^^
-  = say so in the first line: mutable scores: list[float]
-  = change one of your own:   own = [one for one in scores]
-```
-
-And so is a call that can fail, when nothing says what happens then:
-
-```python
-# Refused: the file may not be there.
-def first_line(path: str) -> str:
-    return read_text(path).split("\n")[0]
-```
-
-```text
-refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens then
-  |
-3 |     return read_text(path).split("\n")[0]
-  |            ^^^^^^^^^^^^^^^
-  = pass it on to the caller:   read_text(path) or raise
-  = raise an error of your own: read_text(path) or raise SomeError(...)
-  = end the program there:      read_text(path) or stop
-```
-
 ## With Rust and with Python
 
-A Rust crate is used without a line about it. The compiler reads what it offers from the crate itself:
-
-```python
-from rust.regex import Regex
-
-export numbers to python
-
-
-def numbers(text: str) -> list[str]:
-    """Every number in a text."""
-    digits = Regex("[0-9]+") or stop
-    return [found.as_str() for found in digits.find_iter(text)]
-```
-
-- What Rust brings along is there in the same way: `from rust.std.fs import File`. A connection to a database gets a method
-  in two lines, and [no line of Rust](docs/language/README.md#types-that-a-call-chooses).
-- `export` lets Python call the function, as part of a wheel with type stubs. Other threads of Python run while a long one
-  does. Classes, enums and errors go over
-  the same way: Python can use `match` on such an enum, and `+`, `len` or `with` on an object that has them. [For Python](docs/language/README.md#for-python)
+- `export` names what Python may use, and that goes into a wheel with type stubs. Python can use `match` on such an enum, and
+  `+`, `len` or `with` on an object that has them. Other threads of Python run while a long function does.
+  [For Python](docs/language/README.md#for-python)
 - In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
   other. [In a Cargo project](docs/language/README.md#in-a-cargo-project)
 - Where a few lines have to be Rust, a function can be [written in it](docs/language/README.md#rust-in-a-program).

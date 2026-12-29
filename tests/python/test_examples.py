@@ -4,6 +4,7 @@ import contextlib
 import io
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -247,7 +248,7 @@ def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     program = next(block for block in readme_blocks("python") if "def top_names" in block)
     file.write_text(program, encoding="utf-8")
 
-    shown = readme_blocks("rust")[0]
+    shown = next(block for block in readme_blocks("rust") if "fn top_names" in block)
     assert shown.strip()
     assert shown in to_rust(file)
 
@@ -258,7 +259,8 @@ def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
     file.write_text(program, encoding="utf-8")
 
     rust = to_rust(file)
-    heads = readme_blocks("rust")[1].strip().splitlines()
+    shown = next(block for block in readme_blocks("rust") if "trait Discount" in block)
+    heads = shown.strip().splitlines()
     assert len(heads) == 3
     assert all(head.removesuffix(";") in rust for head in heads)
 
@@ -295,20 +297,49 @@ def test_the_readme_shows_real_messages(folder: Path):
         assert (ran.stdout + ran.stderr).strip() == message.strip()
 
 
-def test_the_readme_shows_what_a_run_prints(folder: Path):
-    (folder / "todo.crn").write_text(readme_blocks("python")[0], encoding="utf-8")
+def test_the_readme_shows_what_a_run_prints():
+    (run,) = readme_blocks("console")
+    first, _, output = run.partition("\n")
+    ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=ROOT)
+    assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
-    runs = readme_blocks("console")
-    assert ["todo.crn" in run for run in runs] == [True, False]
-    for run, place in zip(runs, [folder, ROOT], strict=True):
-        first, _, output = run.partition("\n")
-        ran = carnelian(*first.removeprefix("$ carnelian ").split(), folder=place)
-        assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
+
+def test_python_uses_the_first_program_of_the_readme(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    (folder / "shop.crn").write_text(readme_blocks("python")[0], encoding="utf-8")
+    use, log = readme_blocks("py")[0], readme_blocks("log")[0]
+    monkeypatch.setitem(sys.modules, "shop", build_extension("shop", to_rust(folder / "shop.crn")))
+    monkeypatch.chdir(folder)
+
+    said = []
+    for more in ["", "09:20 paid bo much\n", "09:20 left bo\n"]:
+        (folder / "shop.log").write_text(log + more, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            exec(use, {})
+        said.append(out.getvalue().strip())
+    shown = re.search(r"  # (.*)", use)[1]
+    assert said == [shown, "line 7 makes no sense", "line 7 makes no sense"]
+
+
+def test_rust_uses_the_first_program_of_the_readme(folder: Path):
+    # The binding is for a project that has the feature for it.
+    program = re.sub(r"^export .*\n", "", readme_blocks("python")[0], flags=re.MULTILINE)
+    (folder / "shop.crn").write_text(program, encoding="utf-8")
+    (folder / "shop.log").write_text(readme_blocks("log")[0], encoding="utf-8")
+
+    rust = to_rust(folder / "shop.crn")
+    assert 130 <= len(rust.partition("\nmod crn")[0].splitlines()) <= 150
+    use = next(block for block in readme_blocks("rust") if "use shop" in block)
+    built = build("readme", {"shop_user": f"pub mod shop {{\n{rust}}}\n{use}"})
+    ran = subprocess.run([built["shop_user"]], cwd=folder, capture_output=True, encoding="utf-8")
+    assert ran.stdout == '2 logins, ["bo spent 30.00", "ann spent 17.50"]\n', ran.stderr
 
 
 def test_the_other_programs_of_the_readme_compile(folder: Path):
     for program in readme_blocks("python"):
         if not program.startswith("# Refused"):
+            # The versions and features of the crates come from the project around a file.
+            if "rust.rusqlite" in program:
+                shutil.copy(ROOT / "tests" / "projects" / "database" / "Cargo.toml", folder)
             file = folder / "program.crn"
             file.write_text(program, encoding="utf-8")
             to_rust(file)

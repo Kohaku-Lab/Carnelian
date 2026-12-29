@@ -1,0 +1,31 @@
+"""Finds the places that are close to each other."""
+
+export Place, TooFew, closest to python
+
+
+class Place:
+    name: str
+    x: float
+    y: float
+
+    def distance(self, other: Place) -> float:
+        return ((self.x - other.x) ** 2 + (self.y - other.y) ** 2) ** 0.5
+
+
+class TooFew(Exception):
+    pass
+
+
+def closest(places: list[Place]) -> tuple[str, str] raises TooFew:
+    """The names of the two places that are nearest to each other."""
+    if len(places) < 2:
+        raise TooFew("it takes two places to be close")
+
+    pair = places[0].name, places[1].name
+    shortest = places[0].distance(places[1])
+    for i, one in enumerate(places):
+        for other in places[i + 1:]:
+            if one.distance(other) < shortest:
+                shortest = one.distance(other)
+                pair = one.name, other.name
+    return pair

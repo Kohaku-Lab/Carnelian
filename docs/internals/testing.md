@@ -11,6 +11,7 @@
 | `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for 2,000 random cases |
 | `tests/corpus/python/` | the stub, and in `test_binding.py` the extension module that Python imports |
 | `tests/projects/` | whole projects as a user has them: a Cargo project, and a package that becomes a wheel |
+| `tests/speed/` | how long a program takes, next to Python; run by hand |
 | `tests/python/` | the installed package and its command, the parity cases, and sharing |
 
 The corpus runs the Rust it gets. `use.rs` of a case is written by hand and calls the module as a
