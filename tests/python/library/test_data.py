@@ -46,6 +46,24 @@ def main():
     assert target.read_bytes() == json.dumps({"name": "Ω"}, ensure_ascii=False, indent=2).encode()
 
 
+def test_csv_files(folder: Path):
+    """Checks custom separators and quoted line breaks against Python's CSV reader."""
+    path = folder / "names.csv"
+    text = "name;note\r\nAnn;'one;two\r\nthree'\r\n"
+    path.write_bytes(text.encode())
+    program = """
+from std.csv import read_dicts, read_rows
+
+
+def main():
+    print(read_rows(PATH, delimiter=";", quote="'") or stop)
+    print(read_dicts(PATH, delimiter=";", quote="'") or stop)
+"""
+    rows = list(csv.reader(io.StringIO(text), delimiter=";", quotechar="'"))
+    records = list(csv.DictReader(io.StringIO(text), delimiter=";", quotechar="'"))
+    assert lines(folder, program, path=str(path)) == [str(rows), str(records)]
+
+
 JSON = """
 from std.json import JsonError, parse, stringify
 

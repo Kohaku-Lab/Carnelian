@@ -71,16 +71,18 @@ values may stand in each other.
 
 ### `std.csv`
 
+`rows = read_dicts("sales.csv") or raise` uses the first row as field names.
+
 | Name | What it does |
 |---|---|
-| `parse_rows(text)` | a `list[str]` for each row, or `CsvError` with `line`, `column` and `message` |
-| `parse_dicts(text)` | a dict for each row, with the names of the first one |
-| `write_rows(rows)` | the text for rows, with quotes where they are needed |
-| `write_dicts(headers, rows)` | the same from dicts, with a first row of names |
-| `CsvError` | a text that is no CSV |
+| `read_rows(path)`, `read_dicts(path)` | lists or dictionaries from a UTF-8 file |
+| `parse_rows(text)`, `parse_dicts(text)` | the same from text |
+| `write_rows(rows)` | CSV text with quotes where needed |
+| `write_dicts(headers, rows)` | CSV text with a first row of field names |
+| `CsvError` | what is wrong with the CSV, with `line`, `column` and `message` |
 
-`delimiter=";"` and `quote="'"` choose other characters. A line ends with `\n` or `\r\n`; what is written has `\r\n`, as in
-Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).decode()` keeps it.
+All six functions take `delimiter=","` and `quote='"'`. Readers preserve line breaks within quotes; writers end rows
+with `\r\n`. Reading a file can also raise `IoError` or `ParseError` for invalid UTF-8.
 
 ### `std.encoding`
 
