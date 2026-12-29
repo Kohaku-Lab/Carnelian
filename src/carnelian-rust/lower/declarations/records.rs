@@ -40,8 +40,8 @@ impl Lowerer<'_> {
             self.needs(Helper::FloatText);
         }
         let bound = match direction {
-            Direction::Read => "FromRow",
-            Direction::Write => "ToRow",
+            Direction::Read => "FromJson",
+            Direction::Write => "ToJson",
         };
         format!("<T: carnelian_std::{bound}>")
     }

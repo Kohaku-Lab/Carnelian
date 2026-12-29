@@ -9,5 +9,5 @@ mod writer;
 pub use fields::FieldError;
 pub use reader::JsonReader;
 pub use scalars::JsonToken;
-pub use values::FromRow;
-pub use writer::{JsonWriter, ToRow};
+pub use values::FromJson;
+pub use writer::{JsonWriter, ToJson};

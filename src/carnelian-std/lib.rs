@@ -24,5 +24,5 @@ pub mod term;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;
-pub use records::{FieldError, FromRow, JsonReader, JsonToken, JsonWriter, ToRow};
+pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};

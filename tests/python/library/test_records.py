@@ -13,7 +13,7 @@ class Customer:
     name: str
     phone: str | None
 
-    def to_row(self) -> str:
+    def to_json(self) -> str:
         return self.name
 
 class Order:
@@ -148,9 +148,9 @@ def report(text: str) -> Report:
     program.write_text(source, encoding="utf-8")
     command = [sys.executable, "-m", "carnelian", "build", str(program)]
     rust = subprocess.check_output(command, text=True, encoding="utf-8")
-    assert "impl carnelian_std::FromRow for Report" in rust
-    assert "impl carnelian_std::ToRow for Report" not in rust
-    assert "FromRow for Unused" not in rust and "ToRow for Unused" not in rust
+    assert "impl carnelian_std::FromJson for Report" in rust
+    assert "impl carnelian_std::ToJson for Report" not in rust
+    assert "FromJson for Unused" not in rust and "ToJson for Unused" not in rust
 
 
 def test_write_only_through_a_factory(folder: Path):
@@ -170,4 +170,4 @@ def main():
     assert lines(folder, program) == ['{"id":9}']
     command = [sys.executable, "-m", "carnelian", "build", str(model)]
     rust = subprocess.check_output(command, text=True, encoding="utf-8")
-    assert "impl carnelian_std::ToRow for Item" in rust and "FromRow for Item" not in rust
+    assert "impl carnelian_std::ToJson for Item" in rust and "FromJson for Item" not in rust

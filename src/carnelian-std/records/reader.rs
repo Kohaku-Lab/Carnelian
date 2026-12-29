@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use super::{FieldError, FromRow, JsonToken};
+use super::{FieldError, FromJson, JsonToken};
 use crate::Dict;
 
 /// One document and the position of its next value.
@@ -18,7 +18,7 @@ pub struct JsonReader<'a> {
 
 impl<'a> JsonReader<'a> {
     /// Reads exactly one value, checking the end of the document.
-    pub fn parse<T: FromRow>(
+    pub fn parse<T: FromJson>(
         text: &'a str,
         typed: bool,
         allow_extra: bool,
@@ -69,7 +69,7 @@ impl<'a> JsonReader<'a> {
     }
 
     /// Reads the next value directly into its destination type.
-    fn read<T: FromRow>(&mut self) -> Result<T, FieldError> {
+    fn read<T: FromJson>(&mut self) -> Result<T, FieldError> {
         self.space();
         if self.depth > 128 {
             return Err(self.error("more than 128 values stand in each other"));
@@ -77,11 +77,11 @@ impl<'a> JsonReader<'a> {
 
         let start = self.at;
         let token = self.token()?;
-        T::from_row(self, start, token)
+        T::from_json(self, start, token)
     }
 
     /// Reads a named field once, distinguishing a missing field from null.
-    pub fn field<T: FromRow>(&mut self, slot: &mut Option<T>) -> Result<bool, FieldError> {
+    pub fn field<T: FromJson>(&mut self, slot: &mut Option<T>) -> Result<bool, FieldError> {
         if slot.is_some() {
             return Err(FieldError::duplicate(self.key_at));
         }
@@ -90,7 +90,7 @@ impl<'a> JsonReader<'a> {
     }
 
     /// Gives a field its value or reports its absence at the start of the object.
-    pub fn required<T: FromRow>(
+    pub fn required<T: FromJson>(
         value: Option<T>,
         start: usize,
         key: &str,
@@ -166,7 +166,7 @@ impl<'a> JsonReader<'a> {
     }
 
     /// Reads all named fields of an object into an ordered dictionary.
-    pub fn fields<T: FromRow>(&mut self) -> Result<Dict<String, T>, FieldError> {
+    pub fn fields<T: FromJson>(&mut self) -> Result<Dict<String, T>, FieldError> {
         let mut fields = Dict::with_capacity(4);
         self.object(|reader, key| {
             if reader.typed && fields.contains_key(key) {
@@ -179,7 +179,7 @@ impl<'a> JsonReader<'a> {
     }
 
     /// Reads a list into its final vector.
-    pub fn items<T: FromRow>(&mut self) -> Result<Vec<T>, FieldError> {
+    pub fn items<T: FromJson>(&mut self) -> Result<Vec<T>, FieldError> {
         let mut items = Vec::new();
         self.space();
         if self.take(b']') {
@@ -203,9 +203,9 @@ impl<'a> JsonReader<'a> {
     }
 }
 
-impl FromRow for () {
+impl FromJson for () {
     /// Consumes a valid value without retaining it.
-    fn from_row(
+    fn from_json(
         reader: &mut JsonReader<'_>,
         _: usize,
         token: JsonToken<'_>,
