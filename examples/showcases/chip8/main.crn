@@ -1,7 +1,6 @@
 """Trace an instruction stream or play it on a green phosphor terminal."""
 
 from std.cli import CliError, Parsed, Parser
-from std.env import args
 from std.io import flush_stdout, write_stdout
 from std.time import Duration, Instant, nanoseconds, sleep_duration
 from std.encoding.hex import encode_upper
@@ -86,7 +85,7 @@ def frame(mutable cpu: Cpu, cycles: int, trace: bool):
 
 def main() raises CliError, IoError, RomError:
     """Play the selected cartridge or print three reproducible snapshots."""
-    given = parser().parse(args()) or raise
+    given = parser().parse() or raise
     if given.help_requested:
         print(parser().help_text())
         return

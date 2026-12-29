@@ -1,7 +1,6 @@
 """Render a short track, add effects and write a mono WAV file."""
 
 from std.cli import CliError, Parser
-from std.env import args
 from std.math import sqrt
 
 from .effects import Delay, Effect, FadeOut, LowPass, SoftClip
@@ -46,7 +45,7 @@ def main() raises CliError, IoError:
     """Render, process, save and preview the track."""
     parser = Parser("synthwave", "Render a seven-second track.")
     parser.option("bpm", "b", "beats per minute, 30 to 300", default="120")
-    given = parser.parse(args()) or raise
+    given = parser.parse() or raise
     if given.help_requested:
         print(parser.help_text())
         return

@@ -1,7 +1,6 @@
 """A spinning, faceted Carnelian gemstone raymarcher for truecolor terminals."""
 
 from std.cli import CliError, Parser
-from std.env import args
 from std.io import flush_stdout, write_stdout
 from std.math import PI, TAU, clamp, cos, sin, sqrt
 from std.time import Instant, milliseconds, sleep_duration
@@ -276,7 +275,7 @@ def main() raises CliError, IoError:
     parser.option("size", "s", "pixels per side (even for ANSI, default 46 or 400 for ppm)")
     parser.option("frames", "f", "stop after this many frames (default 96)")
 
-    given = parser.parse(args()) or raise
+    given = parser.parse() or raise
     if given.help_requested:
         print(parser.help_text())
         return

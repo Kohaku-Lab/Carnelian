@@ -375,15 +375,21 @@ read, not even the keyboard.
 
 ### `std.cli`
 
+`given = parser.parse() or raise` reads the command line. `parser.parse([])` explicitly parses no arguments.
+
 | Name | What it does |
 |---|---|
-| `Parser(program, about)` | what a program takes: `flag`, `option`, `positional`, then `parse(args())` |
-| `Parsed` | what it got: `flag`, `option`, `option_or`, `option_int`, `option_float`, `options`, `positional`, `positionals`, `rest` |
+| `Parser(name, description="")` | a command with `-h` and `--help` built in |
+| `flag(name, short="", help="")` | declares a switch |
+| `option(name, short="", help="", default=None, required=False, multiple=False)` | declares an option that takes a value |
+| `positional(name, help="", required=True, multiple=False)` | declares an argument by position |
+| `keep_rest()`, `help_text()` | accepts words after `--`, or gives the usage text |
+| `parse(argv=None)` | gives a `Parsed` from arguments without the program name |
+| `Parsed` | `help_requested`, `flag(name)`, `option(name)`, `option_or(name, fallback)`, `option_int(name)`, `option_float(name)`, `options(name)`, `positional(name)`, `positionals(name)`, `rest()` |
 | `CliError` | what the user wrote wrong |
 
 ```python
 from std.cli import CliError, Parser
-from std.env import args
 
 
 def main() raises CliError:
@@ -392,7 +398,7 @@ def main() raises CliError:
     parser.option("times", "n", "how often", default="1")
     parser.flag("loud", "l", "in capital letters")
 
-    given = parser.parse(args()) or raise
+    given = parser.parse() or raise
     if given.help_requested:
         print(parser.help_text())
         return

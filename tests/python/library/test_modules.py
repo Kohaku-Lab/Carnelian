@@ -49,6 +49,23 @@ def main():
     assert run(program, CARNELIAN_TEST_EMPTY="yes")[:2] == (0, "yes\n")
 
 
+def test_only_an_omitted_argument_list_reads_the_command_line(folder: Path):
+    """Checks that an explicit empty list ignores real command-line arguments."""
+    program = folder / "flags.crn"
+    text = """from std.cli import Parser
+
+
+def main():
+    parser = Parser("flags")
+    parser.flag("quiet")
+    print((parser.parse() or stop).flag("quiet"), (parser.parse([]) or stop).flag("quiet"))
+"""
+    program.write_text(text, encoding="utf-8")
+    assert run(program, "--quiet")[:2] == (0, "True False\n")
+    code, _, why = run(program, "--unknown")
+    assert code != 0 and "--unknown" in why
+
+
 def test_a_program_gets_what_stands_behind_it(folder: Path):
     program = folder / "said.crn"
     text = "from std.env import args\n\n\ndef main():\n    print(args())\n"

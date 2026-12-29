@@ -4,6 +4,8 @@ A declaration that cannot work, such as a name that is there twice, stops the pr
 that was never declared. What is wrong with the arguments of the user is a `CliError`.
 """
 
+from .env import args
+
 
 class CliError(Exception):
     """An invalid command line or a value that cannot be converted."""
@@ -302,7 +304,13 @@ class Parser:
         if left > 0 and not (self._keeps_rest and left <= len(parsed._rest)):
             raise CliError(f"unexpected positional: {words[at]}")
 
-    def parse(self, argv: list[str]) -> Parsed raises CliError:
+    def parse(self, argv: list[str] | None = None) -> Parsed raises CliError:
+        """Parses the command line or the given list, without the program name."""
+        if argv is None:
+            return self._parse(args()) or raise
+        return self._parse(argv) or raise
+
+    def _parse(self, argv: list[str]) -> Parsed raises CliError:
         """Parse arguments without the program name. Help skips required checks.
 
         After --, words are literal positionals. The entire suffix is available through rest().
