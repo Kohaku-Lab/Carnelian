@@ -1,0 +1,42 @@
+$ invoices 
+Client        Lines    Subtotal    Discount        Tax       Total
+------------------------------------------------------------------
+Northwind         3      824.60       82.46      59.47      801.61
+Cedar, Co.        1      570.00       57.00     102.60      615.60
+Kestrel Labs      3       52.25        0.00       4.48       56.73
+------------------------------------------------------------------
+Total             7     1446.85      139.46     166.55     1473.94
+
+$ invoices --half-up --client Kestrel Labs
+Client        Lines    Subtotal    Discount        Tax       Total
+------------------------------------------------------------------
+Kestrel Labs      3       52.25        0.00       4.49       56.74
+------------------------------------------------------------------
+Total             3       52.25        0.00       4.49       56.74
+
+$ invoices --csv
+client,lines,subtotal,discount,tax,total
+Northwind,3,824.60,82.46,59.47,801.61
+"Cedar, Co.",1,570.00,57.00,102.60,615.60
+Kestrel Labs,3,52.25,0.00,4.48,56.73
+
+$ invoices --discount-pct 150
+--discount-pct must be between 0 and 100
+Try --help.
+
+$ invoices --help
+Usage: invoices [options] [<table>]
+
+Calculates exact client invoices and taxes from a CSV table.
+
+Arguments:
+  [<table>]  a CSV file with client, description, quantity, unit_price and tax_pct; without one, a sample
+
+Options:
+  -h, --help                  Show this help message.
+  -c, --client <value>        only include this client (repeatable)
+  -d, --discount-at <value>   subtotal threshold for a volume discount (default: 500)
+  -p, --discount-pct <value>  volume discount percentage (default: 10)
+  -u, --half-up               round half-cents up instead of banker's rounding (half-to-even)
+  -C, --csv                   write the summary as CSV
+

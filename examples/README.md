@@ -71,6 +71,8 @@ These are Carnelian alone, in several files. The function `main()` in `main.crn`
 | [Ledger](programs/ledger/) | keeps the accounts of a household, with interest and fees | an amount with `+` and `<`, kinds of accounts, `with` |
 | [Journal](programs/journal/) | keeps a journal in a file, and tells what is in it | files and time of Rust, a class as a key, errors with a line |
 | [Weather](programs/weather/) | reads a table of measurements, and writes a chart or JSON | the standard library, arguments, what may not be there |
+| [Checks](programs/checks/) | runs due repository or release checks on a schedule and logs failures | `std.process`, `std.datetime`, `std.logging`, `std.cli` |
+| [Invoices](programs/invoices/) | calculates client invoices, volume discounts, and taxes from CSV | `std.decimal`, `std.csv`, `std.seq`, `std.cli` |
 
 ```sh
 carnelian run examples/programs/json/main.crn

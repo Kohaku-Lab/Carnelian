@@ -1,0 +1,136 @@
+"""Groups line items by client and calculates exact cent totals, discounts, and taxes."""
+
+from std.csv import write_dicts
+from std.decimal import Decimal, parse_decimal
+from std.seq import grouped
+from std.text import pad_left, pad_right
+
+from .items import LineItem
+
+
+class Invoice:
+    """Exact financial summary for one client."""
+
+    client: str
+    lines: int
+    subtotal: Decimal
+    discount: Decimal
+    tax: Decimal
+    total: Decimal
+
+
+def _cents() -> Decimal:
+    """Two decimal places (`0.01`) for currency rounding."""
+    return parse_decimal("0.01") or stop
+
+
+def bill_clients(
+    items: list[LineItem],
+    discount_at: Decimal,
+    discount_pct: Decimal,
+    rounding: str,
+) -> list[Invoice]:
+    """Produces one exact invoice per client, sorted from largest total to smallest."""
+    cents = _cents()
+    hundred = Decimal(100)
+    zero = Decimal(0)
+    invoices: list[Invoice] = []
+
+    for client, group in grouped(items, lambda one: one.client).items():
+        line_nets = [(one.quantity * one.unit_price).quantize(cents, rounding) for one in group]
+        subtotal = zero
+        for net in line_nets:
+            subtotal = subtotal + net
+
+        rate = discount_pct if discount_pct > zero and subtotal >= discount_at else zero
+        discount = zero
+        tax = zero
+        for one, net in zip(group, line_nets):
+            discounted = (net * (hundred - rate) / hundred).quantize(cents, rounding)
+            discount = discount + (net - discounted)
+            line_tax = (discounted * one.tax_pct / hundred).quantize(cents, rounding)
+            tax = tax + line_tax
+
+        total = subtotal - discount + tax
+        invoices.append(
+            Invoice(
+                client,
+                len(group),
+                subtotal.quantize(cents, rounding),
+                discount.quantize(cents, rounding),
+                tax.quantize(cents, rounding),
+                total.quantize(cents, rounding),
+            )
+        )
+
+    invoices.sort(key=lambda one: one.client)
+    invoices.sort(key=lambda one: one.total, reverse=True)
+    return invoices
+
+
+def summary_table(invoices: list[Invoice]) -> str:
+    """Formats aligned columns per client with an exact grand-total row."""
+    if not invoices:
+        return "no items"
+
+    cents = _cents()
+    name_width = max(max(len(one.client) for one in invoices), len("Client"))
+    header = (
+        f"{pad_right('Client', name_width)}  "
+        + f"{pad_left('Lines', 5)}  "
+        + f"{pad_left('Subtotal', 10)}  "
+        + f"{pad_left('Discount', 10)}  "
+        + f"{pad_left('Tax', 9)}  "
+        + f"{pad_left('Total', 10)}"
+    )
+    rule = "-" * len(header)
+    rows = [header, rule]
+
+    grand_lines = 0
+    grand_sub = Decimal(0).quantize(cents)
+    grand_disc = Decimal(0).quantize(cents)
+    grand_tax = Decimal(0).quantize(cents)
+    grand_total = Decimal(0).quantize(cents)
+
+    for one in invoices:
+        grand_lines += one.lines
+        grand_sub = grand_sub + one.subtotal
+        grand_disc = grand_disc + one.discount
+        grand_tax = grand_tax + one.tax
+        grand_total = grand_total + one.total
+        rows.append(
+            f"{pad_right(one.client, name_width)}  "
+            + f"{pad_left(str(one.lines), 5)}  "
+            + f"{pad_left(str(one.subtotal), 10)}  "
+            + f"{pad_left(str(one.discount), 10)}  "
+            + f"{pad_left(str(one.tax), 9)}  "
+            + f"{pad_left(str(one.total), 10)}"
+        )
+
+    rows.append(rule)
+    rows.append(
+        f"{pad_right('Total', name_width)}  "
+        + f"{pad_left(str(grand_lines), 5)}  "
+        + f"{pad_left(str(grand_sub), 10)}  "
+        + f"{pad_left(str(grand_disc), 10)}  "
+        + f"{pad_left(str(grand_tax), 9)}  "
+        + f"{pad_left(str(grand_total), 10)}"
+    )
+    return "\n".join(rows)
+
+
+def summary_csv(invoices: list[Invoice]) -> str:
+    """Writes client invoice summaries as CSV with exact two-decimal amounts."""
+    headers = ["client", "lines", "subtotal", "discount", "tax", "total"]
+    rows = [
+        {
+            "client": one.client,
+            "lines": str(one.lines),
+            "subtotal": str(one.subtotal),
+            "discount": str(one.discount),
+            "tax": str(one.tax),
+            "total": str(one.total),
+        }
+        for one in invoices
+    ]
+    return write_dicts(headers, rows).replace("\r\n", "\n").strip()

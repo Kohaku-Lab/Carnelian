@@ -1,0 +1,87 @@
+"""Decides which checks are due, runs them without a shell, and logs what happens."""
+
+from std.datetime import DateTime, TimeDelta
+from std.logging import error as log_error, info as log_info, warning as log_warning
+from std.process import ProcessError, TimeoutError, run
+
+
+class Check:
+    """A named command with a re-run interval and a per-run timeout in seconds."""
+
+    name: str
+    command: list[str]
+    every: TimeDelta
+    timeout: float = 30.0
+
+
+enum Status:
+    """The result of evaluating or running one check."""
+
+    Fresh(next_due: TimeDelta)
+    Passed
+    Failed
+    TimedOut(seconds: float)
+    Missing
+
+
+class Outcome:
+    """What happened for a single check, and the last time it passed if known."""
+
+    name: str
+    status: Status
+    last_ok: DateTime | None
+
+    def is_ok(self) -> bool:
+        """Whether the check either passed now or was still fresh."""
+        match self.status:
+            case Status.Fresh(_) | Status.Passed:
+                return True
+            case _:
+                return False
+
+
+def is_due(check: Check, last_ok: DateTime | None, at: DateTime, force: bool) -> bool:
+    """Whether a check should run at `at` given its last passing timestamp."""
+    if force or last_ok is None:
+        return True
+    return last_ok + check.every <= at
+
+
+def run_one(check: Check, last_ok: DateTime | None, at: DateTime, force: bool) -> Outcome:
+    """Skips a fresh check, or runs the command and logs warnings or errors to stderr."""
+    if not is_due(check, last_ok, at, force) and last_ok is not None:
+        remaining = (last_ok + check.every) - at
+        log_info(f"skip {check.name} (fresh)", module="checks")
+        return Outcome(check.name, Status.Fresh(remaining), clone(last_ok))
+
+    log_info(f"run {check.name}", module="checks")
+    try:
+        output = run(check.command, timeout=check.timeout)
+        output.check()
+        return Outcome(check.name, Status.Passed, clone(at))
+    except ProcessError as err:
+        log_warning(f"{check.name} exited with code {err.code}", module="checks")
+        return Outcome(check.name, Status.Failed, clone(last_ok))
+    except TimeoutError as err:
+        log_error(f"{check.name} timed out after {err.timeout}s", module="checks")
+        return Outcome(check.name, Status.TimedOut(err.timeout), clone(last_ok))
+    except IoError as err:
+        log_error(f"{check.name} could not start: {err}", module="checks")
+        return Outcome(check.name, Status.Missing, clone(last_ok))
+
+
+def run_all(
+    checks: list[Check],
+    mutable history: dict[str, DateTime],
+    at: DateTime,
+    force: bool = False,
+) -> list[Outcome]:
+    """Runs all due checks in order and updates `history` for each check that passes."""
+    outcomes: list[Outcome] = []
+    for check in checks:
+        previous = history.get(check.name)
+        outcome = run_one(check, previous, at, force)
+        if outcome.status == Status.Passed:
+            history[check.name] = clone(at)
+        outcomes.append(outcome)
+    return outcomes

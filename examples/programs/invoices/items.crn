@@ -1,0 +1,49 @@
+"""Reads billable line items from CSV into exact Decimal amounts."""
+
+from std.csv import CsvError, parse_dicts
+from std.decimal import Decimal, DecimalError, parse_decimal
+
+
+class RowError(Exception):
+    """A line item field that is missing, not a number, or out of range."""
+
+    row: int
+    column: str
+    text: str
+    reason: str
+
+
+class LineItem:
+    """One billable line belonging to a client."""
+
+    client: str
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    tax_pct: Decimal
+
+
+def read_items(text: str) -> list[LineItem] raises CsvError, RowError:
+    """Reads a CSV table with columns client, description, quantity, unit_price and tax_pct."""
+    items: list[LineItem] = []
+    for index, row in enumerate(parse_dicts(text) or raise, 2):
+        client = row.get("client", "").strip()
+        if not client:
+            raise RowError(index, "client", "", "client name is required")
+        description = row.get("description", "").strip()
+        quantity = _decimal_field(index, "quantity", row.get("quantity", "")) or raise
+        if quantity <= Decimal(0):
+            raise RowError(index, "quantity", str(quantity), "must be positive")
+        unit_price = _decimal_field(index, "unit_price", row.get("unit_price", "")) or raise
+        if unit_price < Decimal(0):
+            raise RowError(index, "unit_price", str(unit_price), "cannot be negative")
+        tax_pct = _decimal_field(index, "tax_pct", row.get("tax_pct", "")) or raise
+        if tax_pct < Decimal(0) or Decimal(100) < tax_pct:
+            raise RowError(index, "tax_pct", str(tax_pct), "must be between 0 and 100")
+        items.append(LineItem(client, description, quantity, unit_price, tax_pct))
+    return items
+
+
+def _decimal_field(row: int, column: str, text: str) -> Decimal raises RowError:
+    """Parses one CSV cell as a Decimal, wrapping parse failures with row and column."""
+    return parse_decimal(text) or raise RowError(row, column, text, "not a valid decimal")

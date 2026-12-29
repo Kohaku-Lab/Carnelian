@@ -1,0 +1,142 @@
+"""Runs due repository or release checks on a schedule, logging failures and updating history."""
+
+from std.cli import CliError, Parsed, Parser
+from std.datetime import DateTime, DateTimeError, TimeDelta, now_utc, parse_datetime
+from std.env import args
+from std.logging import INFO, OFF, WARNING, set_level
+from std.text import pad_right
+
+from .history import HistoryError, format_history, format_span, parse_history
+from .runner import Check, Outcome, Status, run_all
+
+SAMPLE_HISTORY = """# UTC timestamp and check name
+2026-04-10T10:00:00Z  fmt
+2026-04-08T12:00:00Z  toolchain
+2026-03-11T12:00:00Z  deploy-tool
+"""
+
+
+def default_checks() -> list[Check]:
+    """A small set of checks that work on Windows, Linux, and macOS."""
+    return [
+        Check("fmt", ["cargo", "--version"], TimeDelta(hours=6), 10.0),
+        Check("toolchain", ["cargo", "--version"], TimeDelta(hours=24), 10.0),
+        Check("lint", ["cargo", "--no-such-flag"], TimeDelta(hours=12), 10.0),
+        Check("deploy-tool", ["carnelian-missing-tool-example"], TimeDelta(days=7), 10.0),
+    ]
+
+
+def parser() -> Parser:
+    """Declares the command-line flags and options."""
+    cli = Parser("checks", "Runs due build or health checks and records passing timestamps.")
+    cli.option("history", "H", "path to a history file; without one, uses the built-in sample")
+    cli.option("as-of", "a", "evaluate schedule at this UTC ISO 8601 timestamp instead of now")
+    cli.option("only", "o", "run only checks with this name", multiple=True)
+    cli.flag("force", "f", "run checks even when their last pass is still fresh")
+    cli.flag("verbose", "v", "emit INFO logs to standard error")
+    cli.flag("quiet", "q", "silence log output on standard error")
+    cli.flag("write", "w", "write updated timestamps back to the history file")
+    return cli
+
+
+def status_label(status: Status) -> str:
+    """Short human-readable status column for one outcome."""
+    match status:
+        case Status.Fresh(next_due):
+            return f"fresh (due in {format_span(next_due)})"
+        case Status.Passed:
+            return "passed"
+        case Status.Failed:
+            return "failed"
+        case Status.TimedOut(seconds):
+            return f"timed out ({seconds}s)"
+        case Status.Missing:
+            return "missing"
+
+
+def render_report(outcomes: list[Outcome], at: DateTime) -> str:
+    """Formats the status table and summary line for all evaluated checks."""
+    if not outcomes:
+        return "no checks selected"
+
+    width = max(len(one.name) for one in outcomes)
+    stamp = at.to_offset(0).strftime("%Y-%m-%d %H:%M:%SZ")
+    lines = [f"Checks at {stamp}"]
+
+    ok_count = 0
+    for one in outcomes:
+        if one.is_ok():
+            ok_count += 1
+        previous = one.last_ok
+        last = "never" if previous is None else f"{format_span(at - previous)} ago"
+        if one.status == Status.Passed:
+            last = "just now"
+        lines.append(
+            f"  {pad_right(one.name, width)}  {pad_right(status_label(one.status), 22)}  last ok: {last}"
+        )
+
+    lines.append(f"Summary: {ok_count}/{len(outcomes)} ok")
+    return "\n".join(lines)
+
+
+def execute(given: Parsed) -> str raises CliError, HistoryError, DateTimeError, IoError:
+    """Loads history, runs selected checks, optionally saves history, and formats the report."""
+    if given.flag("quiet"):
+        set_level(OFF)
+    elif given.flag("verbose"):
+        set_level(INFO)
+    else:
+        set_level(WARNING)
+
+    history_path = given.option("history")
+    raw_history = SAMPLE_HISTORY if history_path is None else read_text(history_path) or raise
+    history = parse_history(raw_history) or raise
+
+    as_of_text = given.option("as-of")
+    at = now_utc() if as_of_text is None else (parse_datetime(as_of_text) or raise)
+    if at.offset_minutes is None:
+        raise CliError("--as-of must include a UTC offset such as Z or +00:00")
+
+    wanted = given.options("only")
+    checks = [one for one in default_checks() if not wanted or one.name in wanted]
+    outcomes = run_all(checks, history, at, force=given.flag("force"))
+
+    if given.flag("write") and history_path is not None:
+        write_text(history_path, format_history(history) + "\n") or raise
+
+    return render_report(outcomes, at)
+
+
+def told(argv: list[str]) -> str:
+    """Runs one command line and formats any user or I/O error cleanly."""
+    try:
+        given = parser().parse(argv)
+        if given.help_requested:
+            return parser().help_text()
+        return execute(given)
+    except CliError as error:
+        return f"{error}\nTry --help."
+    except HistoryError as error:
+        return f"history line {error.line} is invalid: {error.text}"
+    except DateTimeError as error:
+        return f"invalid timestamp: {error}"
+    except IoError as error:
+        return f"cannot access history: {error}"
+
+
+def main():
+    given = args()
+    if given:
+        print(told(given))
+        return
+
+    # Without arguments, demonstrate scheduled, forced, filtered, and help invocations.
+    for argv in [
+        ["--as-of", "2026-04-10T12:00:00Z"],
+        ["--as-of", "2026-04-10T12:00:00Z", "--only", "fmt", "--only", "toolchain", "--force"],
+        ["--as-of", "not-a-date"],
+        ["--help"],
+    ]:
+        print("$ checks", " ".join(argv))
+        print(told(argv))
+        print()

@@ -1,0 +1,32 @@
+$ checks --as-of 2026-04-10T12:00:00Z
+Checks at 2026-04-10 12:00:00Z
+  fmt          fresh (due in 4h)       last ok: 2h ago
+  toolchain    passed                  last ok: just now
+  lint         failed                  last ok: never
+  deploy-tool  missing                 last ok: 30d ago
+Summary: 2/4 ok
+
+$ checks --as-of 2026-04-10T12:00:00Z --only fmt --only toolchain --force
+Checks at 2026-04-10 12:00:00Z
+  fmt        passed                  last ok: just now
+  toolchain  passed                  last ok: just now
+Summary: 2/2 ok
+
+$ checks --as-of not-a-date
+invalid timestamp: expected a digit at position 1
+
+$ checks --help
+Usage: checks [options]
+
+Runs due build or health checks and records passing timestamps.
+
+Options:
+  -h, --help             Show this help message.
+  -H, --history <value>  path to a history file; without one, uses the built-in sample
+  -a, --as-of <value>    evaluate schedule at this UTC ISO 8601 timestamp instead of now
+  -o, --only <value>     run only checks with this name (repeatable)
+  -f, --force            run checks even when their last pass is still fresh
+  -v, --verbose          emit INFO logs to standard error
+  -q, --quiet            silence log output on standard error
+  -w, --write            write updated timestamps back to the history file
+

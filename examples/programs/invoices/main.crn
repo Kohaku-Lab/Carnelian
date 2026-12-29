@@ -1,0 +1,96 @@
+"""Calculates client invoices with exact Decimal arithmetic from a CSV of billable line items."""
+
+from std.cli import CliError, Parsed, Parser
+from std.csv import CsvError
+from std.decimal import Decimal, DecimalError, ROUND_HALF_EVEN, ROUND_HALF_UP, parse_decimal
+from std.env import args
+
+from .billing import bill_clients, summary_csv, summary_table
+from .items import RowError, read_items
+
+SAMPLE = """client,description,quantity,unit_price,tax_pct
+Northwind,Architecture review,4.5,125.50,8.25
+Northwind,Support retainer,1,200.00,8.25
+Northwind,Printed handbook,3,19.95,5
+Kestrel Labs,Sticker pack,3,0.10,0
+Kestrel Labs,Sensor kit,2,14.25,7.5
+Kestrel Labs,Calibration fee,1,23.45,10
+"Cedar, Co.",Data migration,6,95.00,20
+"""
+
+
+def parser() -> Parser:
+    """Declares command-line options for the invoice calculator."""
+    cli = Parser("invoices", "Calculates exact client invoices and taxes from a CSV table.")
+    cli.positional(
+        "table",
+        "a CSV file with client, description, quantity, unit_price and tax_pct; without one, a sample",
+        required=False,
+    )
+    cli.option("client", "c", "only include this client", multiple=True)
+    cli.option("discount-at", "d", "subtotal threshold for a volume discount", default="500")
+    cli.option("discount-pct", "p", "volume discount percentage", default="10")
+    cli.flag("half-up", "u", "round half-cents up instead of banker's rounding (half-to-even)")
+    cli.flag("csv", "C", "write the summary as CSV")
+    return cli
+
+
+def _option_decimal(given: Parsed, name: str) -> Decimal raises CliError:
+    """Parses a decimal CLI option or turns parse failures into `CliError`."""
+    raw = given.option_or(name, "0")
+    return parse_decimal(raw) or raise CliError(f"invalid decimal for --{name}: '{raw}'")
+
+
+def answer(given: Parsed) -> str raises CliError, CsvError, RowError, IoError:
+    """Reads items, applies filters and discounts, and formats the summary."""
+    path = given.positional("table")
+    text = SAMPLE if path is None else read_text(path) or raise
+
+    discount_at = _option_decimal(given, "discount-at") or raise
+    discount_pct = _option_decimal(given, "discount-pct") or raise
+    if discount_at < Decimal(0):
+        raise CliError("--discount-at cannot be negative")
+    if discount_pct < Decimal(0) or Decimal(100) < discount_pct:
+        raise CliError("--discount-pct must be between 0 and 100")
+
+    wanted = given.options("client")
+    items = [one for one in read_items(text) or raise if not wanted or one.client in wanted]
+    rounding = ROUND_HALF_UP if given.flag("half-up") else ROUND_HALF_EVEN
+    invoices = bill_clients(items, discount_at, discount_pct, rounding)
+    return summary_csv(invoices) if given.flag("csv") else summary_table(invoices)
+
+
+def told(argv: list[str]) -> str:
+    """Runs one command line and formats any input or I/O error cleanly."""
+    try:
+        given = parser().parse(argv)
+        if given.help_requested:
+            return parser().help_text()
+        return answer(given)
+    except CliError as error:
+        return f"{error}\nTry --help."
+    except CsvError as error:
+        return f"CSV error at line {error.line}, column {error.column}: {error.message}"
+    except RowError as error:
+        return f"row {error.row} `{error.column}` (`{error.text}`): {error.reason}"
+    except IoError as error:
+        return f"cannot read the table: {error}"
+
+
+def main():
+    given = args()
+    if given:
+        print(told(given))
+        return
+
+    # Without arguments, show banker's vs half-up rounding, CSV export, error handling, and help.
+    for argv in [
+        [],
+        ["--half-up", "--client", "Kestrel Labs"],
+        ["--csv"],
+        ["--discount-pct", "150"],
+        ["--help"],
+    ]:
+        print("$ invoices", " ".join(argv))
+        print(told(argv))
+        print()

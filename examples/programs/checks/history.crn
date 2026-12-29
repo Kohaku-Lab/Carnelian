@@ -1,0 +1,57 @@
+"""Reads and writes the UTC timestamps when each check last passed."""
+
+from std.datetime import DateTime, DateTimeError, TimeDelta, parse_datetime
+
+
+class HistoryError(Exception):
+    """A malformed line in a check history file."""
+
+    line: int
+    text: str
+
+
+def parse_history(text: str) -> dict[str, DateTime] raises HistoryError:
+    """Reads `ISO8601_UTC  name` lines into the latest passing UTC time for each check."""
+    passed: dict[str, DateTime] = {}
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise HistoryError(number, line)
+        when = parse_datetime(parts[0]) or raise HistoryError(number, line)
+        if when.offset_minutes is None:
+            raise HistoryError(number, line)
+        utc = when.to_offset(0)
+        name = parts[1]
+        previous = passed.get(name)
+        if previous is None or previous <= utc:
+            passed[name] = utc
+    return passed
+
+
+def format_history(passed: dict[str, DateTime]) -> str:
+    """Writes passing timestamps in canonical UTC ISO 8601 form, sorted by check name."""
+    lines: list[str] = []
+    for name in sorted(list(passed)):
+        stamp = passed[name].to_offset(0).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lines.append(f"{stamp}  {name}")
+    return "\n".join(lines)
+
+
+def format_span(span: TimeDelta) -> str:
+    """Formats a non-negative time span compactly, such as `2d 3h`, `45m`, or `now`."""
+    total = int(span.total_seconds())
+    if total <= 0:
+        return "now"
+    days = total // 86_400
+    hours = (total % 86_400) // 3_600
+    minutes = (total % 3_600) // 60
+    if days > 0:
+        return f"{days}d {hours}h" if hours > 0 else f"{days}d"
+    if hours > 0:
+        return f"{hours}h {minutes}m" if minutes > 0 else f"{hours}h"
+    if minutes > 0:
+        return f"{minutes}m"
+    return f"{total}s"

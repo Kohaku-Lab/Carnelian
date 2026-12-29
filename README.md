@@ -479,6 +479,8 @@ Whole programs that are Carnelian alone. `carnelian run examples/programs/json/m
 | [Ledger](examples/programs/ledger/) | keeps the accounts of a household, with interest and fees |
 | [Journal](examples/programs/journal/) | keeps a journal in a file, and tells what is in it |
 | [Weather](examples/programs/weather/) | reads a table of measurements, and writes a chart or JSON, as its arguments say |
+| [Checks](examples/programs/checks/) | runs due repository or release checks on a schedule and logs failures |
+| [Invoices](examples/programs/invoices/) | calculates exact client invoices, discounts, and taxes from CSV |
 
 Modules that a Rust `main.rs` beside them uses:
 
