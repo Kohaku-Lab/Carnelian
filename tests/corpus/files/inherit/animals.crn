@@ -58,3 +58,6 @@ class Base:
 
     def chain(self) -> str:
         return self.tag
+
+    def stamp(mutable self):
+        self.tag = self.tag + "!"

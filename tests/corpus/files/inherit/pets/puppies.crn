@@ -17,6 +17,7 @@ class Leaf(Mid):
     def __init__(self, x: bool):
         super().__init__(1 if x else 0)
         self.flag = x
+        self.stamp()
 
     def chain(self) -> str:
         return f"{super().chain()}:{self.flag}"

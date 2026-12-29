@@ -58,8 +58,8 @@ class Early:
     def __init__(self, unit: str):
         if not unit:
             return
-        self.unit = unit
         self.shout()
+        self.unit = unit
 
     def shout(self):
         print(self.unit)

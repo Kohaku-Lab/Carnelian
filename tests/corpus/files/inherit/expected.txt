@@ -5,5 +5,5 @@ Pip(3): YIP ... woof
 ['...', '... woof', 'yip']
 ['Mimi', 'Rex', 'Pip']
 ['Rex fetches', 'Pip fetches']
-n=1 1 True n=1:1:True
+n=1! 1 True n=1!:1:True
 OK:4:calm NONE:3:calm

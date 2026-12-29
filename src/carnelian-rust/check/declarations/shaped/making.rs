@@ -39,16 +39,8 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
     let is_field = |name: &str| class.fields.iter().any(|field| field.name.text == name);
 
     unknown_fields(&mut method.body, class, &mut wrong);
+    let mut tail = after_fields(&mut method.body, is_field);
     rewritten(&mut method.body, &mut |one| {
-        // A call of a method of its own stands for nothing from here on.
-        if let ExprKind::Call { callee, .. } = &one.kind {
-            if of_self(callee).is_some_and(|name| !is_field(&name)) {
-                wrong.push(not_whole(one.span));
-                one.kind = ExprKind::None;
-                return;
-            }
-        }
-
         let Some(name) = of_self(one) else {
             if matches!(&one.kind, ExprKind::Name(name) if name == "self") {
                 wrong.push(not_whole(one.span));
@@ -66,12 +58,13 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
     });
     given(&mut method.body, &class.fields, &mut wrong);
 
+    given(&mut tail, &class.fields, &mut wrong);
     if !method.is_copy {
         checker.found.append(&mut wrong);
     }
 
     with_defaults(&mut method, &class.fields);
-    let span = method.name.span;
+    let span = tail.first().map_or(method.name.span, |line| line.span);
     let args = class.fields.iter().map(|field| {
         let kind = ExprKind::Name(format!("self.{}", field.name.text));
         Arg { name: Some(field.name.clone()), value: Expr { kind, span } }
@@ -79,8 +72,40 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
     let callee = Box::new(Expr { kind: ExprKind::Name(NEW.to_owned()), span });
     let made = Expr { kind: ExprKind::Call { callee, args: args.collect() }, span };
 
-    method.body.push(Stmt { kind: StmtKind::Return(Some(made)), span });
+    let value = if tail.is_empty() { made } else { finish(&mut method.body, tail, made) };
+    method.body.push(Stmt { kind: StmtKind::Return(Some(value)), span });
     method
+}
+
+/// Separates the lines starting with the first call on the constructed object.
+fn after_fields(body: &mut Vec<Stmt>, is_field: impl Fn(&str) -> bool) -> Vec<Stmt> {
+    let uses_object = |line: &mut Stmt| {
+        let mut found = false;
+        rewritten(std::slice::from_mut(line), &mut |one| {
+            if let ExprKind::Call { callee, .. } = &one.kind {
+                found |= of_self(callee).is_some_and(|name| !is_field(&name));
+            }
+        });
+        found
+    };
+    let at = body.iter_mut().position(uses_object).unwrap_or(body.len());
+    body.split_off(at)
+}
+
+/// Binds the complete object and calls its methods before returning it.
+fn finish(body: &mut Vec<Stmt>, mut tail: Vec<Stmt>, made: Expr) -> Expr {
+    let span = made.span;
+    let name = Name { text: "init.made".to_owned(), span };
+    let kind = StmtKind::Assign { name: name.clone(), ty: None, value: made };
+    body.push(Stmt { kind, span });
+
+    rewritten(&mut tail, &mut |one| {
+        if matches!(&one.kind, ExprKind::Name(text) if text == "self") {
+            one.kind = ExprKind::Name(name.text.clone());
+        }
+    });
+    body.extend(tail);
+    Expr { kind: ExprKind::Name(name.text), span }
 }
 
 /// The field or the method that `self.name` reaches.

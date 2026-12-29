@@ -1,0 +1,29 @@
+"""Calls on self after all fields have a value."""
+
+
+class Account:
+    balance: int
+    opened: bool = False
+
+    def __init__(self, amount: int):
+        if amount < 0:
+            self.balance = 0
+        else:
+            self.balance = amount
+        if self.has_money():
+            self.deposit(2)
+        self.opened = True
+        self.balance += 1
+
+    def has_money(self) -> bool:
+        return self.balance > 0
+
+    def deposit(mutable self, amount: int):
+        self.balance += amount
+
+
+def main():
+    """Shows calls that look at self and calls that change it."""
+    for amount in range(-2, 5):
+        account = Account(amount)
+        print(account.balance, account.opened)

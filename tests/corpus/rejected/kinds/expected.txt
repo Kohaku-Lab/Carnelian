@@ -43,11 +43,11 @@ main.crn:60:13: type: `__init__` ends only after every field has its value
    |             ^^^^^^
    = choose by a condition: if ...: ... else: ...
 
-main.crn:62:9: type: there is no object yet: `__init__` only gives every field its value
+main.crn:61:9: type: `unit` does not always get a value
    |
-62 |         self.shout()
+61 |         self.shout()
    |         ^^^^^^^^^^^^
-   = do this in a function that makes one: def made(...):
+   = give it one on every way: self.unit = ...
 
 main.crn:72:21: type: `self.size` is int, and this is str
    |
