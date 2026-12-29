@@ -1,0 +1,202 @@
+"""Finds lines of a log: by level, by service, by a regular expression, or by letters in their order."""
+
+from std.json import Json
+from std.seq import frequencies
+from std.text import split_once
+
+from rust.regex import Regex
+
+export Level, LogEntry, MatchResult, QueryError, fuzzy_match, parse, query, to_json to python
+
+
+enum Level:
+    """How much a line of a log matters."""
+
+    Debug
+    Info
+    Warn
+    Error
+
+
+class LogEntry:
+    """A line of a log, such as `WARN|db|slow query`."""
+
+    level: Level
+    service: str
+    message: str
+
+
+class MatchResult:
+    """An entry that was found, and where: from which character of its message up to which."""
+
+    entry: LogEntry
+    score: int
+    spans: list[tuple[int, int]]
+
+
+class QueryError(Exception):
+    """A line or a part of a query that nobody understands."""
+
+    text: str
+
+
+def parse_level(word: str) -> Level raises QueryError:
+    """The level that a word names, in large or small letters."""
+    match word.upper():
+        case "DEBUG":
+            return Level.Debug
+        case "INFO":
+            return Level.Info
+        case "WARN":
+            return Level.Warn
+        case "ERROR":
+            return Level.Error
+        case _:
+            raise QueryError(word)
+
+
+def parse(line: str) -> LogEntry raises QueryError:
+    """The parts of a line. Its message may have a `|` of its own."""
+    match split_once(line, "|"):
+        case (level, rest):
+            match split_once(rest, "|"):
+                case (service, message):
+                    return LogEntry(parse_level(level) or raise, service, message)
+                case _:
+                    raise QueryError(line)
+        case _:
+            raise QueryError(line)
+
+
+def spans_of(places: list[int]) -> list[tuple[int, int]]:
+    """Sorted places, with those that are side by side as one span."""
+    spans: list[tuple[int, int]] = []
+    for place in places:
+        start, end = spans.pop() if spans else (place, place)
+        if place > end:
+            spans.append((start, end))
+            start = place
+
+        # Two parts of a query may have found the same character.
+        spans.append((start, max(end, place + 1)))
+    return spans
+
+
+def letters_of(word: str, message: str) -> list[int]:
+    """Where the letters of a word follow each other in a message.
+
+    Of all the places to begin, it takes the first one that gives the fewest pieces.
+    """
+    wanted = word.lower().chars()
+    signs = [sign.lower() for sign in message.chars()]
+    best: list[int] = []
+
+    for start in range(len(signs)):
+        places: list[int] = []
+        for at in range(start, len(signs)):
+            if len(places) < len(wanted) and signs[at] == wanted[len(places)]:
+                places.append(at)
+
+        is_whole = len(places) == len(wanted)
+        if is_whole and (not best or len(spans_of(places)) < len(spans_of(best))):
+            best = places
+    return best
+
+
+def matches_of(pattern: Regex, message: str) -> list[int]:
+    """Where a regular expression matches. Rust counts bytes, and this counts characters."""
+    data = message.encode()
+    places: list[int] = []
+    for found in pattern.find_iter(message):
+        start = len(data[: found.start()].decode() or stop)
+        places.extend(range(start, start + len(found.as_str())))
+    return places
+
+
+def result(entry: LogEntry, places: list[int]) -> MatchResult:
+    """What was found. Two points for each character, and one less for each piece."""
+    spans = spans_of(sorted(places))
+    characters = sum(end - start for start, end in spans)
+    return MatchResult(entry, 2 * characters - len(spans), spans)
+
+
+def fuzzy_match(entry: LogEntry, word: str) -> MatchResult | None:
+    """The entry with the letters of `word` in their order, or None if its message lacks one."""
+    places = letters_of(word, entry.message)
+    return result(entry, places) if places else None
+
+
+def query(lines: list[str], wanted: str) -> list[MatchResult] raises QueryError:
+    """The lines that have everything in `wanted`, and the best of them first.
+
+    `level=warn` and `service=db` choose lines, `regex=...` searches, and other words are fuzzy.
+    """
+    levels: list[Level] = []
+    services: list[str] = []
+    patterns: list[Regex] = []
+    words: list[str] = []
+
+    for term in wanted.split():
+        match split_once(term, "="):
+            case ("level", level):
+                levels.append(parse_level(level) or raise)
+            case ("service", service):
+                services.append(service)
+            case ("regex", pattern):
+                patterns.append(Regex(pattern) or raise QueryError(pattern))
+            case _:
+                words.append(term)
+
+    results: list[MatchResult] = []
+    for line in lines:
+        entry = parse(line) or raise
+        if levels and entry.level not in levels:
+            continue
+        if services and entry.service not in services:
+            continue
+
+        # Each part of the query has to be somewhere in the message.
+        found = [matches_of(pattern, entry.message) for pattern in patterns]
+        found += [letters_of(word, entry.message) for word in words]
+        if all(found):
+            places: list[int] = []
+            for some in found:
+                places.extend(some)
+            results.append(result(entry, places))
+
+    results.sort(key=lambda one: one.score, reverse=True)
+    return results
+
+
+def level_name(level: Level) -> str:
+    """The uppercase name of a log level for structured output."""
+    match level:
+        case Level.Debug:
+            return "DEBUG"
+        case Level.Info:
+            return "INFO"
+        case Level.Warn:
+            return "WARN"
+        case Level.Error:
+            return "ERROR"
+
+
+def to_json(results: list[MatchResult]) -> str:
+    """Structured matches and service counts as JSON for Rust and Python callers."""
+    service_counts = frequencies([one.entry.service for one in results])
+    matches = [
+        Json.Object(
+            {
+                "level": Json.Text(level_name(one.entry.level)),
+                "service": Json.Text(one.entry.service),
+                "message": Json.Text(one.entry.message),
+                "score": Json.Int(one.score),
+                "spans": Json.List(
+                    [Json.List([Json.Int(start), Json.Int(end)]) for start, end in one.spans]
+                ),
+            }
+        )
+        for one in results
+    ]
+    counts = Json.Object({service: Json.Int(count) for service, count in service_counts.items()})
+    return Json.Object({"matches": Json.List(matches), "by_service": counts}).to_json()

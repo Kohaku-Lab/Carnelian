@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.9.2,<2"]
+build-backend = "maturin"
+
+[project]
+name = "three-worlds"
+dynamic = ["version"]
+requires-python = ">=3.10"
+
+[tool.maturin]
+python-source = "python"
+module-name = "three_worlds._rs"
+features = ["python"]
