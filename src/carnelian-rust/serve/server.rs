@@ -8,7 +8,6 @@ use std::time::Duration;
 use crate::imports::Json;
 use crate::serve::documents::Documents;
 use crate::serve::messages::{answer, notice, object, read, text, unknown, write};
-use crate::serve::places::shown;
 
 /// How long nobody has to write until the files are checked.
 const PAUSE: Duration = Duration::from_millis(150);
@@ -84,7 +83,18 @@ impl<W: Write> Server<'_, W> {
                 self.documents.close(address);
                 self.tell(address, Vec::new())?;
             }
-            "textDocument/didSave" => {}
+            "textDocument/didSave" => self.documents.saved(),
+
+            "textDocument/hover" | "textDocument/definition" | "textDocument/documentSymbol" => {
+                let result = self.documents.query(method, address, params);
+                return write(self.to, &answer(id, result));
+            }
+            "carnelian/stdlib" => {
+                let source = crate::stdlib::source(params.get("module").text());
+                let result = source.map_or(Json::Null, |file| text(file.text));
+                return write(self.to, &answer(id, result));
+            }
+
             "textDocument/formatting" => {
                 let made = self.documents.laid_out(address);
                 let edits = made.map_or(Json::Null, |(text, made)| Json::List(edits(text, &made)));
@@ -104,8 +114,8 @@ impl<W: Write> Server<'_, W> {
     fn check(&mut self) -> io::Result<()> {
         self.is_new = false;
         for address in self.documents.addresses() {
-            if let Some((file, found)) = self.documents.check(&address) {
-                self.tell(&address, found.iter().map(|one| shown(&file, one)).collect())?;
+            if let Some(found) = self.documents.check(&address) {
+                self.tell(&address, found)?;
             }
         }
         Ok(())
@@ -143,6 +153,9 @@ fn abilities() -> Json {
         ("textDocumentSync", files),
         ("positionEncoding", text("utf-16")),
         ("documentFormattingProvider", Json::Bool(true)),
+        ("hoverProvider", Json::Bool(true)),
+        ("definitionProvider", Json::Bool(true)),
+        ("documentSymbolProvider", Json::Bool(true)),
     ]);
     let who = object([("name", text("carnelian")), ("version", text(crate::VERSION))]);
     object([("capabilities", all), ("serverInfo", who)])

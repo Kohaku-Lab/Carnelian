@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
-use crate::cargo::Crates;
-use crate::diagnostics::Diagnostic;
+use crate::imports::Json;
+use crate::serve::index::Index;
+use crate::serve::places::shown;
 use crate::source::SourceFile;
 use crate::syntax::format;
 
@@ -13,17 +14,20 @@ use crate::syntax::format;
 #[derive(Default)]
 pub struct Documents {
     texts: BTreeMap<String, String>,
+    index: Option<Index>,
 }
 
 impl Documents {
     /// Takes the text that a file has now.
     pub fn put(&mut self, address: &str, text: &str) {
         self.texts.insert(address.to_owned(), text.to_owned());
+        self.index = None;
     }
 
     /// Forgets a file that was closed.
     pub fn close(&mut self, address: &str) {
         self.texts.remove(address);
+        self.index = None;
     }
 
     /// The addresses of all open files.
@@ -31,18 +35,25 @@ impl Documents {
         self.texts.keys().cloned().collect()
     }
 
-    /// Checks a file against the others as they are in the editor. A mistake of the compiler itself gives
-    /// nothing, and the server goes on.
-    pub fn check(&self, address: &str) -> Option<(SourceFile, Vec<Diagnostic>)> {
-        let text = self.texts.get(address)?;
-        let name = path_of(address)?.to_string_lossy().replace('\\', "/");
-        let file = SourceFile::new(name, text);
+    /// Refresh imports after a save on disk.
+    pub fn saved(&mut self) {
+        self.index = None;
+    }
 
-        let mut crates = Crates::near(&file.name);
-        crates.files.opened = self.opened();
-        let made = catch_unwind(AssertUnwindSafe(|| crate::compile_with(&file, &mut crates)));
-        let found = made.ok()?.err().unwrap_or_default();
-        Some((file, found))
+    /// All requests for the current buffers share one analysis.
+    fn analysis(&mut self) -> &Index {
+        self.index.get_or_insert_with(|| Index::open(&self.texts))
+    }
+
+    /// The diagnostics for an open file.
+    pub fn check(&mut self, address: &str) -> Option<Vec<Json>> {
+        let page = self.analysis().page(address)?;
+        Some(page.diagnostics.iter().map(|one| shown(&page.file, one)).collect())
+    }
+
+    /// Look up information at the current cursor.
+    pub fn query(&mut self, method: &str, address: &str, params: &Json) -> Json {
+        self.analysis().query(method, address, params).unwrap_or(Json::Null)
     }
 
     /// The text of a file, and the same as it is laid out. A file with a mistake has none.
@@ -52,12 +63,6 @@ impl Documents {
         let made = catch_unwind(AssertUnwindSafe(|| format(&file))).ok()?.ok()?;
         let made = if text.contains("\r\n") { made.replace('\n', "\r\n") } else { made };
         Some((text, made))
-    }
-
-    /// Every open file by its path.
-    fn opened(&self) -> BTreeMap<PathBuf, String> {
-        let known = |(address, text): (&String, &String)| Some((path_of(address)?, text.clone()));
-        self.texts.iter().filter_map(known).collect()
     }
 }
 

@@ -43,6 +43,12 @@ async function restart() {
 async function activate(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("carnelian.restart", restart),
+    vscode.workspace.registerTextDocumentContentProvider("carnelian", {
+      provideTextDocumentContent(uri) {
+        const module = uri.path.replace(/^\/std\//, "").replace(/\.crn$/, "");
+        return client?.sendRequest("carnelian/stdlib", { module });
+      },
+    }),
     vscode.workspace.onDidChangeConfiguration((change) => {
       if (change.affectsConfiguration("carnelian.command")) {
         restart();

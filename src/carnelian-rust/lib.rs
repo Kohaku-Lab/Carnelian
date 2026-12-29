@@ -111,7 +111,19 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         }
     }
 
-    // What it takes from crates and from other files.
+    let (program, found, exports) = analyze(file, &module, crates);
+    match found.is_empty() {
+        true => Ok((program, exports)),
+        false => Err(found),
+    }
+}
+
+/// The checked parts of a file, including what an editor can use while there are mistakes.
+fn analyze(
+    file: &SourceFile,
+    module: &syntax::tree::Module,
+    crates: &mut Crates,
+) -> (Program, Vec<Diagnostic>, Exports) {
     let mut library = Library::new();
     let (mut near, mut sets) = (Near::new(), BTreeMap::new());
     for import in &module.imports {
@@ -134,13 +146,10 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         near.insert(path, offered);
     }
 
-    let (mut program, found, exports) = check::check(&module, file, crates.apis(), &near);
+    let (mut program, found, exports) = check::check(module, file, crates.apis(), &near);
     program.sets = sets;
     program.library = library;
-    match found.is_empty() {
-        true => Ok((program, exports)),
-        false => Err(found),
-    }
+    (program, found, exports)
 }
 
 /// What the file offers that an import in `file` is about, or why it cannot be used.

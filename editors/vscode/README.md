@@ -3,6 +3,9 @@
 Colors for `.crn` files, and what is wrong with them while you write: each mistake at its place, with the words that repair
 it. Names that a file takes from another one are checked against what is written there now, saved or not.
 
+Hover over a name for its type or signature. Go to Definition (F12) follows imports and opens the embedded
+standard library read-only. Outline shows the classes, fields, methods and functions in the file.
+
 It needs the command `carnelian`. When that is not on the path, the setting `carnelian.command` says where it is:
 
 ```json

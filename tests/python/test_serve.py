@@ -43,6 +43,14 @@ class Editor:
         assert answer["id"] == self.count
         return answer
 
+    def at(self, method: str, row: int, column: int, name: str = "main.crn", **params):
+        """Send a query at one UTF-16 position."""
+        point = {"line": row, "character": column}
+        file = {"uri": self.address(name)}
+        return self.ask("textDocument/" + method, textDocument=file, position=point, **params)[
+            "result"
+        ]
+
     def address(self, name: str) -> str:
         """The address of a file."""
         return (self.folder / name).as_uri()
@@ -135,6 +143,79 @@ def test_what_is_no_file_is_left_alone(editor: Editor):
     editor.open("main.crn", "def main(:\n")
     [[one]] = editor.wrong("main.crn")
     assert one["code"] == "syntax"
+
+
+def test_hover_and_definition_use_checked_types(editor: Editor):
+    """Report narrowed types and resolve locals following a surrogate pair."""
+    program = """def price(amount: int | None) -> int:
+    if amount is None:
+        return 0
+    total = amount + 1
+    print("😀", total)
+    return total
+"""
+    editor.open("main.crn", program)
+    assert editor.wrong("main.crn") == [[]]
+    assert editor.at("hover", 0, 12)["contents"][0]["value"] == "amount: int | None"
+    assert editor.at("hover", 3, 15)["contents"][0]["value"] == "amount: int"
+    info = editor.at("hover", 4, 17)
+    assert info["contents"][0]["value"] == "total: int"
+    assert info["range"]["start"] == {"line": 4, "character": 16}
+    found = editor.at("definition", 4, 17)
+    assert found["range"]["start"] == {"line": 3, "character": 4}
+    assert editor.at("hover", 4, 12) is None
+
+
+def test_unfinished_function_does_not_hide_the_next(editor: Editor):
+    """An unfinished call does not hide the declarations below it."""
+    editor.open(
+        "main.crn",
+        """def broken():
+    print(
+
+def good(price: int) -> int:
+    result = price + 1
+    return result
+""",
+    )
+    [errors] = editor.wrong("main.crn")
+    assert errors and errors[0]["code"] == "syntax"
+    assert editor.at("hover", 5, 12)["contents"][0]["value"] == "result: int"
+    assert editor.at("definition", 5, 12)["range"]["start"]["line"] == 4
+
+
+def test_outline_and_imported_method(editor: Editor):
+    """Find declarations in another unsaved file and preserve source-level signatures."""
+    editor.open(
+        "model.crn",
+        '''class Item:
+    name: str
+
+    def labels(self) -> list[view str]:
+        """The name of this item."""
+        return [self.name]
+''',
+    )
+    editor.open(
+        "main.crn",
+        """from .model import Item as Product
+
+def main():
+    item = Product("tea")
+    print(item.labels())
+""",
+    )
+    assert editor.wrong("main.crn", "model.crn") == [[], []]
+    [item] = editor.at("documentSymbol", 0, 0, "model.crn")
+    assert item["name"] == "Item"
+    assert [child["name"] for child in item["children"]] == ["name", "labels"]
+    assert editor.at("definition", 3, 13)["uri"] == editor.address("model.crn")
+    method = editor.at("definition", 4, 17)
+    assert method["uri"] == editor.address("model.crn")
+    assert method["range"]["start"] == {"line": 3, "character": 8}
+    code, doc = editor.at("hover", 4, 17)["contents"]
+    assert code["value"] == "def labels(self) -> list[view str]"
+    assert doc == "The name of this item."
 
 
 def test_a_file_is_laid_out(editor: Editor):
