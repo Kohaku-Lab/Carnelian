@@ -93,7 +93,16 @@ def early(count: int) -> list[int]:
     return found
 
 
+def trimmed(head: str, rest: list[int], tail: str, unused: str) -> str:
+    """The parameters behind one that is given another value keep their own names."""
+    head = head + tail
+    while len(rest) > 1:
+        rest = rest[1:]
+    return f"{head} {rest} {tail}"
+
+
 def main():
+    print(trimmed("a", [1, 2, 3], "z", "no"))
     print(letters("aabbéé☕c"), counted("tea at ten"))
     print(doubled("abc"), shrinking("aba"))
     print(paired("tea", "tan"))

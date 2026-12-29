@@ -7,7 +7,7 @@ use crate::lower::names::{has_upper, is_lower_type, method_name, name, path, typ
 use crate::lower::plan::Plan;
 use crate::lower::types::{lent, owned, param};
 use crate::lower::values::Rep;
-use crate::program::{self, is_public, Lent, Mode, Role, Variable};
+use crate::program::{self, is_public, Lent, Mode, Role, VarId, Variable};
 use crate::types::{short, Type};
 
 /// The anonymous lifetime arguments required by Rust in an async signature.
@@ -138,7 +138,10 @@ impl Lowerer<'_> {
     /// What a function takes.
     fn params(&self, function: &program::Function, class: Option<&str>) -> Vec<Param> {
         let is_free = class.is_none_or(|class| !self.has_traits.contains(class));
-        let first = usize::from(function.receiver.is_some());
+
+        // One that is given another value has a second variable behind it.
+        let is_param = |var: &usize| matches!(function.vars[*var].role, Role::Param(_));
+        let vars: Vec<VarId> = (0..function.vars.len()).filter(is_param).collect();
 
         // A trait needs one type for all functions, and so does one that is passed on.
         let params = function.params.iter().enumerate().map(|(at, one)| {
@@ -148,20 +151,19 @@ impl Lowerer<'_> {
                 param(&one.ty, one.mode)
             };
 
+            // A function without a body has no variables.
+            let Some(&var) = vars.get(at) else {
+                return Param { mutable: false, name: self.local_name(&one.name), ty };
+            };
+
             let ty = match ty.strip_prefix("&dyn Fn(") {
-                Some(rest) if is_free && self.plan.told.is_only_called(first + at) => {
+                Some(rest) if is_free && self.plan.told.is_only_called(var) => {
                     format!("impl Fn({rest}")
                 }
                 _ => ty,
             };
 
-            let var = first + at;
-            let raw = if var < function.vars.len() {
-                self.plan.rust(var)
-            } else {
-                self.local_name(&one.name)
-            };
-
+            let raw = self.plan.rust(var);
             let unused =
                 !function.body.is_empty() && !self.plan.has_rust() && !self.plan.is_used(var);
             let param_name = if unused && !raw.starts_with('_') {
