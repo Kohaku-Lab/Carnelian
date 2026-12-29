@@ -4,7 +4,7 @@
 |---|---|
 | `src/carnelian-rust/<module>/tests.rs` | the rules of one stage |
 | `tests/corpus/` | whole programs: the Rust, what it does, and each message |
-| `tests/compiler/grammar.rs` | the parser reads what `docs/language/grammar.md` makes |
+| `tests/compiler/grammar/` | the parser reads a program for each choice in `docs/language/grammar.md` |
 | `tests/compiler/layers.rs` | no stage uses one above it |
 | `tests/compiler/style.rs` | files and functions keep the rules of `CLAUDE.md` |
 | `tests/corpus/explain/`, `tests/corpus/layout/` | what `carnelian explain` says, and what `carnelian format` makes |

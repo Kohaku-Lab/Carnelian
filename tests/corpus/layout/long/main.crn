@@ -7,3 +7,7 @@ def best_of(customers: list[int], names: dict[str, list[int]], at_least_so_many:
         return {"first": customers[0], "second": customers[1], "the size of all of them together": size, "x": 1}
     for name, (first, second) in zip(sorted(names), zip(customers, [one * 2 for one in customers if one > 0])): pass
     return dict_of(found, customers, [1, 2,], but_no_more=but_no_more, at_least_so_many=at_least_so_many, more=0)
+def kind_of(customer: int, at_least_so_many: int) -> str:
+    match customer:
+        case 1234567 if customer > at_least_so_many + 1000000 if at_least_so_many > 1000000 else customer < 77777: return "one"
+        case _: return max(["the first of them", "the second of them"], key=lambda name: len(name) if customer > 0 else -len(name))

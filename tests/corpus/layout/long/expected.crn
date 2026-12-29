@@ -47,3 +47,18 @@ def best_of(
         at_least_so_many=at_least_so_many,
         more=0,
     )
+
+
+def kind_of(customer: int, at_least_so_many: int) -> str:
+    match customer:
+        case 1234567 if (
+            customer > at_least_so_many + 1000000
+            if at_least_so_many > 1000000
+            else customer < 77777
+        ):
+            return "one"
+        case _:
+            return max(
+                ["the first of them", "the second of them"],
+                key=lambda name: len(name) if customer > 0 else -len(name),
+            )

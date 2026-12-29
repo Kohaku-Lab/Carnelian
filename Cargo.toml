@@ -44,7 +44,7 @@ path = "tests/compiler/explain.rs"
 
 [[test]]
 name = "grammar"
-path = "tests/compiler/grammar.rs"
+path = "tests/compiler/grammar/main.rs"
 
 [[test]]
 name = "layout"

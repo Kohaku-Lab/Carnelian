@@ -9,7 +9,7 @@ parser made from a grammar file knows which tokens could have followed, and stop
 that did not.
 
 The price is that the grammar cannot be read from the code. `docs/language/grammar.md` holds it, and
-`tests/compiler/grammar.rs` makes programs from it that the parser has to accept.
+`tests/compiler/grammar/` makes a program for each choice in it, which the parser has to accept.
 
 ## Indentation
 
@@ -67,5 +67,5 @@ It is unlike Black in three things:
 - A long type behind `->` is split in its own `[...]`. Black puts brackets around it, and `(int)` is a function in Carnelian.
 - `a**b` counts as wide as it is written, where Black counts it with spaces.
 
-The grammar test lays out programs that it makes, and `tests/compiler/layout.rs` every program of the repository: the Rust has to
+The grammar test lays out its programs, too, and `tests/compiler/layout.rs` every program of the repository: the Rust has to
 stay the same, and a second time must change nothing. `tests/python/test_format.py` compares with Black itself.
