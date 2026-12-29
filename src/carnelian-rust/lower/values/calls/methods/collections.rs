@@ -4,14 +4,16 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind, Why};
 use crate::lower::values::calls::functions::block;
 use crate::lower::values::Rep;
-use crate::program::{self, Op};
+use crate::program::{self, ExprKind, Op};
 use crate::source::Span;
 use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// `d.method(args)` on a dict.
     pub(super) fn of_dict(
         &mut self,
+        call: &program::Expr,
         method: Method,
         of: &program::Expr,
         args: &[program::Expr],
@@ -20,12 +22,12 @@ impl Lowerer<'_> {
         match method {
             Method::Clear => (self.changed(of, args, "clear", vec![]), Rep::New),
             Method::Copy => {
-                self.note_because(of, Why::Kept);
+                self.clones += 1;
                 (self.plain(of).method("clone", vec![]), Rep::New)
             }
 
             Method::Get if args.len() == 1 => (self.found(of, &args[0]), Rep::Inside),
-            Method::Get => (self.get(of, &args[0], &args[1]), Rep::New),
+            Method::Get => self.get(call, of, &args[0], &args[1]),
             Method::Pop if args.len() == 1 => (self.dict_pop(of, &args[0], span), Rep::New),
             Method::Pop => (self.dict_pop_default(of, &args[0], &args[1]), Rep::New),
             Method::PopItem => {
@@ -53,7 +55,7 @@ impl Lowerer<'_> {
             }
             Method::Clear => (self.changed(of, args, "clear", vec![]), Rep::New),
             Method::Copy => {
-                self.note_because(of, Why::Kept);
+                self.clones += 1;
                 (self.plain(of).method("clone", vec![]), Rep::New)
             }
             Method::Discard => {
@@ -227,5 +229,42 @@ impl Lowerer<'_> {
         let target = self.lend(of);
         let call = self.help(helper, vec![target, Expr::Name(name).borrow()]);
         block(vec![line], call)
+    }
+
+    /// `of.get(key, default)`, borrowing when `default` does not need a temporary.
+    pub(super) fn get(
+        &mut self,
+        call: &program::Expr,
+        of: &program::Expr,
+        key: &program::Expr,
+        default: &program::Expr,
+    ) -> (Expr, Rep) {
+        if default.ty.is_plain() {
+            let value = self.plain(of).method("get", vec![self.key(key)]);
+            let default = self.plain(default);
+            return (value.method("copied", vec![]).method("unwrap_or", vec![default]), Rep::Plain);
+        }
+
+        if matches!(default.ty, Type::List(_))
+            && matches!(&default.kind, ExprKind::List(items) if items.is_empty())
+        {
+            let value = self.plain(of).method("get", vec![self.key(key)]);
+            let slice = value.method("map", vec![Expr::name("Vec::as_slice")]);
+            return (slice.method("unwrap_or", vec![Expr::name("&[]")]), Rep::Slice);
+        }
+
+        if !matches!(default.ty, Type::Maybe(_) | Type::Any(..)) {
+            let fallback = self.value(default);
+            let value = self.plain(of).method("get", vec![self.key(key)]);
+            if fallback.rep != Rep::New {
+                return super::borrowed_get(value, fallback, &default.ty);
+            }
+            self.note(call);
+            let owned = value.method("cloned", vec![]).method("unwrap_or", vec![fallback.expr]);
+            return (owned, Rep::New);
+        }
+
+        self.note(call);
+        (self.get_copy(of, key, default), Rep::New)
     }
 }

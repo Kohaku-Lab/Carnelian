@@ -6,7 +6,6 @@ use crate::lower::names::name;
 use crate::lower::plan::place;
 use crate::lower::values::{Hold, Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
-use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -15,7 +14,6 @@ impl Lowerer<'_> {
         if let Some((_, made)) = self.instead.as_ref().filter(|(at, _)| *at == place(value)) {
             return made.clone();
         }
-        self.note_found(value, 2);
         self.worked_out(value)
     }
 
@@ -162,7 +160,9 @@ impl Lowerer<'_> {
             ExprKind::Give(inner) => (self.owned(inner), Rep::New),
 
             ExprKind::Builtin { function, args } => self.builtin(*function, args, value.span),
-            ExprKind::Method { method, of, args } => self.method(*method, of, args, value.span),
+            ExprKind::Method { method, of, args } => {
+                self.method(value, *method, of, args, value.span)
+            }
             _ => unreachable!("only calls come here"),
         }
     }
@@ -220,13 +220,7 @@ impl Lowerer<'_> {
 
             ExprKind::Compare { op, left, right } => (self.compared(*op, left, right), Rep::Plain),
             ExprKind::Choice { condition, yes, no } => {
-                let (condition, yes) = match self.yes_if_some(condition, yes) {
-                    Some(asked) => asked,
-                    None => (self.plain(condition), self.owned(yes)),
-                };
-                let (condition, yes) = (Box::new(condition), Box::new(yes));
-                let no = Box::new(self.owned(no));
-                (Expr::Choose { condition, yes, no }, Rep::New)
+                self.choose(condition, yes, no, &value.ty, false)
             }
 
             ExprKind::Handled { call, raises, how, exit } => {
@@ -250,13 +244,13 @@ impl Lowerer<'_> {
         if let ExprKind::Closure(one) = &value.kind {
             return self.stored(one, Some(&value.ty));
         }
-        if let ExprKind::Method { method: Method::Get, of, args } = &value.kind {
-            if args.len() == 1 && !value.ty.is_plain() {
-                self.note_found(value, 1);
-                return self.found_copy(of, &args[0]);
-            }
+        if let ExprKind::Choice { condition, yes, no } = &value.kind {
+            return self.choose(condition, yes, no, &value.ty, true).0;
         }
 
+        if let Some(got) = self.owned_get(value) {
+            return got;
+        }
         if self.is_boxed_field(value) {
             return self.read_maybe(value, value.ty.bare()).method("cloned", vec![]);
         }

@@ -5,6 +5,18 @@ use std::collections::{HashMap, HashSet};
 use crate::lower::plan::uses::place;
 use crate::program::{Each, Expr, ExprKind, Function, Role, Stmt, StmtKind, VarId, Variable};
 use crate::source::Span;
+use crate::types::builtins::Method;
+
+/// Where a borrowed local gets its value from, when every assignment shares one origin.
+#[derive(Clone, Debug)]
+pub enum Origin {
+    /// Inside another value (`of`).
+    Part(Span),
+    /// A slice of a named value (`Some`) or a temporary (`None`).
+    Slice(Option<Span>),
+    /// A module or class constant.
+    Constant,
+}
 
 /// Every place where a variable is used, and the values that a loop comes to more than once.
 #[derive(Default)]
@@ -14,6 +26,8 @@ pub struct Told {
     uses: HashMap<VarId, Vec<(Span, usize)>>,
     /// The loop in which each variable got its first value.
     homes: HashMap<VarId, usize>,
+    /// Where a variable borrows from, if it is only assigned from one origin.
+    origins: HashMap<VarId, Option<Origin>>,
     /// How often each variable is called, outside of functions that are values.
     calls: HashMap<VarId, usize>,
     /// How many of these functions are around the value at hand.
@@ -79,6 +93,16 @@ impl Told {
         self.homes.get(&var).is_some_and(|home| *home > 0)
     }
 
+    /// Where a borrowed local gets its value from, when known from a single source.
+    pub fn origin(&self, var: VarId) -> Option<&Origin> {
+        self.origins.get(&var)?.as_ref()
+    }
+
+    /// Records an origin for `var`, clearing it if `var` is assigned more than once.
+    fn note_origin(&mut self, var: VarId, origin: Option<Origin>) {
+        self.origins.entry(var).and_modify(|slot| *slot = None).or_insert(origin);
+    }
+
     /// Goes through the lines of a block.
     fn block(&mut self, lines: &[Stmt], inside: usize) {
         for line in lines {
@@ -86,10 +110,21 @@ impl Told {
                 self.homes.entry(var).or_insert(inside);
             }
 
-            // The names that a `match` gives are there in its lines, and those of a `for` in each turn.
-            if let StmtKind::Match { arms, .. } = &line.kind {
-                let vars = arms.iter().flat_map(|arm| arm.case.vars());
-                self.homes.extend(vars.map(|var| (var, inside)));
+            match &line.kind {
+                StmtKind::Set { var, value, .. } => self.note_origin(*var, origin_of(value)),
+                StmtKind::Unpack { slot, value } => {
+                    for var in slot.vars() {
+                        self.note_origin(var, Some(Origin::Part(value.span)));
+                    }
+                }
+
+                StmtKind::Match { subject, arms } => {
+                    for var in arms.iter().flat_map(|arm| arm.case.vars()) {
+                        self.homes.insert(var, inside);
+                        self.note_origin(var, Some(Origin::Part(subject.span)));
+                    }
+                }
+                _ => {}
             }
 
             // The condition of a `while` belongs to its turns, and what a `for` goes through does not.
@@ -180,4 +215,38 @@ fn given(line: &Stmt) -> Vec<VarId> {
         StmtKind::Unpack { slot, .. } => slot.vars(),
         _ => Vec::new(),
     }
+}
+
+/// Where `value` borrows from, when assigned to a borrowed local.
+fn origin_of(value: &Expr) -> Option<Origin> {
+    match &value.kind {
+        ExprKind::Known(inner) | ExprKind::Handled { call: inner, .. } | ExprKind::Some(inner) => {
+            origin_of(inner)
+        }
+        ExprKind::Const(_) | ExprKind::ClassConst { .. } => Some(Origin::Constant),
+        ExprKind::Method { method: Method::Get, of, .. } => Some(Origin::Part(of.span)),
+
+        ExprKind::Method { method, of, .. } if is_slice_method(*method) => {
+            let kept = of.root().is_some()
+                || matches!(of.kind, ExprKind::Const(_) | ExprKind::ClassConst { .. });
+            Some(Origin::Slice(kept.then_some(of.span)))
+        }
+
+        _ => match value.lends() {
+            Some((_, sources)) if sources.len() == 1 => Some(Origin::Part(sources[0].span)),
+            _ => value.part_of().map(|of| Origin::Part(of.span)),
+        },
+    }
+}
+
+/// Whether `method` returns a slice of its receiver text or bytes.
+fn is_slice_method(method: Method) -> bool {
+    matches!(
+        method,
+        Method::Strip
+            | Method::Lstrip
+            | Method::Rstrip
+            | Method::RemovePrefix
+            | Method::RemoveSuffix
+    )
 }

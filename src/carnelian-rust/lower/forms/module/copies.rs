@@ -42,6 +42,8 @@ pub enum Why {
     NewKey,
     /// It is there for as long as the program runs.
     Constant,
+    /// It is a slice of a text or bytes value, which keeps it (if named).
+    Slice(Option<String>),
     /// Something else keeps it.
     Kept,
 }

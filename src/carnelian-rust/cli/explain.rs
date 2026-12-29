@@ -127,6 +127,8 @@ fn told<'a>(one: &Copy, module: &'a Module, file: &'a SourceFile) -> (&'a Source
         Why::Together => "both places have the same items afterwards".to_owned(),
         Why::NewKey => "a new entry keeps a key of its own; one that is there has it".to_owned(),
         Why::Constant => "it is there for the whole program".to_owned(),
+        Why::Slice(Some(of)) => format!("it is a slice of `{}`, which keeps it", short(of)),
+        Why::Slice(None) => "only a slice is kept, not the whole value".to_owned(),
         Why::Kept => "something else keeps it".to_owned(),
     };
 

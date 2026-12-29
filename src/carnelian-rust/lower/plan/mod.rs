@@ -5,7 +5,9 @@ mod told;
 mod uses;
 mod views;
 
+pub use told::Origin;
 pub use uses::{every_value, place};
+pub use views::lent_roots;
 
 use std::collections::HashSet;
 

@@ -9,8 +9,8 @@ mod texts;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Why};
 use crate::lower::values::calls::functions::block;
-use crate::lower::values::{look_inside, text, Rep};
-use crate::program;
+use crate::lower::values::{look_inside, text, Lowered, Rep};
+use crate::program::{self, ExprKind};
 use crate::source::Span;
 use crate::types::builtins::Method;
 use crate::types::Type;
@@ -19,13 +19,14 @@ impl Lowerer<'_> {
     /// `of.method(args)`.
     pub fn method(
         &mut self,
+        call: &program::Expr,
         method: Method,
         of: &program::Expr,
         args: &[program::Expr],
         span: Span,
     ) -> (Expr, Rep) {
         if matches!(of.ty, Type::Dict(..)) {
-            return self.of_dict(method, of, args, span);
+            return self.of_dict(call, method, of, args, span);
         }
         if matches!(of.ty, Type::Set(_)) {
             return self.of_set(method, of, args, span);
@@ -187,7 +188,7 @@ impl Lowerer<'_> {
     ) -> (Expr, Rep) {
         match method {
             Method::Copy => {
-                self.note_because(of, Why::Kept);
+                self.clones += 1;
                 (self.plain(of).method("to_vec", vec![]), Rep::New)
             }
 
@@ -219,8 +220,24 @@ impl Lowerer<'_> {
         }
     }
 
-    /// `of.get(key, default)`.
-    pub(super) fn get(
+    /// `of.get(key)` or `of.get(key, default)` when the caller needs an owned value.
+    pub fn owned_get(&mut self, value: &program::Expr) -> Option<Expr> {
+        let ExprKind::Method { method: Method::Get, of, args } = &value.kind else {
+            return None;
+        };
+        if value.ty.is_plain() {
+            return None;
+        }
+        self.note_found(value, args.len());
+        Some(match args.as_slice() {
+            [key] => self.found_copy(of, key),
+            [key, default] => self.get_copy(of, key, default),
+            _ => unreachable!("dict.get takes one or two arguments"),
+        })
+    }
+
+    /// `of.get(key, default)`, as an owned value.
+    pub(super) fn get_copy(
         &mut self,
         of: &program::Expr,
         key: &program::Expr,
@@ -230,5 +247,25 @@ impl Lowerer<'_> {
         let copy = if default.ty.is_plain() { "copied" } else { "cloned" };
         let default = self.owned(default);
         value.method(copy, vec![]).method("unwrap_or", vec![default])
+    }
+}
+
+/// Completes a borrowed `d.get(k)` fallback using a non-temporary `fallback`.
+pub(super) fn borrowed_get(value: Expr, fallback: Lowered, ty: &Type) -> (Expr, Rep) {
+    match ty {
+        Type::Str => {
+            let mapped = value.method("map", vec![Expr::name("String::as_str")]);
+            (mapped.method("unwrap_or", vec![text(fallback)]), Rep::Slice)
+        }
+
+        Type::List(_) | Type::Bytes => {
+            let slice = match fallback.rep {
+                Rep::Slice => fallback.expr,
+                _ => fallback.expr.method("as_slice", vec![]),
+            };
+            let mapped = value.method("map", vec![Expr::name("Vec::as_slice")]);
+            (mapped.method("unwrap_or", vec![slice]), Rep::Slice)
+        }
+        _ => (value.method("unwrap_or", vec![fallback.seen()]), Rep::Ref),
     }
 }

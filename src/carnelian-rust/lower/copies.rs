@@ -2,7 +2,8 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Copy, Expr, Scan, Why};
-use crate::lower::values::Lowered;
+use crate::lower::plan::Origin;
+use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
 use crate::types::builtins::Method;
@@ -103,19 +104,39 @@ impl Lowerer<'_> {
     /// Why a value cannot be given away.
     fn why(&self, value: &program::Expr) -> Why {
         match &value.kind {
-            ExprKind::Known(inner) => self.why(inner),
+            ExprKind::Known(inner) | ExprKind::Handled { call: inner, .. } => self.why(inner),
             ExprKind::Local(var) => self.why_not(*var, value.span),
 
             ExprKind::Const(_) | ExprKind::ClassConst { .. } => Why::Constant,
             ExprKind::Method { method: Method::Get, of, .. } => Why::PartOf(self.written(of)),
+            ExprKind::Method {
+                method:
+                    Method::Strip
+                    | Method::Lstrip
+                    | Method::Rstrip
+                    | Method::RemovePrefix
+                    | Method::RemoveSuffix,
+                of,
+                ..
+            } => self.why_slice(of),
 
             // The first of several in some order is an item of the list as it was.
-            _ => match value.part_of().map(|of| (of, &of.kind)) {
-                Some((_, ExprKind::Sorted(sort))) => Why::PartOf(self.written(&sort.list)),
-                Some((of, _)) => Why::PartOf(self.written(of)),
-                None => Why::Kept,
+            _ => match value.lends() {
+                Some((_, sources)) if sources.len() == 1 => Why::PartOf(self.written(sources[0])),
+                _ => match value.part_of().map(|of| (of, &of.kind)) {
+                    Some((_, ExprKind::Sorted(sort))) => Why::PartOf(self.written(&sort.list)),
+                    Some((of, _)) => Why::PartOf(self.written(of)),
+                    None => Why::Kept,
+                },
             },
         }
+    }
+
+    /// Why a slice of `of` has to be copied to be kept.
+    fn why_slice(&self, of: &program::Expr) -> Why {
+        let kept = of.root().is_some()
+            || matches!(of.kind, ExprKind::Const(_) | ExprKind::ClassConst { .. });
+        Why::Slice(kept.then(|| self.written(of)))
     }
 
     /// Why a variable cannot be given away at a place where it is used.
@@ -145,6 +166,9 @@ impl Lowerer<'_> {
             }
             Role::Me(_) | Role::Param(Mode::Mutable) => Why::Lent(name, None),
 
+            _ if matches!(self.reps[var], Rep::Ref | Rep::Slice | Rep::Inside) => {
+                self.why_origin(var)
+            }
             _ => match next {
                 Some(next) => Why::NeededAt(name, next),
                 None if is_again => Why::NeededAgain(name),
@@ -153,9 +177,24 @@ impl Lowerer<'_> {
         }
     }
 
+    /// Why a borrowed local cannot be given away, from the place it borrows from.
+    fn why_origin(&self, var: VarId) -> Why {
+        match self.plan.told.origin(var) {
+            Some(Origin::Part(span)) => Why::PartOf(self.written_span(*span)),
+            Some(Origin::Slice(span)) => Why::Slice(span.map(|one| self.written_span(one))),
+            Some(Origin::Constant) => Why::Constant,
+            None => Why::Kept,
+        }
+    }
+
     /// How the program writes a value.
     pub fn written(&self, value: &program::Expr) -> String {
-        let (file, span) = self.resolve_span(value.span);
+        self.written_span(value.span)
+    }
+
+    /// How the program writes the text at `span`.
+    fn written_span(&self, span: Span) -> String {
+        let (file, span) = self.resolve_span(span);
         file.text[span.start..span.end].to_owned()
     }
 }

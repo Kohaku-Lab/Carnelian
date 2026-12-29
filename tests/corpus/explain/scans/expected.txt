@@ -9,7 +9,7 @@ main.crn:6:25: copy: `first` is copied
   |
 6 |     found: list[str] = [first]
   |                         ^^^^^
-  = why: something else keeps it
+  = why: it is in `text`, which keeps it
 
 main.crn:8:22: copy: `text[at]` is copied, each time the loop comes here
   |

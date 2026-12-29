@@ -125,7 +125,9 @@ fn differences(module: &Module, file: &SourceFile) -> Vec<String> {
     let mut wrong = Vec::new();
 
     for (line, at) in &made {
-        let is_asked = at.iter().any(|at| file.line(*at).contains("clone("));
+        let is_asked = at
+            .iter()
+            .any(|at| file.line(*at).contains("clone(") || file.line(*at).contains(".copy()"));
         if !is_asked && copies(line) && said.iter().all(|one| one.is_disjoint(at)) {
             wrong.push(format!("{name}:{at:?} not told of: {}", line.trim()));
         }

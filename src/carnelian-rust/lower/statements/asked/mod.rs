@@ -7,7 +7,8 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::{asked_place, AskedPlace, Lowerer};
 use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::lower::values::Rep;
+use crate::lower::plan::lent_roots;
+use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind};
 use crate::types::Type;
 
@@ -58,11 +59,35 @@ impl Lowerer<'_> {
         Some((condition, body))
     }
 
-    /// The same for `yes if condition else no`.
-    pub fn yes_if_some(
+    /// `yes if condition else no`, borrowing `&str` when both branches stay alive and caller only reads.
+    pub fn choose(
         &mut self,
         condition: &program::Expr,
         yes: &program::Expr,
+        no: &program::Expr,
+        ty: &Type,
+        owned: bool,
+    ) -> (Expr, Rep) {
+        let borrow =
+            !owned && *ty == Type::Str && lent_roots(yes).is_some() && lent_roots(no).is_some();
+        let (condition, yes) = match self.yes_if_some(condition, yes, borrow) {
+            Some(asked) => asked,
+            None if borrow => (self.plain(condition), text(self.value(yes))),
+            None => (self.plain(condition), self.owned(yes)),
+        };
+
+        let no = if borrow { text(self.value(no)) } else { self.owned(no) };
+        let expr =
+            Expr::Choose { condition: Box::new(condition), yes: Box::new(yes), no: Box::new(no) };
+        (expr, if borrow { Rep::Slice } else { Rep::New })
+    }
+
+    /// The same for `yes if condition else no`, narrowing `None` checks in `condition`.
+    fn yes_if_some(
+        &mut self,
+        condition: &program::Expr,
+        yes: &program::Expr,
+        borrow: bool,
     ) -> Option<(Expr, Expr)> {
         let asked = are_there(condition)?;
         let changed = yes.changed_vars();
@@ -79,7 +104,7 @@ impl Lowerer<'_> {
 
         let modes = vec![BindMode::Read; asked.len()];
         let (condition, saved) = self.begin_all(&asked, &used, &modes)?;
-        let yes = self.owned(yes);
+        let yes = if borrow { text(self.value(yes)) } else { self.owned(yes) };
         self.restore_asked(saved);
         Some((condition, yes))
     }
