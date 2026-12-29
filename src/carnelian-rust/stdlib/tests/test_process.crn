@@ -175,6 +175,21 @@ def check_timeout(py: str):
     finally:
         remove_dir_all(folder) or stop
 
+    # Grandchild holding inherited stdout/stderr past the timeout must still time out promptly.
+    grandchild_started = Instant()
+    grandchild_script = (
+        "import subprocess, sys; "
+        + "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(1.5)'])"
+    )
+    try:
+        run([py, "-c", grandchild_script], timeout=0.35)
+        assert False, "grandchild holding pipes should still raise TimeoutError"
+    except TimeoutError as error:
+        assert error.timeout == 0.35
+    except IoError:
+        assert False, "grandchild timeout should raise TimeoutError, not IoError"
+    assert grandchild_started.elapsed().as_secs_float() < 1.2
+
 
 def check_large_streams_no_deadlock(py: str):
     """Writes large input while the child simultaneously writes large stdout and stderr."""

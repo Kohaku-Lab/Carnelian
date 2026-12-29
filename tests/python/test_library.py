@@ -965,12 +965,14 @@ def test_process_runs_as_in_python(folder: Path):
     )
     print_cwd = "import os; print(os.getcwd())"
     fail_code = "import sys; sys.stderr.write('failed\\n'); sys.exit(7)"
+    neg_code = "import sys; sys.stderr.write('neg\\n'); sys.exit(-1)"
 
     cases = [
         ([py, "-c", echo_args, "a b", 'c"d', "e'f", "g;h|i"], b"", "", False),
         ([py, "-c", echo_io], b"hello world", "extra-value", False),
         ([py, "-c", print_cwd], b"", "", True),
         ([py, "-c", fail_code], b"", "", False),
+        ([py, "-c", neg_code], b"", "", False),
     ]
 
     wanted = []
@@ -1045,6 +1047,8 @@ STOPS = {
     "float((run(no_args) or stop).code)": "args must not be empty",
     'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
     'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
+    'float((run(["cargo"], env={"A=B": "1"}) or stop).code)': "must not contain `=`",
+    'float((run(["cargo"], env={"": "1"}) or stop).code)': "must not be empty",
     'float(len(Uuid(b"short").as_bytes()))': "a UUID has 16 bytes",
     "float(len(token_bytes(-1) or stop))": "never negative",
     "float(randbelow(0) or stop)": "upper bound must be positive",
