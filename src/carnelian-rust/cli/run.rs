@@ -2,7 +2,7 @@
 
 use std::io::{self, Write};
 
-use crate::cargo::cargo;
+use crate::cargo::{cargo, Makes};
 use crate::cli::explain::explain;
 use crate::cli::files::{build, check, eject, format, start, stubs};
 use crate::cli::new::{new, Kind};
@@ -13,6 +13,7 @@ const USAGE: &str = "\
 usage: carnelian new NAME [--lib | --python]   start a new project
        carnelian check FILE...                 say what is wrong
        carnelian run FILE [ARGUMENTS...]       run its `def main():`
+       carnelian run --release FILE ...        build it to be fast, then run it
        carnelian build FILE [-o OUT.rs]        write the Rust it becomes
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files
        carnelian eject                         keep the Rust of a project, without Carnelian
@@ -71,7 +72,8 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
             let is_over = serve(io::stdin(), &mut to.out)?;
             return Ok(if is_over { DONE } else { WRONG });
         }
-        ["run", file, args @ ..] => return start(file, args, &mut to),
+        ["run", "--release", file, args @ ..] => return start(file, args, Makes::Release, &mut to),
+        ["run", file, args @ ..] => return start(file, args, Makes::Program, &mut to),
         ["build", file] => return build(file, None, &mut to),
         ["build", file, "-o", made] => return build(file, Some(made), &mut to),
 

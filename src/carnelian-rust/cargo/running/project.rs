@@ -16,8 +16,20 @@ use crate::cargo::running::together::Together;
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub enum Makes {
     Program,
+    /// A program that is optimized, which takes longer to build.
+    Release,
     /// An extension module of Python. It is there to be fast, so it is optimized.
     Extension,
+}
+
+impl Makes {
+    /// The folder of the target that cargo writes to.
+    fn profile(self) -> &'static str {
+        match self {
+            Self::Program => "debug",
+            Self::Release | Self::Extension => "release",
+        }
+    }
 }
 
 /// A project in the folder for things that may be deleted. The same files get the same one again, so
@@ -33,7 +45,7 @@ impl Project {
     pub fn of(paths: &[PathBuf], makes: Makes) -> Self {
         let mut hasher = DefaultHasher::new();
         (paths, makes).hash(&mut hasher);
-        let kind = if makes == Makes::Program { "program" } else { "carnelian" };
+        let kind = if makes == Makes::Extension { "carnelian" } else { "program" };
         let name = format!("{kind}_{:016x}", hasher.finish());
 
         let folder = env::temp_dir().join("carnelian-run").join(&name);
@@ -57,7 +69,7 @@ impl Project {
     /// the crates that it uses. Gives a number that is another one when something in them is.
     pub fn write(&self, all: &Together, around: &str, needs: &str) -> io::Result<u64> {
         let manifest = self.manifest(&library::dependencies(&self.folder, &all.text, needs)?);
-        let first = if self.makes == Makes::Program { "src/main.rs" } else { "src/lib.rs" };
+        let first = if self.makes == Makes::Extension { "src/lib.rs" } else { "src/main.rs" };
 
         // On macOS the names of Python are found when it loads the library.
         let is_loose = self.makes == Makes::Extension && cfg!(target_os = "macos");
@@ -82,19 +94,25 @@ impl Project {
         let target = self.beside("target");
         let mut cargo = Command::new("cargo");
         cargo.args(["build", "--quiet", "--message-format=json", "--target-dir"]).arg(&target);
+
+        if self.makes.profile() == "release" {
+            cargo.arg("--release");
+        }
         if self.makes == Makes::Extension {
-            cargo.arg("--release").env("PYO3_PYTHON", python);
+            cargo.env("PYO3_PYTHON", python);
         }
 
         let built = cargo.current_dir(&self.folder).env_remove("CARGO_BUILD_TARGET").output()?;
         if built.status.success() {
+            let made = target.join(self.makes.profile());
+
             return Ok(Ok(match self.makes {
-                Makes::Program => {
-                    target.join("debug").join(format!("{}{}", self.name, env::consts::EXE_SUFFIX))
+                Makes::Program | Makes::Release => {
+                    made.join(format!("{}{}", self.name, env::consts::EXE_SUFFIX))
                 }
                 Makes::Extension => {
                     let (before, after) = (env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);
-                    target.join("release").join(format!("{before}{}{after}", self.name))
+                    made.join(format!("{before}{}{after}", self.name))
                 }
             }));
         }
@@ -115,9 +133,9 @@ impl Project {
 
     /// The `Cargo.toml`, with these lines about crates.
     fn manifest(&self, needs: &str) -> String {
-        let (parts, crates, profile) = match self.makes {
-            Makes::Program => ("", "", "[profile.dev]\ndebug = 'line-tables-only'\n"),
-            Makes::Extension => (LIBRARY, PYO3, "[profile.release]\ndebug = 'line-tables-only'\n"),
+        let (parts, crates) = match self.makes {
+            Makes::Program | Makes::Release => ("", ""),
+            Makes::Extension => (LIBRARY, PYO3),
         };
 
         format!(
@@ -131,7 +149,12 @@ edition = \"2021\"
 {parts}
 [dependencies]
 {crates}{needs}
-{profile}",
+[profile.dev]
+debug = 'line-tables-only'
+
+[profile.release]
+debug = 'line-tables-only'
+",
             self.name
         )
     }

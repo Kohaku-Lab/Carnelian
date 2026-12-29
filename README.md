@@ -429,6 +429,7 @@ True
 |---|---|
 | `carnelian new NAME` | starts a new project (`--lib` for a Rust library, `--python` for Python bindings) |
 | `carnelian run FILE.crn` | runs a program, with the arguments behind it |
+| `carnelian run --release FILE.crn` | the same, built to be fast |
 | `carnelian check FILE.crn` | says what is wrong with a file, and does not run it |
 | `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o` |
 | `carnelian cargo ...` | runs cargo, with errors at the line of the `.crn` file |
