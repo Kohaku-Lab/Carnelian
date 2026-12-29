@@ -73,6 +73,7 @@ def environment() -> dict[str, str]:
         "RUSTFLAGS": "-Dwarnings",
         "CARGO_TARGET_DIR": str(TARGET / "target"),
         "PYO3_PYTHON": sys.executable,
+        "CARGO_TERM_COLOR": "never",
     }
 
 
@@ -104,6 +105,14 @@ features = ["extension-module", "abi3-py310"]
 optional = true
 """
 
+# macOS wants to hear that Python is there only when it loads the module. `maturin` says the same.
+LINKED = """
+fn main() {
+    println!("cargo:rustc-cdylib-link-arg=-undefined");
+    println!("cargo:rustc-cdylib-link-arg=dynamic_lookup");
+}
+"""
+
 ENTRY = """
 #[cfg(feature = "python")]
 #[pyo3::pymodule]
@@ -130,6 +139,8 @@ def build_extension(name: str, rust: str, is_fast: bool = False, **others: str) 
     entry = ENTRY.format(name=name, others=calls)
     source = f"pub mod made {{\n{rust}}}\n{beside}{entry}"
     renew(folder / "src" / "lib.rs", source)
+    if sys.platform == "darwin":
+        renew(folder / "build.rs", LINKED)
 
     options = ["--release"] if is_fast else []
     target = cargo_build(folder, "--features", "python", *options)

@@ -1,0 +1,240 @@
+"""The calls of a model: which runs when, who waits for whom, and that each is answered once."""
+
+from ..vocab.turns import CallEnd
+
+
+enum Stage:
+    """How far a call is."""
+
+    # It runs once this call is out of its way.
+    Waiting(behind: u64)
+    Running
+    Ended(how: CallEnd)
+    # Answered as still running; its real end changes nothing.
+    Abandoned
+
+
+enum WaitedBy:
+    """Who waits for a call."""
+
+    # The turn.
+    Turn
+    # Nobody; its end is an event.
+    Background
+    # No turn any more, but the conversation needs its answer before it goes on.
+    Line
+    # Nobody, and nobody hears of its end.
+    Nobody
+
+
+enum Started:
+    """What a change of the order leads to."""
+
+    Runs(call: u64)
+    Waits(call: u64, behind: u64)
+
+
+class Call:
+    """The record of one call."""
+
+    no: u64
+    # The answer of the model that has it. Order counts within one answer.
+    answer: u64
+    ordered: bool
+    # Calls of the same answer that go before it, whether they are ordered or not.
+    after: list[u64]
+    notify: bool
+    stage: Stage
+    waited_by: WaitedBy
+    # The calls behind it need not wait for it any more.
+    passed: bool
+
+    def is_over(self) -> bool:
+        match self.stage:
+            case Stage.Ended(_) | Stage.Abandoned:
+                return True
+            case _:
+                return False
+
+
+class Calls:
+    """All calls that are not over, or not answered yet."""
+
+    all: list[Call] = []
+    last_no: u64 = 0
+
+    def add(
+        mutable self,
+        answer: u64,
+        ordered: bool,
+        notify: bool,
+        refused: bool,
+        take after: list[u64],
+    ) -> u64:
+        """A call that the model wrote in `answer`. One that is refused has ended with that.
+        `after`: earlier calls of this answer that it waits for."""
+        self.last_no += 1
+        stage = Stage.Running
+        if refused:
+            stage = Stage.Ended(CallEnd.Refused)
+        elif ordered or after:
+            # Whose turn it is, `start_ready` says.
+            stage = Stage.Waiting(self.last_no)
+
+        call = Call(self.last_no, answer, ordered, after, notify, stage, WaitedBy.Turn, refused)
+        self.all.append(call)
+        return self.last_no
+
+    def start_ready(mutable self, answer: u64) -> list[Started]:
+        """Let those calls of one answer run whose turn it is. An ordered call that a line left
+        behind still runs goes before all of them."""
+        first: u64 | None = None
+        for call in self.all:
+            if call.waited_by == WaitedBy.Nobody and call.ordered and not call.passed:
+                first = call.no
+
+        turned: list[Started] = []
+        open = [call.no for call in self.all if not call.passed]
+        for call in self.all:
+            if call.answer != answer or call.waited_by == WaitedBy.Nobody:
+                continue
+
+            match call.stage:
+                case Stage.Waiting(before):
+                    behind = first if call.ordered else None
+                    if behind is None:
+                        for no in call.after:
+                            if no in open:
+                                behind = no
+                                break
+
+                    if behind is None:
+                        call.stage = Stage.Running
+                        turned.append(Started.Runs(call.no))
+                    elif behind != before:
+                        call.stage = Stage.Waiting(behind)
+                        turned.append(Started.Waits(call.no, behind))
+                case _:
+                    pass
+            if call.ordered and not call.passed and first is None:
+                first = call.no
+        return turned
+
+    def move_to_background(mutable self, no: u64, unblock: bool):
+        """Have no turn wait for it. With `unblock` the calls behind it do not either."""
+        for call in self.all:
+            if call.no == no:
+                call.waited_by = WaitedBy.Background
+                call.passed = call.passed or unblock
+
+    def unblock_behind(mutable self, no: u64):
+        """The calls behind this one wait no longer."""
+        for call in self.all:
+            if call.no == no:
+                call.passed = True
+
+    def blocks(self, no: u64) -> bool:
+        """Whether other calls have to wait for this one until it is over."""
+        call = self.get(no)
+        if call is None or call.passed:
+            return False
+        return call.ordered or any(self.is_waiting(one.no) and no in one.after for one in self.all)
+
+    def get(self, no: u64) -> Call | None:
+        for call in self.all:
+            if call.no == no:
+                return call
+        return None
+
+    def last(self) -> u64:
+        """The number of the last call there was."""
+        return self.last_no
+
+    def end(mutable self, no: u64, how: CallEnd) -> Call | None:
+        """A call is over. Returns it as it was, or None when that is known already."""
+        was = self.get(no)
+        if was is None:
+            return None
+        if was.stage == Stage.Abandoned:
+            self.drop(no)
+            return None
+        if was.is_over():
+            return None
+
+        was = clone(was)
+        if was.waited_by in [WaitedBy.Turn, WaitedBy.Line]:
+            self.stop_at(no, Stage.Ended(how))
+        elif how == CallEnd.IgnoredStop:
+            self.stop_at(no, Stage.Abandoned)
+        else:
+            self.drop(no)
+        return was
+
+    def is_waiting(self, no: u64) -> bool:
+        """Whether it ends without the host, because it never ran."""
+        for call in self.all:
+            match call.stage:
+                case Stage.Waiting(_) if call.no == no:
+                    return True
+                case _:
+                    pass
+        return False
+
+    def take_ended(mutable self) -> list[tuple[u64, CallEnd]]:
+        """The calls that are over and that the conversation waits for, as the model wrote them.
+        Each is given once."""
+        found: list[tuple[u64, CallEnd]] = []
+        gone: list[u64] = []
+        for call in self.all:
+            match call.stage:
+                case Stage.Ended(how):
+                    found.append((call.no, how))
+                    call.stage = Stage.Abandoned
+                    if how != CallEnd.IgnoredStop:
+                        gone.append(call.no)
+                case _:
+                    pass
+        self.all = [call for call in self.all if call.no not in gone]
+        return found
+
+    def blocks_turn(self) -> bool:
+        return any(call.waited_by == WaitedBy.Turn and not call.is_over() for call in self.all)
+
+    def blocks_line(self) -> bool:
+        """Whether the conversation cannot go on yet."""
+        return any(
+            call.waited_by == WaitedBy.Line and call.stage != Stage.Abandoned for call in self.all
+        )
+
+    def release_from_turn(mutable self):
+        """Have no turn wait for the calls of this one; they are answered as they end."""
+        for call in self.all:
+            if call.waited_by == WaitedBy.Turn:
+                call.waited_by = WaitedBy.Line
+
+    def abandon(mutable self, no: u64) -> bool:
+        """Nobody hears of this call any more. Returns whether it is still to be cancelled."""
+        was = self.get(no)
+        if was is None:
+            return False
+        was = clone(was)
+        for call in self.all:
+            if call.no == no:
+                call.waited_by = WaitedBy.Nobody
+        if was.is_over():
+            self.drop(no)
+            return False
+        return was.waited_by != WaitedBy.Line
+
+    def select(self, wanted: (Call) -> bool) -> list[u64]:
+        """The calls that `wanted` names, in the order of the calls."""
+        return [call.no for call in self.all if wanted(call)]
+
+    def stop_at(mutable self, no: u64, stage: Stage):
+        for call in self.all:
+            if call.no == no:
+                call.stage = stage
+                call.passed = True
+
+    def drop(mutable self, no: u64):
+        self.all = [call for call in self.all if call.no != no]

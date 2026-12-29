@@ -1,0 +1,33 @@
+"""Whose events there are, and which turn they wait for."""
+
+
+enum EventKind:
+    """Who an event comes from, as far as the order of turns depends on it."""
+
+    Person
+    Drive
+    Startup
+    Other
+
+
+enum When:
+    """The turn that an event waits for."""
+
+    Shared
+    OwnTurn
+    NoWake
+    First
+
+
+enum CallEnd:
+    """How a call ended."""
+
+    Ok
+    Error
+    Refused
+    Stopped
+    # It was told to stop and does not. Nobody waits any longer.
+    IgnoredStop
+    # Nobody knows how: the program ended while it ran, or the conversation comes back to it
+    # later. Only the core says so.
+    Lost

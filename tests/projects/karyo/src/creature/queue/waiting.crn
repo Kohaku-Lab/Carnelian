@@ -1,0 +1,203 @@
+"""Events that wait, and which of them a turn may take. It knows of nothing else."""
+
+from ..vocab.turns import EventKind, When
+
+
+class QueuedEvent:
+    """One event that waits, or that a turn has taken."""
+
+    no: u64
+    kind: EventKind
+    sender: str | None
+    when: When
+    alone: bool
+    age: u64
+
+    def __init__(self, no: u64, kind: EventKind, take sender: str | None, when: When):
+        self.no = no
+        self.kind = kind
+        self.sender = sender
+        self.when = when
+        self.alone = False
+        self.age = 0
+
+    def own_turn(self) -> bool:
+        """Whether it shares its turn with nobody at the beginning."""
+        return self.when in [When.OwnTurn, When.First] or self.kind == EventKind.Startup
+
+
+class JoinLimits:
+    """What a running turn may take now."""
+
+    before: u64 | None = None
+    after: u64 = 0
+    not_only_aside: bool = False
+
+
+class Queue:
+    line: list[QueuedEvent] = []
+    aside: list[QueuedEvent] = []
+    next_age: u64 = 0
+
+    def put(mutable self, take event: QueuedEvent):
+        one = clone(event)
+        self.next_age += 1
+        one.age = self.next_age
+        if one.when == When.NoWake:
+            self.aside.append(one)
+        elif one.when == When.First:
+            self.line.insert(0, one)
+        else:
+            self.line.append(one)
+
+    def put_back(mutable self, take events: list[QueuedEvent]):
+        """Put taken events back before all others, but behind older ones that were put back before."""
+        for event in reversed(events):
+            one = clone(event)
+            self.next_age += 1
+            one.age = self.next_age
+            at = 0
+            while at < len(self.line) and self.line[at].no < one.no:
+                at += 1
+            self.line.insert(at, one)
+
+    def is_empty(self) -> bool:
+        """Whether nothing waits that opens a turn."""
+        return len(self.line) == 0
+
+    def now(self) -> u64:
+        """The age of the event that came last."""
+        return self.next_age
+
+    def waiting(self) -> list[QueuedEvent]:
+        """Everything that waits, oldest first, as far as the line allows."""
+        found: list[QueuedEvent] = []
+        at = 0
+        for one in self.line:
+            while at < len(self.aside) and self.aside[at].age < one.age:
+                found.append(clone(self.aside[at]))
+                at += 1
+            found.append(clone(one))
+        return found + self.aside[at:]
+
+    def open_next_with(mutable self, no: u64) -> bool:
+        """Let this event open the next turn alone. False when it does not wait, or when one
+        does that came as the first."""
+        if any(one.when == When.First for one in self.line):
+            return False
+        for at, one in enumerate(self.line):
+            if one.no == no:
+                first = self.line.pop(at)
+                first.alone = True
+                self.line.insert(0, first)
+                return True
+        return False
+
+    def wake_for(mutable self, nos: list[u64]):
+        """Let events that wait open a turn, at the place their age gives them."""
+        woken = [clone(one) for one in self.aside if one.no in nos]
+        if not woken:
+            return
+        self.aside = [one for one in self.aside if one.no not in nos]
+
+        start = 1 if self.opens_own_turn() else 0
+        rest = [clone(one) for one in self.line[start:]] + woken
+        rest.sort(key=lambda one: one.age)
+        for one in rest:
+            if one.when == When.NoWake:
+                one.when = When.Shared
+        self.line = self.line[:start] + rest
+
+    def dont_wake_for(mutable self, nos: list[u64]):
+        """Let these events open no turn; the next one takes them along."""
+        for one in self.aside:
+            if one.no in nos:
+                one.when = When.Shared
+        moved = [clone(one) for one in self.line if one.no in nos and not one.own_turn()]
+        self.line = [one for one in self.line if one.no not in nos or one.own_turn()]
+        self.aside.extend(moved)
+        self.aside.sort(key=lambda one: one.age)
+
+    def remove(mutable self, gone: (QueuedEvent) -> bool) -> list[QueuedEvent]:
+        """Take out everything that `gone` names, oldest first."""
+        return self.take_out([one.age for one in self.waiting() if gone(one)])
+
+    def has_first(self) -> bool:
+        """Whether the next turn is for one event that was put before all others."""
+        return len(self.line) > 0 and (self.line[0].alone or self.line[0].when == When.First)
+
+    def is_aside(self, no: u64) -> bool:
+        """Whether this event waits without opening a turn."""
+        return any(one.no == no for one in self.aside)
+
+    def pick(mutable self, nos: list[u64]) -> list[QueuedEvent]:
+        """Take out these events, in the order in which they are named."""
+        ages: list[u64] = []
+        for no in nos:
+            ages.extend([one.age for one in self.waiting() if one.no == no])
+        waiting = self.waiting()
+        self.take_out(ages)
+        picked: list[QueuedEvent] = []
+        for age in ages:
+            picked.extend([clone(one) for one in waiting if one.age == age])
+        return picked
+
+    def claim(mutable self) -> list[QueuedEvent]:
+        """What the next turn opens with: one event that keeps its turn, or all that may share
+        one. Empty when nothing opens a turn."""
+        if not self.opens_own_turn():
+            return self.claim_more(JoinLimits(not_only_aside=True))
+        first = self.line.pop(0)
+        takes_along = (
+            not first.alone
+            and first.kind in [EventKind.Person, EventKind.Drive]
+            and first.when != When.First
+        )
+        run = [first]
+        if takes_along:
+            # What was set aside waits for a turn that is shared.
+            run.extend([one for one in self.aside if one.when == When.NoWake])
+            self.aside = [one for one in self.aside if one.when != When.NoWake]
+        return run
+
+    def claim_more(mutable self, take limits: JoinLimits) -> list[QueuedEvent]:
+        """What may join the running turn, oldest first.
+
+        An event that keeps its own turn stays, with all its sender said after it, and one
+        that came as the first stays with everything behind it."""
+        return self.take_out(self.joining(limits))
+
+    def person_may_join(self, take limits: JoinLimits) -> bool:
+        """Whether words of a person are among what may join."""
+        ages = self.joining(limits)
+        return any(one.kind == EventKind.Person and one.age in ages for one in self.line)
+
+    def joining(self, take limits: JoinLimits) -> list[u64]:
+        """The ages of what may join."""
+        nothing = not self.line and (not self.aside or limits.not_only_aside)
+        if nothing or self.line and self.line[0].alone:
+            return []
+        ages: list[u64] = []
+        held: list[str] = []
+        before = limits.before
+        for one in self.waiting():
+            if one.when == When.First or before is not None and one.age > before:
+                break
+            sender = one.sender
+            if one.own_turn() or one.age < limits.after:
+                if sender is not None:
+                    held.append(sender)
+            elif sender is None or sender not in held:
+                ages.append(one.age)
+        if limits.not_only_aside and not any(one.age in ages for one in self.line):
+            return []
+        return ages
+
+    def opens_own_turn(self) -> bool:
+        return len(self.line) > 0 and (self.line[0].alone or self.line[0].own_turn())
+
+    def take_out(mutable self, ages: list[u64]) -> list[QueuedEvent]:
+        taken = [one for one in self.waiting() if one.age in ages]
+        self.line = [one for one in self.line if one.age not in ages]
+        self.aside = [one for one in self.aside if one.age not in ages]
+        return taken
