@@ -1,5 +1,6 @@
 //! What the methods of the language take and give.
 
+mod bytes;
 mod texts;
 
 use crate::types::builtins::Method;
@@ -18,7 +19,7 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
         Type::List(item) => of_list(method, of, item, count),
         Type::Dict(key, value) => of_dict(method, of, key, value, count),
         Type::Set(item) => of_set(method, of, item),
-        Type::Bytes => of_bytes(method),
+        Type::Bytes => bytes::of_bytes(method, count),
         _ => texts::of_text(method, count),
     };
     Form { takes, gives, written }
@@ -38,6 +39,12 @@ pub fn replaced_method(ty: &Type, name: &str) -> Option<(&'static str, &'static 
         (Type::Str, "format") => Some(("use an f-string", "f\"...{value}...\"")),
         (Type::Str, "isnumeric" | "isdecimal") => Some(("use `isdigit`", "text.isdigit()")),
         (Type::Str, "translate" | "maketrans") => Some(("use `replace`", "text.replace(old, new)")),
+        (Type::Bytes, "fromhex") => {
+            Some(("use `std.encoding.hex`", "from std.encoding.hex import decode"))
+        }
+        (Type::Bytes, "translate" | "maketrans") => {
+            Some(("use `replace`", "data.replace(old, new)"))
+        }
         _ => None,
     }
 }
@@ -124,13 +131,5 @@ fn of_set(method: Method, set: &Type, item: &Type) -> (Vec<Type>, Type, &'static
             (vec![set], Type::None, "s.symmetric_difference_update(other)")
         }
         _ => (vec![], Type::None, "s.clear()"),
-    }
-}
-
-/// The form of a method of bytes.
-fn of_bytes(method: Method) -> (Vec<Type>, Type, &'static str) {
-    match method {
-        Method::Decode => (vec![], Type::Str, "data.decode()"),
-        _ => (vec![], Type::Str, "data.hex()"),
     }
 }

@@ -1,0 +1,23 @@
+main.crn:2:17: type: bytes has no `fromhex`
+  |
+2 |     print(bytes.fromhex("ff"))
+  |                 ^^^^^^^
+  = use `std.encoding.hex`: from std.encoding.hex import decode
+
+main.crn:3:17: type: bytes has no `fromhex`
+  |
+3 |     print(b"ab".fromhex("ff"))
+  |                 ^^^^^^^
+  = use `std.encoding.hex`: from std.encoding.hex import decode
+
+main.crn:4:17: type: bytes has no `translate`
+  |
+4 |     print(b"ab".translate(b"a"))
+  |                 ^^^^^^^^^
+  = use `replace`: data.replace(old, new)
+
+main.crn:5:17: type: bytes has no `maketrans`
+  |
+5 |     print(bytes.maketrans(b"a", b"b"))
+  |                 ^^^^^^^^^
+  = use `replace`: data.replace(old, new)

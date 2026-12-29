@@ -1,5 +1,6 @@
 //! Methods of the language.
 
+mod bytes;
 mod collections;
 mod text_parts;
 mod texts;
@@ -27,6 +28,9 @@ impl Lowerer<'_> {
         }
         if matches!(of.ty, Type::Set(_)) {
             return self.of_set(method, of, args, span);
+        }
+        if of.ty == Type::Bytes {
+            return self.of_bytes(method, of, args, span);
         }
 
         match method {
@@ -80,11 +84,6 @@ impl Lowerer<'_> {
                 (self.taken(Helper::Pop, of, args, given), Rep::New)
             }
 
-            Method::Decode | Method::Hex => {
-                let helper = if method == Method::Hex { Helper::Hex } else { Helper::Decode };
-                let of = self.read(of);
-                (self.help(helper, vec![of]), Rep::New)
-            }
             Method::Encode => {
                 let bytes = text(self.value(of)).method("as_bytes", vec![]);
                 (bytes.method("to_vec", vec![]), Rep::New)

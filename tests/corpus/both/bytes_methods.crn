@@ -1,0 +1,97 @@
+"""Bytes methods match Python."""
+
+
+def hex_list(parts: list[bytes]) -> list[str]:
+    return [part.hex() for part in parts]
+
+
+def check_affixes_and_case():
+    data = b"Hello World 123"
+    print(data.startswith(b"Hello"), data.startswith(b"world"), b"".startswith(b""))
+    print(data.endswith(b"123"), data.endswith(b"abc"), b"".endswith(b""))
+    print(
+        b"foobar".removeprefix(b"foo").hex(),
+        b"foobar".removeprefix(b"baz").hex(),
+        b"".removeprefix(b"a").hex(),
+    )
+    print(
+        b"foobar".removesuffix(b"bar").hex(),
+        b"foobar".removesuffix(b"baz").hex(),
+        b"".removesuffix(b"a").hex(),
+    )
+    print(
+        data.upper().hex(),
+        data.lower().hex(),
+        b"caf\xc3\xa9".upper().hex(),
+        b"".lower().hex(),
+    )
+
+
+def check_predicates():
+    samples = [b"", b"0123", b"12a", b" \t\n\r\x0b\x0c", b"\x1f", b" a "]
+    for one in samples:
+        print(one.isdigit(), one.isspace())
+
+
+def check_search():
+    data = b"abracadabra"
+    print(data.find(b"bra"), data.find(b"bra", 2), data.find(b"bra", 0, 3), data.find(b"xyz"))
+    print(data.find(b"", 0), data.find(b"", 11), data.find(b"", 12), data.find(b"a", -4, -1))
+    print(data.rfind(b"bra"), data.rfind(b"bra", 0, 8), data.rfind(b"xyz"), b"".rfind(b""))
+    print(data.rfind(b"", 0), data.rfind(b"", 0, 4), data.rfind(b"", 12))
+    print(data.index(b"bra"), data.index(b"bra", 2), data.rindex(b"bra"), data.rindex(b"a", 0, 5))
+    print(data.count(b"a"), data.count(b"a", 1, 8), b"aaa".count(b"aa"), b"abc".count(b""))
+    print(b"abc".count(b"", 1, 2), b"abc".count(b"", 5), b"".count(b""))
+
+
+def check_trim_split_join_replace():
+    print(b"  \t\x0bhi\r\n ".strip().hex(), b"  hi  ".lstrip().hex(), b"  hi  ".rstrip().hex())
+    print(
+        b"0012.300".strip(b"0.").hex(),
+        b"0012.300".lstrip(b"0.").hex(),
+        b"0012.300".rstrip(b"0.").hex(),
+    )
+    print(b"".strip().hex(), b"".strip(b"a").hex(), b"abc".strip(b"").hex())
+
+    print(
+        hex_list(b"  a  b\x0bc  ".split()),
+        hex_list(b"  a  b  c  ".split(None, 1)),
+        hex_list(b"   ".split(None, 0)),
+    )
+    print(
+        hex_list(b"a/b/c".split(b"/")),
+        hex_list(b"a/b/c".split(b"/", 1)),
+        hex_list(b"a/b/c".split(b"/", 0)),
+    )
+    print(
+        hex_list(b"a/b/c".split(b"/", -1)),
+        hex_list(b"  a  b  c  ".split(maxsplit=1)),
+        hex_list(b"".split()),
+    )
+    print(
+        hex_list(b"a\nb\r\nc\rd\x0be".splitlines()),
+        hex_list(b"a\nb\r\nc\rd".splitlines(True)),
+    )
+    print(hex_list(b"".splitlines()), hex_list(b"\n".splitlines(keepends=True)))
+
+    empty: list[bytes] = []
+    print(
+        b"-".join([b"a", b"bc", b""]).hex(),
+        b"".join([b"x", b"y"]).hex(),
+        b",".join(empty).hex(),
+    )
+    print(
+        b"aabb".replace(b"a", b"x").hex(),
+        b"abc".replace(b"", b"-").hex(),
+        b"".replace(b"a", b"b").hex(),
+    )
+    for one in [b"", b"a:b:c", b"abc"]:
+        before, sep, after = one.partition(b":")
+        print(before.hex(), sep.hex(), after.hex())
+
+
+def main():
+    check_affixes_and_case()
+    check_predicates()
+    check_search()
+    check_trim_split_join_replace()

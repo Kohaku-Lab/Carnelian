@@ -14,6 +14,15 @@ pub enum Helper {
     JsonRecords,
     /// The best item of a comprehension so far.
     Best,
+    /// Bytes operations: search, split, replace, partition, and trim.
+    BytesCount,
+    BytesFind,
+    BytesIndex,
+    BytesPartition,
+    BytesReplace,
+    BytesSplit,
+    BytesSplitLines,
+    BytesStrip,
     /// Writes a bool as text.
     BoolText,
     /// Compares two values and describes both on failure.
@@ -240,6 +249,7 @@ impl Helper {
             Helper::SplitSpace | Helper::SplitN => &[Helper::Words],
             Helper::TextIndex => &[Helper::TextFind],
             Helper::TextRindex => &[Helper::TextRfind],
+            Helper::BytesIndex => &[Helper::BytesFind],
             Helper::SliceStep | Helper::SliceSet | Helper::SliceDel | Helper::TextSliceStep => {
                 &[Helper::SliceIndices]
             }

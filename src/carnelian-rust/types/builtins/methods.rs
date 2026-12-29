@@ -170,7 +170,31 @@ const OF_SETS: [(&str, Method); 17] = [
 ];
 
 /// The methods of bytes.
-const OF_BYTES: [(&str, Method); 2] = [("decode", Method::Decode), ("hex", Method::Hex)];
+const OF_BYTES: [(&str, Method); 23] = [
+    ("count", Method::Count),
+    ("decode", Method::Decode),
+    ("endswith", Method::EndsWith),
+    ("find", Method::Find),
+    ("hex", Method::Hex),
+    ("index", Method::Index),
+    ("isdigit", Method::IsDigit),
+    ("isspace", Method::IsSpace),
+    ("join", Method::Join),
+    ("lower", Method::Lower),
+    ("lstrip", Method::Lstrip),
+    ("partition", Method::Partition),
+    ("removeprefix", Method::RemovePrefix),
+    ("removesuffix", Method::RemoveSuffix),
+    ("replace", Method::Replace),
+    ("rfind", Method::Rfind),
+    ("rindex", Method::Rindex),
+    ("rstrip", Method::Rstrip),
+    ("split", Method::Split),
+    ("splitlines", Method::SplitLines),
+    ("startswith", Method::StartsWith),
+    ("strip", Method::Strip),
+    ("upper", Method::Upper),
+];
 
 /// The methods of a text.
 const OF_TEXTS: [(&str, Method); 39] = [

@@ -1,0 +1,5 @@
+def main():
+    print(bytes.fromhex("ff"))
+    print(b"ab".fromhex("ff"))
+    print(b"ab".translate(b"a"))
+    print(bytes.maketrans(b"a", b"b"))
