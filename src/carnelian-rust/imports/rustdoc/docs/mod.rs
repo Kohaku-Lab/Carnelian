@@ -14,7 +14,7 @@ use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
 pub use futures::awaited;
-pub use seen::{is_unstable, shown_whole};
+pub use seen::{is_unstable, re_exports};
 
 /// The text that marks what stands in for a `.crn` file while the project is looked into.
 pub const STAND_IN: &str = "carnelian: of a `.crn` file";

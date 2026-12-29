@@ -61,7 +61,8 @@ def test_fetched():
                 assert http.seen == [f"/{case}/{item}" for item in items], ran.stderr
                 if error:
                     assert ran.returncode != 0 and error in ran.stderr, ran.stderr
-                    assert ran.stdout == "tea 7\n"
+                    expected = "tea 7\nHTTP 503\n" if case == "status" else "tea 7\n"
+                    assert ran.stdout == expected
                 else:
                     assert ran.returncode == 0, ran.stderr
                     assert ran.stdout == "tea 7\ncoffee 4\nmilk 2\ntotal 13\n"

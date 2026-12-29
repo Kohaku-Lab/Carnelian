@@ -134,10 +134,29 @@ const FACADE: [&str; 2] = [
 
 #[test]
 fn a_crate_may_show_another_one_as_its_own() {
-    assert_eq!(Api::shown_whole(FACADE[0]), ["back"]);
-    assert!(Api::shown_whole(FACADE[1]).is_empty());
+    assert_eq!(Api::re_exports(FACADE[0]), ["back"]);
+    assert!(Api::re_exports(FACADE[1]).is_empty());
 
     let api = Api::read(&FACADE.map(str::to_owned), "front").unwrap();
     assert!(matches!(api.items["front::Thing"], Item::Type(_)));
     assert_eq!(api.known_as["back::deep::Thing"], "front::Thing");
+}
+
+#[test]
+fn a_re_export_exposes_only_the_public_name() {
+    let front = r#"{"index":{"0":{"id":0,"visibility":"public","attrs":[],"name":"front",
+        "inner":{"module":{"is_crate":true,"items":[1,2]}}},
+      "1":{"id":1,"visibility":"public","attrs":[],"name":null,
+        "inner":{"use":{"source":"back::Thing","name":"Label","id":7,"is_glob":false}}},
+      "2":{"id":2,"visibility":"default","attrs":[],"name":null,
+        "inner":{"use":{"source":"other::Hidden","name":"Hidden","id":8,"is_glob":false}}}},
+      "paths":{"0":{"path":["front"]},"7":{"path":["back","deep","Thing"],"kind":"struct"},
+        "8":{"path":["other","Hidden"],"kind":"enum"}}}"#;
+
+    assert_eq!(Api::re_exports(front), ["back"]);
+    let api = Api::read(&[front.to_owned(), FACADE[1].to_owned()], "front").unwrap();
+    assert_eq!(api.known_as["back::deep::Thing"], "front::Label");
+    assert!(matches!(api.items["front::Label"], Item::Type(_)));
+    assert!(!api.items.contains_key("front::Thing"));
+    assert!(!api.items.contains_key("front::Hidden"));
 }

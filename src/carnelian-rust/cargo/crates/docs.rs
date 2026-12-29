@@ -1,6 +1,7 @@
 //! What rustdoc says about a crate.
 
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashSet;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
@@ -14,10 +15,14 @@ pub fn api(package: Package, project: &Path, known_as: &str) -> Result<Api, Miss
     let name = package.library.clone();
     let (mut texts, mut open) = (Vec::new(), vec![package]);
 
-    // Some crates show everything of another one, which has its own text.
+    let mut seen = HashSet::new();
     while let Some(one) = open.pop() {
+        if !seen.insert(one.id.clone()) {
+            continue;
+        }
+
         let text = written(&one, project)?;
-        for part in Api::shown_whole(&text) {
+        for part in Api::re_exports(&text) {
             open.extend(package_of(project, Some(&one.id), &part).ok().flatten());
         }
         texts.push(text);

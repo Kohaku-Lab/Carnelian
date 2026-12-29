@@ -9,5 +9,5 @@ mod shapes;
 mod signatures;
 mod types;
 
-pub use docs::{read, shown_whole, STAND_IN};
+pub use docs::{re_exports, read, STAND_IN};
 pub use open::PATH_LIKE;

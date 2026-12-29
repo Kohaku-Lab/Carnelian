@@ -168,8 +168,8 @@ impl Api {
     }
 
     /// The other crates that one shows as its own, in what rustdoc wrote about it.
-    pub fn shown_whole(text: &str) -> Vec<String> {
-        Json::read(text).map(|doc| rustdoc::shown_whole(&doc)).unwrap_or_default()
+    pub fn re_exports(text: &str) -> Vec<String> {
+        Json::read(text).map(|doc| rustdoc::re_exports(&doc)).unwrap_or_default()
     }
 
     /// Reads what rustdoc wrote about the parts of the standard library, of which `std` is the first.

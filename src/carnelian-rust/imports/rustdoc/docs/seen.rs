@@ -57,20 +57,29 @@ pub fn seen_in(docs: &mut Docs, name: &str) -> Option<Vec<(String, usize, String
     Some(found)
 }
 
-/// The other crates of which this one shows everything as its own, by the names of their libraries.
-pub fn shown_whole(doc: &Json) -> Vec<String> {
+/// Libraries defining public types or modules re-exported by this crate.
+pub fn re_exports(doc: &Json) -> Vec<String> {
     let (index, paths) = (doc.get("index"), doc.get("paths"));
     let uses = index.entries().map(|(_, item)| item).filter(|item| is_there(item));
     let uses = uses.map(|item| item.get("inner").get("use"));
 
-    let ids = uses.filter(|one| one.get("is_glob").is_true()).filter_map(|one| one.get("id").id());
-    let far = ids.filter(|id| *index.get(id) == Json::Null);
-    let mut names: Vec<String> = far
-        .filter_map(|id| match paths.get(&id).get("path").items() {
-            [name] => Some(name.text().to_owned()),
-            _ => None,
-        })
-        .collect();
+    let mut names = Vec::new();
+    for one in uses {
+        let Some(id) = one.get("id").id() else { continue };
+        let item = paths.get(&id);
+        let kind = item.get("kind").text();
+        if *index.get(&id) != Json::Null
+            || !one.get("is_glob").is_true() && !matches!(kind, "struct" | "enum" | "module")
+        {
+            continue;
+        }
+
+        if let Some(name) = item.get("path").items().first() {
+            if !matches!(name.text(), "std" | "core" | "alloc") {
+                names.push(name.text().to_owned());
+            }
+        }
+    }
 
     names.sort();
     names.dedup();

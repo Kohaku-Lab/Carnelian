@@ -34,8 +34,10 @@ user is looked at each time, and cargo does nothing when nothing changed.
 A `build.rs` runs inside of a cargo that has locked its own target folder. The inner cargo gets a folder of its own, and
 none of the variables that the outer one sets for its build.
 
-Some crates show all of another one as their own, as `clap` does with `clap_builder`. `Api::shown_whole` names these. They
-are looked at too, and everything in them gets the path of the first.
+`Api::re_exports` finds the libraries behind public `use` declarations. `clap` exposes all of
+`clap_builder`, while `reqwest` exposes individual types such as `http::StatusCode`. Cargo selects
+the dependency of the exporting package. Only names exposed by that package enter its API, under
+their public paths and aliases.
 
 In a `build.rs`, a crate that the project does not name is a mistake, because rustc would not find it. The command takes
 the newest version instead, so that a file alone can use a crate. `carnelian run` writes the version and the
