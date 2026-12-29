@@ -99,7 +99,10 @@ pub fn shown(out: &mut Rust, one: &Struct) {
     for (at, field) in one.fields.iter().enumerate() {
         let before = if at > 0 { ", " } else { "" };
         line(2, &format!("*out += \"{before}{}=\";", field.written));
-        line(2, &format!("crn::Repr::write(&self.{}, out);", field.name));
+        match &field.repr_expr {
+            Some(expr) => line(2, &format!("crn::Repr::write(&{}, out);", value(expr, 0))),
+            None => line(2, &format!("crn::Repr::write(&self.{}, out);", field.name)),
+        }
     }
 
     line(2, "*out += \")\";");

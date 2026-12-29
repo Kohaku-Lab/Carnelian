@@ -165,15 +165,12 @@ pub enum Helper {
     RemoveSuffix,
     /// Makes a list of one that comes several times.
     Repeat,
-    /// Writes a list or an object as text.
+    /// Writes a value, dict, set, bytes, sized number, or tuple as text.
     Repr,
-    /// Writes a dict as text.
+    ReprBytes,
     ReprDict,
-    /// Writes a set as text.
     ReprSet,
-    /// Writes numbers that have only so much room as text.
     ReprSized,
-    /// Writes a tuple as text.
     ReprTuple,
     /// Gives one of several pieces of a text.
     Piece,
@@ -262,9 +259,11 @@ impl Helper {
             }
 
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
-            Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {
-                &[Helper::Repr]
-            }
+            Helper::ReprBytes
+            | Helper::ReprDict
+            | Helper::ReprSet
+            | Helper::ReprSized
+            | Helper::ReprTuple => &[Helper::Repr],
             Helper::Check | Helper::Shown => &[Helper::Repr],
             Helper::Decode => &[Helper::ParseError],
             _ => &[],

@@ -6,6 +6,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{name, type_name};
 use crate::lower::types::owned;
+use crate::lower::values::calls::{has_bytes, wrap_bytes};
 use crate::program::{self, is_public, Class, Param, Program, VarId};
 use crate::types::{short, Type};
 
@@ -142,12 +143,20 @@ impl Lowerer<'_> {
                     .filter(|_| one.maker.is_none() && hidden.contains(&at))
                     .map(|default| self.box_arg(&default.value, field.boxed));
 
+                let field_name = name(&field.name);
+                let repr_expr = has_bytes(&field.ty).then(|| {
+                    let place =
+                        Expr::Field { of: Box::new(Expr::name("self")), name: field_name.clone() };
+                    wrap_bytes(place.borrow(), &field.ty)
+                });
+
                 Field {
                     public: is_public(&field.name),
-                    name: name(&field.name),
+                    name: field_name,
                     written: field.name.clone(),
                     ty,
                     is_plain: !field.boxed && field.ty.is_plain(),
+                    repr_expr,
                     value,
                     span: field.span.unwrap_or(one.span),
                 }

@@ -5,6 +5,7 @@ use crate::backend::rust::declarations::functions::public;
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
+use crate::backend::rust::values::value;
 use crate::lower::forms::{Enum, Variant};
 use crate::lower::has_upper;
 
@@ -98,9 +99,14 @@ fn parts_shown(line: &mut impl FnMut(usize, &str), variant: &Variant, written: &
             }
         }
 
-        let is_boxed = field.ty.starts_with("Box<");
-        let given = if is_boxed { format!("{name}.as_ref()") } else { name.clone() };
-        line(4, &format!("crn::Repr::write({given}, out);"));
+        match &field.repr_expr {
+            Some(expr) => line(4, &format!("crn::Repr::write(&{}, out);", value(expr, 0))),
+            None => {
+                let is_boxed = field.ty.starts_with("Box<");
+                let given = if is_boxed { format!("{name}.as_ref()") } else { name.clone() };
+                line(4, &format!("crn::Repr::write({given}, out);"));
+            }
+        }
     }
 
     line(4, "*out += \")\";");

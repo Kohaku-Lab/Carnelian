@@ -111,97 +111,91 @@ main.crn:36:5: type: bytes never change; make new ones
 36 |     raw[0] = 1
    |     ^^^^^^
 
-main.crn:37:11: type: bytes is not written as text
+main.crn:37:9: type: `+` cannot join bytes and str
    |
-37 |     print(raw)
-   |           ^^^
-   = write its digits: x.hex()
-
-main.crn:38:9: type: `+` cannot join bytes and str
-   |
-38 |     a = raw + text
+37 |     a = raw + text
    |         ^^^^^^^^^^
 
-main.crn:39:9: type: `==` cannot compare bytes and str
+main.crn:38:9: type: `==` cannot compare bytes and str
    |
-39 |     b = raw == text
+38 |     b = raw == text
    |         ^^^^^^^^^^^
 
-main.crn:40:9: error: this may raise `ParseError`, and nothing says what happens then
+main.crn:39:9: error: this may raise `ParseError`, and nothing says what happens then
    |
-40 |     c = raw.decode()
+39 |     c = raw.decode()
    |         ^^^^^^^^^^^^
    = pass it on to the caller:   raw.decode() or raise
    = raise an error of your own: raw.decode() or raise SomeError(...)
    = end the program there:      raw.decode() or stop
 
-main.crn:41:15: type: `bytes` takes ints from 0 to 255, and this is list[float]
+main.crn:40:15: type: `bytes` takes ints from 0 to 255, and this is list[float]
    |
-41 |     d = bytes([1.5])
+40 |     d = bytes([1.5])
    |               ^^^^^
 
-main.crn:44:29: type: `i64` is called int here
+main.crn:43:29: type: `i64` is called int here
    |
-44 | def sizes(a: u8, b: int, c: i64, d: list[u8]):
+43 | def sizes(a: u8, b: int, c: i64, d: list[u8]):
    |                             ^^^
    = write that: int
 
-main.crn:45:13: type: `e` is u8, and this is int
+main.crn:44:13: type: `e` is u8, and this is int
    |
-45 |     e: u8 = b
+44 |     e: u8 = b
    |             ^
    = make it one: u8(...)
 
-main.crn:46:13: type: 256 does not fit into u8
+main.crn:45:13: type: 256 does not fit into u8
    |
-46 |     f: u8 = 256
+45 |     f: u8 = 256
    |             ^^^
 
-main.crn:47:12: type: -1 does not fit into u8
+main.crn:46:12: type: -1 does not fit into u8
    |
-47 |     g = u8(-1)
+46 |     g = u8(-1)
    |            ^^
 
-main.crn:48:12: type: `u8` takes an int, and this is str
+main.crn:47:12: type: `u8` takes an int, and this is str
    |
-48 |     h = u8("a")
+47 |     h = u8("a")
    |            ^^^
 
-main.crn:49:5: type: `d` belongs to the caller, who would see the change
+main.crn:48:5: type: `d` belongs to the caller, who would see the change
    |
-49 |     d.append(a + 1)
+48 |     d.append(a + 1)
    |     ^
    = say so in the first line: mutable d: list[u8]
    = change one of your own:   own = [one for one in d]
 
-main.crn:49:14: type: `append` takes u8 here, and this is int
+main.crn:48:14: type: `append` takes u8 here, and this is int
    |
-49 |     d.append(a + 1)
+48 |     d.append(a + 1)
    |              ^^^^^
    = make it one: u8(...)
 
-main.crn:50:26: type: 300 does not fit into u8
+main.crn:49:26: type: 300 does not fit into u8
    |
-50 |     i: list[u8] = [1, 2, 300]
+49 |     i: list[u8] = [1, 2, 300]
    |                          ^^^
 
-main.crn:51:10: type: the list holds u8, and this is int
+main.crn:50:10: type: the list holds u8, and this is int
    |
-51 |     d = [b]
+50 |     d = [b]
    |          ^
    = make it one: u8(...)
 
-main.crn:55:9: type: `|` works with two ints or two sets, and this is float
+main.crn:54:9: type: `|` works with two ints or two sets, and this is float
    |
-55 |     c = a | b
+54 |     c = a | b
    |         ^
 
-main.crn:56:14: type: `<<` works with two ints or two sets, and this is float
+main.crn:55:14: type: `<<` works with two ints or two sets, and this is float
    |
-56 |     d = b << 1.5
+55 |     d = b << 1.5
    |              ^^^
 
-main.crn:57:13: type: `&` works with two ints or two sets, and this is bool
+main.crn:56:13: type: `&` works with two ints or two sets, and this is bool
    |
-57 |     e = b & True
+56 |     e = b & True
    |             ^^^^

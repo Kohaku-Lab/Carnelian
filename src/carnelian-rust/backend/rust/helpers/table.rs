@@ -111,6 +111,7 @@ const TABLE: &[Row] = &[
     (Helper::Renew, "renew", include_str!("sources/dicts/renew.rs")),
     (Helper::Repeat, "repeat", include_str!("sources/lists/whole/repeat.rs")),
     (Helper::Repr, "repr", include_str!("sources/texts/writing/repr.rs")),
+    (Helper::ReprBytes, "Bytes", include_str!("sources/bytes/repr.rs")),
     (Helper::ReprDict, "repr", include_str!("sources/texts/writing/collections/dict.rs")),
     (Helper::ReprSet, "repr", include_str!("sources/texts/writing/collections/set.rs")),
     (Helper::ReprSized, "repr", include_str!("sources/texts/writing/repr_sized.rs")),

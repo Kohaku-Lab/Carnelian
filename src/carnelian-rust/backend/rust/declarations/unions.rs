@@ -103,9 +103,14 @@ fn text(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str, shown: bool)
     line(0, &format!("\nimpl crn::Repr for {name} {{"));
     line(1, "fn write(&self, out: &mut String) {");
     line(2, "match self {");
+
     for variant in &one.variants {
         let tag = &variant.name;
-        line(3, &format!("Self::{tag}(value) => crn::Repr::write(value, out),"));
+        if tag == "Bytes" {
+            line(3, "Self::Bytes(value) => crn::Repr::write(&crn::Bytes(value), out),");
+        } else {
+            line(3, &format!("Self::{tag}(value) => crn::Repr::write(value, out),"));
+        }
     }
     line(2, "}");
     line(1, "}");
@@ -115,9 +120,14 @@ fn text(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str, shown: bool)
         line(0, &format!("\nimpl crn::Shown for {name} {{"));
         line(1, "fn shown(&self) -> String {");
         line(2, "match self {");
+
         for variant in &one.variants {
             let tag = &variant.name;
-            line(3, &format!("Self::{tag}(value) => crn::Shown::shown(value),"));
+            if tag == "Bytes" {
+                line(3, "Self::Bytes(value) => crn::repr(&crn::Bytes(value)),");
+            } else {
+                line(3, &format!("Self::{tag}(value) => crn::Shown::shown(value),"));
+            }
         }
         line(2, "}");
         line(1, "}");

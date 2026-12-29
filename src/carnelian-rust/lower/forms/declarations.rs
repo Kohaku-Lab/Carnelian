@@ -195,6 +195,8 @@ pub struct Field {
     pub ty: String,
     /// Whether this field's type is `Copy` in Rust.
     pub is_plain: bool,
+    /// Expression wrapping a reference to this field for `Repr` when it directly contains `bytes`.
+    pub repr_expr: Option<Expr>,
     /// Its value in each new object, if `new` does not take one.
     pub value: Option<Expr>,
     pub span: Span,

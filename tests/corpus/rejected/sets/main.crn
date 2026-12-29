@@ -34,7 +34,6 @@ def wrong_set_ops(a: set[int], b: set[str]):
 
 def data(raw: bytes, text: str):
     raw[0] = 1
-    print(raw)
     a = raw + text
     b = raw == text
     c = raw.decode()

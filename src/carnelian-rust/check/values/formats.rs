@@ -51,7 +51,6 @@ impl Checker {
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
             self.found.push(match &value.ty {
                 Type::Class(..) => wrong.or("write a field of it", "x.message"),
-                Type::Bytes => wrong.or("write its digits", "x.hex()"),
                 _ => wrong,
             });
         }
@@ -68,7 +67,7 @@ impl Checker {
             Type::Maybe(inner) => self.shows(inner, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, seen),
             Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, seen)),
-            Type::Sized(_) | Type::Distinct(..) => true,
+            Type::Sized(_) | Type::Distinct(..) | Type::Bytes => true,
             Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {
                 seen.push(one.name.clone());

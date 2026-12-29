@@ -4,6 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Const, Enum, Expr, Field, Helper, Union, Variant};
 use crate::lower::names::{const_name, name, type_name, variant_name};
 use crate::lower::types::owned;
+use crate::lower::values::calls::{has_bytes, wrap_bytes};
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, ExprKind, Param};
 use crate::types::{short, Type};
@@ -150,23 +151,43 @@ impl Lowerer<'_> {
 
 /// The variants of an enum with their lowered fields.
 fn enum_variants(one: &program::Enum) -> Vec<Variant> {
-    let part = |part: &Param, span| Field {
-        public: false,
-        name: name(&part.name),
-        written: part.name.clone(),
-        ty: if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) },
-        is_plain: part.ty != one.ty && part.ty.is_plain(),
-        value: None,
-        span: part.span.unwrap_or(span),
+    let part = |part: &Param, is_tuple: bool, span| {
+        let field_name = name(&part.name);
+        let var_name = if is_tuple { format!("part_{}", part.name) } else { field_name.clone() };
+        let repr_expr = has_bytes(&part.ty).then(|| {
+            let place = if part.ty == one.ty {
+                Expr::name(&var_name).method("as_ref", vec![])
+            } else {
+                Expr::name(&var_name)
+            };
+            wrap_bytes(place, &part.ty)
+        });
+
+        let ty =
+            if part.ty == one.ty { format!("Box<{}>", owned(&part.ty)) } else { owned(&part.ty) };
+
+        Field {
+            public: false,
+            name: field_name,
+            written: part.name.clone(),
+            ty,
+            is_plain: part.ty != one.ty && part.ty.is_plain(),
+            repr_expr,
+            value: None,
+            span: part.span.unwrap_or(span),
+        }
     };
 
     one.variants
         .iter()
-        .map(|variant| Variant {
-            name: variant_name(&variant.name),
-            written: variant.name.clone(),
-            fields: variant.parts.iter().map(|one| part(one, variant.span)).collect(),
-            span: variant.span,
+        .map(|variant| {
+            let is_tuple = variant.parts.first().is_some_and(|p| p.name == "0");
+            Variant {
+                name: variant_name(&variant.name),
+                written: variant.name.clone(),
+                fields: variant.parts.iter().map(|one| part(one, is_tuple, variant.span)).collect(),
+                span: variant.span,
+            }
         })
         .collect()
 }

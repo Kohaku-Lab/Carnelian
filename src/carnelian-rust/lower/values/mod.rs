@@ -1,6 +1,6 @@
 //! Values, and how each is held in Rust.
 
-mod calls;
+pub(crate) mod calls;
 mod collections;
 mod logic;
 mod maybe;

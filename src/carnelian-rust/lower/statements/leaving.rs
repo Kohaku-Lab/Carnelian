@@ -102,6 +102,9 @@ impl Lowerer<'_> {
             ExprKind::Contains { of, item } => {
                 let check = match &of.ty {
                     Type::Str => b.method("contains", vec![a]),
+                    Type::List(inner) if crate::lower::values::calls::has_bytes(inner) => {
+                        b.method("contains", vec![a])
+                    }
                     Type::List(inner) if inner.is_slice() => self.contains_slice(b, a),
                     Type::List(inner) if **inner == item.ty => b.method("contains", vec![a]),
 
@@ -114,11 +117,12 @@ impl Lowerer<'_> {
             _ => return None,
         };
 
+        let left_op = self.operand(left)?;
+        let right_op = self.operand(right)?;
         let check = if negate { check.turned() } else { check };
         let params = vec!["a".to_owned(), "b".to_owned()];
         let check = Expr::Closure { params, value: Box::new(check) };
-        let args =
-            vec![self.operand(left), self.operand(right), check, Expr::Text(line.to_owned())];
+        let args = vec![left_op, right_op, check, Expr::Text(line.to_owned())];
         Some(self.help(Helper::Check, args))
     }
 
@@ -146,13 +150,17 @@ impl Lowerer<'_> {
     }
 
     /// A reference to a value in an assertion.
-    fn operand(&mut self, value: &program::Expr) -> Expr {
+    fn operand(&mut self, value: &program::Expr) -> Option<Expr> {
+        if crate::lower::values::calls::has_bytes(&value.ty) {
+            return self.bytes_operand(value);
+        }
+
         self.is_shown(&value.ty);
-        if value.ty.is_plain() || matches!(value.ty, Type::Maybe(_)) {
+        Some(if value.ty.is_plain() || matches!(value.ty, Type::Maybe(_)) {
             sized(self.read(value)).borrow()
         } else {
             self.read_exactly(value)
-        }
+        })
     }
 
     /// Whether a value is a call that gives the errors of the function at hand, and nothing more is done to it.

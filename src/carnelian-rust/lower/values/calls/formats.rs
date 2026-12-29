@@ -102,6 +102,9 @@ impl Lowerer<'_> {
         if matches!(&value.ty, Type::Maybe(inner) if **inner == Type::Str) {
             return self.read(value).method("unwrap_or", vec![Expr::Text("None".to_owned())]);
         }
+        if crate::lower::values::calls::has_bytes(&value.ty) {
+            return self.shown_bytes(value);
+        }
 
         if value.ty.bare().union().is_some() || matches!(value.ty, Type::Maybe(_)) {
             self.is_shown(&value.ty);
@@ -162,6 +165,7 @@ impl Lowerer<'_> {
             }
 
             Type::BigInt => self.needs(Helper::ReprBigInt),
+            Type::Bytes => self.needs(Helper::ReprBytes),
             Type::Sized(_) => self.needs(Helper::ReprSized),
             Type::Distinct(name, base) => {
                 self.needs(Helper::Repr);
@@ -198,12 +202,8 @@ impl Lowerer<'_> {
         }
 
         self.is_shown(&value.ty);
-        let item = self.read(value);
-        let item = if matches!(value.ty, Type::Maybe(_)) || value.ty.is_plain() {
-            item.borrow()
-        } else {
-            item
-        };
+        let is_plain = matches!(value.ty, Type::Maybe(_)) || value.ty.is_plain();
+        let item = if is_plain { self.read(value).borrow() } else { self.read(value) };
         self.help(Helper::Repr, vec![item])
     }
 
