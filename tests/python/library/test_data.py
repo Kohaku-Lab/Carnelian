@@ -3,6 +3,7 @@
 import base64
 import collections
 import csv
+import difflib
 import io
 import itertools
 import json
@@ -11,6 +12,40 @@ import urllib.parse
 from pathlib import Path
 
 from programs import lines
+
+DIFF = r"""
+from std.diff import unified_diff
+
+
+def main():
+    for before, after in CASES:
+        print(unified_diff(before, after).replace("\r", "<CR>").replace("\n", "|"))
+"""
+
+
+def test_unified_diff_matches_python_for_trailing_lines_and_marks_missing_endings(folder: Path):
+    cases = [("a\nb\n", "a\nB\n"), ("a\rb\r", "a\rB\r"), ("a", "b"), ("a\n", "a")]
+    wanted = []
+    for before, after in cases[:2]:
+        wanted.append(
+            "".join(
+                difflib.unified_diff(
+                    before.splitlines(keepends=True),
+                    after.splitlines(keepends=True),
+                    fromfile="before",
+                    tofile="after",
+                )
+            )
+            .replace("\r", "<CR>")
+            .replace("\n", "|")
+        )
+    marker = r"\ No newline at end of file"
+    wanted += [
+        f"--- before|+++ after|@@ -1 +1 @@|-a|{marker}|+b|{marker}|",
+        f"--- before|+++ after|@@ -1 +1 @@|-a|+a|{marker}|",
+    ]
+    assert lines(folder, DIFF, cases=cases) == wanted
+
 
 JSON = """
 from std.json import JsonError, parse, stringify

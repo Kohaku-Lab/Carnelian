@@ -71,6 +71,7 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    'float(len(unified_diff("a", "b", context=-1)))': "context must not be negative",
 }
 
 
@@ -79,6 +80,7 @@ from std.cli import Parser
 from std.csv import write_dicts
 from std.datetime import Date, DateTime, TimeDelta
 from std.decimal import Decimal, parse_decimal
+from std.diff import unified_diff
 from std.env import var
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt

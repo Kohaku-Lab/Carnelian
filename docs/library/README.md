@@ -141,6 +141,17 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
 and a `Deque` does not.
 
+### `std.diff`
+
+| Name | What it does |
+|---|---|
+| `Change` | one `Equal`, `Insert`, or `Delete` line, with `==`, `!=`, and use as a dict or set key |
+| `diff_lines(before, after)` | a minimal edit script for lists of lines |
+| `diff_text(before, after)` | a minimal edit script for text split at LF, CRLF, or CR line endings |
+| `unified_diff(before, after, from_label="before", to_label="after", context=3)` | a unified diff that preserves line endings and marks missing final line endings |
+
+`unified_diff` uses the shown labels and three context lines by default. `Change` values compare by their variant and line, and can be used as dictionary or set keys.
+
 ## Numbers
 
 ### `std.math`
