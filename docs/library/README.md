@@ -424,9 +424,11 @@ def main() raises CliError:
 
 ### `std.logging`
 
+`warning("sold out")` reports a warning from the default logger.
+
 | Name | What it does |
 |---|---|
-| `debug`, `info`, `warning`, `error` | send a message with `module="root"` and `fields={}` by default |
+| `debug`, `info`, `warning`, `error` | each takes `(message, module="root", fields={})` |
 | `log(level, message, module="root", fields={})` | send a message at the given severity |
 | `set_level(level)`, `level()` | set or read the lowest level for standard error, initially `WARNING` |
 | `is_enabled(level, module="root")` | whether this message would reach the current destination |
@@ -434,17 +436,8 @@ def main() raises CliError:
 | `parse_level(text)` | one of the five levels by name, ignoring case, or `None`; also accepts `warn` and `err` |
 | `Logger(name="root", level=None, fields={})` | a logger with a name, a local threshold and fields for every message |
 
-```python
-from std.logging import Logger, warning
-
-
-def stock(item: str):
-    warning("stock check", module="shop")
-    shop = Logger("shop.stock", fields={"item": item})
-    shop.warning("sold out", fields={"count": "0"})
-```
-
-For `stock("green tea")`, the second line on standard error looks like
+`shop = Logger("shop.stock", fields={"item": "green tea"})` binds an item to every message.
+`shop.warning("sold out", fields={"count": "0"})` writes a line such as
 `2026-12-30 05:12:33.123Z WARNING shop.stock: sold out item="green tea" count=0`. The time is UTC.
 Names and messages escape line breaks and control characters, leaving backslashes alone. Field keys and values
 are strings. Empty strings and those with whitespace, controls, `=`, `"` or `\` are quoted, with quotes and
