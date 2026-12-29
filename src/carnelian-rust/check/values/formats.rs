@@ -77,7 +77,7 @@ impl Checker {
                 parts.all(|part| self.shows(&part.ty, seen))
             }
 
-            Type::Dict(_, value) => self.shows(value, seen),
+            Type::Dict(key, value) => self.shows(key, seen) && self.shows(value, seen),
             Type::Class(name, _) if self.says(name).repr || seen.contains(name) => true,
             Type::Class(name, _) => {
                 seen.push(name.clone());

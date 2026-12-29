@@ -175,6 +175,63 @@ def main():
     assert code != 0 and "Rank has no order" in why and "`first` takes what is Ordered" in why, why
 
 
+SHOWN = """
+def shown[T: Shown](one: T) -> str:
+    return str(one)
+"""
+
+
+def test_shown_across_files_accepts_nested_lists_and_explicit_text(folder: Path):
+    """Checks values that both files can write and the repair for other values."""
+    main = """
+from .helper import shown
+
+class User:
+    name: str
+
+def main():
+    rows = [User("Ann")]
+    print(shown([[1, 2]]), shown([str(one) for one in rows]))
+    print(shown([str(one) for one in [{"a": 1}]]))
+"""
+    code, said, why = run(folder, helper=SHOWN, main=main)
+    assert (code, said) == (0, "[[1, 2]] [\"User(name='Ann')\"]\n[\"{'a': 1}\"]\n"), why
+
+
+@pytest.mark.parametrize(
+    "value",
+    ['[{"a": 1}]', '[User("Ann")]', '[[User("Ann")]]', '[(User("Ann"), 2)]', "[{1, 2}]"],
+)
+def test_imported_shown_checks_the_whole_list(folder: Path, value: str):
+    """Rejects nested values that only the caller can write."""
+    main = f"""
+from .helper import shown
+from .users import User
+
+def main():
+    print(shown({value}))
+"""
+    code, _, why = run(folder, helper=SHOWN, users="class User:\n    name: str\n", main=main)
+    assert code == 1 and "`shown` takes what is Shown, and list[" in why, why
+    assert "shown([str(one) for one in rows])" in why
+
+
+def test_imported_shown_checks_optional_values(folder: Path):
+    """Checks the type behind None without waiting for Rust to compile it."""
+    main = """
+from .helper import shown
+
+def describe(value: list[dict[str, int]] | None) -> str:
+    return shown(value)
+
+def main():
+    print(describe(None))
+"""
+    code, _, why = run(folder, helper=SHOWN, main=main)
+    assert code == 1 and "list[dict[str, int]] | None is not" in why, why
+    assert "shown(str(value))" in why
+
+
 def test_a_program_of_several_files_runs(folder: Path):
     files = {"shop": SHOP, "kv__store": STORE, "names": NAMES, "main": MAIN}
     assert run(folder, **files) == (0, PRINTED, "")

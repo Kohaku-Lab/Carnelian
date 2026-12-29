@@ -74,7 +74,7 @@ impl Checker {
         }
         let is_whole = has_place && missing(head, &given).is_empty();
         let head = match is_whole {
-            true => self.chosen_head(&key.1, head, &mut choice, span),
+            true => self.chosen_head(key, head, &mut choice, span),
             false => with_types(head, &choice.chosen),
         };
 

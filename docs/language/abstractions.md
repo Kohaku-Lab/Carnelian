@@ -77,8 +77,10 @@ lines are checked once, for every type that may come. So the first line says wha
 - `[T: Key and Shown]` asks for both. A mistake that comes from a missing word says which one it is.
 - The arguments tell what `T` is. Where they cannot, it is said in brackets: `Stack[int]([])`.
 - In a type, a class says what it holds: `Stack[int]`.
-- A class with an open type is a kind of nothing and has no trait so far. `Shown` does not take a `dict`, a `set`, a
-  `tuple`, or a class of another file.
+- A class with an open type is a kind of nothing and has no trait so far.
+- `Shown` does not take a `dict`, a `set` or a `tuple` directly. A function from another file accepts `int`, `float`,
+  `bool`, `str` and lists of those, even nested. To give it a list of objects, convert them in the caller:
+  `shown([str(one) for one in rows])`.
 
 In Rust these are the same: `pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> T`.
 

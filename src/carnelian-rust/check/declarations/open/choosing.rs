@@ -41,11 +41,13 @@ impl Checker {
     /// what it has to, that is said.
     pub fn chosen_head(
         &mut self,
-        name: &str,
+        key: &(Option<String>, String),
         head: &Head,
         choice: &mut Choice,
         span: Span,
     ) -> Head {
+        let name = &key.1;
+        let imported = name.contains("::") || key.0.as_ref().is_some_and(|of| of.contains("::"));
         for one in &head.generics {
             let is_said = choice.chosen.values().any(|ty| *ty == Type::Broken);
             if one.name.starts_with('~') && is_said && !choice.chosen.contains_key(&one.name) {
@@ -72,7 +74,7 @@ impl Checker {
 
             let ty = ty.clone();
             self.can_leave(&ty, span);
-            self.can_all(name, one, &ty, span);
+            self.can_all(name, imported, one, &ty, span);
         }
 
         // What a type of a crate can do depends on what it is made for.
@@ -83,13 +85,13 @@ impl Checker {
     }
 
     /// Checks that a type can do all that an open one has to.
-    fn can_all(&mut self, name: &str, one: &TypeParam, ty: &Type, span: Span) {
+    fn can_all(&mut self, name: &str, imported: bool, one: &TypeParam, ty: &Type, span: Span) {
         // A crate says itself when it copies something.
         let is_free = one.can.stays || one.name.starts_with('~');
         let missing = [
             (one.can.order && !self.has_order(ty), "Ordered"),
             (one.can.key && !ty.is_key(), "Key"),
-            (one.can.text && !self.can_stand_for_shown(name, ty), "Shown"),
+            (one.can.text && !self.can_stand_for_shown(imported, ty), "Shown"),
             (one.can.equal && !self.has_equal(ty), "Equal"),
             (!is_free && !self.has_rust_trait(ty, CLONE), "copied"),
         ];
@@ -104,18 +106,31 @@ impl Checker {
         if *ty != Type::Broken {
             let name = short(name);
             let message = format!("`{name}` takes what is {missing}, and {ty} is not");
-            self.wrong(Kind::Type, span, message);
+
+            if imported && missing == "Shown" && self.can_show(ty) {
+                let text = match ty {
+                    Type::List(_) => "[str(one) for one in rows]",
+                    _ => "str(value)",
+                };
+                self.wrong_type(span, message, "give it text instead", format!("{name}({text})"));
+            } else {
+                self.wrong(Kind::Type, span, message);
+            }
         }
     }
 
-    /// Whether a value of this type can go where the function `name` asks for `Shown`.
-    fn can_stand_for_shown(&self, name: &str, ty: &Type) -> bool {
-        let is_simple = match ty {
-            Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes => false,
-            // Only the file with the function knows how one of its types is written.
-            ty => !(name.contains("::") && ty.key().is_some()),
-        };
-        is_simple && self.can_show(ty)
+    /// Whether the function's file can write this type and everything inside it.
+    fn can_stand_for_shown(&self, imported: bool, ty: &Type) -> bool {
+        if imported {
+            let mut item = ty;
+            while let Type::List(inner) | Type::Maybe(inner) = item {
+                item = inner;
+            }
+            return matches!(item, Type::Int | Type::Float | Type::Bool | Type::Str);
+        }
+
+        !matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes)
+            && self.can_show(ty)
     }
 
     /// The types that a call writes in brackets behind the name.
