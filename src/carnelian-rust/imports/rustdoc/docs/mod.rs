@@ -150,7 +150,9 @@ pub fn read<'a>(
 /// What rustdoc wrote about one crate.
 fn part(doc: &Json) -> Part<'_> {
     let (index, paths) = (doc.get("index"), doc.get("paths"));
-    let written = paths.entries().map(|(id, one)| {
+    // `core::char` is a module and also the name of a type that Rust brings along.
+    let named = paths.entries().filter(|(_, one)| one.get("kind").text() != "primitive");
+    let written = named.map(|(id, one)| {
         let path: Vec<&str> = one.get("path").items().iter().map(Json::text).collect();
         (path.join("::"), id.to_owned())
     });

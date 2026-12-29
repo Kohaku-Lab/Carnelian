@@ -26,8 +26,10 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
         borrows: params.iter().any(|one| is_kind(&one, "lifetime")),
         functions: BTreeMap::new(),
+        fields: BTreeMap::new(),
         data: None,
     };
+    found.fields = fields(doc, &found, inner);
 
     for id in inner.get("impls").items() {
         let Some((doc, item)) = doc.item(id).filter(|(_, item)| !is_unstable(item)) else {
@@ -54,6 +56,20 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         }
     }
     found
+}
+
+/// The fields of a struct that a program can read.
+fn fields(doc: Doc, of: &RustType, inner: &Json) -> BTreeMap<String, Shape> {
+    let mut scope = Scope::default();
+    of.open.iter().for_each(|name| scope.name(name, Shape::Open(name.clone())));
+
+    let ids = inner.get("kind").get("plain").get("fields").items();
+    let open = ids.iter().filter_map(|id| doc.item(id)).filter(|(_, item)| doc.shows(item));
+    let known = open.filter_map(|(doc, item)| {
+        let made = shape(doc, item.get("inner").get("struct_field"), &scope).ok()?;
+        Some((item.get("name").text().to_owned(), made.lent()?))
+    });
+    known.collect()
 }
 
 /// The type that stands for a parameter of a type when nobody says one. That another parameter does so, as in

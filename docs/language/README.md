@@ -505,6 +505,7 @@ def copied(source: str, target: str) -> float raises IoError:
   lines its name means nothing any more.
 - [`open`](#files) gives a `BufReader[File]` to read and a `BufWriter[File]` to write, so that a function may take one as
   `mutable file: BufWriter[File]`.
+- The fields that a crate leaves open can be read, as `output.stdout` of a `Command`. They cannot be changed from here.
 - The methods of a trait, such as `write_all` of `Write`, are there without a line that imports the trait.
 - Each item of an iterator may be an error, as a line of a file may. `or raise` behind the iterator is for all of them.
 - A path is a `str` or a `PathBuf`. `std::io::Error` is called `IoError`, as everywhere in the language.
@@ -514,6 +515,25 @@ def copied(source: str, target: str) -> float raises IoError:
 
 A method that changes its value, such as `out.write_all(...)`, needs a variable of your own or a `mutable` parameter, as
 `append` does. Two names for one value are one value here, too, and `clone(x)` makes a second one.
+
+Some methods give a part of the value, or the value itself, to go on changing it. They are written one behind the other,
+on the line that begins with the value:
+
+```python
+from rust.std.process import Command
+
+
+def commit(message: str, files: list[str]) -> bool raises IoError:
+    git = Command("git")
+    git.arg("commit").arg("-m").arg(message)
+    for file in files:
+        git.arg(file)
+    done = git.status() or raise
+    return done.success()
+```
+
+What `git.arg(file)` gives has no name of its own: `git` is the name. `Command("git").arg("status").status() or raise` needs
+none, because the line also ends it.
 
 Some values cannot be copied, such as a `File`. When one is given away, as the file above goes into the `BufWriter`, its
 name cannot be used later. A function gets such a value by `take file: File`, and can give one back.
@@ -566,7 +586,7 @@ the others:
 
 - They ask for more of a type than the language can say, as nearly all of `ndarray` does.
 - They belong to one form of a type only, such as `Array<f64, Ix2>`.
-- They give a part of something to change, are `async`, or keep a function for later.
+- They are `async`, or keep a function for later.
 - Their crate says that they are outdated.
 
 Such a one is refused with its reason. Call it in a function with `rust:`:

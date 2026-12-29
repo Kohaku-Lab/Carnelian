@@ -17,7 +17,7 @@ impl Tally {
         let _ = self.counts.insert(word.to_owned(), (crn::int({
             let value = self.counts.get(word).copied();
             if value.is_some_and(|one| one != 0) { value.unwrap() } else { 0 }
-        }) + 1).at(51));
+        }) + 1).at(52));
     }
 }
 
@@ -67,7 +67,7 @@ pub fn count(path: &str) -> i64 {
                 Ok(value) => value,
                 Err(error) => break 'tried1 Some(error),
             };
-            total = (crn::int(total) + line.chars().count() as i64).at(39);
+            total = (crn::int(total) + line.chars().count() as i64).at(40);
         }
         None
     };
@@ -85,7 +85,7 @@ pub fn tallied(words: &[String]) -> String {
     let mut more = tally.counts.clone();
     let _ = more.insert("more".to_owned(), 1);
     let _ = tally.counts.remove("b");
-    format!("{} {} {} {}", crn::repr(&tally.counts.get("a").copied()), crn::repr(&tally.counts.get("b").copied()), crn::count(tally.counts.len(), 64), crn::count(more.len(), 64))
+    format!("{} {} {} {}", crn::repr(&tally.counts.get("a").copied()), crn::repr(&tally.counts.get("b").copied()), crn::count(tally.counts.len(), 65), crn::count(more.len(), 65))
 }
 
 pub fn before_and_after() -> String {
@@ -101,9 +101,9 @@ pub fn whole(path: &std::path::PathBuf) -> Result<String, std::io::Error> {
     let mut text = b"".to_vec();
     for byte in std::io::Read::bytes(file) {
         let byte = byte? as i64;
-        text = crn::join(&text, &crn::to_bytes(&vec![byte], 80));
+        text = crn::join(&text, &crn::to_bytes(&vec![byte], 81));
     }
-    Ok(crn::stop(crn::decode(&text), 81))
+    Ok(crn::stop(crn::decode(&text), 82))
 }
 
 pub fn files(folder: &str) -> Result<i64, std::io::Error> {
@@ -120,7 +120,7 @@ pub fn files(folder: &str) -> Result<i64, std::io::Error> {
 
 pub fn waited(wait: &std::time::Duration) -> bool {
     let begin = std::time::Instant::now();
-    &begin.elapsed() < wait && wait == &std::time::Duration::from_millis(1500) && crn::count(wait.as_secs(), 93) == 1
+    &begin.elapsed() < wait && wait == &std::time::Duration::from_millis(1500) && crn::count(wait.as_secs(), 94) == 1
 }
 
 pub fn inside(folder: &str, name: &str) -> String {
@@ -128,6 +128,26 @@ pub fn inside(folder: &str, name: &str) -> String {
     let last = path.file_name();
     let known = if let Some(last) = last.as_ref() { last.to_str().map(str::to_owned) } else { None };
     format!("{} {} {} {}", known.as_deref().unwrap_or("None"), crn::bool_text(path.exists()), crn::bool_text(path.is_dir()), crn::bool_text(path.to_string_lossy().into_owned().ends_with(name)))
+}
+
+pub fn appended(path: &str, line: &str) -> Result<(), std::io::Error> {
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true).create(true);
+    let mut file = options.open(path)?;
+    std::io::Write::write_all(&mut file, line.as_bytes())?;
+    Ok(())
+}
+
+pub fn says_its_version(tool: &str, words: &[String]) -> Result<bool, std::io::Error> {
+    let mut asked = std::process::Command::new(tool);
+    asked.env("LANG", "C").arg("--version");
+    for word in words {
+        asked.arg(word);
+    }
+    let said = asked.output()?;
+    let short = std::process::Command::new(tool).arg("-V").env("LANG", "C").output()?;
+    let same = said.stdout.as_slice() == short.stdout.as_slice() && (said.stderr.as_slice().len() as i64) == 0;
+    Ok(said.status.success() && same)
 }
 
 mod crn {

@@ -14,6 +14,9 @@ pub struct Block<'a> {
     pub defaults: Vec<String>,
 }
 
+/// Why nobody can call a function whose result changes something that the call does not name.
+const A_PART: &str = "it gives a part of something to change, in a way that has no words here";
+
 /// The signature of a function, or why the language cannot call it.
 pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signature, String> {
     let inner = item.get("inner").get("function");
@@ -42,6 +45,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     }
 
     let (value, gives, raises) = given(doc, sig.get("output"), &scope)?;
+    is_of_receiver(&gives, receiver)?;
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
     let lent = lent(doc, &value, itself, &inputs, around);
 
@@ -67,6 +71,14 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     })
 }
 
+/// Checks that a part of something is one of what the function is called on.
+fn is_of_receiver(gives: &Shape, receiver: Option<Receiver>) -> Result<(), String> {
+    match gives.is_part() && receiver != Some(Receiver::Changes) {
+        true => Err(A_PART.to_owned()),
+        false => Ok(()),
+    }
+}
+
 /// The names of the types in the brackets of a function.
 fn own_types(function: &Json) -> Vec<String> {
     let own = function.get("generics").get("params").items().iter();
@@ -90,8 +102,8 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
     };
 
     let gives = shape(doc, &value, scope).map_err(|what| format!("it gives {what}"))?;
-    if gives.has(&|one| matches!(one, Shape::TypeMut(..))) {
-        return Err("it gives a part of something to change".to_owned());
+    if !gives.is_part() && gives.has(&Shape::is_part) {
+        return Err(A_PART.to_owned());
     }
 
     let is_deep = |one: &Shape| one.parts().iter().any(|part| part.has(&|one| *one == Shape::Path));

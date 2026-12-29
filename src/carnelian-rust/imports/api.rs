@@ -61,6 +61,8 @@ pub struct RustType {
     pub borrows: bool,
     /// Its functions and methods, or why the language cannot call them.
     pub functions: BTreeMap<String, Callable>,
+    /// The fields that everybody can read, as they are lent.
+    pub fields: BTreeMap<String, Shape>,
     /// What it holds, when it is of the project itself and a program can see all of that.
     pub data: Option<Data>,
 }

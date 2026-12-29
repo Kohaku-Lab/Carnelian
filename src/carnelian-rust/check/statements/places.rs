@@ -153,7 +153,7 @@ impl Checker {
             let message = match (&target.kind, &target.ty) {
                 (ExprKind::Part { .. }, _) => "a tuple never changes; make a new one",
                 (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
-                (ExprKind::Const(_), _) => {
+                (ExprKind::Const(_) | ExprKind::Rust(_), _) => {
                     self.need_place(&target);
                     return self.broken_at(place.span);
                 }

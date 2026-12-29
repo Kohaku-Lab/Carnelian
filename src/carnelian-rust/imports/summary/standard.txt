@@ -1099,7 +1099,7 @@ no from_encoded_bytes_unchecked it is `unsafe`
 no into_boxed_os_str it gives `Box`
 fn into_encoded_bytes uses 0 0 0 bytes - 0 -
 fn into_string uses 0 0 0 String std::ffi::OsString 0 -
-no leak it gives a part of something to change
+no leak it gives a part of something to change, in a way that has no words here
 fn new none 0 0 0 type std::ffi::OsString 0 - 0 -
 fn push changes 1 T 0 1 s &str () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
@@ -1187,7 +1187,7 @@ no from_encoded_bytes_unchecked it is `unsafe`
 no into_boxed_os_str it gives `Box`
 fn into_encoded_bytes uses 0 0 0 bytes - 0 -
 fn into_string uses 0 0 0 String std::ffi::OsString 0 -
-no leak it gives a part of something to change
+no leak it gives a part of something to change, in a way that has no words here
 fn new none 0 0 0 type std::ffi::OsString 0 - 0 -
 fn push changes 1 T 0 1 s &str () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
@@ -1206,19 +1206,19 @@ fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 trait std::fmt::Debug
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 type std::fmt::DebugList borrows 0
-no entries it gives a part of something to change
+fn entries changes 2 D I 1 D 1 std::fmt::Debug 1 entries list open D mut std::fmt::DebugList 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 type std::fmt::DebugMap borrows 0
-no entries it gives a part of something to change
+fn entries changes 3 K V I 2 K 1 std::fmt::Debug V 1 std::fmt::Debug 1 entries list tuple 2 open K open V mut std::fmt::DebugMap 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 no key it takes a value that is any of several
 no value it takes a value that is any of several
 type std::fmt::DebugSet borrows 0
-no entries it gives a part of something to change
+fn entries changes 2 D I 1 D 1 std::fmt::Debug 1 entries list open D mut std::fmt::DebugSet 0 - 0 lends
 no entry it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
@@ -1271,13 +1271,13 @@ no write_char it takes something that the language keeps in another way
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 s &str () std::fmt::Error 0 -
 fn std::fmt::format none 0 0 1 args type std::fmt::Arguments 0 String - 0 -
-no std::fmt::from_fn it gives a part of something to change
+no std::fmt::from_fn it gives a part of something to change, in a way that has no words here
 no std::fmt::write it takes something that it changes
 other std::fs a module
 type std::fs::DirBuilder owns 0
 fn create looks 1 P 1 P 1 AsRef<Path> 1 path open P () std::io::Error 0 -
 fn new none 0 0 0 type std::fs::DirBuilder 0 - 0 -
-no recursive it gives a part of something to change
+fn recursive changes 0 0 1 recursive bool mut std::fs::DirBuilder 0 - 0 lends
 type std::fs::DirEntry owns 0
 fn file_name looks 0 0 0 type std::ffi::OsString 0 - 0 -
 fn file_type looks 0 0 0 type std::fs::FileType 0 std::io::Error 0 -
@@ -1320,14 +1320,14 @@ fn len looks 0 0 0 int u64 - 0 -
 fn modified looks 0 0 0 type std::time::SystemTime 0 std::io::Error 0 -
 fn permissions looks 0 0 0 type std::fs::Permissions 0 - 0 -
 type std::fs::OpenOptions owns 0
-no append it gives a part of something to change
-no create it gives a part of something to change
-no create_new it gives a part of something to change
+fn append changes 0 0 1 append bool mut std::fs::OpenOptions 0 - 0 lends
+fn create changes 0 0 1 create bool mut std::fs::OpenOptions 0 - 0 lends
+fn create_new changes 0 0 1 create_new bool mut std::fs::OpenOptions 0 - 0 lends
 fn new none 0 0 0 type std::fs::OpenOptions 0 - 0 -
 fn open looks 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::File 0 std::io::Error 0 -
-no read it gives a part of something to change
-no truncate it gives a part of something to change
-no write it gives a part of something to change
+fn read changes 0 0 1 read bool mut std::fs::OpenOptions 0 - 0 lends
+fn truncate changes 0 0 1 truncate bool mut std::fs::OpenOptions 0 - 0 lends
+fn write changes 0 0 1 write bool mut std::fs::OpenOptions 0 - 0 lends
 type std::fs::Permissions owns 0
 fn readonly looks 0 0 0 bool - 0 -
 fn set_readonly changes 0 0 1 readonly bool () - 0 -
@@ -1869,6 +1869,8 @@ no neg it gives a type that the language does not have
 trait std::ops::Not
 no not it gives a type that the language does not have
 type std::ops::Range owns 1 Idx
+field end openref Idx
+field start openref Idx
 no contains it asks more of its types than the language can say
 no is_empty it asks more of its types than the language can say
 trait std::ops::RangeBounds
@@ -1876,6 +1878,7 @@ no contains it asks more of its types than the language can say
 fn end_bound looks 0 1 T 1 ?Sized 0 type std::ops::Bound 1 openref T - 0 lends
 fn start_bound looks 0 1 T 1 ?Sized 0 type std::ops::Bound 1 openref T - 0 lends
 type std::ops::RangeFrom owns 1 Idx
+field start openref Idx
 no contains it asks more of its types than the language can say
 type std::ops::RangeFull owns 0
 type std::ops::RangeInclusive owns 1 Idx
@@ -1886,8 +1889,10 @@ no is_empty it asks more of its types than the language can say
 fn new none 0 1 Idx 0 2 start open Idx end open Idx type std::ops::RangeInclusive 1 open Idx - 0 -
 fn start looks 0 1 Idx 0 0 openref Idx - 0 lends
 type std::ops::RangeTo owns 1 Idx
+field end openref Idx
 no contains it asks more of its types than the language can say
 type std::ops::RangeToInclusive owns 1 Idx
+field end openref Idx
 no contains it asks more of its types than the language can say
 trait std::ops::Rem
 no rem it gives a type that the language does not have
@@ -1918,7 +1923,7 @@ const std::path::MAIN_SEPARATOR char
 const std::path::MAIN_SEPARATOR_STR &str
 type std::path::Path owns 0
 fn ancestors looks 0 0 0 type std::path::Ancestors 0 - 0 lends
-no as_mut_os_str it gives a part of something to change
+fn as_mut_os_str changes 0 0 0 mut std::ffi::OsStr 0 - 0 lends
 fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 lends
 fn canonicalize looks 0 0 0 type std::path::PathBuf 0 std::io::Error 0 -
 fn components looks 0 0 0 type std::path::Components 0 - 0 lends
@@ -1955,13 +1960,13 @@ fn with_extension looks 1 S 0 1 extension &str type std::path::PathBuf 0 - 0 -
 fn with_file_name looks 1 S 0 1 file_name &str type std::path::PathBuf 0 - 0 -
 type std::path::PathBuf owns 0
 fn add_extension changes 1 S 0 1 extension &str bool - 0 -
-no as_mut_os_string it gives a part of something to change
+fn as_mut_os_string changes 0 0 0 mut std::ffi::OsString 0 - 0 lends
 fn as_path looks 0 0 0 &path - 0 lends
 fn capacity looks 0 0 0 int usize - 0 -
 fn clear changes 0 0 0 () - 0 -
 no into_boxed_path it gives `Box`
 fn into_os_string uses 0 0 0 type std::ffi::OsString 0 - 0 -
-no leak it gives a part of something to change
+no leak it gives a part of something to change, in a way that has no words here
 fn new none 0 0 0 type std::path::PathBuf 0 - 0 -
 fn pop changes 0 0 0 bool - 0 -
 fn push changes 1 P 1 P 1 AsRef<Path> 1 path open P () - 0 -
@@ -1993,13 +1998,13 @@ type std::process::ChildStderr owns 0
 type std::process::ChildStdin owns 0
 type std::process::ChildStdout owns 0
 type std::process::Command owns 0
-no arg it gives a part of something to change
-no args it gives a part of something to change
-no current_dir it gives a part of something to change
-no env it gives a part of something to change
-no env_clear it gives a part of something to change
-no env_remove it gives a part of something to change
-no envs it gives a part of something to change
+fn arg changes 1 S 0 1 arg &str mut std::process::Command 0 - 0 lends
+fn args changes 2 I S 0 1 args list String mut std::process::Command 0 - 0 lends
+fn current_dir changes 1 P 1 P 1 AsRef<Path> 1 dir open P mut std::process::Command 0 - 0 lends
+fn env changes 2 K V 0 2 key &str val &str mut std::process::Command 0 - 0 lends
+fn env_clear changes 0 0 0 mut std::process::Command 0 - 0 lends
+fn env_remove changes 1 K 0 1 key &str mut std::process::Command 0 - 0 lends
+fn envs changes 3 I K V 0 1 vars list tuple 2 &str &str mut std::process::Command 0 - 0 lends
 fn get_args looks 0 0 0 type std::process::CommandArgs 0 - 0 lends
 fn get_current_dir looks 0 0 0 maybe &path - 0 lends
 fn get_envs looks 0 0 0 type std::process::CommandEnvs 0 - 0 lends
@@ -2008,9 +2013,9 @@ fn new none 1 S 0 1 program &str type std::process::Command 0 - 0 -
 fn output changes 0 0 0 type std::process::Output 0 std::io::Error 0 -
 fn spawn changes 0 0 0 type std::process::Child 0 std::io::Error 0 -
 fn status changes 0 0 0 type std::process::ExitStatus 0 std::io::Error 0 -
-no stderr it gives a part of something to change
-no stdin it gives a part of something to change
-no stdout it gives a part of something to change
+fn stderr changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Command 0 - 0 lends
+fn stdin changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Command 0 - 0 lends
+fn stdout changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Command 0 - 0 lends
 type std::process::CommandArgs borrows 0
 type std::process::CommandEnvs borrows 0
 type std::process::ExitCode owns 0
@@ -2018,6 +2023,9 @@ type std::process::ExitStatus owns 0
 fn code looks 0 0 0 maybe int i32 - 0 -
 fn success looks 0 0 0 bool - 0 -
 type std::process::Output owns 0
+field status ref std::process::ExitStatus 0
+field stderr &bytes
+field stdout &bytes
 type std::process::Stdio owns 0
 fn inherit none 0 0 0 type std::process::Stdio 0 - 0 -
 fn null none 0 0 0 type std::process::Stdio 0 - 0 -

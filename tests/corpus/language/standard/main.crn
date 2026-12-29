@@ -1,9 +1,10 @@
 """What Rust brings along: files, writers, time and maps."""
 
 from rust.std.collections import HashMap
-from rust.std.fs import File, read_dir, remove_file
+from rust.std.fs import OpenOptions, File, read_dir, remove_file
 from rust.std.io import BufReader, BufWriter, Read, Write
 from rust.std.path import PathBuf
+from rust.std.process import Command
 from rust.std.time import Duration, Instant
 
 
@@ -98,3 +99,21 @@ def inside(folder: str, name: str) -> str:
     last = path.file_name()
     known = last.to_str() if last is not None else None
     return f"{known} {path.exists()} {path.is_dir()} {path.to_string_lossy().endswith(name)}"
+
+
+def appended(path: str, line: str) raises IoError:
+    options = OpenOptions()
+    options.append(True).create(True)
+    file = options.open(path) or raise
+    file.write_all(line.encode()) or raise
+
+
+def says_its_version(tool: str, words: list[str]) -> bool raises IoError:
+    asked = Command(tool)
+    asked.env("LANG", "C").arg("--version")
+    for word in words:
+        asked.arg(word)
+    said = asked.output() or raise
+    short = Command(tool).arg("-V").env("LANG", "C").output() or raise
+    same = said.stdout == short.stdout and len(said.stderr) == 0
+    return said.status.success() and same

@@ -115,10 +115,13 @@ impl Lowerer<'_> {
 
         let (mut lines, last) = apart(made);
         let is_rust = matches!(value.kind, ExprKind::Rust(_));
+        let is_part = matches!(&value.kind, ExprKind::Rust(call) if call.gives_part());
 
         match last {
+            _ if is_part => lines.push(StmtKind::Value(last)),
             _ if is_rust && value.ty != Type::None => lines.push(StmtKind::Unused(last)),
             Expr::Unit => {}
+
             Expr::Try(_) => lines.push(StmtKind::Value(last)),
             Expr::Call { .. } | Expr::Method { .. } | Expr::Help { .. } | Expr::Format { .. }
                 if does_something || value.ty == Type::None =>

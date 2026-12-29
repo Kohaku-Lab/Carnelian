@@ -22,6 +22,22 @@ pub struct RustCall {
     pub looks_into: Vec<VarId>,
 }
 
+impl RustCall {
+    /// Whether it gives a part of what it is called on, to be changed on the same line.
+    pub fn gives_part(&self) -> bool {
+        self.gives.is_part()
+    }
+
+    /// How a program calls it.
+    pub fn written(&self) -> &str {
+        match &self.name {
+            RustName::Path(name) | RustName::OfType(_, _, name) => name,
+            RustName::Method(name) | RustName::OfTrait(_, name) | RustName::Field(name) => name,
+            RustName::OfFile(_) => "",
+        }
+    }
+}
+
 /// How Rust names what is called.
 #[derive(Clone, Debug)]
 pub enum RustName {
@@ -31,6 +47,8 @@ pub enum RustName {
     OfType(String, Vec<Type>, String),
     /// A method of the value itself.
     Method(String),
+    /// A field of the value, which is only read.
+    Field(String),
     /// A method that the value has by the trait at this path.
     OfTrait(String, String),
     /// What the language itself does with files and other things that end.

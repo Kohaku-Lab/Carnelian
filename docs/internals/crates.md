@@ -99,6 +99,10 @@ A type can change when one of its methods takes `&mut self` (`Foreign::can_chang
 of the program, with a node in the [graph](sharing.md), and the method is a change like `append`. A type with only `&self` is
 treated like a `str`: two names for one value are never a problem.
 
+A method may give `&mut T` of what it is called on (`Shape::is_part`). Nobody can tell from the signature whether that is
+the whole value, as `Command::arg` gives it, or a part. So it never gets a name: `Checker::parts_stay` lets a line only call
+its methods, and the change is noted for the variable that the line begins with.
+
 A type without `Clone` has no second value. `Checker::hands_on` lets such a value be given away where its name is used for the
 last time, and `hands_back` where a function ends with it. What a crate only lends, `&T` in a result, cannot change
 until it was cloned.

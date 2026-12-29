@@ -8,8 +8,13 @@ use crate::types::builtins::Method;
 use crate::types::{Chosen, Type};
 
 impl Checker {
-    /// `of.name` as a value.
-    pub fn field(&mut self, of: &tree::Expr, name: &tree::Name) -> (ExprKind, Type) {
+    /// `of.name` as a value, which is `whole`.
+    pub fn field(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        whole: &tree::Expr,
+    ) -> (ExprKind, Type) {
         let of = self.value(of);
 
         if let Some(ty) = self.field_type(&of.ty, &name.text) {
@@ -17,6 +22,9 @@ impl Checker {
             return (ExprKind::Field { of: Box::new(of), name: name.text.clone() }, ty);
         }
 
+        if let Some(shape) = self.rust_field(&of.ty, &name.text) {
+            return self.read_field(of, name, shape, whole);
+        }
         if self.has_method(&of.ty, &name.text) {
             let message = format!("`{}` is a method, and here a value is needed", name.text);
             self.wrong_type(name.span, message, "call it", format!("{}(...)", name.text));
@@ -95,6 +103,9 @@ impl Checker {
 
         let methods = Method::of(&of.ty).iter().map(|(name, _)| name.to_string());
         let mut known: Vec<String> = methods.collect();
+        if let Some(one) = of.ty.foreign().and_then(|one| self.type_at(&one.path)) {
+            known.extend(one.fields.keys().cloned());
+        }
         let is_enum = matches!(of.ty, Type::Enum(_));
         if let Some(class) = of.ty.key() {
             let fields = self.heads.get(class).map_or(&[][..], |head| &head.params);

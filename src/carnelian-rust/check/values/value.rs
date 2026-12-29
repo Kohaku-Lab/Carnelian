@@ -153,7 +153,7 @@ impl Checker {
             tree::ExprKind::Call { .. } => self.call(value, inside),
             tree::ExprKind::Attribute { of, name } => match self.enum_named(of) {
                 Some(one) => self.variant(&one, name, None, value),
-                None => self.field(of, name),
+                None => self.field(of, name, value),
             },
 
             tree::ExprKind::Index { of, at } => self.index(of, at),

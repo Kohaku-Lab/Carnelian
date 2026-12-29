@@ -47,7 +47,7 @@ impl Checker {
     }
 
     /// Says that one part of a line changes what another one looks at.
-    fn not_settled(&mut self, place: &Expr) {
+    pub fn not_settled(&mut self, place: &Expr) {
         let message = "another part of this line changes this at the same time";
         let wrong = Diagnostic::new(Kind::Type, place.span, message);
         self.found.push(wrong.or("do one of them on a line before", "first = ..."));

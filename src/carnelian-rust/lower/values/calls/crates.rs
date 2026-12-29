@@ -36,8 +36,10 @@ impl Lowerer<'_> {
                     ExprKind::Lend(of) => self.place(of).expr,
                     _ => self.plain(of),
                 };
-                of.method(&format!("{}{brackets}", name(method)), args)
+                without_a_mark(of).method(&format!("{}{brackets}", name(method)), args)
             }
+
+            (RustName::Field(field), Some(of)) => lent_field(self.plain(of), field, &call.gives),
 
             (RustName::OfType(path, types, function), _) => {
                 let types: Vec<Option<Type>> = types.iter().cloned().map(Some).collect();
@@ -45,7 +47,8 @@ impl Lowerer<'_> {
                     format!("{path}{}::{}{brackets}", in_brackets(&types), name(function));
                 Expr::Call { function, args }
             }
-            (RustName::Path(path) | RustName::Method(path) | RustName::OfTrait(_, path), _) => {
+            (RustName::Path(path) | RustName::Method(path), _)
+            | (RustName::OfTrait(_, path) | RustName::Field(path), _) => {
                 Expr::Call { function: format!("{path}{brackets}"), args }
             }
         };
@@ -196,6 +199,25 @@ impl Lowerer<'_> {
             }
             _ => number.cast("i64"),
         }
+    }
+}
+
+/// The field `field` of a value, as the shape `gives` lends it.
+fn lent_field(of: Expr, field: &str, gives: &Shape) -> Expr {
+    let made = Expr::Field { of: Box::new(of), name: name(field) };
+    match gives {
+        Shape::Text => made.method("as_str", vec![]),
+        Shape::Bytes | Shape::Items(_) => made.method("as_slice", vec![]),
+        Shape::TypeRef(..) | Shape::OpenRef(_) => made.borrow(),
+        _ => made,
+    }
+}
+
+/// A value whose method is called. Rust lends a field by itself there.
+fn without_a_mark(of: Expr) -> Expr {
+    match of {
+        Expr::Borrow(field) if matches!(*field, Expr::Field { .. }) => *field,
+        of => of,
     }
 }
 

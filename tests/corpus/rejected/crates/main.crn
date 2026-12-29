@@ -1,6 +1,7 @@
 from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
 from rust.regex.bytes import Regex
 from rust.core.time import Duration
+from rust.std.process import Command
 
 export for_python to python
 
@@ -113,3 +114,40 @@ def may_be_none(word: Regex, text: str) -> int:
 
 def for_python(word: Regex) -> int:
     return 1
+
+
+def part_with_a_name():
+    tool = Command("cargo").arg("-V")
+
+
+def part_of_a_name(words: list[str]):
+    tool = Command("cargo")
+    for word in words:
+        same = tool.arg(word)
+
+
+def part_given_back() -> Command:
+    tool = Command("cargo")
+    return tool.arg("-V")
+
+
+def part_that_nobody_has():
+    Command("cargo").arg("-V")
+
+
+def part_of_the_caller(tool: Command):
+    tool.arg("-V")
+
+
+def part_while_it_changes(mutable tool: Command):
+    tool.arg("-V").arg(name_of(tool))
+
+
+def name_of(tool: Command) -> str:
+    return "cargo"
+
+
+def field_that_changes(tool: Command) -> bytes raises IoError:
+    said = Command("cargo").arg("-V").output() or raise
+    said.stdout = b""
+    return said.stdot

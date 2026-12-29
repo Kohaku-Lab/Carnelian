@@ -11,6 +11,7 @@ use crate::check::values::Given;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::{Callable, Receiver, Shape, Signature};
 use crate::program::{Expr, ExprKind, RustCall, RustName};
+use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::{Chosen, Foreign, Type};
 
@@ -47,20 +48,14 @@ impl Checker {
         let gives = with_types(&signature.gives, &known);
         self.gives_no_part(&gives, &chosen.gives, called.name, span);
         let chosen = Head { gives: only_lent(&gives, &chosen.gives), ..chosen };
-        let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
-        if is_held && self.item_shape(&chosen.gives).is_none() {
-            let message =
-                format!("what `{}` gives keeps hold of the value that it changes", called.name);
-            let wrong = Diagnostic::new(Kind::Type, span, message);
-            self.found.push(wrong.or("use it in a function that is written in Rust", "rust:"));
-        }
+        self.keeps_no_hold(&signature, &chosen.gives, called.name, span);
 
         // What the result looks into, and what happens to the value.
         let looks_into = match chosen.gives.foreign_in(|one| one.borrows).is_some() {
             true => self.looked_into(&signature, called.of.as_ref(), &args),
             false => Vec::new(),
         };
-        let of = called.of.map(|of| self.receives(of, signature.receiver, written.call));
+        let of = called.of.map(|of| self.receives(of, &signature, written.call));
 
         let types = said_types(&signature, &known);
         let name = match called.path {
@@ -99,9 +94,23 @@ impl Checker {
     }
 
     /// The value that a method is called on, which it may change or use up.
-    fn receives(&mut self, of: Expr, receiver: Option<Receiver>, call: &tree::Expr) -> Expr {
+    fn receives(&mut self, of: Expr, signature: &Signature, call: &tree::Expr) -> Expr {
         let (ty, span) = (of.ty.clone(), of.span);
-        let kind = match receiver {
+        let kind = match signature.receiver {
+            // A part of something was changed with the whole, and nobody can give it away.
+            Some(Receiver::UsesUp) if gives_part(&of) => {
+                let message = "this is a part of something else, and the call would use it up";
+                let wrong = Diagnostic::new(Kind::Type, span, message);
+                self.found.push(wrong.or("use it in a function that is written in Rust", "rust:"));
+                return of;
+            }
+            Some(_) if gives_part(&of) => return of,
+
+            // Something new may change on its way, when the line goes on with what comes of it.
+            Some(Receiver::Changes) if is_new(&of) && signature.gives != Shape::Nothing => {
+                ExprKind::Lend(Box::new(of))
+            }
+
             Some(Receiver::Changes) if !ty.can_change() && ty.foreign().is_some() => {
                 let message = format!("this {ty} is only lent, so nobody can change it here");
                 let write = format!("own = clone({})", object_of(call));
@@ -122,8 +131,20 @@ impl Checker {
         Expr { kind, ty, span }
     }
 
+    /// Checks that nothing keeps hold of a value that the call changes. A part of it does not get so far.
+    fn keeps_no_hold(&mut self, signature: &Signature, gives: &Type, name: &str, span: Span) {
+        let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
+        if !is_held || signature.gives.is_part() || self.item_shape(gives).is_some() {
+            return;
+        }
+
+        let message = format!("what `{name}` gives keeps hold of the value that it changes");
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        self.found.push(wrong.or("use it in a function that is written in Rust", "rust:"));
+    }
+
     /// Checks that a call does not lend a part of a value that somebody may change later.
-    fn gives_no_part(&mut self, gives: &Shape, ty: &Type, name: &str, span: crate::source::Span) {
+    fn gives_no_part(&mut self, gives: &Shape, ty: &Type, name: &str, span: Span) {
         let is_part = |one: &Shape| matches!(one, Shape::TypeRef(..) | Shape::Seen(_));
         if gives.has(&is_part) && ty.can_change() && ty.foreign().is_none() {
             let message = format!("`{name}` gives a part of something that can change");
@@ -161,6 +182,16 @@ pub fn only_lent(gives: &Shape, ty: &Type) -> Type {
         }
         ty => ty.clone(),
     }
+}
+
+/// Whether a value is a part of something, to be changed on this line.
+fn gives_part(value: &Expr) -> bool {
+    matches!(&value.kind, ExprKind::Rust(call) if call.gives_part())
+}
+
+/// Whether a crate made this value just now, for nobody else.
+fn is_new(value: &Expr) -> bool {
+    matches!(&value.kind, ExprKind::Rust(call) if matches!(call.gives, Shape::Type(..)) && !call.raises)
 }
 
 /// How the program writes the value that a method is called on.

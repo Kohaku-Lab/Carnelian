@@ -70,6 +70,11 @@ impl Shape {
         }
     }
 
+    /// Whether it is a part of something, which can be changed there.
+    pub fn is_part(&self) -> bool {
+        matches!(self, Shape::TypeMut(..))
+    }
+
     /// Whether it is an int that is not the one of the language.
     pub fn is_other_int(&self) -> bool {
         matches!(self, Shape::Int(name) if name != "i64")
@@ -86,6 +91,19 @@ impl Shape {
             Shape::Seen(one) => *one,
             other => other,
         }
+    }
+
+    /// The same as somebody lends it who keeps it, if the language has something for that.
+    pub fn lent(self) -> Option<Shape> {
+        Some(match self {
+            Shape::OwnText | Shape::Text => Shape::Text,
+            Shape::OwnBytes | Shape::Bytes => Shape::Bytes,
+            Shape::List(item) | Shape::Items(item) => Shape::Items(item),
+            Shape::Type(path, args) => Shape::TypeRef(path, args),
+            Shape::Open(name) => Shape::OpenRef(name),
+            Shape::Bool | Shape::Float | Shape::SmallFloat | Shape::Char | Shape::Int(_) => self,
+            _ => return None,
+        })
     }
 
     /// The shapes that it is made of.

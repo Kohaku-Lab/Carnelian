@@ -18,6 +18,8 @@ pub fn write(api: &Api) -> String {
             Item::Type(one) => {
                 let borrows = if one.borrows { "borrows" } else { "owns" };
                 lines.push(format!("type {path} {borrows} {}", counted(&one.open)));
+                let field = |(name, one): (&String, &Shape)| format!("field {name} {}", shape(one));
+                lines.extend(one.fields.iter().map(field));
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
 

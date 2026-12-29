@@ -32,6 +32,7 @@ pub fn build(folder: impl AsRef<Path>) {
 
     let mut shared = Shared::default();
     match folders(folder, Path::new(&out), &mut shared) {
+        Ok(0) if env::var_os(LOOKS).is_some() => {}
         Ok(0) => {
             if let Some(why) = shared.library.missing(Path::new(".")) {
                 eprintln!("carnelian: {why}");

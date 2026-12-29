@@ -21,6 +21,13 @@ fn main() {
     add(&mut out, "kept").unwrap();
     println!("{out:?}");
 
+    let more = folder.join("more.txt");
+    appended(more.to_str().unwrap(), "a").unwrap();
+    appended(more.to_str().unwrap(), "b").unwrap();
+    println!("{}", std::fs::read_to_string(&more).unwrap());
+    println!("{}", says_its_version("cargo", &["--offline".to_owned()]).unwrap());
+    println!("{}", says_its_version("no such tool", &[]).is_err());
+
     println!("{} {}", files(folder.to_str().unwrap()).unwrap(), path.exists());
     std::fs::remove_dir(&folder).unwrap();
 

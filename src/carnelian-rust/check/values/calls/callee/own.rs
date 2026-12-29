@@ -5,7 +5,7 @@ use crate::check::crates::Written;
 use crate::check::declarations::{Choice, INIT};
 use crate::check::values::calls::Given;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Mode, VarId};
+use crate::program::{Expr, ExprKind, Mode, RustName, VarId};
 use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::{said, short, Type};
@@ -143,6 +143,15 @@ impl Checker {
                 format!("own = clone({name})"),
             );
             return false;
+        }
+
+        if let ExprKind::Rust(call) = &of.kind {
+            if let RustName::Field(name) = &call.name {
+                let message = format!("`{name}` belongs to a type of Rust, and is only read here");
+                let write = format!("own = clone(...{name})");
+                self.wrong_type(of.span, message, "change one of your own", write);
+                return false;
+            }
         }
 
         let message = "this has no name, so nobody would see the change".to_owned();
