@@ -45,7 +45,7 @@ carnelian run examples/language/functions/functions.crn
 | [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
-| [Python](language/python/python.crn) | `@python`: functions, classes and errors for Python |
+| [Python](language/python/python.crn) | `export ... to python`: functions, classes and errors for Python |
 
 Many topics also have a `refused.crn`, with programs that are not compiled, and a `refused.txt` with the messages
 they get. `errors.crn` ends with an error on purpose, and `stopped.txt`

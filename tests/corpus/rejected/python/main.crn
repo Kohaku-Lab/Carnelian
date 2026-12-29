@@ -1,3 +1,15 @@
+from rust.regex import Regex
+
+export Box, shrink, LIMIT, Shape, Regex, Box to python
+export Full, _inner, grow, first to python
+
+LIMIT = 3
+
+
+trait Shape:
+    def area(self) -> float
+
+
 class Hidden:
     size: int
 
@@ -6,7 +18,6 @@ class Broken(Exception):
     pass
 
 
-@python
 class Box:
     size: int
     inside: Hidden
@@ -18,7 +29,6 @@ class Box:
         return other.size
 
 
-@python
 class Full(Exception):
     size: int
     args: int
@@ -27,21 +37,17 @@ class Full(Exception):
         return self.size
 
 
-@python
 def _inner() -> int:
     return 1
 
 
-@pyton
 def twice(n: int) -> int:
     return n * 2
 
 
-@python
 def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
     pass
 
 
-@python
 def first(boxes: list[Hidden]) -> int raises Broken, IoError:
     raise Broken()

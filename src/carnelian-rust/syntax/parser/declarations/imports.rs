@@ -1,8 +1,9 @@
-//! What a file takes from Rust crates and from other files.
+//! What a file takes from Rust crates and from other files, and what it gives to Python.
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Import, Imported, Origin};
+use crate::syntax::token::Kind;
+use crate::syntax::tree::{Export, Import, Imported, Origin};
 
 impl Parser {
     /// Whether a line begins here that takes names from somewhere else.
@@ -82,5 +83,64 @@ impl Parser {
             false => None,
         };
         Ok(Imported { name, alias })
+    }
+
+    /// Whether a line begins here that gives names to Python. Alone, `export` is a name like any other.
+    pub fn is_export(&self) -> bool {
+        let next = self.tokens.get(self.at + 1).map(|one| &one.kind);
+        self.is_word("export") && matches!(next, Some(Kind::Word(_)))
+    }
+
+    /// Reads `export names to python` with the end of its line. It stands above the declarations, of which
+    /// there are `is_late` some already.
+    pub fn export(&mut self, is_late: bool) -> Parsed<Export> {
+        let span = self.step();
+        if is_late {
+            let message = "this stands at the top of a file, below what it takes from others";
+            self.found.push(Diagnostic::new(Wrong::Syntax, span, message));
+        }
+
+        let next = self.tokens.get(self.at + 1).map(|one| &one.kind);
+        if self.is_word("to") && matches!(next, Some(Kind::Word(word)) if word == "python") {
+            return self.fail_here("the names of what Python may use are missing here");
+        }
+        let mut names = vec![self.name("what Python may use")?];
+        while self.eat_mark(",") {
+            names.push(self.name("what Python may use")?);
+        }
+
+        let here = self.here().span;
+        if !self.eat_word("to") || !self.eat_word("python") {
+            let all: Vec<&str> = names.iter().map(|one| one.text.as_str()).collect();
+            let write = format!("export {} to python", all.join(", "));
+            let message = "`to python` is missing here";
+            let wrong = Diagnostic::new(Wrong::Syntax, here, message);
+            return self.fail(wrong.or("say who may use it", &write));
+        }
+
+        let releases = match self.eat_mark("(") {
+            true => Some(self.releases()?),
+            false => None,
+        };
+        self.end_line()?;
+        Ok(Export { names, releases })
+    }
+
+    /// Reads `release_gil=True)` behind `python(`.
+    fn releases(&mut self) -> Parsed<bool> {
+        let option = self.name("the option")?;
+        if option.text != "release_gil" {
+            let message = format!("`python` has no option `{}`", option.text);
+            let wrong = Diagnostic::new(Wrong::Syntax, option.span, message);
+            return self.fail(wrong.or("let others run meanwhile", "python(release_gil=True)"));
+        }
+
+        self.need("=", "after the option")?;
+        let releases = self.eat_word("True");
+        if !releases && !self.eat_word("False") {
+            return self.fail_here("the option is `True` or `False`");
+        }
+        self.need(")", "after the option")?;
+        Ok(releases)
     }
 }

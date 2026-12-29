@@ -1,6 +1,6 @@
 # The binding for Python
 
-What is marked `@python` gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
+What an `export` line names gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
 says what may go over, `lower/python/` decides how, and `backend/python/` writes it, together with the
 `.pyi` stub, from the same forms (`lower/forms/python.rs`). So the stub cannot say anything else than the
 binding does.

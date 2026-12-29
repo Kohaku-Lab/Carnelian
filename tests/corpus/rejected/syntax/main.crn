@@ -1,3 +1,10 @@
+export numbers
+export numbers, others to rust
+export numbers to python(gil=True)
+export numbers to python(release_gil=1)
+export to python
+
+
 def missing_type(a, b: int) -> int:
     return a + b
 
@@ -14,11 +21,19 @@ def missing_value(a: int) -> int:
 def empty():
 
 
-@python(gil=True)
-def wrong_option():
+@python(release_gil=True)
+def wrong_mark():
     pass
 
 
-@python(release_gil=1)
-def wrong_value():
+@pythn
+@derive(Copy)
+class Another:
     pass
+
+
+export missing_type to python
+
+
+def endless_pattern() -> str:
+    return r"\S+\"

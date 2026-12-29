@@ -7,6 +7,7 @@ mod inherit;
 mod joined;
 mod making;
 mod rewrite;
+mod shown;
 
 pub use above::ABOVE;
 pub use held::{held, BEFORE, BEGIN, ENTERED, GIVEN, LEFT, OPEN};
@@ -14,3 +15,4 @@ pub use inherit::kinds;
 pub use joined::joined;
 pub use making::{makers, INIT, NEW};
 pub use rewrite::rewritten;
+pub use shown::shown;

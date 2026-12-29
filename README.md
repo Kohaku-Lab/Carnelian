@@ -268,8 +268,9 @@ A Rust crate is used without a line about it. The compiler reads what it offers 
 ```python
 from rust.regex import Regex
 
+export numbers to python
 
-@python
+
 def numbers(text: str) -> list[str]:
     """Every number in a text."""
     digits = Regex("[0-9]+") or stop
@@ -278,7 +279,7 @@ def numbers(text: str) -> list[str]:
 
 - What Rust brings along is there in the same way: `from rust.std.fs import File`. A connection to a database gets a method
   in two lines, and [no line of Rust](docs/language/README.md#types-that-a-call-chooses).
-- `@python` lets Python call the function, as part of a wheel with type stubs. Other threads of Python run while a long one
+- `export` lets Python call the function, as part of a wheel with type stubs. Other threads of Python run while a long one
   does. Classes, enums and errors go over
   the same way: Python can use `match` on such an enum, and `+`, `len` or `with` on an object that has them. [For Python](docs/language/README.md#for-python)
 - In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
@@ -378,7 +379,7 @@ The language, one topic in each file, in reading order:
 | [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
 | [Standard](examples/language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
-| [Python](examples/language/python/python.crn) | `@python`: functions, classes and errors for Python |
+| [Python](examples/language/python/python.crn) | `export ... to python`: functions, classes and errors for Python |
 
 Whole programs that are Carnelian alone. `carnelian run examples/programs/json/main.crn` runs the first:
 

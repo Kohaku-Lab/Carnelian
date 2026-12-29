@@ -1,7 +1,7 @@
 //! A module: first what each function takes and each class holds, then what is in the functions.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::declarations::shaped::{held, joined, kinds, makers, ABOVE};
+use crate::check::declarations::shaped::{held, joined, kinds, makers, shown, ABOVE};
 use crate::check::declarations::Contract;
 use crate::check::near::{Exports, Near};
 use crate::check::special::says_a_number;
@@ -30,7 +30,9 @@ pub fn check(
     from_crates.into_iter().for_each(|import| checker.import(import));
 
     // What `implement` and other classes add to a type stands in it from here on.
-    let mut items = joined(&mut checker, module.items.clone());
+    let mut items = module.items.clone();
+    shown(&mut checker, &mut items, &module.exports);
+    let mut items = joined(&mut checker, items);
     held(&mut items);
     kinds(&mut checker, &mut items);
     makers(&mut checker, &mut items);

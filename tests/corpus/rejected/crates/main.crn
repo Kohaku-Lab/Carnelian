@@ -2,6 +2,8 @@ from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
 from rust.regex.bytes import Regex
 from rust.core.time import Duration
 
+export for_python to python
+
 
 class Finder:
     found: Match
@@ -109,6 +111,5 @@ def may_be_none(word: Regex, text: str) -> int:
     return word.find(text).end()
 
 
-@python
 def for_python(word: Regex) -> int:
     return 1

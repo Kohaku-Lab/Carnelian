@@ -8,34 +8,15 @@ use crate::syntax::tree::{Class, Enum, Function, Item, Name, Trait};
 use crate::types::builtins::ERRORS;
 use crate::types::{short, Size, Type};
 
-/// The mark above what Python may use.
-pub const PYTHON: &str = "python";
-
 /// What every exception of Python has.
 const EXCEPTION: [&str; 3] = ["add_note", "args", "with_traceback"];
 
 impl Checker {
-    /// Whether the marks above `name` say that Python may use it. Others are not known.
-    pub fn is_python(&mut self, marks: &[Name], name: &Name) -> bool {
-        let is_marked = marks.iter().any(|mark| mark.text == PYTHON);
-
-        for mark in marks.iter().filter(|mark| mark.text != PYTHON) {
-            let message = format!("there is no `@{}`", mark.text);
-            self.unknown(mark.span, message, &mark.text, [PYTHON].into_iter());
-        }
-        if is_marked && !is_public(&name.text) {
-            let message = format!("`{}` stays in its file, and `@python` shows it", name.text);
-            let write = name.text.trim_start_matches('_').to_owned();
-            self.wrong(Kind::Name, name.span, format!("{message}; a public name is `{write}`"));
-        }
-        is_marked
-    }
-
     /// Checks what a declaration shows to Python.
     pub fn for_python(&mut self, item: &Item, head: Option<&Head>) {
         match (item, head) {
             (Item::Function(function), Some(head)) => {
-                if self.is_python(&function.marks, &function.name) {
+                if self.is_shown_to_python(function.exported.as_ref(), &function.name) {
                     self.is_in_test = false;
                     self.is_there_for(&function.name.text, head, function.name.span);
                     self.function_for_python(function, head);
@@ -243,13 +224,20 @@ impl Checker {
         }
     }
 
-    /// Checks that a class has the mark.
+    /// Checks that an `export` line shows a class.
     fn is_marked(&mut self, name: &str, span: Span) {
-        if !self.pythons.contains(name) {
-            let message = format!("Python meets `{}` here, and may not use it", short(name));
-            let kind = if self.enums.contains_key(name) { "enum" } else { "class" };
-            let how = format!("say so above the {kind}");
-            self.wrong_type(span, message, &how, format!("@{PYTHON}"));
+        if self.pythons.contains(name) {
+            return;
         }
+
+        // The class of another file belongs into a line there.
+        let is_near = name.contains("::");
+        let before = if is_near { &[][..] } else { self.shown.as_slice() };
+        let before: String = before.iter().map(|one| format!("{one}, ")).collect();
+
+        let message = format!("Python meets `{}` here, and may not use it", short(name));
+        let how = if is_near { "show it at the top of its file" } else { "show it, too" };
+        let write = format!("export {before}{} to python", short(name));
+        self.wrong_type(span, message, how, write);
     }
 }

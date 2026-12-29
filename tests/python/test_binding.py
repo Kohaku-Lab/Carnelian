@@ -1,4 +1,4 @@
-"""What is marked `@python`, used from Python."""
+"""What `export` lines name, used from Python."""
 
 import ast
 import copy

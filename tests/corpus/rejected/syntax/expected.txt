@@ -1,37 +1,75 @@
-main.crn:1:18: syntax: the parameter `a` has no type
+main.crn:1:15: syntax: `to python` is missing here
   |
-1 | def missing_type(a, b: int) -> int:
+1 | export numbers
+  |               ^
+  = say who may use it: export numbers to python
+
+main.crn:2:24: syntax: `to python` is missing here
+  |
+2 | export numbers, others to rust
+  |                        ^^
+  = say who may use it: export numbers, others to python
+
+main.crn:3:26: syntax: `python` has no option `gil`
+  |
+3 | export numbers to python(gil=True)
+  |                          ^^^
+  = let others run meanwhile: python(release_gil=True)
+
+main.crn:4:38: syntax: the option is `True` or `False`
+  |
+4 | export numbers to python(release_gil=1)
+  |                                      ^
+
+main.crn:5:8: syntax: the names of what Python may use are missing here
+  |
+5 | export to python
+  |        ^^
+
+main.crn:8:18: syntax: the parameter `a` has no type
+  |
+8 | def missing_type(a, b: int) -> int:
   |                  ^
   = say what it is: a: int
 
-main.crn:5:33: syntax: `:` is missing at the end of the line
-  |
-5 | def missing_colon(a: int) -> int
-  |                                 ^
-
-main.crn:10:15: syntax: a value is missing; here is the end of the line
+main.crn:12:33: syntax: `:` is missing at the end of the line
    |
-10 |     return a +
+12 | def missing_colon(a: int) -> int
+   |                                 ^
+
+main.crn:17:15: syntax: a value is missing; here is the end of the line
+   |
+17 |     return a +
    |               ^
 
-main.crn:11:14: syntax: `)` is missing after the value in brackets
+main.crn:18:14: syntax: `)` is missing after the value in brackets
    |
-11 |     return (a
+18 |     return (a
    |              ^
 
-main.crn:14:13: syntax: the function has no lines below it
+main.crn:21:13: syntax: the function has no lines below it
    |
-14 | def empty():
+21 | def empty():
    |             ^
    = indent what belongs to it, or do nothing:     pass
 
-main.crn:17:9: syntax: `@python` has no option `gil`
+main.crn:24:2: syntax: there is no `@python`
    |
-17 | @python(gil=True)
-   |         ^^^
-   = let others run meanwhile: @python(release_gil=True)
+24 | @python(release_gil=True)
+   |  ^^^^^^
+   = name at the top of the file what Python may use: export wrong_mark to python
 
-main.crn:22:21: syntax: the option is `True` or `False`
+main.crn:29:2: syntax: there is no `@pythn`
    |
-22 | @python(release_gil=1)
-   |                     ^
+29 | @pythn
+   |  ^^^^^
+
+main.crn:35:1: syntax: this stands at the top of a file, below what it takes from others
+   |
+35 | export missing_type to python
+   | ^^^^^^
+
+main.crn:39:12: syntax: the text does not end; `"` is missing
+   |
+39 |     return r"\S+\"
+   |            ^^^^^^^

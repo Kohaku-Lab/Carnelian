@@ -11,14 +11,15 @@ enum Member {
 }
 
 impl Parser {
-    /// Reads an enum behind its `enum`. `marks` and `derives` stand above it.
-    pub fn enumeration(&mut self, marks: Vec<Name>, derives: Vec<Name>) -> Parsed<Enum> {
+    /// Reads an enum behind its `enum`. `derives` stand above it.
+    pub fn enumeration(&mut self, derives: Vec<Name>) -> Parsed<Enum> {
         let name = self.name("the enum")?;
         self.begin_block("the enum")?;
         let doc = self.doc()?;
 
         let (variants, methods) = (Vec::new(), Vec::new());
-        let mut made = Enum { marks, derives, name, doc, variants, methods, contracts: Vec::new() };
+        let mut made =
+            Enum { exported: None, derives, name, doc, variants, methods, contracts: Vec::new() };
         for line in self.lines(Self::enum_member) {
             match line {
                 Member::Variant(variant) => made.variants.push(variant),
@@ -31,7 +32,7 @@ impl Parser {
     /// Reads `Name`, `Name(part: type)` or a method.
     fn enum_member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
-            return Ok(Member::Method(Box::new(self.function(Vec::new())?)));
+            return Ok(Member::Method(Box::new(self.function()?)));
         }
 
         let name = self.name("one of the enum")?;

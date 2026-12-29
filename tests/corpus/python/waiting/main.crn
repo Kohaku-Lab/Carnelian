@@ -2,6 +2,10 @@
 
 from rust.std.time import Duration, Instant
 
+export by_itself, short, Clock, by_clock, Late, failing to python
+export alone to python(release_gil=False)
+export told, Timer, by_timer to python(release_gil=True)
+
 
 def wait(seconds: float) -> int:
     begin = Instant.now()
@@ -11,27 +15,22 @@ def wait(seconds: float) -> int:
     return rounds
 
 
-@python
 def by_itself(seconds: float) -> int:
     return wait(seconds)
 
 
-@python(release_gil=False)
 def alone(seconds: float) -> int:
     return wait(seconds)
 
 
-@python(release_gil=True)
 def told(seconds: float) -> int:
     return wait(seconds)
 
 
-@python
 def short(a: int, b: int) -> int:
     return a + b
 
 
-@python
 class Clock:
     """Waits, and nobody else does anything meanwhile."""
 
@@ -41,7 +40,6 @@ class Clock:
         return wait(self.seconds)
 
 
-@python(release_gil=True)
 class Timer:
     """Waits while others go on."""
 
@@ -53,22 +51,18 @@ class Timer:
         return wait(self.seconds)
 
 
-@python
 def by_clock(clock: Clock) -> int:
     return clock.wait()
 
 
-@python(release_gil=True)
 def by_timer(timer: Timer) -> int:
     return wait(timer.seconds)
 
 
-@python
 class Late(Exception):
     seconds: float
 
 
-@python
 def failing(seconds: float) -> int raises Late:
     if wait(seconds) >= 0:
         raise Late(seconds)

@@ -12,14 +12,8 @@ enum Member {
 }
 
 impl Parser {
-    /// Reads a class behind its `class`, or a struct behind its `struct`. `marks` and `derives` stand
-    /// above it.
-    pub fn class(
-        &mut self,
-        marks: Vec<Name>,
-        derives: Vec<Name>,
-        is_struct: bool,
-    ) -> Parsed<Class> {
+    /// Reads a class behind its `class`, or a struct behind its `struct`. `derives` stand above it.
+    pub fn class(&mut self, derives: Vec<Name>, is_struct: bool) -> Parsed<Class> {
         let what = if is_struct { "the struct" } else { "the class" };
         let name = self.name(what)?;
         let generics = self.generics()?;
@@ -35,7 +29,7 @@ impl Parser {
         let (fields, methods, maker) = (Vec::new(), Vec::new(), None);
 
         let mut class = Class {
-            marks,
+            exported: None,
             releases: None,
             derives,
             name,
@@ -73,7 +67,7 @@ impl Parser {
                 return parser.fail_here("a trait is made of `def name(self, ...)`");
             }
 
-            let head = parser.function_head(Vec::new(), |parser| parser.param("the parameter"))?;
+            let head = parser.function_head(|parser| parser.param("the parameter"))?;
             if parser.is_mark(":") {
                 return Ok((parser.function_body(head)?, true));
             }
@@ -114,7 +108,7 @@ impl Parser {
     /// Reads a field, a method or `pass`.
     fn member(&mut self) -> Parsed<Member> {
         if self.eat_word("def") {
-            return Ok(Member::Method(self.function(Vec::new())?));
+            return Ok(Member::Method(self.function()?));
         }
 
         let member = match self.eat_word("pass") {

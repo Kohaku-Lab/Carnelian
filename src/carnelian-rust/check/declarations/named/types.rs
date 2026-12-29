@@ -16,7 +16,7 @@ impl Checker {
                 Item::Enum(one) => {
                     self.free_for_a_type(&one.name);
                     self.written_enums.insert(one.name.text.clone(), one.clone());
-                    if self.is_python(&one.marks, &one.name) {
+                    if self.is_shown_to_python(one.exported.as_ref(), &one.name) {
                         self.pythons.insert(one.name.text.clone());
                     }
                 }

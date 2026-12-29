@@ -5,23 +5,24 @@
 and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits, also behind `0x`, `0o` or
 `0b`, and `FLOAT` has a point or an exponent, all with `_` between the digits where that helps the
 reader. `TEXT` stands between `"` or `'` on one line, or between three of them on several, with `\n`,
-`\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. `BYTES` is such a text behind a `b`.
+`\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. Behind an `r`, a `TEXT` has
+none of these, and a backslash stands for itself. `BYTES` is such a text behind a `b`.
 `FORMAT` is one behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for
 a brace.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
-module    = [ TEXT NEWLINE ] { import } { class | enum | function | constant | alias | trait | implement } ;
+module    = [ TEXT NEWLINE ] { import } { export } { class | enum | function | constant | alias | trait | implement } ;
 import    = "from" ( "rust" "." | "std" "." | "." { "." } ) NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
 imported  = NAME [ "as" NAME ] ;
-mark      = "@" NAME NEWLINE | "@" "python" "(" "release_gil" "=" ( "True" | "False" ) ")" NEWLINE ;
+export    = "export" NAME { "," NAME } "to" "python" [ "(" "release_gil" "=" ( "True" | "False" ) ")" ] NEWLINE ;
 derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
 constant  = variable-of-all NEWLINE ;
 variable-of-all = NAME [ ":" type ] "=" values ;
 alias     = "type" NAME "=" type NEWLINE ;
-enum      = { mark } [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
+enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
-class     = { mark } [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
+class     = [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;
 member    = "pass" NEWLINE | variable NEWLINE | method ;
 trait     = "trait" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] promise { promise } { method } DEDENT ;
 implement = "implement" type [ "for" type ] ":" NEWLINE INDENT ( "pass" NEWLINE | method { method } ) DEDENT ;
@@ -29,7 +30,7 @@ method    = promised body ;
 promise   = promised NEWLINE ;
 promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameter { "," parameter } ] ")" head ;
 
-function  = { mark } "def" NAME [ generics ] "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
+function  = "def" NAME [ generics ] "(" [ parameter { "," parameter } [ "," ] ] ")" head body ;
 head      = [ "->" type ] [ "raises" NAME { "," NAME } ] ;
 parameter = [ "mutable" | "take" ] variable ;
 variable  = NAME ":" type [ "=" value ] ;

@@ -9,7 +9,16 @@ pub struct Module {
     /// The text that says what it is for.
     pub doc: Option<String>,
     pub imports: Vec<Import>,
+    pub exports: Vec<Export>,
     pub items: Vec<Item>,
+}
+
+/// `export names to python`.
+#[derive(Clone, Debug)]
+pub struct Export {
+    pub names: Vec<Name>,
+    /// What `python(release_gil=...)` says.
+    pub releases: Option<bool>,
 }
 
 /// Names from a Rust crate, the standard library or another file.
@@ -61,8 +70,8 @@ pub enum Item {
 /// `enum name:` with its variants and methods.
 #[derive(Clone, Debug)]
 pub struct Enum {
-    /// The names behind an `@` above it.
-    pub marks: Vec<Name>,
+    /// Its name in an `export` line, when Python may use it. The parser leaves that to the lines.
+    pub exported: Option<Name>,
     /// The traits of Rust in `@derive(...)`.
     pub derives: Vec<Name>,
     pub name: Name,
@@ -125,16 +134,6 @@ pub struct Alias {
 }
 
 impl Item {
-    /// The names behind an `@` above it.
-    pub fn marks(&self) -> &[Name] {
-        match self {
-            Item::Class(class) => &class.marks,
-            Item::Enum(one) => &one.marks,
-            Item::Function(function) => &function.marks,
-            _ => &[],
-        }
-    }
-
     /// The name it declares.
     pub fn name(&self) -> &Name {
         match self {
@@ -159,9 +158,9 @@ pub struct Name {
 /// `class name[generics](bases):` or `struct name:`, with its fields and methods.
 #[derive(Clone, Debug)]
 pub struct Class {
-    /// The names behind an `@` above it.
-    pub marks: Vec<Name>,
-    /// What `@python(release_gil=...)` says, for all of its methods.
+    /// Its name in an `export` line, when Python may use it. The parser leaves that to the lines.
+    pub exported: Option<Name>,
+    /// What `python(release_gil=...)` says in that line, for all of its methods.
     pub releases: Option<bool>,
     /// The traits of Rust in `@derive(...)`.
     pub derives: Vec<Name>,
@@ -184,9 +183,9 @@ pub struct Class {
 /// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
-    /// The names behind an `@` above it.
-    pub marks: Vec<Name>,
-    /// What `@python(release_gil=...)` says.
+    /// Its name in an `export` line, when Python may use it. The parser leaves that to the lines.
+    pub exported: Option<Name>,
+    /// What `python(release_gil=...)` says in that line.
     pub releases: Option<bool>,
     pub name: Name,
     pub generics: Vec<Generic>,

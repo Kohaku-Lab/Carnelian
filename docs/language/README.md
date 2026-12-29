@@ -271,6 +271,7 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
 
 - `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
+- In `r"\S+"` a backslash is a letter like any other, which patterns and paths of Windows need.
 - `a + b` joins two texts and `"-" * 20` repeats one. `str(x)` writes any value as text.
 - There are `split`, `join`, `strip`, `lower`, `upper`, `replace`, `startswith`, `endswith` and `chars`.
   A character has no number in a text: `text.chars()` gives a list of them.
@@ -591,17 +592,20 @@ uses them. When something is wrong, nothing is changed.
 
 ## For Python
 
-`@python` above a function, a class or an error lets Python use it. The rest of the file stays with Rust.
+`export User, top_names to python` lets Python use these functions, classes, enums and errors. The line stands at the top of a
+file, below what that takes from others, and there may be several. It changes nothing for Rust, which can use everything that is
+public, and nothing in the file runs in Python: Python calls the Rust that it becomes.
 
 ```python
-@python
+export User, top_names to python
+
+
 class User:
     name: str
     score: float
     tags: list[str] = []
 
 
-@python
 def top_names(users: list[User], limit: int = 10) -> list[str]:
     ...
 ```
@@ -644,12 +648,13 @@ whole package that is built this way.
   their own names.
 - A generic function or class, a function that takes a function, `any X`, and a class that is a kind of another are
   not for Python so far. A trait of the same file is no hindrance: its methods go over with the class.
-- Every class that Python meets needs the mark too, and so does every enum and every error.
+- Every class that Python meets has to be in such a line, too, and so does every enum and every error. The compiler writes the
+  line that is missing.
 - An enum becomes a class with one below it for each kind. `Shape.Circle(2)` makes one, `Shape.Empty` is one, and
   `case Shape.Circle(r):` works in the `match` of Python. They never change, so there is nothing to copy, and a
   method that changes one is not for Python.
 - A `set` is a set, a `tuple` a tuple and `bytes` are bytes. A `u8` is an int that has to fit.
-- What is marked in another file of the program is the same class everywhere. `add_to` of each file is called.
+- What another file of the program exports is the same class everywhere. `add_to` of each file is called.
 
 An object lives in Rust, and Python holds it. Two things follow from that, and both are unlike Python:
 
@@ -670,10 +675,13 @@ when both are true:
   calls a function that does.
 - What it takes are values: numbers, texts, lists, dicts. An object of Python stays with the thread that holds the lock.
 
-A method keeps the lock, because it has its object. The mark can say it otherwise:
+A method keeps the lock, because it has its object. The line can say it otherwise:
 
 ```python
-@python(release_gil=True)
+export Index to python(release_gil=True)
+export total to python(release_gil=False)
+
+
 class Index:
     words: list[str]
 
@@ -681,7 +689,6 @@ class Index:
         return len([one for one in self.words if one == word])
 
 
-@python(release_gil=False)
 def total(numbers: list[int]) -> int:
     return sum(numbers)
 ```

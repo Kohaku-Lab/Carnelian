@@ -2,25 +2,24 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
-use crate::syntax::tree::{Function, Mode, Name, Param, Receiver, TypeForm, TypeName};
+use crate::syntax::tree::{Function, Mode, Param, Receiver, TypeForm, TypeName};
 
 impl Parser {
-    /// Reads a function behind its `def`. `marks` stand above it.
-    pub fn function(&mut self, marks: Vec<Name>) -> Parsed<Function> {
-        let head = self.function_head(marks, |parser| parser.param("the parameter"))?;
+    /// Reads a function behind its `def`.
+    pub fn function(&mut self) -> Parsed<Function> {
+        let head = self.function_head(|parser| parser.param("the parameter"))?;
         self.function_body(head)
     }
 
     /// Reads a function that stands in another one, whose parameters may leave out their types.
     pub fn inner_function(&mut self) -> Parsed<Function> {
-        let head = self.function_head(Vec::new(), Self::inner_param)?;
+        let head = self.function_head(Self::inner_param)?;
         self.function_body(head)
     }
 
     /// Reads a function up to the `:` behind its first line. `param` reads one parameter.
     pub fn function_head(
         &mut self,
-        marks: Vec<Name>,
         param: impl FnMut(&mut Self) -> Parsed<Param>,
     ) -> Parsed<Function> {
         let name = self.name("the function")?;
@@ -44,7 +43,7 @@ impl Parser {
         let (doc, body) = (None, Vec::new());
 
         Ok(Function {
-            marks,
+            exported: None,
             releases: None,
             name,
             generics,

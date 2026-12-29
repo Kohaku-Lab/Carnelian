@@ -47,6 +47,8 @@ pub struct Checker {
     pub declared: HashSet<String>,
     /// The methods, by class or enum and name.
     pub methods: HashMap<(String, String), Head>,
+    /// The names in the last `export` line.
+    pub shown: Vec<String>,
     /// The names of the classes, which are known before their heads are.
     pub classes: HashSet<String>,
     /// The types that stand in the brackets of what is read, and those of each class.

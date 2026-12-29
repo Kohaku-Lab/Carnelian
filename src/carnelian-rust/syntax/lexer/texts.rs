@@ -35,6 +35,37 @@ impl Lexer<'_> {
         self.push(Kind::Text(text), start);
     }
 
+    /// Reads `r"..."`, in which a backslash is one like any other letter. A quote behind it does not end
+    /// the text.
+    pub fn raw(&mut self) {
+        let start = self.at;
+        self.at += 1;
+        let one = self.next().unwrap_or('"').to_string();
+        let three = one.repeat(3);
+        let mark = if self.rest().starts_with(&three) { three } else { one };
+        self.at += mark.len();
+
+        let begin = self.at;
+        while !self.rest().starts_with(&mark) {
+            let is_escaped = self.next() == Some('\\');
+            self.at += usize::from(is_escaped);
+
+            match self.next() {
+                None => {
+                    return self.wrong(start, format!("the text does not end; `{mark}` is missing"))
+                }
+                Some('\n') if mark.len() == 1 => {
+                    return self.wrong(start, format!("the text does not end; `{mark}` is missing"))
+                }
+                Some(one) => self.at += one.len_utf8(),
+            }
+        }
+
+        let text = self.text[begin..self.at].to_owned();
+        self.at += mark.len();
+        self.push(Kind::Text(text), start);
+    }
+
     /// Reads `b"..."`.
     pub fn bytes(&mut self) {
         let start = self.at;

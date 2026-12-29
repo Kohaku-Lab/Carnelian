@@ -8,8 +8,8 @@ mod walk;
 
 pub use cases::{Arm, Case, CaseKind, CasePart};
 pub use declarations::{
-    Alias, Class, Const, Enum, Function, Generic, Implement, Import, Imported, Item, Mode, Module,
-    Name, Origin, Param, Receiver, Trait, TypeForm, TypeName, Variant,
+    Alias, Class, Const, Enum, Export, Function, Generic, Implement, Import, Imported, Item, Mode,
+    Module, Name, Origin, Param, Receiver, Trait, TypeForm, TypeName, Variant,
 };
 pub use statements::{Handler, RustLine, Stmt, StmtKind, WithItem};
 pub use values::{

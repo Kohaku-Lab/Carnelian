@@ -1,7 +1,6 @@
 //! Functions: their heads and their bodies.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::declarations::python::PYTHON;
 use crate::check::flow::{entered, mentions, State};
 use crate::diagnostics::Kind;
 use crate::program::{Function, Keeps, Mode, Role, Stmt, VarId};
@@ -118,7 +117,7 @@ impl Checker {
             name: function.name.text.clone(),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
-            is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
+            is_python: class.is_none() && function.exported.is_some(),
             releases: function.releases,
             keeps: self.keeps(),
             generics: head.generics,

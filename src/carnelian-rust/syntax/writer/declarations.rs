@@ -1,8 +1,8 @@
 //! What stands at the left edge of a file.
 
 use crate::syntax::tree::{
-    Class, Enum, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param, Trait,
-    TypeForm, TypeName,
+    Class, Enum, Export, Function, Generic, Implement, Import, Item, Mode, Module, Origin, Param,
+    Trait, TypeForm, TypeName,
 };
 use crate::syntax::writer::statements::block;
 use crate::syntax::writer::values::{bare, quoted, value};
@@ -13,7 +13,11 @@ pub fn write(module: &Module) -> String {
     let imports: String = module.imports.iter().map(import).collect();
     let imports = (!imports.is_empty()).then_some(imports);
 
-    let items: Vec<String> = doc.chain(imports).chain(module.items.iter().map(item)).collect();
+    let exports: String = module.exports.iter().map(export).collect();
+    let exports = (!exports.is_empty()).then_some(exports);
+
+    let first = doc.chain(imports).chain(exports);
+    let items: Vec<String> = first.chain(module.items.iter().map(item)).collect();
     items.join("\n\n")
 }
 
@@ -52,27 +56,29 @@ fn import(one: &Import) -> String {
     format!("from {origin}{} import {names}\n", path.join("."))
 }
 
+/// `export names to python`, with its line end.
+fn export(one: &Export) -> String {
+    let names: Vec<&str> = one.names.iter().map(|name| name.text.as_str()).collect();
+    let option = match one.releases {
+        Some(true) => "(release_gil=True)",
+        Some(false) => "(release_gil=False)",
+        None => "",
+    };
+    format!("export {} to python{option}\n", names.join(", "))
+}
+
 /// A declaration, with a line end behind its last line.
 fn item(one: &Item) -> String {
-    let releases = match one {
-        Item::Class(one) => one.releases,
-        Item::Function(one) => one.releases,
-        _ => None,
-    };
-    let marks = one.marks().iter().map(|mark| match (mark.text.as_str(), releases) {
-        ("python", Some(true)) => "@python(release_gil=True)\n".to_owned(),
-        ("python", Some(false)) => "@python(release_gil=False)\n".to_owned(),
-        (text, _) => format!("@{text}\n"),
-    });
-
     let derives = match one {
         Item::Class(one) => one.derives.as_slice(),
         Item::Enum(one) => one.derives.as_slice(),
         _ => &[],
     };
     let derives: Vec<&str> = derives.iter().map(|name| name.text.as_str()).collect();
-    let derives = (!derives.is_empty()).then(|| format!("@derive({})\n", derives.join(", ")));
-    let marks: String = marks.chain(derives).collect();
+    let above = match derives.is_empty() {
+        true => String::new(),
+        false => format!("@derive({})\n", derives.join(", ")),
+    };
 
     let text = match one {
         Item::Class(one) => class(one),
@@ -87,7 +93,7 @@ fn item(one: &Item) -> String {
 
         Item::Alias(one) => format!("type {} = {}\n", one.name.text, type_name(&one.ty)),
     };
-    marks + &text
+    above + &text
 }
 
 /// A class with its fields and methods.

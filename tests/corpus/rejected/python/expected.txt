@@ -1,67 +1,86 @@
-main.crn:12:13: type: Python meets `Hidden` here, and may not use it
+main.crn:3:13: name: there is no `shrink` in this file
+  |
+3 | export Box, shrink, LIMIT, Shape, Regex, Box to python
+  |             ^^^^^^
+
+main.crn:3:21: type: Python gets functions, classes and enums, and `LIMIT` is none
+  |
+3 | export Box, shrink, LIMIT, Shape, Regex, Box to python
+  |                     ^^^^^
+
+main.crn:3:28: type: Python gets functions, classes and enums, and `Shape` is none
+  |
+3 | export Box, shrink, LIMIT, Shape, Regex, Box to python
+  |                            ^^^^^
+
+main.crn:3:35: name: `Regex` comes from somewhere else, and only its own file can show it
+  |
+3 | export Box, shrink, LIMIT, Shape, Regex, Box to python
+  |                                   ^^^^^
+
+main.crn:3:42: name: `Box` is there already
+  |
+3 | export Box, shrink, LIMIT, Shape, Regex, Box to python
+  |                                          ^^^
+
+main.crn:4:14: name: `_inner` stays in its file, and this shows it; a public name is `inner`
+  |
+4 | export Full, _inner, grow, first to python
+  |              ^^^^^^
+
+main.crn:23:13: type: Python meets `Hidden` here, and may not use it
    |
-12 |     inside: Hidden
+23 |     inside: Hidden
    |             ^^^^^^
-   = say so above the class: @python
+   = show it, too: export Full, _inner, grow, first, Hidden to python
 
-main.crn:14:35: type: Python meets `Hidden` here, and may not use it
+main.crn:25:35: type: Python meets `Hidden` here, and may not use it
    |
-14 |     def swap(mutable self, other: Hidden) -> Hidden:
+25 |     def swap(mutable self, other: Hidden) -> Hidden:
    |                                   ^^^^^^
-   = say so above the class: @python
+   = show it, too: export Full, _inner, grow, first, Hidden to python
 
-main.crn:14:46: type: Python meets `Hidden` here, and may not use it
+main.crn:25:46: type: Python meets `Hidden` here, and may not use it
    |
-14 |     def swap(mutable self, other: Hidden) -> Hidden:
+25 |     def swap(mutable self, other: Hidden) -> Hidden:
    |                                              ^^^^^^
-   = say so above the class: @python
+   = show it, too: export Full, _inner, grow, first, Hidden to python
 
-main.crn:24:5: name: every exception of Python has a `args` of its own
+main.crn:34:5: name: every exception of Python has a `args` of its own
    |
-24 |     args: int
+34 |     args: int
    |     ^^^^
 
-main.crn:26:9: type: Python cannot call the methods of an error
+main.crn:36:9: type: Python cannot call the methods of an error
    |
-26 |     def left(self) -> int:
+36 |     def left(self) -> int:
    |         ^^^^
 
-main.crn:31:5: name: `_inner` stays in its file, and `@python` shows it; a public name is `inner`
+main.crn:48:18: type: Python would not see what changes inside of `boxes`
    |
-31 | def _inner() -> int:
-   |     ^^^^^^
-
-main.crn:35:2: name: there is no `@pyton`
-   |
-35 | @pyton
-   |  ^^^^^
-   = the nearest name: python
-
-main.crn:41:18: type: Python would not see what changes inside of `boxes`
-   |
-41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+48 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                  ^^^^^
    = give the new one back: -> list[Box]:
 
-main.crn:41:44: type: Python would not see what changes inside of `rows`
+main.crn:48:44: type: Python would not see what changes inside of `rows`
    |
-41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+48 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                                            ^^^^
    = give the new one back: -> list[list[int]]:
 
-main.crn:41:74: type: `Full` is an error, and Python can only catch it
+main.crn:48:74: type: `Full` is an error, and Python can only catch it
    |
-41 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
+48 | def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
    |                                                                          ^^^^
 
-main.crn:46:18: type: Python meets `Hidden` here, and may not use it
+main.crn:52:18: type: Python meets `Hidden` here, and may not use it
    |
-46 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+52 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
    |                  ^^^^
-   = say so above the class: @python
+   = show it, too: export Full, _inner, grow, first, Hidden to python
 
-main.crn:46:46: type: Python meets `Broken` here, and may not use it
+main.crn:52:46: type: Python meets `Broken` here, and may not use it
    |
-46 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+52 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
    |                                              ^^^^^^
-   = say so above the class: @python
+   = show it, too: export Full, _inner, grow, first, Broken to python

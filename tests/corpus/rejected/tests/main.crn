@@ -1,5 +1,7 @@
 """Tests are only there when tests run."""
 
+export test_for_python to python
+
 
 def test_sum():
     assert 1 + 1 == 2
@@ -13,7 +15,6 @@ def done(f: ()):
     f()
 
 
-@python
 def test_for_python():
     pass
 

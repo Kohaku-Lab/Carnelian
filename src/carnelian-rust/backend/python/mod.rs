@@ -1,4 +1,4 @@
-//! The PyO3 binding of what is marked `@python`, and its `.pyi` stub.
+//! The PyO3 binding of what an `export` line shows to Python, and its `.pyi` stub.
 //!
 //! `sources/` holds the Rust that every binding needs.
 

@@ -10,13 +10,13 @@ use crate::types::Type;
 impl Checker {
     /// Notes the name of a class as a type.
     pub fn class_name(&mut self, item: &Item) {
-        let Item::Class(tree::Class { name, bases, .. }) = item else {
+        let Item::Class(tree::Class { exported, name, bases, .. }) = item else {
             return;
         };
 
         self.free_for_a_type(name);
         self.classes.insert(name.text.clone());
-        if self.is_python(item.marks(), name) {
+        if self.is_shown_to_python(exported.as_ref(), name) {
             self.pythons.insert(name.text.clone());
         }
         if self.is_error(bases) {

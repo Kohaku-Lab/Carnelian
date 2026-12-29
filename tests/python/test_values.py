@@ -130,21 +130,20 @@ def test_bytes_and_small_numbers(values: ModuleType):
 
 
 SHOP = """
-@python
+export Item, Kind, Gone, renamed to python
+
+
 class Item:
     name: str
     tags: list[str] = []
 
-@python
 enum Kind:
     New
     Used(years: int)
 
-@python
 class Gone(Exception):
     name: str
 
-@python
 def renamed(mutable item: Item, name: str):
     item.name = name
 
@@ -158,22 +157,21 @@ def find(items: list[Item], name: str) -> Item raises Gone:
 MAIN = """
 from .shop import Item, Kind, Gone as Missing, find, renamed
 
-@python
+export Closed, Shelf, pick, used to python
+
+
 class Closed(Exception):
     pass
 
-@python
 class Shelf:
     items: list[Item] = []
     kind: Kind = Kind.New
 
-@python
 def pick(shelf: Shelf, name: str) -> Item raises Missing, Closed:
     if len(shelf.items) == 0:
         raise Closed("nothing here")
     return find(shelf.items, name) or raise
 
-@python
 def used(item: Item, mutable other: Item) -> dict[str, Kind]:
     renamed(other, item.name + "!")
     return {item.name: Kind.Used(len(item.tags))}

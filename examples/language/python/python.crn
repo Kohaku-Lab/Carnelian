@@ -1,15 +1,15 @@
 """What Python can use. `use.py` beside this file does."""
 
+export SoldOut, Item, total, add_tag, price_in, count_primes to python
+
 
 # An error becomes an exception with the same fields.
-@python
 class SoldOut(Exception):
     name: str
     left: int
 
 
 # A class is made and used as in Python, with its defaults, its methods and its text.
-@python
 class Item:
     """Something that a shop sells."""
 
@@ -34,26 +34,23 @@ def reduced(amount: float, discount: float) -> float:
 
 
 # A function takes lists and objects of Python.
-@python
 def total(items: list[Item], discount: float = 0.0) -> float:
     return reduced(sum(item.price * item.count for item in items), discount)
 
 
 # `mutable` changes the list that Python gave.
-@python
 def add_tag(mutable tags: list[str], tag: str):
     if tag not in tags:
         tags.append(tag)
 
 
 # `ParseError` is a `ValueError` in Python.
-@python
 def price_in(text: str) -> float raises ParseError:
     return float(text.replace("$", "")) or raise
 
 
-# Others of Python run while this one does: it takes long, and holds nothing of theirs. `@python(release_gil=False)`
-# keeps them waiting, and `@python(release_gil=True)` lets them run where the compiler would not.
-@python
+# Others of Python run while this one does: it takes long, and holds nothing of theirs. A line of its own,
+# `export count_primes to python(release_gil=False)`, would keep them waiting, and `release_gil=True` lets them
+# run where the compiler would not.
 def count_primes(limit: int) -> int:
     return len([n for n in range(2, limit) if all(n % by != 0 for by in range(2, int(n**0.5) + 1))])

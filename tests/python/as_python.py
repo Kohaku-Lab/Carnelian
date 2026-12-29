@@ -21,6 +21,7 @@ OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)
 HEAD = re.compile(r"^(    def .*[^:\n])$", re.MULTILINE)
 KIND = re.compile(r"^(?:struct|trait) ", re.MULTILINE)
 DERIVE = re.compile(r"^@derive\(.*\)\n", re.MULTILINE)
+EXPORT = re.compile(r"^export .* to python.*\n", re.MULTILINE)
 ADDED = re.compile(r"^implement (?:(\w+) for )?(\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 
 # The least and the most that a number with only so much room can be.
@@ -163,12 +164,13 @@ def as_python(
     """The names of a program. `folder` holds the files that it takes names from."""
     names: dict[str, object] = {"clone": clone, "_variant": variant, "_add": add, "f32": float}
     names |= {"ParseError": ValueError, "IoError": OSError}
-    names["python"] = lambda one: one
     names |= {name: sized(name, *room) for name, room in SIZES.items()}
     names |= near(source, folder, {} if files is None else files)
     known = set(names)
 
-    source = ENUM.sub(as_enum, abstract(RAISES.sub(r"\1\2", ON.sub("", NEAR.sub("", source)))))
+    source = ENUM.sub(
+        as_enum, abstract(RAISES.sub(r"\1\2", ON.sub("", NEAR.sub("", EXPORT.sub("", source)))))
+    )
     source = GIVEN.sub(as_lines, TYPE.sub(r"\1 = ", source))
     exec("from __future__ import annotations\n" + WORDS.sub("", source), names)
 

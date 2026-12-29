@@ -1,10 +1,13 @@
 """What else Python can give and get: enums, tuples, sets, bytes and small numbers."""
 
+export Shape, Color, Meter, Paper, mirrored, in_both, groups, learn, reversed_bytes to python
+export larger, next_to, count, known to python
+
+
 LIMIT = 3
 START = (0, 0)
 
 
-@python
 enum Shape:
     """A figure, or none."""
 
@@ -24,14 +27,12 @@ enum Shape:
                 return 0.0
 
 
-@python
 enum Color:
     Red
     Green
 
 
 # Python neither gives nor sees the field that stays in this file.
-@python
 class Meter:
     name: str
     _ticks: list[_Tick] = []
@@ -45,7 +46,6 @@ class _Tick:
     by: int
 
 
-@python
 class Paper:
     size: tuple[int, float]
     colors: set[Color] = set()
@@ -55,19 +55,16 @@ class Paper:
     copies: u8 = 1
 
 
-@python
 def mirrored(pair: tuple[int, str], rest: tuple[list[int], bool]) -> tuple[str, int, list[int]]:
     number, text = pair
     numbers, turned = rest
     return text, number, numbers[:1] if turned else clone(numbers)
 
 
-@python
 def in_both(left: set[int], right: set[int]) -> set[int]:
     return left & right
 
 
-@python
 def groups(words: list[str]) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for word in words:
@@ -76,24 +73,20 @@ def groups(words: list[str]) -> dict[str, set[str]]:
     return found
 
 
-@python
 def learn(mutable known: set[str], words: set[str], first: str | None = None):
     known |= words
     if first is not None:
         known.add(first)
 
 
-@python
 def reversed_bytes(data: bytes, limit: int = LIMIT) -> bytes:
     return bytes(sorted(list(data), reverse=True)[:limit])
 
 
-@python
 def larger(number: u8, by: i32 = 2) -> u16:
     return u16(number * by)
 
 
-@python
 def next_to(shape: Shape, color: Color = Color.Green, at: tuple[int, int] = START) -> Shape:
     match shape, color:
         case Shape.Empty, Color.Red:
@@ -104,11 +97,9 @@ def next_to(shape: Shape, color: Color = Color.Green, at: tuple[int, int] = STAR
             return Shape.Group(clone(other), {"next"})
 
 
-@python
 def count(colors: dict[Color, int], pairs: dict[tuple[int, int], str]) -> int:
     return colors.get(Color.Red, 0) + len(pairs)
 
 
-@python
 def known(shapes: list[Shape], wanted: Shape) -> list[bool]:
     return [shape == wanted for shape in shapes]

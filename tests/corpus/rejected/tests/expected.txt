@@ -1,17 +1,17 @@
-main.crn:9:5: type: `test_sum` is a test, which is only there when tests run
-  |
-9 |     test_sum()
-  |     ^^^^^^^^^^
-  = give what others use another name: def check_sum():
-
-main.crn:17:5: type: `test_for_python` is a test, which is only there when tests run
+main.crn:11:5: type: `test_sum` is a test, which is only there when tests run
    |
-17 | def test_for_python():
+11 |     test_sum()
+   |     ^^^^^^^^^^
+   = give what others use another name: def check_sum():
+
+main.crn:18:5: type: `test_for_python` is a test, which is only there when tests run
+   |
+18 | def test_for_python():
    |     ^^^^^^^^^^^^^^^
    = give what others use another name: def check_for_python():
 
-main.crn:37:10: type: `test_sum` is a test, which is only there when tests run
+main.crn:38:10: type: `test_sum` is a test, which is only there when tests run
    |
-37 |     done(test_sum)
+38 |     done(test_sum)
    |          ^^^^^^^^
    = give what others use another name: def check_sum():

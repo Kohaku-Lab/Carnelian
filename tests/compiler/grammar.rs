@@ -204,6 +204,10 @@ fn the_parser_reads_what_the_grammar_makes() {
     }
 }
 
+/// The words that say something only where they stand, and are names elsewhere.
+const WORDS: [&str; 10] =
+    ["self", "rust", "std", "type", "any", "@derive", "export", "to", "python", "release_gil"];
+
 #[test]
 fn the_grammar_names_only_what_there_is() {
     let rules = rules();
@@ -215,10 +219,7 @@ fn the_grammar_names_only_what_there_is() {
         let known = match piece.strip_prefix('"') {
             Some(word) => {
                 let word = word.trim_end_matches('"');
-                ["self", "rust", "std", "type", "any", "@derive", "python", "release_gil"]
-                    .contains(&word)
-                    || KEYWORDS.contains(&word)
-                    || MARKS.contains(&word)
+                WORDS.contains(&word) || KEYWORDS.contains(&word) || MARKS.contains(&word)
             }
 
             None => {

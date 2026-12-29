@@ -1,15 +1,18 @@
-@python
+export ConfigError, Missing, User, Team, top_names, best, strong, put, promote to python
+export load_port, port_or_stop, count, by_name, add_to, halves, move_all, raise_all to python
+export Box, put_now, Sequence, wrapped, Option, no_option, Seat, seated, total to python
+export raise_one, scores to python
+
+
 class ConfigError(Exception):
     """The config is wrong."""
 
 
-@python
 class Missing(Exception):
     name: str
     line: int
 
 
-@python
 class User:
     """Somebody with "points".
 
@@ -29,14 +32,12 @@ class User:
         self.name = name
 
 
-@python
 class Team:
     lead: User
     members: list[User] = []
     points: dict[str, int] = {}
 
 
-@python
 def top_names(users: list[User], limit: int = 10) -> list[str]:
     """The names of those with the most points."""
     active = [u for u in users if u.active]
@@ -44,27 +45,22 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
     return [u.name for u in active[:limit]]
 
 
-@python
 def best(users: list[User]) -> User:
     return sorted(users, key=lambda u: u.score, reverse=True)[0]
 
 
-@python
 def strong(users: list[User]) -> list[User]:
     return [u for u in users if u.score > 1.0]
 
 
-@python
 def put(mutable xs: list[int], x: int):
     xs.append(x)
 
 
-@python
 def promote(mutable team: Team):
     team.lead.score += 1.0
 
 
-@python
 def load_port(path: str) -> int raises ConfigError, ParseError, Missing:
     text = read_text(path) or raise ConfigError("cannot read the config")
     if text == "":
@@ -72,31 +68,26 @@ def load_port(path: str) -> int raises ConfigError, ParseError, Missing:
     return int(text.strip()) or raise
 
 
-@python
 def port_or_stop(path: str) -> int:
     return load_port(path) or stop
 
 
-@python
 def count(mutable counts: dict[str, int], words: list[str]):
     for word in words:
         counts[word] = counts.get(word, 0) + 1
 
 
-@python
 def by_name(users: list[User]) -> dict[str, User]:
     return {u.name: u for u in users}
 
 
 # Names that mean something in Rust, or in the binding.
-@python
 def add_to(py: int, type: int = 2, where: str = "x", given_: list[int] = [1]) -> str raises Missing:
     if py == type:
         raise Missing(where, len(given_))
     return where
 
 
-@python
 def halves(numbers: list[float]) -> list[float]:
     return [_half(number) for number in numbers]
 
@@ -106,20 +97,17 @@ def _half(number: float) -> float:
 
 
 # A call that changes something, and looks at what may be the same.
-@python
 def move_all(mutable to: list[int], mutable rest: list[int], more: list[int] = [7]) -> int:
     to.extend(rest)
     rest.clear()
     return len(more)
 
 
-@python
 def raise_all(mutable user: User, others: list[User], rows: dict[str, list[User]] = {}) -> int:
     user.score += 1.0
     return len(others) + len(rows)
 
 
-@python
 class Box:
     size: int
     inside: list[Box] = []
@@ -129,39 +117,32 @@ class Box:
             self.size += box.size * me * given
 
 
-@python
 def put_now(mutable xs: list[int], xs_now: int, me: int = 0):
     xs.append(xs_now + me)
 
 
 # Names that the stub needs itself.
-@python
 class Sequence:
     cls: int
 
 
-@python
 def wrapped(numbers: list[int], one: Sequence) -> list[list[int]]:
     return [numbers, [one.cls]]
 
 
-@python
 class Option(Exception):
     pass
 
 
-@python
 def no_option() raises Option:
     raise Option()
 
 
-@python
 class Seat:
     user: User | None = None
     notes: list[str] | None = None
 
 
-@python
 def seated(seats: list[Seat], name: str | None = None) -> User | None:
     for seat in seats:
         user = seat.user
@@ -170,17 +151,14 @@ def seated(seats: list[Seat], name: str | None = None) -> User | None:
     return None
 
 
-@python
 def total(numbers: list[int] | None = None, user: User | None = None, more: int | None = 1) -> float:
     points = user.score if user is not None else 0.0
     return sum(numbers or []) + points + (more or 0)
 
 
-@python
 def raise_one(mutable user: User, other: User | None):
     user.score += other.score if other is not None else 1.0
 
 
-@python
 def scores(users: dict[str, User | None] | None = None) -> dict[str, User | None] | None:
     return users

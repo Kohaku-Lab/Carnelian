@@ -1,0 +1,12 @@
+"""Texts in which a backslash is a letter like any other."""
+
+
+def main():
+    print(r"\S+\n", len(r"\d"), r'it\'s', r"a \" b")
+    print(r"C:\new\table" == "C:\\new\\table", r"" == "", r"\\")
+    print([r"\w", "\\w"][0] == "\\w", {r"\t": 1})
+    print(r"""two
+lines \of it""")
+    print(f"{r'\d'} and {len(r'\\')}")
+    r = "a name is still a name"
+    print(r, r"é\☕")
