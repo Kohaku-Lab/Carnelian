@@ -1,7 +1,7 @@
 //! Functions that are values.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt};
+use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::names::{name, path};
 use crate::lower::statements::end_without_return;
 use crate::lower::types::{owned, read};
@@ -11,7 +11,7 @@ use crate::types::Type;
 
 impl Lowerer<'_> {
     /// `|x: i64| value`, or one with lines.
-    pub fn closure(&mut self, one: &Closure) -> Expr {
+    pub fn closure(&mut self, one: &Closure, stored: bool) -> Expr {
         // A function of a file only looks at what this one gets for good.
         let is_kept = |var: &VarId| self.reps[*var] == Rep::Place && !self.types[*var].is_plain();
         if let Some(function) = passed_on(one).filter(|_| !one.params.iter().any(is_kept)) {
@@ -29,10 +29,27 @@ impl Lowerer<'_> {
             self.raises = Some(error);
         }
 
+        let made = self.closure_body(one, stored);
+        self.derefs.retain(|var| !one.params.contains(var));
+        (self.raises, self.result, self.raises_several) = (raises, result, several);
+        (self.tries, self.loops, self.at_last) = (tries, loops, at_last);
+        made
+    }
+
+    /// The parameters and body, with an explicit return type for stored or parameterless closures.
+    fn closure_body(&mut self, one: &Closure, stored: bool) -> Expr {
         let params = one.params.iter().zip(&one.opens);
         let params: Vec<String> = params.map(|(var, open)| self.param_in(*var, *open)).collect();
+        let explicit =
+            (stored || params.is_empty()) && one.gives != Type::None && one.raises.is_none();
 
-        let made = match &one.value {
+        match &one.value {
+            Some(value) if explicit => {
+                let kind = StmtKind::Last(self.owned(value));
+                let body = vec![Stmt { kind, span: value.span }];
+                Expr::Function { params, gives: Some(owned(&one.gives)), body }
+            }
+
             Some(value) => {
                 let value =
                     if one.gives == Type::None { self.plain(value) } else { self.owned(value) };
@@ -51,12 +68,7 @@ impl Lowerer<'_> {
                 let gives = (one.gives != Type::None).then(|| owned(&one.gives));
                 Expr::Function { params, gives, body }
             }
-        };
-
-        self.derefs.retain(|var| !one.params.contains(var));
-        (self.raises, self.result, self.raises_several) = (raises, result, several);
-        (self.tries, self.loops, self.at_last) = (tries, loops, at_last);
-        made
+        }
     }
 
     /// `name: type` for a parameter of such a function. Of an open type, even a small value is lent.

@@ -45,6 +45,9 @@ def main():
         fs.append(lambda x: x + fixed)
     print([f(10) for f in fs])
 
+    three = lambda: 3
+    large = lambda: 3000000000
+    print(three(), large())
     outside = 7
     constant: list[() -> int] = []
     for j in range(2):

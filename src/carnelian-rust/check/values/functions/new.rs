@@ -36,6 +36,14 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
+        if lambda.params.is_empty() && wanted.is_none() {
+            return self.closure(&[], None, span, |checker| {
+                let value = checker.value(&lambda.value);
+                let gives = value.ty.clone();
+                (Vec::new(), Some(value), gives)
+            });
+        }
+
         let Some(Type::Function(wanted)) = wanted else {
             let message = "nothing says what this `lambda` takes".to_owned();
             self.wrong_type(

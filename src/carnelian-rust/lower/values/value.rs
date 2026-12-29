@@ -145,7 +145,7 @@ impl Lowerer<'_> {
             ExprKind::Unit => (Expr::Unit, Rep::Plain),
             ExprKind::Open { value, optional } => (self.opened(value, *optional), Rep::Ref),
             ExprKind::AsAny(inner) => (self.as_any(inner, &value.ty), Rep::New),
-            ExprKind::Closure(one) => (self.closure(one), Rep::New),
+            ExprKind::Closure(one) => (self.closure(one, false), Rep::New),
             ExprKind::CallValue { of, args } => (self.call_value(of, args), Rep::New),
             ExprKind::Lend(place) => (self.lend(place), Rep::MutRef),
             ExprKind::Give(inner) => (self.owned(inner), Rep::New),
