@@ -36,22 +36,7 @@ impl Checker {
         let mut written: Vec<String> = class.fields.iter().map(write_param).collect();
 
         if is_error && params.is_empty() {
-            let (ty, span) = (Type::Str, class.name.span);
-            let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
-            let default = Some(Default { value, written: "\"\"".to_owned() });
-            let mode = Mode::Read;
-            let name = "message".to_owned();
-
-            params.push(Param {
-                mode,
-                passing: crate::program::Passing::Either,
-                name,
-                ty,
-                is_open: false,
-                boxed: false,
-                default,
-                span: None,
-            });
+            params.push(error_message_field(class.name.span));
             written.push("message: str".to_owned());
         }
 
@@ -196,73 +181,10 @@ impl Checker {
         Some(Mode::Read)
     }
 
-    /// Marks optional fields that break a recursive type cycle (or inherit a boxed parent field).
-    pub fn mark_boxed_fields(&mut self, module: &tree::Module, heads: &mut [Option<Head>]) {
-        for (item, head) in module.items.iter().zip(heads.iter_mut()) {
-            let (tree::Item::Class(class), Some(head)) = (item, head.as_mut()) else { continue };
-            let name = &class.name.text;
-            for field in &mut head.params {
-                let is_cycle = matches!(field.ty, Type::Maybe(_))
-                    && self.needs(&field.ty, name, &mut vec![name.clone()]);
-                if is_cycle {
-                    field.boxed = true;
-                }
-            }
-
-            if let Some(stored) = self.heads.get_mut(name) {
-                stored.params = head.params.clone();
-            }
-        }
-
-        // Propagate boxing down inheritance so `Any<Parent>` field signatures stay identical.
-        for (item, head) in module.items.iter().zip(heads.iter_mut()) {
-            let (tree::Item::Class(class), Some(head)) = (item, head.as_mut()) else { continue };
-            let name = &class.name.text;
-            let mut changed = false;
-
-            for field in &mut head.params {
-                if !field.boxed && self.parent_field_boxed(name, &field.name) {
-                    field.boxed = true;
-                    changed = true;
-                }
-            }
-            if changed {
-                if let Some(stored) = self.heads.get_mut(name) {
-                    stored.params = head.params.clone();
-                }
-            }
-        }
-    }
-
-    /// Whether any ancestor class of `class` stores `field` as `Option<Box<T>>`.
-    fn parent_field_boxed(&self, class: &str, field: &str) -> bool {
-        let mut parent = self.parents.get(class).map(String::as_str);
-        while let Some(above) = parent {
-            if let Some(head) = self.heads.get(above) {
-                if head.params.iter().any(|one| one.name == field && one.boxed) {
-                    return true;
-                }
-            }
-            parent = self.parents.get(above).map(String::as_str);
-        }
-        false
-    }
-
     /// A class with its fields and methods.
     pub fn class(&mut self, class: &tree::Class, head: Head) -> Class {
         let name = class.name.text.clone();
-
-        let bad_cycle = head.params.iter().any(|field| {
-            self.needs_direct(&field.ty, &name, &mut vec![name.clone()])
-                || (!field.boxed && self.needs(&field.ty, &name, &mut vec![name.clone()]))
-        });
-        if bad_cycle {
-            let message = format!("a `{name}` would hold a `{name}`, and that one another");
-            let wrong = crate::diagnostics::Diagnostic::new(Kind::Type, class.name.span, message)
-                .or("make it optional", format!("{name} | None"))
-                .or("hold any number of them", format!("list[{name}]"));
-            self.found.push(wrong);
-        }
+        self.check_self_cycle(&name, &head.params, class.name.span);
 
         let (generics, makes) = (head.generics.clone(), head.makes.clone());
         let (methods, maker) = self.with_open(&generics, |checker| {
@@ -333,5 +255,20 @@ impl Checker {
     pub fn contract_of(&self, of: &str, method: &str) -> Option<String> {
         let mut kept = self.kept.get(of)?.iter();
         kept.find(|name| self.methods.contains_key(&((*name).clone(), method.to_owned()))).cloned()
+    }
+}
+
+/// The default `message: str = ""` field of an error class declared without fields.
+fn error_message_field(span: crate::source::Span) -> Param {
+    let value = Expr { kind: ExprKind::Text(String::new()), ty: Type::Str, span };
+    Param {
+        mode: Mode::Read,
+        passing: crate::program::Passing::Either,
+        name: "message".to_owned(),
+        ty: Type::Str,
+        is_open: false,
+        boxed: false,
+        default: Some(Default { value, written: "\"\"".to_owned() }),
+        span: None,
     }
 }

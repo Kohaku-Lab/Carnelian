@@ -77,6 +77,7 @@ impl Lowerer<'_> {
             name: type_name(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
+
             consts,
             fields,
             maker,

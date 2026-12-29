@@ -36,25 +36,10 @@ impl Checker {
 
     /// A parameter or a field with its type and its default.
     fn param(&mut self, param: &tree::Param, is_field: bool) -> Param {
-        let (name, mode) = (param.name.text.clone(), param.mode);
-        let passing = param.passing;
         if is_field && param.ty.name.text == "ClassVar" {
-            let value = param.default.as_ref().map_or_else(|| "...".to_owned(), write_value);
-            let message = format!("`{name}` is a class constant, which needs no `ClassVar`");
-            let write = format!("{name} = {value}");
-            self.wrong_type(param.ty.name.span, message, "leave out the type", write);
-
-            return Param {
-                mode,
-                passing,
-                name,
-                boxed: false,
-                ty: Type::Broken,
-                is_open: false,
-                default: None,
-                span: Some(param.name.span),
-            };
+            return self.refuse_class_var(param);
         }
+        let (name, mode, passing) = (param.name.text.clone(), param.mode, param.passing);
 
         let ty = self.type_of(&param.ty);
         let ty = match passing {
@@ -88,6 +73,30 @@ impl Checker {
             is_open,
             boxed: false,
             default,
+            span: Some(param.name.span),
+        }
+    }
+
+    /// Refuses `ClassVar[...]` on a class field and suggests leaving out the type annotation.
+    fn refuse_class_var(&mut self, param: &tree::Param) -> Param {
+        let name = param.name.text.clone();
+        let value = param.default.as_ref().map_or_else(|| "...".to_owned(), write_value);
+        let message = format!("`{name}` is a class constant, which needs no `ClassVar`");
+        self.wrong_type(
+            param.ty.name.span,
+            message,
+            "leave out the type",
+            format!("{name} = {value}"),
+        );
+
+        Param {
+            mode: param.mode,
+            passing: param.passing,
+            name,
+            boxed: false,
+            ty: Type::Broken,
+            is_open: false,
+            default: None,
             span: Some(param.name.span),
         }
     }
