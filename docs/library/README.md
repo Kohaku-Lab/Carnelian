@@ -198,6 +198,23 @@ Give a list of finite floats. The two middle values and the modes also work with
 The mean, variance and standard deviation round only the result, so `mean([1e16, 1.0, -1e16])` gives `1.0 / 3.0`.
 Only `multimode` accepts an empty list. For the last two functions give at least two pairs.
 
+### `std.bench`
+
+| Name | What it does |
+|---|---|
+| `Stats` | stores `runs`, `min_ms`, `median_ms`, `mean_ms`, `p95_ms`, `max_ms` and `stdev_ms` |
+| `summarize(samples)` | computes summary statistics for non-empty, finite, non-negative millisecond samples |
+| `measure(runs, warmup, work)` | runs `warmup` calls, measures `runs` calls with `std.time.Instant`, and returns `Stats` |
+| `speedup(baseline_ms, candidate_ms)` | divides a positive baseline duration by a positive candidate duration |
+
+`Stats.summary()` gives a one-line text description. `str(stats)` gives the same text, and `stats == other` compares
+all seven fields. The median averages the two middle sorted values without overflowing. The 95th percentile uses the
+exact index `19 * (n - 1) / 20` and linearly interpolates between adjacent values. `stdev_ms` is the sample standard
+deviation and is `0.0` for one sample. `warmup` is required by `measure`; use `0` when no warmup is wanted.
+
+The program stops for empty, negative or non-finite samples, non-positive `runs`, negative `warmup`, non-positive or
+non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too large for a float.
+
 ### `std.random`
 
 | Name | What it does |
