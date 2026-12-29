@@ -1,5 +1,6 @@
 //! What can be gone through, and the names for its items.
 
+mod applied;
 mod items;
 mod kinds;
 mod lists;

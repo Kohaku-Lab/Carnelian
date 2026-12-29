@@ -1,0 +1,7 @@
+def bad(xs: list[int]):
+    print(map(str, xs))
+    print(list(filter(lambda a, b: a == b, xs)))
+    print(list(map(xs)))
+    print(max(1, 2, default=3))
+    print(min(xs, default="empty"))
+    print(max(xs, default=1, default=2))

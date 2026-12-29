@@ -54,6 +54,9 @@ impl Checker {
 
                 tree::ExprKind::Name(name) if self.is_builtin(name) && is_plain => {
                     match Function::named(name) {
+                        Some(Function::Map | Function::Filter) => {
+                            return Some(self.applied(source, args, name == "filter"));
+                        }
                         Some(Function::Range) => return Some(self.range(source, args)),
                         Some(Function::Enumerate) => return Some(self.enumerate(source, args)),
                         Some(Function::Reversed) => return Some(self.reversed(source, args)),

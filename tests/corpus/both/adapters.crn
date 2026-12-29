@@ -1,0 +1,35 @@
+"""Iteration through map and filter, and extrema with a default."""
+
+
+def twice(n: int) -> int:
+    """Doubles a value."""
+    return 2 * n
+
+
+def positive(n: int) -> bool:
+    """Keeps only positive values."""
+    return n > 0
+
+
+def noted(n: int) -> int:
+    """Reports one item as the caller asks for it."""
+    print(n)
+    return n
+
+
+def main():
+    """Checks filtering, mapping, empty lists and argument evaluation."""
+    values = [-1, 0, 3, 2]
+    print(list(map(twice, filter(positive, values))))
+    print(list(filter(None, values)))
+    print(sum(map(lambda n: n + 5, range(4))))
+    print(list(map(str, values)))
+    print(list(filter(lambda word: len(word) > 1, ["a", "hello", "ok"])))
+    print(any(map(noted, values)))
+    for i, item in enumerate(map(twice, values)):
+        print(i, item)
+    empty: list[int] = []
+    print(max(empty, default=4), min(values, default=noted(50)))
+    print(min([], default=-4), max(values, default=None))
+    print(max(values, key=lambda n: -n, default=0))
+    print(min(["abc", "x", "a"], default="empty", key=lambda word: len(word)))

@@ -21,6 +21,8 @@ pub enum Function {
     Divmod,
     /// `enumerate(xs)`
     Enumerate,
+    /// `filter(test, xs)`
+    Filter,
     /// `float(x)`
     Float,
     /// `hash(x)`
@@ -33,6 +35,8 @@ pub enum Function {
     Len,
     /// `list(xs)`
     List,
+    /// `map(f, xs)`
+    Map,
     /// `max(a, b)`, `max(xs)`
     Max,
     /// `min(a, b)`, `min(xs)`
@@ -73,7 +77,7 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 32] = [
+    pub const ALL: [(&'static str, Function); 34] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
@@ -83,12 +87,14 @@ impl Function {
         ("clone", Function::Clone),
         ("divmod", Function::Divmod),
         ("enumerate", Function::Enumerate),
+        ("filter", Function::Filter),
         ("float", Function::Float),
         ("hash", Function::Hash),
         ("input", Function::Input),
         ("int", Function::Int),
         ("len", Function::Len),
         ("list", Function::List),
+        ("map", Function::Map),
         ("max", Function::Max),
         ("min", Function::Min),
         ("ord", Function::Ord),
@@ -120,6 +126,14 @@ impl Function {
 
     /// Whether it gives something that can only be gone through.
     pub fn is_source(self) -> bool {
-        matches!(self, Function::Enumerate | Function::Range | Function::Reversed | Function::Zip)
+        matches!(
+            self,
+            Function::Enumerate
+                | Function::Range
+                | Function::Reversed
+                | Function::Zip
+                | Function::Map
+                | Function::Filter
+        )
     }
 }

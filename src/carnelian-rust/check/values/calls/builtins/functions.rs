@@ -31,10 +31,10 @@ impl Checker {
             _ => {}
         }
 
-        if let (Function::Min | Function::Max, Some(last)) = (function, args.last()) {
-            if last.name.as_ref().is_some_and(|name| name.text == "key") {
-                return self.best_by(function, args, call);
-            }
+        if matches!(function, Function::Min | Function::Max)
+            && args.iter().any(|arg| arg.name.is_some())
+        {
+            return self.best_options(function, args, call);
         }
 
         // How many values it gets.

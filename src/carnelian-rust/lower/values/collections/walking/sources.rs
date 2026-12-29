@@ -43,6 +43,7 @@ impl Lowerer<'_> {
     fn source(&mut self, source: &Source, walk: &mut Walk, chained: bool) -> (String, Expr) {
         match source {
             Source::List(of) | Source::Set(of) => self.list(of, walk, chained),
+            Source::Applied(one) => self.adapted(one, walk),
             Source::Bytes(of) => self.numbers(of, walk),
             Source::Range { from, to, step } => {
                 let range = self.range(from.as_deref(), to, step.as_deref());

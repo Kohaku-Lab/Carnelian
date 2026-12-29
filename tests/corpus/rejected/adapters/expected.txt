@@ -1,0 +1,34 @@
+main.crn:2:11: type: `map` gives something to go through, and no list
+  |
+2 |     print(map(str, xs))
+  |           ^^^^^^^^^^^^
+  = make a list of it: [x for x in map(str, xs)]
+
+main.crn:3:23: type: expected a function of one item
+  |
+3 |     print(list(filter(lambda a, b: a == b, xs)))
+  |                       ^^^^^^^^^^^^^^^^^^^
+  = how it is written: filter(test, xs)
+
+main.crn:4:16: type: a function and a source are needed
+  |
+4 |     print(list(map(xs)))
+  |                ^^^^^^^
+  = how it is written: map(f, xs)
+
+main.crn:5:11: type: `max` takes one iterable with `default`
+  |
+5 |     print(max(1, 2, default=3))
+  |           ^^^^^^^^^^^^^^^^^^^^
+  = how it is written: max(xs, default=...)
+
+main.crn:6:27: type: the default needs to be int, not str
+  |
+6 |     print(min(xs, default="empty"))
+  |                           ^^^^^^^
+
+main.crn:7:11: type: `max` takes one iterable with `default`
+  |
+7 |     print(max(xs, default=1, default=2))
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = how it is written: max(xs, default=...)

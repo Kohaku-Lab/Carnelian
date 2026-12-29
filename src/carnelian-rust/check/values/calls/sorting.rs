@@ -83,7 +83,7 @@ impl Checker {
     }
 
     /// A list, and what its order is.
-    fn order(&mut self, list: Expr, args: &[tree::Arg], span: Span) -> Sort {
+    pub fn order(&mut self, list: Expr, args: &[tree::Arg], span: Span) -> Sort {
         let ty = self.need_list(&list, "this puts in order");
 
         let (key, reverse) = self.sort_args(args, &list, &ty);

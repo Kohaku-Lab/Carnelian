@@ -323,7 +323,13 @@ again the program says so: `sizes.append(u8(n))` stops when `n` does not fit, an
 
 `sum`, `min`, `max`, `any` and `all` take a list or a comprehension without its brackets:
 `any(u.active for u in users)`. `min` and `max` also take several values, and a `key` as `sorted` does:
-`max(users, key=lambda user: user.score)`.
+`max(users, key=lambda user: user.score)`. With one iterable, `min(xs, default=0)` and `max(xs, default=None)`
+give the default when there is no item. The default is evaluated even when the iterable has items.
+
+`map(f, xs)` gives `f(x)` for each item, `filter(test, xs)` keeps the items for which `test(x)` is true, and
+`filter(None, xs)` tests the items themselves. Both take one iterable and a function name or a one-argument `lambda`.
+Like `zip`, they work one item at a time. Use `list(map(f, xs))` to keep them all. For a function that changes its
+arguments, can raise an error or gives mutable objects, write a comprehension or a loop.
 
 ## Two names for one list
 

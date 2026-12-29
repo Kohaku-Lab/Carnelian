@@ -51,6 +51,8 @@ pub enum Slot {
 #[derive(Clone, Debug)]
 pub enum Source {
     List(Expr),
+    /// `map` or `filter`, one item at a time.
+    Applied(Box<Comprehension>),
     /// `range(from, to, step)`
     Range {
         from: Option<Box<Expr>>,

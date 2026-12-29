@@ -222,6 +222,7 @@ impl Source {
     pub fn values(&self) -> Vec<&Expr> {
         match self {
             Source::List(of) | Source::Chars(of) => vec![of],
+            Source::Applied(one) => one.each.values().into_iter().chain([&one.element]).collect(),
             Source::Rust { of, fails, .. } => {
                 let error = fails.as_ref().and_then(|one| match &one.how {
                     Rescue::Other(error) => Some(error.as_ref()),
