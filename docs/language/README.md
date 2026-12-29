@@ -274,7 +274,10 @@ def greet(user: User | None) -> str:
   Its keys stay in the order in which they came.
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
   second value then, and `d.get(key)` gives `None`.
-- `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
+- `d[key] = value`, `d[key] += 1`, `d.setdefault(key, default)`, `d.update(other)`, `d |= other`,
+  `d.pop(key)`, `d.pop(key, default)`, `d.popitem()`, `del d[key]` and `d.clear()` change it.
+- `a | b` makes a new dict with entries from both (the right side wins on shared keys), and
+  `d.copy()` makes a shallow copy.
 - In `for key in d:` the entry of this `key` may get another value. Any other `d[...] = ...` might add a key, where Python
   stops; `for key in list(d):` goes through the keys that were there.
 - A key is an `int`, a `bool`, a `str`, `bytes`, or a tuple or an enum of such things. A `float` is none, because two that
@@ -284,10 +287,12 @@ def greet(user: User | None) -> str:
 
 - `{1, 2}` holds each value once, `set()` holds none, and `set(xs)` takes them from a list. What can be a key of a
   dict can be in a set. They stay in the order in which they came.
-- `x in s` looks it up at once. `a & b`, `a | b`, `a - b` and `a ^ b` make a new one, and `{len(w) for w in words}`
-  does too.
-- `s.add(x)`, `s.discard(x)`, `s.remove(x)`, `s.update(xs)` and `s.clear()` change it. `remove` stops the program when
-  the value is not there.
+- `x in s` looks it up at once. `a & b`, `a | b`, `a - b` and `a ^ b` make a new one (as do `union`, `intersection`,
+  `difference` and `symmetric_difference`), `a <= b`, `a < b`, `a >= b`, `a > b`, `issubset`, `issuperset` and
+  `isdisjoint` compare sets, `s.copy()` copies one, and `{len(w) for w in words}` makes one from a loop.
+- `s.add(x)`, `s.discard(x)`, `s.remove(x)`, `s.pop()`, `s.update(xs)`, `s.intersection_update(other)`,
+  `s.difference_update(other)`, `s.symmetric_difference_update(other)` and `s.clear()` change it. `remove` stops
+  the program when the value is not there, and `pop` stops when the set is empty.
 
 ## Tuples
 

@@ -48,8 +48,10 @@ impl Checker {
         let has_equal = self.has_equal(&left.ty) && self.has_equal(&right.ty);
         let is_same =
             has_equal && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
-        let fits =
-            is_same && left.ty != Type::None && (is_equality || self.can_be_ordered(&left.ty));
+        let is_set_order = matches!(left.ty, Type::Set(_));
+        let fits = is_same
+            && left.ty != Type::None
+            && (is_equality || is_set_order || self.can_be_ordered(&left.ty));
         if !fits {
             self.not_compared(op, &left.ty, &right.ty, span);
             return ExprKind::Broken;

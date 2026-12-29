@@ -105,6 +105,12 @@ fn the_order_says_nothing_about_being_equal() {
 }
 
 #[test]
+fn two_dicts_join_with_the_second_winning() {
+    let (one, other) = (Dict::from([("a", 1), ("b", 2)]), Dict::from([("b", 20), ("c", 3)]));
+    assert_eq!(format!("{:?}", &one | &other), r#"{"a": 1, "b": 20, "c": 3}"#);
+}
+
+#[test]
 fn an_entry_goes_in_the_same_time_wherever_it_stands() {
     /// How long it takes to fill a dict and to take everything out from the front.
     fn seconds(count: u64) -> f64 {

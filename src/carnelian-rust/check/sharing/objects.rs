@@ -48,7 +48,7 @@ impl Checker {
                 all.extend(no);
                 all
             }
-            ExprKind::Method { method: Method::Get, of, args } => {
+            ExprKind::Method { method: Method::Get | Method::SetDefault, of, args } => {
                 let mut all = self.part(of, &Step::Item);
                 args.iter().skip(1).for_each(|default| all.extend(self.nodes(default)));
                 all
@@ -111,8 +111,10 @@ impl Checker {
                 self.object(&node, &fields, &format!("{name}."), args, value.span);
             }
 
-            // A new list of what is in another.
-            ExprKind::Slice { of, .. } => self.items_from(&node, &[&**of]),
+            // A new collection of what is in another.
+            ExprKind::Slice { of, .. } | ExprKind::Method { method: Method::Copy, of, .. } => {
+                self.items_from(&node, &[&**of]);
+            }
             ExprKind::Sorted(sort) => self.items_from(&node, &[&sort.list]),
             ExprKind::Spread(parts) => self.items_from(&node, &parts.iter().collect::<Vec<_>>()),
             ExprKind::Join { left, right } | ExprKind::Arithmetic { left, right, .. } => {
@@ -158,7 +160,7 @@ impl Checker {
     }
 
     /// Puts nodes into a new object.
-    fn fill_new(&mut self, node: &Node, parts: Vec<(Step, Nodes)>) {
+    pub(super) fn fill_new(&mut self, node: &Node, parts: Vec<(Step, Nodes)>) {
         let heap = &mut self.state.heap;
         heap.begin(node);
 
@@ -195,10 +197,11 @@ impl Checker {
         self.new_from(node, &lists);
     }
 
-    /// Fills a new list with the items of others, each of which may be several.
+    /// Fills a new list or dict with the items of others, each of which may be several.
     pub fn new_from(&mut self, node: &Node, lists: &[Nodes]) {
         let heap = &self.state.heap;
         let mut parts: Vec<_> =
+        let mut parts: Vec<(Step, Nodes)> =
             lists.iter().map(|list| (Step::Item, heap.step(list, &Step::Item))).collect();
         if matches!(node.ty(), Type::Dict(key, _) if key.can_change()) {
             parts.extend(lists.iter().map(|list| (Step::Key, heap.step(list, &Step::Key))));
@@ -246,27 +249,6 @@ impl Checker {
         }
         (value.kind, value.ty)
     }
-
-    /// Takes an item out of a list, or an entry out of a dict, in the call at `span`.
-    pub fn take_out(&mut self, of: &Expr, span: Span) {
-        let lists = self.nodes(of);
-        let heap = &mut self.state.heap;
-        let items = heap.step(&lists, &Step::Item);
-        let taken = heap.focus(&items, Site::new(span, Site::FOCUS));
-
-        // It is gone from there, unless it may be there twice, or was in another list.
-        let is_alone = heap.reach(&taken).is_disjoint(&heap.twice);
-        if let (1, true, Some(list)) = (lists.len(), is_alone, lists.first()) {
-            if heap.is_one(list) {
-                if let Some(items) =
-                    heap.inside.get_mut(list).and_then(|steps| steps.get_mut(&Step::Item))
-                {
-                    items.retain(|one| !taken.contains(one));
-                }
-            }
-        }
-        heap.results.insert(Site::new(span, CALL), taken);
-    }
 }
 
 /// The `part` of the site for what this makes. Several values can stand at the same place.
@@ -296,4 +278,13 @@ fn is_noted(kind: &ExprKind) -> bool {
     matches!(part_of(kind), CALL | COLLECTED)
         && !matches!(kind, ExprKind::SetComprehension(_))
         && !matches!(kind, ExprKind::Method { method, .. } if *method != Method::Pop)
+    matches!(
+        kind,
+        ExprKind::Call { .. }
+            | ExprKind::CallMethod { .. }
+            | ExprKind::CallValue { .. }
+            | ExprKind::Method { method: Method::Pop | Method::PopItem, .. }
+            | ExprKind::Comprehension(_)
+            | ExprKind::DictComprehension(_)
+    )
 }

@@ -32,6 +32,14 @@ pub enum Helper {
     Cut,
     /// Reads a text from bytes.
     Decode,
+    /// Updates a set in place with its symmetric difference against another.
+    DifferSet,
+    /// Takes out the last entry of a dict.
+    DictPopItem,
+    /// Gets a value from a dict, or inserts and returns a default.
+    DictSetDefault,
+    /// Inserts every entry of one dict into another.
+    DictUpdate,
     /// Divides two floats.
     Divide,
     /// Divides two ints, as near as a float can be.
@@ -68,6 +76,8 @@ pub enum Helper {
     IntDivide,
     /// Lets such a calculation have powers.
     IntPower,
+    /// Keeps only members of a set that are also in another.
+    IntersectSet,
     /// Checks whether a text has only alphabetic characters.
     IsAlpha,
     /// Checks whether a text has only digit characters.
@@ -108,6 +118,8 @@ pub enum Helper {
     ParseInt,
     /// Takes an item out of a list.
     Pop,
+    /// Takes a member out of a set.
+    PopMember,
     /// Multiplies a float by itself.
     Power,
     /// Counts with steps.
@@ -174,6 +186,8 @@ pub enum Helper {
     Stop,
     /// Takes the space off both ends of a text.
     Strip,
+    /// Removes every member of one set from another.
+    SubtractSet,
     /// Adds up ints.
     Sum,
     /// Adds up floats.

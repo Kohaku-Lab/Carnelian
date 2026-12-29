@@ -2,7 +2,7 @@
 
 use std::fmt::{Debug, Formatter};
 use std::hash::{BuildHasher, Hash};
-use std::ops::Index;
+use std::ops::{BitOr, Index};
 
 use hashbrown::Equivalent;
 
@@ -59,5 +59,21 @@ impl<K: Hash + Eq, V, S: BuildHasher + Default> FromIterator<(K, V)> for Dict<K,
 impl<K: Hash + Eq, V, const N: usize> From<[(K, V); N]> for Dict<K, V> {
     fn from(entries: [(K, V); N]) -> Self {
         entries.into_iter().collect()
+    }
+}
+
+/// What is in either dict; the second wins where both have a key.
+impl<K: Hash + Eq + Clone, V: Clone, S: BuildHasher + Default> BitOr for &Dict<K, V, S> {
+    type Output = Dict<K, V, S>;
+
+    fn bitor(self, other: Self) -> Dict<K, V, S> {
+        let mut made = Dict::with_capacity_and_hasher(self.len().max(other.len()), S::default());
+        for (key, value) in self {
+            made.insert(key.clone(), value.clone());
+        }
+        for (key, value) in other {
+            made.insert(key.clone(), value.clone());
+        }
+        made
     }
 }

@@ -39,8 +39,8 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let left = self.value(left);
 
-        // An empty list beside another holds the same.
-        let is_many = matches!(left.ty, Type::List(_) | Type::Set(_));
+        // An empty collection beside another holds the same.
+        let is_many = matches!(left.ty, Type::List(_) | Type::Set(_) | Type::Dict(..));
         let wanted = is_many.then(|| left.ty.clone());
         let right = self.value_as(right, wanted.as_ref());
         self.calculated(op, left, right, span)
@@ -72,8 +72,11 @@ impl Checker {
                 return self.broken();
             }
 
+            (_, Type::Dict(..), _) | (_, _, Type::Dict(..)) => {
+                return self.of_dicts(op, left, right, span)
+            }
             (_, Type::Set(_), _) | (_, _, Type::Set(_)) => {
-                return self.of_sets(op, left, right, span);
+                return self.of_sets(op, left, right, span)
             }
             (tree::Op::Either | tree::Op::Both | tree::Op::Differ, _, _)
             | (tree::Op::Left | tree::Op::Right, _, _) => return self.of_bits(op, left, right),
@@ -94,6 +97,11 @@ impl Checker {
             _ => Type::Float,
         };
 
+        self.of_numbers(op, left, right, ty)
+    }
+
+    /// Arithmetic on two ints or floats.
+    fn of_numbers(&mut self, op: tree::Op, left: Expr, right: Expr, ty: Type) -> (ExprKind, Type) {
         let left = self.number(left, op.mark());
         let right = self.number(right, op.mark());
         if left.ty == Type::Broken || right.ty == Type::Broken {
@@ -103,6 +111,18 @@ impl Checker {
         let is_of_ints = left.ty == Type::Int && right.ty == Type::Int;
         let fit = |one| if is_of_ints { one } else { fitted(one, &ty) };
         let (left, right) = (Box::new(fit(left)), Box::new(fit(right)));
+        (ExprKind::Arithmetic { op, left, right }, ty)
+    }
+
+    /// Two dicts combined with `|`; the second wins where both have a key.
+    fn of_dicts(&mut self, op: tree::Op, left: Expr, right: Expr, span: Span) -> (ExprKind, Type) {
+        let ty = left.ty.clone();
+        if op != tree::Op::Either || !ty.takes(&right.ty) {
+            let message = format!("`{}` does not work with {ty} and {}", op.mark(), right.ty);
+            self.wrong_type(span, message, "what two dicts can do", "a | b".to_owned());
+            return self.broken();
+        }
+        let (left, right) = (Box::new(left), Box::new(right));
         (ExprKind::Arithmetic { op, left, right }, ty)
     }
 

@@ -1,5 +1,6 @@
 //! Methods of the language.
 
+mod collections;
 mod texts;
 
 use crate::lower::declarations::Lowerer;
@@ -20,43 +21,24 @@ impl Lowerer<'_> {
         args: &[program::Expr],
         span: Span,
     ) -> (Expr, Rep) {
+        if matches!(of.ty, Type::Dict(..)) {
+            return self.of_dict(method, of, args, span);
+        }
+        if matches!(of.ty, Type::Set(_)) {
+            return self.of_set(method, of, args, span);
+        }
+
         match method {
             Method::Append => {
                 let item = self.put_in(of, &args[0]);
                 (self.changed(of, args, "push", vec![item]), Rep::New)
             }
-            Method::Add => {
-                let item = self.owned(&args[0]);
-                (self.changed(of, args, "insert", vec![item]), Rep::New)
-            }
-
-            Method::Discard => {
-                let item = self.key(&args[0]);
-                (self.changed(of, args, "remove", vec![item]), Rep::New)
-            }
-            Method::Remove if matches!(of.ty, Type::List(_)) => {
+            Method::Remove => {
                 let given = vec![self.list_item_ref(&args[0]), self.line(span)];
                 (self.taken(Helper::ListRemove, of, args, given), Rep::New)
             }
-            Method::Remove => {
-                let given = vec![self.key(&args[0]), self.line(span)];
-                (self.taken(Helper::RemoveMember, of, args, given), Rep::New)
-            }
-
             Method::Copy | Method::Index | Method::Count if matches!(of.ty, Type::List(_)) => {
                 self.of_list_read(method, of, args, span)
-            }
-
-            Method::Update => {
-                let made = self.value(&args[0]);
-                let more = match made.rep {
-                    Rep::New => made.expr,
-                    _ => {
-                        self.note_because(&args[0], Why::Together);
-                        made.expr.method("iter", vec![]).method("cloned", vec![])
-                    }
-                };
-                (self.changed(of, args, "extend", vec![more]), Rep::New)
             }
 
             Method::Clear => (self.changed(of, args, "clear", vec![]), Rep::New),
@@ -79,10 +61,6 @@ impl Lowerer<'_> {
                 let given = vec![self.plain(&args[0]), self.put_in(of, &args[1])];
                 (self.taken(Helper::Insert, of, args, given), Rep::New)
             }
-
-            Method::Pop if matches!(of.ty, Type::Dict(..)) => {
-                (self.removed(of, &args[0], span), Rep::New)
-            }
             Method::Pop => {
                 let at = args.first().map_or(Expr::Int(-1), |at| self.plain(at));
                 let given = vec![at, self.line(span)];
@@ -94,13 +72,10 @@ impl Lowerer<'_> {
                 let of = self.read(of);
                 (self.help(helper, vec![of]), Rep::New)
             }
-
             Method::Encode => {
                 let bytes = text(self.value(of)).method("as_bytes", vec![]);
                 (bytes.method("to_vec", vec![]), Rep::New)
             }
-            Method::Get if args.len() == 1 => (self.found(of, &args[0]), Rep::Inside),
-            Method::Get => (self.get(of, &args[0], &args[1]), Rep::New),
             _ => self.of_text(method, of, args, span),
         }
     }
@@ -163,7 +138,7 @@ impl Lowerer<'_> {
     }
 
     /// `of.get(key)`.
-    fn found(&mut self, of: &program::Expr, key: &program::Expr) -> Expr {
+    pub(super) fn found(&mut self, of: &program::Expr, key: &program::Expr) -> Expr {
         let found = self.plain(of).method("get", vec![self.key(key)]);
         let Type::Dict(_, value) = &of.ty else {
             unreachable!("only a dict has a value for a key");
@@ -240,7 +215,12 @@ impl Lowerer<'_> {
     }
 
     /// `of.get(key, default)`.
-    fn get(&mut self, of: &program::Expr, key: &program::Expr, default: &program::Expr) -> Expr {
+    pub(super) fn get(
+        &mut self,
+        of: &program::Expr,
+        key: &program::Expr,
+        default: &program::Expr,
+    ) -> Expr {
         let value = self.plain(of).method("get", vec![self.key(key)]);
         let copy = if default.ty.is_plain() { "copied" } else { "cloned" };
         let default = self.owned(default);

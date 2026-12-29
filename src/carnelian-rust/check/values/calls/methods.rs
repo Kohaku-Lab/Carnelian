@@ -63,7 +63,7 @@ impl Checker {
         span: Span,
     ) -> (ExprKind, Type) {
         let form = form(method, &of.ty, args.len());
-        let Some(args) = self.method_args(method, &form, name, args) else {
+        let Some(args) = self.method_args(method, &of.ty, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
         if let Type::List(item) = &of.ty {
@@ -86,14 +86,7 @@ impl Checker {
 
         if method.changes() && self.need_place(&of) {
             self.change(&of, Change::Itself, written, of.span);
-            match (method, args.last()) {
-                (Method::Add | Method::Append | Method::Insert, Some(item)) => {
-                    self.store(&of, &Step::Item, item)
-                }
-                (Method::Extend | Method::Update, Some(items)) => self.store_items(&of, items),
-                (Method::Pop, _) if form.gives.can_change() => self.take_out(&of, span),
-                _ => {}
-            }
+            self.note_method_change(method, &of, &args, &form.gives, span);
         }
 
         let kind = ExprKind::Method { method, of: Box::new(of), args };
@@ -106,10 +99,46 @@ impl Checker {
         self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
     }
 
+    /// Records sharing updates for a mutating method of the language.
+    fn note_method_change(
+        &mut self,
+        method: Method,
+        of: &Expr,
+        args: &[Expr],
+        gives: &Type,
+        span: Span,
+    ) {
+        match (method, args.last()) {
+            (Method::Add | Method::Append | Method::Insert, Some(item)) => {
+                self.store(of, &Step::Item, item);
+            }
+            (Method::SetDefault, _) => {
+                if let Some(key) = args.first().filter(|key| key.ty.can_change()) {
+                    self.store(of, &Step::Key, key);
+                }
+                if let Some(default) = args.get(1) {
+                    self.store(of, &Step::Item, default);
+                }
+            }
+
+            (Method::Extend | Method::Update | Method::SymmetricDifferenceUpdate, Some(items)) => {
+                self.store_items(of, items);
+                if matches!(&of.ty, Type::Dict(key, _) if key.can_change()) {
+                    self.store_keys(of, items);
+                }
+            }
+
+            (Method::Pop, _) if gives.can_change() => self.take_out(of, args.get(1), span),
+            (Method::PopItem, _) if gives.can_change() => self.take_entry(of, gives, span),
+            _ => {}
+        }
+    }
+
     /// Checks argument count, names, and types for a method of the language.
     fn method_args(
         &mut self,
         method: Method,
+        of_ty: &Type,
         form: &crate::check::values::calls::forms::Form,
         name: &tree::Name,
         args: &[tree::Arg],
@@ -131,6 +160,10 @@ impl Checker {
         }
 
         let checked = args.iter().zip(&form.takes).map(|(arg, ty)| {
+            if matches!(of_ty, Type::Set(_)) && method == Method::Update {
+                return self.set_update_arg(&arg.value, of_ty, ty, &name.text);
+            }
+
             // A list may come from anything that is gone through.
             let is_source = matches!(
                 arg.value.kind,
@@ -147,6 +180,36 @@ impl Checker {
             })
         });
         Some(checked.collect())
+    }
+
+    /// Checks the argument of `s.update(other)`, which may be a set, a list, or an iterable.
+    fn set_update_arg(&mut self, value: &tree::Expr, set: &Type, list: &Type, name: &str) -> Expr {
+        let is_empty_set = matches!(
+            &value.kind,
+            tree::ExprKind::Call { callee, args }
+                if args.is_empty() && matches!(&callee.kind, tree::ExprKind::Name(n) if n == "set")
+        );
+        if is_empty_set {
+            return self.value_as(value, Some(set));
+        }
+
+        let is_source =
+            matches!(value.kind, tree::ExprKind::Generator(_) | tree::ExprKind::Call { .. });
+        if is_source {
+            let items = self.as_list(value);
+            return self.fits(items, list, name);
+        }
+
+        let is_empty_list = matches!(&value.kind, tree::ExprKind::List(items) if items.is_empty());
+        let wanted = if is_empty_list { list } else { set };
+        let one = self.value_as(value, Some(wanted));
+        if one.ty == Type::Broken || set.takes(&one.ty) || list.takes(&one.ty) {
+            return one;
+        }
+
+        let message = format!("`{name}` takes {set} or {list} here, and this is {}", one.ty);
+        self.wrong(Kind::Type, one.span, message);
+        self.broken_at(one.span)
     }
 
     /// A list that a method takes, where `ty` is needed.

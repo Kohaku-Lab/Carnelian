@@ -18,7 +18,9 @@ fn two_sets_give_another_one() {
 
     assert_eq!(Set::from([1, 2]), Set::from([2, 1]));
     assert!(Set::from([2, 3]).is_subset(&one) && !one.is_subset(&other));
-    assert!(one.is_superset(&Set::from([1])) && one.is_disjoint(&Set::from([9])));
+    assert!(Set::from([2, 3]).is_proper_subset(&one) && !one.is_proper_subset(&one));
+    assert!(one.is_superset(&Set::from([1])) && one.is_proper_superset(&Set::from([1])));
+    assert!(!one.is_proper_superset(&one) && one.is_disjoint(&Set::from([9])));
 }
 
 #[cfg(feature = "indexmap")]

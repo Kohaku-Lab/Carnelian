@@ -29,6 +29,7 @@ impl Lowerer<'_> {
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
             ExprKind::Bytes(bytes) => (Expr::Bytes(bytes.clone()), Rep::Slice),
             ExprKind::Const(name) => self.named_value(name, &value.ty),
+
             ExprKind::Nothing => (Expr::name("None"), Rep::New),
             ExprKind::Some(inner) => (Expr::call("Some", self.owned(inner)), Rep::New),
             ExprKind::Known(inner) => self.known(inner, &value.ty),
@@ -39,13 +40,7 @@ impl Lowerer<'_> {
             ExprKind::Distinct(inner) => self.distinct(inner, &value.ty),
             ExprKind::Widened(inner) => (self.widened(inner, value.span), Rep::Plain),
             ExprKind::Narrowed(inner) => (self.narrowed(inner, &value.ty, value.span), Rep::Plain),
-            ExprKind::Arithmetic { op, left, right } if matches!(value.ty, Type::Set(_)) => {
-                let (left, right) = (self.read(left), self.read(right));
-                (Expr::binary(left, Sign::Op(*op), right), Rep::New)
-            }
-            ExprKind::Negate(_) | ExprKind::Arithmetic { .. } => {
-                (self.arithmetic(value), Rep::Plain)
-            }
+            ExprKind::Negate(_) | ExprKind::Arithmetic { .. } => self.combined(value),
 
             ExprKind::Field { .. }
             | ExprKind::Part { .. }
@@ -72,6 +67,17 @@ impl Lowerer<'_> {
         };
 
         Lowered::new(expr, if value.ty.is_plain() { Rep::Plain } else { rep })
+    }
+
+    /// Arithmetic, negation, or set/dict union operators.
+    fn combined(&mut self, value: &program::Expr) -> (Expr, Rep) {
+        if let ExprKind::Arithmetic { op, left, right } = &value.kind {
+            if matches!(value.ty, Type::Set(_) | Type::Dict(..)) {
+                let (left, right) = (self.read(left), self.read(right));
+                return (Expr::binary(left, Sign::Op(*op), right), Rep::New);
+            }
+        }
+        (self.arithmetic(value), Rep::Plain)
     }
 
     /// What is in another value.

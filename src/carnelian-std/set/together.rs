@@ -16,6 +16,16 @@ impl<T: Hash + Eq, S: BuildHasher> Set<T, S> {
         other.is_subset(self)
     }
 
+    /// Whether every member is one of the other set, and the other has more.
+    pub fn is_proper_subset(&self, other: &Self) -> bool {
+        self.len() < other.len() && self.iter().all(|one| other.contains(one))
+    }
+
+    /// Whether every member of the other set is one of this, and this has more.
+    pub fn is_proper_superset(&self, other: &Self) -> bool {
+        other.is_proper_subset(self)
+    }
+
     /// Whether they have no member in common.
     pub fn is_disjoint(&self, other: &Self) -> bool {
         self.iter().all(|one| !other.contains(one))

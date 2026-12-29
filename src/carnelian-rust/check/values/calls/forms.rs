@@ -14,8 +14,8 @@ pub struct Form {
 pub fn form(method: Method, of: &Type, count: usize) -> Form {
     let (takes, gives, written) = match of {
         Type::List(item) => of_list(method, of, item, count),
-        Type::Dict(key, value) => of_dict(method, key, value, count),
-        Type::Set(item) => of_set(method, item),
+        Type::Dict(key, value) => of_dict(method, of, key, value, count),
+        Type::Set(item) => of_set(method, of, item),
         Type::Bytes => of_bytes(method),
         _ => of_text(method, count),
     };
@@ -53,6 +53,7 @@ fn of_list(
 /// The form of a method of a dict.
 fn of_dict(
     method: Method,
+    dict: &Type,
     key: &Type,
     value: &Type,
     count: usize,
@@ -60,22 +61,48 @@ fn of_dict(
     let (key, value) = (key.clone(), value.clone());
 
     match method {
+        Method::Copy => (vec![], dict.clone(), "d.copy()"),
         Method::Get if count == 1 => (vec![key], value.or_none(), "d.get(key)"),
         Method::Get => (vec![key, value.clone()], value, "d.get(key, default)"),
-        Method::Pop => (vec![key], value, "d.pop(key)"),
+        Method::Pop if count == 1 => (vec![key], value, "d.pop(key)"),
+        Method::Pop => (vec![key, value.clone()], value, "d.pop(key, default)"),
+
+        Method::PopItem => (vec![], Type::Tuple(vec![key, value]), "d.popitem()"),
+        Method::SetDefault if count == 1 && matches!(value, Type::Maybe(_)) => {
+            (vec![key], value, "d.setdefault(key)")
+        }
+        Method::SetDefault => (vec![key, value.clone()], value, "d.setdefault(key, default)"),
+        Method::Update => (vec![dict.clone()], Type::None, "d.update(other)"),
         _ => (vec![], Type::None, "d.clear()"),
     }
 }
 
 /// The form of a method of a set, which holds `item`.
-fn of_set(method: Method, item: &Type) -> (Vec<Type>, Type, &'static str) {
-    let item = item.clone();
+fn of_set(method: Method, set: &Type, item: &Type) -> (Vec<Type>, Type, &'static str) {
+    let (set, item) = (set.clone(), item.clone());
 
     match method {
         Method::Add => (vec![item], Type::None, "s.add(x)"),
+        Method::Copy => (vec![], set, "s.copy()"),
         Method::Discard => (vec![item], Type::None, "s.discard(x)"),
+        Method::Pop => (vec![], item, "s.pop()"),
         Method::Remove => (vec![item], Type::None, "s.remove(x)"),
         Method::Update => (vec![Type::List(Box::new(item))], Type::None, "s.update(xs)"),
+
+        Method::IsDisjoint => (vec![set], Type::Bool, "s.isdisjoint(other)"),
+        Method::IsSubset => (vec![set], Type::Bool, "s.issubset(other)"),
+        Method::IsSuperset => (vec![set], Type::Bool, "s.issuperset(other)"),
+
+        Method::Union => (vec![set.clone()], set, "s.union(other)"),
+        Method::Intersection => (vec![set.clone()], set, "s.intersection(other)"),
+        Method::Difference => (vec![set.clone()], set, "s.difference(other)"),
+        Method::SymmetricDifference => (vec![set.clone()], set, "s.symmetric_difference(other)"),
+
+        Method::IntersectionUpdate => (vec![set], Type::None, "s.intersection_update(other)"),
+        Method::DifferenceUpdate => (vec![set], Type::None, "s.difference_update(other)"),
+        Method::SymmetricDifferenceUpdate => {
+            (vec![set], Type::None, "s.symmetric_difference_update(other)")
+        }
         _ => (vec![], Type::None, "s.clear()"),
     }
 }

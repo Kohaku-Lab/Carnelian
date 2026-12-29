@@ -49,6 +49,16 @@ impl Lowerer<'_> {
                 }
             }
 
+            (Type::Set(_), _) if !matches!(op, Comparison::Equal | Comparison::Differs) => {
+                let method = match op {
+                    Comparison::Less => "is_proper_subset",
+                    Comparison::LessOrEqual => "is_subset",
+                    Comparison::Greater => "is_proper_superset",
+                    _ => "is_superset",
+                };
+                self.plain(left).method(method, vec![self.read(right)])
+            }
+
             (ty, _) if ty.is_plain() => Expr::binary(self.plain(left), sign, self.plain(right)),
             _ => {
                 let (left, right) = (self.value(left), self.value(right));

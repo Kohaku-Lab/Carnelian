@@ -55,6 +55,9 @@ impl Checker {
         if let Type::Set(_) = &target.ty {
             return self.set_updated(target, place, op, value);
         }
+        if let Type::Dict(..) = &target.ty {
+            return self.dict_updated(target, place, op, value);
+        }
 
         if target.ty == Type::Broken {
             self.value(value);
@@ -111,6 +114,34 @@ impl Checker {
         let value =
             self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
         self.change(&target, Change::Itself, &written, span);
+        let (method, of) = (Method::Update, Box::new(target));
+        let kind = ExprKind::Method { method, of, args: vec![value] };
+        vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]
+    }
+
+    /// `target |= value`, where the target is a dict.
+    fn dict_updated(
+        &mut self,
+        target: Expr,
+        place: &tree::Expr,
+        op: Op,
+        value: &tree::Expr,
+    ) -> Vec<StmtKind> {
+        let (ty, span, written) = (target.ty.clone(), target.span, write_value(place));
+        if op != Op::Either {
+            let message = format!("`{}` does not work on {ty}", op.update_mark());
+            self.wrong_type(span, message, "what a dict can do", format!("{written} |= ..."));
+            return vec![];
+        }
+
+        let value =
+            self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
+        self.change(&target, Change::Itself, &written, span);
+        self.store_items(&target, &value);
+        if matches!(&ty, Type::Dict(key, _) if key.can_change()) {
+            self.store_keys(&target, &value);
+        }
+
         let (method, of) = (Method::Update, Box::new(target));
         let kind = ExprKind::Method { method, of, args: vec![value] };
         vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]

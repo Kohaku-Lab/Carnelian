@@ -66,3 +66,30 @@ def new_key_g(mutable w: dict[str, int]):
     for key in w:
         key = key + "a"
         w[key] = 1
+
+
+def bad_union(a: dict[str, int], b: dict[str, str]):
+    c = a | b
+    d = a + a
+
+
+def bad_dict_methods(a: dict[str, int], mutable b: dict[str, int]):
+    x = b.setdefault("a")
+    a.update(b)
+    a.popitem()
+    b += a
+
+
+def shared_setdefault():
+    d = {"a": [1]}
+    xs = d.setdefault("a", [2])
+    xs.append(3)
+    print(d)
+
+
+def shared_popitem():
+    xs = [1]
+    d = {"a": xs}
+    k, v = d.popitem()
+    v.append(2)
+    print(xs)

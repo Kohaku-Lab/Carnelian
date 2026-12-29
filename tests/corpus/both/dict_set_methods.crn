@@ -1,0 +1,130 @@
+"""Dict and set methods and operators, compared with Python."""
+
+
+def check_dict_setdefault():
+    d = {"a": 1, "b": 2}
+    existing = d.setdefault("a", 99)
+    added = d.setdefault("c", 3)
+    print(existing, added, d)
+
+    names = {"k": "a", "a": "alpha"}
+    first = names.setdefault(names["k"], "fallback")
+    second = names.setdefault("z", names["a"])
+    print(first, second, names)
+
+    opt: dict[str, int | None] = {"x": 10}
+    has = opt.setdefault("x")
+    miss = opt.setdefault("y")
+    print(has, miss, opt)
+
+
+def check_dict_update_and_union():
+    a = {"a": 1, "b": 2}
+    b = {"b": 20, "c": 3}
+    empty: dict[str, int] = {}
+    merged = a | b
+    print(merged, a, b)
+    print(a | {}, empty | b, a | b | {"a": 100, "d": 4})
+
+    d = {"x": 1, "y": 2}
+    d.update({"y": 20, "z": 30})
+    print(d)
+    d.update(b)
+    print(d)
+    d.update(d)
+    print(d)
+
+    alias = d
+    d |= {"w": 40, "x": 10}
+    print(alias)
+
+
+def check_dict_pop_popitem_copy():
+    d = {"first": 1, "second": 2, "third": 3}
+    copied = d.copy()
+    copied["fourth"] = 4
+    print(d, copied)
+
+    hit = d.pop("second", 99)
+    miss = d.pop("missing", 99)
+    print(hit, miss, d)
+
+    last = d.popitem()
+    prev = d.popitem()
+    print(last, prev, d)
+
+    links = {"target": "drop", "drop": "gone", "keep": "stay"}
+    taken = links.pop(links["target"], "none")
+    print(taken, links)
+
+
+def check_set_methods():
+    a = {1, 2, 3}
+    b = {3, 4, 5}
+    sub = {1, 2}
+    empty: set[int] = set()
+
+    print(sub.issubset(a), a.issubset(a), a.issubset(sub), empty.issubset(a))
+    print(a.issuperset(sub), a.issuperset(a), sub.issuperset(a), a.issuperset(empty))
+    print(sub.isdisjoint(b), a.isdisjoint(b), empty.isdisjoint(a))
+
+    print(sub <= a, sub < a, a <= a, a < a)
+    print(a >= sub, a > sub, a >= a, a > a)
+    print(a <= b, a >= b, empty < a, empty <= empty)
+
+    print(sorted(a.union(b)))
+    print(sorted(a.intersection(b)))
+    print(sorted(a.difference(b)))
+    print(sorted(a.symmetric_difference(b)))
+    print(sorted(a), sorted(b))
+
+    c = a.copy()
+    c.add(9)
+    print(sorted(a), sorted(c))
+
+    single = {42}
+    only = single.pop()
+    print(only, len(single))
+
+    drain = {10, 20, 30}
+    got: list[int] = []
+    while drain:
+        got.append(drain.pop())
+    print(sorted(got), len(drain))
+
+
+def check_set_updates():
+    s = {1, 2}
+    s.update({2, 3})
+    s.update([3, 4])
+    s.update(x * 10 for x in [1, 2])
+    s.update(set())
+    s.update([])
+    s.update(s)
+    print(sorted(s))
+
+    x = {1, 2, 3, 4}
+    x.intersection_update({2, 4, 6})
+    print(sorted(x))
+    x.intersection_update(x)
+    print(sorted(x))
+
+    y = {1, 2, 3, 4}
+    y.difference_update({2, 4})
+    print(sorted(y))
+    y.difference_update(y)
+    print(sorted(y))
+
+    z = {1, 2, 3}
+    z.symmetric_difference_update({2, 3, 4})
+    print(sorted(z))
+    z.symmetric_difference_update(z)
+    print(sorted(z))
+
+
+def main():
+    check_dict_setdefault()
+    check_dict_update_and_union()
+    check_dict_pop_popitem_copy()
+    check_set_methods()
+    check_set_updates()

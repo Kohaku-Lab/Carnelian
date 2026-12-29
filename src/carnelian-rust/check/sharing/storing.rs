@@ -2,9 +2,13 @@
 
 use crate::check::checker::{Checker, View};
 use crate::check::sharing::{Node, Nodes, Step};
+use crate::check::checker::Checker;
+use crate::check::sharing::objects::CALL;
+use crate::check::sharing::{Node, Nodes, Site, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
+use crate::types::Type;
 
 impl Checker {
     /// Notes that a variable gets a value.
@@ -25,6 +29,53 @@ impl Checker {
         let mut often = self.state.heap.often_in(&from);
         often.extend(self.state.heap.repeat(&from));
         self.store_nodes(into, &Step::Item, &parts, &often, list.span);
+    }
+
+    /// Notes that every key of `dict` is a key of `into` from now on.
+    pub fn store_keys(&mut self, into: &Expr, dict: &Expr) {
+        let from = self.nodes(dict);
+        let keys = self.state.heap.step(&from, &Step::Key);
+        self.store_nodes(into, &Step::Key, &keys, &Nodes::new(), dict.span);
+    }
+
+    /// Takes an item out of a list, set, or dict in the call at `span`.
+    pub fn take_out(&mut self, of: &Expr, fallback: Option<&Expr>, span: Span) {
+        let lists = self.nodes(of);
+        let extra = fallback.map(|one| self.nodes(one)).unwrap_or_default();
+        let heap = &mut self.state.heap;
+        let items = heap.step(&lists, &Step::Item);
+        let mut taken = heap.focus(&items, Site::new(span, Site::FOCUS));
+
+        // It is gone from there, unless it may be there twice, or was in another list.
+        let is_alone = heap.reach(&taken).is_disjoint(&heap.twice);
+        if let (1, true, Some(list)) = (lists.len(), is_alone, lists.first()) {
+            if heap.is_one(list) {
+                if let Some(items) =
+                    heap.inside.get_mut(list).and_then(|steps| steps.get_mut(&Step::Item))
+                {
+                    items.retain(|one| !taken.contains(one));
+                }
+            }
+        }
+
+        taken.extend(extra);
+        heap.results.insert(Site::new(span, CALL), taken);
+    }
+
+    /// Takes a `(key, value)` entry out of a dict in the call at `span`.
+    pub fn take_entry(&mut self, of: &Expr, ty: &Type, span: Span) {
+        let dicts = self.nodes(of);
+        let heap = &mut self.state.heap;
+        let keys = heap.step(&dicts, &Step::Key);
+        let values = heap.step(&dicts, &Step::Item);
+        let key = heap.focus(&keys, Site::new(span, Site::FOCUS));
+        let value = heap.focus(&values, Site::new(span, Site::FOCUS + 1));
+
+        let site = Site::new(span, CALL);
+        let node = Node::made(site, ty.clone());
+        let parts = vec![(Step::Field("0".to_owned()), key), (Step::Field("1".to_owned()), value)];
+        self.fill_new(&node, parts);
+        self.state.heap.results.insert(site, Nodes::from([node]));
     }
 
     /// Puts nodes one step inside of `into`. Those in `often` come more than once.

@@ -21,8 +21,15 @@ def changes(a: set[int], mutable b: set[int]):
     a.add(1)
     b.append(2)
     b &= a
+    a.pop()
+    a.difference_update(b)
     for one in b:
         b.add(one + 1)
+
+
+def wrong_set_ops(a: set[int], b: set[str]):
+    x = a.issubset(b)
+    y = a < b
 
 
 def data(raw: bytes, text: str):

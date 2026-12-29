@@ -28,16 +28,40 @@ pub enum Method {
     Items,
     /// `d.keys()`
     Keys,
+    /// `d.popitem()`
+    PopItem,
+    /// `d.setdefault(key, default)`
+    SetDefault,
     /// `d.values()`
     Values,
 
     /// `s.add(x)`
     Add,
+    /// `s.difference(other)`
+    Difference,
+    /// `s.difference_update(other)`
+    DifferenceUpdate,
     /// `s.discard(x)`
     Discard,
+    /// `s.intersection(other)`
+    Intersection,
+    /// `s.intersection_update(other)`
+    IntersectionUpdate,
+    /// `s.isdisjoint(other)`
+    IsDisjoint,
+    /// `s.issubset(other)`
+    IsSubset,
+    /// `s.issuperset(other)`
+    IsSuperset,
     /// `s.remove(x)`
     Remove,
-    /// `s.update(xs)`
+    /// `s.symmetric_difference(other)`
+    SymmetricDifference,
+    /// `s.symmetric_difference_update(other)`
+    SymmetricDifferenceUpdate,
+    /// `s.union(other)`
+    Union,
+    /// `s.update(xs)` / `d.update(other)`
     Update,
 
     /// `data.decode()`
@@ -113,21 +137,37 @@ const OF_LISTS: [(&str, Method); 11] = [
 ];
 
 /// The methods of a dict.
-const OF_DICTS: [(&str, Method); 6] = [
+const OF_DICTS: [(&str, Method); 10] = [
     ("clear", Method::Clear),
+    ("copy", Method::Copy),
     ("get", Method::Get),
     ("items", Method::Items),
     ("keys", Method::Keys),
     ("pop", Method::Pop),
+    ("popitem", Method::PopItem),
+    ("setdefault", Method::SetDefault),
+    ("update", Method::Update),
     ("values", Method::Values),
 ];
 
 /// The methods of a set.
-const OF_SETS: [(&str, Method); 5] = [
+const OF_SETS: [(&str, Method); 17] = [
     ("add", Method::Add),
     ("clear", Method::Clear),
+    ("copy", Method::Copy),
+    ("difference", Method::Difference),
+    ("difference_update", Method::DifferenceUpdate),
     ("discard", Method::Discard),
+    ("intersection", Method::Intersection),
+    ("intersection_update", Method::IntersectionUpdate),
+    ("isdisjoint", Method::IsDisjoint),
+    ("issubset", Method::IsSubset),
+    ("issuperset", Method::IsSuperset),
+    ("pop", Method::Pop),
     ("remove", Method::Remove),
+    ("symmetric_difference", Method::SymmetricDifference),
+    ("symmetric_difference_update", Method::SymmetricDifferenceUpdate),
+    ("union", Method::Union),
     ("update", Method::Update),
 ];
 
@@ -183,11 +223,24 @@ impl Method {
 
     /// Whether it changes what it is called on.
     pub fn changes(self) -> bool {
-        let is_of_a_set = matches!(self, Method::Add | Method::Discard | Method::Remove);
+        let is_of_a_set = matches!(
+            self,
+            Method::Add
+                | Method::Discard
+                | Method::Remove
+                | Method::IntersectionUpdate
+                | Method::DifferenceUpdate
+                | Method::SymmetricDifferenceUpdate
+        );
         let is_of_a_list = matches!(self, Method::Append | Method::Extend | Method::Insert);
+        let is_of_a_dict = matches!(self, Method::PopItem | Method::SetDefault);
 
         let is_of_both = matches!(self, Method::Clear | Method::Pop | Method::Update);
-        is_of_a_set || is_of_a_list || is_of_both || matches!(self, Method::Reverse | Method::Sort)
+        is_of_a_set
+            || is_of_a_list
+            || is_of_a_dict
+            || is_of_both
+            || matches!(self, Method::Reverse | Method::Sort)
     }
 
     /// Whether it gives something that can only be gone through.
