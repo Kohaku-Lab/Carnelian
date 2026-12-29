@@ -1,0 +1,102 @@
+"""Path values and operations for platform-independent filesystem paths."""
+
+
+class Path:
+    """A filesystem path stored as text."""
+
+    path: str
+
+    def join(self, child: str) -> Path:
+        """Return this path with a child path appended."""
+        rust:
+            let mut joined = std::path::PathBuf::from(&self.path);
+            joined.push(child);
+            Path { path: joined.to_string_lossy().into_owned() }
+
+    def parent(self) -> Path | None:
+        """Return the parent path, or None when this path has no parent."""
+        rust:
+            std::path::Path::new(&self.path).parent().map(|parent| Path {
+                path: parent.to_string_lossy().into_owned(),
+            })
+
+    def name(self) -> str:
+        """Return the final component of this path."""
+        rust:
+            std::path::Path::new(&self.path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default()
+
+    def stem(self) -> str:
+        """Return the final component without its final suffix."""
+        rust:
+            std::path::Path::new(&self.path)
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default()
+
+    def suffix(self) -> str:
+        """Return the final suffix without its leading dot."""
+        rust:
+            std::path::Path::new(&self.path)
+                .extension()
+                .map(|suffix| suffix.to_string_lossy().into_owned())
+                .unwrap_or_default()
+
+    def with_name(self, name: str) -> Path:
+        """Return a copy with its final component replaced."""
+        rust:
+            let mut changed = std::path::PathBuf::from(&self.path);
+            changed.set_file_name(name);
+            Path { path: changed.to_string_lossy().into_owned() }
+
+    def with_suffix(self, suffix: str) -> Path:
+        """Return a copy with its final suffix replaced."""
+        rust:
+            let mut changed = std::path::PathBuf::from(&self.path);
+            changed.set_extension(suffix.trim_start_matches('.'));
+            Path { path: changed.to_string_lossy().into_owned() }
+
+    def is_absolute(self) -> bool:
+        """Return whether this path is absolute."""
+        rust:
+            std::path::Path::new(&self.path).is_absolute()
+
+    def parts(self) -> list[str]:
+        """Return the components of this path in order."""
+        rust:
+            std::path::Path::new(&self.path)
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect()
+
+    def normalize(self) -> Path:
+        """Return a path with redundant dot components removed."""
+        rust:
+            let source = std::path::Path::new(&self.path);
+            let mut normalized = std::path::PathBuf::new();
+            for component in source.components() {
+                match component {
+                    std::path::Component::CurDir => {}
+                    std::path::Component::ParentDir => {
+                        if !normalized.pop() && !source.is_absolute() {
+                            normalized.push(component.as_os_str());
+                        }
+                    }
+                    component => normalized.push(component.as_os_str()),
+                }
+            }
+            Path { path: normalized.to_string_lossy().into_owned() }
+
+    def as_str(self) -> str:
+        """Return the path text."""
+        return self.path
+
+    def __str__(self) -> str:
+        """Return the path text for display."""
+        return self.path
+
+    def __eq__(self, other: Path) -> bool:
+        """Return whether two paths have the same text."""
+        return self.path == other.path

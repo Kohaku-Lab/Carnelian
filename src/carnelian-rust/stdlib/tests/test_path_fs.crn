@@ -1,0 +1,111 @@
+"""Runnable tests for the standard path and filesystem modules."""
+
+from std.path import Path
+from std.fs import append_bytes
+from std.fs import append_text
+from std.fs import canonicalize
+from std.fs import copy
+from std.fs import exists
+from std.fs import file_size
+from std.fs import is_dir
+from std.fs import is_file
+from std.fs import list_dir
+from std.fs import mkdir
+from std.fs import mkdir_all
+from std.fs import open_read
+from std.fs import open_write
+from std.fs import remove_dir
+from std.fs import remove_dir_all
+from std.fs import remove_file
+from std.fs import rename
+from std.fs import temp_dir
+from std.fs import walk
+
+
+def _pid() -> int:
+    """Return the current process identifier."""
+    rust:
+        std::process::id() as i64
+
+
+def unique_root() -> Path:
+    """Return a process-specific temporary directory for this test run."""
+    return temp_dir().join(f"carnelian-path-fs-{_pid()}")
+
+
+def check_path_values():
+    """Check path construction, inspection, and normalization."""
+    path = Path("alpha/beta.txt")
+    assert path.join("child").as_str() == "alpha/beta.txt/child"
+    assert path.parent() == Path("alpha")
+    assert path.name() == "beta.txt"
+    assert path.stem() == "beta"
+    assert path.suffix() == "txt"
+    assert path.with_name("gamma.log") == Path("alpha/gamma.log")
+    assert path.with_suffix(".log") == Path("alpha/beta.log")
+    assert not path.is_absolute()
+    assert path.parts() == ["alpha", "beta.txt"]
+    assert Path("alpha/./beta/../gamma").normalize() == Path("alpha/gamma")
+    assert str(path) == "alpha/beta.txt"
+
+
+def check_filesystem() raises IoError:
+    """Check directory, file, traversal, and cleanup operations."""
+    root = unique_root()
+    nested = root.join("nested")
+    data = nested.join("data.txt")
+    copied = nested.join("copy.txt")
+    renamed = nested.join("renamed.txt")
+
+    try:
+        if exists(root.as_str()):
+            remove_dir_all(root.as_str()) or raise
+
+        mkdir_all(nested.as_str()) or raise
+        assert exists(root.as_str())
+        assert is_dir(nested.as_str())
+
+        file = open_write(data.as_str()) or raise
+        file.write_text("hello") or raise
+        file.write_text(" world") or raise
+        file.close()
+        assert is_file(data.as_str())
+        size = file_size(data.as_str()) or raise
+        assert size == 11
+
+        reader = open_read(data.as_str()) or raise
+        text = reader.read_text() or raise
+        assert text == "hello world"
+        data_read = reader.read_bytes() or raise
+        assert data_read == "hello world".encode()
+        reader.close()
+
+        append_text(data.as_str(), "!") or raise
+        append_bytes(data.as_str(), b"\n") or raise
+        final_reader = open_read(data.as_str()) or raise
+        final_text = final_reader.read_text() or raise
+        assert final_text == "hello world!\n"
+
+        names = list_dir(nested.as_str()) or raise
+        assert "data.txt" in names
+        assert len(walk(root.as_str()) or raise) == 3
+
+        copied_size = copy(data.as_str(), copied.as_str()) or raise
+        assert copied_size == 13
+        rename(copied.as_str(), renamed.as_str()) or raise
+        assert exists(renamed.as_str())
+        canonical = canonicalize(renamed.as_str()) or raise
+        assert canonical.is_absolute()
+
+        remove_file(data.as_str()) or raise
+        remove_file(renamed.as_str()) or raise
+        remove_dir(nested.as_str()) or raise
+    finally:
+        if exists(root.as_str()):
+            remove_dir_all(root.as_str()) or raise
+
+
+def main():
+    """Run all path and filesystem checks."""
+    check_path_values()
+    check_filesystem() or stop

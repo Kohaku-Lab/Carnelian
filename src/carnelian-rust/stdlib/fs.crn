@@ -1,0 +1,199 @@
+"""Filesystem operations and safe path-backed file resources."""
+
+from .path import Path
+
+
+def exists(path: str) -> bool:
+    """Return whether a filesystem entry exists."""
+    rust:
+        std::path::Path::new(path).exists()
+
+
+def is_file(path: str) -> bool:
+    """Return whether a path names a regular file."""
+    rust:
+        std::path::Path::new(path).is_file()
+
+
+def is_dir(path: str) -> bool:
+    """Return whether a path names a directory."""
+    rust:
+        std::path::Path::new(path).is_dir()
+
+
+def file_size(path: str) -> int raises IoError:
+    """Return a file's size in bytes."""
+    rust:
+        Ok(std::fs::metadata(path)?.len() as i64)
+
+
+def list_dir(path: str) -> list[str] raises IoError:
+    """Return the names of entries directly inside a directory."""
+    rust:
+        std::fs::read_dir(path)?
+            .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<String>>>()
+
+
+def mkdir(path: str) raises IoError:
+    """Create one directory and fail when its parent is missing."""
+    rust:
+        std::fs::create_dir(path)
+
+
+def mkdir_all(path: str) raises IoError:
+    """Create a directory and every missing parent directory."""
+    rust:
+        std::fs::create_dir_all(path)
+
+
+def remove_file(path: str) raises IoError:
+    """Remove one file."""
+    rust:
+        std::fs::remove_file(path)
+
+
+def remove_dir(path: str) raises IoError:
+    """Remove one empty directory."""
+    rust:
+        std::fs::remove_dir(path)
+
+
+def remove_dir_all(path: str) raises IoError:
+    """Remove a directory and everything below it."""
+    rust:
+        std::fs::remove_dir_all(path)
+
+
+def rename(source: str, destination: str) raises IoError:
+    """Rename a filesystem entry."""
+    rust:
+        std::fs::rename(source, destination)
+
+
+def copy(source: str, destination: str) -> int raises IoError:
+    """Copy a file and return the number of bytes copied."""
+    rust:
+        Ok(std::fs::copy(source, destination)? as i64)
+
+
+def walk(path: str) -> list[str] raises IoError:
+    """Return a recursive, depth-first list of paths below a directory."""
+    rust:
+        fn visit(path: &std::path::Path, found: &mut Vec<String>) -> std::io::Result<()> {
+            found.push(path.to_string_lossy().into_owned());
+            if !path.is_dir() {
+                return Ok(());
+            }
+            for entry in std::fs::read_dir(path)? {
+                visit(&entry?.path(), found)?;
+            }
+            Ok(())
+        }
+
+        let mut found = Vec::new();
+        visit(std::path::Path::new(path), &mut found)?;
+        Ok(found)
+
+
+def _temp_dir_str() -> str:
+    """Return the operating system's temporary directory as a string."""
+    rust:
+        std::env::temp_dir().to_string_lossy().into_owned()
+
+
+def temp_dir() -> Path:
+    """Return the operating system's temporary directory."""
+    return Path(_temp_dir_str())
+
+
+def _canonicalize_str(path: str) -> str raises IoError:
+    """Return the absolute, canonical form of a path as a string."""
+    rust:
+        Ok(std::fs::canonicalize(path)?.to_string_lossy().into_owned())
+
+
+def canonicalize(path: str) -> Path raises IoError:
+    """Return the absolute, canonical form of a path."""
+    return Path(_canonicalize_str(path) or raise)
+
+
+def append_text(path: str, text: str) raises IoError:
+    """Append text to a file, creating it when needed."""
+    rust:
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+        file.write_all(text.as_bytes())?;
+        Ok(())
+
+
+def append_bytes(path: str, data: bytes) raises IoError:
+    """Append bytes to a file, creating it when needed."""
+    rust:
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+        file.write_all(data)?;
+        Ok(())
+
+
+class File:
+    """A path-backed file resource for safe use with `with`."""
+
+    path: str
+
+    def __enter__(mutable self) -> File:
+        """Return this resource at the start of a `with` block."""
+        return self
+
+    def __exit__(mutable self):
+        """Close this resource at the end of a `with` block."""
+        self.close()
+
+    def read_text(self) -> str raises IoError:
+        """Read this file as normalized UTF-8 text."""
+        return read_text(self.path) or raise
+
+    def read_bytes(self) -> bytes raises IoError:
+        """Read this file as bytes."""
+        return read_bytes(self.path) or raise
+
+    def write_text(mutable self, text: str) raises IoError:
+        """Append text to this file."""
+        rust:
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&self.path)?;
+            file.write_all(text.as_bytes())?;
+            Ok(())
+
+    def write_bytes(mutable self, data: bytes) raises IoError:
+        """Append bytes to this file."""
+        rust:
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&self.path)?;
+            file.write_all(data)?;
+            Ok(())
+
+    def close(mutable self):
+        """Close this path-backed resource."""
+        pass
+
+
+def open_read(path: str) -> File raises IoError:
+    """Open an existing file for reading."""
+    rust:
+        std::fs::metadata(path)?;
+        Ok(File { path: path.to_owned() })
+
+
+def open_write(path: str) -> File raises IoError:
+    """Open a file for writing, truncating any existing contents."""
+    rust:
+        std::fs::File::create(path)?;
+        Ok(File { path: path.to_owned() })
+
+
+def open_append(path: str) -> File raises IoError:
+    """Open a file for appending, creating it when needed."""
+    rust:
+        std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+        Ok(File { path: path.to_owned() })
