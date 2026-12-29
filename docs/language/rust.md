@@ -155,6 +155,8 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subdirectory like `src/text/`, use
 `include!(concat!(env!("OUT_DIR"), "/text/carnelian.rs"));` in its `mod.rs`.
 
+Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
+
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
 Add `features = ["random"]` to that dependency when using `std.random`. The
 [standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports

@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import venv
 from pathlib import Path
 
@@ -127,3 +128,51 @@ def test_new_projects_build_and_run():
         at=base,
     )
     assert imported.returncode == 0 and imported.stdout == "Hello, python!\n", imported.stderr
+
+
+def test_new_program_tracebacks_and_eject():
+    """`cargo run` prints Carnelian tracebacks on stops, keeps Rust panics, and survives eject."""
+    with tempfile.TemporaryDirectory() as made_dir:
+        tmp_path = Path(made_dir)
+        made = run(sys.executable, "-m", "carnelian", "new", "demo-app", at=tmp_path)
+        assert made.returncode == 0, made.stderr
+        app = tmp_path / "demo-app"
+        use_this_source(app)
+        main_rs = app / "src/main.rs"
+        assert "carnelian_tracebacks::install();" in main_rs.read_text(encoding="utf-8")
+
+        (app / "src/demo_app.crn").write_text(
+            "def pick(xs: list[int]) -> int:\n    return xs[3]\n\n"
+            "def main():\n    print(pick([1]))\n",
+            encoding="utf-8",
+        )
+        stopped = run("cargo", "run", "--quiet", at=app)
+        assert stopped.returncode != 0
+        assert stopped.stderr == (
+            "Traceback (most recent call last):\n"
+            "  src/demo_app.crn:5, in main\n"
+            "  src/demo_app.crn:2, in pick\n"
+            "src/demo_app.crn:2: there is no item 3 in a list of 1\n"
+        ), stopped.stderr
+
+        (app / "src/demo_app.crn").write_text('def main():\n    print("ok")\n', encoding="utf-8")
+        ejected = run(sys.executable, "-m", "carnelian", "eject", at=app)
+        assert ejected.returncode == 0, ejected.stderr
+        assert "carnelian_tracebacks" not in main_rs.read_text(encoding="utf-8")
+        cargo_after = run("cargo", "run", "--quiet", at=app)
+        assert cargo_after.returncode == 0 and cargo_after.stdout == "ok\n", cargo_after.stderr
+
+        rust_panic = tmp_path / "demo-rust-panic"
+        made_rp = run(sys.executable, "-m", "carnelian", "new", "demo-rust-panic", at=tmp_path)
+        assert made_rp.returncode == 0, made_rp.stderr
+        use_this_source(rust_panic)
+        rp_main = rust_panic / "src/main.rs"
+        rp_main.write_text(
+            rp_main.read_text(encoding="utf-8").replace(
+                "demo_rust_panic::main();", 'panic!("rust only");'
+            ),
+            encoding="utf-8",
+        )
+        rp_ran = run("cargo", "run", "--quiet", at=rust_panic)
+        assert rp_ran.returncode != 0
+        assert "panicked at src" in rp_ran.stderr and "rust only" in rp_ran.stderr, rp_ran.stderr

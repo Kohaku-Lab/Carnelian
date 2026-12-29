@@ -15,17 +15,7 @@ pub fn frames(info: &std::panic::PanicHookInfo<'_>, map: &str) -> String {
     let message = payload(info);
     let trace = Backtrace::force_capture().to_string();
     let found = collect(&trace, map);
-    if found.is_empty() {
-        return String::new();
-    }
-
-    if found.len() == 1 {
-        let (file, line, _) = found[0];
-        if message.starts_with(&format!("{file}:{line}: ")) {
-            return String::new();
-        }
-    }
-    format_frames(&found)
+    format_for(&found, &message)
 }
 
 /// Prints a stop message with its Carnelian traceback to stderr.
@@ -37,6 +27,38 @@ pub fn print_panic(info: &std::panic::PanicHookInfo<'_>, map: &str) {
     } else {
         eprintln!("Traceback (most recent call last):\n{stack}\n{message}");
     }
+}
+
+/// Prints a Carnelian stop if the panic passed through `.crn` code; returns false for pure Rust.
+pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool {
+    let trace = Backtrace::force_capture().to_string();
+    let found = collect(&trace, map);
+    if found.is_empty() {
+        return false;
+    }
+
+    let message = payload(info);
+    let stack = format_for(&found, &message);
+    if stack.is_empty() {
+        eprintln!("{message}");
+    } else {
+        eprintln!("Traceback (most recent call last):\n{stack}\n{message}");
+    }
+    true
+}
+
+/// Formats `found`, returning empty when a single frame already matches `message`.
+fn format_for(found: &[Entry<'_>], message: &str) -> String {
+    if found.is_empty() {
+        return String::new();
+    }
+    if found.len() == 1 {
+        let (file, line, _) = found[0];
+        if message.starts_with(&format!("{file}:{line}: ")) {
+            return String::new();
+        }
+    }
+    format_frames(found)
 }
 
 /// Extracts the text payload of a panic.

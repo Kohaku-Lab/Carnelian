@@ -128,7 +128,7 @@ fn files(package: &str, ident: &str, module: &str, kind: Kind) -> Vec<(String, S
     match kind {
         Kind::Program => {
             let entry = format!(
-                "//! Entry point for `{package}`.\n\ninclude!(concat!(env!(\"OUT_DIR\"), \"/carnelian.rs\"));\n\nfn main() {{\n    {module}::main();\n}}\n"
+                "//! Entry point for `{package}`.\n\ninclude!(concat!(env!(\"OUT_DIR\"), \"/carnelian.rs\"));\n\nfn main() {{\n    carnelian_tracebacks::install();\n    {module}::main();\n}}\n"
             );
             made.push(("src/main.rs".to_owned(), entry));
             made.push((format!("src/{module}.crn"), program));
