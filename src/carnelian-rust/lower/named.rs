@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Const, Enum, Expr, Field, Helper, Union, Variant};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{const_name, name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, ExprKind, Param};
@@ -22,7 +22,7 @@ impl Lowerer<'_> {
 
         Const {
             public: is_public(&one.name),
-            name: name(&one.name),
+            name: const_name(&one.name),
             ty,
             value,
             is_made,
@@ -50,7 +50,7 @@ impl Lowerer<'_> {
 
     /// The value of a name of the whole file.
     pub fn named_value(&self, text: &str, ty: &Type) -> (Expr, Rep) {
-        let made = Expr::Name(crate::lower::names::path(text, name));
+        let made = Expr::Name(crate::lower::names::path(text, const_name));
         match ty {
             Type::Str | Type::Bytes => (made, Rep::Slice),
             ty if ty.is_plain() => (made, Rep::Plain),
@@ -63,9 +63,11 @@ impl Lowerer<'_> {
         let owner = type_name(of);
         match ty {
             Type::Str | Type::Bytes => {
-                (Expr::Name(format!("{owner}::{}", name(which))), Rep::Slice)
+                (Expr::Name(format!("{owner}::{}", const_name(which))), Rep::Slice)
             }
-            ty if ty.is_plain() => (Expr::Name(format!("{owner}::{}", name(which))), Rep::Plain),
+            ty if ty.is_plain() => {
+                (Expr::Name(format!("{owner}::{}", const_name(which))), Rep::Plain)
+            }
             _ => {
                 let function = format!("{owner}::{}", name(&which.to_lowercase()));
                 (Expr::Call { function, args: Vec::new() }, Rep::Ref)

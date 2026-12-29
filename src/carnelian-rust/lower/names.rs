@@ -68,6 +68,11 @@ pub fn own_name(text: &str) -> String {
     name(text.rsplit_once('.').map_or(text, |(_, last)| last))
 }
 
+/// The Rust name for a constant, which has capital letters there.
+pub fn const_name(text: &str) -> String {
+    name(&text.to_uppercase())
+}
+
 /// The Rust name for `text`.
 pub fn name(text: &str) -> String {
     if FIXED.contains(&text) {

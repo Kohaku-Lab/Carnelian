@@ -1,0 +1,12 @@
+limit = 1
+LIMIT = 2
+size = 3
+
+
+def SIZE() -> int:
+    return 1
+
+
+class Port:
+    first = 1
+    FIRST = 2

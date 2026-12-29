@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{const_name, name, type_name};
 use crate::lower::types::owned;
 use crate::program::{is_public, Const, Enum, Program};
 use crate::types::Type;
@@ -52,15 +52,15 @@ fn python_const(owner: &str, one: &Const) -> PyConst {
     let rust_expr = match ty {
         Type::Str => format!(
             "Ok(pyo3::types::PyString::new(py, super::{owner}::{}).into_any().unbind())",
-            name(&one.name)
+            const_name(&one.name)
         ),
         Type::Bytes => format!(
             "Ok(pyo3::types::PyBytes::new(py, super::{owner}::{}).into_any().unbind())",
-            name(&one.name)
+            const_name(&one.name)
         ),
 
         ty if ty.is_plain() => {
-            format!("super::{owner}::{}.to_python(py, crn::Owns::Nothing)", name(&one.name))
+            format!("super::{owner}::{}.to_python(py, crn::Owns::Nothing)", const_name(&one.name))
         }
         _ => format!(
             "super::{owner}::{}().to_python(py, crn::Owns::Nothing)",

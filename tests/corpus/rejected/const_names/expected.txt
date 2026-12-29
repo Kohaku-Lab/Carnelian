@@ -1,0 +1,14 @@
+main.crn:2:1: name: `LIMIT` and `limit` would both be `LIMIT` in Rust
+  |
+2 | LIMIT = 2
+  | ^^^^^
+
+main.crn:3:1: name: `size` and `SIZE` would both be `SIZE` in Rust
+  |
+3 | size = 3
+  | ^^^^
+
+main.crn:12:5: name: `FIRST` and `first` in `Port` would both be `FIRST` in Rust
+   |
+12 |     FIRST = 2
+   |     ^^^^^

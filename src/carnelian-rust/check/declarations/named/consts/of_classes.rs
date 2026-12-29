@@ -87,7 +87,7 @@ impl Checker {
         others: impl Iterator<Item = &'a tree::Name>,
     ) {
         let mut names: Vec<&str> = others.map(|name| name.text.as_str()).collect();
-        let mut functions = names.clone();
+        let mut in_rust = names.iter().map(|name| ((*name).to_owned(), *name)).collect();
 
         for one in written {
             let name = &one.name;
@@ -100,13 +100,7 @@ impl Checker {
 
             let value = self.class_const_value(one);
             self.keeps_type_above(owner, name, &value.ty);
-
-            // Rust makes one that is no plain value in a function, whose name is in small letters.
-            let is_plain = matches!(value.ty, Type::Str | Type::Bytes | Type::Broken);
-            if !is_plain && !value.ty.is_plain() {
-                self.is_free_in_rust(owner, name, &functions);
-                functions.push(&name.text);
-            }
+            self.class_const_in_rust(owner, name, &value.ty, &mut in_rust);
 
             let made = Const { name: name.text.clone(), value, span: name.span };
             self.class_consts.insert((owner.to_owned(), name.text.clone()), made);
@@ -150,16 +144,6 @@ impl Checker {
 
         let value = self.value(&one.value);
         self.folded(value)
-    }
-
-    /// Checks that the function for a constant has a name of its own in Rust.
-    fn is_free_in_rust(&mut self, owner: &str, name: &tree::Name, functions: &[&str]) {
-        let small = name.text.to_lowercase();
-        if let Some(other) = functions.iter().find(|other| other.to_lowercase() == small) {
-            let both = format!("`{}` and `{other}` in `{owner}`", name.text);
-            let message = format!("{both} would both be `{small}` in Rust");
-            self.wrong(Kind::Name, name.span, message);
-        }
     }
 }
 

@@ -107,9 +107,6 @@ pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
         let origin = Some(one.span);
 
         if !one.is_made {
-            if name.trim_start_matches("r#").contains(char::is_lowercase) {
-                out.line(1, "#[allow(non_upper_case_globals)]", origin);
-            }
             out.line(1, &format!("{vis}const {name}: {ty} = {given};"), origin);
         } else if one.is_forward {
             out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
