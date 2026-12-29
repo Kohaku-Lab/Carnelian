@@ -17,6 +17,8 @@ pub struct Symbol {
     pub members: Vec<Symbol>,
     pub bases: Vec<String>,
     pub params: Vec<String>,
+    pub arguments: Vec<Name>,
+    pub contract: bool,
 }
 
 impl Symbol {
@@ -31,6 +33,8 @@ impl Symbol {
             members: Vec::new(),
             bases: Vec::new(),
             params: Vec::new(),
+            arguments: Vec::new(),
+            contract: kind == 11,
         }
     }
 
@@ -39,6 +43,7 @@ impl Symbol {
         let mut symbol = Self::new(&function.name, kind, write_head(function));
         symbol.doc = function.doc.clone().unwrap_or_default();
         symbol.params = function.params.iter().map(write_param).collect();
+        symbol.arguments = function.params.iter().map(|p| p.name.clone()).collect();
         if let Some(last) = function.body.last() {
             symbol.extent.end = last.span.end;
         }
@@ -76,6 +81,7 @@ impl Symbol {
 
             Item::Implement(one) => {
                 let mut target = Self::new(name, 19, title("implement"));
+                target.contract = one.contract.is_some();
                 target.add(file, &one.methods, &[]);
                 target
             }

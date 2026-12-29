@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::imports::Json;
 use crate::serve::documents::Documents;
-use crate::serve::messages::{answer, notice, object, read, text, unknown, write};
+use crate::serve::messages::{answer, failure, notice, object, read, text, unknown, write};
 
 /// How long nobody has to write until the files are checked.
 const PAUSE: Duration = Duration::from_millis(150);
@@ -104,11 +104,17 @@ impl<W: Write> Server<'_, W> {
             | "textDocument/documentSymbol"
             | "textDocument/references"
             | "textDocument/documentHighlight"
-            | "textDocument/prepareRename"
-            | "textDocument/rename"
             | "textDocument/codeAction"
             | "textDocument/completion"
             | "textDocument/signatureHelp" => self.documents.query(method, address, params),
+
+            "textDocument/prepareRename" | "textDocument/rename" => {
+                let prepare = method == "textDocument/prepareRename";
+                match self.documents.rename(address, params, prepare) {
+                    Ok(result) => result,
+                    Err(reason) => return write(self.to, &failure(id, -32803, reason)),
+                }
+            }
 
             "carnelian/stdlib" => {
                 let source = crate::stdlib::source(params.get("module").text());

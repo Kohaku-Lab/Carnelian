@@ -34,7 +34,7 @@ impl Index {
 }
 
 /// Skip the explicit type arguments of `f[T](...)`.
-fn function(tokens: &[Token], open: usize) -> Option<usize> {
+pub(super) fn function(tokens: &[Token], open: usize) -> Option<usize> {
     let mut at = open.checked_sub(1)?;
     if tokens[at].kind == Kind::Mark("]") {
         let mut depth = 1;
@@ -53,7 +53,7 @@ fn function(tokens: &[Token], open: usize) -> Option<usize> {
 }
 
 /// Count arguments at the current bracket depth and remember a name before `=`.
-fn active(tokens: &[Token]) -> Option<(usize, usize, Option<&str>)> {
+pub(super) fn active(tokens: &[Token]) -> Option<(usize, usize, Option<&str>)> {
     let mut stack = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         match &token.kind {

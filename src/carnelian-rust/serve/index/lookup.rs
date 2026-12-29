@@ -82,6 +82,7 @@ impl Index {
 
     /// The members of a type and its bases, closest first.
     pub fn members_of<'a>(&'a self, page: &'a Page, ty: &str) -> Vec<(&'a Page, &'a Symbol)> {
+        let ty = ty.strip_prefix("any ").unwrap_or(ty);
         let ty = ty.split('[').next().unwrap_or_default();
         let mut members = Vec::new();
         let imported = page.imports.iter().flat_map(|import| &import.names);
@@ -114,6 +115,7 @@ impl Index {
     pub fn resolve<'a>(&'a self, page: &'a Page, i: usize) -> Option<Target<'a>> {
         let token = &page.tokens[i];
         let Kind::Word(name) = &token.kind else { return None };
+
         for import in &page.imports {
             if import.path.iter().any(|part| part.span == token.span) {
                 return None;
@@ -126,6 +128,15 @@ impl Index {
         }
 
         if i > 0 && page.tokens[i - 1].kind == Kind::Mark(".") {
+            if i >= 4
+                && matches!(&page.tokens[i-4].kind, Kind::Word(s) if s == "super")
+                && page.tokens[i - 3].kind == Kind::Mark("(")
+                && page.tokens[i - 2].kind == Kind::Mark(")")
+            {
+                let (source, method) = self.super_method(page, i)?;
+                return Some(Target::Item(source, method));
+            }
+
             let members = self.members_of(page, &page.receiver(i - 1)?);
             let (source, member) = members.into_iter().find(|(_, s)| s.name.text == *name)?;
             return Some(Target::Item(source, member));
@@ -153,9 +164,6 @@ impl Index {
         }
         let at = offset(&page.file, params.get("position"))?;
         match method {
-            "textDocument/prepareRename" | "textDocument/rename" => {
-                return self.rename(page, at, method, params)
-            }
             "textDocument/completion" => return Some(self.completion(page, at)),
             "textDocument/signatureHelp" => return self.signature(page, at),
             _ => {}
