@@ -17,6 +17,7 @@ fn services(wanted: &str) -> Vec<String> {
     found(wanted).into_iter().map(|one| one.entry.service).collect()
 }
 
+/// Read the level and service and leave the rest of the message intact.
 #[test]
 fn a_line_has_three_parts() {
     let entry = parse("info|api|asked for /reports|weekly").unwrap();
@@ -27,6 +28,7 @@ fn a_line_has_three_parts() {
     assert_eq!(parse("LOUD|api|hello").unwrap_err().text, "LOUD");
 }
 
+/// Prefer adjacent letters and reject a different order.
 #[test]
 fn letters_in_their_order_are_enough() {
     let entry = parse("ERROR|db|a timeout").unwrap();
@@ -40,6 +42,7 @@ fn letters_in_their_order_are_enough() {
     assert!(fuzzy_match(&entry, "tuomit").is_none());
 }
 
+/// Combine filters and rank the results.
 #[test]
 fn a_query_filters_and_searches() {
     assert_eq!(services("level=warn"), ["db", "api"]);
@@ -52,6 +55,7 @@ fn a_query_filters_and_searches() {
     assert_eq!(query(&lines, "alice").unwrap()[0].entry.service, "near");
 }
 
+/// Check Unicode and overlapping hits.
 #[test]
 fn spans_count_characters_and_do_not_overlap() {
     let entry = &found("regex=Zürich$")[0];
@@ -59,6 +63,7 @@ fn spans_count_characters_and_do_not_overlap() {
     assert_eq!(found("regex=timeout time")[0].spans, [(0, 7)]);
 }
 
+/// Preserve the regular expression error.
 #[test]
 fn a_wrong_pattern_keeps_its_cause() {
     let error = query(&[], "regex=(").unwrap_err();

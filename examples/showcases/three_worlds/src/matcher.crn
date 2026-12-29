@@ -85,9 +85,9 @@ def spans_of(places: list[int]) -> list[tuple[int, int]]:
 def letters_of(word: str, message: str) -> list[int]:
     """Where the letters of a word follow each other in a message.
 
-    Of all the places to begin, it takes the first one that gives the fewest pieces.
+    Try each start, taking the next available letter. Prefer fewer pieces.
     """
-    wanted = word.lower().chars()
+    wanted = [sign.lower() for sign in word.chars()]
     signs = [sign.lower() for sign in message.chars()]
     best: list[int] = []
 
@@ -96,6 +96,8 @@ def letters_of(word: str, message: str) -> list[int]:
         for at in range(start, len(signs)):
             if len(places) < len(wanted) and signs[at] == wanted[len(places)]:
                 places.append(at)
+                if len(places) == len(wanted):
+                    break
 
         is_whole = len(places) == len(wanted)
         if is_whole and (not best or len(spans_of(places)) < len(spans_of(best))):
@@ -159,9 +161,7 @@ def query(lines: list[str], wanted: str) -> list[MatchResult] raises QueryError:
         found = [matches_of(pattern, entry.message) for pattern in patterns]
         found += [letters_of(word, entry.message) for word in words]
         if all(found):
-            places: list[int] = []
-            for some in found:
-                places.extend(some)
+            places = [place for some in found for place in some]
             results.append(result(entry, places))
 
     results.sort(key=lambda one: one.score, reverse=True)

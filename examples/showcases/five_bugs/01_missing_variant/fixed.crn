@@ -2,12 +2,15 @@
 
 
 enum Payment:
+    """The outcome of a payment."""
+
     Paid
     Declined
     Refunded
 
 
 def receipt(payment: Payment) -> str:
+    """Choose a message for this payment."""
     match payment:
         case Payment.Paid:
             return "Thanks for your order!"
@@ -18,4 +21,5 @@ def receipt(payment: Payment) -> str:
 
 
 def main():
+    """Show the message for a refund."""
     print(receipt(Payment.Refunded))

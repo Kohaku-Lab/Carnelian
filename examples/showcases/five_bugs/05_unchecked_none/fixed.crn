@@ -4,12 +4,14 @@ from std.seq import find
 
 
 def badge(name: str | None) -> str:
+    """Choose the text for a badge."""
     if name is None:
         return "GUEST"
     return name.upper()
 
 
 def main():
+    """Print badges for a booking and a walk-in."""
     guests = ["A1 Ada"]
     print(badge(find(guests, lambda guest: guest.startswith("A1"))))
     print(badge(find(guests, lambda guest: guest.startswith("B2"))))

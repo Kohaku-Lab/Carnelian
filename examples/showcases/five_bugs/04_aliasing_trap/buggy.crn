@@ -2,6 +2,7 @@
 
 
 def main():
+    """Reserve a booth in the back row only."""
     rows: list[list[str]] = []
     row = ["open", "open"]
     rows.append(row)

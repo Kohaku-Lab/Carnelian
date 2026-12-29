@@ -2,11 +2,13 @@
 
 
 def podium(scores: list[int]) -> list[int]:
+    """Give the three highest scores, best first."""
     scores.sort(reverse=True)
     return scores[:3]
 
 
 def main():
+    """Show the podium and the original order of play."""
     rounds = [17, 42, 8, 31]
     print("Podium:", podium(rounds))
     print("Round history:", rounds)
