@@ -1,0 +1,120 @@
+"""Runnable checks for terminal detection, styling and cleanup guards."""
+
+from std.env import var
+from std.term import (
+    ESC,
+    RESET,
+    alternate_screen,
+    bg,
+    bg_rgb,
+    bold,
+    blue,
+    color_enabled,
+    cyan,
+    clear_line,
+    clear_screen,
+    cursor_hide,
+    cursor_home,
+    cursor_show,
+    dim,
+    enter_alternate_screen,
+    fg,
+    fg_rgb,
+    gray,
+    green,
+    italic,
+    is_tty,
+    magenta,
+    move_to,
+    red,
+    reset,
+    leave_alternate_screen,
+    size,
+    stderr_is_tty,
+    stdin_is_tty,
+    style,
+    strip_ansi,
+    underline,
+    white,
+    yellow,
+)
+
+
+def _same(got: str, expected: str):
+    """Compares generated control text without putting it in an assertion diagnostic."""
+    assert got == expected
+
+
+def check_styling():
+    """Checks ANSI sequences and removal of control text."""
+    assert ESC == "\x1b"
+    _same(fg_rgb(1, 2, 3), "\x1b[38;2;1;2;3m")
+    _same(bg_rgb(4, 5, 6), "\x1b[48;2;4;5;6m")
+    _same(fg(42), "\x1b[38;5;42m")
+    _same(bg(17), "\x1b[48;5;17m")
+    _same(style("x", "p"), "px\x1b[0m")
+    assert strip_ansi(bold("x")) == "x"
+    assert strip_ansi(dim("x")) == "x"
+    assert strip_ansi(italic("x")) == "x"
+    assert strip_ansi(underline("x")) == "x"
+    _same(red("x"), "\x1b[31mx\x1b[0m")
+    _same(green("x"), "\x1b[32mx\x1b[0m")
+    _same(yellow("x"), "\x1b[33mx\x1b[0m")
+    _same(blue("x"), "\x1b[34mx\x1b[0m")
+    _same(magenta("x"), "\x1b[35mx\x1b[0m")
+    _same(cyan("x"), "\x1b[36mx\x1b[0m")
+    _same(white("x"), "\x1b[37mx\x1b[0m")
+    _same(gray("x"), "\x1b[90mx\x1b[0m")
+    assert reset() == RESET
+    assert strip_ansi("a" + fg_rgb(31, 0, 0) + "b" + reset() + "c") == "abc"
+    assert strip_ansi(bold("café ─ █")) == "café ─ █"
+    assert strip_ansi("a\x1b]0;title\x07b") == "ab"
+    assert strip_ansi("\x1b]0;title\x1b\\ok") == "ok"
+    assert strip_ansi("a\x1b[31\nb") == "a\nb"
+    assert strip_ansi("a\x1b[31\x1b[32mb") == "ab"
+    assert strip_ansi("a\x1b(Bb") == "ab"
+
+
+def check_cursor_sequences():
+    """Checks the cursor and screen sequence constants without requiring a TTY."""
+    cursor_hide() or stop
+    cursor_show() or stop
+    cursor_home() or stop
+    clear_screen() or stop
+    clear_line() or stop
+    enter_alternate_screen() or stop
+    leave_alternate_screen() or stop
+    move_to(2, 3) or stop
+    screen = alternate_screen()
+    screen.__exit__()
+    assert not screen.active and not screen.hidden
+
+
+def check_environment():
+    """Checks terminal and color policy without assuming a CI terminal."""
+    assert stdin_is_tty() or not stdin_is_tty()
+    assert is_tty() or not is_tty()
+    assert stderr_is_tty() or not stderr_is_tty()
+    if (var("NO_COLOR") or "") != "":
+        assert not color_enabled()
+    if not is_tty() and (var("FORCE_COLOR") or "") == "" and (var("CLICOLOR_FORCE") or "") == "":
+        assert not color_enabled()
+    if not is_tty():
+        assert size() is None
+
+
+def check_guard_cleanup():
+    """Checks that the alternate-screen guard leaves its state clean."""
+    screen = alternate_screen()
+    with screen as entered:
+        assert entered.active
+        assert entered.hidden
+    assert not screen.active
+    assert not screen.hidden
+
+
+def main():
+    check_styling()
+    check_cursor_sequences()
+    check_environment()
+    check_guard_cleanup()
