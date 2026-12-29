@@ -26,6 +26,8 @@ pub struct Missing {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Api {
     pub items: BTreeMap<String, Item>,
+    /// Public derive macros, each mapped to the path where it is defined.
+    pub derives: BTreeMap<String, String>,
     /// Which types have a trait, as far as the crate says it.
     pub impls: Vec<Impl>,
     /// The path that a program can use for the one where something is written.

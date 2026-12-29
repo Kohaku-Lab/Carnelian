@@ -127,9 +127,13 @@ impl Crates {
 /// A project that uses nothing but the newest version of a crate. Gives its folder.
 fn loose(name: &str) -> io::Result<PathBuf> {
     let folder = cache().join("newest").join(name);
+    let version = match name {
+        "serde" | "clap" => "{ version = \"*\", features = [\"derive\"] }",
+        _ => "\"*\"",
+    };
     let manifest = format!(
         "[package]\nname = \"newest\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-         [workspace]\n\n[dependencies]\n{name} = \"*\"\n"
+         [workspace]\n\n[dependencies]\n{name} = {version}\n"
     );
 
     renew(&folder.join("Cargo.toml"), &manifest)?;

@@ -1,6 +1,7 @@
 //! What Rust can derive from all the fields of a class or parts of an enum.
 
 use crate::check::checker::Checker;
+use crate::check::crates::Taken;
 use crate::syntax::tree::{Item, Name};
 use crate::types::{is_of_project, Type};
 
@@ -13,12 +14,36 @@ impl Checker {
             _ => return,
         };
 
+        for one in derives {
+            if let Some(Taken::Derive(path) | Taken::Trait(path)) = self.taken.get(&one.text) {
+                self.note_derived(item.name(), path.clone());
+            }
+        }
+
         if derives.iter().any(|one| one.text == "Eq") {
             self.declared_eq.insert(item.name().text.clone());
         }
         if derives.iter().any(|one| one.text == "Copy") {
             self.copied.insert(item.name().text.clone());
         }
+    }
+
+    /// Records the contracts of known macros by their original paths, not their local names.
+    fn note_derived(&mut self, name: &Name, path: String) {
+        let extra: &[&str] = match self.derive_origin(&path) {
+            Some("serde_derive::Serialize") => &["serde_core::ser::Serialize"],
+            Some("serde_derive::Deserialize") => &[
+                "serde_core::de::Deserialize",
+                "serde_core::de::DeserializeOwned",
+                "serde::de::DeserializeOwned",
+            ],
+            Some("clap_derive::Parser" | "clap_derive::ValueEnum") => &[],
+            _ => return,
+        };
+
+        let known = self.derived_traits.entry(name.text.clone()).or_default();
+        known.extend(extra.iter().map(|one| one.to_string()));
+        known.insert(path);
     }
 
     /// The requested derives and any Eq that the fields supply.

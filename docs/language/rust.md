@@ -143,6 +143,30 @@ def main():
 You can also write `class Counter(Write):` and put both methods in the class. `Write` supplies `write_all`.
 If you leave out a required method, the compiler gives you its `def` line.
 
+### Derive a trait
+
+Use the crate's derive macro to read arguments with `clap` or exchange JSON with `serde_json`:
+
+```python
+from rust.clap import Parser
+from rust.serde import Serialize
+from rust.serde_json import to_string
+
+
+@derive(Parser, Serialize)
+class Args:
+    item: str
+    count: int
+
+
+def main():
+    args = Args.parse()
+    print(to_string(args) or stop)
+```
+
+In a Cargo project, enable `derive` on `clap` and `serde`. Pass `tea 3` to print `{"item":"tea","count":3}`.
+To read a value, derive `Deserialize` and call `from_str[Order](text) or stop`.
+
 ## Rust in a program
 
 A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.

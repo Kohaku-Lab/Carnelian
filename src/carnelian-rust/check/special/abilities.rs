@@ -98,7 +98,13 @@ impl Checker {
 
         for one in written {
             match self.taken.get(&one.text) {
-                Some(Taken::Derive(path) | Taken::Trait(path)) => paths.push(path.clone()),
+                Some(Taken::Derive(path) | Taken::Trait(path)) => {
+                    if self.derive_origin(path).is_some() {
+                        paths.push(path.clone());
+                    } else {
+                        self.no_derive(one, path.clone());
+                    }
+                }
 
                 _ if DERIVES.contains(&one.text.as_str()) => paths.push(one.text.clone()),
                 _ if nearest(&one.text, DERIVES.into_iter()).is_some() => {
@@ -114,6 +120,26 @@ impl Checker {
         }
 
         paths
+    }
+
+    /// The derive macro exported under this path, if rustdoc lists one.
+    pub fn derive_origin(&self, path: &str) -> Option<&str> {
+        let (library, _) = path.split_once("::")?;
+        self.api(library)?.derives.get(path).map(String::as_str)
+    }
+
+    /// Tells the caller how to enable an optional derive.
+    fn no_derive(&mut self, one: &Name, path: String) {
+        match path.as_str() {
+            "serde::Serialize" | "serde::Deserialize" | "clap::Parser" | "clap::ValueEnum"
+            | "clap::Args" | "clap::Subcommand" => {
+                let (library, _) = path.split_once("::").unwrap();
+                let command = format!("cargo add {library} --features derive");
+                let why = format!("`{path}` needs the `derive` feature");
+                self.wrong_type(one.span, why, "enable it", command);
+            }
+            _ => self.wrong(Kind::Type, one.span, format!("`{path}` is not a derive macro")),
+        }
     }
 
     /// The trait of another file for each method that a type has by it.

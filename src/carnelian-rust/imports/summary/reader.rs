@@ -30,6 +30,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
 
     match kind {
         "path" => drop(api.known_as.insert(name, words.next()?.to_owned())),
+        "derive" => drop(api.derives.insert(name, words.next()?.to_owned())),
         "type" => {
             let borrows = words.next()? == "borrows";
             let open = many(&mut words, |words| words.next().map(str::to_owned))?;
@@ -51,10 +52,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             last.clone_from(&name);
             api.items.insert(name, Item::Trait(contract(words)?));
         }
-        "const" => {
-            let one = shape(&mut words)?;
-            api.items.insert(name, Item::Constant(one));
-        }
+        "const" => drop(api.items.insert(name, Item::Constant(shape(&mut words)?))),
 
         "other" => drop(api.items.insert(name, Item::Other(rest(words)))),
         "fn" => {

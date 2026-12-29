@@ -20,6 +20,12 @@ fn a_crate_with_another_name_is_used() {
 
     assert_eq!(buying::told(Some("open"), 3), "open tea [4, 2] ['tea', 'cup'] 1 None");
     assert_eq!(buying::displayed(), "TEA [TEA] [TEA]");
+    let receipt = std::process::Command::new(env!("CARGO_BIN_EXE_receipt"))
+        .args([r#"{"item":"tea","count":3}"#, "4"])
+        .output()
+        .unwrap();
+    assert!(receipt.status.success(), "{}", String::from_utf8_lossy(&receipt.stderr));
+    assert_eq!(String::from_utf8(receipt.stdout).unwrap().trim(), r#"{"item":"tea","count":12}"#);
     assert_eq!(finder::associated::price(&shop::Slot(shop::Price(5))), 14);
     let csv = b"id,name\n1,Tea\n2,\"Milk, hot\"\n";
     assert_eq!(finder::count_csv::size(), csv.len() as i64);

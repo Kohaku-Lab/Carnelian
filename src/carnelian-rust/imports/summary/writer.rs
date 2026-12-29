@@ -13,6 +13,10 @@ pub fn write(api: &Api) -> String {
         lines.push(format!("path {written} {path}"));
     }
 
+    for (path, origin) in &api.derives {
+        lines.push(format!("derive {path} {origin}"));
+    }
+
     for (path, item) in &api.items {
         match item {
             Item::Type(one) => {

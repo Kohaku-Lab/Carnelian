@@ -31,3 +31,8 @@ main.crn:30:11: type: implement a Rust trait on your own class or enum
    |
 30 | implement Write for str:
    |           ^^^^^
+
+main.crn:35:9: type: `std::io::Write` is not a derive macro
+   |
+35 | @derive(Write)
+   |         ^^^^^

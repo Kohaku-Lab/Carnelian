@@ -41,12 +41,17 @@ impl Lowerer<'_> {
 
             (RustName::Field(field), Some(of)) => lent_field(self.plain(of), field, &call.gives),
 
+            (RustName::Associated(ty, path, method), _) => {
+                let function = format!("<{} as {path}>::{}{brackets}", owned(ty), name(method));
+                Expr::Call { function, args }
+            }
             (RustName::OfType(path, types, function), _) => {
                 let types: Vec<Option<Type>> = types.iter().cloned().map(Some).collect();
                 let function =
                     format!("{path}{}::{}{brackets}", in_brackets(&types), name(function));
                 Expr::Call { function, args }
             }
+
             (RustName::Path(path) | RustName::Method(path), _)
             | (RustName::OfTrait(_, path) | RustName::Field(path), _) => {
                 Expr::Call { function: format!("{path}{brackets}"), args }

@@ -124,13 +124,19 @@ pub fn read<'a>(
 
     // The items, in the words of the language.
     let (mut items, mut impls) = (BTreeMap::new(), Vec::new());
+    let mut derives = BTreeMap::new();
     for (path, at, id) in found {
         let item = docs.parts[at].index.get(&id);
-        let made = made_of(Doc { docs: &docs, at }, &path, item, &mut impls);
+        let doc = Doc { docs: &docs, at };
+        if let Some(origin) = derive_path(doc, item) {
+            derives.insert(path.clone(), origin);
+        }
+        let made = made_of(doc, &path, item, &mut impls);
 
         // A trait and the macro that derives it have one name.
         let is_macro = |one: &Item| matches!(one, Item::Other(what) if what == "a macro");
         match items.get(&path) {
+            Some(Item::Trait(_)) if derives.contains_key(&path) => {}
             Some(one) if !is_macro(one) && is_macro(&made) => {}
             Some(Item::Type(_)) if matches!(made, Item::Function(Err(_))) => {}
             _ => drop(items.insert(path, made)),
@@ -145,7 +151,18 @@ pub fn read<'a>(
     }
     impls.sort_by(|one: &Impl, other| (&one.of, &one.target).cmp(&(&other.of, &other.target)));
     impls.dedup();
-    Some(Api { items, impls, known_as: docs.known_as })
+    Some(Api { items, derives, impls, known_as: docs.known_as })
+}
+
+/// The original path of a derive, including a re-export beside a same-named trait.
+fn derive_path(doc: Doc, item: &Json) -> Option<String> {
+    let id = match item.get("inner").only() {
+        ("use", one) => one.get("id"),
+        ("proc_macro", _) => item.get("id"),
+        _ => return None,
+    };
+    let entry = doc.docs.parts[doc.at].paths.get(&id.id()?);
+    (entry.get("kind").text() == "proc_derive").then(|| doc.written_at(id))?
 }
 
 /// What rustdoc wrote about one crate.

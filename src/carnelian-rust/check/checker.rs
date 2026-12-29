@@ -81,6 +81,8 @@ pub struct Checker {
     /// The traits, and those that each type has.
     pub traits: HashMap<String, Contract>,
     pub kept: HashMap<String, BTreeSet<String>>,
+    /// Rust traits supplied by derive macros, with no handwritten implementation.
+    pub derived_traits: HashMap<String, BTreeSet<String>>,
     /// The functions in other ones whose lines are read.
     pub inside: Vec<String>,
     /// The types whose `__enter__` gives the object itself, and whether that is all it does.
