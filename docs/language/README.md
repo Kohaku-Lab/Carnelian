@@ -228,6 +228,7 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 
 - `key in d` tests for a key. `d[key]` stops if it is absent. `d.get(key)` returns `None` instead;
   `d.get(key, 0)` supplies a default. `setdefault` also stores the default when the key is missing.
+  After `row = d.setdefault(key, [])`, `row.append(1)` changes the list in `d`.
 - `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries. `d.pop(key, default)`,
   `d.popitem()`, `del d[key]` and `d.clear()` remove entries.
 - `d.copy()`, `{**d, "tea": 3}` and `d | other` make new dicts. The last value for a key wins without moving it.

@@ -1,0 +1,38 @@
+"""Changes through the entry that setdefault returns."""
+
+
+class Counter:
+    """Count a key's appearances."""
+    n: int = 0
+
+    def bump(mutable self):
+        self.n += 1
+
+
+def default() -> Counter:
+    """Show that the default is evaluated once, even for existing keys."""
+    print("default")
+    return Counter()
+
+
+def main():
+    """Both a call and a local name change the entry itself."""
+    counts: dict[str, Counter] = {}
+    counts.setdefault("x", default()).bump()
+    own = counts.setdefault("x", default())
+    own.bump()
+    print(counts["x"].n)
+    counts.setdefault("x", default()).n += 10
+    print(counts["x"].n)
+
+    near: dict[str, set[int]] = {}
+    near.setdefault("x", set()).add(7)
+    print(sorted(near["x"]))
+    scores: dict[str, dict[str, int]] = {}
+    scores.setdefault("a", {})["b"] = 1
+    scores.setdefault("a", {})["b"] += 2
+    print(scores)
+    rows = {"x": [7]}
+    row = rows.setdefault("x", [3])
+    row.append(4)
+    print(rows)

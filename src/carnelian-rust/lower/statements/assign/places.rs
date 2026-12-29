@@ -18,7 +18,7 @@ impl Lowerer<'_> {
 
     /// `var = value`.
     pub fn set(&mut self, var: VarId, value: &program::Expr, is_first: bool) -> Vec<StmtKind> {
-        if let Some(lines) = self.set_cursor_or_take(var, value, is_first) {
+        if let Some(lines) = self.bind_place(var, value, is_first) {
             return lines;
         }
         let name = self.plan.rust(var);
@@ -69,14 +69,21 @@ impl Lowerer<'_> {
         }]
     }
 
-    /// Lowers mutable cursor reborrows (`let mut cur = ...`) and Form A relink `.take()` inits.
-    fn set_cursor_or_take(
+    /// Bind an entry, a cursor or a node taken out of a link.
+    fn bind_place(
         &mut self,
         var: VarId,
         value: &program::Expr,
         is_first: bool,
     ) -> Option<Vec<StmtKind>> {
         let name = self.plan.rust(var);
+        if is_first && value.inserts_entry() && value.ty.can_change() {
+            let name = self.bound_name(var, &name, false);
+            let value = Some(self.lend(value));
+            self.reps[var] = Rep::MutRef;
+            return Some(vec![StmtKind::Let { mutable: false, name, ty: None, value }]);
+        }
+
         if self.plan.cursors.contains(&var) {
             let rhs = self.lend(value);
             if !is_first {

@@ -225,10 +225,11 @@ impl Checker {
         ty: Type,
         value: Expr,
     ) -> StmtKind {
-        // The variable of the name is used again, unless something else means it too.
+        let entry = value.inserts_entry() && ty.can_change();
         if let Some(Expr { kind: ExprKind::Local(var), .. }) = before.map(|before| before.place) {
             let variable = &self.vars[var];
-            let looks = ty.foreign().is_some_and(|one| one.borrows);
+            let looks = ty.foreign().is_some_and(|one| one.borrows) || entry;
+
             if variable.role == Role::Local && !variable.has_alias && !looks {
                 match self.state.unset.remove(&var) {
                     true => self.vars[var].ty = ty,
@@ -239,13 +240,14 @@ impl Checker {
         }
 
         let var = self.variable(&name.text, ty, Role::Local, name.span);
-        if self.cursors.contains(&name.span.start) {
+        if entry {
+            self.borrow_entry(var, &value);
+        } else if self.cursors.contains(&name.span.start) {
             self.vars[var].from = Some(value.clone());
         }
-        let is_take = self.relinks.iter().any(|r| r.take_site == Some(name.span.start));
 
         let line = self.fill(name, var, value, true);
-        if is_take {
+        if self.relinks.iter().any(|r| r.take_site == Some(name.span.start)) {
             if let StmtKind::Set { value, .. } = &line {
                 self.take_relink_field(var, value, name.span);
             }

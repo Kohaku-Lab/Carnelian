@@ -91,6 +91,28 @@ impl Checker {
         self.vars[var].looks_into = owners.into_iter().collect();
     }
 
+    /// An entry remains in its dictionary until the last use of its name.
+    pub fn borrow_entry(&mut self, var: VarId, value: &Expr) {
+        let Some(root) = value.root() else { return };
+        self.pin(&HashSet::from([root]));
+        let entry = &mut self.vars[var];
+        entry.from = Some(value.clone());
+        entry.has_alias = true;
+        entry.looks_into.push(root);
+    }
+
+    /// An exclusive entry borrow rules out reading the whole dictionary too.
+    pub fn borrowed_entry(&self, owner: VarId, end: usize) -> Option<String> {
+        if !self.vars[owner].is_lent {
+            return None;
+        }
+        let looks = |v: VarId| {
+            self.vars[v].from.as_ref().is_some_and(Expr::inserts_entry)
+                && self.vars[v].looks_into.contains(&owner)
+        };
+        self.name_used(looks, end)
+    }
+
     /// Notes that something looks into these variables. A name for one of them gets another
     /// variable when it gets another value.
     pub fn pin(&mut self, owners: &HashSet<VarId>) {

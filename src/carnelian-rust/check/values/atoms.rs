@@ -84,6 +84,11 @@ impl Checker {
             place.span = span;
             let place = self.narrowed(place);
 
+            if let Some(item) = place.root().and_then(|root| self.borrowed_entry(root, self.line)) {
+                self.wrong(Kind::Type, span, format!("`{item}` still uses an entry of `{name}`"));
+                return self.broken();
+            }
+
             if place.root().is_some_and(|root| self.held.contains(&root)) {
                 let message =
                     format!("the loop goes on in `{name}`, which nobody else can use now");

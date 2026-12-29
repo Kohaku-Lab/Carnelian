@@ -37,7 +37,8 @@ impl Expr {
             | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
-            | ExprKind::Slice { of, step: None, .. } => Some(of),
+            | ExprKind::Slice { of, step: None, .. }
+            | ExprKind::Method { method: Method::SetDefault, of, .. } => Some(of),
             _ => None,
         }
     }
@@ -113,9 +114,15 @@ impl Expr {
             | ExprKind::Field { of, .. }
             | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
-            | ExprKind::Entry { of, .. } => of.is_place(),
+            | ExprKind::Entry { of, .. }
+            | ExprKind::Method { method: Method::SetDefault, of, .. } => of.is_place(),
             _ => false,
         }
+    }
+
+    /// A call that both ensures an entry exists and lends it to the caller.
+    pub fn inserts_entry(&self) -> bool {
+        matches!(self.kind, ExprKind::Method { method: Method::SetDefault, .. })
     }
 
     /// Whether this is a place that stays the same as long as no variable in it changes.
@@ -139,7 +146,9 @@ impl Expr {
         let (of, step) = match &self.kind {
             ExprKind::Field { of, name } => (of, Step::Field(name.clone())),
             ExprKind::Part { of, at } => (of, Step::Field(at.to_string())),
-            ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => (of, Step::Item),
+            ExprKind::Index { of, .. }
+            | ExprKind::Entry { of, .. }
+            | ExprKind::Method { method: Method::SetDefault, of, .. } => (of, Step::Item),
             ExprKind::Known(of) | ExprKind::Slice { of, step: None, .. } => return of.steps(),
             _ => return Vec::new(),
         };

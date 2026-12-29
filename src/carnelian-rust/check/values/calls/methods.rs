@@ -104,9 +104,6 @@ impl Checker {
             }
         }
 
-        if method == Method::Append && self.append_to_entry(&of, &args[0], written) {
-            return (ExprKind::Method { method, of: Box::new(of), args }, form.gives);
-        }
         if method.changes() && self.need_place(&of) {
             self.change(&of, Change::Itself, written, of.span);
             self.note_method_change(method, &of, &args, &form.gives, span);
@@ -120,37 +117,6 @@ impl Checker {
         // Not all bytes are a text.
         let made = Expr { kind, ty: form.gives, span };
         self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
-    }
-
-    /// Checks the change to the stored list in `d.setdefault(k, []).append(x)`.
-    fn append_to_entry(&mut self, of: &Expr, item: &Expr, written: &str) -> bool {
-        let ExprKind::Method { method: Method::SetDefault, of: dict, args } = &of.kind else {
-            return false;
-        };
-        let [key, default] = args.as_slice() else { return false };
-        if !matches!(&default.kind, ExprKind::List(values) if values.is_empty()) {
-            return false;
-        }
-
-        if item.does_something() || !item.vars().is_disjoint(&dict.vars()) {
-            let message =
-                "the appended value may need the dict while its entry is changing".to_owned();
-            self.wrong_type(
-                item.span,
-                message,
-                "give the item a name first",
-                "item = ...".to_owned(),
-            );
-            return true;
-        }
-
-        let kind = ExprKind::Entry { of: dict.clone(), key: Box::new(key.clone()) };
-        let place = Expr { kind, ty: of.ty.clone(), span: of.span };
-        if self.need_place(&place) {
-            self.change(&place, Change::Itself, written, of.span);
-            self.store(&place, &Step::Item, item);
-        }
-        true
     }
 
     /// Records sharing updates for a mutating method of the language.

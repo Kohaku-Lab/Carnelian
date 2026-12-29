@@ -83,8 +83,8 @@ def bad_dict_methods(a: dict[str, int], mutable b: dict[str, int]):
 def shared_setdefault():
     d = {"a": [1]}
     xs = d.setdefault("a", [2])
+    d.clear()
     xs.append(3)
-    print(d)
 
 
 def shared_popitem():
@@ -93,3 +93,8 @@ def shared_popitem():
     k, v = d.popitem()
     v.append(2)
     print(xs)
+
+
+def during_insertion():
+    d: dict[str, list[int]] = {}
+    d.setdefault("x", []).append(len(d))

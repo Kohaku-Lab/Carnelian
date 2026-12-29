@@ -19,6 +19,11 @@ impl<K: Hash + Eq, V, S: BuildHasher> Dict<K, V, S> {
         None
     }
 
+    /// The stored value for a key, inserting the given default if absent.
+    pub fn get_or_insert(&mut self, key: K, default: V) -> &mut V {
+        self.get_or_insert_with(key, || default)
+    }
+
     /// The value for a key, to change it. If there is none, `make` gives the first one.
     pub fn get_or_insert_with(&mut self, key: K, make: impl FnOnce() -> V) -> &mut V {
         let (hash, place) = self.place(&key);

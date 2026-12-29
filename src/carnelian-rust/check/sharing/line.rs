@@ -17,6 +17,13 @@ impl Checker {
             );
 
             match &one.kind {
+                ExprKind::Method { of, args, .. } | ExprKind::CallMethod { of, args, .. }
+                    if one.changed().is_some()
+                        && args.iter().any(|arg| conflicts_with_entry(of, arg)) =>
+                {
+                    found.push(&**of);
+                }
+
                 // What a method changes is found last, and has to be the same as before.
                 ExprKind::Method { method, of, args } if method.changes() => {
                     found.extend(args.iter().any(|arg| moves(arg, of)).then_some(&**of));
@@ -41,7 +48,7 @@ impl Checker {
 
         let keys = at.into_iter().flat_map(|key| key.places());
         let is_changed = keys.into_iter().any(|key| changes(value, key));
-        if is_changed || moves(value, of) {
+        if is_changed || moves(value, of) || conflicts_with_entry(of, value) {
             self.not_settled(target);
         }
     }
@@ -52,6 +59,18 @@ impl Checker {
         let wrong = Diagnostic::new(Kind::Type, place.span, message);
         self.found.push(wrong.or("do one of them on a line before", "first = ..."));
     }
+}
+
+/// An argument cannot run ahead of an insertion or read the dict while its entry is borrowed.
+fn conflicts_with_entry(place: &Expr, arg: &Expr) -> bool {
+    let mut current = place;
+    while let Some(parent) = current.part_of() {
+        if current.inserts_entry() {
+            return arg.does_something() || parent.root().is_some_and(|v| arg.vars().contains(&v));
+        }
+        current = parent;
+    }
+    false
 }
 
 /// One of these values that has a place in it, which another one changes.

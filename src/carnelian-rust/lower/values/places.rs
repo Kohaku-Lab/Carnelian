@@ -4,6 +4,7 @@ use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, ExprKind};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -45,8 +46,28 @@ impl Lowerer<'_> {
                 let args = vec![self.lend(of), self.key(key), self.line(place.span)];
                 Lowered::new(self.help(Helper::EntryMut, args), Rep::MutRef)
             }
+
+            ExprKind::Method { method: Method::SetDefault, of, args } => {
+                let value = self.inserted(of, args);
+                Lowered::new(value, Rep::MutRef)
+            }
             _ => self.value(place),
         }
+    }
+
+    /// `setdefault` evaluates both arguments, even for an existing key.
+    fn inserted(&mut self, of: &program::Expr, args: &[program::Expr]) -> Expr {
+        let key = self.owned(&args[0]);
+        let default = args.get(1);
+        if matches!(default.map(|v| &v.kind), Some(ExprKind::List(items)) if items.is_empty()) {
+            return self
+                .place(of)
+                .expr
+                .method("get_or_insert_with", vec![key, Expr::name("Vec::new")]);
+        }
+
+        let value = default.map_or_else(|| Expr::name("None"), |v| self.owned(v));
+        self.place(of).expr.method("get_or_insert", vec![key, value])
     }
 
     /// `&mut place`.

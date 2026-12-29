@@ -101,9 +101,9 @@ impl Checker {
             _ => None,
         };
         let mut lines = Vec::new();
-        let target = self.found_once(target, &mut lines);
         let right = self.value(value);
         self.stays_there(&target, &right);
+        let target = self.found_once(target, &mut lines);
 
         let (kind, ty) = self.calculated(op, widened(target.clone()), right, span);
         let made = if target.ty.widened() == &ty && target.ty != ty {
@@ -246,6 +246,15 @@ impl Checker {
     /// The same place, where numbers and keys that take work have a variable. The lines before it
     /// give them their values.
     fn found_once(&mut self, mut place: Expr, lines: &mut Vec<StmtKind>) -> Expr {
+        if place.inserts_entry() {
+            let var = self.variable("entry", place.ty.clone(), Role::Waiting, place.span);
+            self.borrow_entry(var, &place);
+            self.land(var, &place);
+            let local = self.local(var, place.span);
+            lines.push(StmtKind::Set { var, value: place, is_first: true });
+            return local;
+        }
+
         match &mut place.kind {
             ExprKind::Field { of, .. } => {
                 let inner = self.found_once((**of).clone(), lines);
