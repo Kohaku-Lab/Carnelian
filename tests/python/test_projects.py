@@ -102,6 +102,64 @@ def test_the_dependency_and_its_features_in_a_project(folder: Path):
     assert check.returncode == 0, check.stderr
 
 
+LOGGING = """from std.logging import OFF, debug, error, info, set_level, warning
+
+
+def quiet():
+    set_level(OFF)
+
+
+def report():
+    debug("checking")
+    info("starting", module="shop")
+    warning("missing", module="ignored")
+    error("failure")
+"""
+
+HOST = """
+struct Host;
+
+impl log::Log for Host {
+    fn enabled(&self, meta: &log::Metadata) -> bool {
+        meta.target() != "ignored"
+    }
+
+    fn log(&self, event: &log::Record) {
+        assert_eq!(event.module_path(), Some(event.target()));
+        println!("{} {}: {}", event.level(), event.target(), event.args());
+    }
+
+    fn flush(&self) {}
+}
+
+fn main() {
+    log::set_logger(&Host).unwrap();
+    log::set_max_level(log::LevelFilter::Off);
+    leaderboard::events::report();
+    leaderboard::events::quiet();
+    leaderboard::events::report();
+
+    log::set_max_level(log::LevelFilter::Info);
+    leaderboard::events::report();
+}
+"""
+
+
+def test_a_rust_logger_controls_the_log_but_not_standard_error(folder: Path):
+    project = copy("rust_only", folder)
+    change(project / "Cargo.toml", "[dependencies]", '[dependencies]\nlog = "0.4"')
+    change(project / "Cargo.toml", 'carnelian-std" }', 'carnelian-std", features = ["log"] }')
+    (project / "src/events.crn").write_text(LOGGING, encoding="utf-8")
+    (project / "src/main.rs").write_text(HOST, encoding="utf-8")
+
+    ran = run("cargo", "run", "--quiet", at=project)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "INFO shop: starting\nERROR root: failure\n"
+    assert re.sub(r"^\d+\.\d+ ", "", ran.stderr, flags=re.MULTILINE) == (
+        "WARNING ignored: missing\nERROR root: failure\n"
+    )
+
+
 def test_a_cargo_project_uses_modules():
     tested = run("cargo", "test", "--quiet", at=PROJECTS / "rust_only")
     assert tested.returncode == 0, tested.stdout + tested.stderr

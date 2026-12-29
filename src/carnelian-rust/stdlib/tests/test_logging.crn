@@ -1,0 +1,26 @@
+"""Messages and levels for comparison with the logging module of Python."""
+
+from std.logging import DEBUG, ERROR, INFO, OFF, WARNING, debug, error, info, set_level, warning
+
+
+def check_messages():
+    """Reports each kind of event with a default or an explicit module name."""
+    debug("checking")
+    info("started", module="shop")
+    warning("sold out")
+    error("missing Ω", module="shop.stock")
+
+
+def check_levels():
+    """Checks the values of the levels and asks for each threshold in turn."""
+    assert DEBUG == 10 and INFO == 20
+    assert WARNING == 30 and ERROR == 40
+    for level in [DEBUG, INFO, WARNING, ERROR, OFF]:
+        set_level(level)
+        check_messages()
+
+
+def main():
+    """Reports at the initial threshold and at every explicit one."""
+    check_messages()
+    check_levels()

@@ -1,0 +1,51 @@
+"""Messages for the host's Rust logger or for standard error."""
+
+DEBUG = 10
+INFO = 20
+WARNING = 30
+ERROR = 40
+OFF = 100
+
+
+def set_level(level: int):
+    """Chooses the lowest level for standard error, initially WARNING. OFF silences it."""
+    assert level in [
+        DEBUG,
+        INFO,
+        WARNING,
+        ERROR,
+        OFF,
+    ], "expected DEBUG, INFO, WARNING, ERROR or OFF"
+    _set_level(level)
+
+
+def _set_level(level: int):
+    """Sets the threshold for all modules of the program."""
+    rust:
+        carnelian_std::log::set_level(level);
+
+
+def _emit(level: int, message: str, module: str):
+    """Sends a message with its level and module to the program's log."""
+    rust:
+        carnelian_std::log::emit(level, message, module);
+
+
+def debug(message: str, module: str = "root"):
+    """Reports a detail of what the program is doing."""
+    _emit(DEBUG, message, module)
+
+
+def info(message: str, module: str = "root"):
+    """Reports an ordinary event."""
+    _emit(INFO, message, module)
+
+
+def warning(message: str, module: str = "root"):
+    """Reports a problem that the program can work around."""
+    _emit(WARNING, message, module)
+
+
+def error(message: str, module: str = "root"):
+    """Reports an error without stopping the program."""
+    _emit(ERROR, message, module)

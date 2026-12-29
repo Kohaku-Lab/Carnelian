@@ -6,6 +6,7 @@ import csv
 import io
 import itertools
 import json
+import logging
 import math
 import os
 import re
@@ -50,7 +51,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 15
+    assert len(modules) == 16
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -60,6 +61,34 @@ def test_the_document_tells_of_every_name():
         missing = [name for name in names if not re.search(rf"`[^`\n]*\b{name}\b[^`\n]*`", part)]
         assert names and not missing, f"{file.stem}: {missing}"
     assert list(parts) == ["std.encoding"]
+
+
+def test_levels_match_python_logging(folder: Path):
+    output = io.StringIO()
+    handler = logging.StreamHandler(output)
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    levels = [logging.DEBUG, logging.INFO, logging.WARNING, logging.ERROR, 100]
+    for threshold in [logging.WARNING, *levels]:
+        root = logging.Logger("root", level=threshold)
+        shop = logging.Logger("shop")
+        stock = logging.Logger("shop.stock")
+        shop.parent = stock.parent = root
+        root.addHandler(handler)
+        root.debug("checking")
+        shop.info("started")
+        root.warning("sold out")
+        stock.error("missing Ω")
+
+    code, said, why = run(TESTS / "test_logging.crn")
+    assert code == 0 and not said, why
+    assert all(re.match(r"^\d{10,}\.\d{3} ", line) for line in why.splitlines())
+    assert re.sub(r"^\d+\.\d+ ", "", why, flags=re.MULTILINE) == output.getvalue()
+
+    program = folder / "bad.crn"
+    source = "from std.logging import set_level\n\ndef main():\n    set_level(12)\n"
+    program.write_text(source, encoding="utf-8")
+    code, _, why = run(program)
+    assert code != 0 and "expected DEBUG" in why, why
 
 
 def test_a_program_gets_what_stands_behind_it(folder: Path):

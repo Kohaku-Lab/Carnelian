@@ -6,6 +6,8 @@
 mod dict;
 mod set;
 
+#[cfg(feature = "log")]
+pub mod log;
 #[cfg(feature = "random")]
 pub mod random;
 

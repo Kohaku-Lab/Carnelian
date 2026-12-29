@@ -210,6 +210,23 @@ def main() raises CliError:
         print(text.upper() if given.flag("loud") else text)
 ```
 
+### `std.logging`
+
+| Name | What it does |
+|---|---|
+| `debug`, `info`, `warning`, `error` | send a message, as in `warning("sold out", module="shop.stock")`; the module defaults to `"root"` |
+| `set_level(level)` | chooses the lowest level for standard error, initially `WARNING` |
+| `DEBUG`, `INFO`, `WARNING`, `ERROR`, `OFF` | from all messages to none |
+
+Standard error gets a line such as `1744205700.015 WARNING shop.stock: sold out`. The time is Unix time in seconds.
+A Cargo project needs `features = ["log"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
+
+When a Rust host enables `log`, its logger and filters alone decide what to write. The module is both the target and
+the module path. `set_level` changes only the output to standard error. No logger is installed or replaced.
+The `log` crate does not distinguish a host that sets its maximum level to `Off` from a program with no logger. In
+either case messages go to standard error; `set_level(OFF)` silences them. Importing from Python does not send
+messages to Python's `logging`.
+
 ### `std.time`
 
 | Name | What it does |
