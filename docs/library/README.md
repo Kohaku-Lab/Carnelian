@@ -219,6 +219,19 @@ Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` o
 | `write_stdout`, `write_stderr`, `flush_stdout`, `flush_stderr` | writes without a line end, and says when that fails |
 | `eprint(text)` | a line for standard error |
 
+### `std.process`
+
+| Name | What it does |
+|---|---|
+| `run(args, input=None, cwd=None, env=None, timeout=None)` | runs a program directly without a shell, and captures its output |
+| `Output` | `code`, `stdout`, `stderr`, `ok()`, `stdout_text()`, `stderr_text()`, `check()` |
+| `ProcessError` | raised by `check()` when the exit code is not 0: `code`, `stderr`, `stderr_text()` |
+| `TimeoutError` | raised when a program runs past `timeout` and is ended: `command`, `timeout` |
+
+Arguments go straight to the program, so spaces, quotes and shell characters are never interpreted. `run` raises
+`IoError` when a program cannot be started and `TimeoutError` on timeout; a non-zero exit code stays in `Output` until
+`check()` is called. `env` adds or overrides variables on top of the current process environment.
+
 ### `std.cli`
 
 | Name | What it does |

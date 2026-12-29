@@ -1,0 +1,213 @@
+"""Run other programs directly, without a shell, and capture their output.
+
+Arguments go to the program as they are, with spaces, quotes and other characters unchanged.
+`run` raises `IoError` when a program cannot be started and `TimeoutError` when it runs too long.
+A non-zero exit code is returned in `Output`; call `check()` to turn it into a `ProcessError`.
+"""
+
+from .math import isfinite
+
+
+class ProcessError(Exception):
+    """A program ended with an exit code other than 0."""
+
+    code: int
+    stderr: bytes
+
+    def stderr_text(self) -> str raises ParseError:
+        """Standard error decoded as UTF-8 text, with `\\n` for every line end."""
+        text = self.stderr.decode() or raise
+        return text.replace("\r\n", "\n").replace("\r", "\n")
+
+    def __str__(self) -> str:
+        """A message with the exit code and standard error."""
+        detail = _lossy_text(self.stderr).strip()
+        if detail:
+            return f"process exited with code {self.code}: {detail}"
+        return f"process exited with code {self.code}"
+
+
+class TimeoutError(Exception):
+    """A program ran longer than its timeout and was ended."""
+
+    command: list[str]
+    timeout: float
+
+    def __str__(self) -> str:
+        """A message with the command and timeout in seconds."""
+        return f"process timed out after {self.timeout}s: {self.command}"
+
+
+class Output:
+    """The exit code and captured outputs of a finished program."""
+
+    code: int
+    stdout: bytes
+    stderr: bytes
+
+    def ok(self) -> bool:
+        """Whether the program ended with exit code 0."""
+        return self.code == 0
+
+    def stdout_text(self) -> str raises ParseError:
+        """Standard output decoded as UTF-8 text, with `\\n` for every line end."""
+        text = self.stdout.decode() or raise
+        return text.replace("\r\n", "\n").replace("\r", "\n")
+
+    def stderr_text(self) -> str raises ParseError:
+        """Standard error decoded as UTF-8 text, with `\\n` for every line end."""
+        text = self.stderr.decode() or raise
+        return text.replace("\r\n", "\n").replace("\r", "\n")
+
+    def check(self) raises ProcessError:
+        """Raises `ProcessError` when the exit code is not 0."""
+        if self.code != 0:
+            raise ProcessError(self.code, clone(self.stderr))
+
+
+def run(
+    args: list[str],
+    input: bytes | None = None,
+    cwd: str | None = None,
+    env: dict[str, str] | None = None,
+    timeout: float | None = None,
+) -> Output raises IoError, TimeoutError:
+    """Runs a program without a shell and captures its exit code, stdout and stderr.
+
+    `input` is written to standard input before closing it. `cwd` sets the working folder.
+    `env` adds or overrides environment variables on top of the current process environment.
+    `timeout` stops and reaps the process after that many seconds, raising `TimeoutError`.
+    """
+    assert len(args) > 0, "args must not be empty"
+    if timeout is not None:
+        assert isfinite(timeout) and timeout >= 0.0, "timeout must be a non-negative finite number"
+
+    result = _run_raw(args, input, cwd, env, timeout) or raise
+    if result is None:
+        limit = timeout or 0.0
+        raise TimeoutError(clone(args), limit)
+    return result
+
+
+def _lossy_text(data: bytes) -> str:
+    """Decodes bytes as UTF-8 with `\\ufffd` for invalid sequences and `\\n` line ends."""
+    rust:
+        String::from_utf8_lossy(data).replace("\r\n", "\n").replace('\r', "\n")
+
+
+def _run_raw(
+    args: list[str],
+    input: bytes | None,
+    cwd: str | None,
+    env: dict[str, str] | None,
+    timeout: float | None,
+) -> Output | None raises IoError:
+    """Spawns the program, streams stdio concurrently, and returns None on timeout."""
+    rust:
+        let mut command = std::process::Command::new(&args[0]);
+        command.args(&args[1..]);
+        if let Some(folder) = cwd {
+            command.current_dir(folder);
+        }
+        if let Some(extra) = env {
+            command.envs(extra.iter());
+        }
+        command.stdin(if input.is_some() {
+            std::process::Stdio::piped()
+        } else {
+            std::process::Stdio::null()
+        });
+        command.stdout(std::process::Stdio::piped());
+        command.stderr(std::process::Stdio::piped());
+
+        let mut child = command.spawn()?;
+        let child_stdin = child.stdin.take();
+        let child_stdout = child.stdout.take();
+        let child_stderr = child.stderr.take();
+
+        let out_thread = std::thread::spawn(move || -> std::io::Result<Vec<u8>> {
+            let mut data = Vec::new();
+            if let Some(mut reader) = child_stdout {
+                std::io::Read::read_to_end(&mut reader, &mut data)?;
+            }
+            Ok(data)
+        });
+        let err_thread = std::thread::spawn(move || -> std::io::Result<Vec<u8>> {
+            let mut data = Vec::new();
+            if let Some(mut reader) = child_stderr {
+                std::io::Read::read_to_end(&mut reader, &mut data)?;
+            }
+            Ok(data)
+        });
+        let in_thread = match (child_stdin, input) {
+            (Some(mut writer), Some(data)) => {
+                let owned = data.to_vec();
+                Some(std::thread::spawn(move || -> std::io::Result<()> {
+                    let result = std::io::Write::write_all(&mut writer, &owned);
+                    drop(writer);
+                    match result {
+                        Ok(()) => Ok(()),
+                        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+                        Err(error) => Err(error),
+                    }
+                }))
+            }
+            _ => None,
+        };
+
+        let deadline = timeout
+            .and_then(|seconds| std::time::Duration::try_from_secs_f64(seconds).ok())
+            .and_then(|span| std::time::Instant::now().checked_add(span));
+
+        let status = match deadline {
+            None => child.wait()?,
+            Some(end) => {
+                let mut step = std::time::Duration::from_millis(1);
+                let cap = std::time::Duration::from_millis(10);
+                loop {
+                    if let Some(done) = child.try_wait()? {
+                        break done;
+                    }
+                    let now = std::time::Instant::now();
+                    if now >= end {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Ok(None);
+                    }
+                    let left = end.saturating_duration_since(now);
+                    std::thread::sleep(step.min(left));
+                    step = (step * 2).min(cap);
+                }
+            }
+        };
+
+        if let Some(handle) = in_thread {
+            match handle.join() {
+                Ok(result) => result?,
+                Err(_) => return Err(std::io::Error::other("stdin writer thread stopped")),
+            }
+        }
+        let stdout = match out_thread.join() {
+            Ok(result) => result?,
+            Err(_) => return Err(std::io::Error::other("stdout reader thread stopped")),
+        };
+        let stderr = match err_thread.join() {
+            Ok(result) => result?,
+            Err(_) => return Err(std::io::Error::other("stderr reader thread stopped")),
+        };
+
+        let code = {
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                status
+                    .code()
+                    .map(i64::from)
+                    .unwrap_or_else(|| status.signal().map(|sig| -i64::from(sig)).unwrap_or(-1))
+            }
+            #[cfg(not(unix))]
+            {
+                status.code().map(i64::from).unwrap_or(-1)
+            }
+        };
+        Ok(Some(Output::new(code, stdout, stderr)))

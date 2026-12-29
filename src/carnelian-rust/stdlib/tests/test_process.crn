@@ -1,0 +1,216 @@
+"""Runnable tests for the standard process module."""
+
+from std.env import var
+from std.fs import exists, mkdir_all, real_path, remove_dir_all, temp_dir
+from std.process import Output, ProcessError, TimeoutError, run
+from std.time import Instant
+
+
+def _process_id() -> int:
+    """The id of the current process."""
+    rust:
+        std::process::id() as i64
+
+
+def _find_python() -> str:
+    """Finds a Python interpreter available in this environment."""
+    given = var("CARNELIAN_PYTHON")
+    if given is not None and given != "":
+        return given
+
+    for candidate in ["python3", "python"]:
+        try:
+            out = run([candidate, "--version"])
+            if out.ok():
+                return candidate
+        except IoError:
+            pass
+        except TimeoutError:
+            pass
+    assert False, "no python interpreter found for process tests"
+    return ""
+
+
+def check_cargo():
+    """Runs cargo to check basic execution without needing Python."""
+    out = run(["cargo", "--version"]) or stop
+    assert out.ok()
+    assert out.code == 0
+    out.check() or stop
+    text = out.stdout_text() or stop
+    assert text.startswith("cargo ")
+    assert out.stderr == b""
+
+
+def check_args_without_shell(py: str):
+    """Verifies arguments with spaces, quotes, and shell metacharacters are passed verbatim."""
+    tricky = [
+        "hello world",
+        'quote "inside" here',
+        "single 'quote' here",
+        "a; echo injected | cat & whoami",
+        "$HOME %PATH% > out.txt",
+        "back\\slash\\end\\",
+        "",
+    ]
+    # Verify each argument arrives verbatim, one repr per line.
+    per_line = "import sys; [print(repr(a)) for a in sys.argv[1:]]"
+    out = run([py, "-c", per_line] + tricky) or stop
+    assert out.ok()
+    lines = (out.stdout_text() or stop).split("\n")
+    assert lines[0] == "'hello world'"
+    assert lines[1] == "'quote \"inside\" here'"
+    assert lines[2] == "\"single 'quote' here\""
+    assert lines[3] == "'a; echo injected | cat & whoami'"
+    assert lines[4] == "'$HOME %PATH% > out.txt'"
+    assert lines[5] == "'back\\\\slash\\\\end\\\\'"
+    assert lines[6] == "''"
+
+
+def check_input_and_outputs(py: str):
+    """Checks stdin bytes, stdout/stderr bytes and text, and non-UTF-8 outputs."""
+    script = (
+        "import sys; data = sys.stdin.buffer.read(); "
+        + "sys.stdout.buffer.write(b'out:' + data + b'\\r\\nline2'); "
+        + "sys.stderr.buffer.write(b'err:' + data + b'\\r\\nerr2')"
+    )
+    out = run([py, "-c", script], input=b"hi") or stop
+    assert out.ok()
+    assert out.stdout == b"out:hi\r\nline2"
+    assert out.stderr == b"err:hi\r\nerr2"
+    assert (out.stdout_text() or stop) == "out:hi\nline2"
+    assert (out.stderr_text() or stop) == "err:hi\nerr2"
+
+    # Non-UTF-8 bytes in outputs.
+    bad_script = (
+        "import sys; sys.stdout.buffer.write(b'\\xff\\xfe'); sys.stderr.buffer.write(b'\\x80')"
+    )
+    bad = run([py, "-c", bad_script]) or stop
+    assert bad.stdout == b"\xff\xfe"
+    assert bad.stderr == b"\x80"
+    try:
+        bad.stdout_text()
+        assert False, "invalid UTF-8 stdout should raise ParseError"
+    except ParseError:
+        pass
+    try:
+        bad.stderr_text()
+        assert False, "invalid UTF-8 stderr should raise ParseError"
+    except ParseError:
+        pass
+
+
+def check_cwd_and_env(py: str):
+    """Checks running in another working folder and adding environment variables."""
+    folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-proc-{_process_id()}"
+    mkdir_all(folder) or stop
+    try:
+        expected = real_path(folder) or stop
+        out = run([py, "-c", "import os; print(os.getcwd())"], cwd=folder) or stop
+        actual = real_path((out.stdout_text() or stop).strip()) or stop
+        assert actual == expected
+    finally:
+        remove_dir_all(folder) or stop
+
+    env_script = "import os; print(os.environ['CARN_TEST_VAR'], 'PATH' in os.environ)"
+    out = run([py, "-c", env_script], env={"CARN_TEST_VAR": "from-test"}) or stop
+    assert (out.stdout_text() or stop).strip() == "from-test True"
+
+
+def check_errors_and_check(py: str):
+    """Checks non-zero exit codes, ProcessError, missing programs, and missing cwd."""
+    out = run([py, "-c", "import sys; sys.stderr.write('boom\\n'); sys.exit(42)"]) or stop
+    assert not out.ok()
+    assert out.code == 42
+    assert (out.stderr_text() or stop) == "boom\n"
+
+    try:
+        out.check()
+        assert False, "non-zero exit code should raise ProcessError"
+    except ProcessError as error:
+        assert error.code == 42
+        assert (error.stderr_text() or stop) == "boom\n"
+        assert "42" in str(error) and "boom" in str(error)
+
+    try:
+        run(["carnelian-program-that-does-not-exist-987654"])
+        assert False, "missing program should raise IoError"
+    except IoError:
+        pass
+    except TimeoutError:
+        assert False, "missing program should not time out"
+
+    try:
+        run([py, "-c", "pass"], cwd="/carnelian-folder-that-does-not-exist-987654")
+        assert False, "missing cwd should raise IoError"
+    except IoError:
+        pass
+    except TimeoutError:
+        assert False, "missing cwd should not time out"
+
+
+def check_timeout(py: str):
+    """Checks that a slow program times out, is ended, and a fast one succeeds."""
+    fast = run([py, "-c", "print('fast')"], timeout=5.0) or stop
+    assert fast.ok() and (fast.stdout_text() or stop).strip() == "fast"
+
+    folder = (temp_dir() or stop).replace("\\", "/") + f"/carnelian-timeout-{_process_id()}"
+    mkdir_all(folder) or stop
+    marker = f"{folder}/after.txt"
+    try:
+        started = Instant()
+        sleep_script = "import pathlib, sys, time; time.sleep(10); pathlib.Path(sys.argv[1]).write_text('late')"
+        try:
+            run([py, "-c", sleep_script, marker], timeout=0.15)
+            assert False, "slow program should raise TimeoutError"
+        except TimeoutError as error:
+            assert error.timeout == 0.15
+            assert error.command[0] == py
+            assert "timed out" in str(error)
+        except IoError:
+            assert False, "slow program should raise TimeoutError, not IoError"
+
+        assert started.elapsed().as_secs_float() < 3.0
+        assert not exists(marker)
+    finally:
+        remove_dir_all(folder) or stop
+
+
+def check_large_streams_no_deadlock(py: str):
+    """Writes large input while the child simultaneously writes large stdout and stderr."""
+    # Concurrent large stdin, stdout, and stderr.
+    big_input = ("0123456789abcdef" * (64 * 256)).encode()
+    script = (
+        "import sys\n"
+        + "while True:\n"
+        + "    part = sys.stdin.buffer.read(4096)\n"
+        + "    if not part:\n"
+        + "        break\n"
+        + "    sys.stdout.buffer.write(part)\n"
+        + "    sys.stderr.buffer.write(part.upper())\n"
+        + "    sys.stdout.buffer.flush()\n"
+        + "    sys.stderr.buffer.flush()\n"
+    )
+    out = run([py, "-c", script], input=big_input, timeout=15.0) or stop
+    assert out.ok()
+    assert len(out.stdout) == len(big_input)
+    assert len(out.stderr) == len(big_input)
+    assert out.stdout == big_input
+    assert out.stderr == ("0123456789ABCDEF" * (64 * 256)).encode()
+
+    # Early exit without reading all stdin.
+    early = run([py, "-c", "import sys; sys.exit(0)"], input=big_input, timeout=10.0) or stop
+    assert early.ok()
+    assert early.stdout == b""
+
+
+def main():
+    """Runs all process tests."""
+    py = _find_python()
+    check_cargo()
+    check_args_without_shell(py)
+    check_input_and_outputs(py)
+    check_cwd_and_env(py)
+    check_errors_and_check(py)
+    check_timeout(py)
+    check_large_streams_no_deadlock(py)

@@ -46,7 +46,12 @@ def folder() -> Iterator[Path]:
 
 @pytest.mark.parametrize("program", sorted(TESTS.glob("*.crn")), ids=lambda one: one.stem)
 def test_a_module_passes_its_own_tests(program: Path):
-    code, _, why = run(program, given=b"Ann\r\n\r\nx\r\ny\rz", CARNELIAN_HAS_INPUT="yes")
+    code, _, why = run(
+        program,
+        given=b"Ann\r\n\r\nx\r\ny\rz",
+        CARNELIAN_HAS_INPUT="yes",
+        CARNELIAN_PYTHON=sys.executable,
+    )
     assert code == 0, why
 
 
@@ -54,7 +59,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 19
+    assert len(modules) == 20
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -789,6 +794,57 @@ def test_dates_and_times_match_python(folder: Path):
         )
         == wanted
     )
+PROCESS = """
+from std.process import ProcessError, run
+
+
+def main():
+    for argv, given, extra_val, use_cwd in CASES:
+        env_map = {"CARN_EXTRA": extra_val} if extra_val != "" else None
+        where = WORK_DIR if use_cwd else None
+        out = run(argv, input=given, cwd=where, env=env_map) or stop
+        print(out.code, out.stdout.hex(), out.stderr.hex())
+        print((out.stdout_text() or stop).replace("\\n", "|"))
+        print((out.stderr_text() or stop).replace("\\n", "|"))
+        try:
+            out.check()
+            print("ok")
+        except ProcessError as error:
+            print(f"err:{error.code}:{error.stderr.hex()}")
+"""
+
+
+def test_process_runs_as_in_python(folder: Path):
+    py = sys.executable
+    echo_args = "import sys; print('|'.join(sys.argv[1:]))"
+    echo_io = (
+        "import os, sys; "
+        "data = sys.stdin.buffer.read(); "
+        "sys.stdout.buffer.write(data + b'\\n' + os.environ.get('CARN_EXTRA', '').encode()); "
+        "sys.stderr.buffer.write(b'note:' + data)"
+    )
+    print_cwd = "import os; print(os.getcwd())"
+    fail_code = "import sys; sys.stderr.write('failed\\n'); sys.exit(7)"
+
+    cases = [
+        ([py, "-c", echo_args, "a b", 'c"d', "e'f", "g;h|i"], b"", "", False),
+        ([py, "-c", echo_io], b"hello world", "extra-value", False),
+        ([py, "-c", print_cwd], b"", "", True),
+        ([py, "-c", fail_code], b"", "", False),
+    ]
+
+    wanted = []
+    for argv, given, extra_val, use_cwd in cases:
+        env_map = {**os.environ, "CARN_EXTRA": extra_val} if extra_val else None
+        where = str(folder) if use_cwd else None
+        ran = subprocess.run(argv, input=given, cwd=where, env=env_map, capture_output=True)
+        wanted.append(f"{ran.returncode} {ran.stdout.hex()} {ran.stderr.hex()}")
+        for stream in (ran.stdout, ran.stderr):
+            text = stream.decode().replace("\r\n", "\n").replace("\r", "\n")
+            wanted.append(text.replace("\n", "|"))
+        wanted.append("ok" if ran.returncode == 0 else f"err:{ran.returncode}:{ran.stderr.hex()}")
+
+    assert lines(folder, PROCESS, cases=cases, work_dir=str(folder)) == wanted
 
 
 # Calls that have no answer, and what the program says when it stops there.
@@ -846,6 +902,9 @@ STOPS = {
     "DateTime(2024, 1, 1).timestamp()": "no Unix timestamp",
     'float(len(Date(2024, 1, 1).strftime("%q")))': "unknown format directive",
     "float((Date(9999, 12, 31) + TimeDelta(days=1)).year)": "out of range",
+    "float((run(no_args) or stop).code)": "args must not be empty",
+    'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
+    'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
 }
 
 STOPPING = """
@@ -856,6 +915,7 @@ from std.datetime import Date, DateTime, TimeDelta
 from std.env import var
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
+from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.seq import chunked
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
@@ -866,6 +926,7 @@ from std.time import from_secs
 
 def main():
     nothing: list[int] = []
+    no_args: list[str] = []
     match int(var("CASE") or "") or stop:
 CASES
         case _:
