@@ -10,26 +10,26 @@ class Bad(Exception):
 
 
 def save(path: str, words: list[str]) raises IoError:
-    with open(path, "w") or raise as file:
+    with (open(path, "w") or raise) as file:
         for word in words:
             file.write(word + "\n") or raise
 
 
 def more(path: str, word: str) raises Bad:
-    with open(path, "a", encoding="utf-8") or raise Bad(path) as file:
+    with (open(path, "a", encoding="utf-8") or raise Bad(path)) as file:
         file.write(word) or raise Bad(path)
 
 
 def total(path: str) -> int raises IoError:
     count = 0
-    with open(path) or raise as file:
+    with (open(path) or raise) as file:
         for line in file or raise:
             count += len(line)
     return count
 
 
 def first_long(path: str, least: int) -> str raises IoError:
-    with open(path, mode="r") or raise as file:
+    with (open(path, mode="r") or raise) as file:
         for line in file or raise:
             if len(line) > least:
                 return line.strip()
@@ -37,7 +37,7 @@ def first_long(path: str, least: int) -> str raises IoError:
 
 
 def copied(source: str, target: str) raises IoError:
-    with open(source) or raise as a, open(target, "w") or raise as b:
+    with (open(source) or raise) as a, (open(target, "w") or raise) as b:
         b.write(a.read() or raise) or raise
 
 
@@ -51,7 +51,7 @@ def head(mutable file: BufReader[File], count: int) -> list[str] raises IoError:
 
 
 def two_parts(path: str) -> str raises IoError:
-    with open(path) or raise as file:
+    with (open(path) or raise) as file:
         first = head(file, 1) or raise
         rest = file.read() or raise
         return f"{first} {[line for line in rest.split()]}"
@@ -66,15 +66,15 @@ def tried(path: str) -> str:
 
 
 def by_rust(path: PathBuf) raises IoError:
-    with File.create(path) or raise as file:
+    with (File.create(path) or raise) as file:
         file.write_all(b"raw") or raise
-    with open(path) or raise as file:
+    with (open(path) or raise) as file:
         print(file.read() or raise)
 
 
 # A file that is given on is closed by whoever has it then.
 def filled(path: PathBuf, words: list[str]) raises IoError:
-    with BufWriter(File.create(path) or raise) or raise as out:
+    with (BufWriter(File.create(path) or raise) or raise) as out:
         for word in words:
             out.write_all(word.encode()) or raise
 

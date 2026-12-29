@@ -18,7 +18,7 @@ class Unreadable(Exception):
 
 
 def write_all(path: PathBuf, entries: list[Entry]) raises IoError:
-    with open(path, "w") or raise as file:
+    with (open(path, "w") or raise) as file:
         for entry in entries:
             file.write(f"{entry.day} {entry.text}\n") or raise
 
@@ -26,7 +26,7 @@ def write_all(path: PathBuf, entries: list[Entry]) raises IoError:
 def entries_in(path: PathBuf) -> list[Entry] raises IoError, Unreadable:
     entries: list[Entry] = []
     count = 0
-    with open(path) or raise as file:
+    with (open(path) or raise) as file:
         for line in file or raise:
             count += 1
             entries.append(understood(line.strip()) or raise Unreadable(count))

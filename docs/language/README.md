@@ -342,7 +342,7 @@ or the program is not compiled:
 
 ```python
 def shouted(source: str, target: str) raises IoError:
-    with open(source) or raise as old, open(target, "w") or raise as new:
+    with (open(source) or raise) as old, (open(target, "w") or raise) as new:
         for line in old or raise:
             new.write(line.upper()) or raise
 ```
@@ -351,6 +351,8 @@ def shouted(source: str, target: str) raises IoError:
   or a `PathBuf`. It is always UTF-8, and `encoding="utf-8"` may say so.
 - `file.read()` gives what is left, and a loop gives line after line, each with its `\n`. Every kind of line end is read as
   `\n`, as in Python, and written as it stands, on Windows too.
+- `or raise` and `or stop` stand in brackets before `as`: `with (open(path) or raise) as file:`. Without them the line would
+  read as if it raised something `as file`, and it is refused.
 - A file is only there in the lines of its `with`. It is closed however they are left, except by `or stop`.
 - What was written last may turn out not to fit when the file is closed. That is an error like any other: `or raise` behind
   `open(...)` is for the closing, too.
@@ -478,7 +480,7 @@ def copied(source: str, target: str) -> float raises IoError:
     return begin.elapsed().as_secs_f64()
 ```
 
-- `with File.create(path) or raise as file:` closes whatever cannot be copied: a file, a connection, a lock. Behind the
+- `with (File.create(path) or raise) as file:` closes whatever cannot be copied: a file, a connection, a lock. Behind the
   lines its name means nothing any more.
 - [`open`](#files) gives a `BufReader[File]` to read and a `BufWriter[File]` to write, so that a function may take one as
   `mutable file: BufWriter[File]`.

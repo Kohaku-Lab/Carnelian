@@ -8,11 +8,11 @@ def left_open(path: str) -> str raises IoError:
 
 
 def too_late(path: str) raises IoError:
-    with open(path, "w") or raise as file:
+    with (open(path, "w") or raise) as file:
         file.write("one") or raise
     file.write("two") or raise
 
 
 def wrong_way(path: str) raises IoError:
-    with open(path) or raise as file:
+    with (open(path) or raise) as file:
         file.write("one") or raise

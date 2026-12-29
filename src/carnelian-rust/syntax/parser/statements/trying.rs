@@ -3,6 +3,7 @@
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::tree::{Handler, StmtKind, WithItem};
+use crate::syntax::write_value;
 
 impl Parser {
     /// Reads the rest of a `try`, with every `except`, `else` and `finally`.
@@ -65,13 +66,34 @@ impl Parser {
         Ok(StmtKind::With { items, body: self.block("`with`")? })
     }
 
-    /// Reads `value as name`.
+    /// Reads `value as name`. What stands before `as` is one piece, or it stands in brackets: in
+    /// `f() or raise as x` the last words would read as if they belonged together.
     fn with_item(&mut self) -> Parsed<WithItem> {
+        let start = self.at;
         let value = self.value()?;
-        let name = match self.eat_word("as") {
-            true => Some(self.name("what is used")?),
-            false => None,
-        };
-        Ok(WithItem { value, name })
+        let end = self.at;
+        if !self.eat_word("as") {
+            return Ok(WithItem { value, name: None });
+        }
+        let name = self.name("what is used")?;
+
+        if !self.is_one_piece(start, end) {
+            let write = format!("({}) as {}", write_value(&value), name.text);
+            let message = format!("this reads as if `as {}` belonged to the last word", name.text);
+            let wrong = Diagnostic::new(Wrong::Syntax, value.span.to(name.span), message);
+            self.found.push(wrong.or("say what belongs together", &write));
+        }
+        Ok(WithItem { value, name: Some(name) })
+    }
+
+    /// Whether the tokens from `start` to `end` are a name, a call or something else without an operator
+    /// around it.
+    fn is_one_piece(&mut self, start: usize, end: usize) -> bool {
+        let (here, found) = (std::mem::replace(&mut self.at, start), self.found.len());
+        let is_piece = self.called().is_ok() && self.at == end;
+
+        self.at = here;
+        self.found.truncate(found);
+        is_piece
     }
 }

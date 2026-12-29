@@ -62,7 +62,7 @@ flow      = "if" value block { "elif" value block } [ "else" block ]
           | "with" context { "," context } block
           | "match" value ":" NEWLINE INDENT arm { arm } DEDENT ;
 handler   = "except" ( NAME | "(" NAME { "," NAME } ")" ) [ "as" NAME ] block ;
-context   = value [ "as" NAME ] ;
+context   = value | part "as" NAME ;
 arm       = "case" cases [ "if" value ] block ;
 cases     = case | case "," case { "," piece } ;
 piece     = case | "*" NAME ;

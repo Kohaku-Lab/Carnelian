@@ -3,7 +3,7 @@
 use crate::syntax::tree::{Expr, ExprKind, Handler, Stmt, StmtKind};
 use crate::syntax::writer::cases::cases;
 use crate::syntax::writer::declarations::{function, type_name};
-use crate::syntax::writer::values::{bare, pattern, value};
+use crate::syntax::writer::values::{bare, pattern, value, TIGHTEST};
 
 /// Lines that stand `deep` steps from the left edge.
 pub fn block(lines: &[Stmt], deep: usize) -> String {
@@ -27,7 +27,7 @@ fn statement(line: &Stmt, deep: usize) -> String {
 
         StmtKind::With { items, body } => {
             let items = items.iter().map(|item| match &item.name {
-                Some(name) => format!("{} as {}", value(&item.value, 0), name.text),
+                Some(name) => format!("{} as {}", value(&item.value, TIGHTEST), name.text),
                 None => value(&item.value, 0),
             });
             let items = items.collect::<Vec<String>>().join(", ");

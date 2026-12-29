@@ -33,6 +33,7 @@ impl Checker {
         held: &tree::Expr,
         wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
+        self.with_value = held.span;
         let of = self.value_as(held, wanted);
         if of.ty == Type::Broken {
             return self.broken();

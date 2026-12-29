@@ -6,4 +6,4 @@ mod logic;
 mod value;
 
 pub use collections::pattern;
-pub use value::{bare, quoted, value};
+pub use value::{bare, quoted, value, TIGHTEST};

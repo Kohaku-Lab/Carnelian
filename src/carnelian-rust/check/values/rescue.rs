@@ -149,10 +149,16 @@ impl Checker {
         let message =
             format!("this may raise {}, and nothing says what happens then", list(raises));
 
+        // Before the `as` of a `with` it stands in brackets.
+        let is_held = call.span == self.with_value;
+        let write = |how: &str| match is_held {
+            true => format!("({written} or {how})"),
+            false => format!("{written} or {how}"),
+        };
         let wrong = Diagnostic::new(Kind::Error, call.span, message)
-            .or("pass it on to the caller", format!("{written} or raise"))
-            .or("raise an error of your own", format!("{written} or raise SomeError(...)"))
-            .or("end the program there", format!("{written} or stop"));
+            .or("pass it on to the caller", write("raise"))
+            .or("raise an error of your own", write("raise SomeError(...)"))
+            .or("end the program there", write("stop"));
         self.found.push(wrong);
     }
 

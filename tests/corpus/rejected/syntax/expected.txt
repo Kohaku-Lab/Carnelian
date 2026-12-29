@@ -69,7 +69,25 @@ main.crn:35:1: syntax: this stands at the top of a file, below what it takes fro
 35 | export missing_type to python
    | ^^^^^^
 
-main.crn:39:12: syntax: the text does not end; `"` is missing
+main.crn:39:10: syntax: this reads as if `as file` belonged to the last word
    |
-39 |     return r"\S+\"
+39 |     with open(path) or raise as file, open(path) or stop as other:
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say what belongs together: (open(path) or raise) as file
+
+main.crn:39:39: syntax: this reads as if `as other` belonged to the last word
+   |
+39 |     with open(path) or raise as file, open(path) or stop as other:
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say what belongs together: (open(path) or stop) as other
+
+main.crn:41:10: syntax: this reads as if `as file` belonged to the last word
+   |
+41 |     with (open(path)) or raise as file:
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say what belongs together: (open(path) or raise) as file
+
+main.crn:46:12: syntax: the text does not end; `"` is missing
+   |
+46 |     return r"\S+\"
    |            ^^^^^^^

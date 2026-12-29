@@ -408,7 +408,7 @@ class Writer:
         name, given = f"guard{self.count}", self.object("guard")
         before = list(self.names["guard"])
         self.names["guard"].append(name)
-        lines = [f"{space}with {given} as {name}:", *self.inner(deep)]
+        lines = [f"{space}with ({given}) as {name}:", *self.inner(deep)]
         self.names["guard"] = before
         return lines
 
