@@ -19,8 +19,8 @@ pub enum Kind {
     FormatBegin,
     /// `{` in such a text
     FormatOpen,
-    /// `}` in such a text, with what stands behind the `:` before it
-    FormatClose(String),
+    /// The spelling shown by `=`, the `!r` conversion and the spec after `:`.
+    FormatClose { debug: Option<String>, repr: bool, spec: Option<String> },
     /// The `"` at its end.
     FormatEnd,
     /// One of `MARKS`.
@@ -113,7 +113,7 @@ impl Kind {
             Kind::Text(_) | Kind::FormatBegin | Kind::FormatEnd => "a text".to_owned(),
             Kind::Bytes(_) => "bytes".to_owned(),
             Kind::FormatOpen => "`{`".to_owned(),
-            Kind::FormatClose(_) => "`}`".to_owned(),
+            Kind::FormatClose { .. } => "`}`".to_owned(),
             Kind::Mark(mark) => format!("`{mark}`"),
 
             Kind::Rust(_) => "Rust".to_owned(),

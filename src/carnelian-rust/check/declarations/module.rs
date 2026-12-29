@@ -31,7 +31,7 @@ pub fn check(
     from_crates.into_iter().for_each(|import| checker.import(import));
 
     // What `implement` and other classes add to a type stands in it from here on.
-    let mut items = module.items.clone();
+    let mut items = checker.separate_constants(&module.items);
     shown(&mut checker, &mut items, &module.exports);
     let mut items = joined(&mut checker, items);
     held(&mut items);

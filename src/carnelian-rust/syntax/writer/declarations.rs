@@ -88,7 +88,9 @@ fn item(one: &Item) -> String {
         Item::Implement(one) => implement(one),
         Item::Const(one) => {
             let ty = one.ty.as_ref().map_or(String::new(), |ty| format!(": {}", type_name(ty)));
-            format!("{}{ty} = {}\n", one.name.text, bare(&one.value))
+            let names = std::iter::once(&one.name).chain(&one.others);
+            let names = names.map(|name| name.text.as_str()).collect::<Vec<_>>().join(", ");
+            format!("{names}{ty} = {}\n", bare(&one.value))
         }
 
         Item::Alias(one) => {

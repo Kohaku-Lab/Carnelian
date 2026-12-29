@@ -140,7 +140,9 @@ pub enum FormatPart {
     /// `{value:spec}`
     Value {
         value: Expr,
-        spec: String,
+        debug: Option<String>,
+        repr: bool,
+        spec: Option<String>,
     },
 }
 

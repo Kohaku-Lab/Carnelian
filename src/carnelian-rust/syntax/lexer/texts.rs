@@ -191,38 +191,51 @@ impl Lexer<'_> {
         let around = self.open;
 
         while !matches!(self.next(), None | Some('\n')) {
-            let is_mark = self.rest().starts_with('!') && !self.rest().starts_with("!=");
+            let is_mark = self.rest().starts_with(['!', '=']) && !self.rest()[1..].starts_with('=');
             let is_end = is_mark || matches!(self.next(), Some('}' | ':'));
             let is_over = self.open == around && is_end;
             if is_over || self.is_last_quote() || !self.piece() {
                 break;
             }
-            self.take_while(|one| one == ' ');
+            self.take_while(|one| matches!(one, ' ' | '\t'));
         }
         self.open = around;
 
-        if self.next() == Some('!') {
-            let start = self.at;
-            let mark = self.take_while(|one| !matches!(one, ':' | '}' | '"' | '\'' | '\n'));
-            let message =
-                format!("a value is written as `print` does it, and `{mark}` cannot stand here");
-            self.wrong(start, message);
-        }
-
         let here = self.at;
-        let mut spec = String::new();
-        if self.next() == Some(':') {
+        let debug = if self.next() == Some('=') {
             self.at += 1;
-            spec = self.take_while(|one| one != '}' && one != '\n');
-        }
+            self.take_while(|one| matches!(one, ' ' | '\t'));
+            Some(self.text[start + 1..self.at].to_owned())
+        } else {
+            None
+        };
+
+        let repr = self.conversion();
+        let spec = (self.next() == Some(':')).then(|| {
+            self.at += 1;
+            self.take_while(|one| one != '}' && one != '\n')
+        });
 
         let has_end = self.next() == Some('}');
         match has_end {
             true => self.at += 1,
             false => self.wrong(start, "the value does not end; `}` is missing"),
         }
-        self.push(Kind::FormatClose(spec), here);
+        self.push(Kind::FormatClose { debug, repr, spec }, here);
         has_end
+    }
+
+    /// Reads the request for a representation before the width of a value.
+    fn conversion(&mut self) -> bool {
+        if self.next() == Some('!') {
+            let start = self.at;
+            let mark = self.take_while(|one| !matches!(one, ':' | '}' | '"' | '\'' | '\n'));
+            if mark == "!r" {
+                return true;
+            }
+            self.wrong(start, format!("`{mark}` cannot stand here; write `!r` or leave it out"));
+        }
+        false
     }
 
     /// Whether a quote is next that has no other one behind it on its line, and so ends a text.

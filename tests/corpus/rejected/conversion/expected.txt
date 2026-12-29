@@ -1,0 +1,4 @@
+main.crn:5:15: syntax: `!q` cannot stand here; write `!r` or leave it out
+  |
+5 |     print(f"{x!q}")
+  |               ^^

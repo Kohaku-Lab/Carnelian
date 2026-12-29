@@ -132,6 +132,7 @@ pub struct Generic {
 #[derive(Clone, Debug)]
 pub struct Const {
     pub name: Name,
+    pub others: Vec<Name>,
     pub ty: Option<TypeName>,
     pub value: Expr,
 }

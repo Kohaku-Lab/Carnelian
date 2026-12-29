@@ -1,0 +1,22 @@
+main.crn:3:11: type: these names get their values together
+  |
+3 | a, b = 1, a
+  |           ^
+  = use a value from an earlier line: 0
+
+main.crn:4:10: type: these 2 names need as many values written out
+  |
+4 | lo, hi = 1, 2, 3
+  |          ^^^^^^^
+  = write the values: 0, 0
+
+main.crn:5:7: name: there is another `name` above
+  |
+5 | name, name = "x", "y"
+  |       ^^^^
+
+main.crn:9:14: type: `.2f` does not say how to write str
+  |
+9 |     print(f"{text!r:.2f}")
+  |              ^^^^
+  = ten wide, to the right: :>10

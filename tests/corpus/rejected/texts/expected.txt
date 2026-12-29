@@ -24,8 +24,7 @@ main.crn:19:15: type: `.2f` does not say how to write str
    |
 19 |     return f"{name:.2f}"
    |               ^^^^
-   = two digits behind the point: :.2f
-   = ten wide, to the right:      :>10
+   = ten wide, to the right: :>10
 
 main.crn:23:12: type: `+` cannot join str and int
    |

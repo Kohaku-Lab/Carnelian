@@ -151,6 +151,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
 fn constant(out: &mut Rust, one: &Const) {
     let (public, name, ty) = (public(one.public), &one.name, &one.ty);
     let given = value(&one.value, 0);
+    if name.trim_start_matches("r#").contains(char::is_lowercase) {
+        out.line(0, "#[allow(non_upper_case_globals)]", Some(one.span));
+    }
 
     let line = match one.is_made {
         false => format!("{public}const {name}: {ty} = {given};"),

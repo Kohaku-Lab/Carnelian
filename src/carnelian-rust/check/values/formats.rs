@@ -9,18 +9,27 @@ use crate::types::Type;
 impl Checker {
     /// `f"..."`.
     pub fn formatted(&mut self, parts: &[FormatPart]) -> (ExprKind, Type) {
-        let pieces = parts.iter().map(|part| match part {
-            FormatPart::Text(text) => Piece::Text(text.clone()),
-            FormatPart::Value { value, spec } => {
-                let value = self.value(value);
-                let value = self.as_text(value);
-                self.need_text(&value);
-                let spec = self.spec(spec, &value);
-                Piece::Value { value, spec }
-            }
-        });
+        let mut pieces = Vec::new();
+        for part in parts {
+            match part {
+                FormatPart::Text(text) => pieces.push(Piece::Text(text.clone())),
+                FormatPart::Value { value, debug, repr, spec } => {
+                    if let Some(prefix) = debug {
+                        pieces.push(Piece::Text(prefix.clone()));
+                    }
 
-        (ExprKind::Format(pieces.collect()), Type::Str)
+                    let repr = *repr || debug.is_some() && spec.is_none();
+                    let value = self.value(value);
+                    let value = if repr { value } else { self.as_text(value) };
+                    if !repr || value.ty != Type::None {
+                        self.need_text(&value);
+                    }
+                    let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
+                    pieces.push(Piece::Value { value, spec });
+                }
+            }
+        }
+        (ExprKind::Format(pieces), Type::Str)
     }
 
     /// Checks that a value can be written as text.
@@ -90,9 +99,10 @@ impl Checker {
     }
 
     /// What stands behind the `:` of a value. When it does not fit the value, that is said.
-    fn spec(&mut self, written: &str, value: &Expr) -> Spec {
+    fn spec(&mut self, written: &str, value: &Expr, repr: bool) -> Spec {
+        let ty = if repr { &Type::Str } else { &value.ty };
         let spec = read(written);
-        let is_right = match (&spec, &value.ty) {
+        let is_right = match (&spec, ty) {
             (_, Type::Broken) => true,
             (None, _) => false,
             (Some(spec), Type::Int | Type::Float) => !spec.has_zeros || spec.align.is_none(),
@@ -103,17 +113,20 @@ impl Checker {
         };
 
         if !is_right {
-            let message = format!("`{written}` does not say how to write {}", value.ty);
+            let message = format!("`{written}` does not say how to write {ty}");
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
-            if !value.ty.has_text() {
+            if !ty.has_text() {
                 self.found.push(wrong.or("make a text of it first", "str(...)"));
                 return Spec::default();
             }
 
-            let wrong = wrong.or("two digits behind the point", ":.2f");
+            let wrong = match ty {
+                Type::Int | Type::Float => wrong.or("two digits behind the point", ":.2f"),
+                _ => wrong,
+            };
             self.found.push(wrong.or("ten wide, to the right", ":>10"));
         }
-        spec.unwrap_or_default()
+        Spec { repr, ..spec.unwrap_or_default() }
     }
 }
 

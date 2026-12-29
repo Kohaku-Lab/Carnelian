@@ -205,6 +205,7 @@ type Row = list[float]
 
 - A value at the left edge is there in the whole file and never changes. It is written out, or made of others above
   it. In Rust a number is a `const`, a text a `&str`, and everything else is made when it is needed first.
+- `low, high = 1, 10` gives several names values at once. Write out as many values as names. They can use names above this line, not each other.
 - To change something like it, take a copy: `own = clone(VOWELS)`.
 - `type` gives a type another name. With `distinct` it makes a **new type** instead.
 
@@ -289,6 +290,8 @@ type. A tuple never changes. Two are ordered by their first part, then by the ne
 
 ## Texts
 
+- `f"{name!r}"` includes quotes and escapes around a text. `f"{name=}"` includes `name=` and then its representation;
+  spaces inside the braces are kept. A format after `=` uses the ordinary value unless you write `!r` too.
 - `f"{name}: {score:.2f}"` writes values into a text. Behind the `:` may stand what fills up, `<`, `>` or
   `^`, a width, `,` for the thousands, and digits with `f` or `%`: `{x:>10}`, `{n:05}`, `{part:.1%}`.
 - In `r"\S+"` a backslash is a letter like any other, which patterns and paths of Windows need.

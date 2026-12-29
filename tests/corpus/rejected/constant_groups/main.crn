@@ -1,0 +1,9 @@
+"""Constant groups need matching values that do not use their siblings."""
+
+a, b = 1, a
+lo, hi = 1, 2, 3
+name, name = "x", "y"
+
+
+def bad(text: str):
+    print(f"{text!r:.2f}")

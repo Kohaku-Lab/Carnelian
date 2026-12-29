@@ -20,13 +20,13 @@ impl Parser {
                 Kind::FormatOpen => {
                     self.step();
                     let value = self.value()?;
-                    let Kind::FormatClose(spec) = self.here().kind.clone() else {
+                    let Kind::FormatClose { debug, repr, spec } = self.here().kind.clone() else {
                         let said = self.here().kind.say();
                         return self
                             .fail_here(format!("the value should end here; here is {said}"));
                     };
                     self.step();
-                    parts.push(FormatPart::Value { value, spec });
+                    parts.push(FormatPart::Value { value, debug, repr, spec });
                 }
 
                 _ => break,

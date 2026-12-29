@@ -77,6 +77,8 @@ test("the lines at the top are read as sentences", () => {
 
 test("a value in a text is a value", () => {
   const line = 'print(f"{name!r} {{x}} {total(a):.2f}", r"\\d\\"", b"\\x00")';
+  assert.equal(scope(line, "!r"), "constant.other.conversion");
+  assert.equal(scope('f"{ amount = !r:>8}"', "="), "keyword.operator.debug");
   assert.equal(scope(line, "total"), "entity.name.function.call");
   assert.equal(scope(line, ":.2f"), "constant.other.format");
   assert.equal(scope(line, "{{"), "constant.character.escape");

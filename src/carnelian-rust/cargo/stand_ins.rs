@@ -30,7 +30,10 @@ pub fn stand_in(file: &SourceFile) -> String {
             Item::Trait(one) => contract(one),
             Item::Function(one) => function(one, "pub "),
 
-            Item::Const(one) => format!("pub const {}: () = ();\n", name(&one.name.text)),
+            Item::Const(one) => std::iter::once(&one.name)
+                .chain(&one.others)
+                .map(|part| format!("pub const {}: () = ();\n", name(&part.text)))
+                .collect(),
             // Rust sees nothing of these.
             Item::Alias(_) | Item::Implement(_) => String::new(),
         };

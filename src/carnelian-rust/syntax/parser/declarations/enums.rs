@@ -67,18 +67,23 @@ impl Parser {
         }
 
         // A name for a value.
-        if !is_word(0) || !matches!(next(1), Some(Kind::Mark("=" | ":"))) {
+        if !is_word(0) || !matches!(next(1), Some(Kind::Mark("=" | ":" | ","))) {
             return Ok(None);
         }
 
         let name = self.name("the value")?;
-        let ty = match self.eat_mark(":") {
+        let mut others = Vec::new();
+        while self.eat_mark(",") {
+            others.push(self.name("the next value")?);
+        }
+
+        let ty = match others.is_empty() && self.eat_mark(":") {
             true => Some(self.type_name()?),
             false => None,
         };
         self.need("=", "before the value")?;
         let value = self.values()?;
         self.end_line()?;
-        Ok(Some(Item::Const(Const { name, ty, value })))
+        Ok(Some(Item::Const(Const { name, others, ty, value })))
     }
 }

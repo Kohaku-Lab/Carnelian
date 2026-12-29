@@ -1,0 +1,18 @@
+"""Constant groups, debug labels and representations."""
+
+low, high = 1, 42
+word, scale, quoted = "that's it", high * 2, "two\nlines"
+
+
+def show(text: str | None):
+    print(f"{text=} / {text!r} / {text}")
+
+
+def main():
+    print(f"{low=} { high = } {  low + high  = }")
+    print(f"{word=!r} {word=:>12} {quoted=!r:>15}")
+    print(f"{{{high == scale = }}} {scale != 2=}")
+    print(f"{quoted!r} {word!r} {high=:04}")
+    show(word)
+    show(None)
+    print(f"{[word, quoted]=}")

@@ -1,0 +1,5 @@
+"""Only the representation conversion is available in a text."""
+
+
+def bad(x: str):
+    print(f"{x!q}")

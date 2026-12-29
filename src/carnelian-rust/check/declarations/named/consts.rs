@@ -9,6 +9,56 @@ use crate::syntax::tree;
 use crate::types::{Size, Type};
 
 impl Checker {
+    /// Gives each name of a group its own constant, all made from earlier declarations only.
+    pub fn separate_constants(&mut self, items: &[tree::Item]) -> Vec<tree::Item> {
+        let mut separate = Vec::new();
+        for item in items {
+            let group = match item {
+                tree::Item::Const(group) if !group.others.is_empty() => group,
+                _ => {
+                    separate.push(item.clone());
+                    continue;
+                }
+            };
+
+            let names = || std::iter::once(&group.name).chain(&group.others);
+            let parts = match &group.value.kind {
+                tree::ExprKind::Tuple(parts) | tree::ExprKind::List(parts)
+                    if parts.len() == names().count() =>
+                {
+                    parts
+                }
+
+                _ => {
+                    let message =
+                        format!("these {} names need as many values written out", names().count());
+                    let example = names().map(|_| "0").collect::<Vec<_>>().join(", ");
+                    self.wrong_type(group.value.span, message, "write the values", example);
+                    continue;
+                }
+            };
+
+            let before = |name: &str| !names().any(|one| one.text == name);
+            for (name, value) in names().zip(parts) {
+                let sibling = not_fixed(value, &before);
+                if let Some(span) = sibling.filter(|_| not_fixed(value, &|_| true).is_none()) {
+                    let message = "these names get their values together".to_owned();
+                    let what = "use a value from an earlier line";
+                    self.wrong_type(span, message, what, "0".to_owned());
+                }
+
+                let one = tree::Const {
+                    name: name.clone(),
+                    others: Vec::new(),
+                    ty: None,
+                    value: value.clone(),
+                };
+                separate.push(tree::Item::Const(one));
+            }
+        }
+        separate
+    }
+
     /// `name: ty = value` at the left edge of a file.
     pub fn constant(&mut self, one: &tree::Const) {
         let (name, said) = (&one.name, one.ty.as_ref().map(|ty| self.type_of(ty)));

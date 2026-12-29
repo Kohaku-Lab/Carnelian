@@ -7,8 +7,9 @@ and end deeper lines. `NAME` is a word that is no keyword. `INT` is digits, also
 reader. `TEXT` stands between `"` or `'` on one line, or between three of them on several, with `\n`,
 `\t`, `\r`, `\0`, `\\`, `\"`, `\'`, `\x41` and `\u1234` in it. Behind an `r`, a `TEXT` has
 none of these, and a backslash stands for itself. `BYTES` is such a text behind a `b`.
-`FORMAT` is one behind an `f`, in which `{value}` and `{value:spec}` stand for a value, and `{{` for
-a brace.
+`FORMAT` is one behind an `f`, in which a value stands between braces and `{{` is a brace. A value may be
+followed by `=` to show its spelling, `!r` to show its representation, and `:spec` to say how to format it,
+in that order, as in `f"{name= !r:>10}"`.
 `RUST` is lines that are deeper than the one above them, and nobody looks into them.
 
 ```ebnf
@@ -18,7 +19,7 @@ names-taken = imported { "," imported } ;
 imported  = NAME [ "as" NAME ] ;
 export    = "export" NAME { "," NAME } "to" "python" [ "(" "release_gil" "=" ( "True" | "False" ) ")" ] NEWLINE ;
 derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
-constant  = variable-of-all NEWLINE ;
+constant  = ( variable-of-all | NAME "," NAME { "," NAME } "=" values ) NEWLINE ;
 variable-of-all = NAME [ ":" type ] "=" values ;
 alias     = "type" NAME "=" [ "distinct" ] type NEWLINE ;
 enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;

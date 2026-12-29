@@ -33,6 +33,12 @@ impl Repr for bool {
 
 impl Repr for String {
     fn write(&self, out: &mut String) {
+        self.as_str().write(out);
+    }
+}
+
+impl Repr for str {
+    fn write(&self, out: &mut String) {
         let quote = if self.contains('\'') && !self.contains('"') { '"' } else { '\'' };
 
         out.push(quote);

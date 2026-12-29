@@ -186,13 +186,33 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The representation requested by `!r` or `=`.
+    fn represented(&mut self, value: &program::Expr) -> Expr {
+        if value.ty == Type::None {
+            return Expr::Text("None".to_owned());
+        }
+        if !matches!(value.ty.bare(), Type::Str | Type::Distinct(..)) {
+            return self.shown(value);
+        }
+
+        self.is_shown(&value.ty);
+        let item = self.read(value);
+        let item = if matches!(value.ty, Type::Maybe(_)) || value.ty.is_plain() {
+            item.borrow()
+        } else {
+            item
+        };
+        self.help(Helper::Repr, vec![item])
+    }
+
     /// A value and how Rust has to write it, for what stands behind its `:`.
     fn with_spec(&mut self, value: &program::Expr, spec: &Spec) -> (Expr, String) {
-        let is_number = matches!(value.ty, Type::Int | Type::Float);
+        let is_number = !spec.repr && matches!(value.ty, Type::Int | Type::Float);
         let is_plain_int = value.ty == Type::Int && spec.digits.is_none();
 
         // The number itself.
         let mut text = match spec.digits {
+            None if spec.repr => self.represented(value),
             None => self.shown(value),
             Some(digits) => {
                 let mut number = match value.ty {

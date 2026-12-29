@@ -173,10 +173,12 @@
         {
           "begin": "\\{",
           "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.carnelian" } },
-          "end": "(:[^{}\"']*)?(\\})|(?=$)",
+          "end": "(=)?\\s*(!r)?(:[^{}\"']*)?(\\})|(?=$)",
           "endCaptures": {
-            "1": { "name": "constant.other.format.carnelian" },
-            "2": { "name": "punctuation.section.interpolation.end.carnelian" }
+            "1": { "name": "keyword.operator.debug.carnelian" },
+            "2": { "name": "constant.other.conversion.carnelian" },
+            "3": { "name": "constant.other.format.carnelian" },
+            "4": { "name": "punctuation.section.interpolation.end.carnelian" }
           },
           "contentName": "meta.interpolation.carnelian source.carnelian",
           "patterns": [{ "include": "#values" }]

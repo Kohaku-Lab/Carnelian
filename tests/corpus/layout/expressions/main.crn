@@ -1,0 +1,4 @@
+left,right=1,2
+
+def f():
+    print(f'{   left +right = !r:>8}')

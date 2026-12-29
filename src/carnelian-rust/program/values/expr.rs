@@ -259,6 +259,8 @@ pub enum Piece {
 /// How a value is written in a text.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Spec {
+    /// Whether to write the value as in a program.
+    pub repr: bool,
     /// What fills up the width.
     pub fill: Option<char>,
     /// `<`, `>` or `^`.
