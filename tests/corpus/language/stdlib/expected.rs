@@ -583,6 +583,11 @@ impl Duration {
         self._nanos < other._nanos
     }
 
+    /// Whether it is at most as long.
+    pub fn is_at_most(&self, other: &Duration) -> bool {
+        self._nanos <= other._nanos
+    }
+
     /// Whether both are as long.
     pub fn equals(&self, other: &Duration) -> bool {
         self._nanos == other._nanos
@@ -616,6 +621,14 @@ impl PartialOrd for Duration {
     fn gt(&self, other: &Self) -> bool {
         other.is_less(self)
     }
+
+    fn le(&self, other: &Self) -> bool {
+        self.is_at_most(other)
+    }
+
+    fn ge(&self, other: &Self) -> bool {
+        other.is_at_most(self)
+    }
 }
 
 impl std::fmt::Display for Duration {
@@ -643,12 +656,17 @@ impl Instant {
 
     /// The time from an earlier moment to this one, or nothing when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(111), 0))
+        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(115), 0))
     }
 
     /// Whether it is the earlier one.
     pub fn is_less(&self, other: &Instant) -> bool {
         self._nanos < other._nanos
+    }
+
+    /// Whether it is no later than another.
+    pub fn is_at_most(&self, other: &Instant) -> bool {
+        self._nanos <= other._nanos
     }
 
     /// Whether both are the same moment.
@@ -679,21 +697,29 @@ impl PartialOrd for Instant {
     fn gt(&self, other: &Self) -> bool {
         other.is_less(self)
     }
+
+    fn le(&self, other: &Self) -> bool {
+        self.is_at_most(other)
+    }
+
+    fn ge(&self, other: &Self) -> bool {
+        other.is_at_most(self)
+    }
 }
 
 /// A span of whole seconds.
 pub fn from_secs(seconds: i64) -> Duration {
-    Duration::new((crn::int(seconds) * 1000000000).at(65))
+    Duration::new((crn::int(seconds) * 1000000000).at(69))
 }
 
 /// A span of whole milliseconds.
 pub fn from_millis(milliseconds: i64) -> Duration {
-    Duration::new((crn::int(milliseconds) * 1000000).at(70))
+    Duration::new((crn::int(milliseconds) * 1000000).at(74))
 }
 
 /// A span of whole microseconds.
 pub fn from_micros(microseconds: i64) -> Duration {
-    Duration::new((crn::int(microseconds) * 1000).at(75))
+    Duration::new((crn::int(microseconds) * 1000).at(79))
 }
 
 /// A span of nanoseconds.
@@ -703,7 +729,7 @@ pub fn from_nanos(nanoseconds: i64) -> Duration {
 
 /// A span of seconds with a fraction. What is no number or does not fit stops the program.
 pub fn from_secs_float(seconds: f64) -> Duration {
-    Duration::new(crn::round(seconds * 1000000000.0, 85))
+    Duration::new(crn::round(seconds * 1000000000.0, 89))
 }
 
 /// The nanoseconds since this was asked for the first time, on a clock that nobody sets.
@@ -734,17 +760,17 @@ fn _unix_nanos() -> i64 {
 
 /// The whole seconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000000).at(145)
+    (crn::int(_unix_nanos()) / 1000000000).at(153)
 }
 
 /// The whole milliseconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp_millis() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000).at(150)
+    (crn::int(_unix_nanos()) / 1000000).at(158)
 }
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
 pub fn unix_timestamp_float() -> f64 {
-    crn::divide_ints(_unix_nanos(), 1000000000, 155)
+    crn::divide_ints(_unix_nanos(), 1000000000, 163)
 }
 
 mod crn {

@@ -49,9 +49,9 @@ def main():
     for left, right in AMOUNTS:
         x = parse_decimal(left) or stop
         y = parse_decimal(right) or stop
-        print(x, -x, x.abs(), x == y, x < y)
+        print(x, -x, x.abs(), x == y, x < y, x <= y, x >= y)
         print(x + y, x - y, x * y, x / y)
-        if not x < Decimal(0):
+        if x >= Decimal(0):
             print(x.sqrt())
     for text, style in ROUNDED:
         value = parse_decimal(text) or stop
@@ -99,7 +99,7 @@ def test_decimal_keeps_the_digits_of_python(folder: Path):
     wanted = []
     for left, right in amounts:
         x, y = decimal.Decimal(left), decimal.Decimal(right)
-        wanted.append(f"{x} {-x} {abs(x)} {x == y} {x < y}")
+        wanted.append(f"{x} {-x} {abs(x)} {x == y} {x < y} {x <= y} {x >= y}")
         wanted.append(f"{x + y} {x - y} {x * y} {x / y}")
         if x >= 0:
             wanted.append(str(x.sqrt()))

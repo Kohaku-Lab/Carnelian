@@ -45,6 +45,7 @@ def check_duration_operations():
     assert one.saturating_sub(two).is_zero()
     assert two.saturating_sub(one) == one
     assert one < two
+    assert one <= two and two >= one and one <= from_millis(1) and one >= from_millis(1)
     assert one == from_millis(1)
     assert str(one) == "1000000ns"
 
@@ -56,9 +57,10 @@ def check_monotonic_clock():
     after = Instant()
     elapsed = after.duration_since(before)
     assert before < after
+    assert before <= after and after >= before and before <= before
     assert elapsed.as_millis() >= 5
     assert before.duration_since(after).is_zero()
-    assert elapsed < before.elapsed() or elapsed == before.elapsed()
+    assert elapsed <= before.elapsed()
 
     short = from_millis(10)
     started = Instant()

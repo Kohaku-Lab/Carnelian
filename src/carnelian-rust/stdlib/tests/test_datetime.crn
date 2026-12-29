@@ -81,6 +81,7 @@ def check_timedelta():
     assert str(TimeDelta(microseconds=-1) * 1_000_000_000_000_000) == "-11575 days, 22:13:20"
     assert str(TimeDelta(milliseconds=10_000_000_000_000_000)) == "115740740 days, 17:46:40"
     assert b < a and -a < zero < b
+    assert b <= a and a >= b and a <= TimeDelta(seconds=5_400) and a >= TimeDelta(seconds=5_400)
 
     seen: dict[TimeDelta, str] = {a: "long", b: "short"}
     assert seen[TimeDelta(seconds=5_400)] == "long"
@@ -134,6 +135,7 @@ def check_date():
     assert Date(2024, 3, 1) - Date(2024, 2, 28) == TimeDelta(days=2)
     assert Date(2023, 3, 1) - Date(2023, 2, 28) == TimeDelta(days=1)
     assert first < epoch < leap < last
+    assert first <= epoch <= leap <= last and leap >= leap and last >= first
 
     holidays: dict[Date, str] = {Date(2024, 1, 1): "New Year", leap: "Leap Day"}
     assert holidays[Date(2024, 2, 29)] == "Leap Day"
@@ -160,6 +162,8 @@ def check_datetime():
     assert taipei.isoformat() == "2024-06-15T12:30:45.000500+08:00"
     assert ny == utc and ny.hour == 0 and ny.offset_minutes == -240
     assert taipei == utc
+    assert taipei <= utc and taipei >= utc
+    assert naive <= naive and naive >= naive and naive.replace(hour=0) <= naive
     assert taipei != naive
     assert not (taipei == naive)
     assert taipei - utc == TimeDelta()
@@ -172,6 +176,7 @@ def check_datetime():
 
     # Crossing midnight and year boundaries with offsets and deltas.
     eve = DateTime(2023, 12, 31, 23, 30, 0, 0, offset_minutes=0)
+    assert eve < utc and eve <= utc and utc >= eve
     assert eve.to_offset(480) == DateTime(2024, 1, 1, 7, 30, 0, 0, offset_minutes=480)
     assert eve + TimeDelta(hours=1) == DateTime(2024, 1, 1, 0, 30, 0, 0, offset_minutes=0)
     assert eve.earlier(TimeDelta(hours=24)) == DateTime(

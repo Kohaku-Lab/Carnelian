@@ -71,6 +71,10 @@ class Decimal:
         order = _magnitude(self, other)
         return order > 0 if self._negative else order < 0
 
+    def __le__(self, other: Decimal) -> bool:
+        """Whether the number is at most another."""
+        return not other < self
+
     def __hash__(self) -> int:
         """A hash of the value alone."""
         if not self:

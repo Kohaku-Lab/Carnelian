@@ -51,6 +51,10 @@ class Duration:
         """Whether it is the shorter one."""
         return self._nanos < other._nanos
 
+    def __le__(self, other: Duration) -> bool:
+        """Whether it is at most as long."""
+        return self._nanos <= other._nanos
+
     def __eq__(self, other: Duration) -> bool:
         """Whether both are as long."""
         return self._nanos == other._nanos
@@ -113,6 +117,10 @@ class Instant:
     def __lt__(self, other: Instant) -> bool:
         """Whether it is the earlier one."""
         return self._nanos < other._nanos
+
+    def __le__(self, other: Instant) -> bool:
+        """Whether it is no later than another."""
+        return self._nanos <= other._nanos
 
     def __eq__(self, other: Instant) -> bool:
         """Whether both are the same moment."""

@@ -93,7 +93,7 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 
 | Name | What it does |
 |---|---|
-| `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, dict key |
+| `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, `<=`, dict key |
 | `parse_uuid(text)` | parses canonical, compact hex, `{...}` braced, or `urn:uuid:` form, or raises `UuidError` |
 | `uuid4()` | random version 4 UUID from the operating system's secure random source, or raises `IoError` |
 | `uuid5(namespace, name)` | deterministic version 5 UUID from SHA-1 of `namespace` and UTF-8 `name` |
@@ -324,7 +324,7 @@ messages to Python's `logging`.
 | Name | What it does |
 |---|---|
 | `Instant()` | this moment, for measuring: `elapsed()`, `duration_since(earlier)` |
-| `Duration(nanos)` | a span of time: `as_secs()`, `as_secs_float()`, `as_millis()`, `+`, `-`, `<` |
+| `Duration(nanos)` | a span of time: `as_secs()`, `as_secs_float()`, `as_millis()`, `+`, `-`, `<`, `<=` |
 | `from_secs`, `from_millis`, `from_micros`, `from_nanos`, `from_secs_float` | makes one |
 | `sleep(seconds)`, `sleep_duration(duration)` | waits |
 | `unix_timestamp`, `unix_timestamp_millis`, `unix_timestamp_float` | the time since the beginning of 1970 |
@@ -335,10 +335,10 @@ A `Duration` is never negative. Taking the longer one from the shorter one stops
 
 | Name | What it does |
 |---|---|
-| `Date(year, month, day)` | a calendar day for years 1 to 9999: `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `to_ordinal()`, `isoformat()`, `strftime`, `replace`, `+`, `-`, `earlier`, `<`, `==`, dict key |
+| `Date(year, month, day)` | a calendar day for years 1 to 9999: `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `to_ordinal()`, `isoformat()`, `strftime`, `replace`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
 | `today()`, `from_ordinal`, `from_iso_calendar` | makes a `Date` from today in UTC, an ordinal, or an ISO week date |
-| `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `==`, `str` |
-| `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `==`, dict key |
+| `TimeDelta(days, seconds, microseconds, ...)` | a signed, normalized span of time: `total_seconds()`, `abs()`, `+`, `-`, `*`, `-x`, `<`, `<=`, `==`, `str` |
+| `DateTime(year, month, day, ...)` | a date and time to the microsecond, with `offset_minutes` from UTC or `None`: `date()`, `weekday()`, `isoweekday()`, `iso_calendar()`, `day_of_year()`, `replace`, `with_offset`, `to_offset`, `timestamp()`, `isoformat`, `strftime`, `+`, `-`, `earlier`, `<`, `<=`, `==`, dict key |
 | `now_utc()`, `from_timestamp` | makes a `DateTime` from the UTC clock or a Unix timestamp (default offset `0`, UTC) |
 | `parse_date(text)`, `parse_datetime(text)` | reads ISO 8601 as `fromisoformat` of Python 3.13 takes it (with offset minutes in `00`–`59`), or raises `DateTimeError` |
 | `strptime(text, format)` | reads a `DateTime` using `%Y %m %d %H %M %S %f %z %j %y %a %A %b %B %p %I %%`, or raises `DateTimeError` |

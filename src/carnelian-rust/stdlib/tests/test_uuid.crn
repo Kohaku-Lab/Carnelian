@@ -76,8 +76,8 @@ def check_equality_order_and_dict_key():
     assert a == a_copy
     assert a != b
     assert a < b
-    assert not b < a
-    assert not a < a_copy
+    assert a <= b and b >= a and a <= a_copy and a >= a_copy
+    assert not b <= a
     assert sorted([b, nil_uuid(), a]) == [nil_uuid(), a, b]
 
     labels: dict[Uuid, str] = {a: "first", b: "second"}

@@ -51,6 +51,9 @@ STOPS = {
     "float(1 if DateTime(2024, 1, 1) < DateTime(2024, 1, 1, offset_minutes=0) else 0)": (
         "cannot compare"
     ),
+    "float(1 if DateTime(2024, 1, 1) <= DateTime(2024, 1, 1, offset_minutes=0) else 0)": (
+        "cannot compare"
+    ),
     "(DateTime(2024, 1, 1) - DateTime(2024, 1, 1, offset_minutes=0)).total_seconds()": (
         "cannot subtract"
     ),

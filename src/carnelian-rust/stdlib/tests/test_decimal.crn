@@ -61,7 +61,11 @@ def _check_keys():
     b = _number("1.0")
     assert a == b and hash(a) == hash(b)
     assert -a < _number("-0.1") and b < _number("1.00000001")
-    assert _number("-0.00") == Decimal(0)
+    assert a <= b and a >= b and -a <= _number("-0.1") and _number("1.00000001") >= b
+    neg_zero = _number("-0.00")
+    zero = Decimal(0)
+    assert neg_zero == zero
+    assert neg_zero <= zero and neg_zero >= zero
     prices = {a: "one", Decimal(0): "zero"}
     assert prices[b] == "one"
     assert prices[_number("-0.00")] == "zero"

@@ -54,6 +54,10 @@ class Uuid:
                 return left < right
         return False
 
+    def __le__(self, other: Uuid) -> bool:
+        """Unsigned 128-bit big-endian at-most order, matching Python's `UUID`."""
+        return not other < self
+
     def __hash__(self) -> int:
         """A hash of the 16 bytes so a `Uuid` can be a dict key or set member."""
         return hash(self._bytes)

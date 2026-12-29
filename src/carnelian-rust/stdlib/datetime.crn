@@ -275,6 +275,14 @@ class TimeDelta:
             other.microseconds,
         )
 
+    def __le__(self, other: TimeDelta) -> bool:
+        """Whether this span is at most `other`."""
+        return (self.days, self.seconds, self.microseconds) <= (
+            other.days,
+            other.seconds,
+            other.microseconds,
+        )
+
     def __hash__(self) -> int:
         """The hash of the normalized span."""
         return hash((self.days, self.seconds, self.microseconds))
@@ -384,6 +392,10 @@ class Date:
     def __lt__(self, other: Date) -> bool:
         """Whether this date is earlier than `other`."""
         return (self.year, self.month, self.day) < (other.year, other.month, other.day)
+
+    def __le__(self, other: Date) -> bool:
+        """Whether this date is on or before `other`."""
+        return (self.year, self.month, self.day) <= (other.year, other.month, other.day)
 
     def __hash__(self) -> int:
         """The hash of the date, for use as a dict key or set member."""
@@ -631,6 +643,15 @@ class DateTime:
         if self.offset_minutes is None:
             return self._wall_micros() < other._wall_micros()
         return self._utc_micros() < other._utc_micros()
+
+    def __le__(self, other: DateTime) -> bool:
+        """Whether this moment is on or before `other`. Mixing aware and naive stops the program."""
+        assert (self.offset_minutes is None) == (
+            other.offset_minutes is None
+        ), "cannot compare a datetime with an offset and one without"
+        if self.offset_minutes is None:
+            return self._wall_micros() <= other._wall_micros()
+        return self._utc_micros() <= other._utc_micros()
 
     def __hash__(self) -> int:
         """The hash of the datetime, matching `==` across UTC offsets."""
