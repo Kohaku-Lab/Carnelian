@@ -66,6 +66,23 @@ impl Checker {
         let Some(args) = self.method_args(method, &form, name, args) else {
             return (ExprKind::Broken, form.gives);
         };
+        if let Type::List(item) = &of.ty {
+            if matches!(method, Method::Index | Method::Count | Method::Remove)
+                && !self.has_equal(item)
+            {
+                let message = format!("`{}` needs items that can be compared with `==`", name.text);
+
+                match item.as_ref() {
+                    Type::Param(one) => self.wrong_type(
+                        name.span,
+                        message,
+                        "say that it can",
+                        format!("[{}: Equal]", one.name),
+                    ),
+                    _ => self.wrong(Kind::Type, name.span, message),
+                }
+            }
+        }
 
         if method.changes() && self.need_place(&of) {
             self.change(&of, Change::Itself, written, of.span);

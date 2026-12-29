@@ -82,17 +82,36 @@ impl Lowerer<'_> {
         }
     }
 
-    /// `of[from:to]`.
+    /// `of[from:to]` or `of[from:to:step]`.
     pub fn slice(
         &mut self,
         of: &program::Expr,
         from: Option<&program::Expr>,
         to: Option<&program::Expr>,
-    ) -> Expr {
+        step: Option<&program::Expr>,
+        span: Span,
+    ) -> (Expr, Rep) {
+        if let Some(step) = step {
+            let of_expr = self.read(of);
+            let (from, to) = (self.opt_plain(from), self.opt_plain(to));
+            let step = self.plain(step);
+            let line = self.line(span);
+            let helper = if of.ty == Type::Str { Helper::TextSliceStep } else { Helper::SliceStep };
+            return (self.help(helper, vec![of_expr, from, to, step, line]), Rep::New);
+        }
+
         let helper = if of.ty == Type::Str { Helper::TextSlice } else { Helper::Slice };
         let of = self.read(of);
         let (from, to) = self.ends(from, to);
-        self.help(helper, vec![of, from, to])
+        (self.help(helper, vec![of, from, to]), Rep::Slice)
+    }
+
+    /// An optional integer expression as `Some(n)` or `None`.
+    pub fn opt_plain(&mut self, value: Option<&program::Expr>) -> Expr {
+        match value {
+            Some(one) => Expr::call("Some", self.plain(one)),
+            None => Expr::name("None"),
+        }
     }
 
     /// The numbers where a stretch begins and ends.

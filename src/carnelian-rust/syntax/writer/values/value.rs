@@ -43,7 +43,9 @@ pub fn value(one: &Expr, around: u8) -> String {
         | ExprKind::Choice { .. }
         | ExprKind::Rescue { .. } => logic(one, around),
 
-        ExprKind::Slice { of, from, to } => slice(of, from.as_deref(), to.as_deref()),
+        ExprKind::Slice { of, from, to, step } => {
+            slice(of, from.as_deref(), to.as_deref(), step.as_deref())
+        }
         ExprKind::List(items) => list(items),
         ExprKind::Expanded { dict, parts } => expanded(*dict, parts),
         ExprKind::Set(items) => format!("{{{}}}", with_commas(items)),

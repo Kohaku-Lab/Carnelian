@@ -166,7 +166,7 @@ impl Checker {
             },
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
-            tree::ExprKind::Slice { of, from, to } => self.slice(of, from, to),
+            tree::ExprKind::Slice { of, from, to, step } => self.slice(of, from, to, step),
             tree::ExprKind::Lambda(one) => self.lambda(one, inside, span),
             _ => self.made_of_others(value, inside),
         };

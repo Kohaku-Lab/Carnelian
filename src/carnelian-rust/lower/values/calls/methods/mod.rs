@@ -34,9 +34,17 @@ impl Lowerer<'_> {
                 let item = self.key(&args[0]);
                 (self.changed(of, args, "remove", vec![item]), Rep::New)
             }
+            Method::Remove if matches!(of.ty, Type::List(_)) => {
+                let given = vec![self.list_item_ref(&args[0]), self.line(span)];
+                (self.taken(Helper::ListRemove, of, args, given), Rep::New)
+            }
             Method::Remove => {
                 let given = vec![self.key(&args[0]), self.line(span)];
                 (self.taken(Helper::RemoveMember, of, args, given), Rep::New)
+            }
+
+            Method::Copy | Method::Index | Method::Count if matches!(of.ty, Type::List(_)) => {
+                self.of_list_read(method, of, args, span)
             }
 
             Method::Update => {
@@ -186,6 +194,48 @@ impl Lowerer<'_> {
                 copy.method("flatten", vec![])
             }
             _ => copy,
+        }
+    }
+
+    /// Read-only list methods: `copy`, `index`, and `count`.
+    fn of_list_read(
+        &mut self,
+        method: Method,
+        of: &program::Expr,
+        args: &[program::Expr],
+        span: Span,
+    ) -> (Expr, Rep) {
+        match method {
+            Method::Copy => {
+                self.note_because(of, Why::Kept);
+                (self.plain(of).method("to_vec", vec![]), Rep::New)
+            }
+
+            Method::Index => {
+                let of = self.read(of);
+                let item = self.list_item_ref(&args[0]);
+                let start = args.get(1).map_or(Expr::Int(0), |one| self.plain(one));
+                let end = args.get(2).map_or(Expr::name("i64::MAX"), |one| self.plain(one));
+                let line = self.line(span);
+                (self.help(Helper::ListIndex, vec![of, item, start, end, line]), Rep::Plain)
+            }
+
+            _ => {
+                let of = self.read(of);
+                let item = self.list_item_ref(&args[0]);
+                (self.help(Helper::ListCount, vec![of, item]), Rep::Plain)
+            }
+        }
+    }
+
+    /// A reference to an item to compare against elements of a list.
+    fn list_item_ref(&mut self, item: &program::Expr) -> Expr {
+        match item.ty {
+            Type::Str => text(self.value(item)),
+            Type::Bytes => self.read_exactly(item),
+            Type::Maybe(_) => self.owned(item).borrow(),
+            ref ty if !ty.is_plain() => self.read(item),
+            _ => self.plain(item).borrow(),
         }
     }
 

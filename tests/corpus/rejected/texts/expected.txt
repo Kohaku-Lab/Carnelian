@@ -36,7 +36,7 @@ main.crn:27:5: type: a str never changes; make a new one
 27 |     text[0] = "x"
    |     ^^^^^^^
 
-main.crn:28:9: type: only an entry of a dict can be deleted
+main.crn:28:9: type: only an entry of a dict or a slice of a list can be deleted
    |
 28 |     del text[0]
    |         ^^^^^^^

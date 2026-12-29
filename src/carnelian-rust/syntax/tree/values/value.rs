@@ -71,11 +71,12 @@ pub enum ExprKind {
         of: Box<Expr>,
         at: Box<Expr>,
     },
-    /// `of[from:to]`
+    /// `of[from:to]` or `of[from:to:step]`
     Slice {
         of: Box<Expr>,
         from: Option<Box<Expr>>,
         to: Option<Box<Expr>>,
+        step: Option<Box<Expr>>,
     },
     List(Vec<Expr>),
     /// A list or dict whose parts are single entries or whole collections marked with stars.

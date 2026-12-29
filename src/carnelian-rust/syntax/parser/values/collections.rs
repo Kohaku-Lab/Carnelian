@@ -161,13 +161,15 @@ impl Parser {
                     true => None,
                     false => Some(Box::new(self.value()?)),
                 };
-                ExprKind::Slice { of, from, to }
+
+                let step = match self.eat_mark(":") {
+                    true if !self.is_mark("]") => Some(Box::new(self.value()?)),
+                    _ => None,
+                };
+                ExprKind::Slice { of, from, to, step }
             }
         };
 
-        if self.is_mark(":") {
-            return self.fail_here("a slice has a start and an end, and no step yet");
-        }
         self.need("]", "after the place in the list")?;
         Ok(kind)
     }

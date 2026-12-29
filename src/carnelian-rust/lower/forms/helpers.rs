@@ -82,6 +82,12 @@ pub enum Helper {
     Join,
     /// Goes through a file line by line.
     Lines,
+    /// Counts occurrences of an item in a list.
+    ListCount,
+    /// Finds the index of an item in a list.
+    ListIndex,
+    /// Removes the first matching item from a list.
+    ListRemove,
     /// Left-aligns a text within a character width.
     Ljust,
     /// Stops because a value is empty.
@@ -146,8 +152,16 @@ pub enum Helper {
     Shown,
     /// Gives a stretch of a list, counted from either end.
     Slice,
+    /// Deletes a slice of a list in place.
+    SliceDel,
+    /// Computes the indices selected by a stepped slice.
+    SliceIndices,
     /// Gives a stretch of a list, to change its items.
     SliceMut,
+    /// Replaces a slice of a list in place.
+    SliceSet,
+    /// Copies items from a stepped slice of a list or bytes.
+    SliceStep,
     /// Puts a list in the order of keys that were worked out before.
     SortByKeys,
     /// Cuts a text at every place where another stands.
@@ -172,6 +186,8 @@ pub enum Helper {
     TextIndex,
     /// Slices characters from a text.
     TextSlice,
+    /// Copies characters from a stepped slice of a text.
+    TextSliceStep,
     /// Converts a text to title case.
     Title,
     /// An integer sum as the terms arrive.
@@ -202,6 +218,10 @@ impl Helper {
         match self {
             Helper::SplitSpace => &[Helper::Words],
             Helper::TextIndex => &[Helper::TextFind],
+            Helper::SliceStep | Helper::SliceSet | Helper::SliceDel | Helper::TextSliceStep => {
+                &[Helper::SliceIndices]
+            }
+
             Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {

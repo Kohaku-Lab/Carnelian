@@ -35,12 +35,13 @@ impl Checker {
         (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, item)
     }
 
-    /// `of[from:to]`.
+    /// `of[from:to]` or `of[from:to:step]`.
     pub fn slice(
         &mut self,
         of: &tree::Expr,
         from: &Option<Box<tree::Expr>>,
         to: &Option<Box<tree::Expr>>,
+        step: &Option<Box<tree::Expr>>,
     ) -> (ExprKind, Type) {
         let of = self.value(of);
         let ty = match of.ty {
@@ -51,8 +52,9 @@ impl Checker {
 
         let from = from.as_ref().map(|one| Box::new(self.place(one)));
         let to = to.as_ref().map(|one| Box::new(self.place(one)));
+        let step = step.as_ref().map(|one| Box::new(self.place(one)));
 
-        (ExprKind::Slice { of: Box::new(of), from, to }, ty)
+        (ExprKind::Slice { of: Box::new(of), from, to, step }, ty)
     }
 
     /// The number of a place in a list.

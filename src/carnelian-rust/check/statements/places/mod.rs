@@ -1,5 +1,7 @@
 //! Parts of something that get a value.
 
+mod slices;
+
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Step};
 use crate::check::values::{as_it_is, widened};
@@ -16,6 +18,9 @@ impl Checker {
     pub fn put(&mut self, place: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
         if let Some(lines) = self.put_item(place, value) {
             return lines;
+        }
+        if let tree::ExprKind::Slice { of, from, to, step } = &place.kind {
+            return self.put_slice(of, from, to, step, value, place.span);
         }
         let target = self.value_to_change(place);
         if target.ty == Type::Broken {
@@ -122,9 +127,14 @@ impl Checker {
     pub fn delete(&mut self, place: &tree::Expr) -> Vec<StmtKind> {
         let target = self.value(place);
 
+        if let ExprKind::Slice { of, .. } = &target.kind {
+            return self.delete_slice(of, target.clone(), place);
+        }
+
         let ExprKind::Entry { of, .. } = &target.kind else {
             if target.ty != Type::Broken {
-                let message = "only an entry of a dict can be deleted".to_owned();
+                let message =
+                    "only an entry of a dict or a slice of a list can be deleted".to_owned();
                 let (means, write) = match &target.kind {
                     ExprKind::Index { of, .. } if of.ty == Type::Str => {
                         ("make a new text instead", "text[:at] + text[at + 1:]")

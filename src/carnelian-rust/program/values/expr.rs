@@ -156,6 +156,7 @@ pub enum ExprKind {
         of: Box<Expr>,
         from: Option<Box<Expr>>,
         to: Option<Box<Expr>>,
+        step: Option<Box<Expr>>,
     },
     /// Whether `item` is one of a list, or a part of a text.
     Contains {

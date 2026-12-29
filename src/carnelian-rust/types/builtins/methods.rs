@@ -9,6 +9,8 @@ pub enum Method {
     Append,
     /// `xs.clear()`
     Clear,
+    /// `xs.copy()`, `d.copy()`, `s.copy()`
+    Copy,
     /// `xs.extend(ys)`
     Extend,
     /// `xs.insert(at, x)`
@@ -96,12 +98,16 @@ pub enum Method {
 }
 
 /// The methods of a list.
-const OF_LISTS: [(&str, Method); 7] = [
+const OF_LISTS: [(&str, Method); 11] = [
     ("append", Method::Append),
     ("clear", Method::Clear),
+    ("copy", Method::Copy),
+    ("count", Method::Count),
     ("extend", Method::Extend),
+    ("index", Method::Index),
     ("insert", Method::Insert),
     ("pop", Method::Pop),
+    ("remove", Method::Remove),
     ("reverse", Method::Reverse),
     ("sort", Method::Sort),
 ];

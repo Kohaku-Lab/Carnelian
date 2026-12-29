@@ -162,8 +162,8 @@ impl Lowerer<'_> {
 
             ExprKind::Variant { of, name, args } => (self.variant(of, name, args), Rep::New),
             ExprKind::SetComprehension(made) => (self.set_of(made), Rep::New),
-            ExprKind::Slice { of, from, to } => {
-                (self.slice(of, from.as_deref(), to.as_deref()), Rep::Slice)
+            ExprKind::Slice { of, from, to, step } => {
+                self.slice(of, from.as_deref(), to.as_deref(), step.as_deref(), value.span)
             }
             ExprKind::Join { .. } => (self.joined(value), Rep::New),
             ExprKind::Repeat { of, times } => (self.repeated(of, times), Rep::New),

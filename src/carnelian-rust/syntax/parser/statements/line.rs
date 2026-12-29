@@ -103,7 +103,7 @@ impl Parser {
 
         match target.kind {
             ExprKind::Name(text) => self.named(Name { text, span: target.span }),
-            ExprKind::Attribute { .. } | ExprKind::Index { .. } => {
+            ExprKind::Attribute { .. } | ExprKind::Index { .. } | ExprKind::Slice { .. } => {
                 self.need("=", "before the value")?;
                 if self.is_word("match") {
                     return self
@@ -151,5 +151,11 @@ impl Parser {
 
 /// Whether a value can be given to this.
 fn is_target(one: &Expr) -> bool {
-    matches!(one.kind, ExprKind::Name(_) | ExprKind::Attribute { .. } | ExprKind::Index { .. })
+    matches!(
+        one.kind,
+        ExprKind::Name(_)
+            | ExprKind::Attribute { .. }
+            | ExprKind::Index { .. }
+            | ExprKind::Slice { .. }
+    )
 }

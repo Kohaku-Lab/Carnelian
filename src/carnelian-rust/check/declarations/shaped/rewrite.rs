@@ -128,9 +128,9 @@ fn in_value(value: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
             one(at);
         }
 
-        ExprKind::Slice { of, from, to } => {
+        ExprKind::Slice { of, from, to, step } => {
             one(of);
-            from.iter_mut().chain(to).for_each(|end| one(end));
+            from.iter_mut().chain(to).chain(step).for_each(|end| one(end));
         }
 
         _ => in_items(value, change),

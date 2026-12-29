@@ -28,3 +28,11 @@ def calls(user: User):
     user.sort
     len(user.age)
     lambda a: a
+
+
+def bad_slices[T](xs: list[T], item: T, text: str):
+    xs.index(item)
+    text[1:3] = "ab"
+    del text[1:3]
+    nums = [1, 2, 3]
+    nums[1:3] = ["a"]

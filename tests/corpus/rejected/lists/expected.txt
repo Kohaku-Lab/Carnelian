@@ -106,3 +106,24 @@ main.crn:30:5: type: nothing says what this `lambda` takes
 30 |     lambda a: a
    |     ^^^^^^^^^^^
    = make it a function: def f(x: int) -> int:
+
+main.crn:34:8: type: `index` needs items that can be compared with `==`
+   |
+34 |     xs.index(item)
+   |        ^^^^^
+   = say that it can: [T: Equal]
+
+main.crn:35:5: type: a str never changes; make a new one
+   |
+35 |     text[1:3] = "ab"
+   |     ^^^^^^^^^
+
+main.crn:36:9: type: a str never changes; make a new one
+   |
+36 |     del text[1:3]
+   |         ^^^^^^^^^
+
+main.crn:38:18: type: the list holds int, and this is str
+   |
+38 |     nums[1:3] = ["a"]
+   |                  ^^^

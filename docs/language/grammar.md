@@ -54,7 +54,7 @@ line      = "pass" | "break" | "continue" | "return" [ values ] | "raise" [ valu
           | NAME [ ":" type ] "=" values | target "=" values | targets "=" values
           | target update value | value ;
 values    = value { "," value } ;
-target    = NAME | NAME "." NAME | NAME "[" value "]" ;
+target    = NAME | NAME "." NAME | NAME "[" value "]" | NAME "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 targets   = several "," several { "," several } ;
 several   = target | "(" target "," target { "," target } ")" ;
 update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
@@ -96,7 +96,7 @@ part      = atom { call | "." NAME | place } ;
 call      = "(" [ arguments [ "," ] ] ")" | "(" value each ")" ;
 arguments = value { "," value } { "," named } | named { "," named } ;
 named     = NAME "=" value ;
-place     = "[" values "]" | "[" [ value ] ":" [ value ] "]" ;
+place     = "[" values "]" | "[" [ value ] ":" [ value ] [ ":" [ value ] ] "]" ;
 
 atom      = INT | FLOAT | TEXT | BYTES | FORMAT | "True" | "False" | "None" | NAME | "(" value ")"
           | tuple | list | dict | set ;

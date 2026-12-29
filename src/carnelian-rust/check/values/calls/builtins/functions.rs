@@ -96,7 +96,7 @@ impl Checker {
 
         match list.kind {
             ExprKind::Comprehension(_) | ExprKind::Broken => self.passed_on(list, span),
-            _ => (ExprKind::Slice { of: Box::new(list), from: None, to: None }, ty),
+            _ => (ExprKind::Slice { of: Box::new(list), from: None, to: None, step: None }, ty),
         }
     }
 

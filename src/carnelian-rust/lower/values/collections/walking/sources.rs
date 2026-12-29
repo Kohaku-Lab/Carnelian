@@ -165,7 +165,7 @@ impl Lowerer<'_> {
         // Items that change need the list to be lent.
         if walk.next_changes(self) {
             let list = match &of.kind {
-                ExprKind::Slice { of, from, to } => {
+                ExprKind::Slice { of, from, to, step: None } => {
                     let (from, to) = self.ends(from.as_deref(), to.as_deref());
                     let args = vec![self.lend(of), from, to];
                     self.help(Helper::SliceMut, args)

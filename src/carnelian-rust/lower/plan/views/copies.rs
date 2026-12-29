@@ -85,9 +85,9 @@ impl Copies<'_> {
                 self.value(of, true);
                 self.value(at, false);
             }
-            ExprKind::Slice { of, from, to } => {
+            ExprKind::Slice { of, from, to, step } => {
                 self.value(of, is_read);
-                from.iter().chain(to).for_each(|end| self.value(end, false));
+                from.iter().chain(to).chain(step).for_each(|end| self.value(end, false));
             }
 
             ExprKind::Comprehension(one) | ExprKind::SetComprehension(one) => {

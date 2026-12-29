@@ -37,6 +37,14 @@ fn of_list(
         Method::Insert => (vec![Type::Int, item], Type::None, "xs.insert(at, x)"),
         Method::Pop if count == 0 => (vec![], item, "xs.pop()"),
         Method::Pop => (vec![Type::Int], item, "xs.pop(at)"),
+
+        Method::Index if count == 1 => (vec![item], Type::Int, "xs.index(x)"),
+        Method::Index if count == 2 => (vec![item, Type::Int], Type::Int, "xs.index(x, start)"),
+        Method::Index => (vec![item, Type::Int, Type::Int], Type::Int, "xs.index(x, start, end)"),
+        Method::Count => (vec![item], Type::Int, "xs.count(x)"),
+        Method::Remove => (vec![item], Type::None, "xs.remove(x)"),
+        Method::Copy => (vec![], list.clone(), "xs.copy()"),
+
         Method::Clear => (vec![], Type::None, "xs.clear()"),
         _ => (vec![], Type::None, "xs.reverse()"),
     }

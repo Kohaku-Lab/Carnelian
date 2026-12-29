@@ -256,9 +256,11 @@ def greet(user: User | None) -> str:
   Up to 16 `for` clauses can follow each other in a list, set, dict or generator. Each `if` applies before the next `for`.
 - `xs[0]` and `xs[-1]` give an item, or stop the program when there is none. `xs[1:]`, `xs[:-1]` and
   `xs[a:b]` give a new list and never stop.
+- `xs[0]` and `xs[-1]` give an item, or stop the program when there is none. `xs[1:]`, `xs[:-1]`,
+  `xs[a:b]` and `xs[::2]` give a new list and never stop (except step `0`).
 - `len(xs)` counts the items; `len(text)` counts characters.
-- `append`, `extend`, `insert`, `pop`, `clear` and `reverse` change a list, and so do `xs[0] = x` and
-  `xs += ys`. `xs + ys` and `xs * 2` give a new one.
+- `append`, `extend`, `insert`, `pop`, `remove`, `clear`, `reverse`, `index`, `count` and `copy` work as in Python,
+  and so do `xs[0] = x`, `xs[1:3] = ys`, `del xs[1:3]` and `xs += ys`. `xs + ys` and `xs * 2` give a new one.
 - `list(...)` and `sorted(...)` make a new list of anything that `for` goes through.
 - `xs.sort()` puts a list in order, `key=lambda u: u.score` says what to compare, and `reverse=True`
   turns the order around. `sorted` takes the same. Objects have an order when their class has `__lt__`. Items that are equal stay as they were. A `float`

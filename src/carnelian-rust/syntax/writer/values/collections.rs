@@ -70,9 +70,14 @@ pub fn pattern(one: &Pattern) -> String {
     parts.join(", ")
 }
 
-/// `of[from:to]`.
-pub fn slice(of: &Expr, from: Option<&Expr>, to: Option<&Expr>) -> String {
+/// `of[from:to]` or `of[from:to:step]`.
+pub fn slice(of: &Expr, from: Option<&Expr>, to: Option<&Expr>, step: Option<&Expr>) -> String {
     let end = |one: Option<&Expr>| one.map_or(String::new(), |one| value(one, 0));
 
-    format!("{}[{}:{}]", value(of, TIGHTEST), end(from), end(to))
+    match step {
+        Some(step) => {
+            format!("{}[{}:{}:{}]", value(of, TIGHTEST), end(from), end(to), value(step, 0))
+        }
+        None => format!("{}[{}:{}]", value(of, TIGHTEST), end(from), end(to)),
+    }
 }

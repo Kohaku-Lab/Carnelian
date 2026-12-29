@@ -34,8 +34,8 @@ impl Expr {
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
             ExprKind::Index { of, at } => vec![of, at],
-            ExprKind::Slice { of, from, to } => {
-                let ends = from.iter().chain(to).map(|end| &**end);
+            ExprKind::Slice { of, from, to, step } => {
+                let ends = from.iter().chain(to).chain(step).map(|end| &**end);
                 std::iter::once(&**of).chain(ends).collect()
             }
 
