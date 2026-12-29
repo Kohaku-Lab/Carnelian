@@ -65,12 +65,6 @@ main.crn:59:17: copy: `all[:]` is copied
    |                 ^^^^^^
    = why: what it is taken from changes while it is in use
 
-main.crn:61:19: copy: `all` is copied
-   |
-61 |     return sorted(all + words)
-   |                   ^^^
-   = why: both places have the same items afterwards
-
 main.crn:61:25: copy: `words` is copied
    |
 61 |     return sorted(all + words)
@@ -83,4 +77,4 @@ main.crn:65:12: copy: `all.get(name, [])` is copied
    |            ^^^^^^^^^^^^^^^^^
    = why: it is in `all`, which keeps it
 
-14 values are copied, 3 of them in a loop; the program asks for 1 more with `clone`
+13 values are copied, 3 of them in a loop; the program asks for 1 more with `clone`

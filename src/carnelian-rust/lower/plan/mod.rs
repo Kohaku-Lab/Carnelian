@@ -1,5 +1,6 @@
 //! What is known about the variables of a function before it is lowered.
 
+mod last;
 mod names;
 mod told;
 mod uses;

@@ -2,7 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::lower::plan::last::{collect, may_leave, merge_branches, safe_last_in_line};
 use crate::program::{Closure, Exit, Expr, ExprKind, Function, Stmt, StmtKind, VarId};
+
+/// The latest movable addresses of each variable so far (`None` when a use cannot move).
+pub type Latest = HashMap<VarId, Option<Vec<usize>>>;
 
 /// The uses of the variables of a function.
 #[derive(Default)]
@@ -16,8 +20,8 @@ pub struct Uses {
     /// The uses after which nothing needs the variable, by where they are in memory.
     last: HashSet<usize>,
 
-    /// The latest use of each variable so far, unless it may come again.
-    latest: HashMap<VarId, Option<usize>>,
+    /// The latest uses of each variable so far, unless it may come again.
+    latest: Latest,
     /// The loops around each variable where it got its first value.
     homes: HashMap<VarId, Vec<usize>>,
     /// The variables that the names of a `match` around are parts of.
@@ -40,7 +44,7 @@ impl Uses {
         let mut uses = Uses::default();
         uses.block(&function.body);
 
-        uses.last.extend(uses.latest.values().copied().flatten());
+        uses.last.extend(uses.latest.values().flatten().flatten().copied());
         uses
     }
 
@@ -68,29 +72,57 @@ impl Uses {
                 self.line(line);
             }
             self.renewed(line, &lines[at + 1..]);
+
             if is_loop {
                 self.count += 1;
                 self.loops.push(self.count);
             }
-
             if is_while {
                 self.line(line);
             }
 
-            // What names look into is not given away.
-            let held = self.held.len();
-            if let StmtKind::Match { subject, .. } = &line.kind {
-                self.held.extend(subject.root());
-            }
-
-            // What stands behind `finally` still comes after a line that leaves.
-            let has_finally = matches!(&line.kind, StmtKind::Try(one) if !one.finally.is_empty());
-            self.at_last += usize::from(has_finally);
-            line.blocks().into_iter().for_each(|block| self.block(block));
-            self.at_last -= usize::from(has_finally);
-            self.held.truncate(held);
+            self.sub_blocks(line);
             if is_loop {
                 self.loops.pop();
+            }
+        }
+    }
+
+    /// Walks the child blocks of `line`, branching `latest` across mutually exclusive arms.
+    fn sub_blocks(&mut self, line: &Stmt) {
+        match &line.kind {
+            StmtKind::If { body, otherwise, .. } => {
+                let before = self.latest.clone();
+                self.block(body);
+                let yes = std::mem::replace(&mut self.latest, before.clone());
+                self.block(otherwise);
+                let no = std::mem::take(&mut self.latest);
+                self.latest = merge_branches(&before, &[yes, no]);
+            }
+
+            StmtKind::Match { subject, arms } => {
+                let before = self.latest.clone();
+                let mut after = Vec::with_capacity(arms.len());
+                for arm in arms {
+                    self.latest = before.clone();
+                    let held = self.held.len();
+                    if !arm.case.vars().is_empty() {
+                        self.held.extend(subject.root());
+                    }
+
+                    self.block(&arm.body);
+                    self.held.truncate(held);
+                    after.push(std::mem::take(&mut self.latest));
+                }
+                self.latest = merge_branches(&before, &after);
+            }
+
+            _ => {
+                let has_finally =
+                    matches!(&line.kind, StmtKind::Try(one) if !one.finally.is_empty());
+                self.at_last += usize::from(has_finally);
+                line.blocks().into_iter().for_each(|block| self.block(block));
+                self.at_last -= usize::from(has_finally);
             }
         }
     }
@@ -104,9 +136,9 @@ impl Uses {
         let mut found = Vec::new();
         line.values().into_iter().for_each(|value| collect(value, false, &mut found));
 
-        for (var, at, is_again) in &found {
-            let is_alone = found.iter().filter(|(other, ..)| other == var).count() == 1;
-            if !is_alone || *is_again || self.held.contains(var) {
+        let mut checked = HashSet::new();
+        for (var, _, _) in &found {
+            if !checked.insert(*var) || self.held.contains(var) {
                 continue;
             }
 
@@ -115,8 +147,15 @@ impl Uses {
             };
             let is_new =
                 |one: &Stmt| matches!(one.kind, StmtKind::Set { var: new, .. } if new == *var);
-            if next.iter().take_while(is_free).any(is_new) {
-                self.last.insert(*at);
+            if !next.iter().take_while(is_free).any(is_new) {
+                continue;
+            }
+
+            let safe = safe_last_in_line(line, *var);
+            for (v, at, is_again) in &found {
+                if v == var && !*is_again && safe.contains(at) {
+                    self.last.insert(*at);
+                }
             }
         }
     }
@@ -193,68 +232,41 @@ impl Uses {
             });
         }
 
-        for (var, at, is_again) in &found {
-            let is_alone = found.iter().filter(|(other, ..)| other == var).count() == 1;
+        self.record_line_uses(line, &found, leaves);
+    }
+
+    /// Updates `latest` and `last` for every variable appearing in `found`.
+    fn record_line_uses(&mut self, line: &Stmt, found: &[(VarId, usize, bool)], leaves: bool) {
+        let mut seen = HashSet::new();
+        for (var, _, _) in found {
+            if !seen.insert(*var) {
+                continue;
+            }
+
             let is_home = match self.homes.get(var) {
                 Some(home) => *home == self.loops,
                 None => self.loops.is_empty(),
             };
-
-            // What leaves the function comes last on its way, whatever stands below.
             let is_held = self.held.contains(var);
-            let is_free = is_alone && !is_again && !is_held && (is_home || leaves);
-            if leaves && is_free {
-                self.last.insert(*at);
-                self.latest.insert(*var, Some(*at));
+            if is_held || !(is_home || leaves) {
+                self.latest.insert(*var, None);
+                continue;
+            }
+
+            let safe = safe_last_in_line(line, *var);
+            let movable: Vec<usize> = found
+                .iter()
+                .filter(|(v, at, is_again)| v == var && !*is_again && safe.contains(at))
+                .map(|(_, at, _)| *at)
+                .collect();
+
+            if leaves && !movable.is_empty() {
+                self.last.extend(movable.iter().copied());
+                self.latest.insert(*var, Some(movable));
             } else {
-                self.latest.insert(*var, is_free.then_some(*at));
+                self.latest.insert(*var, (!movable.is_empty()).then_some(movable));
             }
         }
-    }
-}
-
-/// Whether something may leave a line before its end, or whether it has more lines in it.
-fn may_leave(line: &Stmt) -> bool {
-    let is_plain = matches!(
-        line.kind,
-        StmtKind::Set { .. } | StmtKind::Put { .. } | StmtKind::Value(_) | StmtKind::Unpack { .. }
-    );
-
-    let mut leaves = !is_plain;
-    for value in line.values() {
-        value.walk(&mut |one| {
-            leaves |= matches!(
-                one.kind,
-                ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Closure(_)
-            );
-        });
-    }
-    leaves
-}
-
-/// Collects the variables in a value, each with its place and whether it may be used there again.
-fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool)>) {
-    if let ExprKind::Local(var) = value.kind {
-        found.push((var, place(value), is_again));
-        return;
-    }
-
-    let runs_often = matches!(
-        value.kind,
-        ExprKind::Comprehension(_)
-            | ExprKind::SetComprehension(_)
-            | ExprKind::DictComprehension(_)
-            | ExprKind::Test(_)
-            | ExprKind::Sort(_)
-            | ExprKind::Sorted(_)
-            | ExprKind::Handled { .. }
-    );
-
-    for child in value.children() {
-        // The call before `or raise` runs once, and the error behind it in a function of its own.
-        let is_call =
-            matches!(&value.kind, ExprKind::Handled { call, .. } if std::ptr::eq(&**call, child));
-        collect(child, is_again || runs_often && !is_call, found);
     }
 }
 
