@@ -1,21 +1,18 @@
-# Carnelian Night Synthwave
+# Carnelian Night
 
-A modular chiptune synthesizer without external dependencies, written entirely in Carnelian. It renders a short track,
-prints an ASCII loudness picture, and writes a mono 16-bit PCM WAVE file.
+From this folder, render the track at the default 120 beats per minute, or choose
+an integer tempo from 30 to 300:
 
-- `wave.crn` defines composable oscillators and uses `std.math` trigonometry and powers, plus seeded `std.random` noise.
-- `sequencer.crn` contains bass, arpeggio, pad and drum patterns with exponential envelopes from `std.math`.
-- `effects.crn` contains the low-pass, delay, warm `tanh` soft clip, and fade effects.
-- `wav.crn` encodes RIFF/WAVE bytes and uses `std.math.clamp` and `round_to` for PCM conversion.
-- `main.crn` provides `--output`/`-o`, `--bpm`/`-b`, built-in `--help`, timing with `std.time.Instant`, and an RMS summary.
-
-```console
-cd examples/showcases/synthwave
-carnelian check main.crn
-carnelian format --check main.crn wave.crn sequencer.crn effects.crn wav.crn
-carnelian run main.crn --output carnelian_night.wav --bpm 120
-ffplay carnelian_night.wav
+```sh
+carnelian run main.crn
+carnelian run main.crn --bpm 96
 ```
 
-The default output is `carnelian_night.wav` in the current folder. The track is seven seconds, mono, 44.1 kHz and 16-bit.
-The seeded noise generator makes repeated runs deterministic. When a file cannot be written, the program reports the I/O error.
+Each run writes or replaces `carnelian_night.wav` here (seven seconds of mono,
+16-bit PCM at 44,100 Hz). It prints a graph of the peak levels. Open the file
+in a WAV player to listen.
+
+[sequencer.crn](sequencer.crn) holds the notes and drum patterns. The `+` in
+`pad_pattern` builds a tree of signals; [wave.crn](wave.crn) evaluates that tree
+at each sample time. In `main`, try changing the order of the [effects](effects.crn).
+Each edits the same list before [wav.crn](wav.crn) packs the samples as bytes.

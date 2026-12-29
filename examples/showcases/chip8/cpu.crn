@@ -180,8 +180,10 @@ class Cpu:
 def boot() -> Cpu:
     """Start with a blank screen and the hexadecimal font at 0x050."""
     memory = [u8(0) for _ in range(SIZE)]
-    for n, row in enumerate(FONT):
-        memory[0x50 + n] = u8(row)
+    for digit, rows in enumerate(FONT):
+        for n, row in enumerate(rows):
+            memory[0x50 + digit * 5 + n] = u8(row)
+
     return Cpu(
         memory,
         [u8(0) for _ in range(16)],

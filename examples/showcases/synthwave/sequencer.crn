@@ -11,13 +11,14 @@ RELEASE = 0.012
 class Pattern:
     """Notes of equal length that repeat."""
 
-    notes: list[int]
+    notes: list[Signal]
     steps_per_second: float
 
-    def note_at(self, at: float) -> int:
-        """Select the note active at a time in seconds."""
+    def sample(self, at: float) -> float:
+        """Play the current note with its attack and release."""
         step = floor(at * self.steps_per_second)
-        return self.notes[step % len(self.notes)]
+        note = self.notes[step % len(self.notes)]
+        return note.sample(at) * self.gate_at(at)
 
     def gate_at(self, at: float) -> float:
         """How open a note is, with exponential attack and release edges."""
@@ -28,28 +29,23 @@ class Pattern:
         return clamp(min(attack, release), 0.0, 1.0)
 
 
-def bass_pattern() -> Pattern:
+def bass_pattern(beat: float) -> Pattern:
     """Return the repeating eight-step bassline."""
-    return Pattern([36, 36, 43, 36, 31, 31, 38, 31], 4.0)
+    notes = [36, 36, 43, 36, 31, 31, 38, 31]
+    return Pattern([tone(n, 0.24, Shape.Pulse(0.42)) for n in notes], 2.0 / beat)
 
 
-def arp_pattern() -> Pattern:
+def arp_pattern(beat: float) -> Pattern:
     """Return a sixteen-step minor arpeggio."""
-    return Pattern([60, 63, 67, 72, 67, 63, 60, 55, 58, 62, 65, 70, 65, 62, 58, 55], 8.0)
+    notes = [60, 63, 67, 72, 67, 63, 60, 55, 58, 62, 65, 70, 65, 62, 58, 55]
+    return Pattern([supersaw(n, 0.16) for n in notes], 4.0 / beat)
 
 
-def pad_pattern() -> Pattern:
-    """Return the slow progression, a new root every four seconds."""
-    return Pattern([48, 48, 55, 55, 43, 43, 50, 50], 0.5)
-
-
-def music_at(at: float, bass: Pattern, arp: Pattern, pad: Pattern) -> Signal:
-    """Build the layered melodic signal active at a time."""
-    bass_voice = tone(bass.note_at(at), 0.24, Shape.Pulse(0.42)) * bass.gate_at(at)
-    lead_voice = supersaw(arp.note_at(at), 0.16) * arp.gate_at(at)
-    root = pad.note_at(at)
-    pad_voice = (supersaw(root, 0.10) + tone(root + 12, 0.05, Shape.Sine)) * pad.gate_at(at)
-    return bass_voice + lead_voice + pad_voice
+def pad_pattern(beat: float) -> Pattern:
+    """Return the slow progression, a new root every eight beats."""
+    roots = [48, 48, 55, 55, 43, 43, 50, 50]
+    notes = [supersaw(n, 0.10) + tone(n + 12, 0.05, Shape.Sine) for n in roots]
+    return Pattern(notes, 1.0 / (4.0 * beat))
 
 
 def kick(at: float, beat: float) -> float:

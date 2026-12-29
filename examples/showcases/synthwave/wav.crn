@@ -1,6 +1,6 @@
 """Pure-Carnelian RIFF/WAVE encoding using bytes and checked file output."""
 
-from std.math import clamp, round_to
+from std.math import clamp
 
 
 def little_u16(value: int) -> bytes:
@@ -19,7 +19,7 @@ def pcm16(samples: list[float]) -> bytes:
     """Turn samples between -1 and 1 into signed little-endian PCM frames."""
     data: list[int] = []
     for sample in samples:
-        value = int(round_to(clamp(sample, -1.0, 1.0) * 32767.0, 0))
+        value = round(clamp(sample, -1.0, 1.0) * 32767.0)
         data.extend([value & 0xFF, value >> 8 & 0xFF])
     return bytes(data)
 

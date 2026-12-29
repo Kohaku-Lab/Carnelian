@@ -1,7 +1,7 @@
 """A spinning, faceted Carnelian gemstone raymarcher for truecolor terminals."""
 
 from std.cli import CliError, Parser
-from std.env import args, var
+from std.env import args
 from std.io import flush_stdout, write_stdout
 from std.math import PI, TAU, clamp, cos, sin, sqrt
 from std.time import Instant, from_millis, sleep_duration
@@ -224,16 +224,16 @@ enum Mode:
 
 
 class Screen:
-    """Clears the terminal, hides the cursor and restores it on exit."""
+    """Clears the terminal and resets its colors after playback."""
 
     def __enter__(mutable self) -> Screen:
         """Prepares the terminal for smooth full-frame updates."""
-        write_stdout("\x1b[?25l\x1b[2J") or stop
+        write_stdout("\x1b[2J") or stop
         return self
 
     def __exit__(mutable self):
-        """Shows the cursor and resets terminal colors."""
-        write_stdout("\x1b[?25h\x1b[0m\n") or stop
+        """Resets terminal colors."""
+        write_stdout("\x1b[0m\n") or stop
 
 
 def parse_mode(name: str) -> Mode raises CliError:
@@ -250,12 +250,12 @@ def parse_mode(name: str) -> Mode raises CliError:
 
 
 def spin(angle: float, size: int, limit: int) raises IoError:
-    """Caches one eighth-turn and repeats it until the frame limit or interruption."""
+    """Caches one eighth-turn and repeats it until the frame limit."""
     frames: list[str] = []
     interval = from_millis(28)
     shown = 0
     with Screen():
-        while limit == 0 or shown < limit:
+        while shown < limit:
             start = Instant()
             index = shown % 32
             if index == len(frames):
@@ -272,21 +272,16 @@ def spin(angle: float, size: int, limit: int) raises IoError:
 def main() raises CliError, IoError:
     """Spins the stone or renders its opening frame once."""
     parser = Parser("gemstone", "Render a faceted Carnelian gemstone.")
-    parser.option("mode", "m", "spin, frame or ppm (default GEMSTONE_MODE or spin)")
+    parser.option("mode", "m", "spin, frame or ppm (default spin)")
     parser.option("size", "s", "pixels per side (even for ANSI, default 46 or 400 for ppm)")
-    parser.option("output", "o", "PPM path (default gemstone.ppm)")
-    parser.option("frames", "f", "stop spinning after this many frames (default unlimited)")
+    parser.option("frames", "f", "stop after this many frames (default 96)")
 
-    argv = args()
-    if len(argv) > 0 and argv[0] == "--":
-        argv = argv[1:]
-    given = parser.parse(argv) or raise
+    given = parser.parse(args()) or raise
     if given.help_requested:
         print(parser.help_text())
         return
 
-    fallback = var("GEMSTONE_MODE") or "spin"
-    mode = parse_mode(given.option_or("mode", fallback)) or raise
+    mode = parse_mode(given.option_or("mode", "spin")) or raise
     requested = given.option_int("size") or raise
     default_size = 400 if mode == Mode.Ppm else 46
     size = default_size if requested is None else requested
@@ -302,9 +297,8 @@ def main() raises CliError, IoError:
     angle = 0.24
     match mode:
         case Mode.Ppm:
-            path = given.option_or("output", "gemstone.ppm")
-            write_bytes(path, ppm_frame(gemstone(angle), size)) or raise
+            write_bytes("gemstone.ppm", ppm_frame(gemstone(angle), size)) or raise
         case Mode.Frame:
             print(ansi_frame(gemstone(angle), size))
         case Mode.Spin:
-            spin(angle, size, frames or 0) or raise
+            spin(angle, size, frames or 96) or raise

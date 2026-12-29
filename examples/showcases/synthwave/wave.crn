@@ -21,7 +21,7 @@ enum Shape:
     Pulse(width: float)
 
     def at(self, phase: float) -> float:
-        """The height of the wave, between -1 and 1 for a wave that is centered on zero."""
+        """The height of the wave at this point in its cycle."""
         match self:
             case Shape.Triangle:
                 return 1.0 - abs(phase * 4.0 - 2.0)
@@ -35,11 +35,10 @@ enum Shape:
 
 
 enum Signal:
-    """A sound: one oscillator, or others that are mixed and scaled."""
+    """A sound: one oscillator, or a mix of two other sounds."""
 
     Tone(hz: float, level: float, shape: Shape)
     Mix(left: Signal, right: Signal)
-    Scale(source: Signal, amount: float)
 
     def sample(self, at: float) -> float:
         """Evaluate a signal at a sample time in seconds."""
@@ -49,16 +48,10 @@ enum Signal:
                 return shape.at(phase) * level
             case Signal.Mix(left, right):
                 return left.sample(at) + right.sample(at)
-            case Signal.Scale(source, amount):
-                return source.sample(at) * amount
 
     def __add__(self, other: Signal) -> Signal:
         """Mix two signals with the familiar plus operator."""
         return Signal.Mix(self, other)
-
-    def __mul__(self, amount: float) -> Signal:
-        """Scale a signal with the familiar multiplication operator."""
-        return Signal.Scale(self, amount)
 
 
 def tone(midi: int, level: float, shape: Shape) -> Signal:

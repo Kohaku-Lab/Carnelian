@@ -1,103 +1,65 @@
-"""Generate a dependency-free Carnelian night-drive chiptune WAV."""
+"""Render a short track, add effects and write a mono WAV file."""
 
-from std.cli import CliError, Parsed, Parser
+from std.cli import CliError, Parser
 from std.env import args
-from std.math import PI, sqrt
-from std.text import pad_left, pad_right
-from std.time import Instant
+from std.math import sqrt
 
 from .effects import Delay, Effect, FadeOut, LowPass, SoftClip
-from .sequencer import arp_pattern, bass_pattern, hihat, kick, music_at, pad_pattern, snare
+from .sequencer import arp_pattern, bass_pattern, hihat, kick, pad_pattern, snare
 from .wav import save
 from .wave import SAMPLE_RATE
 
 OUTPUT = "carnelian_night.wav"
 DURATION = 7
-BEAT = 0.5
-COLUMNS = 64
-ROWS = 8
 
 
-def parser() -> Parser:
-    """Describe the command-line options for the renderer."""
-    parser = Parser("synthwave", "Render a seven-second modular synthwave track.")
-    parser.option("output", "o", "WAV output path", default=OUTPUT)
-    parser.option("bpm", "b", "tempo in beats per minute", default="120")
-    return parser
-
-
-def bpm_value(given: Parsed) -> float raises CliError:
-    """Read the tempo option as a required positive number."""
-    value = given.option_float("bpm") or raise
-    if value is None:
-        raise CliError("--bpm needs a number")
-    return value
-
-
-def render(bpm: float) -> list[float]:
-    """Render bass, arpeggio, pad, and drum parts at the requested tempo."""
-    bass = bass_pattern()
-    arp = arp_pattern()
-    pad = pad_pattern()
+def render(bpm: int) -> list[float]:
+    """Render bass, arpeggio, pad and drums at the same tempo."""
     beat = 60.0 / bpm
+    bass = bass_pattern(beat)
+    arp = arp_pattern(beat)
+    pad = pad_pattern(beat)
+
     samples: list[float] = []
     for index in range(SAMPLE_RATE * DURATION):
         at = index / SAMPLE_RATE
-        voice = music_at(at, bass, arp, pad)
+        melody = bass.sample(at) + arp.sample(at) + pad.sample(at)
         drums = kick(at, beat) + snare(at, beat) + hihat(at, beat)
-        samples.append(voice.sample(at) + drums)
+        samples.append(melody + drums)
     return samples
 
 
-def peak_of(samples: list[float]) -> float:
-    """Return the largest distance of any sample from zero."""
-    return max([abs(sample) for sample in samples])
-
-
-def rms_of(samples: list[float]) -> float:
-    """Return the root-mean-square level of the samples."""
-    return sqrt(sum([sample * sample for sample in samples]) / len(samples))
-
-
 def preview(samples: list[float]):
-    """Print the loudness across the finished track, one bar for each stretch of it."""
-    width = len(samples) // COLUMNS
-    peaks = [peak_of(samples[i * width : (i + 1) * width]) for i in range(COLUMNS)]
-    rate = SAMPLE_RATE
-    pi = PI
-    print(f"\nCARNELIAN NIGHT // {rate} Hz // 16-bit PCM // pi={pi:.3f}")
-    border = "     +" + "-" * COLUMNS + "+"
-    print(border)
-    for row in range(ROWS):
-        threshold = (ROWS - row) / ROWS
-        line = "".join(["█" if peak >= threshold else "·" for peak in peaks])
-        print(f"{pad_left(f'{threshold:.2f}', 4)} |{line}|")
-    print(pad_right(border, len(border)))
+    """Print the peak level across the track, one column per interval."""
+    peaks: list[float] = []
+    for i in range(64):
+        part = samples[i * len(samples) // 64 : (i + 1) * len(samples) // 64]
+        peaks.append(max(abs(sample) for sample in part))
+
+    for row in range(8, 0, -1):
+        threshold = row / 8
+        line = "".join(["#" if peak >= threshold else " " for peak in peaks])
+        print(f"{threshold:.2f} |{line}|")
 
 
 def main() raises CliError, IoError:
-    """Render, process, save, and preview the showcase track."""
-    given = parser().parse(args()) or raise
+    """Render, process, save and preview the track."""
+    parser = Parser("synthwave", "Render a seven-second track.")
+    parser.option("bpm", "b", "beats per minute, 30 to 300", default="120")
+    given = parser.parse(args()) or raise
     if given.help_requested:
-        print(parser().help_text())
+        print(parser.help_text())
         return
 
-    output = given.option_or("output", OUTPUT)
-    bpm = bpm_value(given) or raise
-
-    started = Instant()
+    bpm = given.option_int("bpm") or raise
+    if bpm is None or not 30 <= bpm <= 300:
+        raise CliError("--bpm must be between 30 and 300")
     samples = render(bpm)
     effects: list[any Effect] = [LowPass(2000.0), Delay(0.18, 0.28), SoftClip(1.8), FadeOut(1.2)]
     for effect in effects:
         effect.apply(samples)
-    save(output, samples, SAMPLE_RATE) or raise
+    save(OUTPUT, samples, SAMPLE_RATE) or raise
 
-    elapsed = started.elapsed()
-    seconds = len(samples) / SAMPLE_RATE
-    speed = seconds / elapsed.as_secs_float()
-    print(
-        f"Track summary: {seconds:.1f}s, {len(samples)} frames, peak {peak_of(samples):.3f}, RMS {rms_of(samples):.3f}"
-    )
-    print(f"Rendered {seconds:.1f}s audio in {elapsed.as_millis()} ms ({speed:.0f}x real-time)")
-    print(f"Output: {output} (play with aplay, ffplay, or your media player)")
+    rms = sqrt(sum(sample * sample for sample in samples) / len(samples))
+    print(f"{OUTPUT}: {len(samples)} frames at {SAMPLE_RATE} Hz, RMS {rms:.3f}")
     preview(samples)

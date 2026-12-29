@@ -2,16 +2,13 @@
 
 from .cpu import Cpu, RomError, boot
 from .opcode import UnknownOpcode, decode
-from .roms import ricochet
+from .roms import pack, ricochet
 
 
 def run_words(words: list[int]) -> Cpu:
     """Execute a straight-line program on a fresh machine."""
     cpu = boot()
-    data: list[int] = []
-    for word in words:
-        data.extend([word >> 8, word & 255])
-    cpu.install(bytes(data)) or stop
+    cpu.install(pack(words)) or stop
     for _ in words:
         cpu.step() or stop
     return cpu
@@ -96,10 +93,7 @@ def check_control_and_random():
         0x6499,  # skipped
         0x642A,  # V4 = 0x2A
     ]
-    data: list[int] = []
-    for word in program:
-        data.extend([word >> 8, word & 255])
-    cpu.install(bytes(data)) or stop
+    cpu.install(pack(program)) or stop
     for _ in range(12):
         cpu.step() or stop
     assert cpu.v[3] == 10 and cpu.v[4] == 0x2A
@@ -193,10 +187,7 @@ def check_keys_and_timers():
         0xF118,  # sound = V1
         0xF307,  # V3 = delay
     ]
-    data: list[int] = []
-    for word in program:
-        data.extend([word >> 8, word & 255])
-    cpu.install(bytes(data)) or stop
+    cpu.install(pack(program)) or stop
 
     # Stray bits above the 16-key mask must not satisfy FX0A.
     cpu.keys = 1 << 16
@@ -244,10 +235,7 @@ def check_errors():
         [0x1FFF],
     ]:
         cpu = boot()
-        data: list[int] = []
-        for word in program:
-            data.extend([word >> 8, word & 255])
-        cpu.install(bytes(data)) or stop
+        cpu.install(pack(program)) or stop
         for _ in range(len(program) - 1):
             cpu.step() or stop
         if len(program) == 1:

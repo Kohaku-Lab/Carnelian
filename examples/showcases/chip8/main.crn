@@ -1,8 +1,7 @@
 """Trace an instruction stream or play it on a green phosphor terminal."""
 
 from std.cli import CliError, Parsed, Parser
-from std.env import args, var
-from std.fs import exists
+from std.env import args
 from std.io import flush_stdout, write_stdout
 from std.time import Duration, Instant, from_nanos, sleep_duration
 from std.encoding.hex import encode_upper
@@ -14,16 +13,16 @@ from .roms import ricochet
 
 
 class Screen:
-    """Clears the terminal, hides the cursor and restores it on exit."""
+    """Clear the terminal before playback and reset its colors afterwards."""
 
     def __enter__(mutable self) -> Screen:
         """Prepare the terminal for live frame updates."""
-        write_stdout("\x1b[?25l\x1b[2J") or stop
+        write_stdout("\x1b[2J") or stop
         return self
 
     def __exit__(mutable self):
-        """Show the cursor and reset terminal colors."""
-        write_stdout("\x1b[?25h\x1b[0m\n") or stop
+        """Reset terminal colors."""
+        write_stdout("\x1b[0m\n") or stop
         flush_stdout() or stop
 
 
@@ -37,16 +36,11 @@ def parser() -> Parser:
 
 
 def selected(given: Parsed) -> tuple[bool, str | None, int] raises CliError:
-    """Combine command-line options with the legacy environment fallback."""
-    play = given.flag("play") or var("CHIP8_PLAY") == "1"
-    path = given.option("rom") or var("CHIP8_ROM")
+    """Read the playback mode, cartridge and instructions per tick."""
     cycles = given.option_int("cycles") or raise
-    chosen_cycles = cycles or 160
-    if chosen_cycles < 1:
+    if cycles is None or cycles < 1:
         raise CliError("--cycles must be positive")
-    if path is not None and not exists(path):
-        raise CliError(f"ROM does not exist: {path}")
-    return play, path, chosen_cycles
+    return given.flag("play"), given.option("rom"), cycles
 
 
 def pace(start: Instant):
@@ -67,12 +61,12 @@ def keypad() -> int:
             std::thread::spawn(|| {
                 for line in std::io::stdin().lines().map_while(Result::ok) {
                     if line.trim().eq_ignore_ascii_case("q") {
-                        KEYS.store(-1, Ordering::Relaxed);
                         break;
                     }
                     let keys = line.chars().filter_map(|c| c.to_digit(16));
                     KEYS.store(keys.fold(0, |mask, k| mask | (1 << k)), Ordering::Relaxed);
                 }
+                KEYS.store(-1, Ordering::Relaxed);
             });
         });
         KEYS.load(Ordering::Relaxed)
@@ -92,22 +86,19 @@ def frame(mutable cpu: Cpu, cycles: int, trace: bool):
 
 def main() raises CliError, IoError, RomError:
     """Play the selected cartridge or print three reproducible snapshots."""
-    argv = args()
-    if argv and argv[0] == "--":
-        argv = argv[1:]
-    given = parser().parse(argv) or stop
+    given = parser().parse(args()) or raise
     if given.help_requested:
         print(parser().help_text())
         return
 
-    play, path, cycles = selected(given) or stop
+    play, path, cycles = selected(given) or raise
     cpu = boot()
     title = "RICOCHET"
     if path is not None:
-        cpu.load_rom(path) or stop
+        cpu.load_rom(path) or raise
         title = "CARTRIDGE"
     else:
-        cpu.install(ricochet()) or stop
+        cpu.install(ricochet()) or raise
 
     if play:
         start = Instant()
