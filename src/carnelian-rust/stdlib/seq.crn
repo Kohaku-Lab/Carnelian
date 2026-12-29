@@ -52,7 +52,7 @@ def unique[T: Key](items: list[T]) -> list[T]:
     return clone(result)
 
 
-def dedup[T: Equal](items: list[T]) -> list[T]:
+def remove_adjacent_duplicates[T: Equal](items: list[T]) -> list[T]:
     """Remove an item when it equals the item immediately before it."""
     result: list[T] = []
     for item in items:

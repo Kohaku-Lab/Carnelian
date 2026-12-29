@@ -144,15 +144,22 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 
 ### `std.seq`
 
+For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplicates(xs)` gives `[1, 2, 1]`.
+
 | Name | What it does |
 |---|---|
-| `chunked`, `windowed`, `flatten`, `interleave` | lists of lists, and back |
-| `grouped`, `frequencies`, `partition` | what belongs together: by a key, by itself, or by yes and no |
-| `unique`, `dedup`, `reversed` | each value once, no value twice in a row, from the end |
-| `find`, `find_index`, `count_where` | the first item that fits, its place, and how many do |
-| `take_while`, `drop_while` | the beginning that fits, and what is behind it |
-| `bisect_left`, `bisect_right` | where a value belongs in a sorted list |
-| `fold` | one value from all items |
+| `unique(items)` | keeps the first occurrence of each key, in order |
+| `remove_adjacent_duplicates(items)` | keeps the first item of each run of equal items |
+| `chunked(items, size)` | splits a list into groups; the last may be shorter |
+| `windowed(items, size, step=1)` | gives full windows starting `step` items apart |
+| `flatten(groups)`, `interleave(first, second)`, `reversed(items)` | joins groups, alternates two lists, or reverses a list |
+| `grouped(items, key)`, `frequencies(items)` | groups by a key or counts each item |
+| `partition(items, predicate)` | two lists: matches first, then the rest |
+| `find(items, predicate)`, `find_index(items, predicate)` | the first match or its index, or `None` |
+| `count_where(items, predicate)` | counts matches |
+| `take_while(items, predicate)`, `drop_while(items, predicate)` | keeps or skips the matching prefix |
+| `bisect_left(items, value)`, `bisect_right(items, value)` | insertion index before or after equals in sorted items |
+| `fold(items, initial, step)` | combines the running result and the next item |
 
 `grouped` puts all items with the same key together. `itertools.groupby` of Python only does that with neighbours.
 
