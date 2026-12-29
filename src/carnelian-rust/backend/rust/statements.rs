@@ -177,10 +177,9 @@ fn simple(line: &StmtKind) -> String {
             let borrow = if *mutable { "&mut " } else { "&" };
             let count = parts.len();
             let pattern = parts.join(", ");
-            let why = format!("{location}there are {{}} items for {count} names");
-            format!(
-                "let [{pattern}] = {borrow}{list}[..] else {{ panic!({why:?}, {list}.len()) }};"
-            )
+            let one = format!("{location}there is 1 item for {count} names");
+            let many = format!("{location}there are {{}} items for {count} names");
+            format!("let [{pattern}] = {borrow}{list}[..] else {{ match {list}.len() {{ 1 => panic!({one:?}), n => panic!({many:?}, n) }} }};")
         }
 
         StmtKind::Assign { place, value: given } => {

@@ -16,8 +16,8 @@ main.crn:24:5: type: `row` is also in `rows`, and both would change
    |
 24 |     row.sort()
    |     ^^^
-   = give `rows` a value of its own before: rows = clone(rows)
-   = change one of your own:                own = [one for one in row]
+   = change the item in `rows`:      rows[0].sort()
+   = change a separate copy instead: row = clone(row)
 
 main.crn:36:5: type: `back` is also `given`, and both would change
    |
@@ -30,8 +30,8 @@ main.crn:41:13: type: `rows` belongs to the caller, who would see the change
    |
 41 |     return [row.sort() for row in rows]
    |             ^^^
-   = say so in the first line: mutable rows: list[list[int]]
-   = change one of your own:   own = [one for one in row]
+   = say so in the first line:       mutable rows: list[list[int]]
+   = change a separate copy instead: row = clone(row)
 
 main.crn:41:13: type: this gives nothing, and a list holds values
    |

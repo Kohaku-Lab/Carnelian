@@ -45,7 +45,12 @@ impl Checker {
         let Written::Tuple(names) = &target.kind else { return };
         let values = match &value.kind {
             Written::List(items) if items.len() != names.len() => {
-                let message = format!("there are {} items for {} names", items.len(), names.len());
+                let count = match items.len() {
+                    1 => "is 1 item".to_owned(),
+                    n => format!("are {n} items"),
+                };
+
+                let message = format!("there {count} for {} names", names.len());
                 return self.wrong(Kind::Type, value.span, message);
             }
             Written::List(items) | Written::Tuple(items) => items,

@@ -54,3 +54,17 @@ def names():
 def twice():
     a, a = 1, 2
     print(a)
+
+
+class Point:
+    x: int
+
+
+def change(points: list[Point]):
+    first, last = points
+    first.x += 10
+    print(last)
+
+
+def too_short():
+    left, right = [1]

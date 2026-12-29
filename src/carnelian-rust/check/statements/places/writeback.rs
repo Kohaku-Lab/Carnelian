@@ -105,30 +105,6 @@ impl Checker {
         let is_free = !other_use && item.name() != Some(lookup.temp);
         is_free.then(|| combined(&lookup, get.span.to(put.span), item))
     }
-
-    /// Offers the in-place form when a modification of a temporary list was refused.
-    pub fn suggest_entry(&mut self, lines: &[Stmt], start: usize) {
-        for (at, line) in lines.iter().enumerate() {
-            let Some(lookup) = lookup(line) else { continue };
-            for next in &lines[at + 1..] {
-                let Some(item) = appended(next, lookup.temp) else { continue };
-                let Some(error) =
-                    self.found[start..].iter_mut().find(|one| one.span.start == next.span.start)
-                else {
-                    continue;
-                };
-
-                let write = format!(
-                    "{}.setdefault({}, []).append({})",
-                    lookup.dict,
-                    write_value(lookup.key),
-                    write_value(item)
-                );
-                *error = error.clone().or("to update the dict immediately", write);
-                break;
-            }
-        }
-    }
 }
 
 /// A simple operand with no embedded calls, mutation or exits.

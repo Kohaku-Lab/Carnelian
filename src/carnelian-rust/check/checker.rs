@@ -139,6 +139,8 @@ pub struct Checker {
     /// Those of them that are errors.
     pub errors: HashSet<String>,
     pub found: Vec<Diagnostic>,
+    /// Sharing errors that can point back to the expression for a container item.
+    pub item_changes: HashMap<usize, (String, String)>,
     /// The crates that the module takes names from.
     pub apis: Apis,
     /// The full name of what each name from another file means, and the types among them.

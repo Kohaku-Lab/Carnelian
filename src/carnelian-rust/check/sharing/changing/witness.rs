@@ -69,6 +69,17 @@ impl Checker {
             }
         }
 
+        if let Some(owner) = self.item_owner(witness, root) {
+            let name = &self.vars[root].name;
+            self.item_changes.insert(span.start, (name.clone(), self.vars[owner].name.clone()));
+            if self.never_copied(&self.vars[root].ty).is_none() {
+                wrong =
+                    wrong.or("change a separate copy instead", format!("{name} = clone({name})"));
+            }
+            self.found.push(wrong);
+            return;
+        }
+
         let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());
         let write = match is_flat {
             true => format!("own = [one for one in {written}]"),
@@ -76,6 +87,25 @@ impl Checker {
         };
 
         self.found.push(self.add_sharing_repairs(wrong, witness, place, write));
+    }
+
+    /// A container with the object in one of its entries, not another name for it.
+    fn item_owner(&self, witness: &Witness, root: VarId) -> Option<VarId> {
+        let heap = &self.state.heap;
+        let owner = match *witness {
+            Witness::Var(other) => other,
+            Witness::Caller => {
+                heap.vars[root].iter().filter_map(Node::param).find(|id| *id != root)?
+            }
+            _ => return None,
+        };
+
+        let holds = match &self.vars[owner].ty {
+            Type::List(item) | Type::Dict(_, item) => **item == self.vars[root].ty,
+            Type::Tuple(parts) => parts.contains(&self.vars[root].ty),
+            _ => false,
+        };
+        (holds && !heap.reach(&heap.vars[owner]).is_disjoint(&heap.vars[root])).then_some(owner)
     }
 
     /// Appends clone or recursive-walk repairs for a sharing violation.
@@ -142,10 +172,17 @@ impl Checker {
             .find(|var| self.vars[*var].role == Role::Param(Mode::Read))?;
 
         let info = &self.vars[param];
-        matches!(info.ty, Type::Maybe(_)).then(|| {
-            let word = format!("take {}: {}", info.name, info.ty);
-            ("take it from the caller", word, info.site, "take ")
-        })
+        match info.ty {
+            Type::Maybe(_) => {
+                let word = format!("take {}: {}", info.name, info.ty);
+                Some(("take it from the caller", word, info.site, "take "))
+            }
+            Type::List(_) | Type::Dict(..) => {
+                let word = format!("mutable {}: {}", info.name, info.ty);
+                Some(("say so in the first line", word, info.site, "mutable "))
+            }
+            _ => None,
+        }
     }
 
     /// Whether `ty` is a class with at least one recursive boxed field (`Option<Box<T>>`).

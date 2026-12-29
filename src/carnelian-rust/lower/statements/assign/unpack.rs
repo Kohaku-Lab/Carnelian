@@ -1,7 +1,7 @@
 //! Tuple bindings and exact-length slice patterns, checked before assigning to existing places.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, StmtKind};
+use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::named::needs_size;
 use crate::lower::statements::in_tuple;
 use crate::lower::types::owned;
@@ -14,12 +14,7 @@ impl Lowerer<'_> {
     pub fn unpacked(&mut self, slot: &Slot, value: &program::Expr) -> Vec<StmtKind> {
         let mut lines = Vec::new();
         if let Slot::List(slots, span) = slot {
-            let made = self.value(value);
-            let expr = match made.rep {
-                Rep::Place if !matches!(made.expr, Expr::Name(_)) => made.expr.borrow(),
-                Rep::Ref | Rep::Slice if value.root().is_none() => made.owned(&value.ty),
-                _ => made.expr,
-            };
+            let expr = self.unpack_source(value, &mut lines);
 
             let name = match expr {
                 Expr::Name(name) => name,
@@ -46,6 +41,26 @@ impl Lowerer<'_> {
             lines.insert(0, StmtKind::Let { mutable: false, name, ty, value });
         }
         lines
+    }
+
+    /// Give a temporary list a lifetime long enough for the slice pattern to borrow it.
+    fn unpack_source(&mut self, value: &program::Expr, lines: &mut Vec<StmtKind>) -> Expr {
+        if let program::ExprKind::Slice { of, from, to, step: None } = &value.kind {
+            if of.root().is_none() {
+                let name = self.plan.fresh("source");
+                let value = Some(self.unpack_source(of, lines));
+                lines.push(StmtKind::Let { mutable: false, name: name.clone(), ty: None, value });
+                let (from, to) = self.ends(from.as_deref(), to.as_deref());
+                return self.help(Helper::Slice, vec![Expr::Name(name).borrow(), from, to]);
+            }
+        }
+
+        let made = self.value(value);
+        match made.rep {
+            Rep::Place if !matches!(made.expr, Expr::Name(_)) => made.expr.borrow(),
+            Rep::Ref | Rep::Slice if value.root().is_none() => made.owned(&value.ty),
+            _ => made.expr,
+        }
     }
 
     /// The length check shared by assignments, loops and comprehensions.

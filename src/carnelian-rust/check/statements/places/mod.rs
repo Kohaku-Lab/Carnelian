@@ -1,6 +1,7 @@
 //! Parts of something that get a value.
 
 mod collections;
+mod hints;
 mod slices;
 mod writeback;
 

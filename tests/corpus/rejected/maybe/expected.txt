@@ -125,7 +125,8 @@ main.crn:125:9: type: `lead` belongs to the caller, who would see the change
     |
 125 |         lead.x = 3
     |         ^^^^^^
-    = change one of your own: own = clone(lead)
+    = say so in the first line: mutable points: list[Point]
+    = change one of your own:   own = clone(lead)
 
 main.crn:132:5: type: `point` is also `other`, and both would change
     |
