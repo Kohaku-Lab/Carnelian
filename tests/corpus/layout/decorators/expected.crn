@@ -1,0 +1,8 @@
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+@twice
+@twice
+def after(x: int) -> int:
+    return x + 1

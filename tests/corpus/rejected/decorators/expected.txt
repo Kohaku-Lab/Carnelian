@@ -1,0 +1,35 @@
+main.crn:13:2: type: `@noisy` runs code while building its wrapper, which is built only on first use
+   |
+13 | @noisy
+   |  ^^^^^
+   = move the work into the inner function: return lambda x: f(x)
+
+main.crn:18:2: type: `@twice` must take and return the same function of type (str) -> str
+   |
+18 | @twice
+   |  ^^^^^
+   = use this signature: def twice(f: (str) -> str) -> (str) -> str:
+
+main.crn:23:2: type: `@missing` must name a function defined earlier in this file
+   |
+23 | @missing
+   |  ^^^^^^^
+   = write it above: def missing(f: (int) -> int) -> (int) -> int:
+
+main.crn:28:2: type: `generic` leaves a type open; a decorator needs a fixed signature
+   |
+28 | @twice
+   |  ^^^^^
+   = call it directly: remove `@twice`
+
+main.crn:33:2: type: `risky` can raise an error; a decorator needs a fixed signature
+   |
+33 | @twice
+   |  ^^^^^
+   = call it directly: remove `@twice`
+
+main.crn:38:2: type: `change` changes or takes an argument; a decorator needs a fixed signature
+   |
+38 | @twice
+   |  ^^^^^
+   = call it directly: remove `@twice`

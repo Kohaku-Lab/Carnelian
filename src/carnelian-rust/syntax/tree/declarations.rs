@@ -195,6 +195,8 @@ pub struct Class {
 /// `def name(params) -> gives raises errors:` and its body.
 #[derive(Clone, Debug)]
 pub struct Function {
+    /// Functions that wrap this one, outermost first.
+    pub decorators: Vec<Name>,
     /// Its name in an `export` line, when Python may use it. The parser leaves that to the lines.
     pub exported: Option<Name>,
     /// What `python(release_gil=...)` says in that line.

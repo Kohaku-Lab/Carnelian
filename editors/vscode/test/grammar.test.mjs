@@ -87,6 +87,10 @@ test("a value in a text is a value", () => {
   assert.equal(pieces(line)[0].at(-1).scopes.length, 1);
 });
 
+test("a function decorator has a name", () => {
+  assert.equal(scope("@trace", "trace"), "entity.name.function.decorator");
+});
+
 test("a name in a condition gets a value", () => {
   assert.equal(scope("if (n := len(xs)) > 3:", ":="), "keyword.operator.assignment");
 });

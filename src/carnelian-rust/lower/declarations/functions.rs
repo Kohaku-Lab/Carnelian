@@ -52,6 +52,7 @@ impl Lowerer<'_> {
         self.result.clone_from(&gives);
 
         Function {
+            decorators: function.decorators.iter().map(|mark| name(mark)).collect(),
             public: is_public(&function.name) || is_special(&function.name),
             generics,
             is_spare: function.is_spare && !is_public(&function.name),

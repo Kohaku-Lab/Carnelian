@@ -1,0 +1,32 @@
+"""A decorator receives the result of the one below it."""
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+def doubled(f: (int) -> int) -> (int) -> int:
+    def wrapped(x: int) -> int:
+        print("called", x)
+        return 2 * f(x)
+
+    return wrapped
+
+
+@doubled
+@twice
+def advance(x: int) -> int:
+    return x + 1
+
+
+@twice
+@doubled
+def backward(x: int) -> int:
+    return x - 1
+
+
+def main():
+    print(advance(3), backward(3))
+    print(advance(7), backward(7))
+    fs = [advance, backward]
+    print([f(10) for f in fs])

@@ -114,6 +114,7 @@ impl Checker {
             || function.gives_itself && function.body.len() == 1;
         Function {
             name: function.name.text.clone(),
+            decorators: function.decorators.iter().map(|mark| mark.text.clone()).collect(),
             doc: function.doc.clone(),
             is_test: self.is_in_test,
             is_python: class.is_none() && function.exported.is_some(),

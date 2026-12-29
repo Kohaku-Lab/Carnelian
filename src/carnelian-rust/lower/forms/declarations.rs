@@ -249,6 +249,7 @@ pub struct Field {
 /// `fn name(params) -> gives { body }`.
 #[derive(Clone, Debug)]
 pub struct Function {
+    pub decorators: Vec<String>,
     pub public: bool,
     pub name: String,
     /// `<T: Clone>`, or nothing.

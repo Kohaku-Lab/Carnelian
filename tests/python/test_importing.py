@@ -79,6 +79,26 @@ def said(folder: Path, program: str) -> tuple[str, str]:
     return ran.stdout.strip(), ran.stderr
 
 
+def test_a_decorated_function_keeps_its_signature_in_python(folder: Path):
+    source = '''export advance to python
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+@twice
+def advance(x: int = 3) -> int:
+    """Advance a number."""
+    return x + 1
+'''
+    write(folder, steps=source)
+    program = """from steps import advance
+print(advance(), advance(x=7), advance.__doc__)
+"""
+    assert said(folder, program)[0] == "5 9 Advance a number."
+
+
 def test_a_file_is_built_when_it_changed_and_only_then(folder: Path):
     write(folder, answer="export find to python\n\ndef find() -> int:\n    return 41\n")
     program = "import answer; print(answer.find())"

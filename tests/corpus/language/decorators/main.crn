@@ -1,0 +1,15 @@
+"""A public function retains its signature and wraps its original body once."""
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+@twice
+def advance(x: int = 5) -> int:
+    """Advance a number."""
+    return x + 1
+
+
+def main():
+    print(advance(), advance(7), advance(x=10))

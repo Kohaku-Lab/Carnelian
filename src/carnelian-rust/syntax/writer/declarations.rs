@@ -180,7 +180,9 @@ fn enumeration(one: &Enum) -> String {
 pub fn function(one: &Function, deep: usize) -> String {
     let space = "    ".repeat(deep);
     let doc: String = one.doc.iter().map(|text| doc(text, deep + 1)).collect();
-    format!("{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
+    let marks: String =
+        one.decorators.iter().map(|name| format!("{space}@{}\n", name.text)).collect();
+    format!("{marks}{space}{}:\n{doc}{}", head(one), block(&one.body, deep + 1))
 }
 
 /// The first line of a function, without its `:`.

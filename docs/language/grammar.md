@@ -32,7 +32,8 @@ method    = promised body ;
 promise   = promised NEWLINE ;
 promised  = "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," parameters ] ")" head ;
 
-function  = "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
+function  = { decorator } "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
+decorator = "@" NAME NEWLINE ;
 head      = [ "->" result ] [ "raises" NAME { "," NAME } ] ;
 result    = [ "view" ] type | NAME "[" "view" type "]" ;
 parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;

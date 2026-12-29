@@ -43,6 +43,7 @@ impl Parser {
         let (doc, body) = (None, Vec::new());
 
         Ok(Function {
+            decorators: Vec::new(),
             exported: None,
             releases: None,
             name,

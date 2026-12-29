@@ -39,7 +39,16 @@ pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {
 impl Parser {
     /// Reads one declaration.
     fn declaration(&mut self) -> Parsed<Item> {
-        let derives = self.derives()?;
+        let (derives, decorators) = self.marks()?;
+        if !decorators.is_empty() {
+            if !derives.is_empty() || !self.eat_word("def") {
+                return self.fail_here("a decorator wraps a function; write `def` below it");
+            }
+            let mut function = self.function()?;
+            function.decorators = decorators;
+            return Ok(Item::Function(function));
+        }
+
         for (word, is_struct) in [("class", false), ("struct", true)] {
             if self.eat_word(word) {
                 return Ok(Item::Class(self.class(derives, is_struct)?));
@@ -80,13 +89,18 @@ impl Parser {
         }
     }
 
-    /// Reads the names in the lines `@derive(...)` above a declaration.
-    fn derives(&mut self) -> Parsed<Vec<Name>> {
-        let mut found = Vec::new();
+    /// Reads `@derive(...)` or the names of the functions wrapping this declaration.
+    fn marks(&mut self) -> Parsed<(Vec<Name>, Vec<Name>)> {
+        let (mut found, mut decorators) = (Vec::new(), Vec::new());
         while self.eat_mark("@") {
             let mark = self.name("the mark")?;
             if mark.text != "derive" {
-                self.no_mark(&mark);
+                if mark.text == "python" || self.here().kind != Kind::Newline {
+                    self.no_mark(&mark);
+                } else {
+                    decorators.push(mark);
+                    self.end_line()?;
+                }
                 continue;
             }
 
@@ -95,7 +109,7 @@ impl Parser {
             self.need(")", "after the traits")?;
             self.end_line()?;
         }
-        Ok(found)
+        Ok((found, decorators))
     }
 
     /// Says that there is no such mark, and goes on below it.

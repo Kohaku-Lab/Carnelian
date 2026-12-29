@@ -1,0 +1,40 @@
+"""A decorator must preserve the exact signature and do no work when it is applied."""
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+def noisy(f: (int) -> int) -> (int) -> int:
+    print("now")
+    return f
+
+
+@noisy
+def early(x: int) -> int:
+    return x
+
+
+@twice
+def different(x: str) -> str:
+    return x
+
+
+@missing
+def unknown(x: int) -> int:
+    return x
+
+
+@twice
+def generic[T](x: T) -> T:
+    return x
+
+
+@twice
+def risky(x: int) -> int raises ParseError:
+    return int(str(x)) or raise
+
+
+@twice
+def change(mutable xs: list[int]):
+    xs.append(1)

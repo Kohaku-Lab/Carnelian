@@ -187,6 +187,7 @@ pub struct Class {
 #[derive(Clone, Debug)]
 pub struct Function {
     pub name: String,
+    pub decorators: Vec<String>,
     /// The text that says what it does.
     pub doc: Option<String>,
     /// Whether it is a test, which is only there when tests run.

@@ -59,10 +59,10 @@ main.crn:24:2: syntax: there is no `@python`
    |  ^^^^^^
    = name at the top of the file what Python may use: export wrong_mark to python
 
-main.crn:29:2: syntax: there is no `@pythn`
+main.crn:31:1: syntax: a decorator wraps a function; write `def` below it
    |
-29 | @pythn
-   |  ^^^^^
+31 | class Another:
+   | ^^^^^
 
 main.crn:35:1: syntax: this stands at the top of a file, below what it takes from others
    |

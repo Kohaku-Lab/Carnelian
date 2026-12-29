@@ -69,6 +69,7 @@ pub fn visit_class(class: &mut Class, visit: &mut impl VisitMut) {
 /// Walks a function or method mutably.
 pub fn visit_function(func: &mut Function, visit: &mut impl VisitMut) {
     visit.function(func);
+    func.decorators.iter_mut().for_each(|name| visit.name(name));
     visit.name(&mut func.name);
     func.exported.iter_mut().for_each(|n| visit.name(n));
     func.receiver.iter_mut().for_each(|r| visit.span(&mut r.span));

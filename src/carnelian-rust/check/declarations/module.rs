@@ -68,6 +68,7 @@ pub fn check(
         }
     };
 
+    checker.decorators(module);
     checker.keeps_word(&program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports(own_source);

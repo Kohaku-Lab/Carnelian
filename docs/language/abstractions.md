@@ -57,6 +57,26 @@ def run() -> int:
 In Rust, `test` is an `impl Fn(&User) -> bool`. A stored function like the result of `adder` is an
 `std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>`. Copying it shares the same immutable function.
 
+## Decorators
+
+```python
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+@twice
+def advance(x: int) -> int:
+    return x + 1
+```
+
+`advance(5)` gives `7`. A decorator takes a function and gives one with the same signature. The lines
+`@outer` and `@inner` above `def work` stand for `outer(inner(work))`. Rust and Python call the same wrapper.
+The name, defaults and documentation of the function below the decorators stay in place.
+
+Write the decorator earlier in the same file. It can return a lambda, the original function or an inner `def`.
+Put the work inside the returned function: Rust builds the wrapper once, on the first call. A decorated function
+must be a top-level function with concrete types and ordinary read-only parameters, without `raises` or `view`.
+
 ## Types that are left open
 
 ```python

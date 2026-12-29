@@ -46,6 +46,7 @@ impl Checker {
         found
             .into_iter()
             .map(|(name, head)| Function {
+                decorators: Vec::new(),
                 name: name.to_owned(),
                 doc: None,
                 is_test: false,
