@@ -9,7 +9,7 @@ use std::{fs, io};
 
 use crate::backend::python::HEAD;
 use crate::cargo::crates::Crates;
-use crate::cargo::eject::manifest::{called_folder, without_call, without_carnelian};
+use crate::cargo::eject::manifest::{build_script, without_carnelian};
 use crate::cargo::eject::modules::{replace_includes, Replaced};
 use crate::cargo::files::{below, module_name};
 use crate::cargo::Shared;
@@ -50,7 +50,7 @@ fn changes(project: &Path) -> io::Result<Result<Vec<Change>, String>> {
     let (Ok(script), Ok(manifest)) = (read("build.rs"), read("Cargo.toml")) else {
         return Ok(Err("a project with a Cargo.toml and a build.rs is needed here".to_owned()));
     };
-    let Some(folder) = called_folder(&script) else {
+    let Some((folder, text)) = build_script(&script) else {
         let why = "build.rs does not say `carnelian::build(\"...\");` once, with a folder";
         return Ok(Err(why.to_owned()));
     };
@@ -77,9 +77,9 @@ fn changes(project: &Path) -> io::Result<Result<Vec<Change>, String>> {
     }));
 
     // What cargo knew of it.
-    let (text, said) = match without_call(&script) {
-        Some(text) => (Some(text), "no longer calls Carnelian"),
-        None => (None, "is gone, because it did nothing else"),
+    let said = match &text {
+        Some(_) => "no longer calls Carnelian",
+        None => "is gone, because it did nothing else",
     };
     changes.push(Change { path: "build.rs".into(), text, said: said.to_owned() });
     if let Some(text) = without_carnelian(&manifest) {

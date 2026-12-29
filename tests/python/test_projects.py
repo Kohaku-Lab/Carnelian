@@ -503,6 +503,23 @@ def test_a_wheel_is_built_without_carnelian(folder: Path):
     use_wheel(eject("rust_python", folder), folder)
 
 
+@pytest.mark.parametrize("extra", ["", 'println!("cargo:rerun-if-changed=data"); '])
+def test_eject_keeps_other_work_on_the_same_line(folder: Path, extra: str):
+    """Build the ejected crate with and without another build step."""
+    project = copy("rust_only", folder)
+    script = project / "build.rs"
+    script.write_text("fn main() { " + extra + 'carnelian::build("src"); }', encoding="utf-8")
+    left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+    assert left.returncode == 0, left.stderr
+
+    if extra:
+        assert script.read_text(encoding="utf-8") == "fn main() { " + extra + "}"
+    else:
+        assert not script.exists()
+    checked = run("cargo", "check", "--quiet", at=project)
+    assert checked.returncode == 0, checked.stderr
+
+
 def test_nothing_changes_when_a_project_cannot_leave(folder: Path):
     project = copy("rust_only", folder)
     files = {file: file.read_bytes() for file in project.rglob("*") if file.is_file()}

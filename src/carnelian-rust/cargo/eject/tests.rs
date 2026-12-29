@@ -1,26 +1,42 @@
 use std::path::PathBuf;
 
-use super::manifest::{called_folder, without_call, without_carnelian};
+use super::manifest::{build_script, without_carnelian};
 use super::modules::include;
 
 #[test]
 fn the_folder_is_the_one_that_is_called() {
     let script = |calls: &str| format!("fn main() {{\n    {calls}\n}}\n");
-    assert_eq!(called_folder(&script("carnelian::build(\"src/a\");")), Some("src/a"));
+    assert_eq!(build_script(&script("carnelian::build(\"src/a\");")), Some(("src/a", None)));
 
     let twice = "carnelian::build(\"a\"); carnelian::build(\"b\");";
-    for wrong in ["", "carnelian::build(folder);", "carnelian::build(\"a\".trim());", twice] {
-        assert_eq!(called_folder(&script(wrong)), None, "{wrong}");
+    let comment = "// carnelian::build(\"a\");";
+    let nested = "other(carnelian::build(\"a\"));";
+    let chained = "carnelian::build(\"a\").other();";
+
+    for wrong in [
+        "",
+        "carnelian::build(folder);",
+        "carnelian::build(\"a\".trim());",
+        twice,
+        comment,
+        nested,
+        chained,
+    ] {
+        assert_eq!(build_script(&script(wrong)), None, "{wrong}");
     }
 }
 
 #[test]
 fn a_build_script_keeps_what_else_it_does() {
     let alone = "// Builds.\nfn main() {\n    carnelian::build(\"src\");\n}\n";
-    assert_eq!(without_call(alone), None);
+    assert_eq!(build_script(alone), Some(("src", None)));
+    let compact = "fn main() { carnelian::build(\"src\"); }";
+    assert_eq!(build_script(compact), Some(("src", None)));
 
     let more = "fn main() {\n    other();\n    carnelian::build(\"src\");\n}\n";
-    assert_eq!(without_call(more).unwrap(), "fn main() {\n    other();\n}\n");
+    assert_eq!(build_script(more).unwrap().1.unwrap(), "fn main() {\n    other();\n}\n");
+    let both = "fn main() { a(); carnelian::build(\r\n  \"src\"\r\n); b(); }\r\n";
+    assert_eq!(build_script(both).unwrap().1.unwrap(), "fn main() { a(); b(); }\r\n");
 }
 
 #[test]

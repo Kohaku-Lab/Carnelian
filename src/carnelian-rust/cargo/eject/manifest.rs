@@ -3,17 +3,32 @@
 /// The call in a `build.rs`, up to its argument.
 const CALL: &str = "carnelian::build(";
 
-/// The folder that a `build.rs` turns into Rust, when it says so once and as a text.
-pub fn called_folder(script: &str) -> Option<&str> {
-    let (_, rest) = script.split_once(CALL)?;
+/// The source folder and the rest of the build script, without the call.
+pub fn build_script(script: &str) -> Option<(&str, Option<String>)> {
+    let (before, rest) = script.split_once(CALL)?;
+    let line = before.rsplit('\n').next()?.trim();
+    if rest.contains(CALL) || (!line.is_empty() && !line.ends_with(['{', ';', '}'])) {
+        return None;
+    }
+
     let (folder, rest) = rest.trim_start().strip_prefix('"')?.split_once('"')?;
-    (!rest.contains(CALL) && rest.trim_start().starts_with(')')).then_some(folder)
+    let rest = rest.trim_start().strip_prefix(')')?;
+    let after = match rest.trim_start().strip_prefix(';') {
+        Some(after) => after,
+        None if rest.trim_start().starts_with('}') => rest,
+        None => return None,
+    };
+    Some((folder, without_call(before, after)))
 }
 
 /// A `build.rs` without the call. Nothing when it did nothing else.
-pub fn without_call(script: &str) -> Option<String> {
-    let lines = script.lines().filter(|line| !line.contains(CALL));
-    let text: String = lines.map(|line| format!("{line}\n")).collect();
+fn without_call(before: &str, after: &str) -> Option<String> {
+    let start = before.trim_end_matches([' ', '\t']);
+    let end = after.trim_start_matches([' ', '\t']);
+    let text = match (start.ends_with('\n'), end.split_once('\n')) {
+        (true, Some(("" | "\r", tail))) => format!("{start}{tail}"),
+        _ => format!("{before}{end}"),
+    };
 
     let is_said = |line: &&str| !line.trim().is_empty() && !line.trim_start().starts_with("//");
     let rest: String = text.lines().filter(is_said).flat_map(str::split_whitespace).collect();
