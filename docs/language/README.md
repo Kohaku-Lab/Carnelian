@@ -272,7 +272,7 @@ def restock(mutable items: list[Item], count: int):
 ```
 
 `restock(items, 2)` changes the caller's items. A method can also change a fresh object if you use the result:
-`roll = Rng(42).inclusive(1, 6)` uses a generator from `std.random`. Give the object a name if you want to keep
+`roll = Rng(42).randint(1, 6)` uses a generator from `std.random`. Give the object a name if you want to keep
 the change instead.
 
 ## None

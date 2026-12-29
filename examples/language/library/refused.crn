@@ -20,4 +20,4 @@ def kind(value: Json) -> str:
 
 # A roll changes the generator, and nobody would know.
 def roll(rng: Rng) -> int:
-    return rng.inclusive(1, 6)
+    return rng.randint(1, 6)

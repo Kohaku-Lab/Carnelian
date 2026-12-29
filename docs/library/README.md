@@ -352,13 +352,19 @@ non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too l
 
 | Name | What it does |
 |---|---|
-| `rng_from_seed(seed)` | an `Rng` that always gives the same values |
-| `rng_from_os()` | one that gives other values each time |
-| `Rng` | `range(low, high)`, `inclusive(low, high)`, `next_int()`, `next_float()`, `uniform`, `next_bool`, `bytes` |
-| `choice`, `sample`, `shuffle` | one item, some of them, or all in another order |
+| `randint(low, high)` | an integer from `low` to `high`, both included |
+| `random()` | a float from 0.0 up to and without 1.0 |
+| `uniform(low, high)` | a float between both |
+| `choice(items)`, `sample(items, count)` | one of the items, or `count` of them, none twice |
+| `shuffle(items)` | puts a list in random order |
+| `randbytes(count)` | that many bytes |
+| `Rng(seed)` | the same as methods, with the same values for the same seed: `rng = Rng(42)`, then `rng.randint(1, 6)` |
 
-A function that uses an `Rng` changes it, and says so: `def roll(mutable rng: Rng) -> int:`. **None of this is a secret.**
-Passwords and tokens belong in `std.secrets`.
+The functions give other values each time. Where a test or a game has to come out the same again, make an `Rng` and hand
+it on. Its values are the same on every system, and are not those of `random.Random(42)` in Python. A function that uses
+one changes it, and says so: `def roll(mutable rng: Rng) -> int:`.
+
+**None of this is a secret.** Passwords and tokens belong in `std.secrets`.
 
 ### `std.secrets`
 

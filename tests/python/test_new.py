@@ -32,17 +32,18 @@ def run(
     )
 
 
-def write_patch_config(parent: Path) -> None:
-    """Points the git dependency URL in generated manifests at this local repo."""
-    config = parent / ".cargo" / "config.toml"
-    config.parent.mkdir(parents=True, exist_ok=True)
-    root = ROOT.as_posix()
-    config.write_text(
-        '[patch."https://github.com/Kohaku-Lab/Carnelian"]\n'
-        f'carnelian = {{ path = "{root}" }}\n'
-        f'carnelian-std = {{ path = "{root}/src/carnelian-std" }}\n',
-        encoding="utf-8",
-    )
+def use_this_source(project: Path) -> None:
+    """Has a new project take the crates from this folder, and not from the web."""
+    manifest = project / "Cargo.toml"
+    text = manifest.read_text(encoding="utf-8")
+    source = '{ git = "https://github.com/Kohaku-Lab/Carnelian" }'
+    folders = {"carnelian": ROOT, "carnelian-std": ROOT / "src/carnelian-std"}
+
+    for name, folder in folders.items():
+        line = f"{name} = {source}"
+        assert line in text, text
+        text = text.replace(line, f'{name} = {{ path = "{folder.as_posix()}" }}')
+    manifest.write_text(text, encoding="utf-8")
 
 
 def venv_python(venv_dir: Path) -> Path:
@@ -57,7 +58,6 @@ def test_new_projects_build_and_run():
     base = TARGET / "projects" / "carnelian_new"
     shutil.rmtree(base, ignore_errors=True)
     base.mkdir(parents=True)
-    write_patch_config(base)
 
     # 1. Runnable program (default)
     made = run(sys.executable, "-m", "carnelian", "new", "demo-app", at=base)
@@ -65,6 +65,7 @@ def test_new_projects_build_and_run():
     assert "carnelian run src/demo_app.crn" in made.stdout
     app = base / "demo-app"
     assert not (app / ".git").exists() and (app / ".gitignore").exists()
+    use_this_source(app)
 
     ran = run(sys.executable, "-m", "carnelian", "run", "src/demo_app.crn", at=app)
     assert ran.returncode == 0 and ran.stdout == "Hello, demo-app!\n", ran.stderr
@@ -79,6 +80,7 @@ def test_new_projects_build_and_run():
     made = run(sys.executable, "-m", "carnelian", "new", "demo-lib", "--lib", at=base)
     assert made.returncode == 0, made.stderr
     lib = base / "demo-lib"
+    use_this_source(lib)
 
     tested = run("cargo", "test", "--quiet", at=lib)
     assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr
@@ -93,6 +95,7 @@ def test_new_projects_build_and_run():
     made = run(sys.executable, "-m", "carnelian", "new", "demo-py", "--python", at=base)
     assert made.returncode == 0, made.stderr
     py = base / "demo-py"
+    use_this_source(py)
 
     tested = run("cargo", "test", "--quiet", at=py)
     assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr

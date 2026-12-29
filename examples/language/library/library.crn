@@ -5,7 +5,7 @@ from std.csv import CsvError, parse_dicts
 from std.encoding.url import encode_query
 from std.json import Json, JsonError, parse
 from std.math import PI, floor, round_to, sqrt
-from std.random import rng_from_seed, shuffle
+from std.random import Rng
 from std.seq import chunked, grouped
 from std.text import center, wrap_words
 
@@ -58,9 +58,9 @@ def in_order(jobs: list[tuple[int, str]]) -> list[str]:
 
 # The same seed gives the same order, every time and on every system.
 def teams(names: list[str], seed: int) -> list[list[str]]:
-    rng = rng_from_seed(seed)
+    rng = Rng(seed)
     own = clone(names)
-    shuffle(rng, own)
+    rng.shuffle(own)
     return chunked(own, 2)
 
 
