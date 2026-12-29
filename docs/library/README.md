@@ -238,6 +238,8 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 
 ### `std.decimal`
 
+`price.round_to(2)` rounds to cents. `price.round_to(2, rounding=ROUND_UP)` rounds away from zero.
+
 | Name | What it does |
 |---|---|
 | `Decimal(value=0)` | an exact decimal from an `int` |
@@ -245,7 +247,7 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 | `DecimalError` | a bad decimal, with `column` counting from one and `message` |
 | `int(x)`, `float(x)` | the whole part or the nearest float; also `x.as_int()` and `x.as_float()` |
 | `abs(x)`, `x.sqrt()` | magnitude (also `x.abs()`) and square root; `bool(x)` tests for a nonzero amount |
-| `round_to(digits)` | rounds to this many places behind the point; negative for tens and above |
+| `round_to(digits, rounding=ROUND_HALF_EVEN)` | rounds to this many places behind the point; negative for tens and above |
 | `quantize(other, rounding=ROUND_HALF_EVEN)` | rounds to the last place of `other` |
 | `ROUND_HALF_EVEN`, `ROUND_HALF_UP`, `ROUND_HALF_DOWN` | nearest; ties to even, away from zero or toward zero |
 | `ROUND_UP`, `ROUND_DOWN`, `ROUND_FLOOR`, `ROUND_CEILING` | away from zero, toward zero, down or up |

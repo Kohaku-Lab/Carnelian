@@ -79,7 +79,7 @@ def _check_rounding():
     cents = _number("0.01")
     assert str(_number("2.345").quantize(cents)) == "2.34"
     assert str(_number("2.355").round_to(2)) == "2.36"
-    assert str(_number("2.345").quantize(cents, rounding=ROUND_HALF_UP)) == "2.35"
+    assert str(_number("2.345").round_to(2, rounding=ROUND_HALF_UP)) == "2.35"
     assert str(_number("-2.341").quantize(cents, ROUND_FLOOR)) == "-2.35"
     assert str(Decimal(125).round_to(-1)) == "1.2E+2"
     assert str(Decimal(1).round_to(2)) == "1.00"
