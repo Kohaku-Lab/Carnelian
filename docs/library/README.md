@@ -8,6 +8,21 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 [part of the language](../language/README.md#files). What Rust brings along is a step away, too, as
 [`from rust.std...`](../language/README.md#what-rust-brings-along).
 
+## Find a module by task
+
+| I want to… | Start here |
+|---|---|
+| Read or write data | [JSON](#stdjson), [CSV](#stdcsv), [Base64, hex and URLs](#stdencoding) |
+| Work with text or lists | [Text](#stdtext), [sequences](#stdseq), [queues and counters](#stdcollections) |
+| Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
+| Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
+| Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
+| Work with the system | [Files and folders](#stdfs), [environment](#stdenv), [processes](#stdprocess) |
+| Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
+| Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
+
+## Example: average temperatures by town
+
 ```python
 from std.csv import CsvError, parse_dicts
 from std.json import Json
@@ -26,9 +41,8 @@ def means(text: str) -> str raises CsvError:
 
 ## What they have in common
 
-- **A name from Python means what it means there.** `floor` gives an `int`, `round_to(2.675, 2)` is `2.67`, and JSON is
-  written with the same digits. `tests/python/library/` compares them with the modules of Python. What does
-  something else has another name: `position` gives `None` where `find` would give `-1`.
+- **Use Python's names for the same meanings.** Differences are noted below. For example, `position` gives `None`
+  where `find` gives `-1`.
 - **A mistake in the program stops it**, and names the line, as `items[9]` does: `sqrt(-1.0)`, a chunk of 0 items,
   an option that was never declared.
 - **Something wrong with what comes from outside is an error** that `raises` shows: a text that is no JSON, a file that is
@@ -66,25 +80,30 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 
 ### `std.encoding`
 
-| Name | What it does |
+With `from std.encoding.base64 import encode`, `encode(b"tea")` gives `"dGVh"`.
+
+| Module | Calls |
 |---|---|
-| `std.encoding.base64` | `encode`, `decode`, `encode_url`, `decode_url`; `padded=False` goes without `=`; `EncodingError` |
-| `std.encoding.hex` | `encode`, `encode_upper`, `decode`, and `digit` for one byte; `HexError` |
-| `std.encoding.url` | `percent_encode`, `percent_decode`, `parse_query`, `encode_query`; `UrlError` |
+| `std.encoding.base64` | `encode(data, padded=True)`, `decode(text, padded=True)`; `EncodingError` |
+| URL-safe Base64 | `encode_url(data, padded=True)`, `decode_url(text, padded=True)`; use `padded=False` without `=` |
+| `std.encoding.hex` | `encode(data)`, `encode_upper(data)`, `decode(text)`, `digit(letter)` for one byte; `HexError` |
+| `std.encoding.url` | `percent_encode(text)`, `percent_decode(text)`, `parse_query(query)`, `encode_query(pairs)`; `UrlError` |
 
 `parse_query` gives the pairs in their order, so that a name may come twice.
 
 ### `std.hashlib`
 
+`sha256(data).hexdigest()` gives a SHA-256 digest as lowercase hexadecimal text.
+
 | Name | What it does |
 |---|---|
-| `sha224`, `sha256`, `sha384`, `sha512` | SHA-2 hashes of bytes |
-| `sha3_224`, `sha3_256`, `sha3_384`, `sha3_512` | SHA-3 hashes of bytes |
-| `md5`, `sha1` | legacy hashes for compatibility, **not for security** |
-| `blake2b`, `blake2s` | BLAKE2 with `digest_size` from 1 to 64 or 1 to 32 bytes respectively, defaulting to the maximum |
-| `blake3` | BLAKE3 with `length=32` output bytes by default |
+| `sha224(data=b"")`, `sha256(data=b"")`, `sha384(data=b"")`, `sha512(data=b"")` | SHA-2 hashes of bytes |
+| `sha3_224(data=b"")`, `sha3_256(data=b"")`, `sha3_384(data=b"")`, `sha3_512(data=b"")` | SHA-3 hashes of bytes |
+| `md5(data=b"")`, `sha1(data=b"")` | legacy hashes for compatibility, **not for security** |
+| `blake2b(data=b"", digest_size=64)`, `blake2s(data=b"", digest_size=32)` | 1–64 or 1–32 bytes respectively |
+| `blake3(data=b"", length=32)` | BLAKE3 with `length` output bytes |
 | `Hash(name, data=b"")` | any of the hashes above by name, such as `Hash("sha256")` |
-| `shake_128`, `shake_256` | a `Shake` hash with `digest(length)` and `hexdigest(length)`; length counts bytes |
+| `shake_128(data=b"")`, `shake_256(data=b"")` | a `Shake` hash with `digest(length)` and `hexdigest(length)`; length counts bytes |
 | `file_digest(path, digest)` | a `Hash` of a file read in chunks, or `IoError`; `digest` is the algorithm name |
 | `hmac(key, message, digestmod)` | a `Hash` for message authentication; `digestmod` names any `Hash` algorithm except `blake3` |
 | `crc32(data, value=0)` | unsigned 32-bit CRC-32 checksum, matching `zlib.crc32` |
@@ -115,6 +134,8 @@ A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependenc
 
 ### `std.uuid`
 
+`identifier = uuid4() or raise` makes a random ID. `str(identifier)` includes hyphens; `identifier.hex()` omits them.
+
 | Name | What it does |
 |---|---|
 | `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, `<=`, dict key |
@@ -130,17 +151,23 @@ A Cargo project needs `features = ["hashlib", "random"]` for `std.uuid`.
 
 ### `std.text`
 
+`split_once("a=b=c", "=")` gives `("a", "b=c")`.
+
 | Name | What it does |
 |---|---|
-| `split_lines` | the lines, with their ends when `keep_ends=True` |
-| `split_once`, `rsplit_once` | what stands before and behind the first or the last separator, or `None` |
-| `trim_start`, `trim_end` | `lstrip` and `rstrip` |
-| `trim_prefix`, `trim_suffix` | `removeprefix` and `removesuffix` |
-| `position`, `last_position`, `count` | where a text is in another, or `None`, and how often |
-| `pad_left`, `pad_right`, `center` | a text as wide as wanted: `rjust`, `ljust` and `center` |
-| `indent`, `dedent`, `wrap_words` | several lines: something before each, nothing before all, or as wide as wanted |
-| `upper_first`, `title_case`, `reverse_chars` | other letters, or the same from the end |
-| `is_whitespace`, `is_ascii_digit`, `is_ascii_alpha`, `is_ascii_alnum` | what a text consists of |
+| `split_lines(text, keep_ends=False)` | the lines, optionally with their endings |
+| `split_once(text, separator)`, `rsplit_once(text, separator)` | split at the first or last separator, or give `None` |
+| `trim_start(text)`, `trim_end(text)` | strip whitespace on one side |
+| `trim_prefix(text, prefix)`, `trim_suffix(text, suffix)` | like `text.removeprefix(prefix)` and `text.removesuffix(suffix)` |
+| `position(text, needle, start=0)`, `last_position(text, needle)` | index or `None` where `text.find(needle)` gives `-1` |
+| `count(text, needle)` | number of occurrences |
+| `pad_left(text, width, fill=" ")`, `pad_right(text, width, fill=" ")`, `center(text, width, fill=" ")` | pad to width |
+| `indent(text, prefix, skip_blank=True)`, `dedent(text)` | add a prefix to lines or remove common indentation |
+| `wrap_words(text, width)` | a list of lines wrapped at word boundaries |
+| `upper_first(text)`, `title_case(text)`, `reverse_chars(text)` | capitalize the first letter, title-case words or reverse text |
+| `is_whitespace(text)`, `is_ascii_digit(text)`, `is_ascii_alpha(text)`, `is_ascii_alnum(text)` | test the characters |
+
+`upper_first("aBC")` gives `"ABC"`; `"aBC".capitalize()` gives `"Abc"`.
 
 ### `std.seq`
 
@@ -165,11 +192,16 @@ For `xs = [1, 1, 2, 1]`, `unique(xs)` gives `[1, 2]` and `remove_adjacent_duplic
 
 ### `std.collections`
 
+`Counter(["tea", "tea", "milk"]).most_common(1)` gives `[("tea", 2)]`.
+
 | Name | What it does |
 |---|---|
-| `Heap(items)` | gives the smallest item first: `push`, `pop`, `peek`, `pop_all` |
-| `Deque(items)` | a queue with two ends: `push_back`, `push_front`, `pop_back`, `pop_front`, `front`, `back`, `get`, `to_list` |
-| `Counter(items)` | how often each item is there: `counts["a"]`, `add`, `add_many`, `most_common`, `total`, `merge`, `subtract` |
+| `Heap(items=[])` | smallest first: `push(item)`, `peek()`, `pop()`, `pop_all()` |
+| `Deque(items=[])` | queue at both ends: `push_front(item)`, `push_back(item)`, `pop_front()`, `pop_back()` |
+| `front()`, `back()`, `get(at)`, `to_list()` | read a deque without removing anything |
+| `clear()`, `is_empty()` | empty a heap or deque, or check whether it is empty |
+| `Counter(items=[])` | counts occurrences: `counts["tea"]`, `most_common(limit=None)`, `total()`, `keys()`, `items()` |
+| `add(item, amount=1)`, `add_many(items)`, `merge(other)`, `subtract(other)` | update a counter |
 
 All of them know `len(...)` and `==`. `Heap[int]()` is an empty one. To take the front item from a `list` moves all others,
 and a `Deque` does not.
@@ -178,18 +210,23 @@ and a `Deque` does not.
 
 ### `std.math`
 
+`hypot(3, 4)` gives `5.0`.
+
 | Name | What it does |
 |---|---|
 | `PI`, `E`, `TAU`, `infinity()`, `nan()` | constants |
-| `floor`, `ceil`, `trunc` | an `int` below, above, or without what is behind the point |
+| `floor(value)`, `ceil(value)`, `trunc(value)` | round down, up or towards zero to an `int` |
 | `round_to(value, digits)` | `round(value, digits)` of Python |
-| `isclose`, `isnan`, `isinf`, `isfinite` | questions about a float |
-| `sqrt`, `cbrt`, `pow`, `hypot` | roots and powers |
-| `exp`, `exp2`, `log`, `log2`, `log10`, `log_base` | exponents and logarithms |
-| `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh` | angles in radians |
-| `degrees`, `radians` | an angle in the other unit |
-| `clamp`, `copysign` | a value within two bounds, or with another sign |
-| `gcd`, `lcm`, `factorial` | whole numbers |
+| `isclose(left, right, rel_tol=1e-9, abs_tol=0.0)` | compare within a tolerance |
+| `isnan(value)`, `isinf(value)`, `isfinite(value)` | test a float |
+| `sqrt(value)`, `cbrt(value)`, `pow(value, exponent)`, `hypot(across, up)` | roots, powers and distance |
+| `exp(value)`, `exp2(value)`, `log(value)`, `log2(value)`, `log10(value)`, `log_base(value, base)` | exponents and logarithms |
+| `sin(angle)`, `cos(angle)`, `tan(angle)` | angles in radians |
+| `asin(value)`, `acos(value)`, `atan(value)`, `atan2(up, across)` | angles in radians as results |
+| `sinh(value)`, `cosh(value)`, `tanh(value)` | hyperbolic functions |
+| `degrees(angle)`, `radians(angle)` | an angle in the other unit |
+| `clamp(value, low, high)`, `copysign(magnitude, sign)` | a value within two bounds or with another sign |
+| `gcd(left, right)`, `lcm(left, right)`, `factorial(value)` | whole numbers |
 
 Where Python raises `ValueError` or `OverflowError`, the program stops. What is not a number, and comes in, comes out again.
 
@@ -268,6 +305,8 @@ Passwords and tokens belong in `std.secrets`.
 
 ### `std.secrets`
 
+`token = token_urlsafe() or raise` makes a token for a URL. `nbytes` counts input bytes, not output characters.
+
 | Name | What it does |
 |---|---|
 | `token_bytes(nbytes=32)` | `nbytes` cryptographically strong random bytes from the operating system, or `IoError` |
@@ -308,11 +347,13 @@ Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` o
 
 ### `std.io`
 
+`name = prompt("Name: ") or raise` reads one line, or gives `None` at end of input.
+
 | Name | What it does |
 |---|---|
 | `prompt(message)`, `read_line()` | a line from the user, or `None` when there are no more |
 | `read_stdin()`, `read_stdin_bytes()` | everything that comes in |
-| `write_stdout`, `write_stderr`, `flush_stdout`, `flush_stderr` | writes without a line end, and says when that fails |
+| `write_stdout(text)`, `write_stderr(text)`, `flush_stdout()`, `flush_stderr()` | writes without a line end, and says when that fails |
 | `eprint(text)` | a line for standard error |
 
 ### `std.process`
