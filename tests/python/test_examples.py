@@ -1,20 +1,21 @@
 """The examples and the README: they run, and they say what the compiler does today."""
 
 import contextlib
+import hashlib
 import io
 import re
 import runpy
-import shutil
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from textwrap import indent
 from types import SimpleNamespace
 
 import pytest
 from as_python import as_python
-from crates import build, build_extension, to_rust
+from crates import LIBRARY, TARGET, build, build_extension, cargo_build, environment, renew, to_rust
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
@@ -287,24 +288,215 @@ def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
     assert all(head.removesuffix(";") in rust for head in heads)
 
 
-def test_the_document_about_abstractions_is_compiled(folder: Path):
-    blocks = readme_blocks("python", "docs/language/abstractions.md")
-    near = [block for block in blocks if "from rust." not in block]
-    assert len(near) == len(blocks) - 1
+GUIDE = f"""
+[package]
+name = "guide"
+version = "0.0.0"
+edition = "2021"
+[workspace]
+[dependencies]
+carnelian-std = {{ path = "{LIBRARY}", features = ["hashlib", "random"] }}
+clap = {{ version = "4", features = ["derive"] }}
+csv = "1"
+regex = "1"
+rusqlite = {{ version = "0.44", features = ["bundled"] }}
+serde = {{ version = "1", features = ["derive"] }}
+serde_json = "1"
+tokio = {{ version = "1", features = ["rt-multi-thread"] }}
+[profile.dev]
+debug = false
+"""
 
-    # They belong together, and later ones use what the first ones say.
-    (folder / "all.crn").write_text("\n\n".join(near), encoding="utf-8")
-    ran = carnelian("check", "all.crn", folder=folder)
-    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+LANGUAGE = """
+def run():
+    main()
+    assert cost(3, price=200) == 600
+    assert total(1, 2, 3, scale=2, extra=4) == 20
+    assert ordered() == ["tea"]
+    assert SECONDS_PER_HOUR == 3600 and "o" in VOWELS
+    assert receipt("tea", 1000.0) == "tea          1,000.00"
+    assert first_discount([101, 23]) == 23
+    assert ends([1, 2, 3]) == (1, 3)
+    assert positions(["tea", "milk", "tea"]) == {"tea": [0, 2], "milk": [1]}
+    assert biggest([[1, 4], [2, 3]]) == [4, 3, 2]
+    tea = Item("tea")
+    tea.add(3)
+    assert tea.label() == "tea: 3"
+    items: list[Item] = []
+    remember(items, tea)
+    restock(items, 4)
+    stock = Stock(items)
+    assert stock.first() is not None and len(stock.available()) == 1
+    assert display(0) == "0" and Node(1, Node(2)).total() == 3
+    assert destination(Delivery.Pickup) == "counter" and label("a") == "A"
+    assert port_or_default("port") == 8080
+    shouted("port", "shout") or stop
+    assert two_rows() == [["free", "free"], ["free", "taken"]]
+"""
 
 
-def test_the_document_about_the_library_is_compiled(folder: Path):
-    blocks = readme_blocks("python", "docs/library/README.md")
-    assert len(blocks) == 3
-    for at, block in enumerate(blocks):
-        (folder / f"block{at}.crn").write_text(block, encoding="utf-8")
-        ran = carnelian("check", f"block{at}.crn", folder=folder)
-        assert ran.returncode == 0, ran.stdout + ran.stderr
+ABSTRACTIONS = """
+def main():
+    assert qualifying([User("Ann", 4.5)], 2.0) == ["Ann"]
+    assert increment(41) == 42 and advance(5) == 7
+    assert Seat("3-A").row == 3
+    assert Ticket.standard("Ann").line() == "Ann: 500"
+    assert receipt(Reduced("Ann", 500)) == "Ann: 250"
+    assert "tea" in Basket(["tea"])
+    assert pieces()[Tile(1, 4)] == "king"
+    assert visit("front") == 5
+    assert largest([3, 8]) == 8 and largest(["a", "b"]) == "b"
+    assert Square(2.0).about() == "square: 4.0"
+    assert Circle(3.0).width() == 6.0
+    assert (4).is_even()
+    print(following(EventNo(5)))
+    assert Point(3, 4).x == 3
+"""
+
+
+GUIDE_MAIN = r"""
+pub mod art { pub mod imports; pub mod shapes; }
+pub mod text { pub mod boxes; }
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("Ann") {
+        greeting::main().unwrap();
+        return;
+    }
+    language::run();
+    art::imports::main();
+    abstractions::main();
+    users::main();
+    config::main();
+    discount::main();
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE users(n); CREATE TABLE people(n);").unwrap();
+    db.execute_batch("INSERT INTO people VALUES(1);").unwrap();
+    assert!(empty::is_empty(&db).unwrap());
+    assert_eq!(database::people(&db).unwrap(), 1);
+    assert_eq!(clock::elapsed_sum(&[3, 4]).0, 7);
+    assert_eq!(numbers::numbers("3a5").unwrap(), [3, 5]);
+    copying::copied("port", "copy").unwrap();
+    assert_eq!(inline::energy(&[2.0, 3.0]), 13.0);
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    workers::name_workers(&mut builder, "tea");
+    let rt = builder.worker_threads(1).build().unwrap();
+    let name = rt.spawn(async { std::thread::current().name().unwrap().to_owned() });
+    assert_eq!(rt.block_on(name).unwrap(), "tea-io");
+    csv_writer::main();
+    arguments::main();
+    println!("{}", weather::means("town,degrees\nTea,3\nTea,5\n").unwrap());
+    assert!(!digest::check("port", b"key", b"bad").unwrap());
+    println!("{}", digest::joined(b"a", b"b"));
+    assert!(command::status(".").unwrap());
+}
+"""
+
+
+def guide_programs() -> dict[str, str]:
+    """Group dependent snippets in document order, with separate files for each main."""
+    docs = ROOT / "docs/language"
+    pages = {p.stem: readme_blocks("python", p) for p in docs.glob("*.md")}
+    assert not pages.pop("grammar")
+    blocks = pages.pop("README")
+    statements = next(b for b in blocks if b.startswith("orders ="))
+    blocks.remove(statements)
+    blocks.append(
+        "def ordered() -> list[str]:\n" + indent(statements, "    ") + "    return orders\n"
+    )
+    imports = next(b for b in blocks if b.startswith("from .shapes"))
+    blocks.remove(imports)
+    *classes, derive = pages.pop("abstractions")
+    weather, digest, greeting = readme_blocks("python", "docs/library/README.md")
+    # The shop and the three refused examples have their own tests below.
+    _, empty, users, config, discount = [
+        b for b in readme_blocks("python") if not b.startswith("# Refused")
+    ]
+    programs = {
+        "language": "\n\n".join([*blocks, LANGUAGE]),
+        "abstractions": "\n\n".join([derive, *classes, ABSTRACTIONS]),
+        "art/imports": imports
+        + '\n\ndef main():\n    assert framed(str(sqrt(size_of(Circle(2.0))))) == "[2.0]"\n',
+        "art/shapes": (
+            "class Circle:\n    radius: float\n\n\n"
+            "def area(c: Circle) -> float:\n    return c.radius * c.radius\n"
+        ),
+        "text/boxes": 'def framed(s: str) -> str:\n    return "[" + s + "]"\n',
+        "weather": weather,
+        "digest": digest,
+        "greeting": greeting,
+        "empty": empty,
+        "users": users + '\n\ndef main():\n    assert top_names([User("Ann", 1.0)]) == ["Ann"]\n',
+        "config": config + '\n\ndef main():\n    assert port_or_stop("port") == 8080\n',
+        "discount": discount
+        + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
+    }
+    # tests/projects/own_rust exercises the final rust.crate example with its Rust types.
+    *rust, own = pages.pop("rust")
+    assert own.startswith("from rust.crate.")
+    names = [
+        "clock",
+        "numbers",
+        "command",
+        "copying",
+        "database",
+        "csv_writer",
+        "arguments",
+        "workers",
+        "inline",
+    ]
+    programs.update(zip(names, rust, strict=True))
+    programs["shop"], programs["index"] = pages.pop("python")
+    assert not pages
+    return programs
+
+
+def test_the_documentation_runs(folder: Path):
+    """Run the language and library chapters, including the Python and Rust callers."""
+    project = TARGET / "guide"
+    src = project / "src"
+    renew(project / "Cargo.toml", GUIDE)
+    renew(src / "lib.rs", "pub mod language;\n")
+    programs = guide_programs()
+    for name, program in programs.items():
+        renew(src / f"{name}.crn", program)
+    for name in programs:
+        renew(src / f"{name}.rs", to_rust(src / f"{name}.crn"))
+
+    shop = build_extension(
+        "guide_shop",
+        (src / "shop.rs").read_text(encoding="utf-8"),
+        index=(src / "index.rs").read_text(encoding="utf-8"),
+    )
+    tea = shop.Item("tea")
+    shop.restock(tea, count=3)
+    assert tea.count == 3
+    assert shop.Index(["a", "a"]).count("a") == 2 and shop.total([1, 2]) == 3
+
+    heads = [
+        f"pub mod {name};" for name in programs if "/" not in name and name not in {"shop", "index"}
+    ]
+    renew(src / "main.rs", "\n".join(heads) + GUIDE_MAIN)
+    binary = cargo_build(project, "--bin", "guide") / "guide"
+    subprocess.run(
+        ["cargo", "test", "--quiet", "--lib"], cwd=project, env=environment(), check=True
+    )
+    subprocess.run(["git", "init", "-q"], cwd=folder, check=True)
+    (folder / "port").write_bytes(b"8080\n")
+    ran = subprocess.run([binary, "tea", "3"], cwd=folder, capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.startswith(
+        "3 teas: 450 cents\nchecked port\nopen front\nshut front\n6\n14\n"
+        '{"item":"tea","count":3}\n{\n  "Tea": 4.0\n}\n'
+        + hashlib.sha3_256(b"ab").hexdigest()
+        + "\n"
+    )
+    for target in ("shout", "copy"):
+        assert (folder / target).read_bytes() == b"8080\n"
+    ran = subprocess.run(
+        [binary, "Ann", "--loud", "--times", "2"], cwd=folder, capture_output=True, encoding="utf-8"
+    )
+    assert ran.stdout == "HELLO ANN\nHELLO ANN\n", ran.stderr
 
 
 def test_the_readme_shows_real_messages(folder: Path):
@@ -354,14 +546,3 @@ def test_rust_uses_the_first_program_of_the_readme(folder: Path):
     built = build("readme", {"shop_user": f"pub mod shop {{\n{rust}}}\n{use}"})
     ran = subprocess.run([built["shop_user"]], cwd=folder, capture_output=True, encoding="utf-8")
     assert ran.stdout == '2 logins, ["bo spent 30.00", "ann spent 17.50"]\n', ran.stderr
-
-
-def test_the_other_programs_of_the_readme_compile(folder: Path):
-    for program in readme_blocks("python"):
-        if not program.startswith("# Refused"):
-            # The versions and features of the crates come from the project around a file.
-            if "rust.rusqlite" in program:
-                shutil.copy(ROOT / "tests" / "projects" / "database" / "Cargo.toml", folder)
-            file = folder / "program.crn"
-            file.write_text(program, encoding="utf-8")
-            to_rust(file)
