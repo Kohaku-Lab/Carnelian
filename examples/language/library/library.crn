@@ -18,7 +18,7 @@ def numbers() -> str:
 # `match` looks into a value of JSON. `raises` says that the text may be none.
 def names_in(text: str) -> list[str] raises JsonError:
     value = parse(text) or raise
-    names: list[str] = []
+    names = []
     match value:
         case Json.List(items):
             for item in items:
@@ -48,7 +48,7 @@ def by_kind(table: str) -> dict[str, list[str]] raises CsvError:
 def in_order(jobs: list[tuple[int, str]]) -> list[str]:
     heap = Heap(jobs)
     heap.push((0, "wake up"))
-    names: list[str] = []
+    names = []
     while not heap.is_empty():
         job = heap.pop()
         if job is not None:

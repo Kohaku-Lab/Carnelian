@@ -3,7 +3,7 @@
 
 # `get` gives its second value where the key is not there.
 def count(words: list[str]) -> dict[str, int]:
-    counts: dict[str, int] = {}
+    counts = {}
     for word in words:
         counts[word] = counts.get(word, 0) + 1
     return counts
@@ -29,7 +29,7 @@ def cheaper(prices: dict[str, float], limit: float) -> dict[str, float]:
 
 # A list for each key puts things into groups.
 def by_length(words: list[str]) -> dict[int, list[str]]:
-    groups: dict[int, list[str]] = {}
+    groups = {}
     for word in words:
         if len(word) not in groups:
             groups[len(word)] = []

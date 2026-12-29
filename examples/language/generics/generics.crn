@@ -25,7 +25,7 @@ def largest[T: Ordered](items: list[T]) -> T | None:
 
 # A key of a dict is written as text here, so it has to be able to do both.
 def counted[K: Key and Shown](items: list[K]) -> str:
-    counts: dict[K, int] = {}
+    counts = {}
     for item in items:
         counts[item] = counts.get(item, 0) + 1
     return ", ".join([f"{item}: {count}" for item, count in counts.items()])

@@ -27,9 +27,9 @@ def summary(numbers: list[int]) -> str:
     return f"{sum(numbers)} {min(numbers)} {max(numbers)} {has_negative}"
 
 
-# An empty list needs its type. `append`, `insert` and `pop` change it.
+# The first `append` tells us the type. You can also write `waiting: list[str] = []`.
 def queue() -> list[str]:
-    waiting: list[str] = []
+    waiting = []
     waiting.append("Ann")
     waiting.append("Bob")
     waiting.insert(0, "Cid")

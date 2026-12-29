@@ -19,7 +19,7 @@ def compared(mine: set[str], yours: set[str]) -> str:
 
 # `add` puts a value in, and nothing happens when it is there already.
 def first_repeated(numbers: list[int]) -> int | None:
-    seen: set[int] = set()
+    seen = set()
     for n in numbers:
         if n in seen:
             return n

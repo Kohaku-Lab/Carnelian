@@ -25,7 +25,7 @@ def number_or(text: str, default: int) -> int:
 
 # `as error` gives the error a name. `else` is for when nothing failed, and `finally` for every case.
 def buy(prices: dict[str, int], name: str, count: str) -> list[str]:
-    said: list[str] = []
+    said = []
     try:
         total = price_of(prices, name) * int(count)
     except NoSuchItem as error:

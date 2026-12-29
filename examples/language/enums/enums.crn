@@ -75,7 +75,7 @@ def main():
         print(shape, shape.area())
     print(widest(shapes))
 
-    steps: dict[Direction, int] = {}
+    steps = {}
     now = Direction.North
     for _ in range(6):
         steps[now] = steps.get(now, 0) + 1

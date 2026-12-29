@@ -3,8 +3,8 @@
 
 # `row` is in `rows` each time. In Python, all rows would be one list that grows.
 def growing_rows(count: int) -> list[list[int]]:
-    rows: list[list[int]] = []
-    row: list[int] = []
+    rows = []
+    row = []
     for number in range(count):
         row.append(number)
         rows.append(row)
