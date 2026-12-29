@@ -14,12 +14,14 @@ path = "lib.rs"
 diff = ["dep:similar"]
 log = ["dep:log", "log/kv"]
 random = ["dep:getrandom"]
+signal = ["dep:ctrlc"]
 hashlib = [
     "dep:blake2", "dep:blake3", "dep:crc32fast", "dep:digest", "dep:hmac",
     "dep:md-5", "dep:sha1", "dep:sha2", "dep:sha3", "dep:shake",
 ]
 
 [dependencies]
+ctrlc = { version = "3.5", optional = true }
 getrandom = { version = "0.4", features = ["std"], optional = true }
 hashbrown = { version = "0.17", default-features = false }
 # Turns the types here into those of indexmap, and back.

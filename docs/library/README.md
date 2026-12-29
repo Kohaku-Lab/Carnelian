@@ -17,7 +17,7 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 | Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
 | Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
 | Check data or generate an ID | [Hashes and checksums](#stdhashlib), [UUIDs](#stduuid) |
-| Work with the system | [Files and folders](#stdfs), [paths](#stdpath), [environment](#stdenv), [processes](#stdprocess) |
+| Work with the system | [Files and folders](#stdfs), [paths](#stdpath), [environment](#stdenv), [processes](#stdprocess), [Ctrl+C](#stdsignal) |
 | Build a command-line tool | [Arguments](#stdcli), [input and output](#stdio), [logging](#stdlogging) |
 | Work with time | [Dates](#stddatetime), [elapsed time and sleep](#stdtime), [benchmarks](#stdbench) |
 
@@ -571,20 +571,9 @@ while adding `-TimeDelta(hours=1)` uses the normalized day count of `-1` and giv
 
 ### `std.signal`
 
-| Name | What it does |
-|---|---|
-| `watch_interrupt()` | starts the cooperative `SIGINT` or Ctrl+C handler for the rest of the process; repeated calls are safe |
-| `interrupted()` | whether the handler has received an interrupt |
-| `clear_interrupt()` | resets the interrupt flag |
-| `InterruptGuard` | a `with` guard that watches while its block runs and restores the previous handler when it ends |
+`while not interrupted():` lets a loop finish its current step on Ctrl+C. Put cleanup after the loop or in `finally`.
 
-The handler only stores a boolean in an atomic value, so programs should poll `interrupted()` in
-their own loops and perform cleanup in `with` blocks or `finally` clauses. Leaving a guard does not
-clear `interrupted()`. The previous handler is restored only when the last active guard ends and
-only when `watch_interrupt()` has not been called. Installation is infallible in Carnelian and is a
-no-op on platforms without a supported console signal handler.
+The first call starts watching for the whole process and stops the program if installation fails. After Ctrl+C,
+`interrupted()` stays true. A second interrupt exits immediately with status 130. On Windows, Ctrl+Break counts too.
 
-On Unix this zero-dependency module calls the C `signal(SIGINT, ...)` interface. The handler is
-reinstalled after each interrupt to cover one-shot SysV implementations. Hosts with `SA_RESTART` or
-`SA_SIGINFO` policies can have platform-specific signal behavior, and a host that needs full
-`sigaction` control should install its own handler before running Carnelian.
+A Cargo project needs `features = ["signal"]` on its `carnelian-std` dependency.

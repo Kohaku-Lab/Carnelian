@@ -1,51 +1,9 @@
-"""Runnable checks for cooperative interrupt handling."""
+"""Check the interrupt flag before a signal arrives."""
 
-from std.signal import InterruptGuard, clear_interrupt, interrupted, watch_interrupt
-
-
-class GuardError(Exception):
-    """An error raised to verify guard cleanup."""
-
-
-def check_interrupt_starts_clear():
-    """The interrupt flag starts clear and can be cleared."""
-    clear_interrupt()
-    assert not interrupted()
-    clear_interrupt()
-    assert not interrupted()
-
-
-def check_interrupt_guard():
-    """Guards support nesting and safely ignore unmatched exits."""
-    clear_interrupt()
-    guard = InterruptGuard()
-    guard.__exit__()
-    with guard:
-        assert not interrupted()
-        with InterruptGuard():
-            assert not interrupted()
-        assert not interrupted()
-    guard.__exit__()
-    guard.__exit__()
-    clear_interrupt()
-    assert not interrupted()
-
-
-def check_interrupt_guard_exception():
-    """A guard restores its watcher when an exception leaves its block."""
-    failed = False
-    try:
-        with InterruptGuard():
-            raise GuardError()
-    except GuardError:
-        failed = True
-    assert failed
-    clear_interrupt()
+from std.signal import interrupted
 
 
 def main():
-    """Run all signal checks."""
-    check_interrupt_starts_clear()
-    check_interrupt_guard()
-    check_interrupt_guard_exception()
-    watch_interrupt()
+    """Several calls share one watcher."""
+    assert not interrupted()
+    assert not interrupted()

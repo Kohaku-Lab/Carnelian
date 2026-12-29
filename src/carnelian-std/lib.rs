@@ -14,6 +14,8 @@ pub mod hashlib;
 pub mod log;
 #[cfg(feature = "random")]
 pub mod random;
+#[cfg(feature = "signal")]
+pub mod signal;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;
