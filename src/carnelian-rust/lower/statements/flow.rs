@@ -76,6 +76,13 @@ impl Lowerer<'_> {
                 {
                     found.extend(each.source.values().into_iter().cloned());
                 }
+
+                program::StmtKind::Match { subject, arms } => {
+                    let mut vars = arms.iter().flat_map(|arm| arm.case.vars());
+                    if vars.any(|var| self.plan.changes(var)) {
+                        found.push(subject.clone());
+                    }
+                }
                 _ => {}
             }
 

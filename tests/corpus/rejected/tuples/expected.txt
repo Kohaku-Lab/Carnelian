@@ -86,3 +86,8 @@ main.crn:50:9: type: each item is 2 values here
 50 |     for x in {"a": 1}.items():
    |         ^
    = a name for each: for a, b in
+
+main.crn:55:8: name: there are two names `a`
+   |
+55 |     a, a = 1, 2
+   |        ^

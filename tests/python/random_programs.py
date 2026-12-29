@@ -1,4 +1,5 @@
-"""Random functions that put lists into lists, give them more names, and change them."""
+"""Random functions that put lists into lists, objects, tuples and enums, give them more names, and
+change them, also where something fails on the way."""
 
 from random import Random
 
@@ -18,6 +19,58 @@ class Box:
 
     def first(self) -> list[int]:
         return self.rows[0] if self.rows else [0]
+
+
+enum Slot:
+    Full(row: list[int], n: int)
+    Many(rows: list[list[int]])
+    Free
+
+
+class Bad(Exception):
+    pass
+
+
+def risky(row: list[int]) -> int raises Bad:
+    if len(row) > 2:
+        raise Bad("long")
+    return row[0]
+
+
+def picky(mutable row: list[int], n: int) -> list[int] raises Bad:
+    row.append(n)
+    if n > 5:
+        raise Bad("large")
+    return row
+
+
+def picked(slot: Slot) -> list[int]:
+    match slot:
+        case Slot.Full(row, _):
+            return row
+        case Slot.Many(rows) if len(rows) > 0:
+            return rows[0]
+        case _:
+            return [6]
+
+
+def poke(mutable slot: Slot, n: int):
+    match slot:
+        case Slot.Full(row=row):
+            row.append(n)
+        case Slot.Many(rows):
+            for row in rows:
+                row.append(n)
+        case Slot.Free:
+            pass
+
+
+def paired(row: list[int], rows: list[list[int]]) -> tuple[list[int], list[list[int]]]:
+    return row, rows
+
+
+def halves(row: list[int]) -> tuple[list[int], list[int]]:
+    return row[:1], row[1:]
 
 
 def same(row: list[int]) -> list[int]:
@@ -111,6 +164,16 @@ def all_shown(rows: list[list[int]]) -> str:
 
 def maybe_shown(row: list[int] | None) -> str:
     return "-" if row is None else shown(row)
+
+
+def slot_shown(slot: Slot) -> str:
+    match slot:
+        case Slot.Full(row, n):
+            return f"{shown(row)}*{n}"
+        case Slot.Many(rows):
+            return all_shown(rows)
+        case Slot.Free:
+            return "free"
 """
 
 
@@ -125,9 +188,12 @@ class Writer:
             "box": ["x"],
             "d": ["d"],
             "maybe": ["m"],
+            "slot": ["s"],
+            "pair": ["p"],
         }
         self.count = 0
         self.loops = 0
+        self.tries = 0
 
     def one(self, kind: str) -> str:
         """A name of a kind."""
@@ -173,8 +239,14 @@ class Writer:
             f"{d}.pop('q')",
             f"{self.one('maybe')} or [5]",
             f"{self.one('maybe')} or {row}",
+            f"picked({self.one('slot')})",
+            f"{self.one('pair')}[0]",
+            f"{self.one('pair')}[1][0]",
+            f"halves({row})[1] or [2]",
             "[3, 1]",
         ]
+        if self.tries:
+            ways += [f"[risky({row})]", f"picky({row}, {self.random.randint(1, 9)})"] * 3
         if deep < 1:
             ways.append(f"{self.row(1)} if len({row}) > 2 else {self.row(1)}")
         return self.random.choice(ways)
@@ -198,6 +270,8 @@ class Writer:
                 f"both({rows}, {self.one('rows')})",
                 f"[{row} for _ in range(2)]",
                 f"[{row}[:] for _ in range(2)]",
+                f"{self.one('pair')}[1]",
+                f"[one for one, _ in [({row}, 1), ({self.row(1)}, 2)]]",
             ]
         )
 
@@ -260,16 +334,38 @@ class Writer:
                 f"{box}.other = {self.maybe()}",
                 f"leave({box}, {self.maybe()})",
                 f"{rows}.pop()",
+                f"poke({self.one('slot')}, {n})",
+                f"{self.one('pair')}[0].append({n})",
+                f"{self.one('pair')}[1].append({self.row()})",
+                f"{rows}[0], {rows}[-1] = {rows}[-1], {rows}[0]",
+                f"{row}[0], {row}[-1] = {row}[-1], {row}[0]",
+                f"{row}, {self.one('row')} = {self.row()}, {self.row()}",
+                f"{row}, {rows} = {self.one('pair')}",
+                f"{row}, {rows} = paired({self.row()}, {self.rows()})",
             ]
         )
 
+    def slot(self) -> str:
+        """An enum with lists in it."""
+        n = self.random.randint(0, 9)
+        ways = [self.one("slot"), f"Slot.Full({self.row()}, {n})", f"Slot.Many({self.rows()})"]
+        return self.random.choice([*ways, "Slot.Free", f"clone({self.one('slot')})"])
+
+    def pair(self) -> str:
+        """A tuple with lists in it."""
+        ways = [self.one("pair"), f"({self.row()}, {self.rows()})"]
+        return self.random.choice([*ways, f"paired({self.row()}, {self.rows()})"])
+
     def assign(self) -> str:
         """A name that gets a value."""
-        kind = self.random.choice(["row", "row", "row", "rows", "rows", "box", "d", "maybe"])
+        kinds = ["row", "row", "row", "rows", "rows", "box", "d", "maybe", "slot", "pair"]
+        kind = self.random.choice(kinds)
         value = {
             "row": self.row,
             "rows": self.rows,
             "maybe": self.maybe,
+            "slot": self.slot,
+            "pair": self.pair,
             "box": lambda: self.random.choice(
                 [
                     self.one("box"),
@@ -300,8 +396,12 @@ class Writer:
                 out.append(space + self.assign())
             elif way < 0.8 or deep > 2:
                 out.append(space + self.change())
-            elif way < 0.9:
+            elif way < 0.87:
                 out += self.loop(deep)
+            elif way < 0.92:
+                out += self.cases(deep)
+            elif way < 0.96:
+                out += self.trying(deep)
             else:
                 out += self.branches(deep)
         return out
@@ -337,6 +437,51 @@ class Writer:
         self.loops -= 1
         return lines
 
+    def cases(self, deep: int) -> list[str]:
+        """A `match` that looks into something."""
+        space = "    " * deep
+        self.count += 1
+        one, two = f"row{self.count}", f"other{self.count}"
+
+        if self.random.random() < 0.5:
+            before = {kind: list(names) for kind, names in self.names.items()}
+            lines = [f"{space}match {self.one('slot')}:", f"{space}    case Slot.Full({one}, _):"]
+            lines += self.inner(deep + 1, one)
+            lines.append(f"{space}    case Slot.Many({two}):")
+            self.names["rows"].append(two)
+            lines += self.inner(deep + 1)
+            self.names = before
+            return [*lines, f"{space}    case _:", *self.inner(deep + 1)]
+
+        lines = [f"{space}match {self.one('rows')}:", f"{space}    case [{one}, {two}]:"]
+        lines += self.inner(deep + 1, one, two)
+        if self.random.random() < 0.5:
+            lines += [f"{space}    case [{one}, *_]:", *self.inner(deep + 1, one)]
+        else:
+            asked = self.random.choice([one, *self.names["rows"]])
+            lines += [f"{space}    case [*_, {one}] if len({asked}) > 1:"]
+            lines += self.inner(deep + 1, one)
+        return [*lines, f"{space}    case _:", *self.inner(deep + 1)]
+
+    def trying(self, deep: int) -> list[str]:
+        """Lines that may fail, and what happens then."""
+        space = "    " * deep
+        self.tries += 1
+        lines = [f"{space}try:", *self.inner(deep)]
+        self.tries -= 1
+        lines.append(f"{space}    {self.one('row')}.append(risky({self.one('row')}))")
+
+        way = self.random.random()
+        lines += [f"{space}except Bad:", *self.inner(deep)]
+        if way < 0.4:
+            lines += [f"{space}else:", *self.inner(deep)]
+        if way > 0.2:
+            # Nothing leaves a loop from there.
+            loops, self.loops = self.loops, 0
+            lines += [f"{space}finally:", *self.inner(deep)]
+            self.loops = loops
+        return lines
+
     def source(self) -> str:
         """Lists to go through."""
         rows = self.one("rows")
@@ -370,6 +515,8 @@ def function(name: str, random: Random) -> str:
     shown += [f"maybe_shown({box}.other)" for box in writer.names["box"]]
     shown += [f"shown({d}['k'])" for d in writer.names["d"]]
     shown += [f"maybe_shown({maybe})" for maybe in writer.names["maybe"]]
+    shown += [f"slot_shown({slot})" for slot in writer.names["slot"]]
+    shown += [f"shown({one}[0]) + '.' + all_shown({one}[1])" for one in writer.names["pair"]]
 
     # Not everything is looked at, so that some of it may be changed without anybody noticing.
     looked = [one for one in shown if random.random() < 0.6] or shown[:1]
@@ -380,6 +527,8 @@ def function(name: str, random: Random) -> str:
         "    x = Box([[8]], [9])",
         "    d = {'k': [0, 1]}",
         "    m: list[int] | None = [3]",
+        "    s = Slot.Full([4, 4], 1)",
+        "    p = ([1], [[2], [3]])",
         *body,
         "    return " + " + ';' + ".join(looked),
     ]

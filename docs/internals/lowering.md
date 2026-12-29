@@ -116,7 +116,8 @@ slice, so the value is given as one: `match words.as_slice()`. A text deeper ins
 a condition behind the pattern compares it.
 
 What is only looked at is matched by reference. A small number in it is then a reference too, which `Plan::derefs`
-knows. When the lines change what the value is in, the names get copies before that.
+knows. When the lines change what the value is in, the names get copies before that. They do too when another
+case changes a part, and the lines of this one look at the whole: Rust lends all of it for that `match`.
 
 Several values side by side stay where they are, as a tuple of references, and each is given in its own way.
 

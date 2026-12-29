@@ -132,6 +132,21 @@ impl Node {
         }
     }
 
+    /// The same with one of the places where it was taken out in earlier turns. Else there would be a
+    /// name for every order of these places.
+    pub fn settled(self) -> Node {
+        let (mut last, mut rest) = (None, self);
+        while let Node::Focus { site, of, past: true } = rest {
+            last = last.max(Some(site));
+            rest = *of;
+        }
+
+        match last {
+            Some(site) => Node::Focus { site, of: Box::new(rest), past: true },
+            None => rest,
+        }
+    }
+
     /// The same when the whole loop is over.
     pub fn after(&self, is_in: &impl Fn(&Site) -> bool) -> Node {
         match self {

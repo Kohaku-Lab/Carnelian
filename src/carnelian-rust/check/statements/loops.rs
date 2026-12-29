@@ -7,6 +7,9 @@ use crate::program::{Each, Expr, ExprKind, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 
+/// What changes the items that it goes through, for a message.
+pub const LOOP: &str = "the loop";
+
 impl Checker {
     /// `while condition:`, which stands at `span`.
     pub fn while_loop(
@@ -45,8 +48,8 @@ impl Checker {
         target.names().into_iter().for_each(|name| self.stays_hidden(name, span, "for one in"));
 
         let Items { vars: items, slots } = items;
-        self.items_alone(&items, &every_value(&body), "the loop");
-        self.source_stays(&items, &body, "the loop");
+        self.items_alone(&items, &every_value(&body), LOOP);
+        self.source_stays(&items, &body, LOOP);
         StmtKind::For {
             each: Box::new(Each { items, slots, source, conditions: Vec::new() }),
             body,
@@ -113,11 +116,18 @@ impl Checker {
 
             let mut places = values.iter().flat_map(|value| value.places());
             if let Some(place) = places.find(|place| place.overlaps(from)) {
+                // It says who changes it, and how to do without.
                 let name = &self.vars[*item].name;
-                let message = format!("{who} changes `{name}`, and this looks at all of them");
+                let message = format!("{who} changes `{name}`, and this looks at what it is in");
                 let wrong = Diagnostic::new(Kind::Type, place.span, message);
-                let write = "for at in range(len(xs)):".to_owned();
-                self.found.push(wrong.or("go through the numbers of the items", write));
+
+                self.found.push(match who {
+                    LOOP => {
+                        let write = "for at in range(len(xs)):".to_owned();
+                        wrong.or("go through the numbers of the items", write)
+                    }
+                    _ => wrong.or("take what it needs before the `match`", "found = ..."),
+                });
                 return;
             }
         }

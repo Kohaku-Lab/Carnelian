@@ -87,7 +87,6 @@ impl Lowerer<'_> {
 
     /// One case, with its lines.
     fn arm(&mut self, arm: &Arm, subjects: &Subjects) -> forms::Arm {
-        let span = subjects.parts.first().map_or(Span::default(), |one| one.span);
         let mut used = HashSet::new();
         every_value(&arm.body, &mut |value| used.extend(value.vars()));
         used.extend(arm.guard.iter().flat_map(program::Expr::vars));
@@ -98,34 +97,57 @@ impl Lowerer<'_> {
             true => self.side_by_side(&arm.case, &subjects.by, &mut found),
             false => self.pattern(&arm.case, &mut found, true),
         };
+
         let boxed = std::mem::take(&mut found.boxed);
         let guard = arm.guard.as_ref().map(|guard| self.plain(guard));
         let both = |left, right| Expr::binary(left, Sign::Logic(Logic::And), right);
         let guard = found.tests.into_iter().chain(guard).reduce(both);
 
-        // What the lines change is no longer borrowed then.
+        let mut body = self.own_names(arm, subjects, &used, &boxed);
+        body.extend(self.block(&arm.body));
+        self.derefs.retain(|var| !arm.case.vars().contains(var));
+        forms::Arm { pattern, guard, body }
+    }
+
+    /// The lines that give names of a case something of their own, where what the pattern gives does not do.
+    fn own_names(
+        &mut self,
+        arm: &Arm,
+        subjects: &Subjects,
+        used: &HashSet<VarId>,
+        boxed: &[VarId],
+    ) -> Vec<Stmt> {
+        let span = subjects.parts.first().map_or(Span::default(), |one| one.span);
+
+        // What the lines change is no longer borrowed then, nor what they look at while others change it.
+        let mut seen: Vec<program::Expr> = Vec::new();
+        every_value(&arm.body, &mut |value| seen.extend(value.places().into_iter().cloned()));
         let changed = self.changed_in(&arm.body);
-        let mut body = Vec::new();
+
+        let mut lines = Vec::new();
         for var in arm.case.vars().into_iter().filter(|var| used.contains(var)) {
             let at = subjects.place_of(&arm.case, var);
             let by = subjects.by[at];
             if boxed.contains(&var) {
-                body.push(Stmt { kind: self.reached(var, by), span });
+                lines.push(Stmt { kind: self.reached(var, by), span });
             }
 
+            // A new list, or something that is not where it was.
             let is_rest = rests(&arm.case).contains(&var);
             let is_own = is_rest && (by == By::Change || self.plan.changes(var));
-            let is_disturbed =
-                by != By::Value && changed.iter().any(|place| place.overlaps(&subjects.parts[at]));
+
+            let is_it = |place: &program::Expr| place.overlaps(&subjects.parts[at]);
+            let is_disturbed = match by {
+                By::Value => false,
+                By::Reference => changed.iter().any(is_it),
+                By::Change => changed.iter().chain(&seen).any(is_it),
+            };
             if is_own || is_disturbed && !self.plan.changes(var) {
                 let kind = self.copied(var, is_rest);
-                body.push(Stmt { kind, span });
+                lines.push(Stmt { kind, span });
             }
         }
-
-        body.extend(self.block(&arm.body));
-        self.derefs.retain(|var| !arm.case.vars().contains(var));
-        forms::Arm { pattern, guard, body }
+        lines
     }
 
     /// The pattern for values that stand side by side, each of which is given in its own way.

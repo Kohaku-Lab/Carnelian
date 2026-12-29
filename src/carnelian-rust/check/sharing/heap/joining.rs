@@ -4,11 +4,24 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::sharing::heap::{Heap, Node, Nodes, Site, Step};
 
+/// How many objects the check of a loop tells apart as well as it can.
+const LARGE: usize = 80;
+
 impl Heap {
     /// Begins a new turn of a loop, whose body has the sites for which `is_in` holds.
     pub fn age(&mut self, is_in: impl Fn(&Site) -> bool) {
         self.results.retain(|site, _| !is_in(site));
         self.rename(|node| node.aged(&is_in));
+    }
+
+    /// Whether it has so many objects that a loop would take long to go through them all.
+    pub fn is_large(&self) -> bool {
+        self.inside.len() > LARGE
+    }
+
+    /// Tells fewer objects apart, among those that were taken out in earlier turns.
+    pub fn settle(&mut self) {
+        self.rename(|node| node.clone().settled());
     }
 
     /// Ends the loop.

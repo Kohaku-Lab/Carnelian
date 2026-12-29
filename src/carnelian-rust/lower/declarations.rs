@@ -198,7 +198,13 @@ impl Lowerer<'_> {
     /// A function with its body. A method belongs to `class`.
     pub fn function(&mut self, function: &program::Function, class: Option<&str>) -> Function {
         self.plan = Plan::new(function);
-        self.reps = function.vars.iter().map(rep).collect();
+        let vars = function.vars.iter().enumerate();
+        let reps = vars.map(|(var, one)| match one.role {
+            // One with a line of its own stays there until its last use.
+            Role::Waiting if self.plan.has_line(var) && !one.ty.is_plain() => Rep::Place,
+            _ => rep(one),
+        });
+        self.reps = reps.collect();
         self.types = function.vars.iter().map(|var| var.ty.clone()).collect();
 
         self.raises = self.raised_type(&full_name(&function.name, class), &function.raises);

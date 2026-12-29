@@ -48,6 +48,11 @@ At the next turn the twins become `past`. When the loop is over, twins and past 
 `pop` takes one object out the same way. The list no longer has the twin, unless something in it may be
 there twice.
 
+A twin can be taken out of a twin, and each order of the places in a loop is a name of its own. When a loop leads to
+more than `LARGE` objects, only one of the places in earlier turns counts (`Heap::settle`). Then fewer programs are let
+through, and none that is wrong. The names of a `case` go the same way as those of a loop: behind the case, what they
+took out becomes `n` again.
+
 A path that comes to a type again leads back to the node it had there, which then stands for several. A
 node is taken out at each site only once: before a new twin is made, the older one of that site is folded
 into what it was taken from. So there are finitely many nodes. Several items that are taken at once

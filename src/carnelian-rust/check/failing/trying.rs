@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::State;
 use crate::diagnostics::Kind;
-use crate::program::{Handler, Stmt, StmtKind, Try};
+use crate::program::{Handler, Stmt, StmtKind, Try, VarId};
 use crate::syntax::tree;
 use crate::types::builtins::ERRORS;
 
@@ -57,7 +57,6 @@ impl Checker {
         let came = std::mem::take(&mut self.tries[at].came);
         let exits = std::mem::take(&mut self.tries[at].exits);
         let caught = met(exits).unwrap_or_else(|| start.clone());
-        self.given_twice(&start, &caught);
 
         let mut ends = vec![through];
         let mut handlers = Vec::new();
@@ -68,6 +67,8 @@ impl Checker {
         }
 
         let finally = self.at_last(at, one.finally, ends);
+        let later = handlers.iter().flat_map(|one| &one.body).chain(&finally);
+        self.given_twice(&start, &body, &later.collect::<Vec<&Stmt>>());
         StmtKind::Try(Box::new(Try { number, body, handlers, finally }))
     }
 
@@ -191,11 +192,15 @@ impl Checker {
         lines
     }
 
-    /// Notes the variables that may have a value by the time that an `except` gives them one.
-    fn given_twice(&mut self, start: &State, caught: &State) {
-        let is_open = |var: &&usize| caught.unset.contains(*var);
-        let open: Vec<usize> = start.unset.iter().filter(is_open).copied().collect();
-        open.into_iter().for_each(|var| self.vars[var].changes = true);
+    /// Notes the variables without a value at the `start` that the `body` may have given one, when a line
+    /// behind it gives them another.
+    fn given_twice(&mut self, start: &State, body: &[Stmt], later: &[&Stmt]) {
+        for var in &start.unset {
+            let is_again = later.iter().any(|line| gives(line, *var));
+            if is_again && body.iter().any(|line| gives(line, *var)) {
+                self.vars[*var].changes = true;
+            }
+        }
     }
 
     /// Whether a name is that of an error.
@@ -203,6 +208,16 @@ impl Checker {
         let is_own = self.errors.contains(&self.full(name)) || self.is_taken_error(name);
         is_own || ERRORS.contains(&name)
     }
+}
+
+/// Whether a line, or one below it, gives a variable a value.
+fn gives(line: &Stmt, var: VarId) -> bool {
+    let is_it = match &line.kind {
+        StmtKind::Set { var: one, .. } => *one == var,
+        StmtKind::Unpack { slot, .. } => slot.vars().contains(&var),
+        _ => false,
+    };
+    is_it || line.blocks().into_iter().flatten().any(|line| gives(line, var))
 }
 
 /// What is known where all of these ways meet.

@@ -1,5 +1,7 @@
 //! `a, b = value`.
 
+use std::collections::HashSet;
+
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Nodes, Step};
 use crate::check::values::fitted;
@@ -16,6 +18,7 @@ type Waiting<'a> = Vec<(&'a tree::Expr, Expr)>;
 impl Checker {
     /// `target = value`, where the target is a tuple of places.
     pub fn unpack(&mut self, target: &tree::Expr, value: &tree::Expr) -> Vec<StmtKind> {
+        self.are_different(target);
         if let Some(line) = self.swapped(target, value) {
             return vec![line];
         }
@@ -35,6 +38,18 @@ impl Checker {
             lines.extend(self.put_part(place, part));
         }
         lines
+    }
+
+    /// Checks that no name gets two parts.
+    fn are_different(&mut self, target: &tree::Expr) {
+        let mut names = HashSet::new();
+        for one in target.leaves() {
+            if let Written::Name(text) = &one.kind {
+                if text != "_" && !names.insert(text) {
+                    self.wrong(Kind::Name, one.span, format!("there are two names `{text}`"));
+                }
+            }
+        }
     }
 
     /// The variables for the parts of a value of type `ty`, which may be these objects.

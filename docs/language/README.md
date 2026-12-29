@@ -104,7 +104,8 @@ def answer(words: list[str]) -> str:
 - **Every value has a case.** One that is missing is a compile error that names it, and so is a case that nothing can
   come to. Where a condition stands behind a case, another one has to be there for when it is false.
 - `x = match shape:` gives a value, and so does `return match shape:`. Each case has one behind it: `case 0: "none"`.
-- A name in a case is the thing itself: `points.append(1)` changes the enum or the list that it is in.
+- A name in a case is the thing itself: `points.append(1)` changes the enum or the list that it is in. A case that
+  does so, and the conditions beside it, cannot look at the whole; take what they need before the `match`.
 - A name alone is never a constant. `case Point:` would be a new name for any shape, so it is refused.
 - A case does not look into an object so far, nor into a list or an enum of the same kind that stands inside of another
   value. Give it a name, and `match` that.

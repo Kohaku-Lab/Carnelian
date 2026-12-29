@@ -71,6 +71,7 @@ impl Checker {
             self.state.heap.sources.push(nodes);
         }
 
+        let mut is_large = false;
         loop {
             let start = self.state.clone();
             let (items, from, exits) = (Vec::new(), Vec::new(), Vec::new());
@@ -87,6 +88,10 @@ impl Checker {
                 end.meet(&way);
             }
             end.heap.age(|site| site.is_in(span));
+            is_large |= end.heap.is_large();
+            if is_large {
+                end.heap.settle();
+            }
             end.heap.clean();
 
             // Where the loop is over.

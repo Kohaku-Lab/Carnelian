@@ -44,6 +44,11 @@ impl Plan {
         self.changes[var]
     }
 
+    /// Whether a line gives a variable its value, and not a part of one.
+    pub fn has_line(&self, var: VarId) -> bool {
+        self.uses.assigned.contains_key(&var)
+    }
+
     /// Whether something looks at a variable.
     pub fn is_used(&self, var: VarId) -> bool {
         self.uses.is_used(var)

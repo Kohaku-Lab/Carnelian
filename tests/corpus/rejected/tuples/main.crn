@@ -49,3 +49,8 @@ def names():
         print(a, b, c)
     for x in {"a": 1}.items():
         print(x)
+
+
+def twice():
+    a, a = 1, 2
+    print(a)

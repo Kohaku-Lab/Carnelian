@@ -1,6 +1,7 @@
 //! Lists and dicts made from something that is gone through.
 
 use crate::check::checker::Checker;
+use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::Items;
 use crate::check::values::value::fitted;
@@ -25,7 +26,7 @@ impl Checker {
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             element
         });
-        self.items_alone(&each.items, &[&element], "the loop");
+        self.items_alone(&each.items, &[&element], LOOP);
 
         let ty = Type::List(Box::new(element.ty.clone()));
         self.collected(span, ty.clone());
@@ -52,7 +53,7 @@ impl Checker {
             (key, value)
         });
         self.need_key(&key.ty, key.span);
-        self.items_alone(&each.items, &[&key, &value], "the loop");
+        self.items_alone(&each.items, &[&key, &value], LOOP);
 
         let ty = dict_of(&key, &value);
         self.collected(span, ty.clone());
@@ -63,7 +64,7 @@ impl Checker {
     pub fn test(&mut self, is_all: bool, one: &tree::Comprehension, span: Span) -> ExprKind {
         let (each, condition) =
             self.each(&one.each, span, |checker| checker.condition(&one.element));
-        self.items_alone(&each.items, &[&condition], "the loop");
+        self.items_alone(&each.items, &[&condition], LOOP);
 
         ExprKind::Test(Box::new(Test { is_all, condition, each }))
     }

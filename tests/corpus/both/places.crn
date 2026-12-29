@@ -1,0 +1,71 @@
+"""Names of a case, and of several at once, for things that are seen from somewhere else too."""
+
+
+enum Slot:
+    Full(row: list[int], n: int)
+    Many(rows: list[list[int]])
+    Free
+
+
+class Bad(Exception):
+    pass
+
+
+# One case changes a part, and another looks at the whole while it has a name for a part.
+def seen_whole(mutable slot: Slot) -> str:
+    match slot:
+        case Slot.Full(row, n):
+            whole = clone(slot)
+            return f"{row} {n} of {whole}"
+        case Slot.Many(rows):
+            rows[0].append(9)
+            return "changed"
+        case Slot.Free:
+            return "free"
+
+
+# A `match` in a case changes the same thing again.
+def changed_inside(mutable rows: list[list[int]]) -> int:
+    match rows:
+        case [first, _]:
+            count = len(first)
+            match rows:
+                case [_, last]:
+                    last.append(count)
+                case _:
+                    pass
+            return len(rows[1])
+        case _:
+            return 0
+
+
+# What a `try` may have given a value already gets another one.
+def given_again(row: list[int]) -> list[int]:
+    try:
+        found = [one * 2 for one in row]
+        if len(found) > 2:
+            raise Bad("long")
+    except Bad:
+        found = []
+    return found
+
+
+# The parts go to names that are there already.
+def moved(row: list[int], rows: list[list[int]]) -> str:
+    a, b = clone(row), clone(rows)
+    a, b = b[0], [a, a[:1]]
+    b[0].append(5)
+    return f"{a} {b} {row}"
+
+
+def main():
+    slots = [Slot.Full([1, 2], 3), Slot.Many([[4], [5]]), Slot.Free]
+    for slot in slots:
+        print(seen_whole(slot))
+    print(slots)
+
+    rows = [[1, 2, 3], [4]]
+    print(changed_inside(rows))
+    print(rows)
+    print(given_again([1, 2]), given_again([1, 2, 3]))
+    print(moved([7, 8], [[9], []]))

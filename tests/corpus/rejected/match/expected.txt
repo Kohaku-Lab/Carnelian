@@ -107,3 +107,15 @@ main.crn:119:14: type: the tuple holds 2 values, and needs a case for each
 119 |         case (1, "a", 2):
     |              ^^^^^^^^^^^
     = how many there are: case (_, _):
+
+main.crn:127:33: type: a case changes `first`, and this looks at what it is in
+    |
+127 |         case [first, *_] if len(rows) > 2:
+    |                                 ^^^^
+    = take what it needs before the `match`: found = ...
+
+main.crn:136:30: type: the case changes `first`, and this looks at what it is in
+    |
+136 |             first.append(len(rows))
+    |                              ^^^^
+    = take what it needs before the `match`: found = ...
