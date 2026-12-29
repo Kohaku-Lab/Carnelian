@@ -37,6 +37,6 @@ impl ToJson for Json {
 pub fn document<T: FromJson>(text: &str, typed: bool, allow_extra: bool) -> Result<T, super::JsonError> {
     JsonReader::parse(text, typed, allow_extra).map_err(|error| {
         let (line, column) = error.location(text);
-        super::JsonError::new(line, column, error.to_string())
+        super::JsonError::new(line, column, error.to_string(), String::new())
     })
 }

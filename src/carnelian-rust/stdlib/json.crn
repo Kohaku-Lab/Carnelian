@@ -106,12 +106,21 @@ class JsonError(Exception):
     line: int
     column: int
     message: str
+    path: str = ""
+
+    def __str__(self) -> str:
+        """The source location and the problem in the JSON document."""
+        source = f"{self.path}: " if self.path else ""
+        return f"{source}line {self.line}, column {self.column}: {self.message}"
 
 
 def read_json(path: str) -> Json raises IoError, JsonError:
     """Reads one JSON value from a UTF-8 file."""
     text = read_text(path) or raise
-    return parse(text) or raise
+    try:
+        return parse(text)
+    except JsonError as error:
+        raise JsonError(error.line, error.column, error.message, path)
 
 
 def write_json[T](path: str, value: T, indent: int | None = None) raises IoError:

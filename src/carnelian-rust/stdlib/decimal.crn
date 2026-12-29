@@ -20,6 +20,10 @@ class DecimalError(Exception):
     column: int
     message: str
 
+    def __str__(self) -> str:
+        """The location and the problem in the decimal."""
+        return f"column {self.column}: {self.message}"
+
 
 class Decimal:
     """A signed decimal number that keeps the last place, even when it is zero."""

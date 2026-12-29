@@ -117,6 +117,47 @@ def main():
     ]
 
 
+def test_error_locations(folder: Path):
+    """Printed errors include the filename when reading from a file."""
+    source = folder / "broken.txt"
+    source.write_text('"x"?', encoding="utf-8")
+    program = """
+from std.json import JsonError, read_json
+from std.csv import CsvError, read_rows
+from std.decimal import DecimalError
+
+def main():
+    try:
+        read_json(SOURCE)
+    except JsonError as error:
+        print(error)
+    except IoError:
+        assert False
+    try:
+        read_rows(SOURCE)
+    except CsvError as error:
+        print(error)
+    except IoError:
+        assert False
+    except ParseError:
+        assert False
+    try:
+        raise JsonError(1, 23, 'age: expected int, got "4"')
+    except JsonError as error:
+        print(error)
+    try:
+        raise DecimalError(3, "missing digit")
+    except DecimalError as error:
+        print(error)
+"""
+    assert lines(folder, program, source=str(source)) == [
+        f"{source}: line 1, column 4: there is something behind the value",
+        f"{source}: line 1, column 4: unexpected character after closing quote",
+        'line 1, column 23: age: expected int, got "4"',
+        "column 3: missing digit",
+    ]
+
+
 def test_custom_constructor_is_not_bypassed(folder: Path):
     """A custom initializer controls how its class is made."""
     program = folder / "custom.crn"

@@ -9,6 +9,12 @@ class CsvError(Exception):
     line: int
     column: int
     message: str
+    path: str = ""
+
+    def __str__(self) -> str:
+        """The source location and the problem in the CSV text."""
+        source = f"{self.path}: " if self.path else ""
+        return f"{source}line {self.line}, column {self.column}: {self.message}"
 
 
 def _validate(delimiter: str, quote: str) raises CsvError:
@@ -35,7 +41,10 @@ def read_rows(
 ) -> list[list[str]] raises IoError, ParseError, CsvError:
     """Reads rows from a UTF-8 file, preserving line breaks inside quoted fields."""
     text = read_bytes(path).decode() or raise
-    return parse_rows(text, delimiter, quote) or raise
+    try:
+        return parse_rows(text, delimiter, quote)
+    except CsvError as error:
+        raise CsvError(error.line, error.column, error.message, path)
 
 
 def read_dicts(
@@ -43,7 +52,10 @@ def read_dicts(
 ) -> list[dict[str, str]] raises IoError, ParseError, CsvError:
     """Reads a UTF-8 file using the first row as field names."""
     text = read_bytes(path).decode() or raise
-    return parse_dicts(text, delimiter, quote) or raise
+    try:
+        return parse_dicts(text, delimiter, quote)
+    except CsvError as error:
+        raise CsvError(error.line, error.column, error.message, path)
 
 
 def parse_rows(
