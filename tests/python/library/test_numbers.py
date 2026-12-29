@@ -5,6 +5,7 @@ import math
 import statistics
 from pathlib import Path
 
+import pytest
 from programs import lines
 
 MATH = """
@@ -124,6 +125,27 @@ def main():
     for x, y in PAIRS:
         print(correlation(x, y), linear_regression(x, y))
 """
+
+
+def test_inclusive_percentiles(folder: Path):
+    """Compare each integer percentile with the inclusive cuts of Python."""
+    program = """
+from std.statistics import percentile
+
+
+def main():
+    for values in SAMPLES:
+        for percent in range(101):
+            print(percentile(values, percent))
+"""
+    samples = [[3.0, -1.0], [7.0, 0.0, 2.0, 10.0, 4.0], [-1.0, -1.0, -3.0]]
+    expected = []
+    for values in samples:
+        expected.append(min(values))
+        expected.extend(statistics.quantiles(values, n=100, method="inclusive"))
+        expected.append(max(values))
+    actual = [float(line) for line in lines(folder, program, samples=samples)]
+    assert actual == pytest.approx(expected)
 
 
 def test_statistics_round_as_in_python(folder: Path):

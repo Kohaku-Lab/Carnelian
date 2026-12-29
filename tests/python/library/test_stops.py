@@ -52,6 +52,11 @@ STOPS = {
     "pvariance([])": "not enough values",
     "stdev([0.0])": "not enough values",
     "pstdev([])": "not enough values",
+    "percentile([], 50)": "at least one value",
+    "percentile([1.0], -1)": "between 0 and 100",
+    "percentile([1.0], 101)": "between 0 and 100",
+    "percentile([1.0, nan()], 0)": "finite observations",
+    "percentile([infinity()], 100)": "finite observations",
     "quantiles([], n=3)": "at least one value",
     "quantiles([1.0], n=0)": "at least one interval",
     "correlation([1.0], [2.0])": "at least two pairs",
@@ -127,7 +132,7 @@ from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
 from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
-from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
+from std.statistics import mode, percentile, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import seconds
 from std.uuid import Uuid

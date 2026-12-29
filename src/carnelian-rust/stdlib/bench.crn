@@ -1,7 +1,7 @@
 """Benchmark helpers and summary statistics for measured work."""
 
 from std.math import isfinite
-from std.statistics import mean, stdev
+from std.statistics import mean, percentile, stdev
 from std.time import Instant
 
 
@@ -44,10 +44,7 @@ def summarize(samples: list[float]) -> Stats:
     else:
         median = ordered[middle]
 
-    lower, remainder = divmod(19 * (count - 1), 20)
-    upper = min(lower + 1, count - 1)
-    weight = remainder / 20.0
-    p95 = ordered[lower] + (ordered[upper] - ordered[lower]) * weight
+    p95 = percentile(ordered, 95)
 
     mean_ms = mean(ordered)
     stdev_ms = 0.0 if count == 1 else stdev(ordered)

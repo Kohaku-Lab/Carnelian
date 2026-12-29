@@ -216,13 +216,16 @@ Only finite values are supported. Places run from `1E+999999` down to `1E-100002
 
 ### `std.statistics`
 
+`percentile([10.0, 20.0], 95)` gives `19.5`.
+
 | Name | What it does |
 |---|---|
-| `mean`, `median` | the arithmetic mean and the middle value, both floats |
-| `median_low`, `median_high` | the lower and upper middle values |
-| `mode`, `multimode` | the first most frequent value, or all of them in order of first appearance |
-| `variance`, `stdev` | sample variance and standard deviation, from at least two values |
-| `pvariance`, `pstdev` | the same for a whole population, from at least one value |
+| `mean(data)`, `median(data)` | the arithmetic mean and the middle value, both floats |
+| `median_low(data)`, `median_high(data)` | the lower and upper middle values |
+| `mode(data)`, `multimode(data)` | the first most frequent value, or all of them in order of first appearance |
+| `variance(data)`, `stdev(data)` | sample variance and standard deviation, from at least two values |
+| `pvariance(data)`, `pstdev(data)` | the same for a whole population, from at least one value |
+| `percentile(data, percent)` | linear interpolation from the minimum (0) to the maximum (100); `percent` is an integer |
 | `quantiles(data, n=4, method="exclusive")` | the `n - 1` cuts; `"inclusive"` counts the extremes as the ends of the population |
 | `correlation(x, y)` | Pearson's correlation coefficient |
 | `linear_regression(x, y, proportional=False)` | `(slope, intercept)` of the least squares line; `proportional=True` sets the intercept to zero |
@@ -233,6 +236,8 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 
 ### `std.bench`
 
+`measure(100, work)` calls `work()` once to warm up and times the next 100 calls.
+
 | Name | What it does |
 |---|---|
 | `Stats` | stores `runs`, `min_ms`, `median_ms`, `mean_ms`, `p95_ms`, `max_ms` and `stdev_ms` |
@@ -240,15 +245,11 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 | `measure(runs, work, warmup=1)` | makes `warmup` untimed calls, times `runs` calls with `std.time.Instant` and returns `Stats` |
 | `speedup(baseline_ms, candidate_ms)` | divides a positive baseline duration by a positive candidate duration |
 
-`measure(100, work)` calls `work()` once to warm up and 100 more times for the measurements. Use `warmup=0` to skip
-the first call. Give back what the function works out, or Rust may leave the work out. Even if the work only writes
-a file, return a number such as the byte count. The timer passes each result to `std::hint::black_box` before
-stopping the clock. This discourages optimization but cannot prevent every shortcut. Measure an optimized build.
+Give back what the function works out, or Rust may leave the work out. For a file write, return the byte count.
+Use `warmup=0` to skip the warmup. Measure an optimized build.
 
-`Stats.summary()` gives a one-line text description. `str(stats)` gives the same text, and `stats == other` compares
-all seven fields. The median averages the two middle sorted values without overflowing. The 95th percentile uses the
-exact index `19 * (n - 1) / 20` and linearly interpolates between adjacent values. `stdev_ms` is the sample standard
-deviation and is `0.0` for one sample.
+`stats.summary()` and `str(stats)` give a one-line report. `p95_ms` is `percentile(samples, 95)` from
+[`std.statistics`](#stdstatistics). `stdev_ms` is the sample standard deviation, or `0.0` for one sample.
 
 The program stops for empty, negative or non-finite samples, non-positive `runs`, negative `warmup`, non-positive or
 non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too large for a float.
