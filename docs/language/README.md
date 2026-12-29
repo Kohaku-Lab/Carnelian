@@ -323,6 +323,9 @@ def greet(user: User | None) -> str:
   Its keys stay in the order in which they came.
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
   second value then, and `d.get(key)` gives `None`.
+- `d.setdefault(k, []).append(x)` appends in place, starting a new list when the key is missing. The same works in
+  three consecutive lines: `items = d.get(k, [])`, `items.append(x)`, `d[k] = items`. Use the same named dict and
+  key, a simple value for `x`, and a fresh temporary `items` that is not used elsewhere.
 - `d[key] = value`, `d[key] += 1`, `d.setdefault(key, default)`, `d.update(other)`, `d |= other`,
   `d.pop(key)`, `d.pop(key, default)`, `d.popitem()`, `del d[key]` and `d.clear()` change it.
 - `a | b` makes a new dict with entries from both (the right side wins on shared keys), and

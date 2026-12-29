@@ -1,0 +1,136 @@
+//! Immediate append and write-back of a list from a dictionary.
+
+use crate::check::checker::Checker;
+use crate::syntax::tree::{Arg, Expr, ExprKind, Name, Stmt, StmtKind};
+use crate::syntax::write_value;
+use crate::types::Type;
+
+/// The name bound to `dict.get(key, [])` and the pieces of that lookup.
+struct Lookup<'a> {
+    temp: &'a str,
+    dict: &'a str,
+    key: &'a Expr,
+    call: &'a Expr,
+}
+
+/// A direct lookup on a named dictionary with an empty list default.
+fn lookup(line: &Stmt) -> Option<Lookup<'_>> {
+    let StmtKind::Assign { name, ty: None, value } = &line.kind else { return None };
+    let ExprKind::Call { callee, args } = &value.kind else { return None };
+    let ExprKind::Attribute { of, name: method } = &callee.kind else { return None };
+    let ExprKind::Name(dict) = &of.kind else { return None };
+    let [Arg { name: None, value: key }, Arg { name: None, value: default }] = args.as_slice()
+    else {
+        return None;
+    };
+
+    if method.text != "get" || !matches!(&default.kind, ExprKind::List(xs) if xs.is_empty()) {
+        return None;
+    }
+    Some(Lookup { temp: &name.text, dict, key, call: value })
+}
+
+/// The single value given to `name.append`.
+fn appended<'a>(line: &'a Stmt, name: &str) -> Option<&'a Expr> {
+    let StmtKind::Value(expr) = &line.kind else { return None };
+    let ExprKind::Call { callee, args } = &expr.kind else { return None };
+    let ExprKind::Attribute { of, name: method } = &callee.kind else { return None };
+    let [Arg { name: None, value }] = args.as_slice() else { return None };
+
+    let same = matches!(&of.kind, ExprKind::Name(text) if text == name);
+    (same && method.text == "append").then_some(value)
+}
+
+impl Checker {
+    /// Folds three adjacent statements only when no use of the temporary survives them.
+    pub fn list_update(&self, lines: &[Stmt]) -> Option<Stmt> {
+        let [get, append, put, ..] = lines else { return None };
+        let lookup = lookup(get)?;
+        let item = appended(append, lookup.temp)?;
+        if self.meaning(lookup.temp).is_some() || self.is_const(lookup.temp) {
+            return None;
+        }
+
+        let binding = self.meaning(lookup.dict)?;
+        let Type::Dict(key, value) = &binding.place.ty else { return None };
+        if !matches!(&**value, Type::List(_))
+            || !matches!(&**key, Type::Int | Type::Str | Type::Bool | Type::Bytes)
+        {
+            return None;
+        }
+
+        let StmtKind::Put { place, value } = &put.kind else { return None };
+        let ExprKind::Index { of, at } = &place.kind else { return None };
+        if !matches!(&of.kind, ExprKind::Name(text) if text == lookup.dict)
+            || !matches!(&value.kind, ExprKind::Name(text) if text == lookup.temp)
+            || !plain(lookup.key)
+            || write_value(at) != write_value(lookup.key)
+            || !plain(item)
+        {
+            return None;
+        }
+
+        let other_use = self.mentions.iter().any(|one| {
+            one.name == lookup.temp && !(append.span.start..put.span.end).contains(&one.at)
+        });
+        if other_use
+            || matches!(&item.kind, ExprKind::Name(name) if name == lookup.temp || name == lookup.dict)
+        {
+            return None;
+        }
+        Some(combined(&lookup, get.span.to(put.span), item))
+    }
+
+    /// Offers the in-place form when a modification of a temporary list was refused.
+    pub fn suggest_entry(&mut self, lines: &[Stmt], start: usize) {
+        for (at, line) in lines.iter().enumerate() {
+            let Some(lookup) = lookup(line) else { continue };
+            for next in &lines[at + 1..] {
+                let Some(item) = appended(next, lookup.temp) else { continue };
+                let Some(error) =
+                    self.found[start..].iter_mut().find(|one| one.span.start == next.span.start)
+                else {
+                    continue;
+                };
+
+                let write = format!(
+                    "{}.setdefault({}, []).append({})",
+                    lookup.dict,
+                    write_value(lookup.key),
+                    write_value(item)
+                );
+                *error = error.clone().or("to update the dict immediately", write);
+                break;
+            }
+        }
+    }
+}
+
+/// A simple operand with no embedded calls, mutation or exits.
+fn plain(expr: &Expr) -> bool {
+    matches!(
+        expr.kind,
+        ExprKind::Name(_)
+            | ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Text(_)
+            | ExprKind::Bytes(_)
+    )
+}
+
+/// The call `dict.setdefault(key, []).append(item)`.
+fn combined(lookup: &Lookup, span: crate::source::Span, item: &Expr) -> Stmt {
+    let mut of = Box::new(lookup.call.clone());
+    if let ExprKind::Call { callee, .. } = &mut of.kind {
+        if let ExprKind::Attribute { name, .. } = &mut callee.kind {
+            name.text = "setdefault".to_owned();
+        }
+    }
+
+    let name = Name { text: "append".to_owned(), span };
+    let callee = Box::new(Expr { kind: ExprKind::Attribute { of, name }, span });
+    let args = vec![Arg { name: None, value: item.clone() }];
+    let expr = Expr { kind: ExprKind::Call { callee, args }, span };
+    Stmt { kind: StmtKind::Value(expr), span }
+}

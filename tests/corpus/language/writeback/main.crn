@@ -1,0 +1,22 @@
+"""Appending directly and through an immediately written-back temporary."""
+
+
+def add(mutable groups: dict[str, list[int]], key: str, value: int):
+    numbers = groups.get(key, [])
+    numbers.append(value)
+    groups[key] = numbers
+
+
+def main():
+    groups: dict[str, list[int]] = {}
+    for key in ["a", "b", "a"]:
+        add(groups, key, 3)
+    groups.setdefault("b", []).append(42)
+    groups.setdefault("c", []).append(8)
+    print(groups)
+
+    index: dict[int, list[str]] = {2: ["a"]}
+    names = index.get(2, [])
+    names.append("b")
+    index[2] = names
+    print(index)

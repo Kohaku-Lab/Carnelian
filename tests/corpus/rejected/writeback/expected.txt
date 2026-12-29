@@ -1,0 +1,69 @@
+main.crn:7:5: type: `nos` is also in `d`, and both would change
+  |
+7 |     nos.append(1)
+  |     ^^^
+  = give `d` a value of its own before: d = clone(d)
+  = change one of your own:             own = [one for one in nos]
+  = to update the dict immediately:     d.setdefault(k, []).append(1)
+
+main.crn:9:12: type: `d` may have this already, and the caller could not know
+  |
+9 |     d[k] = nos
+  |            ^^^
+  = put in a value of its own: clone(...)
+
+main.crn:15:5: type: `nos` is also in `d`, and both would change
+   |
+15 |     nos.append(1)
+   |     ^^^
+   = give `d` a value of its own before: d = clone(d)
+   = change one of your own:             own = [one for one in nos]
+   = to update the dict immediately:     d.setdefault(k, []).append(1)
+
+main.crn:16:12: type: `d` may have this already, and the caller could not know
+   |
+16 |     d[k] = nos
+   |            ^^^
+   = put in a value of its own: clone(...)
+
+main.crn:21:5: type: `nos` is also in `d`, and both would change
+   |
+21 |     nos.append(1)
+   |     ^^^
+   = give `d` a value of its own before: d = clone(d)
+   = change one of your own:             own = [one for one in nos]
+   = to update the dict immediately:     d.setdefault(k, []).append(1)
+
+main.crn:22:18: type: `d` may have this already, and the caller could not know
+   |
+22 |     d["other"] = nos
+   |                  ^^^
+   = put in a value of its own: clone(...)
+
+main.crn:27:5: type: `nos` is also in `d`, and both would change
+   |
+27 |     nos.append(1)
+   |     ^^^
+   = give `d` a value of its own before: d = clone(d)
+   = change one of your own:             own = [one for one in nos]
+   = to update the dict immediately:     d.setdefault(k, []).append(1)
+
+main.crn:29:12: type: `d` may have this already, and the caller could not know
+   |
+29 |     d[k] = nos
+   |            ^^^
+   = put in a value of its own: clone(...)
+
+main.crn:34:5: type: `nos` is also in `d`, and both would change
+   |
+34 |     nos.append(1)
+   |     ^^^
+   = give `d` a value of its own before: d = clone(d)
+   = change one of your own:             own = [one for one in nos]
+   = to update the dict immediately:     d.setdefault(k, []).append(1)
+
+main.crn:35:12: type: `d` may have this already, and the caller could not know
+   |
+35 |     d[k] = nos
+   |            ^^^
+   = put in a value of its own: clone(...)

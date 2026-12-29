@@ -12,8 +12,19 @@ impl Checker {
     /// The lines of a block.
     pub fn block(&mut self, lines: &[tree::Stmt]) -> Vec<Stmt> {
         let mut block = Vec::new();
+        let start = self.found.len();
+        let mut skip = 0;
 
         for (at, line) in lines.iter().enumerate() {
+            if at < skip {
+                continue;
+            }
+            let update = self.list_update(&lines[at..]);
+            if update.is_some() {
+                skip = at + 3;
+            }
+            let line = update.as_ref().unwrap_or(line);
+
             let before: Vec<bool> = self.loops.iter().map(|one| one.is_ending).collect();
             self.ends_loops(&lines[at..]);
             self.line = line.span.start;
@@ -36,6 +47,9 @@ impl Checker {
             self.loops.iter_mut().zip(before).for_each(|(one, before)| one.is_ending = before);
         }
 
+        if self.found.len() > start {
+            self.suggest_entry(lines, start);
+        }
         block
     }
 

@@ -31,8 +31,20 @@ impl Lowerer<'_> {
         match method {
             Method::Append => {
                 let item = self.put_in(of, &args[0]);
+
+                if let program::ExprKind::Method { method: Method::SetDefault, of: dict, args } =
+                    &of.kind
+                {
+                    let key = self.owned(&args[0]);
+                    let entry = self
+                        .place(dict)
+                        .expr
+                        .method("get_or_insert_with", vec![key, Expr::name("Vec::new")]);
+                    return (entry.method("push", vec![item]), Rep::New);
+                }
                 (self.changed(of, args, "push", vec![item]), Rep::New)
             }
+
             Method::Remove => {
                 let given = vec![self.list_item_ref(&args[0]), self.line(span)];
                 (self.taken(Helper::ListRemove, of, args, given), Rep::New)

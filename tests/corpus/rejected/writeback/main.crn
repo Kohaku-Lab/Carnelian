@@ -1,0 +1,36 @@
+def observe(values: list[int]):
+    print(values)
+
+
+def seen(mutable d: dict[str, list[int]], k: str):
+    nos = d.get(k, [])
+    nos.append(1)
+    print(d)
+    d[k] = nos
+
+
+def held(mutable d: dict[str, list[int]], k: str):
+    nos = d.get(k, [])
+    observe(nos)
+    nos.append(1)
+    d[k] = nos
+
+
+def different(mutable d: dict[str, list[int]], k: str):
+    nos = d.get(k, [])
+    nos.append(1)
+    d["other"] = nos
+
+
+def early(mutable d: dict[str, list[int]], k: str, text: str) raises ParseError:
+    nos = d.get(k, [])
+    nos.append(1)
+    print(int(text) or raise)
+    d[k] = nos
+
+
+def used_again(mutable d: dict[str, list[int]], k: str):
+    nos = d.get(k, [])
+    nos.append(1)
+    d[k] = nos
+    print(nos)
