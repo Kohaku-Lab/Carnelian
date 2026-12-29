@@ -1,19 +1,19 @@
 //! Rust, as far as the compiler writes it.
 
-mod copies;
 mod declarations;
 mod helpers;
+mod module;
 mod python;
 mod signs;
 mod statements;
 mod values;
 
-pub use copies::{Copy, Scan, Why};
 pub use declarations::{
-    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Module, Param,
-    Standard, Struct, Union, Variant,
+    Abilities, Added, Const, Contract, Enum, ErrorSet, Field, Function, Kinds, Param, Struct,
+    Union, Variant,
 };
 pub use helpers::Helper;
+pub use module::{Copy, Module, Scan, Standard, Why};
 pub use python::{
     Binding, Owns, PyClass, PyConst, PyDefault, PyEnum, PyFunction, PyNear, PyParam, PyVariant, Way,
 };
