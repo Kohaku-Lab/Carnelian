@@ -74,7 +74,7 @@ impl Checker {
 
             let ty = ty.clone();
             self.can_leave(&ty, span);
-            self.can_all(name, imported, one, &ty, span);
+            self.can_all(name, head, imported, one, &ty, span);
         }
 
         // What a type of a crate can do depends on what it is made for.
@@ -85,7 +85,15 @@ impl Checker {
     }
 
     /// Checks that a type can do all that an open one has to.
-    fn can_all(&mut self, name: &str, imported: bool, one: &TypeParam, ty: &Type, span: Span) {
+    fn can_all(
+        &mut self,
+        name: &str,
+        head: &Head,
+        imported: bool,
+        one: &TypeParam,
+        ty: &Type,
+        span: Span,
+    ) {
         // A crate says itself when it copies something.
         let is_free = one.can.stays || one.name.starts_with('~');
         let missing = [
@@ -108,14 +116,16 @@ impl Checker {
             let message = format!("`{name}` takes what is {missing}, and {ty} is not");
 
             if imported && missing == "Shown" && self.can_show(ty) {
-                let text = match ty {
-                    Type::List(_) => "[str(one) for one in rows]",
-                    _ => "str(value)",
-                };
-                self.wrong_type(span, message, "give it text instead", format!("{name}({text})"));
-            } else {
-                self.wrong(Kind::Type, span, message);
+                if let Some(text) = as_text(head, one) {
+                    return self.wrong_type(
+                        span,
+                        message,
+                        "give it text instead",
+                        format!("{name}({text})"),
+                    );
+                }
             }
+            self.wrong(Kind::Type, span, message);
         }
     }
 
@@ -163,6 +173,18 @@ impl Checker {
             choice.chosen.insert(name, ty.unwrap_or(Type::Broken));
         }
         choice
+    }
+}
+
+/// The text conversion for a value or for each value of a list.
+fn as_text(head: &Head, one: &TypeParam) -> Option<&'static str> {
+    let is_one = |ty: &Type| matches!(ty, Type::Param(p) if p.name == one.name);
+    let param = head.params.iter().find(|param| param.ty.has(&is_one))?;
+
+    match &param.ty {
+        ty if is_one(ty) => Some("str(value)"),
+        Type::List(item) if is_one(item) => Some("[str(one) for one in rows]"),
+        _ => None,
     }
 }
 

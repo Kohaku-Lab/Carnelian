@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -181,6 +182,13 @@ def shown[T: Shown](one: T) -> str:
 """
 
 
+@dataclass
+class User:
+    """The Python counterpart of the class in the Shown examples."""
+
+    name: str
+
+
 def test_shown_across_files_accepts_nested_lists_and_explicit_text(folder: Path):
     """Checks values that both files can write and the repair for other values."""
     main = """
@@ -191,11 +199,12 @@ class User:
 
 def main():
     rows = [User("Ann")]
-    print(shown([[1, 2]]), shown([str(one) for one in rows]))
-    print(shown([str(one) for one in [{"a": 1}]]))
+    print(shown([[1, 2]]), shown(str(rows)))
+    print(shown(str([{"a": 1}])))
 """
     code, said, why = run(folder, helper=SHOWN, main=main)
-    assert (code, said) == (0, "[[1, 2]] [\"User(name='Ann')\"]\n[\"{'a': 1}\"]\n"), why
+    rows = [User("Ann")]
+    assert (code, said) == (0, f"[[1, 2]] {rows}\n{[{'a': 1}]}\n"), why
 
 
 @pytest.mark.parametrize(
@@ -213,7 +222,39 @@ def main():
 """
     code, _, why = run(folder, helper=SHOWN, users="class User:\n    name: str\n", main=main)
     assert code == 1 and "`shown` takes what is Shown, and list[" in why, why
-    assert "shown([str(one) for one in rows])" in why
+    assert "shown(str(value))" in why
+
+
+def test_shown_repair_follows_the_parameter_type(folder: Path):
+    """Converts individual list items and makes no suggestion for dictionary values."""
+    helper = """
+def joined[T: Shown](rows: list[T]) -> str:
+    return ", ".join([str(one) for one in rows])
+
+def lookup[T: Shown](items: dict[str, T]) -> str:
+    return str(items["first"])
+"""
+    main = """
+from .helper import joined, lookup
+
+class User:
+    name: str
+
+def main():
+    rows = [User("Ann"), User("Bo")]
+    print(joined(rows))
+"""
+    code, _, why = run(folder, helper=helper, main=main)
+    repair = "joined([str(one) for one in rows])"
+    assert code == 1 and repair in why, why
+
+    code, said, why = run(folder, helper=helper, main=main.replace("joined(rows)", repair))
+    rows = [User("Ann"), User("Bo")]
+    assert (code, said) == (0, ", ".join(map(str, rows)) + "\n"), why
+
+    other = main.replace("joined(rows)", 'lookup({"first": rows[0]})')
+    code, _, why = run(folder, helper=helper, main=other)
+    assert code == 1 and "`lookup` takes what is Shown" in why and "give it text" not in why
 
 
 def test_imported_shown_checks_optional_values(folder: Path):

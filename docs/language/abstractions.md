@@ -79,8 +79,9 @@ lines are checked once, for every type that may come. So the first line says wha
 - In a type, a class says what it holds: `Stack[int]`.
 - A class with an open type is a kind of nothing and has no trait so far.
 - `Shown` does not take a `dict`, a `set` or a `tuple` directly. A function from another file accepts `int`, `float`,
-  `bool`, `str` and lists of those, even nested. To give it a list of objects, convert them in the caller:
-  `shown([str(one) for one in rows])`.
+  `bool`, `str` and lists of those, even nested. When a function writes a value `one: T`, give it `str(value)`
+  to write a whole list of objects as one text. For `rows: list[T]` where each item is written separately, give it
+  `[str(one) for one in rows]`.
 
 In Rust these are the same: `pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> T`.
 
