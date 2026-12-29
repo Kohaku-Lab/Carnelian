@@ -1,0 +1,104 @@
+"""Values that go on to another name, and the characters of texts."""
+
+
+def letters(text: str) -> list[str]:
+    """A character that is kept is a text of its own."""
+    kept: list[str] = []
+    last = ""
+    for one in text:
+        if one != last:
+            kept.append(one)
+        last = one
+    return kept
+
+
+def counted(text: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for one in text:
+        counts[one] = counts.get(one, 0) + 1
+    return counts
+
+
+def doubled(text: str) -> str:
+    made = ""
+    for at, one in enumerate(text):
+        one += one
+        made += one if at % 2 == 0 else one.upper()
+    return made
+
+
+def shrinking(text: str) -> list[str]:
+    """The text that the loop goes through is another one meanwhile."""
+    own = text + "!"
+    found: list[str] = []
+    for one in own:
+        own = own.replace(one, "")
+        found.append(one + own)
+    return found
+
+
+def paired(one: str, other: str) -> str:
+    same = [a for a, b in zip(one, other) if a == b]
+    return f"{same} {any(a in other for a in one)} {all(a == 'x' for a in one)} {len({a for a in one})}"
+
+
+def rows(count: int) -> list[int]:
+    """Each row is made from the one above it, which nothing needs behind that."""
+    row = [1]
+    for _ in range(count):
+        above = row
+        row = [1]
+        for at in range(1, len(above)):
+            row.append(above[at - 1] + above[at])
+        row.append(1)
+    return row
+
+
+def needed_again(count: int) -> list[list[int]]:
+    row = [1]
+    seen: list[list[int]] = []
+    for at in range(count):
+        above = row
+        if at > 0:
+            row = [at, len(above)]
+        seen.append([one for one in above])
+        seen.append([one for one in row])
+    return seen
+
+
+def may_fail(texts: list[str]) -> list[str]:
+    """The old value is needed where the new one cannot be had."""
+    row = ["start"]
+    said: list[str] = []
+    for text in texts:
+        try:
+            before = row
+            row = [str(int(text)), before[0]]
+        except ParseError:
+            said.append(f"{text} after {row[0]}")
+    said.append(f"{row}")
+    return said
+
+
+def early(count: int) -> list[int]:
+    """What leaves the function is given away, and the others go on."""
+    found = [count]
+    if count > 2:
+        return found
+    found.append(0)
+    for at in range(3):
+        if at == count:
+            return found
+        found.append(at)
+    return found
+
+
+def main():
+    print(letters("aabbéé☕c"), counted("tea at ten"))
+    print(doubled("abc"), shrinking("aba"))
+    print(paired("tea", "tan"))
+    print(rows(0), rows(1), rows(5))
+    print(needed_again(3))
+    print(may_fail(["1", "x", "2", "y"]))
+    print(early(1), early(2), early(3))
+    print("".join([one for one in "xyz"]))

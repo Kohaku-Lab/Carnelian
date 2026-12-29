@@ -68,7 +68,7 @@ def cargo_build(folder: Path, *options: str) -> Path:
         check=False,
     )
     assert built.returncode == 0, built.stderr[:20000]
-    return target / "debug"
+    return target / ("release" if "--release" in options else "debug")
 
 
 EXTENSION = """
@@ -94,10 +94,10 @@ fn {name}(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()>
 """
 
 
-def build_extension(name: str, rust: str, **others: str) -> ModuleType:
+def build_extension(name: str, rust: str, is_fast: bool = False, **others: str) -> ModuleType:
     """Builds the Rust of a file as the extension module `name`, and imports it.
 
-    `others` are the files beside it.
+    `others` are the files beside it. One that `is_fast` takes longer to build.
     """
     folder = Path(tempfile.gettempdir()) / f"carnelian-{name}"
     (folder / "src").mkdir(parents=True, exist_ok=True)
@@ -112,7 +112,8 @@ def build_extension(name: str, rust: str, **others: str) -> ModuleType:
 
     # Without its feature it is Rust alone, and with it Python can import it.
     cargo_build(folder)
-    target = cargo_build(folder, "--features", "python")
+    options = ["--release"] if is_fast else []
+    target = cargo_build(folder, "--features", "python", *options)
 
     library = {"nt": f"{name}.dll"}.get(os.name, f"lib{name}.so")
     if sys.platform == "darwin":

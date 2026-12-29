@@ -8,6 +8,7 @@ pub enum Helper {
     /// Writes a bool as text.
     BoolText,
     /// Writes what is still waiting, and closes a file.
+    Chars,
     Close,
     /// Gives a count of Rust as an int of the language.
     Count,

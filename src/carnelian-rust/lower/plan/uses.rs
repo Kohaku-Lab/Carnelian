@@ -38,7 +38,7 @@ impl Uses {
         let mut uses = Uses::default();
         uses.block(&function.body);
 
-        uses.last = uses.latest.values().copied().flatten().collect();
+        uses.last.extend(uses.latest.values().copied().flatten());
         uses
     }
 
@@ -54,7 +54,7 @@ impl Uses {
 
     /// Goes through the lines of a block.
     fn block(&mut self, lines: &[Stmt]) {
-        for line in lines {
+        for (at, line) in lines.iter().enumerate() {
             self.gives(line);
 
             let is_loop = matches!(line.kind, StmtKind::While { .. } | StmtKind::For { .. });
@@ -62,6 +62,7 @@ impl Uses {
             if !is_while {
                 self.line(line);
             }
+            self.renewed(line, &lines[at + 1..]);
             if is_loop {
                 self.count += 1;
                 self.loops.push(self.count);
@@ -85,6 +86,32 @@ impl Uses {
             self.held.truncate(held);
             if is_loop {
                 self.loops.pop();
+            }
+        }
+    }
+
+    /// Notes the variables in a line that get another value in one of the `next` lines, before anything
+    /// looks at them again. The line can have the old one.
+    fn renewed(&mut self, line: &Stmt, next: &[Stmt]) {
+        if may_leave(line) {
+            return;
+        }
+        let mut found = Vec::new();
+        line.values().into_iter().for_each(|value| collect(value, false, &mut found));
+
+        for (var, at, is_again) in &found {
+            let is_alone = found.iter().filter(|(other, ..)| other == var).count() == 1;
+            if !is_alone || *is_again || self.held.contains(var) {
+                continue;
+            }
+
+            let is_free = |one: &&Stmt| {
+                !may_leave(one) && !one.values().iter().any(|value| value.vars().contains(var))
+            };
+            let is_new =
+                |one: &Stmt| matches!(one.kind, StmtKind::Set { var: new, .. } if new == *var);
+            if next.iter().take_while(is_free).any(is_new) {
+                self.last.insert(*at);
             }
         }
     }
@@ -179,6 +206,25 @@ impl Uses {
             }
         }
     }
+}
+
+/// Whether something may leave a line before its end, or whether it has more lines in it.
+fn may_leave(line: &Stmt) -> bool {
+    let is_plain = matches!(
+        line.kind,
+        StmtKind::Set { .. } | StmtKind::Put { .. } | StmtKind::Value(_) | StmtKind::Unpack { .. }
+    );
+
+    let mut leaves = !is_plain;
+    for value in line.values() {
+        value.walk(&mut |one| {
+            leaves |= matches!(
+                one.kind,
+                ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Closure(_)
+            );
+        });
+    }
+    leaves
 }
 
 /// Collects the variables in a value, each with its place and whether it may be used there again.

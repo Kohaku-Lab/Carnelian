@@ -7,9 +7,10 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 68] = [
+const TABLE: [Row; 69] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
+    (Helper::Chars, "chars", include_str!("sources/texts/parts/chars.rs")),
     (Helper::Close, "close", include_str!("sources/files/open/close.rs")),
     (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
     (Helper::Decode, "decode", include_str!("sources/bytes/decode.rs")),

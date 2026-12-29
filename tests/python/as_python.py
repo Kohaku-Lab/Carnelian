@@ -163,6 +163,7 @@ def as_python(
     """The names of a program. `folder` holds the files that it takes names from."""
     names: dict[str, object] = {"clone": clone, "_variant": variant, "_add": add, "f32": float}
     names |= {"ParseError": ValueError, "IoError": OSError}
+    names["python"] = lambda one: one
     names |= {name: sized(name, *room) for name, room in SIZES.items()}
     names |= near(source, folder, {} if files is None else files)
     known = set(names)

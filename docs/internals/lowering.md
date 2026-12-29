@@ -208,3 +208,19 @@ methods `new`, `clone` and `because`, which every struct or error has already.
 
 A `return` on the last line becomes the value of the block, as people write Rust. Lines after a
 `return` are left out, because rustc warns about them.
+
+## What goes on without a copy
+
+`lower/plan/uses.rs` finds the uses of a variable after which nothing needs its value, and the value is given away there
+instead of being copied. Those are the last use in the function, the use in a line that leaves it, and in
+
+```python
+above = row
+row = [above[0] + 1]
+```
+
+the use before a line that gives the name another value. Between the two nothing may leave the block: an `except` would find
+the name empty.
+
+A character that a loop goes through is a part of the text (`crn::chars`). It becomes a text of its own where something
+keeps it. Where the loop changes the text or the name of the character, it is one from the start.

@@ -65,15 +65,7 @@ impl Lowerer<'_> {
                 zipped.unwrap_or(("_".to_owned(), Expr::Unit))
             }
 
-            Source::Chars(text) => {
-                let is_apart = walk.disturbs(text);
-                let text = if is_apart { self.owned(text) } else { self.plain(text) };
-                let chars = text.method("chars", vec![]);
-                match self.item(walk, By::Value) {
-                    pattern if pattern == "_" => (pattern, chars),
-                    pattern => (pattern, chars.method("map", vec![Expr::name("String::from")])),
-                }
-            }
+            Source::Chars(text) => self.chars(text, walk),
 
             Source::Rust { of, item, fails: None } => self.iterator(of, item, walk),
             Source::Rust { of, item, fails: Some(fails) } => self.failing(of, item, fails, walk),
@@ -82,6 +74,32 @@ impl Lowerer<'_> {
                 self.part_of_dict(of, walk, ["values", "values_mut", "into_values"])
             }
             Source::Items(of) => self.entries_of(of, walk),
+        }
+    }
+
+    /// The characters of a text, each as a part of it, or as a text of its own when it changes.
+    fn chars(&mut self, text: &program::Expr, walk: &mut Walk) -> (String, Expr) {
+        let next = match walk.items.as_slice().first() {
+            Some(Slot::One(var)) if !self.plan.changes(*var) => Some(*var),
+            _ => None,
+        };
+
+        if let (Some(next), false) = (next, walk.disturbs(text)) {
+            let pattern = self.item(walk, By::Value);
+            if pattern == "_" {
+                return (pattern, self.plain(text).method("chars", vec![]));
+            }
+            self.reps[next] = Rep::Slice;
+            let text = self.read(text);
+            return (pattern, self.help(Helper::Chars, vec![text]));
+        }
+
+        let is_apart = walk.disturbs(text);
+        let text = if is_apart { self.owned(text) } else { self.plain(text) };
+        let chars = text.method("chars", vec![]);
+        match self.item(walk, By::Value) {
+            pattern if pattern == "_" => (pattern, chars),
+            pattern => (pattern, chars.method("map", vec![Expr::name("String::from")])),
         }
     }
 
