@@ -83,7 +83,7 @@ impl Checker {
         let root = Node::Given { var, path: Vec::new(), ty: ty.bare().clone() };
         self.plant(&root);
         let nodes = Nodes::from([root]);
-        if mode != Mode::Mutable {
+        if mode == Mode::Read {
             let all = self.state.heap.reach(&nodes);
             self.state.heap.caller.extend(all);
         }

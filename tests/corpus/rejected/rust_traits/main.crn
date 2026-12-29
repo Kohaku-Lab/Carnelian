@@ -30,3 +30,8 @@ implement Read for Wrong:
 implement Write for str:
     def flush(mutable self) raises IoError:
         pass
+
+
+@derive(Write)
+class NotAMacro:
+    count: int

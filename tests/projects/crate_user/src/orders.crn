@@ -1,0 +1,9 @@
+"""Orders that the shop exchanges with other services."""
+
+from rust.serde import Deserialize, Serialize as ToJson
+
+
+@derive(ToJson, Deserialize)
+class Order:
+    item: str
+    count: int

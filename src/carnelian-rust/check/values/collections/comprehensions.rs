@@ -94,7 +94,7 @@ impl Checker {
 
         let ((items, slots), conditions, next, made) =
             self.repeated(part.places(), span, |checker| {
-                let Items { vars: items, slots } = checker.items(&each.target, &part);
+                let Items { vars: items, slots } = checker.items(&each.target, &part, false);
                 let mut conditions: Vec<Expr> = Vec::new();
                 for one in &each.conditions {
                     conditions.push(checker.condition(one));

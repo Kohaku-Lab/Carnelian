@@ -51,6 +51,7 @@ impl Checker {
         self.open_classes.extend(one.open_classes);
         self.traits.extend(one.traits);
         self.kept.extend(one.kept);
+        self.derived_traits.extend(one.derived_traits);
 
         self.parents.extend(one.parents);
         self.blueprints.extend(one.blueprints);

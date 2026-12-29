@@ -31,7 +31,9 @@ impl RustCall {
     /// How a program calls it.
     pub fn written(&self) -> &str {
         match &self.name {
-            RustName::Path(name) | RustName::OfType(_, _, name) => name,
+            RustName::Path(name)
+            | RustName::OfType(_, _, name)
+            | RustName::Associated(_, _, name) => name,
             RustName::Method(name) | RustName::OfTrait(_, name) | RustName::Field(name) => name,
             RustName::OfFile(_) => "",
         }
@@ -45,6 +47,8 @@ pub enum RustName {
     Path(String),
     /// A function of a type, which has these types in its brackets.
     OfType(String, Vec<Type>, String),
+    /// An associated function called through its trait.
+    Associated(Type, String, String),
     /// A method of the value itself.
     Method(String),
     /// A field of the value, which is only read.

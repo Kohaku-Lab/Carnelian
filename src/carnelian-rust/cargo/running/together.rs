@@ -22,17 +22,19 @@ use crate::types::short;
 #[derive(Default)]
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
-    unions: super::unions::Owners,
+    unions: super::owners::Owners,
     any_needed: BTreeMap<PathBuf, BTreeSet<String>>,
+    records: super::owners::Records,
     std_any_needed: BTreeMap<String, BTreeSet<String>>,
     tests_types: bool,
     pub library: Library,
 }
 
 impl Shared {
-    /// Whether another checked file requires an `any` trait from the file at `path`.
+    /// Whether another file needs generated implementations for a class at `path`.
     pub fn needs_any(&self, path: &Path) -> bool {
-        self.any_needed.contains_key(&norm_path(path))
+        let path = norm_path(path);
+        self.any_needed.contains_key(&path) || self.records.needs(&path)
     }
 
     /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
@@ -46,6 +48,7 @@ impl Shared {
         self.tests_types |=
             program.tests_types || program.library.values().any(|p| p.0.tests_types);
 
+        self.records.note(program, here);
         let all = || program.classes.iter().chain(&program.others);
         for class in all() {
             let mut parent = class.parent.as_deref();
@@ -88,6 +91,7 @@ impl Shared {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.tests_types = self.tests_types;
+        self.records.share(program, here);
         if let Some(extra) = self.any_needed.get(&norm_path(here)) {
             program.any_classes.extend(extra.iter().cloned());
         }
@@ -227,8 +231,7 @@ struct Folder<'a> {
     folders: BTreeMap<String, Folder<'a>>,
 }
 
-/// Puts the first file of a program and the others that it needs together. A file alone is the module
-/// itself.
+/// Combines the program and the files it imports.
 pub fn together(first: (&Path, &Rust), others: &[(PathBuf, Rust)]) -> io::Result<Together> {
     let (mut text, mut map) = (String::new(), Map::default());
     if others.is_empty() {

@@ -31,7 +31,11 @@ pub fn api(package: Package, project: &Path, known_as: &str) -> Result<Api, Miss
 fn written(package: &Package, project: &Path) -> Result<String, Missing> {
     let name = &package.library;
     let mut hasher = DefaultHasher::new();
+    let hidden = name == "clap" && package.features.iter().any(|feature| feature == "derive");
     (&package.id, &package.features, crate::VERSION).hash(&mut hasher);
+    if hidden {
+        "--document-hidden-items".hash(&mut hasher);
+    }
     let folder = cache().join(format!("{name}-{:016x}", hasher.finish()));
 
     // A version that was looked into stays as it is, unless it is in a folder of its own.
@@ -53,6 +57,7 @@ fn written(package: &Package, project: &Path) -> Result<String, Missing> {
         .arg(&folder)
         .args(chosen)
         .args(["--", "-Zunstable-options", "--output-format", "json"])
+        .args(hidden.then_some("--document-hidden-items"))
         .env("RUSTC_BOOTSTRAP", "1")
         .current_dir(project)
         .output();

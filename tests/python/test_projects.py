@@ -285,6 +285,17 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
+def test_a_derive_needs_the_macro_not_just_a_trait(folder: Path):
+    """Serde exports the trait even when the macro is unavailable."""
+    project = copy("crate_user", folder)
+    change(
+        project / "Cargo.toml", 'serde = { version = "1", features = ["derive"] }', 'serde = "1"'
+    )
+    checked = run(sys.executable, "-m", "carnelian", "check", "src/orders.crn", at=project)
+    assert checked.returncode == 1, checked.stderr
+    assert "cargo add serde --features derive" in checked.stderr
+
+
 LOOKS = """text = 'a' + 'b'
     one = view(text)
     if len(text) > 1:

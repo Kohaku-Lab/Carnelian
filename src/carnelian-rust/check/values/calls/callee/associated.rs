@@ -40,6 +40,9 @@ impl Checker {
     ) -> (ExprKind, Type) {
         let key = (owner.to_owned(), name.text.clone());
         let Some(head) = self.methods.get(&key).cloned() else {
+            if let Some(call) = self.rust_associated(owner, &name.text, written) {
+                return call;
+            }
             if self.enums.contains_key(owner) {
                 return self.variant(owner, name, Some(written.args), written.call);
             }

@@ -105,6 +105,25 @@ impl Checker {
         self.call_rust(Called { path, name, of: None, known: Chosen::new() }, signature, written)
     }
 
+    /// A derived trait's associated function, such as `Args.parse()`.
+    pub fn rust_associated(
+        &mut self,
+        owner: &str,
+        name: &str,
+        written: Written,
+    ) -> Option<(ExprKind, Type)> {
+        let paths = self.derived_traits.get(owner)?.iter().cloned().collect();
+        let (path, signature) = self.of_a_trait(paths, name)?;
+        if signature.as_ref().is_ok_and(Signature::is_method) {
+            return None;
+        }
+
+        let ty = self.own_type(owner);
+        let known = Chosen::from([("Self".to_owned(), ty.clone())]);
+        let path = RustName::Associated(ty, path, name.to_owned());
+        Some(self.call_rust(Called { path, name, of: None, known }, &signature, written))
+    }
+
     /// A default method supplied by a Rust trait on a class of this program.
     pub fn rust_default(
         &mut self,

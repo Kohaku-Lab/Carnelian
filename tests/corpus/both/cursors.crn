@@ -178,6 +178,62 @@ def reverse_built(n: int) -> Node | None:
     return before
 
 
+def turned_local(take head: Node | None) -> Node | None:
+    done: Node | None = None
+    at = head
+    while at is not None:
+        rest = at.next
+        at.next = done
+        done = at
+        at = rest
+    return done
+
+
+def turned_typed(take head: Node | None) -> Node | None:
+    done: Node | None = None
+    at: Node | None = head
+    while at is not None:
+        rest = at.next
+        at.next = done
+        done = at
+        at = rest
+    return done
+
+
+def turned_direct(take at: Node | None) -> Node | None:
+    done: Node | None = None
+    while at is not None:
+        rest = at.next
+        at.next = done
+        done = at
+        at = rest
+    return done
+
+
+def parted(take head: Node | None, pivot: int) -> tuple[Node | None, Node | None]:
+    small: Node | None = None
+    large: Node | None = None
+    at = head
+    while at is not None:
+        rest = at.next
+        if at.value < pivot:
+            at.next = small
+            small = at
+        else:
+            at.next = large
+            large = at
+        at = rest
+    return small, large
+
+
+def append_owned(take head: Node, value: int) -> Node:
+    cur = head
+    while cur.next is not None:
+        cur = cur.next
+    cur.next = Node(value)
+    return head
+
+
 def node_values(head: Node | None) -> list[int]:
     out: list[int] = []
     cur = head
@@ -280,3 +336,10 @@ def main():
     tail = Node(10, Node(20, Node(30, Node(20, Node(40)))))
     tail.filter_tail(20)
     print(node_values(tail))
+
+    print(node_values(turned_local(Node(1, Node(2, Node(3))))))
+    print(node_values(turned_typed(Node(4, Node(5)))))
+    print(node_values(turned_direct(Node(6, Node(7, Node(8))))))
+    lo, hi = parted(Node(5, Node(1, Node(8, Node(2, Node(5))))), 5)
+    print(node_values(lo), node_values(hi))
+    print(node_values(append_owned(Node(1, Node(2)), 3)))

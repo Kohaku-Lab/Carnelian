@@ -50,7 +50,7 @@ impl Checker {
         let target = part.names(span, &mut 0);
 
         let (items, element) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(&target, part);
+            let items = checker.items(&target, part, false);
             let mut vars = items.vars.iter().copied();
             let element = checker.whole_item(part, &mut vars, span);
             checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);

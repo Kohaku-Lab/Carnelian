@@ -28,6 +28,7 @@ pub struct Exports {
     pub open_classes: HashMap<String, Vec<TypeParam>>,
     pub traits: HashMap<String, Contract>,
     pub kept: HashMap<String, BTreeSet<String>>,
+    pub derived_traits: HashMap<String, BTreeSet<String>>,
     pub parents: HashMap<String, String>,
     /// Inheritable class blueprints, keyed by full name in this file.
     pub blueprints: BTreeMap<String, Blueprint>,
@@ -94,8 +95,10 @@ impl Checker {
             copied: self.copied.clone(),
             declared_eq: self.declared_eq.clone(),
             open_classes: self.open_classes.clone(),
+
             traits: self.traits.clone(),
             kept: self.kept.clone(),
+            derived_traits: self.derived_traits.clone(),
             parents: self.parents.clone(),
             blueprints,
             entering: self.entering.clone(),
@@ -143,6 +146,7 @@ impl Exports {
 
             traits: renamed(path, &self.traits, Clone::clone),
             kept: renamed(path, &self.kept, |all| all.iter().map(name).collect()),
+            derived_traits: renamed(path, &self.derived_traits, Clone::clone),
             entering: renamed(path, &self.entering, |one| *one),
             parents: renamed(path, &self.parents, name),
             blueprints: moved_blueprints(path, &self.blueprints),

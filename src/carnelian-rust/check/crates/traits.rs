@@ -45,8 +45,9 @@ impl Checker {
             return own || of == CLONE || is_of_open(&one.can, of);
         }
 
-        if let Some(kept) = ty.key().and_then(|key| self.kept.get(key)) {
-            if kept.contains(&format!("::{of}")) {
+        if let Some(key) = ty.key() {
+            let derived = self.derived_traits.get(key).is_some_and(|all| all.contains(of));
+            if derived || self.kept.get(key).is_some_and(|all| all.contains(&format!("::{of}"))) {
                 return true;
             }
         }
