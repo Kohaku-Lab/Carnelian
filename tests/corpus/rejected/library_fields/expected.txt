@@ -1,0 +1,29 @@
+main.crn:12:5: type: `DateTime.year` is read-only
+   |
+12 |     event.year = 2025
+   |     ^^^^^^^^^^
+   = make a new one: event = event.replace(year=...)
+
+main.crn:14:5: type: `TimeDelta.seconds` is read-only
+   |
+14 |     delay.seconds += 1
+   |     ^^^^^^^^^^^^^
+   = make a new one: delay = TimeDelta(...)
+
+main.crn:16:5: type: `Match.text` is read-only
+   |
+16 |     found.text = "xyz"
+   |     ^^^^^^^^^^
+   = make a new one: found = Match(...)
+
+main.crn:18:11: type: `Logger.fields` is read-only
+   |
+18 |     reset(logger.fields)
+   |           ^^^^^^^^^^^^^
+   = make a new one: logger = Logger(...)
+
+main.crn:19:5: type: `Logger.fields` is read-only
+   |
+19 |     logger.fields["day"] = "today"
+   |     ^^^^^^^^^^^^^^^^^^^^
+   = make a new one: logger = Logger(...)

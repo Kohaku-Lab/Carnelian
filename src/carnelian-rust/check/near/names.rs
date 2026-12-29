@@ -3,16 +3,37 @@
 use crate::check::checker::Checker;
 use crate::check::near::{Exports, Near};
 use crate::diagnostics::Kind;
-use crate::program::is_public;
+use crate::program::{is_public, Expr, ExprKind};
 use crate::source::Span;
 use crate::stdlib::ROOT;
 use crate::syntax::tree::{Import, Imported, Origin};
-use crate::types::short;
+use crate::types::{short, Type};
 
 /// Where the values of other files stand, as far as this one can tell: behind everything.
 const FAR: usize = usize::MAX / 2;
 
 impl Checker {
+    /// Rejects a write to a field of a standard library class.
+    pub fn read_only_field(&mut self, field: &Expr, span: Span) -> bool {
+        let ExprKind::Field { of, name } = &field.kind else { return false };
+        let Type::Class(class, _) = of.ty.bare() else { return false };
+        if !class.starts_with(ROOT) {
+            return false;
+        }
+
+        let ty = short(class);
+        let message = format!("`{ty}.{name}` is read-only");
+        let replace = self.method_of(&of.ty, "replace");
+        let object = self.own_source.text.get(of.span.start..of.span.end).unwrap_or("value");
+        let write = if replace.is_some_and(|head| head.params.iter().any(|p| p.name == *name)) {
+            format!("{object} = {object}.replace({name}=...)")
+        } else {
+            format!("{object} = {ty}(...)")
+        };
+        self.wrong_type(span, message, "make a new one", write);
+        true
+    }
+
     /// Notes the names that an import takes from another file.
     pub fn import_near(&mut self, import: &Import, near: &Near) {
         let Some(path) = near_path(import) else {

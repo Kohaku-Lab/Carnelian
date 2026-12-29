@@ -48,6 +48,7 @@ def means(text: str) -> str raises CsvError:
 - **Something wrong with what comes from outside is an error** that `raises` shows: a text that is no JSON, a file that is
   not there, an option that the user left out.
 - What a function gives is the caller's own. `T | None` says that there may be nothing.
+- Fields of standard library classes are read-only. To change a date, write `day = day.replace(year=2027)`.
 
 ## Data
 

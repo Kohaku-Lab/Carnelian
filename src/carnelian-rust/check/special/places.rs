@@ -226,10 +226,14 @@ impl Checker {
         }
     }
 
-    /// Checks that nothing is changed in a field of any of several, which only shows it.
+    /// Checks for changes through read-only fields.
     pub fn is_not_shown_only(&mut self, place: &Expr, span: Span) {
         let mut here = place;
         while let Some(of) = here.part_of() {
+            if self.read_only_field(here, span) {
+                return;
+            }
+
             if let (ExprKind::Field { name, .. }, Type::Any(..)) = (&here.kind, of.ty.bare()) {
                 let message =
                     format!("`{name}` is only looked at here, since {} is any of several", of.ty);

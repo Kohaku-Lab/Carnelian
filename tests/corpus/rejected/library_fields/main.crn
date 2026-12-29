@@ -1,0 +1,19 @@
+from std.datetime import DateTime, TimeDelta
+from std.logging import Logger
+from std.regex import Match
+
+
+def reset(mutable fields: dict[str, str]):
+    fields.clear()
+
+
+def main():
+    event = DateTime(2024, 2, 29)
+    event.year = 2025
+    delay = TimeDelta()
+    delay.seconds += 1
+    found = Match("abc", 0, 3)
+    found.text = "xyz"
+    logger = Logger()
+    reset(logger.fields)
+    logger.fields["day"] = "today"

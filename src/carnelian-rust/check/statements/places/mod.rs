@@ -209,6 +209,9 @@ impl Checker {
         written: &tree::Expr,
         is_there: bool,
     ) -> Vec<StmtKind> {
+        if self.read_only_field(&target, written.span) {
+            return vec![];
+        }
         let of = match &target.kind {
             ExprKind::Field { of, .. }
             | ExprKind::Index { of, .. }
