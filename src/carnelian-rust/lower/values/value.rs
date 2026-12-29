@@ -289,6 +289,8 @@ impl Lowerer<'_> {
     /// A call of a helper, which the file then needs.
     pub fn help(&mut self, helper: Helper, args: Vec<Expr>) -> Expr {
         self.needs(helper);
-        Expr::Help { helper, args }
+        let args =
+            args.into_iter().map(|arg| if helper.takes_any() { arg } else { arg.as_slice() });
+        Expr::Help { helper, args: args.collect() }
     }
 }

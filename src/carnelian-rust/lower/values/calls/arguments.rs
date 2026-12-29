@@ -24,6 +24,7 @@ impl Lowerer<'_> {
             if !is_before {
                 return match &arg.kind {
                     ExprKind::Give(_) => self.plain(arg),
+                    ExprKind::List(_) => self.read(arg).as_slice(),
                     _ => self.read(arg),
                 };
             }

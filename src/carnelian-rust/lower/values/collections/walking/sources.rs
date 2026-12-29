@@ -228,7 +228,7 @@ impl Lowerer<'_> {
         let by = if self.holds_references(of) { By::Twice } else { By::Reference };
         let made = self.value(of);
         let list = match (made.rep, chained) {
-            (Rep::New | Rep::Place, false) => made.expr.borrow(),
+            (Rep::New | Rep::Place, false) => made.expr.borrow().as_slice(),
             (Rep::Ref | Rep::Slice, false) => made.expr,
             _ => made.expr.method("iter", vec![]),
         };

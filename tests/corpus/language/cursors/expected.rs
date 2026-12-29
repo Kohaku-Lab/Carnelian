@@ -330,7 +330,7 @@ pub fn main() {
     let dropped = chain.remove_even();
     println!("{dropped} {} {}", chain.first(), chain.last());
     let mut part = Chain::new(None, 0);
-    for &v in &vec![5, 1, 8, 2] {
+    for &v in &[5, 1, 8, 2] {
         part.push_back(v);
     }
     let big = part.partition(5);
@@ -350,7 +350,7 @@ pub fn main() {
         println!("{} {}", head.as_ref().unwrap().value, crn::bool_text(head.as_ref().unwrap().next.is_some()));
     }
     let mut tree = Tree::new(5, None, None);
-    for &v in &vec![3, 7, 1, 9, 4] {
+    for &v in &[3, 7, 1, 9, 4] {
         tree.insert(v);
     }
     println!("{} {}", tree.leftmost(), tree.rightmost());

@@ -42,7 +42,7 @@ pub async fn read<T: Clone + Count>(it: &T) -> i64 {
 
 pub async fn total(rows: &mut Vec<i64>) -> i64 {
     let mut c = Counter::new(0);
-    for &n in &vec![2, 3] {
+    for &n in &[2, 3] {
         rows.push(n);
         let _ = c.add(n).await;
         rows.push(read(&c).await);

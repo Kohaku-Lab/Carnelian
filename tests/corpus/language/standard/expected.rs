@@ -101,7 +101,7 @@ pub fn whole(path: &std::path::PathBuf) -> Result<String, std::io::Error> {
     let mut text = b"".to_vec();
     for byte in std::io::Read::bytes(file) {
         let byte = byte? as i64;
-        text.extend(crn::to_bytes(&vec![byte], 81));
+        text.extend(crn::to_bytes(&[byte], 81));
     }
     Ok(crn::stop(crn::decode(&text), 82))
 }

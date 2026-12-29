@@ -225,6 +225,17 @@ impl Expr {
         Expr::Borrow(Box::new(self))
     }
 
+    /// The same as a slice: `&[items]` in place of `&vec![items]`.
+    pub fn as_slice(self) -> Expr {
+        match self {
+            Expr::Borrow(inner) => match *inner {
+                Expr::Items(items) => Expr::Array(items).borrow(),
+                other => other.borrow(),
+            },
+            other => other,
+        }
+    }
+
     /// `left sign right`.
     pub fn binary(left: Expr, sign: Sign, right: Expr) -> Expr {
         Expr::Binary { sign, left: Box::new(left), right: Box::new(right) }

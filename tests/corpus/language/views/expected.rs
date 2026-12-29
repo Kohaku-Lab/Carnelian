@@ -266,8 +266,8 @@ pub fn opens() -> Vec<String> {
     let words = vec!["a".to_owned(), "b".to_owned()];
     let one = *pick::<i64>(&numbers, 1);
     let word = pick(&words, -1).clone();
-    let rows = firsts::<i64>(&vec![vec![1, 2], vec![3]]).into_iter().copied().collect::<Vec<i64>>();
-    let texts = firsts(&vec![vec!["x".to_owned()], vec!["y".to_owned(), "z".to_owned()]]).into_iter().cloned().collect::<Vec<String>>();
+    let rows = firsts::<i64>(&[vec![1, 2], vec![3]]).into_iter().copied().collect::<Vec<i64>>();
+    let texts = firsts(&[vec!["x".to_owned()], vec!["y".to_owned(), "z".to_owned()]]).into_iter().cloned().collect::<Vec<String>>();
     let tags = tags_of(&filled().events, "fold").map(<[_]>::to_vec);
     let found = if tags.is_none() { "none".to_owned() } else { crn::item(tags.as_deref().unwrap(), 0, 166).clone() };
     vec![(crn::int(one) + 1).at(167).to_string(), word, crn::sum(&rows, 167).to_string(), texts.join(""), found]

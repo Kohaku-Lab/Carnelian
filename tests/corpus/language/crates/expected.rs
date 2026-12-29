@@ -120,7 +120,7 @@ pub fn any_of(patterns: &[regex::Regex], text: &str) -> bool {
 }
 
 pub fn tell(wrong: &str) -> Result<String, regex::Error> {
-    let made = pattern(&vec!["a.b".to_owned(), "c".to_owned()])?;
+    let made = pattern(&["a.b".to_owned(), "c".to_owned()])?;
     let both = vec![made.clone(), regex::Regex::new(wrong)?];
     Ok(format!("{} {} {}", count(&made, "a.b axb c"), crn::bool_text(any_of(&both, "zz")), longest(&made, "c a.b")))
 }

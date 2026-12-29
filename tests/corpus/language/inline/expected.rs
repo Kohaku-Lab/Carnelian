@@ -108,7 +108,7 @@ pub fn moved(points: &[Point]) -> f64 {
     let mut own = points.to_vec();
     move_all(&mut own, 1.0);
     let _ = crn::item(&own, 0, 39);
-    energy(&vec![crn::item(&own, 0, 40).x, crn::item(&own, 0, 40).y])
+    energy(&[crn::item(&own, 0, 40).x, crn::item(&own, 0, 40).y])
 }
 
 /// A text of Rust keeps every space, also at the end of a line.

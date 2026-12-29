@@ -80,7 +80,7 @@ pub fn combine(words: Vec<String>, suffix: &[String]) -> Vec<String> {
 }
 
 pub fn main() {
-    let xs = some(&vec![1, 2, 3, 4]);
+    let xs = some(&[1, 2, 3, 4]);
     println!("{} {} {} {}", crn::repr(&xs), {
         let mut total = crn::total();
         for &x in &xs {
@@ -121,7 +121,7 @@ pub fn main() {
     });
     println!("{}", {
         let mut total = crn::total();
-        for &x in &vec![9223372036854775807, 1, -1] {
+        for &x in &[9223372036854775807, 1, -1] {
             total.add(x);
         }
         total.finish(42)
@@ -138,9 +138,9 @@ pub fn main() {
         let item = crn::item(&words, 1, 45).clone();
         ["one", "two"].contains(&item.as_str())
     }));
-    println!("{}", crn::stop(integers(&vec!["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
+    println!("{}", crn::stop(integers(&["1".to_owned(), "".to_owned(), "3".to_owned()]), 46));
     let failed = 'tried1: {
-        println!("{}", match integers(&vec!["1".to_owned(), "oops".to_owned()]) {
+        println!("{}", match integers(&["1".to_owned(), "oops".to_owned()]) {
             Ok(value) => value,
             Err(error) => break 'tried1 Some(error),
         });

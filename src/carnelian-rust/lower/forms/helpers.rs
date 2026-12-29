@@ -241,6 +241,11 @@ pub enum Helper {
 }
 
 impl Helper {
+    /// Whether it takes a value of any type, where others take a slice.
+    pub fn takes_any(self) -> bool {
+        matches!(self, Helper::Repr | Helper::Hash | Helper::HashOwn | Helper::Check)
+    }
+
     /// The helpers that this one needs.
     pub fn needs(self) -> &'static [Helper] {
         match self {
