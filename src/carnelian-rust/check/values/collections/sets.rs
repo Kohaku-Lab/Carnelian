@@ -28,7 +28,7 @@ impl Checker {
                 "say it with the name",
                 "s: set[int] = set()".to_owned(),
             );
-            return self.broken();
+            return (ExprKind::Broken, Type::Set(Box::new(Type::Broken)));
         };
         self.need_key(&item, span);
 

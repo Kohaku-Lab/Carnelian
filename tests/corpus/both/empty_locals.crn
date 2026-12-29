@@ -38,7 +38,28 @@ def tally(words: list[str]):
     print(len(seen), visits, counts, groups)
 
 
+def nested():
+    edges = {}
+    near = {}
+    counts = {}
+    rows = []
+    for a, b in [("a", "b"), ("a", "b"), ("b", "c")]:
+        edges.setdefault(a, set()).add(b)
+        counts.setdefault(a, {})[b] = 1
+        if a not in near:
+            near[a] = set()
+        near[a].add(b)
+        rows.append([])
+        rows[-1].append(len(edges[a]))
+    later = []
+    later.append([rows[0][0]])
+    same = {}
+    same[1] = later
+    print(edges == near, counts, rows, same)
+
+
 def main():
+    nested()
     print(names([User("Ann"), User("Bo")]))
     print(initial())
     pending = []

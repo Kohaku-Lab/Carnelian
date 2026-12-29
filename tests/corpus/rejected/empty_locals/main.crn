@@ -21,3 +21,5 @@ def missing():
     print(len(result))
     counts = {}
     print(7 in counts)
+    groups = {}
+    groups.setdefault("a", set())

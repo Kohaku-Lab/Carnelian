@@ -15,14 +15,32 @@ pub struct Empty {
     item: Option<Span>,
 }
 
-/// Fills one missing type with the first concrete one.
+/// Keeps one inner collection's shape until its item type is known.
 fn learn(ty: &mut Type, first: &mut Option<Span>, given: &Type, span: Span) -> bool {
-    if first.is_some() || given.has(&|t| matches!(t, Type::None | Type::Broken)) {
+    if first.is_some() || given.has(&|t| *t == Type::None) {
         return false;
     }
+    if given.has(&|t| *t == Type::Broken) {
+        if *ty != Type::Broken || !matches!(given, Type::List(_) | Type::Set(_) | Type::Dict(..)) {
+            return false;
+        }
+    } else {
+        *first = Some(span);
+    }
+
     *ty = given.clone();
-    *first = Some(span);
     true
+}
+
+/// A concrete item for an incomplete annotation.
+fn example_item(item: &Type) -> String {
+    match item {
+        Type::Set(_) => "set[int]".to_owned(),
+        Type::List(_) => "list[int]".to_owned(),
+        Type::Dict(..) => "dict[str, int]".to_owned(),
+        Type::Broken => "int".to_owned(),
+        other => other.to_string(),
+    }
 }
 
 impl Empty {
@@ -31,10 +49,9 @@ impl Empty {
         match &self.ty {
             Type::Dict(key, item) => {
                 let key = self.key.map_or(&Type::Str, |_| key.as_ref());
-                let item = self.item.map_or(&Type::Int, |_| item.as_ref());
-                format!("dict[{key}, {item}] = {{}}")
+                format!("dict[{key}, {}] = {{}}", example_item(item))
             }
-            Type::List(_) => "list[int] = []".to_owned(),
+            Type::List(item) => format!("list[{}] = []", example_item(item)),
             _ => "set[int] = set()".to_owned(),
         }
     }
@@ -66,7 +83,13 @@ impl Checker {
 
         let entry =
             self.empty.entry(name.span.start).or_insert(Empty { ty, key: None, item: None });
-        let ty = entry.ty.clone();
+        let mut ty = entry.ty.clone();
+        if entry.item.is_none() {
+            if let Type::List(item) | Type::Dict(_, item) = &mut ty {
+                **item = Type::Broken;
+            }
+        }
+
         if ty.has(&|part| *part == Type::Broken) {
             let message = format!("nothing says what this {kind} holds");
             let write = format!("{}: {}", name.text, entry.example());
@@ -120,9 +143,41 @@ impl Checker {
         }
     }
 
+    /// The shape of an item being read, before its own item type is known.
+    pub fn inner_shape(&self, value: &mut Expr) {
+        if value.ty != Type::Broken {
+            return;
+        }
+        let (ExprKind::Index { of, .. } | ExprKind::Entry { of, .. }) = &value.kind else { return };
+        let Some(site) = self.local_site(of) else { return };
+        let Some(entry) = self.empty.get(&site) else { return };
+        if let Type::List(item) | Type::Dict(_, item) = &entry.ty {
+            value.ty = (**item).clone();
+        }
+    }
+
+    /// The collection containing a subscript or a `setdefault` result.
+    fn infer_inner(&mut self, of: &Expr, given: Type, span: Span) {
+        let outer = match &of.kind {
+            ExprKind::Index { of, .. }
+            | ExprKind::Entry { of, .. }
+            | ExprKind::Method { method: Method::SetDefault, of, .. } => of,
+            _ => return,
+        };
+        let Some(site) = self.local_site(outer) else { return };
+        let Some(entry) = self.empty.get_mut(&site) else { return };
+
+        if let Type::List(item) | Type::Dict(_, item) = &mut entry.ty {
+            self.again |= learn(item, &mut entry.item, &given, span);
+        }
+    }
+
     /// A dictionary entry supplies both a key and a value.
     pub fn infer_entry(&mut self, of: &Expr, key: &Expr, item: &Type) {
-        let Some(site) = self.local_site(of) else { return };
+        let Some(site) = self.local_site(of) else {
+            let ty = Type::Dict(Box::new(key.ty.clone()), Box::new(item.clone()));
+            return self.infer_inner(of, ty, key.span);
+        };
         let Some(entry) = self.empty.get_mut(&site) else { return };
         if let Type::Dict(k, v) = &mut entry.ty {
             self.again |= learn(k, &mut entry.key, &key.ty, key.span);
@@ -148,9 +203,11 @@ impl Checker {
         match method {
             Method::Append | Method::Insert | Method::Add => {
                 self.infer_member(of, item);
-                if let ExprKind::Method { method: Method::SetDefault, of: dict, args } = &of.kind {
-                    let ty = Type::List(Box::new(item.ty.clone()));
-                    self.infer_entry(dict, &args[0], &ty);
+                if of.ty.has(&|t| *t == Type::Broken) {
+                    let inner = Box::new(item.ty.clone());
+                    let ty =
+                        if method == Method::Add { Type::Set(inner) } else { Type::List(inner) };
+                    self.infer_inner(of, ty, item.span);
                 }
             }
             Method::Extend => self.infer_collection(of, &item.ty, item.span),
@@ -196,10 +253,16 @@ impl Checker {
         let Some(site) = self.local_site(of) else { return };
         let Some(entry) = self.empty.get(&site) else { return };
 
-        let Some(first) = entry.item.or(entry.key) else { return };
+        let Some(first) = entry.item else { return };
+        if entry.ty.has(&|t| *t == Type::Broken) {
+            return;
+        }
         let line = self.own_source.place(first.start).line;
+
         for error in &mut self.found[before..] {
-            if error.kind == Kind::Type && error.span.start >= from && error.span.start > first.end
+            if error.kind == Kind::Type
+                && error.span.start >= from
+                && self.own_source.place(error.span.start).line > line
             {
                 error.message += &format!(" ({} inferred on line {line})", entry.ty);
             }

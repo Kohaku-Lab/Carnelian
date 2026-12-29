@@ -17,7 +17,8 @@ impl Checker {
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
         let (args, call) = (how.args, how.call);
         let written = write_value(of);
-        let of = self.value(of);
+        let mut of = self.value(of);
+        self.inner_shape(&mut of);
         if let Some(head) = self.method_of(&of.ty, &name.text) {
             if head.method_kind != crate::program::MethodKind::Instance {
                 return self.call_instance_associated(of, name, &head, how);

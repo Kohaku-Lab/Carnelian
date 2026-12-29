@@ -9,7 +9,8 @@ impl Checker {
     /// `of[at]`.
     pub fn index(&mut self, of: &tree::Expr, at: &tree::Expr) -> (ExprKind, Type) {
         let whole = of.span.to(at.span);
-        let of = self.value(of);
+        let mut of = self.value(of);
+        self.inner_shape(&mut of);
         if let Some(one) = self.special_item(&of, at, whole) {
             return (one.kind, one.ty);
         }

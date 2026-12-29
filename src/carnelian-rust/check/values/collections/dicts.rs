@@ -34,7 +34,8 @@ impl Checker {
             let message = "nothing says what this dict holds".to_owned();
             let write = "d: dict[str, int] = {}".to_owned();
             self.wrong_type(span, message, "say it with the name", write);
-            return self.broken();
+            let missing = Box::new(Type::Broken);
+            return (ExprKind::Broken, Type::Dict(missing.clone(), missing));
         };
         self.need_key(&key, span);
 

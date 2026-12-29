@@ -30,3 +30,15 @@ main.crn:22:14: type: nothing says what this dict holds
 22 |     counts = {}
    |              ^^
    = say it with the name: counts: dict[int, int] = {}
+
+main.crn:24:14: type: nothing says what this dict holds
+   |
+24 |     groups = {}
+   |              ^^
+   = say it with the name: groups: dict[str, set[int]] = {}
+
+main.crn:25:28: type: nothing says what this set holds
+   |
+25 |     groups.setdefault("a", set())
+   |                            ^^^^^
+   = say it with the name: s: set[int] = set()
