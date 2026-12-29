@@ -1,0 +1,365 @@
+"""Text operations that extend Carnelian's built-in str methods."""
+
+
+def _is_whitespace_char(char: str) -> bool:
+    """Whether one character is Unicode whitespace commonly used in text."""
+    return char in " \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+
+
+def _from_chars(chars: list[str], start: int, end: int) -> str:
+    """Makes text from the character range between two character positions."""
+    return "".join(chars[start:end])
+
+
+def _line_ending(line: str) -> str:
+    """Returns the line ending at the end of a line, if there is one."""
+    if line.endswith("\r\n"):
+        return "\r\n"
+    if line.endswith("\n") or line.endswith("\r"):
+        return "".join(line.chars()[-1:])
+    return ""
+
+
+def _line_body(line: str) -> str:
+    """Returns a line without its line ending."""
+    ending = _line_ending(line)
+    if ending == "":
+        return line
+    chars = line.chars()
+    return _from_chars(chars, 0, len(chars) - len(ending))
+
+
+def _leading_indent(line: str) -> int:
+    """Counts spaces and tabs before the first visible character of a line."""
+    body = _line_body(line)
+    chars = body.chars()
+    at = 0
+    while at < len(chars) and (chars[at] == " " or chars[at] == "\t"):
+        at += 1
+    if at == len(chars):
+        return -1
+    return at
+
+
+def _repeat_fill(fill: str, count: int) -> str:
+    """Repeats a nonempty fill text until exactly count characters are made."""
+    if count <= 0 or fill == "":
+        return ""
+
+    chars = fill.chars()
+    out = ""
+    for at in range(count):
+        out += chars[at % len(chars)]
+    return out
+
+
+def _matches_at(chars: list[str], wanted: list[str], at: int) -> bool:
+    """Whether wanted occurs in chars beginning at a character position."""
+    for offset in range(len(wanted)):
+        if chars[at + offset] != wanted[offset]:
+            return False
+    return True
+
+
+def split_lines(text: str, keep_ends: bool = False) -> list[str]:
+    """Splits text at LF, CRLF, or CR line endings."""
+    lines: list[str] = []
+    chars = text.chars()
+    line = ""
+    at = 0
+
+    while at < len(chars):
+        char = chars[at]
+        if char == "\n" or char == "\r":
+            ending = char
+            if char == "\r" and at + 1 < len(chars) and chars[at + 1] == "\n":
+                ending = "\r\n"
+                at += 1
+            if keep_ends:
+                line += ending
+            lines.append(line)
+            line = ""
+        else:
+            line += char
+        at += 1
+
+    if line != "":
+        lines.append(line)
+    return lines
+
+
+def trim_prefix(text: str, prefix: str) -> str:
+    """Removes prefix once when text begins with it."""
+    if not text.startswith(prefix):
+        return text
+    chars = text.chars()
+    return _from_chars(chars, len(prefix), len(chars))
+
+
+def trim_suffix(text: str, suffix: str) -> str:
+    """Removes suffix once when text ends with it."""
+    if not text.endswith(suffix):
+        return text
+    chars = text.chars()
+    return _from_chars(chars, 0, len(chars) - len(suffix))
+
+
+def trim_start(text: str) -> str:
+    """Removes Unicode whitespace from the beginning of text."""
+    chars = text.chars()
+    at = 0
+    while at < len(chars) and _is_whitespace_char(chars[at]):
+        at += 1
+    return _from_chars(chars, at, len(chars))
+
+
+def trim_end(text: str) -> str:
+    """Removes Unicode whitespace from the end of text."""
+    chars = text.chars()
+    end = len(chars)
+    while end > 0 and _is_whitespace_char(chars[end - 1]):
+        end -= 1
+    return _from_chars(chars, 0, end)
+
+
+def find(text: str, needle: str, start: int = 0) -> int | None:
+    """Returns the first character position of needle at or after start."""
+    chars = text.chars()
+    wanted = needle.chars()
+    if start < 0:
+        start = 0
+    if len(wanted) == 0:
+        if start <= len(chars):
+            return start
+        return None
+
+    at = start
+    while at + len(wanted) <= len(chars):
+        if _matches_at(chars, wanted, at):
+            return at
+        at += 1
+    return None
+
+
+def rfind(text: str, needle: str) -> int | None:
+    """Returns the last character position of needle."""
+    chars = text.chars()
+    wanted = needle.chars()
+    if len(wanted) == 0:
+        return len(chars)
+
+    at = len(chars) - len(wanted)
+    while at >= 0:
+        if _matches_at(chars, wanted, at):
+            return at
+        at -= 1
+    return None
+
+
+def count(text: str, needle: str) -> int:
+    """Counts non-overlapping occurrences of needle in text."""
+    chars = text.chars()
+    wanted = needle.chars()
+    if len(wanted) == 0:
+        return len(chars) + 1
+
+    found = 0
+    at = 0
+    while at + len(wanted) <= len(chars):
+        if _matches_at(chars, wanted, at):
+            found += 1
+            at += len(wanted)
+        else:
+            at += 1
+    return found
+
+
+def split_once(text: str, separator: str) -> tuple[str, str] | None:
+    """Splits at the first separator, or gives None when it is absent or empty."""
+    if separator == "":
+        return None
+    at = find(text, separator)
+    if at is None:
+        return None
+    chars = text.chars()
+    end = at + len(separator)
+    return _from_chars(chars, 0, at), _from_chars(chars, end, len(chars))
+
+
+def rsplit_once(text: str, separator: str) -> tuple[str, str] | None:
+    """Splits at the last separator, or gives None when it is absent or empty."""
+    if separator == "":
+        return None
+    at = rfind(text, separator)
+    if at is None:
+        return None
+    chars = text.chars()
+    end = at + len(separator)
+    return _from_chars(chars, 0, at), _from_chars(chars, end, len(chars))
+
+
+def pad_left(text: str, width: int, fill: str = " ") -> str:
+    """Adds fill characters on the left until text reaches width characters."""
+    return _repeat_fill(fill, width - len(text)) + text
+
+
+def pad_right(text: str, width: int, fill: str = " ") -> str:
+    """Adds fill characters on the right until text reaches width characters."""
+    return text + _repeat_fill(fill, width - len(text))
+
+
+def center(text: str, width: int, fill: str = " ") -> str:
+    """Centers text in width characters, putting an extra fill on the right."""
+    needed = width - len(text)
+    if needed <= 0:
+        return text
+    left = needed // 2
+    return _repeat_fill(fill, left) + text + _repeat_fill(fill, needed - left)
+
+
+def indent(text: str, prefix: str, skip_blank: bool = True) -> str:
+    """Adds prefix to each line, optionally leaving blank lines unchanged."""
+    out = ""
+    for line in split_lines(text, keep_ends=True):
+        if skip_blank and trim_start(line) == "":
+            out += line
+        else:
+            out += prefix + line
+    return out
+
+
+def dedent(text: str) -> str:
+    """Removes the common leading spaces and tabs from nonblank lines."""
+    lines = split_lines(text, keep_ends=True)
+    if len(lines) == 0:
+        return ""
+
+    common: int | None = None
+    for line in lines:
+        deep = _leading_indent(line)
+        if deep >= 0 and (common is None or deep < common):
+            common = deep
+
+    out = ""
+    for line in lines:
+        body = _line_body(line)
+        ending = _line_ending(line)
+        deep = _leading_indent(line)
+        if deep < 0:
+            out += ending
+        elif common is None:
+            out += body + ending
+        else:
+            chars = body.chars()
+            out += _from_chars(chars, common, len(chars)) + ending
+    return out
+
+
+def wrap(text: str, width: int) -> list[str]:
+    """Wraps words into lines no wider than width, splitting longer words."""
+    if width <= 0:
+        return []
+
+    words = text.split()
+    lines: list[str] = []
+    line = ""
+    for word in words:
+        rest = word
+        while len(rest) > width:
+            if line != "":
+                lines.append(line)
+                line = ""
+            chars = rest.chars()
+            lines.append(_from_chars(chars, 0, width))
+            rest = _from_chars(chars, width, len(chars))
+        if rest == "":
+            continue
+        if line == "":
+            line = rest
+        elif len(line) + 1 + len(rest) <= width:
+            line += " " + rest
+        else:
+            lines.append(line)
+            line = rest
+    if line != "":
+        lines.append(line)
+    return lines
+
+
+def is_ascii_digit(text: str) -> bool:
+    """Whether text is nonempty and consists only of ASCII digits."""
+    if text == "":
+        return False
+    for char in text.chars():
+        if char not in "0123456789":
+            return False
+    return True
+
+
+def is_ascii_alpha(text: str) -> bool:
+    """Whether text is nonempty and consists only of ASCII letters."""
+    if text == "":
+        return False
+    for char in text.chars():
+        if char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            return False
+    return True
+
+
+def is_ascii_alnum(text: str) -> bool:
+    """Whether text is nonempty and consists only of ASCII letters or digits."""
+    if text == "":
+        return False
+    for char in text.chars():
+        if char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
+            return False
+    return True
+
+
+def is_whitespace(text: str) -> bool:
+    """Whether text is nonempty and every character is Unicode whitespace."""
+    if text == "":
+        return False
+    for char in text.chars():
+        if not _is_whitespace_char(char):
+            return False
+    return True
+
+
+def _is_title_word_char(char: str) -> bool:
+    """Whether a character belongs inside a title-cased word."""
+    if char in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789":
+        return True
+    return char.lower() != char.upper()
+
+
+def capitalize(text: str) -> str:
+    """Uppercases the first character and lowercases the rest of text."""
+    if text == "":
+        return ""
+    chars = text.chars()
+    return chars[0].upper() + _from_chars(chars, 1, len(chars)).lower()
+
+
+def title_case(text: str) -> str:
+    """Uppercases the first character of each word and lowercases its rest."""
+    out = ""
+    at_word_start = True
+    for char in text.chars():
+        if _is_title_word_char(char):
+            if at_word_start:
+                out += char.upper()
+                at_word_start = False
+            else:
+                out += char.lower()
+        else:
+            out += char
+            at_word_start = True
+    return out
+
+
+def reverse_chars(text: str) -> str:
+    """Returns text with its Unicode characters in reverse order."""
+    chars = text.chars()
+    chars.reverse()
+    return "".join(chars)
