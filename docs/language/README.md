@@ -545,7 +545,8 @@ and several become an `enum` named after the function, here `LoadPortError`.
 What a program does wrong is no error to handle: a number that does not fit or a place that is not in
 the list stops the program.
 
-`assert xs != [], "there has to be one"` stops the program when something is not so.
+`assert total == 10` stops the program on failure and shows the expression and the two values.
+A compound condition shows the expression. Give your own message instead with `assert xs != [], "there has to be one"`.
 Unlike Python with `-O`, Carnelian keeps assertions even in optimized builds. No path continues past `assert False`.
 
 ## Several files

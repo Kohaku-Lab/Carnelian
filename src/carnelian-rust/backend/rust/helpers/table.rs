@@ -11,6 +11,7 @@ const TABLE: &[Row] = &[
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::Best, "best", include_str!("sources/reductions/best.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
+    (Helper::Check, "check", include_str!("sources/stops/check.rs")),
     (Helper::Chr, "chr", include_str!("sources/texts/scalars/chr.rs")),
     (Helper::Options, "options", include_str!("sources/dicts/options.rs")),
     (Helper::Ord, "ord", include_str!("sources/texts/scalars/ord.rs")),

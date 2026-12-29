@@ -102,13 +102,7 @@ impl Lowerer<'_> {
             }
 
             (Type::Set(_), _) if !matches!(op, Comparison::Equal | Comparison::Differs) => {
-                let method = match op {
-                    Comparison::Less => "is_proper_subset",
-                    Comparison::LessOrEqual => "is_subset",
-                    Comparison::Greater => "is_proper_superset",
-                    _ => "is_superset",
-                };
-                self.plain(left).method(method, vec![self.read(right)])
+                Self::compare_sets(op, self.plain(left), self.read(right))
             }
 
             (ty, _) if ty.is_plain() => Expr::binary(self.plain(left), sign, self.plain(right)),
@@ -120,6 +114,18 @@ impl Lowerer<'_> {
                 }
             }
         }
+    }
+
+    /// A comparison of two sets by inclusion or equality.
+    pub fn compare_sets(op: Comparison, left: Expr, right: Expr) -> Expr {
+        let method = match op {
+            Comparison::Less => "is_proper_subset",
+            Comparison::LessOrEqual => "is_subset",
+            Comparison::Greater => "is_proper_superset",
+            Comparison::GreaterOrEqual => "is_superset",
+            _ => return Expr::binary(left, Sign::Comparison(op), right),
+        };
+        left.method(method, vec![right])
     }
 
     /// `item in of`.
@@ -172,16 +178,22 @@ impl Lowerer<'_> {
 
         match &item.ty {
             ty if ty.is_slice() => {
-                let one = self.plan.free("one");
-                let equal = Sign::Comparison(Comparison::Equal);
-                let value = Expr::binary(Expr::Name(one.clone()), equal, self.value(item).seen());
-                let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
-                list.method("iter", vec![]).method("any", vec![closure])
+                let item = self.value(item).seen();
+                self.contains_slice(list, item)
             }
             ty if ty.is_plain() => list.method("contains", vec![self.plain(item).borrow()]),
             Type::Maybe(_) => list.method("contains", vec![self.owned(item).borrow()]),
             _ => list.method("contains", vec![self.read(item)]),
         }
+    }
+
+    /// Membership of a borrowed text, list or byte slice.
+    pub fn contains_slice(&mut self, list: Expr, item: Expr) -> Expr {
+        let one = self.plan.free("one");
+        let equal = Sign::Comparison(Comparison::Equal);
+        let value = Expr::binary(Expr::Name(one.clone()), equal, item);
+        let closure = Expr::Closure { params: vec![one], value: Box::new(value) };
+        list.method("iter", vec![]).method("any", vec![closure])
     }
 
     /// Whether a number is in a list of numbers with only so much room.

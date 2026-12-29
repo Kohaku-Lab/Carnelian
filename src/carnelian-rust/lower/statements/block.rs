@@ -76,8 +76,8 @@ impl Lowerer<'_> {
 
             program::StmtKind::Again { error, exit } => self.raised_again(error, *exit),
             program::StmtKind::Try(one) => self.trying(one, line.span),
-            program::StmtKind::Assert { condition, message } => {
-                vec![self.asserted(condition, message.as_ref(), line.span)]
+            program::StmtKind::Assert { condition, message, show_values } => {
+                vec![self.asserted(condition, message.as_ref(), *show_values, line.span)]
             }
 
             program::StmtKind::Declare(var) => self.declare(*var),
