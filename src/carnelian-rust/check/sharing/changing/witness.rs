@@ -1,7 +1,7 @@
 //! Who else would see a change, and what is said about that.
 
 use crate::check::checker::Checker;
-use crate::check::sharing::Nodes;
+use crate::check::sharing::{Node, Nodes};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, Mode, Role, VarId};
 use crate::source::Span;
@@ -62,16 +62,11 @@ impl Checker {
         let top = self.above(root).last().copied().unwrap_or(root);
         let mut wrong = Diagnostic::new(Kind::Type, span, self.who_sees(witness, root, top));
 
-        // A parameter can say that it is changed. Everything else can be copied.
-        let variable = &self.vars[top];
-        let word = match variable.role {
-            Role::Me(Mode::Read) => Some("mutable self".to_owned()),
-            Role::Param(_) => Some(format!("mutable {}: {}", variable.name, variable.ty)),
-            _ => None,
-        };
-        if let (Witness::Caller, Some(word)) = (witness, word) {
-            let at = variable.site;
-            wrong = wrong.or("say so in the first line", word).edit(Span::new(at, at), "mutable ");
+        // A parameter can say that it is changed or taken. Everything else can be copied.
+        if let Witness::Caller = witness {
+            if let Some((means, word, at, insert)) = self.caller_repair(root, top) {
+                wrong = wrong.or(means, word).edit(Span::new(at, at), insert);
+            }
         }
 
         let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());
@@ -109,6 +104,48 @@ impl Checker {
             wrong = wrong.or("change one of your own", write);
         }
         wrong
+    }
+
+    /// Suggests `mutable` or `take` on the signature when mutating a caller-owned value.
+    fn caller_repair(
+        &self,
+        root: VarId,
+        top: VarId,
+    ) -> Option<(&'static str, String, usize, &'static str)> {
+        let variable = &self.vars[top];
+        match variable.role {
+            Role::Me(Mode::Read) => {
+                return Some((
+                    "say so in the first line",
+                    "mutable self".into(),
+                    variable.site,
+                    "mutable ",
+                ));
+            }
+
+            Role::Param(_) if matches!(variable.ty, Type::Maybe(_)) => {
+                let word = format!("take {}: {}", variable.name, variable.ty);
+                return Some(("take it from the caller", word, variable.site, "take "));
+            }
+            Role::Param(_) => {
+                let word = format!("mutable {}: {}", variable.name, variable.ty);
+                return Some(("say so in the first line", word, variable.site, "mutable "));
+            }
+            _ => {}
+        }
+
+        let heap = &self.state.heap;
+        let param = heap
+            .reach(&heap.vars[root])
+            .iter()
+            .filter_map(Node::param)
+            .find(|var| self.vars[*var].role == Role::Param(Mode::Read))?;
+
+        let info = &self.vars[param];
+        matches!(info.ty, Type::Maybe(_)).then(|| {
+            let word = format!("take {}: {}", info.name, info.ty);
+            ("take it from the caller", word, info.site, "take ")
+        })
     }
 
     /// Whether `ty` is a class with at least one recursive boxed field (`Option<Box<T>>`).

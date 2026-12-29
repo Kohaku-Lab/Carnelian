@@ -113,6 +113,22 @@ def reverse_built(n: int) -> Node | None:
     return before
 
 
+def parted(take head: Node | None, pivot: int) -> tuple[Node | None, Node | None]:
+    small: Node | None = None
+    large: Node | None = None
+    at = head
+    while at is not None:
+        rest = at.next
+        if at.value < pivot:
+            at.next = small
+            small = at
+        else:
+            at.next = large
+            large = at
+        at = rest
+    return small, large
+
+
 class Tree:
     value: int
     left: Tree | None = None
@@ -168,6 +184,9 @@ def main():
         part.push_back(v)
     big = part.partition(5)
     print(part.first(), big is not None)
+
+    lo, hi = parted(Node(5, Node(1, Node(8, Node(2)))), 5)
+    print(lo is not None, hi is not None)
 
     small = Chain()
     small.push_back(1)

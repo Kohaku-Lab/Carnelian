@@ -75,14 +75,26 @@ class Chain:
         self.head = before
 
 
-def turn_taken(take head: Node | None) -> Node | None:
+def turn_without_take(head: Node | None) -> Node | None:
     before: Node | None = None
-    while head is not None:
-        rest = head.next
-        head.next = before
-        before = head
-        head = rest
+    at = head
+    while at is not None:
+        rest = at.next
+        at.next = before
+        before = at
+        at = rest
     return before
+
+
+def turn_taken_and_reuse(take head: Node | None) -> tuple[Node | None, Node | None]:
+    before: Node | None = None
+    at = head
+    while at is not None:
+        rest = at.next
+        at.next = before
+        before = at
+        at = rest
+    return before, head
 
 
 def read_next_after_take(mutable chain: Chain):

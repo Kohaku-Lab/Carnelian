@@ -124,7 +124,9 @@ impl Lowerer<'_> {
             let unused =
                 !function.body.is_empty() && !self.plan.has_rust() && !self.plan.is_used(var);
             let param_name = if unused && !raw.starts_with('_') { format!("_{raw}") } else { raw };
-            Param { name: param_name, ty }
+            let mutable =
+                one.mode == Mode::Take && self.plan.changes(var) && !function.body.is_empty();
+            Param { mutable, name: param_name, ty }
         });
         params.collect()
     }

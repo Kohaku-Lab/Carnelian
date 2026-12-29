@@ -52,8 +52,10 @@ fn decorated(out: &mut Rust, one: &Function) {
         format!("{here}{mark}({f})")
     });
     let original = Function { name: original, public: false, ..one.clone() };
+    let mut wrapper = one.clone();
+    wrapper.params.iter_mut().for_each(|p| p.mutable = false);
 
-    out.line(0, &format!("{} {{", head(one)), origin);
+    out.line(0, &format!("{} {{", head(&wrapper)), origin);
     out.line(1, &format!("{} {{", head(&original)), origin);
     out.append(body);
     out.line(1, "}", origin);
@@ -80,7 +82,10 @@ fn free(one: &Function, body: &str, wanted: &str) -> String {
 
 /// The first line of a function, up to its brace.
 pub fn head(one: &Function) -> String {
-    let params = one.params.iter().map(|param| format!("{}: {}", param.name, param.ty));
+    let params = one.params.iter().map(|param| {
+        let mut_word = if param.mutable && !one.body.is_empty() { "mut " } else { "" };
+        format!("{mut_word}{}: {}", param.name, param.ty)
+    });
     let params: Vec<String> = one.receiver.map(str::to_owned).into_iter().chain(params).collect();
     let gives = match &one.gives {
         Some(ty) => format!(" -> {ty}"),

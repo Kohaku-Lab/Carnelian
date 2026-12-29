@@ -296,6 +296,24 @@ pub fn reverse_built(n: i64) -> Option<Node> {
     before
 }
 
+pub fn parted(head: Option<Node>, pivot: i64) -> (Option<Node>, Option<Node>) {
+    let mut small: Option<Node> = None;
+    let mut large: Option<Node> = None;
+    let mut at = head;
+    while let Some(mut node) = at.take() {
+        let rest = node.next.take().map(|one| *one);
+        if node.value < pivot {
+            node.next = small.map(Box::new);
+            small = Some(node);
+        } else {
+            node.next = large.map(Box::new);
+            large = Some(node);
+        }
+        at = rest;
+    }
+    (small, large)
+}
+
 pub fn main() {
     let mut empty = Chain::new(None, 0);
     empty.turn_local();
@@ -317,6 +335,8 @@ pub fn main() {
     }
     let big = part.partition(5);
     println!("{} {}", part.first(), crn::bool_text(big.is_some()));
+    let (lo, hi) = parted(Some(Node::new(5, Some(Box::new(Node::new(1, Some(Box::new(Node::new(8, Some(Box::new(Node::new(2, None))))))))))), 5);
+    println!("{} {}", crn::bool_text(lo.is_some()), crn::bool_text(hi.is_some()));
     let mut small = Chain::new(None, 0);
     small.push_back(1);
     small.push_back(2);

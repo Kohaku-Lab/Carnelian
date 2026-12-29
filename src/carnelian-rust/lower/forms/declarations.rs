@@ -215,9 +215,10 @@ pub struct Function {
     pub span: Span,
 }
 
-/// `name: ty`.
+/// `[mut ]name: ty`.
 #[derive(Clone, Debug)]
 pub struct Param {
+    pub mutable: bool,
     pub name: String,
     pub ty: String,
 }
