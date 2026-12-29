@@ -61,14 +61,21 @@ impl Order {
 
 pub fn key(item: &OrderOrUser) -> IntOrStr {
     match item {
-        OrderOrUser::User(user) => user.key.clone(),
-        OrderOrUser::Order(order) => IntOrStr::Int(order.number),
+        OrderOrUser::User(User { key: value }) => value.clone(),
+        OrderOrUser::Order(_) => IntOrStr::Int((match item { OrderOrUser::Order(value) => value, _ => unreachable!() }).number),
+    }
+}
+
+pub fn same(item: &OrderOrUser) -> bool {
+    match item {
+        OrderOrUser::User(_) => &(match item { OrderOrUser::User(value) => value, _ => unreachable!() }).key == &IntOrStr::Str("tea".to_owned()),
+        OrderOrUser::Order(Order { number }) => *number == 5,
     }
 }
 
 pub fn next_id(x: &IntOrStr) -> IntOrStr {
     if matches!(x, IntOrStr::Int { .. }) {
-        return IntOrStr::Int((crn::int(*(match x { IntOrStr::Int(value) => value, _ => unreachable!() })) + 1).at(22));
+        return IntOrStr::Int((crn::int(*(match x { IntOrStr::Int(value) => value, _ => unreachable!() })) + 1).at(30));
     }
     IntOrStr::Str((match x { IntOrStr::Str(value) => value, _ => unreachable!() }).to_uppercase())
 }

@@ -104,6 +104,7 @@ def label(key: Id) -> str:
 
 A `match` must cover every alternative. With `if isinstance(key, int):`, `key` is an `int` in the branch and a
 `str` in the `else`. Write the alternatives on a mixed list: `keys: list[Id] = [1, "tea"]`.
+For a class, `case User(name):` binds its field, `case User():` tests its type, and `case User() as user:` names the object.
 Printing and equality use the value itself: `1` equals `1.0`, not `"1"`.
 
 ## Enums

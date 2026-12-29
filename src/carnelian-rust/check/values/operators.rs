@@ -198,7 +198,12 @@ impl Checker {
             false => {
                 let ty = &value.ty;
                 let message = format!("`{mark}` works with int and float, and this is {ty}");
-                self.wrong(Kind::Type, value.span, message);
+
+                if let Some(write) = self.union_hint(&value, Type::is_number) {
+                    self.wrong_type(value.span, message, "check its type first", write);
+                } else {
+                    self.wrong(Kind::Type, value.span, message);
+                }
             }
         }
         self.broken_at(value.span)

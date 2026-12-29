@@ -208,7 +208,7 @@ fn say(way: &Way, parts: &[String], ty: &Type) -> String {
 
         Way::Only if parts.len() == 1 => format!("({},)", parts[0]),
         Way::Only => format!("({})", parts.join(", ")),
-        Way::Variant(name, 0) => format!("{ty}.{name}"),
+        Way::Variant(name, 0) if ty.union().is_none() => format!("{ty}.{name}"),
         Way::Variant(name, _) => {
             let head = match ty.union() {
                 Some(one) => one.members.iter().find(|ty| ty.tag() == *name).unwrap().to_string(),

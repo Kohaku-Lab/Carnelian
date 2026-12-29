@@ -32,10 +32,7 @@ impl Checker {
         let value = self.assigned(&name.text, wanted.as_ref(), value);
         let ty = wanted.unwrap_or_else(|| value.ty.clone());
 
-        let has_value = matches!(value.kind, ExprKind::Some(_));
-        let line = self.let_name(name, before, ty, value);
-        self.gets(&name.text, has_value);
-        line
+        self.let_name(name, before, ty, value)
     }
 
     /// Gives a name a value that is there already.
@@ -49,14 +46,39 @@ impl Checker {
             let message = format!("`{}` is {ty}, and this is {given}", name.text);
             self.wrong(Kind::Type, name.span, message);
         }
+        self.let_name(name, before, ty, value)
+    }
+
+    /// Keeps the type known at the assignment until another write or a branch joins it.
+    fn let_name(
+        &mut self,
+        name: &tree::Name,
+        before: Option<Binding>,
+        ty: Type,
+        value: Expr,
+    ) -> StmtKind {
         let has_value = matches!(value.kind, ExprKind::Some(_));
-        let line = self.let_name(name, before, ty, value);
+        let inner = match &value.kind {
+            ExprKind::Some(one) => one.as_ref(),
+            _ => &value,
+        };
+        let tag = match &inner.kind {
+            ExprKind::Variant { name, .. } if inner.ty.union().is_some() => Some(name.clone()),
+            _ => None,
+        };
+
+        let line = self.bind_value(name, before, ty, value);
         self.gets(&name.text, has_value);
+        if let Some(tag) = tag {
+            if let Some(place) = self.place_of(&name.text, true) {
+                self.selected(&place, &tag);
+            }
+        }
         line
     }
 
     /// Lets a name have a value, which meant something `before`.
-    fn let_name(
+    fn bind_value(
         &mut self,
         name: &tree::Name,
         before: Option<Binding>,

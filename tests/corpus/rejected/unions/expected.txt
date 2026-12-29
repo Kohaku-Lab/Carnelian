@@ -9,36 +9,45 @@ main.crn:13:11: type: `+` works with int and float, and this is int | str
    |
 13 |     print(x + 1)
    |           ^
+   = check its type first: if isinstance(x, int):
 
-main.crn:14:11: type: this `isinstance` test is always False
+main.crn:14:13: type: int | str has no `upper`
    |
-14 |     print(isinstance(x, float))
+14 |     print(x.upper())
+   |             ^^^^^
+   = check its type first: if isinstance(x, str):
+
+main.crn:15:11: type: this `isinstance` test is always False
+   |
+15 |     print(isinstance(x, float))
    |           ^^^^^^^^^^^^^^^^^^^^
    = replace the test: False
 
-main.crn:17:14: type: the union names int twice
+main.crn:18:14: type: the union names int twice
    |
-17 | def twice(x: int | int):
+18 | def twice(x: int | int):
    |              ^^^
 
-main.crn:25:15: type: `+` works with int and float, and this is int | str
+main.crn:26:15: type: `+` cannot join str and int
    |
-25 |         print(key + 1)
-   |               ^^^
-
-main.crn:38:15: type: `+` works with int and float, and this is int | str
-   |
-38 |         print(row.key + 1)
+26 |         print(key + 1)
    |               ^^^^^^^
+   = write it as text: str(...)
 
-main.crn:42:8: type: test whether int | str | None has a value
+main.crn:39:15: type: `+` works with int and float, and this is int | str
    |
-42 |     if x:
+39 |         print(row.key + 1)
+   |               ^^^^^^^
+   = check its type first: if isinstance(row.key, int):
+
+main.crn:43:8: type: test whether int | str | None has a value
+   |
+43 |     if x:
    |        ^
    = ask for it: x is not None
 
-main.crn:46:16: type: Python cannot take or return int | str
+main.crn:47:16: type: Python cannot take or return int | str
    |
-46 | def outside(x: int | str):
+47 | def outside(x: int | str):
    |                ^^^
    = use one type: int

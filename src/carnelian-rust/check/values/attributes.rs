@@ -2,6 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::with_types;
+use crate::check::flow::canonical_place;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
@@ -222,6 +223,18 @@ impl Checker {
         }
     }
 
+    /// A test that narrows the place to a member supporting the operation.
+    pub fn union_hint(&self, of: &Expr, accepts: impl Fn(&Type) -> bool) -> Option<String> {
+        let member = of.ty.union()?.members.iter().find(|ty| accepts(ty))?;
+        let place = canonical_place(of)?;
+        let mut written = self.vars[place.var].name.clone();
+        for field in place.fields {
+            written.push('.');
+            written.push_str(&field);
+        }
+        Some(format!("if isinstance({written}, {member}):"))
+    }
+
     /// Says that a value has nothing under this name, unless the value is wrong itself.
     pub fn no_attribute(&mut self, of: &Expr, name: &tree::Name) {
         if of.ty == Type::Broken {
@@ -245,6 +258,16 @@ impl Checker {
         }
 
         let message = format!("{} has no `{}`", of.ty, name.text);
+        if let Some(write) = self.union_hint(of, |ty| {
+            Method::of(ty).iter().any(|(method, _)| *method == name.text)
+                || self.field_type(ty, &name.text).is_some()
+                || ty.key().is_some_and(|key| {
+                    self.methods.contains_key(&(key.to_owned(), name.text.clone()))
+                })
+        }) {
+            return self.wrong_type(name.span, message, "check its type first", write);
+        }
+
         if is_enum && known.is_empty() {
             let write = "match ...:".to_owned();
             return self.wrong_type(name.span, message, "look at what it holds", write);

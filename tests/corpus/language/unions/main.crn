@@ -11,10 +11,18 @@ class Order:
 
 def key(item: User | Order) -> Id:
     match item:
-        case User(user):
-            return user.key
-        case Order(order):
-            return order.number
+        case User(value):
+            return value
+        case Order():
+            return item.number
+
+
+def same(item: User | Order) -> bool:
+    match item:
+        case User() as user:
+            return user.key == "tea"
+        case Order(number=number):
+            return number == 5
 
 
 def next_id(x: Id) -> Id:

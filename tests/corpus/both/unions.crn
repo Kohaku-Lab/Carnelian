@@ -45,5 +45,11 @@ def main():
     ids: list[Id] = [1, "two", choose(True), Row("three").key]
     for key in ids:
         print(key, render(key), key == 1, "two" == key)
-    print(ids)
-    print(numbers(1, 1.0), numbers(9007199254740993, 9007199254740992.0))
+    print(ids, ids == [1, "two", 5, "three"], ["first", 9] != ids)
+    key: int | str = 5
+    print(key + 1)
+    key = "five"
+    print(key.upper(), f"{choose(False)!r} {choose(True)}")
+    a: int | float = 1
+    b: int | float = 1.0
+    print([a, b], numbers(1, 1.0), numbers(9007199254740993, 9007199254740992.0))

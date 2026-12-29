@@ -97,6 +97,15 @@ impl Checker {
         program::Expr { kind: Checked::Known(Box::new(expr)), ty, span }
     }
 
+    /// The only member possible after matching a variant or storing it.
+    pub fn selected(&mut self, subject: &program::Expr, tag: &str) {
+        let Some(union) = subject.ty.bare().union() else { return };
+        let Some(place) = canonical_place(subject) else { return };
+        let facts = self.state.known.entry(place).or_default();
+        facts.present = true;
+        facts.excluded = union.members.iter().filter(|ty| ty.tag() != tag).cloned().collect();
+    }
+
     /// Notes whether the new value of a name is not `None`, invalidating any fields beneath it.
     pub fn gets(&mut self, name: &str, has_value: bool) {
         let Some(place) = self.names.get(name).and_then(|one| canonical_place(&one.place)) else {

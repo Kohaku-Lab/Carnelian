@@ -191,7 +191,8 @@ impl Lowerer<'_> {
         if value.ty == Type::None {
             return Expr::Text("None".to_owned());
         }
-        if !matches!(value.ty.bare(), Type::Str | Type::Distinct(..)) {
+        let ty = value.ty.bare();
+        if ty.union().is_none() && !matches!(ty, Type::Str | Type::Distinct(..)) {
             return self.shown(value);
         }
 

@@ -185,18 +185,34 @@ impl Checker {
         rest: &[(Comparison, tree::Expr)],
         span: Span,
     ) -> (ExprKind, Type) {
-        let first = self.value(first);
+        let wanted = match (&first.kind, rest.first()) {
+            (tree::ExprKind::List(_), Some((Comparison::Equal | Comparison::Differs, right))) => {
+                self.list_context(right)
+            }
+            _ => None,
+        };
+        let first = self.value_as(first, wanted.as_ref());
         let mut others: Vec<(Comparison, Expr)> = Vec::new();
+
         for (op, value) in rest {
             // One that holds nothing is as good as what stands before it.
             let before = others.last().map_or(&first, |(_, one)| one).ty.clone();
             let is_many = matches!(before, Type::List(_) | Type::Set(_) | Type::Dict(..));
-            let wanted = (is_many && says_no_type(value)).then_some(before);
+            let union_list = matches!(op, Comparison::Equal | Comparison::Differs)
+                && matches!(&before, Type::List(item) if item.bare().union().is_some());
+            let wanted = (union_list || is_many && says_no_type(value)).then_some(before);
             others.push((*op, self.value_as(value, wanted.as_ref())));
         }
 
         let kind = self.chain(first, others.into_iter().peekable(), span);
         (kind, Type::Bool)
+    }
+
+    /// The type of a list beside a literal, without evaluating either side early.
+    fn list_context(&self, right: &tree::Expr) -> Option<Type> {
+        let tree::ExprKind::Name(name) = &right.kind else { return None };
+        let ty = self.meaning(name)?.place.ty.clone();
+        matches!(&ty, Type::List(item) if item.bare().union().is_some()).then_some(ty)
     }
 
     /// The comparisons that begin with `left`.

@@ -11,6 +11,7 @@ def missing(x: int | str):
 
 def wrong(x: int | str):
     print(x + 1)
+    print(x.upper())
     print(isinstance(x, float))
 
 

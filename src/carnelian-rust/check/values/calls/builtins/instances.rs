@@ -21,7 +21,7 @@ impl Checker {
             self.wrong_type(call.span, message, "how it is written", "isinstance(x, T)".to_owned());
             return self.broken();
         };
-        let value = self.value(value);
+        let value = self.value(value).whole_union();
         if value.ty == Type::Broken {
             return self.broken();
         }
