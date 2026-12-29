@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Const, Enum, Expr, Field, Helper, Union, Variant};
-use crate::lower::names::{const_name, name, type_name};
+use crate::lower::names::{const_name, name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, ExprKind, Param};
@@ -131,7 +131,7 @@ impl Lowerer<'_> {
     pub fn variant(&mut self, of: &str, which: &str, args: &[program::Expr]) -> Expr {
         let parts = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
         if parts.as_ref().and_then(|fields| fields.first()).is_some_and(|field| field.name == "0") {
-            let function = format!("{}::{}", type_name(of), type_name(which));
+            let function = format!("{}::{}", type_name(of), variant_name(which));
             let args = args.iter().map(|arg| self.owned(arg)).collect();
             return Expr::Call { function, args };
         }
@@ -144,7 +144,7 @@ impl Lowerer<'_> {
         });
 
         let fields = fields.collect();
-        Expr::Record { name: format!("{}::{}", type_name(of), type_name(which)), fields }
+        Expr::Record { name: format!("{}::{}", type_name(of), variant_name(which)), fields }
     }
 }
 
@@ -163,7 +163,7 @@ fn enum_variants(one: &program::Enum) -> Vec<Variant> {
     one.variants
         .iter()
         .map(|variant| Variant {
-            name: type_name(&variant.name),
+            name: variant_name(&variant.name),
             written: variant.name.clone(),
             fields: variant.parts.iter().map(|one| part(one, variant.span)).collect(),
             span: variant.span,

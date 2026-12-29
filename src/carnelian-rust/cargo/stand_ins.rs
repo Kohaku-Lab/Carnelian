@@ -4,7 +4,7 @@
 //! what is in a function, so names are enough.
 
 use crate::imports::STAND_IN;
-use crate::lower::{name, type_name};
+use crate::lower::{name, type_name, variant_name};
 use crate::source::SourceFile;
 use crate::syntax;
 use crate::syntax::tree::{Class, Enum, Function, Item, Trait, TypeName};
@@ -71,7 +71,8 @@ fn enumeration(one: &Enum) -> String {
     let is_copy = one.variants.iter().flat_map(|one| &one.parts).all(|part| is_small(&part.ty));
     let copied = if is_copy { ", Copy" } else { "" };
 
-    let variants: Vec<String> = one.variants.iter().map(|one| type_name(&one.name.text)).collect();
+    let variants: Vec<String> =
+        one.variants.iter().map(|one| variant_name(&one.name.text)).collect();
     let own = type_name(&one.name.text);
     let variants = variants.join(", ");
     format!(

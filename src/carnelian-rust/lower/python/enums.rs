@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
-use crate::lower::names::{const_name, name, type_name};
+use crate::lower::names::{const_name, name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::program::{is_public, Const, Enum, Program};
 use crate::types::Type;
@@ -13,7 +13,7 @@ impl Lowerer<'_> {
         let variants = one.variants.iter().map(|variant| {
             let fields = variant.parts.iter();
             PyVariant {
-                name: type_name(&variant.name),
+                name: variant_name(&variant.name),
                 python: variant.name.clone(),
                 fields: fields.map(|part| self.python_param(part, Way::Value)).collect(),
                 is_inside: variant.parts.iter().map(|part| part.ty == one.ty).collect(),

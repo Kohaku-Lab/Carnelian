@@ -12,8 +12,11 @@ const WORDS: [&str; 48] = [
     "unsized", "use", "virtual", "where",
 ];
 
-/// Words of Rust that cannot become names, and prelude constructors emitted bare.
-const FIXED: [&str; 8] = ["self", "Self", "super", "crate", "_", "Some", "Ok", "Err"];
+/// Words of Rust that cannot become names.
+const FIXED: [&str; 5] = ["self", "Self", "super", "crate", "_"];
+
+/// Variants that every Rust file knows without their enum.
+const BARE: [&str; 3] = ["Some", "Ok", "Err"];
 
 /// Types that every Rust file knows, and the modules that the compiler adds.
 const TYPES: [&str; 9] =
@@ -28,6 +31,15 @@ pub fn type_name(text: &str) -> String {
         true => format!("{text}_"),
         false => name(text),
     })
+}
+
+/// The Rust name for the variant `text`, which always stands behind its enum.
+pub fn variant_name(text: &str) -> String {
+    if BARE.contains(&text) {
+        text.to_owned()
+    } else {
+        name(text)
+    }
 }
 
 /// The Rust name for something that may be in another file: `last` says how the last part is called.
@@ -75,7 +87,7 @@ pub fn const_name(text: &str) -> String {
 
 /// The Rust name for `text`.
 pub fn name(text: &str) -> String {
-    if FIXED.contains(&text) {
+    if FIXED.contains(&text) || BARE.contains(&text) {
         format!("{text}_")
     } else if WORDS.contains(&text) {
         format!("r#{text}")

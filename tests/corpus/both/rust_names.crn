@@ -49,6 +49,25 @@ class FieldErr(Exception):
     crate: int
 
 
+enum End:
+    Ok
+    Err(why: str)
+    Some(n: int)
+    String
+
+
+def said(end: End) -> str:
+    match end:
+        case End.Ok:
+            return "ok"
+        case End.Err(why):
+            return why
+        case End.Some(n):
+            return str(n)
+        case End.String:
+            return "string"
+
+
 enum Pair:
     Part(Some: int, Ok: int, Err: int)
     Named(crate: int, type: int)
@@ -70,6 +89,8 @@ def sum_bindings(Some: int, Ok: int, Err: int) -> int:
 
 def main():
     print(maybe(True), Some(5))
+    ends = [End.Ok, End.Err("late"), End.Some(3), End.String]
+    print(ends, [said(end) for end in ends], End.Ok == ends[0])
     print(work() or stop)
     try:
         print(fail())

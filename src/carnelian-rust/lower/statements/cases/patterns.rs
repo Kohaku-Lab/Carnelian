@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign};
-use crate::lower::names::{name, type_name};
+use crate::lower::names::{name, type_name, variant_name};
 use crate::lower::statements::in_tuple;
 use crate::lower::values::Rep;
 use crate::program::{Case, Comparison, VarId};
@@ -108,7 +108,7 @@ impl Lowerer<'_> {
         parts: &[Case],
         found: &mut Pattern,
     ) -> String {
-        let head = format!("{}::{}", type_name(of), type_name(which));
+        let head = format!("{}::{}", type_name(of), variant_name(which));
         let fields = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
         let fields = fields.unwrap_or_default();
         if let [field] = fields.as_slice() {
