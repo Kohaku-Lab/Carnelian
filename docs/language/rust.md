@@ -1,0 +1,244 @@
+# For Rust
+
+To call Rust from a `.crn` file, import an existing function or type. To call Carnelian from Rust,
+[add a module to a Cargo project](#in-a-cargo-project). The [type table](#types-at-the-boundary) shows the signatures
+Rust receives.
+
+## Rust crates
+
+### What Rust brings along
+
+`rust.std` gives access to Rust's standard library without a dependency in `Cargo.toml`.
+
+```python
+from rust.std.time import Instant
+
+
+def elapsed_sum(numbers: list[int]) -> tuple[int, float]:
+    start = Instant.now()
+    result = sum(numbers)
+    return result, start.elapsed().as_secs_f64()
+```
+
+Rust's `Instant::now()` becomes `Instant.now()`. For the Carnelian standard library, use `from std.time import Instant`
+and `Instant()` instead. See [std.time](../library/README.md#stdtime).
+
+### Use a crate
+
+```python
+from rust.regex import Error as RegexError, Regex
+
+
+def numbers(text: str) -> list[int] raises RegexError, ParseError:
+    number = Regex("[0-9]+") or raise
+    return [int(found.as_str()) or raise for found in number.find_iter(text)]
+```
+
+The compiler reads signatures from the version Cargo selects for the project. A standalone file uses the latest
+version. To import from a submodule, write `from rust.regex.bytes import Regex as BytesRegex`.
+
+| Rust API | Carnelian call or value |
+|---|---|
+| `Regex::new(text)` | `Regex(text)` |
+| `Type::function(x)` | `Type.function(x)` |
+| `value.method(x)` | `value.method(x)`; trait methods work without importing the trait |
+| `Result<T, E>` | a `T` or an error to handle with `or raise`, `or stop` or `try` |
+| `Option<T>` | `T \| None` |
+| iterator | `for`, a comprehension or `list(...)` |
+| `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |
+| `&str`, `String` | `str` |
+| `&[T]`, `Vec<T>` | `list[T]` |
+
+A `regex::Match` refers to the searched text. Keep that text in scope while using the match. `found.as_str()`
+gives text you can return or store. Rust's `found.start()` counts UTF-8 bytes; Carnelian string indexes count
+characters. For matches with character offsets, use [std.regex](../library/README.md#stdregex).
+
+### Values that change
+
+```python
+from rust.std.process import Command
+
+
+def status(folder: str) -> bool raises IoError:
+    git = Command("git")
+    git.arg("status").current_dir(folder)
+    done = git.status() or raise
+    return done.success()
+```
+
+`arg` and `current_dir` return a mutable reference to the command. Chain calls on the same line, then use the
+original name `git`. Public fields such as `output.stdout` are readable. For a type with parameters, write
+`HashMap[str, int]`.
+
+### Files and other resources
+
+```python
+from rust.std.fs import File
+from rust.std.io import BufReader, BufWriter
+
+
+def copied(source: str, target: str) raises IoError:
+    out = BufWriter(File.create(target) or raise)
+    for line in BufReader(File.open(source) or raise).lines() or raise:
+        out.write_all(line.encode()) or raise
+        out.write_all(b"\n") or raise
+    out.flush() or raise
+```
+
+The `or raise` after `lines()` handles errors from individual items. `std::io::Error` is `IoError`.
+[open](README.md#files) accepts a `str` or `PathBuf` and returns a `BufReader[File]` or `BufWriter[File]`.
+
+Passing a `File` to `BufWriter` transfers ownership. A function can accept it as `take file: File`. Use
+`with (File.create(path) or raise) as file:` to close the file at the end of a block. The same works for other
+non-copyable resources such as connections and locks.
+
+### Types that a call chooses
+
+```python
+from rust.rusqlite import Connection, Error as SqlError
+from rust.rusqlite.types import FromSql
+
+
+implement Connection:
+    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+        return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
+
+
+def people(db: Connection) -> int raises SqlError:
+    return db.scalar[int]("SELECT COUNT(*) FROM people") or raise
+```
+
+`[T: FromSql]` requires the crate's `FromSql` trait. `scalar[int]` selects the result type. The `or raise` inside
+the lambda returns an error to `query_row`, which passes it back to the caller.
+
+## Rust in a program
+
+A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.
+
+```python
+def energy(data: list[float]) -> float:
+    """The sum of all squares."""
+    rust:
+        data.iter().map(|x| x * x).sum()
+```
+
+Here `data` is `&[f64]`. A `mutable` list would be `&mut Vec<f64>`. The compiler treats the result as new and
+each `mutable` input as changed.
+
+## In a Cargo project
+
+`carnelian new shop` creates a runnable project. `carnelian new shop --lib` creates a Rust library.
+For a Python package, see [For Python](python.md#build-a-wheel).
+
+To add a module to an existing project, put `rank.crn` beside `lib.rs` in `src/` and add these dependencies:
+
+```toml
+[dependencies]
+carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
+
+[build-dependencies]
+carnelian = { git = "https://github.com/Kohaku-Lab/Carnelian" }
+```
+
+```rust
+// build.rs
+fn main() {
+    carnelian::build("src");
+}
+```
+
+```rust
+// src/lib.rs
+include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
+```
+
+Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subdirectory like `src/text/`, use
+`include!(concat!(env!("OUT_DIR"), "/text/carnelian.rs"));` in its `mod.rs`.
+
+`carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
+Add `features = ["random"]` to that dependency when using `std.random`. The
+[standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports
+select them automatically.
+
+Run `cargo test` to include the `test_` functions. `carnelian cargo check` maps errors in generated Rust back to the
+`.crn` lines. Other Cargo commands work after `carnelian cargo` too.
+
+### Types from the Rust beside it
+
+`rust.crate` means the current Cargo project. Use the same module path as in Rust:
+
+```python
+from rust.crate.log import Log
+from rust.crate.model import Order, Payment, Stage
+
+
+def pay(mutable order: Order, payment: Payment, mutable log: Log):
+    assert order.stage == Stage.Open, "this order is paid"
+    order.payment = payment
+    order.go_to(Stage.Paid)
+    log.add(f"{order.no} is paid")
+```
+
+A Rust struct or enum with accessible fields of known types and `Clone`, `Debug` and `PartialEq` works like a
+Carnelian type: construct it from fields, update fields and match variants. `pub(crate)` is visible within the
+project. Use other types through their functions and methods.
+
+Rust can use types from `.crn` files in the same build. Put a trait that Rust implements in a `.crn` file without
+`rust.crate` imports. Build modules using `rust.crate` with Cargo rather than `carnelian run`.
+
+### Leaving again
+
+`carnelian eject` writes a formatted `.rs` file beside each `.crn` file and replaces `include!` with module
+declarations. It removes the compiler from `Cargo.toml` and its call from `build.rs`, deleting the build script
+if it has no other work. The `.crn` files stay but no longer participate in the build. Dependencies used by the
+generated Rust, including `carnelian-std`, stay in place. Check failures leave the project unchanged.
+
+## Types at the boundary
+
+Public names become Rust items; names starting with `_` stay private. Rust supplies every argument, including
+ones with defaults. A function with `raises` returns a `Result`: one declared error is the error type, and
+several produce an enum such as `LoadPortError` for `load_port`.
+
+| Carnelian | Stored in Rust | Read-only parameter |
+|---|---|---|
+| `int`, `float`, `bool` | `i64`, `f64`, `bool` | same |
+| `u8`, `i32`, `f32` and other sized numbers | same width | same |
+| `str` | `String` | `&str` |
+| `bytes` | `Vec<u8>` | `&[u8]` |
+| `list[T]` | `Vec<T>` | `&[T]` |
+| `dict[K, V]`, `set[T]` | `carnelian_std::Dict<K, V>`, `carnelian_std::Set<T>` | references to those types |
+| `tuple[A, B]` | `(A, B)` | by value for small plain items, otherwise by reference |
+| `T \| None` | `Option<T>` | `Option<&T>` for a generic `T`, `Option<i64>` for `int`, `Option<&str>` for `str` |
+| `any Shape` | `Box<dyn Shape>` | `&dyn Shape` |
+
+- `class` and `struct` become structs with `new`. A class with defaults for all fields also has `Default`.
+  An optional recursive field like `next: Node | None` uses `Option<Box<Node>>`. A number such as `Item.LIMIT`
+  becomes `Item::LIMIT` and a list constant `Item.TAGS` becomes `Item::tags()`.
+- Enums keep their variant names. A union such as `int | str` becomes an enum shared by the project's modules.
+  `type Id = int | str` names that enum `Id`. `type EventNo = distinct u64` creates a tuple struct.
+- A `view T` result is `&T`, `view T | None` is `Option<&T>` and `list[view T]` is `Vec<&T>`.
+- `*items: int` and `**options: int` take `&[i64]` and `&carnelian_std::Dict<String, i64>` in declaration order.
+- A function used as a callback can be `impl Fn(&User) -> bool` or `&dyn Fn(&User) -> bool`.
+  A stored `(int) -> int` uses `std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync>`.
+- Rust can convert a `Dict` or `Set` to and from the `indexmap` crate with the `indexmap` feature.
+
+## How much of a crate
+
+In a survey of 15 crates, the compiler accepted 1,576 of 2,778 public functions (57%). All accepted calls compiled
+with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
+for future crate releases. See [how crate signatures are read](../internals/crates.md).
+
+| Crate | Public | Callable | Crate | Public | Callable |
+|---|---:|---:|---|---:|---:|
+| `semver` | 13 | 100% | `uuid` | 103 | 55% |
+| `regex` | 141 | 92% | `tokio` | 791 | 54% |
+| `walkdir` | 27 | 78% | `serde_json` | 112 | 51% |
+| `chrono` | 345 | 76% | `rand` | 28 | 43% |
+| `csv` | 130 | 75% | `rayon` | 22 | 32% |
+| `clap` | 489 | 68% | `itertools` | 80 | 24% |
+| `url` | 58 | 67% | `ndarray` | 300 | 7% |
+| `reqwest` | 139 | 62% | | | |
+
+For APIs with unsupported bounds, specialized types or asynchronous calls, write a [Rust body](#rust-in-a-program).
+
+[The language](README.md) · [Functions and types](abstractions.md) · [For Python](python.md)

@@ -47,28 +47,44 @@ def test_positional_and_named_collections():
             invalid()
 
 
-def test_recursive_class_in_python(tmp_path: Path):
+def test_recursive_class_in_python():
     """Exported recursive classes construct, read, mutate, compare, and copy cleanly in Python."""
-    source = tmp_path / "chain.crn"
-    source.write_text(
-        "export Node, total to python\n\n"
-        "class Node:\n"
-        "    value: int\n"
-        "    next: Node | None = None\n\n"
-        "def total(head: Node | None) -> int:\n"
-        "    out = 0\n"
-        "    cur = head\n"
-        "    while cur is not None:\n"
-        "        out += cur.value\n"
-        "        cur = cur.next\n"
-        "    return out\n",
-        encoding="utf-8",
+    program = (
+        "export Node, total to python
+
+"
+        "class Node:
+"
+        "    value: int
+"
+        "    next: Node | None = None
+
+"
+        "def total(head: Node | None) -> int:
+"
+        "    out = 0
+"
+        "    cur = head
+"
+        "    while cur is not None:
+"
+        "        out += cur.value
+"
+        "        cur = cur.next
+"
+        "    return out
+"
     )
-    module = build_extension("chain", to_rust(source))
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "chain.crn"
+        source.write_text(program, encoding="utf-8")
+        module = build_extension("chain", to_rust(source))
+
     head = module.Node(1, module.Node(2, module.Node(3)))
     assert module.total(head) == 6
     assert head.next.value == 2
     assert head == copy.copy(head)
+
     head.next = module.Node(10)
     assert module.total(head) == 11
     head.next = None

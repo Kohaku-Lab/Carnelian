@@ -1,7 +1,8 @@
 # Carnelian
 
-Write it like Python, and use it from Rust and from Python. Carnelian is a statically typed language that compiles to Rust
-which a person can read.
+Carnelian reads like Python and compiles to Rust. In a Rust project it takes the place that Python has beside Rust:
+you start the program in it, join crates with it, and write what changes often. It is checked before it runs, and
+there is no runtime.
 
 ```python
 """Reads the log of a shop, and tells who spent the most."""
@@ -65,19 +66,7 @@ wherever something can go wrong, and a call that says nothing about it is not co
 09:12 paid ann 5
 ```
 
-**Python** imports the module like any other. It comes with types for the editor, and an error is an exception:
-
-```py
-from shop import BadLine, best_customers, read_log
-
-try:
-    events = read_log("shop.log")
-    print(best_customers(events, limit=2))  # ['bo spent 30.00', 'ann spent 17.50']
-except BadLine as error:
-    print(f"line {error.number} makes no sense")
-```
-
-**Rust** calls the same file. There it is a module with functions, an `enum` and a `Result`:
+**Rust** calls `shop.crn` as a module with functions, an `enum` and a `Result`:
 
 ```rust
 use shop::{best_customers, read_log, Event};
@@ -88,6 +77,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{logins} logins, {:?}", best_customers(&events, 2));
     Ok(())
 }
+```
+
+**Python** gets the same module with one `export` line in `shop.crn`. The editor sees the types, and an error
+becomes an exception:
+
+```py
+from shop import BadLine, best_customers, read_log
+
+try:
+    events = read_log("shop.log")
+    print(best_customers(events, limit=2))  # ['bo spent 30.00', 'ann spent 17.50']
+except BadLine as error:
+    print(f"line {error.number} makes no sense")
 ```
 
 ### What you did not write
@@ -103,7 +105,8 @@ These 47 lines become about 140 lines of Rust, and the binding comes on top. The
 come from one small crate, `carnelian-std`, and `carnelian eject` leaves you with the Rust alone.
 
 Loops over numbers and objects gain most: to find the closest two of 3,000 places takes Python 840 ms, and this 13 ms
-([measure it](tests/speed/places.py)). Reading a file line by line gains little so far.
+([measure it](tests/speed/places.py)). Reading a million lines from a file took 0.47 seconds in Python and
+0.27 seconds in Carnelian.
 
 **Status: early.** What the [table below](#what-works) names works and is tested; the language still changes.
 
@@ -134,7 +137,7 @@ def is_empty(db: Connection) -> bool raises SqlError:
 ```
 
 `from rust.` reads what a crate offers from the crate itself, and the compiler checks each call against it. What Rust brings
-along is there in the same way: `from rust.std.fs import File`. [How much of a crate](docs/language/README.md#how-much-of-a-crate)
+along is there in the same way: `from rust.std.fs import File`. [How much of a crate](docs/language/rust.md#how-much-of-a-crate)
 can be used is measured.
 
 ## The Rust it becomes
@@ -291,6 +294,21 @@ def port_or_default(path: str) -> int:
 
 In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` is an `enum` of the two.
 
+## Words of its own
+
+| Word | Meaning |
+|---|---|
+| [`mutable`](docs/language/README.md#what-a-function-changes) | The caller sees the changes. |
+| [`take`](docs/language/README.md#what-is-copied) | Keep the argument and reuse its storage when possible. |
+| [`view`](docs/language/README.md#results-to-look-at) | Return a reference to part of an input. |
+| [`any`](docs/language/abstractions.md#traits) | Accept any implementation or subclass. |
+| [`raises`](docs/language/README.md#errors) | List the errors a caller may receive. |
+| [`or raise`](docs/language/README.md#errors) | Pass the error on. |
+| [`or stop`](docs/language/README.md#errors) | End the program and report the error. |
+| [`implement`](docs/language/abstractions.md#structs-and-adding-methods) | Add methods to a type. |
+| [`distinct`](docs/language/abstractions.md#distinct-types) | Make a new type rather than an alias. |
+| [`export`](docs/language/python.md) | Let Python use these names. |
+
 ## One line for many cases
 
 ```python
@@ -345,28 +363,28 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 
 - `export` names what Python may use, and that goes into a wheel with type stubs. Python can use `match` on such an enum, and
   `+`, `len` or `with` on an object that has them. Other threads of Python run while a long function does.
-  [For Python](docs/language/README.md#for-python)
+  [For Python](docs/language/python.md)
 - In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
-  other. [In a Cargo project](docs/language/README.md#in-a-cargo-project)
-- Where a few lines have to be Rust, a function can be [written in it](docs/language/README.md#rust-in-a-program).
+  other. [In a Cargo project](docs/language/rust.md#in-a-cargo-project)
+- Where a few lines have to be Rust, a function can be [written in it](docs/language/rust.md#rust-in-a-program).
 - `carnelian eject` leaves a project with the Rust it became, and without Carnelian.
-  [Leaving again](docs/language/README.md#leaving-again)
+  [Leaving again](docs/language/rust.md#leaving-again)
 
 ## What works
 
 | | Today | Not yet |
 |---|---|---|
-| Functions | defaults, named arguments, `mutable`, `take`, open types `[T: Ordered]`, `lambda`, functions in functions | keeping a function in a list or a field |
-| Types | `int`, `float`, `bool`, `str`, `bytes`, `list`, `dict`, `set`, `tuple`, `T \| None`, `u8` to `f32`, names for types | an `int` without a limit |
-| Classes | fields, methods, `struct`, `__init__`, 22 other methods such as `__add__`, `__len__` and `__hash__`, a class above with `super()` | a class above in another file |
-| Traits | `trait`, `implement`, `any`, methods for `int` and `str`, `@derive` | a generic class with a trait |
-| Enums | with and without values, methods, recursive ones | |
-| Choosing | `if`, `match` where every case is checked, `x = match ...:` | cases that look into an object |
+| Functions | defaults, named and starred arguments, `mutable`, `take`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields | `async def`, `yield` |
+| Types | numbers, text, bytes, lists, dicts, sets, tuples, `T \| None`, `int \| str`, aliases and distinct types | arbitrary-precision integers |
+| Classes | fields, constants, `__init__`, `@staticmethod`, `@classmethod`, operators, `Node \| None`, inheritance across files with `super()` | |
+| Traits | `trait`, `implement`, `any`, adding methods to existing types, `@derive` | a generic class implementing a trait |
+| Enums and unions | recursive enums, `isinstance`, exhaustive `match`, matching fields of a class in a union | |
 | Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
-| Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
-| Files | several, which take names from each other; constants | |
-| [Standard library](docs/library/README.md) | `std.json`, `csv`, `math`, `statistics`, `decimal`, `random`, `secrets`, `hashlib`, `uuid`, `time`, `datetime`, `text`, `seq`, `collections`, `fs`, `env`, `io`, `process`, `logging`, `cli`, `encoding`, `regex`, `bytes` and `diff` | time zones by name |
-| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; those of Rust itself, by `from rust.std.fs import File` | `async` ones; [less than half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
+| Expressions | unpacking, comprehensions, slices, sorting, f-strings, bit operations | |
+| Files | relative imports, private names, constants, reading and writing text or bytes | |
+| [Standard library](docs/library/README.md) | regular expressions, dates, numbers, collections, data formats, paths, processes, signals and more | time zones by name |
+| [Rust crates](docs/language/rust.md#rust-crates) | `from rust.regex import Regex`, `from rust.std.fs import File`, [coverage by crate](docs/language/rust.md#how-much-of-a-crate) | |
+| [Python bindings](docs/language/python.md) | functions, classes, enums and exceptions | passing callbacks, unions or subclasses across the boundary |
 
 [The language](docs/language/README.md) describes what works,
 [functions, types and what they share](docs/language/abstractions.md) goes on from there, and
@@ -433,7 +451,7 @@ carnelian.allow_imports()
 from shop import best_customers, read_log
 ```
 
-That needs cargo, so it is for your own machine. Others get a wheel, [built with maturin](docs/language/README.md#for-python).
+That needs cargo, so it is for your own machine. Others get a wheel, [built with maturin](docs/language/python.md#build-a-wheel).
 
 ### In an editor
 
@@ -442,6 +460,8 @@ with the words that repair it, before the file is saved. It lays a file out, too
 Server Protocol can start `carnelian serve` itself.
 
 ## Examples
+
+The [showcases](examples/README.md#showcases) include a spinning gemstone, a WAV synthesizer and a falling-sand simulation.
 
 The language, one topic in each file, in reading order:
 

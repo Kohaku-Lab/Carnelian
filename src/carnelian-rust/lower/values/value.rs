@@ -248,6 +248,7 @@ impl Lowerer<'_> {
         if self.is_boxed_field(value) {
             return self.read_maybe(value, value.ty.bare()).method("cloned", vec![]);
         }
+
         let made = self.value(value);
 
         // A variable that is not needed again can be given away (unless moving out of a Drop struct).

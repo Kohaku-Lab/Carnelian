@@ -1,7 +1,7 @@
 """Composable oscillators and pitch helpers for the night-drive synthesizer."""
 
 from std.math import TAU, pow, sin
-from std.random import rng_from_seed
+from std.random import Rng
 
 SAMPLE_RATE = 44100
 
@@ -70,5 +70,5 @@ def supersaw(midi: int, level: float) -> Signal:
 
 def noise(index: int) -> float:
     """Return deterministic white noise from the standard seeded generator."""
-    rng = rng_from_seed(index)
-    return rng.next_float() * 2.0 - 1.0
+    rng = Rng(index)
+    return rng.random() * 2.0 - 1.0

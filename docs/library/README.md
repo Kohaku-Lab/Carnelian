@@ -6,7 +6,7 @@ project as Rust.
 
 Reading and writing files needs none of them: `open`, `read_text`, `write_text` and the ones for bytes are
 [part of the language](../language/README.md#files). What Rust brings along is a step away, too, as
-[`from rust.std...`](../language/README.md#what-rust-brings-along).
+[`from rust.std...`](../language/rust.md#what-rust-brings-along).
 
 ## Find a module by task
 
@@ -155,7 +155,7 @@ SHAKE), `update(data)` and `copy()`. `digest()` gives bytes and `hexdigest()` lo
 changes the hash. An unknown name stops the program and lists the choices. For authentication, compare the bytes
 in constant time with `std.secrets.compare_digest`.
 
-A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
+A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependency](../language/rust.md#in-a-cargo-project).
 
 ### `std.uuid`
 
@@ -259,7 +259,7 @@ and a `Deque` does not.
 | `diff_lines(before, after)` | the changes between two texts, ignoring line endings |
 | `unified_diff(before, after, from_label="before", to_label="after", context=3)` | a patch that keeps line endings and marks a missing final newline |
 
-A Cargo project needs `features = ["diff"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
+A Cargo project needs `features = ["diff"]` on [its `carnelian-std` dependency](../language/rust.md#in-a-cargo-project).
 
 ## Numbers
 
@@ -352,13 +352,19 @@ non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too l
 
 | Name | What it does |
 |---|---|
-| `rng_from_seed(seed)` | an `Rng` that always gives the same values |
-| `rng_from_os()` | one that gives other values each time |
-| `Rng` | `range(low, high)`, `inclusive(low, high)`, `next_int()`, `next_float()`, `uniform`, `next_bool`, `bytes` |
-| `choice`, `sample`, `shuffle` | one item, some of them, or all in another order |
+| `randint(low, high)` | an integer from `low` to `high`, both included |
+| `random()` | a float from 0.0 up to and without 1.0 |
+| `uniform(low, high)` | a float between both |
+| `choice(items)`, `sample(items, count)` | one of the items, or `count` of them, none twice |
+| `shuffle(items)` | puts a list in random order |
+| `randbytes(count)` | that many bytes |
+| `Rng(seed)` | the same as methods, with the same values for the same seed: `rng = Rng(42)`, then `rng.randint(1, 6)` |
 
-A function that uses an `Rng` changes it, and says so: `def roll(mutable rng: Rng) -> int:`. **None of this is a secret.**
-Passwords and tokens belong in `std.secrets`.
+The functions give other values each time. Where a test or a game has to come out the same again, make an `Rng` and hand
+it on. Its values are the same on every system, and are not those of `random.Random(42)` in Python. A function that uses
+one changes it, and says so: `def roll(mutable rng: Rng) -> int:`.
+
+**None of this is a secret.** Passwords and tokens belong in `std.secrets`.
 
 ### `std.secrets`
 
@@ -515,7 +521,7 @@ returns to the global one. `with_field(key, value)` and `with_fields(fields)` gi
 an individual message override bound fields without changing their order. `format_record(level, message, fields={})`
 gives the line without the time, even for messages that would be filtered out.
 
-A Cargo project needs `features = ["log"]` on [its `carnelian-std` dependency](../language/README.md#in-a-cargo-project).
+A Cargo project needs `features = ["log"]` on [its `carnelian-std` dependency](../language/rust.md#in-a-cargo-project).
 
 When a Rust host enables `log`, its logger and filters alone decide what to write. The module is both the target and
 the module path. The host receives the original message in `Record::args()` and unescaped fields in

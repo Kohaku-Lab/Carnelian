@@ -1,38 +1,79 @@
 """Random numbers, and lists in random order.
 
-The same seed gives the same values in every version and on every system. None of this is a secret: use it for games,
-samples and simulations, and never for passwords or tokens. Bounds that nothing lies between, a negative count and an
-empty list stop the program.
+The functions give other values each time. An `Rng` has the same ones as methods, and gives the same values for the same
+seed, in every version and on every system. None of this is a secret: use it for games, samples and simulations, and
+never for passwords or tokens. Bounds that nothing lies between, a negative count and an empty list stop the program.
 """
 
 
 class Rng:
-    """A reproducible SplitMix64 generator with explicit 64-bit state."""
+    """A generator that gives the same values for the same seed. Without a seed they are others each time."""
 
-    state: int
+    _state: int
 
-    def __init__(self, state: int):
-        """Create a generator from its internal state."""
-        self.state = state
+    def __init__(self, seed: int | None = None):
+        """Begins with a seed, or with one that nobody knows."""
+        self._state = _any_seed() if seed is None else seed
+
+    def randint(mutable self, low: int, high: int) -> int:
+        """Gives an integer from `low` to `high`, both included."""
+        assert low <= high, "there is no number from low to high"
+        return self._between(low, _behind(high))
+
+    def random(mutable self) -> float:
+        """Gives a float from 0.0 up to and without 1.0."""
+        rust:
+            (self._next_word() >> 11) as f64 * (1.0 / 9007199254740992.0)
+
+    def uniform(mutable self, low: float, high: float) -> float:
+        """Gives a float between both bounds, in whichever order. Rounding may give a bound itself."""
+        unit = self.random()
+        return low * (1.0 - unit) + high * unit
+
+    def choice[T](mutable self, items: list[T]) -> T:
+        """Gives one of the items."""
+        assert len(items) > 0, "there is nothing to choose from"
+        return clone(items[self.randint(0, len(items) - 1)])
+
+    def shuffle[T](mutable self, mutable items: list[T]):
+        """Puts a list in random order."""
+        for at in range(len(items) - 1, 0, -1):
+            other = self.randint(0, at)
+            items[at], items[other] = items[other], items[at]
+
+    def sample[T](mutable self, items: list[T], count: int) -> list[T]:
+        """Gives `count` of the items in random order, none of them twice."""
+        assert 0 <= count <= len(items), "a sample has at most all of the items"
+        places = [at for at in range(len(items))]
+        for at in range(count):
+            other = self.randint(at, len(items) - 1)
+            places[at], places[other] = places[other], places[at]
+        return [clone(items[place]) for place in places[:count]]
+
+    def randbytes(mutable self, count: int) -> bytes:
+        """Gives `count` bytes."""
+        assert count >= 0, "a count is never negative"
+        return self._some_bytes(count)
+
+    def _some_bytes(mutable self, count: int) -> bytes:
+        """Gives `count` bytes, eight from each word."""
+        rust:
+            let words = std::iter::repeat_with(|| self._next_word().to_le_bytes());
+            words.flatten().take(count as usize).collect()
 
     def _next_word(mutable self) -> u64:
-        """Advance the generator and return all 64 random state bits."""
+        """Goes on by one step of SplitMix64, and gives its 64 bits."""
         rust:
-            let mut state = u64::from_ne_bytes(self.state.to_ne_bytes());
+            let mut state = u64::from_ne_bytes(self._state.to_ne_bytes());
             state = state.wrapping_add(0x9e3779b97f4a7c15);
-            self.state = i64::from_ne_bytes(state.to_ne_bytes());
+            self._state = i64::from_ne_bytes(state.to_ne_bytes());
             let mut word = state;
             word = (word ^ (word >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
             word = (word ^ (word >> 27)).wrapping_mul(0x94d049bb133111eb);
             word ^ (word >> 31)
 
-    def next_int(mutable self) -> int:
-        """Return a non-negative random `int` in `[0, 2**63)`."""
-        rust:
-            (self._next_word() >> 1) as i64
-
     def _below(mutable self, width: u64) -> u64:
-        """Return an unbiased number below `width`, or any number of 64 bits when that is 0."""
+        """Gives an unbiased number below `width`, or any number of 64 bits when that is 0."""
         rust:
             if width == 0 {
                 return self._next_word();
@@ -46,63 +87,66 @@ class Rng:
                 }
             }
 
-    def range(mutable self, low: int, high: int) -> int:
-        """Return an unbiased integer from `low` up to and without `high`."""
-        assert low < high, "there is no number from low up to high"
-        return self._between(low, high)
-
-    def inclusive(mutable self, low: int, high: int) -> int:
-        """Return an unbiased integer from `low` up to and with `high`."""
-        assert low <= high, "there is no number from low up to high"
-        end = _behind(high)
-        return self._between(low, end)
-
     def _between(mutable self, low: int, end: int) -> int:
-        """Return an integer from `low` up to and without `end`, where the numbers go round behind the last one."""
+        """Gives an integer from `low` up to and without `end`, where the numbers go round behind the last one."""
         rust:
             let width = end.wrapping_sub(low) as u64;
             low.wrapping_add(self._below(width) as i64)
 
-    def next_float(mutable self) -> float:
-        """Return a uniform float in `[0.0, 1.0)` with 53 random mantissa bits."""
-        rust:
-            (self._next_word() >> 11) as f64 * (1.0 / 9007199254740992.0)
 
-    def uniform(mutable self, low: float, high: float) -> float:
-        """Return a float between both bounds, in whichever order. Rounding may give a bound itself."""
-        unit = self.next_float()
-        return low * (1.0 - unit) + high * unit
-
-    def next_bool(mutable self, probability: float = 0.5) -> bool:
-        """Return True with this probability, which is from 0.0 to 1.0."""
-        assert 0.0 <= probability <= 1.0, "a probability is from 0.0 to 1.0"
-        return self.next_float() < probability
-
-    def bytes(mutable self, count: int) -> bytes:
-        """Return `count` random bytes."""
-        assert count >= 0, "a count is never negative"
-        return self._some_bytes(count)
-
-    def _some_bytes(mutable self, count: int) -> bytes:
-        """Return `count` bytes, eight from each word."""
-        rust:
-            let words = std::iter::repeat_with(|| self._next_word().to_le_bytes());
-            words.flatten().take(count as usize).collect()
+def randint(low: int, high: int) -> int:
+    """Gives an integer from `low` to `high`, both included."""
+    rng = _fresh()
+    return rng.randint(low, high)
 
 
-def _behind(number: int) -> int:
-    """Return the next number, or the least one behind the last."""
+def random() -> float:
+    """Gives a float from 0.0 up to and without 1.0."""
+    rng = _fresh()
+    return rng.random()
+
+
+def uniform(low: float, high: float) -> float:
+    """Gives a float between both bounds, in whichever order. Rounding may give a bound itself."""
+    rng = _fresh()
+    return rng.uniform(low, high)
+
+
+def choice[T](items: list[T]) -> T:
+    """Gives one of the items."""
+    rng = _fresh()
+    return rng.choice(items)
+
+
+def shuffle[T](mutable items: list[T]):
+    """Puts a list in random order."""
+    rng = _fresh()
+    rng.shuffle(items)
+
+
+def sample[T](items: list[T], count: int) -> list[T]:
+    """Gives `count` of the items in random order, none of them twice."""
+    rng = _fresh()
+    return rng.sample(items, count)
+
+
+def randbytes(count: int) -> bytes:
+    """Gives `count` bytes."""
+    rng = _fresh()
+    return rng.randbytes(count)
+
+
+def _fresh() -> Rng:
+    """Gives a generator for one call. Its seed comes from one that each thread keeps."""
     rust:
-        number.wrapping_add(1)
+        thread_local! {
+            static SEEDS: std::cell::RefCell<Rng> = std::cell::RefCell::new(Rng::new(None));
+        }
+        Rng::new(Some(SEEDS.with_borrow_mut(|seeds| seeds._next_word() as i64)))
 
 
-def rng_from_seed(seed: int) -> Rng:
-    """Create a generator that always gives the same values for the same `seed`."""
-    return Rng(seed)
-
-
-def rng_from_os() -> Rng:
-    """Create a generator that gives other values each time. Nobody should rely on it for a secret."""
+def _any_seed() -> int:
+    """Gives a seed that is another one each time."""
     rust:
         use std::hash::{BuildHasher, Hasher};
         let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
@@ -111,27 +155,10 @@ def rng_from_os() -> Rng:
             .unwrap_or_default();
         hasher.write_u128(now.as_nanos());
         hasher.write_u32(std::process::id());
-        Rng::new(i64::from_ne_bytes(hasher.finish().to_ne_bytes()))
+        i64::from_ne_bytes(hasher.finish().to_ne_bytes())
 
 
-def choice[T](mutable rng: Rng, items: list[T]) -> T:
-    """Choose one of the items."""
-    assert len(items) > 0, "there is nothing to choose from"
-    return clone(items[rng.range(0, len(items))])
-
-
-def shuffle[T](mutable rng: Rng, mutable items: list[T]):
-    """Shuffle a list in place with the unbiased Fisher-Yates algorithm."""
-    for at in range(len(items) - 1, 0, -1):
-        other = rng.range(0, at + 1)
-        items[at], items[other] = items[other], items[at]
-
-
-def sample[T](mutable rng: Rng, items: list[T], count: int) -> list[T]:
-    """Return `count` of the items in random order, none of them twice."""
-    assert 0 <= count <= len(items), "a sample has at most all of the items"
-    places = [at for at in range(len(items))]
-    for at in range(count):
-        other = rng.range(at, len(items))
-        places[at], places[other] = places[other], places[at]
-    return [clone(items[place]) for place in places[:count]]
+def _behind(number: int) -> int:
+    """Gives the next number, or the least one behind the last."""
+    rust:
+        number.wrapping_add(1)

@@ -22,6 +22,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         ExprKind::Negate(one) | ExprKind::Not(one) | ExprKind::IsNone { of: one, is_not: _ } => {
             visit_expr(one, visit);
         }
+
         ExprKind::Attribute { of, name } => {
             visit_expr(of, visit);
             visit.name(name);

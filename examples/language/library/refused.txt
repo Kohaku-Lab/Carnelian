@@ -15,7 +15,7 @@ refused.crn:14:11: type: there is no case for `Json.Bool(_)`
 
 refused.crn:23:12: type: `rng` belongs to the caller, who would see the change
    |
-23 |     return rng.inclusive(1, 6)
+23 |     return rng.randint(1, 6)
    |            ^^^
    = say so in the first line: mutable rng: Rng
    = change one of your own:   own = clone(rng)

@@ -1,0 +1,77 @@
+//! Recursive optional fields boxed as `Option<Box<T>>` to break size cycles.
+
+use crate::check::checker::{Checker, Head};
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::program::Param;
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::Type;
+
+impl Checker {
+    /// Marks optional fields that break a recursive type cycle (or inherit a boxed parent field).
+    pub fn mark_boxed_fields(&mut self, module: &tree::Module, heads: &mut [Option<Head>]) {
+        for (item, head) in module.items.iter().zip(heads.iter_mut()) {
+            let (tree::Item::Class(class), Some(head)) = (item, head.as_mut()) else { continue };
+            let name = &class.name.text;
+            for field in &mut head.params {
+                let is_cycle = matches!(field.ty, Type::Maybe(_))
+                    && self.needs(&field.ty, name, &mut vec![name.clone()]);
+                if is_cycle {
+                    field.boxed = true;
+                }
+            }
+
+            if let Some(stored) = self.heads.get_mut(name) {
+                stored.params = head.params.clone();
+            }
+        }
+
+        // Propagate boxing down inheritance so `Any<Parent>` field signatures stay identical.
+        for (item, head) in module.items.iter().zip(heads.iter_mut()) {
+            let (tree::Item::Class(class), Some(head)) = (item, head.as_mut()) else { continue };
+            let name = &class.name.text;
+            let mut changed = false;
+
+            for field in &mut head.params {
+                if !field.boxed && self.parent_field_boxed(name, &field.name) {
+                    field.boxed = true;
+                    changed = true;
+                }
+            }
+            if changed {
+                if let Some(stored) = self.heads.get_mut(name) {
+                    stored.params = head.params.clone();
+                }
+            }
+        }
+    }
+
+    /// Rejects non-optional recursive field cycles that would give a class infinite size.
+    pub fn check_self_cycle(&mut self, name: &str, fields: &[Param], span: Span) {
+        let bad_cycle = fields.iter().any(|field| {
+            self.needs_direct(&field.ty, name, &mut vec![name.to_owned()])
+                || (!field.boxed && self.needs(&field.ty, name, &mut vec![name.to_owned()]))
+        });
+        if bad_cycle {
+            let message = format!("a `{name}` would hold a `{name}`, and that one another");
+            let wrong = Diagnostic::new(Kind::Type, span, message)
+                .or("make it optional", format!("{name} | None"))
+                .or("hold any number of them", format!("list[{name}]"));
+            self.found.push(wrong);
+        }
+    }
+
+    /// Whether any ancestor class of `class` stores `field` as `Option<Box<T>>`.
+    fn parent_field_boxed(&self, class: &str, field: &str) -> bool {
+        let mut parent = self.parents.get(class).map(String::as_str);
+        while let Some(above) = parent {
+            if let Some(head) = self.heads.get(above) {
+                if head.params.iter().any(|one| one.name == field && one.boxed) {
+                    return true;
+                }
+            }
+            parent = self.parents.get(above).map(String::as_str);
+        }
+        false
+    }
+}

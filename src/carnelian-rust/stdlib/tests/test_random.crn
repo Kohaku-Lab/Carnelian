@@ -1,140 +1,99 @@
 """Runnable checks for the standard random module."""
 
-from std.random import choice, rng_from_os, rng_from_seed, sample, shuffle
+from std.random import (
+    Rng,
+    choice,
+    randbytes,
+    randint,
+    random,
+    sample,
+    shuffle,
+    uniform,
+)
 
 
-def check_determinism():
-    """Equal seeds produce equal streams and different seeds diverge."""
-    first = rng_from_seed(12345)
-    second = rng_from_seed(12345)
-    third = rng_from_seed(12346)
-    for _ in range(20):
-        left = first.next_int()
-        right = second.next_int()
-        assert left == right
-    left = first.next_int()
-    right = third.next_int()
-    assert left != right
+def check_functions():
+    """The functions need no generator, stay within their bounds, and do not repeat themselves."""
+    assert {randint(1, 6) for _ in range(500)} == {1, 2, 3, 4, 5, 6}
+    assert {choice(["a", "b"]) for _ in range(200)} == {"a", "b"}
 
-
-def check_ranges():
-    """Half-open and closed ranges stay within their requested bounds."""
-    rng = rng_from_seed(7)
-    seen: set[int] = set()
-    for _ in range(1000):
-        value = rng.range(-3, 4)
-        assert -3 <= value < 4
-        seen.add(value)
-        value = rng.inclusive(-3, 3)
-        assert -3 <= value <= 3
-    assert len(seen) == 7
-
-
-def check_distribution():
-    """A small bucket sample reaches every bucket and remains roughly balanced."""
-    rng = rng_from_seed(99)
-    counts = [0, 0, 0, 0]
-    for _ in range(4000):
-        counts[rng.range(0, 4)] += 1
-    for count in counts:
-        assert 700 < count < 1300
-
-
-def check_float_bool_and_bytes():
-    """Float, boolean, and byte helpers obey their bounds and lengths."""
-    rng = rng_from_seed(42)
     for _ in range(100):
-        value = rng.next_float()
-        assert 0.0 <= value < 1.0
-        value = rng.uniform(10.0, 20.0)
-        assert 10.0 <= value < 20.0
-    value = rng.next_bool(0.0)
-    assert value == False
-    value = rng.next_bool(1.0)
-    assert value == True
-    data = rng.bytes(37)
-    assert len(data) == 37
+        assert 0.0 <= random() < 1.0
+        assert 10.0 <= uniform(10.0, 20.0) <= 20.0
+    assert random() != random()
+    assert len(randbytes(9)) == 9 and randbytes(16) != randbytes(16)
+
+    cards = [at for at in range(52)]
+    shuffle(cards)
+    assert cards != sorted(cards) and sorted(cards) == [at for at in range(52)]
+    hand = sample(cards, 5)
+    assert len(set(hand)) == 5 and all(card in cards for card in hand)
 
 
-def check_collections():
-    """Shuffle preserves a list and sampling has distinct members."""
-    rng = rng_from_seed(321)
-    original = [1, 2, 3, 4, 5, 6]
-    shuffled = clone(original)
-    shuffle(rng, shuffled)
-    assert sorted(shuffled) == original
-    picked = sample(rng, original, 4)
-    assert len(picked) == 4
-    assert len(set(picked)) == 4
-    selected = choice(rng, original)
-    assert selected in original
+def check_seeds():
+    """Equal seeds give equal values, others give others, and so does no seed."""
+    first, second, third = Rng(12345), Rng(12345), Rng(12346)
+    left = [first.randint(0, 1000) for _ in range(20)]
+    same = [second.randint(0, 1000) for _ in range(20)]
+    others = [third.randint(0, 1000) for _ in range(20)]
+    assert left == same and left != others
 
-
-def check_os_seed():
-    """The operating-system factory returns a usable generator."""
-    rng = rng_from_os()
-    value = rng.next_int()
-    assert 0 <= value
-    data = rng.bytes(1)
-    assert len(data) == 1
+    a, b = Rng(), Rng()
+    one, other = a.randbytes(16), b.randbytes(16)
+    assert one != other
 
 
 def check_fixed_values():
     """A seed gives the same values in every version: those of SplitMix64."""
-    rng = rng_from_seed(0)
-    first = rng.next_int()
-    assert first == 0x7110541CBD8EE6D7
-    rng = rng_from_seed(0)
-    data = rng.bytes(9)
-    assert data.hex() == "afcd1d7b39a820e2f4", data.hex()
-
-    rng = rng_from_seed(5)
+    rng = Rng(0)
+    data = rng.randbytes(9)
+    assert data.hex() == "afcd1d7b39a820e2f4"
+    rng = Rng(5)
     numbers = [at for at in range(10)]
-    shuffle(rng, numbers)
-    assert numbers != sorted(numbers)
-    assert sorted(numbers) == [at for at in range(10)]
-    picked = sample(rng, numbers, 10)
-    assert picked != numbers
-    assert sorted(picked) == sorted(numbers)
+    rng.shuffle(numbers)
+    assert numbers != sorted(numbers) and sorted(numbers) == [at for at in range(10)]
+    picked = rng.sample(numbers, 10)
+    assert picked != numbers and sorted(picked) == sorted(numbers)
+
+
+def check_distribution():
+    """Each of four numbers comes up about as often as the others."""
+    rng = Rng(99)
+    counts = [0, 0, 0, 0]
+    for _ in range(4000):
+        counts[rng.randint(0, 3)] += 1
+    for count in counts:
+        assert 700 < count < 1300
 
 
 def check_edges():
     """The widest range, bounds in the other order, and lists with little in them."""
     least, most = -9_223_372_036_854_775_808, 9_223_372_036_854_775_807
-    rng = rng_from_seed(11)
+    rng = Rng(11)
     signs: set[bool] = set()
     for _ in range(50):
-        signs.add(rng.inclusive(least, most) < 0)
-        signs.add(rng.range(least, most) < 0)
-        only = rng.inclusive(most, most)
-        assert only == most
-        between = rng.uniform(2.0, 1.0)
-        assert 1.0 <= between <= 2.0
-    assert len(signs) == 2
+        signs.add(rng.randint(least, most) < 0)
+        signs.add(rng.randint(least, most - 1) < 0)
+        only, between = rng.randint(most, most), rng.uniform(2.0, 1.0)
+        assert only == most and 1.0 <= between <= 2.0
     same = rng.uniform(1.5, 1.5)
-    assert same == 1.5
+    assert len(signs) == 2 and same == 1.5
 
     nothing: list[int] = []
-    shuffle(rng, nothing)
-    none = sample(rng, nothing, 0)
-    assert len(none) == 0
+    rng.shuffle(nothing)
+    none, empty = rng.sample(nothing, 0), rng.randbytes(0)
+    assert len(none) == 0 and len(empty) == 0
     one = ["a"]
-    shuffle(rng, one)
-    assert one == ["a"]
-    chosen = choice(rng, one)
-    assert chosen == "a"
-    empty = rng.bytes(0)
-    assert len(empty) == 0
+    rng.shuffle(one)
+    chosen = rng.choice(one)
+    assert one == ["a"] and chosen == "a"
 
 
 def main():
     """Run all random module checks."""
-    check_determinism()
-    check_ranges()
-    check_distribution()
-    check_float_bool_and_bytes()
-    check_collections()
-    check_os_seed()
+    check_functions()
+    check_seeds()
     check_fixed_values()
+    check_distribution()
     check_edges()
     print("random tests passed")
