@@ -104,6 +104,24 @@ def test_a_deeper_line_of_rust_has_its_column(folder: Path):
     assert "main.crn:4:26: rust: cannot find function `nope`" in err
 
 
+def test_none_for_a_generic_parameter(folder: Path):
+    """Pass an absent or present value to the same generic function."""
+    program = """
+def show[T: Shown](value: T | None) -> str:
+    if value is None:
+        return "none"
+    return str(value)
+
+def main():
+    print(show[int](None), show[str](None), show[int](7), show[str]("tea"))
+"""
+    assert run(folder, program) == (0, "none none 7 tea\n", "")
+
+    required = "def need[T](value: T) -> T:\n    return value\n"
+    code, _, said = run(folder, required + "\ndef main():\n    print(need[int](None))\n")
+    assert code == 1 and "`value` is int, and this is None" in said
+
+
 def test_a_file_alone_uses_the_newest_crate(folder: Path):
     program = """
 from rust.regex import Regex

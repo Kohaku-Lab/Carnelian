@@ -12,12 +12,12 @@ impl Lowerer<'_> {
     /// `&value` with the very type of the value, where a type was left open.
     pub fn opened(&mut self, value: &program::Expr) -> Expr {
         if let Type::Maybe(inner) = &value.ty {
+            if matches!(value.kind, ExprKind::Nothing) {
+                return Expr::Name(format!("None::<&{}>", owned(inner)));
+            }
+
             let made = self.value(value);
             return match made.rep {
-                Rep::New | Rep::Plain => match &value.kind {
-                    ExprKind::Nothing => self.typed_none(&value.ty),
-                    _ => made.expr.method("as_ref", vec![]),
-                },
                 Rep::Inside if inner.is_slice() => self.owned(value).method("as_ref", vec![]),
                 Rep::Inside => made.expr,
                 _ => made.expr.method("as_ref", vec![]),
