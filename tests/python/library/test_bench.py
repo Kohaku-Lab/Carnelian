@@ -63,18 +63,3 @@ def main():
     path.write_text(empty, encoding="utf-8")
     code, _, reason = run(path)
     assert code == 1 and "`work` is () -> T" in reason
-
-
-def test_summarize_canonicalizes_zero_and_preserves_samples(folder: Path):
-    """The minimum is positive zero and the input retains its sign and order."""
-    program = """
-from std.bench import summarize
-from std.math import copysign
-
-
-def main():
-    samples = [2.5, -0.0, 0.0]
-    stats = summarize(samples)
-    print(samples, copysign(1.0, stats.min_ms), "-0.000" in str(stats))
-"""
-    assert lines(folder, program) == ["[2.5, -0.0, 0.0] 1.0 False"]

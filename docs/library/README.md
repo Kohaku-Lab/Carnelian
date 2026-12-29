@@ -342,18 +342,15 @@ Only `multimode` accepts an empty list. For the last two functions give at least
 | Name | What it does |
 |---|---|
 | `Stats` | stores `runs`, `min_ms`, `median_ms`, `mean_ms`, `p95_ms`, `max_ms` and `stdev_ms` |
-| `summarize(samples)` | computes summary statistics for non-empty, finite, non-negative millisecond samples |
+| `summarize(samples)` | the `Stats` of times in milliseconds |
 | `measure(runs, work, warmup=1)` | makes `warmup` untimed calls, times `runs` calls with `std.time.Instant` and returns `Stats` |
-| `speedup(baseline_ms, candidate_ms)` | divides a positive baseline duration by a positive candidate duration |
+| `speedup(baseline_ms, candidate_ms)` | how many times faster the candidate is |
 
 Give back what the function works out, or Rust may leave the work out. For a file write, return the byte count.
 Use `warmup=0` to skip the warmup. Measure an optimized build.
 
-`stats.summary()` and `str(stats)` give a one-line report. `p95_ms` is `percentile(samples, 95)` from
+`print(stats)` shows them in one line. `p95_ms` is `percentile(samples, 95)` from
 [`std.statistics`](#stdstatistics). `stdev_ms` is the sample standard deviation, or `0.0` for one sample.
-
-The program stops for empty, negative or non-finite samples, non-positive `runs`, negative `warmup`, non-positive or
-non-finite `baseline_ms` or `candidate_ms`, and a `speedup` result that is too large for a float.
 
 ### `std.random`
 
