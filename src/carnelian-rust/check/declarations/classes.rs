@@ -29,8 +29,11 @@ impl Checker {
         let is_error = self.errors.contains(&class.name.text);
         let generics = self.open_classes.get(&class.name.text).cloned().unwrap_or_default();
         let is_made = class.maker.is_some();
+        let prev_owner =
+            self.checking_owner.replace((class.name.text.clone(), class.name.span.start));
         let mut params =
             self.with_open(&generics, |checker| checker.params(&class.fields, "fields", is_made));
+        self.checking_owner = prev_owner;
         // An object keeps what it is made of, so nothing of that is only lent.
         params.iter_mut().for_each(|field| field.is_open = false);
         let mut written: Vec<String> = class.fields.iter().map(write_param).collect();
@@ -56,7 +59,10 @@ impl Checker {
 
         let gives = self.own_type(&class.name.text);
         let makes = class.maker.as_ref().map(|maker| {
+            let prev =
+                self.checking_owner.replace((class.name.text.clone(), maker.name.span.start));
             let head = self.with_open(&generics, |checker| checker.function_head(maker));
+            self.checking_owner = prev;
             Box::new(Head { gives: gives.clone(), generics: generics.clone(), ..head })
         });
 
@@ -89,7 +95,9 @@ impl Checker {
                 self.wrong(Kind::Name, name.span, message);
             }
 
+            let prev = self.checking_owner.replace((of.text.clone(), name.span.start));
             let mut head = self.function_head(method);
+            self.checking_owner = prev;
             head.receiver = self.receiver(method);
             self.is_special(of, method, &head);
             self.raises_nothing(method);

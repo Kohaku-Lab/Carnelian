@@ -26,6 +26,7 @@ impl Lowerer<'_> {
             ty,
             value,
             is_made,
+            is_forward: false,
             span: one.span,
         }
     }
@@ -35,6 +36,10 @@ impl Lowerer<'_> {
         let mut made = self.constant(one);
         if made.is_made {
             made.name = name(&one.name.to_lowercase());
+            if matches!(one.value.kind, ExprKind::ClassConst { .. }) {
+                made.value = self.read(&one.value);
+                made.is_forward = true;
+            }
         }
         made
     }

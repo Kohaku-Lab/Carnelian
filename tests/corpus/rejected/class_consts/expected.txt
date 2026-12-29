@@ -96,3 +96,20 @@ main.crn:37:16: name: `Shop` has no `MISSING`
    |
 37 |     print(Shop.MISSING)
    |                ^^^^^^^
+
+main.crn:44:16: type: `A` is a constant of `BareInMethod`
+   |
+44 |         return A
+   |                ^
+   = read it from the object: self.A
+
+main.crn:48:14: type: `AFTER` is defined below this line in `Later`
+   |
+48 |     BEFORE = AFTER
+   |              ^^^^^
+   = move it above this line: AFTER = ...
+
+main.crn:54:10: type: a class constant is written out, or made of constants above it
+   |
+54 |     XS = [X for _ in range(2)]
+   |          ^^^^^^^^^^^^^^^^^^^^^

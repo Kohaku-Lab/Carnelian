@@ -35,3 +35,20 @@ def mutations(mutable shop: Shop, one: any Shop):
     print(one.LIMIT)
     print(Shop.name)
     print(Shop.MISSING)
+
+
+class BareInMethod:
+    A = 2
+
+    def bare(self) -> int:
+        return A
+
+
+class Later:
+    BEFORE = AFTER
+    AFTER = 1
+
+
+class CompBad:
+    X = 2
+    XS = [X for _ in range(2)]

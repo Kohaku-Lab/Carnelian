@@ -114,19 +114,7 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     let mut fields: Vec<_> = line.iter().rev().flat_map(|one| one.fields.clone()).collect();
     fields.append(&mut class.fields);
     class.fields = fields;
-
-    // Inherit ancestor constants that `class` did not override (skipping foreign private ones).
-    let mut consts = std::mem::take(&mut class.consts);
-    for one in line {
-        let is_foreign = one.name.text.contains("::");
-        for item in &one.consts {
-            let skipped = is_foreign && item.name.text.starts_with('_');
-            if !skipped && !consts.iter().any(|own| own.name.text == item.name.text) {
-                consts.push(item.clone());
-            }
-        }
-    }
-    class.consts = consts;
+    crate::check::declarations::named::inherit_consts(class, line);
 
     // What a method calls `super()` is the nearest one above the class that has it.
     let mut found: Vec<Function> = Vec::new();

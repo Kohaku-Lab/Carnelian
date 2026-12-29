@@ -41,6 +41,7 @@ pub fn check(
     shown(&mut checker, &mut items, &module.exports);
     let mut items = joined(&mut checker, items);
     held(&mut items);
+    checker.resolve_class_const_scopes(&mut items);
 
     checker.own_blueprints = items
         .iter()
@@ -50,6 +51,7 @@ pub fn check(
         })
         .collect();
     kinds(&mut checker, &mut items);
+    checker.resolve_inherited_const_scopes(&mut items);
     makers(&mut checker, &mut items);
     let module = &tree::Module { items, ..module.clone() };
 

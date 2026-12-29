@@ -1,0 +1,27 @@
+"""Class-body constant scope rules that intentionally go beyond Python's quirks."""
+
+A = 1
+
+
+class Base:
+    A = 2
+    B = Base.A * 3
+    TAGS = ["a", "b"]
+
+
+class Child(Base):
+    DOUBLE = A * 2
+    n: int = A
+
+    def more(self, x: int = A) -> tuple[int, int, int]:
+        return x, A, self.A
+
+
+def test_class_body_const_scope():
+    assert Base.B == 6
+    assert Child.A == 2
+    assert Child.DOUBLE == 4
+    assert Child.TAGS == ["a", "b"]
+    child = Child()
+    assert child.n == 2
+    assert child.more() == (2, 1, 2)

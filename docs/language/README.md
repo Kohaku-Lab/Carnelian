@@ -71,8 +71,12 @@ class Item:
 ```
 
 A line without a type (`LIMIT = 100`) belongs to the whole class and never changes, read as `Item.LIMIT` or
-`self.LIMIT`; a line with a type (`count: int = 0`) is a field of each object. In Rust a plain or text class constant is
-an associated `const`, and a container constant is a lazy method on the type.
+`self.LIMIT`; a line with a type (`count: int = 0`) is a field of each object. Inside a class body (other constants,
+field defaults, and method parameter defaults), constants declared above on the class or inherited from a parent take
+precedence over file-level constants with the same name—unlike Python, a subclass body may use inherited constant names
+directly and `Item.LIMIT` works inside `Item`. Inside a method body, a bare name still refers to the file; read class
+constants as `self.LIMIT` or `Item.LIMIT`. In Rust a plain or text class constant is an associated `const`, and a
+container constant is a lazy method on the type.
 
 A class can say in `__init__` how an object begins, be a kind of another class, and say what `+`, `len` or `print` do
 with it. A `struct` is a class that only holds things. All of that is in

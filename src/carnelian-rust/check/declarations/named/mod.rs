@@ -8,3 +8,5 @@ mod enums;
 mod fixed;
 mod nature;
 mod types;
+
+pub use class_consts::inherit_consts;

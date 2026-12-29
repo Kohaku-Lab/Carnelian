@@ -106,6 +106,9 @@ impl Checker {
             let message = format!("`{name}` is a class, and here a value is needed");
             return self.wrong_type(span, message, "call it", format!("{name}(...)"));
         }
+        if self.refused_method_const_name(name, span) {
+            return;
+        }
 
         let known = self.names.keys().chain(self.consts.keys()).chain(self.near.keys());
         let known: Vec<String> = known.cloned().collect();

@@ -1,5 +1,9 @@
 //! Constants that belong to a class or an enum.
 
+mod scope;
+
+pub use scope::inherit_consts;
+
 use std::collections::{HashMap, HashSet};
 
 use crate::check::checker::{Checker, Head};
@@ -11,36 +15,46 @@ use crate::syntax::tree::{self, Item};
 use crate::types::{short, Type};
 
 impl Checker {
-    /// Checks all class and enum constants in a module and verifies subclass overrides.
+    /// Checks all class and enum constants in a module, parents before subclasses.
     pub fn all_class_constants(&mut self, items: &[Item]) {
         for item in items {
-            match item {
-                Item::Class(one) => self.class_constants(
-                    &one.name.text,
-                    &one.consts,
-                    &one.fields,
-                    &[],
-                    &one.methods,
-                ),
-
-                Item::Enum(one) => self.class_constants(
-                    &one.name.text,
-                    &one.consts,
-                    &[],
-                    &one.variants,
-                    &one.methods,
-                ),
-                _ => {}
+            if let Item::Enum(one) = item {
+                self.class_constants(&one.name.text, &one.consts, &[], &one.variants, &one.methods);
             }
         }
 
-        for item in items {
-            if let Item::Class(one) = item {
-                if let Some(parent) = self.parents.get(&one.name.text).cloned() {
-                    self.check_const_overrides(&one.name.text, &one.consts, &parent);
-                }
+        let mut classes: Vec<(usize, &tree::Class)> = items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Class(one) => Some((self.ancestor_depth(&one.name.text), one)),
+                _ => None,
+            })
+            .collect();
+        classes.sort_by_key(|(depth, _)| *depth);
+
+        for (_, one) in &classes {
+            self.class_constants(&one.name.text, &one.consts, &one.fields, &[], &one.methods);
+        }
+
+        for (_, one) in &classes {
+            if let Some(parent) = self.parents.get(&one.name.text).cloned() {
+                self.check_const_overrides(&one.name.text, &one.consts, &parent);
             }
         }
+    }
+
+    /// How many ancestor hops `class` has in `self.parents`.
+    fn ancestor_depth(&self, class: &str) -> usize {
+        let mut depth = 0;
+        let mut here = self.parents.get(class);
+        while let Some(parent) = here {
+            depth += 1;
+            if depth > self.parents.len() {
+                break;
+            }
+            here = self.parents.get(parent);
+        }
+        depth
     }
 
     /// Checked constants declared on a class or an enum.
@@ -110,7 +124,7 @@ impl Checker {
                 continue;
             }
 
-            let value = self.check_class_const_value(one);
+            let value = self.check_class_const_value(owner, one);
             self.check_const_rust_name(owner, name, &value.ty, &mut lowered_names);
 
             let made = Const { name: name.text.clone(), value, span: name.span };
@@ -152,7 +166,7 @@ impl Checker {
     }
 
     /// Checks and folds the expression of a single class or enum constant.
-    fn check_class_const_value(&mut self, one: &tree::Const) -> Expr {
+    fn check_class_const_value(&mut self, owner: &str, one: &tree::Const) -> Expr {
         let name = &one.name;
         if let Some(example) = empty_const_example(&one.value) {
             let message = format!("nothing says what `{}` holds here", name.text);
@@ -162,8 +176,10 @@ impl Checker {
         }
 
         if let Some(span) = not_fixed(&one.value, &|word| self.is_const(word)) {
-            let message = "a class constant is written out, or made of constants above it";
-            self.wrong(Kind::Type, span, message);
+            if !self.refused_class_const_ref(owner, &one.value, name.span.start) {
+                let message = "a class constant is written out, or made of constants above it";
+                self.wrong(Kind::Type, span, message);
+            }
             return self.broken_at(name.span);
         }
 

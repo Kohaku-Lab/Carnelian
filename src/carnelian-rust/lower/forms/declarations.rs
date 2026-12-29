@@ -116,6 +116,8 @@ pub struct Const {
     pub value: Expr,
     /// Whether it has to be made while the program runs.
     pub is_made: bool,
+    /// Whether this container class constant directly forwards to an ancestor's accessor.
+    pub is_forward: bool,
     pub span: Span,
 }
 

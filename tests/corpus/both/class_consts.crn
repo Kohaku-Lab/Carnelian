@@ -1,4 +1,40 @@
 BASE = 5
+A = 1
+
+
+class Scoped:
+    EARLY = A * 3
+    A = 2
+    B = A * 3
+    n: int = A
+
+    def more(self, x: int = A) -> tuple[int, int, int]:
+        return x, A, self.A
+
+    def comp(self) -> list[int]:
+        return [A for _ in range(2)]
+
+
+class ScopedChild(Scoped):
+    A = 10
+
+
+class NoFileConst:
+    K = 4
+    DOUBLE = K * 2
+    v: int = K
+
+    def plus(self, d: int = K) -> int:
+        return self.v + d
+
+
+enum Tone:
+    SCALE = 3
+    DOUBLE = SCALE * 2
+    High
+
+    def scaled(self, by: int = SCALE) -> int:
+        return self.DOUBLE * by
 
 
 class Shop:
@@ -73,3 +109,9 @@ def main():
     rgb = Color.Rgb(1, 2, 3)
     print(Color.LIMIT, Color.LABEL, Color.NAMES, red.LIMIT, rgb.tag())
     print(red == Color.Red, red == Color.Green, rgb)
+
+    scoped = Scoped()
+    child = ScopedChild()
+    print(Scoped.EARLY, Scoped.A, Scoped.B, scoped.n, scoped.more(), scoped.comp())
+    print(ScopedChild.B, child.n, child.more())
+    print(NoFileConst.DOUBLE, NoFileConst().plus(), Tone.DOUBLE, Tone.High.scaled())

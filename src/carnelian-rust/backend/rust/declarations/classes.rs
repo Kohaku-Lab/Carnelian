@@ -98,9 +98,14 @@ pub fn class_consts(out: &mut Rust, consts: &[Const]) {
                 out.line(1, "#[allow(non_upper_case_globals)]", origin);
             }
             out.line(1, &format!("{vis}const {name}: {ty} = {given};"), origin);
+        } else if one.is_forward {
+            out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
+            out.line(2, &given, origin);
+            out.line(1, "}", origin);
         } else {
             let lock = "std::sync::LazyLock";
             out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
+
             out.line(2, &format!("static VALUE: {lock}<{ty}> = {lock}::new(|| {given});"), origin);
             out.line(2, "&VALUE", origin);
             out.line(1, "}", origin);
