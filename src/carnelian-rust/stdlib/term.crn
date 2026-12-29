@@ -1,588 +1,168 @@
-"""Terminal detection, styling, dimensions, cursor control and input modes.
-
-Color helpers always return ANSI text. `color_enabled()` is provided for programs that want to
-choose whether to emit that text. Terminal size and input modes are unavailable when the relevant
-stream is not a terminal. Raw mode uses the platform `stty` utility on Unix and reports an
-unsupported-platform error elsewhere.
-"""
-
-from std.io import flush_stdout, write_stdout
-
-ESC = "\x1b"
-RESET = "\x1b[0m"
-CURSOR_HIDE = "\x1b[?25l"
-CURSOR_SHOW = "\x1b[?25h"
-CURSOR_HOME = "\x1b[H"
-CLEAR_SCREEN = "\x1b[2J"
-CLEAR_LINE = "\x1b[2K"
-ALT_SCREEN_ENTER = "\x1b[?1049h"
-ALT_SCREEN_LEAVE = "\x1b[?1049l"
-
-
-def stdin_is_tty() -> bool:
-    """Whether standard input is connected to a terminal."""
-    rust:
-        use std::io::IsTerminal;
-        std::io::stdin().is_terminal()
-
-
-def stdout_is_tty() -> bool:
-    """Whether standard output is connected to a terminal."""
-    rust:
-        use std::io::IsTerminal;
-        std::io::stdout().is_terminal()
-
-
-def stderr_is_tty() -> bool:
-    """Whether standard error is connected to a terminal."""
-    rust:
-        use std::io::IsTerminal;
-        std::io::stderr().is_terminal()
+"""Style terminal output, draw on a temporary screen and read individual keys."""
 
 
 def is_tty() -> bool:
-    """Whether standard output is connected to a terminal."""
-    return stdout_is_tty()
-
-
-def color_enabled() -> bool:
-    """Whether color should be emitted for standard output.
-
-    A non-empty `NO_COLOR` value always disables color. A non-empty value other than `0` in
-    `FORCE_COLOR` or `CLICOLOR_FORCE` enables it. Otherwise standard output must be a terminal
-    whose `TERM` value is not `dumb`.
-    """
+    """Whether standard output is a terminal."""
     rust:
-        if std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty()) {
-            return false;
-        }
-        if ["FORCE_COLOR", "CLICOLOR_FORCE"].iter().any(|name| {
-            std::env::var_os(name).is_some_and(|value| {
-                !value.is_empty() && value != std::ffi::OsStr::new("0")
-            })
-        }) {
-            return true;
-        }
         use std::io::IsTerminal;
         std::io::stdout().is_terminal()
-            && std::env::var_os("TERM").is_none_or(|value| value != std::ffi::OsStr::new("dumb"))
 
 
-def _rgb(value: int) -> int:
-    """Checks one color component and gives it back."""
-    assert 0 <= value <= 255, "an RGB component is from 0 to 255"
-    return value
+def _styled(text: str, prefix: str) -> str:
+    """Applies a style, resuming it after nested styles."""
+    if not is_tty() or not _color():
+        return text
+    reset = "\x1b[0m"
+    return prefix + text.replace(reset, reset + prefix) + reset
 
 
-def fg_rgb(red: int, green: int, blue: int) -> str:
-    """Returns a 24-bit foreground ANSI sequence."""
-    return f"\x1b[38;2;{_rgb(red)};{_rgb(green)};{_rgb(blue)}m"
-
-
-def bg_rgb(red: int, green: int, blue: int) -> str:
-    """Returns a 24-bit background ANSI sequence."""
-    return f"\x1b[48;2;{_rgb(red)};{_rgb(green)};{_rgb(blue)}m"
-
-
-def fg(code: int) -> str:
-    """Returns a standard ANSI foreground color sequence from 0 through 255."""
-    assert 0 <= code <= 255, "an ANSI color is from 0 to 255"
-    return f"\x1b[38;5;{code}m"
-
-
-def bg(code: int) -> str:
-    """Returns a standard ANSI background color sequence from 0 through 255."""
-    assert 0 <= code <= 255, "an ANSI color is from 0 to 255"
-    return f"\x1b[48;5;{code}m"
-
-
-def style(text: str, prefix: str) -> str:
-    """Wraps text in an ANSI sequence and a reset sequence."""
-    return prefix + text + RESET
+def _color() -> bool:
+    """Whether the environment allows terminal styling."""
+    rust:
+        std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+            && std::env::var_os("TERM").is_none_or(|value| value != "dumb")
 
 
 def bold(text: str) -> str:
     """Returns text in bold."""
-    return style(text, "\x1b[1m")
+    return _styled(text, "\x1b[1m")
 
 
 def dim(text: str) -> str:
     """Returns text with reduced intensity."""
-    return style(text, "\x1b[2m")
+    return _styled(text, "\x1b[2m")
 
 
 def italic(text: str) -> str:
-    """Returns text in italic where the terminal supports it."""
-    return style(text, "\x1b[3m")
+    """Returns text in italics."""
+    return _styled(text, "\x1b[3m")
 
 
 def underline(text: str) -> str:
     """Returns text underlined."""
-    return style(text, "\x1b[4m")
+    return _styled(text, "\x1b[4m")
 
 
 def red(text: str) -> str:
     """Returns text in red."""
-    return style(text, "\x1b[31m")
+    return _styled(text, "\x1b[31m")
 
 
 def green(text: str) -> str:
     """Returns text in green."""
-    return style(text, "\x1b[32m")
+    return _styled(text, "\x1b[32m")
 
 
 def yellow(text: str) -> str:
     """Returns text in yellow."""
-    return style(text, "\x1b[33m")
+    return _styled(text, "\x1b[33m")
 
 
 def blue(text: str) -> str:
     """Returns text in blue."""
-    return style(text, "\x1b[34m")
+    return _styled(text, "\x1b[34m")
 
 
 def magenta(text: str) -> str:
     """Returns text in magenta."""
-    return style(text, "\x1b[35m")
+    return _styled(text, "\x1b[35m")
 
 
 def cyan(text: str) -> str:
     """Returns text in cyan."""
-    return style(text, "\x1b[36m")
+    return _styled(text, "\x1b[36m")
 
 
 def white(text: str) -> str:
     """Returns text in white."""
-    return style(text, "\x1b[37m")
+    return _styled(text, "\x1b[37m")
 
 
 def gray(text: str) -> str:
-    """Returns text in bright black, commonly called gray."""
-    return style(text, "\x1b[90m")
+    """Returns text in gray."""
+    return _styled(text, "\x1b[90m")
 
 
-def reset() -> str:
-    """Returns the ANSI sequence that restores terminal styling."""
-    return RESET
+def _components(red: int, green: int, blue: int) -> str:
+    """Checks and joins three color components."""
+    assert (
+        0 <= min(red, green, blue) and max(red, green, blue) <= 255
+    ), "an RGB component is from 0 to 255"
+    return f"{red};{green};{blue}"
 
 
-def strip_ansi(text: str) -> str:
-    """Removes common ANSI CSI and OSC control sequences from text."""
-    rust:
-        let mut plain = String::with_capacity(text.len());
-        let mut chars = text.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if ch != '\x1b' {
-                plain.push(ch);
-                continue;
-            }
-            match chars.next() {
-                Some('[') => {
-                    while let Some(next) = chars.peek().copied() {
-                        if (' '..='?').contains(&next) {
-                            chars.next();
-                            continue;
-                        }
-                        if ('@'..='~').contains(&next) {
-                            chars.next();
-                        }
-                        break;
-                    }
-                }
-                Some(']') => {
-                    let mut previous = '\0';
-                    while let Some(next) = chars.next() {
-                        if next == '\x07' || (previous == '\x1b' && next == '\\') {
-                            break;
-                        }
-                        previous = next;
-                    }
-                }
-                Some(c) if (' '..='/').contains(&c) => {
-                    while let Some(next) = chars.peek().copied() {
-                        if (' '..='/').contains(&next) {
-                            chars.next();
-                            continue;
-                        }
-                        if ('0'..='~').contains(&next) {
-                            chars.next();
-                        }
-                        break;
-                    }
-                }
-                Some(_) | None => {}
-            }
-        }
-        plain
+def rgb(text: str, red: int, green: int, blue: int) -> str:
+    """Returns text in the given RGB color."""
+    return _styled(text, f"\x1b[38;2;{_components(red, green, blue)}m")
+
+
+def on_rgb(text: str, red: int, green: int, blue: int) -> str:
+    """Returns text on the given RGB background."""
+    return _styled(text, f"\x1b[48;2;{_components(red, green, blue)}m")
 
 
 def size() -> tuple[int, int] | None:
-    """Returns `(columns, rows)`, or None when unavailable."""
+    """Returns (columns, rows), or None if the terminal size is unavailable."""
     rust:
-        use std::io::IsTerminal;
-        if !std::io::stdout().is_terminal() {
-            return None;
-        }
-        #[cfg(any(
-            target_os = "linux",
-            target_os = "android",
-            target_os = "macos",
-            target_os = "ios",
-            target_os = "freebsd",
-            target_os = "openbsd",
-            target_os = "netbsd",
-            target_os = "dragonfly",
-            target_os = "solaris",
-            target_os = "illumos"
-        ))]
-        {
-            use std::os::fd::AsRawFd;
-            #[repr(C)]
-            struct Winsize {
-                rows: std::ffi::c_ushort,
-                columns: std::ffi::c_ushort,
-                x_pixels: std::ffi::c_ushort,
-                y_pixels: std::ffi::c_ushort,
-            }
-            #[cfg(any(
-                target_env = "musl",
-                target_os = "android",
-                target_os = "solaris",
-                target_os = "illumos"
-            ))]
-            type IoctlRequest = std::ffi::c_int;
-            #[cfg(not(any(
-                target_env = "musl",
-                target_os = "android",
-                target_os = "solaris",
-                target_os = "illumos"
-            )))]
-            type IoctlRequest = std::ffi::c_ulong;
-
-            const TIOCGWINSZ: IoctlRequest = if cfg!(any(
-                target_os = "solaris",
-                target_os = "illumos"
-            )) {
-                0x5468 as IoctlRequest
-            } else if cfg!(any(
-                target_os = "macos",
-                target_os = "ios",
-                target_os = "freebsd",
-                target_os = "openbsd",
-                target_os = "netbsd",
-                target_os = "dragonfly",
-                all(
-                    target_os = "linux",
-                    any(
-                        target_arch = "powerpc",
-                        target_arch = "powerpc64",
-                        target_arch = "mips",
-                        target_arch = "mips64",
-                        target_arch = "sparc",
-                        target_arch = "sparc64"
-                    )
-                )
-            )) {
-                0x4008_7468 as IoctlRequest
-            } else {
-                0x5413 as IoctlRequest
-            };
-
-            unsafe extern "C" {
-                fn ioctl(fd: std::ffi::c_int, request: IoctlRequest, ...) -> std::ffi::c_int;
-            }
-
-            let mut value = Winsize { rows: 0, columns: 0, x_pixels: 0, y_pixels: 0 };
-            let fd = std::io::stdout().as_raw_fd();
-            if unsafe { ioctl(fd, TIOCGWINSZ, &mut value) } == 0
-                && value.columns > 0
-                && value.rows > 0
-            {
-                return Some((i64::from(value.columns), i64::from(value.rows)));
-            }
-        }
-        None
-
-
-def _write(control: str) raises IoError:
-    """Writes one terminal control sequence to standard output and flushes it."""
-    write_stdout(control) or raise
-    flush_stdout() or raise
-
-
-def cursor_hide() raises IoError:
-    """Hides the cursor."""
-    _write(CURSOR_HIDE) or raise
-
-
-def cursor_show() raises IoError:
-    """Shows the cursor."""
-    _write(CURSOR_SHOW) or raise
-
-
-def cursor_home() raises IoError:
-    """Moves the cursor to the upper-left corner."""
-    _write(CURSOR_HOME) or raise
+        carnelian_std::term::size()
 
 
 def move_to(row: int, column: int) raises IoError:
-    """Moves the cursor to one-based `row` and `column`."""
-    assert row >= 1 and column >= 1, "terminal positions start at one"
-    _write(f"\x1b[{row};{column}H") or raise
+    """Moves the cursor to a row and column counted from one."""
+    assert 1 <= row <= 65535 and 1 <= column <= 65535, "terminal positions are from 1 to 65535"
+    _move(row, column) or raise
+
+
+def _move(row: int, column: int) raises IoError:
+    """Writes the cursor position."""
+    rust:
+        carnelian_std::term::move_to(row, column)
 
 
 def clear_screen() raises IoError:
-    """Clears the visible screen."""
-    _write(CLEAR_SCREEN) or raise
-
-
-def clear_line() raises IoError:
-    """Clears the current line."""
-    _write(CLEAR_LINE) or raise
-
-
-def enter_alternate_screen() raises IoError:
-    """Enters the terminal's alternate screen buffer."""
-    _write(ALT_SCREEN_ENTER) or raise
-
-
-def leave_alternate_screen() raises IoError:
-    """Leaves the terminal's alternate screen buffer."""
-    _write(ALT_SCREEN_LEAVE) or raise
-
-
-class AlternateScreen:
-    """A `with` guard that restores the cursor and alternate screen on exit."""
-
-    active: bool = False
-    hidden: bool = False
-
-    def __enter__(mutable self) -> AlternateScreen:
-        """Enters the alternate screen and hides the cursor."""
-        _write(ALT_SCREEN_ENTER + CURSOR_HIDE) or stop
-        self.active = True
-        self.hidden = True
-        return self
-
-    def __exit__(mutable self):
-        """Shows the cursor and leaves the alternate screen."""
-        if self.hidden:
-            try:
-                _write(CURSOR_SHOW) or raise
-            except IoError:
-                pass
-        if self.active:
-            try:
-                _write(ALT_SCREEN_LEAVE) or raise
-            except IoError:
-                pass
-        self.hidden = False
-        self.active = False
-
-
-def alternate_screen() -> AlternateScreen:
-    """Creates an alternate-screen `with` guard."""
-    return AlternateScreen()
-
-
-class RawMode:
-    """A `with` guard that restores terminal input settings on exit."""
-
-    active: bool = False
-    _saved: str = ""
-
-    def _enter(mutable self):
-        """Saves terminal settings and enables raw input."""
-        rust:
-            #[cfg(unix)]
-            {
-                if self.active {
-                    return;
-                }
-                let Ok(output) = std::process::Command::new("stty")
-                    .arg("-g")
-                    .stdin(std::process::Stdio::inherit())
-                    .stdout(std::process::Stdio::piped())
-                    .stderr(std::process::Stdio::null())
-                    .output()
-                else {
-                    return;
-                };
-                if !output.status.success() {
-                    return;
-                }
-                let saved = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-                if saved.is_empty() {
-                    return;
-                }
-                let Ok(changed) = std::process::Command::new("stty")
-                    .args(["raw", "-echo"])
-                    .stdin(std::process::Stdio::inherit())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status()
-                else {
-                    return;
-                };
-                if !changed.success() {
-                    return;
-                }
-                self._saved = saved;
-                self.active = true;
-            }
-
-    def __enter__(mutable self) -> RawMode:
-        """Saves terminal settings and enables raw input."""
-        self._enter()
-        return self
-
-    def __exit__(mutable self):
-        """Restores the settings saved on entry."""
-        rust:
-            #[cfg(unix)]
-            if self.active && !self._saved.is_empty() {
-                let _ = std::process::Command::new("stty")
-                    .arg(&self._saved)
-                    .stdin(std::process::Stdio::inherit())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status();
-            }
-            self.active = false;
-            self._saved.clear();
-
-
-def raw_mode() -> RawMode raises IoError:
-    """Creates a raw-input guard, or errors when standard input is not a Unix terminal."""
+    """Clears the visible terminal and moves to the top left."""
     rust:
-        use std::io::IsTerminal;
-        if !cfg!(unix) {
-            return Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "raw mode is unsupported here"));
-        }
-        if !std::io::stdin().is_terminal() {
-            return Err(std::io::Error::new(std::io::ErrorKind::NotConnected, "standard input is not a terminal"));
-        }
-        Ok(RawMode::new(false))
+        carnelian_std::term::clear_screen()
 
 
-def poll_byte(timeout_ms: int) -> int | None raises IoError:
-    """Reads one byte as `0..=255`, or None on timeout or EOF."""
+class Screen:
+    """A temporary full-screen display with the cursor hidden and keyboard echo off."""
+
+    def __enter__(mutable self) -> Screen:
+        """Opens the temporary screen."""
+        _enter() or stop
+        return self
+
+    def __exit__(mutable self):
+        """Restores the terminal."""
+        _leave()
+
+
+def _enter() raises IoError:
+    """Starts a terminal session."""
+    rust:
+        carnelian_std::term::enter()
+
+
+def _leave():
+    """Ends the terminal session."""
+    rust:
+        carnelian_std::term::leave();
+
+
+def read_key() -> str raises IoError:
+    """Waits for a character or a named key such as up or enter."""
+    rust:
+        carnelian_std::term::read_key()
+
+
+def poll_key(timeout_ms: int = 0) -> str | None raises IoError:
+    """Gives a key, or None when the timeout in milliseconds expires."""
     assert timeout_ms >= 0, "a timeout is never negative"
-    return _poll_byte(timeout_ms) or raise
+    return _poll(timeout_ms) or raise
 
 
-def _poll_byte(timeout_ms: int) -> int | None raises IoError:
-    """Reads one byte after waiting at most `timeout_ms` milliseconds on Unix."""
+def _poll(timeout_ms: int) -> str | None raises IoError:
+    """Waits up to the given timeout for a key."""
     rust:
-        #[cfg(any(
-            target_os = "linux",
-            target_os = "android",
-            target_os = "macos",
-            target_os = "ios",
-            target_os = "freebsd",
-            target_os = "openbsd",
-            target_os = "netbsd",
-            target_os = "dragonfly"
-        ))]
-        {
-            use std::os::fd::AsRawFd;
-            #[repr(C)]
-            struct PollFd {
-                fd: std::ffi::c_int,
-                events: std::ffi::c_short,
-                revents: std::ffi::c_short,
-            }
-            #[cfg(any(
-                target_os = "macos",
-                target_os = "ios",
-                target_os = "freebsd",
-                target_os = "openbsd",
-                target_os = "netbsd",
-                target_os = "dragonfly",
-                target_os = "android"
-            ))]
-            type Nfds = std::ffi::c_uint;
-            #[cfg(target_os = "linux")]
-            type Nfds = std::ffi::c_ulong;
-
-            unsafe extern "C" {
-                fn poll(fds: *mut PollFd, count: Nfds, timeout: std::ffi::c_int) -> std::ffi::c_int;
-                fn read(fd: std::ffi::c_int, buf: *mut std::ffi::c_void, count: usize) -> isize;
-            }
-            const POLLIN: std::ffi::c_short = 0x0001;
-            const POLLERR: std::ffi::c_short = 0x0008;
-            const POLLNVAL: std::ffi::c_short = 0x0020;
-
-            let fd = std::io::stdin().as_raw_fd();
-            let span = std::time::Duration::from_millis(u64::try_from(timeout_ms).unwrap_or(u64::MAX));
-            let deadline = std::time::Instant::now().checked_add(span);
-            let mut descriptor = PollFd { fd, events: POLLIN, revents: 0 };
-            loop {
-                let timeout = match deadline {
-                    Some(end) => match end.checked_duration_since(std::time::Instant::now()) {
-                        Some(remaining) => {
-                            let milliseconds = remaining.as_nanos().div_ceil(1_000_000);
-                            i32::try_from(milliseconds).unwrap_or(i32::MAX)
-                        }
-                        None => 0,
-                    },
-                    None => i32::MAX,
-                };
-                descriptor.revents = 0;
-                let result = unsafe { poll(&mut descriptor, 1 as Nfds, timeout) };
-                if result < 0 {
-                    let error = std::io::Error::last_os_error();
-                    if error.kind() == std::io::ErrorKind::Interrupted {
-                        if deadline.is_some_and(|end| end <= std::time::Instant::now()) {
-                            return Ok(None);
-                        }
-                        continue;
-                    }
-                    return Err(error);
-                }
-                if result == 0 {
-                    return Ok(None);
-                }
-                if descriptor.revents & POLLIN == 0 {
-                    if descriptor.revents & POLLNVAL != 0 {
-                        return Err(std::io::Error::new(
-                            std::io::ErrorKind::InvalidInput,
-                            "standard input descriptor is not open",
-                        ));
-                    }
-                    if descriptor.revents & POLLERR != 0 {
-                        return Err(std::io::Error::new(
-                            std::io::ErrorKind::Other,
-                            "standard input error",
-                        ));
-                    }
-                    return Ok(None);
-                }
-                let mut byte = [0_u8; 1];
-                let count = unsafe { read(fd, byte.as_mut_ptr().cast(), 1) };
-                if count < 0 {
-                    let error = std::io::Error::last_os_error();
-                    if error.kind() == std::io::ErrorKind::Interrupted {
-                        if deadline.is_some_and(|end| end <= std::time::Instant::now()) {
-                            return Ok(None);
-                        }
-                        continue;
-                    }
-                    return Err(error);
-                }
-                return Ok((count == 1).then_some(i64::from(byte[0])));
-            }
-        }
-        #[cfg(not(any(
-            target_os = "linux",
-            target_os = "android",
-            target_os = "macos",
-            target_os = "ios",
-            target_os = "freebsd",
-            target_os = "openbsd",
-            target_os = "netbsd",
-            target_os = "dragonfly"
-        )))]
-        {
-            Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "non-blocking input is unsupported here"))
-        }
+        carnelian_std::term::poll_key(timeout_ms)

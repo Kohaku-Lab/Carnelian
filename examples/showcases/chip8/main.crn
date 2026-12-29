@@ -2,6 +2,7 @@
 
 from std.cli import CliError, Parsed, Parser
 from std.io import flush_stdout, write_stdout
+from std.term import Screen, cyan, green, move_to, poll_key
 from std.time import Duration, Instant, nanoseconds, sleep_duration
 from std.encoding.hex import encode_upper
 
@@ -9,20 +10,6 @@ from .cpu import Cpu, RomError, boot
 from .display import render
 from .opcode import decode
 from .roms import ricochet
-
-
-class Screen:
-    """Clear the terminal before playback and reset its colors afterwards."""
-
-    def __enter__(mutable self) -> Screen:
-        """Prepare the terminal for live frame updates."""
-        write_stdout("\x1b[2J") or stop
-        return self
-
-    def __exit__(mutable self):
-        """Reset terminal colors."""
-        write_stdout("\x1b[0m\n") or stop
-        flush_stdout() or stop
 
 
 def parser() -> Parser:
@@ -50,25 +37,27 @@ def pace(start: Instant):
     sleep_duration(period.saturating_sub(slot))
 
 
-def keypad() -> int:
-    """Poll the last line of held hex keys without blocking the CPU."""
-    rust:
-        use std::sync::atomic::{AtomicI64, Ordering};
-        static KEYS: AtomicI64 = AtomicI64::new(0);
-        static START: std::sync::Once = std::sync::Once::new();
-        START.call_once(|| {
-            std::thread::spawn(|| {
-                for line in std::io::stdin().lines().map_while(Result::ok) {
-                    if line.trim().eq_ignore_ascii_case("q") {
-                        break;
-                    }
-                    let keys = line.chars().filter_map(|c| c.to_digit(16));
-                    KEYS.store(keys.fold(0, |mask, k| mask | (1 << k)), Ordering::Relaxed);
-                }
-                KEYS.store(-1, Ordering::Relaxed);
-            });
-        });
-        KEYS.load(Ordering::Relaxed)
+class Keypad:
+    """Holds the last set of hex keys until Enter confirms a new one."""
+
+    held: int = 0
+    pending: int = 0
+
+    def read(mutable self) -> int raises IoError:
+        """Returns the held mask, or -1 to quit."""
+        while True:
+            key = poll_key() or raise
+            if key is None:
+                return self.held
+            if key.lower() == "q":
+                return -1
+            if key == "enter":
+                self.held = self.pending
+                self.pending = 0
+            else:
+                digit = "0123456789abcdef".find(key.lower())
+                if digit >= 0:
+                    self.pending = self.pending | (1 << digit)
 
 
 def frame(mutable cpu: Cpu, cycles: int, trace: bool):
@@ -101,18 +90,19 @@ def main() raises CliError, IoError, RomError:
 
     if play:
         start = Instant()
+        keypad = Keypad()
         with Screen():
             while True:
-                cpu.keys = keypad()
+                cpu.keys = keypad.read() or raise
                 if cpu.keys < 0:
                     break
                 frame(cpu, cycles, False)
                 bell = "\x07" if cpu.sound else ""
-                write_stdout(
-                    f"\x1b[H\x1b[96m ▰▰  CHIP-8   /   {title}     64 × 32   ·   60 Hz    Q ↵  EXIT\x1b[0m\n"
-                ) or stop
-                write_stdout("\x1b[92;40m" + render(cpu.pixels) + "\x1b[0m" + bell + "\n") or stop
-                flush_stdout() or stop
+                move_to(1, 1) or raise
+                header = cyan(f" ▰▰  CHIP-8   /   {title}     64 × 32   ·   60 Hz    Q  EXIT")
+                pixels = green(render(cpu.pixels).replace("\n", "\r\n"))
+                write_stdout(header + "\r\n" + pixels + bell) or raise
+                flush_stdout() or raise
                 pace(start)
                 cpu.tick()
     else:

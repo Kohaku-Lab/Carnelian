@@ -16,6 +16,7 @@ diff = ["dep:similar"]
 log = ["dep:log", "log/kv"]
 random = ["dep:getrandom"]
 signal = ["dep:ctrlc"]
+term = ["dep:crossterm"]
 hashlib = [
     "dep:blake2", "dep:blake3", "dep:crc32fast", "dep:digest", "dep:hmac",
     "dep:md-5", "dep:sha1", "dep:sha2", "dep:sha3", "dep:shake",
@@ -23,6 +24,7 @@ hashlib = [
 
 [dependencies]
 ctrlc = { version = "3.5", optional = true }
+crossterm = { version = "0.29", optional = true, default-features = false, features = ["events", "windows"] }
 getrandom = { version = "0.4", features = ["std"], optional = true }
 hashbrown = { version = "0.17", default-features = false }
 # Turns the types here into those of indexmap, and back.

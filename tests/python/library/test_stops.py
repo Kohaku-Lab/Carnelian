@@ -124,11 +124,8 @@ STOPS = {
     'with_name("a/b", ".")': "a name has no separators",
     'with_name("a/b", "c/d")': "a name has no separators",
     'with_extension("a.txt", "txt.")': "an extension has no trailing dot",
-    "fg_rgb(-1, 0, 0)": "an RGB component is from 0 to 255",
-    "bg_rgb(0, 256, 0)": "an RGB component is from 0 to 255",
-    "fg(-1)": "an ANSI color is from 0 to 255",
-    "bg(256)": "an ANSI color is from 0 to 255",
-    "_bad_move()": "terminal positions start at one",
+    'rgb("x", -1, 0, 0)': "an RGB component is from 0 to 255",
+    "_bad_move()": "terminal positions are from 1 to 65535",
     "_bad_poll()": "a timeout is never negative",
 }
 
@@ -153,7 +150,7 @@ from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, percentile, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
-from std.term import bg, bg_rgb, fg, fg_rgb, move_to, poll_byte
+from std.term import move_to, poll_key, rgb
 from std.time import seconds
 from std.uuid import Uuid
 
@@ -172,7 +169,7 @@ def _bad_move() -> str:
 
 def _bad_poll() -> str:
     try:
-        poll_byte(-1)
+        poll_key(-1)
     except IoError:
         return ""
     return ""

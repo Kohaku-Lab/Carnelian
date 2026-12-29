@@ -18,6 +18,8 @@ pub mod log;
 pub mod random;
 #[cfg(feature = "signal")]
 pub mod signal;
+#[cfg(feature = "term")]
+pub mod term;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;

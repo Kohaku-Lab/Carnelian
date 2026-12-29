@@ -386,24 +386,20 @@ or an empty list stops the program.
 
 ### `std.term`
 
+`print(bold(red("failed")))` shows plain text when redirected, with `NO_COLOR` set or on a `dumb` terminal.
+
 | Name | What it does |
 |---|---|
-| `style`, `bold`, `dim`, `italic`, `underline`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray`, `reset` | ANSI styling and reset sequences |
-| `fg`, `bg` | 256-color foreground and background sequences, with codes from `0` through `255` |
-| `fg_rgb`, `bg_rgb` | 24-bit foreground and background sequences, with each component from `0` through `255` |
-| `color_enabled` | follows `NO_COLOR`, forced-color variables, terminal detection, and the `TERM=dumb` fallback |
-| `cursor_hide`, `cursor_show`, `cursor_home`, `move_to`, `clear_screen`, `clear_line` | cursor movement and screen controls |
-| `enter_alternate_screen`, `leave_alternate_screen` | alternate-screen controls |
-| `size` | `(columns, rows)` for a supported Unix terminal, or `None` when stdout is not a terminal, on Windows, or on an unsupported Unix target |
-| `stdin_is_tty`, `stdout_is_tty`, `stderr_is_tty`, `is_tty` | terminal status |
-| `strip_ansi` | removes ANSI control sequences |
-| `RawMode`, `raw_mode` | cleanup guard for Unix raw input mode |
-| `poll_byte` | reads one input byte from `0` through `255`, or `None` after a timeout or at end of input |
-| `AlternateScreen`, `alternate_screen` | cleanup guard for the alternate screen and cursor |
-| `ESC`, `RESET`, `CURSOR_HIDE`, `CURSOR_SHOW`, `CURSOR_HOME`, `CLEAR_SCREEN`, `CLEAR_LINE`, `ALT_SCREEN_ENTER`, `ALT_SCREEN_LEAVE` | control-sequence constants |
+| `bold(text)`, `dim(text)`, `italic(text)`, `underline(text)` | change emphasis |
+| `red(text)`, `green(text)`, `yellow(text)`, `blue(text)`, `magenta(text)`, `cyan(text)`, `white(text)`, `gray(text)` | change color |
+| `rgb(text, red, green, blue)`, `on_rgb(text, red, green, blue)` | foreground and background, each component from 0 to 255 |
+| `is_tty()`, `size()` | whether stdout is a terminal, and its `(columns, rows)` or `None` |
+| `clear_screen()`, `move_to(row, column)` | clear the screen or move the cursor, counting from one |
+| `read_key()`, `poll_key(timeout_ms=0)` | a character or a name like `"up"` or `"enter"`; polling gives `None` on timeout |
+| `with Screen():` | use a temporary screen with the cursor hidden and keyboard echo off |
 
-`move_to(row, column)` uses one-based row and column positions. `color_enabled` follows non-empty `FORCE_COLOR`
-and `CLICOLOR_FORCE` values other than `0` after `NO_COLOR`, then terminal detection.
+Keys arrive without pressing Enter. Reading from a pipe raises `IoError`. Ctrl+C restores the terminal and exits,
+or sets the flag if the program has called `std.signal.interrupted()`.
 
 
 ### `std.fs`

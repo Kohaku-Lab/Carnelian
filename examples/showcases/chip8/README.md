@@ -15,10 +15,10 @@ carnelian run tests.crn
 
 The first command disassembles the opening instructions and prints three Unicode
 snapshots. `--play` animates the screen in an ANSI terminal (67 columns, 20 rows).
-Enter `q` to quit. For a raw cartridge of your own, add `--rom game.ch8` and
+Press `q` to quit immediately. For a raw cartridge of your own, add `--rom game.ch8` and
 adjust the instructions per timer tick with `--cycles 12` (default 160).
-Enter hex digits like `4a` to hold those keys, or a blank line to release them.
-Input is line-based. Sound uses the terminal bell.
+Type hex digits like `4a` and press Enter to hold those keys. Press Enter alone to release them.
+Sound uses the terminal bell.
 
 Start with [decode](opcode.crn) and the `match` in [Cpu.step](cpu.crn).
 Follow the call to 0x2D0: FX33 splits the score into decimal digits, FX65

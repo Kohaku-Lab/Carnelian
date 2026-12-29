@@ -3,6 +3,7 @@
 from std.cli import CliError, Parser
 from std.io import flush_stdout, write_stdout
 from std.math import PI, TAU, clamp, cos, sin, sqrt
+from std.term import Screen
 from std.time import Instant, milliseconds, sleep_duration
 
 
@@ -222,19 +223,6 @@ enum Mode:
     Ppm
 
 
-class Screen:
-    """Clears the terminal and resets its colors after playback."""
-
-    def __enter__(mutable self) -> Screen:
-        """Prepares the terminal for smooth full-frame updates."""
-        write_stdout("\x1b[2J") or stop
-        return self
-
-    def __exit__(mutable self):
-        """Resets terminal colors."""
-        write_stdout("\x1b[0m\n") or stop
-
-
 def parse_mode(name: str) -> Mode raises CliError:
     """Selects a renderer by name."""
     match name:
@@ -259,7 +247,7 @@ def spin(angle: float, size: int, limit: int) raises IoError:
             index = shown % 32
             if index == len(frames):
                 stone = gemstone(angle + index * TAU / (8 * 32))
-                frames.append("\x1b[H" + ansi_frame(stone, size))
+                frames.append("\x1b[H" + ansi_frame(stone, size).replace("\n", "\r\n"))
 
             write_stdout(frames[index]) or raise
             flush_stdout() or raise
