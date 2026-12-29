@@ -175,7 +175,10 @@ impl Checker {
             return self.broken_at(name.span);
         }
 
-        if let Some(span) = not_fixed(&one.value, &|word| self.is_const(word)) {
+        let fixed = not_fixed(&one.value, &|word| self.is_const(word), &|word| {
+            self.is_made_of_fields(word)
+        });
+        if let Some(span) = fixed {
             if !self.refused_class_const_ref(owner, &one.value, name.span.start) {
                 let message = "a class constant is written out, or made of constants above it";
                 self.wrong(Kind::Type, span, message);

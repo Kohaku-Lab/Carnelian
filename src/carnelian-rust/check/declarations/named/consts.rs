@@ -65,15 +65,10 @@ impl Checker {
     pub fn constant(&mut self, one: &tree::Const) {
         let (name, said) = (&one.name, one.ty.as_ref().map(|ty| self.type_of(ty)));
 
-        let constructor = |name: &str| {
-            self.heads
-                .get(&self.full(name))
-                .is_some_and(|head| head.is_class && !head.is_error && head.makes.is_none())
-        };
-
-        let value = if let Some(span) =
-            not_fixed(&one.value, &|name| self.is_const(name), &constructor)
-        {
+        let fixed = not_fixed(&one.value, &|name| self.is_const(name), &|name| {
+            self.is_made_of_fields(name)
+        });
+        let value = if let Some(span) = fixed {
             self.not_constant(one, span);
             Expr { ty: said.unwrap_or(Type::Broken), ..self.broken_at(name.span) }
         } else {
@@ -117,6 +112,12 @@ impl Checker {
             let message = "a value of the whole file is written out, or made of others above it";
             self.wrong(Kind::Type, span, message);
         }
+    }
+
+    /// Whether a name means a class whose objects are made of their fields alone, without lines that run.
+    pub fn is_made_of_fields(&self, name: &str) -> bool {
+        let head = self.heads.get(&self.full(name));
+        head.is_some_and(|head| head.is_class && !head.is_error && head.makes.is_none())
     }
 
     /// Whether a name means a value of the whole file.

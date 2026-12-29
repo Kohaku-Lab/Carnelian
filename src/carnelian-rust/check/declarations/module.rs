@@ -166,6 +166,14 @@ impl Checker {
                 self.constant(one);
             }
         }
+        for item in &module.items {
+            let consts = match item {
+                Item::Class(one) => &one.consts,
+                Item::Enum(one) => &one.consts,
+                _ => continue,
+            };
+            consts.iter().for_each(|one| self.constructor_heads(&one.value, module));
+        }
         self.all_class_constants(&module.items);
 
         let heads: Vec<Option<Head>> = module.items.iter().map(|item| self.head(item)).collect();

@@ -46,6 +46,7 @@ impl Checker {
 
             return Param {
                 mode,
+                passing,
                 name,
                 ty: Type::Broken,
                 is_open: false,
