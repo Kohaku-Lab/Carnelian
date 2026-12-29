@@ -86,6 +86,17 @@ pub fn main() {
     }
 }
 
+/// Each is compared in its own width, so a count beyond int does not stop the program.
+pub fn room_for(count: u64, small: u8, below: i32) -> String {
+    if count < 128 || 5 == count {
+        return "one byte".to_owned();
+    }
+    if count > 0 && i64::from(small) <= 255 && small > 254 && -1 > below {
+        return "all".to_owned();
+    }
+    if 300 != i64::from(small) { "more".to_owned() } else { "never".to_owned() }
+}
+
 mod crn {
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {

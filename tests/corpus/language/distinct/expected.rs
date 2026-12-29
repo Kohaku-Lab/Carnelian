@@ -106,7 +106,7 @@ pub fn main() {
     board.status = Some(Entry::Issued { ticket: ticket.clone() });
     assert!(board.status.as_ref() != Some(&Entry::Empty), "main.crn:36: this does not hold");
     assert!(number < next_ticket(&ticket).number, "main.crn:37: this does not hold");
-    assert!(EventNo(5) == number && crn::count(number.0, 38) == 5, "main.crn:38: this does not hold");
+    assert!(EventNo(5) == number && number.0 == 5, "main.crn:38: this does not hold");
     println!("{number} {} {} {}", number.to_string(), ticket.count, crn::repr(&vec![number]));
     let names = carnelian_std::Dict::from([(number, Label("open".to_owned()))]);
     assert!(crn::entry(&names, &number, 41) == &Label("open".to_owned()), "main.crn:41: this does not hold");

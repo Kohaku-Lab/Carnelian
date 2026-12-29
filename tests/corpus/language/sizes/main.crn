@@ -53,3 +53,12 @@ def main():
 
     for state in [State(7, 80), State(1, 443)]:
         print(state.bits, state.ratio, state.step, state.limit, state.port, state.parts)
+
+
+def room_for(count: u64, small: u8, below: i32) -> str:
+    """Each is compared in its own width, so a count beyond int does not stop the program."""
+    if count < 0x80 or 5 == count:
+        return "one byte"
+    if count > 0 and small <= 255 and small > 254 and -1 > below:
+        return "all"
+    return "more" if 300 != small else "never"

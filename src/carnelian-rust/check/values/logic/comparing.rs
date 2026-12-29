@@ -1,7 +1,7 @@
 //! One comparison, and `in`.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::as_it_is;
+use crate::check::values::calls::{as_it_is, written_in};
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind};
@@ -74,6 +74,10 @@ impl Checker {
     /// The comparison itself, with the conversions that it needs.
     fn comparison(op: Comparison, left: Expr, right: Expr) -> ExprKind {
         let (left, right) = Self::same_width(left, right);
+        let (left, right) = match is_told_apart(op, &left, &right) {
+            true => in_its_width(left, right),
+            false => (left, right),
+        };
 
         // A written int is as good as a float. Another one is compared as it is.
         let is_written = |one: &Expr| matches!(one.kind, ExprKind::Int(_));
@@ -146,5 +150,43 @@ impl Checker {
             Expr { kind, ty: Type::Bool, span }
         });
         kind
+    }
+}
+
+/// Whether one of these is an int with less room and the other one is written out and fits, so that Rust can compare
+/// them there. It has no `x >= 0` for a number that is never below zero.
+fn is_told_apart(op: Comparison, left: &Expr, right: &Expr) -> bool {
+    let (sized, number, is_first) = match (&left.kind, &right.kind) {
+        (ExprKind::Widened(sized), ExprKind::Int(number)) => (sized, *number, true),
+        (ExprKind::Int(number), ExprKind::Widened(sized)) => (sized, *number, false),
+        _ => return false,
+    };
+    let Type::Sized(size) = sized.ty else {
+        return false;
+    };
+
+    let has = |number: Option<i64>| number.is_some_and(|number| size.holds(number));
+    let is_least = !has(number.checked_sub(1));
+    let is_most = !has(number.checked_add(1)) && number != i64::MAX;
+    let says_nothing = match op {
+        Comparison::Less | Comparison::GreaterOrEqual if is_first => is_least,
+        Comparison::Less | Comparison::GreaterOrEqual => is_most,
+        Comparison::Greater | Comparison::LessOrEqual if is_first => is_most,
+        Comparison::Greater | Comparison::LessOrEqual => is_least,
+        _ => false,
+    };
+    !size.is_float() && has(Some(number)) && !says_nothing
+}
+
+/// These two, both with the type of the one that has less room.
+fn in_its_width(left: Expr, right: Expr) -> (Expr, Expr) {
+    let (left, right) = (as_it_is(left), as_it_is(right));
+    match (&left.ty, &right.ty) {
+        (Type::Sized(size), _) => {
+            let right = written_in(right, *size);
+            (left, right)
+        }
+        (_, Type::Sized(size)) => (written_in(left, *size), right),
+        _ => (left, right),
     }
 }
