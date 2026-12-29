@@ -1,0 +1,191 @@
+"""CHIP-8 memory, registers and instruction cycle."""
+
+from std.random import Rng, rng_from_seed
+
+from .opcode import Opcode, UnknownOpcode, decode
+from .display import FONT, draw
+
+START = 0x200
+SIZE = 0x1000
+
+
+class RomError(Exception):
+    """A ROM cannot fit or tries to access unavailable machine state."""
+
+    pass
+
+
+class Cpu:
+    """A machine with a 16-key bit mask and a repeatable random stream."""
+
+    memory: list[u8]
+    v: list[u8]
+    stack: list[u16]
+    pixels: list[int]
+    rng: Rng
+    pc: int = START
+    i: int = 0
+    sp: int = 0
+    delay: int = 0
+    sound: int = 0
+    keys: int = 0
+
+    def install(mutable self, data: bytes) raises RomError:
+        """Copy a program and any trailing sprite bytes into program space."""
+        if len(data) < 2 or len(data) > SIZE - START:
+            raise RomError("expected 2 to 3584 bytes")
+
+        for address in range(START, SIZE):
+            self.memory[address] = u8(0)
+        for offset in range(len(data)):
+            self.memory[START + offset] = u8(data[offset])
+
+    def load_rom(mutable self, path: str) raises RomError, IoError:
+        """Load a raw CHIP-8 binary from disk."""
+        data = read_bytes(path) or raise
+        self.install(data) or raise
+
+    def tick(mutable self):
+        """Advance the two independent 60 Hz countdowns."""
+        self.delay = max(0, self.delay - 1)
+        self.sound = max(0, self.sound - 1)
+
+    def fetch(self) -> int raises RomError:
+        """Read the next word, most significant byte first."""
+        if self.pc < 0 or self.pc + 1 >= SIZE:
+            raise RomError("instruction outside RAM")
+        return self.memory[self.pc] << 8 | self.memory[self.pc + 1]
+
+    def check_span(self, count: int) raises RomError:
+        """Validate an entire transfer before touching RAM."""
+        if self.i < 0 or self.i + count > SIZE:
+            raise RomError("transfer outside RAM")
+
+    def skip(mutable self, condition: bool):
+        """Pass over one instruction when the test holds."""
+        if condition:
+            self.pc += 2
+
+    def step(mutable self) raises UnknownOpcode, RomError:
+        """Execute one word, writing flags after the destination register."""
+        word = self.fetch() or raise
+        op = decode(word) or raise
+        self.pc += 2
+
+        match op:
+            case Opcode.Clear:
+                self.pixels = [0] * 2048
+            case Opcode.Return:
+                if self.sp == 0:
+                    raise RomError("return on empty stack")
+                self.sp -= 1
+                self.pc = self.stack[self.sp]
+            case Opcode.Jump(address):
+                self.pc = address
+            case Opcode.Call(address):
+                if self.sp == 16:
+                    raise RomError("call stack full")
+                self.stack[self.sp] = u16(self.pc)
+                self.sp += 1
+                self.pc = address
+            case Opcode.SkipEqual(x, value):
+                self.skip(self.v[x] == value)
+            case Opcode.SkipDifferent(x, value):
+                self.skip(self.v[x] != value)
+            case Opcode.SkipSameRegisters(x, y):
+                self.skip(self.v[x] == self.v[y])
+            case Opcode.SkipDifferentRegisters(x, y):
+                self.skip(self.v[x] != self.v[y])
+            case Opcode.Load(x, value):
+                self.v[x] = u8(value)
+            case Opcode.AddByte(x, value):
+                self.v[x] = u8((self.v[x] + value) & 0xFF)
+            case Opcode.Copy(x, y):
+                self.v[x] = u8(self.v[y])
+            case Opcode.Or(x, y):
+                self.v[x] = u8(self.v[x] | self.v[y])
+            case Opcode.And(x, y):
+                self.v[x] = u8(self.v[x] & self.v[y])
+            case Opcode.Xor(x, y):
+                self.v[x] = u8(self.v[x] ^ self.v[y])
+            case Opcode.Add(x, y):
+                total = self.v[x] + self.v[y]
+                self.v[x] = u8(total & 0xFF)
+                self.v[15] = u8(total >> 8)
+            case Opcode.Subtract(x, y):
+                difference = self.v[x] - self.v[y]
+                self.v[x] = u8(difference & 0xFF)
+                self.v[15] = u8(1 if difference >= 0 else 0)
+            case Opcode.ReverseSubtract(x, y):
+                difference = self.v[y] - self.v[x]
+                self.v[x] = u8(difference & 0xFF)
+                self.v[15] = u8(1 if difference >= 0 else 0)
+            case Opcode.ShiftRight(x):
+                value = self.v[x]
+                self.v[x] = u8(value >> 1)
+                self.v[15] = u8(value & 1)
+            case Opcode.ShiftLeft(x):
+                value = self.v[x]
+                self.v[x] = u8((value << 1) & 0xFF)
+                self.v[15] = u8(value >> 7)
+            case Opcode.Index(address):
+                self.i = address
+            case Opcode.JumpOffset(address):
+                self.pc = address + self.v[0]
+            case Opcode.Random(x, mask):
+                self.v[x] = u8(self.rng.range(0, 256) & mask)
+            case Opcode.Draw(x, y, height):
+                self.check_span(height) or raise
+                rows = self.memory[self.i : self.i + height]
+                hit = draw(self.pixels, self.v[x], self.v[y], rows)
+                self.v[15] = u8(hit)
+            case Opcode.SkipPressed(x):
+                self.skip((self.keys & (1 << (self.v[x] & 15))) != 0)
+            case Opcode.SkipReleased(x):
+                self.skip((self.keys & (1 << (self.v[x] & 15))) == 0)
+            case Opcode.ReadDelay(x):
+                self.v[x] = u8(self.delay)
+            case Opcode.WaitKey(x):
+                held = self.keys & 0xFFFF
+                if held == 0:
+                    self.pc -= 2
+                else:
+                    for key in range(16):
+                        if held & (1 << key):
+                            self.v[x] = u8(key)
+                            break
+            case Opcode.Delay(x):
+                self.delay = self.v[x]
+            case Opcode.Sound(x):
+                self.sound = self.v[x]
+            case Opcode.AddIndex(x):
+                self.i = (self.i + self.v[x]) & 0xFFF
+            case Opcode.Font(x):
+                self.i = 0x50 + 5 * (self.v[x] & 15)
+            case Opcode.Bcd(x):
+                self.check_span(3) or raise
+                self.memory[self.i] = u8(self.v[x] // 100)
+                self.memory[self.i + 1] = u8(self.v[x] // 10 % 10)
+                self.memory[self.i + 2] = u8(self.v[x] % 10)
+            case Opcode.Store(x):
+                self.check_span(x + 1) or raise
+                for n in range(x + 1):
+                    self.memory[self.i + n] = u8(self.v[n])
+            case Opcode.Restore(x):
+                self.check_span(x + 1) or raise
+                for n in range(x + 1):
+                    self.v[n] = u8(self.memory[self.i + n])
+
+
+def boot() -> Cpu:
+    """Start with a blank screen and the hexadecimal font at 0x050."""
+    memory = [u8(0) for _ in range(SIZE)]
+    for n, row in enumerate(FONT):
+        memory[0x50 + n] = u8(row)
+    return Cpu(
+        memory,
+        [u8(0) for _ in range(16)],
+        [u16(0) for _ in range(16)],
+        [0] * 2048,
+        rng_from_seed(8),
+    )

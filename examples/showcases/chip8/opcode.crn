@@ -1,0 +1,135 @@
+"""The classic CHIP-8 instruction set and its big-endian word encoding."""
+
+from std.encoding.hex import encode_upper
+
+
+class UnknownOpcode(Exception):
+    """The word has no classic CHIP-8 meaning."""
+
+    pass
+
+
+enum Opcode:
+    """One instruction with its register numbers and immediate operands."""
+
+    Clear
+    Return
+    Jump(address: int)
+    Call(address: int)
+    SkipEqual(x: int, value: int)
+    SkipDifferent(x: int, value: int)
+    SkipSameRegisters(x: int, y: int)
+    Load(x: int, value: int)
+    AddByte(x: int, value: int)
+    Copy(x: int, y: int)
+    Or(x: int, y: int)
+    And(x: int, y: int)
+    Xor(x: int, y: int)
+    Add(x: int, y: int)
+    Subtract(x: int, y: int)
+    ShiftRight(x: int)
+    ReverseSubtract(x: int, y: int)
+    ShiftLeft(x: int)
+    SkipDifferentRegisters(x: int, y: int)
+    Index(address: int)
+    JumpOffset(address: int)
+    Random(x: int, mask: int)
+    Draw(x: int, y: int, height: int)
+    SkipPressed(x: int)
+    SkipReleased(x: int)
+    ReadDelay(x: int)
+    WaitKey(x: int)
+    Delay(x: int)
+    Sound(x: int)
+    AddIndex(x: int)
+    Font(x: int)
+    Bcd(x: int)
+    Store(x: int)
+    Restore(x: int)
+
+
+def decode(word: int) -> Opcode raises UnknownOpcode:
+    """Split the instruction into fields and reject reserved encodings."""
+    if word < 0 or word > 0xFFFF:
+        raise UnknownOpcode(f"{word}")
+
+    group = word >> 12
+    address = word & 0xFFF
+    x = word >> 8 & 0xF
+    y = word >> 4 & 0xF
+    byte = word & 0xFF
+    low = word & 0xF
+
+    if word == 0x00E0:
+        return Opcode.Clear
+    if word == 0x00EE:
+        return Opcode.Return
+    if group == 1:
+        return Opcode.Jump(address)
+    if group == 2:
+        return Opcode.Call(address)
+    if group == 3:
+        return Opcode.SkipEqual(x, byte)
+    if group == 4:
+        return Opcode.SkipDifferent(x, byte)
+    if group == 5 and low == 0:
+        return Opcode.SkipSameRegisters(x, y)
+    if group == 6:
+        return Opcode.Load(x, byte)
+    if group == 7:
+        return Opcode.AddByte(x, byte)
+    if group == 8:
+        if low == 0:
+            return Opcode.Copy(x, y)
+        if low == 1:
+            return Opcode.Or(x, y)
+        if low == 2:
+            return Opcode.And(x, y)
+        if low == 3:
+            return Opcode.Xor(x, y)
+        if low == 4:
+            return Opcode.Add(x, y)
+        if low == 5:
+            return Opcode.Subtract(x, y)
+        if low == 6:
+            return Opcode.ShiftRight(x)
+        if low == 7:
+            return Opcode.ReverseSubtract(x, y)
+        if low == 0xE:
+            return Opcode.ShiftLeft(x)
+    if group == 9 and low == 0:
+        return Opcode.SkipDifferentRegisters(x, y)
+    if group == 0xA:
+        return Opcode.Index(address)
+    if group == 0xB:
+        return Opcode.JumpOffset(address)
+    if group == 0xC:
+        return Opcode.Random(x, byte)
+    if group == 0xD:
+        return Opcode.Draw(x, y, low)
+    if group == 0xE:
+        if byte == 0x9E:
+            return Opcode.SkipPressed(x)
+        if byte == 0xA1:
+            return Opcode.SkipReleased(x)
+    if group == 0xF:
+        if byte == 0x07:
+            return Opcode.ReadDelay(x)
+        if byte == 0x0A:
+            return Opcode.WaitKey(x)
+        if byte == 0x15:
+            return Opcode.Delay(x)
+        if byte == 0x18:
+            return Opcode.Sound(x)
+        if byte == 0x1E:
+            return Opcode.AddIndex(x)
+        if byte == 0x29:
+            return Opcode.Font(x)
+        if byte == 0x33:
+            return Opcode.Bcd(x)
+        if byte == 0x55:
+            return Opcode.Store(x)
+        if byte == 0x65:
+            return Opcode.Restore(x)
+
+    raise UnknownOpcode(encode_upper(bytes([word >> 8, word & 0xFF])))
