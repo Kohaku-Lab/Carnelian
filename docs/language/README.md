@@ -183,7 +183,8 @@ def ends(values: list[int]) -> tuple[int, int]:
 
 `low, high = ends([2, 5, 9])` unpacks the returned tuple. Inside `ends`, `middle` is `[5]`.
 The right side is evaluated before assignment, so `xs[i], xs[j] = xs[j], xs[i]` swaps two items.
-A starred name collects the remaining values in a new list. Too few items stop the program before assignment.
+`key, value = line.split("=")` takes exactly two items. The same rule applies to `for key, value in rows:`.
+A starred name collects the remaining items in a new list. A wrong item count stops the program before assignment.
 
 A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable;
 comparisons start at the first item and continue to the first difference.

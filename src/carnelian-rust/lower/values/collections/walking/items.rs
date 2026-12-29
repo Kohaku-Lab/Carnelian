@@ -40,7 +40,8 @@ impl Lowerer<'_> {
             Some(Slot::One(item)) => self.item_of(item, walk, by),
             Some(slot) => {
                 // A small tuple is copied, and names look into any other.
-                let is_plain = slot.vars().iter().all(|var| self.types[*var].is_plain());
+                let is_plain =
+                    !slot.has_list() && slot.vars().iter().all(|var| self.types[*var].is_plain());
                 let (inner, sign) = match by {
                     By::Reference if is_plain => (By::Value, "&"),
                     By::Twice if is_plain => (By::Value, "&&"),
@@ -80,6 +81,17 @@ impl Lowerer<'_> {
             Slot::Several(slots) => {
                 let parts = slots.iter().map(|slot| self.parts_of(slot, walk, by));
                 return in_tuple(parts.collect());
+            }
+
+            Slot::List(slots, span) => {
+                let list = self.plan.fresh("row");
+                let mutable = by == By::Change;
+                let inner = if mutable { By::Change } else { By::Reference };
+                let at = self.first.len();
+                let parts = slots.iter().map(|slot| self.parts_of(slot, walk, inner)).collect();
+                let line = self.list_pattern(&list, parts, mutable, *span);
+                self.first.insert(at, line);
+                return list;
             }
             Slot::One(var) => *var,
         };

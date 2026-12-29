@@ -1,0 +1,31 @@
+"""Exact list lengths in assignments, loops and nested patterns."""
+
+
+def show(rows: list[list[int]]):
+    """Read a table two columns at a time."""
+    for a, b in rows:
+        print(a + b)
+    (x, y), tail = rows
+    print(x, y, tail)
+    print([i + j for i, j in rows], all(i < j for i, j in rows))
+
+
+def fields(pair: tuple[list[int], int]):
+    """Unpack the field without moving it out of the tuple."""
+    a, b = pair[0]
+    print(a, b, pair[0])
+
+
+def main():
+    """Split a line, take two rows and change existing places."""
+    fields(([1, 2], 3))
+    left, right = [1, 2, 3][:2]
+    print(left, right)
+    key, value = "tea=hot".split("=")
+    print(key, value)
+    show([[1, 2], [3, 4]])
+    (a, b), c = ([10, 20], 30)
+    print(a, b, c)
+    xs = [1, 2]
+    xs[0], xs[1] = xs[1], xs[0]
+    print(xs)

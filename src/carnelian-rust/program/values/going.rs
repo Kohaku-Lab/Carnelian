@@ -2,6 +2,7 @@
 
 use crate::imports::Shape;
 use crate::program::{Exit, Expr, Rescue, VarId};
+use crate::source::Span;
 use crate::types::Type;
 
 /// A list with an `element` for each item.
@@ -45,6 +46,19 @@ pub struct Each {
 pub enum Slot {
     One(VarId),
     Several(Vec<Slot>),
+    /// A list whose length is checked at the target.
+    List(Vec<Slot>, Span),
+}
+
+impl Slot {
+    /// Whether a length check is needed before the variables are used.
+    pub fn has_list(&self) -> bool {
+        match self {
+            Slot::One(_) => false,
+            Slot::Several(slots) => slots.iter().any(Slot::has_list),
+            Slot::List(..) => true,
+        }
+    }
 }
 
 /// What can be gone through.

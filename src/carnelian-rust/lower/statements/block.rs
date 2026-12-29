@@ -82,7 +82,7 @@ impl Lowerer<'_> {
 
             program::StmtKind::Declare(var) => self.declare(*var),
             program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
-            program::StmtKind::Unpack { slot, value } => vec![self.unpacked(slot, value)],
+            program::StmtKind::Unpack { slot, value } => self.unpacked(slot, value),
             program::StmtKind::Put { place, value } => self.put(place, value),
             program::StmtKind::Swap { of, first, second } => {
                 self.swapped(of, first, second, line.span)

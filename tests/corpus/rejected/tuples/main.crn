@@ -4,7 +4,7 @@ def pair() -> tuple[int, str]:
 
 def wrong_count():
     a, b, c = pair()
-    d, e = [1, 2]
+    d, e = [1, 2, 3]
     f, g = 3
 
 

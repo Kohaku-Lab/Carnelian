@@ -61,9 +61,10 @@ impl Checker {
                     .for_each(|(name, part)| self.bind(name, part, found, read_only));
             }
 
-            // A tuple has no name here, and each of its parts has one.
-            (Pattern::Several(names), Part::One { ty: ty @ Type::Tuple(parts), from, .. })
-                if names.len() == parts.len() =>
+            // A tuple or list has no name here, and each of its parts has one.
+            (Pattern::Several(names), Part::One { ty, from, .. })
+                if matches!(ty, Type::List(_))
+                    || matches!(ty, Type::Tuple(parts) if parts.len() == names.len()) =>
             {
                 let (at, items) = self.next_item(ty, from.as_deref(), target.span(), read_only);
                 let whole = self.variable("", ty.clone(), Role::Item, target.span());
@@ -93,12 +94,23 @@ impl Checker {
         };
 
         let types = self.parts_for(names.len(), &place.ty, target.span());
+        let list = matches!(place.ty, Type::List(_));
         let slots = names.iter().zip(types).enumerate().map(|(at, (name, ty))| {
             let (of, span) = (Box::new(place.clone()), place.span);
-            let part = Expr { kind: ExprKind::Part { of, at }, ty, span };
-            self.bind_parts(name, part, found)
+            let kind = if list {
+                let at = Box::new(Expr { kind: ExprKind::Int(at as i64), ty: Type::Int, span });
+                ExprKind::Index { of, at }
+            } else {
+                ExprKind::Part { of, at }
+            };
+            self.bind_parts(name, Expr { kind, ty, span }, found)
         });
-        Slot::Several(slots.collect())
+
+        if list {
+            Slot::List(slots.collect(), target.span())
+        } else {
+            Slot::Several(slots.collect())
+        }
     }
 
     /// Says that a pattern has other names than an item has parts.

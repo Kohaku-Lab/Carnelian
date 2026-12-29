@@ -266,7 +266,9 @@ impl Slot {
     pub fn vars(&self) -> Vec<VarId> {
         match self {
             Slot::One(var) => vec![*var],
-            Slot::Several(slots) => slots.iter().flat_map(Slot::vars).collect(),
+            Slot::Several(slots) | Slot::List(slots, _) => {
+                slots.iter().flat_map(Slot::vars).collect()
+            }
         }
     }
 }

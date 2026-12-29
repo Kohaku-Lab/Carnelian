@@ -200,6 +200,12 @@ def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     assert run(folder, program) == (101, "1\n", said)
 
 
+def test_unpack_checks_the_list_before_assignment(folder: Path):
+    """A list must hold exactly as many values as there are names."""
+    program = 'def main():\n    key, value = "a=b=c".split("=")\n    print(key, value)\n'
+    assert run(folder, program) == (101, "", "main.crn:2: there are 3 items for 2 names\n")
+
+
 def test_a_program_that_is_built_to_be_fast_stops_at_the_same_places(folder: Path):
     program = """
 def main():

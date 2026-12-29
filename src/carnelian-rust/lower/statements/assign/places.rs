@@ -5,7 +5,7 @@ use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::named::needs_size;
 use crate::lower::types::owned;
 use crate::lower::values::{Hold, Rep};
-use crate::program::{self, ExprKind, Slot, VarId};
+use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -116,25 +116,6 @@ impl Lowerer<'_> {
             format!("_{name}")
         } else {
             name.to_owned()
-        }
-    }
-
-    /// `let (a, b) = value;`.
-    pub fn unpacked(&mut self, slot: &Slot, value: &program::Expr) -> StmtKind {
-        let ty = needs_size(value).then(|| owned(&value.ty));
-        let value = Some(self.owned(value));
-        StmtKind::Let { mutable: false, name: self.slot_pattern(slot), ty, value }
-    }
-
-    /// The pattern for the parts of a tuple that somebody has.
-    fn slot_pattern(&self, slot: &Slot) -> String {
-        match slot {
-            Slot::One(var) if !self.plan.is_used(*var) => "_".to_owned(),
-            Slot::One(var) if self.plan.changes(*var) => format!("mut {}", self.plan.rust(*var)),
-            Slot::One(var) => self.plan.rust(*var),
-            Slot::Several(slots) => {
-                in_tuple(slots.iter().map(|slot| self.slot_pattern(slot)).collect())
-            }
         }
     }
 

@@ -48,13 +48,7 @@ impl Lowerer<'_> {
         show_values: bool,
         span: Span,
     ) -> StmtKind {
-        let place = match self.stands_alone {
-            true => String::new(),
-            false => {
-                let (file, orig) = self.resolve_span(span);
-                format!("{}:{}: ", file.name, file.place(orig.start).line)
-            }
-        };
+        let place = self.stop_at(span);
         let escaped = |text: &str| text.replace('{', "{{").replace('}', "}}");
 
         let (said, args) = match message.map(|message| (&message.kind, message)) {
@@ -73,8 +67,18 @@ impl Lowerer<'_> {
         };
 
         let condition = Box::new(self.plain(condition));
-        let template = escaped(&place) + &said;
+        let template = place + &said;
         StmtKind::Value(Expr::Assert { condition, template, args })
+    }
+
+    /// The source location at the start of a formatted stop message.
+    pub fn stop_at(&self, span: Span) -> String {
+        if self.stands_alone {
+            return String::new();
+        }
+        let (file, orig) = self.resolve_span(span);
+        let name = file.name.replace('{', "{{").replace('}', "}}");
+        format!("{}:{}: ", name, file.place(orig.start).line)
     }
 
     /// Compare two values once, keeping them available for the diagnostic.

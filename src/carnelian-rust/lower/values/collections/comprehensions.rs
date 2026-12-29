@@ -89,7 +89,10 @@ impl Lowerer<'_> {
 
     /// Whether something holds for one item, or for all of them.
     pub fn test(&mut self, test: &Test) -> Expr {
-        let mut can_leave = test.each.next.is_some() || test.each.source.may_fail();
+        let mut can_leave = test.each.next.is_some()
+            || test.each.source.may_fail()
+            || test.each.slots.iter().any(program::Slot::has_list);
+
         let values = test.each.conditions.iter().chain([&test.condition]);
         for value in values {
             value.walk(&mut |one| {

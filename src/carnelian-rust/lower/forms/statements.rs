@@ -33,6 +33,8 @@ pub enum StmtKind {
     Let { mutable: bool, name: String, ty: Option<String>, value: Option<Expr> },
     /// `let Some(name) = value else { otherwise };`
     LetSome { name: String, value: Expr, otherwise: Vec<Stmt> },
+    /// A checked list pattern over a named slice.
+    LetList { parts: Vec<String>, list: String, mutable: bool, location: String },
     /// `place = value;`
     Assign { place: Expr, value: Expr },
     /// `place += value;`, or the same with another sign

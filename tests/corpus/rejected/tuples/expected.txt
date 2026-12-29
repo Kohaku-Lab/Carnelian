@@ -3,11 +3,10 @@ main.crn:6:5: type: there are 3 names, and the tuple holds 2 values
 6 |     a, b, c = pair()
   |     ^^^^^^^
 
-main.crn:7:5: type: there are 2 names, and the value is one list[int]
+main.crn:7:12: type: there are 3 items for 2 names
   |
-7 |     d, e = [1, 2]
-  |     ^^^^
-  = nobody knows how long a list is: match xs: ...
+7 |     d, e = [1, 2, 3]
+  |            ^^^^^^^^^
 
 main.crn:8:5: type: there are 2 names, and the value is one int
   |

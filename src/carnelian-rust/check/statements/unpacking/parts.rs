@@ -35,11 +35,29 @@ impl Checker {
             return lines.collect();
         }
 
+        self.check_lengths(target, value);
         let value = self.value(value);
         self.parts_into(target, value)
     }
 
-    /// Assigns the parts of a tuple to new names and existing places.
+    /// Diagnose literal lists with a different number of items before checking the elements.
+    fn check_lengths(&mut self, target: &tree::Expr, value: &tree::Expr) {
+        let Written::Tuple(names) = &target.kind else { return };
+        let values = match &value.kind {
+            Written::List(items) if items.len() != names.len() => {
+                let message = format!("there are {} items for {} names", items.len(), names.len());
+                return self.wrong(Kind::Type, value.span, message);
+            }
+            Written::List(items) | Written::Tuple(items) => items,
+            _ => return,
+        };
+
+        for (name, item) in names.iter().zip(values) {
+            self.check_lengths(name, item);
+        }
+    }
+
+    /// Assigns the parts of a tuple or list to new names and existing places.
     pub(super) fn parts_into(&mut self, target: &tree::Expr, value: Expr) -> Vec<StmtKind> {
         let nodes = self.nodes(&value);
         let mut waiting = Waiting::new();
@@ -76,11 +94,17 @@ impl Checker {
         if let Written::Tuple(targets) = &target.kind {
             let parts = self.parts_for(targets.len(), ty, target.span);
 
+            let list = matches!(ty, Type::List(_));
             let slots = targets.iter().zip(parts).enumerate().map(|(at, (target, ty))| {
-                let nodes = self.state.heap.step(nodes, &Step::Field(at.to_string()));
+                let step = if list { Step::Item } else { Step::Field(at.to_string()) };
+                let nodes = self.state.heap.step(nodes, &step);
                 self.slot(target, &ty, &nodes, waiting)
             });
-            return Slot::Several(slots.collect());
+            return if list {
+                Slot::List(slots.collect(), target.span)
+            } else {
+                Slot::Several(slots.collect())
+            };
         }
 
         // A name that is new has its part right away.
@@ -110,6 +134,7 @@ impl Checker {
     /// The types of `count` parts of a value. When it has another number of them, that is said.
     pub fn parts_for(&mut self, count: usize, ty: &Type, span: Span) -> Vec<Type> {
         let message = match ty {
+            Type::List(item) => return vec![(**item).clone(); count],
             Type::Tuple(parts) if parts.len() == count => return parts.clone(),
             Type::Broken => return vec![Type::Broken; count],
             Type::Tuple(parts) => {
@@ -118,13 +143,7 @@ impl Checker {
             ty => format!("there are {count} names, and the value is one {ty}"),
         };
 
-        match ty {
-            Type::List(_) => {
-                let write = "match xs: ...".to_owned();
-                self.wrong_type(span, message, "nobody knows how long a list is", write);
-            }
-            _ => self.wrong(Kind::Type, span, message),
-        }
+        self.wrong(Kind::Type, span, message);
         vec![Type::Broken; count]
     }
 
