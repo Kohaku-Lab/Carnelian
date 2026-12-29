@@ -238,7 +238,30 @@ or an empty list stops the program.
 | `remove_file`, `remove_dir`, `remove_dir_all` | removes a file, an empty folder, or a folder with everything in it |
 | `temp_dir`, `real_path` | the folder for short-lived files, and a path without links and `..` |
 
-Paths are texts, as for `open`. Taking them apart is what `Path` and `PathBuf` of `rust.std.path` do.
+Paths are texts, as for `open`. Taking them apart is what `std.path` does.
+
+### `std.path`
+
+| Name | What it does |
+|---|---|
+| `separator` | the operating system path separator |
+| `join`, `join_all` | joins path texts, with rooted components replacing what came before |
+| `parent`, `name`, `stem`, `extension`, `parts` | takes apart a path lexically; `extension` includes its leading dot |
+| `with_name`, `with_extension` | replaces the final name or suffix and stops on a root or invalid replacement |
+| `normalize` | collapses `.`, `..` and repeated separators without filesystem access |
+| `relative_to` | gives the path below a base, or `None` when it is outside |
+| `is_absolute` | recognizes POSIX roots and Windows drive roots |
+
+`std.path` is pure and lexical. It accepts both `/` and `\` in every input and writes `/` in results,
+so its values can be passed directly to `open`, `std.fs` and `std.env`. It does not resolve links, inspect
+the filesystem or raise `IoError`. Empty paths have parent `.` and normalize to `.`, roots have an empty
+name, and dotfiles such as `.bashrc` have no extension. A drive path such as `C:/x` is absolute, while
+`C:x` is drive-relative. `with_extension` accepts `txt` or `.txt`, removes a suffix for an empty
+extension, and rejects extensions containing separators or ending in a dot. `relative_to` normalizes
+both inputs before comparing them, then returns `None` when roots or components do not match. Windows
+drive-preserving joins match drive letters case-sensitively, and a trailing empty component preserves a
+trailing `/` as in `os.path.join`. UNC and repeated `//` roots are not distinguished. Names made only of
+dots, names beginning with only dots before their first suffix, and names ending in a dot have no extension.
 
 ### `std.env`
 

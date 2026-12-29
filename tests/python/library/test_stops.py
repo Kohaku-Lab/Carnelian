@@ -71,6 +71,9 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    'with_name("a/b", ".")': "a name has no separators",
+    'with_name("a/b", "C:d")': "a name has no separators",
+    'with_extension("a.txt", "txt.")': "an extension has no separator or trailing dot",
 }
 
 
@@ -82,6 +85,7 @@ from std.decimal import Decimal, parse_decimal
 from std.env import var
 from std.json import Json, stringify
 from std.math import exp, factorial, floor, log, nan, sqrt
+from std.path import with_extension, with_name
 from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
