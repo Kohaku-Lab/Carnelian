@@ -3,7 +3,6 @@ A = 1
 
 
 class Scoped:
-    EARLY = A * 3
     A = 2
     B = A * 3
     n: int = A
@@ -112,6 +111,6 @@ def main():
 
     scoped = Scoped()
     child = ScopedChild()
-    print(Scoped.EARLY, Scoped.A, Scoped.B, scoped.n, scoped.more(), scoped.comp())
+    print(Scoped.A, Scoped.B, scoped.n, scoped.more(), scoped.comp())
     print(ScopedChild.B, child.n, child.more())
     print(NoFileConst.DOUBLE, NoFileConst().plus(), Tone.DOUBLE, Tone.High.scaled())

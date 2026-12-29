@@ -44,9 +44,14 @@ class BareInMethod:
         return A
 
 
+BELOW = 1
+
+
 class Later:
     BEFORE = AFTER
     AFTER = 1
+    n: int = BELOW
+    BELOW = 2
 
 
 class CompBad:

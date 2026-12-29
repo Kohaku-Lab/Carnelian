@@ -10,14 +10,16 @@ use crate::syntax::tree::{visit_expr, Class, Const, Expr, ExprKind, Item, Name, 
 /// of fields and parameters.
 pub fn constants(checker: &mut Checker, items: &mut [Item]) {
     let written = written_classes(checker, items);
-    let found = checker.found.len();
-
     for item in items {
         let (line, owner, consts, fields, methods) = match item {
             Item::Class(one) => {
+                // `kinds` says what is wrong with the classes above.
+                let found = checker.found.len();
                 let line = above(checker, one, &written);
+                checker.found.truncate(found);
                 (line, &one.name, &mut one.consts, &mut one.fields[..], &mut one.methods)
             }
+
             Item::Enum(one) => {
                 (Vec::new(), &one.name, &mut one.consts, &mut [][..], &mut one.methods)
             }
@@ -37,12 +39,9 @@ pub fn constants(checker: &mut Checker, items: &mut [Item]) {
         let values = consts.iter_mut().map(|one| (one.name.span.start, &mut one.value));
 
         for (at, value) in values.chain(defaults) {
-            visit_expr(value, &mut Named { owner: &owner.text, places: &places, at });
+            visit_expr(value, &mut Named { checker, owner: &owner.text, places: &places, at });
         }
     }
-
-    // `kinds` says what is wrong with the classes above.
-    checker.found.truncate(found);
 }
 
 /// Gives a class the constants above it that it does not have itself, each as the one of its parent.
@@ -77,8 +76,9 @@ fn of_class(class: &str, name: Name) -> Expr {
     Expr { kind: ExprKind::Attribute { of, name }, span }
 }
 
-/// Writes the class before each of its constants that are there at a line.
+/// Writes the class before each of its constants that a line names, and refuses those that stand below it.
 struct Named<'a> {
+    checker: &'a mut Checker,
     owner: &'a str,
     places: &'a HashMap<String, usize>,
     at: usize,
@@ -89,8 +89,16 @@ impl VisitMut for Named<'_> {
         let ExprKind::Name(word) = &expr.kind else {
             return;
         };
-        if self.places.get(word).is_some_and(|place| *place < self.at) {
+        let Some(place) = self.places.get(word) else {
+            return;
+        };
+
+        if *place < self.at {
             *expr = of_class(self.owner, Name { text: word.clone(), span: expr.span });
+        } else if *place > self.at {
+            let message = format!("`{word}` is defined below this line in `{}`", self.owner);
+            let write = format!("{word} = ...");
+            self.checker.wrong_type(expr.span, message, "move it above this line", write);
         }
     }
 }

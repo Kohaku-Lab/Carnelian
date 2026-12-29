@@ -128,8 +128,10 @@ impl Checker {
     /// Checks that a name that gets a value in a function does not have one in the whole file. Python
     /// would not find that one anywhere in the function.
     pub fn is_not_const(&mut self, name: &tree::Name) {
-        let is_said = self.found.iter().any(|one| one.span == name.span);
-        if !is_said && self.is_const(&name.text) && !self.names.contains_key(&name.text) {
+        if !self.is_said(name.span)
+            && self.is_const(&name.text)
+            && !self.names.contains_key(&name.text)
+        {
             let message =
                 format!("`{}` is a value of the whole file, and never changes", name.text);
             self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());

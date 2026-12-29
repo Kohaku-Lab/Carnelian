@@ -141,8 +141,10 @@ impl Checker {
             self.is_made_of_fields(word)
         });
         if let Some(span) = fixed {
-            let message = "a class constant is written out, or made of constants above it";
-            self.wrong(Kind::Type, span, message);
+            if !self.is_said(span) {
+                let message = "a class constant is written out, or made of constants above it";
+                self.wrong(Kind::Type, span, message);
+            }
             return self.broken_at(name.span);
         }
 

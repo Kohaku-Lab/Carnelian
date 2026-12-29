@@ -216,6 +216,11 @@ impl Checker {
         self.found.push(Diagnostic::new(kind, span, message));
     }
 
+    /// Whether something is noted already that is wrong in this part.
+    pub fn is_said(&self, span: Span) -> bool {
+        self.found.iter().any(|one| span.start <= one.span.start && one.span.end <= span.end)
+    }
+
     /// Notes a type mistake with a repair.
     pub fn wrong_type(&mut self, span: Span, message: String, means: &str, write: String) {
         self.found.push(Diagnostic::new(Kind::Type, span, message).or(means, write));

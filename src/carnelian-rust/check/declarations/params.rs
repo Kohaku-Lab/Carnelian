@@ -103,8 +103,10 @@ impl Checker {
     /// The value a parameter has when none is given.
     fn default(&mut self, name: &str, ty: &Type, value: &tree::Expr) -> Expr {
         if !self.is_written_out(value) {
-            let message = "a default is written out, such as `10`, or a constant above it";
-            self.wrong(Kind::Type, value.span, message);
+            if !self.is_said(value.span) {
+                let message = "a default is written out, such as `10` or `\"\"`";
+                self.wrong(Kind::Type, value.span, message);
+            }
             return self.broken_at(value.span);
         }
 

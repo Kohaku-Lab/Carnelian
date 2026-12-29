@@ -103,12 +103,19 @@ main.crn:44:16: type: `A` is a constant of `BareInMethod`
    |                ^
    = read it from the object: self.A
 
-main.crn:48:14: type: a class constant is written out, or made of constants above it
+main.crn:51:14: type: `AFTER` is defined below this line in `Later`
    |
-48 |     BEFORE = AFTER
+51 |     BEFORE = AFTER
    |              ^^^^^
+   = move it above this line: AFTER = ...
 
-main.crn:54:10: type: a class constant is written out, or made of constants above it
+main.crn:53:14: type: `BELOW` is defined below this line in `Later`
    |
-54 |     XS = [X for _ in range(2)]
+53 |     n: int = BELOW
+   |              ^^^^^
+   = move it above this line: BELOW = ...
+
+main.crn:59:10: type: a class constant is written out, or made of constants above it
+   |
+59 |     XS = [X for _ in range(2)]
    |          ^^^^^^^^^^^^^^^^^^^^^
