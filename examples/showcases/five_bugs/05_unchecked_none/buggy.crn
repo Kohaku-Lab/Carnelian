@@ -1,0 +1,14 @@
+"""Format an uppercase badge name for a checked-in guest."""
+
+
+from std.seq import find
+
+
+def badge(name: str | None) -> str:
+    return name.upper()
+
+
+def main():
+    guests = ["A1 Ada"]
+    print(badge(find(guests, lambda guest: guest.startswith("A1"))))
+    print(badge(find(guests, lambda guest: guest.startswith("B2"))))

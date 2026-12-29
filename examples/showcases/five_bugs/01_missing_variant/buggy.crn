@@ -1,0 +1,19 @@
+"""Format a receipt message for a payment outcome."""
+
+
+enum Payment:
+    Paid
+    Declined
+    Refunded
+
+
+def receipt(payment: Payment) -> str:
+    match payment:
+        case Payment.Paid:
+            return "Thanks for your order!"
+        case Payment.Declined:
+            return "Try another card."
+
+
+def main():
+    print(receipt(Payment.Refunded))
