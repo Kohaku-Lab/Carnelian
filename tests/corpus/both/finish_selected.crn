@@ -1,0 +1,32 @@
+"""Finish selected jobs while iterating an owned result or a list of borrowed items."""
+
+
+class Call:
+    name: str
+    cost: int
+
+
+class Jobs:
+    items: list[Call]
+    done: list[str] = []
+
+    def small(self, limit: int) -> list[view Call]:
+        return [one for one in self.items if one.cost < limit]
+
+    def selected(self, limit: int) -> list[Call]:
+        return [one for one in self.items if one.cost < limit]
+
+    def finish(mutable self, name: str):
+        self.done.append(name)
+
+
+def main():
+    jobs = Jobs([Call("short", 1), Call("long", 8), Call("next", 2)])
+    for one in jobs.small(3):
+        print(one.name)
+        jobs.finish(one.name)
+    print(jobs.done)
+    for one in jobs.selected(3):
+        print(one.name)
+        jobs.finish(one.name)
+    print(jobs.done)
