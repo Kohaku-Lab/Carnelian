@@ -22,6 +22,18 @@ def team() -> ModuleType:
     return build_extension("team", to_rust(TEAM / "main.crn"))
 
 
+def test_distinct_scalars_go_over_as_values():
+    """Nominal scalar types keep their base representation and range in Python."""
+    module = build_extension("distinct", to_rust(TEAM.parent / "distinct" / "main.crn"))
+    ticket = module.issue(2**64 - 1, "admit")
+    assert ticket.event == 2**64 - 1 and ticket.name == "admit"
+    ticket.event = 1
+    assert ticket.event == 1
+    assert module.labels([0, 42], "ready") == {0: "ready", 42: "ready"}
+    with pytest.raises(OverflowError):
+        module.issue(-1, "bad")
+
+
 def refused(call: Callable[[], object], error: type[Exception]) -> Exception:
     """The error that a call raises."""
     with pytest.raises(error) as raised:

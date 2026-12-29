@@ -1,0 +1,49 @@
+"""Event numbers and labels keep their identity, including inside collections."""
+
+type EventNo = distinct u64
+type Label = distinct str
+type Reading = distinct float
+type Level = distinct f32
+type Count = distinct int
+
+
+@derive(Copy, Default)
+struct Ticket:
+    number: EventNo
+    count: Count
+
+
+@derive(Copy)
+enum Entry:
+    Empty
+    Issued(ticket: Ticket)
+
+
+class Board:
+    tickets: list[Ticket]
+    status: Entry | None
+
+
+def next_ticket(ticket: Ticket) -> Ticket:
+    return Ticket(EventNo(int(ticket.number) + 1), ticket.count)
+
+
+def main():
+    number = EventNo(5)
+    ticket = Ticket(number, Count(2))
+    board = Board([ticket], Entry.Empty)
+    board.status = Entry.Issued(ticket)
+    assert board.status != Entry.Empty
+    assert number < next_ticket(ticket).number
+    assert EventNo(5) == number and int(number) == 5
+    print(number, str(number), ticket.count, [number])
+    names = {number: Label("open")}
+    assert names[number] == Label("open")
+    assert hash(names[number]) == hash("open") and hash(number) == hash(5)
+    print(names, names[number], str(names[number]))
+    assert Label("a") < Label("b")
+    assert EventNo(5) in {number}
+    assert float(Level(1.5)) == 1.5
+    print(Reading(3.0), Level(1.25), float(Reading(3.0)))
+    print(sorted([EventNo(7), number]))
+    print(sorted([Reading(7.0), Reading(4.0)]))

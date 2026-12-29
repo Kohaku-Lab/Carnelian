@@ -86,14 +86,15 @@ impl Checker {
             _ if is_general => all(&parts_of(ty)),
 
             ("std::cmp::PartialEq", ty) => self.has_equal(ty),
-            ("std::cmp::Eq" | "std::hash::Hash", ty) => self.has_key(ty),
-            ("std::cmp::PartialOrd", Type::Float) => true,
+            ("std::cmp::Eq", ty) => self.has_eq(ty),
+            ("std::hash::Hash", ty) => self.has_key(ty),
+            ("std::cmp::PartialOrd", Type::Float | Type::Distinct(..)) => true,
             ("std::cmp::PartialOrd" | "std::cmp::Ord", ty) => ty.is_key() && ty.has_order(),
             ("std::fmt::Display" | "std::string::ToString", ty) => {
-                matches!(ty, Type::Int | Type::Float | Type::Bool | Type::Str)
+                matches!(ty, Type::Int | Type::Float | Type::Bool | Type::Str | Type::Distinct(..))
             }
 
-            ("std::marker::Copy", ty) => ty.is_plain(),
+            ("std::marker::Copy", ty) => self.has_copy(ty),
             ("std::default::Default", ty) => {
                 !matches!(ty.bare(), Type::Class(..) | Type::Enum(_))
                     || matches!(ty, Type::Maybe(_))

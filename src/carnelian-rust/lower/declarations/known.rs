@@ -66,6 +66,7 @@ pub struct Lowerer<'a> {
     pub above: HashMap<String, BTreeSet<String>>,
     /// The classes and enums that the program writes as text.
     pub shown: BTreeSet<String>,
+    pub shown_distinct: BTreeSet<String>,
     /// The types for the errors of the functions that raise several, by the names of these.
     pub sets: HashMap<String, String>,
     /// The functions with several errors that are passed on, with these errors, and the types they
@@ -134,6 +135,7 @@ impl<'a> Lowerer<'a> {
             errors: errors.map(|class| class.name.clone()).collect(),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
             shown: BTreeSet::new(),
+            shown_distinct: BTreeSet::new(),
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
             parses: BTreeSet::new(),

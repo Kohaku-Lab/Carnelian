@@ -34,7 +34,11 @@ impl Lowerer<'_> {
         let is_empty = classes.is_empty() && errors.is_empty() && functions.is_empty();
         let is_empty = is_empty && enums.is_empty();
         let reads_numbers = self.helpers.contains(&Helper::ParseError);
-        (!is_empty).then(|| Binding {
+        if is_empty {
+            return None;
+        }
+
+        let mut binding = Binding {
             classes,
             enums,
             errors,
@@ -42,7 +46,10 @@ impl Lowerer<'_> {
             uses: uses(program),
             near: from_near(program),
             reads_numbers,
-        })
+            distinct: Vec::new(),
+        };
+        binding.distinct = scalars(&binding);
+        Some(binding)
     }
 
     /// A class. Python cannot call the methods of an error.
@@ -229,6 +236,20 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
         _ => return false,
     };
     ty == changed || **inside == *changed || may_hold(inside, changed)
+}
+
+/// Distinct types in the interface, including other files and nested collections.
+fn scalars(binding: &Binding) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    for ty in binding.types() {
+        ty.mapped(&mut |one| {
+            if matches!(one, Type::Distinct(..)) {
+                seen.insert(outside(&one));
+            }
+            one
+        });
+    }
+    seen.into_iter().collect()
 }
 
 /// How Python gives an argument.

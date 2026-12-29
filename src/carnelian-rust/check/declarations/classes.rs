@@ -134,7 +134,7 @@ impl Checker {
         let (is_error, span) = (head.is_error, class.name.span);
         let is_python = self.pythons.contains(&name);
         let doc = class.doc.clone();
-        let derives = self.derived(&class.derives);
+        let derives = self.data_derives(&class.name, &class.derives);
         let kept = self.kept.get(&name).cloned().unwrap_or_default();
         let parent = self.parents.get(&name).cloned();
         let (is_equal, says) = (self.has_equal_when_chosen(&name), self.says(&name));

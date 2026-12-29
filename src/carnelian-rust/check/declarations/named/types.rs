@@ -12,6 +12,7 @@ impl Checker {
     /// Notes the names of enums and those for other types.
     pub fn type_names(&mut self, items: &[Item]) {
         for item in items {
+            self.notes_derives(item);
             match item {
                 Item::Enum(one) => {
                     self.free_for_a_type(&one.name);
@@ -24,6 +25,9 @@ impl Checker {
                 Item::Alias(one) => {
                     self.free_for_a_type(&one.name);
                     self.written_types.insert(one.name.text.clone(), one.ty.clone());
+                    if one.distinct {
+                        self.distinct.insert(one.name.text.clone());
+                    }
                 }
                 _ => {}
             }
@@ -63,7 +67,17 @@ impl Checker {
         self.renaming.push(name.to_owned());
         let ty = self.type_of(&written);
         self.renaming.pop();
-        Some(ty)
+        if !self.distinct.contains(name) || ty == Type::Broken {
+            return Some(ty);
+        }
+
+        if !matches!(ty, Type::Int | Type::Float | Type::Str | Type::Sized(_)) {
+            let message = format!("a distinct type holds a number or a str, not {ty}");
+            let write = format!("type {name} = {ty}");
+            self.wrong_type(written.name.span, message, "give it another name", write);
+            return Some(Type::Broken);
+        }
+        Some(Type::Distinct(name.to_owned(), Box::new(ty)))
     }
 
     /// The type of the objects of a class, or of the values of an enum, by its name.
@@ -115,7 +129,7 @@ impl Checker {
     }
 
     /// The fields of a class, or the parts of every variant of an enum.
-    fn parts_of_type(&self, name: &str) -> Vec<Param> {
+    pub(super) fn parts_of_type(&self, name: &str) -> Vec<Param> {
         let of_class = self.heads.get(name).filter(|head| head.is_class);
         let of_enum = self.variants.get(name).into_iter().flatten().map(|(_, head)| head);
         of_class.into_iter().chain(of_enum).flat_map(|head| head.params.clone()).collect()

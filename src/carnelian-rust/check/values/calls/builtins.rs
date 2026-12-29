@@ -121,6 +121,11 @@ impl Checker {
     ) -> (ExprKind, Type) {
         // An object says some of it itself.
         let args = match (function, args.as_slice()) {
+            (Function::Int | Function::Float, [arg]) if matches!(arg.ty, Type::Distinct(..)) => {
+                let wanted = self.what_it_gives(function, &arg.ty);
+                return self.scalar_inside(arg, wanted, call.span);
+            }
+
             (Function::Print | Function::Str, _) => {
                 args.into_iter().map(|arg| self.as_text(arg)).collect()
             }
@@ -235,6 +240,7 @@ impl Checker {
 fn has_number(value: &Expr) -> bool {
     match &value.kind {
         ExprKind::Tuple(parts) => parts.iter().all(has_number),
+        _ if matches!(value.ty, Type::Distinct(..)) => value.ty.is_key(),
         _ => matches!(value.ty, Type::Int | Type::Bool | Type::Str | Type::Bytes),
     }
 }

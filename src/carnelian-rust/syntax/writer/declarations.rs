@@ -91,7 +91,10 @@ fn item(one: &Item) -> String {
             format!("{}{ty} = {}\n", one.name.text, bare(&one.value))
         }
 
-        Item::Alias(one) => format!("type {} = {}\n", one.name.text, type_name(&one.ty)),
+        Item::Alias(one) => {
+            let distinct = if one.distinct { "distinct " } else { "" };
+            format!("type {} = {distinct}{}\n", one.name.text, type_name(&one.ty))
+        }
     };
     above + &text
 }

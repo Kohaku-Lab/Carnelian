@@ -26,6 +26,8 @@ pub struct Program {
     pub sets: BTreeMap<String, String>,
     /// The traits of other files that methods belong to, by the names of the type and the method.
     pub brought: BTreeMap<(String, String), String>,
+    /// Distinct scalars with the types of their values.
+    pub distinct: Vec<(String, Type)>,
     pub consts: Vec<Const>,
     pub traits: Vec<Trait>,
     pub added: Vec<Added>,

@@ -51,6 +51,12 @@ impl Checker {
             return self.call_of(&full, &head, choice, args, call);
         }
 
+        let ty =
+            self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, callee.span));
+        if let Some(Type::Distinct(of, base)) = ty {
+            return self.distinct_value(of, *base, args, call, brackets.is_some());
+        }
+
         if let Some(taken) = self.taken.get(name).cloned() {
             return self.call_taken(name, &taken, written);
         }

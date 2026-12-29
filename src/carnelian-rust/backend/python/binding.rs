@@ -11,6 +11,8 @@ use crate::types::Type;
 
 /// How a type of another file goes over.
 const NEAR: &str = include_str!("sources/near.rs");
+/// Conversion of a distinct scalar.
+const DISTINCT: &str = include_str!("sources/distinct.rs");
 /// What every binding needs.
 const SUPPORT: &str = include_str!("sources/support.rs");
 /// What says that a value is a copy, or given twice.
@@ -49,13 +51,23 @@ pub mod python {
     }
     one.enums.iter().for_each(|one| enumeration(out, one));
     one.near.iter().for_each(|one| near(out, one));
+
+    for name in &one.distinct {
+        out.line(0, "", None);
+        out.line(1, &filled(DISTINCT, &[("TYPE", name)]), None);
+    }
     for one in &one.functions {
         out.line(0, "", None);
         function(out, one, None);
     }
     errors(out, one);
 
-    // What all of these use.
+    support(out, one);
+    out.line(0, "}", None);
+}
+
+/// Writes the helpers used by the binding.
+fn support(out: &mut Rust, one: &Binding) {
     out.line(1, "\n/// What every binding needs.\n#[allow(dead_code)]\npub(crate) mod crn {", None);
     out.line(2, body(SUPPORT), None);
     out.line(0, "", None);
@@ -72,7 +84,6 @@ pub mod python {
     }
 
     out.line(1, "}", None);
-    out.line(0, "}", None);
 }
 
 /// Writes the function that puts everything into an extension module.

@@ -1,6 +1,6 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub name: String,
     pub count: i64,

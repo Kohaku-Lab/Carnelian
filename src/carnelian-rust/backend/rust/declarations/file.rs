@@ -60,6 +60,28 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     out
 }
 
+/// Writes the scalar wrapper and its ordinary text.
+fn distinct(out: &mut Rust, name: &str, base: &str, is_public: bool) {
+    let float = matches!(base, "f32" | "f64");
+    let copy = if base == "String" { "" } else { ", Copy" };
+    let order = if float { "" } else { ", Eq, Ord, Hash" };
+    let traits = format!("Clone{copy}, Debug, Default, PartialEq, PartialOrd{order}");
+    out.line(0, &format!("\n#[derive({traits})]"), None);
+    let visibility = public(is_public);
+    out.line(0, &format!("{visibility}struct {name}(pub {base});"), None);
+
+    out.line(0, &format!("\nimpl std::fmt::Display for {name} {{"), None);
+    out.line(1, "fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {", None);
+    let value = match base {
+        "f32" => "f.write_str(&crn::float_text(f64::from(self.0)))",
+        "f64" => "f.write_str(&crn::float_text(self.0))",
+        _ => "std::fmt::Display::fmt(&self.0, f)",
+    };
+    out.line(2, value, None);
+    out.line(1, "}", None);
+    out.line(0, "}", None);
+}
+
 /// Writes the values of the whole file, its enums and its classes.
 fn types(out: &mut Rust, module: &Module) {
     for one in &module.consts {
@@ -67,6 +89,7 @@ fn types(out: &mut Rust, module: &Module) {
         constant(out, one);
     }
 
+    scalars(out, module);
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
@@ -78,6 +101,32 @@ fn types(out: &mut Rust, module: &Module) {
         abilities(out, &one.abilities, has_open_text && one.is_shown);
     }
 
+    structures(out, module, has_open_text);
+}
+
+/// Writes the distinct types and the text of those used in collections.
+fn scalars(out: &mut Rust, module: &Module) {
+    let has_open_text = module.helpers.contains(&Helper::Shown);
+    for (name, base, is_public) in &module.distinct {
+        distinct(out, name, base, *is_public);
+    }
+
+    for name in &module.shown_distinct {
+        out.line(0, &format!("\nimpl crn::Repr for {name} {{"), None);
+        out.line(1, "fn write(&self, out: &mut String) {", None);
+        out.line(2, "crn::Repr::write(&self.0, out);", None);
+        out.line(1, "}", None);
+        out.line(0, "}", None);
+        if has_open_text {
+            out.line(0, &format!("impl crn::Shown for {name} {{"), None);
+            out.line(1, "fn shown(&self) -> String { self.to_string() }", None);
+            out.line(0, "}", None);
+        }
+    }
+}
+
+/// Writes classes and errors.
+fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
     for one in &module.structs {
         out.line(0, "", None);
         doc(out, 0, "///", &one.doc, Some(one.span));

@@ -59,7 +59,7 @@ impl Checker {
             Type::Maybe(inner) => self.shows(inner, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, seen),
             Type::Tuple(parts) => parts.iter().all(|part| self.shows(part, seen)),
-            Type::Sized(_) => true,
+            Type::Sized(_) | Type::Distinct(..) => true,
             Type::Enum(one) if self.says(&one.name).repr || seen.contains(&one.name) => true,
             Type::Enum(one) => {
                 seen.push(one.name.clone());

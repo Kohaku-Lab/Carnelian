@@ -64,6 +64,14 @@ impl Checker {
         let ty = match (op, &left.ty, &right.ty) {
             (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
 
+            (_, Type::Distinct(_, base), _) | (_, _, Type::Distinct(_, base)) => {
+                let message =
+                    format!("`{}` cannot combine {} and {}", op.mark(), left.ty, right.ty);
+                let write = format!("{}(...)", base.widened());
+                self.wrong_type(span, message, "take the value first", write);
+                return self.broken();
+            }
+
             (_, Type::Set(_), _) | (_, _, Type::Set(_)) => {
                 return self.of_sets(op, left, right, span);
             }

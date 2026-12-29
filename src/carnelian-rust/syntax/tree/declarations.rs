@@ -140,6 +140,7 @@ pub struct Const {
 #[derive(Clone, Debug)]
 pub struct Alias {
     pub name: Name,
+    pub distinct: bool,
     pub ty: TypeName,
 }
 

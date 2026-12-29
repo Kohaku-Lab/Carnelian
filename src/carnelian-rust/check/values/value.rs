@@ -57,6 +57,15 @@ impl Checker {
                 self.wrong_type(value.span, differs(&value.ty), "give it the trait", write);
             }
 
+            (Type::Distinct(..), _) => {
+                let write = format!("{}(...)", wanted.bare());
+                self.wrong_type(value.span, differs(&value.ty), "make it one", write);
+            }
+            (_, Type::Distinct(_, base)) => {
+                let write = format!("{}(...)", base.widened());
+                self.wrong_type(value.span, differs(&value.ty), "take its value", write);
+            }
+
             (Type::Sized(size), _) if value.ty.is_number() => {
                 if !self.has_room(value, *size) {
                     return;

@@ -40,6 +40,7 @@ pub fn moved_key(path: &str, (class, name): &(Option<String>, String)) -> (Optio
 pub fn moved_type(path: &str, ty: &Type) -> Type {
     ty.mapped(&mut |ty| match ty {
         Type::Class(name, args) => Type::Class(moved(path, &name), args),
+        Type::Distinct(name, base) => Type::Distinct(moved(path, &name), base),
         Type::Any(name, is_class) => Type::Any(moved(path, &name), is_class),
         Type::Enum(one) => Type::Enum(Box::new(Named { name: moved(path, &one.name), ..*one })),
 

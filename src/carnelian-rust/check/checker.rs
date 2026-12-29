@@ -80,6 +80,12 @@ pub struct Checker {
     /// being looked up.
     pub written_types: HashMap<String, tree::TypeName>,
     pub renaming: Vec<String>,
+    /// The names that create new scalar types instead of aliases.
+    pub distinct: HashSet<String>,
+    /// Classes and enums that ask for Rust's `Copy`.
+    pub copied: HashSet<String>,
+    /// Types declaring Eq explicitly, including types in Rust files.
+    pub declared_eq: HashSet<String>,
     /// The enums as they are written, their types, and what each of their variants holds.
     pub written_enums: BTreeMap<String, tree::Enum>,
     pub enums: HashMap<String, Named>,

@@ -46,6 +46,8 @@ pub enum ExprKind {
     },
     /// An int as a float.
     ToFloat(Box<Expr>),
+    /// The scalar being wrapped in a distinct type.
+    Distinct(Box<Expr>),
     /// A number that has only so much room, as an int or a float.
     Widened(Box<Expr>),
     /// An int or a float where there is only so much room. The program stops when it does not fit.

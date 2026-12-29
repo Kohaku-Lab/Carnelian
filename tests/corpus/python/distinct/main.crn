@@ -1,0 +1,19 @@
+"""Numbers and names use their ordinary types at the Python boundary."""
+
+export Ticket, issue, labels to python
+
+type EventNo = distinct u64
+type Label = distinct str
+
+
+class Ticket:
+    event: EventNo
+    name: Label
+
+
+def issue(number: EventNo, label: Label) -> Ticket:
+    return Ticket(number, label)
+
+
+def labels(events: list[EventNo], label: Label) -> dict[EventNo, Label]:
+    return {event: label for event in events}

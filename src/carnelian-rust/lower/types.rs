@@ -35,6 +35,7 @@ pub fn owned(ty: &Type) -> String {
         Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
         Type::Function(_) => read(ty),
         Type::Enum(one) => type_name(&one.name),
+        Type::Distinct(name, _) => type_name(name),
         Type::Rust(one) if one.args.is_empty() => one.path.clone(),
         Type::Rust(one) => {
             let args: Vec<String> = one.args.iter().map(owned).collect();

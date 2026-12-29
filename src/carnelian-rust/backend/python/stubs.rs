@@ -226,6 +226,7 @@ fn with_parts(ty: &Type, part: fn(&Type) -> String) -> String {
         }
         Type::Maybe(inner) => format!("{} | None", part(inner)),
 
+        Type::Distinct(_, base) => own(base),
         // Python has one int and one float.
         ty => ty.widened().to_string(),
     }

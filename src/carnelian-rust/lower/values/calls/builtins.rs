@@ -84,7 +84,10 @@ impl Lowerer<'_> {
                 let Lowered { expr, rep } = self.value(value);
                 (expr, rep)
             }
-            Type::Int | Type::Rust(_) => (self.plain(value).method("to_string", vec![]), Rep::New),
+            Type::Int | Type::Rust(_) | Type::Distinct(..) => {
+                (self.plain(value).method("to_string", vec![]), Rep::New)
+            }
+
             Type::Bool => (self.shown(value), Rep::Slice),
             ty if ty.key().is_some_and(|name| self.errors.contains(name)) => {
                 (self.plain(value).method("to_string", vec![]), Rep::New)
@@ -103,6 +106,16 @@ impl Lowerer<'_> {
             ExprKind::CallMethod { name, .. } if name == "__hash__" => {
                 let value = self.plain(value);
                 self.help(Helper::HashOwn, vec![value])
+            }
+
+            _ if matches!(value.ty, Type::Distinct(..)) => {
+                let field = Expr::Field { of: Box::new(self.plain(value)), name: "0".to_owned() };
+                let part = if value.ty.is_plain() {
+                    field.cast("i64").borrow()
+                } else {
+                    field.method("as_str", vec![])
+                };
+                self.help(Helper::Hash, vec![part])
             }
 
             _ if value.ty.is_plain() => {

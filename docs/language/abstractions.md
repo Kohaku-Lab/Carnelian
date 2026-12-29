@@ -287,7 +287,11 @@ once, without it.
 ## Asking Rust for more
 
 `@derive(Default)` above a class, a struct or an enum lets Rust derive a trait of its own: `Copy`, `Default`, `Eq`,
-`Hash`, `Ord` or `PartialOrd`. One of a crate is taken from there first:
+`Hash`, `Ord` or `PartialOrd`. `Copy` requires every field and every part of an enum to be `Copy` too. It does not
+change which values a function borrows. When all fields support `Eq`, the compiler derives it automatically for
+ordinary equality. A float has only `PartialEq`, and `Eq` alone does not make a class a dict key.
+
+A trait of a crate is taken from there first:
 
 ```python
 from rust.serde import Serialize

@@ -131,7 +131,7 @@ impl Checker {
         let mut found = None;
         ty.mapped(&mut |one| {
             let names: Vec<&String> = match &one {
-                Type::Class(name, _) | Type::Any(name, _) => vec![name],
+                Type::Class(name, _) | Type::Any(name, _) | Type::Distinct(name, _) => vec![name],
                 Type::Enum(of) => vec![&of.name],
                 Type::Param(of) => of.traits.iter().collect(),
                 _ => Vec::new(),

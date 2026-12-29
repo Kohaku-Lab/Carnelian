@@ -2,6 +2,8 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
+use crate::lower::types::owned;
+use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, Op};
 use crate::source::Span;
 use crate::types::{Size, Type};
@@ -84,6 +86,12 @@ impl Lowerer<'_> {
 
         let args = vec![self.plain(left), self.plain(right), self.line(value.span)];
         self.help(helper, args)
+    }
+
+    /// Wraps a scalar using the tuple struct constructor.
+    pub fn distinct(&mut self, inner: &program::Expr, ty: &Type) -> (Expr, Rep) {
+        let made = Expr::call(&owned(ty), self.owned(inner));
+        (made, if ty.is_plain() { Rep::Plain } else { Rep::New })
     }
 
     /// A number that has only so much room, as an int or a float.

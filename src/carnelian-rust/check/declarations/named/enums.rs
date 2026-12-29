@@ -66,7 +66,7 @@ impl Checker {
 
         let (doc, span) = (one.doc.clone(), one.name.span);
         let is_python = self.pythons.contains(&name);
-        let derives = self.derived(&one.derives);
+        let derives = self.data_derives(&one.name, &one.derives);
         let kept = self.kept.get(&name).cloned().unwrap_or_default();
 
         Enum {

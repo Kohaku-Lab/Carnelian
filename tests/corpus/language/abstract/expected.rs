@@ -36,7 +36,7 @@ impl Clone for Box<dyn Rule> {
 }
 
 /// Lets small numbers pass.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limit {
     pub most: i64,
 }
@@ -58,7 +58,7 @@ impl Rule for Limit {
 }
 
 /// Lets a few more pass.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loose {
     pub most: i64,
     pub extra: i64,
@@ -85,7 +85,7 @@ impl Rule for Loose {
 }
 
 /// Things on top of each other.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stack<T> {
     pub items: Vec<T>,
 }
@@ -108,7 +108,7 @@ impl<T: Clone> Stack<T> {
 }
 
 /// Counts words.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Counter {
     pub name: String,
     pub counts: carnelian_std::Dict<String, i64>,

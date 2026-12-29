@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Enum, Helper, Module, Standard, Struct};
+use crate::lower::names::type_name;
+use crate::lower::types::owned;
 use crate::program::{self, Program};
 use crate::source::SourceFile;
 
@@ -32,16 +34,17 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     }
 
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
-    let shows = lowerer.shows(program);
-    let python = lowerer.python(program);
 
     Module {
         stands_alone,
         library: library(program, stands_alone),
         doc: program.doc.clone(),
-        shows,
+        shows: lowerer.shows(program),
         uses: lowerer.uses.iter().cloned().collect(),
 
+        distinct: scalars(&mut lowerer, program),
+        python: lowerer.python(program),
+        shown_distinct: lowerer.shown_distinct,
         consts,
         contracts,
         added,
@@ -55,10 +58,23 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         functions,
         parses: lowerer.parses.into_iter().collect(),
         helpers: lowerer.helpers,
-        python,
         clones: lowerer.clones,
         copies,
     }
+}
+
+/// The Rust name, representation and visibility of each distinct scalar.
+fn scalars(lowerer: &mut Lowerer<'_>, program: &Program) -> Vec<(String, String, bool)> {
+    program
+        .distinct
+        .iter()
+        .map(|(name, base)| {
+            if !base.is_key() {
+                lowerer.needs(Helper::FloatText);
+            }
+            (type_name(name), owned(base), program::is_public(name))
+        })
+        .collect()
 }
 
 /// The Rust of each standard library module the program needs.

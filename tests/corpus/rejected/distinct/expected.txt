@@ -1,0 +1,80 @@
+main.crn:3:25: type: a distinct type holds a number or a str, not list[int]
+  |
+3 | type Invalid = distinct list[int]
+  |                         ^^^^
+  = give it another name: type Invalid = list[int]
+
+main.crn:9:5: type: `User` cannot be `Copy`: `name` holds str
+  |
+9 |     name: str
+  |     ^^^^
+  = let Rust clone it: remove `Copy`
+
+main.crn:14:10: type: `Container` cannot be `Copy`: `items` holds list[int]
+   |
+14 |     Many(items: list[int])
+   |          ^^^^^
+   = let Rust clone it: remove `Copy`
+
+main.crn:18:11: type: `+` cannot combine EventNo and int
+   |
+18 |     print(number + 1, number - number, number < 5, number == user)
+   |           ^^^^^^^^^^
+   = take the value first: int(...)
+
+main.crn:18:23: type: `-` cannot combine EventNo and EventNo
+   |
+18 |     print(number + 1, number - number, number < 5, number == user)
+   |                       ^^^^^^^^^^^^^^^
+   = take the value first: int(...)
+
+main.crn:18:40: type: `<` cannot compare EventNo and int
+   |
+18 |     print(number + 1, number - number, number < 5, number == user)
+   |                                        ^^^^^^^^^^
+   = compare the values inside: int(...)
+
+main.crn:18:52: type: `==` cannot compare EventNo and UserNo
+   |
+18 |     print(number + 1, number - number, number < 5, number == user)
+   |                                                    ^^^^^^^^^^^^^^
+   = compare the values inside: int(...)
+
+main.crn:19:19: type: -1 does not fit into u64
+   |
+19 |     print(EventNo(-1), EventNo(), EventNo(user))
+   |                   ^^
+
+main.crn:19:24: type: `EventNo` takes one u64
+   |
+19 |     print(EventNo(-1), EventNo(), EventNo(user))
+   |                        ^^^^^^^^^
+   = what it takes: EventNo(x)
+
+main.crn:19:43: type: `EventNo` needs a u64, not UserNo
+   |
+19 |     print(EventNo(-1), EventNo(), EventNo(user))
+   |                                           ^^^^
+   = take its value: int(...)
+
+main.crn:20:13: type: Reading cannot be a key or in a set, because nobody can find it there
+   |
+20 |     labels: dict[Reading, str] = {}
+   |             ^^^^
+
+main.crn:20:34: type: Reading cannot be a key or in a set, because nobody can find it there
+   |
+20 |     labels: dict[Reading, str] = {}
+   |                                  ^^
+
+main.crn:21:22: type: `wrong` is EventNo, and this is int
+   |
+21 |     wrong: EventNo = 3
+   |                      ^
+   = make it one: EventNo(...)
+
+main.crn:22:12: type: the function gives int, and this is EventNo
+   |
+22 |     return number
+   |            ^^^^^^
+   = take its value: int(...)

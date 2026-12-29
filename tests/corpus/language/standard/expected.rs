@@ -3,7 +3,7 @@
 //! What Rust brings along: files, writers, time and maps.
 
 /// How often each word is there.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tally {
     pub counts: std::collections::HashMap<String, i64>,
 }

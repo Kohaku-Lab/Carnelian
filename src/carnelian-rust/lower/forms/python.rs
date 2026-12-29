@@ -15,6 +15,8 @@ pub struct Binding {
     pub uses: Vec<String>,
     /// Types of other files that have a binding.
     pub near: Vec<PyNear>,
+    /// Distinct types that go over as scalar values.
+    pub distinct: Vec<String>,
     /// Whether a text can be no number, which is an error of its own.
     pub reads_numbers: bool,
 }
@@ -188,7 +190,8 @@ impl PyParam {
 
     /// Whether it comes as `crn::Given`, which knows more than PyO3 or keeps the object.
     pub fn is_given(&self) -> bool {
-        let has_own = self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_)));
+        let has_own =
+            self.ty.has(&|ty| matches!(ty, Type::Dict(..) | Type::Set(_) | Type::Distinct(..)));
         self.is_kept() || has_own && !self.way.is_changed()
     }
 
@@ -209,13 +212,17 @@ impl Binding {
 
     /// Whether a type like this goes over to Python, or comes from there.
     pub fn has(&self, is_it: &dyn Fn(&Type) -> bool) -> bool {
+        self.types().any(|ty| ty.has(is_it))
+    }
+
+    /// All field, parameter and result types crossing the boundary.
+    pub fn types(&self) -> impl Iterator<Item = &Type> {
         let fields = self.classes.iter().chain(&self.errors).flat_map(|class| &class.fields);
         let variants = self.enums.iter().flat_map(|one| &one.variants);
         let parts = variants.flat_map(|variant| &variant.fields);
         let params = self.all_functions().flat_map(|function| &function.params);
         let gives = self.all_functions().map(|function| &function.gives);
 
-        let mut all = fields.chain(parts).chain(params).map(|param| &param.ty).chain(gives);
-        all.any(|ty| ty.has(is_it))
+        fields.chain(parts).chain(params).map(|param| &param.ty).chain(gives)
     }
 }

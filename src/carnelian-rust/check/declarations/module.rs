@@ -9,6 +9,7 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
 use crate::program::Program;
 use crate::syntax::tree::{self, Item, Origin};
+use crate::types::Type;
 
 /// The program of a tree, and everything that is wrong with it. It is whole only when nothing is.
 /// `apis` says what the crates offer that it takes names from, and `near` what other files do. Gives what
@@ -191,6 +192,14 @@ impl Checker {
                 }
                 (Item::Function(function), Some(head)) => {
                     program.functions.push(self.function(function, head.clone(), None));
+                }
+
+                (Item::Alias(one), _) if one.distinct => {
+                    if let Some(Type::Distinct(name, base)) =
+                        self.renamed_type(&one.name.text, one.name.span)
+                    {
+                        program.distinct.push((name, *base));
+                    }
                 }
 
                 (Item::Enum(one), _) => program.enums.push(self.enumeration(one)),

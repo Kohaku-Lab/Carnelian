@@ -104,6 +104,9 @@ impl Lowerer<'_> {
             return self.plain(value);
         }
 
+        if let Type::Distinct(..) = value.ty {
+            return self.plain(value);
+        }
         if let Type::Rust(_) = value.ty {
             return self.read(value);
         }
@@ -149,6 +152,12 @@ impl Lowerer<'_> {
             }
 
             Type::Sized(_) => self.needs(Helper::ReprSized),
+            Type::Distinct(name, base) => {
+                self.needs(Helper::Repr);
+                self.shown_distinct.insert(crate::lower::names::type_name(name));
+                self.is_shown(base);
+            }
+
             Type::Enum(one) if self.shown.insert(one.name.clone()) => {
                 self.needs(Helper::Repr);
                 let all = self.variants.iter().filter(|((of, _), _)| *of == one.name);

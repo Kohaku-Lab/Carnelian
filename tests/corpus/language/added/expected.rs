@@ -27,7 +27,7 @@ impl Clone for Box<dyn Shape> {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tally {
     pub count: i64,
 }

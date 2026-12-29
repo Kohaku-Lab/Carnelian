@@ -43,6 +43,16 @@ impl Checker {
         let message = match &value.ty {
             Type::Bool | Type::Broken => return value,
             Type::None => "this gives nothing, and here it has to be true or not".to_owned(),
+            Type::Distinct(_, base) => {
+                self.wrong_type(
+                    span,
+                    format!("{} needs an explicit test", value.ty),
+                    "test its value",
+                    format!("{}(...)", base.widened()),
+                );
+                return self.broken_at(span);
+            }
+
             Type::Class(..) | Type::Any(..) | Type::Enum(_) | Type::Tuple(_) => {
                 return self.is_always_true(&value, span);
             }

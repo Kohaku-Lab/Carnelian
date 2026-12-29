@@ -20,7 +20,7 @@ export    = "export" NAME { "," NAME } "to" "python" [ "(" "release_gil" "=" ( "
 derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
 constant  = variable-of-all NEWLINE ;
 variable-of-all = NAME [ ":" type ] "=" values ;
-alias     = "type" NAME "=" type NEWLINE ;
+alias     = "type" NAME "=" [ "distinct" ] type NEWLINE ;
 enum      = [ derive ] "enum" NAME ":" NEWLINE INDENT [ TEXT NEWLINE ] ( variant | method ) { variant | method } DEDENT ;
 variant   = NAME [ "(" variable { "," variable } [ "," ] ")" ] NEWLINE ;
 class     = [ derive ] ( "class" | "struct" ) NAME [ generics ] [ "(" type { "," type } ")" ] ":" NEWLINE INDENT [ TEXT NEWLINE ] member { member } DEDENT ;

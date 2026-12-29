@@ -62,7 +62,7 @@ impl std::error::Error for SoldOut {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct New {
     pub name: String,
 }

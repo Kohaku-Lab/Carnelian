@@ -4,6 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::values::calls::arguments::many;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
+use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{Size, Type};
 
@@ -33,6 +34,76 @@ impl Checker {
 
         self.has_room(&value, size);
         (ExprKind::Narrowed(Box::new(value)), Type::Sized(size))
+    }
+
+    /// A scalar in a wrapper with an identity of its own.
+    pub fn distinct_value(
+        &mut self,
+        name: String,
+        base: Type,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+        has_types: bool,
+    ) -> (ExprKind, Type) {
+        if has_types {
+            let message = format!("`{name}` needs no type in brackets");
+            self.wrong_type(call.span, message, "call it directly", format!("{name}(...)"));
+        }
+        let [tree::Arg { name: None, value }] = args else {
+            let message = format!("`{name}` takes one {base}");
+            self.wrong_type(call.span, message, "what it takes", format!("{name}(x)"));
+            return self.not_called(args);
+        };
+
+        let value = match base {
+            Type::Sized(size) => {
+                let arg = as_it_is(self.value(value));
+                if arg.ty == base {
+                    arg
+                } else {
+                    let arg = widened(arg);
+
+                    if !(arg.ty == Type::Int
+                        || size.is_float() && arg.ty == Type::Float
+                        || arg.ty == Type::Broken)
+                    {
+                        self.differs(&arg, &base, |ty| {
+                            format!("`{name}` needs a {base}, not {ty}")
+                        });
+                        return self.broken();
+                    }
+
+                    self.has_room(&arg, size);
+                    Expr {
+                        span: arg.span,
+                        kind: ExprKind::Narrowed(Box::new(arg)),
+                        ty: base.clone(),
+                    }
+                }
+            }
+            _ => self.expected(value, &base, |ty| format!("`{name}` needs a {base}, not {ty}")),
+        };
+
+        (ExprKind::Distinct(Box::new(value)), Type::Distinct(name, Box::new(base)))
+    }
+
+    /// Takes the number inside a distinct value, with the usual widening on read.
+    pub fn scalar_inside(&mut self, arg: &Expr, wanted: Type, span: Span) -> (ExprKind, Type) {
+        let Type::Distinct(_, base) = &arg.ty else { return self.broken() };
+        if base.widened() != &wanted {
+            let message = format!("{} holds a {base}", arg.ty);
+            self.wrong_type(
+                arg.span,
+                message,
+                "take its value",
+                format!("{}(...)", base.widened()),
+            );
+            return self.broken();
+        }
+
+        let kind = ExprKind::Part { of: Box::new(arg.clone()), at: 0 };
+        let one = widened(Expr { kind, ty: *base.clone(), span });
+        (one.kind, one.ty)
     }
 
     /// Checks that a number that is written out fits. Gives whether it does.

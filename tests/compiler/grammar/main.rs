@@ -73,6 +73,8 @@ const WORDS: [&str; 11] = [
     "type",
     "any",
     "view",
+    "distinct",
+    "any",
     "@derive",
     "export",
     "to",

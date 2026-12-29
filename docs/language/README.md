@@ -204,7 +204,24 @@ type Row = list[float]
 - A value at the left edge is there in the whole file and never changes. It is written out, or made of others above
   it. In Rust a number is a `const`, a text a `&str`, and everything else is made when it is needed first.
 - To change something like it, take a copy: `own = clone(VOWELS)`.
-- `type` gives a type another name.
+- `type` gives a type another name. With `distinct` it makes a **new type** instead.
+
+```python
+type EventNo = distinct u64
+type Code = distinct str
+
+
+def following(no: EventNo) -> EventNo:
+    return EventNo(int(no) + 1)
+```
+
+A distinct type holds an `int`, a `float`, a number of a given size, or a `str`. Make one with `EventNo(5)` or
+`Code("ready")`. It prints as the value inside. Only two of the same type can be compared. For arithmetic take
+the value out first with `int(no)` or `float(reading)`; `str(code)` gives the text. The range checks of a sized
+number still apply. Except for floats, distinct values can be keys in a dict and members of a set.
+
+Rust gets a tuple struct, `pub struct EventNo(pub u64);`. A function or field exported to Python takes and gives
+an ordinary number or string. The distinct type needs no `export` line.
 
 ## None
 

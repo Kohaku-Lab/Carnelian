@@ -24,6 +24,9 @@ pub struct Module {
     pub shows: Vec<&'static str>,
     /// The traits of other files whose methods it calls.
     pub uses: Vec<String>,
+    /// Distinct scalar names and the Rust types inside them.
+    pub distinct: Vec<(String, String, bool)>,
+    pub shown_distinct: BTreeSet<String>,
     pub consts: Vec<Const>,
     pub contracts: Vec<Contract>,
     pub added: Vec<Added>,

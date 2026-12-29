@@ -1,0 +1,22 @@
+type EventNo = distinct u64
+type UserNo = distinct u64
+type Invalid = distinct list[int]
+type Reading = distinct float
+
+
+@derive(Copy)
+class User:
+    name: str
+
+
+@derive(Copy)
+enum Container:
+    Many(items: list[int])
+
+
+def bad(number: EventNo, user: UserNo) -> int:
+    print(number + 1, number - number, number < 5, number == user)
+    print(EventNo(-1), EventNo(), EventNo(user))
+    labels: dict[Reading, str] = {}
+    wrong: EventNo = 3
+    return number

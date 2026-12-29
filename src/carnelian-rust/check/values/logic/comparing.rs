@@ -84,6 +84,11 @@ impl Checker {
     fn not_compared(&mut self, op: Comparison, left: &Type, right: &Type, span: Span) {
         let message = format!("`{}` cannot compare {left} and {right}", op.mark());
         match (left, right) {
+            (Type::Distinct(_, base), _) | (_, Type::Distinct(_, base)) => {
+                let write = format!("{}(...)", base.widened());
+                self.wrong_type(span, message, "compare the values inside", write);
+            }
+
             (Type::Param(one), Type::Param(other)) if one.name == other.name => {
                 let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
                 let bound = if is_equality { "Equal" } else { "Ordered" };

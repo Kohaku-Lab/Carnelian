@@ -5,7 +5,7 @@
 //! Used by the report.
 
 /// A word and how often it comes.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Word {
     pub text: String,
     pub count: i64,

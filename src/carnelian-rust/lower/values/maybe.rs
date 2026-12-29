@@ -73,9 +73,12 @@ impl Lowerer<'_> {
         let differs = Sign::Comparison(Comparison::Differs);
 
         let holds = match inner {
-            Type::Class(..) | Type::Rust(_) | Type::Enum(_) | Type::Tuple(_) => {
-                return self.plain(value).method("is_some", vec![])
-            }
+            Type::Class(..)
+            | Type::Rust(_)
+            | Type::Enum(_)
+            | Type::Tuple(_)
+            | Type::Distinct(..) => return self.plain(value).method("is_some", vec![]),
+
             Type::Bool => one,
             Type::Int => Expr::binary(one, differs, Expr::Int(0)),
             Type::Sized(size) if !size.is_float() => Expr::binary(one, differs, Expr::Int(0)),

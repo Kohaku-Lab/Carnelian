@@ -36,6 +36,7 @@ impl Lowerer<'_> {
             ExprKind::Hold { var, value, body } => (self.hold(*var, value, body), Rep::New),
 
             ExprKind::ToFloat(inner) => (self.float_of(inner), Rep::Plain),
+            ExprKind::Distinct(inner) => self.distinct(inner, &value.ty),
             ExprKind::Widened(inner) => (self.widened(inner, value.span), Rep::Plain),
             ExprKind::Narrowed(inner) => (self.narrowed(inner, &value.ty, value.span), Rep::Plain),
             ExprKind::Arithmetic { op, left, right } if matches!(value.ty, Type::Set(_)) => {
@@ -79,7 +80,10 @@ impl Lowerer<'_> {
             ExprKind::Field { of, name: field } if matches!(of.ty.bare(), Type::Any(..)) => {
                 (self.plain(of).method(&name(field), vec![]), Rep::Ref)
             }
-            ExprKind::Field { of, name } => (self.field(of, name), Rep::Place),
+            ExprKind::Field { of, name: field } => {
+                let of = Box::new(self.plain(of));
+                (Expr::Field { of, name: name(field) }, Rep::Place)
+            }
             ExprKind::Part { of, at } => {
                 let of = Box::new(self.plain(of));
                 (Expr::Field { of, name: at.to_string() }, Rep::Place)
@@ -261,11 +265,6 @@ impl Lowerer<'_> {
             last => Box::new(last),
         };
         Expr::Block { body: lines, value: last }
-    }
-
-    /// `of.field`.
-    fn field(&mut self, of: &program::Expr, field: &str) -> Expr {
-        Expr::Field { of: Box::new(self.plain(of)), name: name(field) }
     }
 
     /// A call of a helper, which the file then needs.

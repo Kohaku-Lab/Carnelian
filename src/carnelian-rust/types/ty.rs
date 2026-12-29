@@ -14,6 +14,8 @@ pub enum Type {
     Bytes,
     /// A number that has only so much room. It is an int or a float again when something is worked out.
     Sized(Size),
+    /// A scalar with an identity of its own, and the type of the value inside.
+    Distinct(String, Box<Type>),
     List(Box<Type>),
     Set(Box<Type>),
     /// Several values side by side, each of its own type.
@@ -81,7 +83,7 @@ impl Type {
     /// The name of the class or the enum that this is.
     pub fn key(&self) -> Option<&str> {
         match self {
-            Type::Class(name, _) | Type::Any(name, _) => Some(name),
+            Type::Class(name, _) | Type::Any(name, _) | Type::Distinct(name, _) => Some(name),
             Type::Enum(one) => Some(&one.name),
             _ => None,
         }
@@ -179,7 +181,7 @@ impl Type {
         match self {
             Type::Tuple(parts) => parts.iter().all(Type::has_order),
             Type::Param(one) => one.can.order,
-            Type::Bool | Type::Str | Type::Bytes => true,
+            Type::Bool | Type::Str | Type::Bytes | Type::Distinct(..) => true,
             Type::Sized(size) => !size.is_float(),
             ty => ty.is_number(),
         }
@@ -205,6 +207,7 @@ impl Type {
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
             Type::Param(one) => one.can.key,
             Type::Enum(one) => one.is_key,
+            Type::Distinct(_, base) => base.is_key(),
             Type::Rust(one) => one.is_key,
             _ => false,
         }
@@ -221,6 +224,7 @@ impl Type {
             Type::Str | Type::Bytes | Type::Rust(_) | Type::Param(_) | Type::Function(_) => false,
             Type::Tuple(parts) => parts.iter().all(Type::is_plain),
             Type::Enum(one) => one.is_plain,
+            Type::Distinct(_, base) => base.is_plain(),
             ty => !ty.can_change(),
         }
     }
@@ -262,6 +266,7 @@ impl fmt::Display for Type {
             }
 
             Type::Enum(one) => out.write_str(short(&one.name)),
+            Type::Distinct(name, _) => out.write_str(short(name)),
             Type::Rust(one) => write!(out, "{one}"),
             Type::Maybe(inner) => write!(out, "{inner} | None"),
 

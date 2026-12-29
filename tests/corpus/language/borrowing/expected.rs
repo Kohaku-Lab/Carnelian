@@ -1,6 +1,6 @@
 // Made by Carnelian from main.crn. Change that file, not this one.
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Member {
     pub name: String,
     pub age: i64,
@@ -12,7 +12,7 @@ impl Member {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Team {
     pub members: Vec<Member>,
 }

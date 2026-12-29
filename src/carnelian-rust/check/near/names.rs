@@ -46,6 +46,8 @@ impl Checker {
         self.heads.extend(one.heads);
         self.methods.extend(one.methods);
         self.classes.extend(one.classes);
+        self.copied.extend(one.copied);
+        self.declared_eq.extend(one.declared_eq);
         self.open_classes.extend(one.open_classes);
         self.traits.extend(one.traits);
         self.kept.extend(one.kept);

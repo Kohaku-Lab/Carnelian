@@ -37,7 +37,14 @@ impl Exports {
         let mut made = Exports::default();
         for (path, data) in all {
             made.declare(path, data, &known);
+            if has(path, "std::cmp::Eq") {
+                made.declared_eq.insert(path.clone());
+            }
+            if has(path, "std::marker::Copy") {
+                made.copied.insert(path.clone());
+            }
         }
+
         for (path, item) in &api.items {
             if let Item::Alias(shape) = item {
                 made.types.extend(type_of(shape, &known).map(|ty| (path.clone(), ty)));

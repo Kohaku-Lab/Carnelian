@@ -52,12 +52,18 @@ impl Parser {
 
         // A name for a type.
         if self.is_word("type") && is_word(1) && next(2) == Some(&Kind::Mark("=")) {
+            let distinct =
+                matches!(next(3), Some(Kind::Word(word)) if word == "distinct") && is_word(4);
             self.step();
             let name = self.name("the type")?;
             self.step();
+
+            if distinct {
+                self.step();
+            }
             let ty = self.type_name()?;
             self.end_line()?;
-            return Ok(Some(Item::Alias(Alias { name, ty })));
+            return Ok(Some(Item::Alias(Alias { name, distinct, ty })));
         }
 
         // A name for a value.
