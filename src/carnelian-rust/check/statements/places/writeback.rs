@@ -1,4 +1,4 @@
-//! Immediate append and write-back of a list from a dictionary.
+//! Adjacent operations on the same collection entry.
 
 use crate::check::checker::Checker;
 use crate::syntax::tree::{Arg, Expr, ExprKind, Name, Stmt, StmtKind};
@@ -42,6 +42,36 @@ fn appended<'a>(line: &'a Stmt, name: &str) -> Option<&'a Expr> {
 }
 
 impl Checker {
+    /// `b = a[-1]` followed by `a.pop()` takes one item out and gives it to `b`.
+    pub fn popped_item(&self, lines: &[Stmt]) -> Option<Stmt> {
+        let [get, pop, ..] = lines else { return None };
+        let StmtKind::Assign { name, ty, value } = &get.kind else { return None };
+        let ExprKind::Index { of, at } = &value.kind else { return None };
+        let ExprKind::Name(list) = &of.kind else { return None };
+        let Type::List(item) = &self.meaning(list)?.place.ty else { return None };
+        if !item.can_change() || self.meaning(&name.text).is_some() {
+            return None;
+        }
+
+        let StmtKind::Value(call) = &pop.kind else { return None };
+        let ExprKind::Call { callee, args } = &call.kind else { return None };
+        let ExprKind::Attribute { of, name: method } = &callee.kind else { return None };
+        if method.text != "pop" || !matches!(&of.kind, ExprKind::Name(other) if other == list) {
+            return None;
+        }
+
+        let index = match args.as_slice() {
+            [] => "-1".to_owned(),
+            [Arg { name: None, value }] if plain(value) => write_value(value),
+            _ => return None,
+        };
+        if write_value(at) != index {
+            return None;
+        }
+        let kind = StmtKind::Assign { name: name.clone(), ty: ty.clone(), value: call.clone() };
+        Some(Stmt { kind, span: get.span.to(pop.span) })
+    }
+
     /// Folds three adjacent statements only when no use of the temporary survives them.
     pub fn list_update(&self, lines: &[Stmt]) -> Option<Stmt> {
         let [get, append, put, ..] = lines else { return None };
