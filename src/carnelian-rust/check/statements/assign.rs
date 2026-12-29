@@ -176,12 +176,17 @@ impl Checker {
             return StmtKind::Pass;
         };
 
+        if self.vars[var].site != before.site {
+            self.set_apart(before.site);
+            return StmtKind::Pass;
+        }
+
         if matches!(self.vars[var].role, Role::Param(Mode::Mutable) | Role::Me(_)) {
             let message = format!("`{}` is what the caller gave, on every way", name.text);
             self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());
             return StmtKind::Pass;
         }
-        if self.vars[var].role != Role::Local || self.vars[var].site != before.site {
+        if self.vars[var].role != Role::Local {
             self.set_apart(before.site);
             return StmtKind::Pass;
         }
@@ -227,7 +232,17 @@ impl Checker {
         }
 
         let var = self.variable(&name.text, ty, Role::Local, name.span);
+        if self.cursors.contains(&name.span.start) {
+            self.vars[var].from = Some(value.clone());
+        }
+        let is_take = self.relinks.iter().any(|r| r.take_site == Some(name.span.start));
+
         let line = self.fill(name, var, value, true);
+        if is_take {
+            if let StmtKind::Set { value, .. } = &line {
+                self.take_relink_field(var, value, name.span);
+            }
+        }
         self.name_var(name, var);
         line
     }

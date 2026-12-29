@@ -2,6 +2,7 @@
 
 mod calls;
 mod changing;
+mod cursors;
 mod heap;
 mod kinds;
 mod line;
@@ -10,4 +11,5 @@ mod storing;
 mod trees;
 
 pub use changing::Change;
+pub use cursors::RelinkSpec;
 pub use heap::{Heap, Node, Nodes, Site, Step};

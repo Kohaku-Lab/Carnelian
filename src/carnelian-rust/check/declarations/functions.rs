@@ -1,9 +1,11 @@
 //! Functions: their heads and their bodies.
 
+use std::collections::HashSet;
+
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{entered, mentions, State};
 use crate::diagnostics::Kind;
-use crate::program::{Function, Keeps, MethodKind, Mode, Role, Stmt, VarId};
+use crate::program::{Function, Keeps, MethodKind, Mode, Relink, Role, Stmt, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_param;
@@ -82,7 +84,12 @@ impl Checker {
                 lines.extend(checker.block(&function.body));
                 lines
             });
+
             self.mean_places();
+            if !self.again {
+                self.find_cursors(&lines);
+                self.find_relinks(&lines);
+            }
             if !self.again {
                 return lines;
             }
@@ -112,6 +119,7 @@ impl Checker {
             self.has_something_to_lend(lent, &head, written.name.span);
         }
 
+        let (cursors, relinks) = self.resolved_cursors();
         let is_spare = function.is_copy && !function.is_added
             || function.gives_itself && function.body.len() == 1;
         Function {
@@ -136,9 +144,36 @@ impl Checker {
             gives: head.gives,
             lent,
             raises: head.raises,
+            cursors,
+            relinks,
             body,
             span: function.name.span,
         }
+    }
+
+    /// Resolves cursor sites and relink specs into variable IDs for lowering.
+    fn resolved_cursors(&self) -> (HashSet<VarId>, Vec<Relink>) {
+        let var_at =
+            |site: usize| self.vars.iter().position(|v| v.role == Role::Local && v.site == site);
+
+        let cursors = self
+            .vars
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.role == Role::Local && self.cursors.contains(&v.site))
+            .map(|(id, _)| id)
+            .collect();
+
+        let relinks = self
+            .relinks
+            .iter()
+            .filter_map(|s| {
+                let (rest, acc) = (var_at(s.rest_site)?, var_at(s.acc_site)?);
+                let take_var = s.take_site.and_then(var_at);
+                Some(Relink { loop_span: s.loop_span, take_var, field: s.field.clone(), rest, acc })
+            })
+            .collect();
+        (cursors, relinks)
     }
 
     /// Resets per-function checker state before reading the body.
@@ -165,6 +200,9 @@ impl Checker {
         self.apart.clear();
         self.in_place.clear();
         self.parts.clear();
+
+        self.cursors.clear();
+        self.relinks.clear();
         self.told.clear();
     }
 

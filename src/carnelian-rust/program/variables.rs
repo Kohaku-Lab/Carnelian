@@ -1,7 +1,23 @@
 //! The variables of a function.
 
 use crate::program::{Expr, Mode};
+use crate::source::Span;
 use crate::types::Type;
+
+/// An in-place linked-list relinking loop (`while place is not None: ...`) lowered via `.take()`.
+#[derive(Clone, Debug)]
+pub struct Relink {
+    /// Span of the `while` statement.
+    pub loop_span: Span,
+    /// Local initialized by taking ownership from a mutable field before the loop (`at = self.head`).
+    pub take_var: Option<VarId>,
+    /// Self-boxed field name being reversed (e.g. `"next"`).
+    pub field: String,
+    /// Variable holding the saved remainder (`after` / `rest`).
+    pub rest: VarId,
+    /// Accumulator variable holding the reversed prefix (`before`).
+    pub acc: VarId,
+}
 
 /// Which variable of a function. `self` comes first, then the parameters in their order.
 pub type VarId = usize;

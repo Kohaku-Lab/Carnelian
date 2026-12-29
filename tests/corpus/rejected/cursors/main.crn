@@ -1,0 +1,85 @@
+class Node:
+    value: int
+    next: Node | None = None
+
+
+class Chain:
+    head: Node | None = None
+    size: int = 0
+
+    def touch_root(mutable self):
+        if self.head is None:
+            return
+        cur = self.head
+        while cur.next is not None:
+            cur = cur.next
+        n = self.size
+        cur.next = Node(n)
+
+    def jump_away(mutable self, other: Node):
+        if self.head is None:
+            return
+        cur = self.head
+        cur = other
+        cur.value = 1
+
+    def escape_cursor(mutable self) -> Node:
+        if self.head is None:
+            return Node(0)
+        cur = self.head
+        while cur.next is not None:
+            cur = cur.next
+        cur.value += 1
+        return cur
+
+    def missing_restore(mutable self) -> Node | None:
+        before: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            at.next = before
+            before = at
+            at = after
+        return before
+
+    def read_mid_loop(mutable self):
+        before: Node | None = None
+        at = self.head
+        while at is not None:
+            if self.head is not None:
+                print(self.head.value)
+            after = at.next
+            at.next = before
+            before = at
+            at = after
+        self.head = before
+
+    def aliased_relink(mutable self) -> Node | None:
+        saved = self.head
+        before: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            self.head.next = before
+            before = self.head
+            self.head = rest
+        self.head = before
+        return saved
+
+    def read_only_turn(self):
+        before: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            self.head.next = before
+            before = self.head
+            self.head = rest
+        self.head = before
+
+
+def turn_taken(take head: Node | None) -> Node | None:
+    before: Node | None = None
+    while head is not None:
+        rest = head.next
+        head.next = before
+        before = head
+        head = rest
+    return before

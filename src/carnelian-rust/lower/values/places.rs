@@ -27,9 +27,10 @@ impl Lowerer<'_> {
             }
 
             ExprKind::Known(of) => {
-                if let Some((name, Rep::MutRef)) = asked_place(of).and_then(|p| self.asked.get(&p))
+                if let Some((name, rep @ (Rep::MutRef | Rep::Place))) =
+                    asked_place(of).and_then(|p| self.asked.get(&p))
                 {
-                    return Lowered::new(Expr::Name(name.clone()), Rep::MutRef);
+                    return Lowered::new(Expr::Name(name.clone()), *rep);
                 }
                 let method = if self.is_boxed_field(of) { "as_deref_mut" } else { "as_mut" };
                 let inside = self.place(of).expr.method(method, vec![]);

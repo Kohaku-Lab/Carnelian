@@ -18,6 +18,9 @@ impl Lowerer<'_> {
 
     /// `var = value`.
     pub fn set(&mut self, var: VarId, value: &program::Expr, is_first: bool) -> Vec<StmtKind> {
+        if let Some(lines) = self.set_cursor_or_take(var, value, is_first) {
+            return lines;
+        }
         let name = self.plan.rust(var);
         if self.plan.is_part(var) {
             return vec![self.means(var, value, is_first)];
@@ -64,6 +67,35 @@ impl Lowerer<'_> {
             false if computes => StmtKind::compute(Expr::Name(name), value),
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
+    }
+
+    /// Lowers mutable cursor reborrows (`let mut cur = ...`) and Form A relink `.take()` inits.
+    fn set_cursor_or_take(
+        &mut self,
+        var: VarId,
+        value: &program::Expr,
+        is_first: bool,
+    ) -> Option<Vec<StmtKind>> {
+        let name = self.plan.rust(var);
+        if self.plan.cursors.contains(&var) {
+            let rhs = self.lend(value);
+            if !is_first {
+                return Some(vec![StmtKind::Assign { place: Expr::Name(name), value: rhs }]);
+            }
+
+            self.reps[var] = Rep::MutRef;
+            return Some(vec![StmtKind::Let { mutable: true, name, ty: None, value: Some(rhs) }]);
+        }
+
+        if is_first && self.plan.relinks.iter().any(|r| r.take_var == Some(var)) {
+            let taken = self.place(value).expr.method("take", vec![]);
+            let rhs = match self.is_boxed_field(value) {
+                true => unbox_option(taken),
+                false => taken,
+            };
+            return Some(vec![StmtKind::Let { mutable: true, name, ty: None, value: Some(rhs) }]);
+        }
+        None
     }
 
     /// The first line of a variable that owns nothing: it holds the pieces of a text, or looks into something.
@@ -206,4 +238,13 @@ pub fn parts(value: &program::Expr) -> Vec<&program::Expr> {
 /// Whether Rust may work out a value after it looked at the place that gets it. Ints say where they do not fit.
 pub fn computes(value: &program::Expr) -> bool {
     value.ty == Type::Float && !value.does_something()
+}
+
+/// Unboxes `Option<Box<T>>` to `Option<T>` via `.map(|one| *one)`.
+pub fn unbox_option(expr: Expr) -> Expr {
+    let unbox = Expr::Closure {
+        params: vec!["one".to_owned()],
+        value: Box::new(Expr::name("one").deref()),
+    };
+    expr.method("map", vec![unbox])
 }

@@ -1,0 +1,149 @@
+class Node:
+    value: int
+    next: Node | None = None
+
+    def append_tail(mutable self, value: int):
+        cur = self
+        while cur.next is not None:
+            cur = cur.next
+        cur.next = Node(value)
+
+    def reverse_tail(mutable self):
+        before: Node | None = None
+        while self.next is not None:
+            rest = self.next.next
+            self.next.next = before
+            before = self.next
+            self.next = rest
+        self.next = before
+
+
+class Chain:
+    head: Node | None = None
+    size: int = 0
+
+    def push_front(mutable self, value: int):
+        self.head = Node(value, self.head)
+        self.size += 1
+
+    def push_back(mutable self, value: int):
+        if self.head is None:
+            self.head = Node(value)
+            self.size += 1
+            return
+        cur = self.head
+        while cur.next is not None:
+            cur = cur.next
+        cur.next = Node(value)
+        self.size += 1
+
+    def turn_local(mutable self):
+        before: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            at.next = before
+            before = at
+            at = after
+        self.head = before
+
+    def turn_field(mutable self):
+        before: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            self.head.next = before
+            before = self.head
+            self.head = rest
+        self.head = before
+
+    def first(self) -> int:
+        if self.head is None:
+            return -1
+        return self.head.value
+
+    def last(self) -> int:
+        if self.head is None:
+            return -1
+        cur = self.head
+        while cur.next is not None:
+            cur = cur.next
+        return cur.value
+
+
+def reverse_built(n: int) -> Node | None:
+    head: Node | None = None
+    for i in range(n):
+        head = Node(i, head)
+    before: Node | None = None
+    while head is not None:
+        rest = head.next
+        head.next = before
+        before = head
+        head = rest
+    return before
+
+
+class Tree:
+    value: int
+    left: Tree | None = None
+    right: Tree | None = None
+
+    def insert(mutable self, value: int):
+        cur = self
+        while True:
+            if value < cur.value:
+                if cur.left is None:
+                    cur.left = Tree(value)
+                    return
+                cur = cur.left
+            else:
+                if cur.right is None:
+                    cur.right = Tree(value)
+                    return
+                cur = cur.right
+
+    def leftmost(self) -> int:
+        cur = self
+        while cur.left is not None:
+            cur = cur.left
+        return cur.value
+
+    def rightmost(self) -> int:
+        cur = self
+        while cur.right is not None:
+            cur = cur.right
+        return cur.value
+
+
+def main():
+    empty = Chain()
+    empty.turn_local()
+    empty.turn_field()
+    print(empty.first(), reverse_built(0) is None)
+
+    chain = Chain()
+    for i in range(100000):
+        chain.push_front(i)
+    chain.turn_local()
+    print(chain.size, chain.first(), chain.last())
+
+    chain.turn_field()
+    print(chain.first(), chain.last())
+
+    small = Chain()
+    small.push_back(1)
+    small.push_back(2)
+    small.push_back(3)
+    small.turn_local()
+    print(small.size, small.first(), small.last())
+
+    head = reverse_built(3)
+    if head is not None:
+        head.append_tail(4)
+        head.reverse_tail()
+        print(head.value, head.next is not None)
+
+    tree = Tree(5)
+    for v in [3, 7, 1, 9, 4]:
+        tree.insert(v)
+    print(tree.leftmost(), tree.rightmost())

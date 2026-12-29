@@ -9,6 +9,7 @@ use crate::check::failing::{Catching, Caught};
 use crate::check::flow::{Binding, Entered, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
+use crate::check::sharing::RelinkSpec;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
@@ -191,6 +192,10 @@ pub struct Checker {
     pub in_place: HashSet<usize>,
     /// The names that mean a part of what the function only reads, by where they stand.
     pub parts: HashSet<usize>,
+    /// Sites of locals promoted to reborrowed mutable cursors (`&mut T`).
+    pub cursors: HashSet<usize>,
+    /// In-place linked-list relinking loops discovered in this function.
+    pub relinks: Vec<RelinkSpec>,
     /// Whether the function has to be checked again, because of what was found out on the way.
     pub again: bool,
 

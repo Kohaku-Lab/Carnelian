@@ -1,0 +1,87 @@
+main.crn:17:9: type: `cur` is also in `self`, and both would change
+   |
+17 |         cur.next = Node(n)
+   |         ^^^^^^^^
+   = walk recursively on the class: if self.next is not None: self.next....
+   = change one of your own:        own = clone(cur)
+
+main.crn:24:9: type: `other` belongs to the caller, who would see the change
+   |
+24 |         cur.value = 1
+   |         ^^^^^^^^^
+   = say so in the first line: mutable other: Node
+   = change one of your own:   own = clone(cur)
+
+main.crn:32:9: type: `cur` is also in `self`, and both would change
+   |
+32 |         cur.value += 1
+   |         ^^^^^^^^^
+   = walk recursively on the class: if self.next is not None: self.next....
+   = change one of your own:        own = clone(cur)
+
+main.crn:40:13: type: `at` is also in `self`, and both would change
+   |
+40 |             at.next = before
+   |             ^^^^^^^
+   = walk recursively on the class: if self.next is not None: self.next....
+   = change one of your own:        own = clone(at)
+
+main.crn:40:23: type: this would put something into itself
+   |
+40 |             at.next = before
+   |                       ^^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:52:13: type: `at` is also in `self`, and both would change
+   |
+52 |             at.next = before
+   |             ^^^^^^^
+   = walk recursively on the class: if self.next is not None: self.next....
+   = change one of your own:        own = clone(at)
+
+main.crn:52:23: type: this would put something into itself
+   |
+52 |             at.next = before
+   |                       ^^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:60:9: type: `self` holds something that is also `saved`, and both would change
+   |
+60 |         while self.head is not None:
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = give `saved` a value of its own before: saved = clone(saved)
+   = walk recursively on the class:          if self.next is not None: self.next....
+   = change one of your own:                 own = clone(self.head)
+
+main.crn:72:13: type: `self` belongs to the caller, who would see the change
+   |
+72 |             self.head.next = before
+   |             ^^^^^^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self.head)
+
+main.crn:72:30: type: this would put something into itself
+   |
+72 |             self.head.next = before
+   |                              ^^^^^^
+   = put in a value of its own: clone(...)
+
+main.crn:74:13: type: `self` belongs to the caller, who would see the change
+   |
+74 |             self.head = rest
+   |             ^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self)
+
+main.crn:75:9: type: `self` belongs to the caller, who would see the change
+   |
+75 |         self.head = before
+   |         ^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self)
+
+main.crn:80:5: type: `head` belongs to the caller, who would see the change
+   |
+80 |     while head is not None:
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+   = change one of your own: own = clone(head)
