@@ -22,6 +22,19 @@ file includes them under `__crn_std`. When several files are built together, the
 uses a module defines it and the others refer to it. A class therefore has one Rust type throughout
 the program. The same rule applies when the project leaves Carnelian.
 
+## Optional crates
+
+A module that needs a crate gives it an optional feature in `src/carnelian-std/Cargo.toml`, and a Rust module of
+that feature's name. Its `rust:` body calls the module by its path, such as `carnelian_std::random::os_random(count)`.
+The first lowercase name after `carnelian_std::` asks for the feature. `Dict` and `Set` need no feature. Write the
+path directly, not through an alias or a grouped `use`.
+
+`cargo/library/` collects these paths from the Rust of all the files, including the library modules that they use.
+`Texts` of the lexer skips texts and comments. For `run` and Python imports the dependency goes into the temporary
+project, whose manifest is part of its cache key. For `build` and `eject`, only when the crate is needed, cargo is
+asked what the project has even with all its features on. This includes dependencies that are optional, renamed or
+inherited. When cargo cannot tell, rustc has the last word. The runtime dependency stays after `eject`.
+
 ## Back to the line of the program
 
 Each line of Rust knows the part of the `.crn` file that it comes from (`Rust::origins`). These stand in a file

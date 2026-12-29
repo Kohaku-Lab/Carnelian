@@ -11,8 +11,8 @@ A helper is Rust that the compiler adds to a file that needs it, in a module `cr
 is no crate to depend on, and a file that was made stands alone after `eject`. The module keeps the
 names of helpers apart from those of the user. Their source is in `backend/rust/helpers/sources/`,
 with `{FILE}` where the name of the `.crn` file belongs. The one exception is
-`carnelian-std`, for types: a type that stood in each file would be another one in each of them. A file with a dict
-or a set needs that crate.
+`carnelian-std`, for shared types and [optional services](cargo.md#optional-crates). A type that stood in each file
+would be another one in each of them. A file with a dict or a set needs that crate.
 
 ## Dicts and sets
 

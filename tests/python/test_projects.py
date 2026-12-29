@@ -56,6 +56,52 @@ def change(file: Path, old: str, new: str):
     file.write_text(text.replace(old, new), encoding="utf-8")
 
 
+RANDOM = """def draw(count: int) -> bytes raises IoError:
+    rust:
+        carnelian_std::random::os_random(count)
+"""
+
+
+def test_a_program_and_an_extension_get_the_features_they_need(folder: Path):
+    program = folder / "source.crn"
+    main = "\ndef main():\n    print(len(draw(37) or stop))\n"
+    program.write_text(RANDOM + main, encoding="utf-8")
+    ran = run(sys.executable, "-m", "carnelian", "run", program, at=folder)
+    assert ran.returncode == 0 and ran.stdout == "37\n", ran.stderr
+
+    program.write_text("export draw to python\n\n" + RANDOM, encoding="utf-8")
+    read = "import carnelian; carnelian.allow_imports(); import source; print(len(source.draw(51)))"
+    ran = run(sys.executable, "-c", read, at=folder)
+    assert ran.returncode == 0 and ran.stdout == "51\n", ran.stderr
+
+
+def test_the_dependency_and_its_features_in_a_project(folder: Path):
+    project = copy("rust_only", folder)
+    manifest = project / "Cargo.toml"
+    line = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
+    change(manifest, line, "")
+    check = run("cargo", "check", "--quiet", at=project)
+    assert check.returncode != 0 and "carnelian-std = { git = " in check.stderr, check.stderr
+
+    (project / "src/draw.crn").write_text(RANDOM, encoding="utf-8")
+    left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+    assert left.returncode != 0 and 'features = ["random"]' in left.stderr, left.stderr
+    assert not (project / "src/draw.rs").exists()
+
+    change(manifest, "[dependencies]", f"[dependencies]\n{line}")
+    check = run("cargo", "check", "--quiet", at=project)
+    assert check.returncode != 0 and 'features = ["random"]' in check.stderr, check.stderr
+
+    enabled = line[:-2] + ', features = ["random"] }'
+    change(manifest, line, enabled)
+    check = run("cargo", "check", "--quiet", at=project)
+    assert check.returncode == 0, check.stderr
+    left = run(sys.executable, "-m", "carnelian", "eject", at=project)
+    assert left.returncode == 0 and enabled in manifest.read_text(encoding="utf-8"), left.stderr
+    check = run("cargo", "check", "--quiet", at=project)
+    assert check.returncode == 0, check.stderr
+
+
 def test_a_cargo_project_uses_modules():
     tested = run("cargo", "test", "--quiet", at=PROJECTS / "rust_only")
     assert tested.returncode == 0, tested.stdout + tested.stderr

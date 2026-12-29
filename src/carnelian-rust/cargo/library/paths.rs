@@ -1,0 +1,49 @@
+//! Paths into `carnelian-std` in the Rust of a program.
+
+use std::collections::BTreeSet;
+
+use crate::syntax::Texts;
+
+/// The crate and its optional modules, for all files of one project.
+#[derive(Default)]
+pub struct Library {
+    pub needed: bool,
+    pub features: BTreeSet<String>,
+}
+
+impl Library {
+    /// Adds what a file needs. A type needs the crate alone, a module the feature of its name.
+    pub fn add(&mut self, rust: &str) {
+        if !rust.contains("carnelian_std") {
+            return;
+        }
+
+        let mut texts = Texts::new();
+        let mut prefix = 0;
+        for line in rust.lines() {
+            texts.visit(line, |part| {
+                if prefix == 3 {
+                    self.needed = true;
+                    if part.starts_with(|c: char| c.is_ascii_lowercase()) {
+                        self.features.insert(part.to_owned());
+                    }
+                }
+
+                prefix = match part {
+                    "carnelian_std" => 1,
+                    ":" if matches!(prefix, 1 | 2) => prefix + 1,
+                    _ => 0,
+                };
+            });
+        }
+    }
+
+    /// A dependency on the given source with all the features of the program.
+    pub fn line(&self, source: &str) -> String {
+        let features = match self.features.is_empty() {
+            true => String::new(),
+            false => format!(", features = {:?}", self.features.iter().collect::<Vec<_>>()),
+        };
+        format!("carnelian-std = {{ {source}{features} }}")
+    }
+}

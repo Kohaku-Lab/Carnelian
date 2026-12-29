@@ -6,6 +6,7 @@ use std::{fs, io};
 
 use crate::backend::rust::Rust;
 use crate::cargo::files::module_name;
+use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
@@ -18,6 +19,7 @@ use crate::stdlib::ROOT;
 #[derive(Default)]
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
+    pub library: Library,
 }
 
 impl Shared {
@@ -57,6 +59,7 @@ impl Shared {
     ) -> Result<Rust, Vec<Diagnostic>> {
         let module = self.forms(file, crates, stands_alone)?;
         let rust = crate::rust(&module, file);
+        self.library.add(&rust.text);
 
         Ok(match stands_alone {
             true => crate::backend::rust::with_comments(rust, file),

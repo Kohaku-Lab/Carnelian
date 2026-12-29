@@ -30,6 +30,11 @@ impl Texts {
 
     /// Goes behind a line.
     pub fn pass(&mut self, line: &str) {
+        self.visit(line, |_| {});
+    }
+
+    /// Visits the words and marks of a line outside of comments and texts.
+    pub fn visit(&mut self, line: &str, mut code: impl FnMut(&str)) {
         let mut rest = line;
 
         while let Some(one) = rest.chars().next() {
@@ -39,6 +44,19 @@ impl Texts {
                 Around::Raw(marks) => in_raw(rest, one, marks),
                 Around::Comment(deep) => in_comment(rest, one, deep),
             };
+
+            if matches!(self.around, Around::Code)
+                && matches!(next, Around::Code)
+                && !one.is_whitespace()
+                && !rest.starts_with("//")
+            {
+                if &rest[..len] == "r" && rest[len..].starts_with('#') {
+                    rest = &rest[len + 1..];
+                    continue;
+                }
+                code(&rest[..len]);
+            }
+
             self.around = next;
             rest = &rest[len..];
         }

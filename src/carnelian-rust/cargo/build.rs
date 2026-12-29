@@ -29,8 +29,16 @@ pub fn build(folder: impl AsRef<Path>) {
         eprintln!("carnelian: `carnelian::build` is for a build.rs, which cargo runs");
         process::exit(1);
     };
-    match folders(folder, Path::new(&out), &mut Shared::default()) {
-        Ok(0) => {}
+
+    let mut shared = Shared::default();
+    match folders(folder, Path::new(&out), &mut shared) {
+        Ok(0) => {
+            if let Some(why) = shared.library.missing(Path::new(".")) {
+                eprintln!("carnelian: {why}");
+                process::exit(1);
+            }
+        }
+
         Ok(_) => process::exit(1),
         Err(why) => {
             eprintln!("carnelian: cannot turn {} into Rust: {why}", folder.display());

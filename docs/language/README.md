@@ -608,7 +608,12 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
 ```
 
-Rust uses them like a `HashMap` and a `HashSet`. With the feature `indexmap` they turn into those of that crate, and back:
+Some standard library modules need features of `carnelian-std`. For instance, `carnelian_std::random::os_random`
+in a `rust:` block needs `features = ["random"]` on the same dependency. `carnelian run` and Python imports add
+what they need themselves. In a Cargo project `build` and `eject` tell you the line to add when cargo can show
+that the dependency is missing. `eject` leaves it in place.
+
+Rust uses dicts and sets like a `HashMap` and a `HashSet`. With the feature `indexmap` they turn into those of that crate, and back:
 `IndexMap::from(dict)`.
 
 - A class whose fields all have a default has `Default` in Rust, too.

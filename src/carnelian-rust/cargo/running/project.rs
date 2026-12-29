@@ -56,9 +56,7 @@ impl Project {
     /// Writes the files of the project: the Rust of the program, and `around` that calls it. `needs` are the lines about
     /// the crates that it uses. Gives a number that is another one when something in them is.
     pub fn write(&self, all: &Together, around: &str, needs: &str) -> io::Result<u64> {
-        let is_used = all.text.contains("carnelian_std::") && !needs.contains("carnelian-std = ");
-        let library = if is_used { library::beside(&self.folder)? } else { String::new() };
-        let manifest = self.manifest(&format!("{library}{needs}"));
+        let manifest = self.manifest(&library::dependencies(&self.folder, &all.text, needs)?);
         let first = if self.makes == Makes::Program { "src/main.rs" } else { "src/lib.rs" };
 
         // On macOS the names of Python are found when it loads the library.

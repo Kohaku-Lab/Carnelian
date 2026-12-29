@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
+pub(super) use metadata::cargo;
+
 use crate::cargo::crates::metadata::{package, Package};
 use crate::cargo::files::renew;
 use crate::cargo::near::Files;

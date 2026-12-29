@@ -131,6 +131,9 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
         changes.push(Change { path: to, text: Some(formatted(rust)), said });
     }
 
+    if let Some(why) = shared.library.missing(project) {
+        wrong.push(why);
+    }
     match wrong.is_empty() {
         true => Ok(Ok(changes)),
         false => Ok(Err(wrong.join("\n").trim_end().to_owned())),

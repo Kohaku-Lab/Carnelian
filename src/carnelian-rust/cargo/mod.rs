@@ -5,6 +5,7 @@ mod command;
 mod crates;
 mod eject;
 mod files;
+mod library;
 mod messages;
 mod near;
 mod running;

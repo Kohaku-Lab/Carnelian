@@ -6,14 +6,37 @@ use std::io;
 use std::path::Path;
 
 use crate::cargo::files::renew;
+use crate::cargo::library::Library;
 
 include!(concat!(env!("OUT_DIR"), "/library_files.rs"));
 
-/// The line of a `Cargo.toml` that asks for the crate. Its files are written beside the `folder` of the
-/// project, unless this compiler came without them.
-pub fn beside(folder: &Path) -> io::Result<String> {
+/// All dependencies of the program, including the features of `carnelian-std` that it uses.
+pub fn dependencies(folder: &Path, rust: &str, needs: &str) -> io::Result<String> {
+    let mut library = Library::default();
+    library.add(rust);
+    if !library.needed {
+        return Ok(needs.to_owned());
+    }
+
+    // The program may have taken another name from the same crate with `from rust`.
+    for line in needs.lines() {
+        if line.starts_with("carnelian_std = ") || line.starts_with("carnelian-std = ") {
+            let mut both = line.to_owned();
+            for feature in &library.features {
+                both = both.replacen("features = [", &format!("features = [{feature:?}, "), 1);
+            }
+            return Ok(needs.replacen(line, &both, 1));
+        }
+    }
+
+    let line = library.line(&beside(folder)?);
+    Ok(format!("{line}\n{needs}"))
+}
+
+/// The source of the crate, written beside the project when the compiler carries it.
+fn beside(folder: &Path) -> io::Result<String> {
     if FILES.is_empty() {
-        return Ok(format!("carnelian-std = \"={}\"\n", env!("CARGO_PKG_VERSION")));
+        return Ok(format!("version = \"={}\"", env!("CARGO_PKG_VERSION")));
     }
 
     // Another compiler may have another one.
@@ -23,5 +46,5 @@ pub fn beside(folder: &Path) -> io::Result<String> {
     for (path, text) in FILES {
         renew(&folder.with_file_name(&name).join(path), text)?;
     }
-    Ok(format!("carnelian-std = {{ path = \"../{name}\" }}\n"))
+    Ok(format!("path = \"../{name}\""))
 }
