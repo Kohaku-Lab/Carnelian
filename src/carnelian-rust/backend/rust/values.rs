@@ -1,5 +1,6 @@
 //! Values.
 
+use crate::backend::rust::heads::head;
 use crate::backend::rust::helpers::path;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
@@ -65,7 +66,7 @@ pub fn value(one: &Expr, around: u8) -> String {
 
 /// Borrows the member selected by a type test.
 fn payload(given: &Expr, variant: &str, around: u8) -> String {
-    let subject = value(given, 0);
+    let subject = head(given);
     let read = format!("match {subject} {{ {variant}(value) => value, _ => unreachable!() }}");
     bracketed(read, 0, around)
 }
@@ -158,7 +159,7 @@ fn longer(one: &Expr, around: u8) -> String {
             let ways =
                 ways.iter().map(|(error, way)| format!("    Err({error}) => {},\n", value(way, 0)));
             let ways = ways.collect::<String>();
-            bracketed(format!("match {} {{\n    {good},\n{ways}}}", value(given, 0)), 0, around)
+            bracketed(format!("match {} {{\n    {good},\n{ways}}}", head(given)), 0, around)
         }
         Expr::Assert { condition, template, args } => assertion(condition, template, args),
 
@@ -185,7 +186,7 @@ fn longer(one: &Expr, around: u8) -> String {
                 Expr::Choose { .. } => value(no, 0),
                 _ => format!("{{ {} }}", value(no, 0)),
             };
-            let (condition, yes) = (value(condition, 0), value(yes, 0));
+            let (condition, yes) = (head(condition), value(yes, 0));
             bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
         }
         Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),

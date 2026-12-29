@@ -1,5 +1,6 @@
 //! The lines of a function.
 
+use crate::backend::rust::heads::head;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::{closure_head, value};
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
@@ -21,11 +22,11 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return branches(out, deep, condition, body, otherwise, line.span);
         }
         StmtKind::For { label, pattern, source, body } => {
-            (format!("{}for {pattern} in {} {{", named(label), value(source, 0)), body)
+            (format!("{}for {pattern} in {} {{", named(label), head(source)), body)
         }
 
         StmtKind::While { label, condition: Some(condition), body } => {
-            (format!("{}while {} {{", named(label), value(condition, 0)), body)
+            (format!("{}while {} {{", named(label), head(condition)), body)
         }
         StmtKind::While { label, condition: None, body } => {
             (format!("{}loop {{", named(label)), body)
@@ -50,7 +51,7 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return;
         }
         StmtKind::LetSome { name, value: given, otherwise } => {
-            let head = format!("let Some({name}) = {} else {{", value(given, 0));
+            let head = format!("let Some({name}) = {} else {{", head(given));
             return ending(out, deep, (&head, otherwise, None), line.span);
         }
 
@@ -93,12 +94,12 @@ fn branches(
     span: Span,
 ) {
     let origin = Some(span);
-    out.line(deep, &format!("if {} {{", value(condition, 0)), origin);
+    out.line(deep, &format!("if {} {{", head(condition)), origin);
     block(out, deep + 1, body);
 
     let mut rest = otherwise;
     while let [Stmt { kind: StmtKind::If { condition, body, otherwise }, span }] = rest {
-        out.line(deep, &format!("}} else if {} {{", value(condition, 0)), Some(*span));
+        out.line(deep, &format!("}} else if {} {{", head(condition)), Some(*span));
         block(out, deep + 1, body);
         rest = otherwise;
     }
@@ -120,7 +121,7 @@ fn matched(
     span: Span,
 ) {
     let origin = Some(span);
-    let subject = value(subject, 0);
+    let subject = head(subject);
     out.line(deep, &format!("{}match {subject} {{", takes.unwrap_or("")), origin);
 
     for arm in arms {
