@@ -88,6 +88,27 @@ STOPS = {
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
     **HASH_STOPS,
+    "summarize([])": "at least one sample",
+    "summarize([-1.0])": "finite and non-negative",
+    "summarize([1.0, -0.5])": "finite and non-negative",
+    "summarize([nan()])": "finite and non-negative",
+    "summarize([1.0, nan()])": "finite and non-negative",
+    "summarize([infinity()])": "finite and non-negative",
+    "summarize([-infinity()])": "finite and non-negative",
+    "measure(0, 0, work)": "runs must be above 0",
+    "measure(-1, 0, work)": "runs must be above 0",
+    "measure(1, -1, work)": "warmup must not be negative",
+    "speedup(0.0, 1.0)": "baseline must be finite and above 0",
+    "speedup(-1.0, 1.0)": "baseline must be finite and above 0",
+    "speedup(1.0, 0.0)": "candidate must be finite and above 0",
+    "speedup(1.0, -1.0)": "candidate must be finite and above 0",
+    "speedup(nan(), 1.0)": "baseline must be finite and above 0",
+    "speedup(infinity(), 1.0)": "baseline must be finite and above 0",
+    "speedup(-infinity(), 1.0)": "baseline must be finite and above 0",
+    "speedup(1.0, nan())": "candidate must be finite and above 0",
+    "speedup(1.0, infinity())": "candidate must be finite and above 0",
+    "speedup(1.0, -infinity())": "candidate must be finite and above 0",
+    "speedup(1e308, 1e-308)": "speedup is too large for a float",
 }
 
 
@@ -99,16 +120,21 @@ from std.decimal import Decimal, parse_decimal
 from std.env import var
 from std.hashlib import Hash, Shake, blake2b, blake2s, blake3, file_digest, hmac, shake_128
 from std.json import Json, stringify
-from std.math import exp, factorial, floor, log, nan, sqrt
+from std.math import exp, factorial, floor, infinity, log, nan, sqrt
 from std.process import run
 from std.random import choice, rng_from_seed, sample
 from std.secrets import choice as secret_choice, randbelow, token_bytes
 from std.seq import chunked
+from std.bench import measure, speedup, summarize
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import from_secs
 from std.uuid import Uuid
+
+
+def work():
+    pass
 
 
 def main():

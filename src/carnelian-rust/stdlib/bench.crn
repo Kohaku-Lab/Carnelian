@@ -1,0 +1,97 @@
+"""Benchmark helpers and summary statistics for measured work."""
+
+from std.math import isfinite
+from std.statistics import mean, stdev
+from std.time import Instant
+
+
+class Stats:
+    """Summary statistics for a non-empty set of millisecond measurements."""
+
+    runs: int
+    min_ms: float
+    median_ms: float
+    mean_ms: float
+    p95_ms: float
+    max_ms: float
+    stdev_ms: float
+
+    def summary(self) -> str:
+        """A readable one-line summary of the measurements in milliseconds."""
+        return (
+            f"runs={self.runs} median={self.median_ms:.3f} ms mean={self.mean_ms:.3f} ms "
+            + f"min={self.min_ms:.3f} ms p95={self.p95_ms:.3f} ms "
+            + f"max={self.max_ms:.3f} ms stdev={self.stdev_ms:.3f} ms"
+        )
+
+    def __str__(self) -> str:
+        """The one-line summary of these measurements."""
+        return self.summary()
+
+    def __eq__(self, other: Stats) -> bool:
+        """Whether every statistic is equal."""
+        return (
+            self.runs == other.runs
+            and self.min_ms == other.min_ms
+            and self.median_ms == other.median_ms
+            and self.mean_ms == other.mean_ms
+            and self.p95_ms == other.p95_ms
+            and self.max_ms == other.max_ms
+            and self.stdev_ms == other.stdev_ms
+        )
+
+
+def summarize(samples: list[float]) -> Stats:
+    """Summarize non-negative finite milliseconds with linear-interpolated p95.
+
+    The percentile uses the exact index `19 * (n - 1) / 20` and linearly interpolates
+    between adjacent sorted samples. Standard deviation is the sample standard deviation,
+    with 0.0 for one sample. Empty, negative, NaN and infinite samples stop the program.
+    """
+    assert len(samples) > 0, "at least one sample is required"
+    for sample in samples:
+        assert sample >= 0.0 and isfinite(sample), "samples must be finite and non-negative"
+
+    cleaned = [0.0 if sample == 0.0 else sample for sample in samples]
+    ordered = sorted(cleaned)
+    count = len(ordered)
+    middle = count // 2
+    if count % 2 == 0:
+        median = ordered[middle - 1] + (ordered[middle] - ordered[middle - 1]) / 2.0
+    else:
+        median = ordered[middle]
+
+    scaled = 19 * (count - 1)
+    lower = scaled // 20
+    upper = lower + 1 if lower + 1 < count else lower
+    weight = (scaled % 20) / 20.0
+    p95 = ordered[lower] + (ordered[upper] - ordered[lower]) * weight
+
+    mean_ms = mean(ordered)
+    stdev_ms = 0.0 if count == 1 else stdev(ordered)
+    return Stats(count, ordered[0], median, mean_ms, p95, ordered[-1], stdev_ms)
+
+
+def measure(runs: int, warmup: int, work: ()) -> Stats:
+    """Run warmups, time the requested runs, and summarize elapsed milliseconds."""
+    assert runs > 0, "runs must be above 0"
+    assert warmup >= 0, "warmup must not be negative"
+
+    for _ in range(warmup):
+        work()
+
+    samples: list[float] = []
+    for _ in range(runs):
+        started = Instant()
+        work()
+        samples.append(started.elapsed().as_nanos() / 1_000_000.0)
+    return summarize(samples)
+
+
+def speedup(baseline_ms: float, candidate_ms: float) -> float:
+    """Return how many times faster candidate time is than baseline time."""
+    assert baseline_ms > 0.0 and isfinite(baseline_ms), "baseline must be finite and above 0"
+    assert candidate_ms > 0.0 and isfinite(candidate_ms), "candidate must be finite and above 0"
+    result = baseline_ms / candidate_ms
+    assert isfinite(result), "speedup is too large for a float"
+    return result
