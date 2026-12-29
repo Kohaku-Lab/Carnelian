@@ -89,6 +89,17 @@ Python. `read_text` turns `\r\n` within quotes into `\n`, and `read_bytes(path).
 **`md5` and `sha1` are for checking files and compatibility, not for security.** Use `sha256`, `sha512`, and
 `hmac_sha256` where security matters.
 
+### `std.uuid`
+
+| Name | What it does |
+|---|---|
+| `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, dict key |
+| `parse_uuid(text)` | parses canonical, compact hex, `{...}` braced, or `urn:uuid:` form, or raises `UuidError` |
+| `uuid4()` | random version 4 UUID from the operating system's secure random source, or raises `IoError` |
+| `uuid5(namespace, name)` | deterministic version 5 UUID from SHA-1 of `namespace` and UTF-8 `name` |
+| `nil_uuid()`, `namespace_dns()`, `namespace_url()`, `namespace_oid()`, `namespace_x500()` | standard RFC 4122 UUIDs |
+| `UuidError` | a text that is not a valid UUID |
+
 ## Text and lists
 
 ### `std.text`

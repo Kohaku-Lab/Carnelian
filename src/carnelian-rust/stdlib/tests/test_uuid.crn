@@ -1,0 +1,125 @@
+"""Runnable tests for the standard UUID module."""
+
+from std.uuid import (
+    Uuid,
+    UuidError,
+    namespace_dns,
+    namespace_oid,
+    namespace_url,
+    namespace_x500,
+    nil_uuid,
+    parse_uuid,
+    uuid4,
+    uuid5,
+)
+
+
+def check_parsing_and_formatting():
+    """Checks canonical, compact, uppercase, braced, and URN parsing and str/hex output."""
+    canonical = "550e8400-e29b-41d4-a716-446655440000"
+    u = parse_uuid(canonical) or stop
+    assert str(u) == canonical
+    assert u.hex() == "550e8400e29b41d4a716446655440000"
+    assert len(u.as_bytes()) == 16
+    assert u.version() == 4
+    assert Uuid(u.as_bytes()) == u
+
+    for form in [
+        "550E8400-E29B-41D4-A716-446655440000",
+        "550e8400e29b41d4a716446655440000",
+        "{550e8400-e29b-41d4-a716-446655440000}",
+        "{550e8400e29b41d4a716446655440000}",
+        "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
+        "URN:UUID:550E8400-E29B-41D4-A716-446655440000",
+    ]:
+        parsed = parse_uuid(form) or stop
+        assert parsed == u
+
+    # Non-RFC-4122 variants have version None (matching Python).
+    assert str(nil_uuid()) == "00000000-0000-0000-0000-000000000000"
+    assert nil_uuid().version() is None
+    assert str(namespace_dns()) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert namespace_dns().version() == 1
+    assert str(namespace_url()) == "6ba7b811-9dad-11d1-80b4-00c04fd430c8"
+    assert str(namespace_oid()) == "6ba7b812-9dad-11d1-80b4-00c04fd430c8"
+    assert str(namespace_x500()) == "6ba7b814-9dad-11d1-80b4-00c04fd430c8"
+
+
+def check_invalid_inputs():
+    """Checks malformed UUID strings raise UuidError."""
+    bad_inputs = [
+        "",
+        "550e8400-e29b-41d4-a716-44665544000",
+        "550e8400-e29b-41d4-a716-4466554400000",
+        "550e8400-e29b-41d4-a716-44665544000g",
+        "550e84-00e29b-41d4-a716-446655440000",
+        "{550e8400-e29b-41d4-a716-446655440000",
+        "550e8400-e29b-41d4-a716-446655440000}",
+        "urn:uuid:not-a-uuid",
+        "550e8400_e29b_41d4_a716_446655440000",
+    ]
+    for text in bad_inputs:
+        failed = False
+        try:
+            parse_uuid(text)
+        except UuidError:
+            failed = True
+        assert failed, f"expected UuidError for {text}"
+
+
+def check_equality_order_and_dict_key():
+    """Checks equality, ordering, set membership, and dict key usage."""
+    a = parse_uuid("00000000-0000-4000-8000-000000000001") or stop
+    b = parse_uuid("00000000-0000-4000-8000-000000000002") or stop
+    a_copy = parse_uuid("00000000-0000-4000-8000-000000000001") or stop
+
+    assert a == a_copy
+    assert a != b
+    assert a < b
+    assert not b < a
+    assert not a < a_copy
+    assert sorted([b, nil_uuid(), a]) == [nil_uuid(), a, b]
+
+    labels: dict[Uuid, str] = {a: "first", b: "second"}
+    assert labels[a_copy] == "first"
+    assert labels[b] == "second"
+    assert a_copy in labels
+
+    seen: set[Uuid] = {a, b, a_copy}
+    assert len(seen) == 2
+
+
+def check_uuid5():
+    """Checks deterministic RFC 4122 / Python uuid5 vectors."""
+    # Standard RFC 4122 / Python vector: uuid.uuid5(uuid.NAMESPACE_DNS, "python.org").
+    py = uuid5(namespace_dns(), "python.org")
+    assert str(py) == "886313e1-3b8a-5372-9b90-0c9aee199e5d"
+    assert py.version() == 5
+
+    # Empty name and UTF-8 name.
+    assert uuid5(namespace_dns(), "python.org") == py
+    assert uuid5(namespace_url(), "https://example.com").version() == 5
+    assert uuid5(namespace_dns(), "café") != uuid5(namespace_dns(), "cafe")
+
+
+def check_uuid4():
+    """Checks OS-backed uuid4 version, variant, formatting, and uniqueness."""
+    seen: set[Uuid] = set()
+    for _ in range(32):
+        u = uuid4() or stop
+        assert u.version() == 4
+        raw = u.as_bytes()
+        assert (raw[6] >> 4) == 4
+        assert (raw[8] & 0xC0) == 0x80
+        assert (parse_uuid(str(u)) or stop) == u
+        seen.add(u)
+    assert len(seen) == 32
+
+
+def main():
+    """Runs all UUID checks."""
+    check_parsing_and_formatting()
+    check_invalid_inputs()
+    check_equality_order_and_dict_key()
+    check_uuid5()
+    check_uuid4()

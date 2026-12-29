@@ -20,6 +20,7 @@ import sys
 import tempfile
 import textwrap
 import urllib.parse
+import uuid
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
@@ -62,7 +63,7 @@ def test_the_document_tells_of_every_name():
     text = (ROOT / "docs" / "library" / "README.md").read_text(encoding="utf-8")
     parts = dict(re.findall(r"^### `(std\.\w+)`\n(.*?)(?=^##|\Z)", text, re.MULTILINE | re.DOTALL))
     modules = [file for file in LIBRARY.rglob("*.crn") if TESTS not in file.parents]
-    assert len(modules) == 21
+    assert len(modules) == 22
 
     for file in modules:
         source = file.read_text(encoding="utf-8")
@@ -524,6 +525,15 @@ from std.datetime import (
     parse_date,
     parse_datetime,
     strptime,
+UUID = """
+from std.uuid import (
+    UuidError,
+    namespace_dns,
+    namespace_oid,
+    namespace_url,
+    namespace_x500,
+    parse_uuid,
+    uuid5,
 )
 
 
@@ -596,6 +606,16 @@ def main():
         try:
             print((strptime(text, pattern) or raise).isoformat())
         except DateTimeError:
+    namespaces = [namespace_dns(), namespace_url(), namespace_oid(), namespace_x500()]
+    for ns in namespaces:
+        for name in NAMES:
+            u = uuid5(ns, name)
+            print(str(u), u.hex(), u.version())
+    for text in TEXTS:
+        try:
+            u = parse_uuid(text)
+            print(str(u), u.version())
+        except UuidError:
             print("wrong")
 """
 
@@ -797,6 +817,34 @@ def test_dates_and_times_match_python(folder: Path):
         )
         == wanted
     )
+def test_uuid_matches_python(folder: Path):
+    names = ["", "python.org", "https://example.com/a?b=1", "café", "a" * 200]
+    texts = [
+        "550e8400-e29b-41d4-a716-446655440000",
+        "550E8400-E29B-41D4-A716-446655440000",
+        "550e8400e29b41d4a716446655440000",
+        "{550e8400-e29b-41d4-a716-446655440000}",
+        "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
+        "00000000-0000-0000-0000-000000000000",
+        "not-a-uuid",
+        "550e8400-e29b-41d4-a716-44665544000g",
+    ]
+    namespaces = [uuid.NAMESPACE_DNS, uuid.NAMESPACE_URL, uuid.NAMESPACE_OID, uuid.NAMESPACE_X500]
+
+    wanted = []
+    for ns in namespaces:
+        for name in names:
+            u = uuid.uuid5(ns, name)
+            wanted.append(f"{u} {u.hex} {u.version}")
+    for text in texts:
+        try:
+            u = uuid.UUID(text)
+            wanted.append(f"{u} {u.version}")
+        except ValueError:
+            wanted.append("wrong")
+    assert lines(folder, UUID, names=names, texts=texts) == wanted
+
+
 HASHLIB = """
 from std.hashlib import Sha256, crc32, file_sha256, hmac_sha256, md5, sha1, sha256, sha512
 
@@ -962,6 +1010,7 @@ STOPS = {
     "float((run(no_args) or stop).code)": "args must not be empty",
     'float((run(["cargo"], timeout=-1.0) or stop).code)': "non-negative finite",
     'float((run(["cargo"], timeout=nan()) or stop).code)': "non-negative finite",
+    'float(len(Uuid(b"short").as_bytes()))': "a UUID has 16 bytes",
 }
 
 STOPPING = """
@@ -979,6 +1028,7 @@ from std.statistics import correlation, linear_regression, mean, median, median_
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
 from std.time import from_secs
+from std.uuid import Uuid
 
 
 def main():

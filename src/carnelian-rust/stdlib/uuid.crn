@@ -1,0 +1,138 @@
+"""RFC 4122 / 9562 universally unique identifiers (UUIDs).
+
+Supports parsing, formatting, equality, ordering, hashing for dict keys, deterministic name-based `uuid5`,
+and operating-system random `uuid4`.
+"""
+
+from .encoding.hex import digit
+from .hashlib import sha1
+
+
+class UuidError(Exception):
+    """A text that is not a valid UUID."""
+
+
+class Uuid:
+    """A 128-bit universally unique identifier."""
+
+    _bytes: bytes
+
+    def __init__(self, data: bytes):
+        """Creates a UUID from 16 raw bytes in big-endian order."""
+        assert len(data) == 16, "a UUID has 16 bytes"
+        self._bytes = clone(data)
+
+    def as_bytes(self) -> bytes:
+        """The 16 bytes of the UUID in big-endian order."""
+        return clone(self._bytes)
+
+    def hex(self) -> str:
+        """The 32 lowercase hexadecimal digits without hyphens."""
+        return self._bytes.hex()
+
+    def version(self) -> int | None:
+        """The version number (such as 4 or 5) for RFC 4122 UUIDs, or None for other variants."""
+        if (self._bytes[8] & 0xC0) == 0x80:
+            return (self._bytes[6] >> 4) & 0x0F
+        return None
+
+    def __str__(self) -> str:
+        """Canonical lowercase hyphenated 8-4-4-4-12 text form."""
+        b = self._bytes
+        return f"{b[0:4].hex()}-{b[4:6].hex()}-{b[6:8].hex()}-{b[8:10].hex()}-{b[10:16].hex()}"
+
+    def __eq__(self, other: Uuid) -> bool:
+        """Whether both UUIDs hold the same 16 bytes."""
+        return self._bytes == other._bytes
+
+    def __lt__(self, other: Uuid) -> bool:
+        """Unsigned 128-bit big-endian order, matching Python's `UUID`."""
+        for at in range(16):
+            left = self._bytes[at]
+            right = other._bytes[at]
+            if left != right:
+                return left < right
+        return False
+
+    def __hash__(self) -> int:
+        """A hash of the 16 bytes so a `Uuid` can be a dict key or set member."""
+        return hash(self._bytes)
+
+
+def nil_uuid() -> Uuid:
+    """The nil UUID (`00000000-0000-0000-0000-000000000000`)."""
+    return Uuid(b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+
+
+def namespace_dns() -> Uuid:
+    """Standard RFC 4122 DNS namespace UUID (`6ba7b810-9dad-11d1-80b4-00c04fd430c8`)."""
+    return Uuid(b"\x6b\xa7\xb8\x10\x9d\xad\x11\xd1\x80\xb4\x00\xc0\x4f\xd4\x30\xc8")
+
+
+def namespace_url() -> Uuid:
+    """Standard RFC 4122 URL namespace UUID (`6ba7b811-9dad-11d1-80b4-00c04fd430c8`)."""
+    return Uuid(b"\x6b\xa7\xb8\x11\x9d\xad\x11\xd1\x80\xb4\x00\xc0\x4f\xd4\x30\xc8")
+
+
+def namespace_oid() -> Uuid:
+    """Standard RFC 4122 OID namespace UUID (`6ba7b812-9dad-11d1-80b4-00c04fd430c8`)."""
+    return Uuid(b"\x6b\xa7\xb8\x12\x9d\xad\x11\xd1\x80\xb4\x00\xc0\x4f\xd4\x30\xc8")
+
+
+def namespace_x500() -> Uuid:
+    """Standard RFC 4122 X.500 DN namespace UUID (`6ba7b814-9dad-11d1-80b4-00c04fd430c8`)."""
+    return Uuid(b"\x6b\xa7\xb8\x14\x9d\xad\x11\xd1\x80\xb4\x00\xc0\x4f\xd4\x30\xc8")
+
+
+def parse_uuid(text: str) -> Uuid raises UuidError:
+    """Parses a UUID from hyphenated, compact hex, `{...}` braced, or `urn:uuid:` form."""
+    raw = text.encode()
+    if len(raw) >= 9 and text.lower().startswith("urn:uuid:"):
+        raw = raw[9:]
+    elif len(raw) >= 2 and raw[0] == 123 and raw[-1] == 125:
+        raw = raw[1 : len(raw) - 1]
+
+    hex_bytes = _strip_canonical_hyphens(raw) or raise
+    out: list[int] = []
+    for at in range(0, 32, 2):
+        high = digit(hex_bytes[at])
+        low = digit(hex_bytes[at + 1])
+        if high is None or low is None:
+            raise UuidError("UUID contains a non-hexadecimal character")
+        out.append(high * 16 + low)
+    return Uuid(bytes(out))
+
+
+def _strip_canonical_hyphens(raw: bytes) -> bytes raises UuidError:
+    """Accepts either 32 compact hex bytes or 36 bytes with hyphens at 8, 13, 18 and 23."""
+    if len(raw) == 32:
+        return clone(raw)
+    if len(raw) == 36:
+        if raw[8] != 45 or raw[13] != 45 or raw[18] != 45 or raw[23] != 45:
+            raise UuidError("UUID hyphens must stand at positions 8, 13, 18 and 23")
+        return raw[0:8] + raw[9:13] + raw[14:18] + raw[19:23] + raw[24:36]
+    raise UuidError(f"UUID must have 32 hex digits (or 36 with hyphens), got {len(raw)} bytes")
+
+
+def uuid5(namespace: Uuid, name: str) -> Uuid:
+    """Deterministic version 5 UUID from a SHA-1 hash of `namespace` and UTF-8 `name`."""
+    digest = sha1(namespace.as_bytes() + name.encode()).digest()
+    raw = [byte for byte in digest[:16]]
+    raw[6] = (raw[6] & 0x0F) | 0x50
+    raw[8] = (raw[8] & 0x3F) | 0x80
+    return Uuid(bytes(raw))
+
+
+def uuid4() -> Uuid raises IoError:
+    """Random version 4 UUID generated from the operating system's secure random source."""
+    data = _os_random(16) or raise
+    raw = [byte for byte in data]
+    raw[6] = (raw[6] & 0x0F) | 0x40
+    raw[8] = (raw[8] & 0x3F) | 0x80
+    return Uuid(bytes(raw))
+
+
+def _os_random(count: int) -> bytes raises IoError:
+    """Requests `count` random bytes from the operating system."""
+    rust:
+        carnelian_std::random::os_random(count)
