@@ -1,6 +1,6 @@
 //! The lines of a function.
 
-use crate::lower::forms::Expr;
+use crate::lower::forms::{Expr, Sign};
 use crate::source::Span;
 
 /// A line, and the part of the `.crn` file it comes from.
@@ -35,6 +35,8 @@ pub enum StmtKind {
     LetSome { name: String, value: Expr, otherwise: Vec<Stmt> },
     /// `place = value;`
     Assign { place: Expr, value: Expr },
+    /// `place += value;`, or the same with another sign
+    Compute { place: Expr, sign: Sign, value: Expr },
     /// `'label: for pattern in source { body }`
     For { label: Option<String>, pattern: String, source: Expr, body: Vec<Stmt> },
     /// `'label: while condition { body }`, or `loop { body }`
@@ -71,4 +73,16 @@ pub struct Arm {
     pub pattern: String,
     pub guard: Option<Expr>,
     pub body: Vec<Stmt>,
+}
+
+impl StmtKind {
+    /// `place = value;` for a float, or `place += more;` where the value begins with the place.
+    pub fn compute(place: Expr, value: Expr) -> Self {
+        match value {
+            Expr::Binary { sign: Sign::Op(op), left, right } if left.is_the_place(&place) => {
+                StmtKind::Compute { place, sign: Sign::Op(op), value: *right }
+            }
+            value => StmtKind::Assign { place, value },
+        }
+    }
 }

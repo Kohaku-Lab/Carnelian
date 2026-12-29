@@ -1,0 +1,45 @@
+"""Floats that change in place, and several names that are asked for `None` together."""
+
+
+class Tea:
+    price: float
+    left: int
+
+    def raised(mutable self, by: float):
+        self.price += by * 2.0
+        self.price -= 1.0 - by
+        self.left += 1
+
+
+def total(xs: list[float]) -> float:
+    sum_of = 0.0
+    for x in xs:
+        sum_of += x
+        sum_of = sum_of * 2.0
+    return sum_of
+
+
+def both(a: Tea | None, b: Tea | None, count: int | None) -> float:
+    if a is not None and b is not None and count is not None:
+        return a.price + b.price + float(count)
+    one = a.price if a is not None and b is not None else 0.0
+    if a is not None and b is not None:
+        return b.price
+    return one
+
+
+def main():
+    tea = Tea(1.5, 2)
+    tea.raised(0.5)
+    print(tea.price, tea.left, total([1.0, 2.0]))
+    print(both(tea, Tea(3.0, 1), 2), both(tea, None, 2))
+    print(both(tea, tea, None))
+    print(both(None, None, None))
+
+    counts: dict[str, float] = {"a": 1.0}
+    counts["a"] += 2.5
+    print(counts)
+    row = [1.0, 2.0]
+    row[1] = row[1] - row[0]
+    row[0] /= 4.0
+    print(row)

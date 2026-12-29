@@ -183,6 +183,18 @@ pub enum Expr {
 }
 
 impl Expr {
+    /// Whether this is the variable or the field `place`.
+    pub fn is_the_place(&self, place: &Expr) -> bool {
+        match (self, place) {
+            (Expr::Name(one), Expr::Name(other)) => one == other,
+            (Expr::Deref(one), Expr::Deref(other)) => one.is_the_place(other),
+            (Expr::Field { of: one, name }, Expr::Field { of: other, name: same }) => {
+                name == same && one.is_the_place(other)
+            }
+            _ => false,
+        }
+    }
+
     /// `&self`.
     pub fn borrow(self) -> Expr {
         Expr::Borrow(Box::new(self))

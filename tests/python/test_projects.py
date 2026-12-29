@@ -401,6 +401,17 @@ def test_the_stub_is_that_of_today():
     assert stub == made.stdout
 
 
+@pytest.mark.parametrize("name", ["rust_python", "crate_user"])
+def test_clippy_has_nothing_to_say(name: str):
+    if run("cargo", "clippy", "--version", at=ROOT).returncode != 0:
+        pytest.skip("clippy is not installed")
+
+    features = ["--features", "python"] if name == "rust_python" else []
+    command = ["cargo", "clippy", "--quiet", "--no-deps", "--all-targets", *features]
+    ran = run(*command, "--", "-D", "warnings", at=PROJECTS / name)
+    assert ran.returncode == 0, ran.stderr
+
+
 def test_a_mistake_ends_the_build_at_its_line(folder: Path):
     project = copy("rust_only", folder)
     change(project / "src/rank.crn", "counts.get(player.team, 0)", 'counts.get(player.team, "")')

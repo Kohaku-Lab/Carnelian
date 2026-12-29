@@ -57,10 +57,12 @@ impl Lowerer<'_> {
         // Rust learns nothing from a `None` alone.
         let is_none = matches!(value.kind, ExprKind::Nothing);
         let ty = (is_none || needs_size(value)).then(|| owned(&value.ty));
+        let computes = computes(value);
         let value = self.owned(value);
         let mutable = self.plan.changes(var);
         vec![match is_first {
             true => StmtKind::Let { mutable, name, ty, value: Some(value) },
+            false if computes => StmtKind::compute(Expr::Name(name), value),
             false => StmtKind::Assign { place: Expr::Name(name), value },
         }]
     }
@@ -145,13 +147,17 @@ impl Lowerer<'_> {
             );
         }
 
+        let computes = computes(value);
         let value = self.owned(value);
         let target = self.place(place);
         let place = match target.rep {
             Rep::MutRef => target.expr.deref(),
             _ => target.expr,
         };
-        vec![StmtKind::Assign { place, value }]
+        vec![match computes {
+            true => StmtKind::compute(place, value),
+            false => StmtKind::Assign { place, value },
+        }]
     }
 
     /// `del place`, where the place is an entry of a dict or a slice of a list.
@@ -267,4 +273,9 @@ pub fn parts(value: &program::Expr) -> Vec<&program::Expr> {
         }
         _ => vec![value],
     }
+}
+
+/// Whether Rust may work out a value after it looked at the place that gets it. Ints say where they do not fit.
+pub fn computes(value: &program::Expr) -> bool {
+    value.ty == Type::Float && !value.does_something()
 }

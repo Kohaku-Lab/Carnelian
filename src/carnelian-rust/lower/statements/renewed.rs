@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::plan::place as in_memory;
+use crate::lower::statements::assign::computes;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::types::builtins::Method;
@@ -40,9 +41,15 @@ impl Lowerer<'_> {
         };
         let name = self.plan.free("place");
         let one = Expr::name(&name).deref();
+
+        let computes = computes(value);
         let value = self.with(before, one.clone(), value);
         let begin = StmtKind::Let { mutable: false, name, ty: None, value: Some(found) };
-        Some(vec![begin, StmtKind::Assign { place: one, value }])
+        let line = match computes {
+            true => StmtKind::compute(one, value),
+            false => StmtKind::Assign { place: one, value },
+        };
+        Some(vec![begin, line])
     }
 
     /// A small value, in which `made` stands for the value `one` in it.

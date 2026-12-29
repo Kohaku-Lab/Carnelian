@@ -168,8 +168,12 @@ fn simple(line: &StmtKind) -> String {
                 None => format!("{word} {name}{ty};"),
             }
         }
+
         StmtKind::Assign { place, value: given } => {
             format!("{} = {};", value(place, 0), value(given, 0))
+        }
+        StmtKind::Compute { place, sign, value: given } => {
+            format!("{} {}= {};", value(place, 0), sign.text(), value(given, 0))
         }
         StmtKind::If { .. } | StmtKind::For { .. } | StmtKind::While { .. } => String::new(),
         StmtKind::LetSome { .. } | StmtKind::Match { .. } => String::new(),
