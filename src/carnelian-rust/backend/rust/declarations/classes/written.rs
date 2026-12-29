@@ -1,8 +1,8 @@
 //! Classes and errors.
 
+use crate::backend::rust::declarations::classes::recursive;
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
-use crate::backend::rust::declarations::recursive;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::lower::forms::{Const, Struct};
