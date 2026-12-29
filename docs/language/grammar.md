@@ -60,14 +60,15 @@ targets   = several "," several { "," several } ;
 starred   = NAME "," { NAME "," } "*" NAME { "," NAME } [ "," ] | "*" NAME "," [ NAME { "," NAME } [ "," ] ] ;
 several   = target | "(" target "," target { "," target } ")" ;
 update    = "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "|=" | "&=" | "^=" | "<<=" | ">>=" ;
-flow      = "if" value block { "elif" value block } [ "else" block ]
-          | "while" value block
+flow      = "if" test block { "elif" test block } [ "else" block ]
+          | "while" test block
           | "for" names "in" value block
           | "try" block ( handler { handler } [ "else" block ] [ "finally" block ] | "finally" block )
           | "with" context { "," context } block
           | "match" value ":" NEWLINE INDENT arm { arm } DEDENT ;
 handler   = "except" ( NAME | "(" NAME { "," NAME } ")" ) [ "as" NAME ] block ;
 context   = value | part "as" NAME ;
+test      = value | NAME ":=" value ;
 arm       = "case" cases [ "if" value ] block ;
 cases     = case | case "," case { "," piece } ;
 piece     = case | "*" NAME ;

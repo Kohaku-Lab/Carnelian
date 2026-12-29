@@ -138,18 +138,23 @@ fn take_names(leaves: &mut Vec<Leaf>, start: usize) {
     leaves[end - 1].text.clear();
 }
 
-/// Does not write the brackets around all names that a `for` gives.
+/// Does not write the brackets around all names that a `for` gives, or that stand before a `=`.
 fn free_target(leaves: &mut [Leaf]) {
-    if !leaves[0].is("for") || !leaves[1].is("(") {
+    let (start, behind) = if leaves[0].is("for") { (1, "in") } else { (0, "=") };
+    if !leaves.get(start).is_some_and(|leaf| leaf.is("(")) {
         return;
     }
-    let close = leaves.iter().position(|leaf| leaf.id == leaves[1].partner);
-    let is_all = |at: &usize| leaves.get(at + 1).is_some_and(|leaf| leaf.is("in"));
+
+    let close = leaves.iter().position(|leaf| leaf.id == leaves[start].partner);
+    let is_all = |at: &usize| leaves.get(at + 1).is_some_and(|leaf| leaf.is(behind));
     let has_notes = |at: &usize| {
-        leaves[1..=*at].iter().any(|leaf| !leaf.notes.is_empty() || leaf.kind == Kind::Comment)
+        leaves[start..=*at].iter().any(|leaf| !leaf.notes.is_empty() || leaf.kind == Kind::Comment)
     };
-    if let Some(close) = close.filter(|at| is_all(at) && !has_notes(at)) {
-        leaves[1].text.clear();
+
+    // A single name with a comma would look like a slip without them.
+    let is_plain = |at: &usize| start == 1 || !leaves[at - 1].is(",");
+    if let Some(close) = close.filter(|at| is_all(at) && !has_notes(at) && is_plain(at)) {
+        leaves[start].text.clear();
         leaves[close].text.clear();
     }
 }
@@ -235,7 +240,10 @@ fn wrap(leaves: &mut Vec<Leaf>, start: usize, end: usize) {
         return;
     }
     if is_around(leaves, start, end) {
-        if !is_needless(&leaves[start..end]) {
+        let is_named = leaves.get(start + 2).is_some_and(|leaf| leaf.is(":="));
+        let is_asked =
+            ["if", "elif", "while"].iter().any(|word| start > 0 && leaves[start - 1].is(word));
+        if is_named && !is_asked || !is_needless(&leaves[start..end]) {
             return;
         }
 
@@ -268,10 +276,6 @@ fn wrap(leaves: &mut Vec<Leaf>, start: usize, end: usize) {
 
 /// Whether a pair of brackets is there for the reader alone.
 fn is_needless(pair: &[Leaf]) -> bool {
-    if pair.get(2).is_some_and(|leaf| leaf.is(":=")) {
-        return false;
-    }
-
     let inside = Line { leaves: pair[1..pair.len() - 1].to_vec(), ..Line::default() };
     let has_notes = pair[..pair.len() - 1].iter().any(|leaf| !leaf.notes.is_empty());
     let is_one = inside.breaks().iter().all(|well| *well < COMMA);

@@ -168,6 +168,7 @@ repeated: `b"ab" * 2` gives `b"abab"`.
 
 `if (n := len(xs)) > 3:` computes `len(xs)` once. Both branches and the lines below know `n`. Only the first
 value in an `if` or `elif` condition may take a name this way. An `elif` binds only if its test is reached.
+The brackets may go when the name gets the whole test: `if user := find(name):`.
 
 - `for` goes through a list, the characters of a text, the keys of a dict, `d.items()`, `d.values()`,
   `range(...)`, `reversed(xs)`, `enumerate(xs)`, `enumerate(xs, start=1)` and `zip(xs, ys)`, and an object that has `__iter__`. These can stand in each other:

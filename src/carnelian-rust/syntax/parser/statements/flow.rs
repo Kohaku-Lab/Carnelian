@@ -20,7 +20,7 @@ impl Parser {
         }
 
         if self.eat_word("while") {
-            let condition = self.value()?;
+            let condition = self.condition()?;
             let body = self.block("`while`")?;
             return Ok(Some(StmtKind::While { condition, body }));
         }
@@ -41,9 +41,9 @@ impl Parser {
 
     /// Reads the rest of an `if`, with every `elif` and `else`.
     fn branches(&mut self) -> Parsed<StmtKind> {
-        let mut branches = vec![(self.value()?, self.block("`if`")?)];
+        let mut branches = vec![(self.condition()?, self.block("`if`")?)];
         while self.eat_word("elif") {
-            branches.push((self.value()?, self.block("`elif`")?));
+            branches.push((self.condition()?, self.block("`elif`")?));
         }
 
         let otherwise = match self.eat_word("else") {

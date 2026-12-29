@@ -300,7 +300,7 @@ def test_the_document_about_abstractions_is_compiled(folder: Path):
 
 def test_the_document_about_the_library_is_compiled(folder: Path):
     blocks = readme_blocks("python", "docs/library/README.md")
-    assert len(blocks) == 2
+    assert len(blocks) == 3
     for at, block in enumerate(blocks):
         (folder / f"block{at}.crn").write_text(block, encoding="utf-8")
         ran = carnelian("check", f"block{at}.crn", folder=folder)

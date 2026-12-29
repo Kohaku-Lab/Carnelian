@@ -99,15 +99,32 @@ impl Parser {
         Ok(Expr { kind: ExprKind::Bytes(all), span: start.to(self.behind()) })
     }
 
+    /// Reads what an `if` asks. A name that gets the whole of it needs no brackets.
+    pub fn condition(&mut self) -> Parsed<Expr> {
+        let start = self.here().span;
+        match self.binding()? {
+            Some(kind) => Ok(Expr { kind, span: start.to(self.behind()) }),
+            None => self.value(),
+        }
+    }
+
+    /// Reads `name := value`, if that stands here.
+    fn binding(&mut self) -> Parsed<Option<ExprKind>> {
+        if self.tokens.get(self.at + 1).is_none_or(|token| token.kind != Kind::Mark(":=")) {
+            return Ok(None);
+        }
+
+        let name = self.name("the value of this condition")?;
+        self.step();
+        let value = Box::new(self.value()?);
+        Ok(Some(ExprKind::Bind { name, value }))
+    }
+
     /// Reads a value in brackets, or a tuple; its place includes them.
     fn bracketed(&mut self) -> Parsed<Expr> {
         let start = self.step();
-        if self.tokens.get(self.at + 1).is_some_and(|token| token.kind == Kind::Mark(":=")) {
-            let name = self.name("the value of this condition")?;
-            self.step();
-            let value = Box::new(self.value()?);
+        if let Some(kind) = self.binding()? {
             self.need(")", "after the value that gets the name")?;
-            let kind = ExprKind::Bind { name, value };
             return Ok(Expr { kind, span: start.to(self.behind()) });
         }
 
