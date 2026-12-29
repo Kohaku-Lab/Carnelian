@@ -101,7 +101,11 @@ pub fn whole(path: &std::path::PathBuf) -> Result<String, std::io::Error> {
     let mut text = b"".to_vec();
     for byte in std::io::Read::bytes(file) {
         let byte = byte? as i64;
-        text = crn::join(&text, &crn::to_bytes(&vec![byte], 81));
+        text = {
+            let mut joined = text.to_vec();
+            joined.extend(crn::to_bytes(&vec![byte], 81));
+            joined
+        };
     }
     Ok(crn::stop(crn::decode(&text), 82))
 }
@@ -251,13 +255,6 @@ mod crn {
         fn neg(self) -> Int {
             Int(self.0.and_then(|number| number.checked_neg().ok_or(TOO_LARGE)))
         }
-    }
-
-    /// A new list with the items of both.
-    pub fn join<T: Clone>(first: &[T], second: &[T]) -> Vec<T> {
-        let mut all = first.to_vec();
-        all.extend_from_slice(second);
-        all
     }
 
     /// A text could not be read as what it should be.

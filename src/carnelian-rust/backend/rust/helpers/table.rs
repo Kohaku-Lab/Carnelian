@@ -7,8 +7,9 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 73] = [
+const TABLE: &[Row] = &[
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
+    (Helper::Best, "best", include_str!("sources/reductions/best.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
     (Helper::Chars, "chars", include_str!("sources/texts/parts/chars.rs")),
     (Helper::Close, "close", include_str!("sources/files/open/close.rs")),
@@ -75,6 +76,8 @@ const TABLE: [Row; 73] = [
     (Helper::Sum, "sum", include_str!("sources/numbers/ints/sum.rs")),
     (Helper::SumFloats, "sum_floats", include_str!("sources/numbers/floats/sum_floats.rs")),
     (Helper::Swap, "swap", include_str!("sources/lists/parts/swap.rs")),
+    (Helper::Total, "total", include_str!("sources/reductions/total.rs")),
+    (Helper::TotalFloats, "total_floats", include_str!("sources/reductions/total_floats.rs")),
     (Helper::ToBytes, "to_bytes", include_str!("sources/bytes/to_bytes.rs")),
     (Helper::Whole, "whole", include_str!("sources/numbers/floats/whole.rs")),
     (Helper::Write, "write", include_str!("sources/files/open/write.rs")),

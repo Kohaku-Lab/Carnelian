@@ -1,6 +1,7 @@
 //! One comparison, and `in`.
 
 use crate::check::checker::Checker;
+use crate::check::values::calls::as_it_is;
 use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind};
@@ -54,6 +55,24 @@ impl Checker {
             return ExprKind::Broken;
         }
 
+        Self::comparison(op, left, right)
+    }
+
+    /// Two numbers in their original width when stored the same way.
+    pub(super) fn same_width(left: Expr, right: Expr) -> (Expr, Expr) {
+        let same = matches!((&left.kind, &right.kind),
+            (ExprKind::Widened(a), ExprKind::Widened(b)) if a.ty == b.ty);
+        if same {
+            (as_it_is(left), as_it_is(right))
+        } else {
+            (left, right)
+        }
+    }
+
+    /// The comparison itself, with the conversions that it needs.
+    fn comparison(op: Comparison, left: Expr, right: Expr) -> ExprKind {
+        let (left, right) = Self::same_width(left, right);
+
         // A written int is as good as a float. Another one is compared as it is.
         let is_written = |one: &Expr| matches!(one.kind, ExprKind::Int(_));
         let left = if is_written(&left) { fitted(left, &right.ty) } else { left };
@@ -101,7 +120,10 @@ impl Checker {
             return ExprKind::Broken;
         }
 
-        let item = fitted(item, &wanted);
+        let item = match &item.kind {
+            ExprKind::Widened(one) if one.ty == wanted => as_it_is(item),
+            _ => fitted(item, &wanted),
+        };
         let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
         if !wanted.takes(&item.ty) && !is_number_in_list {
             let message = format!("a {} is never in a {}", item.ty, of.ty);

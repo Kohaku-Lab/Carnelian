@@ -6,6 +6,7 @@ use crate::lower::statements::apart;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{Expr as Expression, ExprKind, Key, Sort, VarId};
 use crate::source::Span;
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -45,14 +46,28 @@ impl Lowerer<'_> {
     }
 
     /// `sorted(...)[0]`: a reference to the item that comes first, which needs no list in order.
-    pub fn first_of(&mut self, sort: &Sort, span: Span) -> Option<Expr> {
+    pub fn first_of(&mut self, sort: &Sort, span: Span) -> Option<(Expr, Rep)> {
         if sort.key.as_ref().is_some_and(|key| key.value.does_something()) {
             return None;
         }
+
+        let closure = self.order_of_two(sort, sort.ty.is_plain(), span);
+        if let ExprKind::Comprehension(made) = &sort.list.kind {
+            let simple = match &sort.key {
+                Some(key) => simple_key(&key.value, key.item),
+                None => Self::simple_order(&sort.ty),
+            };
+            if simple
+                && sort.reverse.as_ref().is_none_or(|rev| matches!(rev.kind, ExprKind::Bool(_)))
+            {
+                return Some(self.winner(made, closure, span));
+            }
+        }
+
         let list = self.read(&sort.list);
         let line = self.line(span);
-        let closure = self.order_of_two(sort, sort.ty.is_plain(), span);
-        Some(self.help(Helper::First, vec![list, line, closure]))
+        let first = self.help(Helper::First, vec![list, line, closure]);
+        Some((if sort.ty.is_plain() { first.deref() } else { first }, Rep::Ref))
     }
 
     /// `|a, b| ...`, which says which of two items comes first.
@@ -184,6 +199,12 @@ impl Lowerer<'_> {
         value
     }
 
+    /// Whether comparing items has no effects or failures of its own.
+    pub fn simple_order(ty: &Type) -> bool {
+        matches!(ty, Type::Int | Type::Str | Type::Bool | Type::Bytes)
+            || matches!(ty, Type::Tuple(parts) if parts.iter().all(Self::simple_order))
+    }
+
     /// The order of two values of type `ty`.
     pub fn compare(&mut self, left: &Lowered, right: &Lowered, ty: &Type, span: Span) -> Expr {
         let (left, right) = (left.clone(), right.clone());
@@ -228,6 +249,21 @@ impl Lowerer<'_> {
             _ => right.read(),
         };
         left.expr.method("cmp", vec![right])
+    }
+}
+
+/// A key that only looks at the item, with no other effects or failures.
+fn simple_key(value: &Expression, item: VarId) -> bool {
+    if !Lowerer::simple_order(&value.ty) {
+        return false;
+    }
+
+    match &value.kind {
+        ExprKind::Tuple(parts) => parts.iter().all(|part| simple_key(part, item)),
+        ExprKind::Builtin { function: Function::Len, args } => {
+            args[0].is_direct() && args[0].root() == Some(item)
+        }
+        _ => value.is_direct() && value.root() == Some(item),
     }
 }
 

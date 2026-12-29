@@ -4,5 +4,6 @@ mod comprehensions;
 mod dicts;
 mod lists;
 mod pieces;
+mod reductions;
 mod sorting;
 mod walking;

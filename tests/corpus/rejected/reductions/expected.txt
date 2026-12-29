@@ -1,0 +1,27 @@
+main.crn:5:12: type: the function gives int, and this is str
+  |
+5 |     return sum([x for x in xs])
+  |            ^^^^^^^^^^^^^^^^^^^^
+
+main.crn:5:16: type: `sum` adds up a list of int or float, and this is list[str]
+  |
+5 |     return sum([x for x in xs])
+  |                ^^^^^^^^^^^^^^^
+
+main.crn:9:21: type: the list holds str, and this is int
+  |
+9 |     return "".join([x for x in xs])
+  |                     ^
+
+main.crn:13:17: error: this may raise `ParseError`, and nothing says what happens then
+   |
+13 |     return max([int(x) for x in xs])
+   |                 ^^^^^^
+   = pass it on to the caller:   int(x) or raise
+   = raise an error of your own: int(x) or raise SomeError(...)
+   = end the program there:      int(x) or stop
+
+main.crn:17:12: type: a int is never in a list[str]
+   |
+17 |     return x in ["a", "b"]
+   |            ^

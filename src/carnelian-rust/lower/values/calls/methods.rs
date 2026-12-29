@@ -200,6 +200,10 @@ impl Lowerer<'_> {
     ) -> (Expr, Rep) {
         if method == Method::Join {
             let texts = self.looked_through(&args[0]);
+            if let program::ExprKind::Comprehension(made) = &args[0].kind {
+                return (self.join_texts(of, made, span), Rep::New);
+            }
+            let texts = self.plain(&args[0]);
             return (texts.method("join", vec![text(self.value(of))]), Rep::New);
         }
         let args: Vec<Expr> = args.iter().map(|arg| text(self.value(arg))).collect();

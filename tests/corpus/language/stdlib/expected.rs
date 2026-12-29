@@ -328,19 +328,22 @@ pub fn parse_query(query: &str) -> Result<Vec<(String, String)>, UrlError> {
 
 /// The query for names and values, with `%20` for a space.
 pub fn encode_query(pairs: &[(String, String)]) -> String {
-    ({
-        let mut out = Vec::new();
-        for (name, value) in pairs {
-            out.push(format!("{}={}", percent_encode(name), percent_encode(value)));
+    let mut joined = String::new();
+    let mut first = true;
+    for (name, value) in pairs {
+        if !first {
+            joined.push_str("&");
         }
-        out
-    }).join("&")
+        first = false;
+        joined.push_str(&format!("{}={}", percent_encode(name), percent_encode(value)));
+    }
+    joined
 }
 
 /// Whether a byte needs no percent sign.
 fn _stays(byte: i64) -> bool {
     let is_letter = 65 <= byte && byte <= 90 || 97 <= byte && byte <= 122;
-    is_letter || 48 <= byte && byte <= 57 || vec![45, 46, 95, 126].contains(&byte)
+    is_letter || 48 <= byte && byte <= 57 || [45, 46, 95, 126].contains(&byte)
 }
 
 mod crn {

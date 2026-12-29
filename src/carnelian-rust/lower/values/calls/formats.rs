@@ -1,7 +1,7 @@
 //! Texts with values in them, and what is printed.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Sign, Why};
+use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::statements::parts;
 use crate::lower::values::Rep;
 use crate::program::{self, Op, Piece, Spec};
@@ -35,11 +35,7 @@ impl Lowerer<'_> {
     pub fn joined(&mut self, value: &program::Expr) -> Expr {
         if let program::ExprKind::Join { left, right } = &value.kind {
             if value.ty != Type::Str {
-                for part in [left, right].into_iter().filter(|part| part.is_place()) {
-                    self.note_because(part, Why::Together);
-                }
-                let args = vec![self.read(left), self.read(right)];
-                return self.help(Helper::Join, args);
+                return self.join_lists(left, right, value.span);
             }
         }
 

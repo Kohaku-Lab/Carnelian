@@ -77,6 +77,19 @@ impl Lowerer<'_> {
             return self.plain(of).method("contains", vec![key]);
         }
 
+        self.in_list(of, item)
+    }
+
+    /// Whether a list or a sequence of bytes contains an item.
+    fn in_list(&mut self, of: &program::Expr, item: &program::Expr) -> Expr {
+        if let program::ExprKind::List(items) = &of.kind {
+            let literal = |one: &program::Expr| matches!(one.kind, program::ExprKind::Text(_));
+            if item.ty == Type::Str && items.iter().all(literal) {
+                let words = Expr::Array(items.iter().map(|one| self.plain(one)).collect());
+                return words.method("contains", vec![text(self.value(item)).borrow()]);
+            }
+        }
+
         // The numbers of bytes, and others with only so much room, are compared as ints.
         let size = match &of.ty {
             Type::Bytes => Some(Size::U8),
@@ -87,7 +100,10 @@ impl Lowerer<'_> {
             _ => None,
         };
 
-        let list = self.plain(of);
+        let list = match self.plain(of) {
+            Expr::Items(items) => Expr::Array(items),
+            list => list,
+        };
         if let Some(size) = size {
             return self.contains_size(list, size, item);
         }

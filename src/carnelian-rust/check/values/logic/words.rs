@@ -1,7 +1,7 @@
 //! What is true: conditions, comparisons and choices.
 
 use crate::check::checker::Checker;
-use crate::check::values::calls::says_no_type;
+use crate::check::values::calls::{says_no_type, widened};
 use crate::check::values::value::{fitted, known};
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Logic};
@@ -191,8 +191,11 @@ impl Checker {
             return self.compare(op, left, right, span);
         }
 
+        let (left, right) = Self::same_width(left, right);
+
         let (kind, _) = self.once("left", left, |checker, left| {
             let (kind, ty) = checker.once("next", right, |checker, next| {
+                let (left, next) = (widened(left), widened(next));
                 let first = checker.compare(op, left, next.clone(), span);
                 let others = checker.chain(next, rest, span);
                 let of_bool = |kind| Box::new(Expr { kind, ty: Type::Bool, span });

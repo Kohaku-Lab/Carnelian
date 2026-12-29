@@ -5,6 +5,8 @@
 pub enum Helper {
     /// Gives an int without its sign.
     Abs,
+    /// The best item of a comprehension so far.
+    Best,
     /// Writes a bool as text.
     BoolText,
     /// Writes what is still waiting, and closes a file.
@@ -132,6 +134,10 @@ pub enum Helper {
     Sum,
     /// Adds up floats.
     SumFloats,
+    /// An integer sum as the terms arrive.
+    Total,
+    /// A compensated sum as the terms arrive.
+    TotalFloats,
     /// Lets two items of a list change places.
     Swap,
     /// Makes bytes of ints.

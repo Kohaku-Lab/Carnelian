@@ -1,0 +1,17 @@
+"""Consumers still check each element and every failure."""
+
+
+def words(xs: list[str]) -> int:
+    return sum([x for x in xs])
+
+
+def numbers(xs: list[int]) -> str:
+    return "".join([x for x in xs])
+
+
+def unhandled(xs: list[str]) -> int:
+    return max([int(x) for x in xs])
+
+
+def incompatible(x: u64) -> bool:
+    return x in ["a", "b"]

@@ -1,10 +1,12 @@
 //! Lists that are written out, and parts of a list.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::types::owned;
+use crate::lower::values::collections::comprehensions::{in_a_block, new};
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind};
+use crate::source::Span;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -17,6 +19,33 @@ impl Lowerer<'_> {
             }
             _ => Expr::Items(items.iter().map(|one| self.owned(one)).collect()),
         }
+    }
+
+    /// Joins two lists, using the first one again when nothing else needs it.
+    pub fn join_lists(&mut self, left: &program::Expr, right: &program::Expr, span: Span) -> Expr {
+        let (first, second) = (self.value(left), self.value(right));
+        let own = |rep, part: &program::Expr| {
+            rep == Rep::New || (rep == Rep::Place && self.plan.is_last(part))
+        };
+        let (take_first, take_second) = (own(first.rep, left), own(second.rep, right));
+
+        for (part, taken) in [(left, take_first), (right, take_second)] {
+            if !taken && !matches!(part.kind, ExprKind::Bytes(_)) {
+                self.note_because(part, Why::Together);
+            }
+        }
+        if !take_first && !take_second {
+            return self.help(Helper::Join, vec![first.read(), second.read()]);
+        }
+
+        let out = self.plan.free("joined");
+        let begin = if take_first { first.expr } else { first.expr.method("to_vec", vec![]) };
+        let (method, more) = match take_second || matches!(right.kind, ExprKind::Bytes(_)) {
+            true => ("extend", second.expr),
+            false => ("extend_from_slice", second.read()),
+        };
+        let extend = StmtKind::Value(Expr::name(&out).method(method, vec![more]));
+        in_a_block(vec![new(&out, begin), extend], Expr::Name(out), span)
     }
 
     /// `of[at]`, which is `value`: a reference to the item, or a small item itself.
@@ -40,7 +69,7 @@ impl Lowerer<'_> {
 
         if let (ExprKind::Sorted(sort), ExprKind::Int(0)) = (&of.kind, &at.kind) {
             if let Some(first) = self.first_of(sort, value.span) {
-                return (if value.ty.is_plain() { first.deref() } else { first }, Rep::Ref);
+                return first;
             }
         }
 

@@ -120,13 +120,11 @@ pub fn areas(shapes: &[Box<dyn Shape>]) -> Vec<f64> {
 }
 
 pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {
-    *crn::first(&({
-        let mut out = Vec::new();
-        for item in items {
-            out.push(item.area());
-        }
-        out
-    }), 42, |&a, &b| crn::order(b, a, 42))
+    let mut best = crn::best::<f64>();
+    for item in items {
+        best.consider(item.area(), |&a, &b| b.partial_cmp(&a));
+    }
+    best.finish(42)
 }
 
 pub fn main() {
@@ -144,6 +142,45 @@ pub fn main() {
 }
 
 mod crn {
+    /// The first of the best items so far, and whether any comparison failed.
+    pub struct Best<T> {
+        item: Option<T>,
+        unordered: bool,
+    }
+
+    /// Begins a search for a minimum or a maximum.
+    pub fn best<T>() -> Best<T> {
+        Best { item: None, unordered: false }
+    }
+
+    impl<T> Best<T> {
+        /// Keeps the next item only if it comes before the current one.
+        pub fn consider<R>(&mut self, item: T, order: impl Fn(&T, &T) -> R)
+        where
+            R: Into<Option<std::cmp::Ordering>>,
+        {
+            if let Some(old) = &self.item {
+                match order(&item, old).into() {
+                    Some(value) if value.is_lt() => {}
+                    Some(_) => return,
+                    None => self.unordered = true,
+                }
+            }
+            self.item = Some(item);
+        }
+
+        /// Gives the best item, or stops if the items had no order or there were none.
+        pub fn finish(self, line: u32) -> T {
+            if self.unordered {
+                panic!("main.crn:{line}: NaN has no order");
+            }
+            match self.item {
+                Some(item) => item,
+                None => panic!("main.crn:{line}: the list is empty"),
+            }
+        }
+    }
+
     /// A bool as it is written in a program.
     pub fn bool_text(value: bool) -> &'static str {
         if value { "True" } else { "False" }
@@ -163,15 +200,6 @@ mod crn {
             panic!("main.crn:{line}: division by zero");
         }
         a / b
-    }
-
-    /// The first value that no other comes before, or a stop that names the line when there is none.
-    pub fn first<T>(all: &[T], line: u32, order: impl Fn(&T, &T) -> std::cmp::Ordering) -> &T {
-        let best = all.iter().reduce(|best, one| if order(one, best).is_lt() { one } else { best });
-        match best {
-            Some(best) => best,
-            None => panic!("main.crn:{line}: the list is empty"),
-        }
     }
 
     /// The shortest text that is read as the same float again.
@@ -276,14 +304,6 @@ mod crn {
     steps! {
         Div div whole_part;
         Rem rem rest;
-    }
-
-    /// The order of two floats, or a stop that names the line when one is NaN.
-    pub fn order(a: f64, b: f64, line: u32) -> std::cmp::Ordering {
-        match a.partial_cmp(&b) {
-            Some(order) => order,
-            None => panic!("main.crn:{line}: NaN has no order"),
-        }
     }
 
     /// A value as it is written in a program.

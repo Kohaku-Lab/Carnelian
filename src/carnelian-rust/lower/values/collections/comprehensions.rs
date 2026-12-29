@@ -6,6 +6,8 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
 use crate::lower::values::Hold;
 use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Test};
+use crate::lower::values::Rep;
+use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Source, Test};
 use crate::source::Span;
 
 impl Lowerer<'_> {
@@ -25,6 +27,18 @@ impl Lowerer<'_> {
             Hold::Own => self.owned(&made.element),
             Hold::Seen => self.read(&made.element),
             Hold::Lent => self.read_exactly(&made.element),
+    /// The lines that build the list under the name `out`. A view holds references.
+    pub fn build(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<StmtKind> {
+        let taken = self.taken_items(made, is_view);
+        let by_value = taken.is_some();
+        let (pattern, source) =
+            taken.unwrap_or_else(|| self.walk_for(&made.each, &[&made.element]));
+        let first = std::mem::take(&mut self.first);
+
+        let element = match (is_view, by_value) {
+            (true, _) => self.read(&made.element),
+            (_, true) => self.plain(&made.element),
+            _ => self.owned(&made.element),
         };
         let push = StmtKind::Value(Expr::name(out).method("push", vec![element]));
 
@@ -32,6 +46,34 @@ impl Lowerer<'_> {
         let body = self.when(&made.each.conditions, vec![line]);
         let body = Self::with_first(first, body, made.element.span);
         vec![new(out, Expr::NoItems), StmtKind::For { label: None, pattern, source, body }]
+    }
+
+    /// Moves items through a filter on a list that a call just made.
+    fn taken_items(&mut self, made: &Comprehension, is_view: bool) -> Option<(String, Expr)> {
+        let Source::List(of) = &made.each.source else { return None };
+        let ExprKind::Local(item) = made.element.kind else { return None };
+        if is_view
+            || made.each.items != [item]
+            || made.element.ty.is_plain()
+            || self.plan.changes(item)
+        {
+            return None;
+        }
+
+        if !matches!(
+            of.kind,
+            ExprKind::Call { .. }
+                | ExprKind::CallMethod { .. }
+                | ExprKind::Comprehension(_)
+                | ExprKind::Join { .. }
+                | ExprKind::List(_)
+        ) {
+            return None;
+        }
+
+        let list = self.plain(of);
+        self.reps[item] = Rep::Place;
+        Some((self.plan.rust(item), list))
     }
 
     /// The dict as one value.
@@ -121,19 +163,19 @@ impl Lowerer<'_> {
     }
 
     /// The head of the loop for `each`, inside of which these values are worked out.
-    fn walk_for(&mut self, each: &Each, values: &[&program::Expr]) -> (String, Expr) {
+    pub(super) fn walk_for(&mut self, each: &Each, values: &[&program::Expr]) -> (String, Expr) {
         let (used, changed) = seen(each, values);
         self.walk(each, &used, &changed)
     }
 }
 
 /// `let mut name = value;`
-fn new(name: &str, value: Expr) -> StmtKind {
+pub(super) fn new(name: &str, value: Expr) -> StmtKind {
     StmtKind::Let { mutable: true, name: name.to_owned(), ty: None, value: Some(value) }
 }
 
 /// `{ lines value }`
-fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr {
+pub(super) fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr {
     let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
     Expr::Block { body, value: Box::new(value) }
 }

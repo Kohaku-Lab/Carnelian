@@ -102,6 +102,17 @@ so the line stays as `let _ = crn::item(&rows, i, 3);`.
 `x = [...]` becomes a `let` and a `for`, as people write Rust. Inside another value it becomes a block
 `{ ... }` in its place, so that what stands before it is still done before it.
 
+A comprehension consumed by `sum`, `min`, `max` or `str.join` instead updates a running result inside the same
+loop (`lower/values/collections/reductions.rs`). A filter skips both the element and the update. Integer sums use
+an `i128` until the final range check; float sums keep the rounding correction. A tie keeps the first item. A float
+comparison with no order stops only after every item has been evaluated. Keys that might fail or call functions,
+and comparisons by user code, still get a separate pass over the completed list. `any` and `all` use a short-circuiting
+iterator or a loop that can propagate failures.
+
+A filter on a list returned by a call can move whole items into the result. When the left operand of list addition
+is already owned and dead afterwards, the result can reuse its storage. Membership in a list literal uses a fixed array.
+Comparisons and membership between numbers of the same storage type need no conversion, even above `i64::MAX`.
+
 ## Errors
 
 A function that raises gives a `Result`, and `or raise` becomes `?`. With several errors the type is an

@@ -1,0 +1,8 @@
+[1, 2, 4] 21 2 4
+True True
+1.0 0
+9223372036854775807
+:two:one: skip twoskipone
+['a', 'b', 'two', 'skip', 'one', ''] True
+4
+not a number
