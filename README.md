@@ -383,8 +383,18 @@ source .venv/bin/activate      # on Windows: .venv\Scripts\activate
 uv pip install -e ".[dev]"
 ```
 
-Then run an example. `carnelian run` runs the function `main()` of a file, together with the files that it takes
-names from:
+Then start a new project (`--lib` for a Rust library, `--python` for a Python package):
+
+```console
+$ carnelian new shop
+Created shop/
+  cd shop
+  carnelian run src/shop.crn
+  cargo test
+```
+
+Or run an example in this repository directly. `carnelian run` runs the function `main()` of a file, together with the
+files that it takes names from:
 
 ```console
 $ carnelian run examples/language/enums/enums.crn
@@ -399,6 +409,7 @@ True
 
 | Command | What it does |
 |---|---|
+| `carnelian new NAME` | starts a new project (`--lib` for a Rust library, `--python` for Python bindings) |
 | `carnelian run FILE.crn` | runs a program, with the arguments behind it |
 | `carnelian check FILE.crn` | says what is wrong with a file, and does not run it |
 | `carnelian build FILE.crn` | shows the Rust of a file, or writes it with `-o` |

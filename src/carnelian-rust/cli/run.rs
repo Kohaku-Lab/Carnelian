@@ -5,11 +5,13 @@ use std::io::{self, Write};
 use crate::cargo::cargo;
 use crate::cli::explain::explain;
 use crate::cli::files::{build, check, eject, format, start, stubs};
+use crate::cli::new::{new, Kind};
 use crate::serve::serve;
 
 /// Every way to call the command.
 const USAGE: &str = "\
-usage: carnelian check FILE...                 say what is wrong
+usage: carnelian new NAME [--lib | --python]   start a new project
+       carnelian check FILE...                 say what is wrong
        carnelian run FILE [ARGUMENTS...]       run its `def main():`
        carnelian build FILE [-o OUT.rs]        write the Rust it becomes
        carnelian cargo ...                     run cargo, with errors at the lines of `.crn` files
@@ -41,6 +43,14 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> io::Res
     match args.as_slice() {
         [] | ["--help"] => writeln!(to.out, "{USAGE}")?,
         ["--version"] => writeln!(to.out, "carnelian {}", crate::VERSION)?,
+
+        ["new", name] => return new(name, Kind::Program, &mut to),
+        ["new", name, "--lib"] | ["new", "--lib", name] => {
+            return new(name, Kind::Library, &mut to)
+        }
+        ["new", name, "--python"] | ["new", "--python", name] => {
+            return new(name, Kind::Python, &mut to)
+        }
 
         ["check", files @ ..] if !files.is_empty() => return check(files, &mut to),
         ["stubs", files @ .., "-o", made] if !files.is_empty() => {

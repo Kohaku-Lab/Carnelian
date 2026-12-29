@@ -1,0 +1,126 @@
+"""End-to-end checks for `carnelian new` across all three project templates."""
+
+import os
+import shutil
+import subprocess
+import sys
+import venv
+from pathlib import Path
+
+from crates import TARGET, environment
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def run(
+    *command: str | Path, at: Path, extra_env: dict[str, str | None] | None = None
+) -> subprocess.CompletedProcess:
+    """Runs a command in a folder with the shared Cargo environment."""
+    env = dict(environment())
+    for key, value in (extra_env or {}).items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
+    return subprocess.run(
+        [str(part) for part in command],
+        cwd=at,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def write_patch_config(parent: Path) -> None:
+    """Points the git dependency URL in generated manifests at this local repo."""
+    config = parent / ".cargo" / "config.toml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    root = ROOT.as_posix()
+    config.write_text(
+        '[patch."https://github.com/Kohaku-Lab/Carnelian"]\n'
+        f'carnelian = {{ path = "{root}" }}\n'
+        f'carnelian-std = {{ path = "{root}/src/carnelian-std" }}\n',
+        encoding="utf-8",
+    )
+
+
+def venv_python(venv_dir: Path) -> Path:
+    """The Python executable inside a freshly created virtual environment."""
+    if os.name == "nt":
+        return venv_dir / "Scripts" / "python.exe"
+    return venv_dir / "bin" / "python"
+
+
+def test_new_projects_build_and_run():
+    """Creates program, library, and Python projects and runs their tools end to end."""
+    base = TARGET / "projects" / "carnelian_new"
+    shutil.rmtree(base, ignore_errors=True)
+    base.mkdir(parents=True)
+    write_patch_config(base)
+
+    # 1. Runnable program (default)
+    made = run(sys.executable, "-m", "carnelian", "new", "demo-app", at=base)
+    assert made.returncode == 0, made.stderr
+    assert "carnelian run src/demo_app.crn" in made.stdout
+    app = base / "demo-app"
+    assert not (app / ".git").exists() and (app / ".gitignore").exists()
+
+    ran = run(sys.executable, "-m", "carnelian", "run", "src/demo_app.crn", at=app)
+    assert ran.returncode == 0 and ran.stdout == "Hello, demo-app!\n", ran.stderr
+
+    tested = run("cargo", "test", "--quiet", at=app)
+    assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr
+
+    cargo_ran = run("cargo", "run", "--quiet", at=app)
+    assert cargo_ran.returncode == 0 and cargo_ran.stdout == "Hello, demo-app!\n", cargo_ran.stderr
+
+    # 2. Rust library (--lib)
+    made = run(sys.executable, "-m", "carnelian", "new", "demo-lib", "--lib", at=base)
+    assert made.returncode == 0, made.stderr
+    lib = base / "demo-lib"
+
+    tested = run("cargo", "test", "--quiet", at=lib)
+    assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr
+
+    ejected = run(sys.executable, "-m", "carnelian", "eject", at=lib)
+    assert ejected.returncode == 0 and not (lib / "build.rs").exists(), ejected.stderr
+    assert (lib / "src/demo_lib.rs").exists()
+    tested = run("cargo", "test", "--quiet", at=lib)
+    assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr
+
+    # 3. Rust + Python package (--python)
+    made = run(sys.executable, "-m", "carnelian", "new", "demo-py", "--python", at=base)
+    assert made.returncode == 0, made.stderr
+    py = base / "demo-py"
+
+    tested = run("cargo", "test", "--quiet", at=py)
+    assert tested.returncode == 0 and "1 passed" in tested.stdout, tested.stdout + tested.stderr
+
+    # Verify generated Python & stub files match Black and Ruff.
+    py_files = [py / "src/demo_py/__init__.py", py / "src/demo_py/_rs.pyi"]
+    for tool in [["black", "--check", "--quiet"], ["ruff", "check"]]:
+        checked = run(sys.executable, "-m", *tool, *py_files, at=ROOT)
+        assert checked.returncode == 0, checked.stdout + checked.stderr
+
+    # Build and install once with `maturin develop` into an isolated virtual environment.
+    env_dir = base / "venv"
+    use_uv = shutil.which("uv") is not None
+    venv.EnvBuilder(with_pip=not use_uv).create(env_dir)
+    command = [sys.executable, "-m", "maturin", "develop"]
+    if use_uv:
+        command.append("--uv")
+    developed = run(
+        *command,
+        at=py,
+        extra_env={"VIRTUAL_ENV": str(env_dir), "CONDA_PREFIX": None},
+    )
+    assert developed.returncode == 0, developed.stdout + developed.stderr
+
+    imported = run(
+        venv_python(env_dir),
+        "-c",
+        "import demo_py; print(demo_py.greet('python'))",
+        at=base,
+    )
+    assert imported.returncode == 0 and imported.stdout == "Hello, python!\n", imported.stderr

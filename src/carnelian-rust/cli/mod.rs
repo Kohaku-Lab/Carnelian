@@ -3,6 +3,7 @@
 mod explain;
 mod files;
 mod nearby;
+mod new;
 mod run;
 
 pub use run::run;

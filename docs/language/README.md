@@ -691,12 +691,17 @@ def loud(pattern: Regex, text: str) -> str:
 
 ## In a Cargo project
 
-`.crn` files stand beside the `.rs` files, and `build.rs` turns them into Rust. A module can move over one at a
-time:
+`carnelian new shop` starts a runnable project, and `carnelian new shop --lib` starts a Rust library. To add
+Carnelian to an existing Cargo project, put `.crn` files beside the `.rs` files and wire up `Cargo.toml`,
+`build.rs`, and `lib.rs` (a module can move over one at a time):
 
 ```toml
+[dependencies]
+# Dict and Set that keep insertion order, plus optional stdlib crates.
+carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
+
 [build-dependencies]
-carnelian = "0.1"
+carnelian = { git = "https://github.com/Kohaku-Lab/Carnelian" }
 ```
 
 ```rust
@@ -712,13 +717,7 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 ```
 
 `src/rank.crn` is then `crate::rank`, as `src/rank.rs` was. A folder below has a line of its own in its
-`mod.rs`, with its path: `"/text/carnelian.rs"`. A file with a `dict` or a `set` needs the crate
-`carnelian-std`, which has the types for them: they keep their order as in Python. It is not on crates.io yet:
-
-```toml
-[dependencies]
-carnelian-std = { git = "https://github.com/Kohaku-Lab/Carnelian" }
-```
+`mod.rs`, with its path: `"/text/carnelian.rs"`. Neither crate is on crates.io yet.
 
 Some standard library modules need features of `carnelian-std`. For instance, `carnelian_std::random::os_random`
 in a `rust:` block needs `features = ["random"]` on the same dependency. `carnelian run` and Python imports add
@@ -789,28 +788,9 @@ def top_names(users: list[User], limit: int = 10) -> list[str]:
     ...
 ```
 
-`carnelian build` then adds a module `python` to the Rust, behind the feature `python` of the crate, so that
-Rust alone needs no Python. Its function `add_to` puts everything into an extension module:
-
-```toml
-[lib]
-name = "_rs"
-crate-type = ["cdylib", "rlib"]
-
-[features]
-python = ["dep:pyo3"]
-
-[dependencies]
-pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
-```
-
-```rust
-#[cfg(feature = "python")]
-#[pyo3::pymodule]
-fn _rs(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {
-    users::python::add_to(module)
-}
-```
+`carnelian new shop --python` creates the full Rust + Python package layout with `pyproject.toml`, `pyo3`, and
+`_rs.pyi` ready for `maturin develop`. In an existing crate, `carnelian build` generates a `python` submodule
+behind a `python` Cargo feature; register it in your `#[pyo3::pymodule]` with `users::python::add_to(module)`.
 
 While you write, there is a shorter way. After these two lines `import shop` finds `shop.crn`, as it finds `shop.py`:
 
