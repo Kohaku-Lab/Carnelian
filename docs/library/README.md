@@ -226,6 +226,28 @@ or an empty list stops the program.
 
 ## The system
 
+### `std.term`
+
+| Name | What it does |
+|---|---|
+| `style`, `bold`, `dim`, `italic`, `underline`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray`, `reset` | ANSI styling and reset sequences |
+| `fg`, `bg` | 256-color foreground and background sequences, with codes from `0` through `255` |
+| `fg_rgb`, `bg_rgb` | 24-bit foreground and background sequences, with each component from `0` through `255` |
+| `color_enabled` | follows `NO_COLOR`, forced-color variables, terminal detection, and the `TERM=dumb` fallback |
+| `cursor_hide`, `cursor_show`, `cursor_home`, `move_to`, `clear_screen`, `clear_line` | cursor movement and screen controls |
+| `enter_alternate_screen`, `leave_alternate_screen` | alternate-screen controls |
+| `size` | `(columns, rows)` for a supported Unix terminal, or `None` when stdout is not a terminal, on Windows, or on an unsupported Unix target |
+| `stdin_is_tty`, `stdout_is_tty`, `stderr_is_tty`, `is_tty` | terminal status |
+| `strip_ansi` | removes ANSI control sequences |
+| `RawMode`, `raw_mode` | cleanup guard for Unix raw input mode |
+| `poll_byte` | reads one input byte from `0` through `255`, or `None` after a timeout or at end of input |
+| `AlternateScreen`, `alternate_screen` | cleanup guard for the alternate screen and cursor |
+| `ESC`, `RESET`, `CURSOR_HIDE`, `CURSOR_SHOW`, `CURSOR_HOME`, `CLEAR_SCREEN`, `CLEAR_LINE`, `ALT_SCREEN_ENTER`, `ALT_SCREEN_LEAVE` | control-sequence constants |
+
+`move_to(row, column)` uses one-based row and column positions. `color_enabled` follows non-empty `FORCE_COLOR`
+and `CLICOLOR_FORCE` values other than `0` after `NO_COLOR`, then terminal detection.
+
+
 ### `std.fs`
 
 | Name | What it does |

@@ -71,6 +71,12 @@ STOPS = {
     "float(randbelow(0) or stop)": "upper bound must be positive",
     "float(randbelow(-5) or stop)": "upper bound must be positive",
     "float(secret_choice(nothing) or stop)": "nothing to choose from",
+    "fg_rgb(-1, 0, 0)": "an RGB component is from 0 to 255",
+    "bg_rgb(0, 256, 0)": "an RGB component is from 0 to 255",
+    "fg(-1)": "an ANSI color is from 0 to 255",
+    "bg(256)": "an ANSI color is from 0 to 255",
+    "_bad_move()": "terminal positions start at one",
+    "_bad_poll()": "a timeout is never negative",
 }
 
 
@@ -89,8 +95,25 @@ from std.seq import chunked
 from std.statistics import correlation, linear_regression, mean, median, median_high, median_low
 from std.statistics import mode, pstdev, pvariance, quantiles, stdev, variance
 from std.text import center
+from std.term import bg, bg_rgb, fg, fg_rgb, move_to, poll_byte
 from std.time import from_secs
 from std.uuid import Uuid
+
+
+def _bad_move() -> str:
+    try:
+        move_to(0, 1)
+    except IoError:
+        return ""
+    return ""
+
+
+def _bad_poll() -> str:
+    try:
+        poll_byte(-1)
+    except IoError:
+        return ""
+    return ""
 
 
 def main():
