@@ -170,7 +170,7 @@ def test_an_error_ends_a_program_with_its_message():
 def test_python_prints_the_same_for_a_topic(topic: Path):
     text = source(topic).read_text(encoding="utf-8")
     can_run = "from rust." not in text
-    assert can_run == (topic.name != "crates")
+    assert can_run == (topic.name not in ("crates", "standard"))
     can_run = can_run and topic.name not in NOT_IN_PYTHON
 
     if can_run:
@@ -202,7 +202,7 @@ def test_python_uses_what_is_marked(monkeypatch: pytest.MonkeyPatch):
 def test_what_is_refused_gets_its_message():
     refused = [topic for topic in TOPICS if (topic / "refused.crn").exists()]
     names = {"changes", "enums", "errors", "matching", "none", "sharing", "trying"}
-    names |= {"generics", "inheritance", "lambdas", "traits"}
+    names |= {"generics", "inheritance", "lambdas", "standard", "traits"}
     assert names <= {topic.name for topic in refused}
 
     for topic in refused:

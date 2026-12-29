@@ -1,38 +1,70 @@
 //! Types of Rust that the language has something for.
 
-use crate::imports::public::Doc;
-use crate::imports::signatures::has_choice;
-use crate::imports::Json;
-
 /// The type of a parameter or of a result. The language says less, and Rust needs to know the rest.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shape {
     /// `()`
     Nothing,
     Bool,
+    /// `f64`
     Float,
+    /// `f32`
+    SmallFloat,
     /// An int of Rust, by its name. The language has one that goes as far as `i64`.
     Int(String),
+    /// `char`
+    Char,
     /// `&str`
     Text,
     /// `String`
     OwnText,
+    /// `Cow<str>`
+    EitherText,
+    /// `&[u8]`
+    Bytes,
+    /// `Vec<u8>`
+    OwnBytes,
+    /// `&Path`
+    Path,
     /// `&[T]`
     Items(Box<Shape>),
     /// `Vec<T>`
     List(Box<Shape>),
     Maybe(Box<Shape>),
-    /// A type of the crate, by its path.
-    Type(String),
+    Tuple(Vec<Shape>),
+    /// A type of a crate, by its path, with the types that it is used with.
+    Type(String, Vec<Shape>),
     /// `&T` of such a type.
-    TypeRef(String),
+    TypeRef(String, Vec<Shape>),
+    /// `&mut T` of such a type.
+    TypeMut(String, Vec<Shape>),
+    /// A type that is chosen by whoever uses it, by its name.
+    Open(String),
+    /// `&T` of such a one.
+    OpenRef(String),
+    /// `&T` of a type that was chosen for it.
+    Seen(Box<Shape>),
+    /// A function that is called by the crate.
+    Function(Box<Closure>),
+    /// A value, or the error with this path. Only an iterator gives such things.
+    Fallible(Box<Shape>, String),
+}
+
+/// What a function takes and gives that a crate calls.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Closure {
+    pub takes: Vec<Shape>,
+    pub gives: Shape,
+    /// The path of the error that it may give instead.
+    pub raises: Option<String>,
 }
 
 impl Shape {
     /// Whether whoever gets it keeps it.
     pub fn is_kept(&self) -> bool {
         match self {
-            Shape::OwnText | Shape::List(_) | Shape::Type(_) => true,
+            Shape::OwnText | Shape::OwnBytes | Shape::List(_) => true,
+            Shape::Type(..) | Shape::Open(_) | Shape::Tuple(_) => true,
             Shape::Maybe(inner) => inner.is_kept(),
             _ => false,
         }
@@ -42,96 +74,67 @@ impl Shape {
     pub fn is_other_int(&self) -> bool {
         matches!(self, Shape::Int(name) if name != "i64")
     }
-}
 
-/// The ints whose values all fit into `i64`, or do so on every machine that there is.
-const INTS: [&str; 9] = ["i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "usize"];
-
-/// The shape of a type, or the words for one that the language has nothing for. `me` is what `Self` is.
-pub fn shape(doc: &Doc, ty: &Json, me: Option<&str>) -> Result<Shape, String> {
-    let (kind, inner) = ty.only();
-
-    match kind {
-        "" => Ok(Shape::Nothing),
-        "primitive" => primitive(inner.text()),
-        "tuple" if inner.items().is_empty() => Ok(Shape::Nothing),
-        "borrowed_ref" => borrowed(doc, inner, me),
-        "resolved_path" => named(doc, inner, me),
-
-        "generic" => match (inner.text(), me) {
-            ("Self", Some(path)) => Ok(Shape::Type(path.to_owned())),
-            _ => Err("a type that is chosen by the call".to_owned()),
-        },
-        "impl_trait" => Err("a type that is chosen by the call".to_owned()),
-        "tuple" => Err("a tuple".to_owned()),
-        "array" => Err("an array".to_owned()),
-        "function_pointer" => Err("a function".to_owned()),
-        _ => Err("a type that the language does not have".to_owned()),
-    }
-}
-
-/// A type that Rust has by itself.
-fn primitive(name: &str) -> Result<Shape, String> {
-    match name {
-        "bool" => Ok(Shape::Bool),
-        "f64" => Ok(Shape::Float),
-        _ if INTS.contains(&name) => Ok(Shape::Int(name.to_owned())),
-        _ => Err(format!("`{name}`")),
-    }
-}
-
-/// `&T`.
-fn borrowed(doc: &Doc, inner: &Json, me: Option<&str>) -> Result<Shape, String> {
-    if inner.get("is_mutable").is_true() {
-        return Err("something that it changes".to_owned());
+    /// The same as a value of its own, where it is one that somebody only lends.
+    pub fn owned(self) -> Shape {
+        match self {
+            Shape::Text | Shape::Path => Shape::OwnText,
+            Shape::Bytes => Shape::OwnBytes,
+            Shape::Items(item) => Shape::List(item),
+            Shape::TypeRef(path, args) => Shape::Type(path, args),
+            Shape::OpenRef(name) => Shape::Open(name),
+            Shape::Seen(one) => *one,
+            other => other,
+        }
     }
 
-    let ty = inner.get("type");
-    match ty.only() {
-        ("primitive", name) if name.text() == "str" => Ok(Shape::Text),
-        ("slice", item) => Ok(Shape::Items(Box::new(plain(shape(doc, item, me)?)?))),
-        _ => match shape(doc, ty, me)? {
-            Shape::Type(path) => Ok(Shape::TypeRef(path)),
-            _ => Err("a reference that the language does not have".to_owned()),
-        },
+    /// The shapes that it is made of.
+    pub fn parts(&self) -> Vec<&Shape> {
+        match self {
+            Shape::Items(one) | Shape::List(one) | Shape::Maybe(one) | Shape::Seen(one) => {
+                vec![one]
+            }
+            Shape::Fallible(one, _) => vec![one],
+            Shape::Tuple(all) | Shape::Type(_, all) => all.iter().collect(),
+            Shape::TypeRef(_, all) | Shape::TypeMut(_, all) => all.iter().collect(),
+            Shape::Function(one) => one.takes.iter().chain([&one.gives]).collect(),
+            _ => Vec::new(),
+        }
     }
-}
 
-/// A type with a name: one that every program knows, or one of the crate.
-fn named(doc: &Doc, inner: &Json, me: Option<&str>) -> Result<Shape, String> {
-    let name = inner.get("path").text();
-    let name = name.rsplit("::").next().unwrap_or(name);
-    let args = inner.get("args").get("angle_bracketed").get("args").items();
-    let types: Vec<&Json> =
-        args.iter().map(|arg| arg.get("type")).filter(|ty| **ty != Json::Null).collect();
+    /// The same with `change` done to every shape in it, and to it at last.
+    pub fn mapped(&self, change: &mut dyn FnMut(Shape) -> Shape) -> Shape {
+        let made = match self {
+            Shape::Tuple(parts) => Shape::Tuple(all_mapped(parts, change)),
+            Shape::Type(path, args) => Shape::Type(path.clone(), all_mapped(args, change)),
+            Shape::TypeRef(path, args) => Shape::TypeRef(path.clone(), all_mapped(args, change)),
+            Shape::TypeMut(path, args) => Shape::TypeMut(path.clone(), all_mapped(args, change)),
 
-    // One of the crate.
-    if let Some(path) = doc.paths.get(&inner.get("id").number()) {
-        let item = doc.item(inner.get("id"));
-        let is_chosen =
-            item.is_some_and(|one| has_choice(one.get("inner").only().1.get("generics")));
-        return match types.is_empty() && !is_chosen {
-            true => Ok(Shape::Type(path.clone())),
-            false => Err(format!("`{name}` of another type")),
+            Shape::Items(one) => Shape::Items(Box::new(one.mapped(change))),
+            Shape::List(one) => Shape::List(Box::new(one.mapped(change))),
+            Shape::Maybe(one) => Shape::Maybe(Box::new(one.mapped(change))),
+            Shape::Seen(one) => Shape::Seen(Box::new(one.mapped(change))),
+            Shape::Fallible(one, error) => {
+                Shape::Fallible(Box::new(one.mapped(change)), error.clone())
+            }
+
+            Shape::Function(one) => Shape::Function(Box::new(Closure {
+                takes: all_mapped(&one.takes, change),
+                gives: one.gives.mapped(change),
+                raises: one.raises.clone(),
+            })),
+            other => other.clone(),
         };
+        change(made)
     }
 
-    match (name, types.as_slice()) {
-        ("String", []) => Ok(Shape::OwnText),
-        ("Option", [ty]) => match shape(doc, ty, me)? {
-            Shape::Maybe(_) | Shape::Nothing => Err("an `Option` that says two things".to_owned()),
-            inner => Ok(Shape::Maybe(Box::new(inner))),
-        },
-        ("Vec", [ty]) => Ok(Shape::List(Box::new(plain(shape(doc, ty, me)?)?))),
-        _ => Err(format!("`{name}`")),
+    /// Whether `is_it` holds for it or for something in it.
+    pub fn has(&self, is_it: &dyn Fn(&Shape) -> bool) -> bool {
+        is_it(self) || self.parts().into_iter().any(|one| one.has(is_it))
     }
 }
 
-/// An item of a list, which has to be the same in the language and in Rust.
-fn plain(item: Shape) -> Result<Shape, String> {
-    match item {
-        Shape::Bool | Shape::Float | Shape::OwnText | Shape::Type(_) => Ok(item),
-        Shape::Int(name) if name == "i64" => Ok(Shape::Int(name)),
-        _ => Err("a list of something that the language keeps in another way".to_owned()),
-    }
+/// Each of these with `change` done to it.
+fn all_mapped(shapes: &[Shape], change: &mut dyn FnMut(Shape) -> Shape) -> Vec<Shape> {
+    shapes.iter().map(|one| one.mapped(change)).collect()
 }

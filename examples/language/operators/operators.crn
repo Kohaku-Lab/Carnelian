@@ -48,6 +48,17 @@ class Basket:
         return sorted(list(self.counts.keys()))
 
 
+class Seat:
+    """A place in a room, by which a dict finds who sits there."""
+
+    row: int
+    number: int
+
+    # `hash(...)` makes one number of all that tells two seats apart.
+    def __hash__(self) -> int:
+        return hash((self.row, self.number))
+
+
 class Discount:
     percent: int
 
@@ -76,3 +87,6 @@ def main():
 
     reduced = Discount(10)
     print("today", reduced(total))
+
+    guests = {Seat(1, 4): "Ann", Seat(2, 1): "Bo"}
+    print(guests[Seat(1, 4)], Seat(3, 3) in guests)

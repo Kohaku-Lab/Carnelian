@@ -4,10 +4,11 @@ use std::collections::HashSet;
 
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
+use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::values::collections::walking::items::{By, Walk};
 use crate::lower::values::Rep;
-use crate::program::{self, Each, ExprKind, Slot, Source, VarId};
+use crate::program::{self, Each, ExprKind, Failing, Slot, Source, VarId};
+use crate::source::Span;
 
 impl Lowerer<'_> {
     /// What stands behind `for` and behind `in`.
@@ -30,6 +31,11 @@ impl Lowerer<'_> {
     ) -> (String, Expr) {
         let mut walk = Walk { items: each.slots.iter(), used, changed };
         self.source(&each.source, &mut walk, true)
+    }
+
+    /// The body of the loop whose head was just made, behind the lines that this head asks for.
+    pub fn with_first(first: Vec<StmtKind>, body: Vec<Stmt>, span: Span) -> Vec<Stmt> {
+        first.into_iter().map(|kind| Stmt { kind, span }).chain(body).collect()
     }
 
     /// A source with the pattern for its items. When something is `chained` to it, it has to be an
@@ -69,7 +75,8 @@ impl Lowerer<'_> {
                 }
             }
 
-            Source::Rust { of, item } => self.iterator(of, item, walk),
+            Source::Rust { of, item, fails: None } => self.iterator(of, item, walk),
+            Source::Rust { of, item, fails: Some(fails) } => self.failing(of, item, fails, walk),
             Source::Keys(of) => self.part_of_dict(of, walk, ["keys", "keys", "keys"]),
             Source::Values(of) => {
                 self.part_of_dict(of, walk, ["values", "values_mut", "into_values"])
@@ -100,6 +107,33 @@ impl Lowerer<'_> {
                 (pattern, of.method("map", vec![Expr::Closure { params, value }]))
             }
         }
+    }
+
+    /// The same where each item may be an error. The body begins with a line that says what happens then.
+    fn failing(
+        &mut self,
+        of: &program::Expr,
+        item: &Shape,
+        fails: &Failing,
+        walk: &mut Walk,
+    ) -> (String, Expr) {
+        let pattern = self.item(walk, By::Value);
+        let (mutable, own) = match pattern.strip_prefix("mut ") {
+            Some(own) => (true, own.to_owned()),
+            None => (false, pattern),
+        };
+        let is_name = own != "_" && !own.starts_with('(');
+        let name = if is_name { own.clone() } else { self.plan.free("one") };
+
+        let how = (&fails.how, fails.exit);
+        let raises = std::slice::from_ref(&fails.error);
+        let made = self.settled(Expr::name(&name), of, raises, how, of.span);
+        let (value, _) = self.given(made, item, of.span);
+        self.first.push(match own.as_str() {
+            "_" => StmtKind::Value(value),
+            _ => StmtKind::Let { mutable, name: own, ty: None, value: Some(value) },
+        });
+        (name, self.plain(of))
     }
 
     /// The items of a list.

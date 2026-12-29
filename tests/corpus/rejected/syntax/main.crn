@@ -12,3 +12,13 @@ def missing_value(a: int) -> int:
 
 
 def empty():
+
+
+@python(gil=True)
+def wrong_option():
+    pass
+
+
+@python(release_gil=1)
+def wrong_value():
+    pass

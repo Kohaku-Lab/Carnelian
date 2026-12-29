@@ -15,17 +15,17 @@ main.crn:2:30: type: there is another `Regex` above
   |                              ^^^^^
   = give it another name: Regex as Other
 
-main.crn:3:11: type: what Rust brings along cannot be taken from here so far
+main.crn:3:11: type: `core` is a part of `std`
   |
-3 | from rust.std.collections import HashMap
-  |           ^^^
-  = use it in a function of Rust: rust:
+3 | from rust.core.time import Duration
+  |           ^^^^
+  = take it from there: rust.std
 
-main.crn:7:11: type: a class cannot hold a `Regex` so far
+main.crn:7:12: type: a `Match` looks into something else, so a class cannot hold it
   |
-7 |     word: Regex
-  |           ^^^^^
-  = give it to the functions that need it: def f(it: Regex):
+7 |     found: Match
+  |            ^^^^^
+  = give it to the functions that need it: def f(it: Match):
 
 main.crn:15:13: type: a `Match` looks into something else, and cannot be kept in a list or a dict
    |
@@ -68,11 +68,12 @@ main.crn:54:13: type: a `Matches` is only gone through, and once
    |             ^^^^^^^^^^^^^^^^^^^^
    = go through it: for one in word.find_iter(text):
 
-main.crn:59:11: type: `replace_all` cannot be called from here: it takes a type that is chosen by the call
+main.crn:59:11: type: this may be None, which has no `extract`
    |
-59 |     print(word.replace_all(text, "x"))
-   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = call it in a function that is written in Rust: rust:
+59 |     print(word.captures(text).extract())
+   |           ^^^^^^^^^^^^^^^^^^^
+   = give it a name before: one = ...
+   = ask for it:            if one is not None:
 
 main.crn:63:12: error: `regex::Error` goes to the caller, and has no name in this file
    |
@@ -93,11 +94,6 @@ main.crn:71:12: type: `==` cannot compare Regex and Regex
    |
 71 |     return a == b
    |            ^^^^^^
-
-main.crn:75:11: type: Regex is not written as text
-   |
-75 |     print(word)
-   |           ^^^^
 
 main.crn:79:18: type: `is_match` is called on a value, and this is a type
    |

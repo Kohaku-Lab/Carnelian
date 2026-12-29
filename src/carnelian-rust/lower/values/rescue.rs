@@ -14,10 +14,22 @@ impl Lowerer<'_> {
         &mut self,
         call: &program::Expr,
         raises: &[String],
-        (how, exit): (&Rescue, Exit),
+        how: (&Rescue, Exit),
         span: Span,
     ) -> Expr {
         let made = self.plain(call);
+        self.settled(made, call, raises, how, span)
+    }
+
+    /// The value out of `made`, which is what `call` or one of its items gives.
+    pub fn settled(
+        &mut self,
+        made: Expr,
+        call: &program::Expr,
+        raises: &[String],
+        (how, exit): (&Rescue, Exit),
+        span: Span,
+    ) -> Expr {
         let is_near = !matches!(how, Rescue::Stop) && self.parses_elsewhere(call, raises);
         let is_simple = exit == Exit::Caller && !self.is_held();
         let gives = call.ty != Type::None;

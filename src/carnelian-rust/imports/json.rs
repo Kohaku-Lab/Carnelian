@@ -67,6 +67,14 @@ impl Json {
         }
     }
 
+    /// The number of an item, as it is written where a number is a name.
+    pub fn id(&self) -> Option<String> {
+        match self {
+            Json::Number(number) => Some((*number as usize).to_string()),
+            _ => None,
+        }
+    }
+
     /// The items that it has.
     pub fn items(&self) -> &[Json] {
         match self {

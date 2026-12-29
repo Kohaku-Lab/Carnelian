@@ -1,0 +1,196 @@
+//! A call of a function of a crate: its arguments, its types and its result.
+
+use crate::check::checker::{Checker, Head};
+use crate::check::crates::calls::Called;
+use crate::check::crates::generics::{marked, unmarked};
+use crate::check::crates::traits::with_types;
+use crate::check::crates::Written;
+use crate::check::declarations::Choice;
+use crate::check::sharing::Change;
+use crate::check::values::Given;
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::imports::{Callable, Receiver, Shape, Signature};
+use crate::program::{Expr, ExprKind, RustCall, RustName};
+use crate::syntax::{tree, write_value};
+use crate::types::{Chosen, Foreign, Type};
+
+impl Checker {
+    /// A call of a function that is `signature`, or nothing that the language can call.
+    pub fn call_rust(
+        &mut self,
+        called: Called,
+        signature: &Callable,
+        written: Written,
+    ) -> (ExprKind, Type) {
+        let head = |one: Signature| self.head_of(&one, &called.known).map(|head| (one, head));
+        let (signature, head) = match signature.clone().and_then(head) {
+            Ok(made) => made,
+            Err(why) => {
+                let message = format!("`{}` cannot be called from here: {why}", called.name);
+                let wrong = Diagnostic::new(Kind::Type, written.call.span, message);
+                self.found.push(wrong.or("call it in a function that is written in Rust", "rust:"));
+                return self.not_called(written.args);
+            }
+        };
+
+        // The arguments, which also tell what the open types are.
+        let span = written.call.span;
+        let choice = self.rust_choice(called.name, &signature, &head, written);
+        let key = (None, called.name.to_owned());
+        let Given { args, waiting, head: chosen, types } =
+            self.arguments(&key, &head, choice, written.args, span);
+        let names = head.generics.iter().map(|one| one.name.clone());
+        let mut known = unmarked(&names.zip(types).collect());
+        known.extend(called.known.clone());
+
+        let takes = self.shapes_given(&signature, &known, called.name, span);
+        let gives = with_types(&signature.gives, &known);
+        self.gives_no_part(&gives, &chosen.gives, called.name, span);
+        let chosen = Head { gives: only_lent(&gives, &chosen.gives), ..chosen };
+        let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
+        if is_held && self.item_shape(&chosen.gives).is_none() {
+            let message =
+                format!("what `{}` gives keeps hold of the value that it changes", called.name);
+            let wrong = Diagnostic::new(Kind::Type, span, message);
+            self.found.push(wrong.or("use it in a function that is written in Rust", "rust:"));
+        }
+
+        // What the result looks into, and what happens to the value.
+        let looks_into = match chosen.gives.foreign_in(|one| one.borrows).is_some() {
+            true => self.looked_into(&signature, called.of.as_ref(), &args),
+            false => Vec::new(),
+        };
+        let of = called.of.map(|of| self.receives(of, signature.receiver, written.call));
+
+        let types = said_types(&signature, &known);
+        let name = match called.path {
+            RustName::OfType(path, _, name) => {
+                RustName::OfType(path.clone(), self.args_said(&path, &signature, &known), name)
+            }
+            name => name,
+        };
+        let raises = signature.raises.is_some();
+        let kind = RustCall { name, of, args, takes, gives, raises, types, looks_into };
+        self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
+    }
+
+    /// The open types of a call, as far as the brackets and the result tell them. In the brackets stand those
+    /// that no argument tells.
+    fn rust_choice(
+        &mut self,
+        name: &str,
+        signature: &Signature,
+        head: &Head,
+        written: Written,
+    ) -> Choice {
+        let Some(at) = written.brackets else {
+            return Choice::new(head, written.wanted);
+        };
+
+        let is_said = |name: &str| {
+            let own = signature.open.iter().find(|one| marked(&one.name) == name);
+            own.is_some_and(|one| !is_told(signature, &one.name))
+        };
+        let said = head.generics.iter().filter(|one| is_said(&one.name)).cloned().collect();
+        let choice = self.written_choice(name, &Head { generics: said, ..head.clone() }, at);
+
+        let names = head.generics.iter().map(|one| one.name.clone()).collect();
+        Choice { names, ..choice }
+    }
+
+    /// The value that a method is called on, which it may change or use up.
+    fn receives(&mut self, of: Expr, receiver: Option<Receiver>, call: &tree::Expr) -> Expr {
+        let (ty, span) = (of.ty.clone(), of.span);
+        let kind = match receiver {
+            Some(Receiver::Changes) if !ty.can_change() && ty.foreign().is_some() => {
+                let message = format!("this {ty} is only lent, so nobody can change it here");
+                let write = format!("own = clone({})", object_of(call));
+                self.wrong_type(span, message, "change one of your own", write);
+                return of;
+            }
+
+            Some(Receiver::Changes) if self.need_place(&of) => {
+                self.change(&of, Change::Itself, &object_of(call), span);
+                ExprKind::Lend(Box::new(of))
+            }
+            Some(Receiver::UsesUp) => {
+                self.hands_on(&of, call.span.end);
+                ExprKind::Give(Box::new(of))
+            }
+            _ => return of,
+        };
+        Expr { kind, ty, span }
+    }
+
+    /// Checks that a call does not lend a part of a value that somebody may change later.
+    fn gives_no_part(&mut self, gives: &Shape, ty: &Type, name: &str, span: crate::source::Span) {
+        let is_part = |one: &Shape| matches!(one, Shape::TypeRef(..) | Shape::Seen(_));
+        if gives.has(&is_part) && ty.can_change() && ty.foreign().is_none() {
+            let message = format!("`{name}` gives a part of something that can change");
+            let wrong = Diagnostic::new(Kind::Type, span, message);
+            self.found.push(wrong.or("use it in a function that is written in Rust", "rust:"));
+        }
+    }
+
+    /// The types in the brackets of a type whose function is called, where no argument tells one of them.
+    fn args_said(&self, path: &str, signature: &Signature, known: &Chosen) -> Vec<Type> {
+        let open = self.type_at(path).map(|one| one.open.as_slice()).unwrap_or_default();
+        if open.iter().all(|name| is_told(signature, name)) {
+            return Vec::new();
+        }
+        open.iter().map(|name| known.get(name).cloned().unwrap_or(Type::Broken)).collect()
+    }
+}
+
+/// The type of what a crate gives. A value that it only lends does not change, and one that nobody can copy
+/// has to be there as long.
+pub fn only_lent(gives: &Shape, ty: &Type) -> Type {
+    let is_lent = match gives {
+        Shape::Maybe(one) => matches!(**one, Shape::TypeRef(..) | Shape::Seen(_)),
+        one => matches!(one, Shape::TypeRef(..) | Shape::Seen(_)),
+    };
+    let lent = |one: &Foreign| {
+        let borrows = one.borrows || !one.is_clone;
+        Type::Rust(Box::new(Foreign { can_change: false, borrows, ..one.clone() }))
+    };
+
+    match ty {
+        Type::Rust(one) if is_lent => lent(one),
+        Type::Maybe(inner) if is_lent => {
+            only_lent(&Shape::Seen(Box::new(Shape::Bool)), inner).or_none()
+        }
+        ty => ty.clone(),
+    }
+}
+
+/// How the program writes the value that a method is called on.
+fn object_of(call: &tree::Expr) -> String {
+    let tree::ExprKind::Call { callee, .. } = &call.kind else {
+        return String::new();
+    };
+    match &callee.kind {
+        tree::ExprKind::Attribute { of, .. } => write_value(of),
+        _ => write_value(callee),
+    }
+}
+
+/// Whether an argument tells what an open type is.
+fn is_told(signature: &Signature, name: &str) -> bool {
+    let is_it = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
+    let is_value = |one: &Shape| !matches!(one, Shape::Function(_));
+    signature.params.iter().any(|(_, shape)| is_value(shape) && shape.has(&is_it))
+}
+
+/// What stands in the brackets of a function in Rust, when it gives a type that it leaves open.
+fn said_types(signature: &Signature, known: &Chosen) -> Vec<Option<Type>> {
+    let is_given = |name: &String| {
+        let is_it = |one: &Shape| matches!(one, Shape::Open(of) if of == name);
+        signature.gives.has(&is_it)
+    };
+    if !signature.generics.iter().any(is_given) {
+        return Vec::new();
+    }
+
+    let said = signature.generics.iter().map(|name| known.get(name).filter(|_| is_given(name)));
+    said.map(|ty| ty.cloned()).collect()
+}

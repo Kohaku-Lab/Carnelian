@@ -65,6 +65,12 @@ def test_a_cargo_project_uses_modules():
     assert "2 passed" in tested.stdout
 
 
+def test_a_database_needs_no_line_of_rust():
+    tested = run("cargo", "test", "--quiet", at=PROJECTS / "database", RUSTFLAGS="-Dwarnings")
+    assert tested.returncode == 0, tested.stdout + tested.stderr
+    assert "2 passed" in tested.stdout
+
+
 def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     project = PROJECTS / "crate_user"
     tested = run("cargo", "test", "--quiet", at=project, RUSTFLAGS="-Dwarnings")

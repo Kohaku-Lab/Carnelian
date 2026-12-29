@@ -1,6 +1,7 @@
 //! What the open types of a function stand for in one call.
 
 use crate::check::checker::{Checker, Head};
+use crate::check::crates::CLONE;
 use crate::diagnostics::Kind;
 use crate::program::Param;
 use crate::source::Span;
@@ -46,10 +47,24 @@ impl Checker {
         span: Span,
     ) -> Head {
         for one in &head.generics {
+            let is_said = choice.chosen.values().any(|ty| *ty == Type::Broken);
+            if one.name.starts_with('~') && is_said && !choice.chosen.contains_key(&one.name) {
+                choice.chosen.insert(one.name.clone(), Type::Broken);
+                continue;
+            }
+
             let Some(ty) = choice.chosen.get(&one.name) else {
                 let name = short(name);
-                let message = format!("nothing here says what `{}` of `{name}` is", one.name);
-                let brackets = vec!["int"; head.generics.len()].join(", ");
+                let own = one.name.trim_start_matches('~');
+                let message = format!("nothing here says what `{own}` of `{name}` is");
+                let is_open = |one: &&TypeParam| {
+                    let own = std::slice::from_ref(&one.name);
+                    let is_told = head.params.iter().any(|param| param.ty.is_open_in(own));
+                    !one.name.starts_with('~') || !is_told
+                };
+
+                let brackets = vec!["int"; head.generics.iter().filter(is_open).count().max(1)];
+                let brackets = brackets.join(", ");
                 self.wrong_type(span, message, "say it", format!("{name}[{brackets}](...)"));
                 choice.chosen.insert(one.name.clone(), Type::Broken);
                 continue;
@@ -60,17 +75,25 @@ impl Checker {
             self.can_all(name, one, &ty, span);
         }
 
-        with_types(head, &choice.chosen)
+        // What a type of a crate can do depends on what it is made for.
+        let head = with_types(head, &choice.chosen);
+        let params = head.params.iter();
+        let params = params.map(|one| Param { ty: self.renewed(&one.ty), ..one.clone() });
+        Head { params: params.collect(), gives: self.renewed(&head.gives), ..head.clone() }
     }
 
     /// Checks that a type can do all that an open one has to.
     fn can_all(&mut self, name: &str, one: &TypeParam, ty: &Type, span: Span) {
+        // A crate says itself when it copies something.
+        let is_free = one.can.stays || one.name.starts_with('~');
         let missing = [
             (one.can.order && !self.has_order(ty), "Ordered"),
             (one.can.key && !ty.is_key(), "Key"),
             (one.can.text && !self.can_stand_for_shown(name, ty), "Shown"),
             (one.can.equal && !self.has_equal(ty), "Equal"),
+            (!is_free && !self.has_rust_trait(ty, CLONE), "copied"),
         ];
+
         let missing = missing.into_iter().find(|(is_missing, _)| *is_missing).map(|(_, one)| one);
         let of_program = one.traits.iter().find(|of| !self.has_trait(ty, of));
         let Some(missing) = missing.or(of_program.map(|of| short(of))) else {

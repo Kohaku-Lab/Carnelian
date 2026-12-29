@@ -14,7 +14,7 @@ a brace.
 module    = [ TEXT NEWLINE ] { import } { class | enum | function | constant | alias | trait | implement } ;
 import    = "from" ( "rust" "." | "." { "." } ) NAME { "." NAME } "import" imported { "," imported } NEWLINE ;
 imported  = NAME [ "as" NAME ] ;
-mark      = "@" NAME NEWLINE ;
+mark      = "@" NAME NEWLINE | "@" "python" "(" "release_gil" "=" ( "True" | "False" ) ")" NEWLINE ;
 derive    = "@derive" "(" NAME { "," NAME } ")" NEWLINE ;
 constant  = variable-of-all NEWLINE ;
 variable-of-all = NAME [ ":" type ] "=" values ;

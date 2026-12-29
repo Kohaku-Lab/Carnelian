@@ -1,9 +1,10 @@
 //! What a function gives.
 
 use crate::lower::declarations::Lowerer;
+use crate::lower::errors::PARSE;
 use crate::lower::forms::{Expr, StmtKind};
 use crate::lower::statements::block::apart;
-use crate::program::{self, ExprKind};
+use crate::program::{self, Exit, ExprKind, Rescue};
 use crate::source::Span;
 
 impl Lowerer<'_> {
@@ -17,6 +18,7 @@ impl Lowerer<'_> {
             }];
         };
 
+        let is_the_result = self.fails_alike(value);
         let (mut lines, value) = match &value.kind {
             ExprKind::Comprehension(made) => {
                 let out = self.plan.free("out");
@@ -24,7 +26,12 @@ impl Lowerer<'_> {
             }
             _ => apart(self.owned(value)),
         };
-        let value = self.well(value);
+
+        let value = match value {
+            // What may fail in the same way is the result as it is.
+            Expr::Try(made) if is_the_result => *made,
+            value => self.well(value),
+        };
         lines.push(self.go(value));
         lines
     }
@@ -50,6 +57,18 @@ impl Lowerer<'_> {
         };
         let template = escaped(&place) + &said;
         StmtKind::Value(Expr::Assert { condition, template, args })
+    }
+
+    /// Whether a value is a call that gives the errors of the function at hand, and nothing more is done to it.
+    fn fails_alike(&self, value: &program::Expr) -> bool {
+        let ExprKind::Handled { raises, how: Rescue::Pass, exit: Exit::Caller, .. } = &value.kind
+        else {
+            return false;
+        };
+        let [error] = raises.as_slice() else {
+            return false;
+        };
+        error != PARSE && !self.is_held() && self.raises == Some(self.error_type(error))
     }
 
     /// A value as the result of the function, which says that nothing failed if it could.

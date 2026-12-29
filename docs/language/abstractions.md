@@ -33,6 +33,7 @@ def names(users: list[User], least: float) -> list[str]:
 - `(User) -> bool` is a function that takes a user and gives a bool. `(str)` takes a text and gives nothing.
 - What fits there is the name of a function, a `lambda`, or a `def` in another function. A `lambda` is one value on one
   line, as in Python. A `def` has as many lines as it needs, and its `return` leaves that function alone.
+  Its types can be left out, as those of a `lambda`: `def is_good(user):` takes what the place where it is used gives it.
 - A function in another one looks at the names around it and does not change them. As long as it is used, a name that it
   looks at keeps its value: in Python the function would see the new one.
 - What such a function gives is new each time, because whoever calls it cannot know what it looks at. `clone(...)`
@@ -193,7 +194,7 @@ A class takes a value for each field. Where the fields have to be worked out fir
 instead:
 
 ```python
-class Seat:
+class Chair:
     row: int
     letter: str
 
@@ -217,6 +218,7 @@ their values. It can raise an error, and then making an object can fail as every
 | `__lt__(self, other: Same) -> bool` | `<`, `>`, `sorted`, `min`, `max` |
 | `__add__`, `__sub__`, `__mul__`, `__truediv__`, `__floordiv__`, `__mod__`, `__pow__` | `+`, `-`, `*`, `/`, `//`, `%`, `**`, with any type on the right |
 | `__neg__(self)` | `-x` |
+| `__hash__(self) -> int` | `hash(x)`, and a dict or a set that has it as a [key](#objects-as-keys) |
 | `__len__(self) -> int` | `len(x)`, and `if x:` |
 | `__bool__(self) -> bool` | `if x:`, `and`, `or`, `not` |
 | `__contains__(self, item) -> bool` | `item in x` |
@@ -228,8 +230,29 @@ their values. It can raise an error, and then making an object can fail as every
 - `x += y` is `x = x + y`, and the name then means the new one.
 - `__lt__` says what `<` and `>` do, and not what `<=` does. That is `not b < a`.
 - No line says what happens when such a method fails, so none of them raises an error, except `__init__` and `__call__`.
-- There is no `__hash__`. A key never changes, and an object can: `d[(p.x, p.y)]` has what tells two apart.
 - In Rust they have names that say the same: `plus`, `is_less`, `text`. `==` and `{}` work there, too.
+
+### Objects as keys
+
+```python
+class Tile:
+    row: int
+    number: int
+
+    def __hash__(self) -> int:
+        return hash((self.row, self.number))
+
+
+def pieces() -> dict[Tile, str]:
+    return {Tile(1, 4): "king", Tile(2, 1): "pawn"}
+```
+
+`hash(x)` makes a number of an `int`, a `bool`, a `str`, `bytes`, a tuple of these, or an object with `__hash__`. A dict
+looks for a key by this number, and then asks `==`. So two that are equal need the same number.
+
+A dict no longer finds a key that was changed. As everywhere, a change that somebody else would see is refused: when `tile`
+is a key and the dict is still used, `tile.row = 2` asks for `clone(tile)` before. The number of a text is another one in each
+version of Rust, and in each run of Python, so keep none in a file.
 
 ## With
 

@@ -1,9 +1,28 @@
 //! Which types of objects a function changes, and which objects are of them.
 
 use crate::check::checker::Checker;
+use crate::check::sharing::{Nodes, Step};
+use crate::program::VarId;
 use crate::types::Type;
 
 impl Checker {
+    /// Whether one of these objects is a key of a dict or in a set that `var` comes from.
+    pub fn is_a_key(&self, var: VarId, changed: &Nodes) -> bool {
+        let heap = &self.state.heap;
+        let above = self.above(var).into_iter().flat_map(|one| heap.vars[one].iter().cloned());
+
+        let all = heap.reach(&above.collect());
+        all.iter().any(|node| {
+            let step = match node.ty() {
+                Type::Dict(..) => Step::Key,
+                Type::Set(_) => Step::Item,
+                _ => return false,
+            };
+            let keys = heap.step(&Nodes::from([node.clone()]), &step);
+            !heap.reach(&keys).is_disjoint(changed)
+        })
+    }
+
     /// The types of the objects that a function changes in what it is lent, whichever type it belongs to.
     pub fn changed_types(&self, key: &(Option<String>, String)) -> Vec<Type> {
         let all = self.changing.iter().filter(|(one, _)| self.may_run(key, one));

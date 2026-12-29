@@ -3,7 +3,7 @@
 use crate::check::checker::{Checker, Head};
 use crate::check::values::calls::many;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Expr, ExprKind, Mode, VarId};
+use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{short, Signature, Taken, Type};
@@ -35,6 +35,10 @@ impl Checker {
             opened(value, taken.is_open)
         });
         let args: Vec<Expr> = args.collect();
+        if let tree::ExprKind::Call { callee, .. } = &call.kind {
+            let takes: Vec<Type> = args.iter().map(|arg| arg.ty.clone()).collect();
+            self.tell(callee, &takes);
+        }
         self.called_value(of, args, signature.gives, call.span)
     }
 
@@ -67,8 +71,14 @@ impl Checker {
             return self.broken();
         }
 
-        let takes = head.params.iter().map(|param| Taken { ty: param.ty.clone(), is_open: false });
-        let signature = Signature { takes: takes.collect(), gives: head.gives.clone() };
+        let takes = head.params.iter().map(|param| Taken {
+            ty: param.ty.clone(),
+            is_open: false,
+            is_own: false,
+        });
+
+        let signature =
+            Signature { takes: takes.collect(), gives: head.gives.clone(), raises: None };
         self.passed_by(&signature, span, |checker, args| {
             let key = (None, name.to_owned());
             let all: Vec<&Expr> = args.iter().collect();
@@ -84,17 +94,21 @@ impl Checker {
         };
         let is_open =
             |one: &Signature| one.takes.iter().map(|one| one.is_open).collect::<Vec<bool>>();
-        if wanted.takes.len() != given.takes.len() || is_open(wanted) == is_open(&given) {
+        let is_own = |one: &Signature| one.takes.iter().any(|one| one.is_own && !one.ty.is_plain());
+        let is_same = is_open(wanted) == is_open(&given) && is_own(wanted) == is_own(&given);
+        if wanted.takes.len() != given.takes.len() || is_same {
             return value;
         }
 
         // A new one takes things in the way that is wanted.
         if let ExprKind::Closure(mut one) = value.kind {
             one.opens = is_open(wanted);
-            let opens = one.opens.iter();
-            let takes = given.takes.into_iter().zip(opens);
-            let takes = takes.map(|(taken, is_open)| Taken { is_open: *is_open, ..taken });
-            let ty = Signature { takes: takes.collect(), gives: given.gives };
+            for (var, _) in one.params.iter().zip(&wanted.takes).filter(|(_, taken)| taken.is_own) {
+                self.vars[*var].role = Role::Param(Mode::Take);
+            }
+            let takes = given.takes.into_iter().zip(&wanted.takes);
+            let takes = takes.map(|(taken, wanted)| Taken { ty: taken.ty, ..wanted.clone() });
+            let ty = Signature { takes: takes.collect(), gives: given.gives, raises: None };
             let ty = Type::Function(Box::new(ty));
             return Expr { kind: ExprKind::Closure(one), ty, span: value.span };
         }
@@ -121,7 +135,7 @@ impl Checker {
         });
         let params: Vec<(tree::Name, Taken)> = params.collect();
 
-        self.closure(&params, span, |checker| {
+        self.closure(&params, None, span, |checker| {
             let first: VarId = checker.vars.len() - params.len();
             let args = (first..checker.vars.len()).map(|var| checker.local(var, span)).collect();
             let kind = call(checker, args);

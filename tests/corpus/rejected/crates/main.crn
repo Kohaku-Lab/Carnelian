@@ -1,10 +1,10 @@
 from rust.regex import Captures, Match, Regex, RegexBuilder, esacpe, bytes
 from rust.regex.bytes import Regex
-from rust.std.collections import HashMap
+from rust.core.time import Duration
 
 
 class Finder:
-    word: Regex
+    found: Match
 
 
 class Missing(Exception):
@@ -56,7 +56,7 @@ def no_list(word: Regex, text: str):
 
 
 def chosen_by_the_call(word: Regex, text: str):
-    print(word.replace_all(text, "x"))
+    print(word.captures(text).extract())
 
 
 def error_without_a_name(text: str) -> Regex raises Missing:

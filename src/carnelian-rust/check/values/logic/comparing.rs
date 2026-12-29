@@ -44,12 +44,11 @@ impl Checker {
             _ => (left, right),
         };
 
-        // Nobody knows whether two values of a crate are the same.
-        let is_rust = [&left.ty, &right.ty].iter().any(|ty| ty.foreign_in(|_| true).is_some());
         let has_equal = self.has_equal(&left.ty) && self.has_equal(&right.ty);
-        let is_same = !is_rust && has_equal && left.ty.takes(&right.ty)
-            || left.ty.is_number() && right.ty.is_number();
-        let fits = is_same && left.ty != Type::None && (is_equality || left.ty.has_order());
+        let is_same =
+            has_equal && left.ty.takes(&right.ty) || left.ty.is_number() && right.ty.is_number();
+        let fits =
+            is_same && left.ty != Type::None && (is_equality || self.can_be_ordered(&left.ty));
         if !fits {
             self.not_compared(op, &left.ty, &right.ty, span);
             return ExprKind::Broken;

@@ -17,7 +17,7 @@ impl Parser {
             let kind = if self.eat_mark("(") {
                 ExprKind::Call { callee: of, args: self.args()? }
             } else if self.eat_mark(".") {
-                ExprKind::Attribute { of, name: self.name("the attribute")? }
+                ExprKind::Attribute { of, name: self.attribute()? }
             } else if self.eat_mark("[") {
                 self.subscript(of)?
             } else {

@@ -50,6 +50,13 @@ impl Checker {
                 place.span = span;
                 place = known(place);
             }
+
+            if place.root().is_some_and(|root| self.held.contains(&root)) {
+                let message =
+                    format!("the loop goes on in `{name}`, which nobody else can use now");
+                let write = "kept = [one for one in ...]".to_owned();
+                self.wrong_type(span, message, "keep what it gives before", write);
+            }
             return (place.kind, place.ty);
         }
 

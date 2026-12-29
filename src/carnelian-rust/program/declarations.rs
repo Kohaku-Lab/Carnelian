@@ -63,6 +63,8 @@ impl Program {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Says {
     pub equal: bool,
+    /// It has a number for a dict to find it by.
+    pub hash: bool,
     pub less: bool,
     pub text: bool,
     pub repr: bool,
@@ -146,6 +148,8 @@ pub struct Class {
     pub is_error: bool,
     /// Whether Python may use it.
     pub is_python: bool,
+    /// Whether others of Python run while one of its methods does, if the program says that.
+    pub releases: Option<bool>,
     /// The types that it leaves open.
     pub generics: Vec<TypeParam>,
     /// The traits of Rust that it asks for, and those of the program that it has.
@@ -172,6 +176,8 @@ pub struct Function {
     pub doc: Option<String>,
     /// Whether Python may call it.
     pub is_python: bool,
+    /// Whether others of Python run meanwhile, if the program says that.
+    pub releases: Option<bool>,
     /// How much of what it gives may be something that it was given.
     pub keeps: Keeps,
     /// The types that it leaves open.

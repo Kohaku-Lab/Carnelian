@@ -1,0 +1,13 @@
+//! What a crate offers as a short text, one thing on each line.
+//!
+//! `standard.txt` is that of the standard library, whose source is not on every machine. `docs/internals/crates.md`
+//! says how it is made.
+
+mod reader;
+mod writer;
+
+pub use reader::read;
+pub use writer::write;
+
+/// What Rust brings along.
+pub const STANDARD: &str = include_str!("standard.txt");

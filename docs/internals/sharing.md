@@ -33,6 +33,10 @@ nothing new.
 | `Made(site, path, age)` | a list, dict, object, comprehension, slice, sort or call at `site` |
 | `Focus(site, of, past)` | one object taken out of those that the node `of` stands for |
 
+**Keys.** A dict has its keys at the step `Key` and its values at `Item`; a set has what it holds at `Item`. So a key that
+somebody still has a name for is shared, and the same rules hold for it. A loop over the keys gives them out one by one, and
+then nobody else has them: `is_a_key` refuses to change one there, since its dict would not find it any more.
+
 **Age.** An expression is worked out once in each turn of a loop. When a turn begins, every node made
 at a site inside of the loop is of the `Past`. So a list that is made in the body and appended to `out` is
 another one than those already there. When the loop is over, new and past become one node.

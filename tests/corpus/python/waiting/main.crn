@@ -1,0 +1,75 @@
+"""Functions that take long, beside which Python goes on."""
+
+from rust.std.time import Duration, Instant
+
+
+def wait(seconds: float) -> int:
+    begin = Instant.now()
+    rounds = 0
+    while begin.elapsed().as_secs_f64() < seconds:
+        rounds = (rounds + 1) % 1000
+    return rounds
+
+
+@python
+def by_itself(seconds: float) -> int:
+    return wait(seconds)
+
+
+@python(release_gil=False)
+def alone(seconds: float) -> int:
+    return wait(seconds)
+
+
+@python(release_gil=True)
+def told(seconds: float) -> int:
+    return wait(seconds)
+
+
+@python
+def short(a: int, b: int) -> int:
+    return a + b
+
+
+@python
+class Clock:
+    """Waits, and nobody else does anything meanwhile."""
+
+    seconds: float
+
+    def wait(self) -> int:
+        return wait(self.seconds)
+
+
+@python(release_gil=True)
+class Timer:
+    """Waits while others go on."""
+
+    seconds: float
+    count: int = 0
+
+    def wait(mutable self) -> int:
+        self.count += 1
+        return wait(self.seconds)
+
+
+@python
+def by_clock(clock: Clock) -> int:
+    return clock.wait()
+
+
+@python(release_gil=True)
+def by_timer(timer: Timer) -> int:
+    return wait(timer.seconds)
+
+
+@python
+class Late(Exception):
+    seconds: float
+
+
+@python
+def failing(seconds: float) -> int raises Late:
+    if wait(seconds) >= 0:
+        raise Late(seconds)
+    return 0

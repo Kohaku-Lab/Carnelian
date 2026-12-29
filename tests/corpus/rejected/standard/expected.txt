@@ -1,0 +1,87 @@
+main.crn:3:47: type: this error is called `IoError` in the language
+  |
+3 | from rust.std.io import BufReader, BufWriter, Error, Read, Write
+  |                                               ^^^^^
+  = write that: raises IoError
+
+main.crn:9:5: type: `out` belongs to the caller, who would see the change
+  |
+9 |     out.write_all(text.encode()) or raise
+  |     ^^^
+  = say so in the first line: mutable out: File
+
+main.crn:14:23: type: this uses up the `File`, and `file` is used later
+   |
+14 |     lines = BufReader(file)
+   |                       ^^^^
+   = make another one for that: other = ...
+
+main.crn:21:25: type: this uses up the `File`, and `file` is used later
+   |
+21 |         out = BufWriter(file)
+   |                         ^^^^
+   = make another one for that: other = ...
+
+main.crn:26:17: error: this may raise `IoError`, and nothing says what happens then
+   |
+26 |     for line in File.open(path).bytes():
+   |                 ^^^^^^^^^^^^^^^
+   = pass it on to the caller:   File.open(path) or raise
+   = raise an error of your own: File.open(path) or raise SomeError(...)
+   = end the program there:      File.open(path) or stop
+
+main.crn:32:27: type: this uses up the `File`, which belongs to somebody else
+   |
+32 |     for byte in BufReader(file).bytes():
+   |                           ^^^^
+   = take it from the caller: take it: File
+
+main.crn:38:12: type: nothing here says what `K` of `HashMap` is
+   |
+38 |     ages = HashMap()
+   |            ^^^^^^^^^
+   = say it: HashMap[int, int](...)
+
+main.crn:42:19: type: `HashMap` says what it is made for
+   |
+42 | def too_few(ages: HashMap[int]) -> int:
+   |                   ^^^^^^^
+   = in brackets: HashMap[int, int]
+
+main.crn:47:30: type: `k` is str, and this is int
+   |
+47 |     return ages.contains_key(3)
+   |                              ^
+
+main.crn:54:9: type: the loop still looks into `own`
+   |
+54 |         own.insert("more", age)
+   |         ^^^
+   = keep what you need of that before: kept = ...
+
+main.crn:62:15: type: the loop goes on in `own`, which nobody else can use now
+   |
+62 |         print(own.len())
+   |               ^^^
+   = keep what it gives before: kept = [one for one in ...]
+
+main.crn:67:19: type: `buf` is bytes, and this is int
+   |
+67 |     out.write_all(times) or raise
+   |                   ^^^^^
+
+main.crn:72:5: type: `said` takes what is Write, and Duration is not
+   |
+72 |     said(wait, 1) or raise
+   |     ^^^^^^^^^^^^^
+
+main.crn:76:11: type: a `File` cannot be copied, so a class cannot hold it
+   |
+76 |     file: File
+   |           ^^^^
+   = give it to the functions that need it: def f(it: File):
+
+main.crn:84:12: type: `Write` says what a type can do, and cannot be called
+   |
+84 |     return Write(text)
+   |            ^^^^^^^^^^^

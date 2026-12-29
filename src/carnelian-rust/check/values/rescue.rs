@@ -3,9 +3,10 @@
 use crate::check::checker::Checker;
 use crate::check::values::value::known;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Exit, Expr, ExprKind, Rescue};
+use crate::imports::Shape;
+use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};
 use crate::source::Span;
-use crate::syntax::tree;
+use crate::syntax::{tree, write_value};
 use crate::types::{said, Type};
 
 /// An `or raise` or `or stop`, while the value before it is read.
@@ -25,7 +26,7 @@ impl Checker {
         value: &tree::Expr,
         how: &tree::Rescue,
         wanted: Option<&Type>,
-        span: Span,
+        (span, is_source): (Span, bool),
     ) -> (ExprKind, Type) {
         let (how, exit) = match how {
             tree::Rescue::Pass => (Rescue::Pass, Exit::Caller),
@@ -37,10 +38,12 @@ impl Checker {
         };
 
         self.rescues.push(Frame { how: how.clone(), exit, is_used: false });
+        self.is_source = is_source;
         let value = self.value_as(value, wanted);
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
 
-        if is_used || value.ty == Type::Broken {
+        let has_failing_items = matches!(self.item_shape(&value.ty), Some(Shape::Fallible(..)));
+        if is_used || value.ty == Type::Broken || has_failing_items {
             return self.passed_on(value, span);
         }
         if matches!(how, Rescue::Pass) {
@@ -63,6 +66,33 @@ impl Checker {
             let kind = ExprKind::Choice { condition, yes: Box::new(value), no };
             Expr { kind, ty, span }
         })
+    }
+
+    /// What happens when one of the items that `source` gives cannot be had. `or raise` behind it is for each
+    /// of them, too.
+    pub fn each_may_fail(&mut self, source: &tree::Expr, error: &str) -> Option<Failing> {
+        let raises = [self.name_of(error)];
+        let how = match &source.kind {
+            tree::ExprKind::Rescue { how, .. } => how,
+            _ if self.is_caught(&raises) => &tree::Rescue::Pass,
+            _ => {
+                let of = self.broken_at(source.span);
+                self.not_handled(&of, &raises, &write_value(source));
+                return None;
+            }
+        };
+
+        let (how, exit) = match how {
+            tree::Rescue::Pass => (Rescue::Pass, self.exit_for(&raises, source.span)),
+            tree::Rescue::Stop => (Rescue::Stop, Exit::Caller),
+            tree::Rescue::Other(error) => {
+                self.can_be_cause(&raises[0], source.span);
+                let (error, exit) = self.other_error(error);
+                (Rescue::Other(Box::new(error)), exit)
+            }
+        };
+        let [error] = raises;
+        Some(Failing { error, how, exit })
     }
 
     /// A call that may raise `raises`, with what the program says about that. `written` is how the

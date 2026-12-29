@@ -15,11 +15,12 @@ impl Checker {
 
         let params = one.params.iter().map(|param| {
             let ty = match param.ty.form {
-                TypeForm::LeftOut => self.type_by_use(&param.name),
-                _ => self.type_of(&param.ty),
+                TypeForm::LeftOut => self.told.get(&param.name.span.start).cloned(),
+                _ => Some(self.type_of(&param.ty)),
             };
+            let ty = ty.unwrap_or(Type::Broken);
             let is_open = false;
-            (param.name.clone(), Taken { ty, is_open })
+            (param.name.clone(), Taken { ty, is_open, is_own: false })
         });
         let params: Vec<(tree::Name, Taken)> = params.collect();
 
@@ -31,7 +32,7 @@ impl Checker {
 
         let gives = std::mem::take(&mut self.gives);
         self.inside.push(one.name.text.clone());
-        let (kind, ty) = self.closure(&params, span, |checker| {
+        let (kind, ty) = self.closure(&params, None, span, |checker| {
             checker.gives = said.clone().unwrap_or_else(|| checker.first_given(&one.body));
             let lines = checker.block(&one.body);
             checker.gives_something(one, &lines);
@@ -46,6 +47,10 @@ impl Checker {
         self.looks_on(var, &value);
         self.land(var, &value);
         self.name_var(&one.name, var);
+        if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
+            let params = one.params.iter().map(|param| param.name.clone());
+            self.left_out.insert(var, params.collect());
+        }
         vec![StmtKind::Set { var, value, is_first: true }]
     }
 
@@ -76,11 +81,54 @@ impl Checker {
         }
     }
 
-    /// Says that nothing tells the type of a parameter.
-    fn type_by_use(&mut self, name: &tree::Name) -> Type {
-        let message = format!("nothing says what `{}` is", name.text);
-        self.wrong_type(name.span, message, "say it", format!("{}: int", name.text));
-        Type::Broken
+    /// Whether a value is the name of a function in this one that leaves out a type which nobody knows yet.
+    pub fn is_untold(&self, value: &tree::Expr) -> bool {
+        self.untold(value).next().is_some()
+    }
+
+    /// The parameters without a type of such a function, each with its place among all of them.
+    fn untold<'a>(&'a self, value: &tree::Expr) -> impl Iterator<Item = (usize, &'a tree::Name)> {
+        let var = match &value.kind {
+            tree::ExprKind::Name(name) => self.place_of(name, true).and_then(|one| one.root()),
+            _ => None,
+        };
+        let function = var.map(|var| &self.vars[var].ty);
+        let names = var.and_then(|var| self.left_out.get(&var)).into_iter().flatten();
+
+        names.enumerate().filter(move |(at, name)| {
+            let is_said = match function {
+                Some(Type::Function(one)) => one.takes[*at].ty != Type::Broken,
+                _ => true,
+            };
+            !is_said && !self.told.contains_key(&name.span.start)
+        })
+    }
+
+    /// Notes what a function takes where it is used. Its lines are then read again.
+    pub fn tell(&mut self, value: &tree::Expr, takes: &[Type]) {
+        let is_known = |ty: &Type| !ty.has(&|one| *one == Type::Broken) && *ty != Type::None;
+        let told = self.untold(value).filter_map(|(at, name)| {
+            let ty = takes.get(at).filter(|ty| is_known(ty))?;
+            Some((name.span.start, ty.clone()))
+        });
+
+        let told: Vec<(usize, Type)> = told.collect();
+        self.again |= !told.is_empty();
+        self.told.extend(told);
+    }
+
+    /// Says which parameters have no type, when nothing in the whole function told it.
+    pub fn all_are_told(&mut self) {
+        let left_out: Vec<tree::Name> = self.left_out.values().flatten().cloned().collect();
+        for name in left_out {
+            let is_said = self.vars.iter().any(|var| {
+                var.site == name.span.start && var.name == name.text && var.ty != Type::Broken
+            });
+            if !is_said {
+                let message = format!("nothing says what `{}` is", name.text);
+                self.wrong_type(name.span, message, "say it", format!("{}: int", name.text));
+            }
+        }
     }
 
     /// What the first `return` with a value gives, or nothing.

@@ -42,6 +42,7 @@ carnelian run examples/language/functions/functions.crn
 | [Files](language/files/files.crn) | a program of several files |
 | [Bytes](language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
+| [Standard](language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
 | [Python](language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
 Many topics also have a `refused.crn`, with programs that are not compiled, and a `refused.txt` with the messages
@@ -66,6 +67,7 @@ These are Carnelian alone, in several files. The function `main()` in `main.crn`
 | [Tasks](programs/tasks/) | understands typed lines and keeps a list of things to do | `match` on lists, errors of several files |
 | [Maze](programs/maze/) | finds the shortest way through a maze, for one who swims and one who does not | a generic search, functions that are given to it, a trait |
 | [Ledger](programs/ledger/) | keeps the accounts of a household, with interest and fees | an amount with `+` and `<`, kinds of accounts, `with` |
+| [Journal](programs/journal/) | keeps a journal in a file, and tells what is in it | files and time of Rust, a class as a key, errors with a line |
 
 ```sh
 carnelian run examples/programs/json/main.crn

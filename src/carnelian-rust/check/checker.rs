@@ -10,7 +10,7 @@ use crate::check::nearest::nearest;
 use crate::check::values::Frame;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
-use crate::program::{Const, Expr, ExprKind, Mode, Param, Role, Variable};
+use crate::program::{Const, Expr, ExprKind, Mode, Param, Role, VarId, Variable};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
@@ -71,6 +71,8 @@ pub struct Checker {
     pub consts: HashMap<String, Const>,
     /// Those of them that Python may use.
     pub pythons: HashSet<String>,
+    /// The classes that say by `__hash__` how a dict finds them.
+    pub hashed: HashSet<String>,
     /// Those of them that are errors.
     pub errors: HashSet<String>,
     pub found: Vec<Diagnostic>,
@@ -138,6 +140,14 @@ pub struct Checker {
     pub sealed: Option<usize>,
     /// Where the first `return` of such a function stands, and what that gives.
     pub guessed: Option<(Span, Type)>,
+    /// The variables that the loops at hand change while they go on, each with its name.
+    pub held: Vec<VarId>,
+    /// Where a value of a crate is given away that nobody can copy.
+    pub handed_on: HashSet<usize>,
+    /// The parameters of functions in this one that have no type, by the variable of such a function.
+    pub left_out: HashMap<VarId, Vec<tree::Name>>,
+    /// The type of such a parameter, by its place, as soon as a use of the function told it.
+    pub told: HashMap<usize, Type>,
     /// Whether the next object that is made stands behind a `raise`.
     pub is_raising: bool,
 }

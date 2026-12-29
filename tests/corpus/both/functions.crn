@@ -46,7 +46,25 @@ def adult(user: User) -> bool:
     return user.age >= 18
 
 
+# What a function in another one takes is known from where it is used.
+def without_types(words: list[str]) -> str:
+    def size(word):
+        if word == "":
+            return -1
+        return len(word)
+
+    def doubled(n):
+        more = n * 2
+        return more
+
+    def joined(first, second: int):
+        return f"{first}{second}"
+
+    return f"{changed(words, size)} {changed(changed(words, size), doubled)} {doubled(4)} {joined('a', 1)}"
+
+
 def main():
+    print(without_types(["tea", "", "milk"]))
     users = [User("Ann", 31), User("Bob", 12), User("Cleo", 18)]
     print(kept(users, lambda user: user.age > 20), kept(users, adult))
 

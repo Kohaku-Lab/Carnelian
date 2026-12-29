@@ -251,7 +251,9 @@ impl Checker {
     pub fn has_trait(&self, ty: &Type, name: &str) -> bool {
         match ty {
             Type::Broken => true,
-            Type::Param(one) => one.traits.iter().any(|one| one == name),
+            Type::Param(one) if one.traits.iter().any(|one| one == name) => true,
+            ty if name.starts_with("::") => self.has_rust_trait(ty, &name[2..]),
+            Type::Param(_) => false,
             Type::Any(one, _) if one == name => true,
             ty => {
                 let kept = self.key_of(ty).and_then(|key| self.kept.get(&key));

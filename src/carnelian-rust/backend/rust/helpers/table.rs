@@ -7,7 +7,7 @@ use crate::lower::forms::Helper;
 type Row = (Helper, &'static str, &'static str);
 
 /// All of them.
-const TABLE: [Row; 59] = [
+const TABLE: [Row; 62] = [
     (Helper::Abs, "abs", include_str!("sources/numbers/ints/abs.rs")),
     (Helper::BoolText, "bool_text", include_str!("sources/texts/writing/bool_text.rs")),
     (Helper::Count, "count", include_str!("sources/numbers/ints/sizes/count.rs")),
@@ -18,6 +18,9 @@ const TABLE: [Row; 59] = [
     (Helper::EntryMut, "entry_mut", include_str!("sources/dicts/entry_mut.rs")),
     (Helper::Exact, "exact", include_str!("sources/numbers/floats/exact.rs")),
     (Helper::First, "first", include_str!("sources/lists/whole/first.rs")),
+    (Helper::Hash, "hash", include_str!("sources/numbers/hashes/hash.rs")),
+    (Helper::HashAll, "hash_all", include_str!("sources/numbers/hashes/hash_all.rs")),
+    (Helper::HashOwn, "hash_own", include_str!("sources/numbers/hashes/hash_own.rs")),
     (Helper::Fit, "fit", include_str!("sources/numbers/ints/sizes/fit.rs")),
     (Helper::Fixed, "fixed", include_str!("sources/texts/writing/fixed.rs")),
     (Helper::FloatText, "float_text", include_str!("sources/texts/writing/float_text.rs")),

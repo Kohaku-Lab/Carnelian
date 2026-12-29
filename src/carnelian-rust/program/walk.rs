@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::program::{Each, Expr, ExprKind, Piece, Rescue, Slot, Source, VarId};
+use crate::source::Span;
 use crate::types::builtins::Function;
 
 impl Expr {
@@ -170,6 +171,11 @@ impl Expr {
 }
 
 impl Each {
+    /// Where the source stands.
+    pub fn source_span(&self) -> Span {
+        self.source.values().first().map_or(Span::new(0, 0), |one| one.span)
+    }
+
     /// The values in it, those of the source first.
     pub fn values(&self) -> Vec<&Expr> {
         self.source.values().into_iter().chain(&self.conditions).collect()
@@ -177,10 +183,28 @@ impl Each {
 }
 
 impl Source {
+    /// Whether one of its items may be an error.
+    pub fn may_fail(&self) -> bool {
+        match self {
+            Source::Rust { fails, .. } => fails.is_some(),
+            Source::Enumerate { of, .. } => of.may_fail(),
+            Source::Zip(parts) => parts.iter().any(Source::may_fail),
+            _ => false,
+        }
+    }
+
     /// The values in it.
     pub fn values(&self) -> Vec<&Expr> {
         match self {
-            Source::List(of) | Source::Chars(of) | Source::Rust { of, .. } => vec![of],
+            Source::List(of) | Source::Chars(of) => vec![of],
+            Source::Rust { of, fails, .. } => {
+                let error = fails.as_ref().and_then(|one| match &one.how {
+                    Rescue::Other(error) => Some(error.as_ref()),
+                    _ => None,
+                });
+                [of].into_iter().chain(error).collect()
+            }
+
             Source::Keys(of) | Source::Values(of) | Source::Items(of) => vec![of],
             Source::Set(of) | Source::Bytes(of) => vec![of],
             Source::Range { from, to, step } => {

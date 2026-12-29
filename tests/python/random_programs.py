@@ -21,6 +21,8 @@ class Writer:
             "base": ["b"],
             "stack": ["t"],
             "guard": ["g"],
+            "spot": ["o"],
+            "places": ["w"],
             "inner": [],
         }
         self.count = 0
@@ -46,6 +48,8 @@ class Writer:
             f"len({self.one('guard')})",
             f"{self.one('guard')}[0]",
             f"{self.one('base')}.size()",
+            f"{self.one('spot')}.x",
+            f"{self.one('places')}.get({self.one('spot')}, 0)",
         ]
         way = self.random.choice(ways)
         return f"add({self.one('row')}, 3)" if way == "add_to" else way
@@ -217,7 +221,32 @@ class Writer:
             f"{guard}.row = {self.row()}",
             f"each({rows}, lambda one: len(one))",
             f"each({rows}, lambda one: len({row}))",
+            *self.change_of_keys(),
         ]
+
+    def change_of_keys(self) -> list[str]:
+        """Lines that change a key, or a dict that has some."""
+        spot, places, n = self.one("spot"), self.one("places"), self.number()
+        return [
+            f"{spot}.x = {n}",
+            f"{spot}.y += {n}",
+            f"{spot}.y = moved({spot}, {n})",
+            f"{places}[{self.spot()}] = {n}",
+            f"noted({places}, {self.spot()}, {n})",
+            f"{places}.pop({spot}, 0)",
+        ]
+
+    def spot(self) -> str:
+        """An object that can be a key."""
+        spot, places, n = self.one("spot"), self.one("places"), self.random.randint(0, 3)
+        ways = [spot, spot, f"Spot({n}, 1)", f"clone({spot})", f"spot_of({places}, {spot})"]
+        return self.random.choice([*ways, f"list({places})[0]"])
+
+    def places(self) -> str:
+        """A dict whose keys are objects."""
+        spot, places = self.one("spot"), self.one("places")
+        ways = [places, f"{{{self.spot()}: 1, {self.spot()}: 2}}", f"clone({places})"]
+        return self.random.choice([*ways, f"{{one: one.x for one in [{spot}, {self.spot()}]}}"])
 
     def slot(self) -> str:
         """An enum with lists in it."""
@@ -233,7 +262,7 @@ class Writer:
     def assign(self) -> str:
         """A name that gets a value."""
         kinds = ["row", "row", "row", "rows", "rows", "box", "d", "maybe", "slot", "pair"]
-        kinds += ["holder", "base", "stack", "guard"]
+        kinds += ["holder", "base", "stack", "guard", "spot", "places"]
         kind = self.random.choice(kinds)
         value = {
             "row": self.row,
@@ -241,6 +270,8 @@ class Writer:
             "maybe": self.maybe,
             "slot": self.slot,
             "pair": self.pair,
+            "spot": self.spot,
+            "places": self.places,
             "box": lambda: self.random.choice(
                 [
                     self.one("box"),
@@ -323,7 +354,12 @@ class Writer:
 
         way = self.random.random()
         self.loops += 1
-        if way < 0.35:
+        if way < 0.08:
+            before = list(self.names["spot"])
+            self.names["spot"].append(name)
+            lines = [f"{space}for {name} in {self.one('places')}:", *self.inner(deep)]
+            self.names["spot"] = before
+        elif way < 0.35:
             head = f"for _ in range({self.random.randint(1, 2)}):"
             lines = [space + head, *self.inner(deep)]
         elif way < 0.75:
@@ -448,6 +484,9 @@ def function(name: str, random: Random) -> str:
     shown += [f"all_shown({stack}.items)" for stack in writer.names["stack"]]
     shown += [f"shown({guard}.row) + str({guard}.seen)" for guard in writer.names["guard"]]
 
+    shown += [f"str({spot}.x) + '.' + str({spot}.y)" for spot in writer.names["spot"]]
+    shown += [f"places_shown({places})" for places in writer.names["places"]]
+
     # Not everything is looked at, so that some of it may be changed without anybody noticing.
     looked = [one for one in shown if random.random() < 0.6] or shown[:1]
     lines = [
@@ -463,6 +502,8 @@ def function(name: str, random: Random) -> str:
         "    b: any Base = Sub([1], [2, 3])",
         "    t = Stack([[4], [5, 5]])",
         "    g = Guard([3, 2])",
+        "    o = Spot(1, 1)",
+        "    w = {Spot(0, 0): 5}",
         *body,
         "    return " + " + ';' + ".join(looked),
     ]

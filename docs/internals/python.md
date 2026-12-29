@@ -66,6 +66,16 @@ so a list of objects cannot be `mutable` for Python.
 Two arguments that are one object in Python are two in Rust. Where the types allow it (`may_hold`), the
 binding keeps the object of Python beside its value (`crn::Given`) and looks before the call (`crn::apart`).
 
+## The lock of Python
+
+`Function.releases` holds what the mark says. Without that, `lower/python/long.rs` decides: it looks for a loop or something
+that waits, in the function or in one that it calls, and for a parameter that is an object of Python (`Way::Object`). Lists
+and dicts are already copied when the call begins, so they are no reason to keep the lock.
+
+The call then stands in `py.detach(...)`, inside of `crn::run`, so that a stop is caught where the lock is held again. What the
+closure needs of an object is borrowed before it, because `PyRef` belongs to the lock. While it is borrowed, another thread that
+wants to change the object gets the error of PyO3.
+
 ## Errors and stops
 
 `raised` finds out which error it has and makes its exception, with its fields, and does the same for the

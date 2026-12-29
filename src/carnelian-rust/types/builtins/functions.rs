@@ -17,6 +17,8 @@ pub enum Function {
     Enumerate,
     /// `float(x)`
     Float,
+    /// `hash(x)`
+    Hash,
     /// `int(x)`
     Int,
     /// `len(xs)`
@@ -55,7 +57,7 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 24] = [
+    pub const ALL: [(&'static str, Function); 25] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
@@ -63,6 +65,7 @@ impl Function {
         ("clone", Function::Clone),
         ("enumerate", Function::Enumerate),
         ("float", Function::Float),
+        ("hash", Function::Hash),
         ("int", Function::Int),
         ("len", Function::Len),
         ("list", Function::List),

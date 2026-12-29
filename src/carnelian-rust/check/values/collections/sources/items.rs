@@ -47,8 +47,8 @@ impl Checker {
     fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items) {
         match (target, part) {
             (Pattern::Name(name), Part::One { ty, from, .. }) => {
-                let (at, items) = self.next_item(ty, from.as_ref(), name.span);
-                let var = self.item_var(name, ty.clone(), from.clone(), items);
+                let (at, items) = self.next_item(ty, from.as_deref(), name.span);
+                let var = self.item_var(name, ty.clone(), from.as_deref().cloned(), items);
                 self.comes_from(var, at);
                 found.vars.push(var);
                 found.slots.push(Slot::One(var));
@@ -61,9 +61,9 @@ impl Checker {
             (Pattern::Several(names), Part::One { ty: ty @ Type::Tuple(parts), from, .. })
                 if names.len() == parts.len() =>
             {
-                let (at, items) = self.next_item(ty, from.as_ref(), target.span());
+                let (at, items) = self.next_item(ty, from.as_deref(), target.span());
                 let whole = self.variable("", ty.clone(), Role::Item, target.span());
-                self.vars[whole].from.clone_from(from);
+                self.vars[whole].from = from.as_deref().cloned();
                 self.state.heap.vars[whole] = items;
                 self.comes_from(whole, at);
 
@@ -121,15 +121,19 @@ impl Checker {
     /// Where the next thing is that the innermost loop goes through and has no name for, and the next
     /// item of it, for what stands at `span`.
     fn next_item(&mut self, ty: &Type, from: Option<&Expr>, span: Span) -> (Option<usize>, Nodes) {
+        let mut step = Step::Item;
         let at = from.and_then(|_| {
             let around = self.loops.last()?;
+            if around.places.get(around.from.len()).is_some_and(|gone| gone.is_keys) {
+                step = Step::Key;
+            }
             Some(around.base + around.from.len())
         });
 
         let heap = &mut self.state.heap;
         let nodes = match at {
             Some(at) if ty.can_change() => {
-                let items = heap.step(&heap.sources[at], &Step::Item);
+                let items = heap.step(&heap.sources[at], &step);
                 heap.focus_next(&items, Site::new(span, Site::FOCUS))
             }
             _ => Nodes::new(),

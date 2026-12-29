@@ -59,6 +59,15 @@ pub fn cargo() -> Command {
 
 /// The crate that the project in `folder` calls `name`, if it uses one. Otherwise what cargo says.
 pub fn package(folder: &Path, name: &str) -> Result<Option<Package>, String> {
+    package_of(folder, None, name)
+}
+
+/// The same for a name that the crate with the id `user` uses, or the project where that is not given.
+pub fn package_of(
+    folder: &Path,
+    user: Option<&str>,
+    name: &str,
+) -> Result<Option<Package>, String> {
     let asked = cargo().args(["metadata", "--format-version", "1"]).current_dir(folder).output();
     let asked = asked.map_err(|why| why.to_string())?;
     if !asked.status.success() {
@@ -67,17 +76,17 @@ pub fn package(folder: &Path, name: &str) -> Result<Option<Package>, String> {
 
     let said = Json::read(&String::from_utf8_lossy(&asked.stdout));
     let said = said.ok_or("cargo writes in a form that nobody knows here")?;
-    Ok(find(&said, name))
+    Ok(find(&said, user, name))
 }
 
-/// The crate that the package at hand calls `name`, in what cargo says.
-fn find(said: &Json, name: &str) -> Option<Package> {
+/// The crate that a package calls `name`, in what cargo says.
+fn find(said: &Json, user: Option<&str>, name: &str) -> Option<Package> {
     let resolve = said.get("resolve");
     let nodes = resolve.get("nodes").items();
     let node = |id: &str| nodes.iter().find(|node| node.get("id").text() == id);
 
     // What only a test or a `build.rs` needs is not there for the program.
-    let root = node(resolve.get("root").text())?;
+    let root = node(user.unwrap_or(resolve.get("root").text()))?;
     let is_there = |one: &&Json| {
         let kinds = one.get("dep_kinds").items();
         one.get("name").text() == name && kinds.iter().any(|kind| *kind.get("kind") == Json::Null)

@@ -18,6 +18,7 @@ impl Lowerer<'_> {
     /// The lines that build the list under the name `out`. A view holds references.
     pub fn build(&mut self, made: &Comprehension, out: &str, is_view: bool) -> Vec<StmtKind> {
         let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
+        let first = std::mem::take(&mut self.first);
 
         let element = match is_view {
             true => self.read(&made.element),
@@ -27,6 +28,7 @@ impl Lowerer<'_> {
 
         let line = Stmt { kind: push, span: made.element.span };
         let body = self.when(&made.each.conditions, vec![line]);
+        let body = Self::with_first(first, body, made.element.span);
         vec![new(out, Expr::NoItems), StmtKind::For { label: None, pattern, source, body }]
     }
 
@@ -34,11 +36,13 @@ impl Lowerer<'_> {
     pub fn dict_of(&mut self, made: &DictComprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.key.span);
         let (pattern, source) = self.walk_for(&made.each, &[&made.key, &made.value]);
+        let first = std::mem::take(&mut self.first);
 
         let entry = vec![self.owned(&made.key), self.owned(&made.value)];
         let insert = StmtKind::Value(Expr::name(&out).method("insert", entry));
 
         let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
+        let body = Self::with_first(first, body, span);
         let lines =
             vec![new(&out, Expr::NoEntries), StmtKind::For { label: None, pattern, source, body }];
         in_a_block(lines, Expr::Name(out), span)
@@ -48,17 +52,19 @@ impl Lowerer<'_> {
     pub fn set_of(&mut self, made: &Comprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.element.span);
         let (pattern, source) = self.walk_for(&made.each, &[&made.element]);
+        let first = std::mem::take(&mut self.first);
 
         let member = vec![self.owned(&made.element)];
         let insert = StmtKind::Value(Expr::name(&out).method("insert", member));
         let body = self.when(&made.each.conditions, vec![Stmt { kind: insert, span }]);
+        let body = Self::with_first(first, body, span);
         let turns = StmtKind::For { label: None, pattern, source, body };
         in_a_block(vec![new(&out, Expr::NoMembers), turns], Expr::Name(out), span)
     }
 
     /// Whether something holds for one item, or for all of them.
     pub fn test(&mut self, test: &Test) -> Expr {
-        let mut can_leave = false;
+        let mut can_leave = test.each.source.may_fail();
         let values = test.each.conditions.iter().chain([&test.condition]);
         for value in values {
             value.walk(&mut |one| {
@@ -93,6 +99,7 @@ impl Lowerer<'_> {
     fn test_by_lines(&mut self, test: &Test) -> Expr {
         let (found, span) = (self.plan.free("found"), test.condition.span);
         let (pattern, source) = self.walk_for(&test.each, &[&test.condition]);
+        let first = std::mem::take(&mut self.first);
 
         let mut condition = self.plain(&test.condition);
         if test.is_all {
@@ -105,6 +112,7 @@ impl Lowerer<'_> {
         let decide = line(StmtKind::If { condition, body, otherwise: Vec::new() });
 
         let body = self.when(&test.each.conditions, vec![decide]);
+        let body = Self::with_first(first, body, span);
         let begin = new(&found, Expr::Bool(test.is_all));
         let lines = vec![begin, StmtKind::For { label: None, pattern, source, body }];
         in_a_block(lines, Expr::Name(found), span)

@@ -35,7 +35,12 @@ pub fn owned(ty: &Type) -> String {
         Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
         Type::Function(_) => read(ty),
         Type::Enum(one) => type_name(&one.name),
-        Type::Rust(one) => one.path.clone(),
+        Type::Rust(one) if one.args.is_empty() => one.path.clone(),
+        Type::Rust(one) => {
+            let args: Vec<String> = one.args.iter().map(owned).collect();
+            format!("{}<{}>", one.path, args.join(", "))
+        }
+
         Type::Maybe(inner) => format!("Option<{}>", owned(inner)),
         Type::None => "()".to_owned(),
         Type::Broken => unreachable!("a program with a mistake is not lowered"),
@@ -57,7 +62,7 @@ pub fn read(ty: &Type) -> String {
         Type::Bytes => "&[u8]".to_owned(),
         Type::Maybe(inner) if !inner.is_plain() => format!("Option<{}>", read(inner)),
         Type::List(item) => format!("&[{}]", owned(item)),
-        Type::Rust(one) => format!("&{}", one.path),
+        Type::Rust(_) => format!("&{}", owned(ty)),
         Type::Any(name, is_class) => format!("&dyn {}", any_name(name, *is_class)),
         Type::Function(one) => {
             let takes = one.takes.iter().map(|taken| match taken.is_open {

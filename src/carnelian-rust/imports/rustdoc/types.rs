@@ -1,0 +1,181 @@
+//! Types and traits of a crate, with their functions.
+
+use std::collections::BTreeMap;
+
+use crate::imports::rustdoc::aliases::{result, types_of, Parts};
+use crate::imports::rustdoc::docs::{is_there, is_unstable, Doc};
+use crate::imports::rustdoc::open::Scope;
+use crate::imports::rustdoc::shapes::shape;
+use crate::imports::rustdoc::signatures::{signature, Block};
+use crate::imports::{Callable, Impl, Json, RustType, Shape};
+
+/// The trait of what can be made of something else.
+const FROM: &str = "std::convert::From";
+/// Why a function of only some forms of a type cannot be called.
+const ONE_FORM: &str = "it belongs to one form of a type that has several";
+
+/// A struct or an enum, which `inner` describes. Notes the traits that it has.
+pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> RustType {
+    let params = inner.get("generics").get("params").items();
+    let is_kind = |one: &&Json, kind: &str| one.get("kind").only().0 == kind;
+    let has_default = |one: &&Json| *default_of(one) != Json::Null;
+    let open = params.iter().filter(|one| is_kind(one, "type") && !has_default(one));
+
+    let mut found = RustType {
+        path: path.to_owned(),
+        open: open.map(|one| one.get("name").text().to_owned()).collect(),
+        borrows: params.iter().any(|one| is_kind(&one, "lifetime")),
+        functions: BTreeMap::new(),
+    };
+
+    for id in inner.get("impls").items() {
+        let Some((doc, item)) = doc.item(id).filter(|(_, item)| !is_unstable(item)) else {
+            continue;
+        };
+        let one = item.get("inner").get("impl");
+        if *one.get("trait") != Json::Null {
+            impls.extend(rule(doc, one));
+            continue;
+        }
+
+        // Its own functions. One that several blocks have, for some of its forms, is that of none.
+        let block = block(doc, &found, params, one);
+        for id in one.get("items").items() {
+            let public = doc.item(id).filter(|(_, item)| is_there(item));
+            let Some((_, item)) = public.filter(|(_, one)| one.get("inner").only().0 == "function")
+            else {
+                continue;
+            };
+
+            let made = block.as_ref().map_err(Clone::clone);
+            let made = made.and_then(|block| signature(doc, item, Some(block)));
+            found.functions.insert(item.get("name").text().to_owned(), made);
+        }
+    }
+    found
+}
+
+/// The type that stands for a parameter of a type when nobody says one. That another parameter does so, as in
+/// `Pair<A, B = A>`, is for the program to say.
+fn default_of(param: &Json) -> &Json {
+    let default = param.get("kind").get("type").get("default");
+    match default.get("generic").text() {
+        "" => default,
+        _ => &Json::Null,
+    }
+}
+
+/// What the names in a block of functions mean, which is for a type with these `params`.
+fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<Block<'a>, String> {
+    let args = one.get("for").get("resolved_path").get("args").get("angle_bracketed");
+    let (mut scope, mut defaults) = (Scope::default(), Vec::new());
+
+    for (param, arg) in params.iter().zip(args.get("args").items()) {
+        let (name, default) = (param.get("name").text(), default_of(param));
+        let given = arg.get("type");
+        match given.get("generic").text() {
+            _ if arg.get("lifetime").text() == "'static" => return Err(ONE_FORM.to_owned()),
+            _ if *given == Json::Null => {}
+
+            // What has a default is that. The program never hears of it.
+            own if *default != Json::Null && !own.is_empty() => {
+                // One that has no words here is a type that nobody can name.
+                let unknown = Shape::Type(own.to_owned(), Vec::new());
+                scope.name(own, shape(doc, default, &Scope::default()).unwrap_or(unknown));
+                defaults.push(own.to_owned());
+            }
+
+            "" if *default != Json::Null => {
+                let form = |ty: &Json| shape(doc, ty, &Scope::default()).ok();
+                if form(given).is_none() || form(given) != form(default) {
+                    return Err(ONE_FORM.to_owned());
+                }
+            }
+            "" => return Err(ONE_FORM.to_owned()),
+            own => scope.name(own, Shape::Open(name.to_owned())),
+        }
+    }
+
+    let args = of.open.iter().map(|name| Shape::Open(name.clone())).collect();
+    scope.me = Some(Shape::Type(of.path.clone(), args));
+    scope.read(doc, one.get("generics"))?;
+    Ok(Block { scope, generics: one.get("generics"), defaults })
+}
+
+/// A trait with its functions, of which `Self` is open.
+pub fn rust_trait(doc: Doc, inner: &Json) -> BTreeMap<String, Callable> {
+    let mut scope = Scope::default();
+    scope.me = Some(Shape::Open("Self".to_owned()));
+    let is_simple = scope.read(doc, inner.get("generics"));
+    let block = Block { scope, generics: inner.get("generics"), defaults: Vec::new() };
+
+    let mut found = BTreeMap::new();
+    for id in inner.get("items").items() {
+        let Some((_, item)) = doc.item(id).filter(|(_, item)| !is_unstable(item)) else {
+            continue;
+        };
+        if item.get("inner").only().0 == "function" {
+            let made = is_simple.clone().and_then(|()| signature(doc, item, Some(&block)));
+            found.insert(item.get("name").text().to_owned(), made);
+        }
+    }
+    found
+}
+
+/// Notes which types have a trait of this crate.
+pub fn impls_of_trait(doc: Doc, inner: &Json, impls: &mut Vec<Impl>) {
+    for id in inner.get("implementations").items() {
+        if let Some((doc, item)) = doc.item(id) {
+            impls.extend(rule(doc, item.get("inner").get("impl")));
+        }
+    }
+}
+
+/// The rule that a block with a trait is, if the language can say it.
+fn rule(doc: Doc, one: &Json) -> Option<Impl> {
+    let of = one.get("trait");
+    if *one.get("blanket_impl") != Json::Null || one.get("is_negative").is_true() {
+        return None;
+    }
+
+    // `PartialEq<Other>` says nothing about two of the same.
+    let path = doc.path(of.get("id"))?;
+    let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
+    if path != FROM && !types_of(of).iter().all(is_itself) {
+        return None;
+    }
+
+    let mut scope = Scope::default();
+    scope.read(doc, one.get("generics")).ok()?;
+    let target = shape(doc, one.get("for"), &scope).ok()?;
+    scope.me = Some(target.clone());
+    let item = match path.as_str() {
+        FROM => Some(shape(doc, types_of(of).first()?, &scope).ok()?),
+        "std::iter::Iterator" => item_of(doc, one, &scope, "Item"),
+        "std::ops::Deref" => item_of(doc, one, &scope, "Target"),
+        _ => None,
+    };
+
+    // What stands for a type that nobody has to say is of no interest.
+    let is_in = |name: &str| target.has(&|one| matches!(one, Shape::Open(of) if of == name));
+    let open = scope.open.into_iter().filter(|one| is_in(&one.name)).collect();
+    Some(Impl { of: path, target, open, item })
+}
+
+/// The type that a block calls `name`: what an iterator gives, or what a value stands for.
+fn item_of(doc: Doc, one: &Json, scope: &Scope, name: &str) -> Option<Shape> {
+    let items = one.get("items").items().iter().filter_map(|id| doc.item(id));
+    let mut items = items.filter(|(_, item)| item.get("name").text() == name);
+    let (doc, item) = items.next()?;
+    let ty = item.get("inner").get("assoc_type").get("type");
+
+    let known = |ty: &Json| shape(doc, ty, scope).ok();
+    match result(doc, ty) {
+        Some(Parts::Named(value, error)) => Some(Shape::Fallible(Box::new(known(&value)?), error)),
+        Some(Parts::Written(value, error)) => match known(&error)? {
+            Shape::Type(path, _) => Some(Shape::Fallible(Box::new(known(&value)?), path)),
+            _ => None,
+        },
+        None => known(ty),
+    }
+}

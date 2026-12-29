@@ -46,6 +46,7 @@ impl Checker {
         }
         if gives != Type::None {
             let value = self.expected(value, &gives, differs);
+            self.hands_back(&value);
             self.give(&value);
             return StmtKind::Return(Some(value));
         }

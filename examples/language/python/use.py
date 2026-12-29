@@ -1,6 +1,8 @@
 """Uses `python.crn`, built as the extension module `shop`."""
 
-from shop import Item, SoldOut, add_tag, price_in, total
+from concurrent.futures import ThreadPoolExecutor
+
+from shop import Item, SoldOut, add_tag, count_primes, price_in, total
 
 tea = Item("tea", price_in("$4.50"), count=3)
 cake = Item("cake", 3)
@@ -32,3 +34,7 @@ except TypeError as error:
     print(error)
 tea.tags = [*tea.tags, "hot"]
 print(tea.tags)
+
+# These run at the same time, each on a processor of its own.
+with ThreadPoolExecutor() as threads:
+    print(list(threads.map(count_primes, [100, 1000, 10_000])))

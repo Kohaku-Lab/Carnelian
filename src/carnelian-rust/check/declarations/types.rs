@@ -64,8 +64,8 @@ impl Checker {
                 return Type::Broken;
             }
             None if self.taken_type(&name.text).is_some() => {
-                let ty = self.taken_type(&name.text).and_then(|path| self.rust_type(path));
-                ty.unwrap_or(Type::Broken)
+                let path = self.taken_type(&name.text).unwrap_or_default().to_owned();
+                return self.written_rust(&path, written);
             }
 
             None => {
@@ -196,12 +196,14 @@ impl Checker {
 
     /// Checks that values of a type can be keys, or in a set.
     pub fn need_key(&mut self, key: &Type, span: Span) {
-        if !key.is_key() {
+        if !self.has_key(key) {
             let why = match key.bare() {
                 Type::Tuple(_) | Type::Enum(_) => "something in it can change, or is a float",
                 ty if ty.is_number() || matches!(ty, Type::Sized(_)) => {
                     "two that look equal may differ"
                 }
+                Type::Class(_, open) if !open.is_empty() => "it leaves a type open",
+                Type::Class(..) => "nothing says how to find it there",
                 ty if ty.can_change() => "it can change",
                 _ => "nobody can find it there",
             };
@@ -211,6 +213,11 @@ impl Checker {
                 Type::Param(one) => {
                     let write = format!("[{}: Key]", one.name);
                     self.wrong_type(span, message, "say that it can be one", write);
+                }
+
+                Type::Class(_, open) if open.is_empty() => {
+                    let write = "def __hash__(self) -> int:".to_owned();
+                    self.wrong_type(span, message, "say it in the class", write);
                 }
                 _ => self.wrong(Kind::Type, span, message),
             }

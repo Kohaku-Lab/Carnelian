@@ -1,0 +1,264 @@
+//! Types that a function leaves open, and what Rust asks of them.
+
+use std::collections::BTreeMap;
+
+use crate::imports::rustdoc::aliases::{result, types_of, Parts};
+use crate::imports::rustdoc::docs::Doc;
+use crate::imports::rustdoc::shapes::{chosen_by_call, shape};
+use crate::imports::{Closure, Json, Open, Shape};
+
+/// What Rust itself finds out about a type, and every value that a program gives away can do.
+const EVERY: [&str; 6] = ["Clone", "Debug", "Send", "Sized", "Sync", "Unpin"];
+
+/// How `AsRef<Path>` is written down, which a text has and a `PathBuf`.
+pub const PATH_LIKE: &str = "AsRef<Path>";
+
+/// What the names in a signature mean.
+#[derive(Clone, Default)]
+pub struct Scope {
+    pub me: Option<Shape>,
+    names: BTreeMap<String, Shape>,
+    /// The types that whoever uses it has to choose.
+    pub open: Vec<Open>,
+}
+
+impl Scope {
+    /// What a name stands for.
+    pub fn meaning(&self, name: &str) -> Result<Shape, String> {
+        let found = match name {
+            "Self" => self.me.clone(),
+            _ => self.names.get(name).cloned(),
+        };
+        found.ok_or_else(chosen_by_call)
+    }
+
+    /// Lets a name of a block mean the open type `of` of the type that the block is for.
+    pub fn name(&mut self, name: &str, of: Shape) {
+        self.names.insert(name.to_owned(), of);
+    }
+
+    /// Reads what stands in the brackets of a function or a block, and behind its `where`.
+    pub fn read(&mut self, doc: Doc, generics: &Json) -> Result<(), String> {
+        let asked = asked(generics)?;
+        let known = self.names.clone();
+
+        // `K: Borrow<Q>` lets a text be looked up where the keys are texts. Then `Q` is what `K` is.
+        for (name, bounds) in &asked {
+            for bound in bounds.iter().filter(|one| tail(one) == "Borrow") {
+                let of = types_of(bound.get("trait_bound").get("trait"));
+                let of = of.first().map(|ty| ty.get("generic").text()).unwrap_or_default();
+                let own = known.get(name).cloned().unwrap_or(Shape::Open(name.clone()));
+                self.names.insert(of.to_owned(), own);
+            }
+        }
+
+        // Every other name is open, until something says that it stands for a type of the language.
+        let borrowed = self.names.clone();
+        let fresh = asked.iter().filter(|(name, _)| !borrowed.contains_key(name));
+        let fresh: Vec<&(String, Vec<&Json>)> = fresh.collect();
+        for (name, _) in &fresh {
+            self.names.insert(name.clone(), Shape::Open(name.clone()));
+        }
+
+        // One may be made of another, so the last ones are read first.
+        for _ in 0..2 {
+            for (name, bounds) in fresh.iter().rev() {
+                // A path is a text or a `PathBuf`, so that stays open.
+                if bounds.iter().any(|one| is_path(doc, one)) {
+                    continue;
+                }
+                if let Some(made) = converted_of(doc, bounds, self)? {
+                    self.names.insert(name.clone(), made);
+                }
+            }
+        }
+
+        for (name, bounds) in &asked {
+            let Some(Shape::Open(of)) = self.names.get(name).cloned() else {
+                continue;
+            };
+
+            let traits = traits(doc, bounds)?;
+            match self.open.iter_mut().find(|one| one.name == of) {
+                Some(one) => {
+                    let new = traits.into_iter().filter(|of| !one.traits.contains(of));
+                    let new: Vec<String> = new.collect();
+                    one.traits.extend(new);
+                }
+                None => self.open.push(Open { name: of, traits }),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Each name in these brackets, with everything that is asked of it.
+fn asked(generics: &Json) -> Result<Vec<(String, Vec<&Json>)>, String> {
+    let mut found: Vec<(String, Vec<&Json>)> = Vec::new();
+    for param in generics.get("params").items() {
+        let (kind, inner) = param.get("kind").only();
+        match kind {
+            "lifetime" => {}
+
+            // `impl Trait` in a parameter says there what it is.
+            "type" if inner.get("is_synthetic").is_true() => {}
+            "type" => {
+                let bounds = inner.get("bounds").items().iter().collect();
+                found.push((param.get("name").text().to_owned(), bounds));
+            }
+            _ => return Err("it is for a number that the call does not say".to_owned()),
+        }
+    }
+
+    // The rules behind `where`, which may also be about a name of the block around it.
+    for rule in generics.get("where_predicates").items() {
+        let ("bound_predicate", rule) = rule.only() else {
+            continue;
+        };
+        let name = rule.get("type").get("generic").text();
+        if name.is_empty() {
+            return Err("it asks more of its types than the language can say".to_owned());
+        }
+
+        let bounds = rule.get("bounds").items().iter();
+        match found.iter_mut().find(|(one, _)| one == name) {
+            Some((_, all)) => all.extend(bounds),
+            None => found.push((name.to_owned(), bounds.collect())),
+        }
+    }
+    Ok(found)
+}
+
+/// The last part of the trait that something asks for.
+fn tail(bound: &Json) -> &str {
+    let path = bound.get("trait_bound").get("trait").get("path").text();
+    path.rsplit("::").next().unwrap_or(path)
+}
+
+/// Whether something asks for `AsRef<Path>`.
+fn is_path(doc: Doc, bound: &Json) -> bool {
+    let of = types_of(bound.get("trait_bound").get("trait"));
+    let id = of.first().map(|ty| ty.get("resolved_path").get("id"));
+    tail(bound) == "AsRef"
+        && id.and_then(|id| doc.path(id)).is_some_and(|path| path == "std::path::Path")
+}
+
+/// The paths of the traits that are asked for.
+fn traits(doc: Doc, bounds: &[&Json]) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    for bound in bounds {
+        let (kind, one) = bound.only();
+        if kind == "outlives" && one.text() == "'static" {
+            continue;
+        }
+        if kind != "trait_bound" {
+            return Err("it asks how long a type lasts".to_owned());
+        }
+
+        if one.get("modifier").text() == "maybe" {
+            found.push("?Sized".to_owned());
+            continue;
+        }
+        if tail(bound) == "Borrow" {
+            continue;
+        }
+
+        let of = one.get("trait");
+        if is_path(doc, bound) {
+            found.push(PATH_LIKE.to_owned());
+            continue;
+        }
+
+        let args = of.get("args").get("angle_bracketed");
+        let is_simple = types_of(of).is_empty() && args.get("constraints").items().is_empty();
+        if !is_simple || of.get("args").get("parenthesized") != &Json::Null {
+            return Err("it asks more of its types than the language can say".to_owned());
+        }
+        found.push(doc.path(of.get("id")).unwrap_or_else(|| tail(bound).to_owned()));
+    }
+    Ok(found)
+}
+
+/// The type of the language that can always be given where `impl` one of these is asked for.
+pub fn converted(doc: Doc, bounds: &[Json], scope: &Scope) -> Result<Option<Shape>, String> {
+    converted_of(doc, &bounds.iter().collect::<Vec<&Json>>(), scope)
+}
+
+/// The same for the bounds of a name.
+fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shape>, String> {
+    let is_known = |one: &&&Json| {
+        let is_borrowed = one.get("trait_bound").get("modifier").text() == "maybe";
+        !is_borrowed && !EVERY.contains(&tail(one)) && one.only().0 == "trait_bound"
+    };
+    let asked: Vec<&&Json> = bounds.iter().filter(is_known).collect();
+    let [bound] = asked.as_slice() else {
+        return Ok(None);
+    };
+
+    let of = bound.get("trait_bound").get("trait");
+    let first = types_of(of).first().copied().unwrap_or(&Json::Null);
+    match tail(bound) {
+        "AsRef" => Ok(as_ref(doc, first)),
+        "Into" => match shape(doc, first, scope)? {
+            Shape::Type(path, _) if path == "std::path::PathBuf" => Ok(Some(Shape::OwnText)),
+            one => Ok(Some(one)),
+        },
+
+        "ToString" => Ok(Some(Shape::Text)),
+        "IntoIterator" => {
+            let rules = of.get("args").get("angle_bracketed").get("constraints").items();
+            let item = rules.iter().find(|one| one.get("name").text() == "Item");
+            let item = item.map(|one| one.get("binding").get("equality").get("type"));
+            let item = shape(doc, item.unwrap_or(&Json::Null), scope)?.owned();
+            Ok((rules.len() == 1).then(|| Shape::List(Box::new(item))))
+        }
+
+        "Fn" | "FnMut" | "FnOnce" => {
+            // One that is kept could be called when what it looks at is gone.
+            let is_kept = bounds.iter().any(|one| {
+                one.get("outlives").text() == "'static" || ["Send", "Sync"].contains(&tail(one))
+            });
+            match is_kept {
+                true => Err("it keeps a function for later".to_owned()),
+                false => function(doc, of.get("args").get("parenthesized"), scope).map(Some),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
+/// What is given where `AsRef<T>` is asked for.
+fn as_ref(doc: Doc, ty: &Json) -> Option<Shape> {
+    if ty.get("primitive").text() == "str" {
+        return Some(Shape::Text);
+    }
+    if ty.get("slice").get("primitive").text() == "u8" {
+        return Some(Shape::Bytes);
+    }
+
+    let path = doc.path(ty.get("resolved_path").get("id"))?;
+    ["std::path::Path", "std::ffi::OsStr", "std::ffi::os_str::OsStr"]
+        .contains(&path.as_str())
+        .then_some(Shape::Text)
+}
+
+/// A function that the crate calls.
+fn function(doc: Doc, args: &Json, scope: &Scope) -> Result<Shape, String> {
+    let takes = args.get("inputs").items().iter().map(|one| shape(doc, one, scope));
+    let takes = takes.collect::<Result<Vec<Shape>, String>>()?;
+
+    let output = args.get("output");
+    let (gives, raises) = match result(doc, output) {
+        Some(Parts::Named(value, error)) => (shape(doc, &value, scope)?, Some(error)),
+        Some(Parts::Written(value, error)) => match shape(doc, &error, scope)? {
+            Shape::Type(path, _) => (shape(doc, &value, scope)?, Some(path)),
+            _ => return Err("it calls a function that may fail with any error".to_owned()),
+        },
+        None => (shape(doc, output, scope)?, None),
+    };
+
+    match gives.clone().owned() == gives {
+        true => Ok(Shape::Function(Box::new(Closure { takes, gives, raises }))),
+        false => Err("it calls a function that lends something".to_owned()),
+    }
+}

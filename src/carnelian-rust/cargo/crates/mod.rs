@@ -57,13 +57,13 @@ impl Crates {
 
     /// Looks into a crate, unless that was done.
     pub fn look_into(&mut self, name: &str) {
-        if self.apis.contains_key(name) {
+        if self.apis.contains_key(name) || ["alloc", "core", "std"].contains(&name) {
             return;
         }
 
         let found = self.find(name).and_then(|(package, project)| {
             self.needs.insert(name.to_owned(), package.need(name));
-            docs::api(&package, &project, name)
+            docs::api(package, &project, name)
         });
         self.apis.insert(name.to_owned(), found);
     }

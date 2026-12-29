@@ -21,12 +21,16 @@ impl Checker {
 
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
-        let generics = self.type_params(&function.generics);
+        let mut generics = self.type_params(&function.generics);
+        for one in &mut generics {
+            let is_of_crate = one.traits.iter().any(|of| of.starts_with("::"));
+            one.can.stays = is_of_crate && is_only_lent(function, &one.name);
+        }
 
         let (params, gives) = self.with_open(&generics, |checker| {
             let gives = function.gives.as_ref().map_or(Type::None, |written| {
                 let gives = checker.type_of(written);
-                if gives.foreign().is_some() {
+                if gives.foreign().is_some_and(|one| one.borrows) {
                     checker.can_keep(&gives, written.name.span);
                 }
                 checker.can_leave(&gives, written.name.span);
@@ -42,6 +46,25 @@ impl Checker {
             gives,
             raises: self.raised(&function.raises),
             ..Head::default()
+        }
+    }
+
+    /// The lines of a function. What is found out on the way can change what was read before.
+    fn body(&mut self, function: &tree::Function, head: &Head, class: Option<&str>) -> Vec<Stmt> {
+        let found = self.found.len();
+        loop {
+            self.found.truncate(found);
+            self.left_out.clear();
+            self.again = false;
+
+            let lines = self.with_open(&head.generics, |checker| {
+                let mut lines = checker.open_function(function, head, class);
+                lines.extend(checker.block(&function.body));
+                lines
+            });
+            if !self.again {
+                return lines;
+            }
         }
     }
 
@@ -61,23 +84,10 @@ impl Checker {
         self.raises = head.raises.clone();
         self.mentions = mentions(&function.body);
         self.apart.clear();
+        self.told.clear();
 
-        // What is found out on the way can change what was read before.
-        let found = self.found.len();
-        let body = loop {
-            self.found.truncate(found);
-            self.again = false;
-
-            let generics = head.generics.clone();
-            let lines = self.with_open(&generics, |checker| {
-                let mut lines = checker.open_function(function, &head, class);
-                lines.extend(checker.block(&function.body));
-                lines
-            });
-            if !self.again {
-                break lines;
-            }
-        };
+        let body = self.body(function, &head, class);
+        self.all_are_told();
 
         if !function.body.is_empty() {
             self.gives_something(function, &body);
@@ -88,6 +98,7 @@ impl Checker {
             name: function.name.text.clone(),
             doc: function.doc.clone(),
             is_python: class.is_none() && function.marks.iter().any(|mark| mark.text == PYTHON),
+            releases: function.releases,
             keeps: self.keeps(),
             generics: head.generics,
             contract: None,
@@ -156,4 +167,23 @@ impl Checker {
         let message = format!("`{}` can end without giving {}", name.text, self.gives);
         self.wrong_type(name.span, message, "give it on the last line", "return ...".to_owned());
     }
+}
+
+/// Whether a function only looks at its values of the type `name`, or changes them where they are.
+fn is_only_lent(function: &tree::Function, name: &str) -> bool {
+    let is_kept = |one: &tree::Param| {
+        let is_whole = one.ty.name.text == name && one.ty.args.is_empty() && !one.ty.or_none;
+        says(&one.ty, name) && (!is_whole || one.mode == Mode::Take)
+    };
+    let gives = function.gives.as_ref().is_some_and(|gives| says(gives, name));
+    !gives && !function.params.iter().any(is_kept)
+}
+
+/// Whether a type is written with this name in it.
+fn says(ty: &tree::TypeName, name: &str) -> bool {
+    let gives = match &ty.form {
+        tree::TypeForm::Function(Some(gives)) => says(gives, name),
+        _ => false,
+    };
+    gives || ty.name.text == name || ty.args.iter().any(|one| says(one, name))
 }

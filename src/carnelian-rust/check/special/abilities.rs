@@ -32,7 +32,8 @@ impl Checker {
     fn is_comparable(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
         match ty {
             Type::Param(one) => one.can.equal,
-            Type::Function(_) | Type::Rust(_) => false,
+            Type::Function(_) => false,
+            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialEq"),
             Type::Any(name, _) => self.says(name).equal,
 
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => {
@@ -47,6 +48,10 @@ impl Checker {
                 let name = ty.key().unwrap_or_default().to_owned();
                 if seen.contains(&name) || self.says(&name).equal {
                     return true;
+                }
+
+                if self.errors.contains(&name) {
+                    return false;
                 }
                 seen.push(name.clone());
                 let fields = self.heads.get(&name).into_iter().flat_map(|head| &head.params);
@@ -70,11 +75,19 @@ impl Checker {
         }
     }
 
+    /// Whether `<` works between two of a type.
+    pub fn can_be_ordered(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialOrd"),
+            ty => ty.has_order(),
+        }
+    }
+
     /// What a type says itself.
     pub fn says(&self, name: &str) -> Says {
         let has = |method: &str| self.methods.contains_key(&(name.to_owned(), method.to_owned()));
-        let (equal, less) = (has("__eq__"), has("__lt__"));
-        Says { equal, less, text: has("__str__"), repr: has("__repr__") }
+        let (equal, hash, less) = (has("__eq__"), has("__hash__"), has("__lt__"));
+        Says { equal, hash, less, text: has("__str__"), repr: has("__repr__") }
     }
 
     /// The paths in Rust of what stands in `@derive(...)`.
@@ -83,7 +96,7 @@ impl Checker {
 
         for one in written {
             match self.taken.get(&one.text) {
-                Some(Taken::Derive(path)) => paths.push(path.clone()),
+                Some(Taken::Derive(path) | Taken::Trait(path)) => paths.push(path.clone()),
 
                 _ if DERIVES.contains(&one.text.as_str()) => paths.push(one.text.clone()),
                 _ if nearest(&one.text, DERIVES.into_iter()).is_some() => {

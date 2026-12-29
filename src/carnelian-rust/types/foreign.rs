@@ -1,14 +1,26 @@
 //! Types that a Rust crate brings along.
 
+use std::fmt;
+
+use crate::types::Type;
+
 /// A type of a crate, with what a program has to know about its values.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Foreign {
     /// The path that Rust knows it by, such as `regex::Regex`.
     pub path: String,
+    /// The types in its brackets, such as the `File` of `BufWriter[File]`.
+    pub args: Vec<Type>,
     /// Whether a value looks into something else, and cannot outlive that.
     pub borrows: bool,
     /// Whether its values can be copied.
     pub is_clone: bool,
+    /// Whether Rust copies them by itself.
+    pub is_copy: bool,
+    /// Whether one of its methods changes the value.
+    pub can_change: bool,
+    /// Whether it can be the key of a dict.
+    pub is_key: bool,
 }
 
 impl Foreign {
@@ -20,5 +32,16 @@ impl Foreign {
     /// Whether a value stays where it was made, because nothing else could keep it.
     pub fn stays(&self) -> bool {
         self.borrows || !self.is_clone
+    }
+}
+
+impl fmt::Display for Foreign {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(self.name())?;
+        if self.args.is_empty() {
+            return Ok(());
+        }
+        let args: Vec<String> = self.args.iter().map(Type::to_string).collect();
+        write!(out, "[{}]", args.join(", "))
     }
 }

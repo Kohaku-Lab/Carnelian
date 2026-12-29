@@ -141,6 +141,7 @@ impl Checker {
             doc,
             is_error,
             is_python,
+            releases: class.releases,
             generics,
             derives,
             kept,

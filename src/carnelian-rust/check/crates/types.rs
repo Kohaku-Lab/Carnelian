@@ -1,53 +1,59 @@
 //! Types of crates, and where their values can be.
 
+use std::collections::BTreeMap;
+
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::{Item, RustType, Shape};
+use crate::imports::{Callable, Item, RustType};
 use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::{Foreign, Type};
 
 impl Checker {
-    /// What is known about the type of a crate, by its path.
+    /// What is known about something of a crate, by its path.
+    fn item_at(&self, path: &str) -> Option<&Item> {
+        self.api(path.split("::").next()?)?.items.get(path)
+    }
+
+    /// The type of a crate with this path.
     pub fn type_at(&self, path: &str) -> Option<&RustType> {
-        let name = path.split("::").next()?;
-        match self.apis.get(name)?.as_ref().ok()?.items.get(path)? {
+        match self.item_at(path)? {
             Item::Type(one) => Some(one),
             _ => None,
         }
     }
 
-    /// The type of a crate with this path.
-    pub fn rust_type(&self, path: &str) -> Option<Type> {
-        let one = self.type_at(path)?;
-        let (path, borrows, is_clone) = (one.path.clone(), one.borrows, one.is_clone);
-        Some(Type::Rust(Box::new(Foreign { path, borrows, is_clone })))
-    }
-
-    /// The type of the language for one of Rust, if it has one.
-    pub fn type_of_shape(&self, shape: &Shape) -> Option<Type> {
-        Some(match shape {
-            Shape::Nothing => Type::None,
-            Shape::Bool => Type::Bool,
-            Shape::Float => Type::Float,
-            Shape::Int(_) => Type::Int,
-            Shape::Text | Shape::OwnText => Type::Str,
-
-            Shape::Items(item) | Shape::List(item) => {
-                Type::List(Box::new(self.type_of_shape(item)?))
-            }
-            Shape::Maybe(inner) => self.type_of_shape(inner)?.or_none(),
-            Shape::Type(path) | Shape::TypeRef(path) => self.rust_type(path)?,
-        })
-    }
-
-    /// What a value of a type gives when it is gone through, if it is an iterator of a crate.
-    pub fn item_shape(&self, ty: &Type) -> Option<&Shape> {
-        match ty {
-            Type::Rust(one) => self.type_at(&one.path)?.item.as_ref(),
+    /// The functions of the trait with this path.
+    pub fn trait_at(&self, path: &str) -> Option<&BTreeMap<String, Callable>> {
+        match self.item_at(path)? {
+            Item::Trait(functions) => Some(functions),
             _ => None,
         }
+    }
+
+    /// The type of a crate as a program writes it, with the types in its brackets.
+    pub fn written_rust(&mut self, path: &str, written: &tree::TypeName) -> Type {
+        let open = self.type_at(path).map(|one| one.open.clone()).unwrap_or_default();
+        let (name, span) = (&written.name.text, written.name.span);
+        if open.len() != written.args.len() {
+            let names = vec!["int"; open.len()].join(", ");
+            match open.is_empty() {
+                true => self.wrong(Kind::Type, span, format!("`{name}` has no type in brackets")),
+                false => {
+                    let message = format!("`{name}` says what it is made for");
+                    self.wrong_type(span, message, "in brackets", format!("{name}[{names}]"));
+                }
+            }
+
+            return Type::Broken;
+        }
+
+        let args: Vec<Type> = written.args.iter().map(|arg| self.type_of(arg)).collect();
+        for (ty, arg) in args.iter().zip(&written.args) {
+            self.can_leave(ty, arg.name.span);
+        }
+        self.rust_type(path, args).unwrap_or(Type::Broken)
     }
 
     /// Checks that whoever gets values of type `ty`, which is written there, can keep them.
@@ -60,8 +66,11 @@ impl Checker {
 
     /// Checks that a class can have a field of type `ty`.
     pub fn can_be_field(&mut self, ty: &Type, span: Span) {
-        if let Some(one) = ty.foreign_in(|_| true) {
-            let message = format!("a class cannot hold a `{}` so far", one.name());
+        let is_shown = |one: &Foreign| {
+            self.has_rust_trait(&Type::Rust(Box::new(one.clone())), "std::fmt::Debug")
+        };
+        if let Some(one) = ty.foreign_in(|_| true).filter(|one| one.stays() || !is_shown(one)) {
+            let message = format!("{}, so a class cannot hold it", why_it_stays(one));
             let write = format!("def f(it: {}):", one.name());
             self.wrong_type(span, message, "give it to the functions that need it", write);
         }
@@ -92,8 +101,9 @@ impl Checker {
 /// Why nothing else can keep a value of this type.
 fn why_it_stays(one: &Foreign) -> String {
     let name = one.name();
-    match one.borrows {
-        true => format!("a `{name}` looks into something else"),
-        false => format!("a `{name}` cannot be copied"),
+    match (one.borrows, one.is_clone) {
+        (true, _) => format!("a `{name}` looks into something else"),
+        (_, false) => format!("a `{name}` cannot be copied"),
+        _ => format!("a `{name}` cannot be written out"),
     }
 }

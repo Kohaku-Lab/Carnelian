@@ -98,3 +98,27 @@ def total(all: list[Money]) -> Money:
     for one in all:
         sum = sum + one
     return sum
+
+
+@python
+class Spot:
+    """A place, by which a dict finds things."""
+
+    x: int
+    y: int
+
+    def __hash__(self) -> int:
+        return hash((self.x, self.y))
+
+
+@python
+def counted(spots: list[Spot]) -> dict[Spot, int]:
+    counts: dict[Spot, int] = {}
+    for spot in spots:
+        counts[spot] = counts.get(spot, 0) + 1
+    return counts
+
+
+@python
+def highest(places: dict[Spot, int], among: set[Spot]) -> int:
+    return max([count for spot, count in places.items() if spot in among])

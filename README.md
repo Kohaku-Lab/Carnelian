@@ -276,7 +276,10 @@ def numbers(text: str) -> list[str]:
     return [found.as_str() for found in digits.find_iter(text)]
 ```
 
-- `@python` lets Python call the function, as part of a wheel with type stubs. Classes, enums and errors go over
+- What Rust brings along is there in the same way: `from rust.std.fs import File`. A connection to a database gets a method
+  in two lines, and [no line of Rust](docs/language/README.md#types-that-a-call-chooses).
+- `@python` lets Python call the function, as part of a wheel with type stubs. Other threads of Python run while a long one
+  does. Classes, enums and errors go over
   the same way: Python can use `match` on such an enum, and `+`, `len` or `with` on an object that has them. [For Python](docs/language/README.md#for-python)
 - In a Cargo project one line in `build.rs` turns every `.crn` file into a module, and Rust calls it like any
   other. [In a Cargo project](docs/language/README.md#in-a-cargo-project)
@@ -290,14 +293,14 @@ def numbers(text: str) -> list[str]:
 |---|---|---|
 | Functions | defaults, named arguments, `mutable`, `take`, open types `[T: Ordered]`, `lambda`, functions in functions | keeping a function in a list or a field |
 | Types | `int`, `float`, `bool`, `str`, `bytes`, `list`, `dict`, `set`, `tuple`, `T \| None`, `u8` to `f32`, names for types | an `int` without a limit |
-| Classes | fields, methods, `struct`, `__init__`, 21 other methods such as `__add__` and `__len__`, a class above with `super()` | a class above in another file, `__hash__` |
+| Classes | fields, methods, `struct`, `__init__`, 22 other methods such as `__add__`, `__len__` and `__hash__`, a class above with `super()` | a class above in another file |
 | Traits | `trait`, `implement`, `any`, methods for `int` and `str`, `@derive` | a generic class with a trait |
 | Enums | with and without values, methods, recursive ones | |
 | Choosing | `if`, `match` where every case is checked, `x = match ...:` | cases that look into an object |
 | Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Lines | `a, b = b, a`, comprehensions, slices, sorting, f-strings, bits | `async`, generators |
 | Files | several, which take names from each other; constants | |
-| [Rust crates](docs/language/README.md#rust-crates) | types and functions, by `from rust.regex import Regex` | generic ones, those that change a value, the standard library |
+| [Rust crates](docs/language/README.md#rust-crates) | types, functions and traits, by `from rust.regex import Regex`; the standard library, by `from rust.std.fs import File` | `async` ones; [about half](docs/language/README.md#how-much-of-a-crate) of what a crate offers |
 
 [The language](docs/language/README.md) describes what works,
 [functions, types and what they share](docs/language/abstractions.md) goes on from there, and
@@ -371,6 +374,7 @@ The language, one topic in each file, in reading order:
 | [Files](examples/language/files/files.crn) | a program of several files |
 | [Bytes](examples/language/bytes/bytes.crn) | `bytes`, bits, and small numbers such as `u8` |
 | [Crates](examples/language/crates/crates.crn) | using a Rust crate: `from rust.regex import Regex` |
+| [Standard](examples/language/standard/standard.crn) | what Rust brings along: files, writers, time, `HashMap` |
 | [Python](examples/language/python/python.crn) | `@python`: functions, classes and errors for Python |
 
 Whole programs that are Carnelian alone. `carnelian run examples/programs/json/main.crn` runs the first:
@@ -381,6 +385,7 @@ Whole programs that are Carnelian alone. `carnelian run examples/programs/json/m
 | [Tasks](examples/programs/tasks/) | understands typed lines and keeps a list of things to do |
 | [Maze](examples/programs/maze/) | finds the shortest way through a maze, for one who swims and one who does not |
 | [Ledger](examples/programs/ledger/) | keeps the accounts of a household, with interest and fees |
+| [Journal](examples/programs/journal/) | keeps a journal in a file, and tells what is in it |
 
 Modules that a Rust `main.rs` beside them uses:
 

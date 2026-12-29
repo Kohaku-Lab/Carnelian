@@ -55,3 +55,60 @@ def main():
     for x in a:
         pass
     print(a(1))
+
+
+class Spot:
+    x: int
+
+    def __hash__(self) -> int:
+        return hash(self.x)
+
+
+def changed_key(spot: Spot) -> int:
+    seen: dict[Spot, int] = {}
+    here = Spot(1)
+    seen[here] = 1
+    here.x = 2
+    return len(seen)
+
+
+def changed_where_it_is() -> int:
+    seen = {Spot(1): 2}
+    for spot in seen:
+        spot.x = 3
+    return len(seen)
+
+
+def changed_in_a_set() -> int:
+    seen = {Spot(1)}
+    for spot in seen:
+        spot.x = 3
+    return len(seen)
+
+
+def no_number() -> int:
+    seen = {Plain(1): 2}
+    return len(seen) + hash(1.5)
+
+
+class Task:
+    work: any Named
+
+    def __hash__(self) -> int:
+        return 1
+
+
+trait Named:
+    def name(self) -> str
+
+
+class Pair[T: Key]:
+    one: T
+
+    def __hash__(self) -> int:
+        return 1
+
+
+def of_pairs() -> int:
+    seen = {Pair(1)}
+    return len(seen)

@@ -20,6 +20,11 @@ impl Checker {
         wanted: Option<&Type>,
         span: Span,
     ) -> (ExprKind, Type) {
+        // Only what a crate leaves open is ever nothing at all.
+        let is_of_crate = |ty: &Type| matches!(ty, Type::Param(one) if one.name.starts_with('~'));
+        if parts.is_empty() && wanted.is_some_and(is_of_crate) {
+            return (ExprKind::Tuple(Vec::new()), Type::Tuple(Vec::new()));
+        }
         if parts.is_empty() {
             self.wrong(Kind::Type, span, "a tuple holds at least one value");
             return self.broken();

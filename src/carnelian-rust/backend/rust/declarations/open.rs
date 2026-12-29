@@ -167,11 +167,17 @@ pub fn abilities(out: &mut Rust, one: &Abilities, is_open_text: bool) {
     if one.says_equal {
         has("PartialEq", ["fn eq(&self, other: &Self) -> bool {", "self.equals(other)"]);
     }
+    if one.says_hash {
+        out.line(0, &format!("\nimpl Eq for {} {{}}", one.name), origin);
+        let head = "fn hash<H: std::hash::Hasher>(&self, state: &mut H) {";
+        one_method(out, one, "std::hash::Hash", [head, "state.write_i64(self.hashed());"]);
+    }
+
     if one.says_less {
         ordered(out, one);
     }
     let mut has = |of: &str, lines: [&str; 2]| one_method(out, one, of, lines);
-    if one.says_text {
+    if one.says_text && !one.is_error {
         let head = "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {";
         has("std::fmt::Display", [head, "out.write_str(&self.text())"]);
     }

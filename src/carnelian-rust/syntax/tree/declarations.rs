@@ -159,6 +159,8 @@ pub struct Name {
 pub struct Class {
     /// The names behind an `@` above it.
     pub marks: Vec<Name>,
+    /// What `@python(release_gil=...)` says, for all of its methods.
+    pub releases: Option<bool>,
     /// The traits of Rust in `@derive(...)`.
     pub derives: Vec<Name>,
     pub name: Name,
@@ -182,6 +184,8 @@ pub struct Class {
 pub struct Function {
     /// The names behind an `@` above it.
     pub marks: Vec<Name>,
+    /// What `@python(release_gil=...)` says.
+    pub releases: Option<bool>,
     pub name: Name,
     pub generics: Vec<Generic>,
     /// The `self` of a method.

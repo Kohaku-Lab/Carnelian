@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::types::Type;
+use crate::types::{Foreign, Type};
 
 /// A type that a function or a class leaves open, such as the `T` of `list[T]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -24,6 +24,8 @@ pub struct Can {
     pub text: bool,
     /// `Equal`: two of them can be compared.
     pub equal: bool,
+    /// Whether nobody keeps one, so that it may be something that cannot be copied.
+    pub stays: bool,
 }
 
 /// What a function takes and gives, for a function that is a value.
@@ -31,6 +33,8 @@ pub struct Can {
 pub struct Signature {
     pub takes: Vec<Taken>,
     pub gives: Type,
+    /// The error that it may raise, which only a crate asks for.
+    pub raises: Option<String>,
 }
 
 /// One of the things that such a function takes.
@@ -39,6 +43,8 @@ pub struct Taken {
     pub ty: Type,
     /// Whether whoever calls the function left the type open, so that even a small value is lent.
     pub is_open: bool,
+    /// Whether the value comes along for good, as only a function for a crate gets it.
+    pub is_own: bool,
 }
 
 /// The types that stand for open ones, by their names.
@@ -82,11 +88,16 @@ impl Type {
             Type::Class(name, args) => {
                 Type::Class(name.clone(), args.iter().map(|arg| *one(arg)).collect())
             }
+            Type::Rust(of) => {
+                let args = of.args.iter().map(|arg| *one(arg)).collect();
+                Type::Rust(Box::new(Foreign { args, ..(**of).clone() }))
+            }
+
             Type::Function(signature) => {
                 let takes = signature.takes.iter();
                 let takes = takes.map(|taken| Taken { ty: *one(&taken.ty), ..taken.clone() });
-                let takes = takes.collect();
-                Type::Function(Box::new(Signature { takes, gives: *one(&signature.gives) }))
+                let (takes, raises) = (takes.collect(), signature.raises.clone());
+                Type::Function(Box::new(Signature { takes, gives: *one(&signature.gives), raises }))
             }
             ty => ty.clone(),
         };
@@ -134,6 +145,11 @@ impl Type {
             | (Type::Class(_, parts), Type::Class(_, given)) => {
                 let parts = parts.iter().zip(given);
                 parts.for_each(|(part, given)| part.learn(given, names, chosen));
+            }
+
+            (Type::Rust(one), Type::Rust(given)) if one.path == given.path => {
+                let args = one.args.iter().zip(&given.args);
+                args.for_each(|(arg, given)| arg.learn(given, names, chosen));
             }
 
             (Type::Function(one), Type::Function(given)) => {

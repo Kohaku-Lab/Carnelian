@@ -1,0 +1,83 @@
+//! Other names for types, such as `io::Result<T>`.
+
+use std::collections::HashMap;
+
+use crate::imports::rustdoc::docs::Doc;
+use crate::imports::Json;
+
+/// `io::Result`, where it is written. Other crates only name it.
+const IO_RESULT: &str = "std::io::error::Result";
+/// The error in it.
+const IO_ERROR: &str = "std::io::Error";
+
+/// The two types of a `Result`.
+pub enum Parts {
+    /// The value, and the error, each with the part that they are written in.
+    Written(Json, Json),
+    /// The value, and the path of the error.
+    Named(Json, String),
+}
+
+/// The type behind another name, as often as there is one.
+pub fn resolved(doc: Doc, ty: &Json) -> Json {
+    let path = ty.get("resolved_path");
+    let Some((_, item)) = doc.item(path.get("id")) else {
+        return ty.clone();
+    };
+    let ("type_alias", alias) = item.get("inner").only() else {
+        return ty.clone();
+    };
+
+    // What stands for each of its open types.
+    let given = types_of(path);
+    let params = alias.get("generics").get("params").items().iter();
+    let params = params.filter(|one| one.get("kind").only().0 == "type").enumerate();
+    let chosen = params.filter_map(|(at, one)| {
+        let default = one.get("kind").get("type").get("default");
+        let value = given.get(at).copied().unwrap_or(default);
+        Some((one.get("name").text().to_owned(), value.clone())).filter(|(_, ty)| *ty != Json::Null)
+    });
+    replaced(alias.get("type"), &chosen.collect())
+}
+
+/// The value and the error of a `Result`, under whatever name.
+pub fn result(doc: Doc, output: &Json) -> Option<Parts> {
+    let is_io = |ty: &Json| {
+        let id = ty.get("resolved_path").get("id");
+        doc.path(id).is_some_and(|path| path == IO_RESULT || path == "std::io::Result")
+    };
+    if let (true, [value]) = (is_io(output), types_of(output.get("resolved_path")).as_slice()) {
+        return Some(Parts::Named((*value).clone(), IO_ERROR.to_owned()));
+    }
+
+    let output = resolved(doc, output);
+    let path = output.get("resolved_path");
+    if path.get("path").text().rsplit("::").next() != Some("Result") {
+        return None;
+    }
+    match types_of(path).as_slice() {
+        [value, error] => Some(Parts::Written((*value).clone(), (*error).clone())),
+        _ => None,
+    }
+}
+
+/// The types in the brackets of a path.
+pub fn types_of(path: &Json) -> Vec<&Json> {
+    let args = path.get("args").get("angle_bracketed").get("args").items();
+    args.iter().map(|arg| arg.get("type")).filter(|ty| **ty != Json::Null).collect()
+}
+
+/// A type with others in place of its open ones.
+fn replaced(ty: &Json, chosen: &HashMap<String, Json>) -> Json {
+    match ty {
+        Json::Object(entries) => {
+            if let Some(one) = chosen.get(ty.get("generic").text()) {
+                return one.clone();
+            }
+            let entries = entries.iter().map(|(name, one)| (name.clone(), replaced(one, chosen)));
+            Json::Object(entries.collect())
+        }
+        Json::List(items) => Json::List(items.iter().map(|one| replaced(one, chosen)).collect()),
+        other => other.clone(),
+    }
+}

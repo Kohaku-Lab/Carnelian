@@ -36,6 +36,7 @@ impl Parser {
 
         let mut class = Class {
             marks,
+            releases: None,
             derives,
             name,
             generics,

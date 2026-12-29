@@ -40,7 +40,9 @@ impl Lowerer<'_> {
         let changed = self.changed_in(body);
 
         let (pattern, source) = self.walk(each, &used, &changed);
+        let first = std::mem::take(&mut self.first);
         let (label, body) = self.in_loop(body);
+        let body = Self::with_first(first, body, each.source_span());
         StmtKind::For { label, pattern, source, body }
     }
 

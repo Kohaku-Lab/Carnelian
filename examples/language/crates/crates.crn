@@ -47,10 +47,14 @@ def count(pattern: Regex, text: str) -> int:
     return len([found.start() for found in pattern.find_iter(text)])
 
 
-# `replace_all` takes many kinds of things, and Rust chooses by their types. It is called in Rust.
 def hidden(pattern: Regex, text: str) -> str:
+    return pattern.replace_all(text, "***")
+
+
+# What the language has no words for is written in Rust, here a function that `replace_all` calls.
+def loud(pattern: Regex, text: str) -> str:
     rust:
-        pattern.replace_all(text, "***").into_owned()
+        pattern.replace_all(text, |found: &regex::Captures| found[0].to_uppercase()).into_owned()
 
 
 def main():
@@ -61,4 +65,4 @@ def main():
 
     drinks = pattern_of(["tea", "milk"]) or stop
     print(count(drinks, "tea with milk, then tea"))
-    print(hidden(drinks, "tea with milk"))
+    print(hidden(drinks, "tea with milk"), "or", loud(drinks, "tea with milk"))

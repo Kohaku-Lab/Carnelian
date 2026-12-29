@@ -1,0 +1,55 @@
+"""Writes a journal, reads it again, and tells what is in it."""
+
+from rust.std.env import temp_dir
+from rust.std.fs import remove_file
+from rust.std.time import Duration, Instant
+
+from .book import Entry, Unreadable, entries_in, write_all
+from .days import Day
+
+
+def by_day(entries: list[Entry]) -> dict[Day, list[str]]:
+    days: dict[Day, list[str]] = {}
+    for entry in entries:
+        if entry.day not in days:
+            days[entry.day] = []
+        days[entry.day].append(entry.text)
+    return days
+
+
+def marked(entries: list[Entry]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for entry in entries:
+        for word in entry.text.split():
+            if word.startswith("#"):
+                counts[word] = counts.get(word, 0) + 1
+    return counts
+
+
+def main():
+    begin = Instant.now()
+    path = temp_dir().join("carnelian-journal.txt")
+    first = Day(2026, 3, 1)
+    second = Day(2026, 2, 27)
+    entries = [
+        Entry(first, "planted #tomatoes and #beans"),
+        Entry(second, "bought seeds"),
+        Entry(first, "it rained, so the #tomatoes are fine"),
+    ]
+    write_all(path, entries) or stop
+
+    days = by_day(entries_in(path) or stop)
+    for day in sorted(list(days)):
+        print(day)
+        for text in days[day]:
+            print("  ", text)
+    print(marked(entries))
+
+    # A line that is no entry has a number.
+    write_text(str(path.display()), "2026-01-05 snow\nmore snow\n") or stop
+    try:
+        print(len(entries_in(path)))
+    except (IoError, Unreadable) as error:
+        print("the journal:", error)
+    remove_file(path) or stop
+    print("in time" if begin.elapsed() < Duration.from_secs(60) else "slow")

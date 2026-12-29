@@ -1,0 +1,8 @@
+2026-02-27
+   bought seeds
+2026-03-01
+   planted #tomatoes and #beans
+   it rained, so the #tomatoes are fine
+{'#tomatoes': 2, '#beans': 1}
+the journal: line 2 has no day at its beginning
+in time

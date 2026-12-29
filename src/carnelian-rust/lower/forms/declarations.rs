@@ -81,6 +81,10 @@ pub struct Abilities {
     pub contracts: Vec<(String, Vec<Function>)>,
     /// Whether the program says when two are equal, and how one is written.
     pub says_equal: bool,
+    /// Whether it is an error, which every error of Rust can write.
+    pub is_error: bool,
+    /// Whether it says how a dict finds it.
+    pub says_hash: bool,
     /// Whether it says which of two comes first, and Rust can know that, too.
     pub says_less: bool,
     pub says_text: bool,

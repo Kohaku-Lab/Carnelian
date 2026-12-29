@@ -24,10 +24,16 @@ impl Checker {
 
             let (mut can, mut traits) = (Can::default(), Vec::new());
             for bound in &one.bounds {
-                if !can.learn(&bound.name.text) {
-                    traits.extend(self.trait_named(bound));
+                if can.learn(&bound.name.text) {
+                    continue;
+                }
+                match self.taken_trait(&bound.name.text) {
+                    // One of a crate is known by its path.
+                    Some(path) => traits.push(format!("::{path}")),
+                    None => traits.extend(self.trait_named(bound)),
                 }
             }
+
             params.push(TypeParam { name: name.text.clone(), can, traits });
         }
         params
@@ -72,7 +78,7 @@ impl Checker {
         let takes = written.args.iter().map(|one| {
             let ty = self.type_of(one);
             let is_open = matches!(ty.bare(), Type::Param(_));
-            Taken { ty, is_open }
+            Taken { ty, is_open, is_own: false }
         });
         let takes: Vec<Taken> = takes.collect();
 
@@ -87,7 +93,7 @@ impl Checker {
             self.wrong(Kind::Type, written.name.span, message);
             return Type::Broken;
         }
-        Type::Function(Box::new(Signature { takes, gives }))
+        Type::Function(Box::new(Signature { takes, gives, raises: None }))
     }
 
     /// Checks that a type is right where somebody keeps a value of it. A function looks at the names
@@ -102,5 +108,6 @@ impl Checker {
 
 /// Whether a function is in such a value.
 fn holds_a_function(ty: &Type) -> bool {
-    ty.has(&|one| matches!(one, Type::Function(_)))
+    // A crate says itself how long it keeps one.
+    !matches!(ty, Type::Rust(_)) && ty.has(&|one| matches!(one, Type::Function(_)))
 }

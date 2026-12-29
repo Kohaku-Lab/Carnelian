@@ -216,6 +216,33 @@ class Guard:
         return self.seen < other.seen
 
 
+class Spot:
+    x: int
+    y: int
+
+    def __hash__(self) -> int:
+        return hash((self.x, self.y))
+
+
+def moved(mutable spot: Spot, n: int) -> int:
+    spot.y = n
+    return spot.x
+
+
+def noted(mutable places: dict[Spot, int], spot: Spot, n: int):
+    places[spot] = n
+
+
+def spot_of(places: dict[Spot, int], other: Spot) -> Spot:
+    spots = list(places)
+    return spots[0] if spots else other
+
+
+def places_shown(places: dict[Spot, int]) -> str:
+    known = len([1 for spot in list(places) if spot in places])
+    return "/".join([f"{spot.x}.{spot.y}={n}" for spot, n in places.items()]) + str(known)
+
+
 trait Holder:
     def look(self) -> list[int]
 

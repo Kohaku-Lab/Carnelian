@@ -79,3 +79,12 @@ def test_the_stub_says_the_same():
     )
     assert "def __iter__(self) -> Iterator[str]: ..." in text
     assert "def __add__(self, other: Money) -> Money: ..." in text
+
+
+def test_an_object_is_a_key(shelves: ModuleType):
+    spot = shelves.Spot
+    assert hash(spot(1, 2)) == hash((1, 2)) and spot(1, 2) in {spot(1, 2)}
+
+    counts = shelves.counted([spot(1, 2), spot(3, 4), spot(1, 2)])
+    assert counts == {spot(1, 2): 2, spot(3, 4): 1}
+    assert shelves.highest(counts, {spot(3, 4)}) == 1

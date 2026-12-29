@@ -88,6 +88,24 @@ impl Checker {
         }
     }
 
+    /// The type of what a function of the language gives for a value of the type `first`.
+    fn what_it_gives(&self, function: Function, first: &Type) -> Type {
+        match function {
+            Function::Abs => first.clone(),
+            Function::Clone => self.of_its_own(first),
+            Function::Float => Type::Float,
+            Function::Str | Function::ReadText => Type::Str,
+            Function::Bytes | Function::ReadBytes => Type::Bytes,
+            Function::Print | Function::WriteBytes | Function::WriteText => Type::None,
+            Function::Sum => match first {
+                Type::List(item) => (**item).clone(),
+                _ => Type::Broken,
+            },
+
+            _ => Type::Int,
+        }
+    }
+
     /// A function of the language that got the right number of values.
     fn of_values(
         &mut self,
@@ -95,32 +113,25 @@ impl Checker {
         args: Vec<Expr>,
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
-        let args = match function {
-            Function::Print | Function::Str => {
+        // An object says some of it itself.
+        let args = match (function, args.as_slice()) {
+            (Function::Print | Function::Str, _) => {
                 args.into_iter().map(|arg| self.as_text(arg)).collect()
+            }
+            (Function::Len, [of]) => match self.special(of, "__len__", Vec::new(), call.span) {
+                Some(one) => return (one.kind, one.ty),
+                None => args,
+            },
+
+            (Function::Hash, [of]) if of.ty.key().is_some() => {
+                self.special(of, "__hash__", Vec::new(), call.span).map_or(args, |one| vec![one])
             }
             _ => args,
         };
-        if let (Function::Len, [of]) = (function, args.as_slice()) {
-            if let Some(one) = self.special(of, "__len__", Vec::new(), call.span) {
-                return (one.kind, one.ty);
-            }
-        }
+
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
 
-        let gives = match function {
-            Function::Abs | Function::Clone => first.clone(),
-            Function::Float => Type::Float,
-            Function::Str | Function::ReadText => Type::Str,
-            Function::Bytes | Function::ReadBytes => Type::Bytes,
-            Function::Print | Function::WriteBytes | Function::WriteText => Type::None,
-            Function::Sum => match &first {
-                Type::List(item) => (**item).clone(),
-                _ => Type::Broken,
-            },
-            _ => Type::Int,
-        };
-
+        let gives = self.what_it_gives(function, &first);
         if args.iter().any(|arg| arg.ty == Type::Broken) {
             return (ExprKind::Broken, gives);
         }
@@ -172,8 +183,10 @@ impl Checker {
                 let is_right = matches!(ty, Type::List(item) if is_byte(item));
                 (is_right, "takes ints from 0 to 255")
             }
+
             Function::Print | Function::Str => return self.need_text(arg),
             Function::Abs | Function::Round => (ty.is_number(), "takes a number"),
+            Function::Hash => (has_number(arg), "takes an int, a str, bytes or `(a, b)` of them"),
             Function::Int | Function::Float => (ty.has_text(), "takes a number or a str"),
             Function::ReadBytes | Function::ReadText | Function::WriteText => {
                 (*ty == Type::Str, "takes a str")
@@ -212,6 +225,14 @@ impl Checker {
     }
 }
 
+/// Whether `hash` knows a number for a value, or for every part of a tuple as it is written.
+fn has_number(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Tuple(parts) => parts.iter().all(has_number),
+        _ => matches!(value.ty, Type::Int | Type::Bool | Type::Str | Type::Bytes),
+    }
+}
+
 /// Whether a value of this type may be one of bytes.
 fn is_byte(ty: &Type) -> bool {
     matches!(ty, Type::Int | Type::Sized(Size::U8))
@@ -226,6 +247,7 @@ fn written(function: Function) -> &'static str {
         Function::Bytes => "bytes(xs)",
         Function::Clone => "clone(x)",
         Function::Float => "float(x)",
+        Function::Hash => "hash(x)",
         Function::Int => "int(x)",
         Function::Len => "len(xs)",
         Function::List => "list(xs)",

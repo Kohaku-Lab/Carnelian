@@ -35,7 +35,9 @@ impl Checker {
         }
 
         let is_error = matches!(&value.ty, Type::Class(name, _) if self.errors.contains(name));
-        if !is_error && !self.can_show(&value.ty) {
+        let is_told = matches!(value.ty, Type::Rust(_))
+            && self.has_rust_trait(&value.ty, "std::fmt::Display");
+        if !is_error && !is_told && !self.can_show(&value.ty) {
             let message = format!("{} is not written as text", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
             self.found.push(match &value.ty {

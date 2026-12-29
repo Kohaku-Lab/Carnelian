@@ -88,9 +88,14 @@ impl Checker {
 
         let node = Node::made(site, value.ty.clone());
         match &value.kind {
-            ExprKind::List(items) => self.hold(&node, items.iter().map(|one| (Step::Item, one))),
+            ExprKind::List(items) | ExprKind::Set(items) => {
+                self.hold(&node, items.iter().map(|one| (Step::Item, one)));
+            }
+
             ExprKind::Dict(entries) => {
-                self.hold(&node, entries.iter().map(|(_, one)| (Step::Item, one)));
+                let keys = entries.iter().map(|(key, _)| (Step::Key, key));
+                let keys = keys.filter(|(_, key)| key.ty.can_change());
+                self.hold(&node, keys.chain(entries.iter().map(|(_, one)| (Step::Item, one))));
             }
             ExprKind::Tuple(parts) => {
                 let parts = parts.iter().enumerate();
@@ -109,18 +114,11 @@ impl Checker {
             // A new list of what is in another.
             ExprKind::Slice { of, .. } => self.items_from(&node, &[&**of]),
             ExprKind::Sorted(sort) => self.items_from(&node, &[&sort.list]),
-            ExprKind::Join { left, right } => self.items_from(&node, &[&**left, &**right]),
-
-            // These are noted where they are read. Without that nobody knows what is in them.
-            ExprKind::Call { .. }
-            | ExprKind::CallMethod { .. }
-            | ExprKind::CallValue { .. }
-            | ExprKind::Method { method: Method::Pop, .. }
-            | ExprKind::Comprehension(_)
-            | ExprKind::DictComprehension(_) => {
-                self.not_known(value.span);
+            ExprKind::Join { left, right } | ExprKind::Arithmetic { left, right, .. } => {
+                self.items_from(&node, &[&**left, &**right]);
             }
 
+            kind if is_noted(kind) => self.not_known(value.span),
             _ => self.plant(&node),
         }
 
@@ -209,13 +207,18 @@ impl Checker {
 
     /// Adds an element to the list or dict that the comprehension at `span` makes.
     pub fn collect(&mut self, span: Span, ty: Type, element: &Expr) {
+        self.collect_at(span, ty, &Step::Item, element);
+    }
+
+    /// The same for a key, or for anything else that is one step inside.
+    pub fn collect_at(&mut self, span: Span, ty: Type, step: &Step, element: &Expr) {
         let node = Node::made(Site::new(span, COLLECTED), ty);
         let part = self.nodes(element);
 
         let heap = &mut self.state.heap;
         heap.inside.entry(node.clone()).or_default();
         heap.overlap(&Nodes::from([node.clone()]), &part);
-        heap.add(&node, &Step::Item, &part);
+        heap.add(&node, step, &part);
         heap.results.insert(Site::new(span, COLLECTED), Nodes::from([node]));
     }
 
@@ -280,4 +283,17 @@ fn part_of(kind: &ExprKind) -> usize {
         ExprKind::Set(_) => 13,
         _ => 9,
     }
+}
+
+/// Whether an object is noted where it is read. Without that nobody knows what is in it.
+fn is_noted(kind: &ExprKind) -> bool {
+    matches!(
+        kind,
+        ExprKind::Call { .. }
+            | ExprKind::CallMethod { .. }
+            | ExprKind::CallValue { .. }
+            | ExprKind::Method { method: Method::Pop, .. }
+            | ExprKind::Comprehension(_)
+            | ExprKind::DictComprehension(_)
+    )
 }

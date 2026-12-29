@@ -15,7 +15,7 @@ impl Lowerer<'_> {
     /// `<T: Clone + PartialOrd>`, or nothing.
     pub fn generics(&mut self, open: &[TypeParam]) -> String {
         let all = open.iter().map(|one| {
-            let mut bounds = vec!["Clone".to_owned()];
+            let mut bounds = if one.can.stays { vec![] } else { vec!["Clone".to_owned()] };
             let known = [
                 (one.can.equal && !one.can.order && !one.can.key, "PartialEq"),
                 (one.can.order, "PartialOrd"),
@@ -28,7 +28,7 @@ impl Lowerer<'_> {
                 self.needs(Helper::Shown);
                 bounds.push("crn::Shown".to_owned());
             }
-            bounds.extend(one.traits.iter().map(|one| path(one, type_name)));
+            bounds.extend(one.traits.iter().map(|one| trait_path(one)));
             format!("{}: {}", one.name, bounds.join(" + "))
         });
 
@@ -102,16 +102,20 @@ impl Lowerer<'_> {
         let contracts = contracts.collect();
 
         let args: Vec<&str> = generics.iter().map(|one| one.name.as_str()).collect();
+
         Abilities {
             name: type_name(name),
             generics: self.generics(generics),
             args: if args.is_empty() { String::new() } else { format!("<{}>", args.join(", ")) },
             contracts,
+            span,
+
             says_equal: says.equal,
+            is_error: self.errors.contains(name),
+            says_hash: says.hash && generics.is_empty(),
             says_less: says.less && generics.is_empty(),
             says_text: says.text,
             says_repr: says.repr,
-            span,
         }
     }
 
@@ -165,4 +169,12 @@ fn is_kind(program: &Program, class: &Class, of: &str) -> bool {
         here = parent.and_then(|name| program.classes.iter().find(|class| class.name == *name));
     }
     false
+}
+
+/// How Rust names a trait: one of a crate by its path.
+fn trait_path(name: &str) -> String {
+    match name.strip_prefix("::") {
+        Some(of_crate) => of_crate.to_owned(),
+        None => path(name, type_name),
+    }
 }

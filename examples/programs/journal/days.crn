@@ -1,0 +1,43 @@
+"""Days, as a journal writes them."""
+
+
+class WrongDay(Exception):
+    text: str
+
+    def __str__(self) -> str:
+        return f"{self.text} is no day"
+
+
+struct Day:
+    """A day of a year."""
+
+    year: int
+    month: int
+    day: int
+
+
+implement Day:
+    def __str__(self) -> str:
+        return f"{self.year:04}-{self.month:02}-{self.day:02}"
+
+    def __lt__(self, other: Day) -> bool:
+        return (self.year, self.month, self.day) < (other.year, other.month, other.day)
+
+    # Two that are the same day are one key.
+    def __hash__(self) -> int:
+        return hash((self.year, self.month, self.day))
+
+
+def day_in(text: str) -> Day raises WrongDay:
+    match text.split("-"):
+        case [year, month, day]:
+            found = Day(number(year) or raise, number(month) or raise, number(day) or raise)
+            if 1 <= found.month <= 12 and 1 <= found.day <= 31:
+                return found
+            raise WrongDay(text)
+        case _:
+            raise WrongDay(text)
+
+
+def number(text: str) -> int raises WrongDay:
+    return int(text) or raise WrongDay(text)

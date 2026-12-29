@@ -48,8 +48,15 @@ impl Lowerer<'_> {
                     false => Expr::binary(text(left), sign, text(right)),
                 }
             }
+
             (ty, _) if ty.is_plain() => Expr::binary(self.plain(left), sign, self.plain(right)),
-            _ => Expr::binary(self.value(left).seen(), sign, self.value(right).seen()),
+            _ => {
+                let (left, right) = (self.value(left), self.value(right));
+                match (left.rep, right.rep) {
+                    (Rep::New, Rep::New) => Expr::binary(left.expr, sign, right.expr),
+                    _ => Expr::binary(left.seen(), sign, right.seen()),
+                }
+            }
         }
     }
 

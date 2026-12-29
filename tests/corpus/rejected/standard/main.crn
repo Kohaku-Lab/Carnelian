@@ -1,0 +1,84 @@
+from rust.std.collections import HashMap
+from rust.std.fs import File
+from rust.std.io import BufReader, BufWriter, Error, Read, Write
+from rust.std.iter import empty
+from rust.std.time import Duration
+
+
+def not_mine(out: File, text: str) raises IoError:
+    out.write_all(text.encode()) or raise
+
+
+def gone(path: str) -> int raises IoError:
+    file = File.open(path) or raise
+    lines = BufReader(file)
+    return (file.metadata() or raise).len()
+
+
+def gone_in_a_loop(path: str) raises IoError:
+    file = File.create(path) or raise
+    for _ in range(3):
+        out = BufWriter(file)
+        out.flush() or raise
+
+
+def nobody_asks(path: str):
+    for line in File.open(path).bytes():
+        print(line)
+
+
+def nobody_asks_for_each(file: File) -> int:
+    total = 0
+    for byte in BufReader(file).bytes():
+        total += byte
+    return total
+
+
+def of_what() -> int:
+    ages = HashMap()
+    return ages.len()
+
+
+def too_few(ages: HashMap[int]) -> int:
+    return ages.len()
+
+
+def another_type(ages: HashMap[str, int]) -> bool:
+    return ages.contains_key(3)
+
+
+def still_seen(ages: HashMap[str, int]) -> int:
+    own = clone(ages)
+    total = 0
+    for age in own.values():
+        own.insert("more", age)
+        total += age
+    return total
+
+
+def in_the_loop(ages: HashMap[str, int]) -> int:
+    own = clone(ages)
+    for name, age in own.drain():
+        print(own.len())
+    return 0
+
+
+def said[W: Write](mutable out: W, times: int) raises IoError:
+    out.write_all(times) or raise
+
+
+def told() raises IoError:
+    wait = Duration.from_secs(1)
+    said(wait, 1) or raise
+
+
+class Log:
+    file: File
+
+
+def no_key(times: dict[Duration, int]) -> int:
+    return len(times)
+
+
+def of_the_trait(text: str) -> str:
+    return Write(text)

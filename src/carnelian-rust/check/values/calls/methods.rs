@@ -1,6 +1,7 @@
 //! Methods: those of the program, and those of the language.
 
 use crate::check::checker::Checker;
+use crate::check::crates::{traits_said, Written};
 use crate::check::sharing::{Change, Step};
 use crate::check::values::calls::arguments::many;
 use crate::check::values::calls::forms::form;
@@ -14,13 +15,8 @@ use crate::types::Type;
 
 impl Checker {
     /// `of.name(args)`, which is `call`.
-    pub fn method(
-        &mut self,
-        of: &tree::Expr,
-        name: &tree::Name,
-        args: &[tree::Arg],
-        call: &tree::Expr,
-    ) -> (ExprKind, Type) {
+    pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
+        let (args, call) = (how.args, how.call);
         let written = write_value(of);
         let of = self.value(of);
         if name.text == "__exit__" && written.starts_with("with.") && !self.has_exit(&of.ty) {
@@ -29,11 +25,16 @@ impl Checker {
         }
 
         if let Some(head) = self.method_of(&of.ty, &name.text) {
-            return self.call_method((of, &written), &name.text, &head, args, call);
+            return self.call_method((of, &written), &name.text, &head, how);
         }
 
-        if let Type::Rust(_) = &of.ty {
-            return self.call_on_rust(of, name, args, call);
+        if matches!(of.ty, Type::Rust(_)) || !traits_said(&of.ty).is_empty() {
+            return self.call_on_rust(of, name, how);
+        }
+
+        if let Some(at) = how.brackets {
+            self.wrong(Kind::Type, at.span, format!("`{}` leaves no type open", name.text));
+            return self.not_called(args);
         }
 
         match Method::named(&of.ty, &name.text) {
@@ -88,8 +89,10 @@ impl Checker {
         if method.changes() && self.need_place(&of) {
             self.change(&of, Change::Itself, written, of.span);
             match (method, args.last()) {
-                (Method::Append | Method::Insert, Some(item)) => self.store(&of, &Step::Item, item),
-                (Method::Extend, Some(items)) => self.store_items(&of, items),
+                (Method::Add | Method::Append | Method::Insert, Some(item)) => {
+                    self.store(&of, &Step::Item, item)
+                }
+                (Method::Extend | Method::Update, Some(items)) => self.store_items(&of, items),
                 (Method::Pop, _) if form.gives.can_change() => self.take_out(&of, span),
                 _ => {}
             }

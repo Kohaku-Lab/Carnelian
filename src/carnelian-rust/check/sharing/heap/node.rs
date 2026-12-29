@@ -10,6 +10,8 @@ pub enum Step {
     Field(String),
     /// Some item of a list, or some value of a dict.
     Item,
+    /// Some key of a dict.
+    Key,
     /// Everything in an object of which only a trait or the class above is known.
     Hidden,
 }

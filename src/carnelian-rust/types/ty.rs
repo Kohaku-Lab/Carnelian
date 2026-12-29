@@ -93,6 +93,7 @@ impl Type {
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => item.has(is_it),
             Type::Dict(key, value) => key.has(is_it) || value.has(is_it),
             Type::Tuple(parts) | Type::Class(_, parts) => parts.iter().any(|part| part.has(is_it)),
+            Type::Rust(one) => one.args.iter().any(|arg| arg.has(is_it)),
             Type::Function(one) => {
                 one.gives.has(is_it) || one.takes.iter().any(|taken| taken.ty.has(is_it))
             }
@@ -144,6 +145,11 @@ impl Type {
                 name == other && wanted.iter().zip(given).all(|(one, given)| one.takes(given))
             }
 
+            (Type::Rust(wanted), Type::Rust(given)) => {
+                let mut args = wanted.args.iter().zip(&given.args);
+                wanted.path == given.path && args.all(|(one, given)| one.takes(given))
+            }
+
             (Type::Function(wanted), Type::Function(given)) => {
                 let mut takes = wanted.takes.iter().zip(&given.takes);
                 wanted.takes.len() == given.takes.len()
@@ -186,6 +192,7 @@ impl Type {
             Type::Param(one) => !one.can.is_fixed(),
             Type::Tuple(parts) => parts.iter().any(Type::can_change),
             Type::Enum(one) => one.can_change,
+            Type::Rust(one) => one.can_change,
             _ => false,
         }
     }
@@ -198,6 +205,7 @@ impl Type {
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
             Type::Param(one) => one.can.key,
             Type::Enum(one) => one.is_key,
+            Type::Rust(one) => one.is_key,
             _ => false,
         }
     }
@@ -254,7 +262,7 @@ impl fmt::Display for Type {
             }
 
             Type::Enum(one) => out.write_str(short(&one.name)),
-            Type::Rust(one) => out.write_str(one.name()),
+            Type::Rust(one) => write!(out, "{one}"),
             Type::Maybe(inner) => write!(out, "{inner} | None"),
 
             Type::None => out.write_str("None"),

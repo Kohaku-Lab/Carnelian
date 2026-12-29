@@ -53,7 +53,17 @@ fn import(one: &Import) -> String {
 
 /// A declaration, with a line end behind its last line.
 fn item(one: &Item) -> String {
-    let marks = one.marks().iter().map(|mark| format!("@{}\n", mark.text));
+    let releases = match one {
+        Item::Class(one) => one.releases,
+        Item::Function(one) => one.releases,
+        _ => None,
+    };
+    let marks = one.marks().iter().map(|mark| match (mark.text.as_str(), releases) {
+        ("python", Some(true)) => "@python(release_gil=True)\n".to_owned(),
+        ("python", Some(false)) => "@python(release_gil=False)\n".to_owned(),
+        (text, _) => format!("@{text}\n"),
+    });
+
     let derives = match one {
         Item::Class(one) => one.derives.as_slice(),
         Item::Enum(one) => one.derives.as_slice(),

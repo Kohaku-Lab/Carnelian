@@ -1,0 +1,17 @@
+"""What is not compiled, with the message in `refused.txt`."""
+
+from rust.std.fs import File
+from rust.std.io import BufWriter, Write
+
+
+# A file cannot be copied. The writer has it now, and nobody else can use it.
+def used_twice(path: str) raises IoError:
+    file = File.create(path) or raise
+    out = BufWriter(file)
+    out.write_all(b"one") or raise
+    file.write_all(b"two") or raise
+
+
+# The file belongs to the caller, who would see that something was written.
+def write_to(file: File, text: str) raises IoError:
+    file.write_all(text.encode()) or raise

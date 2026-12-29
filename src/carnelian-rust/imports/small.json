@@ -932,5 +932,103 @@
     }
    }
   }
+ },
+ "paths": {
+  "1": {
+   "crate_id": 0,
+   "path": [
+    "small",
+    "inner",
+    "Finder"
+   ]
+  },
+  "7": {
+   "crate_id": 0,
+   "path": [
+    "small",
+    "inner",
+    "Found"
+   ]
+  },
+  "103": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "result",
+    "Result"
+   ]
+  },
+  "6": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "option",
+    "Option"
+   ]
+  },
+  "105": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "fmt",
+    "Debug"
+   ]
+  },
+  "4": {
+   "crate_id": 0,
+   "path": [
+    "small",
+    "inner",
+    "Bad"
+   ]
+  },
+  "9": {
+   "crate_id": 1,
+   "path": [
+    "alloc",
+    "string",
+    "String"
+   ]
+  },
+  "3": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "result",
+    "Result"
+   ]
+  },
+  "109": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "error",
+    "Error"
+   ]
+  },
+  "36": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "clone",
+    "Clone"
+   ]
+  },
+  "99": {
+   "crate_id": 1,
+   "path": [
+    "core",
+    "fmt",
+    "Display"
+   ]
+  },
+  "110": {
+   "crate_id": 0,
+   "path": [
+    "small",
+    "inner",
+    "escape"
+   ]
+  }
  }
 }

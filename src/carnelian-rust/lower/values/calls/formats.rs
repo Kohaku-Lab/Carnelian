@@ -104,6 +104,10 @@ impl Lowerer<'_> {
         if value.ty.key().is_some_and(|name| self.errors.contains(name)) {
             return self.plain(value);
         }
+
+        if let Type::Rust(_) = value.ty {
+            return self.read(value);
+        }
         if let Type::Param(_) = value.ty {
             self.needs(Helper::Shown);
             return Expr::call("crn::Shown::shown", self.read(value));

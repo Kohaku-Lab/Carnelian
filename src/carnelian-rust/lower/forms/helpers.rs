@@ -25,6 +25,10 @@ pub enum Helper {
     First,
     /// Gives an int as one of another size.
     Fit,
+    /// The number by which a dict finds something.
+    Hash,
+    HashAll,
+    HashOwn,
     /// Writes a float with a number of digits behind the point.
     Fixed,
     /// Writes a float as text.

@@ -80,6 +80,8 @@ pub enum ExprKind {
         of: Box<Expr>,
         /// Whether it changes `of`.
         changes: bool,
+        /// The types that nothing but the program says.
+        types: Vec<Type>,
         args: Vec<Expr>,
     },
     /// A call of a function of this module.
@@ -216,6 +218,8 @@ pub struct Closure {
     /// What stands behind the lines, for a `lambda`.
     pub value: Option<Expr>,
     pub gives: Type,
+    /// The error that it may raise, where a crate asks for one that may.
+    pub raises: Option<String>,
 }
 
 /// What happens when a value cannot be had.

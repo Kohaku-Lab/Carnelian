@@ -7,7 +7,8 @@ JSON. `imports` is the only module that knows this form.
 |---|---|
 | which version the project uses, by `cargo metadata` | `cargo/crates/metadata.rs` |
 | what that version offers, by `cargo rustdoc` | `cargo/crates/docs.rs` |
-| the JSON as signatures in the words of the language | `imports/` |
+| the JSON as signatures in the words of the language | `imports/rustdoc/` |
+| what Rust brings along, read long ago | `imports/summary/` |
 | names, types and calls | `check/crates/` |
 | the call in Rust | `lower/values/calls/crates.rs` |
 
@@ -24,6 +25,9 @@ user is looked at each time, and cargo does nothing when nothing changed.
 A `build.rs` runs inside of a cargo that has locked its own target folder. The inner cargo gets a folder of its own, and
 none of the variables that the outer one sets for its build.
 
+Some crates show all of another one as their own, as `clap` does with `clap_builder`. `Api::shown_whole` names these. They
+are looked at too, and everything in them gets the path of the first.
+
 In a `build.rs`, a crate that the project does not name is a mistake, because rustc would not find it. The command takes
 the newest version instead, so that a file alone can use a crate. `carnelian run` writes the version and the
 features that were looked at into the `Cargo.toml` of its small project.
@@ -31,20 +35,55 @@ features that were looked at into the `Cargo.toml` of its small project.
 ## Paths
 
 A crate shows many items under a path other than the one of the file they are in: `regex` takes all its types from
-inner modules with `pub use ...::*`. So `imports/public.rs` walks through the modules from the root, follows each
+inner modules with `pub use ...::*`. So `imports/rustdoc/docs.rs` walks through the modules from the root, follows each
 `pub use`, and notes the paths a program can write. The shortest one is the path of the type. `regex::Regex` and
 `regex::bytes::Regex` are two types, and the path tells them apart.
 
 The Rust that is written names every item by its whole path. Nothing then depends on what else has that name.
 
+## The standard library
+
+rustdoc needs the source of what it describes, and most installations of Rust come without that of `std`. So the API of
+`std`, `core` and `alloc` was read once, and `imports/summary/standard.txt` holds it: one line for each item, with the
+signature or the reason why it cannot be called. Only what is stable is in it. Rust never takes that back, so the text is
+right for every later version too, and lacks what came since.
+
+`summary/writer.rs` and `summary/reader.rs` know its form, and a test reads back what was written.
+
 ## What is taken
 
-`imports/shapes.rs` lists the types that the language has something for. A signature with any other type is kept with
+`Shape` lists the types that the language has something for. A signature with any other type is kept with
 the reason why it cannot be called, and the reason is said where somebody calls it. A signature is never guessed: when
-it is read, rustc accepts the call.
+it is read, and the check lets a call through, rustc accepts it. That was measured with a call of each public function of
+15 crates, and [the language](../language/README.md#how-much-of-a-crate) says how many there are.
 
-Only methods that take `&self` are taken. So a value of a crate never changes, as far as the language can see, and is
-treated like a `str`: two names for one value are never a problem, and [sharing](sharing.md) knows nothing of it.
+`check/crates/` turns a signature into a `Head`, as a function of the program has one. From there on arguments,
+defaults and open types are the matter of the same code. The open types of a crate get a `~` before their names, so that
+none of the program is meant.
+
+## Traits
+
+The check never works out what Rust would. It looks for a block that is written down: `impl Write for File`, or
+`impl<W: Write> Write for BufWriter<W>`, whose question it asks again for `W`, eight times at most
+(`Checker::has_rust_trait`). What it finds no block for does not have the trait, and the call is refused. So it may refuse a
+call that Rust would take, and never the other way round.
+
+A method comes from the type itself, then from a trait that it has, then from what it stands for by `Deref`. A method of a
+trait is written with the whole path, `std::io::Write::write_all(&mut out, ...)`, so that no `use` is needed.
+
+An open type may be told by the arguments, by the brackets, or by what is wanted. When only the result has it, the Rust
+says it: `row.get::<_, i64>(0)`. When a trait is only there for a reference, as `Replacer` is for `&str`, the argument is
+lent, but only when the type of the result does not depend on it.
+
+## Values that change
+
+A type can change when one of its methods takes `&mut self` (`Foreign::can_change`). Its values are then objects like those
+of the program, with a node in the [graph](sharing.md), and the method is a change like `append`. A type with only `&self` is
+treated like a `str`: two names for one value are never a problem.
+
+A type without `Clone` has no second value. `Checker::hands_on` lets such a value be given away where its name is used for the
+last time, and `hands_back` where a function ends with it. What a crate only lends, `&T` in a result, cannot change
+until it was cloned.
 
 ## Values that look into others
 
@@ -57,4 +96,5 @@ which arguments that are. The language has no word for it, so the check makes su
   get another value on an inner line. In the same block they get another variable instead.
 - `Variable::is_lent` keeps the lowering from giving such a variable away on its last use.
 
-A type without `Clone` can be in no list and no result either, since both may need a copy.
+- What is looked into does not change meanwhile (`Checker::can_change_now`). When an iterator changes what it comes from,
+  as the rows of a statement do, nothing else uses that while the loop goes on (`Checker::held`).

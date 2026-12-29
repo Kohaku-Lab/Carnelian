@@ -50,3 +50,10 @@ def add_tag(mutable tags: list[str], tag: str):
 @python
 def price_in(text: str) -> float raises ParseError:
     return float(text.replace("$", "")) or raise
+
+
+# Others of Python run while this one does: it takes long, and holds nothing of theirs. `@python(release_gil=False)`
+# keeps them waiting, and `@python(release_gil=True)` lets them run where the compiler would not.
+@python
+def count_primes(limit: int) -> int:
+    return len([n for n in range(2, limit) if all(n % by != 0 for by in range(2, int(n**0.5) + 1))])

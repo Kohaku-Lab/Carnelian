@@ -12,7 +12,9 @@ use crate::types::Type;
 impl Lowerer<'_> {
     /// `|x: i64| value`, or one with lines.
     pub fn closure(&mut self, one: &Closure) -> Expr {
-        if let Some(function) = passed_on(one) {
+        // A function of a file only looks at what this one gets for good.
+        let is_kept = |var: &VarId| self.reps[*var] == Rep::Place && !self.types[*var].is_plain();
+        if let Some(function) = passed_on(one).filter(|_| !one.params.iter().any(is_kept)) {
             return Expr::Name(path(function, name));
         }
 
@@ -21,30 +23,25 @@ impl Lowerer<'_> {
         let several = std::mem::take(&mut self.raises_several);
         let (tries, loops) = (std::mem::take(&mut self.tries), std::mem::take(&mut self.loops));
         let at_last = std::mem::take(&mut self.at_last);
+        if let Some(error) = &one.raises {
+            let error = self.error_type(error);
+            self.result = Some(format!("Result<{}, {error}>", owned(&one.gives)));
+            self.raises = Some(error);
+        }
 
-        let params = one.params.iter().zip(&one.opens).map(|(var, is_open)| {
-            let ty = self.types[*var].clone();
-            let is_lent = *is_open && ty.is_plain();
-            if is_lent {
-                self.derefs.insert(*var);
-            }
-
-            let written = match *is_open && !matches!(ty, Type::Maybe(_)) {
-                true => format!("&{}", owned(&ty)),
-                false => read(&ty),
-            };
-            if *is_open && ty.is_slice() {
-                self.reps[*var] = Rep::Ref;
-            }
-            let used = if self.plan.is_used(*var) { "" } else { "_" };
-            format!("{used}{}: {written}", self.plan.rust(*var))
-        });
-        let params: Vec<String> = params.collect();
+        let params = one.params.iter().zip(&one.opens);
+        let params: Vec<String> = params.map(|(var, open)| self.param_in(*var, *open)).collect();
 
         let made = match &one.value {
             Some(value) => {
                 let value =
                     if one.gives == Type::None { self.plain(value) } else { self.owned(value) };
+                let value = match value {
+                    value if one.raises.is_none() => value,
+                    // What may fail in the same way is the result as it is.
+                    Expr::Try(inner) => *inner,
+                    value => self.well(value),
+                };
                 Expr::Closure { params, value: Box::new(value) }
             }
 
@@ -60,6 +57,25 @@ impl Lowerer<'_> {
         (self.raises, self.result, self.raises_several) = (raises, result, several);
         (self.tries, self.loops, self.at_last) = (tries, loops, at_last);
         made
+    }
+
+    /// `name: type` for a parameter of such a function. Of an open type, even a small value is lent.
+    fn param_in(&mut self, var: VarId, is_open: bool) -> String {
+        let ty = self.types[var].clone();
+        if is_open && ty.is_plain() {
+            self.derefs.insert(var);
+        }
+
+        let written = match is_open && !matches!(ty, Type::Maybe(_)) {
+            true => format!("&{}", owned(&ty)),
+            false if self.reps[var] == Rep::Place => owned(&ty),
+            false => read(&ty),
+        };
+        if is_open && ty.is_slice() {
+            self.reps[var] = Rep::Ref;
+        }
+        let used = if self.plan.is_used(var) { "" } else { "_" };
+        format!("{used}{}: {written}", self.plan.rust(var))
     }
 
     /// `f(args)`, where `f` is a value.

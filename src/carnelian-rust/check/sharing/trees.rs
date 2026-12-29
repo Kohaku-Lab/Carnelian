@@ -9,8 +9,11 @@ impl Checker {
     /// The steps from a value of this type to what can change in it, each with its type.
     pub fn steps_of(&self, ty: &Type) -> Vec<(Step, Type)> {
         let steps = match ty.bare() {
-            Type::List(item) => vec![(Step::Item, (**item).clone())],
-            Type::Dict(_, value) => vec![(Step::Item, (**value).clone())],
+            Type::List(item) | Type::Set(item) => vec![(Step::Item, (**item).clone())],
+            Type::Dict(key, value) => {
+                vec![(Step::Key, (**key).clone()), (Step::Item, (**value).clone())]
+            }
+
             Type::Class(name, _) | Type::Any(name, _) => {
                 let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
                 let inside = |of: &Type| self.inside(ty.bare(), of);

@@ -97,7 +97,15 @@ impl Lowerer<'_> {
 
     /// A value nobody takes.
     fn alone(&mut self, value: &program::Expr) -> Vec<StmtKind> {
-        let made = self.plain(value);
+        let made = match &value.kind {
+            // Nobody asks what a crate gives, so it stays as it is.
+            ExprKind::Handled { call, raises, how, exit }
+                if matches!(call.kind, ExprKind::Rust(_)) =>
+            {
+                self.handled(call, raises, (how, *exit), value.span)
+            }
+            _ => self.plain(value),
+        };
         let does_something = value.does_something();
 
         let (mut lines, last) = apart(made);

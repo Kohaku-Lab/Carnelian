@@ -141,16 +141,14 @@ impl Checker {
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span),
             tree::ExprKind::Binary { op, left, right } => self.binary(*op, left, right, span),
-            tree::ExprKind::Not(_) => {
-                let not = self.condition(value);
-                (not.kind, not.ty)
-            }
             tree::ExprKind::Logic { op, left, right } => self.logic(*op, left, right, wanted),
             tree::ExprKind::Compare { first, rest } => self.compared(first, rest, span),
             tree::ExprKind::Choice { condition, yes, no } => {
                 self.choice(condition, yes, no, wanted)
             }
-            tree::ExprKind::Rescue { value, how } => self.rescued(value, how, wanted, span),
+            tree::ExprKind::Rescue { value, how } => {
+                self.rescued(value, how, wanted, (span, is_source))
+            }
 
             tree::ExprKind::Call { .. } => self.call(value, inside),
             tree::ExprKind::Attribute { of, name } => match self.enum_named(of) {
@@ -180,6 +178,10 @@ impl Checker {
         let span = value.span;
 
         match &value.kind {
+            tree::ExprKind::Not(_) => {
+                let not = self.condition(value);
+                (not.kind, not.ty)
+            }
             tree::ExprKind::List(items) => self.list(items, inside, span),
             tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),
             tree::ExprKind::Set(items) => self.set(items, inside, span),

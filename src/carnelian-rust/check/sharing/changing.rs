@@ -90,6 +90,7 @@ impl Checker {
         span: Span,
     ) {
         self.is_not_shown_only(place, span);
+        self.can_change_now(root, written, span);
 
         let is_lent = |node: &&Node| node.param().is_some_and(|var| self.is_lent(var));
         let types: Vec<Type> =
@@ -100,6 +101,12 @@ impl Checker {
             self.not_alone(&witness, root, place, written, span);
         } else if let Some(wrong) = self.gone_through(root, changed, how, written, span) {
             self.found.push(wrong);
+        } else if self.is_a_key(root, changed) {
+            let message =
+                format!("`{written}` is a key, and nobody finds it there when it changes");
+            let wrong = Diagnostic::new(Kind::Type, span, message);
+            let write = format!("own = clone({written})");
+            self.found.push(wrong.or("change one of your own", write));
         }
 
         self.replaced(place, false);
@@ -187,10 +194,41 @@ impl Checker {
         written: &str,
         span: Span,
     ) {
-        let heap = &self.state.heap;
         let top = self.above(root).last().copied().unwrap_or(root);
+        let mut wrong = Diagnostic::new(Kind::Type, span, self.who_sees(witness, root, top));
 
-        let message = match witness {
+        // A parameter can say that it is changed. Everything else can be copied.
+        let variable = &self.vars[top];
+        let word = match variable.role {
+            Role::Me(Mode::Read) => Some("mutable self".to_owned()),
+            Role::Param(_) => Some(format!("mutable {}: {}", variable.name, variable.ty)),
+            _ => None,
+        };
+        if let (Witness::Caller, Some(word)) = (witness, word) {
+            wrong = wrong.or("say so in the first line", word);
+        }
+
+        let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());
+        let write = match is_flat {
+            true => format!("own = [one for one in {written}]"),
+            false => format!("own = clone({written})"),
+        };
+
+        if let Witness::Var(other) = witness {
+            let name = &self.vars[*other].name;
+            let means = format!("give `{name}` a value of its own before");
+            wrong = wrong.or(&means, format!("{name} = clone({name})"));
+        }
+        if self.never_copied(&place.ty).is_none() {
+            wrong = wrong.or("change one of your own", write);
+        }
+        self.found.push(wrong);
+    }
+
+    /// Who would see a change of `root`, which is a part of `top`, in words.
+    fn who_sees(&self, witness: &Witness, root: VarId, top: VarId) -> String {
+        let heap = &self.state.heap;
+        match witness {
             Witness::Caller => {
                 let is_whole = !heap.caller.is_disjoint(&heap.vars[top]);
                 let how = if is_whole { "belongs" } else { "holds something that belongs" };
@@ -209,32 +247,7 @@ impl Checker {
                 let name = &self.vars[*owner].name;
                 format!("`{name}` holds the same value twice, and both would change")
             }
-        };
-
-        let mut wrong = Diagnostic::new(Kind::Type, span, message);
-
-        // A parameter can say that it is changed. Everything else can be copied.
-        let variable = &self.vars[top];
-        let word = match variable.role {
-            Role::Me(Mode::Read) => Some("mutable self".to_owned()),
-            Role::Param(_) => Some(format!("mutable {}: {}", variable.name, variable.ty)),
-            _ => None,
-        };
-        if let (Witness::Caller, Some(word)) = (witness, word) {
-            wrong = wrong.or("say so in the first line", word);
         }
-
-        let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());
-        let write = match is_flat {
-            true => format!("own = [one for one in {written}]"),
-            false => format!("own = clone({written})"),
-        };
-        if let Witness::Var(other) = witness {
-            let name = &self.vars[*other].name;
-            let means = format!("give `{name}` a value of its own before");
-            wrong = wrong.or(&means, format!("{name} = clone({name})"));
-        }
-        self.found.push(wrong.or("change one of your own", write));
     }
 
     /// The words for what two variables have in common, behind the name of the first.

@@ -1,44 +1,119 @@
 //! Calls of functions and methods of crates.
 
-use std::ops::RangeInclusive;
-
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::names::name;
+use crate::lower::types::owned;
+use crate::lower::values::calls::functions::block;
 use crate::lower::values::Rep;
-use crate::program::{self, ExprKind, RustCall};
+use crate::program::{self, ExprKind, RustCall, RustName};
 use crate::source::Span;
-
-/// The numbers that fit into every int of a crate, whatever its size.
-const SMALL: RangeInclusive<i64> = 0..=127;
+use crate::types::Type;
 
 impl Lowerer<'_> {
-    /// A call, and how its result is held.
+    /// A call, and how its result is held. One that may fail gives what Rust has, until somebody said what
+    /// happens then.
     pub fn rust_call(&mut self, call: &RustCall, span: Span) -> (Expr, Rep) {
-        let of = call.of.as_ref().map(|of| self.plain(of));
         let args = call.args.iter().zip(&call.takes);
-        let args = args.map(|(arg, shape)| self.rust_arg(arg, shape, span)).collect();
+        let args: Vec<Expr> = args.map(|(arg, shape)| self.rust_arg(arg, shape, span)).collect();
+        let brackets = in_brackets(&call.types);
 
-        let made = match of {
-            Some(of) => of.method(&name(&call.name), args),
-            None => Expr::Call { function: call.name.clone(), args },
+        let made = match (&call.name, &call.of) {
+            (RustName::OfTrait(path, method), Some(of)) => {
+                // Rust lends the value before it works out the others.
+                let (lines, args) = match &of.kind {
+                    ExprKind::Lend(of) => {
+                        self.before(of, &call.args.iter().collect::<Vec<_>>(), args, false)
+                    }
+                    _ => (Vec::new(), args),
+                };
+
+                let of = match &of.kind {
+                    ExprKind::Lend(of) => self.lend(of),
+                    ExprKind::Give(_) => self.plain(of),
+                    _ => self.read(of),
+                };
+                let args = std::iter::once(of).chain(args).collect();
+                let function = format!("{path}::{}{brackets}", name(method));
+                block(lines, Expr::Call { function, args })
+            }
+
+            (RustName::Method(method), Some(of)) => {
+                let of = match &of.kind {
+                    ExprKind::Lend(of) => self.place(of).expr,
+                    _ => self.plain(of),
+                };
+                of.method(&format!("{}{brackets}", name(method)), args)
+            }
+
+            (RustName::OfType(path, types, function), _) => {
+                let types: Vec<Option<Type>> = types.iter().cloned().map(Some).collect();
+                let function =
+                    format!("{path}{}::{}{brackets}", in_brackets(&types), name(function));
+                Expr::Call { function, args }
+            }
+            (RustName::Path(path) | RustName::Method(path) | RustName::OfTrait(_, path), _) => {
+                Expr::Call { function: format!("{path}{brackets}"), args }
+            }
         };
-        self.given(made, &call.gives, span)
+
+        match call.raises {
+            true => (made, Rep::New),
+            false => self.given(made, &call.gives, span),
+        }
     }
 
     /// An argument, as Rust wants it.
     fn rust_arg(&mut self, arg: &program::Expr, shape: &Shape, span: Span) -> Expr {
-        match (shape, &arg.kind) {
-            _ if shape.is_other_int() => match arg.kind {
-                ExprKind::Int(number) if SMALL.contains(&number) => Expr::Int(number),
-                _ => {
-                    let args = vec![self.plain(arg), self.line(span)];
-                    self.help(Helper::Fit, args)
-                }
+        // What is only looked at does not have to be given away.
+        let inner = match &arg.kind {
+            ExprKind::Give(inner) => inner,
+            _ => arg,
+        };
+
+        match shape {
+            Shape::Int(name) if shape.is_other_int() => self.fitting(inner, name, span),
+            Shape::SmallFloat => self.plain(inner).cast("f32"),
+            Shape::Path => Expr::call("std::path::Path::new", self.read(inner)),
+            Shape::Text => self.read(inner),
+            Shape::Bytes => without_a_copy(match inner.kind {
+                ExprKind::Bytes(_) => self.plain(inner),
+                _ => self.read_exactly(inner),
+            }),
+            Shape::Function(_) => self.plain(inner),
+
+            Shape::Seen(one) if matches!(**one, Shape::OwnText | Shape::OwnBytes) => {
+                self.owned(inner).borrow()
+            }
+            Shape::Seen(_) if inner.ty.is_plain() => self.plain(inner).borrow(),
+            Shape::Maybe(one) if one.is_other_int() => {
+                let args = vec![Expr::name("one"), self.line(span)];
+                let value = Box::new(self.help(Helper::Fit, args));
+                let closure = Expr::Closure { params: vec!["one".to_owned()], value };
+                self.plain(inner).method("map", vec![closure])
+            }
+
+            _ => match arg.kind {
+                ExprKind::Give(_) | ExprKind::Lend(_) => self.plain(arg),
+                _ => self.read(arg),
             },
-            (_, ExprKind::Give(_)) => self.plain(arg),
-            _ => self.read(arg),
+        }
+    }
+
+    /// An int as one of another size, which has this name.
+    fn fitting(&mut self, arg: &program::Expr, name: &str, span: Span) -> Expr {
+        match arg.kind {
+            ExprKind::Int(number) if fits(number, name) => Expr::Int(number),
+            _ => {
+                let args = vec![self.plain(arg), self.line(span)];
+                match self.help(Helper::Fit, args) {
+                    Expr::Help { args, .. } => {
+                        Expr::Call { function: format!("crn::fit::<{name}>"), args }
+                    }
+                    other => other,
+                }
+            }
         }
     }
 
@@ -46,32 +121,100 @@ impl Lowerer<'_> {
     pub fn given(&mut self, made: Expr, shape: &Shape, span: Span) -> (Expr, Rep) {
         match shape {
             Shape::Int(name) => (self.int_of(made, name, span), Rep::Plain),
+            Shape::SmallFloat => (Expr::call("f64::from", made), Rep::Plain),
+            Shape::Char => (Expr::call("String::from", made), Rep::New),
+            Shape::EitherText => (made.method("into_owned", vec![]), Rep::New),
             Shape::Nothing | Shape::Bool | Shape::Float => (made, Rep::Plain),
-            Shape::Text | Shape::Items(_) => (made, Rep::Slice),
-            Shape::OwnText | Shape::List(_) | Shape::Type(_) => (made, Rep::New),
-            Shape::TypeRef(_) => (made, Rep::Ref),
+
+            Shape::Path => (made.method("to_path_buf", vec![]), Rep::New),
+            Shape::Text | Shape::Items(_) | Shape::Bytes => (made, Rep::Slice),
+            Shape::TypeRef(..) | Shape::TypeMut(..) | Shape::OpenRef(_) => (made, Rep::Ref),
+            Shape::Seen(inner) if is_small(inner) => (made.deref(), Rep::Plain),
+            Shape::Seen(_) => (made, Rep::Ref),
 
             Shape::Maybe(inner) => match &**inner {
-                Shape::Int(name) if inner.is_other_int() => {
-                    let value = Box::new(self.int_of(Expr::name("one"), name, span));
-                    let closure = Expr::Closure { params: vec!["one".to_owned()], value };
-                    (made.method("map", vec![closure]), Rep::Plain)
+                Shape::Seen(one) if is_small(one) => (made.method("copied", vec![]), Rep::Plain),
+                Shape::Seen(one) if matches!(**one, Shape::OwnText) => {
+                    (made.method("map", vec![Expr::name("String::as_str")]), Rep::Inside)
                 }
-                Shape::Text | Shape::Items(_) | Shape::TypeRef(_) => (made, Rep::Inside),
-                _ => (made, Rep::New),
+                Shape::Text | Shape::Items(_) | Shape::Bytes => (made, Rep::Inside),
+                Shape::TypeRef(..) | Shape::Seen(_) => (made, Rep::Inside),
+
+                inner => match self.given(Expr::name("one"), inner, span) {
+                    (Expr::Name(_), rep) => (made, rep),
+                    (value, rep) => {
+                        let (params, value) = (vec!["one".to_owned()], Box::new(value));
+                        (made.method("map", vec![Expr::Closure { params, value }]), rep)
+                    }
+                },
             },
+            _ => (made, Rep::New),
         }
     }
 
-    /// An int of a crate as one of the language. Only a `usize` can be too large for that.
+    /// An int of a crate as one of the language. Only a large one can be too large for that.
     fn int_of(&mut self, number: Expr, name: &str, span: Span) -> Expr {
         match name {
             "i64" => number,
-            "usize" => {
+            "usize" | "u64" | "u128" | "i128" => {
                 let args = vec![number, self.line(span)];
                 self.help(Helper::Count, args)
             }
             _ => number.cast("i64"),
         }
     }
+}
+
+/// Whether a number fits into an int of Rust with this name, on every machine.
+fn fits(number: i64, name: &str) -> bool {
+    match name {
+        "i8" => i8::try_from(number).is_ok(),
+        "i16" | "isize" => i16::try_from(number).is_ok(),
+        "i32" => i32::try_from(number).is_ok(),
+        "u8" => u8::try_from(number).is_ok(),
+        "u16" | "usize" => u16::try_from(number).is_ok(),
+        "u32" => u32::try_from(number).is_ok(),
+        "u64" | "u128" => number >= 0,
+        _ => true,
+    }
+}
+
+/// The bytes that a copy is made of, where they are only looked at.
+fn without_a_copy(bytes: Expr) -> Expr {
+    let of = match &bytes {
+        Expr::Method { on, name, .. } if name == "as_slice" => match &**on {
+            Expr::Method { on, name, .. } if name == "to_vec" => Some((**on).clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let bytes = of.unwrap_or(bytes);
+    match &bytes {
+        Expr::Method { on, name, .. } if name == "as_bytes" => as_bytes(on),
+        _ => bytes,
+    }
+}
+
+/// The bytes of a text, which does not have to be looked at as `&str` before.
+fn as_bytes(text: &Expr) -> Expr {
+    let of = match text {
+        Expr::Method { on, name, .. } if name == "as_str" => on,
+        text => text,
+    };
+    of.clone().method("as_bytes", vec![])
+}
+
+/// Whether Rust copies such a value by itself.
+fn is_small(shape: &Shape) -> bool {
+    matches!(shape, Shape::Bool | Shape::Float | Shape::Int(_))
+}
+
+/// The types behind a name, or nothing where Rust finds out all of them.
+fn in_brackets(types: &[Option<Type>]) -> String {
+    if types.is_empty() {
+        return String::new();
+    }
+    let types: Vec<String> =
+        types.iter().map(|ty| ty.as_ref().map_or("_".to_owned(), owned)).collect();
+    format!("::<{}>", types.join(", "))
 }

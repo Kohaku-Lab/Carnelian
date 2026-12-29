@@ -1,0 +1,66 @@
+"""What Rust brings along: files, writers, time, and maps of its own."""
+
+from rust.std.collections import HashMap
+from rust.std.env import temp_dir
+from rust.std.fs import File, remove_file
+from rust.std.io import BufReader, BufWriter, Write
+from rust.std.path import PathBuf
+from rust.std.time import Duration, Instant
+
+
+# A `BufWriter` collects what is written, and `flush` sends the rest of it on its way.
+def write_squares(path: PathBuf, count: int) raises IoError:
+    out = BufWriter(File.create(path) or raise)
+    for number in range(count):
+        out.write_all(f"{number * number}\n".encode()) or raise
+    out.flush() or raise
+
+
+# Each line may be one that cannot be read. `or raise` stands once, and is there for all of them.
+def total(path: PathBuf) -> int raises IoError:
+    sum = 0
+    for line in BufReader(File.open(path) or raise).lines() or raise:
+        sum += int(line) or stop
+    return sum
+
+
+# `[W: Write]` takes whatever can be written to: a file, a `BufWriter`, or one from Rust.
+def add_line[W: Write](mutable out: W, line: str) raises IoError:
+    out.write_all(line.encode()) or raise
+    out.write_all(b"\n") or raise
+
+
+def write_greeting(path: PathBuf) raises IoError:
+    file = File.create(path) or raise
+    add_line(file, "good morning") or raise
+    add_line(file, "good evening") or raise
+
+
+# How long something takes. An `Instant` is a moment, and a `Duration` is the time between two.
+def is_quick(limit: Duration) -> bool:
+    begin = Instant.now()
+    squares = [number * number for number in range(1000)]
+    return len(squares) == 1000 and begin.elapsed() < limit
+
+
+# A type of Rust that leaves types open says in brackets what it is made for.
+def lengths(words: list[str]) -> HashMap[str, int]:
+    found: HashMap[str, int] = HashMap()
+    for word in words:
+        found.insert(word, len(word))
+    return found
+
+
+def main():
+    path = temp_dir().join("carnelian-standard.txt")
+    write_squares(path, 10) or stop
+    print(total(path) or stop)
+
+    write_greeting(path) or stop
+    print(read_text(str(path.display())) or stop)
+    remove_file(path) or stop
+    print(path.exists(), path.extension() is None)
+
+    print(is_quick(Duration.from_secs(5)), Duration.from_millis(1500).as_secs_f64())
+    known = lengths(["fig", "banana"])
+    print(known.len(), known.get("banana"), known.get("kiwi"))

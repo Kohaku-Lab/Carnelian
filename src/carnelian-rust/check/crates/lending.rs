@@ -65,7 +65,8 @@ impl Checker {
 
         // Nobody changes a part of what is only read.
         let is_read = matches!(role, Role::Me(Mode::Read) | Role::Param(Mode::Read));
-        !value.ty.can_change() && role != Role::Waiting && (is_name || is_read && value.is_direct())
+        let is_watched = !value.ty.can_change() || value.ty.foreign().is_some();
+        is_watched && role != Role::Waiting && (is_name || is_read && value.is_direct())
     }
 
     /// The variables that a value looks into.
@@ -102,25 +103,105 @@ impl Checker {
     /// Checks that nothing looks into a variable any more, which gets another value on the line that
     /// ends at `end`.
     pub fn no_longer_lent(&mut self, var: VarId, name: &tree::Name, end: usize) {
+        if let Some(message) = self.still_lent(var, &name.text, end) {
+            self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
+        }
+    }
+
+    /// Checks that nothing looks into a value that changes at `span`.
+    pub fn can_change_now(&mut self, var: VarId, written: &str, span: Span) {
+        if let Some(message) = self.still_lent(var, written, span.end) {
+            let wrong = Diagnostic::new(Kind::Type, span, message);
+            self.found.push(wrong.or("keep what you need of that before", "kept = ..."));
+        }
+    }
+
+    /// Who looks into a variable behind the place `end`, in words.
+    fn still_lent(&self, var: VarId, name: &str, end: usize) -> Option<String> {
         if !self.vars[var].is_lent {
-            return;
+            return None;
         }
 
         // What the loops around this line go through, and what has a name.
         let mut places = self.loops.iter().flat_map(|one| &one.places);
         let is_walked = places.any(|gone| self.owners(&gone.place).contains(&var));
         let looks = |one: VarId| self.vars[one].looks_into.contains(&var);
-        let names = self.around.iter().chain([&self.names]).flat_map(|names| names.values());
-        let users = names.filter(|binding| binding.place.root().is_some_and(looks));
-        let used = users.filter(|binding| self.is_used(binding, end));
-        let user = used.map(|binding| binding.name.clone()).min();
 
-        let message = match user {
-            Some(user) => format!("`{user}` still looks into `{}`", name.text),
-            None if is_walked => format!("the loop still looks into `{}`", name.text),
-            None => return,
+        match self.name_used(looks, end) {
+            Some(user) => Some(format!("`{user}` still looks into `{name}`")),
+            None => is_walked.then(|| format!("the loop still looks into `{name}`")),
+        }
+    }
+
+    /// The first name for one of these variables that the program says behind the place `end`.
+    fn name_used(&self, is_it: impl Fn(VarId) -> bool, end: usize) -> Option<String> {
+        let names = self.around.iter().chain([&self.names]).flat_map(|names| names.values());
+        let users = names.filter(|binding| binding.place.root().is_some_and(&is_it));
+        users.filter(|binding| self.is_used(binding, end)).map(|one| one.name.clone()).min()
+    }
+
+    /// Checks a value that is given away by what ends at `end`. One that nobody can copy is gone then.
+    pub fn hands_on(&mut self, value: &Expr, end: usize) {
+        let Some(name) = self.never_copied(&value.ty) else {
+            return;
         };
-        self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
+        let Some(root) = value.root().filter(|_| value.is_place()) else {
+            return;
+        };
+
+        let again = self.name_used(|var| var == root, end);
+        let looker = self.still_lent(root, &self.vars[root].name, end);
+        self.handed_on.insert(value.span.start);
+
+        let message = match (again, looker) {
+            (Some(again), _) => format!("this uses up the `{name}`, and `{again}` is used later"),
+            (_, Some(looker)) => format!("this uses up the `{name}`, and {looker}"),
+            _ if self.is_own_name(value, root) => return,
+            _ => return self.not_its_own(&name, value.span),
+        };
+        let wrong = Diagnostic::new(Kind::Type, value.span, message);
+        self.found.push(wrong.or("make another one for that", "other = ..."));
+    }
+
+    /// Checks a value that a function gives back. One that nobody can copy has to be its own.
+    pub fn hands_back(&mut self, value: &Expr) {
+        let Some(name) = self.never_copied(&value.ty) else {
+            return;
+        };
+        let Some(root) = value.root().filter(|_| value.is_place()) else {
+            return;
+        };
+        self.handed_on.insert(value.span.start);
+        if !self.is_own_name(value, root) {
+            return self.not_its_own(&name, value.span);
+        }
+
+        // Rust ends what looks into it only behind the `return`.
+        let names = self.around.iter().chain([&self.names]).flat_map(|names| names.values());
+        let looks = |one: VarId| self.vars[one].looks_into.contains(&root);
+        let mut lookers = names.filter(|one| one.place.root().is_some_and(looks));
+        if let Some(looker) = lookers.next().map(|one| one.name.clone()) {
+            let message = format!("this leaves the function, and `{looker}` still looks into it");
+            let wrong = Diagnostic::new(Kind::Type, value.span, message);
+            self.found.push(wrong.or("do that in a function of its own", "def f(...):"));
+        }
+    }
+
+    /// Whether a value is a whole variable that belongs to the function at hand.
+    fn is_own_name(&self, value: &Expr, root: VarId) -> bool {
+        let is_name = match &value.kind {
+            ExprKind::Local(_) => true,
+            ExprKind::Known(inner) => matches!(inner.kind, ExprKind::Local(_)),
+            _ => false,
+        };
+        is_name && matches!(self.vars[root].role, Role::Local | Role::Param(Mode::Take))
+    }
+
+    /// Says that somebody else has a value that would be gone.
+    fn not_its_own(&mut self, name: &str, span: Span) {
+        let message = format!("this uses up the `{name}`, which belongs to somebody else");
+        let wrong = Diagnostic::new(Kind::Type, span, message);
+        self.found.push(wrong.or("take it from the caller", format!("take it: {name}")));
     }
 
     /// Says that a value that looks into something is given to a name from outside of its block.

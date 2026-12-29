@@ -35,6 +35,18 @@ impl Parser {
         }
     }
 
+    /// Reads the name behind a `.`, where a word such as `take` means nothing else.
+    pub fn attribute(&mut self) -> Parsed<Name> {
+        let Token { kind, span } = self.here().clone();
+        match kind {
+            Kind::Word(text) => {
+                self.step();
+                Ok(Name { text, span })
+            }
+            _ => self.name("the attribute"),
+        }
+    }
+
     /// Reads the end of the line.
     pub fn end_line(&mut self) -> Parsed<()> {
         if self.eat(&Kind::Newline) {

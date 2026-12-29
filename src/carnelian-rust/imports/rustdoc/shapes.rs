@@ -1,0 +1,152 @@
+//! Types as rustdoc writes them.
+
+use crate::imports::rustdoc::aliases::{resolved, types_of};
+use crate::imports::rustdoc::docs::Doc;
+use crate::imports::rustdoc::open::{converted, Scope};
+use crate::imports::{Json, Shape};
+
+/// The ints of Rust that a program can meet. One that does not fit into `i64` stops it.
+const INTS: [&str; 12] =
+    ["i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize"];
+
+/// The most values in a tuple of the language.
+const MOST: usize = 8;
+
+/// The shape of a type, or the words for one that the language has nothing for.
+pub fn shape(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
+    let (kind, inner) = ty.only();
+
+    match kind {
+        "" => Ok(Shape::Nothing),
+        "primitive" => primitive(inner.text()),
+        "tuple" if inner.items().is_empty() => Ok(Shape::Nothing),
+        "tuple" => tuple(doc, inner, scope),
+        "borrowed_ref" => borrowed(doc, inner, scope),
+        "resolved_path" => named(doc, ty, scope),
+
+        "generic" => scope.meaning(inner.text()),
+        "impl_trait" => converted(doc, inner.items(), scope)?.ok_or_else(chosen_by_call),
+        "array" => Err("an array".to_owned()),
+        "function_pointer" => Err("a function".to_owned()),
+        "dyn_trait" => Err("a value that is any of several".to_owned()),
+        _ => Err("a type that the language does not have".to_owned()),
+    }
+}
+
+/// The words for a type that only the call knows.
+pub fn chosen_by_call() -> String {
+    "a type that is chosen by the call".to_owned()
+}
+
+/// A type that Rust has by itself.
+fn primitive(name: &str) -> Result<Shape, String> {
+    match name {
+        "bool" => Ok(Shape::Bool),
+        "char" => Ok(Shape::Char),
+        "f64" => Ok(Shape::Float),
+        "f32" => Ok(Shape::SmallFloat),
+        _ if INTS.contains(&name) => Ok(Shape::Int(name.to_owned())),
+        _ => Err(format!("`{name}`")),
+    }
+}
+
+/// `(A, B)`.
+fn tuple(doc: Doc, inner: &Json, scope: &Scope) -> Result<Shape, String> {
+    let parts = inner.items().iter().map(|one| shape(doc, one, scope));
+    let parts = parts.collect::<Result<Vec<Shape>, String>>()?;
+
+    let is_strange = |one: &Shape| matches!(one, Shape::Nothing | Shape::Maybe(_));
+    match parts.len() > MOST || parts.iter().any(is_strange) {
+        true => Err("a tuple of things that the language keeps in another way".to_owned()),
+        false => Ok(Shape::Tuple(parts)),
+    }
+}
+
+/// `&T` or `&mut T`.
+fn borrowed(doc: Doc, inner: &Json, scope: &Scope) -> Result<Shape, String> {
+    let ty = inner.get("type");
+    if inner.get("is_mutable").is_true() {
+        return match shape(doc, ty, scope) {
+            Ok(Shape::Type(path, args)) => Ok(Shape::TypeMut(path, args)),
+            _ => Err("something that it changes".to_owned()),
+        };
+    }
+
+    match ty.only() {
+        ("primitive", name) if name.text() == "str" => return Ok(Shape::Text),
+        ("slice", item) if item.get("primitive").text() == "u8" => return Ok(Shape::Bytes),
+        ("slice", item) => return Ok(Shape::Items(Box::new(plain(shape(doc, item, scope)?)?))),
+        _ => {}
+    }
+
+    match shape(doc, ty, scope)? {
+        Shape::Type(path, _) if path == "std::path::Path" => Ok(Shape::Path),
+        Shape::Type(path, args) => Ok(Shape::TypeRef(path, args)),
+        Shape::Open(name) => Ok(Shape::OpenRef(name)),
+        Shape::OwnText | Shape::Text => Ok(Shape::Text),
+        Shape::OwnBytes => Ok(Shape::Bytes),
+        _ => Err("a reference that the language does not have".to_owned()),
+    }
+}
+
+/// A type with a name: one that every program knows, or one of a crate.
+fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
+    let ty = resolved(doc, ty);
+    let inner = ty.get("resolved_path");
+    if *inner == Json::Null {
+        return shape(doc, &ty, scope);
+    }
+
+    let name = inner.get("path").text();
+    let name = name.rsplit("::").next().unwrap_or(name);
+
+    let types = types_of(inner);
+    match (name, types.first()) {
+        ("String", None) => return Ok(Shape::OwnText),
+        ("Option", Some(ty)) => {
+            return match shape(doc, ty, scope)? {
+                Shape::Maybe(_) | Shape::Nothing => {
+                    Err("an `Option` that says two things".to_owned())
+                }
+                inner => Ok(Shape::Maybe(Box::new(inner))),
+            }
+        }
+
+        ("Vec", Some(ty)) if ty.get("primitive").text() == "u8" => return Ok(Shape::OwnBytes),
+        ("Vec", Some(ty)) => return Ok(Shape::List(Box::new(plain(shape(doc, ty, scope)?)?))),
+        ("Cow", Some(ty)) if ty.get("primitive").text() == "str" => return Ok(Shape::EitherText),
+        ("Box" | "Rc" | "Arc" | "Cow" | "Pin", _) => return Err(format!("`{name}`")),
+        _ => {}
+    }
+
+    // One of a crate, with the types that it is used with. Those that nobody has to say are left out.
+    let path = doc.path(inner.get("id")).ok_or_else(|| format!("`{name}`"))?;
+    let known = doc.item(inner.get("id")).map(|(_, item)| said(item.get("inner").only().1));
+    let count = known.unwrap_or(types.len());
+    let args = types.iter().take(count).map(|ty| shape(doc, ty, scope));
+    let args = args.collect::<Result<Vec<Shape>, String>>()?;
+    match args.len() == count {
+        true => Ok(Shape::Type(path, args)),
+        false => Err(format!("`{name}` of another type")),
+    }
+}
+
+/// How many open types of a type have to be said, because nothing stands for them otherwise.
+fn said(inner: &Json) -> usize {
+    let params = inner.get("generics").get("params").items().iter();
+    let is_said = |one: &&Json| {
+        let (kind, ty) = one.get("kind").only();
+        kind == "const" || kind == "type" && *ty.get("default") == Json::Null
+    };
+    params.filter(is_said).count()
+}
+
+/// An item of a list, which has to be the same in the language and in Rust.
+fn plain(item: Shape) -> Result<Shape, String> {
+    match item {
+        Shape::Bool | Shape::Float | Shape::OwnText | Shape::OwnBytes => Ok(item),
+        Shape::Type(..) | Shape::Open(_) => Ok(item),
+        Shape::Int(name) if name == "i64" => Ok(Shape::Int(name)),
+        _ => Err("a list of something that the language keeps in another way".to_owned()),
+    }
+}

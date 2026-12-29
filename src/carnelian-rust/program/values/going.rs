@@ -1,7 +1,7 @@
 //! Going through something: what it is, what each item is called, and what is made of them.
 
 use crate::imports::Shape;
-use crate::program::{Expr, VarId};
+use crate::program::{Exit, Expr, Rescue, VarId};
 use crate::types::Type;
 
 /// A list with an `element` for each item.
@@ -79,7 +79,16 @@ pub enum Source {
     Rust {
         of: Expr,
         item: Shape,
+        fails: Option<Failing>,
     },
+}
+
+/// What happens when an item of an iterator cannot be had.
+#[derive(Clone, Debug)]
+pub struct Failing {
+    pub error: String,
+    pub how: Rescue,
+    pub exit: Exit,
 }
 
 /// A list and its order.

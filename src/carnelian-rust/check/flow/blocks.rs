@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::flow::{Gone, Loop, State};
 use crate::check::sharing::Nodes;
-use crate::program::Stmt;
+use crate::program::{Expr, ExprKind, Stmt, VarId};
 use crate::source::Span;
 
 impl Checker {
@@ -72,6 +72,8 @@ impl Checker {
         }
 
         self.state.heap.enter(span);
+        let held = self.held.len();
+        places.iter().for_each(|gone| self.held.extend(changed_by(&gone.place)));
         let mut is_large = false;
         loop {
             let start = self.state.clone();
@@ -101,6 +103,7 @@ impl Checker {
                 end.heap.sources.truncate(base);
                 end.heap.vars.resize(self.vars.len(), Nodes::new());
                 self.state = end;
+                self.held.truncate(held);
                 return result;
             }
 
@@ -110,4 +113,18 @@ impl Checker {
             self.state = end;
         }
     }
+}
+
+/// The variables that an iterator of a crate changes each time that it gives something.
+fn changed_by(source: &Expr) -> Vec<VarId> {
+    let mut found = Vec::new();
+    source.walk(&mut |one| {
+        let ExprKind::Rust(call) = &one.kind else {
+            return;
+        };
+        let changed = call.of.as_ref().filter(|of| matches!(of.kind, ExprKind::Lend(_)));
+        let root = changed.and_then(|of| of.changed().or(Some(of)).and_then(Expr::root));
+        found.extend(root.filter(|root| call.looks_into.contains(root)));
+    });
+    found
 }

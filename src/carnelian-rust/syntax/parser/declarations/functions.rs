@@ -45,6 +45,7 @@ impl Parser {
 
         Ok(Function {
             marks,
+            releases: None,
             name,
             generics,
             receiver,

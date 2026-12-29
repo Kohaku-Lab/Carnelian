@@ -1,0 +1,12 @@
+refused.crn:10:21: type: this uses up the `File`, and `file` is used later
+   |
+10 |     out = BufWriter(file)
+   |                     ^^^^
+   = make another one for that: other = ...
+
+refused.crn:17:5: type: `file` belongs to the caller, who would see the change
+   |
+17 |     file.write_all(text.encode()) or raise
+   |     ^^^^
+   = say so in the first line: mutable file: File
+

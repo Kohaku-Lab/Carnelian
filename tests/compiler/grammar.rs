@@ -215,7 +215,7 @@ fn the_grammar_names_only_what_there_is() {
         let known = match piece.strip_prefix('"') {
             Some(word) => {
                 let word = word.trim_end_matches('"');
-                ["self", "rust", "type", "any", "@derive"].contains(&word)
+                ["self", "rust", "type", "any", "@derive", "python", "release_gil"].contains(&word)
                     || KEYWORDS.contains(&word)
                     || MARKS.contains(&word)
             }

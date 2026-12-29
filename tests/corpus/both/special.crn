@@ -90,6 +90,64 @@ def fullness(grid: Grid) -> str:
     return "empty"
 
 
+class Spot:
+    """A place on a board, by which a dict finds things."""
+
+    x: int
+    y: int
+
+    def __hash__(self) -> int:
+        return hash((self.x, self.y))
+
+
+# Two that are equal are the same key, whichever object it is.
+class Word:
+    text: str
+
+    def __eq__(self, other: Word) -> bool:
+        return self.text.lower() == other.text.lower()
+
+    def __hash__(self) -> int:
+        return hash(self.text.lower())
+
+
+# Python has no -1 for an object.
+class Odd:
+    x: int
+
+    def __hash__(self) -> int:
+        return self.x
+
+
+def by_place() -> str:
+    seen: dict[Spot, str] = {Spot(1, 2): "a"}
+    here = Spot(3, 4)
+    seen[here] = "b"
+    seen[Spot(1, 2)] = "c"
+    there = clone(here)
+    there.x = 9
+    been = {Spot(0, 0), here, Spot(3, 4)}
+    been.add(there)
+    names = [f"{one.x}{one.y}{seen.get(one, '-')}" for one in been]
+    names.sort()
+    pairs = {(one, 1): one.y for one in seen}
+    return f"{seen[Spot(1, 2)]} {here in seen} {there in seen} {len(been)} {names} {pairs[(here, 1)]}"
+
+
+def by_word(words: list[str]) -> str:
+    counts: dict[Word, int] = {}
+    for text in words:
+        word = Word(text)
+        counts[word] = counts.get(word, 0) + 1
+    return ", ".join([f"{word.text}: {count}" for word, count in counts.items()])
+
+
+def numbers() -> str:
+    same = hash("a") == hash("a") and hash("a") != hash("b")
+    pair = hash((1, (2, -1), True))
+    return f"{hash(7)} {hash(-1)} {hash(2305843009213693951)} {hash(True)} {hash(Odd(-1))} {pair} {hash(Spot(1, 2)) == hash((1, 2))} {same}"
+
+
 def main():
     a = Vector(1.0, 2.0)
     b = Vector(0.5, 0.5)
@@ -120,3 +178,6 @@ def main():
     print([team.name for team in first_two(teams)], sorted([new, old, Version(0, 9)], reverse=True))
     teams.sort()
     print(teams[0], sorted(teams, key=lambda team: team.name)[0].name)
+    print(by_place())
+    print(by_word(["Tea", "cup", "tea", "TEA"]))
+    print(numbers())

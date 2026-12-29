@@ -1,13 +1,18 @@
 //! What a crate offers, in the words of the language.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
-use crate::imports::public::public;
+use crate::imports::rustdoc;
 use crate::imports::shapes::Shape;
+use crate::imports::summary;
 use crate::imports::Json;
 
 /// The crates that a program takes names from, each by its name.
 pub type Apis = BTreeMap<String, Result<Api, Missing>>;
+
+/// The name of what Rust brings along.
+pub const STANDARD: &str = "std";
 
 /// Why nobody knows what a crate offers.
 #[derive(Clone, Debug)]
@@ -18,44 +23,80 @@ pub struct Missing {
 }
 
 /// The public items of a crate, by the path that Rust knows them by.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Api {
     pub items: BTreeMap<String, Item>,
+    /// Which types have a trait, as far as the crate says it.
+    pub impls: Vec<Impl>,
+    /// The path that a program can use for the one where something is written.
+    pub known_as: BTreeMap<String, String>,
 }
 
 /// Something that a crate offers.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Type(RustType),
+    /// A trait, with the functions that each type with it has.
+    Trait(BTreeMap<String, Callable>),
     /// A function, or why the language cannot call it.
-    Function(Result<Signature, String>),
+    Function(Callable),
+    /// A value with a name.
+    Constant(Shape),
     /// Something else, in words.
-    Other(&'static str),
+    Other(String),
 }
 
+/// What a function takes and gives, or why the language cannot call it.
+pub type Callable = Result<Signature, String>;
+
 /// A type of a crate.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RustType {
     pub path: String,
-    /// Whether its values can be copied.
-    pub is_clone: bool,
-    /// Whether it is an error.
-    pub is_error: bool,
-    /// Whether several threads can have it, as the cause of an error has to be.
-    pub is_shared: bool,
+    /// The names of the types that it leaves open, such as the `W` of `BufWriter<W>`.
+    pub open: Vec<String>,
     /// Whether it looks into something else, so that it cannot outlive that.
     pub borrows: bool,
-    /// What it gives when it is gone through.
-    pub item: Option<Shape>,
     /// Its functions and methods, or why the language cannot call them.
-    pub functions: BTreeMap<String, Result<Signature, String>>,
+    pub functions: BTreeMap<String, Callable>,
+}
+
+/// The rule that a type has a trait.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Impl {
+    /// The path of the trait.
+    pub of: String,
+    pub target: Shape,
+    /// What the types that the rule leaves open have to have.
+    pub open: Vec<Open>,
+    /// What an iterator gives, what `Deref` leads to, or what `From` takes.
+    pub item: Option<Shape>,
+}
+
+/// A type that is chosen by whoever uses something, and the traits that it needs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Open {
+    pub name: String,
+    pub traits: Vec<String>,
+}
+
+/// What a method does with the value that it is called on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Receiver {
+    Looks,
+    Changes,
+    UsesUp,
 }
 
 /// What a function takes and gives.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Signature {
-    /// Whether it is called on a value of its type.
-    pub is_method: bool,
+    /// Nothing when it is called on the type.
+    pub receiver: Option<Receiver>,
+    /// The names in its own brackets, in the order of Rust.
+    pub generics: Vec<String>,
+    /// The types that it leaves open, with those of the type that it belongs to.
+    pub open: Vec<Open>,
     pub params: Vec<(String, Shape)>,
     pub gives: Shape,
     /// The path of the error that it may give instead.
@@ -66,12 +107,40 @@ pub struct Signature {
     pub lends_itself: bool,
 }
 
+impl Signature {
+    /// Whether it is called on a value of its type.
+    pub fn is_method(&self) -> bool {
+        self.receiver.is_some()
+    }
+}
+
 impl Api {
-    /// Reads what rustdoc wrote about a crate, which a program calls `name`. Nothing when that has
-    /// another form.
-    pub fn read(text: &str, name: &str) -> Option<Api> {
-        let doc = Json::read(text)?;
-        let items = public(&doc, name)?;
-        Some(Api { items })
+    /// Reads what rustdoc wrote about a crate, which a program calls `name`, and about those that it shows as
+    /// its own. Nothing when that has another form.
+    pub fn read(texts: &[String], name: &str) -> Option<Api> {
+        let docs = texts.iter().map(|text| Json::read(text)).collect::<Option<Vec<Json>>>()?;
+        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), name, Some(Api::standard()))
+    }
+
+    /// The other crates that one shows as its own, in what rustdoc wrote about it.
+    pub fn shown_whole(text: &str) -> Vec<String> {
+        Json::read(text).map(|doc| rustdoc::shown_whole(&doc)).unwrap_or_default()
+    }
+
+    /// Reads what rustdoc wrote about the parts of the standard library, of which `std` is the first.
+    pub fn read_standard(texts: &[String]) -> Option<Api> {
+        let docs = texts.iter().map(|text| Json::read(text)).collect::<Option<Vec<Json>>>()?;
+        rustdoc::read(&docs.iter().collect::<Vec<&Json>>(), STANDARD, None)
+    }
+
+    /// What Rust brings along. It never takes anything back, so a newer Rust has all of it too.
+    pub fn standard() -> &'static Api {
+        static API: OnceLock<Api> = OnceLock::new();
+        API.get_or_init(|| summary::read(summary::STANDARD))
+    }
+
+    /// The same as text, for `summary/standard.txt`.
+    pub fn summary(&self) -> String {
+        summary::write(self)
     }
 }

@@ -8,10 +8,11 @@ main.crn:7:9: type: float cannot be a key or in a set, because two that look equ
 7 |     d = {1.5}
   |         ^^^^^
 
-main.crn:8:9: type: User cannot be a key or in a set, because it can change
+main.crn:8:9: type: User cannot be a key or in a set, because nothing says how to find it there
   |
 8 |     e = {user}
   |         ^^^^^^
+  = say it in the class: def __hash__(self) -> int:
 
 main.crn:9:9: type: nothing says what this set holds
   |

@@ -5,12 +5,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::check::methods_name;
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
-use crate::lower::forms::Helper;
+use crate::lower::forms::{Helper, StmtKind};
 use crate::lower::named::variants_of;
 use crate::lower::names::type_name;
 use crate::lower::plan::Plan;
+use crate::lower::python::long_ones;
 use crate::lower::values::Rep;
-use crate::program::{self, Program, VarId};
+use crate::program::{self, Class, Param, Program, VarId};
 use crate::source::SourceFile;
 use crate::types::Type;
 
@@ -31,6 +32,10 @@ pub struct Lowerer<'a> {
     pub derefs: HashSet<VarId>,
     /// The variables whose names mean the value in them, which is not `None`, and how that is held.
     pub asked: HashMap<VarId, Rep>,
+    /// The functions that take long.
+    pub long: BTreeSet<String>,
+    /// The lines that the loop at hand has to begin with.
+    pub first: Vec<StmtKind>,
     /// The type of what the function raises, if it raises something.
     pub raises: Option<String>,
     /// The type of what the function gives, with its errors.
@@ -78,20 +83,9 @@ pub struct Lowerer<'a> {
 impl<'a> Lowerer<'a> {
     /// What is known before the first line of a program.
     pub fn new(program: &Program, file: &'a SourceFile, stands_alone: bool) -> Self {
-        let classes = || program.classes.iter().chain(&program.others);
-        let fields = classes().map(|class| {
-            let types = class.fields.iter().map(|field| field.ty.clone());
-            (class.name.clone(), types.collect())
-        });
-
-        let field_names = classes().map(|class| {
-            let names = class.fields.iter().map(|field| field.name.clone());
-            (class.name.clone(), names.collect())
-        });
-        let errors = classes().filter(|class| class.is_error);
-
         let mut functions = program.all_functions();
         let has_open_text = functions.any(|(one, _)| one.generics.iter().any(|one| one.can.text));
+        let errors = classes(program).filter(|class| class.is_error);
 
         Self {
             file,
@@ -102,18 +96,21 @@ impl<'a> Lowerer<'a> {
             types: Vec::new(),
             derefs: HashSet::new(),
             asked: HashMap::new(),
+
             raises: None,
             result: None,
+            first: Vec::new(),
+            long: long_ones(program),
 
             raises_several: false,
             imports: program.imports.clone(),
-            field_names: field_names.collect(),
+            field_names: of_fields(program, |field| field.name.clone()),
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
             far: far(program),
             has_open_text,
 
-            fields: fields.collect(),
+            fields: of_fields(program, |field| field.ty.clone()),
             variants: variants_of(program).into_iter().collect(),
             errors: errors.map(|class| class.name.clone()).collect(),
             shown: BTreeSet::new(),
@@ -129,6 +126,17 @@ impl<'a> Lowerer<'a> {
             causes: Vec::new(),
         }
     }
+}
+
+/// The classes of a file, and those that it knows from others.
+fn classes(program: &Program) -> impl Iterator<Item = &Class> {
+    program.classes.iter().chain(&program.others)
+}
+
+/// Something about each field of each class.
+fn of_fields<T>(program: &Program, what: impl Fn(&Param) -> T) -> HashMap<String, Vec<T>> {
+    let all = classes(program);
+    all.map(|class| (class.name.clone(), class.fields.iter().map(&what).collect())).collect()
 }
 
 /// The trait of each method that a type of the language or of a crate gets, by its key and its name.

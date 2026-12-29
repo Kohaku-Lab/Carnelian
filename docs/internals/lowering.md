@@ -154,6 +154,9 @@ A class with `__lt__` gets `PartialOrd`, by `is_less`. With an order it can stan
 They get names that say what they do (`check/special/names.rs`), and a call uses those: `a.plus(&b)`. What Rust itself
 asks for goes to them: `PartialEq` to `equals`, and `Display` to `text`.
 
+`__hash__` becomes `hashed`, and `impl Hash` writes this number. `hash(x)` gives the number of Python for an `int` and for a
+tuple. For a text it is the one of Rust, because that of Python is another one in each run.
+
 ## Functions that are values
 
 A parameter is a `&dyn Fn(&T) -> U`, which can be given on as it is. A generic `F: Fn` would need a type for each, and

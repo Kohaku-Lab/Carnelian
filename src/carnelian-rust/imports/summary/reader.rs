@@ -1,0 +1,172 @@
+//! From the text of an API to the API.
+
+use std::collections::BTreeMap;
+use std::str::SplitWhitespace;
+
+use crate::imports::{
+    Api, Callable, Closure, Impl, Item, Open, Receiver, RustType, Shape, Signature,
+};
+
+/// The API that a text is for. It comes from `write`, so a line in another form is left out.
+pub fn read(text: &str) -> Api {
+    let mut api = Api::default();
+    let mut last = String::new();
+    for line in text.lines() {
+        // What is indented nowhere belongs to the type or the trait before it.
+        let _ = read_line(&mut api, &mut last, line);
+    }
+
+    let own: Vec<String> = api.items.keys().cloned().collect();
+    for path in own {
+        api.known_as.entry(path.clone()).or_insert(path);
+    }
+    api
+}
+
+/// Reads one line. `last` is the type or the trait that functions belong to.
+fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
+    let mut words = line.split_whitespace();
+    let (kind, name) = (words.next()?, words.next()?.to_owned());
+
+    match kind {
+        "path" => drop(api.known_as.insert(name, words.next()?.to_owned())),
+        "type" => {
+            let borrows = words.next()? == "borrows";
+            let open = many(&mut words, |words| words.next().map(str::to_owned))?;
+            let functions = BTreeMap::new();
+            let one = RustType { path: name.clone(), open, borrows, functions };
+            last.clone_from(&name);
+            api.items.insert(name, Item::Type(one));
+        }
+
+        "trait" => {
+            last.clone_from(&name);
+            api.items.insert(name, Item::Trait(BTreeMap::new()));
+        }
+        "const" => {
+            let one = shape(&mut words)?;
+            api.items.insert(name, Item::Constant(one));
+        }
+
+        "other" => drop(api.items.insert(name, Item::Other(rest(words)))),
+        "fn" => {
+            let made = signature(&mut words)?;
+            belongs(api, last, name, Ok(made));
+        }
+        "no" => belongs(api, last, name, Err(rest(words))),
+
+        "impl" => {
+            let (target, open) = (shape(&mut words)?, open(&mut words)?);
+            let item = match words.next()? {
+                "+" => Some(shape(&mut words)?),
+                _ => None,
+            };
+            api.impls.push(Impl { of: name, target, open, item });
+        }
+        _ => {}
+    }
+    Some(())
+}
+
+/// Puts a function where it belongs. One with a path stands alone.
+fn belongs(api: &mut Api, last: &str, name: String, one: Callable) {
+    if name.contains("::") {
+        api.items.insert(name, Item::Function(one));
+        return;
+    }
+    match api.items.get_mut(last) {
+        Some(Item::Type(of)) => drop(of.functions.insert(name, one)),
+        Some(Item::Trait(functions)) => drop(functions.insert(name, one)),
+        _ => {}
+    }
+}
+
+/// The words that are left.
+fn rest(words: SplitWhitespace) -> String {
+    words.collect::<Vec<&str>>().join(" ")
+}
+
+/// A number, and then as many things.
+fn many<T>(
+    words: &mut SplitWhitespace,
+    mut one: impl FnMut(&mut SplitWhitespace) -> Option<T>,
+) -> Option<Vec<T>> {
+    let count: usize = words.next()?.parse().ok()?;
+    (0..count).map(|_| one(words)).collect()
+}
+
+/// The open types, each with its traits.
+fn open(words: &mut SplitWhitespace) -> Option<Vec<Open>> {
+    many(words, |words| {
+        let name = words.next()?.to_owned();
+        let traits = many(words, |words| words.next().map(str::to_owned))?;
+        Some(Open { name, traits })
+    })
+}
+
+/// What a function takes and gives.
+fn signature(words: &mut SplitWhitespace) -> Option<Signature> {
+    let receiver = match words.next()? {
+        "looks" => Some(Receiver::Looks),
+        "changes" => Some(Receiver::Changes),
+        "uses" => Some(Receiver::UsesUp),
+        _ => None,
+    };
+
+    let generics = many(words, |words| words.next().map(str::to_owned))?;
+    let open = open(words)?;
+    let params = many(words, |words| Some((words.next()?.to_owned(), shape(words)?)))?;
+    let gives = shape(words)?;
+    let raises = path(words)?;
+    let lends = many(words, |words| words.next()?.parse().ok())?;
+    let lends_itself = words.next()? == "lends";
+    Some(Signature { receiver, generics, open, params, gives, raises, lends, lends_itself })
+}
+
+/// A path, or nothing for `-`.
+fn path(words: &mut SplitWhitespace) -> Option<Option<String>> {
+    let word = words.next()?;
+    Some((word != "-").then(|| word.to_owned()))
+}
+
+/// A shape: a word, and what belongs to it.
+fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
+    let name = |words: &mut SplitWhitespace| words.next().map(str::to_owned);
+
+    Some(match words.next()? {
+        "()" => Shape::Nothing,
+        "bool" => Shape::Bool,
+        "f64" => Shape::Float,
+        "f32" => Shape::SmallFloat,
+        "char" => Shape::Char,
+        "&str" => Shape::Text,
+
+        "String" => Shape::OwnText,
+        "text" => Shape::EitherText,
+        "&bytes" => Shape::Bytes,
+        "bytes" => Shape::OwnBytes,
+        "&path" => Shape::Path,
+        "int" => Shape::Int(name(words)?),
+
+        "items" => Shape::Items(Box::new(shape(words)?)),
+        "list" => Shape::List(Box::new(shape(words)?)),
+        "maybe" => Shape::Maybe(Box::new(shape(words)?)),
+        "may" => {
+            let error = name(words)?;
+            Shape::Fallible(Box::new(shape(words)?), error)
+        }
+        "tuple" => Shape::Tuple(many(words, shape)?),
+        "type" => Shape::Type(name(words)?, many(words, shape)?),
+        "ref" => Shape::TypeRef(name(words)?, many(words, shape)?),
+        "mut" => Shape::TypeMut(name(words)?, many(words, shape)?),
+
+        "open" => Shape::Open(name(words)?),
+        "openref" => Shape::OpenRef(name(words)?),
+        "seen" => Shape::Seen(Box::new(shape(words)?)),
+        "fn" => {
+            let (takes, gives) = (many(words, shape)?, shape(words)?);
+            Shape::Function(Box::new(Closure { takes, gives, raises: path(words)? }))
+        }
+        _ => return None,
+    })
+}

@@ -1,6 +1,7 @@
 //! Lists and dicts made from something that is gone through.
 
 use crate::check::checker::Checker;
+use crate::check::sharing::Step;
 use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::Items;
@@ -49,6 +50,9 @@ impl Checker {
             let key = checker.value(&one.key);
             let value = checker.value_as(&one.value, wanted.map(|(_, value)| value));
             let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
+            if key.ty.can_change() {
+                checker.collect_at(span, dict_of(&key, &value), &Step::Key, &key);
+            }
             checker.collect(span, dict_of(&key, &value), &value);
             (key, value)
         });

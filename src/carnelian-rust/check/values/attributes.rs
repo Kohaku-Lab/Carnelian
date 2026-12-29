@@ -31,9 +31,7 @@ impl Checker {
             Type::Class(class, _) => self.methods.contains_key(&(class.clone(), name.to_owned())),
             Type::Enum(one) => self.methods.contains_key(&(one.name.clone(), name.to_owned())),
             Type::Param(_) | Type::Any(..) => self.method_of(of, name).is_some(),
-            Type::Rust(one) => {
-                self.type_at(&one.path).is_some_and(|one| one.functions.contains_key(name))
-            }
+            Type::Rust(one) => self.has_rust_method(one, name),
             _ => false,
         };
         is_its || Method::named(of, name).is_some()

@@ -6,6 +6,7 @@ use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::{held, joined, kinds, makers, ABOVE};
 use crate::check::declarations::Contract;
 use crate::check::near::{Exports, Near};
+use crate::check::special::says_a_number;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
 use crate::program::{Class, Enum, Program, Variant};
@@ -79,6 +80,7 @@ impl Checker {
         for item in &module.items {
             self.is_first(item);
             self.class_name(item);
+            self.hashed.extend(says_a_number(item).map(|one| one.name.text.clone()));
             if let Item::Trait(one) = item {
                 self.free_for_a_type(&one.name);
                 self.traits.insert(one.name.text.clone(), Contract::first(one));
@@ -98,6 +100,7 @@ impl Checker {
         self.what_types_have(module);
         for (item, head) in module.items.iter().zip(&heads) {
             self.for_python(item, head.as_ref());
+            self.finds_an_equal(item);
         }
         heads
     }
@@ -220,6 +223,7 @@ impl Checker {
             doc: None,
             is_error: head.is_error,
             is_python: self.pythons.contains(name),
+            releases: None,
             generics: head.generics.clone(),
             derives: Vec::new(),
             kept: self.kept.get(name).cloned().unwrap_or_default(),

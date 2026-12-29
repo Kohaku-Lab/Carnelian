@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::{text, Lowered, Rep};
-use crate::program;
+use crate::program::{self, ExprKind};
 use crate::source::Span;
 use crate::types::builtins::Function;
 use crate::types::Type;
@@ -35,6 +35,7 @@ impl Lowerer<'_> {
 
         let first = &args[0];
         match function {
+            Function::Hash => (self.hash(first), Rep::Plain),
             Function::Int => (self.int(args, span), Rep::Plain),
             Function::Float => (self.float(args), Rep::Plain),
             Function::Str => self.str(first),
@@ -83,12 +84,35 @@ impl Lowerer<'_> {
                 let Lowered { expr, rep } = self.value(value);
                 (expr, rep)
             }
-            Type::Int => (self.plain(value).method("to_string", vec![]), Rep::New),
+            Type::Int | Type::Rust(_) => (self.plain(value).method("to_string", vec![]), Rep::New),
             Type::Bool => (self.shown(value), Rep::Slice),
             ty if ty.key().is_some_and(|name| self.errors.contains(name)) => {
                 (self.plain(value).method("to_string", vec![]), Rep::New)
             }
             _ => (self.shown(value), Rep::New),
+        }
+    }
+
+    /// `hash(value)`.
+    pub fn hash(&mut self, value: &program::Expr) -> Expr {
+        match &value.kind {
+            ExprKind::Tuple(parts) => {
+                let parts = parts.iter().map(|part| self.hash(part)).collect();
+                self.help(Helper::HashAll, vec![Expr::Array(parts).borrow()])
+            }
+            ExprKind::CallMethod { name, .. } if name == "__hash__" => {
+                let value = self.plain(value);
+                self.help(Helper::HashOwn, vec![value])
+            }
+
+            _ if value.ty.is_plain() => {
+                let value = self.plain(value).borrow();
+                self.help(Helper::Hash, vec![value])
+            }
+            _ => {
+                let value = self.read_exactly(value);
+                self.help(Helper::Hash, vec![value])
+            }
         }
     }
 

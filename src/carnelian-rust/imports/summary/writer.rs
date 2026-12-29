@@ -1,0 +1,127 @@
+//! From an API to its text. Each line begins with a word that says what it is.
+
+use crate::imports::{Api, Callable, Item, Open, Receiver, Shape, Signature};
+
+/// The whole text.
+pub fn write(api: &Api) -> String {
+    let mut lines = Vec::new();
+    for (written, path) in api
+        .known_as
+        .iter()
+        .filter(|(written, path)| written != path || !api.items.contains_key(*path))
+    {
+        lines.push(format!("path {written} {path}"));
+    }
+
+    for (path, item) in &api.items {
+        match item {
+            Item::Type(one) => {
+                let borrows = if one.borrows { "borrows" } else { "owns" };
+                lines.push(format!("type {path} {borrows} {}", counted(&one.open)));
+                lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
+            }
+
+            Item::Trait(functions) => {
+                lines.push(format!("trait {path}"));
+                lines.extend(functions.iter().map(|(name, one)| function(name, one)));
+            }
+            Item::Function(one) => lines.push(function(path, one)),
+            Item::Constant(one) => lines.push(format!("const {path} {}", shape(one))),
+            Item::Other(what) => lines.push(format!("other {path} {what}")),
+        }
+    }
+
+    for one in &api.impls {
+        let item = one.item.as_ref().map_or("-".to_owned(), |item| format!("+ {}", shape(item)));
+        lines.push(format!("impl {} {} {} {item}", one.of, shape(&one.target), open(&one.open)));
+    }
+    lines.iter().map(|line| format!("{}\n", line.trim_end())).collect()
+}
+
+/// How many there are, and each of them.
+fn counted(all: &[String]) -> String {
+    [&[all.len().to_string()], all].concat().join(" ")
+}
+
+/// A function, or why nobody can call it.
+fn function(name: &str, one: &Callable) -> String {
+    match one {
+        Ok(signature) => format!("fn {name} {}", written(signature)),
+        Err(why) => format!("no {name} {why}"),
+    }
+}
+
+/// What a function takes and gives.
+fn written(one: &Signature) -> String {
+    let receiver = match one.receiver {
+        None => "none",
+        Some(Receiver::Looks) => "looks",
+        Some(Receiver::Changes) => "changes",
+        Some(Receiver::UsesUp) => "uses",
+    };
+
+    let params: Vec<String> =
+        one.params.iter().map(|(name, ty)| format!("{name} {}", shape(ty))).collect();
+    let lends: Vec<String> = one.lends.iter().map(ToString::to_string).collect();
+
+    let parts = [
+        receiver.to_owned(),
+        counted(&one.generics),
+        open(&one.open),
+        counted(&params),
+        shape(&one.gives),
+        one.raises.clone().unwrap_or("-".to_owned()),
+        counted(&lends),
+        if one.lends_itself { "lends".to_owned() } else { "-".to_owned() },
+    ];
+    parts.join(" ")
+}
+
+/// The open types, each with its traits.
+fn open(all: &[Open]) -> String {
+    let all: Vec<String> =
+        all.iter().map(|one| format!("{} {}", one.name, counted(&one.traits))).collect();
+    counted(&all)
+}
+
+/// A shape: a word, and what belongs to it.
+fn shape(one: &Shape) -> String {
+    let word = |word: &str, inner: &Shape| format!("{word} {}", shape(inner));
+    let many = |word: &str, all: &[Shape]| {
+        let all: Vec<String> = all.iter().map(shape).collect();
+        format!("{word} {}", counted(&all))
+    };
+
+    match one {
+        Shape::Nothing => "()".to_owned(),
+        Shape::Bool => "bool".to_owned(),
+        Shape::Float => "f64".to_owned(),
+        Shape::SmallFloat => "f32".to_owned(),
+        Shape::Char => "char".to_owned(),
+        Shape::Text => "&str".to_owned(),
+
+        Shape::OwnText => "String".to_owned(),
+        Shape::EitherText => "text".to_owned(),
+        Shape::Bytes => "&bytes".to_owned(),
+        Shape::OwnBytes => "bytes".to_owned(),
+        Shape::Path => "&path".to_owned(),
+        Shape::Int(name) => format!("int {name}"),
+
+        Shape::Items(item) => word("items", item),
+        Shape::List(item) => word("list", item),
+        Shape::Maybe(inner) => word("maybe", inner),
+        Shape::Fallible(inner, error) => format!("may {error} {}", shape(inner)),
+        Shape::Tuple(parts) => many("tuple", parts),
+        Shape::Type(path, args) => many(&format!("type {path}"), args),
+        Shape::TypeRef(path, args) => many(&format!("ref {path}"), args),
+        Shape::TypeMut(path, args) => many(&format!("mut {path}"), args),
+
+        Shape::Open(name) => format!("open {name}"),
+        Shape::OpenRef(name) => format!("openref {name}"),
+        Shape::Seen(inner) => word("seen", inner),
+        Shape::Function(one) => {
+            let raises = one.raises.as_deref().unwrap_or("-");
+            format!("{} {} {raises}", many("fn", &one.takes), shape(&one.gives))
+        }
+    }
+}

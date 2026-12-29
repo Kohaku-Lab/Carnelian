@@ -69,7 +69,11 @@ impl Lowerer<'_> {
             (is_public(&method.name) || is_special) && !one.is_error
         };
         let methods = one.methods.iter().filter(is_shown);
-        let methods = methods.map(|method| self.python_function(method, Some(&one.name)));
+        let methods = methods.map(|method| {
+            let made = self.python_function(method, Some(&one.name));
+            PyFunction { releases: one.releases.unwrap_or(made.releases), ..made }
+        });
+
         let mut methods: Vec<PyFunction> = methods.collect();
         if !one.is_error {
             methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
@@ -138,6 +142,7 @@ impl Lowerer<'_> {
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
+            releases: one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one)),
             gives_itself: one.gives_itself,
             params,
 
@@ -223,7 +228,7 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
 }
 
 /// How Python gives an argument.
-fn way(param: &Param) -> Way {
+pub fn way(param: &Param) -> Way {
     match (param.mode, &param.ty) {
         (Mode::Read, Type::Str) => Way::Text,
         (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,

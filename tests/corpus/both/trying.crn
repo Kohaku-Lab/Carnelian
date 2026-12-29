@@ -9,6 +9,29 @@ class Closed(Exception):
     pass
 
 
+# An error may say itself how it is written.
+class TooLate(Exception):
+    hour: int
+
+    def __str__(self) -> str:
+        return f"closed at {self.hour}"
+
+
+def enter(hour: int) -> str raises TooLate, Missing:
+    if hour > 18:
+        raise TooLate(18)
+    if hour < 8:
+        raise Missing("the key")
+    return "in"
+
+
+def told(hour: int) -> str:
+    try:
+        return enter(hour)
+    except (TooLate, Missing) as error:
+        return f"{error}!"
+
+
 def find(names: list[str], name: str) -> int raises Missing:
     for at, one in enumerate(names):
         if one == name:
@@ -190,3 +213,4 @@ def main():
 
     print(nested(["1", "7", "x", "2"]), both("a"), both("9"))
     print(given("5"), given("x"), attempts(["a", "b", "42"]))
+    print(told(9), told(20))

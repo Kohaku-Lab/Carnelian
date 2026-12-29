@@ -1,17 +1,20 @@
 //! The public API of a Rust crate as signatures, for `from rust.<crate> import ...`.
 //!
-//! The only module that knows the format of rustdoc's JSON.
+//! `rustdoc` is the only module that knows the format of rustdoc's JSON. What Rust brings along was read
+//! once, and `summary` keeps it.
 
 mod api;
 mod json;
-mod public;
+mod rustdoc;
 mod shapes;
-mod signatures;
-mod types;
+mod summary;
 
-pub use api::{Api, Apis, Item, Missing, RustType, Signature};
+pub use api::{
+    Api, Apis, Callable, Impl, Item, Missing, Open, Receiver, RustType, Signature, STANDARD,
+};
 pub use json::Json;
-pub use shapes::Shape;
+pub use rustdoc::PATH_LIKE;
+pub use shapes::{Closure, Shape};
 
 #[cfg(test)]
 mod tests;

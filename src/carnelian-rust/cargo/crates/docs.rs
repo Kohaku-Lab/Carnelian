@@ -5,23 +5,41 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 
-use crate::cargo::crates::metadata::{cargo, Package};
+use crate::cargo::crates::metadata::{cargo, package_of, Package};
 use crate::cargo::crates::{cache, failed};
 use crate::imports::{Api, Missing};
 
 /// What a crate offers. The project in `project` uses it, and calls it `known_as`.
-pub fn api(package: &Package, project: &Path, known_as: &str) -> Result<Api, Missing> {
+pub fn api(package: Package, project: &Path, known_as: &str) -> Result<Api, Missing> {
+    let name = package.library.clone();
+    let (mut texts, mut open) = (Vec::new(), vec![package]);
+
+    // Some crates show everything of another one, which has its own text.
+    while let Some(one) = open.pop() {
+        let text = written(&one, project)?;
+        for part in Api::shown_whole(&text) {
+            open.extend(package_of(project, Some(&one.id), &part).ok().flatten());
+        }
+        texts.push(text);
+    }
+
+    let form = "this rustdoc writes in a form that this version of Carnelian does not know";
+    Api::read(&texts, known_as).ok_or_else(|| failed(&name, form))
+}
+
+/// What rustdoc writes about a crate.
+fn written(package: &Package, project: &Path) -> Result<String, Missing> {
     let name = &package.library;
     let mut hasher = DefaultHasher::new();
     (&package.id, &package.features, crate::VERSION).hash(&mut hasher);
     let folder = cache().join(format!("{name}-{:016x}", hasher.finish()));
 
     // A version that was looked into stays as it is, unless it is in a folder of its own.
-    let written = folder.join("doc").join(format!("{name}.json"));
-    let read = || fs::read_to_string(&written).ok().and_then(|text| Api::read(&text, known_as));
+    let path = folder.join("doc").join(format!("{name}.json"));
+    let read = || fs::read_to_string(&path).ok().filter(|text| text.trim_end().ends_with('}'));
     if package.id.starts_with("registry+") {
-        if let Some(api) = read() {
-            return Ok(api);
+        if let Some(text) = read() {
+            return Ok(text);
         }
     }
 
@@ -43,7 +61,5 @@ pub fn api(package: &Package, project: &Path, known_as: &str) -> Result<Api, Mis
     if !asked.status.success() {
         return Err(failed(name, &String::from_utf8_lossy(&asked.stderr)));
     }
-
-    let form = "this rustdoc writes in a form that this version of Carnelian does not know";
-    read().ok_or_else(|| failed(name, form))
+    read().ok_or_else(|| failed(name, "rustdoc wrote nothing about it"))
 }

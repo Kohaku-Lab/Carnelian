@@ -1,8 +1,10 @@
 //! The kinds of things that can be gone through.
 
 use crate::check::checker::Checker;
+use crate::check::crates::Written;
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
+use crate::imports::Shape;
 use crate::program::{Expr, ExprKind, Source};
 use crate::syntax::tree;
 use crate::types::builtins::Function;
@@ -43,8 +45,21 @@ impl Checker {
         }
 
         self.is_source = true;
+        let found = self.found.len();
         let of = self.value(source);
-        self.gone_through_as(of)
+        let is_wrong = self.found.len() > found;
+
+        let (made, part) = self.gone_through_as(of);
+        match made {
+            Source::Rust { of, item: Shape::Fallible(item, error), .. } => {
+                let fails = match is_wrong {
+                    true => None,
+                    false => self.each_may_fail(source, &error),
+                };
+                (Source::Rust { of, item: *item, fails }, part)
+            }
+            made => (made, part),
+        }
     }
 
     /// Whether a name still means the function of the language.
@@ -66,13 +81,13 @@ impl Checker {
 
     /// A value whose items are gone through.
     fn gone_through_as(&mut self, of: Expr) -> (Source, Part) {
-        if let Some(item) = self.item_shape(&of.ty).cloned() {
+        if let Some(item) = self.item_shape(&of.ty) {
             let owners = self.owners(&of);
             self.pin(&owners);
 
-            let ty = self.type_of_shape(&item).unwrap_or(Type::Broken);
+            let ty = self.item_type(&of.ty).unwrap_or(Type::Broken);
             let part = Part::of(ty, &of);
-            return (Source::Rust { of, item }, part);
+            return (Source::Rust { of, item, fails: None }, part);
         }
 
         if let Some(items) = self.special(&of, "__iter__", Vec::new(), of.span) {
@@ -107,7 +122,11 @@ impl Checker {
     fn view(&mut self, of: &tree::Expr, name: &tree::Name, call: &tree::Expr) -> (Source, Part) {
         let of = self.value(of);
         if let Type::Rust(_) = of.ty {
-            let (kind, ty) = self.call_on_rust(of, name, &[], call);
+            let (kind, ty) = self.call_on_rust(
+                of,
+                name,
+                Written { args: &[], brackets: None, wanted: None, call },
+            );
             return self.gone_through_as(Expr { kind, ty, span: call.span });
         }
 

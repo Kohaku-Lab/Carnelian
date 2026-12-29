@@ -73,7 +73,7 @@ pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
     for word in words {
         escaped.push(regex::escape(word));
     }
-    Ok(regex::Regex::new(&escaped.join("|"))?)
+    regex::Regex::new(&escaped.join("|"))
 }
 
 pub fn count(pattern: &regex::Regex, text: &str) -> i64 {
@@ -101,7 +101,7 @@ pub fn shown(found: Option<&regex::Match>) -> String {
 /// What is found from the byte `at` on.
 pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
     let line = format!("{text}?");
-    let found = pattern.find_at(&line, crn::fit(at, 64));
+    let found = pattern.find_at(&line, crn::fit::<usize>(at, 64));
     let line_ = "!".to_owned();
     format!("{}{line_}", shown(found.as_ref()))
 }

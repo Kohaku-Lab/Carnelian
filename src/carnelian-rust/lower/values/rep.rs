@@ -41,9 +41,21 @@ impl Lowered {
     pub fn owned(self, ty: &Type) -> Expr {
         match (self.rep, ty) {
             (Rep::Plain | Rep::New, _) => self.expr,
+            // What nobody can copy goes on as it is, or is only lent.
+            (Rep::Place | Rep::Ref | Rep::Inside, ty)
+                if ty.foreign().is_some_and(|one| !one.is_clone) =>
+            {
+                self.expr
+            }
+
             (Rep::Place | Rep::Ref | Rep::MutRef, _) => self.expr.method("clone", vec![]),
             (Rep::Inside, ty) => match ty.bare() {
-                Type::Str => self.expr.method("map", vec![Expr::name("str::to_owned")]),
+                Type::Str => match self.expr {
+                    Expr::Method { on, args, .. } if is_as_str(&args) => {
+                        on.method("cloned", vec![])
+                    }
+                    expr => expr.method("map", vec![Expr::name("str::to_owned")]),
+                },
                 Type::List(_) | Type::Bytes => {
                     self.expr.method("map", vec![Expr::name("<[_]>::to_vec")])
                 }
@@ -81,6 +93,11 @@ impl Lowered {
             _ => self.read(),
         }
     }
+}
+
+/// Whether something was only done to look at a text.
+fn is_as_str(args: &[Expr]) -> bool {
+    matches!(args, [Expr::Name(name)] if name == "String::as_str")
 }
 
 /// A text as `&str`.

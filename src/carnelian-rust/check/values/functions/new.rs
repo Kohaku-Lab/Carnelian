@@ -57,7 +57,7 @@ impl Checker {
 
         let params: Vec<(tree::Name, Taken)> =
             lambda.params.iter().cloned().zip(wanted.takes.iter().cloned()).collect();
-        self.closure(&params, span, |checker| {
+        self.closure(&params, wanted.raises.as_ref(), span, |checker| {
             // What it gives may tell what an open type is.
             let is_open = wanted
                 .gives
@@ -80,22 +80,17 @@ impl Checker {
     pub fn closure(
         &mut self,
         params: &[(tree::Name, Taken)],
+        raises: Option<&String>,
         span: Span,
         body: impl FnOnce(&mut Self) -> (Vec<Stmt>, Option<Expr>, Type),
     ) -> (ExprKind, Type) {
         let first = self.vars.len();
         let before = self.state.clone();
         let around = self.leave_around(span);
+        self.raises = raises.into_iter().cloned().collect();
 
         let (vars, (lines, value, gives)) = self.nested(|checker| {
-            let vars = params.iter().map(|(name, taken)| {
-                let role = Role::Param(Mode::Read);
-                let var = checker.variable(&name.text, taken.ty.clone(), role, name.span);
-                checker.given(var, Mode::Read);
-                checker.name_var(name, var);
-                var
-            });
-
+            let vars = params.iter().map(|(name, taken)| checker.param_in(name, taken));
             let vars: Vec<VarId> = vars.collect();
             let made = body(checker);
             if let Some(value) = made.1.as_ref().filter(|value| value.ty.can_change()) {
@@ -112,24 +107,50 @@ impl Checker {
         every_value(&lines, &mut see);
         value.iter().for_each(&mut see);
 
-        let mut state = before;
-        state.heap.vars.resize(self.vars.len(), Default::default());
-        self.state = state;
+        self.state = before;
+        self.state.heap.vars.resize(self.vars.len(), Default::default());
+        self.looked_at(&looks, span);
+
+        let takes = params.iter().map(|(_, taken)| taken.clone()).collect();
+        let ty = Type::Function(Box::new(Signature {
+            takes,
+            gives: gives.clone(),
+            raises: raises.cloned(),
+        }));
+
+        let looks = looks.into_iter().map(|var| self.local(var, span)).collect();
+        let opens = params.iter().map(|(_, taken)| taken.is_open).collect();
+        let made = Closure {
+            params: vars,
+            opens,
+            looks,
+            body: lines,
+            value,
+            gives,
+            raises: raises.cloned(),
+        };
+        (ExprKind::Closure(Box::new(made)), ty)
+    }
+
+    /// The variable for a parameter of such a function.
+    fn param_in(&mut self, name: &tree::Name, taken: &Taken) -> VarId {
+        let mode = if taken.is_own { Mode::Take } else { Mode::Read };
+        let var = self.variable(&name.text, taken.ty.clone(), Role::Param(mode), name.span);
+        self.given(var, mode);
+        self.name_var(name, var);
+        var
+    }
+
+    /// Notes which variables a function at `span` looks at.
+    fn looked_at(&mut self, looks: &BTreeSet<VarId>, span: Span) {
         let heap = &mut self.state.heap;
         let seen = looks.iter().flat_map(|var| heap.vars[*var].iter().cloned()).collect();
         heap.results.insert(Site::new(span, SEEN), seen);
 
-        for var in &looks {
+        for var in looks {
             self.vars[*var].is_lent = true;
             self.vars[*var].has_alias = true;
         }
-
-        let takes = params.iter().map(|(_, taken)| taken.clone()).collect();
-        let ty = Type::Function(Box::new(Signature { takes, gives: gives.clone() }));
-        let looks = looks.into_iter().map(|var| self.local(var, span)).collect();
-        let opens = params.iter().map(|(_, taken)| taken.is_open).collect();
-        let made = Closure { params: vars, opens, looks, body: lines, value, gives };
-        (ExprKind::Closure(Box::new(made)), ty)
     }
 
     /// Takes away what goes on around a function in another one, since nothing of that goes on in there.

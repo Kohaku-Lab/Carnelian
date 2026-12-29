@@ -1,0 +1,191 @@
+//! What is called.
+
+use crate::check::checker::Checker;
+use crate::check::crates::Written;
+use crate::check::declarations::{Choice, BEFORE, BEGIN, ENTERED, NEW};
+use crate::diagnostics::Kind;
+use crate::program::{Expr, ExprKind};
+use crate::source::Span;
+use crate::syntax::tree;
+use crate::types::builtins::Function;
+use crate::types::{Size, Type};
+
+impl Checker {
+    /// A call. `wanted` tells an empty set what it holds.
+    pub fn call(&mut self, call: &tree::Expr, wanted: Option<&Type>) -> (ExprKind, Type) {
+        let tree::ExprKind::Call { callee, args } = &call.kind else {
+            return self.broken();
+        };
+
+        let (callee, brackets) = self.without_brackets(callee);
+
+        let written = Written { args, brackets, wanted, call };
+        let name = match &callee.kind {
+            tree::ExprKind::Name(name) if name == NEW => return self.new_object(args, call),
+            tree::ExprKind::Name(name) if [BEFORE, BEGIN, ENTERED].contains(&name.as_str()) => {
+                return self.entered(name, &args[0].value, wanted);
+            }
+
+            tree::ExprKind::Name(name) => name,
+            tree::ExprKind::Attribute { of, name } => {
+                return self.call_of_part(of, name, written);
+            }
+
+            _ => {
+                self.wrong(Kind::Type, callee.span, "only a function can be called");
+                return self.not_called(args);
+            }
+        };
+
+        if self.meaning(name).is_some() {
+            return self.call_of_value(name, callee, args, call);
+        }
+
+        let full = self.full(name);
+        if let Some(head) = self.heads.get(&full).cloned() {
+            let head = head.makes.as_deref().cloned().unwrap_or(head);
+            let choice = match brackets {
+                Some(at) => self.written_choice(name, &head, at),
+                None => Choice::new(&head, wanted),
+            };
+            return self.call_of(&full, &head, choice, args, call);
+        }
+
+        if let Some(taken) = self.taken.get(name).cloned() {
+            return self.call_taken(name, &taken, written);
+        }
+        self.call_of_language(name, callee, args, wanted, call)
+    }
+
+    /// A call of what the language has by itself.
+    fn call_of_language(
+        &mut self,
+        name: &str,
+        callee: &tree::Expr,
+        args: &[tree::Arg],
+        wanted: Option<&Type>,
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        if let Some(size) = Size::named(name) {
+            return self.of_size(size, args, call);
+        }
+        match Function::named(name) {
+            Some(Function::Set) => self.new_set(args, wanted, call),
+            Some(function) => self.builtin(function, args, call),
+            None => {
+                self.no_function(name, callee.span);
+                self.not_called(args)
+            }
+        }
+    }
+
+    /// A call of a name that is a value here.
+    fn call_of_value(
+        &mut self,
+        name: &str,
+        callee: &tree::Expr,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        let (kind, ty) = self.name(name, callee.span);
+        if let Type::Function(_) = ty {
+            return self.call_value(Expr { kind, ty, span: callee.span }, name, args, call);
+        }
+        if self.method_of(&ty, "__call__").is_some() {
+            let own = tree::Name { text: "__call__".to_owned(), span: callee.span };
+            let written = Written { args, brackets: None, wanted: None, call };
+            return self.method(callee, &own, written);
+        }
+
+        let message = format!("`{name}` is a value here, and only a function can be called");
+        self.wrong(Kind::Type, callee.span, message);
+        self.not_called(args)
+    }
+
+    /// What is called, and the types behind it: `name[int](...)` and `x.name[int](...)` say what the open types
+    /// are.
+    fn without_brackets<'a>(
+        &self,
+        callee: &'a tree::Expr,
+    ) -> (&'a tree::Expr, Option<&'a tree::Expr>) {
+        match &callee.kind {
+            tree::ExprKind::Index { of, at }
+                if self.is_open_name(of) || matches!(of.kind, tree::ExprKind::Attribute { .. }) =>
+            {
+                (of, Some(at))
+            }
+            _ => (callee, None),
+        }
+    }
+
+    /// Whether a name with brackets behind it says what the open types of a function or a class are.
+    fn is_open_name(&self, of: &tree::Expr) -> bool {
+        match &of.kind {
+            tree::ExprKind::Name(name) => {
+                let is_known = self.heads.contains_key(&self.full(name));
+                self.meaning(name).is_none() && (is_known || self.taken.contains_key(name))
+            }
+            _ => false,
+        }
+    }
+
+    /// `of.name(args)`: a variant, what a type of a crate has, or a method.
+    fn call_of_part(
+        &mut self,
+        of: &tree::Expr,
+        name: &tree::Name,
+        written: Written,
+    ) -> (ExprKind, Type) {
+        if let Some(one) = self.enum_named(of) {
+            return self.variant(&one, name, Some(written.args), written.call);
+        }
+
+        // `HashMap[str, int].new()` says what the type is made for.
+        let (of_type, _) = match &of.kind {
+            tree::ExprKind::Index { of, at } => (&**of, Some(at)),
+            _ => (of, None),
+        };
+        let path = match &of_type.kind {
+            tree::ExprKind::Name(of) if self.meaning(of).is_none() => self.taken_type(of),
+            _ => None,
+        };
+
+        match path.map(str::to_owned) {
+            Some(path) => self.call_of_type(&path, name, written),
+            None => self.method(of, name, written),
+        }
+    }
+
+    /// Says that there is no function with this name.
+    fn no_function(&mut self, name: &str, span: Span) {
+        if self.inside.iter().any(|one| one == name) {
+            let message = "a function in another one cannot call itself so far".to_owned();
+            let write = format!("def _{name}(...):");
+            return self.wrong_type(span, message, "put it beside this one", write);
+        }
+
+        if name == "super" {
+            let message = "no class above has a method with this name".to_owned();
+            let write = "class Strict(Gate):".to_owned();
+            return self.wrong_type(span, message, "it reaches the class in brackets", write);
+        }
+
+        let own = self.heads.keys().filter(|name| !name.contains("::"));
+        let known = own.chain(self.taken.keys()).chain(self.near.keys());
+        let known: Vec<String> = known.cloned().collect();
+        let builtins = Function::ALL.iter().map(|(name, _)| *name);
+        let names = known.iter().map(String::as_str).chain(builtins);
+
+        self.unknown(span, format!("there is no function `{name}`"), name, names);
+    }
+
+    /// The result of a call that cannot be made. What is wrong with its arguments is still said.
+    pub fn not_called(&mut self, args: &[tree::Arg]) -> (ExprKind, Type) {
+        for arg in args {
+            if !matches!(arg.value.kind, tree::ExprKind::Lambda(_)) {
+                self.value(&arg.value);
+            }
+        }
+        self.broken()
+    }
+}

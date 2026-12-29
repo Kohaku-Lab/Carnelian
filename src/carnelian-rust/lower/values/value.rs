@@ -2,7 +2,9 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
+use crate::lower::names::method_name;
 use crate::lower::names::name;
+use crate::lower::values::calls::in_brackets;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
@@ -112,12 +114,15 @@ impl Lowerer<'_> {
                 (self.call(function, types, args), Rep::New)
             }
 
-            ExprKind::CallMethod { class, name, of, changes, args } => {
+            ExprKind::CallMethod { class, name, of, changes, types, args } => {
+                let types = in_brackets(types);
                 if let Some(contract) = self.far_trait(class, name) {
-                    return (self.call_far(&contract, name, of, *changes, args), Rep::New);
+                    let function = format!("{contract}::{}{types}", method_name(name));
+                    return (self.call_far(function, of, *changes, args), Rep::New);
                 }
                 self.brings(&of.ty, name);
-                (self.call_method(name, of, *changes, args), Rep::New)
+                let method = format!("{}{types}", method_name(name));
+                (self.call_method(&method, of, *changes, args), Rep::New)
             }
 
             ExprKind::Rust(call) => self.rust_call(call, value.span),
@@ -192,7 +197,11 @@ impl Lowerer<'_> {
             }
 
             ExprKind::Handled { call, raises, how, exit } => {
-                (self.handled(call, raises, (how, *exit), value.span), Rep::New)
+                let made = self.handled(call, raises, (how, *exit), value.span);
+                match &call.kind {
+                    ExprKind::Rust(one) if one.raises => self.given(made, &one.gives, value.span),
+                    _ => (made, Rep::New),
+                }
             }
             ExprKind::Leave(how, exit) => (self.leave(how, *exit, value.span), Rep::New),
             _ => self.collection(value),

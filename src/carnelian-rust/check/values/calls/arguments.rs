@@ -44,7 +44,10 @@ impl Checker {
         // What says nothing about the open types is read behind what does.
         let is_open = !choice.names.is_empty();
         let mut all: Vec<(usize, &tree::Arg)> = args.iter().enumerate().collect();
-        all.sort_by_key(|(_, arg)| is_open && says_no_type(&arg.value));
+        all.sort_by_key(|(_, arg)| {
+            is_open && (says_no_type(&arg.value) || self.is_untold(&arg.value))
+        });
+
         for (written, arg) in all {
             let Some(at) = self.param_of(name, head, written, arg) else {
                 self.value(&arg.value);
@@ -95,30 +98,61 @@ impl Checker {
         }
 
         // What it is tells the open types that nothing before it told.
-        let mut wanted = param.ty.with(&choice.chosen);
-        let value = if choice.knows(&wanted) {
-            self.expected(arg, &wanted, |given| {
+        let wanted = param.ty.with(&choice.chosen);
+        if let Type::Function(one) = &wanted {
+            let takes = one.takes.iter().map(|one| match choice.knows(&one.ty) {
+                true => one.ty.clone(),
+                false => Type::Broken,
+            });
+            self.tell(arg, &takes.collect::<Vec<Type>>());
+        }
+
+        let value = match choice.knows(&wanted) {
+            true => self.expected(arg, &wanted, |given| {
                 format!("`{}` is {wanted}, and this is {given}", param.name)
-            })
-        } else {
-            let guide = matches!(arg.kind, tree::ExprKind::Lambda(_)).then(|| wanted.clone());
-            let value = self.value_as(arg, guide.as_ref());
-            wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
-            wanted = wanted.with(&choice.chosen);
-
-            let value = self.as_function(fitted(self.as_any(value, &wanted), &wanted), &wanted);
-            if !wanted.takes(&value.ty) {
-                let message = format!("`{}` is {wanted}, and this is {}", param.name, value.ty);
-                self.wrong(Kind::Type, value.span, message);
-            }
-            value
+            }),
+            false => self.telling(param, wanted, choice, arg),
         };
+        self.passed(key, param, value, arg)
+    }
 
+    /// An argument that tells what the open types in `wanted` are.
+    fn telling(
+        &mut self,
+        param: &Param,
+        mut wanted: Type,
+        choice: &mut Choice,
+        arg: &tree::Expr,
+    ) -> Expr {
+        let guide = needs_guide(arg).then(|| wanted.clone());
+        let value = self.value_as(arg, guide.as_ref());
+        wanted.learn(&value.ty, &choice.names, &mut choice.chosen);
+        wanted = wanted.with(&choice.chosen);
+
+        let value = self.as_function(fitted(self.as_any(value, &wanted), &wanted), &wanted);
+        if !wanted.takes(&value.ty) {
+            let message = format!("`{}` is {wanted}, and this is {}", param.name, value.ty);
+            self.wrong(Kind::Type, value.span, message);
+        }
+        value
+    }
+
+    /// A value in the way that a parameter takes it.
+    fn passed(
+        &mut self,
+        key: &(Option<String>, String),
+        param: &Param,
+        value: Expr,
+        arg: &tree::Expr,
+    ) -> Expr {
         let (ty, span) = (value.ty.clone(), value.span);
-
         let kind = match param.mode {
             Mode::Read => return opened(value, param.is_open),
-            Mode::Take => ExprKind::Give(Box::new(value)),
+            Mode::Take => {
+                self.hands_on(&value, span.end);
+                ExprKind::Give(Box::new(value))
+            }
+
             Mode::Mutable => {
                 if !self.need_place(&value) {
                     return self.broken_at(span);
@@ -242,6 +276,15 @@ fn says_no_type(value: &tree::Expr) -> bool {
         tree::ExprKind::Lambda(_) | tree::ExprKind::None => true,
         tree::ExprKind::List(items) => items.is_empty(),
         tree::ExprKind::Dict(entries) => entries.is_empty(),
+        _ => false,
+    }
+}
+
+/// Whether a value has to know what is wanted to be read at all: a `lambda`, and `()`.
+fn needs_guide(value: &tree::Expr) -> bool {
+    match &value.kind {
+        tree::ExprKind::Lambda(_) => true,
+        tree::ExprKind::Tuple(parts) => parts.is_empty(),
         _ => false,
     }
 }

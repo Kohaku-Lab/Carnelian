@@ -1,0 +1,100 @@
+"""What Rust brings along: files, writers, time and maps."""
+
+from rust.std.collections import HashMap
+from rust.std.fs import File, read_dir, remove_file
+from rust.std.io import BufReader, BufWriter, Read, Write
+from rust.std.path import PathBuf
+from rust.std.time import Duration, Instant
+
+
+def write_lines(path: PathBuf, lines: list[str]) raises IoError:
+    out = BufWriter(File.create(path) or raise)
+    for line in lines:
+        add(out, line) or raise
+    out.flush() or raise
+
+
+# A parameter that may be any type with the trait.
+def add[W: Write](mutable out: W, line: str) raises IoError:
+    out.write_all(line.encode()) or raise
+    out.write_all(b"\n") or raise
+
+
+def long_lines(path: str, least: int) -> list[str] raises IoError:
+    return [line for line in lines_of(path) or raise if len(line) >= least]
+
+
+def lines_of(path: str) -> list[str] raises IoError:
+    found: list[str] = []
+    for number, line in enumerate(BufReader(File.open(path) or raise).lines() or raise, 1):
+        found.append(f"{number}: {line}")
+    return found
+
+
+# The first line that is no text ends the program there.
+def count(path: str) -> int:
+    total = 0
+    try:
+        for line in BufReader(File.open(path)).lines():
+            total += len(line)
+    except IoError:
+        return -1
+    return total
+
+
+class Tally:
+    """How often each word is there."""
+
+    counts: HashMap[str, int]
+
+    def add(mutable self, word: str):
+        self.counts.insert(word, (self.counts.get(word) or 0) + 1)
+
+
+def tallied(words: list[str]) -> str:
+    tally = Tally(HashMap())
+    for word in words:
+        tally.add(word)
+
+    # A copy is one of its own.
+    more = clone(tally.counts)
+    more.insert("more", 1)
+    same = tally.counts
+    same.remove("b")
+    return f"{tally.counts.get('a')} {tally.counts.get('b')} {tally.counts.len()} {more.len()}"
+
+
+# What a map gives stays what it was.
+def before_and_after() -> str:
+    names: HashMap[int, str] = HashMap()
+    names.insert(1, "Ann")
+    first = names.get(1)
+    names.insert(1, "Bo")
+    return f"{first} {names.get(1)} {names.get(2)}"
+
+
+def whole(path: PathBuf) -> str raises IoError:
+    file = File.open(path) or raise
+    text = b""
+    for byte in file.bytes() or raise:
+        text = text + bytes([byte])
+    return text.decode() or stop
+
+
+def files(folder: str) -> int raises IoError:
+    names = [entry.path() for entry in read_dir(folder) or raise]
+    for path in names:
+        remove_file(path) or raise
+    return len(names)
+
+
+def waited(wait: Duration) -> bool:
+    begin = Instant.now()
+    return begin.elapsed() < wait and wait == Duration.from_millis(1500) and wait.as_secs() == 1
+
+
+def inside(folder: str, name: str) -> str:
+    path = PathBuf(folder).join(name)
+    last = path.file_name()
+    known = last.to_str() if last is not None else None
+    return f"{known} {path.exists()} {path.is_dir()} {path.to_string_lossy().endswith(name)}"

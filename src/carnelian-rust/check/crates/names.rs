@@ -1,15 +1,16 @@
 //! The names that a file takes from crates.
 
 use crate::check::checker::Checker;
+use crate::check::crates::generics::IO_ERROR;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::imports::{Api, Item, Signature};
+use crate::imports::{Api, Callable, Item, STANDARD};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::builtins::ERRORS;
 use crate::types::Type;
 
-/// The crates that every Rust program has.
-const STANDARD: [&str; 3] = ["alloc", "core", "std"];
+/// What Rust brings along under other names. All of it is in `std`.
+const PARTS: [&str; 2] = ["alloc", "core"];
 
 /// What a name from a crate means.
 #[derive(Clone, Debug)]
@@ -17,8 +18,10 @@ pub enum Taken {
     /// A type, by its path.
     Type(String),
     /// A function with its path, or why the language cannot call it.
-    Function(String, Result<Signature, String>),
-    /// A trait or a macro, which only `@derive` can name.
+    Function(String, Callable),
+    /// A trait, by its path.
+    Trait(String),
+    /// A macro, which only `@derive` can name.
     Derive(String),
 }
 
@@ -28,14 +31,19 @@ impl Checker {
         let Some(first) = import.path.first() else {
             return;
         };
-        if STANDARD.contains(&first.text.as_str()) {
-            let message = "what Rust brings along cannot be taken from here so far".to_owned();
-            let write = "rust:".to_owned();
-            return self.wrong_type(first.span, message, "use it in a function of Rust", write);
+        if PARTS.contains(&first.text.as_str()) {
+            let message = format!("`{}` is a part of `std`", first.text);
+            return self.wrong_type(
+                first.span,
+                message,
+                "take it from there",
+                "rust.std".to_owned(),
+            );
         }
 
         // The crate, unless nobody could read it.
         let api = match self.apis.get(&first.text) {
+            _ if first.text == STANDARD => Api::standard().clone(),
             Some(Ok(api)) => api.clone(),
             Some(Err(missing)) => {
                 let wrong = Diagnostic::new(Kind::Name, first.span, missing.message.clone());
@@ -65,12 +73,23 @@ impl Checker {
         let (full, text) = (format!("{path}::{}", name.text), &name.text);
 
         match api.items.get(&full) {
+            Some(Item::Type(one)) if one.path == IO_ERROR => {
+                let message = "this error is called `IoError` in the language".to_owned();
+                self.wrong_type(name.span, message, "write that", "raises IoError".to_owned());
+                None
+            }
             Some(Item::Type(one)) => Some(Taken::Type(one.path.clone())),
+            Some(Item::Trait(_)) => Some(Taken::Trait(full)),
             Some(Item::Function(signature)) => Some(Taken::Function(full, signature.clone())),
-            Some(Item::Other("a trait" | "a macro" | "of another crate")) => {
+            Some(Item::Other(what)) if what == "a macro" || what == "of another crate" => {
                 Some(Taken::Derive(full))
             }
-            Some(Item::Other(what)) => {
+
+            Some(Item::Constant(_) | Item::Other(_)) => {
+                let what = match api.items.get(&full) {
+                    Some(Item::Other(what)) => what,
+                    _ => "a constant",
+                };
                 let message = format!("`{text}` is {what}, and a file takes types and functions");
                 self.wrong(Kind::Name, name.span, message);
                 None
@@ -104,6 +123,9 @@ impl Checker {
 
     /// The name that the file has for the type of a crate, or its path when it has none.
     pub fn name_of(&self, path: &str) -> String {
+        if path == IO_ERROR {
+            return "IoError".to_owned();
+        }
         let is_it = |taken: &Taken| matches!(taken, Taken::Type(one) if one == path);
         let mut names = self.taken.iter().filter(|(_, taken)| is_it(taken));
         names.next().map_or(path, |(name, _)| name).to_owned()
@@ -117,16 +139,28 @@ impl Checker {
         }
     }
 
+    /// The path of the trait of a crate that `name` means.
+    pub fn taken_trait(&self, name: &str) -> Option<&str> {
+        match self.taken.get(name) {
+            Some(Taken::Trait(path)) => Some(path),
+            _ => None,
+        }
+    }
+
     /// Whether `name` is an error of a crate.
     pub fn is_taken_error(&self, name: &str) -> bool {
-        let one = self.taken_type(name).and_then(|path| self.type_at(path));
-        one.is_some_and(|one| one.is_error)
+        let ty = self.taken_type(name).and_then(|path| self.rust_type(path, Vec::new()));
+        ty.is_some_and(|ty| self.has_rust_trait(&ty, "std::error::Error"))
     }
 
     /// Checks that an error with this name can be the cause of another one.
     pub fn can_be_cause(&mut self, error: &str, span: Span) {
         let path = self.taken_type(error).unwrap_or(error);
-        if self.type_at(path).is_none_or(|one| one.is_shared) {
+        let can_go = |ty: &Type| {
+            let threads = ["std::marker::Send", "std::marker::Sync"];
+            threads.iter().all(|of| self.has_rust_trait(ty, of))
+        };
+        if self.rust_type(path, Vec::new()).is_none_or(|ty| can_go(&ty)) {
             return;
         }
 

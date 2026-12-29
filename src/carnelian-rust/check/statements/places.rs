@@ -180,7 +180,13 @@ impl Checker {
             ExprKind::Entry { .. } => (Step::Item, Change::Entry),
             _ => (Step::Item, Change::Itself),
         };
+
         self.change(&of, how, &written_before(written), written.span);
+        if let ExprKind::Entry { key, .. } = &target.kind {
+            if key.ty.can_change() {
+                self.store(&of, &Step::Key, key);
+            }
+        }
         self.store(&of, &step, &value);
         self.replaced(&target, true);
         vec![StmtKind::Put { place: target, value }]

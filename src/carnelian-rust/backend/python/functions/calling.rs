@@ -23,15 +23,8 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
         return entered(one).iter().for_each(|text| line(deep, text));
     }
 
-    let mark = signature(&one.params, class.map(|_| "$self"));
-    match is_special(one) {
-        // PyO3 knows it by its name.
-        true if one.name == "__call__" => {
-            let taken = mark.split(", text_signature").next().unwrap_or_default();
-            line(deep, &format!("{taken})]"));
-        }
-        true => {}
-        false => line(deep, &mark.replacen('(', &format!("(name = {:?}, ", one.name), 1)),
+    if let Some(mark) = mark_of(one, class) {
+        line(deep, &mark);
     }
     line(deep, &head(one, class.is_some()));
 
@@ -39,7 +32,11 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     let (before, after) = around(one);
     before.iter().for_each(|text| line(deep + 1, text));
 
-    let mut ran = format!("crn::run(|| {})", call(one, class));
+    let call = match one.releases {
+        true => format!("{}.detach(|| {})", free(one, "py"), call(one, class)),
+        false => call(one, class),
+    };
+    let mut ran = format!("crn::run(|| {call})");
     if !after.is_empty() {
         let given = free(one, "given");
         line(deep + 1, &format!("let {given} = {ran};"));
@@ -60,6 +57,19 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     line(deep, "}");
 }
 
+/// What tells PyO3 the name of a function and its parameters. A special method it knows by its name.
+fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
+    let mark = signature(&one.params, class.map(|_| "$self"));
+    match is_special(one) {
+        true if one.name == "__call__" => {
+            let taken = mark.split(", text_signature").next().unwrap_or_default();
+            Some(format!("{taken})]"))
+        }
+        true => None,
+        false => Some(mark.replacen('(', &format!("(name = {:?}, ", one.name), 1)),
+    }
+}
+
 /// Whether PyO3 can give the result to Python without more.
 fn goes_as_it_is(one: &PyFunction) -> bool {
     let is_ours = |ty: &Type| ty.key().is_some() || matches!(ty, Type::Set(_));
@@ -75,7 +85,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     });
 
     // The interpreter, where an error or an object is made.
-    let needs_py = !goes_as_it_is(one) || !one.raises.is_empty();
+    let needs_py = !goes_as_it_is(one) || !one.raises.is_empty() || one.releases;
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
     let params = receiver.into_iter().chain(interpreter).chain(one.params.iter().map(taken));
@@ -173,6 +183,7 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     for param in &one.params {
         let (name, now) = (&param.name, now(one, param));
         match param.way {
+            Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
             Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
             Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
                 let ty = &param.rust;
@@ -202,6 +213,7 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
         }
 
         Way::Text | Way::ChangedObject => param.name.clone(),
+        Way::Object if one.releases => param.name.clone(),
         Way::Object => format!("&{}.value", param.name),
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             format!("&mut {}", now(one, param))

@@ -34,7 +34,7 @@ impl Checker {
     pub fn type_of_key(&self, key: &str) -> Option<Type> {
         let path = key.strip_prefix("::")?;
         let known = TYPES.iter().find(|(one, _)| *one == key).map(|(_, ty)| ty.clone());
-        known.or_else(|| self.rust_type(path))
+        known.or_else(|| self.rust_type(path, Vec::new()))
     }
 
     /// Notes the methods that a type which is not of this file gets here.
@@ -77,9 +77,7 @@ impl Checker {
     /// Whether the type of a crate has a method with this name.
     fn is_of_crate(&self, ty: &Type, name: &str) -> bool {
         match ty {
-            Type::Rust(one) => {
-                self.type_at(&one.path).is_some_and(|one| one.functions.contains_key(name))
-            }
+            Type::Rust(one) => self.has_rust_method(one, name),
             _ => false,
         }
     }

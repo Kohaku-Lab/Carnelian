@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt};
-use crate::lower::names::{method_name, name, path, type_name};
+use crate::lower::names::{name, path, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::sized;
 use crate::program;
@@ -38,7 +38,7 @@ impl Lowerer<'_> {
                 of => of,
             },
         };
-        block(lines, of.method(&method_name(method), args))
+        block(lines, of.method(method, args))
     }
 
     /// `class(args)`.
@@ -62,8 +62,7 @@ impl Lowerer<'_> {
     /// `Trait::method(&of, args)`, which says whose method it is. Rust may have one with that name.
     pub fn call_far(
         &mut self,
-        contract: &str,
-        method: &str,
+        function: String,
         of: &program::Expr,
         changes: bool,
         args: &[program::Expr],
@@ -75,7 +74,6 @@ impl Lowerer<'_> {
             _ => self.opened(of),
         };
 
-        let function = format!("{contract}::{}", method_name(method));
         block(lines, Expr::Call { function, args: [vec![of], args].concat() })
     }
 
@@ -93,7 +91,7 @@ impl Lowerer<'_> {
 }
 
 /// `::<i64>`, or nothing.
-fn in_brackets(types: &[Type]) -> String {
+pub fn in_brackets(types: &[Type]) -> String {
     if types.is_empty() {
         return String::new();
     }

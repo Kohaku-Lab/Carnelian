@@ -244,8 +244,8 @@ def greet(user: User | None) -> str:
 - `d[key]` gives a value, or stops the program when the key is not there. `d.get(key, 0)` gives the
   second value then, and `d.get(key)` gives `None`.
 - `d[key] = value`, `d[key] += 1`, `d.pop(key)`, `del d[key]` and `d.clear()` change it.
-- A key is something that never changes: an `int`, a `bool`, a `str`, `bytes`, or a tuple or an enum of such things.
-  A `float` is none, because two that look equal may differ.
+- A key is an `int`, a `bool`, a `str`, `bytes`, or a tuple or an enum of such things. A `float` is none, because two that
+  look equal may differ. An object is one when its class has [`__hash__`](abstractions.md#objects-as-keys).
 
 ## Sets
 
@@ -426,20 +426,99 @@ uses. A file outside of a project gets the newest version.
 
 - `from rust.regex.bytes import Regex as BytesRegex` goes into a module of the crate, and gives another name.
 - An error of a crate that goes to the caller needs a name here, as `RegexError` has above.
-- Two values of a crate cannot be compared or printed, and a class cannot hold one so far. A list can.
+- `==`, `<` and `print` work with a value of a crate when Rust can compare it, put it in order or write it.
 - What counts places in a text, such as `found.start()`, counts bytes in Rust, and `len(text)` counts characters.
 
-Some values look into another one: a `Match` is a place in the text that was searched. It stays in the block where
+### What Rust brings along
+
+`rust.std` is there without a crate, and needs no line in `Cargo.toml`:
+
+```python
+from rust.std.fs import File
+from rust.std.io import BufReader, BufWriter, Write
+from rust.std.time import Instant
+
+
+def copied(source: str, target: str) -> float raises IoError:
+    begin = Instant.now()
+    out = BufWriter(File.create(target) or raise)
+    for line in BufReader(File.open(source) or raise).lines() or raise:
+        out.write_all(line.encode()) or raise
+        out.write_all(b"\n") or raise
+    out.flush() or raise
+    return begin.elapsed().as_secs_f64()
+```
+
+- The methods of a trait, such as `write_all` of `Write`, are there without a line that imports the trait.
+- Each item of an iterator may be an error, as a line of a file may. `or raise` behind the iterator is for all of them.
+- A path is a `str` or a `PathBuf`. `std::io::Error` is called `IoError`, as everywhere in the language.
+- A type that leaves types open says in brackets what it is made for: `HashMap[str, int]`.
+
+### Values that change
+
+A method that changes its value, such as `out.write_all(...)`, needs a variable of your own or a `mutable` parameter, as
+`append` does. Two names for one value are one value here, too, and `clone(x)` makes a second one.
+
+Some values cannot be copied, such as a `File`. When one is given away, as the file above goes into the `BufWriter`, its
+name cannot be used later. A function gets such a value by `take file: File`, and can give one back.
+
+### Values that look into others
+
+A `Match` is a place in the text that was searched. It stays in the block where
 it was found, and cannot be kept in a list or given back. What you need of it can: `found.as_str()` is a text of its
 own. The text it looks into needs a name, and that name keeps its value until the `Match` is no longer needed.
 
-What the language has no words for yet is refused with the reason: functions that take any type of some kind, that
-change a value, or that are `async` or `unsafe`. Call such a one in a function with `rust:`:
+### Types that a call chooses
+
+Some functions give whatever type is asked for. The brackets say it, or the type of the variable:
 
 ```python
-def hidden(pattern: Regex, text: str) -> str:
+from rust.rusqlite import Connection, Error as SqlError
+from rust.rusqlite.types import FromSql
+
+
+implement Connection:
+    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+        return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
+
+
+def people(db: Connection) -> int raises SqlError:
+    return db.scalar[int]("SELECT COUNT(*) FROM people") or raise
+```
+
+`[T: FromSql]` leaves the type open to all that have the trait of the crate. A `lambda` is given where Rust takes a
+function. When that may fail, as `row.get(0)` may, `or raise` in it is an error for the crate, which passes it on.
+
+### How much of a crate
+
+Of 15 crates that many programs use, a call was written for each public function, and given to the compiler. What it
+lets through was given to rustc, which refused none:
+
+| Crate | Public | Can be called | | Crate | Public | Can be called |
+|---|---|---|---|---|---|---|
+| `semver` | 13 | 100% | | `csv` | 130 | 55% |
+| `walkdir` | 27 | 78% | | `uuid` | 103 | 53% |
+| `chrono` | 345 | 76% | | `serde_json` | 112 | 50% |
+| `regex` | 117 | 70% | | `tokio` | 791 | 47% |
+| `clap` | 489 | 68% | | `rand` | 28 | 43% |
+| `url` | 58 | 60% | | `rayon` | 22 | 32% |
+| `reqwest` | 139 | 61% | | `itertools` | 80 | 24% |
+| | | | | `ndarray` | 300 | 7% |
+
+All together that is 1,442 of 2,754, or 52%. Methods of traits and macros are not counted. The most frequent reasons for
+the others:
+
+- They ask for more of a type than the language can say, as nearly all of `ndarray` does.
+- They belong to one form of a type only, such as `Array<f64, Ix2>`.
+- They give a part of something to change, are `async`, or keep a function for later.
+- Their crate says that they are outdated.
+
+Such a one is refused with its reason. Call it in a function with `rust:`:
+
+```python
+def loud(pattern: Regex, text: str) -> str:
     rust:
-        pattern.replace_all(text, "***").into_owned()
+        pattern.replace_all(text, |found: &regex::Captures| found[0].to_uppercase()).into_owned()
 ```
 
 ## In a Cargo project
@@ -522,6 +601,7 @@ With maturin, `features = ["python"]` in `[tool.maturin]` makes the wheel. `test
 whole package that is built this way.
 
 - `carnelian stubs users.crn -o _rs.pyi` writes what editors and type checkers read.
+- Other threads of Python [run meanwhile](#other-threads) where a function takes long.
 - Defaults and named arguments work as in the language. Classes have `==`, `repr` and `copy.copy`.
 - An error becomes an exception with the same fields, and the first one is its `__cause__`. `ParseError` is
   a `ValueError` and `IoError` an `OSError`. `or stop`, and everything else that stops a program, is a
@@ -548,3 +628,31 @@ An object lives in Rust, and Python holds it. Two things follow from that, and b
 
 For the same reason a call that changes a list or an object does not take it a second time in another
 argument; that is a `ValueError`.
+
+### Other threads
+
+Python lets one thread run at a time, and whoever runs holds its lock, the GIL. A function gives the lock back while it runs
+when both are true:
+
+- It takes long: there is a loop in it, a comprehension, a sort or a call into a crate, it reads or writes a file, or it
+  calls a function that does.
+- What it takes are values: numbers, texts, lists, dicts. An object of Python stays with the thread that holds the lock.
+
+A method keeps the lock, because it has its object. The mark can say it otherwise:
+
+```python
+@python(release_gil=True)
+class Index:
+    words: list[str]
+
+    def count(self, word: str) -> int:
+        return len([one for one in self.words if one == word])
+
+
+@python(release_gil=False)
+def total(numbers: list[int]) -> int:
+    return sum(numbers)
+```
+
+With `release_gil=True` another thread may use the same object meanwhile. While one of them changes it, the other one gets a
+`RuntimeError`, and nothing is ever half changed.

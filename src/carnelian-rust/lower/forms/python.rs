@@ -86,6 +86,8 @@ pub struct PyFunction {
     pub doc: Option<String>,
     /// Whether a method changes its object.
     pub changes: bool,
+    /// Whether others of Python run meanwhile.
+    pub releases: bool,
     /// Whether what a method gives is its object.
     pub gives_itself: bool,
     /// Whether that object could be in one of the arguments.

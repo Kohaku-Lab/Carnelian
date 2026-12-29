@@ -2,8 +2,12 @@
 
 mod calls;
 mod copies;
+mod generics;
 mod lending;
 mod names;
+mod traits;
 mod types;
 
+pub use calls::{traits_said, Written};
 pub use names::Taken;
+pub use traits::CLONE;
