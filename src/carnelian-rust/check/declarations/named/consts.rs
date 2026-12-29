@@ -40,8 +40,10 @@ impl Checker {
 
             let before = |name: &str| !names().any(|one| one.text == name);
             for (name, value) in names().zip(parts) {
-                let sibling = not_fixed(value, &before);
-                if let Some(span) = sibling.filter(|_| not_fixed(value, &|_| true).is_none()) {
+                let sibling = not_fixed(value, &before, &|_| true);
+                if let Some(span) =
+                    sibling.filter(|_| not_fixed(value, &|_| true, &|_| true).is_none())
+                {
                     let message = "these names get their values together".to_owned();
                     let what = "use a value from an earlier line";
                     self.wrong_type(span, message, what, "0".to_owned());
@@ -63,9 +65,16 @@ impl Checker {
     pub fn constant(&mut self, one: &tree::Const) {
         let (name, said) = (&one.name, one.ty.as_ref().map(|ty| self.type_of(ty)));
 
-        let value = if let Some(span) = not_fixed(&one.value, &|name| self.is_const(name)) {
-            let message = "a value of the whole file is written out, or made of others above it";
-            self.wrong(Kind::Type, span, message);
+        let constructor = |name: &str| {
+            self.heads
+                .get(&self.full(name))
+                .is_some_and(|head| head.is_class && !head.is_error && head.makes.is_none())
+        };
+
+        let value = if let Some(span) =
+            not_fixed(&one.value, &|name| self.is_const(name), &constructor)
+        {
+            self.not_constant(one, span);
             Expr { ty: said.unwrap_or(Type::Broken), ..self.broken_at(name.span) }
         } else {
             let value = match &said {
@@ -86,6 +95,28 @@ impl Checker {
         let made = Const { name: name.text.clone(), value, span: name.span };
         // A use means the first.
         self.consts.entry(name.text.clone()).or_insert(made);
+    }
+
+    /// Points to the constructor or expression that would have to run.
+    fn not_constant(&mut self, one: &tree::Const, span: crate::source::Span) {
+        let mut custom = None;
+        one.value.walk(&mut |node| {
+            if let tree::ExprKind::Name(name) = &node.kind {
+                let head = self.heads.get(&self.full(name));
+                if node.span == span && head.is_some_and(|head| head.makes.is_some()) {
+                    custom = Some(name.clone());
+                }
+            }
+        });
+
+        if let Some(class) = custom {
+            let message = "a constant cannot run `__init__`".to_owned();
+            let write = format!("def make_{}() -> {class}:", one.name.text.to_lowercase());
+            self.wrong_type(span, message, "make it in a function", write);
+        } else {
+            let message = "a value of the whole file is written out, or made of others above it";
+            self.wrong(Kind::Type, span, message);
+        }
     }
 
     /// Whether a name means a value of the whole file.
@@ -110,7 +141,7 @@ impl Checker {
             ExprKind::List(all) | ExprKind::Set(all) | ExprKind::Tuple(all) => {
                 *all = std::mem::take(all).into_iter().map(|one| self.folded(one)).collect();
             }
-            ExprKind::Variant { args, .. } => {
+            ExprKind::Variant { args, .. } | ExprKind::Make { args, .. } => {
                 *args = std::mem::take(args).into_iter().map(|one| self.folded(one)).collect();
             }
 

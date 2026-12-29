@@ -1,0 +1,23 @@
+main.crn:17:9: type: a constant cannot run `__init__`
+   |
+17 | WRONG = Custom(1)
+   |         ^^^^^^
+   = make it in a function: def make_wrong() -> Custom:
+
+main.crn:21:5: type: `BAG` is a value of the whole file, and never changes
+   |
+21 |     BAG.items.append(1)
+   |     ^^^^^^^^^
+   = change one of your own: own = clone(BAG)
+
+main.crn:22:5: type: `BAG` is a value of the whole file, and never changes
+   |
+22 |     BAG.count = 4
+   |     ^^^^^^^^^
+   = change one of your own: own = clone(BAG)
+
+main.crn:23:5: type: `BAG` is a value of the whole file, and never changes
+   |
+23 |     BAG.add()
+   |     ^^^
+   = change one of your own: own = clone(BAG)

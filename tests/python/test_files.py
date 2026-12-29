@@ -686,6 +686,25 @@ def test_cross_file_inheritance_refuses_invalid_cases(
     assert expected in said
 
 
+def test_a_constant_object_of_another_file(folder: Path):
+    """Reads a shared object across files and changes only a clone."""
+    names = 'class Item:\n    name: str\n    count: int = 2\nFIRST = Item("tea")\n'
+    main = (
+        "from .names import FIRST, Item\n"
+        'SECOND = Item("milk")\n'
+        "def main():\n"
+        "    own = clone(FIRST)\n"
+        "    own.count += 1\n"
+        "    print(FIRST.name, FIRST.count, SECOND.name, own.count)\n"
+    )
+    code, out, said = run(folder, names=names, main=main)
+    assert code == 0, said
+    assert out.strip() == "tea 2 milk 3"
+
+    code, _, said = run(folder, names=names, main=main + "    FIRST.count = 1\n")
+    assert code != 0 and "clone(FIRST)" in said, said
+
+
 def test_constants_of_other_files_stand_in_texts(folder: Path):
     names = 'RATE = 44100\nTITLE = "tone"\nPART = 0.5\n'
     main = (

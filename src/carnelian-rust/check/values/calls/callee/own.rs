@@ -159,8 +159,18 @@ impl Checker {
             return of.is_place();
         }
 
-        if let ExprKind::Const(name) = &of.kind {
-            let name = said(name);
+        let mut root = of;
+        while let Some(above) = root.part_of() {
+            root = above;
+        }
+
+        if let ExprKind::Const(name) = &root.kind {
+            let name = self
+                .near
+                .iter()
+                .find_map(|(local, full)| (full == name).then_some(local.as_str()))
+                .unwrap_or_else(|| said(name));
+
             let message = format!("`{name}` is a value of the whole file, and never changes");
             self.wrong_type(
                 of.span,

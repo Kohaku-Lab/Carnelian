@@ -1,0 +1,32 @@
+"""Values built from fields and defaults at module scope."""
+
+
+class Point:
+    x: int
+    y: int = 7
+
+    def total(self) -> int:
+        return self.x + self.y
+
+
+class Line:
+    start: Point
+    end: Point
+    label: str = "way"
+
+
+CENTER = Point(3, 4)
+UP = Point(2)
+ROAD = Line(CENTER, Point(x=10, y=20))
+
+
+def main():
+    """Reads immutable objects and changes a separate copy."""
+    print(CENTER.x, CENTER.y)
+    print(UP.x, UP.y)
+    print(ROAD.start.x, ROAD.end.y)
+    print(ROAD.label)
+    print(CENTER.total())
+    own = clone(UP)
+    own.x = 100
+    print(own.total(), UP.total())

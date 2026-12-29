@@ -202,7 +202,7 @@ impl Checker {
                 }
                 (ExprKind::Index { .. }, Type::Int) => "bytes never change; make new ones",
 
-                (ExprKind::Const(_) | ExprKind::Rust(_), _) => {
+                (ExprKind::Const(_) | ExprKind::Rust(_) | ExprKind::Field { .. }, _) => {
                     self.need_place(&target);
                     return self.broken_at(place.span);
                 }

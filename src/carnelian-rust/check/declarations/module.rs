@@ -157,8 +157,10 @@ impl Checker {
                 self.enum_heads(one);
             }
         }
+
         for item in &module.items {
             if let Item::Const(one) = item {
+                self.constructor_heads(&one.value, module);
                 self.constant(one);
             }
         }
@@ -273,9 +275,27 @@ impl Checker {
         }
     }
 
+    /// Registers the class constructors used in a constant after all preceding defaults are known.
+    fn constructor_heads(&mut self, value: &tree::Expr, module: &tree::Module) {
+        value.walk(&mut |node| {
+            let tree::ExprKind::Call { callee, .. } = &node.kind else { return };
+            let tree::ExprKind::Name(name) = &callee.kind else { return };
+            if self.heads.contains_key(name) || !self.classes.contains(name) {
+                return;
+            }
+
+            if let Some(item) = module.items.iter().find(|item| item.name().text == *name) {
+                self.head(item);
+            }
+        });
+    }
+
     /// What a class or a function takes and gives.
     fn head(&mut self, item: &Item) -> Option<Head> {
         let head = match item {
+            Item::Class(class) if self.heads.contains_key(&class.name.text) => {
+                return self.heads.get(&class.name.text).cloned();
+            }
             Item::Class(class) => self.class_head(class),
             Item::Function(function) => self.function_head(function),
             _ => return None,

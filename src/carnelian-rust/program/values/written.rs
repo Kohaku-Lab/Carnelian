@@ -16,6 +16,9 @@ impl Expr {
                 ExprKind::Variant { of: name(of), name: which.clone(), args: all(args) }
             }
 
+            ExprKind::Make { class, left_out, args } => {
+                ExprKind::Make { class: name(class), left_out: left_out.clone(), args: all(args) }
+            }
             ExprKind::List(items) => ExprKind::List(all(items)),
             ExprKind::Set(items) => ExprKind::Set(all(items)),
             ExprKind::Tuple(parts) => ExprKind::Tuple(all(parts)),

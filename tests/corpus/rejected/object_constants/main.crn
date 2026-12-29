@@ -1,0 +1,23 @@
+class Bag:
+    items: list[int]
+    count: int
+
+    def add(mutable self):
+        self.count += 1
+
+
+class Custom:
+    count: int
+
+    def __init__(self, n: int):
+        self.count = n
+
+
+BAG = Bag([1], 0)
+WRONG = Custom(1)
+
+
+def change():
+    BAG.items.append(1)
+    BAG.count = 4
+    BAG.add()

@@ -233,6 +233,8 @@ type Row = list[float]
 - A value at the left edge is there in the whole file and never changes. It is written out, or made of others above
   it. In Rust a number is a `const`, a text a `&str`, and everything else is made when it is needed first.
 - `low, high = 1, 10` gives several names values at once. Write out as many values as names. They can use names above this line, not each other.
+- Objects made from fields and their defaults can be constants too: `ORIGIN = Point(0, 0)`. A class with a custom
+  `__init__` needs a function instead. Like other constants, an object and its fields cannot change.
 - To change something like it, take a copy: `own = clone(VOWELS)`.
 - `type` gives a type another name. With `distinct` it makes a **new type** instead.
 

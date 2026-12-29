@@ -7,7 +7,11 @@ use crate::types::Size;
 
 /// Where a value is not one that can be made before the program runs. `is_const` says which names
 /// are known.
-pub fn not_fixed(value: &Expr, is_const: &impl Fn(&str) -> bool) -> Option<Span> {
+pub fn not_fixed(
+    value: &Expr,
+    is_const: &impl Fn(&str) -> bool,
+    is_class: &impl Fn(&str) -> bool,
+) -> Option<Span> {
     let is_right = match &value.kind {
         ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Text(_) | ExprKind::Bytes(_) => true,
         ExprKind::Bool(_) | ExprKind::None => true,
@@ -20,10 +24,13 @@ pub fn not_fixed(value: &Expr, is_const: &impl Fn(&str) -> bool) -> Option<Span>
                 ExprKind::Attribute { of, .. } => no_name(of),
                 ExprKind::Name(name) if Size::named(name).is_some() => None,
                 ExprKind::Name(name) if name == "set" && args.is_empty() => None,
+                ExprKind::Name(name) if is_class(name) => None,
                 _ => Some(callee.span),
             };
+
             let mut args = args.iter();
-            return wrong.or_else(|| args.find_map(|arg| not_fixed(&arg.value, is_const)));
+            return wrong
+                .or_else(|| args.find_map(|arg| not_fixed(&arg.value, is_const, is_class)));
         }
 
         ExprKind::Negate(_) | ExprKind::Binary { .. } | ExprKind::Not(_) => true,
@@ -33,7 +40,7 @@ pub fn not_fixed(value: &Expr, is_const: &impl Fn(&str) -> bool) -> Option<Span>
     };
 
     match is_right {
-        true => value.children().into_iter().find_map(|one| not_fixed(one, is_const)),
+        true => value.children().into_iter().find_map(|one| not_fixed(one, is_const, is_class)),
         false => Some(value.span),
     }
 }
