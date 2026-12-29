@@ -45,6 +45,7 @@ pub fn visit_expr(expr: &mut Expr, visit: &mut impl VisitMut) {
         ExprKind::DictComprehension(one) => visit_dict_comp(one, visit),
         ExprKind::Format(parts) => visit_format(parts, visit),
     }
+    visit.leave_expr(expr);
 }
 
 /// Walks an expression paired with a name token (attribute or bind).
@@ -128,6 +129,7 @@ fn visit_format(parts: &mut [FormatPart], visit: &mut impl VisitMut) {
 
 /// Walks a comprehension header chain (`for ... in ... if ...`) mutably.
 fn visit_each(each: &mut Each, visit: &mut impl VisitMut) {
+    visit.each(each);
     visit_pattern(&mut each.target, visit);
     visit_expr(&mut each.source, visit);
     each.conditions.iter_mut().for_each(|one| visit_expr(one, visit));

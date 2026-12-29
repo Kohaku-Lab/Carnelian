@@ -175,19 +175,14 @@ impl Lowerer<'_> {
         let methods = one
             .methods
             .iter()
-            .filter(|method| {
-                method.above_of.is_none()
-                    && method.contract.is_none()
-                    && method.generics.is_empty()
-                    && (!public || is_public(&method.name) || method.name.starts_with("__"))
-            })
+            .filter(|method| is_kind_method(method, public))
             .map(|method| self.method_of_trait(method, &one.name))
             .collect();
 
         let fields = one
             .fields
             .iter()
-            .filter(|field| !public || is_public(&field.name))
+            .filter(|field| !public || is_public(&field.name) || type_is_public(&field.ty))
             .map(|field| {
                 let is_plain = field.ty.is_plain();
                 let sign = if is_plain { "" } else { "&" };
@@ -207,6 +202,45 @@ impl Lowerer<'_> {
             span: one.span,
         }
     }
+}
+
+/// Whether a method belongs on a class's `Any<Class>` trait.
+fn is_kind_method(method: &program::Function, public: bool) -> bool {
+    method.above_of.is_none()
+        && method.contract.is_none()
+        && method.generics.is_empty()
+        && (!public
+            || is_public(&method.name)
+            || method.name.starts_with("__")
+            || method_is_public(method))
+}
+
+/// Whether a method's parameter types, return type, and raised errors are all public.
+fn method_is_public(method: &program::Function) -> bool {
+    method.params.iter().all(|p| type_is_public(&p.ty))
+        && type_is_public(&method.gives)
+        && method.raises.iter().all(|e| is_public(short(e)))
+}
+
+/// Whether every named class, enum, distinct, or trait in `ty` is public.
+fn type_is_public(ty: &crate::types::Type) -> bool {
+    let mut public = true;
+    ty.clone().mapped(&mut |one| {
+        let names: Vec<&String> = match &one {
+            crate::types::Type::Class(name, _)
+            | crate::types::Type::Any(name, _)
+            | crate::types::Type::Distinct(name, _) => vec![name],
+            crate::types::Type::Enum(of) => vec![&of.name],
+            crate::types::Type::Param(of) => of.traits.iter().collect(),
+            _ => Vec::new(),
+        };
+
+        if names.into_iter().any(|name| !is_public(short(name))) {
+            public = false;
+        }
+        one
+    });
+    public
 }
 
 /// The body of a method that calls the one of the type itself.

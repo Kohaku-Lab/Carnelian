@@ -16,13 +16,18 @@ use crate::types::short;
 
 pub use move_tree::moved_blueprint;
 pub use qualify::blueprint;
-pub use respan::shift_class;
+pub use respan::{renumber_merged, shift_class, without_near_paths};
 
 /// Prefix for names declared in the defining file before another file moves them.
 pub const OWN: &str = "self::";
 
 /// Prefix for built-in functions and types so a subclass file cannot shadow them.
 pub const BUILTIN: &str = "builtin::";
+
+/// Strips any `builtin::` prefix from a name.
+pub fn bare_builtin(name: &str) -> &str {
+    name.strip_prefix(BUILTIN).unwrap_or(name)
+}
 
 /// A class ready to be flattened into a subclass in another file.
 #[derive(Clone)]

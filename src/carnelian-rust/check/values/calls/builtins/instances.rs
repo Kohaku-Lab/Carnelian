@@ -5,12 +5,13 @@ use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Expr as Written, ExprKind as Form};
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
     /// Whether this call means the builtin rather than an ordinary function.
     pub fn checks_type(&self, callee: &Written) -> bool {
-        matches!(&callee.kind, Form::Name(name) if name == "isinstance" && !self.names.contains_key(name) && !self.heads.contains_key(&self.full(name)))
+        matches!(&callee.kind, Form::Name(name) if self.builtin_named(name) == Some(Function::IsInstance))
     }
 
     /// Checks that a runtime test can give either answer.
@@ -57,7 +58,7 @@ impl Checker {
     fn instance_of(&mut self, value: Expr, name: &str, span: Span) -> (ExprKind, Type) {
         let full = self.full(name);
         let ty = self.near_types.get(name).cloned().or_else(|| self.renamed_type(name, span));
-        let target = if let Some(ty) = Type::named(name).or(ty) {
+        let target = if let Some(ty) = self.builtin_type_named(name).or(ty) {
             ty
         } else if self.classes.contains(&full) || self.enums.contains_key(&full) {
             self.own_type(&full)

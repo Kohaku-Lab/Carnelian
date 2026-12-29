@@ -7,6 +7,7 @@ use crate::diagnostics::Kind;
 use crate::program::{Default, Expr, Mode, Param};
 use crate::syntax::tree;
 use crate::syntax::write_value;
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 impl Checker {
@@ -112,9 +113,12 @@ impl Checker {
             tree::ExprKind::Dict(entries) => {
                 entries.iter().all(|(key, one)| is_written_out(key) && is_written_out(one))
             }
+
             tree::ExprKind::Call { callee, args } => {
-                matches!(&callee.kind, tree::ExprKind::Name(name) if name == "set")
-                    && args.is_empty()
+                matches!(
+                    &callee.kind,
+                    tree::ExprKind::Name(name) if self.builtin_named(name) == Some(Function::Set)
+                ) && args.is_empty()
             }
             _ => false,
         }

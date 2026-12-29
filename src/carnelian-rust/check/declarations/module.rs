@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::{held, joined, kinds, makers, shown, ABOVE};
 use crate::check::declarations::Contract;
-use crate::check::near::{Exports, Near, BUILTIN};
+use crate::check::near::{without_near_paths, Exports, Near, BUILTIN};
 use crate::check::special::says_a_number;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
@@ -23,7 +23,9 @@ pub fn check(
     apis: &Apis,
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
-    let mut checker = Checker { apis: apis.clone(), ..Checker::default() };
+    let own_source = Arc::new(file.clone());
+    let mut checker =
+        Checker { apis: apis.clone(), own_source: Some(own_source.clone()), ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
@@ -67,21 +69,30 @@ pub fn check(
     };
 
     checker.keeps_word(&program);
-    plainly(&mut checker.found, &checker.copied_spans);
-    let exports = checker.exports(Arc::new(file.clone()));
+    plainly(&mut checker.found, &checker.copied_spans, &file.name);
+    let exports = checker.exports(own_source);
     (program, checker.found, exports)
 }
 
 /// Puts mistakes in their order. The lines of a class above stand in the ones below it, too, where its names
 /// begin with `above.`: these are said as they were written, and once.
-fn plainly(found: &mut Vec<Diagnostic>, copied: &[CopiedSpan]) {
+fn plainly(found: &mut Vec<Diagnostic>, copied: &[CopiedSpan], own_name: &str) {
     for one in found.iter_mut() {
         if let Some(entry) = copied.iter().find(|entry| entry.resolve(one.span).is_some()) {
-            one.span = entry.class_span;
+            if let Some((source, orig)) = entry.resolve(one.span) {
+                if source.name == own_name {
+                    one.span = orig;
+                } else {
+                    let line = source.place(orig.start).line;
+                    one.span = entry.class_span();
+                    one.message = format!("{} (from {}:{line})", one.message, source.name);
+                }
+            }
         }
+
         let repairs = one.repairs.iter_mut().flat_map(|one| [&mut one.means, &mut one.write]);
         for text in repairs.chain([&mut one.message]) {
-            *text = without_above(text).replace(BUILTIN, "");
+            *text = without_near_paths(&without_above(text).replace(BUILTIN, ""));
         }
     }
     found.sort_by_key(|one| one.span.start);

@@ -113,11 +113,12 @@ impl<'a> Lowerer<'a> {
         if self.stands_alone {
             return Expr::Line(None);
         }
-        if !self.copied.is_empty() {
-            let (file, orig) = self.resolve_span(span);
-            return Expr::Line(Some(LineAt::From(file.name.clone(), file.place(orig.start).line)));
+        let (file, orig) = self.resolve_span(span);
+        let line = file.place(orig.start).line;
+        if self.copied.iter().any(|entry| entry.has_foreign(&self.file.name)) {
+            return Expr::Line(Some(LineAt::From(file.name.clone(), line)));
         }
-        Expr::Line(Some(LineAt::Same(self.file.place(span.start).line)))
+        Expr::Line(Some(LineAt::Same(line)))
     }
 
     /// What is known before the first line of a program.

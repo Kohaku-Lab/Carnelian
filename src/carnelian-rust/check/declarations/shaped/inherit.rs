@@ -9,7 +9,7 @@ use crate::check::checker::Checker;
 use crate::check::declarations::shaped::above::with_lines_above;
 use crate::check::declarations::shaped::making::INIT;
 use crate::check::declarations::shaped::rewrite::{rewritten, uses_super};
-use crate::check::near::{check_blocked_fields, is_blocked_method, shift_class};
+use crate::check::near::{check_blocked_fields, is_blocked_method, renumber_merged, shift_class};
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{Class, Expr, ExprKind, Function, Item, Name, TypeName};
@@ -119,8 +119,13 @@ fn inherit(checker: &mut Checker, class: &mut Class, line: &[&Class]) {
     let mut found: Vec<Function> = Vec::new();
     for mut method in std::mem::take(&mut class.methods) {
         if method.name.text == INIT {
-            method.body = with_lines_above(checker, method.body, line, 0);
+            let (body, inlined) = with_lines_above(checker, method.body, line, 0);
+            method.body = body;
+            if inlined {
+                renumber_merged(checker, &mut method.body, class.name.span);
+            }
         }
+
         needed_above(checker, class.name.span, &method, line, &mut found);
         found.push(with_super(method, line));
     }
@@ -144,7 +149,11 @@ fn copy_methods(checker: &mut Checker, class: &Class, line: &[&Class], found: &m
 
             let mut copy = Function { is_copy: true, ..method.clone() };
             if copy.name.text == INIT {
-                copy.body = with_lines_above(checker, copy.body, &line[at + 1..], 0);
+                let (body, inlined) = with_lines_above(checker, copy.body, &line[at + 1..], 0);
+                copy.body = body;
+                if inlined {
+                    renumber_merged(checker, &mut copy.body, class.name.span);
+                }
             }
             needed_above(checker, class.name.span, &copy, &line[at + 1..], found);
             found.push(with_super(copy, &line[at + 1..]));

@@ -119,11 +119,18 @@ impl Qualify<'_> {
         rest.iter_mut().for_each(|(_, v)| self.expr(v, locals));
     }
 
-    /// Qualifies an attribute access, rejecting private names on objects other than `self`.
+    /// Qualifies an attribute access, rejecting private names on objects other than `self` or `super()`.
     fn attr(&mut self, of: &mut Expr, name: &Name, locals: &mut HashSet<String>) {
-        let is_self = matches!(&of.kind, ExprKind::Name(word) if word == "self");
+        let is_super = matches!(
+            &of.kind,
+            ExprKind::Call { callee, args }
+                if args.is_empty() && matches!(&callee.kind, ExprKind::Name(word) if word == "super")
+        );
+        let is_self_or_super =
+            matches!(&of.kind, ExprKind::Name(word) if word == "self") || is_super;
+
         let is_private = !is_public(&name.text) && !name.text.starts_with("__");
-        if is_private && !is_self {
+        if is_private && !is_self_or_super {
             self.why.get_or_insert_with(|| {
                 format!("accesses `{}`, which stays in its file", name.text)
             });

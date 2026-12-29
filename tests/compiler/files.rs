@@ -28,9 +28,11 @@ fn setup_project(folder: &Path, case: &Path) {
     fs::create_dir_all(src.join("pets")).unwrap();
 
     let root = env!("CARGO_MANIFEST_DIR");
+    let std_path = Path::new(root).join("src/carnelian-std");
     let manifest = format!(
         "[package]\nname = \"cross_inherit\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-         [workspace]\n\n[build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
+         [workspace]\n\n[dependencies]\ncarnelian-std = {{ path = {std_path:?} }}\n\n\
+         [build-dependencies]\ncarnelian = {{ path = {root:?} }}\n"
     );
     fs::write(folder.join("Cargo.toml"), manifest).unwrap();
     fs::write(folder.join("build.rs"), "fn main() {\n    carnelian::build(\"src\");\n}\n").unwrap();
@@ -67,7 +69,7 @@ fn a_class_can_be_a_kind_of_one_in_another_file_and_survives_eject() {
     assert_eq!(run(), expected);
 
     cli(&["eject"]);
-    assert!(!read(&folder.join("Cargo.toml")).contains("carnelian"));
+    assert!(!read(&folder.join("Cargo.toml")).contains("build-dependencies"));
     let src = folder.join("src");
     assert!(read(&src.join("animals.rs")).contains("pub trait AnyAnimal"));
     assert!(!read(&src.join("pets/dogs.rs")).contains("trait AnyAnimal"));
@@ -96,6 +98,17 @@ fn single_file_build_emits_any_trait_for_nearby_subclass() {
 
     let rust = output(&folder, env!("CARGO_BIN_EXE_carnelian"), &["build", "animals.crn"]);
     assert!(rust.contains("pub trait AnyAnimal"), "missing AnyAnimal in:\n{rust}");
+
+    let sibling = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_sibling_any_trait");
+    let _ = fs::remove_dir_all(&sibling);
+    fs::create_dir_all(sibling.join("lib")).unwrap();
+    fs::create_dir_all(sibling.join("pets")).unwrap();
+    fs::write(sibling.join("lib/animals.crn"), "class Animal:\n    name: str\n").unwrap();
+    let far_dogs = "from ..lib.animals import Animal\n\nclass Dog(Animal):\n    pass\n";
+    fs::write(sibling.join("pets/dogs.crn"), far_dogs).unwrap();
+
+    let far_rust = output(&sibling, env!("CARGO_BIN_EXE_carnelian"), &["build", "lib/animals.crn"]);
+    assert!(far_rust.contains("pub trait AnyAnimal"), "missing AnyAnimal in:\n{far_rust}");
 }
 
 #[test]

@@ -10,7 +10,7 @@ use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 impl Checker {
@@ -193,7 +193,8 @@ impl Checker {
         let is_empty_set = matches!(
             &value.kind,
             tree::ExprKind::Call { callee, args }
-                if args.is_empty() && matches!(&callee.kind, tree::ExprKind::Name(n) if n == "set")
+                if args.is_empty()
+                    && matches!(&callee.kind, tree::ExprKind::Name(n) if self.builtin_named(n) == Some(Function::Set))
         );
         if is_empty_set {
             return self.value_as(value, Some(set));

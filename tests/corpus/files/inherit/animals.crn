@@ -5,13 +5,24 @@ trait Named:
     def label(self) -> str
 
 
+enum Mood:
+    Calm
+    Alert
+
+
 def shout(text: str) -> str:
     return text.upper()
+
+
+def first[T](xs: list[T], fallback: T) -> T:
+    return xs[0] if len(xs) > 0 else fallback
 
 
 class Animal(Named):
     name: str
     age: int = 1
+    tags: set[str] = set()
+    mood: Mood = Mood.Calm
 
     def speak(self) -> str:
         return "..."
@@ -24,6 +35,15 @@ class Animal(Named):
 
     def grow(mutable self, by: int):
         self.age += by
+
+    def summary(self, note: str | None) -> str:
+        word = note.upper() if isinstance(note, str) else "NONE"
+        top = first[int]([self.age], 0)
+        match self.mood:
+            case Mood.Calm:
+                return f"{word}:{top}:calm"
+            case Mood.Alert:
+                return f"{word}:{top}:alert"
 
 
 def announce(one: any Animal) -> str:

@@ -17,9 +17,6 @@ use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
 
-/// Base byte offset for spans copied from foreign parent classes (larger than any file, below `FAR`).
-const COPIED_BASE: usize = 1 << 28;
-
 /// Whether a function gives a value of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
@@ -90,6 +87,8 @@ pub struct Checker {
     pub tests_types: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
     pub above_methods: HashSet<(String, String)>,
+    /// Source file currently being checked.
+    pub own_source: Option<Arc<SourceFile>>,
     /// Origin map for spans shifted from foreign parent classes.
     pub copied_spans: Vec<CopiedSpan>,
     /// Next unused byte offset for a shifted foreign class copy.
@@ -210,25 +209,6 @@ pub struct Checker {
 }
 
 impl Checker {
-    /// Reserves a distinct shifted span range for one foreign ancestor copy and returns its offset.
-    pub fn allocate_copied(&mut self, source: Arc<SourceFile>, class_span: Span) -> usize {
-        if self.next_copied < COPIED_BASE {
-            self.next_copied = COPIED_BASE;
-        }
-        let offset = self.next_copied;
-        let len = source.text.len();
-        self.next_copied += len + 64;
-        self.copied_spans.push(CopiedSpan { offset, len, source, class_span });
-        offset
-    }
-
-    /// Whether `span` belongs to a foreign class copied into this file.
-    pub fn is_copied_span(&self, span: Span) -> bool {
-        self.copied_spans
-            .iter()
-            .any(|one| span.start >= one.offset && span.start <= one.offset + one.len)
-    }
-
     /// Notes a mistake without a repair.
     pub fn wrong(&mut self, kind: Kind, span: Span, message: impl Into<String>) {
         self.found.push(Diagnostic::new(kind, span, message));

@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::crates::Written;
-use crate::check::near::BUILTIN;
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
 use crate::imports::Shape;
@@ -48,12 +47,12 @@ impl Checker {
 
             match &callee.kind {
                 tree::ExprKind::Name(name) if has_start => {
-                    if let Some(Function::Enumerate) = self.builtin_function(name) {
+                    if let Some(Function::Enumerate) = self.builtin_named(name) {
                         return Some(self.enumerate(source, args));
                     }
                 }
 
-                tree::ExprKind::Name(name) if is_plain => match self.builtin_function(name) {
+                tree::ExprKind::Name(name) if is_plain => match self.builtin_named(name) {
                     Some(Function::Map) => return Some(self.applied(source, args, false)),
                     Some(Function::Filter) => return Some(self.applied(source, args, true)),
                     Some(Function::Range) => return Some(self.range(source, args)),
@@ -73,19 +72,6 @@ impl Checker {
             }
         }
         None
-    }
-
-    /// The language function a call name refers to, when it is not shadowed.
-    fn builtin_function(&self, name: &str) -> Option<Function> {
-        let own = name.strip_prefix(BUILTIN);
-        let bare = own.unwrap_or(name);
-        (own.is_some() || self.is_builtin(bare)).then(|| Function::named(bare)).flatten()
-    }
-
-    /// Whether a name still means the function of the language.
-    fn is_builtin(&self, name: &str) -> bool {
-        let is_own = self.heads.contains_key(&self.full(name));
-        !self.names.contains_key(name) && !is_own
     }
 
     /// Whether `of.name` may be a method of the program.
@@ -108,8 +94,7 @@ impl Checker {
 
             tree::ExprKind::Call { callee, args } => match (&callee.kind, args.as_slice()) {
                 (tree::ExprKind::Name(name), [only])
-                    if name.strip_prefix(BUILTIN) == Some("clone")
-                        || (name == "clone" && self.is_builtin(name)) =>
+                    if self.builtin_named(name) == Some(Function::Clone) =>
                 {
                     self.seen_type_of(&only.value)
                 }

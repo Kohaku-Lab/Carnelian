@@ -982,3 +982,296 @@ def main():
     print(Sub().work([10, 20, 30, 40]))
 """
     assert run(folder, base=base, main=main) == (0, "[0, 4, 10, 30]\n", "")
+
+
+def test_merged_init_tracks_execution_order_spans(folder: Path):
+    base_bad = """
+class Base:
+    rows: list[list[int]]
+
+    def __init__(self, row: list[int]):
+        self.rows = [row]
+"""
+    main_bad = """
+from .base import Base
+
+class Sub(Base):
+    size: int
+
+    def __init__(self):
+        mine = [1]
+        super().__init__(mine)
+        self.rows[0].append(5)
+        self.size = len(mine)
+
+def main():
+    print(Sub().size)
+"""
+    code, _, said = run(folder, base=base_bad, main=main_bad)
+    assert code == 1
+    assert "both would change" in said
+    assert "main.crn:9:" in said
+
+    base_mut = """
+class Base:
+    n: int = 0
+
+    def __init__(self, mutable xs: list[int]):
+        xs.append(1)
+"""
+    main_mut = """
+from .base import Base
+
+class Sub(Base):
+    size: int
+
+    def __init__(self):
+        mine = [0]
+        rows = [mine]
+        super().__init__(mine)
+        self.size = len(rows[0])
+"""
+    code_b, _, said_b = run(folder, base=base_mut, main=main_mut)
+    assert code_b == 1
+    assert "both would change" in said_b
+    assert "(from base.crn:5)" in said_b
+
+    base_ok = """
+class Base:
+    rows: list[list[int]]
+
+    def __init__(self):
+        first = [1]
+        self.rows = [first]
+"""
+    main_ok = """
+from .base import Base
+
+class Sub(Base):
+    size: int
+
+    def __init__(self):
+        super().__init__()
+        self.rows[0].append(2)
+        self.size = len(self.rows[0])
+
+def main():
+    print(Sub().size)
+"""
+    assert run(folder, base=base_ok, main=main_ok) == (0, "2\n", "")
+
+
+def test_inherited_builtins_in_defaults_isinstance_generics_and_set_update(folder: Path):
+    base = """
+trait Named:
+    def label(self) -> str
+
+class Tag(Named):
+    text: str
+
+    def label(self) -> str:
+        return self.text
+
+def first[T](xs: list[T], fallback: T) -> T:
+    return xs[0] if len(xs) > 0 else fallback
+
+class Base:
+    seen: set[str] = set()
+
+    def shown(mutable self, text: str | None) -> str:
+        self.seen.update(set())
+        top = first[int]([4], 0)
+        if isinstance(text, str):
+            return f"{text.upper()}:{top}"
+        return f"none:{top}"
+
+    def is_tag(self, one: any Named) -> bool:
+        return isinstance(one, Tag)
+"""
+    main = """
+from .base import Base, Tag
+
+class Sub(Base):
+    tag: str = ""
+
+def main():
+    s = Sub()
+    print(s.shown("a"), s.shown(None), s.is_tag(Tag("x")))
+"""
+    assert run(folder, base=base, main=main) == (0, "A:4 none:4 True\n", "")
+
+
+def test_cross_folder_inherited_match_and_enum_alias(folder: Path):
+    shapes = """
+enum Shape:
+    Dot
+    Box
+
+type S = Shape
+
+class Base:
+    shape: Shape = Shape.Dot
+
+    def label(self) -> str:
+        match self.shape:
+            case Shape.Dot:
+                return "dot"
+            case Shape.Box:
+                return "box"
+
+    def alias_label(self) -> str:
+        match self.shape:
+            case S.Dot:
+                return "s-dot"
+            case S.Box:
+                return "s-box"
+"""
+    sub_main = """
+from ..shapes import Base, Shape
+
+class Sub(Base):
+    pass
+
+def main():
+    s = Sub(Shape.Box)
+    print(Sub().label(), s.label(), Sub().alias_label(), s.alias_label())
+"""
+    (folder / "shapes.crn").write_text(shapes.lstrip(), encoding="utf-8")
+    pets = folder / "pets"
+    pets.mkdir()
+    (pets / "main.crn").write_text(sub_main.lstrip(), encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "pets/main.crn"],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, "dot box s-dot s-box\n", "")
+
+
+def test_inlined_init_isolates_unpack_match_inner_fn_lambda_and_comp_names(folder: Path):
+    main = """
+class Base:
+    size: int
+    doubled: list[int]
+
+    def __init__(self, pair: tuple[int, int]):
+        low, high = pair
+        first, *rest = [low, high, 9]
+        match high:
+            case n:
+                span = n - first
+        def bump(v: int) -> int:
+            return v + span + len(rest)
+        if (w := high) > 0:
+            shifted = [x + w for x in [low, high]]
+        else:
+            shifted = []
+        self.doubled = list(map(lambda x: x * 2, shifted))
+        self.size = bump(0)
+
+class Sub(Base):
+    low: int
+
+    def __init__(self):
+        low = 7
+        span = 100
+        w = 50
+        rest = [1]
+        super().__init__((1, 3))
+        self.low = low + span + w + len(rest)
+
+def main():
+    s = Sub()
+    print(s.low, s.size, s.doubled)
+"""
+    assert run(folder, main=main) == (0, "158 4 [8, 12]\n", "")
+
+
+def test_inherited_method_calling_super_private_method(folder: Path):
+    base = """
+class Base:
+    def _line(self) -> str:
+        return "a"
+
+class Mid(Base):
+    def line(self) -> str:
+        return super()._line()
+"""
+    main = """
+from .base import Mid
+
+class Leaf(Mid):
+    tag: str = ""
+
+def main():
+    print(Leaf().line())
+"""
+    assert run(folder, base=base, main=main) == (0, "a\n", "")
+
+
+def test_private_field_behind_any_allowed_in_own_file_refused_elsewhere_with_repair(folder: Path):
+    own = """
+class Shape:
+    _n: int = 3
+
+    def _code(self) -> int:
+        return self._n * 2
+
+def show(one: any Shape):
+    print(one._n, one._code())
+
+def main():
+    show(Shape())
+"""
+    assert run(folder, main=own) == (0, "3 6\n", "")
+
+    base = "class Shape:\n    _n: int = 3\n"
+    far = (
+        "from .base import Shape\n\n"
+        "def show(one: any Shape):\n"
+        "    print(one._n)\n\n"
+        "def main():\n"
+        "    show(Shape())\n"
+    )
+    code, _, said = run(folder, base=base, main=far)
+    assert code == 1
+    assert "`_n` stays in its file, because it begins with `_`" in said
+    assert "show it to other files" in said
+
+
+def test_explain_names_other_file_in_merged_init(folder: Path):
+    base = """
+class Base:
+    items: list[str]
+
+    def __init__(self, first: str):
+        self.items = [first]
+"""
+    main = """
+from .base import Base
+
+class Sub(Base):
+    saved: int
+
+    def __init__(self):
+        label = "hi" + "!"
+        super().__init__(label)
+        self.saved = len(label)
+
+def main():
+    s = Sub()
+    print(s.items, s.saved)
+"""
+    assert run(folder, base=base, main=main) == (0, "['hi!'] 3\n", "")
+    explain = subprocess.run(
+        [sys.executable, "-m", "carnelian", "explain", "main.crn"],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert explain.returncode == 0, explain.stderr
+    assert "base.crn:5:" in explain.stdout
+    assert "main.crn:9 needs `label` again" in explain.stdout

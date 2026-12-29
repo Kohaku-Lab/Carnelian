@@ -124,13 +124,17 @@ def any_boxed(one: any Boxed) -> int:
     return 1
 
 
+class _Secret:
+    code: int
+
+
 class Vault:
     label: str
-    _pin: int = 7
+    _secret: _Secret | None = None
 
-    def _code(self) -> int:
-        return self._pin
+    def _peek(self) -> _Secret | None:
+        return self._secret
 
 
-def leak_private(one: any Vault) -> int:
-    return one._pin + one._code()
+def leak_private(one: any Vault) -> bool:
+    return one._secret is None and one._peek() is None

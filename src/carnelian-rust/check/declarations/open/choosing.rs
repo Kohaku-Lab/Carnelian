@@ -2,6 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::crates::CLONE;
+use crate::check::near::bare_builtin;
 use crate::diagnostics::Kind;
 use crate::program::{Default, Param};
 use crate::source::Span;
@@ -217,7 +218,7 @@ fn as_type(value: &tree::Expr) -> Option<tree::TypeName> {
     };
 
     match &value.kind {
-        tree::ExprKind::Name(name) => Some(named(name, Vec::new(), false)),
+        tree::ExprKind::Name(name) => Some(named(bare_builtin(name), Vec::new(), false)),
         tree::ExprKind::Index { of, at } => {
             let tree::ExprKind::Name(name) = &of.kind else {
                 return None;
@@ -226,7 +227,7 @@ fn as_type(value: &tree::Expr) -> Option<tree::TypeName> {
                 tree::ExprKind::Tuple(parts) => parts.iter().map(as_type).collect(),
                 _ => as_type(at).map(|one| vec![one]),
             };
-            Some(named(name, args?, false))
+            Some(named(bare_builtin(name), args?, false))
         }
 
         tree::ExprKind::Binary { op: tree::Op::Either, left, right } => {

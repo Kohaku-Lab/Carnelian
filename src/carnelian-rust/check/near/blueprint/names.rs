@@ -61,6 +61,7 @@ pub fn qualify_value_name(checker: &Checker, name: &mut String, why: &mut Option
         || checker.heads.contains_key(name.as_str())
         || checker.consts.contains_key(name.as_str())
         || checker.enums.contains_key(name.as_str())
+        || checker.traits.contains_key(name.as_str())
         || checker.written_types.contains_key(name.as_str());
     if is_module_item {
         qualify_item_name(checker, name, why);

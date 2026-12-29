@@ -64,12 +64,20 @@ impl Module {
         self.copied.iter().find_map(|entry| entry.resolve(span)).unwrap_or((file, span))
     }
 
-    /// Maps a shifted span back to the subclass name span in this file, leaving own spans untouched.
-    pub fn own_span(&self, span: Span) -> Span {
-        self.copied
-            .iter()
-            .find(|entry| entry.resolve(span).is_some())
-            .map_or(span, |entry| entry.class_span)
+    /// Maps a shifted span back to its own-file span (or the subclass span for foreign copies).
+    pub fn own_span(&self, span: Span, own_name: &str) -> Span {
+        let Some(entry) = self.copied.iter().find(|entry| entry.resolve(span).is_some()) else {
+            return span;
+        };
+        match entry.resolve(span) {
+            Some((source, orig)) if source.name == own_name => orig,
+            _ => entry.class_span(),
+        }
+    }
+
+    /// Whether this module holds any code originating from a file other than `own_name`.
+    pub fn has_foreign_copied(&self, own_name: &str) -> bool {
+        self.copied.iter().any(|entry| entry.has_foreign(own_name))
     }
 }
 

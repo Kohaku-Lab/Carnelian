@@ -11,9 +11,9 @@ pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut S
     let Some(stem) = target.file_stem().and_then(|s| s.to_str()) else {
         return;
     };
-    let root = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let root = search_root(target);
     let mut files = Vec::new();
-    collect_crn_files(root, &mut files);
+    collect_crn_files(&root, &mut files);
     let target_canon = fs::canonicalize(target).ok();
 
     for path in files {
@@ -32,6 +32,27 @@ pub fn note_nearby_subclasses(target: &Path, crates: &mut Crates, shared: &mut S
             shared.note_program(&program, &path);
         }
     }
+}
+
+/// Picks the folder to scan for subclasses: the project manifest root, cwd for relative paths, or parent.
+fn search_root(target: &Path) -> PathBuf {
+    let parent = target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let start = fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+
+    for dir in start.ancestors() {
+        if dir.join("Cargo.toml").is_file() || dir.join("pyproject.toml").is_file() {
+            let src = dir.join("src");
+            if start.starts_with(&src) {
+                return src;
+            }
+            return dir.to_path_buf();
+        }
+    }
+
+    if target.is_relative() {
+        return PathBuf::from(".");
+    }
+    parent.to_path_buf()
 }
 
 /// Collects `.crn` files under `dir`, skipping build and version-control folders.

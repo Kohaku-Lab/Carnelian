@@ -3,12 +3,12 @@
 //! There is no object yet that another function could fill, so the lines of the one above stand in the place
 //! of the call. Its names are its own: they become `above.name`, which no program can write.
 
-use std::collections::BTreeSet;
+mod apart;
 
 use crate::check::checker::Checker;
+use crate::check::declarations::shaped::above::apart::apart;
 use crate::check::declarations::shaped::inherit::is_super;
 use crate::check::declarations::shaped::making::INIT;
-use crate::check::declarations::shaped::rewrite::rewritten;
 use crate::diagnostics::Kind;
 use crate::source::Span;
 use crate::syntax::tree::{Arg, Class, Expr, ExprKind, Function, Name, Param, Stmt, StmtKind};
@@ -17,21 +17,27 @@ use crate::types::short;
 /// What the names of such lines begin with.
 pub const ABOVE: &str = "above.";
 
-/// The lines of an `__init__` with those of the classes above in the place of `super().__init__(...)`.
+/// The lines of an `__init__` with those of the classes above in the place of `super().__init__(...)`,
+/// and whether any `super().__init__` call was inlined.
 pub fn with_lines_above(
     checker: &mut Checker,
     lines: Vec<Stmt>,
     line: &[&Class],
     depth: usize,
-) -> Vec<Stmt> {
+) -> (Vec<Stmt>, bool) {
     let mut made = Vec::new();
+    let mut inlined = false;
+
     for one in lines {
         match called_above(&one) {
-            Some(args) => made.extend(lines_above(checker, &args, one.span, line, depth)),
+            Some(args) => {
+                inlined = true;
+                made.extend(lines_above(checker, &args, one.span, line, depth));
+            }
             None => made.push(one),
         }
     }
-    made
+    (made, inlined)
 }
 
 /// The arguments, if a line is `super().__init__(...)`.
@@ -82,7 +88,8 @@ fn lines_above(
     let mut made = given(checker, args, &init.params, &prefix, span);
     let mut init = Function { is_copy: true, ..init.clone() };
     apart(&mut init, &prefix);
-    made.extend(with_lines_above(checker, init.body, &line[at + 1..], depth + 1));
+    let (inner, _) = with_lines_above(checker, init.body, &line[at + 1..], depth + 1);
+    made.extend(inner);
     made
 }
 
@@ -136,104 +143,4 @@ fn set(param: &Param, value: Expr, before: &str) -> Stmt {
         _ => StmtKind::Assign { name: Name { text, span }, ty: Some(param.ty.clone()), value },
     };
     Stmt { kind, span }
-}
-
-/// Gives the names of a function another beginning, so that none means one of the function below.
-fn apart(function: &mut Function, prefix: &str) {
-    let mut own: BTreeSet<String> =
-        function.params.iter().map(|one| one.name.text.clone()).collect();
-    names_in(&function.body, &mut own);
-
-    rewritten(&mut function.body, &mut |one| {
-        if let ExprKind::Name(name) = &mut one.kind {
-            if own.contains(name) {
-                *name = format!("{prefix}{name}");
-            }
-        }
-    });
-    renamed(&mut function.body, &own, prefix);
-}
-
-/// The names that lines give a value.
-fn names_in(lines: &[Stmt], found: &mut BTreeSet<String>) {
-    for line in lines {
-        match &line.kind {
-            StmtKind::Assign { name, .. } => {
-                found.insert(name.text.clone());
-            }
-            StmtKind::For { target, .. } => {
-                target.names().into_iter().for_each(|n| {
-                    found.insert(n.text.clone());
-                });
-            }
-
-            StmtKind::With { items, .. } => {
-                items.iter().filter_map(|i| i.name.as_ref()).for_each(|n| {
-                    found.insert(n.text.clone());
-                });
-            }
-            StmtKind::Try { handlers, .. } => {
-                handlers.iter().filter_map(|h| h.name.as_ref()).for_each(|n| {
-                    found.insert(n.text.clone());
-                });
-            }
-            _ => {}
-        }
-
-        line.blocks().into_iter().for_each(|block| names_in(block, found));
-    }
-}
-
-/// The same change where a name gets its value.
-fn renamed(lines: &mut [Stmt], own: &BTreeSet<String>, prefix: &str) {
-    /// Renames bound declaration names inside an inlined `__init__`.
-    struct Rename<'a>(&'a BTreeSet<String>, &'a str);
-
-    impl crate::syntax::tree::VisitMut for Rename<'_> {
-        fn stmt(&mut self, stmt: &mut Stmt) {
-            match &mut stmt.kind {
-                StmtKind::Assign { name, .. } if self.0.contains(&name.text) => {
-                    name.text = format!("{}{}", self.1, name.text);
-                }
-                StmtKind::For { target, .. } => rename_pattern(target, self.0, self.1),
-
-                StmtKind::With { items, .. } => {
-                    for name in items.iter_mut().filter_map(|i| i.name.as_mut()) {
-                        if self.0.contains(&name.text) {
-                            name.text = format!("{}{}", self.1, name.text);
-                        }
-                    }
-                }
-
-                StmtKind::Try { handlers, .. } => {
-                    for name in handlers.iter_mut().filter_map(|h| h.name.as_mut()) {
-                        if self.0.contains(&name.text) {
-                            name.text = format!("{}{}", self.1, name.text);
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-
-    let mut visitor = Rename(own, prefix);
-    lines.iter_mut().for_each(|line| crate::syntax::tree::visit_stmt(line, &mut visitor));
-}
-
-/// Renames matching names in a `for` target pattern.
-fn rename_pattern(
-    pattern: &mut crate::syntax::tree::Pattern,
-    own: &BTreeSet<String>,
-    prefix: &str,
-) {
-    match pattern {
-        crate::syntax::tree::Pattern::Name(name) if own.contains(&name.text) => {
-            name.text = format!("{prefix}{}", name.text);
-        }
-        crate::syntax::tree::Pattern::Name(_) => {}
-        crate::syntax::tree::Pattern::Several(parts) => {
-            parts.iter_mut().for_each(|p| rename_pattern(p, own, prefix));
-        }
-    }
 }

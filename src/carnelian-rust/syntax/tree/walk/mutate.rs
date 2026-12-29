@@ -6,7 +6,7 @@
 use crate::source::Span;
 use crate::syntax::tree::walk::expr::{visit_case, visit_expr, visit_pattern};
 use crate::syntax::tree::{
-    Case, Class, Expr, Function, Name, Param, Pattern, Stmt, StmtKind, TypeForm, TypeName,
+    Case, Class, Each, Expr, Function, Name, Param, Pattern, Stmt, StmtKind, TypeForm, TypeName,
 };
 
 /// Callbacks invoked while walking a syntax tree mutably.
@@ -25,10 +25,18 @@ pub trait VisitMut {
     fn expr(&mut self, expr: &mut Expr) {
         self.span(&mut expr.span);
     }
+    /// Called after visiting an expression and all its children.
+    fn leave_expr(&mut self, _expr: &mut Expr) {}
     /// Visits a statement before recursing into its children.
     fn stmt(&mut self, stmt: &mut Stmt) {
         self.span(&mut stmt.span);
     }
+    /// Called after visiting a statement and all its children.
+    fn leave_stmt(&mut self, _stmt: &mut Stmt) {}
+    /// Visits a function or method before recursing into its children.
+    fn function(&mut self, _func: &mut Function) {}
+    /// Visits a comprehension `for` header before recursing into its children.
+    fn each(&mut self, _each: &mut Each) {}
     /// Visits a `match` case pattern before recursing into its children.
     fn case(&mut self, case: &mut Case) {
         self.span(&mut case.span);
@@ -60,6 +68,7 @@ pub fn visit_class(class: &mut Class, visit: &mut impl VisitMut) {
 
 /// Walks a function or method mutably.
 pub fn visit_function(func: &mut Function, visit: &mut impl VisitMut) {
+    visit.function(func);
     visit.name(&mut func.name);
     func.exported.iter_mut().for_each(|n| visit.name(n));
     func.receiver.iter_mut().for_each(|r| visit.span(&mut r.span));
@@ -134,6 +143,7 @@ pub fn visit_stmt(line: &mut Stmt, visit: &mut impl VisitMut) {
         }
         StmtKind::Match { subject, arms, is_value: _ } => visit_match(subject, arms, visit),
     }
+    visit.leave_stmt(line);
 }
 
 /// Walks an `if`/`elif`/`else` statement mutably.

@@ -19,7 +19,7 @@ def all_fetch(xs: list[any Dog]) -> list[str]:
 
 def main():
     cat = Animal("Mimi", 3)
-    dog = Dog("Rex", 4, "collie")
+    dog = Dog("Rex", 4, breed="collie")
     pup = Puppy("Pip")
     pup.grow(2)
     print(cat.describe())
@@ -32,3 +32,4 @@ def main():
     print(all_fetch([dog, pup]))
     leaf = Leaf(True)
     print(leaf.tag, leaf.count, leaf.flag, leaf.chain())
+    print(dog.summary("ok"), pup.summary(None))

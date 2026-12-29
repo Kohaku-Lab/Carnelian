@@ -10,6 +10,7 @@ mod values;
 mod variables;
 mod walk;
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::source::{SourceFile, Span};
@@ -29,24 +30,79 @@ pub use values::{
 };
 pub use variables::{Role, VarId, Variable};
 
-/// A range of shifted spans copied from an ancestor class in another file.
+/// Shifted spans from copied ancestor code or a monotonically renumbered merged `__init__`.
 #[derive(Clone, Debug)]
-pub struct CopiedSpan {
-    /// Start of the shifted span range in this program.
-    pub offset: usize,
-    /// Length of the original source file text.
-    pub len: usize,
-    /// The source file the ancestor class was written in.
-    pub source: Arc<SourceFile>,
-    /// The span of the subclass name in the inheriting file.
-    pub class_span: Span,
+pub enum CopiedSpan {
+    /// A contiguous shifted copy of a foreign source file (`orig + offset`).
+    Range { offset: usize, len: usize, source: Arc<SourceFile>, class_span: Span },
+    /// Per-node spans assigned in execution order to a merged `__init__` body.
+    Mapped {
+        start: usize,
+        end: usize,
+        entries: BTreeMap<usize, (Arc<SourceFile>, Span)>,
+        class_span: Span,
+    },
 }
 
 impl CopiedSpan {
-    /// Resolves a shifted span back to its original source file and span, if it falls in this range.
+    /// Resolves a shifted span back to its original source file and span, if it belongs here.
     pub fn resolve(&self, span: Span) -> Option<(&SourceFile, Span)> {
-        let start = span.start.checked_sub(self.offset)?;
-        let end = span.end.checked_sub(self.offset)?;
-        (end <= self.len).then(|| (self.source.as_ref(), Span::new(start, end)))
+        match self {
+            CopiedSpan::Range { offset, len, source, .. } => {
+                let start = span.start.checked_sub(*offset)?;
+                let end = span.end.checked_sub(*offset)?;
+                (end <= *len).then(|| (source.as_ref(), Span::new(start, end)))
+            }
+
+            CopiedSpan::Mapped { start, end, entries, .. } => {
+                if span.start < *start || span.start > *end {
+                    return None;
+                }
+                entries
+                    .range(..=span.start)
+                    .next_back()
+                    .map(|(_, (source, orig))| (source.as_ref(), *orig))
+            }
+        }
+    }
+
+    /// Resolves a shifted span and returns a cloned `Arc<SourceFile>` for re-mapping.
+    pub fn resolve_arc(&self, span: Span) -> Option<(Arc<SourceFile>, Span)> {
+        match self {
+            CopiedSpan::Range { offset, len, source, .. } => {
+                let start = span.start.checked_sub(*offset)?;
+                let end = span.end.checked_sub(*offset)?;
+                (end <= *len).then(|| (source.clone(), Span::new(start, end)))
+            }
+
+            CopiedSpan::Mapped { start, end, entries, .. } => {
+                if span.start < *start || span.start > *end {
+                    return None;
+                }
+                entries
+                    .range(..=span.start)
+                    .next_back()
+                    .map(|(_, (source, orig))| (source.clone(), *orig))
+            }
+        }
+    }
+
+    /// The span of the subclass name in the inheriting file.
+    pub fn class_span(&self) -> Span {
+        match self {
+            CopiedSpan::Range { class_span, .. } | CopiedSpan::Mapped { class_span, .. } => {
+                *class_span
+            }
+        }
+    }
+
+    /// Whether this entry holds any span originating from a file other than `own_name`.
+    pub fn has_foreign(&self, own_name: &str) -> bool {
+        match self {
+            CopiedSpan::Range { source, .. } => source.name != own_name,
+            CopiedSpan::Mapped { entries, .. } => {
+                entries.values().any(|(source, _)| source.name != own_name)
+            }
+        }
     }
 }

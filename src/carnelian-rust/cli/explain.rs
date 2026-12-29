@@ -104,20 +104,24 @@ fn told<'a>(one: &Copy, module: &'a Module, file: &'a SourceFile) -> (&'a Source
     let often = if one.is_repeated { ", each time the loop comes here" } else { "" };
     let message = format!("`{what}` is copied{often}");
 
-    let line_of = |at| {
-        let (source, orig) = module.resolve_span(at, file);
-        source.place(orig.start).line
-    };
     let why = match &one.why {
         Why::PartOf(of) => format!("it is in `{}`, which keeps it", short(of)),
         Why::ItemOf(Some(of)) => format!("it is an item of `{}`, which keeps it", short(of)),
         Why::ItemOf(None) => "it is an item of what the loop goes through".to_owned(),
         Why::Lent(..) => "it belongs to whoever calls this".to_owned(),
 
-        Why::NeededAt(name, at) => match line_of(*at) {
-            line if line == line_of(one.span) => format!("this line needs `{name}` again"),
-            line => format!("line {line} needs `{name}` again"),
-        },
+        Why::NeededAt(name, at) => {
+            let (at_file, at_orig) = module.resolve_span(*at, file);
+            let line = at_file.place(at_orig.start).line;
+            if at_file.name != origin.name {
+                format!("{}:{line} needs `{name}` again", at_file.name)
+            } else if line == origin.place(span.start).line {
+                format!("this line needs `{name}` again")
+            } else {
+                format!("line {line} needs `{name}` again")
+            }
+        }
+
         Why::NeededAgain(name) => format!("the next turn of the loop needs `{name}` again"),
         Why::Changes => "what it is taken from changes while it is in use".to_owned(),
         Why::Together => "both places have the same items afterwards".to_owned(),

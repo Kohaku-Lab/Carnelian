@@ -193,6 +193,9 @@ impl Checker {
 
     /// The enum that another name for a type means.
     fn renamed_as(&self, name: &str) -> Option<&String> {
+        if let Some(Type::Enum(one)) = self.near_types.get(name) {
+            return Some(&one.name);
+        }
         let written = self.written_types.get(name)?;
         self.enums.get(&written.name.text).map(|one| &one.name)
     }

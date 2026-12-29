@@ -114,12 +114,16 @@ main.crn:123:24: type: `Boxed` leaves a type open, and nothing is a kind of it
     |                        ^^^^^
     = write the class alone: Boxed
 
-main.crn:136:16: name: `_pin` stays in this file, and `any Vault` may be a kind from another
+main.crn:140:16: name: `_secret` uses `_Secret`, which stays in this file and cannot sit on `any Vault`
     |
-136 |     return one._pin + one._code()
-    |                ^^^^
+140 |     return one._secret is None and one._peek() is None
+    |                ^^^^^^^
+    = show its type:          Secret
+    = or use a public method: def secret(self):
 
-main.crn:136:27: name: `_code` stays in this file, and `any Vault` may be a kind from another
+main.crn:140:40: name: `_peek` uses `_Secret`, which stays in this file and cannot sit on `any Vault`
     |
-136 |     return one._pin + one._code()
-    |                           ^^^^^
+140 |     return one._secret is None and one._peek() is None
+    |                                        ^^^^^
+    = show its type:          Secret
+    = or use a public method: def peek(self):
