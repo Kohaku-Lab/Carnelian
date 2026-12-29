@@ -219,7 +219,7 @@
       "patterns": [
         {
           "comment": "A small name is a type where no call begins, and `int(text)` makes one of a text.",
-          "match": "\\b(?:int|float|bool|str|bytes|list|dict|set|tuple|[iu](?:8|16|32|64)|f32)\\b",
+          "match": "\\b(?:int|bigint|float|bool|str|bytes|list|dict|set|tuple|[iu](?:8|16|32|64)|f32)\\b",
           "name": "support.type.carnelian"
         },
         { "match": "\\b_?[A-Z][A-Z0-9_]+\\b", "name": "constant.other.carnelian" },

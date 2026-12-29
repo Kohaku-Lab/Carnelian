@@ -65,6 +65,14 @@ def run() -> int:
         n += len(row)
     return n
 """,
+    "popping another index leaves the borrowed row": """
+def run() -> int:
+    rows = [[1], [2]]
+    row = rows[0]
+    rows.pop()
+    row.append(3)
+    return len(rows[0])
+""",
     "pop leaves the same one there": """
 def run() -> int:
     a = [0]
@@ -551,6 +559,14 @@ def run() -> int:
     pair.fill()
     pair.dst[1].append(7)
     return len(pair.dst) + len(pair.dst[1]) + len(pair.src)
+""",
+    "the row just read is popped": """
+def run() -> int:
+    rows = [[1], [2]]
+    row = rows[-1]
+    rows.pop()
+    row.append(3)
+    return sum(rows[0]) * 10 + sum(row)
 """,
     "a list turns around": """
 def run() -> int:

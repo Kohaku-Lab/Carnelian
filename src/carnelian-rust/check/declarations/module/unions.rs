@@ -16,9 +16,8 @@ impl Checker {
             match &ty {
                 Type::Broken => return Type::Broken,
                 Type::Enum(one) if !one.members.is_empty() => members.extend(one.members.clone()),
-                Type::Int | Type::Float | Type::Bool | Type::Str | Type::Bytes | Type::Enum(_) => {
-                    members.push(ty)
-                }
+                kind if kind.is_number() => members.push(ty),
+                Type::Bool | Type::Str | Type::Bytes | Type::Enum(_) => members.push(ty),
                 Type::Class(_, args) if args.is_empty() => members.push(ty),
 
                 _ => {

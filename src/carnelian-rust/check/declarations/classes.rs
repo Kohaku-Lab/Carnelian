@@ -250,12 +250,6 @@ impl Checker {
         }
         methods
     }
-
-    /// The trait of the program that a method of a type is for, if it is for one.
-    pub fn contract_of(&self, of: &str, method: &str) -> Option<String> {
-        let mut kept = self.kept.get(of)?.iter();
-        kept.find(|name| self.methods.contains_key(&((*name).clone(), method.to_owned()))).cloned()
-    }
 }
 
 /// The default `message: str = ""` field of an error class declared without fields.

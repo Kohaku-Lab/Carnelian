@@ -399,7 +399,13 @@ def test_a_stop_in_another_file_names_that_file(folder: Path):
     more = "def first(xs: list[int]) -> int:\n    return xs[0]\n"
     main = "from .more import first\n\ndef main():\n    print(first([]))\n"
     code, _, said = run(folder, more=more, main=main)
-    assert (code, said) == (101, "more.crn:2: there is no item 0 in a list of 0\n")
+    expected = (
+        "Traceback (most recent call last):\n"
+        "  main.crn:4, in main\n"
+        "  more.crn:2, in first\n"
+        "more.crn:2: there is no item 0 in a list of 0\n"
+    )
+    assert (code, said) == (101, expected)
 
 
 def test_what_another_file_changes_and_keeps_is_known(folder: Path):
@@ -1061,7 +1067,13 @@ def main():
     print(Sub([], 1).first())
 """
     code, _, said = run(folder, base=base, main=main_stop)
-    assert (code, said) == (101, "base.crn:6: there is no item 0 in a list of 0\n")
+    expected = (
+        "Traceback (most recent call last):\n"
+        "  main.crn:7, in main\n"
+        "  base.crn:6, in Sub.first\n"
+        "base.crn:6: there is no item 0 in a list of 0\n"
+    )
+    assert (code, said) == (101, expected)
 
     main_assert = """
 from .base import Base
@@ -1074,7 +1086,7 @@ def main():
 """
     code, _, said = run(folder, base=base, main=main_assert)
     assert code == 101
-    assert said.startswith("base.crn:9:")
+    assert "  main.crn:7, in main\n  base.crn:9, in Sub.positive\nbase.crn:9:" in said
 
 
 def test_inherited_method_with_expanded_step_unpack_and_bind(folder: Path):
@@ -1528,3 +1540,31 @@ def main():
     print(total(head), peek(LabelNode(10, Node(20), "x")))
 """
     assert run(folder, nodes=nodes, main=main) == (0, "6 20\n", "")
+
+
+def test_cross_file_traceback_names_inherited_origin(folder: Path):
+    """Inherited methods report their defining file and line in tracebacks."""
+    base = """class Base:
+    def check(self, xs: list[int]) -> int:
+        return xs[3] + 1
+"""
+    sub = """from .base import Base
+
+class Child(Base):
+    def run(self, xs: list[int]) -> int:
+        return self.check(xs) + 1
+"""
+    main = """from .sub import Child
+
+def main():
+    print(Child().run([1]))
+"""
+    code, out, err = run(folder, base=base, sub=sub, main=main)
+    assert (code, out) == (101, "")
+    assert err == (
+        "Traceback (most recent call last):\n"
+        "  main.crn:4, in main\n"
+        "  sub.crn:5, in Child.run\n"
+        "  base.crn:3, in Child.check\n"
+        "base.crn:3: there is no item 3 in a list of 1\n"
+    )

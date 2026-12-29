@@ -70,7 +70,8 @@ impl Checker {
             _ => None,
         };
         if let (Witness::Caller, Some(word)) = (witness, word) {
-            wrong = wrong.or("say so in the first line", word);
+            let at = variable.site;
+            wrong = wrong.or("say so in the first line", word).edit(Span::new(at, at), "mutable ");
         }
 
         let is_flat = matches!(&place.ty, Type::List(item) if !item.can_change());
@@ -79,24 +80,43 @@ impl Checker {
             false => format!("own = clone({written})"),
         };
 
-        // `self` cannot be given another value.
-        let other = match witness {
-            Witness::Var(other) => Some(&self.vars[*other]),
-            _ => None,
-        };
+        self.found.push(self.add_sharing_repairs(wrong, witness, place, write));
+    }
 
-        let can_rebind = |one: &&crate::program::Variable| {
-            one.name != "self" && !matches!(one.role, Role::Me(_))
-        };
-        if let Some(other) = other.filter(can_rebind) {
-            let name = &other.name;
-            let means = format!("give `{name}` a value of its own before");
-            wrong = wrong.or(&means, format!("{name} = clone({name})"));
+    /// Appends clone or recursive-walk repairs for a sharing violation.
+    fn add_sharing_repairs(
+        &self,
+        mut wrong: Diagnostic,
+        witness: &Witness,
+        place: &Expr,
+        write: String,
+    ) -> Diagnostic {
+        if let Witness::Var(other) = witness {
+            let info = &self.vars[*other];
+            if info.name != "self" && !matches!(info.role, Role::Me(_)) {
+                let name = &info.name;
+                let means = format!("give `{name}` a value of its own before");
+                wrong = wrong.or(&means, format!("{name} = clone({name})"));
+            }
+
+            if self.has_boxed_field(&place.ty) {
+                wrong = wrong
+                    .or("walk recursively on the class", "if self.next is not None: self.next....");
+            }
         }
+
         if self.never_copied(&place.ty).is_none() {
             wrong = wrong.or("change one of your own", write);
         }
-        self.found.push(wrong);
+        wrong
+    }
+
+    /// Whether `ty` is a class with at least one recursive boxed field (`Option<Box<T>>`).
+    fn has_boxed_field(&self, ty: &Type) -> bool {
+        ty.bare()
+            .key()
+            .and_then(|name| self.heads.get(name))
+            .is_some_and(|head| head.params.iter().any(|field| field.boxed))
     }
 
     /// Says once in a function that a name is used behind its `with`.

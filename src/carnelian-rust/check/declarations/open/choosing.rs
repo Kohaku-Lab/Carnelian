@@ -16,6 +16,8 @@ pub struct Choice {
     pub chosen: Chosen,
     /// Whether the program says them in brackets.
     pub is_written: bool,
+    /// Rust bounds whose associated types are chosen by arguments.
+    pub equations: Vec<crate::imports::Open>,
 }
 
 impl Choice {
@@ -26,7 +28,7 @@ impl Choice {
         if let (Some(wanted), false) = (wanted, names.is_empty()) {
             head.gives.learn(wanted, &names, &mut chosen);
         }
-        Self { names, chosen, is_written: false }
+        Self { names, chosen, ..Self::default() }
     }
 
     /// Whether every open type in this one is known by now.
@@ -47,6 +49,7 @@ impl Checker {
         choice: &mut Choice,
         span: Span,
     ) -> Head {
+        self.infer_associated(choice, span);
         let name = &key.1;
         let imported = name.contains("::") || key.0.as_ref().is_some_and(|of| of.contains("::"));
         for one in &head.generics {

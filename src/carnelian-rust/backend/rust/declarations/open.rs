@@ -207,8 +207,9 @@ pub fn abilities(
 ) {
     let origin = Some(one.span);
     for (of, all) in &one.contracts {
-        out.line(0, &format!("\nimpl {of} for {} {{", one.name), origin);
-        if let Some(parents) = parents {
+        let path = of.strip_prefix("::").unwrap_or(of);
+        out.line(0, &format!("\nimpl {path} for {} {{", one.name), origin);
+        if let Some(parents) = parents.filter(|_| !of.starts_with("::")) {
             test_type(out, Some((&one.name, parents)), one.span);
         }
         methods(out, all);

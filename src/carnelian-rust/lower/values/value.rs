@@ -23,6 +23,7 @@ impl Lowerer<'_> {
     fn worked_out(&mut self, value: &program::Expr) -> Lowered {
         let (expr, rep) = match &value.kind {
             ExprKind::Int(number) => (Expr::Int(*number), Rep::Plain),
+            ExprKind::BigInt(digits, base) => (Self::big_literal(digits, *base), Rep::New),
             ExprKind::Float(number) => (Expr::Float(*number), Rep::Plain),
             ExprKind::Bool(one) => (Expr::Bool(*one), Rep::Plain),
             ExprKind::Text(text) => (Expr::Text(text.clone()), Rep::Slice),
@@ -73,9 +74,18 @@ impl Lowerer<'_> {
     /// Arithmetic, negation, or set/dict union operators.
     fn combined(&mut self, value: &program::Expr) -> (Expr, Rep) {
         if let ExprKind::Arithmetic { op, left, right } = &value.kind {
+            if left.ty == Type::BigInt {
+                return (self.big_operation(*op, left, right, value.span), Rep::New);
+            }
             if matches!(value.ty, Type::Set(_) | Type::Dict(..)) {
                 let (left, right) = (self.read(left), self.read(right));
                 return (Expr::binary(left, Sign::Op(*op), right), Rep::New);
+            }
+        }
+
+        if let ExprKind::Negate(inner) = &value.kind {
+            if inner.ty == Type::BigInt {
+                return (Expr::Negate(Box::new(self.read(inner))), Rep::New);
             }
         }
         (self.arithmetic(value), Rep::Plain)
@@ -245,6 +255,7 @@ impl Lowerer<'_> {
                 return self.found_copy(of, &args[0]);
             }
         }
+
         if self.is_boxed_field(value) {
             return self.read_maybe(value, value.ty.bare()).method("cloned", vec![]);
         }

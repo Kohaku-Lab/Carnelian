@@ -39,6 +39,8 @@ impl Kind {
 pub struct Repair {
     pub means: String,
     pub write: String,
+    /// A complete change to the source, when the repair needs no more decisions.
+    pub edit: Option<(Span, String)>,
 }
 
 /// One mistake in a program.
@@ -59,7 +61,15 @@ impl Diagnostic {
 
     /// The same mistake with one more repair to choose.
     pub fn or(mut self, means: impl Into<String>, write: impl Into<String>) -> Self {
-        self.repairs.push(Repair { means: means.into(), write: write.into() });
+        self.repairs.push(Repair { means: means.into(), write: write.into(), edit: None });
+        self
+    }
+
+    /// Attach a concrete edit to the last suggestion.
+    pub fn edit(mut self, span: Span, replacement: impl Into<String>) -> Self {
+        if let Some(last) = self.repairs.last_mut() {
+            last.edit = Some((span, replacement.into()));
+        }
         self
     }
 }

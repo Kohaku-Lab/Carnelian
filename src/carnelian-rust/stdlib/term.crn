@@ -1,0 +1,168 @@
+"""Style terminal output, draw on a temporary screen and read individual keys."""
+
+
+def is_tty() -> bool:
+    """Whether standard output is a terminal."""
+    rust:
+        use std::io::IsTerminal;
+        std::io::stdout().is_terminal()
+
+
+def _styled(text: str, prefix: str) -> str:
+    """Applies a style, resuming it after nested styles."""
+    if not is_tty() or not _color():
+        return text
+    reset = "\x1b[0m"
+    return prefix + text.replace(reset, reset + prefix) + reset
+
+
+def _color() -> bool:
+    """Whether the environment allows terminal styling."""
+    rust:
+        std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+            && std::env::var_os("TERM").is_none_or(|value| value != "dumb")
+
+
+def bold(text: str) -> str:
+    """Returns text in bold."""
+    return _styled(text, "\x1b[1m")
+
+
+def dim(text: str) -> str:
+    """Returns text with reduced intensity."""
+    return _styled(text, "\x1b[2m")
+
+
+def italic(text: str) -> str:
+    """Returns text in italics."""
+    return _styled(text, "\x1b[3m")
+
+
+def underline(text: str) -> str:
+    """Returns text underlined."""
+    return _styled(text, "\x1b[4m")
+
+
+def red(text: str) -> str:
+    """Returns text in red."""
+    return _styled(text, "\x1b[31m")
+
+
+def green(text: str) -> str:
+    """Returns text in green."""
+    return _styled(text, "\x1b[32m")
+
+
+def yellow(text: str) -> str:
+    """Returns text in yellow."""
+    return _styled(text, "\x1b[33m")
+
+
+def blue(text: str) -> str:
+    """Returns text in blue."""
+    return _styled(text, "\x1b[34m")
+
+
+def magenta(text: str) -> str:
+    """Returns text in magenta."""
+    return _styled(text, "\x1b[35m")
+
+
+def cyan(text: str) -> str:
+    """Returns text in cyan."""
+    return _styled(text, "\x1b[36m")
+
+
+def white(text: str) -> str:
+    """Returns text in white."""
+    return _styled(text, "\x1b[37m")
+
+
+def gray(text: str) -> str:
+    """Returns text in gray."""
+    return _styled(text, "\x1b[90m")
+
+
+def _components(red: int, green: int, blue: int) -> str:
+    """Checks and joins three color components."""
+    assert (
+        0 <= min(red, green, blue) and max(red, green, blue) <= 255
+    ), "an RGB component is from 0 to 255"
+    return f"{red};{green};{blue}"
+
+
+def rgb(text: str, red: int, green: int, blue: int) -> str:
+    """Returns text in the given RGB color."""
+    return _styled(text, f"\x1b[38;2;{_components(red, green, blue)}m")
+
+
+def on_rgb(text: str, red: int, green: int, blue: int) -> str:
+    """Returns text on the given RGB background."""
+    return _styled(text, f"\x1b[48;2;{_components(red, green, blue)}m")
+
+
+def size() -> tuple[int, int] | None:
+    """Returns (columns, rows), or None if the terminal size is unavailable."""
+    rust:
+        carnelian_std::term::size()
+
+
+def move_to(row: int, column: int) raises IoError:
+    """Moves the cursor to a row and column counted from one."""
+    assert 1 <= row <= 65535 and 1 <= column <= 65535, "terminal positions are from 1 to 65535"
+    _move(row, column) or raise
+
+
+def _move(row: int, column: int) raises IoError:
+    """Writes the cursor position."""
+    rust:
+        carnelian_std::term::move_to(row, column)
+
+
+def clear_screen() raises IoError:
+    """Clears the visible terminal and moves to the top left."""
+    rust:
+        carnelian_std::term::clear_screen()
+
+
+class Screen:
+    """A temporary full-screen display with the cursor hidden and keyboard echo off."""
+
+    def __enter__(mutable self) -> Screen:
+        """Opens the temporary screen."""
+        _enter() or stop
+        return self
+
+    def __exit__(mutable self):
+        """Restores the terminal."""
+        _leave()
+
+
+def _enter() raises IoError:
+    """Starts a terminal session."""
+    rust:
+        carnelian_std::term::enter()
+
+
+def _leave():
+    """Ends the terminal session."""
+    rust:
+        carnelian_std::term::leave();
+
+
+def read_key() -> str raises IoError:
+    """Waits for a character or a named key such as up or enter."""
+    rust:
+        carnelian_std::term::read_key()
+
+
+def poll_key(timeout_ms: int = 0) -> str | None raises IoError:
+    """Gives a key, or None when the timeout in milliseconds expires."""
+    assert timeout_ms >= 0, "a timeout is never negative"
+    return _poll(timeout_ms) or raise
+
+
+def _poll(timeout_ms: int) -> str | None raises IoError:
+    """Waits up to the given timeout for a key."""
+    rust:
+        carnelian_std::term::poll_key(timeout_ms)

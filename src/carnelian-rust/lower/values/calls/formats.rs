@@ -161,6 +161,7 @@ impl Lowerer<'_> {
                 parts.iter().for_each(|part| self.is_shown(part));
             }
 
+            Type::BigInt => self.needs(Helper::ReprBigInt),
             Type::Sized(_) => self.needs(Helper::ReprSized),
             Type::Distinct(name, base) => {
                 self.needs(Helper::Repr);
@@ -208,8 +209,8 @@ impl Lowerer<'_> {
 
     /// A value and how Rust has to write it, for what stands behind its `:`.
     fn with_spec(&mut self, value: &program::Expr, spec: &Spec) -> (Expr, String) {
-        let is_number = !spec.repr && matches!(value.ty, Type::Int | Type::Float);
-        let is_plain_int = value.ty == Type::Int && spec.digits.is_none();
+        let is_number = !spec.repr && value.ty.is_number();
+        let is_plain_int = matches!(value.ty, Type::Int | Type::BigInt) && spec.digits.is_none();
 
         // The number itself.
         let mut text = match spec.digits {
@@ -217,7 +218,7 @@ impl Lowerer<'_> {
             None => self.shown(value),
             Some(digits) => {
                 let mut number = match value.ty {
-                    Type::Int => self.float_of(value),
+                    Type::Int | Type::BigInt => self.float_of(value),
                     _ => self.plain(value),
                 };
 
@@ -230,11 +231,10 @@ impl Lowerer<'_> {
         };
 
         if spec.is_grouped {
-            text = match is_plain_int {
-                true => text.method("to_string", vec![]).borrow(),
-                false => text.borrow(),
-            };
-            text = self.help(Helper::Grouped, vec![text]);
+            if is_plain_int {
+                text = text.method("to_string", vec![]);
+            }
+            text = self.help(Helper::Grouped, vec![text.borrow()]);
         }
         if spec.is_percent {
             let args = vec![text];

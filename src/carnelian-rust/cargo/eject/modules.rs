@@ -51,11 +51,31 @@ pub fn replace_includes(project: &Path, folder: &Path) -> io::Result<Result<Repl
             is_new = true;
         }
 
+        if let Some(cleaned) = strip_traceback_install(&text) {
+            text = cleaned;
+            is_new = true;
+        }
+
         if is_new {
             files.push((path, text));
         }
     }
     Ok(Ok(Replaced { files, missing: missing.into_iter().collect() }))
+}
+
+/// Removes standalone `carnelian_tracebacks::install();` lines once Carnelian is ejected.
+fn strip_traceback_install(text: &str) -> Option<String> {
+    let mut kept = String::with_capacity(text.len());
+    let mut removed = false;
+
+    for line in text.split_inclusive('\n') {
+        if line.trim() == "carnelian_tracebacks::install();" {
+            removed = true;
+        } else {
+            kept.push_str(line);
+        }
+    }
+    removed.then_some(kept)
 }
 
 /// Where a text takes in what `build.rs` made, and for which folder below the one that it was called with.

@@ -20,6 +20,8 @@ pub struct Expr {
 #[derive(Clone, Debug)]
 pub enum ExprKind {
     Int(i64),
+    /// The digits and base of a literal beyond the range of int.
+    BigInt(String, u32),
     Float(f64),
     Bool(bool),
     Text(String),

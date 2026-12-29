@@ -3,6 +3,16 @@
 Colors for `.crn` files, and what is wrong with them while you write: each mistake at its place, with the words that repair
 it. Names that a file takes from another one are checked against what is written there now, saved or not.
 
+Hover over a name for its type or signature. Go to Definition (F12) follows imports and opens the embedded
+standard library read-only. Outline shows the classes, fields, methods and functions in the file.
+Type `.` after an object for its members or `from std.` for modules. In a call the editor highlights the
+current parameter, including a named argument. Quick Fix can add `mutable` to a parameter or handle a
+failing call with `or stop` or, when the function already declares the error, `or raise`.
+
+Find All References (Shift+F12) follows imports in open files and the workspace. Rename Symbol (F2) works
+for local variables when every use is known. Parameters, exported names and members can have callers outside
+the file, so the server leaves them alone.
+
 It needs the command `carnelian`. When that is not on the path, the setting `carnelian.command` says where it is:
 
 ```json

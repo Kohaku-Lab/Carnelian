@@ -19,11 +19,18 @@ impl Checker {
             if at < skip {
                 continue;
             }
-            let update = self.list_update(&lines[at..]);
-            if update.is_some() {
-                skip = at + 3;
-            }
-            let line = update.as_ref().unwrap_or(line);
+
+            let rest = &lines[at..];
+            let folded = self
+                .list_update(rest)
+                .map(|stmt| (stmt, 3))
+                .or_else(|| self.popped_item(rest).map(|stmt| (stmt, 2)));
+            let line = if let Some((line, count)) = &folded {
+                skip = at + count;
+                line
+            } else {
+                line
+            };
 
             let before: Vec<bool> = self.loops.iter().map(|one| one.is_ending).collect();
             self.ends_loops(&lines[at..]);

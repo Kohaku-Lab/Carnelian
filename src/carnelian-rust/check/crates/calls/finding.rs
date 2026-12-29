@@ -105,6 +105,21 @@ impl Checker {
         self.call_rust(Called { path, name, of: None, known: Chosen::new() }, signature, written)
     }
 
+    /// A default method supplied by a Rust trait on a class of this program.
+    pub fn rust_default(
+        &mut self,
+        of: &Expr,
+        name: &str,
+        how: Written,
+    ) -> Option<(ExprKind, Type)> {
+        let traits = self.kept.get(of.ty.key()?)?;
+        let paths = traits.iter().filter_map(|path| path.strip_prefix("::").map(str::to_owned));
+        let (path, signature) = self.of_a_trait(paths.collect(), name)?;
+        let known = Chosen::from([("Self".to_owned(), of.ty.clone())]);
+        let path = RustName::OfTrait(path, name.to_owned());
+        Some(self.call_rust(Called { path, name, of: Some(of.clone()), known }, &signature, how))
+    }
+
     /// `of.name(args)`, where `of` is a value of a crate.
     pub fn call_on_rust(
         &mut self,

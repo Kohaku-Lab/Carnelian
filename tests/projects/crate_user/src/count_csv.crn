@@ -1,0 +1,26 @@
+"""Count bytes without storing the CSV file."""
+
+from rust.csv import Writer
+from rust.std.io import Write
+
+
+class Counter(Write):
+    count: int = 0
+
+    def write(mutable self, buf: bytes) -> usize raises IoError:
+        self.count += len(buf)
+        return usize(len(buf))
+
+    def flush(mutable self) raises IoError:
+        pass
+
+
+def size() -> int:
+    counter = Counter()
+    counter.write_all(b"id,name\n") or stop
+    writer = Writer.from_writer(counter)
+    writer.write_record([b"1", b"Tea"]) or stop
+    writer.write_record([b"2", b"Milk, hot"]) or stop
+    writer.flush() or stop
+    saved = writer.into_inner() or stop
+    return saved.count

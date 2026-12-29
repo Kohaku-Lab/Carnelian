@@ -49,7 +49,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
 
         "trait" => {
             last.clone_from(&name);
-            api.items.insert(name, Item::Trait(BTreeMap::new()));
+            api.items.insert(name, Item::Trait(contract(words)?));
         }
         "const" => {
             let one = shape(&mut words)?;
@@ -69,11 +69,23 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
                 "+" => Some(shape(&mut words)?),
                 _ => None,
             };
-            api.impls.push(Impl { of: name, target, open, item });
+            let associated = associations(&mut words)?;
+            api.impls.push(Impl { of: name, target, open, item, associated });
         }
         _ => {}
     }
     Some(())
+}
+
+/// What the trait requires from an implementation.
+fn contract(mut words: SplitWhitespace) -> Option<crate::imports::RustTrait> {
+    let mut one = crate::imports::RustTrait::default();
+    match words.next()? {
+        "needs" => one.required = words.map(str::to_owned).collect(),
+        "blocked" => one.blocked = Some(rest(words)),
+        _ => return None,
+    }
+    Some(one)
 }
 
 /// Puts a function where it belongs. One with a path stands alone.
@@ -84,7 +96,7 @@ fn belongs(api: &mut Api, last: &str, name: String, one: Callable) {
     }
     match api.items.get_mut(last) {
         Some(Item::Type(of)) => drop(of.functions.insert(name, one)),
-        Some(Item::Trait(functions)) => drop(functions.insert(name, one)),
+        Some(Item::Trait(of)) => drop(of.functions.insert(name, one)),
         _ => {}
     }
 }
@@ -103,12 +115,30 @@ fn many<T>(
     (0..count).map(|_| one(words)).collect()
 }
 
+/// The associated types on an implementation.
+fn associations(words: &mut SplitWhitespace) -> Option<BTreeMap<String, Shape>> {
+    let mut found = BTreeMap::new();
+    while let Some(name) = words.next() {
+        found.insert(name.to_owned(), shape(words)?);
+    }
+    Some(found)
+}
+
 /// The open types, each with its traits.
 fn open(words: &mut SplitWhitespace) -> Option<Vec<Open>> {
     many(words, |words| {
         let name = words.next()?.to_owned();
         let traits = many(words, |words| words.next().map(str::to_owned))?;
-        Some(Open { name, traits })
+        let mut equalities = Vec::new();
+
+        while words.clone().next() == Some("=") {
+            words.next();
+            let owner = words.next()?.to_owned();
+            let name = words.next()?.to_owned();
+            let shape = shape(words)?;
+            equalities.push(crate::imports::Equality { owner, name, shape });
+        }
+        Some(Open { name, traits, equalities })
     })
 }
 

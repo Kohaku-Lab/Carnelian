@@ -7,6 +7,15 @@ use crate::source::Span;
 use crate::types::builtins::Function;
 use crate::types::Type;
 
+/// Whether `hash` knows a number for a value or each part of its tuple.
+pub(super) fn has_number(value: &Expr) -> bool {
+    match &value.kind {
+        ExprKind::Tuple(parts) => parts.iter().all(has_number),
+        _ if matches!(value.ty, Type::Distinct(..)) => value.ty.is_key(),
+        _ => matches!(value.ty, Type::Int | Type::BigInt | Type::Bool | Type::Str | Type::Bytes),
+    }
+}
+
 impl Checker {
     /// The operation that a class supplies for a conversion, if it has one.
     pub(super) fn conversion(

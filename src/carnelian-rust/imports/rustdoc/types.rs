@@ -7,7 +7,7 @@ use crate::imports::rustdoc::docs::{is_unstable, Doc};
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::rustdoc::signatures::{signature, Block};
-use crate::imports::{Callable, Impl, Json, RustType, Shape};
+use crate::imports::{Impl, Json, RustTrait, RustType, Shape};
 
 /// The trait of what can be made of something else.
 const FROM: &str = "std::convert::From";
@@ -120,23 +120,53 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
 }
 
 /// A trait with its functions, of which `Self` is open.
-pub fn rust_trait(doc: Doc, inner: &Json) -> BTreeMap<String, Callable> {
+pub fn rust_trait(doc: Doc, inner: &Json) -> RustTrait {
     let mut scope = Scope::default();
     scope.me = Some(Shape::Open("Self".to_owned()));
     let is_simple = scope.read(doc, inner.get("generics"));
     let block = Block { scope, generics: inner.get("generics"), defaults: Vec::new() };
 
-    let mut found = BTreeMap::new();
+    let mut found = RustTrait { blocked: blocked(inner), ..RustTrait::default() };
     for id in inner.get("items").items() {
         let Some((_, item)) = doc.item(id).filter(|(_, item)| !is_unstable(item)) else {
             continue;
         };
-        if item.get("inner").only().0 == "function" {
+        let name = item.get("name").text().to_owned();
+        let (kind, part) = item.get("inner").only();
+
+        if kind == "function" {
+            if !part.get("has_body").is_true() {
+                found.required.push(name.clone());
+            }
             let made = is_simple.clone().and_then(|()| signature(doc, item, Some(&block)));
-            found.insert(item.get("name").text().to_owned(), made);
+            found.functions.insert(name, made);
+        } else if found.blocked.is_none() && matches!(kind, "assoc_type" | "assoc_const") {
+            found.blocked = Some(format!("it declares an associated item `{name}`"));
         }
     }
+
+    if found.blocked.is_some() {
+        found.required.clear();
+    }
     found
+}
+
+/// What prevents writing an implementation independently of the method signatures.
+fn blocked(inner: &Json) -> Option<String> {
+    if inner.get("is_unsafe").is_true() || inner.get("is_auto").is_true() {
+        return Some("it is not for you to implement".to_owned());
+    }
+    if !inner.get("generics").get("params").items().is_empty() {
+        return Some("the trait needs type parameters".to_owned());
+    }
+
+    for bound in inner.get("bounds").items() {
+        let name = bound.get("trait_bound").get("trait").get("path").text();
+        if !matches!(name, "Sized" | "PointeeSized") {
+            return Some(format!("it also requires `{name}`"));
+        }
+    }
+    None
 }
 
 /// Notes which types have a trait of this crate.
@@ -175,8 +205,9 @@ fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     // What stands for a type that nobody has to say is of no interest.
     let is_in = |name: &str| target.has(&|one| matches!(one, Shape::Open(of) if of == name));
+    let associated = super::associated::definitions(doc, one, &scope, &path);
     let open = scope.open.into_iter().filter(|one| is_in(&one.name)).collect();
-    Some(Impl { of: path, target, open, item })
+    Some(Impl { of: path, target, open, item, associated })
 }
 
 /// The type that a block calls `name`: what an iterator gives, or what a value stands for.

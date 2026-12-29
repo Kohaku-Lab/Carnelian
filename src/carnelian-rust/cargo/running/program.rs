@@ -61,7 +61,8 @@ fn main_of(module: &Module) -> Option<String> {
         true => RAISING.split_once("\n\n").map_or("", |(_, call)| call).trim(),
         false => "program::main();",
     };
-    Some(MAIN.replace("{CALL}", call))
+    let text = MAIN.replace("{TRACEBACK}", crate::backend::rust::TRACEBACK);
+    Some(text.replace("{CALL}", call))
 }
 
 /// The program around a module, with `{CALL}` where the call of its `main` belongs.

@@ -1,0 +1,32 @@
+from rust.std.io import Read, Write
+
+
+class Missing:
+    count: int = 0
+
+
+implement Write for Missing:
+    def flush(mutable self) raises IoError:
+        pass
+
+
+class Wrong:
+    count: int = 0
+
+
+implement Write for Wrong:
+    def write(self, buf: bytes) -> int:
+        return len(buf)
+
+    def close(self):
+        pass
+
+
+implement Read for Wrong:
+    def read(self):
+        pass
+
+
+implement Write for str:
+    def flush(mutable self) raises IoError:
+        pass

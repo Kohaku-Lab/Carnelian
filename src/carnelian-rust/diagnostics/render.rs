@@ -25,7 +25,7 @@ pub fn render(diagnostic: &Diagnostic, file: &SourceFile) -> String {
 
     // The repairs, with what to write in one column.
     let longest = diagnostic.repairs.iter().map(|one| width(&one.means)).max().unwrap_or(0);
-    for Repair { means, write } in &diagnostic.repairs {
+    for Repair { means, write, .. } in &diagnostic.repairs {
         let gap = " ".repeat(longest - width(means));
         out += &format!("{margin} = {means}: {gap}{write}\n");
     }

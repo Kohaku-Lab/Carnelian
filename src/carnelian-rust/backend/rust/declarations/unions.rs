@@ -25,8 +25,12 @@ pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {
             line(1, "}");
             line(0, "}");
         }
+
         if union.compare_numbers {
             equality(&mut line, one, name);
+        }
+        if union.hash_numbers {
+            hashing(&mut line, one, name);
         }
     }
 
@@ -49,11 +53,45 @@ fn equality(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str) {
         line(3, &format!("(Self::{tag}(a), Self::{tag}(b)) => a == b,"));
     }
 
-    line(3, "(Self::Int(i), Self::Float(f)) | (Self::Float(f), Self::Int(i)) => {");
-    line(4, "crn::exact(*i, *f) == 0.0");
-    line(3, "}");
-    if one.variants.len() > 2 {
+    let has = |tag| one.variants.iter().any(|v| v.name == tag);
+    if has("Int") && has("Float") {
+        line(3, "(Self::Int(i), Self::Float(f)) | (Self::Float(f), Self::Int(i)) => {");
+        line(4, "crn::exact(*i, *f) == 0.0");
+        line(3, "}");
+    }
+
+    if has("Int") && has("Bigint") {
+        line(3, "(Self::Int(i), Self::Bigint(n)) | (Self::Bigint(n), Self::Int(i)) => {");
+        line(4, "carnelian_std::bigint::integer(n) == Ok(*i)");
+        line(3, "}");
+    }
+    if has("Bigint") && has("Float") {
+        line(3, "(Self::Bigint(n), Self::Float(f)) | (Self::Float(f), Self::Bigint(n)) => {");
+        line(4, "carnelian_std::bigint::compare(n, *f) == 0.0");
+        line(3, "}");
+    }
+
+    let numbers = ["Int", "Float", "Bigint"].into_iter().filter(|tag| has(*tag)).count();
+    if one.variants.len() > numbers {
         line(3, "_ => false,");
+    }
+    line(2, "}");
+    line(1, "}");
+    line(0, "}");
+}
+
+/// Hashes equal int and bigint members with the same representation.
+fn hashing(line: &mut impl FnMut(usize, &str), one: &Enum, name: &str) {
+    line(0, &format!("\nimpl Eq for {name} {{}}"));
+    line(0, &format!("\nimpl std::hash::Hash for {name} {{"));
+    line(1, "fn hash<H: std::hash::Hasher>(&self, state: &mut H) {");
+    line(2, "match self {");
+
+    line(3, "Self::Int(i) => carnelian_std::bigint::BigInt::from(*i).hash(state),");
+    for variant in &one.variants {
+        if variant.name != "Int" {
+            line(3, &format!("Self::{}(value) => value.hash(state),", variant.name));
+        }
     }
     line(2, "}");
     line(1, "}");

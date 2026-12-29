@@ -1,0 +1,38 @@
+"""Redirected terminal output and missing keyboard input."""
+
+from std.term import (
+    Screen,
+    bold,
+    clear_screen,
+    is_tty,
+    move_to,
+    on_rgb,
+    poll_key,
+    read_key,
+    red,
+    rgb,
+    size,
+)
+
+
+def main():
+    """Checks plain output and the errors of a redirected keyboard."""
+    if is_tty():
+        return
+    assert size() is None
+    assert bold(red("café")) == "café"
+    assert on_rgb(rgb("x", 0, 5, 255), 20, 30, 40) == "x"
+    with Screen():
+        move_to(1, 2) or stop
+        clear_screen() or stop
+
+    try:
+        read_key()
+        assert False, "a pipe is not a keyboard"
+    except IoError:
+        pass
+    try:
+        poll_key()
+        assert False, "a pipe is not a keyboard"
+    except IoError:
+        pass

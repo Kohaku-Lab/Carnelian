@@ -25,20 +25,9 @@ pub fn class(out: &mut Rust, one: &Struct) {
 
     // How it is made.
     out.line(0, &format!("impl{generics} {}{args} {{", one.name), origin);
-    class_consts(out, &one.consts);
-    let mut line = |deep: usize, text: &str| out.line(deep, text, origin);
+    class_consts(out, &one.written, &one.consts);
     if one.maker.is_none() {
-        let taken = one.fields.iter().zip(&params).filter(|(field, _)| field.value.is_none());
-        let params: Vec<&str> = taken.map(|(_, param)| param.as_str()).collect();
-        let names = one.fields.iter().map(|field| match &field.value {
-            Some(made) => format!("{}: {}", field.name, value(made, 0)),
-            None => field.name.clone(),
-        });
-
-        let names: Vec<String> = names.collect();
-        line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
-        line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"));
-        line(1, "}");
+        default_new(out, one, &params);
     }
 
     if let Some(maker) = &one.maker {
@@ -63,6 +52,25 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     line(2, &format!("Self::new({})", values.join(", ")));
     line(1, "}");
     line(0, "}");
+}
+
+/// Writes the generated `new` constructor for a class without a custom `__init__`.
+fn default_new(out: &mut Rust, one: &Struct, params: &[String]) {
+    let origin = Some(one.span);
+    let taken = one.fields.iter().zip(params).filter(|(field, _)| field.value.is_none());
+    let params: Vec<&str> = taken.map(|(_, param)| param.as_str()).collect();
+    let names = one.fields.iter().map(|field| match &field.value {
+        Some(made) => format!("{}: {}", field.name, value(made, 0)),
+        None => field.name.clone(),
+    });
+
+    let names: Vec<String> = names.collect();
+    let scope = format!("{}.__init__", one.written);
+    out.in_scope(&scope, |out| {
+        out.line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")), origin);
+        out.line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"), origin);
+        out.line(1, "}", origin);
+    });
 }
 
 /// Writes how an object is written as text, which is how the program makes it.
@@ -93,7 +101,7 @@ pub fn shown(out: &mut Rust, one: &Struct) {
 }
 
 /// Writes associated constants and lazy container accessors inside an `impl` block.
-pub fn class_consts(out: &mut Rust, consts: &[Const]) {
+pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
     for one in consts {
         let (vis, name, ty, given) = (public(one.public), &one.name, &one.ty, value(&one.value, 0));
         let origin = Some(one.span);
@@ -106,11 +114,15 @@ pub fn class_consts(out: &mut Rust, consts: &[Const]) {
             out.line(1, "}", origin);
         } else {
             let lock = "std::sync::LazyLock";
-            out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
+            let scope = format!("{owner}.{}", name.trim_start_matches("r#"));
 
-            out.line(2, &format!("static VALUE: {lock}<{ty}> = {lock}::new(|| {given});"), origin);
-            out.line(2, "&VALUE", origin);
-            out.line(1, "}", origin);
+            out.in_scope(&scope, |out| {
+                out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
+                let init = format!("static VALUE: {lock}<{ty}> = {lock}::new(|| {given});");
+                out.line(2, &init, origin);
+                out.line(2, "&VALUE", origin);
+                out.line(1, "}", origin);
+            });
         }
 
         out.line(0, "", None);
@@ -124,7 +136,7 @@ pub fn error_methods(out: &mut Rust, one: &Struct) {
     }
 
     out.line(0, &format!("\nimpl {} {{", one.name), Some(one.span));
-    class_consts(out, &one.consts);
+    class_consts(out, &one.written, &one.consts);
     methods(out, &one.methods);
     out.line(0, "}", Some(one.span));
 }

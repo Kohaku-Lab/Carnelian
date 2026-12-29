@@ -5,6 +5,11 @@
 pub enum Helper {
     /// Gives an int without its sign.
     Abs,
+    /// Checks the result of bigint arithmetic.
+    BigResult,
+    ParseBigInt,
+    ReprBigInt,
+    ShownBigInt,
     /// The best item of a comprehension so far.
     Best,
     /// Writes a bool as text.
@@ -240,7 +245,12 @@ impl Helper {
                 &[Helper::SliceIndices]
             }
 
-            Helper::ParseFloat | Helper::ParseInt => &[Helper::ParseError, Helper::Strip],
+            Helper::ShownBigInt => &[Helper::Shown, Helper::ReprBigInt],
+            Helper::ReprBigInt => &[Helper::Repr],
+            Helper::ParseBigInt | Helper::ParseFloat | Helper::ParseInt => {
+                &[Helper::ParseError, Helper::Strip]
+            }
+
             Helper::Repr => &[Helper::BoolText, Helper::FloatText],
             Helper::ReprDict | Helper::ReprSet | Helper::ReprSized | Helper::ReprTuple => {
                 &[Helper::Repr]

@@ -22,7 +22,7 @@ pub fn not_fixed(
         ExprKind::Call { callee, args } => {
             let wrong = match &callee.kind {
                 ExprKind::Attribute { of, .. } => no_name(of),
-                ExprKind::Name(name) if Size::named(name).is_some() => None,
+                ExprKind::Name(name) if Size::named(name).is_some() || name == "bigint" => None,
                 ExprKind::Name(name) if name == "set" && args.is_empty() => None,
                 ExprKind::Name(name) if is_class(name) => None,
                 _ => Some(callee.span),

@@ -27,9 +27,11 @@ pub fn function(out: &mut Rust, deep: usize, one: &Function) {
         return out.line(deep, &format!("{head} {{}}"), origin);
     }
 
-    out.line(deep, &format!("{head} {{"), origin);
-    block(out, deep + 1, &one.body);
-    out.line(deep, "}", origin);
+    out.in_scope(&one.written, |out| {
+        out.line(deep, &format!("{head} {{"), origin);
+        block(out, deep + 1, &one.body);
+        out.line(deep, "}", origin);
+    });
 }
 
 /// Writes the original body and a wrapper that is shared across calls.
@@ -41,7 +43,7 @@ fn decorated(out: &mut Rust, one: &Function) {
     let names = one.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
 
     let mut body = Rust::default();
-    block(&mut body, 2, &one.body);
+    body.in_scope(&one.written, |body| block(body, 2, &one.body));
     let original = free(one, &body.text, "original");
     let wrapped = free(one, &body.text, "WRAPPED");
     let start = format!("std::sync::Arc::new({original})");
@@ -53,8 +55,7 @@ fn decorated(out: &mut Rust, one: &Function) {
 
     out.line(0, &format!("{} {{", head(one)), origin);
     out.line(1, &format!("{} {{", head(&original)), origin);
-    out.text.push_str(&body.text);
-    out.origins.extend(body.origins);
+    out.append(body);
     out.line(1, "}", origin);
 
     let lock = "std::sync::LazyLock";

@@ -67,7 +67,10 @@ impl Checker {
                 vars: Vec::new(),
                 gives: head.gives.clone(),
                 lent: self.lent_by(head),
+
                 raises: head.raises.clone(),
+                cursors: std::collections::HashSet::new(),
+                relinks: Vec::new(),
                 body: Vec::new(),
                 span: Span::default(),
             })

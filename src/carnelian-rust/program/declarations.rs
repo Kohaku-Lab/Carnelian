@@ -1,9 +1,11 @@
 //! What a module holds.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
-use crate::program::{CopiedSpan, Expr, Keeps, Lent, MethodKind, Mode, Passing, Stmt, Variable};
+use crate::program::{
+    CopiedSpan, Expr, Keeps, Lent, MethodKind, Mode, Passing, Relink, Stmt, VarId, Variable,
+};
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
@@ -224,6 +226,10 @@ pub struct Function {
     pub lent: Option<Lent>,
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
+    /// Locals lowered as reborrowed mutable cursors (`&mut T`).
+    pub cursors: HashSet<VarId>,
+    /// In-place linked-list relinking loops lowered via `.take()`.
+    pub relinks: Vec<Relink>,
     pub body: Vec<Stmt>,
     /// Where its name stands.
     pub span: Span,

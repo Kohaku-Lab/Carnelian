@@ -391,12 +391,12 @@ no std::char::from_digit its crate says that it is outdated
 no std::char::from_u32 its crate says that it is outdated
 no std::char::from_u32_unchecked it is `unsafe`
 other std::clone a module
-trait std::clone::Clone
+trait std::clone::Clone needs clone
 fn clone looks 0 0 0 open Self - 0 -
 fn clone_from changes 0 1 Self 0 1 source openref Self () - 0 -
 other std::cmp a module
-trait std::cmp::Eq
-trait std::cmp::Ord
+trait std::cmp::Eq blocked it also requires `PartialEq`
+trait std::cmp::Ord blocked it also requires `Eq`
 fn clamp uses 0 1 Self 1 std::marker::Sized 2 min open Self max open Self open Self - 0 -
 fn cmp looks 0 0 1 other openref Self type std::cmp::Ordering 0 - 0 -
 fn max uses 0 1 Self 1 std::marker::Sized 1 other open Self open Self - 0 -
@@ -411,10 +411,10 @@ fn is_ne uses 0 0 0 bool - 0 -
 fn reverse uses 0 0 0 type std::cmp::Ordering 0 - 0 -
 fn then uses 0 0 1 other type std::cmp::Ordering 0 type std::cmp::Ordering 0 - 0 -
 fn then_with uses 1 F 0 1 f fn 0 type std::cmp::Ordering 0 - type std::cmp::Ordering 0 - 0 -
-trait std::cmp::PartialEq
+trait std::cmp::PartialEq blocked the trait needs type parameters
 fn eq looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn ne looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
-trait std::cmp::PartialOrd
+trait std::cmp::PartialOrd blocked the trait needs type parameters
 fn ge looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn gt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn le looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
@@ -983,22 +983,22 @@ fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryRe
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 -
 other std::convert a module
-trait std::convert::AsMut
+trait std::convert::AsMut blocked the trait needs type parameters
 no as_mut it gives something that it changes
-trait std::convert::AsRef
+trait std::convert::AsRef blocked the trait needs type parameters
 fn as_ref looks 0 1 T 1 core::marker::PointeeSized 0 openref T - 0 lends
-trait std::convert::From
+trait std::convert::From blocked the trait needs type parameters
 fn from none 0 1 T 0 1 value open T open Self - 0 -
 type std::convert::Infallible owns 0
-trait std::convert::Into
+trait std::convert::Into blocked the trait needs type parameters
 fn into uses 0 1 T 0 0 open T - 0 -
-trait std::convert::TryFrom
+trait std::convert::TryFrom blocked the trait needs type parameters
 no try_from it fails with an error that is no type of a crate
-trait std::convert::TryInto
+trait std::convert::TryInto blocked the trait needs type parameters
 no try_into it fails with an error that is no type of a crate
 fn std::convert::identity none 1 T 1 T 0 1 x open T open T - 0 -
 other std::default a module
-trait std::default::Default
+trait std::default::Default needs default
 fn default none 0 0 0 open Self - 0 -
 other std::env a module
 type std::env::Args owns 0
@@ -1033,7 +1033,7 @@ fn std::env::var_os none 1 K 0 1 key &str maybe type std::ffi::OsString 0 - 0 -
 fn std::env::vars none 0 0 0 type std::env::Vars 0 - 0 -
 fn std::env::vars_os none 0 0 0 type std::env::VarsOs 0 - 0 -
 other std::error a module
-trait std::error::Error
+trait std::error::Error blocked it also requires `Debug`
 no cause its crate says that it is outdated
 no description its crate says that it is outdated
 no source it gives a value that is any of several
@@ -1201,9 +1201,9 @@ other std::fmt a module
 type std::fmt::Alignment owns 0
 type std::fmt::Arguments borrows 0
 fn as_str looks 0 0 0 maybe &str - 0 -
-trait std::fmt::Binary
+trait std::fmt::Binary needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::Debug
+trait std::fmt::Debug needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 type std::fmt::DebugList borrows 0
 fn entries changes 2 D I 1 D 1 std::fmt::Debug 1 entries list open D mut std::fmt::DebugList 0 - 0 lends
@@ -1230,7 +1230,7 @@ type std::fmt::DebugTuple borrows 0
 no field it takes a value that is any of several
 fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
-trait std::fmt::Display
+trait std::fmt::Display needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 type std::fmt::Error owns 0
 type std::fmt::Formatter borrows 0
@@ -1253,20 +1253,20 @@ fn width looks 0 0 0 maybe int usize - 0 -
 fn write_fmt changes 0 0 1 fmt type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 data &str () std::fmt::Error 0 -
 type std::fmt::FromFn owns 1 F
-trait std::fmt::LowerExp
+trait std::fmt::LowerExp needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::LowerHex
+trait std::fmt::LowerHex needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::Octal
+trait std::fmt::Octal needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::Pointer
+trait std::fmt::Pointer needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 other std::fmt::Result another name for a type
-trait std::fmt::UpperExp
+trait std::fmt::UpperExp needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::UpperHex
+trait std::fmt::UpperHex needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-trait std::fmt::Write
+trait std::fmt::Write needs write_str
 no write_char it takes something that the language keeps in another way
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 s &str () std::fmt::Error 0 -
@@ -1353,17 +1353,17 @@ no std::fs::soft_link its crate says that it is outdated
 fn std::fs::symlink_metadata none 1 P 1 P 1 AsRef<Path> 1 path open P type std::fs::Metadata 0 std::io::Error 0 -
 fn std::fs::write none 2 P C 1 P 1 AsRef<Path> 2 path open P contents &bytes () std::io::Error 0 -
 other std::hash a module
-trait std::hash::BuildHasher
+trait std::hash::BuildHasher blocked it declares an associated item `Hasher`
 no build_hasher it gives a type that the language does not have
 no hash_one it asks more of its types than the language can say
 type std::hash::BuildHasherDefault owns 1 H
 fn new none 0 1 H 0 0 type std::hash::BuildHasherDefault 1 open H - 0 -
 type std::hash::DefaultHasher owns 0
 fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 -
-trait std::hash::Hash
+trait std::hash::Hash blocked it also requires `marker::PointeeSized`
 no hash it takes something that it changes
 no hash_slice it takes something that it changes
-trait std::hash::Hasher
+trait std::hash::Hasher needs finish write
 fn finish looks 0 0 0 int u64 - 0 -
 fn write changes 0 0 1 bytes &bytes () - 0 -
 fn write_i128 changes 0 0 1 i int i128 () - 0 -
@@ -1384,7 +1384,7 @@ type std::hash::SipHasher owns 0
 no new its crate says that it is outdated
 no new_with_keys its crate says that it is outdated
 other std::io a module
-trait std::io::BufRead
+trait std::io::BufRead blocked it also requires `Read`
 fn consume changes 0 0 1 amount int usize () - 0 -
 fn fill_buf changes 0 0 0 &bytes std::io::Error 0 lends
 fn lines uses 0 1 Self 1 std::marker::Sized 0 type std::io::Lines 1 open Self - 0 -
@@ -1448,7 +1448,7 @@ type std::io::IoSliceMut borrows 0
 fn advance changes 0 0 1 n int usize () - 0 -
 no advance_slices it takes something that it changes
 no new it takes something that it changes
-trait std::io::IsTerminal
+trait std::io::IsTerminal blocked it also requires `crate::sealed::Sealed`
 fn is_terminal looks 0 0 0 bool - 0 -
 type std::io::LineWriter owns 1 W
 no get_mut it gives something that it changes
@@ -1461,7 +1461,7 @@ type std::io::PipeReader owns 0
 fn try_clone looks 0 0 0 type std::io::PipeReader 0 std::io::Error 0 -
 type std::io::PipeWriter owns 0
 fn try_clone looks 0 0 0 type std::io::PipeWriter 0 std::io::Error 0 -
-trait std::io::Read
+trait std::io::Read needs read
 no by_ref it gives something that it changes
 fn bytes uses 0 1 Self 1 std::marker::Sized 0 type std::io::Bytes 1 open Self - 0 -
 fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R type std::io::Chain 2 open Self open R - 0 -
@@ -1473,7 +1473,7 @@ no read_vectored it takes something that it changes
 fn take uses 0 1 Self 1 std::marker::Sized 1 limit int u64 type std::io::Take 1 open Self - 0 -
 type std::io::Repeat owns 0
 other std::io::Result another name for a type
-trait std::io::Seek
+trait std::io::Seek needs seek
 fn rewind changes 0 0 0 () std::io::Error 0 -
 fn seek changes 0 0 1 pos type std::io::SeekFrom 0 int u64 std::io::Error 0 -
 fn seek_relative changes 0 0 1 offset int i64 () std::io::Error 0 -
@@ -1498,7 +1498,7 @@ fn get_ref looks 0 1 T 0 0 openref T - 0 lends
 fn into_inner uses 0 1 T 0 0 open T - 0 -
 fn limit looks 0 1 T 0 0 int u64 - 0 -
 fn set_limit changes 0 1 T 0 1 limit int u64 () - 0 -
-trait std::io::Write
+trait std::io::Write needs write flush
 no by_ref it gives something that it changes
 fn flush changes 0 0 0 () std::io::Error 0 -
 fn write changes 0 0 1 buf &bytes int usize std::io::Error 0 -
@@ -1511,7 +1511,7 @@ no std::io::copy it takes something that it changes
 fn std::io::empty none 0 0 0 type std::io::Empty 0 - 0 -
 fn std::io::pipe none 0 0 0 tuple 2 type std::io::PipeReader 0 type std::io::PipeWriter 0 std::io::Error 0 -
 other std::io::prelude a module
-trait std::io::prelude::BufRead
+trait std::io::prelude::BufRead blocked it also requires `Read`
 fn consume changes 0 0 1 amount int usize () - 0 -
 fn fill_buf changes 0 0 0 &bytes std::io::Error 0 lends
 fn lines uses 0 1 Self 1 std::marker::Sized 0 type std::io::Lines 1 open Self - 0 -
@@ -1519,7 +1519,7 @@ no read_line it takes something that it changes
 no read_until it takes something that it changes
 fn skip_until changes 0 0 1 byte int u8 int usize std::io::Error 0 -
 fn split uses 0 1 Self 1 std::marker::Sized 1 byte int u8 type std::io::Split 1 open Self - 0 -
-trait std::io::prelude::Read
+trait std::io::prelude::Read needs read
 no by_ref it gives something that it changes
 fn bytes uses 0 1 Self 1 std::marker::Sized 0 type std::io::Bytes 1 open Self - 0 -
 fn chain uses 1 R 2 R 1 std::io::Read Self 1 std::marker::Sized 1 next open R type std::io::Chain 2 open Self open R - 0 -
@@ -1529,12 +1529,12 @@ no read_to_end it takes something that it changes
 no read_to_string it takes something that it changes
 no read_vectored it takes something that it changes
 fn take uses 0 1 Self 1 std::marker::Sized 1 limit int u64 type std::io::Take 1 open Self - 0 -
-trait std::io::prelude::Seek
+trait std::io::prelude::Seek needs seek
 fn rewind changes 0 0 0 () std::io::Error 0 -
 fn seek changes 0 0 1 pos type std::io::SeekFrom 0 int u64 std::io::Error 0 -
 fn seek_relative changes 0 0 1 offset int i64 () std::io::Error 0 -
 fn stream_position changes 0 0 0 int u64 std::io::Error 0 -
-trait std::io::prelude::Write
+trait std::io::prelude::Write needs write flush
 no by_ref it gives something that it changes
 fn flush changes 0 0 0 () std::io::Error 0 -
 fn write changes 0 0 1 buf &bytes int usize std::io::Error 0 -
@@ -1552,7 +1552,7 @@ type std::iter::Chain owns 2 A B
 type std::iter::Cloned owns 1 I
 type std::iter::Copied owns 1 I
 type std::iter::Cycle owns 1 I
-trait std::iter::DoubleEndedIterator
+trait std::iter::DoubleEndedIterator blocked it also requires `Iterator`
 no next_back it gives a type that the language does not have
 no nth_back it gives a type that the language does not have
 no rfind a type that the language does not have
@@ -1560,23 +1560,23 @@ no rfold a type that the language does not have
 no try_rfold a type that the language does not have
 type std::iter::Empty owns 1 T
 type std::iter::Enumerate owns 1 I
-trait std::iter::ExactSizeIterator
+trait std::iter::ExactSizeIterator blocked it also requires `Iterator`
 fn len looks 0 0 0 int usize - 0 -
-trait std::iter::Extend
+trait std::iter::Extend blocked the trait needs type parameters
 fn extend changes 1 T 1 A 0 1 iter list open A () - 0 -
 type std::iter::Filter owns 2 I P
 type std::iter::FilterMap owns 2 I F
 type std::iter::FlatMap owns 3 I U F
 type std::iter::Flatten owns 1 I
 type std::iter::FromFn owns 1 F
-trait std::iter::FromIterator
+trait std::iter::FromIterator blocked the trait needs type parameters
 fn from_iter none 1 T 1 A 0 1 iter list open A open Self - 0 -
 type std::iter::Fuse owns 1 I
-trait std::iter::FusedIterator
+trait std::iter::FusedIterator blocked it also requires `Iterator`
 type std::iter::Inspect owns 2 I F
-trait std::iter::IntoIterator
+trait std::iter::IntoIterator blocked it declares an associated item `Item`
 no into_iter it gives a type that the language does not have
-trait std::iter::Iterator
+trait std::iter::Iterator blocked it declares an associated item `Item`
 no all a type that the language does not have
 no any a type that the language does not have
 no by_ref it gives something that it changes
@@ -1649,8 +1649,8 @@ no next_if_map it takes a type that the language does not have
 no next_if_map_mut it takes something that it changes
 no peek it gives a type that the language does not have
 no peek_mut it gives something that it changes
-trait std::iter::Product
-no product it asks more of its types than the language can say
+trait std::iter::Product blocked the trait needs type parameters
+fn product none 1 I 2 A 0 I 1 std::iter::Iterator = std::iter::Iterator Item open A 1 iter open I open Self - 0 -
 type std::iter::Repeat owns 1 A
 type std::iter::RepeatN owns 1 A
 type std::iter::RepeatWith owns 1 F
@@ -1660,8 +1660,8 @@ type std::iter::Skip owns 1 I
 type std::iter::SkipWhile owns 2 I P
 type std::iter::StepBy owns 1 I
 type std::iter::Successors owns 2 T F
-trait std::iter::Sum
-no sum it asks more of its types than the language can say
+trait std::iter::Sum blocked the trait needs type parameters
+fn sum none 1 I 2 A 0 I 1 std::iter::Iterator = std::iter::Iterator Item open A 1 iter open I open Self - 0 -
 type std::iter::Take owns 1 I
 type std::iter::TakeWhile owns 2 I P
 type std::iter::Zip owns 2 A B
@@ -1676,13 +1676,13 @@ fn std::iter::repeat_with none 2 A F 1 A 0 1 repeater fn 0 open A - type std::it
 fn std::iter::successors none 2 T F 1 T 0 2 first maybe open T succ fn 1 openref T maybe open T - type std::iter::Successors 2 open T fn 1 openref T maybe open T - - 0 -
 no std::iter::zip it gives a type that the language does not have
 other std::marker a module
-trait std::marker::Copy
+trait std::marker::Copy blocked it also requires `Clone`
 type std::marker::PhantomData owns 1 T
 type std::marker::PhantomPinned owns 0
-trait std::marker::Send
-trait std::marker::Sized
-trait std::marker::Sync
-trait std::marker::Unpin
+trait std::marker::Send blocked it is not for you to implement
+trait std::marker::Sized blocked it also requires `MetaSized`
+trait std::marker::Sync blocked it is not for you to implement
+trait std::marker::Unpin blocked it is not for you to implement
 other std::net a module
 type std::net::AddrParseError owns 0
 type std::net::Incoming borrows 0
@@ -1779,7 +1779,7 @@ fn take_error looks 0 0 0 maybe type std::io::Error 0 std::io::Error 0 -
 fn try_clone looks 0 0 0 type std::net::TcpStream 0 std::io::Error 0 -
 fn ttl looks 0 0 0 int u32 std::io::Error 0 -
 fn write_timeout looks 0 0 0 maybe type std::time::Duration 0 std::io::Error 0 -
-trait std::net::ToSocketAddrs
+trait std::net::ToSocketAddrs blocked it declares an associated item `Iter`
 no to_socket_addrs it gives a type that the language does not have
 type std::net::UdpSocket owns 0
 fn bind none 1 A 1 A 1 std::net::ToSocketAddrs 1 addr open A type std::net::UdpSocket 0 std::io::Error 0 -
@@ -1814,21 +1814,21 @@ fn try_clone looks 0 0 0 type std::net::UdpSocket 0 std::io::Error 0 -
 fn ttl looks 0 0 0 int u32 std::io::Error 0 -
 fn write_timeout looks 0 0 0 maybe type std::time::Duration 0 std::io::Error 0 -
 other std::ops a module
-trait std::ops::Add
+trait std::ops::Add blocked the trait needs type parameters
 no add it gives a type that the language does not have
-trait std::ops::AddAssign
+trait std::ops::AddAssign blocked the trait needs type parameters
 fn add_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::BitAnd
+trait std::ops::BitAnd blocked the trait needs type parameters
 no bitand it gives a type that the language does not have
-trait std::ops::BitAndAssign
+trait std::ops::BitAndAssign blocked the trait needs type parameters
 fn bitand_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::BitOr
+trait std::ops::BitOr blocked the trait needs type parameters
 no bitor it gives a type that the language does not have
-trait std::ops::BitOrAssign
+trait std::ops::BitOrAssign blocked the trait needs type parameters
 fn bitor_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::BitXor
+trait std::ops::BitXor blocked the trait needs type parameters
 no bitxor it gives a type that the language does not have
-trait std::ops::BitXorAssign
+trait std::ops::BitXorAssign blocked the trait needs type parameters
 fn bitxor_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
 type std::ops::Bound owns 1 T
 fn as_ref looks 0 1 T 0 0 type std::ops::Bound 1 openref T - 0 lends
@@ -1843,37 +1843,37 @@ fn is_break looks 0 1 B 0 0 bool - 0 -
 fn is_continue looks 0 1 B 0 0 bool - 0 -
 fn map_break uses 2 T F 2 B 0 T 0 1 f fn 1 open B open T - type std::ops::ControlFlow 1 open T - 0 -
 fn map_continue uses 2 T F 2 B 0 T 0 1 f fn 1 () open T - type std::ops::ControlFlow 1 open B - 0 -
-trait std::ops::Deref
+trait std::ops::Deref blocked it declares an associated item `Target`
 no deref it gives a type that the language does not have
-trait std::ops::DerefMut
+trait std::ops::DerefMut blocked it also requires `Deref`
 no deref_mut it gives something that it changes
-trait std::ops::Div
+trait std::ops::Div blocked the trait needs type parameters
 no div it gives a type that the language does not have
-trait std::ops::DivAssign
+trait std::ops::DivAssign blocked the trait needs type parameters
 fn div_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::Drop
+trait std::ops::Drop needs
 fn drop changes 0 0 0 () - 0 -
-trait std::ops::Fn
-trait std::ops::FnMut
-trait std::ops::FnOnce
-trait std::ops::Index
+trait std::ops::Fn blocked the trait needs type parameters
+trait std::ops::FnMut blocked the trait needs type parameters
+trait std::ops::FnOnce blocked the trait needs type parameters
+trait std::ops::Index blocked the trait needs type parameters
 no index it gives a type that the language does not have
-trait std::ops::IndexMut
+trait std::ops::IndexMut blocked the trait needs type parameters
 no index_mut it gives something that it changes
-trait std::ops::Mul
+trait std::ops::Mul blocked the trait needs type parameters
 no mul it gives a type that the language does not have
-trait std::ops::MulAssign
+trait std::ops::MulAssign blocked the trait needs type parameters
 fn mul_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::Neg
+trait std::ops::Neg blocked it declares an associated item `Output`
 no neg it gives a type that the language does not have
-trait std::ops::Not
+trait std::ops::Not blocked it declares an associated item `Output`
 no not it gives a type that the language does not have
 type std::ops::Range owns 1 Idx
 field end openref Idx
 field start openref Idx
 no contains it asks more of its types than the language can say
 no is_empty it asks more of its types than the language can say
-trait std::ops::RangeBounds
+trait std::ops::RangeBounds blocked the trait needs type parameters
 no contains it asks more of its types than the language can say
 fn end_bound looks 0 1 T 1 ?Sized 0 type std::ops::Bound 1 openref T - 0 lends
 fn start_bound looks 0 1 T 1 ?Sized 0 type std::ops::Bound 1 openref T - 0 lends
@@ -1894,21 +1894,21 @@ no contains it asks more of its types than the language can say
 type std::ops::RangeToInclusive owns 1 Idx
 field end openref Idx
 no contains it asks more of its types than the language can say
-trait std::ops::Rem
+trait std::ops::Rem blocked the trait needs type parameters
 no rem it gives a type that the language does not have
-trait std::ops::RemAssign
+trait std::ops::RemAssign blocked the trait needs type parameters
 fn rem_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::Shl
+trait std::ops::Shl blocked the trait needs type parameters
 no shl it gives a type that the language does not have
-trait std::ops::ShlAssign
+trait std::ops::ShlAssign blocked the trait needs type parameters
 fn shl_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::Shr
+trait std::ops::Shr blocked the trait needs type parameters
 no shr it gives a type that the language does not have
-trait std::ops::ShrAssign
+trait std::ops::ShrAssign blocked the trait needs type parameters
 fn shr_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
-trait std::ops::Sub
+trait std::ops::Sub blocked the trait needs type parameters
 no sub it gives a type that the language does not have
-trait std::ops::SubAssign
+trait std::ops::SubAssign blocked the trait needs type parameters
 fn sub_assign changes 0 1 Rhs 0 1 rhs open Rhs () - 0 -
 other std::path a module
 type std::path::Ancestors borrows 0
@@ -2030,7 +2030,7 @@ type std::process::Stdio owns 0
 fn inherit none 0 0 0 type std::process::Stdio 0 - 0 -
 fn null none 0 0 0 type std::process::Stdio 0 - 0 -
 fn piped none 0 0 0 type std::process::Stdio 0 - 0 -
-trait std::process::Termination
+trait std::process::Termination needs report
 fn report uses 0 0 0 type std::process::ExitCode 0 - 0 -
 no std::process::abort it gives `never`
 no std::process::exit it gives `never`
@@ -2046,7 +2046,7 @@ type std::str::EncodeUtf16 borrows 0
 type std::str::EscapeDebug borrows 0
 type std::str::EscapeDefault borrows 0
 type std::str::EscapeUnicode borrows 0
-trait std::str::FromStr
+trait std::str::FromStr blocked it declares an associated item `Err`
 no from_str it fails with an error that is no type of a crate
 type std::str::Lines borrows 0
 type std::str::LinesAny borrows 0
@@ -2124,7 +2124,7 @@ fn truncate changes 0 0 1 new_len int usize () - 0 -
 fn try_reserve changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn with_capacity none 0 0 1 capacity int usize String - 0 -
-trait std::string::ToString
+trait std::string::ToString needs to_string
 fn to_string looks 0 0 0 String - 0 -
 other std::thread a module
 type std::thread::AccessError owns 0
@@ -2228,6 +2228,7 @@ fn duration looks 0 0 0 type std::time::Duration 0 - 0 -
 type std::time::TryFromFloatSecsError owns 0
 const std::time::UNIX_EPOCH type std::time::SystemTime 0
 impl std::clone::Clone type std::char::CharTryFromError 0 0 -
+impl std::clone::Clone type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::clone::Clone = std::iter::Iterator Item int u16 -
 impl std::clone::Clone type std::char::DecodeUtf16Error 0 0 -
 impl std::clone::Clone type std::char::EscapeDebug 0 0 -
 impl std::clone::Clone type std::char::EscapeDefault 0 0 -
@@ -2751,6 +2752,7 @@ impl std::error::Error type std::thread::AccessError 0 0 -
 impl std::error::Error type std::time::SystemTimeError 0 0 -
 impl std::error::Error type std::time::TryFromFloatSecsError 0 0 -
 impl std::fmt::Debug type std::char::CharTryFromError 0 0 -
+impl std::fmt::Debug type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::fmt::Debug = std::iter::Iterator Item int u16 -
 impl std::fmt::Debug type std::char::DecodeUtf16Error 0 0 -
 impl std::fmt::Debug type std::char::EscapeDebug 0 0 -
 impl std::fmt::Debug type std::char::EscapeDefault 0 0 -
@@ -3037,8 +3039,8 @@ impl std::fmt::Display type std::time::SystemTimeError 0 0 -
 impl std::fmt::Display type std::time::TryFromFloatSecsError 0 0 -
 impl std::fmt::Write type std::ffi::OsString 0 0 -
 impl std::fmt::Write type std::fmt::Formatter 0 0 -
-impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher -
-impl std::hash::BuildHasher type std::hash::RandomState 0 0 -
+impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher - Hasher open H
+impl std::hash::BuildHasher type std::hash::RandomState 0 0 - Hasher type std::hash::DefaultHasher 0
 impl std::hash::Hash type std::cmp::Ordering 0 0 -
 impl std::hash::Hash type std::cmp::Reverse 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::collections::BTreeMap 2 open K open V 2 K 1 std::hash::Hash V 1 std::hash::Hash -
@@ -3256,6 +3258,7 @@ impl std::iter::ExactSizeIterator type std::process::CommandEnvs 0 0 -
 impl std::iter::ExactSizeIterator type std::str::Bytes 0 0 -
 impl std::iter::Extend type std::ffi::OsString 0 0 -
 impl std::iter::FromIterator type std::ffi::OsString 0 0 -
+impl std::iter::FusedIterator type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::iter::FusedIterator = std::iter::Iterator Item int u16 -
 impl std::iter::FusedIterator type std::char::EscapeDebug 0 0 -
 impl std::iter::FusedIterator type std::char::EscapeDefault 0 0 -
 impl std::iter::FusedIterator type std::char::EscapeUnicode 0 0 -
@@ -3346,13 +3349,14 @@ impl std::iter::FusedIterator type std::str::SplitTerminator 1 open P 1 P 1 core
 impl std::iter::FusedIterator type std::str::SplitWhitespace 0 0 -
 impl std::iter::FusedIterator type std::str::Utf8Chunks 0 0 -
 impl std::iter::FusedIterator type std::string::Drain 0 0 -
-impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 -
-impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 -
-impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 -
-impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 -
+impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::btree_map::IntoIter 2 open K open V Item tuple 2 open K open V
+impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 - IntoIter type std::collections::btree_set::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 - IntoIter type std::collections::binary_heap::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::hash_map::IntoIter 2 open K open V Item tuple 2 open K open V
+impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 - IntoIter type std::collections::hash_set::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 - IntoIter type std::collections::linked_list::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 - IntoIter type std::collections::vec_deque::IntoIter 1 open T Item open T
+impl std::iter::Iterator type std::char::DecodeUtf16 1 open I 1 I 1 std::iter::Iterator = std::iter::Iterator Item int u16 + may std::char::DecodeUtf16Error char
 impl std::iter::Iterator type std::char::EscapeDebug 0 0 + char
 impl std::iter::Iterator type std::char::EscapeDefault 0 0 + char
 impl std::iter::Iterator type std::char::EscapeUnicode 0 0 + char
@@ -4208,17 +4212,17 @@ impl std::marker::Unpin type std::time::Instant 0 0 -
 impl std::marker::Unpin type std::time::SystemTime 0 0 -
 impl std::marker::Unpin type std::time::SystemTimeError 0 0 -
 impl std::marker::Unpin type std::time::TryFromFloatSecsError 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddr 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddrV4 0 0 -
-impl std::net::ToSocketAddrs type std::net::SocketAddrV6 0 0 -
-impl std::ops::Add type std::time::Duration 0 0 -
+impl std::net::ToSocketAddrs type std::net::SocketAddr 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::net::ToSocketAddrs type std::net::SocketAddrV4 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::net::ToSocketAddrs type std::net::SocketAddrV6 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::ops::Add type std::time::Duration 0 0 - Output type std::time::Duration 0
 impl std::ops::AddAssign type std::time::Duration 0 0 -
-impl std::ops::BitAnd type std::net::Ipv4Addr 0 0 -
-impl std::ops::BitAnd type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitAnd type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::BitAnd type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
 impl std::ops::BitAndAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitAndAssign type std::net::Ipv6Addr 0 0 -
-impl std::ops::BitOr type std::net::Ipv4Addr 0 0 -
-impl std::ops::BitOr type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitOr type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::BitOr type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
 impl std::ops::BitOrAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitOrAssign type std::net::Ipv6Addr 0 0 -
 impl std::ops::Deref type std::collections::binary_heap::PeekMut 1 open T 1 T 1 std::cmp::Ord + open T
@@ -4240,19 +4244,19 @@ impl std::ops::Drop type std::collections::vec_deque::Drain 1 open T 1 T 0 -
 impl std::ops::Drop type std::ffi::CString 0 0 -
 impl std::ops::Drop type std::io::BufWriter 1 open W 1 W 2 ?Sized std::io::Write -
 impl std::ops::Drop type std::string::Drain 0 0 -
-impl std::ops::Not type std::net::Ipv4Addr 0 0 -
-impl std::ops::Not type std::net::Ipv6Addr 0 0 -
-impl std::ops::Sub type std::time::Duration 0 0 -
-impl std::ops::Sub type std::time::Instant 0 0 -
+impl std::ops::Not type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
+impl std::ops::Not type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
+impl std::ops::Sub type std::time::Duration 0 0 - Output type std::time::Duration 0
+impl std::ops::Sub type std::time::Instant 0 0 - Output type std::time::Duration 0
 impl std::ops::SubAssign type std::time::Duration 0 0 -
 impl std::process::Termination type std::convert::Infallible 0 0 -
 impl std::process::Termination type std::process::ExitCode 0 0 -
-impl std::str::FromStr type std::ffi::CString 0 0 -
-impl std::str::FromStr type std::ffi::OsString 0 0 -
-impl std::str::FromStr type std::net::IpAddr 0 0 -
-impl std::str::FromStr type std::net::Ipv4Addr 0 0 -
-impl std::str::FromStr type std::net::Ipv6Addr 0 0 -
-impl std::str::FromStr type std::net::SocketAddr 0 0 -
-impl std::str::FromStr type std::net::SocketAddrV4 0 0 -
-impl std::str::FromStr type std::net::SocketAddrV6 0 0 -
-impl std::str::FromStr type std::path::PathBuf 0 0 -
+impl std::str::FromStr type std::ffi::CString 0 0 - Err type std::ffi::NulError 0
+impl std::str::FromStr type std::ffi::OsString 0 0 - Err type std::convert::Infallible 0
+impl std::str::FromStr type std::net::IpAddr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::Ipv4Addr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::Ipv6Addr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddr 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddrV4 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::net::SocketAddrV6 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::path::PathBuf 0 0 - Err type std::convert::Infallible 0

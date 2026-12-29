@@ -1,4 +1,4 @@
-# A Rust project whose `.crn` files use crates: one from crates.io, and one beside it under another name.
+# A Rust project that uses published crates and a local shop under another name.
 [package]
 name = "finder"
 version = "0.0.0"
@@ -8,6 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
+csv = "1"
 regex = { version = "1", default-features = false, features = ["std"] }
 shop = { package = "corner-shop", path = "corner-shop" }
 

@@ -84,6 +84,7 @@ impl Checker {
                 self.all_widened(list)
             }
             true => self.as_list(&arg.value),
+            false if function == Function::BigInt => self.value_as(&arg.value, Some(&Type::BigInt)),
             false => self.value(&arg.value),
         });
         args.collect()
@@ -104,11 +105,14 @@ impl Checker {
     fn what_it_gives(&self, function: Function, first: &Type) -> Type {
         match function {
             Function::Abs => first.clone(),
+            Function::Round if *first == Type::BigInt => Type::BigInt,
+            Function::BigInt => Type::BigInt,
             Function::Clone => self.of_its_own(first),
             Function::Float => Type::Float,
             Function::Str | Function::ReadText => Type::Str,
             Function::Bytes | Function::ReadBytes => Type::Bytes,
             Function::Print | Function::WriteBytes | Function::WriteText => Type::None,
+
             Function::Sum => match first {
                 Type::List(item) => (**item).clone(),
                 _ => Type::Broken,
@@ -156,7 +160,7 @@ impl Checker {
         }
 
         let error = match (function, &first) {
-            (Function::Int | Function::Float, Type::Str) => "ParseError",
+            (Function::BigInt | Function::Int | Function::Float, Type::Str) => "ParseError",
             (Function::ReadText | Function::WriteText, _) => "IoError",
             (Function::ReadBytes | Function::WriteBytes, _) => "IoError",
             _ => return (ExprKind::Builtin { function, args }, gives),
@@ -194,14 +198,19 @@ impl Checker {
             }
 
             Function::Bytes => {
-                let is_right = matches!(ty, Type::List(item) if is_byte(item));
+                let is_right = matches!(ty, Type::List(item) if matches!(**item, Type::Int | Type::Sized(Size::U8)));
                 (is_right, "takes ints from 0 to 255")
             }
 
             Function::Print | Function::Str => return self.need_text(arg),
             Function::Abs | Function::Round => (ty.is_number(), "takes a number"),
-            Function::Hash => (has_number(arg), "takes an int, a str, bytes or `(a, b)` of them"),
-            Function::Int | Function::Float => (ty.has_text(), "takes a number or a str"),
+            Function::Hash => {
+                (super::numbers::has_number(arg), "takes integers, text, bytes or their tuples")
+            }
+
+            Function::BigInt | Function::Int | Function::Float => {
+                (ty.has_text(), "takes a number or a str")
+            }
             Function::ReadBytes | Function::ReadText | Function::WriteText => {
                 (*ty == Type::Str, "takes a str")
             }
@@ -239,20 +248,6 @@ impl Checker {
     }
 }
 
-/// Whether `hash` knows a number for a value, or for every part of a tuple as it is written.
-fn has_number(value: &Expr) -> bool {
-    match &value.kind {
-        ExprKind::Tuple(parts) => parts.iter().all(has_number),
-        _ if matches!(value.ty, Type::Distinct(..)) => value.ty.is_key(),
-        _ => matches!(value.ty, Type::Int | Type::Bool | Type::Str | Type::Bytes),
-    }
-}
-
-/// Whether a value of this type may be one of bytes.
-fn is_byte(ty: &Type) -> bool {
-    matches!(ty, Type::Int | Type::Sized(Size::U8))
-}
-
 /// How a function of the language is written.
 fn written(function: Function) -> &'static str {
     match function {
@@ -267,6 +262,7 @@ fn written(function: Function) -> &'static str {
         Function::Clone => "clone(x)",
         Function::Float => "float(x)",
         Function::Hash => "hash(x)",
+        Function::BigInt => "bigint(x)",
         Function::Int => "int(x)",
         Function::Len => "len(xs)",
         Function::List => "list(xs)",

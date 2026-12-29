@@ -1,0 +1,169 @@
+//! Mapping a Rust backtrace to Carnelian file, line and function names.
+
+use std::backtrace::Backtrace;
+
+/// A Carnelian frame from a mapped Rust line.
+type Entry<'a> = (&'a str, usize, &'a str);
+/// One mapped line: `(rust_line, file_idx, crn_line, name_idx)`.
+type Row = (usize, usize, usize, usize);
+/// One generated Rust file suffix and its sorted mapped rows.
+type Section<'a> = (&'a str, Vec<Row>);
+
+/// Formats the Carnelian call stack for `info`, outermost first.
+/// Empty when only one frame is present and it matches the stop location in `info`.
+pub fn frames(info: &std::panic::PanicHookInfo<'_>, map: &str) -> String {
+    let message = payload(info);
+    let trace = Backtrace::force_capture().to_string();
+    let found = collect(&trace, map);
+    format_for(&found, &message)
+}
+
+/// Prints a stop message with its Carnelian traceback to stderr.
+pub fn print_panic(info: &std::panic::PanicHookInfo<'_>, map: &str) {
+    let message = payload(info);
+    let stack = frames(info, map);
+    if stack.is_empty() {
+        eprintln!("{message}");
+    } else {
+        eprintln!("Traceback (most recent call last):\n{stack}\n{message}");
+    }
+}
+
+/// Prints a Carnelian stop if the panic passed through `.crn` code; returns false for pure Rust.
+pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool {
+    let trace = Backtrace::force_capture().to_string();
+    let found = collect(&trace, map);
+    if found.is_empty() {
+        return false;
+    }
+
+    let message = payload(info);
+    let stack = format_for(&found, &message);
+    if stack.is_empty() {
+        eprintln!("{message}");
+    } else {
+        eprintln!("Traceback (most recent call last):\n{stack}\n{message}");
+    }
+    true
+}
+
+/// Formats `found`, returning empty when a single frame already matches `message`.
+fn format_for(found: &[Entry<'_>], message: &str) -> String {
+    if found.is_empty() {
+        return String::new();
+    }
+    if found.len() == 1 {
+        let (file, line, _) = found[0];
+        if message.starts_with(&format!("{file}:{line}: ")) {
+            return String::new();
+        }
+    }
+    format_frames(found)
+}
+
+/// Extracts the text payload of a panic.
+fn payload(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let text = info.payload().downcast_ref::<String>().cloned();
+    let text = text.or_else(|| info.payload().downcast_ref::<&str>().map(|one| one.to_string()));
+    text.unwrap_or_else(|| info.to_string())
+}
+
+/// Parses `map` on demand and resolves each backtrace frame to a Carnelian entry, outermost first.
+fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
+    let (files, names, sections) = parse_map(map);
+
+    let mut found = Vec::new();
+    for line in trace.lines() {
+        let Some((path, rust_line)) = at_line(line) else {
+            continue;
+        };
+        let norm = path.replace('\\', "/");
+        if let Some(entry) = lookup(&norm, rust_line, &sections, &files, &names) {
+            found.push(entry);
+        }
+    }
+
+    found.reverse();
+    found
+}
+
+/// Splits a traceback map into file names, function names, and per-Rust-file rows.
+fn parse_map<'a>(map: &'a str) -> (Vec<&'a str>, Vec<&'a str>, Vec<Section<'a>>) {
+    let (mut files, mut names, mut sections) = (Vec::new(), Vec::new(), Vec::new());
+
+    for line in map.lines() {
+        if let Some(rest) = line.strip_prefix("f ") {
+            files.push(rest);
+        } else if let Some(rest) = line.strip_prefix("n ") {
+            names.push(rest);
+        } else if let Some(suffix) = line.strip_prefix("@ ") {
+            sections.push((suffix, Vec::new()));
+        } else if let Some((_, rows)) = sections.last_mut() {
+            rows.extend(parse_row(line));
+        }
+    }
+
+    (files, names, sections)
+}
+
+/// Parses `<rust_line> <file_idx> <crn_line> <name_idx>`.
+fn parse_row(line: &str) -> Option<Row> {
+    let mut parts = line.split(' ').map(|one| one.parse().ok());
+    Some((parts.next()??, parts.next()??, parts.next()??, parts.next()??))
+}
+
+/// Extracts `(path, line)` from a Rust backtrace `at <path>:<line>[:<col>]` line.
+fn at_line(line: &str) -> Option<(&str, usize)> {
+    let rest = line.trim_start().strip_prefix("at ")?;
+    let (path, tail) = rest.rsplit_once(':')?;
+    let num: usize = tail.parse().ok()?;
+
+    if let Some((before, maybe_line)) = path.rsplit_once(':') {
+        if let Ok(actual) = maybe_line.parse::<usize>() {
+            return Some((before, actual));
+        }
+    }
+    Some((path, num))
+}
+
+/// Looks up `(path, rust_line)` in the parsed traceback map.
+fn lookup<'a>(
+    path: &str,
+    rust_line: usize,
+    sections: &[Section<'a>],
+    files: &[&'a str],
+    names: &[&'a str],
+) -> Option<Entry<'a>> {
+    let (_, rows) = sections.iter().find(|(suffix, _)| {
+        path == *suffix
+            || (path.ends_with(suffix) && path.as_bytes()[path.len() - suffix.len() - 1] == b'/')
+    })?;
+    let at = rows.binary_search_by_key(&rust_line, |row| row.0).ok()?;
+    let (_, file_idx, crn_line, name_idx) = rows[at];
+    Some((*files.get(file_idx)?, crn_line, *names.get(name_idx)?))
+}
+
+/// Formats frames outermost-first, folding runs of more than three identical frames.
+fn format_frames(frames: &[Entry<'_>]) -> String {
+    let mut out = Vec::new();
+    let mut at = 0;
+
+    while at < frames.len() {
+        let mut end = at + 1;
+        while end < frames.len() && frames[end] == frames[at] {
+            end += 1;
+        }
+
+        let count = end - at;
+        let (file, line, name) = frames[at];
+        for _ in 0..count.min(3) {
+            out.push(format!("  {file}:{line}, in {name}"));
+        }
+        if count > 3 {
+            out.push(format!("  ... (previous line repeated {} more times)", count - 3));
+        }
+        at = end;
+    }
+
+    out.join("\n")
+}

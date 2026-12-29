@@ -1,0 +1,282 @@
+class Node:
+    value: int
+    next: Node | None = None
+
+    def append_tail(mutable self, value: int):
+        cur = self
+        while cur.next is not None:
+            cur = cur.next
+        cur.next = Node(value)
+
+    def double_all(mutable self):
+        cur = self
+        cur.value *= 2
+        while cur.next is not None:
+            cur = cur.next
+            cur.value *= 2
+
+    def reverse_tail(mutable self):
+        before: Node | None = None
+        while self.next is not None:
+            rest = self.next.next
+            self.next.next = before
+            before = self.next
+            self.next = rest
+        self.next = before
+
+    def filter_tail(mutable self, value: int):
+        kept: Node | None = None
+        while self.next is not None:
+            rest = self.next.next
+            if self.next.value != value:
+                self.next.next = kept
+                kept = self.next
+            self.next = rest
+        self.next = kept
+
+
+class Chain:
+    head: Node | None = None
+    size: int = 0
+
+    def push_back(mutable self, value: int):
+        if self.head is None:
+            self.head = Node(value)
+            self.size += 1
+            return
+        cur = self.head
+        while cur.next is not None:
+            cur = cur.next
+        cur.next = Node(value)
+        self.size += 1
+
+    def pop_back(mutable self) -> int | None:
+        if self.head is None:
+            return None
+        if self.head.next is None:
+            val = self.head.value
+            self.head = None
+            self.size -= 1
+            return val
+        cur = self.head
+        while cur.next is not None and cur.next.next is not None:
+            cur = cur.next
+        if cur.next is not None:
+            val = cur.next.value
+            cur.next = None
+            self.size -= 1
+            return val
+        return None
+
+    def turn_local(mutable self):
+        before: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            at.next = before
+            before = at
+            at = after
+        self.head = before
+
+    def turn_field(mutable self):
+        before: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            self.head.next = before
+            before = self.head
+            self.head = rest
+        self.head = before
+
+    def turn_and_double(mutable self) -> int:
+        steps = 0
+        before: Node | None = None
+        at = self.head
+        while at is not None:
+            at.value *= 2
+            steps += 1
+            after = at.next
+            at.next = before
+            before = at
+            at = after
+        self.head = before
+        return steps
+
+    def remove_all(mutable self, value: int):
+        kept: Node | None = None
+        while self.head is not None:
+            rest = self.head.next
+            if self.head.value != value:
+                self.head.next = kept
+                kept = self.head
+            self.head = rest
+        self.head = kept
+
+    def remove_local(mutable self, value: int) -> int:
+        kept: Node | None = None
+        removed = 0
+        at = self.head
+        while at is not None:
+            after = at.next
+            if at.value != value:
+                at.next = kept
+                kept = at
+            else:
+                removed += 1
+            at = after
+        self.head = kept
+        return removed
+
+    def remove_negated(mutable self, value: int) -> int:
+        kept: Node | None = None
+        removed = 0
+        while self.head is not None:
+            rest = self.head.next
+            if self.head.value == value:
+                removed += 1
+            else:
+                self.head.next = kept
+                kept = self.head
+            self.head = rest
+        self.head = kept
+        return removed
+
+    def partition(mutable self, pivot: int) -> Node | None:
+        small: Node | None = None
+        large: Node | None = None
+        at = self.head
+        while at is not None:
+            after = at.next
+            if at.value < pivot:
+                at.next = small
+                small = at
+            else:
+                at.next = large
+                large = at
+            at = after
+        self.head = small
+        return large
+
+    def to_list(self) -> list[int]:
+        out: list[int] = []
+        cur = self.head
+        while cur is not None:
+            out.append(cur.value)
+            cur = cur.next
+        return out
+
+
+def reverse_built(n: int) -> Node | None:
+    head: Node | None = None
+    for i in range(n):
+        head = Node(i, head)
+    before: Node | None = None
+    while head is not None:
+        rest = head.next
+        head.next = before
+        before = head
+        head = rest
+    return before
+
+
+def node_values(head: Node | None) -> list[int]:
+    out: list[int] = []
+    cur = head
+    while cur is not None:
+        out.append(cur.value)
+        cur = cur.next
+    return out
+
+
+class Tree:
+    value: int
+    left: Tree | None = None
+    right: Tree | None = None
+
+    def insert(mutable self, value: int):
+        cur = self
+        while True:
+            if value < cur.value:
+                if cur.left is None:
+                    cur.left = Tree(value)
+                    return
+                cur = cur.left
+            else:
+                if cur.right is None:
+                    cur.right = Tree(value)
+                    return
+                cur = cur.right
+
+    def inorder(self) -> list[int]:
+        out: list[int] = []
+        if self.left is not None:
+            out.extend(self.left.inorder())
+        out.append(self.value)
+        if self.right is not None:
+            out.extend(self.right.inorder())
+        return out
+
+
+def main():
+    empty = Chain()
+    empty.turn_local()
+    empty.turn_field()
+    print(empty.size, empty.to_list())
+
+    one = Chain()
+    one.push_back(42)
+    one.turn_local()
+    print(one.size, one.to_list())
+
+    chain = Chain()
+    for v in [10, 20, 30, 40]:
+        chain.push_back(v)
+    print(chain.size, chain.to_list())
+
+    chain.turn_local()
+    print(chain.to_list())
+
+    chain.turn_field()
+    print(chain.to_list())
+
+    steps = chain.turn_and_double()
+    print(steps, chain.to_list())
+
+    popped = chain.pop_back()
+    print(popped, chain.size, chain.to_list())
+
+    node = Node(1)
+    node.append_tail(2)
+    node.append_tail(3)
+    node.double_all()
+    print(node_values(node))
+
+    node.reverse_tail()
+    print(node_values(node))
+
+    turned = reverse_built(4)
+    print(node_values(turned))
+
+    tree = Tree(5)
+    for v in [3, 7, 1, 9, 4, 6]:
+        tree.insert(v)
+    print(tree.inorder())
+
+    filt = Chain()
+    for v in [1, 2, 3, 2, 4, 2, 5]:
+        filt.push_back(v)
+    filt.remove_all(2)
+    print(filt.to_list())
+    dropped = filt.remove_local(4)
+    print(dropped, filt.to_list())
+    dropped2 = filt.remove_negated(1)
+    print(dropped2, filt.to_list())
+
+    part = Chain()
+    for v in [5, 1, 8, 2, 7, 3]:
+        part.push_back(v)
+    big = part.partition(5)
+    print(part.to_list(), node_values(big))
+
+    tail = Node(10, Node(20, Node(30, Node(20, Node(40)))))
+    tail.filter_tail(20)
+    print(node_values(tail))

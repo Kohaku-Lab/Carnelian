@@ -22,7 +22,7 @@ class Box:
     n: int
     limit: int = 2
 
-    def add(self, limit: int = limit) -> int:
+    def add(self, limit: int = 1) -> int:
         return self.n + self.limit + limit
 
 
@@ -54,7 +54,7 @@ def heard(tone: Tone) -> int:
         case Tone.Deep(limit):
             return limit
         case _:
-            return limit
+            return 0
 
 
 def counted(count: int) -> int:

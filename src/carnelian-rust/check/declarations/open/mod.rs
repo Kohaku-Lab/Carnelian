@@ -5,6 +5,7 @@ mod choosing;
 mod contracts;
 mod generics;
 mod kinds;
+mod rust;
 
 pub use added::{is_far, methods_name};
 pub use choosing::{with_types, Choice};

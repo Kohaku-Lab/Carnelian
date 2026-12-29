@@ -47,28 +47,21 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let (value, gives, raises) = given(doc, sig.get("output"), &scope)?;
     is_of_receiver(&gives, receiver)?;
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
-    let lent = lent(doc, &value, itself, &inputs, around);
+    let (lends, lends_itself) = lent(doc, &value, itself, &inputs, around);
 
     // A type that stands nowhere else is one that the call does not say.
     let generics = own_types(inner);
+    let told = |name: &str| names(&gives, name) || params.iter().any(|(_, p)| names(p, name));
     let is_unsaid = |name: &String| {
-        let is_open = matches!(scope.meaning(name), Ok(Shape::Open(of)) if of == *name);
-        is_open && !params.iter().map(|(_, one)| one).chain([&gives]).any(|one| names(one, name))
+        let free = matches!(scope.meaning(name), Ok(Shape::Open(of)) if of == *name);
+        free && !told(name) && !scope.defines(name)
     };
     if generics.iter().any(is_unsaid) {
         return Err("it is for types that the call does not say".to_owned());
     }
 
-    Ok(Signature {
-        receiver,
-        generics,
-        open: needed(&scope, &params, &gives, block.is_some()),
-        params,
-        gives,
-        raises,
-        lends: lent.0,
-        lends_itself: lent.1,
-    })
+    let open = needed(&scope, &params, &gives, block.is_some());
+    Ok(Signature { receiver, generics, open, params, gives, raises, lends, lends_itself })
 }
 
 /// Checks that a part of something is one of what the function is called on.
@@ -134,7 +127,10 @@ fn needed(
 ) -> Vec<crate::imports::Open> {
     let is_named =
         |name: &str| params.iter().any(|(_, one)| names(one, name)) || names(gives, name);
-    let open = scope.open.iter().filter(|one| is_in_block || is_named(&one.name));
+    let open = scope
+        .open
+        .iter()
+        .filter(|one| is_in_block || is_named(&one.name) || scope.defines(&one.name));
     open.cloned().collect()
 }
 

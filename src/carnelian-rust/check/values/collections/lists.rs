@@ -126,12 +126,23 @@ pub fn item_of(list: Option<&Type>) -> Option<&Type> {
     }
 }
 
-/// The type of all items: that of the first, or float where ints and floats stand together.
+/// The common type, including numeric promotion and optional items.
 pub fn common(items: &[Expr]) -> Option<Type> {
     let numbers = items.iter().all(|one| one.ty.is_number());
     if numbers && items.iter().any(|one| one.ty == Type::Float) {
         return Some(Type::Float);
     }
 
+    if numbers && items.iter().any(|one| one.ty == Type::BigInt) {
+        return Some(Type::BigInt);
+    }
+    if let Some(maybe) = items.iter().find(|one| matches!(one.ty, Type::Maybe(_))) {
+        if items
+            .iter()
+            .all(|one| one.ty.bare() == maybe.ty.bare() || matches!(one.kind, ExprKind::Nothing))
+        {
+            return Some(maybe.ty.clone());
+        }
+    }
     items.first().map(|one| one.ty.clone())
 }

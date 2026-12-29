@@ -42,7 +42,7 @@ class State:
 
 def tenth() -> f32:
     here: f32 = -0.1
-    return f32(-here)
+    return -here
 
 
 def main():

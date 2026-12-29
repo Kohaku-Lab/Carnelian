@@ -384,6 +384,24 @@ or an empty list stops the program.
 
 ## The system
 
+### `std.term`
+
+`print(bold(red("failed")))` shows plain text when redirected, with `NO_COLOR` set or on a `dumb` terminal.
+
+| Name | What it does |
+|---|---|
+| `bold(text)`, `dim(text)`, `italic(text)`, `underline(text)` | change emphasis |
+| `red(text)`, `green(text)`, `yellow(text)`, `blue(text)`, `magenta(text)`, `cyan(text)`, `white(text)`, `gray(text)` | change color |
+| `rgb(text, red, green, blue)`, `on_rgb(text, red, green, blue)` | foreground and background, each component from 0 to 255 |
+| `is_tty()`, `size()` | whether stdout is a terminal, and its `(columns, rows)` or `None` |
+| `clear_screen()`, `move_to(row, column)` | clear the screen or move the cursor, counting from one |
+| `read_key()`, `poll_key(timeout_ms=0)` | a character or a name like `"up"` or `"enter"`; polling gives `None` on timeout |
+| `with Screen():` | use a temporary screen with the cursor hidden and keyboard echo off |
+
+Keys arrive without pressing Enter. Reading from a pipe raises `IoError`. Ctrl+C restores the terminal and exits,
+or sets the flag if the program has called `std.signal.interrupted()`.
+
+
 ### `std.fs`
 
 `names = list_dir(".") or raise` gives the names in the current folder, in alphabetical order.

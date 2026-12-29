@@ -43,6 +43,14 @@ class Editor:
         assert answer["id"] == self.count
         return answer
 
+    def at(self, method: str, row: int, column: int, name: str = "main.crn", **params):
+        """Send a query at one UTF-16 position."""
+        point = {"line": row, "character": column}
+        file = {"uri": self.address(name)}
+        return self.ask("textDocument/" + method, textDocument=file, position=point, **params)[
+            "result"
+        ]
+
     def address(self, name: str) -> str:
         """The address of a file."""
         return (self.folder / name).as_uri()
@@ -76,7 +84,9 @@ def editor() -> Iterator[Editor]:
     """An editor in an empty folder, whose server ends well."""
     with tempfile.TemporaryDirectory() as folder:
         one = Editor(Path(folder).resolve())
-        abilities = one.ask("initialize", capabilities={})["result"]["capabilities"]
+        abilities = one.ask("initialize", capabilities={}, rootUri=one.folder.as_uri())["result"][
+            "capabilities"
+        ]
         assert abilities["textDocumentSync"]["change"] == 1
         one.say("initialized", {})
         yield one
@@ -102,6 +112,40 @@ def test_the_message_has_the_repairs(editor: Editor):
     editor.open("main.crn", "def first(path: str) -> str:\n    return read_text(path)\n")
     [[one]] = editor.wrong("main.crn")
     assert one["message"].split("\n")[1] == "pass it on to the caller: read_text(path) or raise"
+
+
+@pytest.mark.parametrize(
+    ("program", "change"),
+    [
+        ("def sort(xs: list[int]):\n    xs.sort()\n", "mutable "),
+        ("def load(p: str) -> str:\n    return read_text(p).strip()\n", "(read_text(p) or stop)"),
+        (
+            "def load(p: str) -> str raises IoError:\n    return read_text(p)\n",
+            "(read_text(p) or raise)",
+        ),
+    ],
+)
+def test_quick_fixes_apply_at_the_correct_location(editor: Editor, program: str, change: str):
+    """Apply the actual edit, including changes away from the marked line."""
+    uri = editor.address("main.crn")
+    editor.open("main.crn", program)
+    [[error]] = editor.wrong("main.crn")
+    request = dict(
+        textDocument={"uri": uri}, range=error["range"], context={"diagnostics": [error]}
+    )
+    offered = editor.ask("textDocument/codeAction", **request)["result"]
+    edits = [one["edit"]["changes"][uri][0] for one in offered]
+    assert all("..." not in edit["newText"] for edit in edits)
+    [edit] = [edit for edit in edits if edit["newText"] == change]
+
+    def offset(point: dict) -> int:
+        """Offset of a position in this ASCII example."""
+        return sum(map(len, program.splitlines(True)[: point["line"]])) + point["character"]
+
+    start, end = [offset(edit["range"][key]) for key in ("start", "end")]
+    editor.write("main.crn", program[:start] + change + program[end:])
+    assert editor.wrong("main.crn") == [[]]
+    assert not editor.ask("textDocument/codeAction", **request)["result"]
 
 
 def test_a_file_sees_what_is_not_saved_in_another(editor: Editor):
@@ -135,6 +179,200 @@ def test_what_is_no_file_is_left_alone(editor: Editor):
     editor.open("main.crn", "def main(:\n")
     [[one]] = editor.wrong("main.crn")
     assert one["code"] == "syntax"
+
+
+def test_hover_and_definition_use_checked_types(editor: Editor):
+    """Report narrowed types and resolve locals following a surrogate pair."""
+    program = """def price(amount: int | None) -> int:
+    if amount is None:
+        return 0
+    total = amount + 1
+    print("😀", total)
+    return total
+"""
+    editor.open("main.crn", program)
+    assert editor.wrong("main.crn") == [[]]
+    assert editor.at("hover", 0, 12)["contents"][0]["value"] == "amount: int | None"
+    assert editor.at("hover", 3, 15)["contents"][0]["value"] == "amount: int"
+    info = editor.at("hover", 4, 17)
+    assert info["contents"][0]["value"] == "total: int"
+    assert info["range"]["start"] == {"line": 4, "character": 16}
+    found = editor.at("definition", 4, 17)
+    assert found["range"]["start"] == {"line": 3, "character": 4}
+    assert editor.at("hover", 4, 12) is None
+
+
+def test_unfinished_function_does_not_hide_the_next(editor: Editor):
+    """An unfinished call does not hide the declarations below it."""
+    editor.open(
+        "main.crn",
+        """def broken():
+    print(
+
+def good(price: int) -> int:
+    result = price + 1
+    return result
+""",
+    )
+    [errors] = editor.wrong("main.crn")
+    assert errors and errors[0]["code"] == "syntax"
+    assert editor.at("hover", 5, 12)["contents"][0]["value"] == "result: int"
+    assert editor.at("definition", 5, 12)["range"]["start"]["line"] == 4
+
+
+def test_outline_and_imported_method(editor: Editor):
+    """Find declarations in another unsaved file and preserve source-level signatures."""
+    editor.open(
+        "model.crn",
+        '''class Item:
+    name: str
+
+    def labels(self) -> list[view str]:
+        """The name of this item."""
+        return [self.name]
+''',
+    )
+    editor.open(
+        "main.crn",
+        """from .model import Item as Product
+
+def main():
+    item = Product("tea")
+    print(item.labels())
+""",
+    )
+    assert editor.wrong("main.crn", "model.crn") == [[], []]
+    [item] = editor.at("documentSymbol", 0, 0, "model.crn")
+    assert item["name"] == "Item"
+    assert [child["name"] for child in item["children"]] == ["name", "labels"]
+    assert editor.at("definition", 3, 13)["uri"] == editor.address("model.crn")
+    method = editor.at("definition", 4, 17)
+    assert method["uri"] == editor.address("model.crn")
+    assert method["range"]["start"] == {"line": 3, "character": 8}
+    code, doc = editor.at("hover", 4, 17)["contents"]
+    assert code["value"] == "def labels(self) -> list[view str]"
+    assert doc == "The name of this item."
+
+
+def test_completion_on_unfinished_lines(editor: Editor):
+    """Use visible names, receiver types and the embedded library while typing."""
+    source = "class Item:\n    price: int\n\ndef total(item: Item, xs: list[int]):\n    "
+    editor.open("main.crn", source + "item.")
+    editor.wrong("main.crn")
+    assert [one["label"] for one in editor.at("completion", 4, 9)] == ["price"]
+
+    for line, wanted in [("xs.app", "append"), ("it", "item")]:
+        editor.write("main.crn", source + line)
+        editor.wrong("main.crn")
+        matches = editor.at("completion", 4, 4 + len(line))
+        assert wanted in {one["label"] for one in matches}
+    for line, wanted in [("from std.en", "encoding"), ("from std.math import sq", "sqrt")]:
+        editor.write("main.crn", line)
+        editor.wrong("main.crn")
+        assert wanted in {one["label"] for one in editor.at("completion", 0, len(line))}
+
+
+def test_signature_tracks_nested_and_named_arguments(editor: Editor):
+    """A nested comma does not move the active argument of the outer call."""
+    source = """def show(items: list[int], width: int = 3, sep: str = ","):
+    print(items)
+
+def main():
+    show([1, 2], sep=";")
+"""
+    editor.open("main.crn", source)
+    editor.wrong("main.crn")
+    assert editor.at("signatureHelp", 4, 11)["activeParameter"] == 0
+    sig = editor.at("signatureHelp", 4, 21)
+    assert sig["activeParameter"] == 2
+    assert sig["signatures"][0]["parameters"][2]["label"] == 'sep: str = ","'
+    editor.write("main.crn", source.split('sep="')[0])
+    editor.wrong("main.crn")
+    assert editor.at("signatureHelp", 4, 17)["activeParameter"] == 1
+
+
+def test_references_follow_imports_and_live_buffers(editor: Editor):
+    """Resolve aliases in closed workspace files without reading stale files under buffers."""
+    used = "from .main import price as cost\n\ndef total() -> int:\n    return cost()\n"
+    (editor.folder / "orders.crn").write_text(used, encoding="utf-8")
+    (editor.folder / "draft.crn").write_text(used, encoding="utf-8")
+    editor.open("draft.crn", "def price() -> int:\n    return 9\n")
+    editor.open("main.crn", "def price() -> int:\n    return 3\n")
+    assert editor.wrong("main.crn", "draft.crn") == [[], []]
+
+    refs = editor.at("references", 0, 5, context={"includeDeclaration": False})
+    assert {one["uri"] for one in refs} == {editor.address("orders.crn")}
+    assert {one["range"]["start"]["line"] for one in refs} == {0, 3}
+    assert editor.at("prepareRename", 0, 5) is None
+
+
+def test_each_aliased_import_keeps_its_own_identity(editor: Editor):
+    """Two modules can export the same spelling and a parameter can shadow its local alias."""
+    used = """from .main import price as cost
+from .other import price as charge
+
+
+def total() -> int:
+    return cost() + charge()
+
+
+def echo(cost: int) -> int:
+    return cost
+"""
+    (editor.folder / "orders.crn").write_text(used, encoding="utf-8")
+    editor.open("main.crn", "def price() -> int:\n    return 1\n")
+    editor.open("other.crn", "def price() -> int:\n    return 2\n")
+    assert editor.wrong("main.crn", "other.crn") == [[], []]
+    for line, filename in enumerate(("main.crn", "other.crn")):
+        refs = editor.at("references", 0, 5, filename, context={"includeDeclaration": False})
+        assert [r["range"]["start"]["line"] for r in refs] == [line, line, 5]
+
+
+def test_rename_uses_the_binding_not_the_spelling(editor: Editor):
+    """Rename a local in one function, leaving comments, text and other scopes alone."""
+    source = """def one(n: int) -> int:
+    result = n + 1
+    print("result", result)  # result
+    return result
+
+def two() -> int:
+    result = 2
+    return result
+"""
+    editor.open("main.crn", source)
+    assert editor.wrong("main.crn") == [[]]
+    refs = editor.at("references", 2, 21, context={"includeDeclaration": False})
+    assert [r["range"]["start"]["line"] for r in refs] == [2, 3]
+    assert len(editor.at("documentHighlight", 1, 6)) == 3
+    assert editor.at("prepareRename", 1, 6)["start"] == {"line": 1, "character": 4}
+    for invalid in ("n", "one", "return", "two words", "1x"):
+        assert editor.at("rename", 1, 6, newName=invalid) is None
+    assert editor.at("prepareRename", 0, 8) is None
+
+    changes = editor.at("rename", 3, 12, newName="answer")["changes"]
+    lines = source.splitlines(True)
+    for edit in changes[editor.address("main.crn")]:
+        start, end = edit["range"]["start"], edit["range"]["end"]
+        row, col = start["line"], start["character"]
+        lines[row] = lines[row][:col] + edit["newText"] + lines[row][end["character"] :]
+    changed = "".join(lines)
+    assert changed.count("answer") == 3 and changed.count("result") == 4
+    editor.write("main.crn", changed)
+    assert editor.wrong("main.crn") == [[]]
+
+
+def test_rename_refuses_an_unchecked_use(editor: Editor):
+    """Decline a partial rename if the same function still contains an error."""
+    editor.open("main.crn", "def main():\n    price = 1\n    print(price + unknown)\n")
+    assert editor.wrong("main.crn")[0]
+    assert editor.at("prepareRename", 1, 5) is None
+    assert editor.at("rename", 1, 5, newName="cost") is None
+
+    editor.write(
+        "main.crn", "def main():\n    price = 1\n    print(price + unknown)\n\ndef bad(:\n"
+    )
+    assert editor.wrong("main.crn")[0]
+    assert editor.at("prepareRename", 1, 5) is None
 
 
 def test_a_file_is_laid_out(editor: Editor):

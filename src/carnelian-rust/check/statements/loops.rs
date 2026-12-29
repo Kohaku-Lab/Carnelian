@@ -18,6 +18,10 @@ impl Checker {
         body: &[tree::Stmt],
         span: Span,
     ) -> StmtKind {
+        if let Some(spec) = self.relinks.iter().find(|r| r.loop_span == span).cloned() {
+            return self.relink_while(condition, body, span, &spec);
+        }
+
         let (condition, body) = self.repeated(Vec::new(), span, |checker| {
             checker.line = condition.span.start;
             let asked = checker.condition(condition);

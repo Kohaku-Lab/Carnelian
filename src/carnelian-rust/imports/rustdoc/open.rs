@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use crate::imports::rustdoc::aliases::{result, types_of, Parts};
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::shapes::{chosen_by_call, shape};
-use crate::imports::{Closure, Json, Open, Shape};
+use crate::imports::{Closure, Equality, Json, Open, Shape};
 
 /// What Rust itself finds out about a type, and every value that a program gives away can do.
 const EVERY: [&str; 6] = ["Clone", "Debug", "Send", "Sized", "Sync", "Unpin"];
@@ -23,6 +23,12 @@ pub struct Scope {
 }
 
 impl Scope {
+    /// Whether an associated type determines this parameter.
+    pub fn defines(&self, name: &str) -> bool {
+        let mut all = self.open.iter().flat_map(|one| &one.equalities);
+        all.any(|eq| eq.shape.has(&|one| matches!(one, Shape::Open(key) if key == name)))
+    }
+
     /// What a name stands for.
     pub fn meaning(&self, name: &str) -> Result<Shape, String> {
         let found = match name {
@@ -47,6 +53,9 @@ impl Scope {
             for bound in bounds.iter().filter(|one| tail(one) == "Borrow") {
                 let of = types_of(bound.get("trait_bound").get("trait"));
                 let of = of.first().map(|ty| ty.get("generic").text()).unwrap_or_default();
+                if of.is_empty() {
+                    return Err("it requires `Borrow` of a specific type".to_owned());
+                }
                 let own = known.get(name).cloned().unwrap_or(Shape::Open(name.clone()));
                 self.names.insert(of.to_owned(), own);
             }
@@ -73,19 +82,25 @@ impl Scope {
             }
         }
 
-        for (name, bounds) in &asked {
+        self.add_bounds(doc, &asked)
+    }
+
+    /// Collects trait requirements for parameters still open after conversion.
+    fn add_bounds(&mut self, doc: Doc, asked: &[(String, Vec<&Json>)]) -> Result<(), String> {
+        for (name, bounds) in asked {
             let Some(Shape::Open(of)) = self.names.get(name).cloned() else {
                 continue;
             };
 
-            let traits = traits(doc, bounds)?;
+            let (traits, equalities) = traits(doc, bounds, self)?;
             match self.open.iter_mut().find(|one| one.name == of) {
                 Some(one) => {
                     let new = traits.into_iter().filter(|of| !one.traits.contains(of));
                     let new: Vec<String> = new.collect();
                     one.traits.extend(new);
+                    one.equalities.extend(equalities);
                 }
-                None => self.open.push(Open { name: of, traits }),
+                None => self.open.push(Open { name: of, traits, equalities }),
             }
         }
         Ok(())
@@ -144,8 +159,13 @@ fn is_path(doc: Doc, bound: &Json) -> bool {
 }
 
 /// The paths of the traits that are asked for.
-fn traits(doc: Doc, bounds: &[&Json]) -> Result<Vec<String>, String> {
+fn traits(
+    doc: Doc,
+    bounds: &[&Json],
+    scope: &Scope,
+) -> Result<(Vec<String>, Vec<Equality>), String> {
     let mut found = Vec::new();
+    let mut equalities = Vec::new();
     for bound in bounds {
         let (kind, one) = bound.only();
         if kind == "outlives" && one.text() == "'static" {
@@ -169,14 +189,13 @@ fn traits(doc: Doc, bounds: &[&Json]) -> Result<Vec<String>, String> {
             continue;
         }
 
-        let args = of.get("args").get("angle_bracketed");
-        let is_simple = types_of(of).is_empty() && args.get("constraints").items().is_empty();
-        if !is_simple || of.get("args").get("parenthesized") != &Json::Null {
+        if !types_of(of).is_empty() || of.get("args").get("parenthesized") != &Json::Null {
             return Err("it asks more of its types than the language can say".to_owned());
         }
+        equalities.extend(super::associated::constraints(doc, of, scope)?);
         found.push(doc.path(of.get("id")).unwrap_or_else(|| tail(bound).to_owned()));
     }
-    Ok(found)
+    Ok((found, equalities))
 }
 
 /// The type of the language that can always be given where `impl` one of these is asked for.

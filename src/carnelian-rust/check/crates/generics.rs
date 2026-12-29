@@ -207,13 +207,43 @@ impl Checker {
         Ok((mode, ty))
     }
 
+    /// Whether every owned instantiation can report its error directly to `or stop`.
+    fn stoppable_error(&self, ty: &crate::imports::RustType) -> bool {
+        let Some(api) = self.api(ty.path.split("::").next().unwrap()) else { return false };
+        api.impls.iter().any(|rule| {
+            let Shape::Type(name, args) = &rule.target else { return false };
+            let general = name == &ty.path && args.iter().all(|arg| matches!(arg, Shape::Open(_)));
+            let owned = |bound: &String| {
+                matches!(bound.as_str(), "core::any::Any" | "std::any::Any" | "std::marker::Sized")
+            };
+            general
+                && rule.of == "std::error::Error"
+                && rule.open.iter().all(|arg| arg.traits.iter().all(owned))
+        })
+    }
+
     /// Checks that a function can fail with the type at this path.
     fn is_an_error(&self, path: &str) -> Result<(), String> {
         if path == IO_ERROR {
             return Ok(());
         }
-        let ty = self.type_at(path).filter(|one| one.open.is_empty());
-        let is_error = ty.and_then(|one| self.rust_type(&one.path, Vec::new()));
+        let ty = self.type_at(path);
+
+        if let Some(ty) =
+            ty.filter(|one| !one.open.is_empty() && !one.borrows && self.stoppable_error(one))
+        {
+            if self.stops_here() {
+                return Ok(());
+            }
+            return Err(format!(
+                "`{}` has type parameters; handle it here with `or stop`",
+                ty.path
+            ));
+        }
+
+        let is_error = ty
+            .filter(|one| one.open.is_empty())
+            .and_then(|one| self.rust_type(&one.path, Vec::new()));
         match (ty, is_error) {
             (Some(one), _) if one.borrows => {
                 Err(format!("it fails with a `{path}`, which looks into something else"))

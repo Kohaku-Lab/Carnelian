@@ -73,7 +73,7 @@ impl State {
 
 pub fn tenth() -> f32 {
     let here: f32 = -0.1;
-    -f64::from(here) as f32
+    -here
 }
 
 pub fn main() {

@@ -117,6 +117,7 @@ impl Lowerer<'_> {
 
             Type::Bool => one,
             Type::Int => Expr::binary(one, differs, Expr::Int(0)),
+            Type::BigInt => Expr::binary(one.method("bits", vec![]), differs, Expr::Int(0)),
             Type::Sized(size) if !size.is_float() => Expr::binary(one, differs, Expr::Int(0)),
             Type::Sized(_) => Expr::binary(one, differs, Expr::Float(0.0)),
             Type::Float => Expr::binary(one, differs, Expr::Float(0.0)),

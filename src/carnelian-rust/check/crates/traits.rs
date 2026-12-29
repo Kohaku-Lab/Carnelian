@@ -12,7 +12,7 @@ pub const CLONE: &str = "std::clone::Clone";
 /// Those that threads ask for.
 const THREADS: [&str; 2] = ["std::marker::Send", "std::marker::Sync"];
 /// How deep a rule may ask for another one.
-const DEEP: usize = 8;
+pub(super) const DEEP: usize = 8;
 /// The mark of an open type whose references may be `&str`.
 pub const UNSIZED: &str = "?Sized";
 
@@ -45,6 +45,12 @@ impl Checker {
             return own || of == CLONE || is_of_open(&one.can, of);
         }
 
+        if let Some(kept) = ty.key().and_then(|key| self.kept.get(key)) {
+            if kept.contains(&format!("::{of}")) {
+                return true;
+            }
+        }
+
         // What Rust itself knows about the types that the language has.
         if let Some(has_it) = self.of_itself(ty, of, deep) {
             return has_it;
@@ -53,12 +59,13 @@ impl Checker {
     }
 
     /// The rule by which a type has a trait, with what its open types are.
-    fn rule_for(&self, ty: &Type, of: &str, deep: usize) -> Option<(&Impl, Chosen)> {
+    pub(super) fn rule_for(&self, ty: &Type, of: &str, deep: usize) -> Option<(&Impl, Chosen)> {
         let rules = self.all_apis().flat_map(|api| &api.impls).filter(|one| one.of == of);
         let mut fitting = rules.filter_map(|one| {
             let mut chosen = Chosen::new();
-            let has_all =
-                fits(&one.target, ty, &mut chosen) && self.meets(&one.open, &chosen, deep);
+            let has_all = fits(&one.target, ty, &mut chosen)
+                && self.resolve_bounds(&one.open, &mut chosen, deep - 1).is_ok()
+                && self.meets(&one.open, &chosen, deep);
             has_all.then_some((one, chosen))
         });
         fitting.next()
@@ -256,6 +263,8 @@ fn all_fit(rules: &[Shape], types: &[Type], chosen: &mut Chosen) -> bool {
 pub fn shape_of(ty: &Type) -> Shape {
     match ty {
         Type::Int => Shape::Int("i64".to_owned()),
+        Type::Sized(size) if size.is_float() => Shape::SmallFloat,
+        Type::Sized(size) => Shape::Int(size.name().to_owned()),
         Type::Float => Shape::Float,
         Type::Bool => Shape::Bool,
         Type::Str => Shape::OwnText,

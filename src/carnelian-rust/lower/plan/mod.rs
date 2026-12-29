@@ -7,11 +7,13 @@ mod views;
 
 pub use uses::{every_value, place};
 
+use std::collections::HashSet;
+
 use crate::lower::plan::names::Names;
 use crate::lower::plan::told::Told;
 use crate::lower::plan::uses::Uses;
 use crate::lower::plan::views::Views;
-use crate::program::{Expr, ExprKind, Function, VarId};
+use crate::program::{Expr, ExprKind, Function, Relink, VarId};
 
 /// Which variables change, which lists hold references, and what each variable is called.
 #[derive(Default)]
@@ -26,6 +28,10 @@ pub struct Plan {
     pub told: Told,
     /// Whether something looks into each variable.
     lent: Vec<bool>,
+    /// Locals lowered as reborrowed mutable cursors (`&mut T`).
+    pub cursors: HashSet<VarId>,
+    /// In-place linked-list relinking loops lowered via `.take()`.
+    pub relinks: Vec<Relink>,
 }
 
 impl Plan {
@@ -40,6 +46,8 @@ impl Plan {
             uses,
             told: Told::new(function),
             lent: function.vars.iter().map(|var| var.is_lent).collect(),
+            cursors: function.cursors.clone(),
+            relinks: function.relinks.clone(),
         }
     }
 

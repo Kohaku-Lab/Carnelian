@@ -96,18 +96,16 @@ impl Lowerer<'_> {
                 .into_iter()
                 .partition(|(contract, _)| contract.as_ref() == Some(of));
             *methods = others;
-            let its: Vec<(Option<String>, Function)> = its;
             let its = its.into_iter().map(|(_, one)| {
                 let made = Function { public: false, is_spare: false, ..one.clone() };
                 if !self.is_above(name, &one.name) {
                     return made;
                 }
 
-                // Two traits have it: this one, and that of the classes above. The type itself has it, too, so that
-                // a call means that.
-                let through = Function { body: through(name, &one), doc: None, ..made };
+                // Two traits have it: this one, and that of the classes above.
+                let body = through(name, &one);
                 methods.push((None, one));
-                through
+                Function { body, doc: None, written: String::new(), ..made }
             });
             (type_name(of), its.collect())
         });

@@ -8,6 +8,7 @@ use crate::types::Type;
 pub fn owned(ty: &Type) -> String {
     match ty {
         Type::Int => "i64".to_owned(),
+        Type::BigInt => "carnelian_std::bigint::BigInt".to_owned(),
         Type::Float => "f64".to_owned(),
         Type::Bool => "bool".to_owned(),
         Type::Str => "String".to_owned(),

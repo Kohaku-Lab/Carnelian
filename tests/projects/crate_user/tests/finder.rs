@@ -19,6 +19,10 @@ fn a_crate_with_another_name_is_used() {
     assert_eq!(buying::bill(&[]).unwrap_err().to_string(), "nothing to buy");
 
     assert_eq!(buying::told(Some("open"), 3), "open tea [4, 2] ['tea', 'cup'] 1 None");
+    assert_eq!(buying::displayed(), "TEA [TEA] [TEA]");
+    assert_eq!(finder::associated::price(&shop::Slot(shop::Price(5))), 14);
+    let csv = b"id,name\n1,Tea\n2,\"Milk, hot\"\n";
+    assert_eq!(finder::count_csv::size(), csv.len() as i64);
     assert_eq!(buying::told(None, 255), "None tea [256, 2] ['tea', 'cup'] 1 None");
     assert_eq!(buying::names(&names(&["a", ""]), Some("b")), ["a", "b"]);
 }

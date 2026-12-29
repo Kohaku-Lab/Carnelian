@@ -20,6 +20,11 @@ pub struct Frame {
 }
 
 impl Checker {
+    /// Whether the error is consumed directly by `or stop`.
+    pub fn stops_here(&self) -> bool {
+        self.rescues.last().is_some_and(|frame| matches!(frame.how, Rescue::Stop))
+    }
+
     /// `value or how`. It is for every call in `value` that may fail. When there is none, it is for
     /// a value that does not count as true.
     pub fn rescued(
@@ -155,10 +160,16 @@ impl Checker {
             true => format!("({written} or {how})"),
             false => format!("{written} or {how}"),
         };
-        let wrong = Diagnostic::new(Kind::Error, call.span, message)
-            .or("pass it on to the caller", write("raise"))
+
+        let mut wrong = Diagnostic::new(Kind::Error, call.span, message)
+            .or("pass it on to the caller", write("raise"));
+        if raises.iter().all(|error| self.raises.contains(error)) {
+            wrong = wrong.edit(call.span, format!("({written} or raise)"));
+        }
+        let wrong = wrong
             .or("raise an error of your own", write("raise SomeError(...)"))
-            .or("end the program there", write("stop"));
+            .or("end the program there", write("stop"))
+            .edit(call.span, format!("({written} or stop)"));
         self.found.push(wrong);
     }
 

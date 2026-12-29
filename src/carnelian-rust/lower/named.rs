@@ -61,13 +61,11 @@ impl Lowerer<'_> {
     /// The value of a constant belonging to a class or an enum.
     pub fn class_const_value(&self, of: &str, which: &str, ty: &Type) -> (Expr, Rep) {
         let owner = type_name(of);
+        let made = Expr::Name(format!("{owner}::{}", const_name(which)));
+
         match ty {
-            Type::Str | Type::Bytes => {
-                (Expr::Name(format!("{owner}::{}", const_name(which))), Rep::Slice)
-            }
-            ty if ty.is_plain() => {
-                (Expr::Name(format!("{owner}::{}", const_name(which))), Rep::Plain)
-            }
+            Type::Str | Type::Bytes => (made, Rep::Slice),
+            ty if ty.is_plain() => (made, Rep::Plain),
             _ => {
                 let function = format!("{owner}::{}", name(&which.to_lowercase()));
                 (Expr::Call { function, args: Vec::new() }, Rep::Ref)
@@ -87,13 +85,17 @@ impl Lowerer<'_> {
 
         // What Rust can do with every value of it.
         let union = one.ty.union().map(|of| {
-            let compare_numbers = one.is_equal
+            let compare_numbers =
+                one.is_equal && of.members.iter().filter(|m| m.is_number()).count() > 1;
+            if compare_numbers
                 && of.members.contains(&Type::Int)
-                && of.members.contains(&Type::Float);
-            if compare_numbers {
+                && of.members.contains(&Type::Float)
+            {
                 self.needs(Helper::Exact);
             }
-            Union { compare_numbers, ..Union::default() }
+
+            let hash_numbers = compare_numbers && of.is_key;
+            Union { compare_numbers, hash_numbers, ..Union::default() }
         });
 
         let manual = union.as_ref().is_some_and(|one| one.compare_numbers);
@@ -105,6 +107,7 @@ impl Lowerer<'_> {
         if one.ty.is_key() && is_equal {
             asked.extend(["Eq", "Hash"].map(str::to_owned));
         }
+
         asked.extend(one.derives.clone());
 
         Enum {

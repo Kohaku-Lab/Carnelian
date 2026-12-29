@@ -33,12 +33,16 @@ impl Checker {
             }
         }
 
+        if let Some(call) = self.rust_default(&of, &name.text, how) {
+            return call;
+        }
         if let Some(what) = self.file_call(&of.ty, &name.text) {
             return self.call_on_file(of, what, how);
         }
         if self.is_no_way_for(&of.ty, name) {
             return self.not_called(args);
         }
+
         let is_of_rust = self.is_own_data(&of.ty) || matches!(of.ty, Type::Rust(_));
         if is_of_rust || !traits_said(&of.ty).is_empty() {
             return self.call_on_rust(of, name, how);

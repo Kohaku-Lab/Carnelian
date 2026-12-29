@@ -36,6 +36,11 @@ def main():
     print(both(tea, tea, None))
     print(both(None, None, None))
 
+    n: int | None = 3
+    none: int | None = None
+    xs = [n, none]
+    print(xs, [none, n])
+
     counts: dict[str, float] = {"a": 1.0}
     counts["a"] += 2.5
     print(counts)

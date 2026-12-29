@@ -2,14 +2,17 @@
 
 #[allow(dead_code)]
 mod program;
+#[allow(dead_code)]
+mod traceback {
+{TRACEBACK}
+}
+
+/// Carnelian line-origin map for `program.rs`.
+const MAP: &str = include_str!("program.tb");
 
 /// Runs it. When it stops, it says why, and nothing about Rust.
 fn main() {
-    std::panic::set_hook(Box::new(|why| {
-        let text = why.payload().downcast_ref::<String>().cloned();
-        let text = text.or_else(|| why.payload().downcast_ref::<&str>().map(|one| one.to_string()));
-        eprintln!("{}", text.unwrap_or_else(|| why.to_string()));
-    }));
+    std::panic::set_hook(Box::new(|why| traceback::print_panic(why, MAP)));
 
     {CALL}
 }

@@ -23,10 +23,15 @@ pub fn write(api: &Api) -> String {
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
 
-            Item::Trait(functions) => {
-                lines.push(format!("trait {path}"));
-                lines.extend(functions.iter().map(|(name, one)| function(name, one)));
+            Item::Trait(one) => {
+                let rule = match &one.blocked {
+                    Some(why) => format!("blocked {why}"),
+                    None => format!("needs {}", one.required.join(" ")),
+                };
+                lines.push(format!("trait {path} {rule}"));
+                lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
+
             Item::Function(one) => lines.push(function(path, one)),
             Item::Constant(one) => lines.push(format!("const {path} {}", shape(one))),
             // Only the project itself has them, of which nobody writes a summary.
@@ -37,7 +42,11 @@ pub fn write(api: &Api) -> String {
 
     for one in &api.impls {
         let item = one.item.as_ref().map_or("-".to_owned(), |item| format!("+ {}", shape(item)));
-        lines.push(format!("impl {} {} {} {item}", one.of, shape(&one.target), open(&one.open)));
+        let mut line = format!("impl {} {} {} {item}", one.of, shape(&one.target), open(&one.open));
+        for (name, ty) in &one.associated {
+            line.push_str(&format!(" {name} {}", shape(ty)));
+        }
+        lines.push(line);
     }
     lines.iter().map(|line| format!("{}\n", line.trim_end())).collect()
 }
@@ -83,8 +92,16 @@ fn written(one: &Signature) -> String {
 
 /// The open types, each with its traits.
 fn open(all: &[Open]) -> String {
-    let all: Vec<String> =
-        all.iter().map(|one| format!("{} {}", one.name, counted(&one.traits))).collect();
+    let all: Vec<String> = all
+        .iter()
+        .map(|one| {
+            let mut text = format!("{} {}", one.name, counted(&one.traits));
+            for item in &one.equalities {
+                text.push_str(&format!(" = {} {} {}", item.owner, item.name, shape(&item.shape)));
+            }
+            text
+        })
+        .collect();
     counted(&all)
 }
 

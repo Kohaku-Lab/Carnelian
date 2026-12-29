@@ -87,11 +87,9 @@ impl Checker {
             return;
         }
 
-        let mut called = Vec::new();
-        let mut alone = Vec::new();
+        let (mut called, mut alone) = (Vec::new(), Vec::new());
         for method in &one.methods {
-            let mut body = method.body.clone();
-            rewritten(&mut body, &mut |value| match &value.kind {
+            rewritten(&mut method.body.clone(), &mut |value| match &value.kind {
                 tree::ExprKind::Attribute { of, .. } => called.push(of.span),
                 tree::ExprKind::Name(name) if name == "self" => alone.push(value.span),
                 _ => {}
@@ -108,7 +106,7 @@ impl Checker {
     /// Notes the traits that a type has, and checks that it has what they ask for.
     pub fn has_traits(&mut self, of: &tree::Name, bases: &[TypeName], methods: &[Function]) {
         for base in bases {
-            if self.is_a_class(base) {
+            if self.is_a_class(base) || self.rust_implementation(of, base, methods) {
                 continue;
             }
             let Some(name) = self.trait_named(base) else {
@@ -165,8 +163,8 @@ impl Checker {
 
         for (of, methods) in classes.chain(enums) {
             for method in methods {
-                let mut targets: Vec<String> =
-                    method.contract.iter().filter(|one| one.contains("::")).cloned().collect();
+                let far = |name: &&String| name.contains("::") && !name.starts_with("::");
+                let mut targets: Vec<_> = method.contract.iter().filter(far).cloned().collect();
                 let above = self.classes_above(of).filter(|class| {
                     let key = ((*class).clone(), method.name.clone());
                     class.contains("::") && self.methods.contains_key(&key)
@@ -187,7 +185,7 @@ impl Checker {
         }
     }
 
-    /// What a method shares that a foreign trait or parent class `target` does not know about.
+    /// What a method shares beyond the contract of another file.
     fn breaks_word(&self, of: &str, method: &str, target: &str) -> Option<&'static str> {
         let key = (Some(of.to_owned()), method.to_owned());
         let is_known = |these: &HashSet<(Option<String>, String)>| {

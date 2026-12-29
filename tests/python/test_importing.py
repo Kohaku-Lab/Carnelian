@@ -245,3 +245,46 @@ def test_many_programs_import_the_same_at_once(folder: Path):
     ends = [(*one.communicate(), one.returncode) for one in all]
     assert [out.strip() for out, _, _ in ends] == [b"{'a': 1}"] * 4, ends
     assert sum(b"compiling" in err for _, err, _ in ends) == 1
+
+
+def test_stop_in_imported_file_shows_carnelian_traceback(folder: Path):
+    """Multi-frame stops in imported `.crn` files append Carnelian frames to RuntimeError."""
+    write(
+        folder,
+        leaf="def pick(xs: list[int]) -> int:\n    return xs[3] + 1\n",
+        shop="""from .leaf import pick
+
+export Shop, direct to python
+
+class Shop:
+    def charge(self, xs: list[int]) -> int:
+        return pick(xs) + 1
+
+def direct(xs: list[int]) -> int:
+    return xs[3]
+""",
+    )
+    program = """
+import shop
+
+try:
+    shop.direct([1])
+except RuntimeError as err:
+    print("SINGLE:" + str(err))
+
+try:
+    shop.Shop().charge([1])
+except RuntimeError as err:
+    print("MULTI:" + str(err))
+"""
+    out, _ = said(folder, program)
+    lines = out.splitlines()
+    assert len(lines) >= 3, out
+    assert lines[0].startswith("SINGLE:") and lines[0].endswith(
+        "shop.crn:10: there is no item 3 in a list of 1"
+    )
+    assert lines[1].startswith("MULTI:") and lines[1].endswith(
+        "leaf.crn:2: there is no item 3 in a list of 1"
+    )
+    assert lines[2].endswith("shop.crn:7, in Shop.charge")
+    assert all("program::" not in line and "crn::" not in line for line in lines)

@@ -1,6 +1,6 @@
-from rust.shop import Item, Shop, Trouble
+from rust.shop import Item, Shop, Trouble, render
 from rust.shop.prices import named, total
-
+from .tags import Tag
 
 class Empty(Exception):
     pass
@@ -35,3 +35,8 @@ def told(note: str | None, count: int) -> str:
 
 def names(given: list[str], other: str | None) -> list[str]:
     return named(given, other)
+
+
+def displayed() -> str:
+    tag = Tag("tea")
+    return f"{tag.label()} {tag.shelf()} {render(tag)}"

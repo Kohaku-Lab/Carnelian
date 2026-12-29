@@ -6,6 +6,8 @@
 mod dict;
 mod set;
 
+#[cfg(feature = "bigint")]
+pub mod bigint;
 #[cfg(feature = "diff")]
 pub use similar as diff;
 #[cfg(feature = "hashlib")]
@@ -16,6 +18,8 @@ pub mod log;
 pub mod random;
 #[cfg(feature = "signal")]
 pub mod signal;
+#[cfg(feature = "term")]
+pub mod term;
 
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;

@@ -111,6 +111,38 @@ def people(db: Connection) -> int raises SqlError:
 `[T: FromSql]` requires the crate's `FromSql` trait. `scalar[int]` selects the result type. The `or raise` inside
 the lambda returns an error to `query_row`, which passes it back to the caller.
 
+### Implement a Rust trait
+
+Give a class or enum the methods a crate asks for. Here `csv` writes to a byte counter instead of a file:
+
+```python
+from rust.csv import Writer
+from rust.std.io import Write
+
+
+class Counter:
+    count: int = 0
+
+
+implement Write for Counter:
+    def write(mutable self, buf: bytes) -> usize raises IoError:
+        self.count += len(buf)
+        return usize(len(buf))
+
+    def flush(mutable self) raises IoError:
+        pass
+
+
+def main():
+    writer = Writer.from_writer(Counter())
+    writer.write_record([b"2", b"Milk, hot"]) or stop
+    saved = writer.into_inner() or stop
+    print(saved.count)  # 14, including quotes and the newline
+```
+
+You can also write `class Counter(Write):` and put both methods in the class. `Write` supplies `write_all`.
+If you leave out a required method, the compiler gives you its `def` line.
+
 ## Rust in a program
 
 A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.
@@ -155,7 +187,10 @@ include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));
 Rust can now call `crate::rank` just as if the source were `rank.rs`. For a subdirectory like `src/text/`, use
 `include!(concat!(env!("OUT_DIR"), "/text/carnelian.rs"));` in its `mod.rs`.
 
+Call `carnelian_tracebacks::install();` at the start of `main` so stops in `.crn` code print Carnelian tracebacks while pure Rust panics keep Rust's own hook.
+
 `carnelian-std` supplies ordered dicts and sets. Its optional features provide services such as `random`.
+For `bigint`, add `features = ["bigint"]` to that dependency. `carnelian_std::bigint::BigInt` is `num_bigint::BigInt`.
 Add `features = ["random"]` to that dependency when using `std.random`. The
 [standard library](../library/README.md) lists the features by module. `carnelian run` and Python imports
 select them automatically.
@@ -202,6 +237,7 @@ several produce an enum such as `LoadPortError` for `load_port`.
 | Carnelian | Stored in Rust | Read-only parameter |
 |---|---|---|
 | `int`, `float`, `bool` | `i64`, `f64`, `bool` | same |
+| `bigint` | `carnelian_std::bigint::BigInt` | `&BigInt` |
 | `u8`, `i32`, `f32` and other sized numbers | same width | same |
 | `str` | `String` | `&str` |
 | `bytes` | `Vec<u8>` | `&[u8]` |
@@ -225,7 +261,7 @@ several produce an enum such as `LoadPortError` for `load_port`.
 
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,576 of 2,778 public functions (57%). All accepted calls compiled
+In a survey of 15 crates, the compiler accepted 1,636 of 2,778 public functions (59%). All accepted calls compiled
 with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
 for future crate releases. See [how crate signatures are read](../internals/crates.md).
 
@@ -236,8 +272,8 @@ for future crate releases. See [how crate signatures are read](../internals/crat
 | `walkdir` | 27 | 78% | `serde_json` | 112 | 51% |
 | `chrono` | 345 | 76% | `rand` | 28 | 43% |
 | `csv` | 130 | 75% | `rayon` | 22 | 32% |
-| `clap` | 489 | 68% | `itertools` | 80 | 24% |
-| `url` | 58 | 67% | `ndarray` | 300 | 7% |
+| `clap` | 489 | 68% | `itertools` | 80 | 25% |
+| `url` | 58 | 67% | `ndarray` | 300 | 24% |
 | `reqwest` | 139 | 62% | | | |
 
 For APIs with unsupported bounds, specialized types or asynchronous calls, write a [Rust body](#rust-in-a-program).

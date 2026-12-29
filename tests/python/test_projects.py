@@ -297,13 +297,16 @@ REFUSED = {
     "print(view('a').forever())": "it belongs to one form of a type that has several",
     "print(risky(1) or raise Missing())": "a `shop::edges::Local` stays in one thread",
     LOOKS: "`one` still looks into `text`",
+    "print(join_words(once(12)))": "does not have the required `std::iter::Iterator::Item`",
+    "print(joined(once(12)))": "it requires `Borrow` of a specific type",
 }
 
 
 def test_what_rust_would_refuse_is_refused_before(folder: Path):
     project = copy("crate_user", folder)
     names = "Form, chosen, for_good, risky, view"
-    head = f"from rust.shop.edges import {names}\n\nclass Missing(Exception):\n    pass\n"
+    head = f"from rust.shop.edges import {names}\nfrom rust.shop import join_words, joined\n"
+    head += "from rust.std.iter import once\n\nclass Missing(Exception):\n    pass\n"
 
     for body, why in REFUSED.items():
         program = f"{head}\ndef f() raises Missing:\n    {body}\n"

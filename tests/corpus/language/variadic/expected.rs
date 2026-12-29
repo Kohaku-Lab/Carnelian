@@ -110,7 +110,7 @@ mod crn {
     steps! {
         Add add |a: i64, b| a.checked_add(b).ok_or(TOO_LARGE);
         Sub sub |a: i64, b| a.checked_sub(b).ok_or(TOO_LARGE);
-        Mul mul |a: i64, b| a.checked_mul(b).ok_or(TOO_LARGE);
+        Mul mul |a: i64, b| a.checked_mul(b).ok_or("the result does not fit into int; use bigint(a) * b");
     }
 
     impl std::ops::Neg for Int {
