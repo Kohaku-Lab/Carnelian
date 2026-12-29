@@ -7,9 +7,30 @@ use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::Type;
 
+/// An initial value of a field for a diagnostic.
+fn example(ty: &Type) -> &'static str {
+    match ty {
+        Type::Int | Type::Sized(_) => "0",
+        Type::Float => "0.0",
+        Type::Bool => "False",
+        Type::Str => "\"\"",
+        Type::Bytes => "b\"\"",
+        Type::List(_) => "[]",
+        Type::Dict(..) => "{}",
+        Type::Set(_) => "set()",
+        Type::Maybe(_) => "None",
+        _ => "...",
+    }
+}
+
 impl Checker {
     /// The object that `__init__` makes of its fields.
-    pub fn new_object(&mut self, args: &[tree::Arg], call: &tree::Expr) -> (ExprKind, Type) {
+    pub fn new_object(
+        &mut self,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+        needed: &str,
+    ) -> (ExprKind, Type) {
         let ty = self.gives.clone();
         let class = ty.key().unwrap_or_default().to_owned();
         let fields = self.heads.get(&class).map_or(Vec::new(), |head| head.params.clone());
@@ -20,8 +41,22 @@ impl Checker {
                 return self.for_field(&arg.value, &field.ty);
             }
 
-            let message = format!("`{}` does not always get a value", field.name);
-            self.wrong_type(call.span, message, "give it one on every way", format!("{own} = ..."));
+            let message = match needed {
+                "" => format!("`{}` does not always get a value", field.name),
+                "self" => format!("`self` needs every field, but `{own}` has no value yet"),
+                "return" => format!("`__init__` cannot return before `{own}` has a value"),
+                method => {
+                    format!("`{method}` can see the whole object, but `{own}` has no value yet")
+                }
+            };
+
+            let initial = if needed.is_empty() { "..." } else { example(&field.ty) };
+            self.wrong_type(
+                call.span,
+                message,
+                "give it a value first",
+                format!("{own} = {initial}"),
+            );
             self.broken_at(call.span)
         });
         (ExprKind::Fields { class, args: args.collect() }, ty)

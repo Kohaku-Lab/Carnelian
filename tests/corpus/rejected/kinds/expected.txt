@@ -35,19 +35,13 @@ main.crn:49:9: type: `count` does not always get a value
    |
 49 |     def __init__(self, unit: str):
    |         ^^^^^^^^
-   = give it one on every way: self.count = ...
+   = give it a value first: self.count = ...
 
-main.crn:60:13: type: `__init__` ends only after every field has its value
+main.crn:59:9: type: `__init__` cannot return before `self.unit` has a value
    |
-60 |             return
-   |             ^^^^^^
-   = choose by a condition: if ...: ... else: ...
-
-main.crn:61:9: type: `unit` does not always get a value
-   |
-61 |         self.shout()
+59 |         if not unit:
    |         ^^^^^^^^^^^^
-   = give it one on every way: self.unit = ...
+   = give it a value first: self.unit = ""
 
 main.crn:72:21: type: `self.size` is int, and this is str
    |

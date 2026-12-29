@@ -247,8 +247,9 @@ class Chair:
 
 The fields stand above with their types, and every way through the lines gives each of them a value. Before that there
 is no object, so nothing else can be done with `self`. Once every field has a value, including defaults,
-`__init__` can call methods on `self`, including methods that change the object. `super().__init__(...)` gives the fields of the class above
-their values. It can raise an error, and then making an object can fail as every other call can.
+`__init__` can call its methods, pass `self` to a function or end with `return`. The methods and functions can change
+that object. `super().__init__(...)` gives the fields of the class above their values. It can raise an error, and
+then making an object can fail as every other call can.
 
 ## Methods that the language calls
 

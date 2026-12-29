@@ -22,8 +22,42 @@ class Account:
         self.balance += amount
 
 
+class Length:
+    word: str
+    size: int
+
+    def __init__(self, word: str):
+        self.word = word
+        self.size = 0
+        measure(self)
+        if self.size > 2:
+            return
+        self.size += 10
+
+
+def measure(mutable item: Length):
+    item.size = len(item.word)
+
+
+class Total:
+    value: int = 0
+
+    def __init__(self, items: list[int]):
+        for item in items:
+            self.add(item)
+        if self.value > 5:
+            self.add(100)
+            return
+        self.add(1)
+
+    def add(mutable self, n: int):
+        self.value += n
+
+
 def main():
     """Shows calls that look at self and calls that change it."""
+    print(Length("hi").size, Length("abc").size)
+    print(Total([1, 2, 3]).value, Total([1]).value)
     for amount in range(-2, 5):
         account = Account(amount)
         print(account.balance, account.opened)

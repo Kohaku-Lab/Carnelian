@@ -1,0 +1,36 @@
+class Box:
+    width: int
+    area: int
+
+    def __init__(self, width: int):
+        self.width = width
+        self.area = self.find()
+
+    def find(self) -> int:
+        return self.width * 2
+
+
+class Node:
+    name: str
+
+    def __init__(self):
+        report(self)
+        self.name = "new"
+
+
+def report(node: Node):
+    print(node.name)
+
+
+class Log:
+    lines: list[str]
+
+    def __init__(self, first: str):
+        lines = [first]
+        self.lines = lines
+        self.add("b")
+        lines.append("c")
+        self.add("d")
+
+    def add(mutable self, line: str):
+        self.lines.append(line)

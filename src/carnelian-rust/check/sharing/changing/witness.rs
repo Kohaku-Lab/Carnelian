@@ -85,7 +85,10 @@ impl Checker {
             _ => None,
         };
 
-        if let Some(other) = other.filter(|one| !matches!(one.role, Role::Me(_))) {
+        let can_rebind = |one: &&crate::program::Variable| {
+            one.name != "self" && !matches!(one.role, Role::Me(_))
+        };
+        if let Some(other) = other.filter(can_rebind) {
             let name = &other.name;
             let means = format!("give `{name}` a value of its own before");
             wrong = wrong.or(&means, format!("{name} = clone({name})"));

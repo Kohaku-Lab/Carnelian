@@ -39,7 +39,7 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
     let is_field = |name: &str| class.fields.iter().any(|field| field.name.text == name);
 
     unknown_fields(&mut method.body, class, &mut wrong);
-    let mut tail = after_fields(&mut method.body, is_field);
+    let (mut tail, use_of_self) = after_fields(&mut method.body, is_field);
     rewritten(&mut method.body, &mut |one| {
         let Some(name) = of_self(one) else {
             if matches!(&one.kind, ExprKind::Name(name) if name == "self") {
@@ -69,7 +69,7 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
         let kind = ExprKind::Name(format!("self.{}", field.name.text));
         Arg { name: Some(field.name.clone()), value: Expr { kind, span } }
     });
-    let callee = Box::new(Expr { kind: ExprKind::Name(NEW.to_owned()), span });
+    let callee = Box::new(Expr { kind: ExprKind::Name(format!("{NEW}{use_of_self}")), span });
     let made = Expr { kind: ExprKind::Call { callee, args: args.collect() }, span };
 
     let value = if tail.is_empty() { made } else { finish(&mut method.body, tail, made) };
@@ -77,33 +77,46 @@ fn maker(checker: &mut Checker, class: &Class, mut method: Function) -> Function
     method
 }
 
-/// Separates the lines starting with the first call on the constructed object.
-fn after_fields(body: &mut Vec<Stmt>, is_field: impl Fn(&str) -> bool) -> Vec<Stmt> {
-    let uses_object = |line: &mut Stmt| {
-        let mut found = false;
-        rewritten(std::slice::from_mut(line), &mut |one| {
+/// Separates the lines that need the complete object and identifies the first use.
+fn after_fields(body: &mut Vec<Stmt>, is_field: impl Fn(&str) -> bool) -> (Vec<Stmt>, String) {
+    for (at, line) in body.iter().enumerate() {
+        let mut first = None;
+        rewritten(&mut [line.clone()], &mut |one| {
+            if of_self(one).is_some_and(|name| is_field(&name)) {
+                one.kind = ExprKind::None;
+            }
             if let ExprKind::Call { callee, .. } = &one.kind {
-                found |= of_self(callee).is_some_and(|name| !is_field(&name));
+                if let Some(name) = of_self(callee).filter(|name| !is_field(name)) {
+                    first.get_or_insert(name);
+                }
+            }
+
+            if matches!(&one.kind, ExprKind::Name(name) if name == "self") {
+                first.get_or_insert_with(|| "self".to_owned());
             }
         });
-        found
-    };
-    let at = body.iter_mut().position(uses_object).unwrap_or(body.len());
-    body.split_off(at)
+        if let Some(name) = first {
+            return (body.split_off(at), name);
+        }
+        if leaves(line) {
+            return (body.split_off(at), "return".to_owned());
+        }
+    }
+    (Vec::new(), String::new())
+}
+
+/// Whether this line or one below it returns from the constructor.
+fn leaves(line: &Stmt) -> bool {
+    matches!(line.kind, StmtKind::Return(_)) || line.blocks().into_iter().flatten().any(leaves)
 }
 
 /// Binds the complete object and calls its methods before returning it.
-fn finish(body: &mut Vec<Stmt>, mut tail: Vec<Stmt>, made: Expr) -> Expr {
+fn finish(body: &mut Vec<Stmt>, tail: Vec<Stmt>, made: Expr) -> Expr {
     let span = made.span;
-    let name = Name { text: "init.made".to_owned(), span };
+    let name = Name { text: "self".to_owned(), span };
     let kind = StmtKind::Assign { name: name.clone(), ty: None, value: made };
     body.push(Stmt { kind, span });
 
-    rewritten(&mut tail, &mut |one| {
-        if matches!(&one.kind, ExprKind::Name(text) if text == "self") {
-            one.kind = ExprKind::Name(name.text.clone());
-        }
-    });
     body.extend(tail);
     Expr { kind: ExprKind::Name(name.text), span }
 }
@@ -152,11 +165,12 @@ fn given(lines: &mut [Stmt], fields: &[Param], wrong: &mut Vec<Diagnostic>) {
                 line.kind = StmtKind::Assign { name, ty, value: value.clone() };
             }
 
-            StmtKind::Return(_) => {
-                let message = "`__init__` ends only after every field has its value";
-                let one = Diagnostic::new(Kind::Type, line.span, message);
-                wrong.push(one.or("choose by a condition", "if ...: ... else: ..."));
-                line.kind = StmtKind::Pass;
+            StmtKind::Return(value) => {
+                if value.is_some() {
+                    let message = "`__init__` cannot return another value";
+                    wrong.push(Diagnostic::new(Kind::Type, line.span, message));
+                }
+                *value = Some(Expr { kind: ExprKind::Name("self".to_owned()), span: line.span });
             }
 
             StmtKind::If { branches, otherwise } => {

@@ -22,7 +22,9 @@ impl Checker {
 
         let written = Written { args, brackets, wanted, call };
         let name = match &callee.kind {
-            tree::ExprKind::Name(name) if name == NEW => return self.new_object(args, call),
+            tree::ExprKind::Name(name) if name.starts_with(NEW) => {
+                return self.new_object(args, call, &name[NEW.len()..]);
+            }
             tree::ExprKind::Name(name) if name.starts_with("with.") => {
                 return self.of_a_with(name, written);
             }
