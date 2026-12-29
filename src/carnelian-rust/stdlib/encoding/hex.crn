@@ -1,0 +1,48 @@
+"""Hexadecimal encoding and decoding for binary data."""
+
+
+class HexError(Exception):
+    """An input is not valid hexadecimal text."""
+
+
+_DIGITS: str = "0123456789abcdef"
+
+
+# Finds one hexadecimal digit without regard to case.
+def _value(letter: str) -> int:
+    """Return the value of a hexadecimal digit, or -1 when it is invalid."""
+    lower = letter.lower()
+    for value, candidate in enumerate(_DIGITS.chars()):
+        if candidate == lower:
+            return value
+    return -1
+
+
+# Encodes bytes as lowercase hexadecimal text.
+def encode(data: bytes) -> str:
+    """Return the lowercase hexadecimal representation of bytes."""
+    return data.hex()
+
+
+# Encodes bytes as uppercase hexadecimal text.
+def encode_upper(data: bytes) -> str:
+    """Return the uppercase hexadecimal representation of bytes."""
+    return data.hex().upper()
+
+
+# Decodes pairs of hexadecimal digits into bytes.
+def decode(text: str) -> bytes raises HexError:
+    """Decode hexadecimal text and reject odd lengths or non-hexadecimal digits."""
+    if len(text) % 2 != 0:
+        raise HexError("hexadecimal text has an odd length")
+
+    digits = text.chars()
+    data: list[int] = []
+    for at in range(0, len(digits), 2):
+        high = _value(digits[at])
+        low = _value(digits[at + 1])
+        if high < 0 or low < 0:
+            raise HexError("invalid hexadecimal character")
+        data.append(high * 16 + low)
+
+    return bytes(data)

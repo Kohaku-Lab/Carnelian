@@ -1,0 +1,165 @@
+"""Runnable tests for the standard encoding modules."""
+
+
+from std.encoding.base64 import EncodingError, decode, decode_url, encode, encode_url
+from std.encoding.hex import HexError, decode as decode_hex, encode as encode_hex, encode_upper
+from std.encoding.url import UrlError, encode_query, parse_query, percent_decode, percent_encode
+
+
+# Checks that standard Base64 vectors encode and decode in both forms.
+def check_base64_vectors() raises EncodingError:
+    vectors = [
+        (b"", ""),
+        (b"f", "Zg=="),
+        (b"fo", "Zm8="),
+        (b"foo", "Zm9v"),
+        (b"foob", "Zm9vYg=="),
+        (b"fooba", "Zm9vYmE="),
+        (b"foobar", "Zm9vYmFy"),
+    ]
+
+    for data, text in vectors:
+        assert encode(data) == text
+        assert encode(data, padded=False) == text.replace("=", "")
+        decoded = decode(text) or raise
+        assert decoded == data
+        decoded = decode(text.replace("=", "")) or raise
+        assert decoded == data
+
+
+# Checks URL-safe alphabet, optional padding, and UTF-8 bytes.
+def check_base64_url_and_unicode() raises EncodingError:
+    data = "Carnelian: café ☕".encode()
+    text = encode_url(data)
+    decoded = decode_url(text) or raise
+    assert decoded == data
+    decoded = decode_url(encode_url(data, padded=True)) or raise
+    assert decoded == data
+    assert encode_url(b"\xfb\xff") == "-_8"
+    assert encode_url(b"\xfb\xff", padded=True) == "-_8="
+
+
+# Checks Base64 malformed inputs and non-zero trailing bits.
+def check_base64_errors():
+    for text in ["A", "AA?=", "AA=A", "A===", "AB=="]:
+        failed = False
+        try:
+            decode(text)
+        except EncodingError:
+            failed = True
+        assert failed, f"expected Base64 error for {text}"
+
+    failed = False
+    try:
+        decode_url("+w")
+    except EncodingError:
+        failed = True
+    assert failed, "expected URL-safe alphabet validation"
+
+
+# Checks lowercase, uppercase, and case-insensitive hexadecimal forms.
+def check_hex() raises HexError:
+    data = b"\x00\x01\xab\xcd\xef\xff"
+    assert encode_hex(data) == "0001abcdefff"
+    assert encode_upper(data) == "0001ABCDEFFF"
+    decoded = decode_hex("0001AbCdEfFf") or raise
+    assert decoded == data
+    decoded = decode_hex("café".encode().hex()) or raise
+    assert decoded == "café".encode()
+
+
+# Checks hexadecimal malformed inputs.
+def check_hex_errors():
+    for text in ["a", "0xz1", "12-4"]:
+        failed = False
+        try:
+            decode_hex(text)
+        except HexError:
+            failed = True
+        assert failed, f"expected hexadecimal error for {text}"
+
+
+# Checks RFC 3986 escaping and UTF-8 round-trips.
+def check_percent_encoding() raises UrlError:
+    text = "a b+c/d? café/☕~-_.!"
+    encoded = percent_encode(text)
+    assert encoded == "a%20b%2Bc%2Fd%3F%20caf%C3%A9%2F%E2%98%95~-_.%21"
+    decoded = percent_decode(encoded) or raise
+    assert decoded == text
+    decoded = percent_decode("plus+is+literal") or raise
+    assert decoded == "plus+is+literal"
+
+
+# Checks malformed percent escapes and invalid UTF-8.
+def check_percent_errors():
+    for text in ["%", "%0", "%GG", "%C3%28"]:
+        failed = False
+        try:
+            percent_decode(text)
+        except UrlError:
+            failed = True
+        assert failed, f"expected URL error for {text}"
+
+
+# Checks query parsing and form-style plus handling.
+def check_queries() raises UrlError:
+    query = "?name=Ann+Lee&flag&encoded=a%3Db&empty="
+    parsed = parse_query(query) or raise
+    assert parsed == [
+        ("name", "Ann Lee"),
+        ("flag", ""),
+        ("encoded", "a=b"),
+        ("empty", ""),
+    ]
+    pairs = [("name", "Ann Lee"), ("flag", ""), ("café", "☕")]
+    assert encode_query(pairs) == "name=Ann%20Lee&flag=&caf%C3%A9=%E2%98%95"
+    parsed = parse_query(encode_query(pairs)) or raise
+    assert parsed == pairs
+    empty: list[tuple[str, str]] = []
+    parsed = parse_query("") or raise
+    assert parsed == empty
+
+
+# Keeps the checks available to `cargo test`.
+def test_base64_vectors():
+    check_base64_vectors() or stop
+
+
+def test_base64_url_and_unicode():
+    check_base64_url_and_unicode() or stop
+
+
+def test_base64_errors():
+    check_base64_errors()
+
+
+def test_hex():
+    check_hex() or stop
+
+
+def test_hex_errors():
+    check_hex_errors()
+
+
+def test_percent_encoding():
+    check_percent_encoding() or stop
+
+
+def test_percent_errors():
+    check_percent_errors()
+
+
+def test_queries():
+    check_queries() or stop
+
+
+# Runs every encoding check for `carnelian run`.
+def main() raises EncodingError, HexError, UrlError:
+    check_base64_vectors() or raise
+    check_base64_url_and_unicode() or raise
+    check_base64_errors()
+    check_hex() or raise
+    check_hex_errors()
+    check_percent_encoding() or raise
+    check_percent_errors()
+    check_queries() or raise

@@ -1,0 +1,127 @@
+"""RFC 3986 percent encoding and URL query-string helpers."""
+
+
+class UrlError(Exception):
+    """A percent-encoded URL value is malformed or is not UTF-8."""
+
+
+_HEX: str = "0123456789ABCDEF"
+
+
+# Finds one hexadecimal digit for percent escapes.
+def _hex_value(letter: str) -> int:
+    """Return the value of an uppercase or lowercase hexadecimal digit, or -1."""
+    lower = letter.lower()
+    for value, candidate in enumerate(_HEX.lower().chars()):
+        if candidate == lower:
+            return value
+    return -1
+
+
+# Writes one ASCII byte as a character when it is unreserved.
+def _unreserved(byte: int) -> str:
+    """Return the unreserved ASCII character for a byte, or an empty string."""
+    if 65 <= byte <= 90:
+        return "ABCDEFGHIJKLMNOPQRSTUVWXYZ".chars()[byte - 65]
+    if 97 <= byte <= 122:
+        return "abcdefghijklmnopqrstuvwxyz".chars()[byte - 97]
+    if 48 <= byte <= 57:
+        return "0123456789".chars()[byte - 48]
+    if byte == 45:
+        return "-"
+    if byte == 46:
+        return "."
+    if byte == 95:
+        return "_"
+    if byte == 126:
+        return "~"
+    return ""
+
+
+# Percent-encodes UTF-8 bytes while retaining RFC 3986 unreserved bytes.
+def percent_encode(text: str) -> str:
+    """Percent-encode text as UTF-8 using the RFC 3986 unreserved set."""
+    encoded = ""
+    for byte in text.encode():
+        plain = _unreserved(byte)
+        if plain != "":
+            encoded += plain
+        else:
+            encoded += "%"
+            encoded += _HEX.chars()[byte >> 4]
+            encoded += _HEX.chars()[byte & 0x0f]
+    return encoded
+
+
+# Percent-decodes text and validates the resulting UTF-8 bytes.
+def percent_decode(text: str) -> str raises UrlError:
+    """Decode percent escapes as UTF-8 and reject malformed escapes or text."""
+    data: list[int] = []
+    letters = text.chars()
+    at = 0
+
+    while at < len(letters):
+        letter = letters[at]
+        if letter != "%":
+            for byte in letter.encode():
+                data.append(byte)
+            at += 1
+            continue
+
+        if at + 2 >= len(letters):
+            raise UrlError("incomplete percent escape")
+        high = _hex_value(letters[at + 1])
+        low = _hex_value(letters[at + 2])
+        if high < 0 or low < 0:
+            raise UrlError("invalid percent escape")
+        data.append(high * 16 + low)
+        at += 3
+
+    try:
+        return bytes(data).decode()
+    except ParseError:
+        raise UrlError("percent-decoded text is not valid UTF-8")
+
+
+# Decodes the application/x-www-form-urlencoded plus convention.
+def _form_decode(text: str) -> str raises UrlError:
+    """Decode a query component, treating plus signs as spaces."""
+    return percent_decode(text.replace("+", " ")) or raise
+
+
+# Parses query components into decoded key and value pairs.
+def parse_query(query: str) -> list[tuple[str, str]] raises UrlError:
+    """Parse a query string, accepting a leading question mark and keys without equals."""
+    if query.startswith("?"):
+        query = "".join(query.chars()[1:])
+
+    pairs: list[tuple[str, str]] = []
+    if query == "":
+        return pairs
+
+    for component in query.split("&"):
+        if component == "":
+            continue
+        pieces = component.split("=")
+        key = pieces[0]
+        value = ""
+        if len(pieces) > 1:
+            value = "=".join(pieces[1:])
+        pairs.append((_form_decode(key) or raise, _form_decode(value) or raise))
+
+    return pairs
+
+
+# Encodes key and value pairs as a query string.
+def encode_query(pairs: list[tuple[str, str]]) -> str:
+    """Encode query pairs with percent escapes and an equals sign for every value."""
+    query = ""
+    first = True
+    for key, value in pairs:
+        if not first:
+            query += "&"
+        query += percent_encode(key)
+        query += "="
+        query += percent_encode(value)
+        first = False
+    return query

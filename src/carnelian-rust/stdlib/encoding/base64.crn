@@ -1,0 +1,140 @@
+"""RFC 4648 Base64 encoding and decoding for binary data."""
+
+
+class EncodingError(Exception):
+    """An input is not valid Base64 text."""
+
+
+_STANDARD: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+_URL_SAFE: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+# Finds one Base64 digit in the selected alphabet.
+def _value(letter: str, url_safe: bool) -> int:
+    """Return the value of a Base64 digit, or -1 when it is not in the alphabet."""
+    alphabet = _URL_SAFE if url_safe else _STANDARD
+    for value, candidate in enumerate(alphabet.chars()):
+        if candidate == letter:
+            return value
+    return -1
+
+
+# Writes one six-bit value with the selected alphabet.
+def _digit(value: int, url_safe: bool) -> str:
+    """Return the Base64 digit for a six-bit value."""
+    alphabet = _URL_SAFE if url_safe else _STANDARD
+    return alphabet.chars()[value]
+
+
+# Encodes bytes with either RFC 4648 alphabet.
+def _encode(data: bytes, padded: bool, url_safe: bool) -> str:
+    """Encode bytes with the standard or URL-safe Base64 alphabet."""
+    text = ""
+    at = 0
+
+    while at < len(data):
+        remaining = len(data) - at
+        first = data[at]
+        second = data[at + 1] if remaining > 1 else 0
+        third = data[at + 2] if remaining > 2 else 0
+
+        text += _digit(first >> 2, url_safe)
+        text += _digit((first & 0x03) << 4 | second >> 4, url_safe)
+
+        if remaining > 1:
+            text += _digit((second & 0x0f) << 2 | third >> 6, url_safe)
+        elif padded:
+            text += "="
+
+        if remaining > 2:
+            text += _digit(third & 0x3f, url_safe)
+        elif padded:
+            text += "="
+
+        at += 3
+
+    return text
+
+
+# Decodes text after checking its alphabet, padding, and trailing bits.
+def _decode(text: str, url_safe: bool) -> bytes raises EncodingError:
+    """Decode Base64 text and reject malformed padding or non-zero trailing bits."""
+    values: list[int] = []
+    padding = 0
+    seen_padding = False
+
+    for at, letter in enumerate(text.chars()):
+        if letter == "=":
+            seen_padding = True
+            padding += 1
+            if padding > 2 or at < len(text) - 2:
+                raise EncodingError("invalid Base64 padding")
+            continue
+
+        if seen_padding:
+            raise EncodingError("Base64 data follows padding")
+
+        value = _value(letter, url_safe)
+        if value < 0:
+            raise EncodingError("invalid Base64 character")
+        values.append(value)
+
+    if len(text) % 4 == 1:
+        raise EncodingError("invalid Base64 length")
+
+    if padding > 0:
+        if len(text) % 4 != 0:
+            raise EncodingError("invalid Base64 padding")
+        expected = 0 if len(values) % 4 == 0 else 4 - len(values) % 4
+        if padding != expected:
+            raise EncodingError("invalid Base64 padding")
+    elif len(values) % 4 == 1:
+        raise EncodingError("invalid Base64 length")
+
+    data: list[int] = []
+    at = 0
+    while at < len(values):
+        count = len(values) - at
+        first = values[at]
+        second = values[at + 1] if count > 1 else 0
+        third = values[at + 2] if count > 2 else 0
+        fourth = values[at + 3] if count > 3 else 0
+
+        if count == 2 and second & 0x0f != 0:
+            raise EncodingError("non-zero Base64 trailing bits")
+        if count == 3 and third & 0x03 != 0:
+            raise EncodingError("non-zero Base64 trailing bits")
+
+        data.append(first << 2 | second >> 4)
+        if count > 2:
+            data.append((second & 0x0f) << 4 | third >> 2)
+        if count > 3:
+            data.append((third & 0x03) << 6 | fourth)
+
+        at += 4
+
+    return bytes(data)
+
+
+# Encodes bytes using the standard RFC 4648 alphabet.
+def encode(data: bytes, padded: bool = True) -> str:
+    """Encode bytes as standard Base64, optionally retaining trailing padding."""
+    return _encode(data, padded, False)
+
+
+# Decodes standard RFC 4648 Base64 text.
+def decode(text: str) -> bytes raises EncodingError:
+    """Decode standard Base64 text, accepting padded and unpadded final groups."""
+    return _decode(text, False) or raise
+
+
+# Encodes bytes using the RFC 4648 URL-safe alphabet.
+def encode_url(data: bytes, padded: bool = False) -> str:
+    """Encode bytes as URL-safe Base64, optionally adding trailing padding."""
+    return _encode(data, padded, True)
+
+
+# Decodes URL-safe RFC 4648 Base64 text.
+def decode_url(text: str) -> bytes raises EncodingError:
+    """Decode URL-safe Base64 text with optional padding."""
+    return _decode(text, True) or raise
