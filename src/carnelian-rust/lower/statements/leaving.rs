@@ -165,12 +165,13 @@ impl Lowerer<'_> {
 
     /// Whether a value is a call that gives the errors of the function at hand, and nothing more is done to it.
     fn fails_alike(&self, value: &program::Expr) -> bool {
-        let ExprKind::Handled { raises, how: Rescue::Pass, exit: Exit::Caller, .. } = &value.kind
-        else {
+        let ExprKind::Handled { raises, how, exit: Exit::Caller, .. } = &value.kind else {
             return false;
         };
-        let [error] = raises.as_slice() else {
-            return false;
+        let error = match (how, raises.as_slice()) {
+            (Rescue::Pass, [error]) => error,
+            (Rescue::Other(error), _) => error.ty.key().unwrap_or_default(),
+            _ => return false,
         };
         error != PARSE && !self.is_held() && self.raises == Some(self.error_type(error))
     }

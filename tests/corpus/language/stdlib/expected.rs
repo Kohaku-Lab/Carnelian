@@ -280,7 +280,7 @@ pub fn percent_decode(text: &str) -> Result<String, UrlError> {
         data.push((crn::int(high.unwrap()) * 16 + low.unwrap()).at(42));
         at = (crn::int(at) + 3).at(43);
     }
-    Ok(crn::decode(&crn::to_bytes(&data, 45)).map_err(|cause| UrlError::new("this is no UTF-8".to_owned()).because(cause))?)
+    crn::decode(&crn::to_bytes(&data, 45)).map_err(|cause| UrlError::new("this is no UTF-8".to_owned()).because(cause))
 }
 
 /// The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.

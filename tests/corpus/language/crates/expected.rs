@@ -49,7 +49,7 @@ pub fn first_number(text: &str) -> Result<i64, NoNumber> {
         let value = digits.find(text);
         if let Some(value) = value { value } else { return Err(NoNumber::new(text.to_owned())) }
     };
-    Ok(crn::parse_int(found.as_str()).map_err(|cause| NoNumber::new(text.to_owned()).because(cause))?)
+    crn::parse_int(found.as_str()).map_err(|cause| NoNumber::new(text.to_owned()).because(cause))
 }
 
 pub fn words(text: &str) -> Vec<String> {
