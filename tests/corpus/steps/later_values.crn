@@ -1,0 +1,51 @@
+"""Names that get their first value in one of several branches."""
+
+
+def by_if(n: int) -> str:
+    if n > 1:
+        word = "many"
+    elif n == 1:
+        word = "one"
+    else:
+        word = "none"
+    return word
+
+
+def by_try(text: str) -> int:
+    try:
+        number = int(text)
+        other = int(text[1:])
+    except ParseError:
+        number = -1
+        other = -2
+    return number * 100 + other
+
+
+def by_round(texts: list[str]) -> list[str]:
+    out: list[str] = []
+    for text in texts:
+        if text == "":
+            continue
+        if len(text) > 1:
+            kept = text[:1]
+        else:
+            kept = text * 2
+        kept += "."
+        out.append(kept)
+    return out
+
+
+def by_list(is_new: bool, rows: list[int]) -> list[int]:
+    if is_new:
+        found = [0]
+    else:
+        found = rows
+    found.append(9)
+    return rows
+
+
+def main():
+    print(by_if(2), by_if(1), by_if(0))
+    print(by_try("12"), by_try("1x"), by_try("x"))
+    print(by_round(["ab", "", "c"]))
+    print(by_list(True, [1]), by_list(False, [1]))

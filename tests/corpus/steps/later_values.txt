@@ -1,0 +1,116 @@
+by_if
+make t2 = Int(1)
+call t3 = Compare(Greater)(n, t2)
+if t3:
+  make t4 = Text("many")
+  put word = t4
+if not t3:
+  make t5 = Int(1)
+  call t6 = Compare(Equal)(n, t5)
+  if t6:
+    make t7 = Text("one")
+    put word = t7
+  if not t6:
+    make t8 = Text("none")
+    put word = t8
+leave to the caller with word
+
+by_try
+try 1:
+  call t3 = Builtin(Int)(text)
+  failed error4:
+    leave failed to try 1 with error4
+  put number = t3
+  make t5 = Int(1)
+  call t6 = Slice { has: [true, false, false] }(text, t5)
+  call t7 = Builtin(Int)(t6)
+  failed error8:
+    leave failed to try 1 with error8
+  put other = t7
+except ParseError in error9:
+  make t10 = Int(-1)
+  put number = t10
+  make t11 = Int(-2)
+  put other = t11
+make t12 = Int(100)
+call t13 = Compute(Multiply)(number, t12)
+call t14 = Compute(Add)(t13, other)
+leave to the caller with t14
+
+by_round
+make t4 = []
+name out = t4
+make t5 = Int(0)
+name t6 = t5
+loop 1:
+  call t7 = Count(texts)
+  call t8 = Compare(Less)(t6, t7)
+  if not t8:
+    leave behind 1
+  name t9 = texts[t6]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t6, t10)
+  put t6 = t11
+  name text = t9
+  make t12 = Text("")
+  call t13 = Compare(Equal)(text, t12)
+  if t13:
+    leave again 1
+  call t14 = Builtin(Len)(text)
+  make t15 = Int(1)
+  call t16 = Compare(Greater)(t14, t15)
+  if t16:
+    make t17 = Int(1)
+    call t18 = Slice { has: [false, true, false] }(text, t17)
+    put kept = t18
+  if not t16:
+    make t19 = Int(2)
+    call t20 = Repeat(text, t19)
+    put kept = t20
+  make t21 = Text(".")
+  call t22 = Join(kept, t21)
+  put kept = t22
+  call Part(Append)(out, kept)
+leave to the caller with out
+
+by_list
+if is_new:
+  make t3 = Int(0)
+  make t4 = [t3]
+  put found = t4
+if not is_new:
+  put found = rows
+make t5 = Int(9)
+call Part(Append)(found, t5)
+leave to the caller with rows
+
+main
+make t0 = Int(2)
+call t1 = by_if(t0)
+make t2 = Int(1)
+call t3 = by_if(t2)
+make t4 = Int(0)
+call t5 = by_if(t4)
+call Builtin(Print)(t1, t3, t5)
+make t6 = Text("12")
+call t7 = by_try(t6)
+make t8 = Text("1x")
+call t9 = by_try(t8)
+make t10 = Text("x")
+call t11 = by_try(t10)
+call Builtin(Print)(t7, t9, t11)
+make t12 = Text("ab")
+make t13 = Text("")
+make t14 = Text("c")
+make t15 = [t12, t13, t14]
+call t16 = by_round(t15)
+call Builtin(Print)(t16)
+make t17 = Bool(true)
+make t18 = Int(1)
+make t19 = [t18]
+call t20 = by_list(t17, t19)
+make t21 = Bool(false)
+make t22 = Int(1)
+make t23 = [t22]
+call t24 = by_list(t21, t23)
+call Builtin(Print)(t20, t24)

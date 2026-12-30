@@ -121,13 +121,7 @@ impl<'s> Stepped<'s, '_> {
 
     /// Goes on somewhere else, past everything that runs on the way.
     fn leave(&mut self, to: Way, with: Option<Slot>) -> Vec<StmtKind> {
-        let is_target = |frame: &Frame<'_>| match (to, frame) {
-            (Way::Behind(way) | Way::Again(way), Frame::Way(one)) => way == *one,
-            (Way::Failed(Exit::Try(number)), Frame::Catch(one)) => number == *one,
-            _ => false,
-        };
-        let from = self.frames.iter().rposition(is_target).map_or(0, |at| at + 1);
-
+        let from = way_out(&self.frames, to);
         let mut lines = Vec::new();
         if !matches!(to, Way::Stop | Way::Never) {
             let around = self.frames.clone();
@@ -194,6 +188,16 @@ impl<'s> Stepped<'s, '_> {
             Way::Never => StmtKind::Value(Expr::name("unreachable!()")),
         }
     }
+}
+
+/// The first of the frames that a way out passes. Those before it stay around.
+pub fn way_out(frames: &[Frame<'_>], to: Way) -> usize {
+    let is_target = |frame: &Frame<'_>| match (to, frame) {
+        (Way::Behind(way) | Way::Again(way), Frame::Way(one)) => way == *one,
+        (Way::Failed(Exit::Try(number)), Frame::Catch(one)) => number == *one,
+        _ => false,
+    };
+    frames.iter().rposition(is_target).map_or(0, |at| at + 1)
 }
 
 /// Whether nothing comes to the end of these lines.

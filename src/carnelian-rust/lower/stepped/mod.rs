@@ -6,6 +6,7 @@
 //! - `opening`: values that are taken apart
 //! - `places`: names for what is there, and new values for it
 //! - `pointers`: variables that several share an object by
+//! - `repeats`: variables that get a value again
 //! - `calls`: what a call does, written as the value that it stands for
 
 mod calls;
@@ -14,6 +15,7 @@ mod lines;
 mod opening;
 mod places;
 mod pointers;
+mod repeats;
 mod slots;
 
 use std::collections::{BTreeSet, HashMap, HashSet};

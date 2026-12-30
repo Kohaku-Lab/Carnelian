@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::lower::stepped::repeats::repeated;
 use crate::steps::{Body, Line, Link, Make, Place, Slot, Step};
 
 /// A block, by the place of its lines in memory. The steps do not move while they are written.
@@ -63,6 +64,7 @@ impl Slots {
         for (slot, seen) in joined.into_iter().enumerate() {
             slots.settle(slot, &seen, body.slots[slot].given.is_some());
         }
+        slots.changes = repeated(body, &slots);
         slots
     }
 
@@ -71,10 +73,12 @@ impl Slots {
         if seen.iter().any(|one| one.how == How::Used) {
             self.used.insert(slot);
         }
-        let firsts: Vec<&Seen> = seen.iter().filter(|one| one.how == How::First).collect();
-        if seen.iter().any(|one| one.how == How::Again) {
-            self.changes.insert(slot);
-        }
+        let gets = |how: How| seen.iter().filter(move |one| one.how == how).collect::<Vec<_>>();
+        let firsts = match gets(How::First) {
+            // Each of its values comes in a branch, and none of them is known to be the first.
+            none if none.is_empty() => gets(How::Again),
+            firsts => firsts,
+        };
         if is_given || firsts.is_empty() {
             return;
         }
@@ -96,11 +100,6 @@ impl Slots {
         let line = seen.iter().map(first_line).min().unwrap_or(0);
         let block = home.last().map_or(0, |(block, _)| *block);
         self.begins.entry((block, line)).or_default().push((slot, false));
-
-        let repeats = |one: &&Seen| one.around[home.len()..].iter().any(|(_, repeats)| *repeats);
-        if firsts.iter().any(repeats) {
-            self.changes.insert(slot);
-        }
     }
 
     /// The slot that stands for this one.
