@@ -161,6 +161,7 @@ impl Stepped<'_, '_> {
 
     /// A copy with nothing in it that is anywhere else.
     fn cloned(&mut self, slot: Slot) -> (Expr, Keeps) {
+        self.low.clones += 1;
         // What is only lent is no object of its own, and its copy is one.
         let kept = &self.body.slots[self.slots.of(slot)];
 
@@ -233,7 +234,6 @@ impl Stepped<'_, '_> {
         does: &Does,
         args: &[Slot],
         ty: Type,
-
         keeps: bool,
     ) -> Option<(Expr, Keeps)> {
         let kind = self.kind(does, args, &ty)?;

@@ -3,6 +3,7 @@
 use crate::form::rust::{Copy, Expr, Scan, Why};
 use crate::lower::declarations::Lowerer;
 use crate::lower::plan::Origin;
+use crate::lower::stepped::is_shared;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
@@ -84,6 +85,14 @@ impl Lowerer<'_> {
 
     /// Notes that a value is copied for this reason.
     pub fn note_because(&mut self, value: &program::Expr, why: Why) {
+        // Another pointer to the same thing is no copy of it.
+        let ty = value.ty.bare();
+        let is_pointer =
+            is_shared(ty) || self.is_handle(ty) || matches!(ty, Type::Function(_) | Type::Any(..));
+        if program::by_steps() && is_pointer {
+            return;
+        }
+
         let is_repeated = self.plan.told.is_repeated(value);
         let one = Copy { span: value.span, ty: value.ty.clone(), why, is_repeated };
         if !self.copies.contains(&one) {
