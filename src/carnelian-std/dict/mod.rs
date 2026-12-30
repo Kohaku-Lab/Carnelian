@@ -10,7 +10,9 @@ mod walking;
 mod indexmap;
 
 pub use slots::Dict;
-pub use walking::{IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
+pub use walking::{
+    Changed, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,
+};
 
 #[cfg(test)]
 mod tests;

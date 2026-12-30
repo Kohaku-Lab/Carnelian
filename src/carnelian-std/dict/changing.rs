@@ -93,8 +93,11 @@ impl<K, V, S: BuildHasher> Dict<K, V, S> {
 impl<K, V, S> Dict<K, V, S> {
     /// Takes out the entry that came last.
     pub fn pop_last(&mut self) -> Option<(K, V)> {
+        self.trim();
         let at = self.slots.len().checked_sub(1)?;
-        self.take(hash_at(&self.slots, at), at)
+        let taken = self.take(hash_at(&self.slots, at), at);
+        self.trim();
+        taken
     }
 
     /// Takes out the entry that came first.

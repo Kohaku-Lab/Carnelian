@@ -18,38 +18,60 @@ impl Stepped<'_, '_> {
         }
     }
 
+    /// The way through a dict or a set.
+    pub fn walk(&mut self, of: Slot) -> Expr {
+        self.low.plain(&self.local(of)).method("walk", vec![])
+    }
+
+    /// The next entry of a dict or a set, as long as none came or went.
+    pub fn entry(&mut self, walk: Slot, of: Slot, seen: Seen) -> Expr {
+        let copy = |name: &str, ty: &Type| match ty.is_plain() {
+            true => format!("*{name}"),
+            false => format!("{name}.clone()"),
+        };
+
+        let gives = match (self.body.slots[of].ty.bare(), seen) {
+            (Type::Set(item), _) => format!("|one| {}", copy("one", item)),
+            (Type::Dict(key, _), Seen::Keys) => format!("|(key, _)| {}", copy("key", key)),
+            (Type::Dict(_, value), Seen::Values) => {
+                format!("|(_, value)| {}", copy("value", value))
+            }
+            (Type::Dict(key, value), Seen::Pairs) => {
+                format!("|(key, value)| ({}, {})", copy("key", key), copy("value", value))
+            }
+            _ => return self.no_rust("going through this"),
+        };
+
+        let walk = Expr::BorrowMut(Box::new(Expr::Name(self.name(walk))));
+        let next = self.low.plain(&self.local(of)).method("next_of", vec![walk]);
+        let args = vec![next, self.low.line(self.span)];
+        self.low.help(Helper::Unchanged, args).method("map", vec![Expr::name(&gives)])
+    }
+
     /// What is in something now, as a new list.
-    pub fn items(&mut self, of: Slot, seen: Seen) -> Option<Expr> {
+    pub fn items(&mut self, of: Slot) -> Option<Expr> {
         let ty = self.body.slots[of].ty.clone();
         let value = self.local(of);
         let held = self.low.plain(&value);
         let all = "collect::<Vec<_>>";
 
-        Some(match (&ty, seen) {
-            (Type::List(_), _) => self.copied(of),
-            (Type::Set(_), _) => {
+        Some(match &ty {
+            Type::List(_) => self.copied(of),
+            Type::Set(_) => {
                 held.method("iter", vec![]).method("cloned", vec![]).method(all, vec![])
             }
-            (Type::Dict(..), Seen::Values) => {
-                held.method("values", vec![]).method("cloned", vec![]).method(all, vec![])
-            }
-
-            (Type::Dict(..), Seen::Pairs) => {
-                let copies = Expr::name("|(key, value)| (key.clone(), value.clone())");
-                held.method("iter", vec![]).method("map", vec![copies]).method(all, vec![])
-            }
-            (Type::Dict(..), _) => {
+            Type::Dict(..) => {
                 held.method("keys", vec![]).method("cloned", vec![]).method(all, vec![])
             }
 
-            (Type::Str, _) => {
+            Type::Str => {
                 let text = self.low.read(&value);
                 let copies = Expr::name("str::to_owned");
                 let chars = self.low.help(Helper::Chars, vec![text]);
                 chars.method("map", vec![copies]).method(all, vec![])
             }
 
-            (Type::Bytes, _) => {
+            Type::Bytes => {
                 let numbers = Expr::name("|one| i64::from(*one)");
                 held.method("iter", vec![]).method("map", vec![numbers]).method(all, vec![])
             }

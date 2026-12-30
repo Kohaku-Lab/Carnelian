@@ -1,7 +1,7 @@
 use std::hash::{BuildHasherDefault, Hasher};
 use std::time::Instant;
 
-use crate::Dict;
+use crate::{Changed, Dict};
 
 /// Gives every key the same number, so that all of them meet in the table.
 #[derive(Default)]
@@ -135,4 +135,75 @@ fn an_entry_goes_in_the_same_time_wherever_it_stands() {
     let few = (0..3).map(|_| seconds(20_000)).fold(f64::MAX, f64::min);
     let many = (0..3).map(|_| seconds(200_000)).fold(f64::MAX, f64::min);
     assert!(many < few * 40.0, "{few} s and {many} s");
+}
+
+/// The keys that come when `change` runs after each, and whether something came or went.
+fn walked(count: u64, change: impl Fn(&mut Dict<u64, ()>, u64)) -> (Vec<u64>, bool) {
+    let mut dict: Dict<u64, ()> = (0..count).map(|key| (key, ())).collect();
+    let mut walk = dict.walk();
+    let mut keys = Vec::new();
+
+    loop {
+        match dict.next_of(&mut walk) {
+            Ok(Some((key, ()))) => keys.push(*key),
+            Ok(None) => return (keys, false),
+            Err(Changed) => return (keys, true),
+        }
+        change(&mut dict, keys[keys.len() - 1]);
+    }
+}
+
+#[test]
+fn a_walk_goes_on_while_nothing_comes_or_goes() {
+    assert_eq!(walked(3, |_, _| {}), (vec![0, 1, 2], false));
+    assert_eq!(walked(0, |_, _| {}), (vec![], false));
+    let puts = |dict: &mut Dict<u64, ()>, key| assert!(dict.insert(key, ()).is_some());
+    assert_eq!(walked(3, puts), (vec![0, 1, 2], false));
+
+    // One comes and goes again, more often than empty slots may stay.
+    let comes_and_goes = |dict: &mut Dict<u64, ()>, _| {
+        for _ in 0..9 {
+            dict.insert(100, ());
+            dict.remove(&100);
+        }
+    };
+    assert_eq!(walked(30, comes_and_goes), ((0..30).collect(), false));
+}
+
+#[test]
+fn a_walk_ends_when_something_comes_or_goes() {
+    let comes = |dict: &mut Dict<u64, ()>, key| assert!(dict.insert(key + 100, ()).is_none());
+    assert_eq!(walked(3, comes), (vec![0], true));
+    let goes = |dict: &mut Dict<u64, ()>, key| assert!(dict.remove(&key).is_some());
+    assert_eq!(walked(1, goes), (vec![0], true));
+
+    // Another one takes the place of the last, and comes too.
+    let swaps_last = |dict: &mut Dict<u64, ()>, key| {
+        if key == 1 {
+            dict.remove(&2);
+            dict.insert(7, ());
+        }
+    };
+    assert_eq!(walked(3, swaps_last), (vec![0, 1, 7], false));
+
+    // This would never end.
+    let swaps_all = |dict: &mut Dict<u64, ()>, key| {
+        dict.remove(&key);
+        dict.insert(key + 100, ());
+    };
+    assert_eq!(walked(3, swaps_all), (vec![0, 1, 2], true));
+    assert!(walked(30, swaps_all).1);
+}
+
+#[test]
+fn an_entry_can_be_taken_from_both_ends() {
+    let mut dict: Dict<u64, ()> = (0..4).map(|key| (key, ())).collect();
+    dict.remove(&3);
+    dict.remove(&0);
+    assert_eq!(dict.pop_last(), Some((2, ())));
+    assert_eq!(dict.pop_last(), Some((1, ())));
+    assert_eq!((dict.pop_last(), dict.iter().next()), (None, None));
+
+    dict.insert(5, ());
+    assert_eq!(dict.pop_first(), Some((5, ())));
 }

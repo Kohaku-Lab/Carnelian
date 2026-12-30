@@ -112,27 +112,20 @@ loop 1:
 
 names
 make t4 = []
-call t5 = Items(Pairs)(players)
-make t6 = Int(0)
-name t7 = t6
+call walk5 = Walk(players)
 loop 1:
-  call t8 = Count(t5)
-  call t9 = Compare(Less)(t7, t8)
-  if not t9:
+  call t6 = Entry(Pairs)(walk5, players)
+  open t6 as Some(t7), or
     leave behind 1
-  name t10 = t5[t7]
-  make t11 = Int(1)
-  call t12 = Compute(Add)(t7, t11)
-  put t7 = t12
-  name t13 = t10.0
-  name t14 = t10.1
-  name key = t13
-  name player = t14
-  call t15 = Contains(wanted, key)
-  if not t15:
+  name t8 = t7.0
+  name t9 = t7.1
+  name key = t8
+  name player = t9
+  call t10 = Contains(wanted, key)
+  if not t10:
     leave again 1
-  name t16 = player.name
-  call Part(Append)(t4, t16)
+  name t11 = player.name
+  call Part(Append)(t4, t11)
 leave to the caller with t4
 
 main
@@ -177,26 +170,19 @@ make t33 = Text("a")
 make t34 = [t31, t32, t33]
 call count(seen, t34)
 make t35 = []
-call t36 = Items(Keys)(seen)
-make t37 = Int(0)
-name t38 = t37
+call walk36 = Walk(seen)
 loop 1:
-  call t39 = Count(t36)
-  call t40 = Compare(Less)(t38, t39)
-  if not t40:
+  call t37 = Entry(Keys)(walk36, seen)
+  open t37 as Some(t38), or
     leave behind 1
-  name t41 = t36[t38]
-  make t42 = Int(1)
-  call t43 = Compute(Add)(t38, t42)
-  put t38 = t43
-  name word = t41
+  name word = t38
   call Part(Append)(t35, word)
 call count(seen, t35)
 call Builtin(Print)(seen)
-make t44 = Text("a")
-make t45 = Text("b")
-make t46 = {t44: ann, t45: bo}
-make t47 = Text("b")
-make t48 = set(t47)
-call t49 = names(t46, t48)
-call Builtin(Print)(t49)
+make t39 = Text("a")
+make t40 = Text("b")
+make t41 = {t39: ann, t40: bo}
+make t42 = Text("b")
+make t43 = set(t42)
+call t44 = names(t41, t43)
+call Builtin(Print)(t44)

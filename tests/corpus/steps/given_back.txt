@@ -1,5 +1,5 @@
 weakest
-call t2 = Items(Items)(players)
+call t2 = Items(players)
 make t3 = []
 call t4 = Count(t2)
 make t5 = Int(0)

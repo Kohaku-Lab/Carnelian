@@ -175,10 +175,9 @@ pub enum Shape {
     Variant { of: String, name: String },
 }
 
-/// Which side of a dict is gone through. Everything else has only items.
+/// What comes of each entry of a dict. A set has only keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {
-    Items,
     Keys,
     Values,
     Pairs,
@@ -283,7 +282,7 @@ pub enum Does {
         has_reverse: bool,
     },
     /// What is in something now, as a new list.
-    Items(Seen),
+    Items,
     /// How many items a list has.
     Count,
     /// Stops the program unless a list has so many.
@@ -294,4 +293,8 @@ pub enum Does {
     },
     /// The next item, or `None` behind the last.
     Next,
+    /// The way through a dict or a set.
+    Walk,
+    /// The next entry on this way, or `None` behind the last. The program stops if one came or went.
+    Entry(Seen),
 }

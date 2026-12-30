@@ -196,7 +196,8 @@ A name introduced by `elif` gets its value when that test runs.
 A `for` loop can walk a collection, text, bytes or an object with `__iter__`. Use `range(3)` for `0, 1, 2`,
 `reversed(items)` to start at the end and `enumerate(items, start=1)` to number items. Combine them:
 `for i, (name, price) in enumerate(zip(names, prices)):`. To change the length of a list as you go, loop over
-its original items with `for item in items[:]:`.
+its original items with `for item in items[:]:`. A dict or a set that gets or loses entries in its own loop stops
+the program at the next step, also where Python skips entries without a word. Go through `list(prices)` to do that.
 
 ## Collections
 
@@ -490,6 +491,7 @@ def port_or_default(path: str) -> int:
 A matching `except` handles a call without `or raise`. `except (A, B)` handles either error. `except Exception`
 handles all errors. A bare `raise` passes on the current error. `raise Other() from error` names a cause;
 `from None` drops it. An error class without fields takes a message; one with fields takes their values.
+`str(error)` is that message, or the class with its fields, as in `Low(level=-3)`, unless the class has a `__str__`.
 
 `finally` runs on normal exits, returns and errors. `or stop`, a missing list item or a failed assertion stops
 the program directly; `except` does not catch a stop.

@@ -19,6 +19,8 @@ pub struct Dict<K, V, S = DefaultHashBuilder> {
     pub(super) first: usize,
     /// Where the entry for each key stands.
     pub(super) places: HashTable<usize>,
+    /// How often entries went to other slots.
+    pub(super) moves: usize,
     pub(super) hasher: S,
 }
 
@@ -49,6 +51,7 @@ impl<K, V, S> Dict<K, V, S> {
             slots: Vec::with_capacity(count),
             first: 0,
             places: HashTable::with_capacity(count),
+            moves: 0,
             hasher,
         }
     }
@@ -74,14 +77,9 @@ impl<K, V, S> Dict<K, V, S> {
     pub(super) fn empty(&mut self, at: usize) -> Option<Slot<K, V>> {
         let taken = self.slots[at].take();
 
-        // Empty slots at both ends are of no use to anybody.
-        while self.slots.last().is_some_and(Option::is_none) {
-            self.slots.pop();
-        }
         while self.slots.get(self.first).is_some_and(Option::is_none) {
             self.first += 1;
         }
-        self.first = self.first.min(self.slots.len());
 
         if self.slots.len() - self.len() > self.len() + FEW {
             self.close_up();
@@ -89,8 +87,21 @@ impl<K, V, S> Dict<K, V, S> {
         taken
     }
 
+    /// Takes away the empty slots behind the last entry.
+    pub(super) fn trim(&mut self) {
+        while self.slots.last().is_some_and(Option::is_none) {
+            self.slots.pop();
+        }
+        self.first = self.first.min(self.slots.len());
+    }
+
     /// Moves all entries together.
     pub(super) fn close_up(&mut self) {
+        self.trim();
+        if self.slots.len() > self.len() {
+            self.moves += 1;
+        }
+
         self.slots.retain(Option::is_some);
         self.first = 0;
         self.places.clear();

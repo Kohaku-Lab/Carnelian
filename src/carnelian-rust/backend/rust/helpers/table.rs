@@ -176,6 +176,7 @@ const TABLE: &[Row] = &[
     (Helper::WriteText, "write_text", include_str!("sources/files/write_text.rs")),
     (Helper::Zfill, "zfill", include_str!("sources/texts/pad/zfill.rs")),
     (Helper::Zeros, "zeros", include_str!("sources/texts/writing/zeros.rs")),
+    (Helper::Unchanged, "unchanged", include_str!("sources/stops/unchanged.rs")),
     (Helper::Words, "words", include_str!("sources/texts/parts/words.rs")),
 ];
 

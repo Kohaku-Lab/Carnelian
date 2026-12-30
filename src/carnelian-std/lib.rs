@@ -32,7 +32,9 @@ pub mod term;
 
 pub use apart::Apart;
 pub use csv::{CsvError, CsvReader, CsvRow, CsvWriter, FromCell, FromCsv, ToCell, ToCsv};
-pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
+pub use dict::{
+    Changed, Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut, Walk,
+};
 pub use hashbrown::Equivalent;
 pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};

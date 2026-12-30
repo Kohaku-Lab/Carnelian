@@ -1,0 +1,46 @@
+"""Loops over dicts and sets, which are looked at as they are at each step."""
+
+
+class Player:
+    hp: int
+
+
+def hit(mutable all: dict[str, Player]):
+    for one in all.values():
+        one.hp -= 1
+
+
+def main():
+    d = {1: 1, 2: 2, 3: 3}
+    for key, value in d.items():
+        d[key] = value * 10
+    for value in d.values():
+        print(value)
+
+    # One goes and another comes, so there are as many.
+    for key in d:
+        print(key)
+        if key == 1:
+            d.pop(2)
+            d[7] = 7
+    for key, value in d.items():
+        print(key, value)
+
+    # What comes and goes again was never there.
+    seen = {1, 2}
+    for one in seen:
+        seen.add(one + 10)
+        seen.remove(one + 10)
+        print(one, len(seen))
+
+    for key in list(d):
+        d.pop(key)
+    print(d, [key for key in d], [one for one in seen if one > 1])
+
+    all = {"a": Player(3), "b": Player(5)}
+    hit(all)
+    print([(i, name, one.hp) for i, (name, one) in enumerate(all.items())])
+    for name in all:
+        all["c"] = Player(1)
+        break
+    print(len(all))

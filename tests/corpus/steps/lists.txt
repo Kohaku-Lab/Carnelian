@@ -55,7 +55,7 @@ make t34 = Int(1)
 make t35 = Int(2)
 make t36 = [t33, t34, t35]
 name xs = t36
-call t37 = Items(Items)(xs)
+call t37 = Items(xs)
 make t38 = []
 call t39 = Count(t37)
 make t40 = Int(0)
@@ -108,7 +108,7 @@ call Builtin(Print)(xs, t55)
 make t69 = Int(0)
 name t70 = t69
 make t71 = Text("abc")
-call t72 = Items(Items)(t71)
+call t72 = Items(t71)
 make t73 = Int(0)
 name t74 = t73
 make t75 = Int(0)

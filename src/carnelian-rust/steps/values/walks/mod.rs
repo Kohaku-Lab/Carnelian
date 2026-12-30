@@ -5,7 +5,7 @@ mod start;
 use crate::program::{Comparison, Each, Expr, Failing, Op};
 use crate::steps::below::goes_to;
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Kind, Link, Place, Shape, Slot, Step, Way};
+use crate::steps::{Does, Kind, Link, Place, Seen, Shape, Slot, Step, Way};
 use crate::types::Type;
 
 /// Something that is gone through, and where it is.
@@ -17,8 +17,13 @@ pub enum Walk<'a> {
         item: Type,
         is_back: bool,
     },
-    /// The keys of a dict with their values, which are two things for the names.
-    Pairs(Box<Walk<'a>>),
+    /// The entries of a dict or a set. A key with its value is two things for the names.
+    Entries {
+        of: Slot,
+        walk: Slot,
+        seen: Seen,
+        item: Type,
+    },
     /// Something that gives the next item itself.
     Next {
         walk: Slot,
@@ -42,10 +47,9 @@ impl Walk<'_> {
     fn for_next(&self, slot: Slot) -> bool {
         match self {
             Walk::List { at, is_back, .. } => !is_back && *at == slot,
-            Walk::Pairs(of) => of.for_next(slot),
             Walk::Numbered { of, number } => *number == slot || of.for_next(slot),
             Walk::Beside(all) => all.iter().any(|one| one.for_next(slot)),
-            Walk::Next { .. } | Walk::Applied { .. } => false,
+            Walk::Entries { .. } | Walk::Next { .. } | Walk::Applied { .. } => false,
         }
     }
 }
@@ -131,7 +135,8 @@ impl Writer {
 
         let way = self.way();
         let body = self.block(|writer| {
-            let at = writer.next_of_walk(walk, &Type::Int, None, Way::Behind(way));
+            let next = (Does::Next, vec![walk]);
+            let at = writer.next_of_walk(next, &Type::Int, None, Way::Behind(way));
             inner(writer, at);
         });
         self.push(Step::Loop { way, body });
@@ -142,14 +147,16 @@ impl Writer {
         match walk {
             Walk::List { .. } => Got::One(self.next_of_list(walk, end)),
             Walk::Next { walk, item, fails } => {
-                Got::One(self.next_of_walk(*walk, item, *fails, end))
+                let next = (Does::Next, vec![*walk]);
+                Got::One(self.next_of_walk(next, item, *fails, end))
             }
 
-            Walk::Pairs(of) => {
-                let Walk::List { item: Type::Tuple(types), .. } = &**of else {
-                    unreachable!("a dict is gone through by pairs");
+            Walk::Entries { of, walk, seen, item } => {
+                let next = (Does::Entry(*seen), vec![*walk, *of]);
+                let pair = self.next_of_walk(next, item, None, end);
+                let (Seen::Pairs, Type::Tuple(types)) = (seen, item) else {
+                    return Got::One(pair);
                 };
-                let pair = self.next_of_list(of, end);
                 let part = |(at, ty): (usize, &Type)| {
                     Got::One(self.part(pair, Link::Part(at), ty.clone()))
                 };
@@ -214,14 +221,20 @@ impl Writer {
     }
 
     /// What something that gives its items itself gives next.
-    fn next_of_walk(&mut self, walk: Slot, ty: &Type, fails: Option<&Failing>, end: Way) -> Slot {
+    fn next_of_walk(
+        &mut self,
+        (does, args): (Does, Vec<Slot>),
+        ty: &Type,
+        fails: Option<&Failing>,
+        end: Way,
+    ) -> Slot {
         let maybe = self.slot(Type::Maybe(Box::new(ty.clone())));
-        let (into, args) = (Some(maybe), vec![walk]);
+        let into = Some(maybe);
         match fails {
-            None => self.push(Step::Call { into, does: Does::Next, args }),
+            None => self.push(Step::Call { into, does, args }),
             Some(one) => {
                 let errors = std::slice::from_ref(&one.error);
-                self.tries(into, (Does::Next, args), errors, &one.how, one.exit);
+                self.tries(into, (does, args), errors, &one.how, one.exit);
             }
         }
 

@@ -256,6 +256,8 @@ pub enum Helper {
     WriteText,
     /// Fills up a number with zeros.
     Zeros,
+    /// Goes on through a dict or a set, or stops because entries came or went.
+    Unchanged,
 }
 
 impl Helper {

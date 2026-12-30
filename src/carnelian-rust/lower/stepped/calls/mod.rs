@@ -35,8 +35,11 @@ impl Stepped<'_, '_> {
                 return vec![StmtKind::Value(Expr::call("std::mem::drop", value))];
             }
 
-            (Does::Range { is_back }, Some(into)) => {
-                let value = Some(self.range(args, *is_back));
+            (Does::Range { .. } | Does::Walk, Some(into)) => {
+                let value = Some(match does {
+                    Does::Range { is_back } => self.range(args, *is_back),
+                    _ => self.walk(args[0]),
+                });
                 let name = self.name(into);
                 return vec![StmtKind::Let { mutable: true, name, ty: None, value }];
             }
@@ -113,7 +116,8 @@ impl Stepped<'_, '_> {
 
         match does {
             Does::Next => return Some((self.next(args[0]), as_it_is)),
-            Does::Items(seen) => return Some((self.items(args[0], *seen)?, Box::new(shared))),
+            Does::Entry(seen) => return Some((self.entry(args[0], args[1], *seen), as_it_is)),
+            Does::Items => return Some((self.items(args[0])?, Box::new(shared))),
             Does::HashOwn => {
                 let number = self.low.help(Helper::HashOwn, vec![Expr::Name(self.name(args[0]))]);
                 return Some((number, as_it_is));

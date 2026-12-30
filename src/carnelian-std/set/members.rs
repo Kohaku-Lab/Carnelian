@@ -4,7 +4,7 @@ use std::hash::{BuildHasher, Hash};
 
 use hashbrown::{DefaultHashBuilder, Equivalent};
 
-use crate::dict::{Dict, IntoKeys, Keys};
+use crate::dict::{Changed, Dict, IntoKeys, Keys, Walk};
 
 /// Things that are there or not, in the order in which they came.
 #[derive(Clone)]
@@ -47,6 +47,16 @@ impl<T, S> Set<T, S> {
     /// Each member.
     pub fn iter(&self) -> Members<'_, T> {
         self.all.keys()
+    }
+
+    /// Begins at the first member.
+    pub fn walk(&self) -> Walk {
+        self.all.walk()
+    }
+
+    /// The next member.
+    pub fn next_of(&self, walk: &mut Walk) -> Result<Option<&T>, Changed> {
+        Ok(self.all.next_of(walk)?.map(|(one, ())| one))
     }
 
     /// Takes out every member.

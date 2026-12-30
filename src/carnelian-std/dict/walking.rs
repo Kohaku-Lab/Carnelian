@@ -45,7 +45,7 @@ macro_rules! walk {
 /// The slots of a dict that is looked at.
 type Seen<'a, K, V> = std::slice::Iter<'a, Option<Slot<K, V>>>;
 /// The slots of a dict that changes.
-type Changed<'a, K, V> = std::slice::IterMut<'a, Option<Slot<K, V>>>;
+type SeenMut<'a, K, V> = std::slice::IterMut<'a, Option<Slot<K, V>>>;
 /// The slots of a dict that is used up.
 type Owned<K, V> = std::vec::IntoIter<Option<Slot<K, V>>>;
 
@@ -63,12 +63,12 @@ walk!(
 );
 walk!(
     /// Each key with its value, to change that.
-    IterMut<'a>, Changed<'a, K, V>, (&'a K, &'a mut V),
+    IterMut<'a>, SeenMut<'a, K, V>, (&'a K, &'a mut V),
     |slot: &'a mut Slot<K, V>| (&slot.key, &mut slot.value)
 );
 walk!(
     /// Each value, to change it.
-    ValuesMut<'a>, Changed<'a, K, V>, &'a mut V, |slot: &'a mut Slot<K, V>| &mut slot.value
+    ValuesMut<'a>, SeenMut<'a, K, V>, &'a mut V, |slot: &'a mut Slot<K, V>| &mut slot.value
 );
 walk!(
     /// Each key with its value, out of a dict that is used up.
@@ -164,5 +164,44 @@ impl<'a, K, V, S> IntoIterator for &'a mut Dict<K, V, S> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.iter_mut()
+    }
+}
+
+/// Where somebody is who goes through a dict, and what the dict was like at the start.
+pub struct Walk {
+    /// The slot that is next.
+    at: usize,
+    /// How many entries may still come.
+    left: usize,
+    count: usize,
+    moves: usize,
+}
+
+/// Entries came or went, so that nobody can say which one is next.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Changed;
+
+impl<K, V, S> Dict<K, V, S> {
+    /// Begins at the first entry.
+    pub fn walk(&self) -> Walk {
+        let count = self.len();
+        Walk { at: 0, left: count, count, moves: self.moves }
+    }
+
+    /// The next entry. One that took the place of another is an entry like all others.
+    pub fn next_of(&self, walk: &mut Walk) -> Result<Option<(&K, &V)>, Changed> {
+        if (self.len(), self.moves) != (walk.count, walk.moves) {
+            return Err(Changed);
+        }
+
+        let mut slots = self.slots.iter().enumerate().skip(walk.at);
+        let Some((at, slot)) = slots.find_map(|(at, slot)| Some((at, slot.as_ref()?))) else {
+            return Ok(None);
+        };
+
+        // There were not so many at the start.
+        walk.left = walk.left.checked_sub(1).ok_or(Changed)?;
+        walk.at = at + 1;
+        Ok(Some((&slot.key, &slot.value)))
     }
 }

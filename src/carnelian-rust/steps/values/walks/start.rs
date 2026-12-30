@@ -3,7 +3,7 @@
 use crate::program::{Expr, Source};
 use crate::steps::values::walks::Walk;
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Seen, Slot};
+use crate::steps::{Does, Kind, Seen, Slot, Step};
 use crate::types::Type;
 
 impl Writer {
@@ -14,16 +14,10 @@ impl Writer {
                 let list = self.value(of);
                 self.start_list(list, item_of(&of.ty), false)
             }
-            Source::Chars(of) => self.start_items(of, Seen::Items, Type::Str),
-            Source::Set(of) => self.start_items(of, Seen::Items, item_of(&of.ty)),
-            Source::Bytes(of) => self.start_items(of, Seen::Items, Type::Int),
-
-            Source::Keys(of) => self.start_items(of, Seen::Keys, entry_of(&of.ty).0),
-            Source::Values(of) => self.start_items(of, Seen::Values, entry_of(&of.ty).1),
-            Source::Items(of) => {
-                let (key, value) = entry_of(&of.ty);
-                let pairs = self.start_items(of, Seen::Pairs, Type::Tuple(vec![key, value]));
-                Walk::Pairs(Box::new(pairs))
+            Source::Chars(of) => self.start_items(of, Type::Str),
+            Source::Bytes(of) => self.start_items(of, Type::Int),
+            Source::Set(_) | Source::Keys(_) | Source::Values(_) | Source::Items(_) => {
+                self.start_entries(source)
             }
 
             Source::Range { .. } => self.start_range(source, false),
@@ -60,13 +54,6 @@ impl Writer {
 
         match self.start(of) {
             Walk::List { list, item, .. } => self.start_list(list, item, true),
-            Walk::Pairs(of) => match *of {
-                Walk::List { list, item, .. } => {
-                    Walk::Pairs(Box::new(self.start_list(list, item, true)))
-                }
-                other => other,
-            },
-
             other => {
                 self.misses("reversed of this");
                 other
@@ -85,11 +72,30 @@ impl Writer {
         Walk::List { list, at, item, is_back }
     }
 
-    /// What is in something when the walk begins.
-    fn start_items<'a>(&mut self, of: &Expr, seen: Seen, item: Type) -> Walk<'a> {
+    /// The entries of a dict or a set, as it is at each step.
+    fn start_entries<'a>(&mut self, source: &Source) -> Walk<'a> {
+        let (of, seen, item) = match source {
+            Source::Set(of) => (of, Seen::Keys, item_of(&of.ty)),
+            Source::Keys(of) => (of, Seen::Keys, entry_of(&of.ty).0),
+            Source::Values(of) => (of, Seen::Values, entry_of(&of.ty).1),
+            Source::Items(of) => {
+                let (key, value) = entry_of(&of.ty);
+                (of, Seen::Pairs, Type::Tuple(vec![key, value]))
+            }
+            _ => unreachable!("only a dict or a set has entries"),
+        };
+
+        let of = self.value(of);
+        let walk = self.slot_of(Type::Int, Kind::Walk, true);
+        self.push(Step::Call { into: Some(walk), does: Does::Walk, args: vec![of] });
+        Walk::Entries { of, walk, seen, item }
+    }
+
+    /// What is in something that never changes.
+    fn start_items<'a>(&mut self, of: &Expr, item: Type) -> Walk<'a> {
         let of = self.value(of);
         let ty = Type::List(Box::new(item.clone()));
-        let list = self.call(Does::Items(seen), vec![of], ty);
+        let list = self.call(Does::Items, vec![of], ty);
         self.start_list(list, item, false)
     }
 

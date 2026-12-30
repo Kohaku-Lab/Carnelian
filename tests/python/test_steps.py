@@ -332,6 +332,48 @@ def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder:
     """An `own` parameter is the thing itself in lines of Rust."""
     program = tmp_path / "raw.crn"
     program.write_text(RAW, encoding="utf-8")
+
+
+GOING = """
+def grow(mutable d: dict[int, int], key: int) -> int:
+    d[key + 10] = 0
+    return key
+
+
+def main():
+    d = {1: 1, 2: 2}
+    s = {1, 2}
+    LOOP
+    print("behind", len(d), len(s))
+"""
+
+# Each changes what it goes through.
+LOOPS = [
+    "for key in d: print(key); d[key + 10] = 0",
+    "for key in d: print(key); d.pop(3 - key)",
+    "for key in d: print(key); d.clear()",
+    "for key in d: print(key); grow(d, key)",
+    "for key, value in d.items(): print(key); d[key + 10] = 0",
+    "for value in d.values(): print(value); d[value + 10] = 0",
+    "for i, key in enumerate(d): print(i, key); d[key + 10] = 0",
+    "for key, one in zip(d, s): print(key); d[key + 10] = 0",
+    "print([grow(d, key) for key in d])",
+    "for one in s: print(one); s.add(one + 10)",
+    "for one in s: print(one); s.remove(3 - one)",
+]
+
+
+def as_lines(loop: str) -> str:
+    """A loop with what it does in lines of its own."""
+    head, *does = loop.replace(": print", "; print").split("; ")
+    return "\n        ".join([head + ":", *does]) if does else head
+
+
+@pytest.mark.parametrize("loop", LOOPS, ids=range(len(LOOPS)))
+def test_a_loop_stops_when_entries_come_or_go(loop: str, tmp_path: Path, fixed_folder: Path):
+    text = GOING.replace("LOOP", as_lines(loop))
+    program = tmp_path / "going.crn"
+    program.write_text(text, encoding="utf-8")
     ran = subprocess.run(
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
@@ -341,3 +383,10 @@ def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder:
         check=False,
     )
     assert (ran.returncode, ran.stdout) == (0, "[97, 98]\n"), ran.stderr
+
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said), pytest.raises(RuntimeError, match="during iteration"):
+        as_python(text).main()
+    assert ran.returncode != 0
+    assert ran.stdout.splitlines() == said.getvalue().splitlines()
+    assert "going.crn:10: this changed its size while a loop goes through it" in ran.stderr

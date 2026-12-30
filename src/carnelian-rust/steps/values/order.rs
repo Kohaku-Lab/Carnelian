@@ -2,7 +2,7 @@
 
 use crate::program::{Key, Sort};
 use crate::steps::writer::Writer;
-use crate::steps::{Does, Link, Make, Place, Seen, Slot, Step};
+use crate::steps::{Does, Link, Make, Place, Slot, Step};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
@@ -12,7 +12,7 @@ impl Writer {
         let mut list = self.value(&sort.list);
         if is_new {
             let ty = Type::List(Box::new(sort.ty.clone()));
-            list = self.call(Does::Items(Seen::Items), vec![list], ty);
+            list = self.call(Does::Items, vec![list], ty);
         }
 
         let reverse = sort.reverse.as_ref().map(|reverse| self.value(reverse));
