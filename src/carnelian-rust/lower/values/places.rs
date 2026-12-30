@@ -105,6 +105,7 @@ impl Lowerer<'_> {
         match key.ty {
             Type::Str => text(self.value(key)),
             Type::Bytes => self.read_exactly(key),
+            Type::Maybe(_) if !key.ty.is_plain() => self.owned(key).borrow(),
             ref ty if !ty.is_plain() => self.read(key),
             _ => self.plain(key).borrow(),
         }

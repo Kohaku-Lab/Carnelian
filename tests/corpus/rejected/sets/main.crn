@@ -54,3 +54,7 @@ def bits(a: float, b: int):
     c = a | b
     d = b << 1.5
     e = b & True
+
+
+def missing_keys(a: set[float | None], b: dict[list[int] | None, str]):
+    pass

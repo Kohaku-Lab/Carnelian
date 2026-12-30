@@ -86,7 +86,8 @@ impl Lowerer<'_> {
         if let Some(made) = self.compared_length(op, left, right) {
             return made;
         }
-        if matches!(op, Comparison::Equal | Comparison::Differs) {
+        let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
+        if is_equality {
             if let Some(expr) = self.compared_known(sign, left, right) {
                 return expr;
             }
@@ -109,17 +110,13 @@ impl Lowerer<'_> {
             }
 
             (Type::Maybe(_), _) => Expr::binary(self.read(left), sign, self.read(right)),
-            (Type::Str, _) => {
-                let (left, right) = (self.value(left), self.value(right));
-                let is_equality = matches!(op, Comparison::Equal | Comparison::Differs);
-                match is_equality && are_equal_as_they_are(&left, &right) {
-                    true => Expr::binary(left.expr, sign, right.expr),
-                    false => Expr::binary(text(left), sign, text(right)),
-                }
-            }
+            (Type::Str, _) => compare_text(op, self.value(left), self.value(right)),
 
-            (Type::Set(_), _) if !matches!(op, Comparison::Equal | Comparison::Differs) => {
+            (Type::Set(_), _) if !is_equality => {
                 Self::compare_sets(op, self.plain(left), self.read(right))
+            }
+            (Type::List(_) | Type::Bytes, _) if !is_equality => {
+                Expr::binary(self.read_exactly(left), sign, self.read_exactly(right))
             }
 
             (ty, _) if ty.is_plain() => Expr::binary(self.plain(left), sign, self.plain(right)),
@@ -264,10 +261,16 @@ impl Lowerer<'_> {
     }
 }
 
-/// Whether Rust compares two texts the way they are held.
-fn are_equal_as_they_are(left: &Lowered, right: &Lowered) -> bool {
-    match (left.rep, right.rep) {
+/// A comparison of texts, borrowing both as `str` when their representations differ.
+fn compare_text(op: Comparison, left: Lowered, right: Lowered) -> Expr {
+    let direct = match (left.rep, right.rep) {
         (Rep::Ref, other) => matches!(other, Rep::Ref | Rep::Slice),
         (_, other) => other != Rep::Ref,
+    };
+    let sign = Sign::Comparison(op);
+    if direct && matches!(op, Comparison::Equal | Comparison::Differs) {
+        Expr::binary(left.expr, sign, right.expr)
+    } else {
+        Expr::binary(text(left), sign, text(right))
     }
 }

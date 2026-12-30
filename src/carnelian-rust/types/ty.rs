@@ -183,8 +183,7 @@ impl Type {
         match self {
             Type::Tuple(parts) => parts.iter().all(Type::has_order),
             Type::Param(one) => one.can.order,
-            Type::Bool | Type::Str | Type::Bytes | Type::Distinct(..) => true,
-            Type::Sized(size) => !size.is_float(),
+            Type::Bool | Type::Str | Type::Bytes | Type::Distinct(..) | Type::Sized(_) => true,
             ty => ty.is_number(),
         }
     }
@@ -209,7 +208,7 @@ impl Type {
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
             Type::Param(one) => one.can.key,
             Type::Enum(one) => one.is_key,
-            Type::Distinct(_, base) => base.is_key(),
+            Type::Maybe(base) | Type::Distinct(_, base) => base.is_key(),
             Type::Rust(one) => one.is_key,
             _ => false,
         }

@@ -199,3 +199,13 @@ main.crn:56:13: type: `&` works with two ints or two sets, and this is bool
    |
 56 |     e = b & True
    |             ^^^^
+
+main.crn:59:21: type: float | None cannot be a key or in a set, because two that look equal may differ
+   |
+59 | def missing_keys(a: set[float | None], b: dict[list[int] | None, str]):
+   |                     ^^^
+
+main.crn:59:43: type: list[int] | None cannot be a key or in a set, because it can change
+   |
+59 | def missing_keys(a: set[float | None], b: dict[list[int] | None, str]):
+   |                                           ^^^^

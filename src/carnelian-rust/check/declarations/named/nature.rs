@@ -54,29 +54,26 @@ impl Checker {
     fn nature(&self, written: &TypeName, seen: &mut Vec<String>) -> Nature {
         let name = written.name.text.as_str();
 
-        let nature =
-            if name == "tuple" || matches!(written.form, crate::syntax::tree::TypeForm::Union) {
-                let parts = written.args.iter();
-                parts.fold(Nature::EMPTY, |all, part| all.and(self.nature(part, seen)))
-            } else if self.written_enums.contains_key(name) {
-                self.nature_of_enum(name, seen)
-            } else if let Some(other) = self.written_types.get(name) {
-                match seen.iter().any(|one| one == name) {
-                    // One that leads to itself says nothing.
-                    true => Nature::EMPTY,
+        if name == "tuple" || matches!(written.form, crate::syntax::tree::TypeForm::Union) {
+            let parts = written.args.iter();
+            parts.fold(Nature::EMPTY, |all, part| all.and(self.nature(part, seen)))
+        } else if self.written_enums.contains_key(name) {
+            self.nature_of_enum(name, seen)
+        } else if let Some(other) = self.written_types.get(name) {
+            match seen.iter().any(|one| one == name) {
+                // One that leads to itself says nothing.
+                true => Nature::EMPTY,
 
-                    false => {
-                        seen.push(name.to_owned());
-                        let nature = self.nature(other, seen);
-                        seen.pop();
-                        nature
-                    }
+                false => {
+                    seen.push(name.to_owned());
+                    let nature = self.nature(other, seen);
+                    seen.pop();
+                    nature
                 }
-            } else {
-                self.nature_of_name(name)
-            };
-
-        Nature { is_key: nature.is_key && !written.or_none, ..nature }
+            }
+        } else {
+            self.nature_of_name(name)
+        }
     }
 
     /// What a type is like that is no name for another one of this file.

@@ -156,10 +156,10 @@ impl Lowerer<'_> {
         }
 
         self.is_shown(&value.ty);
-        Some(if value.ty.is_plain() || matches!(value.ty, Type::Maybe(_)) {
-            sized(self.read(value)).borrow()
-        } else {
-            self.read_exactly(value)
+        Some(match &value.ty {
+            ty if ty.is_plain() => sized(self.read(value)).borrow(),
+            Type::Maybe(_) => self.owned(value).borrow(),
+            _ => self.read_exactly(value),
         })
     }
 

@@ -16,6 +16,7 @@ impl Checker {
                 open.is_empty() && is_said
             }
             Type::Tuple(parts) => parts.iter().all(|part| self.has_key(part)),
+            Type::Maybe(item) => self.has_key(item),
             ty => ty.is_key(),
         }
     }

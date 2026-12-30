@@ -523,6 +523,18 @@ def main():
     assert "this temporary may share what the method changes" in said
 
 
+def test_list_order_only_checks_floats_up_to_the_first_difference(folder: Path):
+    """Only a NaN reached during a comparison prevents sorting."""
+    program = """def main():
+    nan = float("NaN") or stop
+    print(sorted([[2.0, nan], [1.0, 2.0]])[0])
+    print(sorted([[1.0, nan], [1.0, 0.0]]))
+"""
+    code, out, error = run(folder, program)
+    assert code != 0 and out == "[1.0, 2.0]\n", error
+    assert "main.crn:4: NaN has no order" in error
+
+
 @pytest.mark.parametrize(
     ("expression", "details"),
     [

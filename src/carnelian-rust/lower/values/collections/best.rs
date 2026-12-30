@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
-use crate::lower::values::{text, Lowered, Rep};
+use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind};
 use crate::source::Span;
 use crate::types::builtins::Function;
@@ -46,10 +46,9 @@ impl Lowerer<'_> {
         let all = match is_list {
             true => self.read(&args[0]),
             false => {
-                let items = args.iter().map(|arg| match ty {
-                    Type::Str => text(self.value(arg)),
-                    ref ty if !ty.is_plain() => self.read(arg),
-                    _ => self.plain(arg),
+                let items = args.iter().map(|arg| match ty.is_plain() {
+                    true => self.plain(arg),
+                    false => self.read_exactly(arg),
                 });
                 Expr::Array(items.collect()).borrow()
             }

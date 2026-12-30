@@ -185,16 +185,25 @@ impl Checker {
         rest: &[(Comparison, tree::Expr)],
         span: Span,
     ) -> (ExprKind, Type) {
+        let mut others: Vec<(Comparison, Expr)> = Vec::new();
         let wanted = match (&first.kind, rest.first()) {
+            (tree::ExprKind::List(items), Some((op, right)))
+                if items.is_empty() && !matches!(op, Comparison::In | Comparison::NotIn) =>
+            {
+                let next = self.value(right);
+                let ty = next.ty.clone();
+                others.push((*op, next));
+                Some(ty)
+            }
+
             (tree::ExprKind::List(_), Some((Comparison::Equal | Comparison::Differs, right))) => {
                 self.list_context(right)
             }
             _ => None,
         };
         let first = self.value_as(first, wanted.as_ref());
-        let mut others: Vec<(Comparison, Expr)> = Vec::new();
 
-        for (op, value) in rest {
+        for (op, value) in &rest[others.len()..] {
             // One that holds nothing is as good as what stands before it.
             let before = others.last().map_or(&first, |(_, one)| one).ty.clone();
             let is_many = matches!(before, Type::List(_) | Type::Set(_) | Type::Dict(..));

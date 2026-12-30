@@ -69,7 +69,7 @@ main.crn:33:12: type: every item would be one and the same
    |            ^^^^^
    = make each of them anew: [... for _ in range(n)]
 
-main.crn:37:12: type: list[int] has no order
+main.crn:37:12: type: list[dict[str, int]] has no order
    |
 37 |     return max(xs)
    |            ^^^^^^^

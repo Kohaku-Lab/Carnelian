@@ -203,8 +203,10 @@ The right side is evaluated before assignment, so `xs[i], xs[j] = xs[j], xs[i]` 
 `key, value = line.split("=")` takes exactly two items. The same rule applies to `for key, value in rows:`.
 A starred name collects the remaining items in a new list. A wrong item count stops the program before assignment.
 
-A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable;
-comparisons start at the first item and continue to the first difference.
+A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable.
+
+Lists and tuples compare from left to right. The first difference decides: `[1, 9] < [2, 0]`.
+If one list is a prefix of the other, the shorter comes first: `[1] < [1, 9]`.
 
 | List operation | Effect |
 |---|---|
@@ -236,9 +238,6 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 - `d.copy()`, `{**d, "tea": 3}` and `d | other` make new dicts. The last value for a key wins without moving it.
 - Iterate over keys, `d.items()` or `d.values()`. To add or remove keys, iterate over `list(d)` instead.
 
-Keys include integers, booleans, strings, bytes, tuples and enums of keys, and
-[objects with `__hash__`](abstractions.md#objects-as-keys). A float is not a key.
-
 ### Sets
 
 `set(["tea", "tea", "milk"])` keeps one of each item. Set items follow the same rules as dict keys.
@@ -254,6 +253,26 @@ Keys include integers, booleans, strings, bytes, tuples and enums of keys, and
 `a.isdisjoint(b)` tests for no common items. `copy()` makes a new set. Use `add`, `discard`, `remove`, `pop`,
 `update`, `intersection_update`, `difference_update`, `symmetric_difference_update` and `clear` to change a set.
 `discard` ignores a missing item; `remove` stops if it is missing.
+
+### Equality, order and keys
+
+| Type | `==` | Sorting, `min`, `max` | Dict key or set item |
+|---|---|---|---|
+| `int`, `bigint`, `bool`, `str`, `bytes` | Yes | Yes | Yes |
+| `float`, `f32` | Yes | Yes | No |
+| Tuple | If every part can | If every part can | If every part can |
+| List | If its items can | If its items can | No |
+| Set | Yes | No; `<` means proper subset | No |
+| Dict | If its values can | No | No |
+| Class | By fields or `__eq__` | With `__lt__` | With [`__hash__`](abstractions.md#objects-as-keys) |
+| Enum | By variant and contents | With `__lt__` | If all fields can be keys |
+| `T \| None` | If `T` can | No | If `T` can be a key |
+| `Date`, `DateTime`, `TimeDelta`, `Decimal`, `Uuid` | Yes | Yes | Yes |
+| `Duration`, `Instant` | Yes | Yes | No |
+
+Unlike Python, Carnelian rules out floating-point keys because NaN does not equal itself.
+Sorting, `min` and `max` stop if a comparison reaches NaN. Two sets need not contain one another,
+so use a key such as `key=lambda s: len(s)` to sort them.
 
 ### Comprehensions and sorting
 

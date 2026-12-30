@@ -214,27 +214,7 @@ impl Lowerer<'_> {
             return self.help(Helper::Order, vec![left.expr, right.expr, line]);
         }
 
-        // Where a float is among several values, each has an order of its own.
-        if let Type::Tuple(parts) = ty {
-            if parts.iter().any(has_float) {
-                let part = |of: &Lowered, at: usize, ty: &Type| {
-                    let field = Expr::Field { of: Box::new(of.expr.clone()), name: at.to_string() };
-                    Lowered::new(field, if ty.is_plain() { Rep::Plain } else { Rep::Place })
-                };
-                let orders = parts.iter().enumerate().map(|(at, ty)| {
-                    self.compare(&part(&left, at, ty), &part(&right, at, ty), ty, span)
-                });
-
-                let orders: Vec<Expr> = orders.collect();
-                let then = |all: Expr, next: Expr| {
-                    let closure = Expr::Closure { params: Vec::new(), value: Box::new(next) };
-                    all.method("then_with", vec![closure])
-                };
-                return orders.into_iter().reduce(then).unwrap_or(Expr::Unit);
-            }
-        }
-
-        if has_open(ty) {
+        if needs_partial_order(ty) {
             let line = self.line(span);
             let args = [left, right].map(|one| match one.rep {
                 Rep::Plain => one.expr.borrow(),
@@ -267,19 +247,11 @@ fn simple_key(value: &Expression, item: VarId) -> bool {
     }
 }
 
-/// Whether a float is in a value of this type, so that Rust has no order for it.
-fn has_float(ty: &Type) -> bool {
-    match ty {
-        Type::Float => true,
-        Type::Tuple(parts) => parts.iter().any(has_float),
-        _ => false,
-    }
-}
-
-/// Whether a type that is chosen later is in it, or one that says itself which of two comes first.
-fn has_open(ty: &Type) -> bool {
+/// Whether this type or an item inside it supplies only `PartialOrd`.
+fn needs_partial_order(ty: &Type) -> bool {
     ty.has(&|one| {
-        matches!(one, Type::Param(_) | Type::Class(..) | Type::Enum(_))
+        matches!(one, Type::Float | Type::Param(_) | Type::Class(..) | Type::Enum(_))
+            || matches!(one, Type::Sized(size) if size.is_float())
             || matches!(one, Type::Distinct(_, base) if !base.is_key())
     })
 }
