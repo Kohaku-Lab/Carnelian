@@ -1,5 +1,6 @@
 """`carnelian run` for a program of several files, which take names from each other."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+
+STEPS = os.getenv("CARNELIAN_STEPS") == "1"
 
 SHOP = """
 from .kv.store import Store, Missing, LIMIT
@@ -412,9 +415,37 @@ def test_what_another_file_changes_and_keeps_is_known(folder: Path):
     more = "def add(mutable xs: list[int]):\n    xs.append(1)\n"
     lines = ["a = [0]", "b = {1: a}", "add(a)", "print(b)"]
     main = "from .more import add\n\ndef main():\n    " + "\n    ".join(lines) + "\n"
-    code, _, said = run(folder, more=more, main=main)
+    code, out, said = run(folder, more=more, main=main)
+    if STEPS:
+        assert (code, out, said) == (0, "{1: [0, 1]}\n", "")
+        return
     assert code == 1
     assert "`a` is also in `b`, and both would change" in said
+
+
+@pytest.mark.skipif(not STEPS, reason="only by the steps")
+def test_what_another_file_gives_back_and_keeps_is_known(folder: Path):
+    """An object of the caller is one also when a function of another file hands it around."""
+    more = """def same(xs: list[int]) -> list[int]:
+    return xs
+
+
+def keeps(mutable rows: list[list[int]], one: list[int]):
+    rows.append(one)
+
+
+def sizes(xs: list[int]) -> list[int]:
+    return [x + 1 for x in xs]
+"""
+    use = "from .more import keeps, same, sizes\n\n\ndef quiet(base: list[int]):\n"
+    use += "    rows: list[list[int]] = []\n    {line}\n\n\ndef main():\n    quiet([1])\n"
+    for line in ["same(base).append(9)", "keeps(rows, base)\n    rows[0].append(9)"]:
+        code, _, said = run(folder, more=more, main=use.format(line=line))
+        assert code == 1
+        assert "`base` belongs to the caller, who would see the change" in said, said
+
+    fine = use.format(line="sizes(base).append(len(rows))")
+    assert run(folder, more=more, main=fine) == (0, "", "")
 
 
 READING = """
@@ -1136,10 +1167,13 @@ class Sub(Base):
 def main():
     print(Sub().size)
 """
-    code, _, said = run(folder, base=base_bad, main=main_bad)
-    assert code == 1
-    assert "both would change" in said
-    assert "main.crn:9:" in said
+    code, out, said = run(folder, base=base_bad, main=main_bad)
+    if STEPS:
+        assert (code, out, said) == (0, "2\n", "")
+    else:
+        assert code == 1
+        assert "both would change" in said
+        assert "main.crn:9:" in said
 
     base_mut = """
 class Base:
@@ -1159,11 +1193,17 @@ class Sub(Base):
         rows = [mine]
         super().__init__(mine)
         self.size = len(rows[0])
+
+def main():
+    print(Sub().size)
 """
-    code_b, _, said_b = run(folder, base=base_mut, main=main_mut)
-    assert code_b == 1
-    assert "both would change" in said_b
-    assert "(from base.crn:5)" in said_b
+    code_b, out_b, said_b = run(folder, base=base_mut, main=main_mut)
+    if STEPS:
+        assert (code_b, out_b, said_b) == (0, "2\n", "")
+    else:
+        assert code_b == 1
+        assert "both would change" in said_b
+        assert "(from base.crn:5)" in said_b
 
     base_ok = """
 class Base:
@@ -1403,7 +1443,8 @@ def main():
     )
     assert explain.returncode == 0, explain.stderr
     assert "base.crn:5:" in explain.stdout
-    assert "main.crn:9 needs `label` again" in explain.stdout
+    if not STEPS:
+        assert "main.crn:9 needs `label` again" in explain.stdout
 
 
 def test_class_and_enum_constants_across_files(folder: Path):

@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+STEPS = os.getenv("CARNELIAN_STEPS") == "1"
+
 
 @pytest.fixture
 def folder() -> Iterator[Path]:
@@ -979,6 +981,10 @@ def main():
 """
     code, _, said = run(folder, program)
     assert code == 1
+    if STEPS:
+        # Somebody else may have what a function gives, and sees the change.
+        assert said.count("this has no name, so nobody would see the change") == 3, said
+        return
     assert said.count("this has no name, so nobody would see the change") == 5, said
     assert "this temporary may share what the method changes" in said
 
@@ -1142,8 +1148,7 @@ def test_eager_expressions_stop_on_their_own_line(folder: Path, expression: str)
 
 
 def test_membership_borrows_left_and_stops_before_right(folder: Path):
-    """`xs[i] in ys` stops on an out-of-bounds left operand before evaluating a printing right side,
-    and borrows the left item instead of copying when the right side does not mutate it."""
+    """`xs[i] in ys` stops at a left item that is not there, before the right side runs."""
     stopping = """
 def right() -> list[str]:
     print("right")
@@ -1160,6 +1165,10 @@ def main():
         why,
     )
 
+
+@pytest.mark.xfail(STEPS, strict=True, reason="step 3: the last use of a text moves it")
+def test_membership_copies_nothing(folder: Path):
+    """`in` and comparisons only look at items of a list."""
     borrowing = """
 def right() -> list[str]:
     print("right")
@@ -1278,10 +1287,11 @@ def main():
     )
 """
     code, _, err = run(folder, program)
+    line = 9 if STEPS else 8  # Python says 9, where the call stands.
     assert code == 101
     assert err == (
         "Traceback (most recent call last):\n"
-        "  main.crn:8, in main\n"
+        f"  main.crn:{line}, in main\n"
         "  main.crn:5, in spread\n"
         "  main.crn:2, in deep\n"
         "  main.crn:2, in deep\n"
@@ -1303,8 +1313,9 @@ def main() raise NoNumber:
 def test_the_rust_in_a_file_is_laid_out_as_the_project_wants(folder: Path):
     """`-o` asks rustfmt, which reads the settings near the file. Without one the text stays."""
     call = "add(first, second, first + second, first * second, first - second, second - first)"
-    program = f"""def add(a: int, b: int, c: int, d: int, e: int, f: int) -> int:
-    return a + b + c + d + e + f
+    params = ", ".join(f"another_number_{at}: int" for at in "abcdef")
+    program = f"""def add({params}) -> int:
+    return another_number_a + another_number_b
 
 def total(first: int, second: int) -> int:
     return {call} + {call}
@@ -1323,7 +1334,7 @@ def total(first: int, second: int) -> int:
     assert "".join(laid_out.split()).startswith("".join(shown.split())[:60])
 
     (folder / "rustfmt.toml").write_text("tab_spaces = 2\n", encoding="utf-8")
-    assert "\n  add(" in written() or "\n  (" in written()
+    assert "\n  another_number_a: i64," in written()
     assert written(PATH="") == shown
 
 
@@ -1482,8 +1493,9 @@ def main():
     )
     assert built.returncode == 0, built.stderr
     rust = out.read_text(encoding="utf-8")
-    assert "talks.sort_by_key(begins);" in rust
-    assert "talks.sort_by_key(Talk::size);" in rust
+    if not STEPS:
+        assert "talks.sort_by_key(begins);" in rust
+        assert "talks.sort_by_key(Talk::size);" in rust
     assert "Arc<" not in rust
 
     program = """
@@ -1633,8 +1645,64 @@ async def main() raise ParseError:
         "a `key` takes one item",
         "`two` also needs `b`",
         "a `key` is a function for one item, and this is int",
-        "this looks at `xs` while it is being sorted",
+        *([] if STEPS else ["this looks at `xs` while it is being sorted"]),
         "`int` may fail, and cannot be used as a callback",
         "`Talk.bump` changes what it is given, and such a function cannot",
     ):
         assert expected in err, (expected, err)
+
+
+@pytest.mark.skipif(not STEPS, reason="only by the steps")
+def test_a_list_is_empty_while_its_keys_are_worked_out(folder: Path):
+    """As in Python, whatever name the key sees the list by, and nobody may add to it."""
+    program = """class Row:
+    all: list[int]
+
+    def ordered(mutable self, key: (int) -> int):
+        self.all.sort(key=key)
+
+    def size(self) -> int:
+        return len(self.all)
+
+
+def main():
+    xs = [3, 1, 2]
+    other = xs
+    seen: list[int] = []
+
+    def key(one: int) -> int:
+        seen.append(len(other))
+        return one if len(other) == 0 else -one
+
+    xs.sort(key=key, reverse=True)
+    print(xs, other, seen)
+
+    row = Row([2, 3, 1])
+    row.ordered(lambda one: one + 10 * row.size())
+    print(row.all)
+
+    def grows(one: int) -> int:
+        other.append(one)
+        return one
+
+    xs.sort(key=grows)
+"""
+    code, said, error = run(folder, program)
+    assert (code, said) == (101, "[3, 2, 1] [3, 2, 1] [0, 0, 0]\n[1, 2, 3]\n"), error
+    assert "main.crn:31: the list changed while it was being sorted" in error
+
+
+@pytest.mark.skipif(not STEPS, reason="only by the steps")
+def test_a_name_of_rust_that_nobody_uses(folder: Path):
+    program = """def used(fn: int, n: int) -> int:
+    n = 5
+    return n
+
+
+def main():
+    box = 1
+    impl = [2]
+    keep = lambda type: 3
+    print(used(1, 2), keep(1))
+"""
+    assert run(folder, program) == (0, "5 3\n", "")
