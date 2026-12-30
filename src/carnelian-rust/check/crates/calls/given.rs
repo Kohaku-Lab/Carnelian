@@ -127,7 +127,18 @@ impl Checker {
     pub fn check_thread_callbacks(&mut self, args: &[Expr], takes: &[Shape]) {
         for (arg, shape) in args.iter().zip(takes) {
             let Shape::Function(one) = shape else { continue };
-            if one.bounds.is_static || !(one.bounds.send || one.bounds.sync) {
+            if !(one.bounds.send || one.bounds.sync) {
+                continue;
+            }
+            let arg = match &arg.kind {
+                ExprKind::Give(inner) => inner,
+                _ => arg,
+            };
+
+            if one.bounds.is_static {
+                if self.by_steps {
+                    self.crossing(arg);
+                }
                 continue;
             }
 
@@ -138,6 +149,29 @@ impl Checker {
                         format!("a callback shared across threads cannot borrow {}", capture.ty);
                     self.wrong(Kind::Type, arg.span, message);
                 }
+            }
+        }
+    }
+
+    /// A callback retained by a thread cannot carry local pointers.
+    fn crossing(&mut self, arg: &Expr) {
+        let ExprKind::Closure(one) = &arg.kind else {
+            self.wrong(
+                Kind::Type,
+                arg.span,
+                "no Rust yet for sending a stored function across threads; write a lambda here",
+            );
+            return;
+        };
+
+        for captured in &one.looks {
+            let Some(var) = captured.root() else { continue };
+            if !across(&captured.ty) {
+                let name = &self.vars[var].name;
+                let why = format!(
+                    "`{name}` holds a pointer local to this thread; capture its data instead"
+                );
+                self.wrong(Kind::Type, captured.span, why);
             }
         }
     }
@@ -169,6 +203,22 @@ impl Checker {
                 Err(missing.rsplit("::").next().unwrap_or_default().to_owned())
             }
         }
+    }
+}
+
+/// Captures with no local pointer in them.
+fn across(ty: &Type) -> bool {
+    match ty {
+        Type::Tuple(parts) => parts.iter().all(across),
+        Type::Maybe(inner) => across(inner),
+        Type::List(_)
+        | Type::Set(_)
+        | Type::Dict(..)
+        | Type::Rust(_)
+        | Type::Class(..)
+        | Type::Any(..)
+        | Type::Function(_) => false,
+        _ => true,
     }
 }
 

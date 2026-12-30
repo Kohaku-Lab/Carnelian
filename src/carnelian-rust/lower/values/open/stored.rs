@@ -50,6 +50,11 @@ impl Lowerer<'_> {
         if let ExprKind::Closure(one) = &value.kind {
             return self.stored(one, None);
         }
+        if let ExprKind::Local(var) = value.kind {
+            if self.plan.own.contains(&var) {
+                return Expr::Name(self.plan.rust(var));
+            }
+        }
 
         let name = self.plan.fresh("callback");
         let kind = StmtKind::Let {

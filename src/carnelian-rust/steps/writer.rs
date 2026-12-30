@@ -214,8 +214,15 @@ impl Writer {
             Step::Name { into, place } => {
                 self.slots[into].is_part |= self.is_part(&place);
                 self.slots[into].is_lent |= place.path.is_empty() && self.slots[place.root].is_lent;
+                if self.slots[place.root].is_view
+                    && self.slots[place.root].given.is_none()
+                    && matches!(place.path.as_slice(), [] | [Link::Known] | [Link::Item(_)])
+                {
+                    self.slots[into].is_view = true;
+                }
                 Step::Name { into, place }
             }
+
             Step::Call { does, args, into } if self.doubles(&does, &args) => {
                 self.misses("this with things that stand right in a list");
                 Step::Call { does, args, into }
@@ -246,6 +253,9 @@ impl Writer {
     /// What a call gives, in a slot of its own.
     pub fn call(&mut self, does: Does, args: Vec<Slot>, ty: Type) -> Slot {
         let into = self.slot(ty);
+        if let Does::Crate(call) = &does {
+            self.slots[into].is_view = call.lends_items();
+        }
         self.push(Step::Call { into: Some(into), does, args });
         into
     }

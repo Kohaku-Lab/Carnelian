@@ -26,6 +26,7 @@ pub enum Walk<'a> {
     },
     /// Something that gives the next item itself.
     Next {
+        shape: Option<&'a crate::imports::Shape>,
         walk: Slot,
         item: Type,
         fails: Option<&'a Failing>,
@@ -156,7 +157,7 @@ impl Writer {
 
         let way = self.way();
         let body = self.block(|writer| {
-            let next = (Does::Next { fails: false }, vec![walk]);
+            let next = (Does::Next { item: None, fails: false }, vec![walk]);
             let at = writer.next_of_walk(next, &Type::Int, None, Way::Behind(way));
             inner(writer, at);
         });
@@ -167,8 +168,10 @@ impl Writer {
     fn next(&mut self, walk: &Walk<'_>, end: Way) -> Got {
         match walk {
             Walk::List { .. } => Got::One(self.next_of_list(walk, end)),
-            Walk::Next { walk, item, fails } => {
-                let next = (Does::Next { fails: fails.is_some() }, vec![*walk]);
+            Walk::Next { walk, item, fails, shape } => {
+                let does =
+                    Does::Next { item: shape.cloned().map(Box::new), fails: fails.is_some() };
+                let next = (does, vec![*walk]);
                 Got::One(self.next_of_walk(next, item, *fails, end))
             }
 

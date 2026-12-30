@@ -56,6 +56,13 @@ impl<'s> Stepped<'s, '_> {
 
         // One of an enum that is a part of one of the same enum stands in a box.
         let is_boxed = matches!(shape, Shape::Variant { of, .. } if ty.key() == Some(of));
+
+        if matches!(shape, Shape::Variant { of, .. } if of.contains("::"))
+            && crate::lower::stepped::is_shared(ty)
+        {
+            return Self::from_rust(ty, one.method("clone", vec![]));
+        }
+
         match ty.is_plain() {
             _ if is_boxed => one.method("as_ref", vec![]).method("clone", vec![]),
             true => one.deref(),

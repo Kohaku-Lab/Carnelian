@@ -7,7 +7,13 @@ use crate::types::Type;
 
 impl Stepped<'_, '_> {
     /// The next item of something that is gone through.
-    pub fn next(&mut self, walk: Slot, fails: bool) -> Expr {
+    pub fn next(
+        &mut self,
+        walk: Slot,
+        fails: bool,
+        shape: Option<&crate::imports::Shape>,
+        ty: &Type,
+    ) -> (Expr, super::Keeps) {
         let iterator = match self.files.get(&walk).copied() {
             Some(file) => {
                 let file = Expr::Name(self.name(file)).method("borrow_mut", vec![]).deref();
@@ -18,15 +24,17 @@ impl Stepped<'_, '_> {
         };
 
         let next = iterator.method("next", vec![]);
-        if fails {
-            next.method("transpose", vec![])
-        } else {
-            next
-        }
+        let made = if fails { next.method("transpose", vec![]) } else { next };
+        let Some(item) = shape else { return (made, Box::new(|one| one)) };
+        let shape = crate::imports::Shape::Maybe(Box::new(item.clone()));
+        (made, self.received(&shape, ty))
     }
 
     /// The way through a dict or a set.
     pub fn walk(&mut self, of: Slot) -> Expr {
+        if self.is_own(of) {
+            return Expr::Name(self.name(of)).method("into_iter", vec![]);
+        }
         self.low.plain(&self.local(of)).method("walk", vec![])
     }
 

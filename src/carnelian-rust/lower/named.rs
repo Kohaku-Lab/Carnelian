@@ -68,7 +68,7 @@ impl Lowerer<'_> {
         let parts = self.variants.get(&(of.to_owned(), which.to_owned())).cloned();
         if parts.as_ref().and_then(|fields| fields.first()).is_some_and(|field| field.name == "0") {
             let function = format!("{}::{}", type_name(of), variant_name(which));
-            let args = args.iter().map(|arg| self.owned(arg)).collect();
+            let args = args.iter().map(|arg| self.for_crate(arg)).collect();
             return Expr::Call { function, args };
         }
 

@@ -77,6 +77,7 @@ impl Reach {
             Type::Maybe(inner) => vec![(**inner).clone()],
             Type::Dict(key, value) => vec![(**key).clone(), (**value).clone()],
             Type::Tuple(parts) => parts.clone(),
+            Type::Rust(one) => one.stored.iter().map(|at| one.args[*at].clone()).collect(),
 
             Type::Class(name, args) => {
                 let parts = self.parts.get(&name.path).cloned().unwrap_or_default();

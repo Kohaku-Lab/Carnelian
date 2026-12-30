@@ -42,6 +42,8 @@ pub struct Kept {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
     Value,
+    /// A closure that a crate may call later.
+    Retained,
     /// One of these errors.
     Error(Vec<String>),
     /// Something that gives one item after the other.
@@ -273,6 +275,7 @@ pub enum Does {
     },
     /// The next item, or `None` behind the last. An item may carry an error.
     Next {
+        item: Option<Box<crate::imports::Shape>>,
         fails: bool,
     },
     /// The way through a dict or a set.

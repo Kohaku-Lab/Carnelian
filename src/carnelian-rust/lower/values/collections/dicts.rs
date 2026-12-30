@@ -35,6 +35,27 @@ impl Lowerer<'_> {
         }
     }
 
+    /// A pair of values for a Rust operator.
+    pub fn operands(&mut self, left: &program::Expr, right: &program::Expr) -> (Expr, Expr) {
+        (self.contents(left), self.contents(right))
+    }
+
+    /// A Rust parameter or enum field with its own elements.
+    pub fn for_crate(&mut self, value: &program::Expr) -> Expr {
+        if !crate::program::by_steps() {
+            return self.owned(value);
+        }
+        if let Type::List(item) = &value.ty {
+            if crate::lower::stepped::is_shared(item) {
+                let inner = Expr::name("one").method("borrow", vec![]).method("clone", vec![]);
+                let each = Expr::Closure { params: vec!["one".into()], value: Box::new(inner) };
+                let items = self.plain(value).method("iter", vec![]);
+                return items.method("map", vec![each]).method("collect", vec![]);
+            }
+        }
+        self.contents(value)
+    }
+
     /// Adds entries and collections to a fresh list or dict in their written order.
     pub fn spread(&mut self, parts: &[program::Expr], ty: &Type, span: Span) -> Expr {
         let name = self.plan.free("out");

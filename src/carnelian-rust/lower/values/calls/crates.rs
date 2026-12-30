@@ -9,14 +9,13 @@ use crate::lower::values::calls::functions::block;
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, FileCall, RustCall, RustName};
 use crate::source::Span;
-use crate::types::Type;
 
 impl Lowerer<'_> {
     /// A call and how its result is held before error handling.
     pub fn rust_call(&mut self, call: &RustCall, span: Span) -> (Expr, Rep) {
         let args = call.args.iter().zip(&call.takes);
         let args: Vec<Expr> = args.map(|(arg, shape)| self.rust_arg(arg, shape, span)).collect();
-        let brackets = in_brackets(&call.types);
+        let brackets = crate::lower::types::crate_arguments(&call.types);
 
         let made = self.rust_expression(call, args, &brackets);
         let made = if call.is_async { made.awaited() } else { made };
@@ -128,6 +127,8 @@ impl Lowerer<'_> {
             Shape::SmallFloat => self.plain(inner).cast("f32"),
             Shape::Path => Expr::call("std::path::Path::new", self.read(inner)),
             Shape::Text => self.read(inner),
+            Shape::Open(_) if crate::program::by_steps() => self.owned(inner),
+            Shape::List(_) if crate::program::by_steps() => self.for_crate(inner),
 
             Shape::Char => match &inner.kind {
                 ExprKind::Text(text) => Expr::Name(format!("{:?}", text.chars().next().unwrap())),
@@ -287,16 +288,4 @@ fn as_bytes(text: &Expr) -> Expr {
 /// Whether Rust copies such a value by itself.
 fn is_small(shape: &Shape) -> bool {
     matches!(shape, Shape::Bool | Shape::Float | Shape::Int(_))
-}
-
-/// The types behind a name, or nothing where Rust finds out all of them.
-fn in_brackets(types: &[Option<Type>]) -> String {
-    if types.is_empty() {
-        return String::new();
-    }
-    let types: Vec<String> = types
-        .iter()
-        .map(|ty| ty.as_ref().map_or("_".to_owned(), crate::lower::types::handed_over))
-        .collect();
-    format!("::<{}>", types.join(", "))
 }

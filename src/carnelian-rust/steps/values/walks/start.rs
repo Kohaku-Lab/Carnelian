@@ -1,6 +1,6 @@
 //! What is kept to go through something.
 
-use crate::program::{Expr, Source};
+use crate::program::{Expr, ExprKind, Source};
 use crate::steps::values::walks::Walk;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Kind, Seen, Slot, Step};
@@ -41,10 +41,15 @@ impl Writer {
                 let of = Box::new(self.start(&made.each.source));
                 Walk::Applied { each: &made.each, of, element: &made.element }
             }
-            Source::Rust { of, ty, fails, .. } => {
-                let walk = self.value(of);
+
+            Source::Rust { of, ty, fails, item } => {
+                let mut walk = self.value(of);
+                if matches!(of.kind, ExprKind::Give(_)) {
+                    let from = self.hands_over(walk);
+                    walk = self.call(Does::Walk, vec![from], Type::None);
+                }
                 self.slots[walk].kind = crate::steps::Kind::Walk;
-                Walk::Next { walk, item: ty.clone(), fails: fails.as_ref() }
+                Walk::Next { walk, item: ty.clone(), shape: Some(item), fails: fails.as_ref() }
             }
         }
     }
@@ -116,7 +121,7 @@ impl Writer {
         if let Some(step) = step {
             ends.push(self.value(step));
         }
-        Walk::Next { walk: self.numbers(ends, is_back), item: Type::Int, fails: None }
+        Walk::Next { walk: self.numbers(ends, is_back), item: Type::Int, shape: None, fails: None }
     }
 }
 

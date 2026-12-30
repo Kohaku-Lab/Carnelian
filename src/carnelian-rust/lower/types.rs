@@ -15,6 +15,16 @@ pub fn owner(path: &str, args: Option<&[Type]>) -> String {
     }
 }
 
+/// The types behind a crate function's name, or nothing where Rust finds out all of them.
+pub fn crate_arguments(types: &[Option<Type>]) -> String {
+    if types.is_empty() {
+        return String::new();
+    }
+    let show = |ty: &Option<Type>| ty.as_ref().map_or("_".to_owned(), handed_over);
+    let types: Vec<String> = types.iter().map(show).collect();
+    format!("::<{}>", types.join(", "))
+}
+
 /// The Rust type of a value somebody owns.
 pub fn owned(ty: &Type) -> String {
     let inside = inside(ty);
@@ -64,9 +74,10 @@ fn inside(ty: &Type) -> String {
         Type::Enum(one) => type_name(&one.name),
         Type::Distinct(name, _) => type_name(name),
         Type::Rust(one) if one.args.is_empty() => one.path.clone(),
-        // What a crate holds is its own, and no pointer.
         Type::Rust(one) => {
-            let args: Vec<String> = one.args.iter().map(inside).collect();
+            let parameter =
+                |(at, ty)| if one.stored.contains(&at) { owned(ty) } else { inside(ty) };
+            let args: Vec<String> = one.args.iter().enumerate().map(parameter).collect();
             format!("{}<{}>", one.path, args.join(", "))
         }
 

@@ -52,13 +52,15 @@ impl<'s> Stepped<'s, '_> {
 
         let gives = (signature.gives != Type::None).then(|| owned(&signature.gives));
         let function = Box::new(Expr::Function { params, gives, body });
-        let value = Expr::call("std::rc::Rc::new", Expr::Stored { function, ty: None });
+        let stored = Expr::Stored { function, ty: None };
+        let retained = self.body.slots[into].kind == crate::steps::Kind::Retained;
+        let value = if retained { stored } else { Expr::call("std::rc::Rc::new", stored) };
         let made = if bindings.is_empty() {
             value
         } else {
             Expr::Block { body: bindings, value: Box::new(value) }
         };
-        self.first(into, made, true)
+        self.first(into, made, !retained)
     }
 
     /// Capture owned values, restoring any borrowed parameter's representation inside the closure.

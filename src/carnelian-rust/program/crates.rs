@@ -36,6 +36,22 @@ impl RustCall {
         )
     }
 
+    /// Whether this result lends a collection or an object from an existing loan.
+    pub fn lends_items(&self) -> bool {
+        if self.looks_into.is_empty() || self.raises {
+            return false;
+        }
+        match &self.gives {
+            Shape::Maybe(one) => match &**one {
+                Shape::Seen(inside) => matches!(**inside, Shape::List(_) | Shape::Type(..)),
+                Shape::TypeRef(..) => true,
+                _ => false,
+            },
+            Shape::Items(_) => true,
+            _ => false,
+        }
+    }
+
     /// Whether it gives a part of what it is called on, to be changed on the same line.
     pub fn gives_part(&self) -> bool {
         self.gives.is_part()

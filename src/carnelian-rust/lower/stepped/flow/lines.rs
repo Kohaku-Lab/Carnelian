@@ -31,7 +31,10 @@ impl<'s> Stepped<'s, '_> {
             let begins = self.slots.before(block, at).into_iter().map(|slot| StmtKind::Let {
                 mutable: self.slots.changes(slot),
                 name: self.name(slot),
-                ty: Some(owned(&self.body.slots[slot].ty)),
+                ty: match &self.body.slots[slot].ty {
+                    crate::types::Type::Rust(_) => None,
+                    other => Some(owned(other)),
+                },
                 value: None,
             });
             let mut kinds: Vec<StmtKind> = begins.collect();

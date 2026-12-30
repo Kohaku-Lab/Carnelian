@@ -19,7 +19,11 @@ pub fn kept(body: &Body) -> Vec<Diagnostic> {
 fn lines(body: &Body, all: &[Line], found: &mut Vec<Diagnostic>) {
     for line in all {
         let all = held(&line.step, &|does, at| does.views().contains(&at));
-        let views = all.into_iter().filter(|slot| body.slots[*slot].is_view);
+        let views = all.into_iter().filter(|slot| {
+            let one = &body.slots[*slot];
+            one.is_view
+                && (one.given.is_some() || !matches!(line.step, crate::steps::Step::Name { .. }))
+        });
         found.extend(views.map(|slot| refused(body, slot, line.span)));
 
         let parts = moved(body, &line.step);

@@ -78,7 +78,8 @@ impl Lowerer<'_> {
                 (Type::BigInt, _) => {
                     return (self.big_operation(*op, left, right, value.span), Rep::New)
                 }
-                (Type::Rust(_), _) | (_, Type::Rust(_)) => (self.owned(left), self.owned(right)),
+                (Type::Rust(_), _) | (_, Type::Rust(_)) => self.operands(left, right),
+
                 (Type::Set(_) | Type::Dict(..), _) => (self.read(left), self.read(right)),
                 _ => return (self.arithmetic(value), Rep::Plain),
             };
@@ -88,7 +89,7 @@ impl Lowerer<'_> {
         if let ExprKind::Negate(inner) = &value.kind {
             let arg = match inner.ty {
                 Type::BigInt => self.read(inner),
-                Type::Rust(_) => self.owned(inner),
+                Type::Rust(_) => self.contents(inner),
                 _ => return (self.arithmetic(value), Rep::Plain),
             };
             return (Expr::Negate(Box::new(arg)), Rep::New);

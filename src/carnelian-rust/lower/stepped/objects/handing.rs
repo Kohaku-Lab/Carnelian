@@ -2,9 +2,10 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::names::copy_name;
 use crate::lower::stepped::calls::Keeps;
-use crate::lower::stepped::{is_pointed, shared_as, Stepped};
-use crate::lower::types::itself;
+use crate::lower::stepped::{is_pointed, is_shared, shared_as, Stepped};
+use crate::lower::types::{any_name, itself};
 use crate::program::Mode;
 use crate::source::Span;
 use crate::steps::{Does, Slot};
@@ -33,6 +34,28 @@ impl Stepped<'_, '_> {
             }
             _ => return None,
         })
+    }
+
+    /// A copy of something that is an object of its own.
+    pub fn copy_value(&mut self, slot: Slot) -> Expr {
+        let value = Expr::Name(self.name(slot));
+
+        match &self.body.slots[slot].ty {
+            Type::Any(owner, class) => {
+                let method = copy_name(&any_name(owner, *class));
+                value.method(&format!("{method}_apart"), vec![])
+            }
+
+            Type::Str => value.method("to_owned", vec![]),
+            Type::Bytes => value.method("to_vec", vec![]),
+            Type::Rust(one) if !one.stored.is_empty() => {
+                self.no_rust("cloning a Rust tuple with shared fields")
+            }
+            ty @ Type::Rust(_) if is_shared(ty) => {
+                shared_as(ty)(value.method("borrow", vec![]).method("clone", vec![]))
+            }
+            _ => Expr::call("carnelian_std::Apart::apart", self.looked_at(slot)),
+        }
     }
 
     /// A tuple that came with some of its parts themselves, once each is behind a pointer.

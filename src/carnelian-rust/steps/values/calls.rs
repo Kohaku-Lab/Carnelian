@@ -105,7 +105,7 @@ impl Writer {
                 (does, self.values(args))
             }
             ExprKind::CallValue { of, args } => (Does::Value, self.invoke(of, args)),
-            ExprKind::Rust(one) => (Does::Crate(one.clone()), self.crate_inputs(one)),
+            ExprKind::Rust(one) => (Does::Crate(one.clone()), self.crate_inputs(one, &value.ty)),
 
             ExprKind::Builtin { function: Function::Hash, args } if matches!(&args[0].kind, ExprKind::CallMethod { name, .. } if name == "__hash__") => {
                 (Does::HashOwn, self.values(args))
@@ -117,22 +117,47 @@ impl Writer {
     }
 
     /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
-    fn crate_inputs(&mut self, call: &RustCall) -> Vec<Slot> {
+    fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
         let values = call.values();
         let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
         if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
             return args;
         }
 
-        for (slot, value) in args.iter_mut().zip(values) {
+        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
+
+        for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
+            if let Some(crate::imports::Shape::Function(wants)) = shape {
+                if wants.bounds.is_static && matches!(value.kind, ExprKind::Closure(_)) {
+                    self.slots[*slot].kind = crate::steps::Kind::Retained;
+                    self.slots[*slot].is_own = true;
+                }
+            }
+
+            if matches!(shape, Some(crate::imports::Shape::Open(_))) {
+                continue;
+            }
+
             if matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
                 && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
             {
                 *slot = self.hands_over(*slot);
-            } else if value.root().is_some_and(|root| call.looks_into.contains(&root)) {
+                continue;
+            }
+
+            if value.root().is_some_and(|root| call.looks_into.contains(&root))
+                || shape.is_none()
+                    && matches!(value.kind, ExprKind::Lend(_))
+                    && matches!(
+                        call.gives,
+                        crate::imports::Shape::Type(..) | crate::imports::Shape::Iterator(_)
+                    )
+                    && result.foreign().is_some_and(|one| one.borrows)
+            {
                 *slot = self.loan(*slot, matches!(value.kind, ExprKind::Lend(_)));
             }
         }
+
         args
     }
 
@@ -264,6 +289,7 @@ impl Writer {
 
         match call {
             Some((does, args)) => self.push(Step::Call { into: None, does, args }),
+
             None if value.ty.foreign_in(|_| true).is_some() => {
                 let way = self.way();
                 let body = self.block(|writer| {
@@ -272,6 +298,7 @@ impl Writer {
                 });
                 self.push(Step::Scope { way, body, closes: Vec::new() });
             }
+
             None => {
                 self.value(value);
             }

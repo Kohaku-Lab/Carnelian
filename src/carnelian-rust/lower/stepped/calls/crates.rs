@@ -16,12 +16,21 @@ impl Stepped<'_, '_> {
         let values = call.values().into_iter().zip(args).zip(shapes);
 
         let mut given = values.map(|((value, slot), shape)| {
+            let literal = match &value.kind {
+                ExprKind::Give(inner) => inner,
+                _ => value,
+            };
+            if (matches!(shape, Some(Shape::Char))
+                || matches!(shape, Some(Shape::Text)) && matches!(value.kind, ExprKind::Give(_)))
+                && matches!(literal.kind, ExprKind::Text(_))
+            {
+                return literal.clone();
+            }
+
             let local = Box::new(self.local(*slot));
             let kind = match &value.kind {
                 ExprKind::Lend(_) => ExprKind::Lend(local),
                 ExprKind::Give(_) | ExprKind::Own(_) => ExprKind::Give(local),
-                // Rust wants the character itself.
-                ExprKind::Text(_) if matches!(shape, Some(Shape::Char)) => value.kind.clone(),
                 _ => return *local,
             };
 
@@ -38,18 +47,40 @@ impl Stepped<'_, '_> {
         self.low.plan.changing.clear();
 
         // What may fail is still what Rust gives, also where that is an int or a text of its own.
-        let (gives, span) = (call.gives.clone(), self.span);
-        let is_new = is_shared(ty);
         if call.raises {
-            let marker = Expr::name("value");
-            let (inner, rep) = self.low.given(marker, &gives, span);
-            let kept = Lowered::new(inner, rep).owned(ty);
-            let kept = if is_new { shared(kept) } else { kept };
-            return Some((made, Box::new(move |value| replaced(kept, value))));
+            return Some((made, self.received(&call.gives, ty)));
         }
-
+        if call.lends_items() {
+            return Some((made, Box::new(|one| one)));
+        }
         let made = Lowered::new(made, rep).owned(ty);
-        Some((made, if is_new { Box::new(shared) } else { Box::new(|value| value) }))
+        let ty = ty.clone();
+        Some((made, Box::new(move |value| Self::from_rust(&ty, value))))
+    }
+
+    /// A Rust value on the success path of a call or an iterator.
+    pub fn received(&mut self, shape: &Shape, ty: &Type) -> Keeps {
+        let (inner, rep) = self.low.given(Expr::name("value"), shape, self.span);
+        let kept = Self::from_rust(ty, Lowered::new(inner, rep).owned(ty));
+        Box::new(move |value| replaced(kept, value))
+    }
+
+    /// Objects supplied as concrete data by a crate, including collection elements.
+    pub fn from_rust(ty: &Type, made: Expr) -> Expr {
+        let each = |item| {
+            let value = Box::new(Self::from_rust(item, Expr::name("one")));
+            Expr::Closure { params: vec!["one".to_owned()], value }
+        };
+
+        match ty {
+            Type::Maybe(item) if is_shared(item) => made.method("map", vec![each(item)]),
+            Type::List(item) if is_shared(item) => {
+                let items = made.method("into_iter", vec![]).method("map", vec![each(item)]);
+                shared(items.method("collect::<Vec<_>>", vec![]))
+            }
+            ty if is_shared(ty) => shared(made),
+            _ => made,
+        }
     }
 }
 

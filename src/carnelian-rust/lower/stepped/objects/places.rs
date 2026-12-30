@@ -87,7 +87,7 @@ impl<'s> Stepped<'s, '_> {
 
     /// A fresh pointer passes directly into its name. A named one stays with both names.
     fn assigned(&mut self, from: Slot) -> Expr {
-        if self.slots.movable.contains(&self.slots.of(from)) {
+        if self.slots.movable.contains(&self.slots.of(from)) || self.is_view(from) {
             Expr::Name(self.name(from))
         } else {
             self.kept(from)
@@ -115,6 +115,7 @@ impl<'s> Stepped<'s, '_> {
             // Somebody else may have taken it away since the program asked.
             [Link::Known] if is_maybe => {
                 let value = match &ty {
+                    _ if self.is_view(place.root) => Expr::Name(self.name(place.root)),
                     Type::Rust(one) if one.borrows && !one.is_clone => {
                         Expr::Name(self.name(place.root)).method("as_ref", vec![])
                     }
@@ -127,6 +128,12 @@ impl<'s> Stepped<'s, '_> {
                 value.method("unwrap_or_else", vec![otherwise])
             }
 
+            [Link::Item(at)] if self.body.slots[into].is_view => {
+                let of = Expr::Name(self.name(place.root));
+                let at = Expr::Name(self.name(*at));
+                let line = self.low.line(self.span);
+                self.low.help(Helper::Item, vec![of, at, line])
+            }
             _ => {
                 let value = self.at(place, &ty);
                 self.low.owned(&value)
@@ -233,6 +240,10 @@ impl<'s> Stepped<'s, '_> {
                 StmtKind::Value(of.method("insert", vec![key, value]))
             }
 
+            Link::Part(at) => {
+                let place = Expr::Field { of: Box::new(of), name: at.to_string() };
+                StmtKind::Assign { place, value }
+            }
             Link::Field(field) => {
                 let name = self.low.field_of(&self.local(place.root), field);
                 let of = match self.low.is_own_field(&self.body.slots[place.root].ty, field) {

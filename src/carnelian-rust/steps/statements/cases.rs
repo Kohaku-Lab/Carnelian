@@ -92,6 +92,12 @@ impl Writer {
     /// Goes `other` unless the value is this one.
     fn is_like(&mut self, what: Make, ty: Type, on: Slot, other: Way) {
         let like = self.make(what, ty);
+        let on = match self.slots[on].ty {
+            Type::Sized(size) => {
+                self.call(Does::As, vec![on], if size.is_float() { Type::Float } else { Type::Int })
+            }
+            _ => on,
+        };
         let is_it = self.compared(Comparison::Equal, on, like);
         self.unless(is_it, other);
     }

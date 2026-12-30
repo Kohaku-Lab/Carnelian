@@ -49,29 +49,28 @@ impl Checker {
         let chosen = Head { gives: only_lent(&gives, &chosen.gives), ..chosen };
         self.keeps_no_hold(&signature, &chosen.gives, called.name, span);
 
-        // What the result looks into, and what happens to the value.
         let (looks_into, temporary) = self.call_loans(&signature, &chosen.gives, &called, &args);
         let of = called.of.map(|of| self.receives(of, &signature, written.call));
 
         let types = said_types(&signature, &known);
         let name = self.qualified(called.path, &signature, &known);
-        let raises = signature.raises.is_some();
 
-        let kind = RustCall {
+        let mut kind = RustCall {
             name,
             of,
             args,
             takes,
             gives,
-            raises,
+            raises: signature.raises.is_some(),
             types,
 
             looks_into,
             temporary,
             is_async: signature.is_async,
-            must_use: signature.must_use,
+            must_use: signature.must_use.clone(),
         };
 
+        self.tuple_inputs(&chosen.gives, &signature, &mut kind);
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
     }
 

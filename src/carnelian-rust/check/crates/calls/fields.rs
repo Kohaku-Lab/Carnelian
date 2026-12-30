@@ -52,6 +52,39 @@ impl Checker {
         Some(self.call_rust(called, &Ok(sig), written))
     }
 
+    /// The type parameters stored as objects in public fields.
+    pub fn stored_fields(&self, path: &str, args: &[Type]) -> Vec<usize> {
+        let Some(owner) = self.type_at(path) else { return Vec::new() };
+        let Some(sig) = &owner.tuple else { return Vec::new() };
+        let stored = |(at, (name, ty)): (usize, (&String, &Type))| {
+            let holds = sig.params.iter().any(|(_, s)| matches!(s, Shape::Open(n) if n == name));
+            (holds && ty.can_change()).then_some(at)
+        };
+        owner.open.iter().zip(args).enumerate().filter_map(stored).collect()
+    }
+
+    /// The constructor leaves values stored by an open field in their ordinary representation.
+    pub(super) fn tuple_inputs(
+        &self,
+        ty: &Type,
+        sig: &Signature,
+        call: &mut crate::program::RustCall,
+    ) {
+        if !self.by_steps || !matches!(call.name, RustName::Tuple(_)) {
+            return;
+        }
+        let Type::Rust(one) = ty else { return };
+        let Some(owner) = self.type_at(&one.path) else { return };
+        call.types.clear();
+
+        for (shape, (_, field)) in call.takes.iter_mut().zip(&sig.params) {
+            let Shape::Open(name) = field else { continue };
+            if one.stored.iter().any(|at| owner.open.get(*at) == Some(name)) {
+                *shape = field.clone();
+            }
+        }
+    }
+
     /// Concrete field types of a public Rust tuple struct.
     pub fn tuple_fields(&self, ty: &Type) -> Option<Vec<Type>> {
         let Type::Rust(of) = ty else { return None };

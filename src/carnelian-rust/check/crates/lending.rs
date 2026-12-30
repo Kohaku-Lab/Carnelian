@@ -80,9 +80,6 @@ impl Checker {
 
     /// Notes that a variable holds something that looks into others, if it does.
     pub fn holds_on(&mut self, var: VarId, value: &Expr) {
-        if self.by_steps {
-            return;
-        }
         if !self.vars[var].ty.foreign().is_some_and(|one| one.borrows) {
             return;
         }
@@ -153,9 +150,6 @@ impl Checker {
     /// Checks that nothing looks into a variable any more, which gets another value on the line that
     /// ends at `end`.
     pub fn no_longer_lent(&mut self, var: VarId, name: &tree::Name, end: usize) {
-        if self.by_steps {
-            return;
-        }
         if let Some(message) = self.still_lent(var, &name.text, end) {
             self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
         }

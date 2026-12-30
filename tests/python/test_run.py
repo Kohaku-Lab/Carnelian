@@ -196,8 +196,11 @@ def main():
         code, _, error = run(folder, source)
         assert code != 0 and "belongs to the caller, who would see the change" in error, error
     conflict = program.replace("row.append(2)", "box[0].append(2)\n            print(row)")
-    code, _, error = run(folder, conflict)
-    assert code != 0 and "also `row`, and both would change" in error, error
+    if os.getenv("CARNELIAN_STEPS"):
+        assert run(folder, conflict) == (0, "[1, 2]\n[1, 2]\n[5, 2, 3, 4]\n", "")
+    else:
+        code, _, error = run(folder, conflict)
+        assert code != 0 and "also `row`, and both would change" in error, error
 
 
 def test_serde_collections_keep_their_order_and_check_their_items(folder: Path):

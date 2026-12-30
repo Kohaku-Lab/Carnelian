@@ -43,6 +43,7 @@ impl Checker {
         }
 
         let made = Foreign {
+            stored: self.stored_fields(path, &args),
             path: one.path.clone(),
             args,
             borrows: one.lifetimes > 0,
@@ -56,8 +57,7 @@ impl Checker {
         let is_iterator = self.item_shape(&ty).is_some();
 
         let by_trait = || {
-            // What can be copied can also be copied over another one, which says nothing about it.
-            // Signs such as `+=` are not there for a program.
+            // A method other than copying or an assignment operator.
             let traits = self.traits_of(&made).into_iter();
             let traits = traits.filter(|of| of != CLONE && !of.starts_with("std::ops::"));
             let mut functions = traits.filter_map(|of| self.trait_at(&of));

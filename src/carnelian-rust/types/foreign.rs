@@ -11,6 +11,8 @@ pub struct Foreign {
     pub path: String,
     /// The types in its brackets, such as the `File` of `BufWriter[File]`.
     pub args: Vec<Type>,
+    /// The type arguments that stand directly in a public tuple field.
+    pub stored: Vec<usize>,
     /// Whether a value looks into something else, and cannot outlive that.
     pub borrows: bool,
     /// The lifetimes Rust requires in an async function signature.

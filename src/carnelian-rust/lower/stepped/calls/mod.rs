@@ -7,11 +7,10 @@ mod items;
 mod kinds;
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{copy_name, method_name};
+use crate::lower::names::method_name;
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_shared, shared, shared_as, Stepped};
-use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
@@ -127,9 +126,12 @@ impl Stepped<'_, '_> {
             return Some(made);
         }
         match does {
-            Does::Next { fails } => return Some((self.next(args[0], *fails), as_it_is)),
+            Does::Next { fails, item } => {
+                return Some(self.next(args[0], *fails, item.as_deref(), &ty))
+            }
             Does::Entry(seen) => return Some((self.entry(args[0], args[1], *seen), as_it_is)),
             Does::Items => return Some((self.items(args[0])?, Box::new(shared))),
+
             Does::HashOwn => {
                 let number = self.low.help(Helper::HashOwn, vec![Expr::Name(self.name(args[0]))]);
                 return Some((number, as_it_is));
@@ -166,21 +168,6 @@ impl Stepped<'_, '_> {
             return (copy, Box::new(shared));
         }
         (self.copy_value(slot), Box::new(|value| value))
-    }
-
-    /// A trait object asks the concrete value for a new box.
-    fn copy_value(&self, slot: Slot) -> Expr {
-        let value = Expr::Name(self.name(slot));
-
-        match &self.body.slots[slot].ty {
-            Type::Any(owner, class) => {
-                let method = copy_name(&any_name(owner, *class));
-                value.method(&format!("{method}_apart"), vec![])
-            }
-            Type::Str => value.method("to_owned", vec![]),
-            Type::Bytes => value.method("to_vec", vec![]),
-            _ => Expr::call("carnelian_std::Apart::apart", self.looked_at(slot)),
-        }
     }
 
     /// A call of a function that the program says or has as a value.
