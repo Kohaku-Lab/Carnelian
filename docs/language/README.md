@@ -533,6 +533,21 @@ class Stock:
 `list[view Item]` creates a new list of references. You can also build it with `append`, `extend` and `insert`,
 or sort and join such lists.
 
+## Speed
+
+Compiled with `--release`, loops over numbers, objects, lists and integer dicts typically run 4–80× faster than
+CPython 3.13 ([`places.py`](../../tests/speed/places.py), [`daily.py`](../../tests/speed/daily.py), 30 everyday
+benchmarks on Windows): string concatenation (~245×), float loops and class methods (~70×), list comprehensions
+(~15×), `for ch in text:` (~12×), list sorting with `key` (~4×), integer dicts (~5×) and string counting (~5×).
+
+A few patterns are slower than Python because strings are UTF-8 and collections own their values instead of
+reference-counting them:
+
+- **`text[i]` in a loop** (~0.5×): indexing UTF-8 counts characters from the start. Walk characters with `for ch in text:` (~12× faster than Python).
+- **`bytes.split(sep)` on large data** (~0.4×): each piece allocates its own `bytes`. Scan with `find` and slice, or iterate over `str` when the data is text.
+- **`str.replace` on long text** (~0.9×): close to Python's C implementation. Avoid repeating it in tight loops when one pass over pieces works.
+- **Grouping strings into lists (`setdefault`) and `set` `&` / `-` on strings** (~0.9–1.0×): inserting or intersecting copies each `str` instead of bumping a reference count. Group by integer IDs or indices when handling large sets of repeated strings.
+
 ## Bytes, bits and small numbers
 
 `data = b"\x00a"` contains two bytes. `data[1]` is the integer `97`; `data[1:]` is `b"a"`.
