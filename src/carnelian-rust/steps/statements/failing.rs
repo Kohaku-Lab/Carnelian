@@ -116,13 +116,11 @@ impl Writer {
                     let said = writer.call(Does::Says, vec![into], ty);
                     writer.name(var, said);
                 }
-                Some((var, false)) => {
-                    if matches!(writer.slots[var].ty, Type::Rust(_)) {
-                        writer.holds(into, var);
-                    } else {
-                        writer.name(var, into);
-                    }
+
+                Some((var, false)) if matches!(writer.slots[var].ty, Type::Rust(_)) => {
+                    writer.holds(into, var);
                 }
+                Some((var, false)) => writer.name(var, into),
                 None => {}
             }
 

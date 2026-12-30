@@ -21,11 +21,7 @@ impl Checker {
         let said = ty.map(|written| self.type_of(written));
         if self.discarded_name(&name.text) {
             let value = self.assigned("_", said.as_ref(), value);
-            if self.by_steps {
-                return StmtKind::Value(value);
-            }
-            let var = self.variable("_", value.ty.clone(), Role::Local, name.span);
-            return StmtKind::Set { var, value, is_first: true };
+            return self.discard(value, name.span);
         }
 
         // The name of a `with` is a new one each time.

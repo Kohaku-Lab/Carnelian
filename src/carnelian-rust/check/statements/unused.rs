@@ -8,6 +8,15 @@ use crate::syntax::write_value;
 use crate::types::Type;
 
 impl Checker {
+    /// A deliberate discard has no binding that could keep the result alive.
+    pub(super) fn discard(&mut self, value: Expr, span: crate::source::Span) -> StmtKind {
+        if self.by_steps {
+            return StmtKind::Value(value);
+        }
+        let var = self.variable("_", value.ty.clone(), crate::program::Role::Local, span);
+        StmtKind::Set { var, value, is_first: true }
+    }
+
     /// A statement can discard a result if evaluating it has an effect of its own.
     pub(super) fn expression_statement(&mut self, written: &tree::Expr) -> Vec<StmtKind> {
         if matches!(written.kind, Written::None) {

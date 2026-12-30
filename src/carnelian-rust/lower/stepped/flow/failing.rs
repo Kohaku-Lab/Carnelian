@@ -30,6 +30,7 @@ impl<'s> Stepped<'s, '_> {
             if *with == Some(error) {
                 let line = self.low.line(self.span);
                 let kind = &self.body.slots[error].kind;
+
                 let stopped = match (does.itself(), kind) {
                     (Does::Crate(call), Kind::Error(errors))
                         if errors == &[crate::imports::UNIT_ERROR] =>
@@ -42,6 +43,7 @@ impl<'s> Stepped<'s, '_> {
                 return self.takes(into, keeps(stopped));
             }
         }
+
         let made = self.with_errors(does, error, made, lines);
 
         let result = self.low.plan.fresh("result");
