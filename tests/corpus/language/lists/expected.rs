@@ -30,7 +30,7 @@ pub fn ages(team: &Team) -> Vec<i64> {
     for m in &team.members {
         ages.push(m.age);
     }
-    ages.sort_by(|&a, &b| a.cmp(&b));
+    ages.sort();
     ages
 }
 
@@ -48,7 +48,7 @@ pub fn names(team: &Team) -> Vec<String> {
     for m in &team.members {
         all.push(&m.name);
     }
-    all.sort_by(|&a, &b| a.cmp(b));
+    all.sort();
     let mut last = Vec::new();
     for &name in crn::slice(&all, -2, i64::MAX) {
         last.push(name);
@@ -105,7 +105,7 @@ pub fn again(numbers: &[i64]) -> Vec<i64> {
     }
     let mut count = zeros.len() as i64;
     count = (crn::int(count) + "名字".chars().count() as i64).at(48);
-    numbers.sort_by(|_, _| 1_i64.cmp(&1));
+    numbers.sort_by_key(|_| 1);
     let mut out = Vec::new();
     for &n in &numbers {
         out.push((crn::int(n) + count).at(50));

@@ -4,6 +4,7 @@ pub mod best;
 mod comprehensions;
 mod dicts;
 mod lists;
+mod orders;
 mod pieces;
 mod reductions;
 mod sorting;

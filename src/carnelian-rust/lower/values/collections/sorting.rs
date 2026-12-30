@@ -3,6 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::statements::apart;
+use crate::lower::values::collections::orders::needs_partial_order;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{Expr as Expression, ExprKind, Key, Sort, VarId};
 use crate::source::Span;
@@ -52,6 +53,9 @@ impl Lowerer<'_> {
         if let Some(key) = sort.key.as_ref().filter(|key| key.value.may_act_or_stop()) {
             return self.sort_by_keys(sort, key, list, is_copied, span);
         }
+        if let Some((method, args)) = self.plain_order(sort, is_copied) {
+            return list.expr.method(method, args);
+        }
         let closure = self.order_of_two(sort, is_copied, span);
         list.expr.method("sort_by", vec![closure])
     }
@@ -79,6 +83,26 @@ impl Lowerer<'_> {
         let line = self.line(span);
         let first = self.help(Helper::First, vec![list, line, closure]);
         Some((if sort.ty.is_plain() { first.deref() } else { first }, Rep::Ref))
+    }
+
+    /// `sort()`, or `sort_by_key(|item| ...)` for a number, where Rust has the very order that is asked for.
+    fn plain_order(&mut self, sort: &Sort, is_copied: bool) -> Option<(&'static str, Vec<Expr>)> {
+        let is_upward =
+            sort.reverse.as_ref().is_none_or(|one| matches!(one.kind, ExprKind::Bool(false)));
+        let ty = sort.key.as_ref().map_or(&sort.ty, |key| &key.value.ty);
+        if !is_upward || needs_partial_order(ty) {
+            return None;
+        }
+
+        let Some(key) = &sort.key else {
+            return Some(("sort", Vec::new()));
+        };
+        if !ty.is_plain() {
+            return None;
+        }
+        let params = vec![item(sort, self.plan.rust(key.item), is_copied)];
+        let value = Box::new(self.plain(&key.value));
+        Some(("sort_by_key", vec![Expr::Closure { params, value }]))
     }
 
     /// `|a, b| ...`, which says which of two items comes first.
@@ -209,38 +233,6 @@ impl Lowerer<'_> {
         self.plan.rename(*item, before);
         value
     }
-
-    /// Whether comparing items has no effects or failures of its own.
-    pub fn simple_order(ty: &Type) -> bool {
-        matches!(ty, Type::Int | Type::Str | Type::Bool | Type::Bytes)
-            || matches!(ty, Type::Tuple(parts) if parts.iter().all(Self::simple_order))
-    }
-
-    /// The order of two values of type `ty`.
-    pub fn compare(&mut self, left: &Lowered, right: &Lowered, ty: &Type, span: Span) -> Expr {
-        let (left, right) = (left.clone(), right.clone());
-
-        if *ty == Type::Float {
-            let line = self.line(span);
-            return self.help(Helper::Order, vec![left.expr, right.expr, line]);
-        }
-
-        if needs_partial_order(ty) {
-            let line = self.line(span);
-            let args = [left, right].map(|one| match one.rep {
-                Rep::Plain => one.expr.borrow(),
-                _ => one.read(),
-            });
-            let args = args.into_iter().chain([line]).collect();
-            return self.help(Helper::OrderAny, args);
-        }
-
-        let right = match right.rep {
-            Rep::Plain => right.expr.borrow(),
-            _ => right.read(),
-        };
-        left.expr.method("cmp", vec![right])
-    }
 }
 
 /// A key that only looks at the item, with no other effects or failures.
@@ -256,15 +248,6 @@ fn simple_key(value: &Expression, item: VarId) -> bool {
         }
         _ => value.is_direct() && value.root() == Some(item),
     }
-}
-
-/// Whether this type or an item inside it supplies only `PartialOrd`.
-fn needs_partial_order(ty: &Type) -> bool {
-    ty.has(&|one| {
-        matches!(one, Type::Float | Type::Param(_) | Type::Class(..) | Type::Enum(_))
-            || matches!(one, Type::Sized(size) if size.is_float())
-            || matches!(one, Type::Distinct(_, base) if !base.is_key())
-    })
 }
 
 /// The pattern for an item called `name`.

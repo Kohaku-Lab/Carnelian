@@ -88,7 +88,7 @@ pub fn part_of_a_view(team: &Team) -> Vec<String> {
     for &m in crn::slice(&members, 1, i64::MAX) {
         names.push(&m.name);
     }
-    members.sort_by(|&a, &b| a.age.cmp(&b.age));
+    members.sort_by_key(|&m| m.age);
     let mut out = Vec::new();
     for &name in &names {
         out.push(name.clone());

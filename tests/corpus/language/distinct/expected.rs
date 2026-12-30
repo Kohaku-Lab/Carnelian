@@ -152,7 +152,7 @@ pub fn main() {
     println!("{} {} {}", Reading(3.0), Level(1.25), crn::float_text(Reading(3.0).0));
     println!("{}", crn::repr(&({
         let mut own = vec![EventNo(7), number];
-        own.sort_by(|&a, &b| a.cmp(&b));
+        own.sort();
         own
     })));
     println!("{}", crn::repr(&({

@@ -124,7 +124,7 @@ impl Queue {
             crn::insert(&mut others, 0, one);
         }
         others.reverse();
-        others.sort_by(|&a, &b| (a.tags.len() as i64).cmp(&(b.tags.len() as i64)));
+        others.sort_by_key(|&one| one.tags.len() as i64);
         if found.is_empty() {
             return self.events.iter().collect::<Vec<_>>();
         }
