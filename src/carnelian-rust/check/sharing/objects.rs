@@ -22,7 +22,7 @@ impl Checker {
         if let ExprKind::Closure(_) = &value.kind {
             return self.seen_by(value);
         }
-        if !value.ty.can_change() && !matches!(value.ty, Type::Function(_)) {
+        if !self.has_identity(&value.ty) && !matches!(value.ty, Type::Function(_)) {
             return Nodes::new();
         }
 
@@ -196,7 +196,7 @@ impl Checker {
 
         for (at, (field, arg)) in fields.iter().zip(args).enumerate() {
             let is_written = span.start <= arg.span.start && arg.span.end <= span.end;
-            let nodes = if is_written || !arg.ty.can_change() {
+            let nodes = if is_written || !self.has_identity(&arg.ty) {
                 self.nodes(arg)
             } else {
                 let default = Node::made(Site::new(span, DEFAULT + at), field.ty.clone());

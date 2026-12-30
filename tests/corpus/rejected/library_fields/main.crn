@@ -17,3 +17,7 @@ def main():
     logger = Logger()
     reset(logger.fields)
     logger.fields["day"] = "today"
+
+
+def repeated(logger: Logger) -> list[Logger]:
+    return [logger, logger]

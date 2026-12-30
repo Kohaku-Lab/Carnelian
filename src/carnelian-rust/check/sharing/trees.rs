@@ -2,10 +2,29 @@
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Step};
-use crate::program::{Mode, VarId};
+use crate::program::{is_public, Mode, VarId};
+use crate::stdlib::ROOT;
 use crate::types::{Type, TypeParam};
 
 impl Checker {
+    /// Whether two names for this value could observe a shared change.
+    pub fn has_identity(&self, ty: &Type) -> bool {
+        match ty.bare() {
+            Type::Tuple(parts) => parts.iter().any(|part| self.has_identity(part)),
+            Type::Class(name, _) if name.starts_with(ROOT) => {
+                let Some(class) = self.blueprints.get(name) else { return true };
+                let changes = class.class.methods.iter().any(|method| {
+                    method.receiver.as_ref().is_some_and(|r| r.mode == Mode::Mutable)
+                });
+
+                let fields = &self.heads[name].params;
+                changes
+                    || fields.iter().any(|field| is_public(&field.name) && field.ty.can_change())
+            }
+            _ => ty.can_change(),
+        }
+    }
+
     /// The steps from a value of this type to what can change in it, each with its type.
     pub fn steps_of(&self, ty: &Type) -> Vec<(Step, Type)> {
         let steps = match ty.bare() {
@@ -39,7 +58,7 @@ impl Checker {
             matches!(ty.bare(), Type::Param(_) | Type::Any(..)) && *ty.bare() != hidden_type();
         let hidden = hidden.then(|| (Step::Hidden, hidden_type()));
 
-        let steps = steps.into_iter().filter(|(_, ty)| ty.can_change());
+        let steps = steps.into_iter().filter(|(_, ty)| self.has_identity(ty));
         steps.map(|(step, ty)| (step, ty.bare().clone())).chain(hidden).collect()
     }
 
@@ -76,7 +95,7 @@ impl Checker {
     /// Lets the variable of a parameter have what came in by it.
     pub fn given(&mut self, var: VarId, mode: Mode) {
         let ty = self.vars[var].ty.clone();
-        if !ty.can_change() {
+        if !self.has_identity(&ty) {
             return;
         }
 

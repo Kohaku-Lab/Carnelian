@@ -27,3 +27,9 @@ main.crn:19:5: type: `Logger.fields` is read-only
 19 |     logger.fields["day"] = "today"
    |     ^^^^^^^^^^^^^^^^^^^^
    = make a new one: logger = Logger(...)
+
+main.crn:23:12: type: this may hold the same value twice, and the caller could not know
+   |
+23 |     return [logger, logger]
+   |            ^^^^^^^^^^^^^^^^
+   = put in a value of its own: clone(...)

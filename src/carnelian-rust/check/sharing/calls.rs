@@ -55,7 +55,7 @@ impl Checker {
             }
         }
 
-        if gives.can_change() {
+        if self.has_identity(gives) {
             self.call_result(key, &pool, gives, span);
         }
     }

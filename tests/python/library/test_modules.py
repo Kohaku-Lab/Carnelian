@@ -35,6 +35,56 @@ def test_the_document_tells_of_every_name():
     assert list(parts) == ["std.encoding"]
 
 
+def test_library_values_can_occur_twice_in_a_result(folder: Path):
+    """Sharing endpoints is safe, and rebinding a parameter leaves the caller's date alone."""
+    program = folder / "gaps.crn"
+    text = """from std.datetime import DateTime
+from std.decimal import Decimal
+from std.time import Duration
+from std.uuid import Uuid
+
+
+class Gap:
+    start: DateTime
+    end: DateTime
+
+
+def intervals(events: list[Gap], start: DateTime) -> list[Gap]:
+    slots = []
+    previous = start
+    for event in events:
+        if previous < event.start:
+            slots.append(Gap(previous, event.start))
+        previous = event.end
+    return slots
+
+
+def values(cost: Decimal, delay: Duration, name: Uuid) -> list[tuple[Decimal, Duration, Uuid]]:
+    return [(cost, delay, name), (cost, delay, name)]
+
+
+def later(mutable day: DateTime):
+    day = day.replace(year=2025)
+    print(day.year)
+
+
+def main():
+    first = DateTime(2024, 2, 1)
+    middle = DateTime(2024, 2, 2)
+    last = DateTime(2024, 2, 3)
+    for slot in intervals([Gap(middle, middle), Gap(last, last)], first):
+        print(slot.start.day, slot.end.day)
+    later(first)
+    print(first.year)
+    pair = values(Decimal(3), Duration(1000), Uuid(b"1234567890123456"))
+    print(pair[0][0], pair[1][1].whole_microseconds(), pair[0][2].hex())
+"""
+    program.write_text(text, encoding="utf-8")
+    code, said, why = run(program)
+    assert code == 0, why
+    assert said == "1 2\n2 3\n2025\n2024\n3 1 31323334353637383930313233343536\n"
+
+
 def test_variable_or_keeps_an_empty_value(folder: Path):
     """A set but empty variable is different from one that is absent."""
     program = folder / "environment.crn"
