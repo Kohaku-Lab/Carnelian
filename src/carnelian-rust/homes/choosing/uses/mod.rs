@@ -80,6 +80,15 @@ impl Uses {
 
             _ => uses.others(body, step),
         }
+
+        // What was made for somebody to have alone goes to him as it is.
+        for (slot, want) in &mut uses.wants {
+            let kept = &body.slots[*slot];
+            let is_for_one = kept.is_own && kept.given.is_none() && kept.name.is_none();
+            if is_for_one && *want == Want::Use(Use::Keep) {
+                *want = Want::Use(Use::Take);
+            }
+        }
         uses
     }
 
@@ -98,18 +107,8 @@ impl Uses {
             }
 
             Step::Leave { to, with } => {
-                // The caller gets what this made for him alone where the first line says so.
-                let is_own = |slot: Slot| {
-                    let kept = &body.slots[slot];
-                    kept.is_own && kept.given.is_none()
-                };
-
-                let want = |slot: Slot| match to {
-                    Way::Stop => Use::Look,
-                    Way::Caller if is_own(slot) => Use::Take,
-                    _ => Use::Keep,
-                };
-                self.wants.extend(with.iter().map(|slot| (*slot, Want::Use(want(*slot)))));
+                let want = if *to == Way::Stop { Use::Look } else { Use::Keep };
+                self.wants.extend(with.iter().map(|slot| (*slot, Want::Use(want))));
             }
 
             Step::Rust(lines) => {

@@ -1,6 +1,6 @@
 //! Stretches of lines in one block, for as long as something is borrowed.
 
-use crate::steps::{Body, Line, Step};
+use crate::steps::{Body, Does, Line, Slot, Step};
 
 /// Lines beside each other in one block, with all that is below them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub struct Blocks {
     pub loops: Vec<usize>,
     /// The lines that the user wrote in Rust.
     pub rust: Vec<usize>,
+    /// The lines that end a name for something inside of another thing, each with the slot.
+    pub lets_go: Vec<(usize, Slot)>,
 }
 
 impl Range {
@@ -41,8 +43,13 @@ impl Range {
 impl Blocks {
     /// The blocks of a function.
     pub fn new(body: &Body) -> Self {
-        let mut blocks =
-            Self { ways: Vec::new(), ends: Vec::new(), loops: Vec::new(), rust: Vec::new() };
+        let mut blocks = Self {
+            ways: Vec::new(),
+            ends: Vec::new(),
+            loops: Vec::new(),
+            rust: Vec::new(),
+            lets_go: Vec::new(),
+        };
         blocks.collect(&body.lines, &[], &mut 0);
         blocks
     }
@@ -55,9 +62,12 @@ impl Blocks {
             let way = [around, &[(block, line.number)]].concat();
             self.ways.push(way.clone());
             self.ends.push(0);
-            match line.step {
+            match &line.step {
                 Step::Loop { .. } => self.loops.push(line.number),
                 Step::Rust(_) => self.rust.push(line.number),
+                Step::Call { does: Does::LetGo, args, .. } => {
+                    self.lets_go.push((line.number, args[0]));
+                }
                 _ => {}
             }
 

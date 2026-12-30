@@ -187,6 +187,19 @@ impl Plain<'_> {
         }
     }
 
+    /// A tuple whose parts came by themselves, with each of them for everybody to share.
+    pub(super) fn held_by_all(&self, ty: &Type, value: Expr) -> Expr {
+        let Type::Tuple(parts) = ty else { return value };
+        let part = |(at, ty): (usize, &Type)| {
+            let part = Expr::Field { of: Box::new(value.clone()), name: at.to_string() };
+            match ty {
+                Type::Own(inner) => self.behind(inner, part),
+                ty => self.held_by_all(ty, part),
+            }
+        };
+        Expr::Tuple(parts.iter().enumerate().map(part).collect())
+    }
+
     /// Something new behind its first pointer.
     pub fn behind(&self, ty: &Type, value: Expr) -> Expr {
         if !is_object(ty) || matches!(ty, Type::Maybe(_) | Type::Any(..)) {

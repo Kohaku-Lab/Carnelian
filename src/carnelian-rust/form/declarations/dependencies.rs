@@ -64,7 +64,7 @@ impl File<'_> {
         }
 
         if result.structs.iter().any(|one| one.owns_parts) || program.needs.owns_objects {
-            traits.insert("carnelian_std::own::At".to_owned());
+            traits.insert(layout::PARTS.to_owned());
         }
         if program.serde_collections {
             traits.insert("carnelian_std::serde".to_owned());

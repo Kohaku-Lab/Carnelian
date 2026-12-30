@@ -65,7 +65,7 @@ fn row(
         Walk => walk(first),
         Entry(seen) => entry(*seen, second?),
 
-        LetGo => Contract::of("drop({0})").uses(&[Use::Take]).gives(Gives::Nothing),
+        LetGo => Contract::of("drop({0})").gives(Gives::Nothing),
         HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
         HoldsLent => Contract::of("{0}").uses(&[Use::Keep]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),

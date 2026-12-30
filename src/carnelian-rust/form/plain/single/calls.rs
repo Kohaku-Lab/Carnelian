@@ -62,7 +62,11 @@ impl Plain<'_> {
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
 
             // A thing that somebody has alone from now on, or that everybody has from now on.
-            Does::HandsOver | Does::Holds => self.given(line, 0),
+            Does::HandsOver => self.given(line, 0),
+            Does::Holds => {
+                let given = self.given(line, 0);
+                self.held_by_all(&self.body.slots[args[0]].ty, given)
+            }
             Does::HoldsLent => {
                 let is_changed = matches!(self.homes.kinds[args[0]], Home::Change(_));
                 let name = if is_changed { "LentMut" } else { "Lent" };

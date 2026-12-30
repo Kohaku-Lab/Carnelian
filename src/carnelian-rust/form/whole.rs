@@ -1,6 +1,6 @@
 //! A whole file: its declarations, with the lines of every function and the value of every constant.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::{self, Errors};
@@ -8,6 +8,7 @@ use crate::form::nicer::Nicer;
 use crate::form::plain::{todo, Places, Plain};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::homes::{effects, homes, AllEffects, Reach};
+use crate::layout;
 use crate::program::{self, Function, Program, Variable};
 use crate::source::SourceFile;
 use crate::steps::{steps, Body};
@@ -22,6 +23,8 @@ struct Whole<'a> {
     nicer: Nicer,
     /// The errors of other files that become a `ParseError` of this one.
     parses: RefCell<BTreeSet<String>>,
+    /// Whether a function goes to things that stand right inside of others.
+    names_parts: Cell<bool>,
 }
 
 /// The Rust of a program that is one file, or one of several.
@@ -54,6 +57,7 @@ pub fn module_with_defaults(
         errors: Errors::new(program),
         parses: RefCell::default(),
         nicer: Nicer::chosen(),
+        names_parts: Cell::new(false),
     };
 
     let mut module = declarations::module(
@@ -69,6 +73,9 @@ pub fn module_with_defaults(
         whole.value(value, vars, helpers)
     });
     module.parses = whole.parses.take().into_iter().collect();
+    if whole.names_parts.get() && !module.uses.iter().any(|one| one == layout::PARTS) {
+        module.uses.push(layout::PARTS.to_owned());
+    }
     (module, defaults)
 }
 
@@ -103,6 +110,9 @@ impl Whole<'_> {
         plain.sources = self.nicer.sources(&body, &homes);
         plain.write(made);
         self.parses.borrow_mut().append(&mut plain.parses);
+        if body.slots.iter().any(|kept| kept.ty.has_own_parts()) {
+            self.names_parts.set(true);
+        }
 
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned()).collect();

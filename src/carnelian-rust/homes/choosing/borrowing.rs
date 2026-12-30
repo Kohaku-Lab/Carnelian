@@ -67,7 +67,9 @@ impl Borrowing {
             // A reference to the data itself is to all that can change of it.
             let is_data = of.kinds[slot] == Kind::View(Layer::Data);
             let is_watched = (*is_inside || is_data) && is_object(&of.body.slots[*root].ty);
-            !gets_another && !(is_watched && touched(of, *root, range, alone))
+            let is_let_go = of.kinds[*root] == Kind::Item
+                && of.blocks.lets_go.iter().any(|(line, one)| one == root && range.has(*line));
+            !gets_another && !is_let_go && !(is_watched && touched(of, *root, range, alone))
         })
     }
 

@@ -186,16 +186,25 @@ pub fn may_stop(value: &Expr) -> bool {
     (itself && !is_some) || value.parts().is_none_or(|parts| parts.into_iter().any(may_stop))
 }
 
+/// Whether this opens something to change it, itself or by asking for what may move.
+fn is_changed(value: &Expr) -> bool {
+    match value {
+        Expr::Method { name, .. } => name == "borrow_mut",
+        Expr::Call { function, .. } => function.starts_with("carnelian_std::own::moving::"),
+        _ => false,
+    }
+}
+
 /// Whether a value keeps something open until its line is over.
 pub fn holds(value: &Expr) -> bool {
     let is_open =
-        matches!(value, Expr::Method { name, .. } if name == "borrow" || name == "borrow_mut");
+        is_changed(value) || matches!(value, Expr::Method { name, .. } if name == "borrow");
     is_open || value.parts().is_none_or(|parts| parts.into_iter().any(holds))
 }
 
 /// Whether a value changes something that is behind a pointer.
 pub fn changes(value: &Expr) -> bool {
-    let is_open = matches!(value, Expr::Method { name, .. } if name == "borrow_mut");
+    let is_open = is_changed(value);
     is_open || value.parts().is_none_or(|parts| parts.into_iter().any(changes))
 }
 
