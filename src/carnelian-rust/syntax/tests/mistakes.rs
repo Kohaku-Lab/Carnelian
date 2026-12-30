@@ -93,7 +93,7 @@ fn the_old_raises_spelling_suggests_raise() {
     );
     let (module, found) = crate::syntax::parse(&file);
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].message, "`raises` is now `raise`");
+    assert_eq!(found[0].message, "the errors of a function follow `raise`");
     assert_eq!(found[0].repairs[0].write, "raise");
     assert_eq!(module.items.len(), 1);
 }

@@ -13,15 +13,16 @@ impl Parser {
         self.is_word("def") || self.is_word("async")
     }
 
-    /// Eats `raise`, or reports the old `raises` spelling once and keeps reading the error list.
+    /// Eats `raise`, or reports `raises` once and keeps reading the error list.
     pub fn eat_raise(&mut self) -> bool {
         if self.eat_word("raise") {
             return true;
         }
         let span = self.here().span;
         if self.eat_word("raises") {
-            let note = Diagnostic::new(Wrong::Syntax, span, "`raises` is now `raise`")
-                .or("use `raise`", "raise");
+            let note =
+                Diagnostic::new(Wrong::Syntax, span, "the errors of a function follow `raise`")
+                    .or("write it so", "raise");
             self.found.push(note);
             return true;
         }

@@ -9,7 +9,7 @@ class Worker:
     done: list[str]
     left: int
 
-    def work(mutable self, name: str) -> int raises Tired:
+    def work(mutable self, name: str) -> int raise Tired:
         if self.left == 0:
             raise Tired(len(self.done))
         self.left -= 1
