@@ -1,6 +1,7 @@
 //! What a function returns as a `view`, which somebody else has to keep.
 
-use crate::check::checker::{Checker, View};
+use crate::check::checker::Checker;
+use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Kept, Stmt};
 use crate::source::Span;

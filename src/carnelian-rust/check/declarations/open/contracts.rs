@@ -291,5 +291,6 @@ pub fn is_the_same(asked: &Head, own: &Head, me: &Type) -> bool {
         && asked.is_async == own.is_async
         && asked.gives.with(&chosen) == own.gives
         && asked.view == own.view
+        && asked.gives_own == own.gives_own
         && asked.raises == own.raises
 }

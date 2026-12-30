@@ -1,0 +1,22 @@
+"""What `own` says nothing about."""
+
+
+class Box:
+    items: own list[int]
+
+
+def small(n: own int) -> own int:
+    return n
+
+
+def both(mutable xs: own list[int]):
+    xs.append(1)
+
+
+def inner(rows: list[own list[int]]) -> int:
+    return len(rows)
+
+
+def fine(xs: own list[int]) -> own list[int]:
+    xs.append(1)
+    return xs

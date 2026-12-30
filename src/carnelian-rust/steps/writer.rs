@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::program::{Function, Role, Variable};
+use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
 use crate::steps::{Body, Does, Kept, Kind, Line, Make, Place, Slot, Step, Way};
 use crate::types::Type;
@@ -18,6 +18,7 @@ pub struct Missing {
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
     writer.late = super::captures::late(function);
+    writer.gives_own = function.gives_own && function.gives.can_be_own();
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     match writer.missing.is_empty() {
@@ -31,6 +32,8 @@ pub struct Writer {
     pub slots: Vec<Kept>,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
+    /// Whether the caller gets the thing itself, and no pointer to it.
+    pub gives_own: bool,
     /// The lines of the innermost block.
     lines: Vec<Line>,
     ways: usize,
@@ -57,11 +60,13 @@ impl Writer {
             },
             changes: var.changes,
             is_view: var.is_view,
+            is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
         });
 
         Self {
             slots: slots.collect(),
             late: BTreeMap::new(),
+            gives_own: false,
             lines: Vec::new(),
             ways: 0,
             loops: Vec::new(),
@@ -83,8 +88,28 @@ impl Writer {
 
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
-        self.slots.push(Kept { name: None, ty, kind, given: None, changes, is_view: false });
+        let (is_view, is_own) = (false, false);
+        self.slots.push(Kept { name: None, ty, kind, given: None, changes, is_view, is_own });
         self.slots.len() - 1
+    }
+
+    /// A slot for a thing itself, and no pointer to it.
+    pub fn own_slot(&mut self, ty: Type) -> Slot {
+        let slot = self.slot(ty);
+        self.slots[slot].is_own = true;
+        slot
+    }
+
+    /// The thing in a slot, for somebody who has it alone from now on.
+    pub fn hands_over(&mut self, from: Slot) -> Slot {
+        let into = self.own_slot(self.slots[from].ty.clone());
+        self.push(Step::Call { into: Some(into), does: Does::HandsOver, args: vec![from] });
+        into
+    }
+
+    /// The same thing for everybody here to share.
+    pub fn holds(&mut self, own: Slot, into: Slot) {
+        self.push(Step::Call { into: Some(into), does: Does::Holds, args: vec![own] });
     }
 
     /// A number for a loop or a scope.

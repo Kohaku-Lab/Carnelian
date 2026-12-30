@@ -222,6 +222,12 @@ impl Type {
         )
     }
 
+    /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.
+    pub fn can_be_own(&self) -> bool {
+        let is_held = matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Rust(_));
+        !self.is_plain() && (is_held || matches!(self, Type::Str | Type::Bytes))
+    }
+
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         match self.bare() {

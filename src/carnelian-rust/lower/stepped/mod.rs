@@ -11,7 +11,7 @@ mod objects;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{name, own_name};
 use crate::lower::plan::Plan;
 use crate::lower::stepped::flow::{Frame, Slots};
@@ -116,13 +116,14 @@ impl Lowerer<'_> {
 
 /// Whether a slot is a pointer that Rust does not hide behind a name.
 fn is_pointer(kept: &crate::steps::Kept) -> bool {
-    is_shared(&kept.ty) && !kept.is_view
+    is_shared(&kept.ty) && !kept.is_view && !kept.is_own
 }
 
 /// How a slot is held.
 fn rep(kept: &crate::steps::Kept) -> Rep {
     match (kept.given, &kept.ty) {
         (_, ty) if ty.is_plain() => Rep::Plain,
+        _ if kept.is_own => Rep::Place,
         (Some(Mode::Mutable), _) if kept.is_view => Rep::MutRef,
         (Some(_), Type::List(_)) if kept.is_view => Rep::Slice,
 
@@ -161,6 +162,20 @@ impl Stepped<'_, '_> {
         self.body.slots[self.slots.of(slot)].is_view
     }
 
+    /// Whether a slot has a thing itself, and no pointer to it.
+    fn is_own(&self, slot: Slot) -> bool {
+        self.body.slots[self.slots.of(slot)].is_own
+    }
+
+    /// The thing in a slot, for somebody who has it alone from now on.
+    fn taken_out(&mut self, slot: Slot) -> Expr {
+        if !is_shared(&self.body.slots[slot].ty) {
+            return self.kept(slot);
+        }
+        let line = self.low.line(self.span);
+        self.low.help(Helper::TakeShared, vec![Expr::Name(self.name(slot)), line])
+    }
+
     /// What is in the object of a slot, to call something that changes it.
     fn changed(&self, slot: Slot) -> Expr {
         let name = Expr::Name(self.name(slot));
@@ -181,6 +196,10 @@ impl Stepped<'_, '_> {
 
     /// What is in a slot, for somebody who keeps it. An error is only there once.
     fn kept(&mut self, slot: Slot) -> Expr {
+        if self.is_own(slot) {
+            return Expr::Name(self.name(slot));
+        }
+
         let is_error = matches!(self.body.slots[slot].kind, Kind::Error(_))
             || self.body.slots[slot].ty.key().is_some_and(|name| self.low.errors.contains(name));
         match is_error && self.body.slots[self.slots.of(slot)].given.is_none() {

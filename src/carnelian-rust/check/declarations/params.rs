@@ -38,14 +38,12 @@ impl Checker {
         if is_field && param.ty.name.text == "ClassVar" {
             return self.refuse_class_var(param);
         }
-        let (name, mode, passing) = (param.name.text.clone(), param.mode, param.passing);
+        let (name, passing) = (param.name.text.clone(), param.passing);
+        let is_whole = !is_field && passing == tree::Passing::Either;
+        let (is_view, is_own) = (is_whole && param.ty.is_view, is_whole && param.ty.is_own);
 
-        let is_view = param.ty.is_view && !is_field && passing == tree::Passing::Either;
-        let written = tree::TypeName { is_view: param.ty.is_view && !is_view, ..param.ty.clone() };
-        let ty = self.type_of(&written);
-        if is_view {
-            self.can_be_lent(param, &ty);
-        }
+        let mode = if is_own { Mode::Take } else { param.mode };
+        let ty = self.param_type(param, is_view, is_own);
         let ty = match passing {
             tree::Passing::Args => Type::List(Box::new(ty)),
             tree::Passing::Options => Type::Dict(Box::new(Type::Str), Box::new(ty)),
@@ -82,6 +80,30 @@ impl Checker {
         }
     }
 
+    /// The type of a parameter that is `view` or `own`, or neither, once that fits it.
+    fn param_type(&mut self, param: &tree::Param, is_view: bool, is_own: bool) -> Type {
+        let ty = self.type_of(&tree::TypeName {
+            is_view: param.ty.is_view && !is_view,
+            is_own: param.ty.is_own && !is_own,
+            ..param.ty.clone()
+        });
+
+        let name = &param.name.text;
+        if is_view {
+            self.can_be_lent(param, &ty);
+        }
+        if is_own {
+            self.can_be_own(&param.ty, &ty, &format!("{name}: {ty}"));
+        }
+
+        if is_own && param.mode == Mode::Mutable {
+            let message = "what is `own` may always change here, and the caller has it no more";
+            let write = format!("{name}: own {ty}");
+            self.wrong_type(param.name.span, message.to_owned(), "leave out `mutable`", write);
+        }
+        ty
+    }
+
     /// Checks that `view` says something about a parameter: that a list, a dict or a set is lent.
     fn can_be_lent(&mut self, param: &tree::Param, ty: &Type) {
         if matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Broken) {
@@ -95,6 +117,14 @@ impl Checker {
         };
         let write = format!("{}: {ty}", param.name.text);
         self.wrong_type(param.ty.name.span, message, "leave it out", write);
+    }
+
+    /// Checks that `own` says something about a type.
+    pub fn can_be_own(&mut self, written: &tree::TypeName, ty: &Type, write: &str) {
+        if ty.is_plain() && *ty != Type::Broken {
+            let message = format!("{ty} is so small that it is always copied");
+            self.wrong_type(written.name.span, message, "leave it out", write.to_owned());
+        }
     }
 
     /// Refuses `ClassVar[...]` on a class field and suggests leaving out the type annotation.
@@ -155,6 +185,7 @@ impl Checker {
                 is_told: false,
                 args: Vec::new(),
                 lent: None,
+                gives_own: false,
             };
             return Expr { kind, ty: ty.clone(), span: value.span };
         }

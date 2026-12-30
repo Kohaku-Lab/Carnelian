@@ -128,6 +128,12 @@ impl Stepped<'_, '_> {
                 }
                 return Some((self.copy_value(args[0]), as_it_is));
             }
+
+            Does::HandsOver => return Some((self.taken_out(args[0]), as_it_is)),
+            Does::Holds => {
+                let keeps: Keeps = if is_shared(&ty) { Box::new(shared) } else { as_it_is };
+                return Some((Expr::Name(self.name(args[0])), keeps));
+            }
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
 
             Does::Value
@@ -245,6 +251,7 @@ impl Stepped<'_, '_> {
     /// An argument for a function of the program.
     fn passed(&self, slot: Slot) -> Expr {
         match &self.body.slots[slot].ty {
+            _ if self.is_own(slot) => Expr::Name(self.name(slot)),
             Type::Any(..) if self.body.slots[self.slots.of(slot)].given.is_none() => {
                 Expr::Name(self.name(slot)).method("as_ref", vec![])
             }

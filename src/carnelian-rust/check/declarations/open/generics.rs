@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
+use crate::program::Mode;
 use crate::source::Span;
-use crate::syntax::tree::{Generic, TypeForm, TypeName};
+use crate::syntax::tree::{self, Generic, TypeForm, TypeName};
 use crate::types::{Can, Signature, Taken, Type, TypeParam};
 
 impl Checker {
@@ -112,4 +113,23 @@ impl Checker {
 fn holds_a_function(ty: &Type) -> bool {
     // A crate says itself how long it keeps one.
     !matches!(ty, Type::Rust(_)) && ty.has(&|one| matches!(one, Type::Function(_)))
+}
+
+/// Whether a function only looks at its values of the type `name`, or changes them where they are.
+pub fn is_only_lent(function: &tree::Function, name: &str) -> bool {
+    let is_kept = |one: &tree::Param| {
+        let is_whole = one.ty.name.text == name && one.ty.args.is_empty() && !one.ty.or_none;
+        says(&one.ty, name) && (!is_whole || one.mode == Mode::Take)
+    };
+    let gives = function.gives.as_ref().is_some_and(|gives| says(gives, name));
+    !gives && !function.params.iter().any(is_kept)
+}
+
+/// Whether a type is written with this name in it.
+fn says(ty: &tree::TypeName, name: &str) -> bool {
+    let gives = match &ty.form {
+        tree::TypeForm::Function(Some(gives)) => says(gives, name),
+        _ => false,
+    };
+    gives || ty.name.text == name || ty.args.iter().any(|one| says(one, name))
 }

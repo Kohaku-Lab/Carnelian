@@ -15,15 +15,17 @@ impl Parser {
 
         if !self.is_word("None") {
             let is_view = std::mem::take(&mut first.is_view);
+            let is_own = std::mem::take(&mut first.is_own);
             let name = Name { text: String::new(), span: first.name.span };
             let mut args = vec![first];
+
             loop {
                 args.push(self.single_type()?);
                 if !self.eat_mark("|") || self.is_word("None") {
                     break;
                 }
             }
-            first = TypeName { form: TypeForm::Union, name, args, or_none: false, is_view };
+            first = TypeName { form: TypeForm::Union, name, args, or_none: false, is_view, is_own };
         }
 
         first.or_none = self.eat_word("None");
@@ -45,10 +47,11 @@ impl Parser {
             return self.function_type();
         }
 
-        // `any` and `view` may be names, so only a name behind one makes it this word.
+        // `any`, `view` and `own` may be names, so only a name behind one makes it this word.
         let is_before_name = |parser: &Self| matches!(&parser.tokens[parser.at + 1].kind, Kind::Word(word) if word != "and");
         let is_view = self.is_word("view") && is_before_name(self);
-        if is_view {
+        let is_own = self.is_word("own") && is_before_name(self);
+        if is_view || is_own {
             self.step();
         }
 
@@ -69,7 +72,7 @@ impl Parser {
             self.need("]", "after the type in brackets")?;
         }
 
-        Ok(TypeName { form, name, args, or_none: false, is_view })
+        Ok(TypeName { form, name, args, or_none: false, is_view, is_own })
     }
 
     /// Reads `(int, str) -> bool`. Without `->` such a function gives nothing.
@@ -84,7 +87,7 @@ impl Parser {
         };
         let name = Name { text: "def".to_owned(), span: start.to(self.behind()) };
         let form = TypeForm::Function(gives);
-        Ok(TypeName { form, name, args, or_none: false, is_view: false })
+        Ok(TypeName { form, name, args, or_none: false, is_view: false, is_own: false })
     }
 
     /// Reads `[T, U: Ordered and Key]`, if it stands here.

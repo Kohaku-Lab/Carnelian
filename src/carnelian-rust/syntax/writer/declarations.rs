@@ -261,20 +261,24 @@ pub fn param(one: &Param) -> String {
 pub fn type_name(one: &TypeName) -> String {
     let args: Vec<String> = one.args.iter().map(type_name).collect();
     let or_none = if one.or_none { " | None" } else { "" };
-    let view = if one.is_view { "view " } else { "" };
+    let held = match (one.is_view, one.is_own) {
+        (true, _) => "view ",
+        (_, true) => "own ",
+        _ => "",
+    };
 
     let word = match &one.form {
         TypeForm::Function(gives) => {
             let gives = gives.as_ref().map_or(String::new(), |ty| format!(" -> {}", type_name(ty)));
             return format!("({}){gives}", args.join(", "));
         }
-        TypeForm::Union => return format!("{view}{}{or_none}", args.join(" | ")),
+        TypeForm::Union => return format!("{held}{}{or_none}", args.join(" | ")),
         TypeForm::Any => "any ",
         _ => "",
     };
 
     match args.is_empty() {
-        true => format!("{view}{word}{}{or_none}", one.name.text),
-        false => format!("{view}{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
+        true => format!("{held}{word}{}{or_none}", one.name.text),
+        false => format!("{held}{word}{}[{}]{or_none}", one.name.text, args.join(", ")),
     }
 }

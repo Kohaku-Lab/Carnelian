@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::check::checker::{Checker, Head};
+use crate::check::declarations::open::is_only_lent;
 use crate::check::flow::{entered, mentions, State};
 use crate::check::sharing::RelinkStepSpec;
 use crate::diagnostics::Kind;
@@ -54,8 +55,10 @@ impl Checker {
             params,
             generics,
             written: function.params.iter().map(write_param).collect(),
+
             gives,
             view,
+            gives_own: function.gives.as_ref().is_some_and(|written| written.is_own),
             raises: self.raised(&function.raises),
             ..Head::default()
         }
@@ -145,6 +148,8 @@ impl Checker {
             vars: std::mem::take(&mut self.vars),
             gives: head.gives,
             lent,
+            gives_own: head.gives_own,
+
             raises: head.raises,
             cursors,
             relinks,
@@ -234,6 +239,7 @@ impl Checker {
         class: Option<&str>,
     ) -> Vec<Stmt> {
         self.vars.clear();
+
         self.names.clear();
         self.gone.clear();
         self.past.clear();
@@ -252,7 +258,9 @@ impl Checker {
             let (name, mode) = (&written.name, param.mode);
             let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
             self.vars[var].is_view = param.is_view;
-            if self.apart.contains(&name.span.start) {
+            let is_own = self.by_steps && mode == Mode::Take && param.ty.can_be_own();
+
+            if is_own || self.apart.contains(&name.span.start) {
                 let kind = self.own_copy(name, var);
                 lines.push(Stmt { kind, span: name.span });
             }
@@ -278,23 +286,4 @@ impl Checker {
         let message = format!("`{}` can end without giving {}", name.text, self.gives);
         self.wrong_type(name.span, message, "give it on the last line", "return ...".to_owned());
     }
-}
-
-/// Whether a function only looks at its values of the type `name`, or changes them where they are.
-fn is_only_lent(function: &tree::Function, name: &str) -> bool {
-    let is_kept = |one: &tree::Param| {
-        let is_whole = one.ty.name.text == name && one.ty.args.is_empty() && !one.ty.or_none;
-        says(&one.ty, name) && (!is_whole || one.mode == Mode::Take)
-    };
-    let gives = function.gives.as_ref().is_some_and(|gives| says(gives, name));
-    !gives && !function.params.iter().any(is_kept)
-}
-
-/// Whether a type is written with this name in it.
-fn says(ty: &tree::TypeName, name: &str) -> bool {
-    let gives = match &ty.form {
-        tree::TypeForm::Function(Some(gives)) => says(gives, name),
-        _ => false,
-    };
-    gives || ty.name.text == name || ty.args.iter().any(|one| says(one, name))
 }

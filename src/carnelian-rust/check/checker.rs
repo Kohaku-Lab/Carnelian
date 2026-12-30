@@ -12,6 +12,7 @@ use crate::check::nearest::nearest;
 use crate::check::sharing::RelinkSpec;
 use crate::check::statements::Empty;
 use crate::check::values::Frame;
+use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Apis;
 use crate::program::{
@@ -20,17 +21,6 @@ use crate::program::{
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree;
 use crate::types::{Named, Type, TypeParam};
-
-/// Whether a function gives a value of its own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum View {
-    #[default]
-    None,
-    /// `view T`, or `view T | None`. It `is_open` where whoever calls it chooses the type.
-    Whole { is_open: bool },
-    /// `list[view T]`
-    Items { is_open: bool },
-}
 
 /// What a function takes and gives, or what a class holds.
 #[derive(Clone, Default)]
@@ -53,6 +43,8 @@ pub struct Head {
     pub gives: Type,
     /// Whether that is a `view`.
     pub view: View,
+    /// Whether that is `own`, so the caller gets the thing and no pointer to it.
+    pub gives_own: bool,
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub is_class: bool,

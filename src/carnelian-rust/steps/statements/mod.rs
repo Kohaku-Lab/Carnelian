@@ -57,7 +57,10 @@ impl Writer {
 
     /// `return value`.
     pub fn gives(&mut self, value: &Expr) {
-        let with = self.value(value);
+        let mut with = self.value(value);
+        if self.gives_own {
+            with = self.hands_over(with);
+        }
         self.leave(Way::Caller, Some(with));
     }
 

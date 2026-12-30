@@ -295,4 +295,6 @@ pub struct TypeName {
     pub or_none: bool,
     /// Whether `view` stands before it.
     pub is_view: bool,
+    /// Whether `own` stands before it.
+    pub is_own: bool,
 }

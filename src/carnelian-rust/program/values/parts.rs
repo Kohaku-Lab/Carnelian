@@ -77,4 +77,5 @@ pub struct StaticCall {
     pub args: Vec<Expr>,
     /// What the result looks at, when it is a `view`.
     pub lent: Option<Box<Lent>>,
+    pub gives_own: bool,
 }

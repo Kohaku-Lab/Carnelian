@@ -11,6 +11,7 @@ use crate::steps::writer::Writer;
 use crate::steps::{Does, Make, Slot, Step};
 use crate::types::Type;
 
+pub use calls::gives_own;
 pub use walks::Got;
 
 impl Writer {
@@ -22,10 +23,17 @@ impl Writer {
             ExprKind::Local(var) if self.late.contains_key(var) => {
                 self.misses("passing a local function with rebound captures")
             }
-            ExprKind::Local(var) => *var,
-            ExprKind::Lend(inner) | ExprKind::Give(inner) | ExprKind::View(inner) => {
-                self.value(inner)
+            ExprKind::Local(var) if self.slots[*var].is_own => {
+                let into = self.slot(value.ty.clone());
+                self.holds(*var, into);
+                into
             }
+
+            ExprKind::Local(var) => *var,
+            ExprKind::Lend(inner)
+            | ExprKind::Give(inner)
+            | ExprKind::View(inner)
+            | ExprKind::Own(inner) => self.value(inner),
             ExprKind::Open { value: inner, .. } => self.value(inner),
 
             ExprKind::Hold { var, value, body } => {
@@ -112,6 +120,13 @@ impl Writer {
         }
 
         match self.does(value) {
+            Some((does, args)) if gives_own(value) => {
+                let own = self.own_slot(value.ty.clone());
+                self.push(Step::Call { into: Some(own), does, args });
+                let into = self.slot(value.ty.clone());
+                self.holds(own, into);
+                into
+            }
             Some((does, args)) => self.call(does, args, value.ty.clone()),
             None => self.misses("this value"),
         }

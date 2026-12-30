@@ -1,9 +1,9 @@
 //! Values that get a place, and values that a function gives.
 
-use crate::check::checker::{Checker, View};
+use crate::check::checker::Checker;
 use crate::check::flow::canonical_place;
-use crate::check::sharing::objects::CALL;
-use crate::check::sharing::{Node, Nodes, Site, Step};
+use crate::check::sharing::{objects::CALL, Node, Nodes, Site, Step};
+use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;

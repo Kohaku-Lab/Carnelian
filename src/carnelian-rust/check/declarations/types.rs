@@ -17,6 +17,12 @@ impl Checker {
             self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
         }
 
+        if written.is_own {
+            let message = "`own` stands before the whole type of a parameter or a result so far";
+            let write = write_type(&tree::TypeName { is_own: false, ..written.clone() });
+            self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
+        }
+
         let ty = self.bare_type(written);
         match written.or_none {
             true => ty.or_none(),

@@ -1,0 +1,71 @@
+"""An `own` is the thing itself: whoever calls hands it over, or gets it."""
+
+
+class Low(Exception):
+    level: int
+
+
+class Bag:
+    items: list[int]
+
+    def filled(self, more: own list[int]) -> own list[int]:
+        more.extend(self.items)
+        return more
+
+    @staticmethod
+    def empty() -> own list[str]:
+        return []
+
+
+def words(text: str) -> own list[str]:
+    found: list[str] = []
+    for word in text.split():
+        found.append(word)
+    return found
+
+
+def counts(words: own list[str]) -> own dict[str, int]:
+    seen: dict[str, int] = {}
+    for word in words:
+        seen[word] = seen.get(word, 0) + 1
+    words.clear()
+    return seen
+
+
+def louder(text: own str) -> own str:
+    text += "!"
+    return text
+
+
+def checked(xs: own list[int]) -> own list[int] raise Low:
+    if len(xs) < 2:
+        raise Low(len(xs))
+    xs.sort()
+    return xs
+
+
+def tried(xs: list[int]) -> int:
+    try:
+        return checked(xs[:])[0]
+    except Low as error:
+        return -error.level
+
+
+def main():
+    found = words("a b a")
+    print(found, counts(found[:]))
+    print(counts(words("x y x")))
+    print(louder("hey"), louder(found[0]), found)
+
+    bag = Bag([3, 4])
+    all = bag.filled([1])
+    all.append(9)
+    same = all
+    same.append(10)
+    print(all, bag.items, Bag.empty())
+    print(tried([5, 2]), tried([7]))
+
+    rows = [[1], [2]]
+    rows.append(bag.filled([0]))
+    rows[2][0] = 8
+    print(rows)

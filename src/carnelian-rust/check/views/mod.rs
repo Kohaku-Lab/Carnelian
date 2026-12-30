@@ -2,20 +2,37 @@
 
 mod returned;
 
-use crate::check::checker::{Checker, Head, View};
+use crate::check::checker::{Checker, Head};
 use crate::program::{Lent, Mode};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
 
+/// Whether a function gives a value of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    #[default]
+    None,
+    /// `view T`, or `view T | None`. It `is_open` where whoever calls it chooses the type.
+    Whole { is_open: bool },
+    /// `list[view T]`
+    Items { is_open: bool },
+}
+
 impl Checker {
     /// The type of a result, and whether it is a `view`.
     pub fn result_type(&mut self, written: &tree::TypeName) -> (Type, View) {
         let own = |one: &tree::TypeName| tree::TypeName { is_view: false, ..one.clone() };
+
         let (written, is_list) = match written.args.as_slice() {
             _ if written.is_view => (own(written), false),
             [item] if item.is_view && written.name.text == "list" => {
                 (tree::TypeName { args: vec![own(item)], ..written.clone() }, true)
+            }
+            _ if written.is_own => {
+                let ty = self.type_of(&tree::TypeName { is_own: false, ..written.clone() });
+                self.can_be_own(written, &ty, &format!("-> {ty}"));
+                return (ty, View::None);
             }
             _ => return (self.type_of(written), View::None),
         };

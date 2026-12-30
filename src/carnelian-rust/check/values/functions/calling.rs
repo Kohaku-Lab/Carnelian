@@ -37,6 +37,7 @@ impl Checker {
             });
             opened(value, taken.is_open, false)
         });
+
         let args: Vec<Expr> = args.collect();
         if let tree::ExprKind::Call { callee, .. } = &call.kind {
             let takes: Vec<Type> = args.iter().map(|arg| arg.ty.clone()).collect();
@@ -51,6 +52,7 @@ impl Checker {
         of: Expr,
         name: &tree::Name,
         ty: Type,
+
         how: crate::check::crates::Written,
     ) -> (ExprKind, Type) {
         self.is_of_this_file(&of.ty, name);
@@ -75,6 +77,7 @@ impl Checker {
         of: Expr,
         args: Vec<Expr>,
         gives: Type,
+
         span: Span,
     ) -> (ExprKind, Type) {
         if gives.can_change() {
@@ -123,7 +126,17 @@ impl Checker {
             checker.call_effects(&key, &all, &head.gives, span);
             let (function, types) = (name.to_owned(), Vec::new());
             let lent = checker.lent_by(head).map(Box::new);
-            ExprKind::Call { is_async: false, function, types, is_told: true, args, lent }
+            let gives_own = head.gives_own;
+
+            ExprKind::Call {
+                is_async: false,
+                function,
+                types,
+                is_told: true,
+                args,
+                lent,
+                gives_own,
+            }
         })
     }
 
@@ -199,6 +212,7 @@ impl Checker {
         if self.by_steps {
             return;
         }
+
         if self.sealed.is_some_and(|first| var < first && var < self.vars.len()) {
             let name = &self.vars[var].name;
             let message =
@@ -213,6 +227,7 @@ impl Checker {
             matches!(one.ty, Type::Function(_)) && one.looks_into.contains(&var)
         };
         let user = (0..self.vars.len()).filter(looks).find(|one| self.is_live(*one));
+
         if let Some(user) = user {
             let message =
                 format!("`{}` looks at this, and would see the change", self.vars[user].name);

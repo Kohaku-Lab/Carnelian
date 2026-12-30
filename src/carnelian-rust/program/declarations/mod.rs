@@ -233,6 +233,8 @@ pub struct Function {
     pub gives: Type,
     /// What it looks at, when it is a `view`.
     pub lent: Option<Lent>,
+    /// Whether it is `own`, so the caller gets the thing and no pointer to it.
+    pub gives_own: bool,
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     /// Locals lowered as reborrowed mutable cursors (`&mut T`).

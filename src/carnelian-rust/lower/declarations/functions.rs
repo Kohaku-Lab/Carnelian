@@ -5,7 +5,7 @@ use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Helper, Param};
 use crate::lower::names::{has_upper, is_lower_type, method_name, name, path, type_name};
 use crate::lower::plan::Plan;
-use crate::lower::types::{lent, owned, param, viewed};
+use crate::lower::types::{handed_over, lent, owned, param, viewed};
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, Lent, Mode, Role, VarId, Variable};
 use crate::types::{short, Type};
@@ -112,6 +112,7 @@ impl Lowerer<'_> {
         let lent_of = function.lent.as_ref().filter(|_| !program::by_steps());
         let ty = match lent_of {
             Some(one) => lent(&function.gives, one.is_list),
+            None if function.gives_own && program::by_steps() => handed_over(&function.gives),
             None => owned(&function.gives),
         };
 

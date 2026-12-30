@@ -83,7 +83,8 @@ impl Expr {
             | ExprKind::IsInstance { .. }
             | ExprKind::Distinct(_)
             | ExprKind::Give(_)
-            | ExprKind::View(_) => true,
+            | ExprKind::View(_)
+            | ExprKind::Own(_) => true,
 
             ExprKind::AsAny(_)
             | ExprKind::Open { .. }

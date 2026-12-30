@@ -2,7 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::check::checker::{Checker, Head, View};
+use crate::check::checker::{Checker, Head};
+use crate::check::views::View;
 use crate::program::{Mode, Passing};
 use crate::syntax::tree::{Expr, ExprKind, Function, Item, Module, StmtKind};
 use crate::types::{Signature, Taken, Type};
@@ -86,8 +87,12 @@ fn cannot_wrap(head: &Head) -> Option<&'static str> {
     if !head.raises.is_empty() {
         return Some("can raise an error");
     }
+
     if head.view != View::None {
         return Some("returns a view instead of an owned result");
+    }
+    if head.gives_own {
+        return Some("returns an `own` result instead of a pointer");
     }
     if head.is_test {
         return Some("is a test rather than a callable function");
@@ -110,6 +115,7 @@ fn matches_signature(factory: &Head, expected: &Type) -> bool {
     factory.generics.is_empty()
         && factory.raises.is_empty()
         && factory.view == View::None
+        && !factory.gives_own
         && param.ty == *expected
         && factory.gives == *expected
         && param.mode == Mode::Take

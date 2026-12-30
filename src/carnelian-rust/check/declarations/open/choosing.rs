@@ -253,6 +253,7 @@ fn as_type(value: &tree::Expr) -> Option<tree::TypeName> {
         args,
         or_none,
         is_view: false,
+        is_own: false,
     };
 
     match &value.kind {

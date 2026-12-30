@@ -29,6 +29,8 @@ pub struct Kept {
     pub changes: bool,
     /// Whether it is only what is in an object that somebody lent for now, and not the object.
     pub is_view: bool,
+    /// Whether it is the thing itself, and no pointer to it.
+    pub is_own: bool,
 }
 
 /// What a slot can hold.
@@ -267,6 +269,10 @@ pub enum Does {
     PutSlice {
         has: [bool; 3],
     },
+    /// The thing itself, for somebody who has it alone from now on.
+    HandsOver,
+    /// A thing that came by itself, for everybody here to share.
+    Holds,
     /// An error with the one that came before it as its cause.
     Because,
     /// What an error says.

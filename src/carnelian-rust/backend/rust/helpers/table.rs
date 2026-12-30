@@ -169,6 +169,7 @@ const TABLE: &[Row] = &[
     (Helper::Title, "title", include_str!("sources/texts/case/title.rs")),
     (Helper::Total, "total", include_str!("sources/reductions/total.rs")),
     (Helper::TotalFloats, "total_floats", include_str!("sources/reductions/total_floats.rs")),
+    (Helper::TakeShared, "take_shared", include_str!("sources/stops/take_shared.rs")),
     (Helper::ToBytes, "to_bytes", include_str!("sources/bytes/to_bytes.rs")),
     (Helper::Whole, "whole", include_str!("sources/numbers/floats/whole.rs")),
     (Helper::Write, "write", include_str!("sources/files/open/write.rs")),

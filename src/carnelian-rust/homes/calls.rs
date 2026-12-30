@@ -82,8 +82,8 @@ impl Flow<'_> {
             }
             Does::As => self.of(args[0]),
 
-            // Everything else makes something new of what it gets.
-            _ => self.any_of(args).held(),
+            // Everything else makes something new of what is in the things that it gets.
+            _ => self.any_of(args).fresh(),
         };
 
         if let Some(into) = into {
@@ -169,7 +169,7 @@ impl Flow<'_> {
                 args[1..].iter().for_each(|arg| part.joins(&self.of(*arg)));
                 part
             }
-            _ => self.any_of(args).held(),
+            _ => self.any_of(args).fresh(),
         }
     }
 }

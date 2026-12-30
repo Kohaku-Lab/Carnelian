@@ -133,6 +133,14 @@ pub fn lent(ty: &Type, is_list: bool) -> String {
     }
 }
 
+/// The Rust type of a result that is `own`: the thing itself, and no pointer to it.
+pub fn handed_over(ty: &Type) -> String {
+    match ty.can_be_own() {
+        true => inside(ty),
+        false => owned(ty),
+    }
+}
+
 /// The Rust type of a parameter that is a `view`: what is in the object, and not a pointer to it.
 pub fn viewed(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {
@@ -145,6 +153,7 @@ pub fn viewed(ty: &Type, mode: Mode) -> String {
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {
+        (Mode::Take, _) if by_steps() && ty.can_be_own() => inside(ty),
         _ if by_steps() => read(ty),
         (Mode::Read, _) => read(ty),
         (Mode::Mutable, Type::Any(name, is_class)) => {

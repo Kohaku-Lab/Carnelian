@@ -72,6 +72,11 @@ impl Owned {
         Self { inside: self.all(), ..Self::default() }
     }
 
+    /// Something new with the same in it, such as a sorted list.
+    pub fn fresh(&self) -> Self {
+        Self { inside: self.inside.clone(), ..Self::default() }
+    }
+
     /// What is one step inside of it.
     pub fn part(&self) -> Self {
         Self { itself: self.inside.clone(), inside: self.inside.clone(), last: None }

@@ -28,6 +28,16 @@ fn lent(args: &[Expr], from: usize) -> Vec<usize> {
     args.filter(|(arg, _)| matches!(arg.kind, ExprKind::Lend(_))).map(|(_, at)| at).collect()
 }
 
+/// Whether a call gives the thing itself, and no pointer to it.
+pub fn gives_own(value: &Expr) -> bool {
+    let is_own = match &value.kind {
+        ExprKind::Call { gives_own, .. } | ExprKind::CallMethod { gives_own, .. } => *gives_own,
+        ExprKind::CallStatic(one) => one.gives_own,
+        _ => false,
+    };
+    is_own && value.ty.can_be_own()
+}
+
 impl Writer {
     /// What a call does, once everything that it needs is in a slot. `None` is for what is no call.
     pub fn does(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
@@ -36,7 +46,17 @@ impl Writer {
 
     /// Calls of functions, methods and classes.
     fn of_program(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
-        let (does, args) = self.of_program_itself(value)?;
+        let (does, mut slots) = self.of_program_itself(value)?;
+
+        // What is handed over goes last, when nobody here needs it any more.
+        let first = usize::from(matches!(value.kind, ExprKind::CallMethod { .. }));
+        for (at, arg) in handed(value).iter().enumerate() {
+            if matches!(arg.kind, ExprKind::Own(_)) {
+                slots[first + at] = self.hands_over(slots[first + at]);
+            }
+        }
+        let args = slots;
+
         match waits(value) {
             true => Some((Does::Await(Box::new(does)), args)),
             false => Some((does, args)),
@@ -192,6 +212,15 @@ impl Writer {
                 self.value(value);
             }
         }
+    }
+}
+
+/// The arguments of a call of a function of the program.
+fn handed(value: &Expr) -> &[Expr] {
+    match &value.kind {
+        ExprKind::Call { args, .. } | ExprKind::CallMethod { args, .. } => args,
+        ExprKind::CallStatic(one) => &one.args,
+        _ => &[],
     }
 }
 

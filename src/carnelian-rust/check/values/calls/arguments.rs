@@ -188,7 +188,10 @@ impl Checker {
             Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
             Mode::Take => {
                 self.hands_on(&value, span.end);
-                ExprKind::Give(Box::new(value))
+                match self.by_steps && param.ty.can_be_own() {
+                    true => ExprKind::Own(Box::new(value)),
+                    false => ExprKind::Give(Box::new(value)),
+                }
             }
 
             Mode::Mutable => {

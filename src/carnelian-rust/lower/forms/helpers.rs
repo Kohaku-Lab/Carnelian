@@ -242,6 +242,8 @@ pub enum Helper {
     TotalFloats,
     /// Lets two items of a list change places.
     Swap,
+    /// Gives a thing itself out of the pointer that everybody shares.
+    TakeShared,
     /// Makes bytes of ints.
     ToBytes,
     /// Gives a float without what is behind its point.

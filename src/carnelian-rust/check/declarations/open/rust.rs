@@ -1,7 +1,8 @@
 //! Implementations of Rust traits by classes and enums of this module.
 
-use crate::check::checker::{Checker, Head, View};
+use crate::check::checker::{Checker, Head};
 use crate::check::near::stored_type;
+use crate::check::views::View;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::{Receiver, Shape, Signature};
 use crate::program::Mode;
@@ -180,6 +181,7 @@ impl Header {
             && own.generics.is_empty()
             && own.gives == self.gives
             && own.view == View::None
+            && !own.gives_own
             && own.raises == self.raises
     }
 

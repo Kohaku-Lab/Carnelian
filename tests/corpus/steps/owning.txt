@@ -1,0 +1,173 @@
+words
+make t3 = []
+name found = t3
+call t4 = Part(Split)(text)
+make t5 = Int(0)
+name t6 = t5
+loop 1:
+  call t7 = Count(t4)
+  call t8 = Compare(Less)(t6, t7)
+  if not t8:
+    leave behind 1
+  name t9 = t4[t6]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t6, t10)
+  put t6 = t11
+  name word = t9
+  call Part(Append)(found, word)
+call t12 = HandsOver(found)
+leave to the caller with t12
+
+counts
+call t4 = Holds(words#0)
+name words#1 = t4
+make t5 = {}
+name seen = t5
+make t6 = Int(0)
+name t7 = t6
+loop 1:
+  call t8 = Count(words#1)
+  call t9 = Compare(Less)(t7, t8)
+  if not t9:
+    leave behind 1
+  name t10 = words#1[t7]
+  make t11 = Int(1)
+  call t12 = Compute(Add)(t7, t11)
+  put t7 = t12
+  name word = t10
+  make t13 = Int(0)
+  call t14 = Part(Get)(seen, word, t13)
+  make t15 = Int(1)
+  call t16 = Compute(Add)(t14, t15)
+  put seen[word] = t16
+call Part(Clear)(words#1)
+call t17 = HandsOver(seen)
+leave to the caller with t17
+
+louder
+call t2 = Holds(text#0)
+name text#1 = t2
+make t3 = Text("!")
+call t4 = Join(text#1, t3)
+put text#1 = t4
+call t5 = HandsOver(text#1)
+leave to the caller with t5
+
+checked
+call t2 = Holds(xs#0)
+name xs#1 = t2
+call t3 = Builtin(Len)(xs#1)
+make t4 = Int(2)
+call t5 = Compare(Less)(t3, t4)
+if t5:
+  call t6 = Builtin(Len)(xs#1)
+  call t7 = new Low(t6)
+  leave failed to the caller with t7
+call Order { by_keys: false, has_reverse: false }(xs#1)
+call t8 = HandsOver(xs#1)
+leave to the caller with t8
+
+tried
+try 1:
+  call t2 = Slice { has: [false, false, false] }(xs)
+  call t3 = HandsOver(t2)
+  call t5 = checked(t3)
+  failed error6:
+    leave failed to try 1 with error6
+  call t4 = Holds(t5)
+  make t7 = Int(0)
+  name t8 = t4[t7]
+  leave to the caller with t8
+except Low in error9:
+  name error = error9
+  name t10 = error.level
+  call t11 = Negate(t10)
+  leave to the caller with t11
+
+main
+make t5 = Text("a b a")
+call t6 = words(t5)
+call t7 = Holds(t6)
+name found = t7
+call t8 = Slice { has: [false, false, false] }(found)
+call t9 = HandsOver(t8)
+call t10 = counts(t9)
+call t11 = Holds(t10)
+call Builtin(Print)(found, t11)
+make t12 = Text("x y x")
+call t13 = words(t12)
+call t14 = Holds(t13)
+call t15 = HandsOver(t14)
+call t16 = counts(t15)
+call t17 = Holds(t16)
+call Builtin(Print)(t17)
+make t18 = Text("hey")
+call t19 = HandsOver(t18)
+call t20 = louder(t19)
+call t21 = Holds(t20)
+make t22 = Int(0)
+name t23 = found[t22]
+call t24 = HandsOver(t23)
+call t25 = louder(t24)
+call t26 = Holds(t25)
+call Builtin(Print)(t21, t26, found)
+make t27 = Int(3)
+make t28 = Int(4)
+make t29 = [t27, t28]
+call t30 = new Bag(t29)
+name bag = t30
+make t31 = Int(1)
+make t32 = [t31]
+call t33 = HandsOver(t32)
+call t34 = Bag.filled(bag, t33)
+call t35 = Holds(t34)
+name all = t35
+make t36 = Int(9)
+call Part(Append)(all, t36)
+name same = all
+make t37 = Int(10)
+call Part(Append)(same, t37)
+name t38 = bag.items
+call t39 = Bag.empty()
+call t40 = Holds(t39)
+call Builtin(Print)(all, t38, t40)
+make t41 = Int(5)
+make t42 = Int(2)
+make t43 = [t41, t42]
+call t44 = tried(t43)
+make t45 = Int(7)
+make t46 = [t45]
+call t47 = tried(t46)
+call Builtin(Print)(t44, t47)
+make t48 = Int(1)
+make t49 = [t48]
+make t50 = Int(2)
+make t51 = [t50]
+make t52 = [t49, t51]
+name rows = t52
+make t53 = Int(0)
+make t54 = [t53]
+call t55 = HandsOver(t54)
+call t56 = Bag.filled(bag, t55)
+call t57 = Holds(t56)
+call Part(Append)(rows, t57)
+make t58 = Int(8)
+make t59 = Int(2)
+name t60 = rows[t59]
+make t61 = Int(0)
+put t60[t61] = t58
+call Builtin(Print)(rows)
+
+Bag.filled
+call t3 = Holds(more#1)
+name more#2 = t3
+name t4 = self.items
+call t5 = Part(Copy)(t4)
+call Part(Extend)(more#2, t5)
+call t6 = HandsOver(more#2)
+leave to the caller with t6
+
+Bag.empty
+make t0 = []
+call t1 = HandsOver(t0)
+leave to the caller with t1

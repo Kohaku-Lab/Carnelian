@@ -39,6 +39,7 @@ impl Checker {
         written: Written,
     ) -> (ExprKind, Type) {
         let key = (owner.to_owned(), name.text.clone());
+
         let Some(head) = self.methods.get(&key).cloned() else {
             if let Some(call) = self.rust_associated(owner, &name.text, written) {
                 return call;
@@ -68,6 +69,7 @@ impl Checker {
         of: Expr,
         name: &tree::Name,
         head: &Head,
+
         how: Written,
     ) -> (ExprKind, Type) {
         if let Type::Any(class, true) = &of.ty {
@@ -101,6 +103,7 @@ impl Checker {
         &mut self,
         owner: &str,
         name: &tree::Name,
+
         args: &[tree::Arg],
     ) -> (ExprKind, Type) {
         let mut known: Vec<String> = self
@@ -110,6 +113,7 @@ impl Checker {
                 (of == owner && h.method_kind != MethodKind::Instance).then_some(m.clone())
             })
             .collect();
+
         known.sort();
         let message = format!("`{}` has no `{}`", short(owner), name.text);
         self.unknown(name.span, message, &name.text, known.iter().map(String::as_str));
@@ -123,6 +127,7 @@ impl Checker {
         class_brackets: Option<&tree::Expr>,
         known_class_types: Vec<Type>,
         name: &tree::Name,
+
         head: &Head,
         how: Written,
     ) -> (ExprKind, Type) {
@@ -166,9 +171,11 @@ impl Checker {
             class: owner.to_owned(),
             name: name.text.clone(),
             class_types,
+
             types: method_types,
             args,
             lent,
+            gives_own: head.gives_own,
         }));
         self.called(kind, &head, waiting, call)
     }
@@ -180,6 +187,7 @@ impl Checker {
         class_open: &[crate::types::TypeParam],
         class_brackets: Option<&tree::Expr>,
         name: &tree::Name,
+
         combined: &Head,
         how: &Written,
     ) -> Choice {

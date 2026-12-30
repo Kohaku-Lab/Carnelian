@@ -14,26 +14,29 @@ impl Expr {
             | ExprKind::Float(_)
             | ExprKind::Bool(_)
             | ExprKind::Text(_) => vec![],
-            ExprKind::Local(_) | ExprKind::Broken | ExprKind::Nothing | ExprKind::Bytes(_) => {
-                vec![]
-            }
-            ExprKind::Const(_) | ExprKind::ClassConst { .. } => vec![],
+
+            ExprKind::Local(_) | ExprKind::Broken | ExprKind::Nothing => vec![],
+            ExprKind::Bytes(_) | ExprKind::Const(_) | ExprKind::ClassConst { .. } => vec![],
 
             ExprKind::ToFloat(inner) | ExprKind::Negate(inner) => vec![inner],
-            ExprKind::Distinct(inner) => vec![inner],
             ExprKind::Widened(inner) | ExprKind::Narrowed(inner) => vec![inner],
-            ExprKind::Part { of, .. } => vec![of],
             ExprKind::Truth(inner) | ExprKind::Not(inner) => vec![inner],
-            ExprKind::Lend(inner) | ExprKind::Give(inner) | ExprKind::View(inner) => vec![inner],
+
+            ExprKind::Lend(inner)
+            | ExprKind::Give(inner)
+            | ExprKind::View(inner)
+            | ExprKind::Own(inner)
+            | ExprKind::Distinct(inner)
+            | ExprKind::Some(inner)
+            | ExprKind::Known(inner) => vec![inner],
+
             ExprKind::AsAny(inner) | ExprKind::Open { value: inner, optional: _ } => vec![inner],
             ExprKind::Closure(one) => one.looks.iter().collect(),
             ExprKind::CallValue { of, args } => std::iter::once(&**of).chain(args).collect(),
-            ExprKind::Some(inner) | ExprKind::Known(inner) => vec![inner],
             ExprKind::IsNone { of, .. } | ExprKind::Field { of, .. } => vec![of],
+            ExprKind::Part { of, .. } | ExprKind::IsVariant { of, .. } => vec![of],
+            ExprKind::IsInstance { of, .. } => vec![of],
 
-            ExprKind::IsVariant { of, variant: _ } | ExprKind::IsInstance { of, target: _ } => {
-                vec![of]
-            }
             ExprKind::Arithmetic { left, right, .. }
             | ExprKind::Logic { left, right, .. }
             | ExprKind::Compare { left, right, .. }
@@ -60,6 +63,7 @@ impl Expr {
     fn children_of_lists(&self) -> Vec<&Expr> {
         match &self.kind {
             ExprKind::Options { parts, reserved: _ } => parts.iter().collect(),
+
             ExprKind::Call { args, .. }
             | ExprKind::Make { args, .. }
             | ExprKind::Fields { args, .. }
@@ -111,6 +115,7 @@ impl Expr {
             ExprKind::CallStatic(one) => {
                 one.lent.as_deref().map(|lent| (lent, lent.sources(None, &one.args)))
             }
+
             ExprKind::CallMethod { of, args, lent: Some(lent), .. } => {
                 Some((lent, lent.sources(Some(of), args)))
             }

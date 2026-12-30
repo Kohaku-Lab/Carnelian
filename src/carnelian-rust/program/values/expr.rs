@@ -101,6 +101,8 @@ pub enum ExprKind {
     Give(Box<Expr>),
     /// A value that a function only borrows: what is in the object, and not the object.
     View(Box<Expr>),
+    /// The thing itself, for a parameter that is `own`.
+    Own(Box<Expr>),
     /// Nothing at all, where a line does nothing.
     Unit,
     /// A value as any of several types.
@@ -130,6 +132,7 @@ pub enum ExprKind {
         args: Vec<Expr>,
         /// What the result looks at, when it is a `view`.
         lent: Option<Box<Lent>>,
+        gives_own: bool,
     },
     /// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
     CallStatic(Box<StaticCall>),
@@ -142,6 +145,7 @@ pub enum ExprKind {
         is_told: bool,
         args: Vec<Expr>,
         lent: Option<Box<Lent>>,
+        gives_own: bool,
     },
     /// A call of a function or a method of a crate.
     Rust(Box<RustCall>),

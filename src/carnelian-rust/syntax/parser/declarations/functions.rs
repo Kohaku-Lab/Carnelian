@@ -172,6 +172,7 @@ impl Parser {
             args: Vec::new(),
             or_none: false,
             is_view: false,
+            is_own: false,
         };
         Ok(Param { mode, passing: Passing::Either, name, ty, default: None })
     }

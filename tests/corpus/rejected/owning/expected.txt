@@ -1,0 +1,29 @@
+main.crn:5:16: type: `own` stands before the whole type of a parameter or a result so far
+  |
+5 |     items: own list[int]
+  |                ^^^^
+  = leave it out: list[int]
+
+main.crn:8:18: type: int is so small that it is always copied
+  |
+8 | def small(n: own int) -> own int:
+  |                  ^^^
+  = leave it out: n: int
+
+main.crn:8:30: type: int is so small that it is always copied
+  |
+8 | def small(n: own int) -> own int:
+  |                              ^^^
+  = leave it out: -> int
+
+main.crn:12:18: type: what is `own` may always change here, and the caller has it no more
+   |
+12 | def both(mutable xs: own list[int]):
+   |                  ^^
+   = leave out `mutable`: xs: own list[int]
+
+main.crn:16:26: type: `own` stands before the whole type of a parameter or a result so far
+   |
+16 | def inner(rows: list[own list[int]]) -> int:
+   |                          ^^^^
+   = leave it out: list[int]

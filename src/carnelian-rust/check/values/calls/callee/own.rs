@@ -18,6 +18,7 @@ impl Checker {
         head: &Head,
         choice: Choice,
         args: &[tree::Arg],
+
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         // What no argument tells has to be written in Rust, too.
@@ -42,7 +43,7 @@ impl Checker {
             false => (None, name.to_owned()),
         };
         let said = if is_made { (None, name.to_owned()) } else { key.clone() };
-        let lent = self.lent_by(head).map(Box::new);
+        let (lent, gives_own) = (self.lent_by(head).map(Box::new), head.gives_own);
         let Given { args, left_out, waiting, head, types } =
             self.arguments(&said, head, choice, args, call.span);
         let (name, head) = (name.to_owned(), &head);
@@ -59,7 +60,9 @@ impl Checker {
             } else {
                 (name, types, is_said, lent)
             };
-            ExprKind::Call { is_async: head.is_async, function, types, is_told, args, lent }
+
+            let is_async = head.is_async;
+            ExprKind::Call { is_async, function, types, is_told, args, lent, gives_own }
         };
 
         self.called(kind, head, waiting, call)
@@ -71,6 +74,7 @@ impl Checker {
         (of, written): (Expr, &str),
         name: &str,
         head: &Head,
+
         how: Written,
     ) -> (ExprKind, Type) {
         let call = how.call;
@@ -93,6 +97,7 @@ impl Checker {
         // What no argument tells has to be written in Rust, too.
         let is_said = !choice.is_written && says_all(head, &choice);
         let lent = self.lent_by(head).map(Box::new);
+        let gives_own = head.gives_own;
         let Given { args, waiting, head, types, .. } =
             self.arguments(&key, head, choice, how.args, call.span);
         let types = if is_said { Vec::new() } else { types };
@@ -109,7 +114,18 @@ impl Checker {
 
         let (name, of) = (name.to_owned(), Box::new(of));
         let is_async = head.is_async;
-        let kind = ExprKind::CallMethod { class, name, is_async, of, changes, types, args, lent };
+        let kind = ExprKind::CallMethod {
+            class,
+            name,
+            is_async,
+            of,
+
+            changes,
+            types,
+            args,
+            lent,
+            gives_own,
+        };
         self.called(kind, head, waiting, call)
     }
 
