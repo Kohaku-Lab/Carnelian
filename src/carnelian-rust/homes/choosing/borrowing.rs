@@ -3,7 +3,7 @@
 use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
 use crate::homes::choosing::ranges::Range;
-use crate::homes::choosing::touches::reaches;
+use crate::homes::choosing::touches::{reaches, with_slots};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Kind, Layer, Opened};
 use crate::homes::reach::{is_behind, is_object};
@@ -163,8 +163,14 @@ fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
 
         _ => {
             let types = [of.body.slots[slot].ty.bare().clone()];
-            let mut effects = of.effects[range.first..range.end].iter();
-            effects.any(|one| reaches(one, &types, alone, of.reach))
+            let mut lines = range.first..range.end;
+            lines.any(|line| {
+                // What changes something that nobody else knows of is not seen here.
+                let is_known = |slot: Slot| of.kinds[slot] != Kind::Own;
+                let direct = with_slots(of.body, &of.uses[line], is_known);
+                reaches(&of.effects[line], &types, alone, of.reach)
+                    || reaches(&direct, &types, alone, of.reach)
+            })
         }
     }
 }

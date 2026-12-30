@@ -171,6 +171,12 @@ fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> bool {
         return false;
     }
 
+    // A pattern in a head keeps open what it looks into for as long as the block runs.
+    let is_pattern = |one: &Expr| matches!(one, Expr::IsLet { .. } | Expr::IsSome { .. });
+    if line.values().into_iter().any(is_pattern) {
+        return false;
+    }
+
     let is_short = matches!(
         line,
         StmtKind::Let { .. }

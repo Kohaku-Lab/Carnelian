@@ -11,9 +11,9 @@ use crate::types::Type;
 /// What the functions of the program may do, by their names.
 pub type AllEffects = BTreeMap<String, Effects>;
 
-/// What a line does, and all that runs because of it.
+/// What runs because of a line, besides what it does with its own slots.
 pub fn touches(body: &Body, step: &Step, uses: &Uses, all: &AllEffects, reach: &Reach) -> Effects {
-    let (mut effects, calls) = itself(body, step, uses, reach);
+    let (mut effects, calls) = runs(body, step, uses, reach);
     if let Some(name) = calls {
         match all.get(&name) {
             Some(known) => {
@@ -27,17 +27,29 @@ pub fn touches(body: &Body, step: &Step, uses: &Uses, all: &AllEffects, reach: &
 
 /// What a line does itself, and the function of the program that it calls.
 pub fn itself(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Option<String>) {
-    let mut effects = Effects::default();
-    let mut calls = None;
-    let ty = |slot: Slot| body.slots[slot].ty.bare().clone();
+    let (mut effects, calls) = runs(body, step, uses, reach);
+    effects.joins(&with_slots(body, uses, |_| true));
+    (effects, calls)
+}
 
-    for (slot, want) in &uses.wants {
+/// What a line does with those of its slots that `is_it` says yes to.
+pub fn with_slots(body: &Body, uses: &Uses, is_it: impl Fn(Slot) -> bool) -> Effects {
+    let mut effects = Effects::default();
+    for (slot, want) in uses.wants.iter().filter(|(slot, _)| is_it(*slot)) {
         let known = match want {
             Want::Use(Use::Change) => &mut effects.changes,
             _ => &mut effects.looks,
         };
-        known.push(ty(*slot));
+        known.push(body.slots[*slot].ty.bare().clone());
     }
+    effects
+}
+
+/// What runs because of a line, and the function of the program that it calls.
+fn runs(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects, Option<String>) {
+    let mut effects = Effects::default();
+    let mut calls = None;
+    let ty = |slot: Slot| body.slots[slot].ty.bare().clone();
 
     // The methods of a class run where its objects are compared, shown or looked for.
     let has_methods = |slot: &Slot| reach.has_methods(&ty(*slot));

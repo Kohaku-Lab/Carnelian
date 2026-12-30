@@ -1,9 +1,12 @@
 //! Cases that are tried one after the other, as somebody would write them in Rust.
 //!
 //! - `chain`: blocks that each ask first become `if` and `else`
+//! - `choices`: a variable that gets one of two values gets it in one line
 //! - `arms`: such a chain about one value becomes a `match`
 
 mod arms;
 mod chain;
+mod choices;
 
 pub use chain::{cases, with_word};
+pub use choices::choices;

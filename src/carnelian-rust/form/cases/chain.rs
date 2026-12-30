@@ -1,6 +1,7 @@
 //! Blocks that each ask first, and leave for the next one where the answer is no.
 
 use crate::form::cases::arms::arms;
+use crate::form::inline::holds;
 use crate::form::rust::{Expr, Sign, Stmt, StmtKind};
 use crate::program::Logic;
 use crate::source::Span;
@@ -125,6 +126,13 @@ fn question(label: &str, line: &Stmt) -> Option<(Expr, Vec<Stmt>)> {
                 one => Expr::Not(Box::new(one.clone())),
             };
             Some((condition, Vec::new()))
+        }
+
+        // What a pattern in a head looks into would stay open for all of the case.
+        StmtKind::LetSome { value, .. } | StmtKind::Match { subject: value, .. }
+            if holds(value) =>
+        {
+            None
         }
 
         StmtKind::LetSome { name, value, otherwise } if leaves(otherwise) => {

@@ -1,5 +1,6 @@
 //! A chain of questions about one value, as a `match`.
 
+use crate::form::inline::holds;
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 
 /// Writes such a chain as a `match`, if there are at least two questions.
@@ -37,6 +38,8 @@ pub fn arms(line: &mut Stmt) {
 /// The pattern that a question has, and what it is about.
 fn pattern(condition: &Expr) -> Option<(String, &Expr)> {
     match condition {
+        // It would stay open for all of the arms.
+        Expr::Matches { value, .. } if holds(value) => None,
         Expr::IsLet { pattern, value } | Expr::Matches { value, pattern } => {
             Some((pattern.clone(), value))
         }

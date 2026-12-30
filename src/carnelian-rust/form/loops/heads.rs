@@ -1,5 +1,6 @@
 //! What a loop asks first, in its head.
 
+use crate::form::inline::holds;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Writes the loops in these lines with what they ask in their heads.
@@ -32,7 +33,10 @@ fn asks(line: &mut StmtKind) {
     };
 
     let asked = match body.first().map(|line| &line.kind) {
-        Some(StmtKind::LetSome { name, value, otherwise }) if is_end(otherwise) => {
+        // What it looks into would stay open for the whole round.
+        Some(StmtKind::LetSome { name, value, otherwise })
+            if is_end(otherwise) && !holds(value) =>
+        {
             Expr::IsSome { name: name.clone(), value: Box::new(value.clone()) }
         }
 
@@ -75,7 +79,7 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         _ => false,
     };
     let is_said = body.iter().chain(&lines[at + 1..]).any(|line| line.says(name));
-    if !is_next || is_said {
+    if !is_next || is_said || holds(all) {
         return;
     }
 

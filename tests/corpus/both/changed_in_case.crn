@@ -1,0 +1,63 @@
+"""What a case is about may change while the case runs."""
+
+
+enum Stage:
+    Waiting(behind: int)
+    Running
+    Done(result: str)
+
+
+class Call:
+    stage: Stage
+    seen: list[str] = []
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+
+def start(mutable call: Call) -> str:
+    match call.stage:
+        case Stage.Waiting(behind):
+            call.stage = Stage.Running
+            call.seen.append(f"started behind {behind}")
+            return "started"
+        case Stage.Running:
+            call.stage = Stage.Done("ok")
+            return "finished"
+        case Stage.Done(result):
+            call.stage = Stage.Waiting(len(result))
+            return f"again after {result}"
+
+
+def cut(mutable node: Node) -> int:
+    after = node.next
+    if after is not None:
+        node.next = after.next
+        return after.value
+    return 0
+
+
+def drain(mutable node: Node) -> int:
+    total = 0
+    while node.next is not None:
+        total += cut(node)
+    return total
+
+
+def main():
+    call = Call(Stage.Waiting(2))
+    for _ in range(4):
+        print(start(call), call.stage)
+    print(call.seen)
+
+    first = Node(1, Node(2, Node(3)))
+    print(cut(first), first.next is None)
+    print(drain(first), first.next is None)
+
+    waiting = {"a": Call(Stage.Running)}
+    for name, one in waiting.items():
+        print(name, start(one), one.stage)
+    one = waiting["a"]
+    print(start(one), waiting["a"].stage)
