@@ -166,6 +166,10 @@ fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> bool {
         }
     }
 
+    // What is open could lead into the very variable that gets something else here.
+    if matches!(line, StmtKind::Assign { place: Expr::Name(_), .. }) {
+        return false;
+    }
     let is_short = matches!(
         line,
         StmtKind::Let { .. }

@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use crate::form::cases::cases;
 use crate::form::inline::{inline, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
@@ -17,6 +18,8 @@ pub struct Nicer {
     pub loops: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
+    /// Cases that are tried one after the other are an `if` or a `match`.
+    pub cases: bool,
     /// What a function gives at its end stands there without `return`.
     pub last: bool,
     /// A way out of the innermost loop has no label.
@@ -28,9 +31,11 @@ impl Nicer {
     pub fn chosen() -> Self {
         let without = std::env::var("CARNELIAN_PLAIN").unwrap_or_default();
         let has = |name: &str| !without.split(',').any(|one| one == name || one == "all");
+
         Self {
             loops: has("loops"),
             inline: has("inline"),
+            cases: has("cases"),
             last: has("last"),
             labels: has("labels"),
         }
@@ -52,6 +57,15 @@ impl Nicer {
         }
         if self.inline {
             inline(lines, temporary);
+        }
+
+        // What a case asks stands in one line now, and what it does may still become shorter.
+        if self.cases {
+            cases(lines);
+            if self.inline {
+                naming(lines, temporary);
+                inline(lines, temporary);
+            }
         }
         // What a loop asks may stand in one line only now.
         if self.loops {
