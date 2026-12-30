@@ -80,7 +80,6 @@ scope 1:
       scope 6:
         call t54 = new BadLine(number)
         leave failed to the caller with t54
-      leave never
 at last:
   call crate Drop(with.held)
 leave to the caller with events

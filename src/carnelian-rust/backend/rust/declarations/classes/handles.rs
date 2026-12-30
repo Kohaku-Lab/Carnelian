@@ -1,7 +1,7 @@
 //! A class's Rust data and the handle shared by its callers.
 
 use crate::backend::rust::declarations::classes::written::{
-    default_new, has_lower_type_param, pointer,
+    default_new, from_fields, has_lower_type_param, pointer,
 };
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
@@ -38,12 +38,7 @@ pub fn data(out: &mut Rust, one: &Struct) {
     }
 
     if one.ordered_fields {
-        let args = one.fields.iter().map(|f| format!("{}: {}", f.local, f.ty));
-        let args = args.collect::<Vec<_>>().join(", ");
-        let fields = one.fields.iter().map(|f| f.with_local()).collect::<Vec<_>>().join(", ");
-        out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
-        out.line(2, &format!("Self {{ {fields} }}"), origin);
-        out.line(1, "}", origin);
+        from_fields(out, one, |fields| format!("Self {{ {fields} }}"));
     }
 
     // What a method does is with the data, for an object that stands anywhere.

@@ -38,12 +38,7 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
     }
 
     if one.ordered_fields && has_constructor {
-        let params = one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty));
-        let args = params.collect::<Vec<_>>().join(", ");
-        let fields: Vec<_> = one.fields.iter().map(|field| field.with_local()).collect();
-        out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
-        out.line(2, &made(one, &fields.join(", ")), origin);
-        out.line(1, "}", origin);
+        from_fields(out, one, |fields| made(one, fields));
     }
 
     if let Some(maker) = &one.maker {
@@ -184,6 +179,27 @@ pub(super) fn default_new(out: &mut Rust, one: &Struct) {
         out.line(2, &object, origin);
         out.line(1, "}", origin);
     });
+}
+
+/// Writes the constructor that gets the fields of other files, too, also those that these cannot name.
+pub(super) fn from_fields(out: &mut Rust, one: &Struct, made: impl Fn(&str) -> String) {
+    let origin = Some(one.span);
+    let args = one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty));
+    let fields: Vec<_> = one.fields.iter().map(|field| field.with_local()).collect();
+
+    let names = |ty: &str| ty.split(|c: char| !c.is_alphanumeric() && c != '_').any(is_private);
+    if one.fields.iter().any(|field| names(&field.ty)) {
+        out.line(1, "#[allow(private_interfaces)]", origin);
+    }
+    let args = args.collect::<Vec<_>>().join(", ");
+    out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
+    out.line(2, &made(&fields.join(", ")), origin);
+    out.line(1, "}", origin);
+}
+
+/// Whether a name in Rust is one that stays in its file.
+fn is_private(name: &str) -> bool {
+    name.len() > 1 && name.starts_with('_')
 }
 
 /// Whether formatted generic arguments `<A, B>` contain a type parameter starting with lowercase.

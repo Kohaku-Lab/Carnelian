@@ -1,0 +1,56 @@
+# Functions whose last statement always leaves, by `return` in one place and `raise` in another.
+
+
+class Refused(Exception):
+    message: str
+
+
+def nested(a: int, b: int) -> str raise Refused:
+    match a:
+        case 1:
+            match b:
+                case 1:
+                    return "both"
+                case _:
+                    raise Refused("inner")
+        case _:
+            raise Refused("outer")
+
+
+def mixed(a: int, b: int) -> str raise Refused:
+    if a == 1:
+        match b:
+            case 1:
+                return "one"
+            case _:
+                raise Refused("case")
+    else:
+        raise Refused("else")
+
+
+def only_some(a: int, b: int) raise Refused:
+    match a:
+        case 1:
+            match b:
+                case 1:
+                    print("goes on")
+                case _:
+                    raise Refused("some")
+        case _:
+            raise Refused("other")
+
+
+def main():
+    for a, b in [(1, 1), (1, 2), (2, 1)]:
+        try:
+            print(nested(a, b))
+        except Refused as error:
+            print("nested", error.message)
+        try:
+            print(mixed(a, b))
+        except Refused as error:
+            print("mixed", error.message)
+        try:
+            only_some(a, b)
+        except Refused as error:
+            print("only_some", error.message)

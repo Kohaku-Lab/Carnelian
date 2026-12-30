@@ -28,6 +28,7 @@ fn names(lines: &[&str]) -> Vec<&'static str> {
 "
         ),
     };
+
     let trace: String = lines.iter().map(frame).collect();
     traceback::collect(&trace, MAP).into_iter().map(|(_, _, name)| name).collect()
 }

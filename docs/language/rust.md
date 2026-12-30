@@ -458,7 +458,7 @@ Replace `src/freight.crn` with the function that reads it. `rust.crate` means th
 from rust.crate.model import Ticket
 
 
-def summary(ticket: Ticket) -> str:
+def summary(ticket: view Ticket) -> str:
     return f"Shipment {ticket.number}"
 ```
 

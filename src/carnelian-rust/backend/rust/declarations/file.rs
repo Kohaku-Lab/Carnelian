@@ -60,8 +60,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     shown_others(&mut out, module);
     out.text = deeper(&out.text, module.depth);
 
-    let has_foreign = module.has_foreign_copied(&file.name);
-    helpers::write(&mut out, module, name, has_foreign);
+    helpers::write(&mut out, module, name, module.has_foreign_copied(&file.name));
     super::library::write(&mut out, &module.library);
     super::detached::write(&mut out, module.detached.as_deref(), file);
     remap_origins(&mut out, module, file);

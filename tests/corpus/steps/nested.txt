@@ -53,7 +53,6 @@ scope 1:
   scope 10:
     make t21 = Text("other")
     leave to the caller with t21
-  leave never
 
 main
 make t0 = Int(0)

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
-use crate::steps::{Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way};
+use crate::steps::{ends, Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way};
 use crate::types::Type;
 
 /// A part of the language that has no steps yet.
@@ -220,7 +220,8 @@ impl Writer {
             step => step,
         };
 
-        let is_left = self.lines.last().is_some_and(|line| matches!(line.step, Step::Leave { .. }));
+        // Nobody gets to what stands behind a line that always leaves.
+        let is_left = self.lines.last().is_some_and(|line| ends(std::slice::from_ref(line)));
         if !is_left {
             self.lines.push(Line { number: 0, step, span: self.span });
         }
