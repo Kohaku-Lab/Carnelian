@@ -738,6 +738,13 @@ def test_print_stops_quietly_when_the_reader_leaves(folder: Path):
         assert child.wait() == 0
 
 
+def test_last_increment_still_checks_overflow(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    """An unread final update is valid even with warnings denied, and still runs."""
+    monkeypatch.setenv("RUSTFLAGS", "-Dwarnings")
+    program = "def main():\n    i = 9223372036854775807\n    i += 1\n"
+    assert run(folder, program) == (101, "", "main.crn:3: the result does not fit into int\n")
+
+
 def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     program = "def main():\n    xs = [1]\n    print(xs[0])\n    print(xs[3])\n"
     said = "main.crn:4: there is no item 3 in a list of 1\n"

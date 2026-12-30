@@ -97,7 +97,7 @@ impl Lowerer<'_> {
 
             gives,
             raises: self.raises.is_some(),
-            is_replaced: function.body.iter().any(replaces),
+            is_replaced: function.body.iter().any(|line| replaces(line, &self.plan)),
             is_test: function.is_test,
             has_upper: non_snake,
             has_lower_type: lower_type,
@@ -221,14 +221,26 @@ fn rep(var: &Variable) -> Rep {
     }
 }
 
-/// Whether a `try` in this line gives another value to a variable from before it.
-fn replaces(line: &program::Stmt) -> bool {
+/// A reassignment inside a `try`, or an update that is the variable's last use.
+fn replaces(line: &program::Stmt, plan: &Plan) -> bool {
     /// Whether it, or a line below it, gives such a value.
     fn gives(line: &program::Stmt) -> bool {
         matches!(line.kind, program::StmtKind::Set { is_first: false, .. })
             || line.blocks().into_iter().flatten().any(gives)
     }
 
-    let is_try = matches!(line.kind, program::StmtKind::Try(_));
-    is_try && gives(line) || line.blocks().into_iter().flatten().any(replaces)
+    match &line.kind {
+        program::StmtKind::Try(_) => gives(line),
+        program::StmtKind::Set { var, value, is_first: false } => {
+            let mut last = false;
+            value.walk(&mut |part| {
+                if matches!(part.kind, program::ExprKind::Local(read) if read == *var) {
+                    last |= plan.is_last(part);
+                }
+            });
+            last
+        }
+
+        _ => line.blocks().into_iter().flatten().any(|line| replaces(line, plan)),
+    }
 }
