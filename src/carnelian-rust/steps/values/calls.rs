@@ -1,6 +1,6 @@
 //! Calls: what one does, and the slots that it does it with.
 
-use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName, Spec};
+use crate::program::{Expr, ExprKind, Piece, Spec};
 use crate::steps::writer::{own_result, Writer};
 use crate::steps::{Does, Slot, Step, Way};
 use crate::types::builtins::{Function, Method};
@@ -86,7 +86,11 @@ impl Writer {
                 let (class, name) = (class.clone(), name.clone());
                 let (types, open) = (types.clone(), open(args));
                 let changes = changes.then_some(0).into_iter().chain(lent(args, 1)).collect();
-                let views = viewed(args, 1);
+                let mut views = viewed(args, 1);
+                if of.ty.views_self() {
+                    views.insert(0, 0);
+                }
+
                 let does = Does::Method { class, name, types, open, changes, views };
                 (does, self.with(of, args))
             }
@@ -114,62 +118,6 @@ impl Writer {
             ExprKind::Method { method, of, args } => self.method_call(*method, of, args),
             _ => return None,
         })
-    }
-
-    /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
-    fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
-        let values = call.values();
-        let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
-        if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
-            return args;
-        }
-
-        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
-
-        for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
-            if let Some(crate::imports::Shape::Function(wants)) = shape {
-                if wants.bounds.is_static && matches!(value.kind, ExprKind::Closure(_)) {
-                    self.slots[*slot].kind = crate::steps::Kind::Retained;
-                    self.slots[*slot].is_own = true;
-                }
-            }
-
-            if matches!(shape, Some(crate::imports::Shape::Open(_))) {
-                continue;
-            }
-
-            if matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
-                && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
-            {
-                *slot = self.hands_over(*slot);
-                continue;
-            }
-
-            if value.root().is_some_and(|root| call.looks_into.contains(&root))
-                || shape.is_none()
-                    && matches!(value.kind, ExprKind::Lend(_))
-                    && matches!(
-                        call.gives,
-                        crate::imports::Shape::Type(..) | crate::imports::Shape::Iterator(_)
-                    )
-                    && result.foreign().is_some_and(|one| one.borrows)
-            {
-                *slot = self.loan(*slot, matches!(value.kind, ExprKind::Lend(_)));
-            }
-        }
-
-        args
-    }
-
-    /// A guard for a shared source. Values such as text can be borrowed directly.
-    fn loan(&mut self, slot: Slot, changes: bool) -> Slot {
-        let kept = &self.slots[slot];
-        if kept.is_view || !matches!(&kept.ty, Type::Rust(one) if !one.borrows) {
-            return slot;
-        }
-        let loan = self.call(Does::Looks(changes), vec![slot], kept.ty.clone());
-        self.slots[loan].is_view = true;
-        loan
     }
 
     /// An update reads the other collection before changing what may be the same one.

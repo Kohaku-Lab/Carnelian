@@ -14,7 +14,7 @@ Rust receives.
 from rust.std.time import Instant
 
 
-def elapsed_sum(numbers: list[int]) -> tuple[int, float]:
+def elapsed_sum(numbers: view list[int]) -> tuple[int, float]:
     start = Instant.now()
     result = sum(numbers)
     return result, start.elapsed().as_secs_f64()
@@ -29,7 +29,7 @@ and `Instant()` instead. See [std.time](../library/README.md#stdtime).
 from rust.regex import Error as RegexError, Regex
 
 
-def numbers(text: str) -> list[int] raise RegexError, ParseError:
+def numbers(text: str) -> own list[int] raise RegexError, ParseError:
     number = Regex("[0-9]+") or raise
     return [int(found.as_str()) or raise for found in number.find_iter(text)]
 ```
@@ -268,7 +268,7 @@ implement Connection:
         return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
 
 
-def people(db: Connection) -> int raise SqlError:
+def people(db: view Connection) -> int raise SqlError:
     return db.scalar[int]("SELECT COUNT(*) FROM people") or raise
 ```
 
@@ -339,7 +339,7 @@ A crate can call a function after the code that made it returns. Here each worke
 from rust.tokio.runtime import Builder
 
 
-def name_workers(mutable builder: Builder, prefix: str):
+def name_workers(mutable builder: view Builder, prefix: str):
     builder.thread_name_fn(lambda: prefix + "-io")
 ```
 
@@ -350,14 +350,14 @@ The callback keeps `prefix`. As with a [stored function](abstractions.md), use v
 A `rust:` block supplies a whole function body. Its Carnelian signature describes the inputs, result and errors.
 
 ```python
-def energy(data: list[float]) -> float:
+def energy(data: view list[float]) -> float:
     """The sum of all squares."""
     rust:
         data.iter().map(|x| x * x).sum()
 ```
 
-Here `data` is `&[f64]`. A `mutable` list would be `&mut Vec<f64>`. The compiler treats the result as new and
-each `mutable` input as changed.
+Here `data` is `&[f64]`. With `mutable data: view list[float]` it would be `&mut Vec<f64>`.
+The compiler treats the result as new and each `mutable` input as changed.
 
 ## In a Cargo project
 

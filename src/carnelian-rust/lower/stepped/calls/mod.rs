@@ -197,7 +197,12 @@ impl Stepped<'_, '_> {
             }
 
             Does::Method { name: method, types, open, changes, views, .. } => {
-                let of = Expr::Name(self.name(args[0]));
+                let of = if views.contains(&0) {
+                    self.view_argument(args[0], changes.contains(&0))
+                } else {
+                    Expr::Name(self.name(args[0]))
+                };
+
                 let from_one =
                     |all: &[usize]| all.iter().filter_map(|at| at.checked_sub(1)).collect();
                 let (views, changes): (Vec<_>, Vec<_>) = (from_one(views), from_one(changes));

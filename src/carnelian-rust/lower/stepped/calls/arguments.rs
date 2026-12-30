@@ -35,22 +35,28 @@ impl Stepped<'_, '_> {
                 true => self.low.lend_receiver(&self.local(slot)),
                 false => self.looked_at(slot),
             },
-            true if self.is_view(slot) => Expr::Name(self.name(slot)),
-            true if changes.contains(&at) && is_pointed(&self.body.slots[slot].ty) => {
-                Expr::BorrowMut(Box::new(self.changed(slot).deref()))
-            }
-            true if changes.contains(&at) => self.low.lend_receiver(&self.local(slot)),
-
-            true if !is_pointed(&self.body.slots[slot].ty) => self.looked_at(slot),
-            true => Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow(),
+            true => self.view_argument(slot, changes.contains(&at)),
             false if open.contains(&at) => self.looked_at(slot),
             false => self.passed(slot),
         };
         args.iter().enumerate().map(arg).collect()
     }
 
+    /// The object a function or method borrows, through a shared pointer or directly.
+    pub(super) fn view_argument(&mut self, slot: Slot, changes: bool) -> Expr {
+        if self.is_view(slot) {
+            return Expr::Name(self.name(slot));
+        }
+        match (changes, is_pointed(&self.body.slots[slot].ty)) {
+            (true, true) => Expr::BorrowMut(Box::new(self.changed(slot).deref())),
+            (true, false) => self.low.lend_receiver(&self.local(slot)),
+            (false, false) => self.looked_at(slot),
+            (false, true) => Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow(),
+        }
+    }
+
     /// An argument for a function of the program.
-    pub fn passed(&self, slot: Slot) -> Expr {
+    pub(super) fn passed(&self, slot: Slot) -> Expr {
         match &self.body.slots[slot].ty {
             _ if self.is_own(slot) => Expr::Name(self.name(slot)),
             Type::Any(..) if self.body.slots[self.slots.of(slot)].given.is_none() => {

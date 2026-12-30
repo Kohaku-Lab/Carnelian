@@ -5,8 +5,9 @@ use std::collections::HashSet;
 use crate::lower::stepped::flow::lines::{way_out, Frame};
 use crate::lower::stepped::flow::seen::block_of;
 use crate::lower::stepped::flow::slots::Slots;
-use crate::program::Exit;
-use crate::steps::{Body, Line, Make, Slot, Step, Way};
+use crate::lower::stepped::is_pointer;
+use crate::program::{Exit, ExprKind};
+use crate::steps::{Body, Does, Line, Make, Slot, Step, Way};
 
 /// The variables that have a value for all that is known, or nothing where no way leads to.
 type There = Option<HashSet<Slot>>;
@@ -14,13 +15,15 @@ type There = Option<HashSet<Slot>>;
 /// The variables of a function that need `mut`.
 pub fn repeated(body: &Body, slots: &Slots) -> HashSet<Slot> {
     let given = (0..body.slots.len()).filter(|slot| body.slots[*slot].given.is_some()).collect();
-    let mut flow = Flow { slots, found: HashSet::new(), frames: Vec::new(), came: Vec::new() };
+    let mut flow =
+        Flow { body, slots, found: HashSet::new(), frames: Vec::new(), came: Vec::new() };
     flow.lines(&body.lines, Some(given));
     flow.found
 }
 
 /// The steps on every way through a function.
 struct Flow<'a> {
+    body: &'a Body,
     slots: &'a Slots,
     found: HashSet<Slot>,
     frames: Vec<Frame<'a>>,
@@ -43,8 +46,35 @@ impl<'a> Flow<'a> {
         there
     }
 
+    /// Rust borrows an iterator or a local object directly when no pointer stands for it.
+    fn lends(&mut self, does: &Does, args: &[Slot]) {
+        let mut mark = |slot| {
+            let slot = self.slots.of(slot);
+            let kept = &self.body.slots[slot];
+            if kept.given.is_none() && !is_pointer(kept) && !kept.is_view {
+                self.found.insert(slot);
+            }
+        };
+
+        match does.itself() {
+            Does::Next { .. } => mark(args[0]),
+            Does::Crate(call) => {
+                for (value, slot) in call.of.iter().chain(&call.args).zip(args) {
+                    if matches!(value.kind, ExprKind::Lend(_)) {
+                        mark(*slot);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Goes through one step.
     fn step(&mut self, step: &'a Step, mut now: HashSet<Slot>) -> There {
+        if let Step::Call { does, args, .. } | Step::Try { does, args, .. } = step {
+            self.lends(does, args);
+        }
+
         match step {
             Step::Make { into, what } => {
                 if let Make::Closure { body, .. } = what {

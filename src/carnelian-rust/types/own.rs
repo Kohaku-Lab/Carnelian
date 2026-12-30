@@ -4,6 +4,11 @@ use crate::syntax::tree::Mode;
 use crate::types::Type;
 
 impl Type {
+    /// Extension methods on a crate's type borrow the object itself as `self`.
+    pub fn views_self(&self) -> bool {
+        matches!(self, Type::Rust(_))
+    }
+
     /// The type of something here, once a name stands for it.
     pub fn held(&self) -> &Type {
         match self {

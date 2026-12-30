@@ -250,7 +250,8 @@ impl Checker {
 
         if let (Some(class), Some(mode)) = (class, head.receiver) {
             let name = tree::Name { text: "self".to_owned(), span: function.name.span };
-            self.parameter(&name, self.own_type(class), Role::Me(mode), mode);
+            let var = self.parameter(&name, self.own_type(class), Role::Me(mode), mode);
+            self.vars[var].is_view = self.by_steps && self.vars[var].ty.views_self();
         }
 
         // Lines of Rust get what is handed over as it comes.

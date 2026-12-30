@@ -1,0 +1,88 @@
+//! What a function of a crate gets.
+
+use crate::imports::Shape;
+use crate::program::{Expr, ExprKind, FileCall, Mode, RustCall, RustName};
+use crate::steps::writer::Writer;
+use crate::steps::{Does, Kind, Slot};
+use crate::types::Type;
+
+impl Writer {
+    /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
+    pub(super) fn crate_inputs(&mut self, call: &RustCall, result: &Type) -> Vec<Slot> {
+        let values = call.values();
+        let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
+        let inputs = args.iter().skip(usize::from(call.of.is_some()));
+        for ((value, shape), &slot) in call.args.iter().zip(&call.takes).zip(inputs) {
+            self.callback(value, shape, slot);
+        }
+
+        if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
+            return args;
+        }
+
+        let shapes = call.of.iter().map(|_| None).chain(call.takes.iter().map(Some));
+
+        for ((slot, value), shape) in args.iter_mut().zip(values).zip(shapes) {
+            if let Some(Shape::Function(wants)) = shape {
+                if wants.bounds.is_static && matches!(value.kind, ExprKind::Closure(_)) {
+                    self.slots[*slot].kind = Kind::Retained;
+                    self.slots[*slot].is_own = true;
+                }
+            }
+
+            if matches!(shape, Some(Shape::Open(_))) {
+                continue;
+            }
+
+            if matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
+                && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
+            {
+                *slot = self.hands_over(*slot);
+                continue;
+            }
+
+            if value.root().is_some_and(|root| call.looks_into.contains(&root))
+                || shape.is_none()
+                    && matches!(value.kind, ExprKind::Lend(_))
+                    && matches!(call.gives, Shape::Type(..) | Shape::Iterator(_))
+                    && result.foreign().is_some_and(|one| one.borrows)
+            {
+                *slot = self.loan(*slot, matches!(value.kind, ExprKind::Lend(_)));
+            }
+        }
+
+        args
+    }
+
+    /// A callback that Rust calls here takes the references supplied by the crate.
+    fn callback(&mut self, value: &Expr, shape: &Shape, slot: Slot) {
+        let (ExprKind::Closure(one), Shape::Function(wants)) = (&value.kind, shape) else {
+            return;
+        };
+        if wants.bounds.is_static {
+            return;
+        }
+
+        self.slots[slot].is_own = true;
+        for (&param, shape) in one.params.iter().zip(&wants.takes) {
+            let mode = match shape {
+                Shape::TypeRef(..) => Mode::Read,
+                Shape::TypeMut(..) => Mode::Mutable,
+                _ => continue,
+            };
+            self.slots[param].given = Some(mode);
+            self.slots[param].is_view = true;
+        }
+    }
+
+    /// A guard for a shared source. Values such as text can be borrowed directly.
+    fn loan(&mut self, slot: Slot, changes: bool) -> Slot {
+        let kept = &self.slots[slot];
+        if kept.is_view || !matches!(&kept.ty, Type::Rust(one) if !one.borrows) {
+            return slot;
+        }
+        let loan = self.call(Does::Looks(changes), vec![slot], kept.ty.clone());
+        self.slots[loan].is_view = true;
+        loan
+    }
+}

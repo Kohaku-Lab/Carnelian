@@ -125,9 +125,10 @@ impl Lowerer<'_> {
         };
 
         let external = function.contract.as_deref().is_some_and(|path| path.starts_with("::"));
+        let borrowed = function.vars.first().is_some_and(|var| var.is_view);
         let mut made = Head {
             receiver: function.receiver.map(|mode| match mode {
-                Mode::Mutable if external || !program::by_steps() => "&mut self",
+                Mode::Mutable if borrowed || external || !program::by_steps() => "&mut self",
                 _ => "&self",
             }),
             generics: self.function_generics(function, class),

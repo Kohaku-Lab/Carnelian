@@ -8,7 +8,7 @@ use crate::lower::forms::{
     Abilities, Added, Contract, Expr, Function, Helper, Kinds, Stmt, StmtKind,
 };
 use crate::lower::names::{method_name, name, path, type_name};
-use crate::lower::types::{any_name, is_part, owned, read};
+use crate::lower::types::{any_name, handed_over, is_part, owned, read};
 use crate::program::{self, is_public, Class, Program, Says};
 use crate::source::Span;
 use crate::types::{short, TypeParam};
@@ -66,7 +66,7 @@ impl Lowerer<'_> {
             methods: methods.collect(),
             name: self.trait_for(&one.key, one.contract.as_deref()),
             is_own: one.contract.is_none(),
-            of: owned(&one.ty),
+            of: if one.ty.views_self() { handed_over(&one.ty) } else { owned(&one.ty) },
             span: one.span,
         }
     }

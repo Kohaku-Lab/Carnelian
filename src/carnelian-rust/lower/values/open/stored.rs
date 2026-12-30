@@ -79,6 +79,10 @@ impl Lowerer<'_> {
 
     /// An existing callback for a parameter that merely calls it.
     pub fn borrowed_callback(&mut self, value: &program::Expr) -> Expr {
+        if matches!(value.kind, ExprKind::Local(var) if self.plan.own.contains(&var)) {
+            return self.plain(value);
+        }
+
         let borrowed = match &value.kind {
             ExprKind::Closure(_) => true,
             ExprKind::Local(var) => !program::by_steps() && !self.owns_callback(*var),
