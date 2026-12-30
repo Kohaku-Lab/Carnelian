@@ -77,6 +77,8 @@ pub struct RustType {
     pub constants: BTreeMap<String, Shape>,
     /// Whether Rust requires a wildcard arm when matching the enum externally.
     pub non_exhaustive: bool,
+    /// Members whose payload or visibility prevents construction and matching.
+    pub unavailable: BTreeMap<String, String>,
     /// The variants of an enum or the public fields of a struct in the project.
     pub data: Option<Data>,
 }

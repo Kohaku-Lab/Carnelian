@@ -123,9 +123,18 @@ impl Checker {
 impl Checker {
     /// What a variant of an enum takes. When there is none with this name, that is said.
     pub fn variant_head(&mut self, of: &str, name: &tree::Name) -> Option<Head> {
-        let heads = self.variants.get(of)?;
+        let heads = self.variants.get(of).map(Vec::as_slice).unwrap_or_default();
         if let Some((_, head)) = heads.iter().find(|(one, _)| *one == name.text) {
             return Some(head.clone());
+        }
+
+        if self.rust_variant(of, &name.text) {
+            let why = self.type_at(of).and_then(|ty| ty.unavailable.get(&name.text));
+            let why =
+                why.map_or("its field type cannot be represented in Carnelian", String::as_str);
+            let message = format!("`{}.{}` cannot be used: {why}", self.name_of(of), name.text);
+            self.wrong(Kind::Type, name.span, message);
+            return None;
         }
 
         let known: Vec<String> = heads.iter().map(|(name, _)| name.clone()).collect();

@@ -1,14 +1,20 @@
 //! The public fields and variants that a program can construct or match.
 
+use std::collections::BTreeMap;
+
 use crate::imports::rustdoc::aliases::{resolved, types_of};
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Data, Json, Shape};
 
-/// The fields of a struct or the variants of an enum. Nothing when a part of it is private, or has no words in the
-/// language.
-pub fn data(doc: Doc, kind: &str, inner: &Json) -> Option<Data> {
+/// The fields of a struct or the individually usable variants of an enum.
+pub fn data(
+    doc: Doc,
+    kind: &str,
+    inner: &Json,
+    unavailable: &mut BTreeMap<String, String>,
+) -> Option<Data> {
     if kind == "struct" && !doc.is_own() || !inner.get("generics").get("params").items().is_empty()
     {
         return None;
@@ -19,25 +25,37 @@ pub fn data(doc: Doc, kind: &str, inner: &Json) -> Option<Data> {
         return (!fields.is_empty()).then_some(Data::Fields(fields));
     }
 
-    let variants = inner.get("variants").items().iter().map(|id| {
+    let mut variants = Vec::new();
+    for id in inner.get("variants").items() {
         let (_, item) = doc.item(id)?;
-        if !doc.is_own()
-            && (super::docs::is_unstable(item)
-                || item.get("attrs").items().iter().any(|a| a.text() == "non_exhaustive"))
-        {
-            return None;
+        let name = item.get("name").text().to_owned();
+        match variant(doc, item) {
+            Ok(parts) => variants.push((name, parts)),
+            Err(_) if doc.is_own() => return None,
+            Err(why) => drop(unavailable.insert(name, why.to_owned())),
         }
+    }
+    Some(Data::Variants(variants))
+}
 
-        let kind = item.get("inner").get("variant").get("kind");
-        let ids = match kind.only() {
-            ("tuple", ids) => ids.items(),
-            ("struct", one) => one.get("fields").items(),
-            _ => &[],
-        };
-        let parts = ids.iter().map(|id| field(doc, id, false)).collect::<Option<Vec<_>>>()?;
-        Some((item.get("name").text().to_owned(), parts))
-    });
-    variants.collect::<Option<Vec<_>>>().map(Data::Variants)
+/// The fields that a variant exposes, or what keeps it from being used.
+fn variant(doc: Doc, item: &Json) -> Result<Vec<(String, Shape)>, &'static str> {
+    if !doc.is_own() && super::docs::is_unstable(item) {
+        return Err("Rust marks it unstable");
+    }
+    if !doc.is_own() && item.get("attrs").items().iter().any(|a| a.text() == "non_exhaustive") {
+        return Err("Rust marks this variant non-exhaustive");
+    }
+
+    let kind = item.get("inner").get("variant").get("kind");
+    let ids = match kind.only() {
+        ("tuple", ids) => ids.items(),
+        ("struct", one) => one.get("fields").items(),
+        _ => &[],
+    };
+    ids.iter()
+        .map(|id| field(doc, id, false).ok_or("it holds a field that Carnelian cannot represent"))
+        .collect()
 }
 
 /// A field with its name, which is a number in a tuple. Those of a variant are as open as the enum.

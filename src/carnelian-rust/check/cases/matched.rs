@@ -214,7 +214,7 @@ impl Checker {
         let all = self.variants.iter().map(|(of, heads)| {
             let mut parts: Vec<_> =
                 heads.iter().map(|(name, head)| (name.clone(), types(head))).collect();
-            if self.type_at(of).is_some_and(|ty| ty.non_exhaustive) {
+            if self.needs_fallback(of) {
                 parts.push((String::new(), vec![]));
             }
             (of.clone(), parts)

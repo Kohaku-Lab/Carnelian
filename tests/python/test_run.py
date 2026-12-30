@@ -31,6 +31,38 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_a_recursive_crate_enum_can_have_an_unavailable_variant(folder: Path):
+    """Each supported variant stands alone; unavailable variants need a fallback."""
+    program = """from rust.serde_json import Value
+
+
+def kind(value: Value) -> str:
+    match value:
+        case Value.Null:
+            return "nothing"
+        case Value.Bool(yes):
+            return f"bool {yes}"
+        case Value.String(text):
+            return "text " + text
+        case Value.Array(items):
+            return f"{len(items)} items"
+        case Value.Number(_):
+            return "number"
+        case _:
+            return "other"
+
+
+def main():
+    values = [Value.Null, Value.Bool(True), Value.String("a"), Value.Array([Value.Null])]
+    print([kind(one) for one in values])
+"""
+    assert run(folder, program) == (0, "['nothing', 'bool True', 'text a', '1 items']\n", "")
+    code, _, error = run(folder, program.replace("case _:", "case Value.Object(_):"))
+    assert code != 0 and "`Value.Object` cannot be used" in error, error
+    code, _, error = run(folder, program.replace('        case _:\n            return "other"', ""))
+    assert code != 0 and "case _:" in error, error
+
+
 def test_rust_variants_are_values_and_patterns(folder: Path):
     """Closed enums allow full matches and open enums require a fallback."""
     program = """from rust.std.net import Shutdown

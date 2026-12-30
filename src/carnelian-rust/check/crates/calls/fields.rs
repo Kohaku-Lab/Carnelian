@@ -26,7 +26,7 @@ impl Checker {
         whole: &tree::Expr,
     ) -> (ExprKind, Type) {
         let path = self.taken_type(owner).unwrap_or_default();
-        if self.variants.get(path).is_some_and(|v| v.iter().any(|(n, _)| n == &name.text)) {
+        if self.rust_variant(path, &name.text) {
             let path = path.to_owned();
             return self.variant(&path, name, None, whole);
         }

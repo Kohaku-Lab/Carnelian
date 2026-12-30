@@ -24,6 +24,22 @@ impl Checker {
         }
     }
 
+    /// Whether an enum declares this variant, even when its fields cannot be represented.
+    pub fn rust_variant(&self, path: &str, name: &str) -> bool {
+        let Some(ty) = self.type_at(path) else { return false };
+        ty.unavailable.contains_key(name)
+            || matches!(&ty.data, Some(crate::imports::Data::Variants(all)) if all.iter().any(|(n, _)| n == name))
+    }
+
+    /// Whether matching the enum must also account for unknown or unsupported variants.
+    pub fn needs_fallback(&self, path: &str) -> bool {
+        let Some(ty) = self.type_at(path) else { return false };
+        let known = self.variants.get(path).map_or(0, Vec::len);
+        ty.non_exhaustive
+            || !ty.unavailable.is_empty()
+            || matches!(&ty.data, Some(crate::imports::Data::Variants(all)) if all.len() > known)
+    }
+
     /// Whether it is data that the Rust of the project itself declares.
     pub fn is_own_data(&self, ty: &Type) -> bool {
         ty.bare().key().is_some_and(is_of_project)

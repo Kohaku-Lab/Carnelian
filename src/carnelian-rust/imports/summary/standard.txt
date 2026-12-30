@@ -1458,6 +1458,47 @@ no new `Box`
 no other `Box`
 fn raw_os_error looks 0 0 0 maybe int i32 - 0 -
 type std::io::ErrorKind owns 0 more
+unavailable FilesystemLoop Rust marks it unstable
+unavailable InProgress Rust marks it unstable
+variant NotFound 0
+variant PermissionDenied 0
+variant ConnectionRefused 0
+variant ConnectionReset 0
+variant HostUnreachable 0
+variant NetworkUnreachable 0
+variant ConnectionAborted 0
+variant NotConnected 0
+variant AddrInUse 0
+variant AddrNotAvailable 0
+variant NetworkDown 0
+variant BrokenPipe 0
+variant AlreadyExists 0
+variant WouldBlock 0
+variant NotADirectory 0
+variant IsADirectory 0
+variant DirectoryNotEmpty 0
+variant ReadOnlyFilesystem 0
+variant StaleNetworkFileHandle 0
+variant InvalidInput 0
+variant InvalidData 0
+variant TimedOut 0
+variant WriteZero 0
+variant StorageFull 0
+variant NotSeekable 0
+variant QuotaExceeded 0
+variant FileTooLarge 0
+variant ResourceBusy 0
+variant ExecutableFileBusy 0
+variant Deadlock 0
+variant CrossesDevices 0
+variant TooManyLinks 0
+variant InvalidFilename 0
+variant ArgumentListTooLong 0
+variant Interrupted 0
+variant Unsupported 0
+variant UnexpectedEof 0
+variant OutOfMemory 0
+variant Other 0
 type std::io::IntoInnerError owns 1 W
 fn error looks 0 1 W 0 0 ref std::io::Error 0 - 0 lends
 fn into_error uses 0 1 W 0 0 type std::io::Error 0 - 0 -

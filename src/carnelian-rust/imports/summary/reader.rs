@@ -48,6 +48,10 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
         }
 
         "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
+        "unavailable" => {
+            let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
+            of.unavailable.insert(name, rest(words));
+        }
 
         "trait" => {
             last.clone_from(&name);
@@ -87,6 +91,7 @@ fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
         open,
         lifetimes,
         non_exhaustive,
+        unavailable: BTreeMap::new(),
         functions: BTreeMap::new(),
         fields: BTreeMap::new(),
         constants: BTreeMap::new(),

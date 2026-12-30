@@ -76,7 +76,7 @@ impl Checker {
         name: &tree::Name,
         written: Written,
     ) -> (ExprKind, Type) {
-        if self.variants.get(path).is_some_and(|v| v.iter().any(|(n, _)| n == &name.text)) {
+        if self.rust_variant(path, &name.text) {
             return self.variant(path, name, Some(written.args), written.call);
         }
 

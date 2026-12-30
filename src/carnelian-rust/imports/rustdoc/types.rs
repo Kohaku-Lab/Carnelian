@@ -29,6 +29,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         fields: BTreeMap::new(),
         constants: BTreeMap::new(),
         non_exhaustive: false,
+        unavailable: BTreeMap::new(),
         data: None,
     };
 

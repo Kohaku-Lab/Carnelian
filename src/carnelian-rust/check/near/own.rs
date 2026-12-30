@@ -22,7 +22,7 @@ impl Checker {
         }
 
         let parts = all.iter().flat_map(|(_, fields)| fields.iter().map(|(_, shape)| shape));
-        let known = parts
+        let mut known: Known = parts
             .filter_map(|part| match part {
                 Shape::Type(name, args) if args.is_empty() => {
                     Some((name.clone(), self.rust_type(name, vec![])?))
@@ -31,7 +31,8 @@ impl Checker {
             })
             .collect();
 
-        let variants = all.iter().map(|(name, parts)| {
+        known.insert(path.to_owned(), gives.clone());
+        let variants = all.iter().filter_map(|(name, parts)| {
             let params = parts.iter().map(|(n, s)| param(n, s, &known)).collect::<Option<_>>()?;
             let written =
                 parts.iter().map(|(n, s)| written(n, s, &known)).collect::<Option<_>>()?;
@@ -39,9 +40,8 @@ impl Checker {
                 Head { params, written, gives: gives.clone(), is_class: true, ..Head::default() };
             Some((name.clone(), head))
         });
-        if let Some(all) = variants.collect::<Option<Vec<_>>>() {
-            self.variants.insert(path.to_owned(), all);
-        }
+        let heads = variants.collect();
+        self.variants.insert(path.to_owned(), heads);
     }
 }
 
