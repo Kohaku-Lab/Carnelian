@@ -1,0 +1,14 @@
+"""The minimum and maximum are the original lists."""
+
+
+def main():
+    """Equal lists give the first one in either direction."""
+    a = [1]
+    b = [1]
+    c = [2]
+    low = min(a, b, c)
+    high = max(a, c)
+    low.append(3)
+    high.append(4)
+    print(a, b, c)
+    print(max(a, b))

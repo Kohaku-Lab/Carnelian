@@ -1,0 +1,21 @@
+main
+make t5 = Int(1)
+make t6 = [t5]
+name a = t6
+make t7 = Int(1)
+make t8 = [t7]
+name b = t8
+make t9 = Int(2)
+make t10 = [t9]
+name c = t10
+call t11 = Builtin(Min)(a, b, c)
+name low = t11
+call t12 = Builtin(Max)(a, c)
+name high = t12
+make t13 = Int(3)
+call Part(Append)(low, t13)
+make t14 = Int(4)
+call Part(Append)(high, t14)
+call Builtin(Print)(a, b, c)
+call t15 = Builtin(Max)(a, b)
+call Builtin(Print)(t15)

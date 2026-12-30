@@ -2,6 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::stepped::is_shared;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind};
 use crate::source::Span;
@@ -43,20 +44,20 @@ impl Lowerer<'_> {
             return self.winner(made, closure, span);
         }
 
-        let all = match is_list {
-            true => self.read(&args[0]),
-            false => {
-                let items = args.iter().map(|arg| match ty.is_plain() {
-                    true => self.plain(arg),
-                    false => self.read_exactly(arg),
-                });
-                Expr::Array(items.collect()).borrow()
-            }
+        let shared = program::by_steps() && is_shared(&ty);
+        let all = if is_list {
+            self.read(&args[0])
+        } else {
+            let items = args.iter().map(|arg| match ty.is_plain() {
+                true => self.plain(arg),
+                false if shared => self.owned(arg),
+                false => self.read_exactly(arg),
+            });
+            Expr::Array(items.collect()).borrow()
         };
 
-        let line = self.line(span);
-        let first = self.help(Helper::First, vec![all, line, closure]);
-        match (ty.is_plain(), is_list) {
+        let first = self.help(Helper::First, vec![all, self.line(span), closure]);
+        match (ty.is_plain(), is_list || shared) {
             (true, _) => (first.deref(), Rep::Plain),
             (false, true) => (first, Rep::Ref),
             (false, false) if ty.is_slice() => (first.deref(), Rep::Slice),
