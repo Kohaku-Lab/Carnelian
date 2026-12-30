@@ -61,5 +61,10 @@ fn collect(
 
 /// Decides how each thing of a function is had, with what the functions that it calls may do.
 pub fn homes(body: &Body, reach: &Reach, all: &AllEffects) -> Homes {
-    deciding::Deciding::new(body, reach, all).decide()
+    deciding::Deciding::new(body, reach, all).decide(false)
+}
+
+/// The same decisions, including the places where two accesses can be one.
+pub fn with_edits(body: &Body, reach: &Reach, all: &AllEffects) -> Homes {
+    deciding::Deciding::new(body, reach, all).decide(true)
 }

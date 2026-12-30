@@ -126,7 +126,7 @@ impl Plain<'_> {
     }
 
     /// The name of a field in Rust.
-    fn field(&self, of: Slot, name: &str) -> String {
+    pub(crate) fn field(&self, of: Slot, name: &str) -> String {
         match self.body.slots[of].ty.bare() {
             Type::Distinct(..) => "0".to_owned(),
             Type::Rust(_) => name.to_owned(),
@@ -135,7 +135,7 @@ impl Plain<'_> {
     }
 
     /// A key to look for.
-    fn key(&mut self, key: Slot) -> Expr {
+    pub(crate) fn key(&mut self, key: Slot) -> Expr {
         match self.body.slots[key].ty.is_plain() {
             true => self.name(key).borrow(),
             false => self.lent(key),

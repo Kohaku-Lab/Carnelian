@@ -26,6 +26,10 @@ use crate::types::Type;
 impl Plain<'_> {
     /// The Rust of such a step.
     pub fn single(&mut self, line: &Line) -> Vec<StmtKind> {
+        if let Some(update) = self.updates.at(line.number) {
+            return self.update(line, update);
+        }
+
         match &line.step {
             Step::Make { into, what } => {
                 let value = self.makes(line, *into, what);

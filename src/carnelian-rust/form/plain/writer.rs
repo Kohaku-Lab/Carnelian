@@ -8,6 +8,7 @@ use crate::form::plain::flow::{Frame, Raises};
 use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
 use crate::form::rust::{self, Expr, Helper, Stmt, StmtKind};
+use crate::form::updates::Updates;
 use crate::homes::{From, Home, Homes, Layer};
 use crate::layout;
 use crate::program::{Function, Program};
@@ -47,6 +48,7 @@ pub struct Plain<'a> {
 
     /// The loops that ask for what they go through.
     pub sources: Sources,
+    pub(crate) updates: Updates,
     /// The things that are open at the line at hand, with the names of what is in them.
     pub(super) open: Vec<(Slot, String)>,
     /// How the value at hand came to be.
@@ -92,6 +94,7 @@ impl<'a> Plain<'a> {
 
             exact: HashMap::new(),
             sources: Sources::default(),
+            updates: Updates::default(),
             open: Vec::new(),
             comes: From::New,
             span: function.span,

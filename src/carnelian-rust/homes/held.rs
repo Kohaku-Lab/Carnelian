@@ -59,6 +59,8 @@ pub struct Homes {
     pub opened: Vec<Opened>,
     /// The numbers of the loops, each with the slots whose things stay as they are until it is over.
     pub quiet: Vec<(usize, Slot)>,
+    /// For each write, the previous look that can share one exclusive borrow with it.
+    pub edits: Vec<Option<usize>>,
 }
 
 /// Something behind a pointer that is borrowed once for some lines beside each other.

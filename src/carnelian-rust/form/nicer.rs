@@ -16,6 +16,8 @@ use crate::steps::Body;
 pub struct Nicer {
     /// Loops ask for what they go through, and say in their heads what they ask first.
     pub loops: bool,
+    /// A read and write can share a place.
+    pub updates: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
     /// Cases that are tried one after the other are an `if` or a `match`.
@@ -38,6 +40,7 @@ impl Nicer {
             cases: has("cases"),
             last: has("last"),
             labels: has("labels"),
+            updates: has("updates"),
         }
     }
 

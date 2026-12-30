@@ -8,6 +8,7 @@ use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
 use crate::form::plain::{todo, Places, Plain};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
+use crate::form::updates::Updates;
 use crate::homes::{effects, homes, AllEffects, Reach};
 use crate::layout;
 use crate::program::{self, Function, Program, Variable};
@@ -102,7 +103,8 @@ impl Whole<'_> {
             }
         };
 
-        let homes = homes(&body, &self.reach, &self.effects);
+        let decide = if self.nicer.updates { crate::homes::with_edits } else { homes };
+        let homes = decide(&body, &self.reach, &self.effects);
         let mut plain = Plain::new(
             self.program,
             (function, class),
@@ -112,6 +114,9 @@ impl Whole<'_> {
         );
 
         plain.sources = self.nicer.sources(&body, &homes);
+        if self.nicer.updates {
+            plain.updates = Updates::new(&body, &homes);
+        }
         plain.write(made);
         self.parses.borrow_mut().append(&mut plain.parses);
         if body.slots.iter().any(|kept| kept.ty.has_own_parts()) {

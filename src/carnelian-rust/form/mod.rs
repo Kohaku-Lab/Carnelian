@@ -12,6 +12,7 @@ mod loops;
 mod nicer;
 pub mod plain;
 pub mod rust;
+mod updates;
 mod whole;
 pub mod words;
 

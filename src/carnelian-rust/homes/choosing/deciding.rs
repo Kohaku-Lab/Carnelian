@@ -86,7 +86,7 @@ impl<'a> Deciding<'a> {
     }
 
     /// Decides, and says how each slot goes on wherever it is used.
-    pub fn decide(mut self) -> Homes {
+    pub fn decide(mut self, wants_edits: bool) -> Homes {
         loop {
             let borrowing = self.borrows();
             let slots = 0..self.kinds.len();
@@ -99,7 +99,8 @@ impl<'a> Deciding<'a> {
                 let held: Vec<_> = lines.map(|line| self.held(line, &borrowing)).collect();
                 let opened = borrowing.opened(&self);
                 let quiet = borrowing.quiet(&self, &held);
-                return Homes { kinds: self.kinds, held, opened, quiet };
+                let edits = if wants_edits { borrowing.edits(&self) } else { Vec::new() };
+                return Homes { kinds: self.kinds, held, opened, quiet, edits };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));
         }

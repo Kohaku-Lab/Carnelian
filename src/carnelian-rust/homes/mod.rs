@@ -23,7 +23,7 @@ mod refused;
 mod state;
 
 pub use choosing::{
-    backwards, effects, homes, operation, text, AllEffects, From, Graph, Uses, Want,
+    backwards, effects, homes, operation, text, with_edits, AllEffects, From, Graph, Uses, Want,
 };
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 

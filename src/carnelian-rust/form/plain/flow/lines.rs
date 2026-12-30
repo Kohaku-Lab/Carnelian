@@ -51,7 +51,12 @@ impl<'a> Plain<'a> {
 
     /// The slots that are open for some lines, of those that `is_it` says yes to.
     fn opened(&self, is_it: impl Fn(&crate::homes::Opened) -> bool) -> Vec<crate::steps::Slot> {
-        self.homes.opened.iter().filter(|one| is_it(one)).map(|one| one.slot).collect()
+        self.homes
+            .opened
+            .iter()
+            .filter(|one| is_it(one) && self.updates.opens(one.first, one.slot))
+            .map(|one| one.slot)
+            .collect()
     }
 
     /// The Rust of one step.
