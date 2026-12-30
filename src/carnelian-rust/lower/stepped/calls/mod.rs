@@ -263,6 +263,7 @@ impl Stepped<'_, '_> {
         let arg = |(at, &slot): (usize, &Slot)| match views.contains(&at) {
             true if changes.contains(&at) => self.changed_there(slot),
             true if self.is_view(slot) => Expr::Name(self.name(slot)),
+            true if !is_shared(&self.body.slots[slot].ty) => self.looked_at(slot),
             true => Expr::Name(self.name(slot)).method("borrow", vec![]).borrow(),
             false if open.contains(&at) => self.looked_at(slot),
             false => self.passed(slot),

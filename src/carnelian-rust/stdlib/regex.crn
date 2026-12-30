@@ -41,33 +41,35 @@ class Regex:
 
     def find_all(self, text: str) -> list[Match]:
         """All non-overlapping matches from left to right."""
-        rust:
-            let mut byte_at = 0;
-            let mut char_at = 0;
-            self._regex.find_iter(text).map(|found| {
-                let result = _make_match(&found, text, byte_at, char_at);
-                byte_at = found.end() as i64;
-                char_at = result.end;
-                result
-            }).collect()
+        matches: list[Match] = []
+        byte_at, char_at = 0, 0
+        for found in self._regex.find_iter(text):
+            result = _make_match(found, text, byte_at, char_at)
+            byte_at = found.end()
+            char_at = result.end
+            matches.append(result)
+        return matches
 
     def replace_first(self, text: str, replacement: str) -> str:
         """Replaces the first match, expanding capture references."""
-        rust:
-            self._regex.replace(text, replacement).into_owned()
+        return self._regex.replace(text, replacement)
 
     def replace_all(self, text: str, replacement: str) -> str:
         """Replaces every match, expanding capture references."""
-        rust:
-            self._regex.replace_all(text, replacement).into_owned()
+        return self._regex.replace_all(text, replacement)
 
     def split(self, text: str) -> list[str]:
         """Splits text around every match."""
-        rust:
-            self._regex.split(text).map(str::to_owned).collect()
+        return _split(self._regex, text)
 
 
-def _make_match(found: RustMatch, text: str, byte_at: int, char_at: int) -> Match:
+def _split(pattern: view RustRegex, text: str) -> own list[str]:
+    """The pieces of text between matches."""
+    rust:
+        pattern.split(text).map(str::to_owned).collect()
+
+
+def _make_match(found: view RustMatch, text: str, byte_at: int, char_at: int) -> Match:
     """Counts characters from the end of the preceding match."""
     rust:
         let start = char_at + text[byte_at as usize..found.start()].chars().count() as i64;
@@ -75,7 +77,7 @@ def _make_match(found: RustMatch, text: str, byte_at: int, char_at: int) -> Matc
         Match::new(found.as_str().to_owned(), start, end)
 
 
-def _compile(pattern: str) -> RustRegex raise RegexError:
+def _compile(pattern: str) -> own RustRegex raise RegexError:
     """Reuses the last sixteen patterns compiled on this thread."""
     rust:
         thread_local! {
@@ -97,9 +99,9 @@ def _compile(pattern: str) -> RustRegex raise RegexError:
 
 
 def parse_regex(text: str) -> Regex raise RegexError:
-    """Compiles a pattern supplied by a user or raise RegexError."""
-    rust:
-        _compile(text).map(|_regex| Regex { _regex })
+    """Checks a supplied pattern and builds a Regex from the cached result."""
+    _compile(text) or raise
+    return Regex(text)
 
 
 def is_match(pattern: str, text: str) -> bool:
