@@ -61,7 +61,8 @@ fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType
     let borrows = lifetimes(one.lifetimes);
     let more = if one.non_exhaustive { " more" } else { "" };
     let defaults = if one.has_defaults { " defaults" } else { "" };
-    lines.push(format!("type {path} {borrows} {}{more}{defaults}", counted(&one.open)));
+    let unit = if one.is_unit { " unit" } else { "" };
+    lines.push(format!("type {path} {borrows} {}{more}{defaults}{unit}", counted(&one.open)));
 
     if let Some(reason) = &one.must_use {
         lines.push(format!("must {path} {reason}"));

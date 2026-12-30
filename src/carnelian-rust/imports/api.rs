@@ -70,6 +70,8 @@ pub struct RustType {
     pub open: Vec<String>,
     /// Whether omitting trailing type arguments selects Rust defaults.
     pub has_defaults: bool,
+    /// Whether the name also denotes a public unit value.
+    pub is_unit: bool,
     /// The reason Rust requires a use, empty when the attribute has no message.
     pub must_use: Option<String>,
     /// The lifetime parameters before its type parameters.

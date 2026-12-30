@@ -33,7 +33,10 @@ impl Checker {
         match ty {
             Type::Param(one) => one.can.equal,
             Type::Function(_) => false,
-            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialEq"),
+            Type::Rust(_) => {
+                self.has_rust_trait(ty, "std::cmp::PartialEq")
+                    || self.has_rust_trait(ty, "std::cmp::Eq")
+            }
             Type::Any(name, _) => self.says(name).equal,
 
             Type::List(item) | Type::Set(item) | Type::Maybe(item) => {
@@ -82,7 +85,7 @@ impl Checker {
     /// Whether `<` works between two of a type.
     pub fn can_be_ordered(&self, ty: &Type) -> bool {
         match ty {
-            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialOrd"),
+            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::PartialOrd") || self.has_order(ty),
             ty => self.has_order(ty),
         }
     }

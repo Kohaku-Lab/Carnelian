@@ -58,6 +58,10 @@ run `cargo add reqwest --features blocking,json`.
 Use a result marked `#[must_use]` even after `or raise` or `or stop`. Give a resource a name to
 keep it alive. To discard a result immediately, write `_ = ...` and leave `_` unread.
 
+A public Rust unit struct is also a value. With `from rust.chrono import TimeZone, Utc`, use
+`Utc.now()` for the associated function, `Utc.timestamp_opt(5, 0)` for a trait method, and
+`date.with_timezone(Utc)` to pass the value. `Utc` needs no parentheses.
+
 A Rust tuple struct with all fields public uses positional arguments: `reply = Json("tea")`.
 Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
 `rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.

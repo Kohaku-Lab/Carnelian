@@ -52,10 +52,8 @@ impl Checker {
             Taken::Type(path) => path,
         };
 
-        if let Some(sig) = self.type_at(path).and_then(|one| one.tuple.as_deref()).cloned() {
-            let path = RustName::Tuple(path.clone());
-            let called = Called { path, name, of: None, known: Chosen::new() };
-            return self.call_rust(called, &Ok(sig), written);
+        if let Some(result) = self.construct(path, name, written) {
+            return result;
         }
 
         let functions = self.type_at(path).map(|one| &one.functions);

@@ -89,10 +89,13 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
 fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
     let lifetimes = lifetimes(words.next()?)?;
     let open = many(&mut words, |words| words.next().map(str::to_owned))?;
-    let non_exhaustive = words.clone().any(|word| word == "more");
-    let has_defaults = words.any(|word| word == "defaults");
-
-    Some(RustType { path, open, lifetimes, non_exhaustive, has_defaults, ..RustType::default() })
+    let mut ty = RustType { path, open, lifetimes, ..RustType::default() };
+    for flag in words {
+        ty.non_exhaustive |= flag == "more";
+        ty.has_defaults |= flag == "defaults";
+        ty.is_unit |= flag == "unit";
+    }
+    Some(ty)
 }
 
 /// One field, associated constant or variant of the preceding type.

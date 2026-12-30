@@ -109,6 +109,9 @@ impl Checker {
             return self.as_value(&full, &head, span);
         }
 
+        if let Some(value) = self.unit_value(name, span) {
+            return value;
+        }
         self.no_value(name, span);
         self.broken()
     }

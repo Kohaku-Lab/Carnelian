@@ -215,6 +215,21 @@ pub(super) fn must_use(item: &Json) -> Option<String> {
     Some(reason.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
+/// Public data, constructors and methods of a struct or enum.
+fn structure(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> RustType {
+    let (kind, inner) = item.get("inner").only();
+    let mut one = rust_type(doc, path, inner, impls);
+    one.must_use = must_use(item);
+    one.non_exhaustive = item.get("attrs").items().iter().any(|a| a.text() == "non_exhaustive");
+    if kind == "struct" && !one.non_exhaustive {
+        one.tuple = super::data::tuple(doc, &one, inner);
+        one.is_unit =
+            item.get("visibility").text() == "public" && inner.get("kind").text() == "unit";
+    }
+    one.data = data(doc, kind, inner, &mut one.unavailable);
+    one
+}
+
 /// An item in the words of the language. Notes which types have which traits.
 fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
     let (kind, inner) = item.get("inner").only();
@@ -235,15 +250,7 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
             if item.get("deprecation") != &Json::Null {
                 return other("a type its crate marks as outdated");
             }
-            let mut one = rust_type(doc, path, inner, impls);
-
-            let attrs = item.get("attrs").items();
-            let non_exhaustive = attrs.iter().any(|a| a.text() == "non_exhaustive");
-            if kind == "struct" && !non_exhaustive {
-                one.tuple = super::data::tuple(doc, &one, inner);
-            }
-            let data = data(doc, kind, inner, &mut one.unavailable);
-            Item::Type(RustType { data, non_exhaustive, must_use: must_use(item), ..one })
+            Item::Type(structure(doc, path, item, impls))
         }
 
         "function" => Item::Function(signature(doc, item, None)),

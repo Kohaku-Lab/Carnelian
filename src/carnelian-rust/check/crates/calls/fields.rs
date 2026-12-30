@@ -10,6 +10,48 @@ use crate::syntax::tree;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// A public unit struct is both its type and the single value of that type.
+    pub fn unit_value(
+        &mut self,
+        name: &str,
+        span: crate::source::Span,
+    ) -> Option<(ExprKind, Type)> {
+        let path = self.taken_type(name)?;
+        if !self.type_at(path)?.is_unit || self.names.contains_key(name) {
+            return None;
+        }
+        let gives = Shape::Type(path.to_owned(), vec![]);
+        let path = RustName::Constant(path.to_owned());
+        let called = Called { path, name, of: None, known: Chosen::new() };
+        let whole = tree::Expr { kind: tree::ExprKind::Name(name.to_owned()), span };
+        Some(self.member_value(called, gives, &whole))
+    }
+
+    /// A unit struct uses its value for methods and its type for associated functions.
+    pub fn unit_receiver(&self, path: &str, name: &str) -> bool {
+        let Some(owner) = self.type_at(path).filter(|one| one.is_unit) else { return false };
+        owner.functions.get(name).is_none_or(|sig| sig.as_ref().is_ok_and(Signature::is_method))
+    }
+
+    /// Construction of a tuple struct or a correction for a unit struct.
+    pub(super) fn construct(
+        &mut self,
+        path: &str,
+        name: &str,
+        written: Written,
+    ) -> Option<(ExprKind, Type)> {
+        let owner = self.type_at(path)?;
+        if owner.is_unit {
+            let message = format!("`{name}` is a value, not a function");
+            self.wrong_type(written.call.span, message, "omit the parentheses", name.to_owned());
+            return Some(self.broken());
+        }
+        let sig = owner.tuple.as_deref()?.clone();
+        let path = RustName::Tuple(path.to_owned());
+        let called = Called { path, name, of: None, known: Chosen::new() };
+        Some(self.call_rust(called, &Ok(sig), written))
+    }
+
     /// Concrete field types of a public Rust tuple struct.
     pub fn tuple_fields(&self, ty: &Type) -> Option<Vec<Type>> {
         let Type::Rust(of) = ty else { return None };

@@ -386,6 +386,33 @@ def main():
     assert code != 0 and "not enough items to unpack" in error, error
 
 
+def test_public_unit_struct_is_a_value_and_a_type(folder: Path):
+    """Utc can receive trait methods, supply a borrowed argument and call its own functions."""
+    program = """from rust.chrono import DateTime, TimeZone, Utc
+
+
+class Visit:
+    who: str
+    at: DateTime[Utc]
+
+
+def main():
+    days = [Utc.with_ymd_and_hms(2026, m, 1, 0, 0, 0).unwrap() for m in [3, 1, 2]]
+    print(sorted(days)[0].to_rfc3339())
+    visits = [Visit("a", days[0]), Visit("b", days[1])]
+    print([v.who for v in sorted(visits, key=lambda v: v.at)], max(days) > min(days))
+    day = Utc.timestamp_opt(5, 0).unwrap()
+    restored = day.naive_utc().and_local_timezone(Utc).unwrap()
+    print(day.with_timezone(Utc) == day, restored.timestamp())
+    print(Utc.now().year() > 2000)
+"""
+    expected = "2026-01-01T00:00:00+00:00\n['b', 'a'] True\nTrue 5\nTrue\n"
+    code, output, error = run(folder, program)
+    assert (code, output, error) == (0, expected, ""), error
+    code, _, error = run(folder, program.replace("with_timezone(Utc)", "with_timezone(Utc())"))
+    assert code != 0 and "omit the parentheses: Utc" in error, error
+
+
 def test_datetime_order_uses_the_offset_trait_bounds(folder: Path):
     """The Clone and Copy implementations require the time zone's associated offset type."""
     program = """from rust.chrono import DateTime, Utc

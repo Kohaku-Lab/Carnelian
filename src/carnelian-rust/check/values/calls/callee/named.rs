@@ -201,8 +201,10 @@ impl Checker {
         };
 
         match path.map(str::to_owned) {
-            Some(path) => self.call_of_type(&path, name, written),
-            None => self.method(of, name, written),
+            Some(path) if !self.unit_receiver(&path, &name.text) => {
+                self.call_of_type(&path, name, written)
+            }
+            _ => self.method(of, name, written),
         }
     }
 

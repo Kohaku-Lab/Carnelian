@@ -1309,7 +1309,7 @@ fn finish changes 0 0 0 () std::fmt::Error 0 -
 fn finish_non_exhaustive changes 0 0 0 () std::fmt::Error 0 -
 trait std::fmt::Display needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
-type std::fmt::Error owns 0
+type std::fmt::Error owns 0 unit
 type std::fmt::Formatter borrows 0
 fn align looks 0 0 0 maybe type std::fmt::Alignment 0 - 0 - must
 fn alternate looks 0 0 0 bool - 0 - must
@@ -1825,8 +1825,8 @@ fn std::iter::successors none 2 T F 1 T 0 2 first maybe open T succ fnmut 1 open
 no std::iter::zip it gives a type that the language does not have
 other std::marker a module
 trait std::marker::Copy blocked it also requires `Clone`
-type std::marker::PhantomData owns 1 T
-type std::marker::PhantomPinned owns 0
+type std::marker::PhantomData owns 1 T unit
+type std::marker::PhantomPinned owns 0 unit
 trait std::marker::Send blocked it is not for you to implement
 trait std::marker::Sized blocked it also requires `MetaSized`
 trait std::marker::Sync blocked it is not for you to implement
@@ -2308,7 +2308,7 @@ fn start_bound looks 0 1 T 1 ?Sized 0 type std::ops::Bound 1 openref T - 0 lends
 type std::ops::RangeFrom owns 1 Idx
 field start openref Idx
 no contains it asks more of its types than the language can say
-type std::ops::RangeFull owns 0
+type std::ops::RangeFull owns 0 unit
 type std::ops::RangeInclusive owns 1 Idx
 no contains it asks more of its types than the language can say
 fn end looks 0 1 Idx 0 0 openref Idx - 0 lends
