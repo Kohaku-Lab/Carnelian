@@ -155,16 +155,18 @@ impl File<'_> {
                     _ => layout::stored(ty),
                 };
 
+                let value = passed_on(self.program, &one.value)
+                    .or_else(|| fixed(self.program, &one.value).filter(|_| !is_made));
+                let value = match value {
+                    Some(value) => value,
+                    None => (self.value)(&one.value, &one.vars, &mut self.helpers),
+                };
+
                 rust::Const {
                     name: layout::const_name(&one.name),
                     public: is_public(&one.name),
                     ty: written,
-                    value: match passed_on(self.program, &one.value)
-                        .or_else(|| fixed(self.program, &one.value).filter(|_| !is_made))
-                    {
-                        Some(value) => value,
-                        None => (self.value)(&one.value, &one.vars, &mut self.helpers),
-                    },
+                    value,
                     is_made,
                     thread_local: is_made
                         && !layout::abilities(self.program, ty, Home::Shared).send,

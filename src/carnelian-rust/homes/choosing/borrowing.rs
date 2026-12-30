@@ -99,6 +99,7 @@ impl Borrowing {
                 let is_touched = is_object && touched(of, *slot, range, false);
                 !gets_another && !goes_away && !is_touched && self.keeps(of, *slot, range)
             };
+
             all.extend(slots.into_iter().filter(stays).map(|slot| (*line, slot)));
         }
         all

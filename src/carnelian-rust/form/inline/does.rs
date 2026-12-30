@@ -224,3 +224,32 @@ pub fn changes_any(value: &Expr, other: &Expr) -> bool {
     changed.is_some_and(is_named)
         || value.parts().is_none_or(|parts| parts.into_iter().any(|part| changes_any(part, other)))
 }
+
+/// Whether a value may take away a variable that another one names. A small value is only copied, but
+/// nothing here says which ones are small.
+pub fn gives_away(value: &Expr, other: &Expr) -> bool {
+    let mut names = HashMap::new();
+    count_value(other, &mut names);
+    takes_any(value, &names)
+}
+
+/// Whether one of these names stands in a value by itself, and not only to be looked at.
+fn takes_any(value: &Expr, names: &HashMap<String, usize>) -> bool {
+    let takes = |one: &Expr| takes_any(one, names);
+    match value {
+        Expr::Name(name) => names.contains_key(name),
+        Expr::Borrow(_) | Expr::BorrowMut(_) | Expr::Deref(_) | Expr::Format { .. } => false,
+        Expr::Field { of, .. } => !matches!(&**of, Expr::Name(_)) && takes(of),
+
+        Expr::Method { on, args, .. } => {
+            (!matches!(&**on, Expr::Name(_)) && takes(on)) || args.iter().any(takes)
+        }
+        Expr::Written(parts) => parts.iter().enumerate().any(|(at, part)| {
+            let behind = parts.get(at + 1).and_then(|part| part.as_ref().ok());
+            let is_looked_at = behind.is_some_and(|text| text.starts_with('.'));
+            part.as_ref()
+                .is_err_and(|one| !(is_looked_at && matches!(one, Expr::Name(_))) && takes(one))
+        }),
+        _ => value.parts().is_none_or(|parts| parts.into_iter().any(takes)),
+    }
+}

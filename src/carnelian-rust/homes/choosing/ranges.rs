@@ -50,6 +50,7 @@ impl Blocks {
             rust: Vec::new(),
             lets_go: Vec::new(),
         };
+
         blocks.collect(&body.lines, &[], &mut 0);
         blocks
     }
@@ -58,6 +59,7 @@ impl Blocks {
     fn collect(&mut self, lines: &[Line], around: &[(usize, usize)], count: &mut usize) {
         let block = *count;
         *count += 1;
+
         for line in lines {
             let way = [around, &[(block, line.number)]].concat();
             self.ways.push(way.clone());

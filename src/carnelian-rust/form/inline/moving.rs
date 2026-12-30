@@ -2,7 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::form::inline::does::{changes, changes_any, does, holds, itself, may_stop, Does};
+use crate::form::inline::does::{
+    changes, changes_any, does, gives_away, holds, itself, may_stop, Does,
+};
 use crate::form::inline::said::{count_value, said_once};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
@@ -111,6 +113,8 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     let is_ready = before.iter().all(|one| match self::does(one) {
         // Whatever would stop later may not stop first.
         _ if is_heard && may_stop(one) => false,
+        // What went away there is not here any more.
+        _ if gives_away(one, value) => false,
         Does::Nothing => true,
         Does::Names => !changes_any(value, one),
         Does::Looks => does <= Does::Names,
