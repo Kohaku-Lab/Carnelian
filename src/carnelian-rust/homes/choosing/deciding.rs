@@ -109,8 +109,8 @@ impl<'a> Deciding<'a> {
             if wrong.is_empty() {
                 let lines = 0..self.uses.len();
                 let held: Vec<_> = lines.map(|line| self.held(line, &borrowing)).collect();
-                let opened = borrowing.opened(&self);
                 let quiet = borrowing.quiet(&self, &held);
+                let opened = borrowing.opened(&self, &quiet);
                 let edits = if wants_edits { borrowing.edits(&self) } else { Vec::new() };
 
                 let (kinds, guests) = (self.kinds, self.guests);

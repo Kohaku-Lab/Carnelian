@@ -168,8 +168,9 @@ impl Borrowing {
         }
     }
 
-    /// The things behind pointers that names lead into, each for as long as any of these is needed.
-    pub fn opened(&self, of: &Deciding) -> Vec<Opened> {
+    /// The things behind pointers that names lead into, each for as long as any of these is needed. What is
+    /// `quiet` in a loop is opened once for all of its rounds.
+    pub fn opened(&self, of: &Deciding, quiet: &[(usize, Slot)]) -> Vec<Opened> {
         let mut all: Vec<(Slot, Range)> = Vec::new();
 
         for (leads, range) in self.leads.iter().zip(&self.ranges) {
@@ -181,7 +182,7 @@ impl Borrowing {
                 );
                 *is_inside && is_pointer && is_behind(&of.body.slots[*root].ty)
             }) {
-                join(of, &mut all, *root, *range);
+                join(of, &mut all, *root, widest(of, quiet, *root, *range));
             }
         }
 
@@ -228,6 +229,18 @@ fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
             })
         }
     }
+}
+
+/// The outermost loop around a range in which a slot is `quiet`, or the range where there is none. An item is
+/// not the whole of what it is in, and stays with the lines that need it.
+fn widest(of: &Deciding, quiet: &[(usize, Slot)], slot: Slot, range: Range) -> Range {
+    if of.kinds[slot] == Kind::Item {
+        return range;
+    }
+
+    let loops = quiet.iter().filter(|(_, one)| *one == slot);
+    let mut around = loops.filter_map(|(line, _)| of.blocks.around([*line]));
+    around.find(|one| one.first < range.first && range.end <= one.end).unwrap_or(range)
 }
 
 /// Adds a range to those of a slot, as one with all that it meets.

@@ -195,6 +195,11 @@ fn is_changed(value: &Expr) -> bool {
     }
 }
 
+/// Whether a value only names what is there, so that it can be worked out later as well.
+pub fn only_names(value: &Expr) -> bool {
+    does(value) <= Does::Names
+}
+
 /// Whether a value keeps something open until its line is over.
 pub fn holds(value: &Expr) -> bool {
     let is_open =

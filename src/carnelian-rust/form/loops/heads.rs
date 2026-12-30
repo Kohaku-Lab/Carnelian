@@ -1,6 +1,6 @@
 //! What a loop asks first, in its head.
 
-use crate::form::inline::holds;
+use crate::form::inline::{holds, only_names, put_in, said_in};
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Writes the loops in these lines with what they ask in their heads.
@@ -11,6 +11,7 @@ pub fn heads(lines: &mut Vec<Stmt>) {
         asks(&mut line.kind);
     }
     (1..lines.len()).rev().for_each(|at| gives(lines, at));
+    (1..lines.len()).rev().for_each(|at| opens(lines, at));
 }
 
 /// The loops in the lines of a value.
@@ -62,9 +63,16 @@ pub fn is_end(label: Option<&str>, lines: &[Stmt]) -> bool {
 
 /// `let mut walk = all; while let Some(one) = walk.next() { ... }` with a `for`.
 fn gives(lines: &mut Vec<Stmt>, at: usize) {
-    let StmtKind::Let { mutable: true, name, value: Some(all), .. } = &lines[at - 1].kind else {
+    // What stays open for the whole loop may stand between the two.
+    let opens = lines[..at].iter().rev().take_while(|line| is_opening(&line.kind)).count();
+    let Some(from) = at.checked_sub(opens + 1) else { return };
+    let StmtKind::Let { mutable: true, name, value: Some(all), .. } = &lines[from].kind else {
         return;
     };
+    if opens > 0 && !only_names(all) {
+        return;
+    }
+
     let StmtKind::While { label, condition: Some(Expr::IsSome { name: one, value }), body } =
         &lines[at].kind
     else {
@@ -83,7 +91,8 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         }
         _ => false,
     };
-    let is_said = body.iter().chain(&lines[at + 1..]).any(|line| line.says(name));
+    let is_said =
+        body.iter().chain(&lines[from + 1..at]).chain(&lines[at + 1..]).any(|line| line.says(name));
     if !is_next || is_said || holds(all) {
         return;
     }
@@ -95,5 +104,43 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         body: body.clone(),
     };
     lines[at].kind = kind;
+    lines.remove(from);
+}
+
+/// `let all_ = all.borrow(); for one in all_.iter() { ... } drop(all_);` in one line, where only the head of the
+/// loop looks into it.
+fn opens(lines: &mut Vec<Stmt>, at: usize) {
+    let Some([before, line, rest @ ..]) = lines.get(at - 1..) else { return };
+    let StmtKind::Let { name, value: Some(all), .. } = &before.kind else { return };
+    let StmtKind::For { source, body, .. } = &line.kind else { return };
+    if !is_opening(&before.kind) || said_in(source).get(name) != Some(&1) {
+        return;
+    }
+
+    let is_drop = |line: &Stmt| {
+        matches!(&line.kind, StmtKind::Value(Expr::Call { function, args })
+            if function == "drop" && matches!(args.as_slice(), [Expr::Name(one)] if one == name))
+    };
+    let closes = rest.first().is_some_and(is_drop);
+    if body.iter().chain(&rest[usize::from(closes)..]).any(|line| line.says(name)) {
+        return;
+    }
+
+    let (name, all) = (name.clone(), all.clone());
+    if closes {
+        lines.remove(at + 1);
+    }
+    if let StmtKind::For { source, .. } = &mut lines[at].kind {
+        put_in(source, &name, all);
+    }
     lines.remove(at - 1);
+}
+
+/// Whether a line only opens something to look at: `let team_ = team.borrow();`.
+fn is_opening(line: &StmtKind) -> bool {
+    let StmtKind::Let { mutable: false, value: Some(Expr::Method { on, name, args }), .. } = line
+    else {
+        return false;
+    };
+    name == "borrow" && args.is_empty() && matches!(&**on, Expr::Name(_))
 }

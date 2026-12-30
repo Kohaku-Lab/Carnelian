@@ -13,7 +13,7 @@ mod moving;
 mod naming;
 mod said;
 
-pub use does::{holds, takes_any};
+pub use does::{holds, only_names, takes_any};
 pub use leftover::leftover;
 pub use moving::{inline, put_in};
 pub use naming::naming;
