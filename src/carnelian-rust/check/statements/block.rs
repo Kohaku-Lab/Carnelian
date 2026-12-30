@@ -47,8 +47,10 @@ impl Checker {
                 made.values().into_iter().for_each(|value| self.settled(value));
                 let is_whole = matches!(made.kind, StmtKind::Value(_));
                 made.values().into_iter().for_each(|value| self.parts_stay(value, is_whole));
+
                 if let StmtKind::Value(value) = &made.kind {
                     self.part_alone(value);
+                    self.forget_cleared(value);
                 }
                 block.push(made);
             }

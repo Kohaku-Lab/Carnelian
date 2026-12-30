@@ -7,6 +7,7 @@ use crate::check::sharing::{Node, Nodes, Site, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Checker {
@@ -38,6 +39,20 @@ impl Checker {
         let from = self.nodes(dict);
         let keys = self.state.heap.step(&from, &Step::Key);
         self.store_nodes(into, &Step::Key, &keys, &Nodes::new(), dict.span);
+    }
+
+    /// A `clear()` statement releases every key and item of one known collection.
+    pub fn forget_cleared(&mut self, value: &Expr) {
+        let ExprKind::Method { method: Method::Clear, of, .. } = &value.kind else { return };
+        let targets = self.nodes(of);
+        let heap = &mut self.state.heap;
+        if let (1, Some(node)) = (targets.len(), targets.first()) {
+            if heap.is_one(node) {
+                heap.clear(node, &Step::Item);
+                heap.clear(node, &Step::Key);
+                heap.repeating.remove(node);
+            }
+        }
     }
 
     /// Takes an item out of a list, set, or dict in the call at `span`.

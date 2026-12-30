@@ -2,6 +2,23 @@
 
 # Two sides would show different things in Rust, so the compiler has to refuse these.
 REFUSED = {
+    "clearing one of two lists still leaves the other": """
+def run(i: int) -> int:
+    item = [1]
+    rows = [[item], [item]]
+    rows[i].clear()
+    item.append(2)
+    return len(rows[1 - i][0])
+""",
+    "clearing a list on only one path": """
+def run(reset: bool) -> int:
+    item = [1]
+    rows = [item]
+    if reset:
+        rows.clear()
+    item.append(2)
+    return len(rows[0][0:2]) if rows else 0
+""",
     "a new list goes to two places": """
 def put(mutable rows: list[list[int]]) -> list[int]:
     a = [0]
