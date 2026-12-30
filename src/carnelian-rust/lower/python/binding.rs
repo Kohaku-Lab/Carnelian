@@ -12,6 +12,7 @@ use crate::lower::python::defaults::{inside, shown};
 use crate::lower::python::enums::{from_near, outside, python_consts};
 use crate::lower::values::kept;
 use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
+use crate::stdlib::python_exception;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -38,10 +39,16 @@ impl Lowerer<'_> {
             return None;
         }
 
+        let library_errors = program.others.iter().filter(|one| one.is_error).filter_map(|one| {
+            let exception = python_exception(&one.name)?;
+            Some((self.python_class(one, program), exception))
+        });
+
         let mut binding = Binding {
             classes,
             enums,
             errors,
+            library_errors: library_errors.collect(),
             functions,
             uses: uses(program),
 

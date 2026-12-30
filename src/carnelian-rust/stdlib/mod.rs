@@ -5,4 +5,4 @@ mod registry;
 
 pub use records::{conversion, Direction};
 
-pub use registry::{absolute, paths, source, ROOT};
+pub use registry::{absolute, paths, python_exception, source, ROOT};

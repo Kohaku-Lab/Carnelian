@@ -1,0 +1,13 @@
+from std.csv import CsvError as BadRow
+from std.datetime import DateTime as Stamp
+from std.json import Json
+
+export BadRow, read, received to python
+
+
+def read() raises BadRow:
+    raise BadRow(1, 1, "missing name")
+
+
+def received(day: Stamp, records: list[Json]):
+    pass

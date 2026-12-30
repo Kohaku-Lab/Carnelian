@@ -4,8 +4,8 @@ use crate::check::checker::{Checker, Head};
 use crate::diagnostics::Kind;
 use crate::program::{is_public, Mode, Param};
 use crate::source::Span;
+use crate::stdlib::{python_exception, ROOT};
 use crate::syntax::tree::{Class, Const, Enum, Function, Item, Name, Trait};
-use crate::types::builtins::ERRORS;
 use crate::types::rust::is_fixed;
 use crate::types::{is_of_project, short, Size, Type};
 
@@ -187,9 +187,9 @@ impl Checker {
         }
 
         for error in &function.raises {
-            let is_known = ERRORS.contains(&error.text.as_str());
-            if !is_known && self.errors.contains(&self.full(&error.text)) {
-                self.is_marked(&self.full(&error.text), error.span);
+            let full = self.full(&error.text);
+            if python_exception(&full).is_none() && self.errors.contains(&full) {
+                self.is_marked(&full, error.span);
             }
             if self.is_taken_error(&error.text) {
                 let message = format!("Python has nothing for the error `{}`", error.text);
@@ -276,6 +276,13 @@ impl Checker {
             let message = format!("Python cannot take or give `{}`, a type of Rust", short(name));
             let write = "class Order:".to_owned();
             return self.wrong_type(span, message, "copy what Python needs into a class", write);
+        }
+
+        if let Some((module, ty)) = name.strip_prefix(ROOT).and_then(|n| n.rsplit_once("::")) {
+            let module = module.replace("::", ".");
+            let message = format!("`{ty}` of `std{module}` cannot go to Python");
+            let write = "str, int, list or a class of your own".to_owned();
+            return self.wrong_type(span, message, "use a type Python knows", write);
         }
 
         // The class of another file belongs into a line there.

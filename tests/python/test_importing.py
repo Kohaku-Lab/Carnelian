@@ -128,6 +128,82 @@ except OSError:
     assert said(folder, program)[0] == "missing"
 
 
+def test_standard_errors_keep_their_fields_and_causes(folder: Path):
+    """Standard library errors use Python exceptions without an export of their own."""
+    source = """from .problem import BadInput
+from std.csv import CsvError as BadRow, parse_csv
+from std.http import HttpError
+from std.json import JsonError, parse
+from std.process import ProcessError, TimeoutError
+
+export Page, read_pages, fail, wrapped, load to python
+
+
+class Page:
+    name: str
+
+
+def read_pages(path: str) -> list[Page] raises IoError, BadRow:
+    return parse_csv[Page](read_text(path) or raise) or raise
+
+
+def fail(code: int) raises HttpError, ProcessError, TimeoutError:
+    if code == 0:
+        raise TimeoutError(["greet"], 0.5)
+    if code == 1:
+        raise ProcessError(1, b"failed")
+    raise HttpError("https://example.test: 503", code, False)
+
+
+def wrapped() raises BadRow:
+    parse("[1,]") or raise BadRow(2, 3, "bad JSON", "pages.csv")
+
+
+def load() raises BadInput:
+    wrapped() or raise BadInput("bad data")
+"""
+    problem = "export BadInput to python\n\nclass BadInput(Exception):\n    message: str\n"
+    write(folder, pages=source, problem=problem)
+    (folder / "pages.csv").write_text("wrong\nabc\n", encoding="utf-8")
+    program = """import pages
+from problem import BadInput
+
+assert not hasattr(pages, "BadRow") and not hasattr(pages, "CsvError")
+try:
+    pages.read_pages("pages.csv")
+except ValueError as exc:
+    print(exc.line, exc.column, exc.message in str(exc))
+try:
+    pages.load()
+except BadInput as error:
+    exc = error.__cause__
+    assert type(exc) is ValueError
+    print(exc)
+    cause = exc.__cause__
+    print(type(cause).__name__, cause.line, cause.column)
+try:
+    pages.fail(503)
+except OSError as exc:
+    print(exc, exc.status, exc.timed_out)
+try:
+    pages.fail(1)
+except OSError as exc:
+    print(exc.code, exc.stderr)
+try:
+    pages.fail(0)
+except TimeoutError as exc:
+    print(exc.command, exc.timeout)
+"""
+    assert said(folder, program)[0].splitlines() == [
+        "1 1 True",
+        "pages.csv: line 2, column 3: bad JSON",
+        "ValueError 1 4",
+        "https://example.test: 503 503 False",
+        "1 b'failed'",
+        "['greet'] 0.5",
+    ]
+
+
 def test_a_class_is_the_same_for_every_file(folder: Path):
     write(folder, price=PRICE, shop=SHOP)
     program = """

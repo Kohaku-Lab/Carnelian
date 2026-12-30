@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use crate::check::checker::Checker;
 use crate::diagnostics::Kind;
 use crate::program::is_public;
+use crate::stdlib::python_exception;
 use crate::syntax::tree::{Export, Item, Name};
 
 /// Notes at each declaration whether an `export` line names it.
@@ -51,6 +52,17 @@ impl Checker {
                 format!("Python gets functions, classes and enums, and `{}` is none", name.text);
             return self.wrong(Kind::Type, name.span, message);
         }
+
+        let full = self.full(&name.text);
+        if let Some(exception) = python_exception(&full).filter(|_| self.errors.contains(&full)) {
+            let message = format!("Python catches `{}` as `{exception}`", name.text);
+            return self.wrong(
+                Kind::Name,
+                name.span,
+                format!("{message}; remove it from `export`"),
+            );
+        }
+
         if self.taken.contains_key(&name.text) {
             let message = format!(
                 "`{}` comes from somewhere else, and only its own file can show it",

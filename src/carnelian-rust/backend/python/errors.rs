@@ -28,31 +28,53 @@ fn raised(out: &mut Rust, one: &Binding) {
 pub(crate) fn raised(py: pyo3::Python<'_>, error: &(dyn std::error::Error + 'static)) -> pyo3::PyErr {";
     out.line(1, head, None);
 
-    // The file that an error is from knows it best.
-    for error in one.near.iter().filter(|error| error.is_error) {
-        out.line(2, &format!("if error.is::<{}>() {{", error.rust), None);
-        out.line(3, &format!("return {}::raised(py, error);", error.binding), None);
-        out.line(2, "}", None);
-    }
+    imported(out, one);
 
     // One of several is looked at by itself.
     one.all_functions().for_each(|function| several(out, function));
 
     // The errors of the program, and those of the language.
-    let mutable = if one.reads_numbers || !one.errors.is_empty() { "mut " } else { "" };
+    let converts = one.reads_numbers || !one.errors.is_empty() || !one.library_errors.is_empty();
+    let mutable = if converts { "mut " } else { "" };
     out.line(2, &format!("let {mutable}made = crn::other(error);"), None);
     if one.reads_numbers {
         out.line(2, "if error.is::<super::crn::ParseError>() {", None);
         out.line(3, "made = pyo3::exceptions::PyValueError::new_err(error.to_string());", None);
         out.line(2, "}", None);
     }
-    one.errors.iter().for_each(|error| own(out, error));
+
+    for (error, exception) in &one.library_errors {
+        own(out, error, &format!("pyo3::exceptions::Py{exception}"));
+    }
+    one.errors.iter().for_each(|error| own(out, error, &error.name));
 
     let end = "
 made.set_cause(py, error.source().map(|cause| raised(py, cause)));
 made";
     out.line(2, end, None);
     out.line(1, "}", None);
+}
+
+/// A foreign exception belongs to its defining file, but its cause may come from here.
+fn imported(out: &mut Rust, one: &Binding) {
+    let local = one.library_errors.iter().map(|(ty, _)| format!("e.is::<super::{}>()", ty.name));
+    let local = local.collect::<Vec<_>>().join(" || ");
+    for error in one.near.iter().filter(|error| error.is_error) {
+        out.line(2, &format!("if error.is::<{}>() {{", error.rust), None);
+        let call = format!("{}::raised(py, error)", error.binding);
+
+        if local.is_empty() {
+            out.line(3, &format!("return {call};"), None);
+        } else {
+            out.line(3, &format!("let made = {call};"), None);
+            let filter = format!("if let Some(cause) = error.source().filter(|e| {local}) {{");
+            out.line(3, &filter, None);
+            out.line(4, "made.set_cause(py, Some(raised(py, cause)));", None);
+            out.line(3, "}", None);
+            out.line(3, "return made;", None);
+        }
+        out.line(2, "}", None);
+    }
 }
 
 /// Writes how the type for the errors of a function gives the one that it is.
@@ -71,7 +93,7 @@ fn several(out: &mut Rust, function: &PyFunction) {
 }
 
 /// Writes how an error of the program becomes its exception, with its fields.
-fn own(out: &mut Rust, error: &PyClass) {
+fn own(out: &mut Rust, error: &PyClass, exception: &str) {
     let origin = Some(error.span);
     let name = &error.name;
     let is_used = error.fields.iter().any(|field| field.is_public);
@@ -79,7 +101,7 @@ fn own(out: &mut Rust, error: &PyClass) {
     let own = if is_used { "own" } else { "_" };
     let line = format!("if let Some({own}) = error.downcast_ref::<super::{name}>() {{");
     out.line(2, &line, origin);
-    out.line(3, &format!("made = {name}::new_err(error.to_string());"), origin);
+    out.line(3, &format!("made = {exception}::new_err(error.to_string());"), origin);
 
     for field in error.fields.iter().filter(|field| field.is_public) {
         let value = format!("own.{}.to_python(py, crn::Owns::Nothing)", field.name);

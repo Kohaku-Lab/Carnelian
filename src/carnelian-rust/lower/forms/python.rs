@@ -12,6 +12,8 @@ pub struct Binding {
     pub classes: Vec<PyClass>,
     pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,
+    /// Standard library errors and the built-in exceptions that carry their fields.
+    pub library_errors: Vec<(PyClass, &'static str)>,
     pub functions: Vec<PyFunction>,
     /// The traits whose methods these types have.
     pub uses: Vec<String>,
