@@ -1,6 +1,6 @@
 //! Values that stand between a word such as `match` and its `{`.
 
-use crate::backend::rust::values::value;
+use crate::backend::rust::values::value::value;
 use crate::lower::forms::Expr;
 
 /// The text of a value before a `{`. Rust would read the `{` of a record as that one, so it gets brackets.

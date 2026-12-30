@@ -1,0 +1,22 @@
+"""Lists of one item, several times."""
+
+
+def noisy(mutable log: list[int]) -> int:
+    log.append(1)
+    return len(log)
+
+
+def main():
+    log: list[int] = []
+    made = [noisy(log)] * 3
+    print(made, log, [0] * 0, ["a"] * 2, [0.5] * 2)
+    grid = [[0] * 3 for _ in range(2)]
+    grid[0][1] = 5
+    flags = [False for _ in range(4)]
+    small = [u8(7) for _ in range(3)]
+    small[0] = u8(1)
+    print(grid)
+    print(flags, small)
+    print([1 for _ in range(3)], sum([2] * 5), len([0] * 7))
+    for x in [4] * 2:
+        print(x)

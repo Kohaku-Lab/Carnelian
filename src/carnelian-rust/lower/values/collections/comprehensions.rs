@@ -12,6 +12,10 @@ use crate::source::Span;
 impl Lowerer<'_> {
     /// The list as one value.
     pub fn block_of(&mut self, made: &Comprehension, hold: Hold) -> Expr {
+        if let Some(count) = same_number(made) {
+            return Expr::Filled { item: Box::new(self.owned(&made.element)), count };
+        }
+
         let out = self.plan.free("out");
         let lines = self.build(made, &out, hold);
         in_a_block(lines, Expr::Name(out), made.element.span)
@@ -185,4 +189,26 @@ fn seen(each: &Each, values: &[&program::Expr]) -> (HashSet<program::VarId>, Vec
     let used = all().flat_map(program::Expr::vars).collect();
     let changed = all().flat_map(program::Expr::changed_places).cloned().collect();
     (used, changed)
+}
+
+/// How often `[0 for _ in range(16)]` has its number, if it is such a list.
+fn same_number(made: &Comprehension) -> Option<i64> {
+    let Source::Range { from: None, to, step: None } = &made.each.source else {
+        return None;
+    };
+
+    let element = match &made.element.kind {
+        ExprKind::Narrowed(inner) => &inner.kind,
+        kind => kind,
+    };
+
+    let is_number = matches!(element, ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_));
+    match to.kind {
+        ExprKind::Int(count @ 0..)
+            if is_number && made.each.conditions.is_empty() && made.each.next.is_none() =>
+        {
+            Some(count)
+        }
+        _ => None,
+    }
 }

@@ -4,7 +4,6 @@ mod comments;
 mod declarations;
 mod docs;
 mod errors;
-mod heads;
 mod helpers;
 mod statements;
 mod text;

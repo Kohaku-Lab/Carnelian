@@ -29,6 +29,11 @@ pub enum Expr {
     NoItemsOf(String),
     /// `vec![items]`
     Items(Vec<Expr>),
+    /// `vec![item; count]`
+    Filled {
+        item: Box<Expr>,
+        count: i64,
+    },
     /// `[items]`
     Array(Vec<Expr>),
     /// `Dict::new()`

@@ -1,9 +1,10 @@
 //! Values.
 
-use crate::backend::rust::heads::head;
 use crate::backend::rust::helpers::path;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
+use crate::backend::rust::values::heads::head;
+use crate::backend::rust::values::holding::of_items;
 use crate::lower::forms::{Expr, LineAt, Sign, Stmt};
 
 /// How tightly `as` binds, on the scale of `Op::binds`.
@@ -87,60 +88,6 @@ fn signed(digits: String, around: u8) -> String {
     match digits.starts_with('-') {
         true => bracketed(digits, PREFIX, around),
         false => digits,
-    }
-}
-
-/// The text of a value that holds others.
-fn of_items(one: &Expr) -> String {
-    match one {
-        Expr::Invoke { function, args } => format!("({})({})", value(function, 0), list(args)),
-        Expr::Stored { function, ty } => {
-            let mut text = value(function, 0);
-            if matches!(**function, Expr::Closure { .. } | Expr::Function { .. }) {
-                text.insert_str(0, "move ");
-            }
-
-            match ty {
-                Some(ty) => format!("std::sync::Arc::new({text}) as {ty}"),
-                None => text,
-            }
-        }
-
-        Expr::NoItems => "Vec::new()".to_owned(),
-        Expr::NoItemsOf(ty) => format!("Vec::<{ty}>::new()"),
-        Expr::Items(items) => format!("vec![{}]", list(items)),
-        Expr::Array(items) => format!("[{}]", list(items)),
-
-        Expr::NoEntries => "carnelian_std::Dict::new()".to_owned(),
-        Expr::NoEntriesOf(types) => format!("carnelian_std::Dict::<{types}>::new()"),
-        Expr::Entries(entries) => {
-            let entries =
-                entries.iter().map(|(key, one)| format!("({}, {})", value(key, 0), value(one, 0)));
-            format!("carnelian_std::Dict::from([{}])", entries.collect::<Vec<_>>().join(", "))
-        }
-
-        Expr::NoMembers => "carnelian_std::Set::new()".to_owned(),
-        Expr::NoMembersOf(ty) => format!("carnelian_std::Set::<{ty}>::new()"),
-        Expr::Members(items) => format!("carnelian_std::Set::from([{}])", list(items)),
-
-        Expr::Tuple(parts) if parts.len() == 1 => format!("({},)", list(parts)),
-        Expr::Tuple(parts) => format!("({})", list(parts)),
-
-        Expr::Record { name, fields } if fields.is_empty() => name.clone(),
-        // The parts of a tuple have numbers.
-        Expr::Record { name, fields } if fields[0].0 == "0" => {
-            let parts: Vec<String> = fields.iter().map(|(_, given)| value(given, 0)).collect();
-            format!("{name}({})", parts.join(", "))
-        }
-
-        Expr::Record { name, fields } => {
-            let fields = fields.iter().map(|(field, given)| match value(given, 0) {
-                given if given == *field => given,
-                given => format!("{field}: {given}"),
-            });
-            format!("{name} {{ {} }}", fields.collect::<Vec<_>>().join(", "))
-        }
-        _ => unreachable!("only values that hold others come here"),
     }
 }
 
@@ -276,7 +223,7 @@ fn lines(body: &[Stmt], last: &Expr) -> String {
 }
 
 /// Values with commas between them. The line of a file that nobody keeps is none of them.
-fn list(all: &[Expr]) -> String {
+pub fn list(all: &[Expr]) -> String {
     let all = all.iter().filter(|one| !matches!(one, Expr::Line(None)));
     all.map(|one| value(one, 0)).collect::<Vec<_>>().join(", ")
 }

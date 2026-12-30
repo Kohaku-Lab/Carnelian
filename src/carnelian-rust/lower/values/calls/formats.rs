@@ -3,7 +3,6 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Sign};
 use crate::lower::statements::parts;
-use crate::lower::values::collections::best::better;
 use crate::lower::values::Rep;
 use crate::program::{self, Op, Piece, Spec};
 use crate::types::Type;
@@ -48,21 +47,6 @@ impl Lowerer<'_> {
             }
         }
         template.finish(false)
-    }
-
-    /// A text or a list, several times behind each other.
-    pub fn repeated(&mut self, of: &program::Expr, times: &program::Expr) -> Expr {
-        if of.ty != Type::Str {
-            let args = vec![self.read(of), self.plain(times)];
-            return self.help(Helper::Repeat, args);
-        }
-
-        let is_settled = self.plan.ints.is_settled(times);
-        let times = match self.plain(times) {
-            Expr::Int(number) => Expr::Int(number.max(0)),
-            times => better("max", (is_settled, times), (false, Expr::Int(0))).cast("usize"),
-        };
-        self.plain(of).method("repeat", vec![times])
     }
 
     /// `print(args)`.

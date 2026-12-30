@@ -1,8 +1,7 @@
 //! The lines of a function.
 
-use crate::backend::rust::heads::head;
 use crate::backend::rust::text::Rust;
-use crate::backend::rust::values::{closure_head, value};
+use crate::backend::rust::values::{closure_head, head, value};
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
