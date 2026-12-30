@@ -105,6 +105,7 @@ impl Flow<'_> {
             Does::Order { .. }
             | Does::Delete
             | Does::DeleteSlice { .. }
+            | Does::MovesAll
             | Does::PutSlice { .. } => {
                 self.edits(does, args);
                 Owned::default()
@@ -142,6 +143,10 @@ impl Flow<'_> {
     fn edits(&mut self, does: &Does, args: &[Slot]) {
         self.changes(args[0]);
         match does {
+            Does::MovesAll => {
+                let items = self.of(args[0]).fresh();
+                self.takes_in(args[1], &items);
+            }
             Does::PutSlice { .. } => {
                 let items = self.of(args[1]).held();
                 self.takes_in(args[0], &items);

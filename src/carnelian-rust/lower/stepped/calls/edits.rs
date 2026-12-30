@@ -16,6 +16,12 @@ impl Stepped<'_, '_> {
                 let gone = Expr::call("drop", Expr::Name(self.name(args[0])));
                 vec![StmtKind::Value(gone)]
             }
+            Does::MovesAll => {
+                let mut given = vec![self.changed_there(args[0]), self.changed_there(args[1])];
+                given.push(self.low.line(self.span));
+                vec![StmtKind::Value(self.low.help(Helper::MoveAll, given))]
+            }
+
             Does::Swap => {
                 let places = [1, 2].map(|at| Expr::Name(self.name(args[at])));
                 self.low.plan.asks = self.asks("swapped", places.to_vec());

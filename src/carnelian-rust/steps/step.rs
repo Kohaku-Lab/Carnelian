@@ -277,6 +277,8 @@ pub enum Does {
         by_keys: bool,
         has_reverse: bool,
     },
+    /// Moves all items of a list into another one, which has to be empty.
+    MovesAll,
     /// What is in something now, as a new list.
     Items,
     /// How many items a list has.

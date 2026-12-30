@@ -14,14 +14,28 @@ impl Writer {
             let ty = Type::List(Box::new(sort.ty.clone()));
             list = self.call(Does::Items, vec![list], ty);
         }
-
         let reverse = sort.reverse.as_ref().map(|reverse| self.value(reverse));
+
+        // A key that looks at the list finds it empty.
+        let place = list;
+        if sort.key.is_some() && !is_new {
+            list = self.make(Make::List(Vec::new()), self.slots[place].ty.clone());
+            self.moves_all(place, list);
+        }
         let keys = sort.key.as_ref().map(|key| self.keys(list, key));
 
         let does = Does::Order { by_keys: keys.is_some(), has_reverse: reverse.is_some() };
         let args = std::iter::once(list).chain(keys).chain(reverse).collect();
         self.push(Step::Call { into: None, does, args });
-        list
+        if place != list {
+            self.moves_all(list, place);
+        }
+        place
+    }
+
+    /// Moves all items from one list to another.
+    fn moves_all(&mut self, from: Slot, to: Slot) {
+        self.push(Step::Call { into: None, does: Does::MovesAll, args: vec![from, to] });
     }
 
     /// A list with a key for each item.

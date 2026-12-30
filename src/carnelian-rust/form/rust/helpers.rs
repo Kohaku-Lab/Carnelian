@@ -241,6 +241,8 @@ pub enum Helper {
     Total,
     /// A compensated sum as the terms arrive.
     TotalFloats,
+    /// Moves all items into an empty list.
+    MoveAll,
     /// Lets two items of a list change places.
     Swap,
     /// Gives a thing itself out of the pointer that everybody shares.

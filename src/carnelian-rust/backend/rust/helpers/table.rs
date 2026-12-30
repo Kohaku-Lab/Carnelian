@@ -155,6 +155,7 @@ const TABLE: &[Row] = &[
     (Helper::SubtractSet, "subtract_set", include_str!("sources/sets/subtract_set.rs")),
     (Helper::Sum, "sum", include_str!("sources/numbers/ints/sum.rs")),
     (Helper::SumFloats, "sum_floats", include_str!("sources/numbers/floats/sum_floats.rs")),
+    (Helper::MoveAll, "move_all", include_str!("sources/lists/parts/move_all.rs")),
     (Helper::Swap, "swap", include_str!("sources/lists/parts/swap.rs")),
     (Helper::TextCount, "text_count", include_str!("sources/texts/search/text_count.rs")),
     (Helper::TextFind, "text_find", include_str!("sources/texts/search/text_find.rs")),

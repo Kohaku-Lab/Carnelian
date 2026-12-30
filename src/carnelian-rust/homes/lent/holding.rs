@@ -48,6 +48,6 @@ fn holds(does: &Does, at: usize, count: usize, stays: &dyn Fn(&Does, usize) -> b
         Does::Range { .. } | Does::Next { .. } | Does::Walk | Does::Entry(_) | Does::Looks(_) => {
             false
         }
-        Does::LetGo | Does::Swap | Does::HoldsLent => false,
+        Does::LetGo | Does::Swap | Does::HoldsLent | Does::MovesAll => false,
     }
 }
