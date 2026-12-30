@@ -39,12 +39,14 @@ fn block(lines: &mut Vec<Stmt>, known: &Known, begun: &mut Vec<String>) {
             StmtKind::Let { name, .. } | StmtKind::LetSome { name, .. } => {
                 begun.push(name.clone());
             }
+
             StmtKind::LetList { parts, .. } => begun.extend(parts.iter().cloned()),
             StmtKind::Match { takes: Some(takes), .. } if takes.starts_with("let ") => {
                 begun.extend(words(takes));
             }
             _ => {}
         }
+
         at += 1;
     }
     begun.truncate(outside);
@@ -97,6 +99,7 @@ fn is_only_put_in(value: &Expr, is_new: &impl Fn(&String) -> bool) -> bool {
     match value {
         Expr::Name(name) => is_new(name),
         Expr::Unit => true,
+
         Expr::Call { function, args } => {
             let last = function.rsplit("::").next().unwrap_or(function);
             last.starts_with(char::is_uppercase)

@@ -43,6 +43,7 @@ fn flat(line: &Stmt) -> Option<Vec<Stmt>> {
                 StmtKind::LetList { .. } | StmtKind::Match { takes: Some(_), .. }
             )
     };
+
     let is_plain = |line: &Stmt| {
         matches!(line.kind, StmtKind::For { .. } | StmtKind::While { .. } | StmtKind::If { .. })
             || matches!(line.kind, StmtKind::Value(_) | StmtKind::Assign { .. })
@@ -88,6 +89,7 @@ fn moves(lines: &mut [Stmt], at: usize, temporary: &HashSet<String>) {
 /// `name` in place of `name.to_vec()`, on the way to which each value is worked out once.
 fn hand_over(value: &mut Expr, name: &str) {
     let is_it = |one: &Expr| matches!(one, Expr::Name(one) if one == name);
+
     let is_copy = match &*value {
         Expr::Method { on, name: method, args } => {
             let is_list = is_it(on) || matches!(&**on, Expr::Borrow(inner) if is_it(inner));

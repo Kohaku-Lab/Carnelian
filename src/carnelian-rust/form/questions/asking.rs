@@ -64,6 +64,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
     let error = bad.pattern.strip_prefix("Err(")?.strip_suffix(')')?;
     let made = match raised(bad, known)? {
         Expr::Name(name) if name == error => made.clone(),
+
         mut raised if fits(made, &raised, error, known) => {
             let names = said_in(&raised);
             let name = match names.get(error) {
@@ -71,6 +72,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
                 Some(1) if !names.contains_key("error") => "error",
                 Some(_) => error,
             };
+
             put_in(&mut raised, error, Expr::name(name));
             let params = vec![name.to_owned()];
             let making = Expr::Closure { params, value: Box::new(raised) };
@@ -82,6 +84,7 @@ fn asked(line: &StmtKind, next: &StmtKind, known: &Known) -> Option<StmtKind> {
     let made = Expr::Try(Box::new(made));
     match (good.pattern.as_str(), good.body.as_slice(), takes) {
         ("Ok(_)", [], None) => Some(StmtKind::Value(made)),
+
         ("Ok(value)", [Stmt { kind: StmtKind::Last(value), .. }], Some(takes)) => {
             let mut value = value.clone();
             if said_in(&value).get("value") != Some(&1) {
@@ -124,6 +127,7 @@ fn raised(bad: &Arm, known: &Known) -> Option<Expr> {
         Expr::Call { function, args } if known.cases.contains(function) => args.first()?.clone(),
         given => given.clone(),
     };
+
     for line in before.iter().rev() {
         let StmtKind::Let { mutable: false, name, value: Some(value), .. } = &line.kind else {
             return None;

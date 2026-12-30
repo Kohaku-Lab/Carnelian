@@ -115,6 +115,7 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
         matches!(&line.kind, StmtKind::Let { value: Some(Expr::Name(one)), .. } if one == count)
     });
     let Some(takes) = takes else { return false };
+
     let is_counted = body.get(takes + 1).is_some_and(|line| counts(&line.kind, count));
     let StmtKind::Let { mutable: false, name: number, .. } = &body[takes].kind else {
         return false;
@@ -133,6 +134,7 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
             rest.remove(takes);
         }
     }
+
     let mut others = rest.iter().chain(&lines[at + 1..]);
     if !is_counted || from.unsigned_abs() > 1 << 32 || others.any(|line| line.says(count)) {
         return false;
@@ -156,6 +158,7 @@ fn counts(line: &StmtKind, count: &str) -> bool {
         return false;
     };
     let is_it = |part: &Expr, text: &str| matches!(part, Expr::Name(name) if name == text);
+
     match parts.as_slice() {
         [Ok(before), Err(left), Ok(sign), Err(right), Ok(at), Err(Expr::Line(_)), Ok(_)] => {
             let is_sum = before == "(crn::int(" && sign == ") + " && at == ").at(";

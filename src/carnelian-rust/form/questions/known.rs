@@ -64,12 +64,14 @@ fn is_data(program: &Program, ty: &Type, seen: &mut HashSet<String>) -> bool {
                     one.fields.iter().all(|field| is_data(program, &field.ty, seen))
                 })
         }
+
         Type::Enum(id) => {
             if !seen.insert(id.name.clone()) {
                 return true;
             }
             let mut all = program.enums.iter().chain(&program.other_enums);
             let parts = all.find(|one| one.name == id.name).map(|one| &one.variants);
+
             id.members.iter().all(|one| is_data(program, one, seen))
                 && (parts.is_some() || !id.members.is_empty())
                 && parts
@@ -78,6 +80,7 @@ fn is_data(program: &Program, ty: &Type, seen: &mut HashSet<String>) -> bool {
                     .flat_map(|one| &one.parts)
                     .all(|part| is_data(program, &part.ty, seen))
         }
+
         _ => true,
     }
 }
