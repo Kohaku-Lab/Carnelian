@@ -26,8 +26,17 @@ impl Checker {
         self.vars.len() - 1
     }
 
+    /// Whether a binding discards its value instead of introducing a name.
+    pub fn discarded_name(&self, name: &str) -> bool {
+        name == "_" && !self.mentions.iter().any(|one| one.name == "_")
+    }
+
     /// Lets a name mean a variable.
     pub fn name_var(&mut self, name: &Name, var: VarId) {
+        if self.discarded_name(&name.text) {
+            self.state.heap.vars[var].clear();
+            return;
+        }
         let place = self.local(var, name.span);
         self.name_place(name, place);
     }

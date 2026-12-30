@@ -18,7 +18,7 @@ impl Checker {
     ) -> StmtKind {
         self.is_not_const(name);
         let said = ty.map(|written| self.type_of(written));
-        if name.text == "_" && !self.mentions.iter().any(|one| one.name == "_") {
+        if self.discarded_name(&name.text) {
             let value = self.assigned("_", said.as_ref(), value);
             let var = self.variable("_", value.ty.clone(), Role::Local, name.span);
             return StmtKind::Set { var, value, is_first: true };

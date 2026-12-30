@@ -348,6 +348,44 @@ def main():
     assert run(folder, program) == (0, "made\n[1, 2]\n", "")
 
 
+def test_unread_underscores_in_patterns_keep_no_binding(folder: Path):
+    """Discarded fields do not acquire the type or aliases of earlier discards."""
+    program = """def two() -> tuple[int, str]:
+    return 1, "a"
+
+
+def read():
+    n, _ = two()
+    print(n, _)
+
+
+def main():
+    n, _ = two()
+    _, s = two()
+    print(n, s)
+    (a, _), _ = (two(), True)
+    b, *_ = (1, "a", True)
+    c, *_ = (2,)
+    d, *_ = [3, 4, 5]
+    print(a, b, c, d)
+    for _ in range(2):
+        _ = [3]
+    for k, _ in {"k": [5]}.items():
+        print(k)
+    row = [1]
+    _, label = (row, "row")
+    row.append(2)
+    match (1, row):
+        case (_, _):
+            print(label, row)
+    read()
+"""
+    assert run(folder, program) == (0, "1 a\n1 1 2 3\nk\nrow [1, 2]\n1 a\n", "")
+    short = program.replace("d, *_ = [3, 4, 5]", "d, *_, last = [3]")
+    code, _, error = run(folder, short)
+    assert code != 0 and "not enough items to unpack" in error, error
+
+
 def test_datetime_order_uses_the_offset_trait_bounds(folder: Path):
     """The Clone and Copy implementations require the time zone's associated offset type."""
     program = """from rust.chrono import DateTime, Utc

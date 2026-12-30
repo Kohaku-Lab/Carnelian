@@ -72,9 +72,24 @@ impl Checker {
             ty: types[at].clone(),
             span,
         };
-        let middle: Vec<_> = (rest..end).map(part).collect();
 
-        let known = match &names[rest].kind {
+        let mut parts: Vec<_> = (0..rest).map(part).collect();
+        let target = &names[rest];
+        let rest = match &target.kind {
+            tree::ExprKind::Name(n) if self.discarded_name(n) => {
+                Expr { kind: ExprKind::Tuple(vec![]), ty: Type::Tuple(vec![]), span }
+            }
+            _ => self.rest_list(target, (rest..end).map(part).collect()),
+        };
+        parts.push(rest);
+        parts.extend((end..types.len()).map(part));
+        parts
+    }
+
+    /// A named rest list has a single item type.
+    fn rest_list(&mut self, target: &tree::Expr, middle: Vec<Expr>) -> Expr {
+        let span = target.span;
+        let known = match &target.kind {
             tree::ExprKind::Name(name) => self.type_of_name(name),
             _ => None,
         };
@@ -90,10 +105,7 @@ impl Checker {
         };
 
         let kind = ExprKind::List(middle.into_iter().map(|one| self.item(one, &item)).collect());
-        let mut parts: Vec<_> = (0..rest).map(part).collect();
-        parts.push(Expr { kind, ty: Type::List(Box::new(item)), span });
-        parts.extend((end..types.len()).map(part));
-        parts
+        Expr { kind, ty: Type::List(Box::new(item)), span }
     }
 }
 
