@@ -57,6 +57,9 @@ fn holds(out: &mut Rust, one: &Struct) {
             out.line(0, "#[allow(non_camel_case_types)]", origin);
         }
         handle(out, one);
+        if one.can.iter().any(|ability| ability == "Debug") {
+            super::debug::handle(out, one);
+        }
     }
 
     out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
@@ -80,8 +83,7 @@ fn holds(out: &mut Rust, one: &Struct) {
 
 /// Writes the type that everybody who has an object holds: a pointer to what is in it.
 fn handle(out: &mut Rust, one: &Struct) {
-    let traits =
-        one.can.iter().filter(|one| matches!(one.as_str(), "Clone" | "Debug" | "PartialEq" | "Eq"));
+    let traits = one.can.iter().filter(|one| matches!(one.as_str(), "Clone" | "PartialEq" | "Eq"));
     let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
     let (word, name) = (public(one.public), &one.name);
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);

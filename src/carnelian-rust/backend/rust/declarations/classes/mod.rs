@@ -1,6 +1,7 @@
 //! Classes and errors.
 
 pub mod apart;
+mod debug;
 mod fields;
 mod records;
 mod recursive;
