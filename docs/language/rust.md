@@ -62,6 +62,18 @@ A `regex::Match` refers to the searched text. Keep that text in scope while usin
 gives text you can return or store. Rust's `found.start()` counts UTF-8 bytes; Carnelian string indexes count
 characters. For matches with character offsets, use [std.regex](../library/README.md#stdregex).
 
+### The same result for lists
+
+For finite lists of integers, these give the same values without a Rust import. Take `flatten`
+and `interleave` from [std.seq](../library/README.md#stdseq).
+
+| Rust | Carnelian |
+|---|---|
+| `itertools::concat(groups)` | `flatten(groups)` |
+| `itertools::interleave(a, b).collect::<Vec<_>>()` | `interleave(a, b)` |
+| `itertools::equal(a, b)` | `a == b` |
+| `rand::distr::slice::Choose::new(&items).unwrap().num_choices().get()` for nonempty `items` | `len(items)` |
+
 ### Values that change
 
 ```python
