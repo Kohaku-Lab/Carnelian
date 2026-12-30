@@ -19,7 +19,16 @@ def add_total(mutable rows: list[list[int]]):
     rows.append([len(rows)])
 
 
+def checkout(base: list[list[int]]) -> list[list[int]]:
+    rows = base[:]
+    rows.append([])
+    rows[-1].append(8)
+    return rows
+
+
 def main():
+    base = [[10]]
+    print(checkout(base), base)
     vip = Card("Ann")
     cards = [Card("Bo"), vip]
     prioritize(cards, vip)

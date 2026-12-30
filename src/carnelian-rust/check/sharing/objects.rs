@@ -32,10 +32,12 @@ impl Checker {
             {
                 Nodes::new()
             }
+
             ExprKind::Local(var) => self.state.heap.vars[*var].clone(),
             ExprKind::Field { of, name } => self.part(of, &Step::Field(name.clone())),
             ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),
-            ExprKind::Index { of, .. } | ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
+            ExprKind::Index { of, .. } => self.index_nodes(of, value.span),
+            ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
             ExprKind::Const(name) => self.of_the_file(name),
             ExprKind::ClassConst { of, name } => self.of_class_const(of, name),
 

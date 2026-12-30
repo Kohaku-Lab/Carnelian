@@ -41,6 +41,15 @@ impl Checker {
         self.store_nodes(into, &Step::Key, &keys, &Nodes::new(), dict.span);
     }
 
+    /// The fresh row at `rows[-1]`, or all rows the index might denote.
+    pub(super) fn index_nodes(&mut self, rows: &Expr, span: Span) -> Nodes {
+        if let Some(last) = self.state.heap.results.get(&Site::last(span)) {
+            return last.clone();
+        }
+        let nodes = self.nodes(rows);
+        self.state.heap.step(&nodes, &Step::Item)
+    }
+
     /// A `clear()` statement releases every key and item of one known collection.
     pub fn forget_cleared(&mut self, value: &Expr) {
         let ExprKind::Method { method: Method::Clear, of, .. } = &value.kind else { return };

@@ -1,8 +1,11 @@
 //! Adjacent operations on the same collection entry.
 
 use crate::check::checker::Checker;
+use crate::check::sharing::{Nodes, Site};
+use crate::program;
 use crate::syntax::tree::{Arg, Expr, ExprKind, Name, Stmt, StmtKind};
 use crate::syntax::write_value;
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 /// The name bound to `dict.get(key, [])` and the pieces of that lookup.
@@ -41,6 +44,35 @@ fn appended<'a>(line: &'a Stmt, name: &str) -> Option<&'a Expr> {
 }
 
 impl Checker {
+    /// The row at `rows[-1]` in a method call immediately after `rows.append([])`.
+    pub fn appended_row(
+        &mut self,
+        previous: Option<&program::Stmt>,
+        line: &Stmt,
+    ) -> Option<(Site, Nodes)> {
+        let program::StmtKind::Value(call) = &previous?.kind else { return None };
+        let program::ExprKind::Method { method: Method::Append, of, args } = &call.kind else {
+            return None;
+        };
+        let program::ExprKind::Local(list) = of.kind else { return None };
+        let [row] = args.as_slice() else { return None };
+        if !matches!(&row.kind, program::ExprKind::List(items) if items.is_empty()) {
+            return None;
+        }
+
+        let StmtKind::Value(call) = &line.kind else { return None };
+        let ExprKind::Call { callee, args } = &call.kind else { return None };
+        let ExprKind::Attribute { of: receiver, .. } = &callee.kind else { return None };
+        let ExprKind::Index { of, at } = &receiver.kind else { return None };
+        let program::ExprKind::Local(owner) = self.meaning(of.name()?)?.place.kind else {
+            return None;
+        };
+        if owner != list || write_value(at) != "-1" || !args.iter().all(|arg| plain(&arg.value)) {
+            return None;
+        }
+        Some((Site::last(receiver.span), self.nodes(row)))
+    }
+
     /// `b = a[-1]` followed by `a.pop()` takes one item out and gives it to `b`.
     pub fn popped_item(&self, lines: &[Stmt]) -> Option<Stmt> {
         let [get, pop, ..] = lines else { return None };

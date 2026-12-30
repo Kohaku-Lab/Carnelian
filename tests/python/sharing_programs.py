@@ -2,6 +2,30 @@
 
 # Two sides would show different things in Rust, so the compiler has to refuse these.
 REFUSED = {
+    "the new row still holds what is put into it": """
+def run() -> int:
+    shared = [1]
+    rows: list[list[list[int]]] = []
+    rows.append([])
+    rows[-1].append(shared)
+    shared.append(2)
+    return len(rows[-1][0])
+""",
+    "popping the new row exposes the shared row again": """
+def run(base: list[list[int]]) -> int:
+    rows = base[:]
+    rows.append([])
+    rows.pop()
+    rows[-1].append(8)
+    return len(base[-1])
+""",
+    "the first row is not the new last row": """
+def run(base: list[list[int]]) -> int:
+    rows = base[:]
+    rows.append([])
+    rows[0].append(8)
+    return len(base[0])
+""",
     "clearing one of two lists still leaves the other": """
 def run(i: int) -> int:
     item = [1]

@@ -52,6 +52,11 @@ impl Site {
     /// The first `part` for objects that are taken out of others.
     pub const FOCUS: usize = 100;
 
+    /// A reference to the last item just appended to a list.
+    pub fn last(span: Span) -> Self {
+        Self::new(span, 0)
+    }
+
     /// The site of a value.
     pub fn new(span: Span, part: usize) -> Self {
         Self { start: span.start, end: span.end, part }

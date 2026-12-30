@@ -36,13 +36,14 @@ impl Checker {
             let before: Vec<bool> = self.loops.iter().map(|one| one.is_ending).collect();
             self.ends_loops(&lines[at..]);
             self.line = line.span.start;
+            let last = self.appended_row(block.last(), line);
             self.state.heap.begin_line();
+            self.state.heap.results.extend(last);
             if !line.blocks().is_empty() {
                 self.let_go();
             }
-            let kinds = self.statement(line);
 
-            for kind in kinds {
+            for kind in self.statement(line) {
                 let made = Stmt { kind, span: line.span };
                 made.values().into_iter().for_each(|value| self.settled(value));
                 let is_whole = matches!(made.kind, StmtKind::Value(_));
