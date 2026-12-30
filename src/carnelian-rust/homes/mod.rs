@@ -7,13 +7,11 @@
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `choosing`: how each thing is had, by its words or by what its steps show
-//! - `above`: methods that run where a class above or a trait is called
 //! - `reach`: which types a value of a type can hold
 //! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `refused`: what is said where a word does not hold
 
-mod above;
 mod calls;
 mod choosing;
 mod flow;
@@ -30,7 +28,7 @@ pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 use std::collections::BTreeMap;
 
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::homes::above::Above;
+use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::homes::lent::kept;
 use crate::homes::reach::Reach;
@@ -80,7 +78,7 @@ pub fn check(
 
     let above: Above = program
         .all_functions()
-        .map(|(one, class)| (name_of(&one.name, class), above::above(program, one, class)))
+        .map(|(one, class)| (name_of(&one.name, class), above(program, one, class)))
         .filter(|(_, above)| !above.is_empty())
         .collect();
 
@@ -93,7 +91,7 @@ pub fn check(
             next.entry(name.clone()).or_default().joins(&summary);
         }
         for (name, above) in &above {
-            above::stands_in(&mut next, name, above);
+            stands_in(&mut next, name, above);
         }
 
         if next == summaries {
@@ -105,7 +103,7 @@ pub fn check(
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let views = bodies.iter().flat_map(|(_, body)| kept(body));
     let found = found.chain(views).chain(callbacks);
-    let found = found.chain(above::unknown(program, &summaries, far)).collect();
+    let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lent::lends(program, &bodies, &above), summaries)
 }
 
