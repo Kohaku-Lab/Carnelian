@@ -1,0 +1,64 @@
+"""Everything that lets go of what was at a place."""
+
+from rust.crate.bell import Bell
+
+
+class Door:
+    bell: Bell
+    spare: Bell | None = None
+
+
+def new_field(mutable door: Door, bell: Bell):
+    door.bell = bell
+
+
+def no_field(mutable door: Door):
+    door.spare = None
+
+
+def new_item(mutable bells: list[Bell], bell: Bell):
+    bells[0] = bell
+
+
+def new_value(mutable bells: dict[str, Bell], bell: Bell):
+    bells["a"] = bell
+
+
+def new_slice(mutable bells: list[Bell], other: list[Bell]):
+    bells[0:1] = other
+
+
+def remove_at(mutable bells: list[Bell]):
+    bells.pop(0)
+
+
+def shorten(mutable bells: list[Bell]):
+    bells[:] = [bells[1]]
+
+
+def delete_value(mutable bells: dict[str, Bell]):
+    del bells["a"]
+
+
+def delete_slice(mutable bells: list[Bell]):
+    del bells[0:1]
+
+
+def pop_item(mutable bells: list[Bell]):
+    bells.pop()
+
+
+def pop_value(mutable bells: dict[str, Bell]):
+    bells.pop("a")
+
+
+def clear_list(mutable bells: list[Bell]):
+    bells.clear()
+
+
+def clear_dict(mutable bells: dict[str, Bell]):
+    bells.clear()
+
+
+def update_dict(mutable bells: dict[str, Bell], other: dict[str, Bell]):
+    bells.update(other)

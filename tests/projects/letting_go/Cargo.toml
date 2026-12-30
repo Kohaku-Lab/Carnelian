@@ -1,0 +1,14 @@
+# Everything that lets go of a value from a crate, whose `Drop` looks at what it was in.
+[package]
+name = "letting_go"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+carnelian-std = { path = "../../../src/carnelian-std" }
+
+[build-dependencies]
+carnelian = { path = "../../.." }
