@@ -58,6 +58,10 @@ constructs a variant and `case SeekFrom.End(offset):` reads its field. For a Rus
 `#[non_exhaustive]`, add `case _:` even if you listed every variant you know. Comparison requires
 Rust's `PartialEq` implementation.
 
+A single imported error in `except UrlError as problem:` binds the original error. You can
+`match problem:` with `case UrlError.InvalidIpv6Address:`. `print(problem)` displays the message;
+use `str(problem)` to store it as text.
+
 A `regex::Match` refers to the searched text. Keep that text in scope while using the match. `found.as_str()`
 gives text you can return or store. Rust's `found.start()` counts UTF-8 bytes; Carnelian string indexes count
 characters. For matches with character offsets, use [std.regex](../library/README.md#stdregex).

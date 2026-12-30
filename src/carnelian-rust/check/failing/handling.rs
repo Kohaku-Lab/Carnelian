@@ -22,14 +22,14 @@ pub struct Caught {
 }
 
 impl Checker {
-    /// The variable for the error of an `except`: the error itself where it can only be one of the
-    /// program, and what it says as text otherwise. Gives whether it is that text.
+    /// The caught object for a single named class or crate error, or text for an untyped handler.
     pub fn error_var(&mut self, handler: &tree::Handler) -> Option<(VarId, bool)> {
         let name = handler.name.as_ref()?;
         let own = match handler.errors.as_slice() {
             [only] if self.errors.contains(&self.full(&only.text)) => {
                 Some(Type::Class(self.full(&only.text), Vec::new()))
             }
+            [only] => self.taken_type(&only.text).and_then(|path| self.rust_type(path, Vec::new())),
             _ => None,
         };
 

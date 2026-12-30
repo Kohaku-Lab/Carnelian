@@ -81,6 +81,29 @@ def main():
     assert run(folder, program) == (0, "tea\n", "")
 
 
+def test_caught_rust_error_keeps_its_type(folder: Path):
+    """A crate error can be displayed, compared and matched, but is not already a string."""
+    program = """from rust.url import Url, ParseError as UrlError
+
+
+def main():
+    try:
+        Url.parse("http://[:::1]")
+    except UrlError as problem:
+        print(problem, str(problem))
+        print(problem == UrlError.InvalidIpv6Address)
+        match problem:
+            case UrlError.InvalidIpv6Address:
+                print("bad address")
+            case _:
+                print("other")
+"""
+    message = "invalid IPv6 address"
+    assert run(folder, program) == (0, f"{message} {message}\nTrue\nbad address\n", "")
+    code, _, error = run(folder, program.replace("str(problem)", "problem.upper()"))
+    assert code != 0 and "has no `upper`" in error, error
+
+
 def test_crate_values_and_opaque_iterators_feed_loops(folder: Path):
     """An owned directory walk and a borrowed group produce items without collecting them."""
     (folder / "pages").mkdir()
