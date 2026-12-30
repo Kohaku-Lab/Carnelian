@@ -39,7 +39,7 @@ impl Checker {
     }
 
     /// The same for a function of the language that only gives something to go through.
-    fn known_source(&mut self, source: &tree::Expr) -> Option<(Source, Part)> {
+    pub fn known_source(&mut self, source: &tree::Expr) -> Option<(Source, Part)> {
         if let tree::ExprKind::Call { callee, args } = &source.kind {
             let is_plain = args.iter().all(|arg| arg.name.is_none());
             let has_start = args.get(1).and_then(|arg| arg.name.as_ref());

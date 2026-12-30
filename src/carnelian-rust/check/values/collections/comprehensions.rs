@@ -4,11 +4,13 @@ use crate::check::checker::Checker;
 use crate::check::sharing::Step;
 use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
-use crate::check::values::collections::sources::Items;
+use crate::check::values::collections::sources::{Items, Part};
 use crate::check::values::value::fitted;
+use crate::diagnostics::Kind;
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;
 use crate::syntax::tree;
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 /// Iteration, unpacking, filters and the element must all be safe to omit.
@@ -72,12 +74,105 @@ impl Checker {
             let key = checker.value(&one.key);
             let value = checker.value_as(&one.value, wanted.map(|(_, value)| value));
             let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
-            if key.ty.can_change() {
-                checker.collect_at(span, dict_of(&key, &value), &Step::Key, &key);
-            }
-            checker.collect(span, dict_of(&key, &value), &value);
-            (key, value)
+            checker.collect_pair(key, value, span)
         });
+        self.pairs(each, key, value, span)
+    }
+
+    /// `dict(pairs)` or a shallow copy of an existing dict.
+    pub fn new_dict(
+        &mut self,
+        written: &tree::Expr,
+        wanted: Option<&Type>,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        if let Some((source, part)) = self.known_source(written) {
+            return self.dict_from_pairs(source, part, span, written.span);
+        }
+        let hint = match (&written.kind, wanted) {
+            (tree::ExprKind::List(_), Some(Type::Dict(k, v))) => {
+                let pair = Type::Tuple(vec![(**k).clone(), (**v).clone()]);
+                Some(Type::List(Box::new(pair)))
+            }
+            _ => None,
+        };
+
+        let of = self.value_as(written, hint.as_ref());
+        match &of.ty {
+            Type::Dict(..) => {
+                let ty = of.ty.clone();
+                (ExprKind::Builtin { function: Function::Dict, args: vec![of] }, ty)
+            }
+            Type::List(item) => {
+                let part = Part::of((**item).clone(), &of);
+                self.dict_from_pairs(Source::List(of), part, span, written.span)
+            }
+            _ => self.not_pairs(written.span),
+        }
+    }
+
+    /// The valid argument shapes of `dict`.
+    fn not_pairs(&mut self, span: Span) -> (ExprKind, Type) {
+        if !self.is_said(span) {
+            self.wrong(
+                Kind::Type,
+                span,
+                "`dict` takes a list of pairs, `zip(keys, values)` or a dict",
+            );
+        }
+        self.broken()
+    }
+
+    /// Unpacks a list item or both sides of a zip in a single pass.
+    fn dict_from_pairs(
+        &mut self,
+        source: Source,
+        part: Part,
+        span: Span,
+        argument: Span,
+    ) -> (ExprKind, Type) {
+        let target = match (&source, &part) {
+            (Source::List(_), Part::One { ty: Type::Tuple(parts), .. }) if parts.len() == 2 => {
+                let names = ["key", "value"]
+                    .map(|word| tree::Pattern::Name(tree::Name { text: word.to_owned(), span }));
+                tree::Pattern::Several(Vec::from(names))
+            }
+            (Source::Zip(_), Part::Several(parts)) if parts.len() == 2 => part.names(span, &mut 0),
+            _ => return self.not_pairs(argument),
+        };
+
+        let (Items { vars: items, slots }, (key, value)) =
+            self.repeated(part.places(), span, |checker| {
+                let items = checker.items(&target, &part, false);
+                let (key, value) = match &part {
+                    Part::One { .. } => {
+                        (checker.local(items.vars[0], span), checker.local(items.vars[1], span))
+                    }
+
+                    Part::Several(parts) => {
+                        let mut vars = items.vars.iter().copied();
+                        let key = checker.whole_item(&parts[0], &mut vars, span);
+                        (key, checker.whole_item(&parts[1], &mut vars, span))
+                    }
+                };
+                (items, checker.collect_pair(key, value, span))
+            });
+
+        let each = Each { items, slots, source, conditions: Vec::new(), next: None };
+        self.pairs(each, key, value, span)
+    }
+
+    /// The key and value stored by one iteration.
+    fn collect_pair(&mut self, key: Expr, value: Expr, span: Span) -> (Expr, Expr) {
+        if key.ty.can_change() {
+            self.collect_at(span, dict_of(&key, &value), &Step::Key, &key);
+        }
+        self.collect(span, dict_of(&key, &value), &value);
+        (key, value)
+    }
+
+    /// A dict filled in source order.
+    fn pairs(&mut self, each: Each, key: Expr, value: Expr, span: Span) -> (ExprKind, Type) {
         self.need_key(&key.ty, key.span);
         self.each_alone(&each, &[&key, &value]);
 

@@ -1,0 +1,26 @@
+"""A dict from pairs, and a value as it appears inside a collection."""
+
+
+class Label:
+    name: str
+
+    def __str__(self) -> str:
+        return self.name
+
+    def __repr__(self) -> str:
+        return f"Label({self.name!r})"
+
+
+def main():
+    pairs = [("tea", 1), ("milk", 2), ("tea", 3)]
+    counts = dict(pairs)
+    other = dict(counts)
+    other["milk"] = 4
+    empty: dict[str, int] = dict([])
+    print(counts, other, empty)
+    print(dict(zip(["tea", "milk", "tea", "extra"], [1, 2, 3])))
+    print(dict(zip([1, 2], zip([3, 4], ["a", "b"]))))
+    print(repr("tea\n"), repr(b"tea"), repr(None))
+    print(repr([True, False]), repr(counts), repr([b"\x00\xff"]))
+    label = Label("tea")
+    print(str(label), repr(label))

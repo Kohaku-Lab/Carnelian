@@ -76,8 +76,10 @@ impl Lowerer<'_> {
             Function::Int => (self.int(args, span), Rep::Plain),
             Function::Float => (self.float(args), Rep::Plain),
             Function::Str => self.str(first),
+            Function::Repr => (self.repr_text(first), Rep::New),
             Function::Len => (self.len(first), Rep::Plain),
             Function::Clone => (self.asked_for(first), Rep::New),
+            Function::Dict => (self.owned(first), Rep::New),
 
             Function::Bytes => match &first.ty {
                 Type::List(item) if **item == Type::Int => {
@@ -117,6 +119,28 @@ impl Lowerer<'_> {
             Type::Int | Type::BigInt => self.float_of(&args[0]),
             _ => self.with_texts(Helper::ParseFloat, args),
         }
+    }
+
+    /// The spelling of a value, including the quotes around text.
+    fn repr_text(&mut self, value: &program::Expr) -> Expr {
+        if matches!(value.kind, ExprKind::Nothing) {
+            return Expr::Text("None".to_owned()).to_text();
+        }
+        if super::has_bytes(&value.ty) {
+            return self.shown_bytes(value);
+        }
+        if matches!(value.ty, Type::Rust(_))
+            || value.ty.key().is_some_and(|n| self.errors.contains(n))
+        {
+            return self.plain(value).method("to_string", vec![]);
+        }
+
+        self.is_shown(&value.ty);
+        let arg = match value.ty {
+            Type::Maybe(_) => self.read(value).borrow(),
+            _ => self.shown_item(value),
+        };
+        self.help(Helper::Repr, vec![arg])
     }
 
     /// `str(value)`.

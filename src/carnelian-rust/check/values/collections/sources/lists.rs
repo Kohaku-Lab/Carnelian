@@ -61,7 +61,7 @@ impl Checker {
     }
 
     /// An item as one value: a tuple, where it is several values side by side.
-    fn whole_item(
+    pub fn whole_item(
         &mut self,
         part: &Part,
         vars: &mut dyn Iterator<Item = VarId>,

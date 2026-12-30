@@ -150,7 +150,8 @@ def receipt(name: str, price: float) -> str:
 
 `receipt("tea", 1250.0)` left-aligns the name in 12 characters and writes the price as `1,250.00`.
 Use `>` to align right, `^` to center, `f"{n:05}"` for leading zeros and `f"{part:.1%}"` for a percentage.
-`f"{name!r}"` includes quotes and escapes. `f"{name=}"` adds the name as well.
+`repr(name)` and `f"{name!r}"` include quotes and escapes: `repr("tea")` gives `"'tea'"`.
+`f"{name=}"` adds the name as well.
 
 - Use either quote, triple quotes for multiple lines and raw strings such as `r"C:\tea"` for literal backslashes.
 - Adjacent literals join: `"tea " "shop"` gives `"tea shop"`. You can also join f-strings or adjacent byte literals.
@@ -209,6 +210,7 @@ The right side is evaluated before assignment, so `xs[i], xs[j] = xs[j], xs[i]` 
 A starred name collects the remaining items in a new list. A wrong item count stops the program before assignment.
 
 A tuple holds up to eight values, each with its own type. `pair[0]` selects a fixed position. A tuple is immutable.
+When the number of items is known only at run time, keep them in a list.
 
 Lists and tuples compare from left to right. The first difference decides: `[1, 9] < [2, 0]`.
 If one list is a prefix of the other, the shorter comes first: `[1] < [1, 9]`.
@@ -240,7 +242,9 @@ def positions(words: list[str]) -> dict[str, list[int]]:
   After `row = d.setdefault(key, [])`, `row.append(1)` changes the list in `d`.
 - `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries. `d.pop(key, default)`,
   `d.popitem()`, `del d[key]` and `d.clear()` remove entries.
-- `d.copy()`, `{**d, "tea": 3}` and `d | other` make new dicts. The last value for a key wins without moving it.
+- `dict([("tea", 2), ("milk", 1)])` builds a dict from pairs. `dict(zip(names, counts))` stops at the shorter input.
+  The last value for a key wins without moving it.
+- `dict(d)` and `d.copy()` copy the outer dict. `{**d, "tea": 3}` and `d | other` also make new dicts.
 - Iterate over keys, `d.items()` or `d.values()`. In `for key, n in d.items():`, `d[key] = n + 1` updates
   the current entry. To remove a key and keep iterating, loop over `list(d)` instead.
 

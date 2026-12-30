@@ -140,3 +140,28 @@ main.crn:100:5: type: another part of this line changes this at the same time
 100 |     d.setdefault("x", []).append(len(d))
     |     ^^^^^^^^^^^^^^^^^^^^^
     = do one of them on a line before: first = ...
+
+main.crn:104:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+    |
+104 |     print(dict(xs))
+    |                ^^
+
+main.crn:105:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+    |
+105 |     print(dict(zip(xs, xs, xs)))
+    |                ^^^^^^^^^^^^^^^
+
+main.crn:106:11: type: list[int] cannot be a key or in a set, because it can change
+    |
+106 |     print(dict([([1], 2)]))
+    |           ^^^^^^^^^^^^^^^^
+
+main.crn:107:11: type: a tuple needs a fixed number of items; use a list instead
+    |
+107 |     print(tuple(xs))
+    |           ^^^^^^^^^
+
+main.crn:108:16: type: `dict` takes a list of pairs, `zip(keys, values)` or a dict
+    |
+108 |     print(dict(42))
+    |                ^^

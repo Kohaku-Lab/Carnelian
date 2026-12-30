@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Site, Step};
 use crate::program::{Expr, ExprKind, Param, RustName};
 use crate::source::Span;
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 /// The `part` of a site for what a call gives.
@@ -135,9 +135,9 @@ impl Checker {
                 self.items_from(&node, &[&**of]);
             }
             ExprKind::Sorted(sort) => self.items_from(&node, &[&sort.list]),
-            ExprKind::Options { parts, reserved: _ } | ExprKind::Spread(parts) => {
-                self.items_from(&node, &parts.iter().collect::<Vec<_>>())
-            }
+            ExprKind::Builtin { function: Function::Dict, args: parts }
+            | ExprKind::Options { parts, .. }
+            | ExprKind::Spread(parts) => self.items_from(&node, &parts.iter().collect::<Vec<_>>()),
             ExprKind::Join { left, right } | ExprKind::Arithmetic { left, right, .. } => {
                 self.items_from(&node, &[&**left, &**right]);
             }

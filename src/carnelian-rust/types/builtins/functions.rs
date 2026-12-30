@@ -17,6 +17,8 @@ pub enum Function {
     Chr,
     /// `clone(x)`
     Clone,
+    /// `dict(pairs)`
+    Dict,
     /// `divmod(a, b)`
     Divmod,
     /// `enumerate(xs)`
@@ -59,6 +61,8 @@ pub enum Function {
     ReadBytes,
     /// `read_text(path)`
     ReadText,
+    /// `repr(x)`
+    Repr,
     /// `reversed(xs)`
     Reversed,
     /// `round(x)`
@@ -81,7 +85,7 @@ pub enum Function {
 
 impl Function {
     /// All of them, by their names.
-    pub const ALL: [(&'static str, Function); 36] = [
+    pub const ALL: [(&'static str, Function); 38] = [
         ("abs", Function::Abs),
         ("all", Function::All),
         ("any", Function::Any),
@@ -90,6 +94,7 @@ impl Function {
         ("bytes", Function::Bytes),
         ("chr", Function::Chr),
         ("clone", Function::Clone),
+        ("dict", Function::Dict),
         ("divmod", Function::Divmod),
         ("enumerate", Function::Enumerate),
         ("filter", Function::Filter),
@@ -109,6 +114,7 @@ impl Function {
         ("range", Function::Range),
         ("read_bytes", Function::ReadBytes),
         ("read_text", Function::ReadText),
+        ("repr", Function::Repr),
         ("reversed", Function::Reversed),
         ("round", Function::Round),
         ("set", Function::Set),

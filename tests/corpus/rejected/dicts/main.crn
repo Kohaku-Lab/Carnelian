@@ -98,3 +98,11 @@ def shared_popitem():
 def during_insertion():
     d: dict[str, list[int]] = {}
     d.setdefault("x", []).append(len(d))
+
+
+def not_pairs(xs: list[int]):
+    print(dict(xs))
+    print(dict(zip(xs, xs, xs)))
+    print(dict([([1], 2)]))
+    print(tuple(xs))
+    print(dict(42))

@@ -18,6 +18,7 @@ impl Checker {
         &mut self,
         function: Function,
         args: &[tree::Arg],
+        wanted: Option<&Type>,
         call: &tree::Expr,
     ) -> (ExprKind, Type) {
         if function.is_source() {
@@ -51,14 +52,25 @@ impl Checker {
             return self.not_called(args);
         }
 
-        if let Function::Any | Function::All = function {
-            let test = self.test(function == Function::All, &args[0].value, call.span);
-            return (test, Type::Bool);
+        let first = &args[0].value;
+        match function {
+            Function::Any | Function::All => {
+                let test = self.test(function == Function::All, first, call.span);
+                (test, Type::Bool)
+            }
+            Function::List => self.new_list(first, call.span),
+            Function::Dict => self.new_dict(first, wanted, call.span),
+            _ => self.call_values(function, args, call),
         }
-        if function == Function::List {
-            return self.new_list(&args[0].value, call.span);
-        }
+    }
 
+    /// A builtin whose arguments are ordinary values.
+    fn call_values(
+        &mut self,
+        function: Function,
+        args: &[tree::Arg],
+        call: &tree::Expr,
+    ) -> (ExprKind, Type) {
         let args = self.given_to(function, args);
         match function {
             Function::Pow => {
@@ -109,7 +121,7 @@ impl Checker {
             Function::BigInt => Type::BigInt,
             Function::Clone => self.of_its_own(first),
             Function::Float => Type::Float,
-            Function::Str | Function::ReadText => Type::Str,
+            Function::Str | Function::Repr | Function::ReadText => Type::Str,
             Function::Bytes | Function::ReadBytes => Type::Bytes,
             Function::Print | Function::WriteBytes | Function::WriteText => Type::None,
 
@@ -202,7 +214,8 @@ impl Checker {
                 (is_right, "takes ints from 0 to 255")
             }
 
-            Function::Print | Function::Str => return self.need_text(arg),
+            Function::Repr if matches!(arg.kind, ExprKind::Nothing) => return,
+            Function::Print | Function::Str | Function::Repr => return self.need_text(arg),
             Function::Abs | Function::Round => (ty.is_number(), "takes a number"),
             Function::Hash => {
                 (super::numbers::has_number(arg), "takes integers, text, bytes or their tuples")
@@ -255,6 +268,7 @@ fn written(function: Function) -> &'static str {
         Function::All => "all(x > 0 for x in xs)",
         Function::Any => "any(x > 0 for x in xs)",
         Function::Bool => "bool(x)",
+        Function::Dict => "dict(pairs)",
         Function::Divmod => "divmod(a, b)",
         Function::Pow => "pow(a, b)",
 
@@ -271,6 +285,7 @@ fn written(function: Function) -> &'static str {
         Function::Min => "min(xs)",
         Function::ReadBytes => "read_bytes(path)",
         Function::ReadText => "read_text(path)",
+        Function::Repr => "repr(x)",
         Function::Round => "round(x)",
         Function::Str => "str(x)",
         Function::Sum => "sum(xs)",

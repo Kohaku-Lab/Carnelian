@@ -102,9 +102,16 @@ impl Checker {
         if let Some(size) = Size::named(name) {
             return self.of_size(size, args, call);
         }
+
         match Function::named(name) {
             Some(Function::Set) => self.new_set(args, wanted, call),
-            Some(function) => self.builtin(function, args, call),
+            Some(function) => self.builtin(function, args, wanted, call),
+
+            None if name == "tuple" => {
+                let message = "a tuple needs a fixed number of items; use a list instead";
+                self.wrong(Kind::Type, call.span, message);
+                self.broken()
+            }
             None => {
                 self.no_function(name, callee.span);
                 self.not_called(args)
