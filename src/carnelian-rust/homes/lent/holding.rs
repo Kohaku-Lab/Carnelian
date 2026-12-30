@@ -46,5 +46,6 @@ fn holds(does: &Does, at: usize, count: usize, stays: &dyn Fn(&Does, usize) -> b
         Does::Delete | Does::DeleteSlice { .. } | Does::PutSlice { .. } | Does::Says => false,
         Does::Order { .. } | Does::Items | Does::Count | Does::HasCount(_) => false,
         Does::Range { .. } | Does::Next | Does::Walk | Does::Entry(_) | Does::Looks(_) => false,
+        Does::LetGo | Does::Swap => false,
     }
 }
