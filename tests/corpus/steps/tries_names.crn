@@ -1,0 +1,53 @@
+"""Names of a `try` that has a `finally`."""
+
+
+class Bad(Exception):
+    level: int
+
+
+def risky(n: int) -> int raise Bad:
+    if n > 2:
+        raise Bad(n)
+    return n
+
+
+def once(n: int) -> str:
+    seen: list[str] = []
+    try:
+        path = f"p{n}"
+        large = [n, n + 1]
+        for name in ["a", "b"]:
+            result = risky(n) or raise
+            large.append(result)
+            seen.append(f"{path}{name}{len(large)}")
+
+        try:
+            again = risky(n + 2) or raise
+            seen.append(f"{path}{again}{large}")
+        except Bad as error:
+            seen.append(f"inner {error.level} {path} {large}")
+    except Bad as error:
+        seen.append(f"outer {error.level}")
+    finally:
+        seen.append("end")
+    return " ".join(seen)
+
+
+def plain(n: int) -> list[int]:
+    rows: list[int] = []
+    try:
+        first = [n]
+        second = n * 2
+        first.append(second)
+        rows.extend(first)
+        rows.append(second)
+    finally:
+        rows.append(0)
+    return rows
+
+
+def main():
+    print(once(0))
+    print(once(1))
+    print(once(3))
+    print(plain(4))

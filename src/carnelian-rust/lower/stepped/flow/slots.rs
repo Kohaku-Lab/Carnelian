@@ -43,6 +43,8 @@ pub struct Slots {
     begins: HashMap<(Block, usize), Vec<(Slot, bool)>>,
     /// Those that begin right where they get their value, wherever that is.
     at_once: HashSet<Slot>,
+    /// Those of them that only ever get another value, each in a branch of its own.
+    put_at_once: HashSet<Slot>,
     changes: HashSet<Slot>,
     used: HashSet<Slot>,
     /// Unnamed pointers read just once in the block that made them.
@@ -99,6 +101,9 @@ impl Slots {
         let count = |one: &Seen| firsts.iter().filter(|first| is_below(first, one)).count();
         if seen.iter().all(|one| count(one) == 1) {
             self.at_once.insert(slot);
+            if firsts.iter().all(|one| one.how == How::Again) {
+                self.put_at_once.insert(slot);
+            }
             return;
         }
 
@@ -127,6 +132,11 @@ impl Slots {
     /// Whether a variable begins where it gets its value.
     pub fn begins_here(&self, slot: Slot) -> bool {
         self.at_once.contains(&slot)
+    }
+
+    /// Whether a variable begins where it gets another value, as it never had one before.
+    pub fn begins_by_put(&self, slot: Slot) -> bool {
+        self.put_at_once.contains(&slot)
     }
 
     /// Whether a variable gets another value.

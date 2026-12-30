@@ -1,0 +1,99 @@
+risky
+make t1 = Int(2)
+call t2 = Compare(Greater)(n, t1)
+if t2:
+  call t3 = new Bad(n)
+  leave failed to the caller with t3
+leave to the caller with n
+
+once
+make t9 = []
+name seen = t9
+scope 1:
+  try 1:
+    call t10 = format "p" _(n)
+    name path = t10
+    make t11 = Int(1)
+    call t12 = Compute(Add)(n, t11)
+    make t13 = [n, t12]
+    name large = t13
+    make t14 = Text("a")
+    make t15 = Text("b")
+    make t16 = [t14, t15]
+    make t17 = Int(0)
+    name t18 = t17
+    loop 2:
+      call t19 = Count(t16)
+      call t20 = Compare(Less)(t18, t19)
+      if not t20:
+        leave behind 2
+      name t21 = t16[t18]
+      make t22 = Int(1)
+      call t23 = Compute(Add)(t18, t22)
+      put t18 = t23
+      name name = t21
+      call t24 = risky(n)
+      failed error25:
+        leave failed to try 1 with error25
+      name result = t24
+      call Part(Append)(large, result)
+      call t26 = Builtin(Len)(large)
+      call t27 = format _ _ _(path, name, t26)
+      call Part(Append)(seen, t27)
+    try 2:
+      make t28 = Int(2)
+      call t29 = Compute(Add)(n, t28)
+      call t30 = risky(t29)
+      failed error31:
+        leave failed to try 2 with error31
+      name again = t30
+      call t32 = format _ _ _(path, again, large)
+      call Part(Append)(seen, t32)
+    except Bad in error33:
+      name error#7 = error33
+      name t34 = error#7.level
+      call t35 = format "inner " _ " " _ " " _(t34, path, large)
+      call Part(Append)(seen, t35)
+  except Bad in error36:
+    name error#8 = error36
+    name t37 = error#8.level
+    call t38 = format "outer " _(t37)
+    call Part(Append)(seen, t38)
+at last:
+  make t39 = Text("end")
+  call Part(Append)(seen, t39)
+make t40 = Text(" ")
+call t41 = Part(Join)(t40, seen)
+leave to the caller with t41
+
+plain
+make t4 = []
+name rows = t4
+scope 1:
+  make t5 = [n]
+  put first = t5
+  make t6 = Int(2)
+  call t7 = Compute(Multiply)(n, t6)
+  put second = t7
+  call Part(Append)(first, second)
+  call t8 = Part(Copy)(first)
+  call Part(Extend)(rows, t8)
+  call Part(Append)(rows, second)
+at last:
+  make t9 = Int(0)
+  call Part(Append)(rows, t9)
+leave to the caller with rows
+
+main
+make t0 = Int(0)
+call t1 = once(t0)
+call Builtin(Print)(t1)
+make t2 = Int(1)
+call t3 = once(t2)
+call Builtin(Print)(t3)
+make t4 = Int(3)
+call t5 = once(t4)
+call Builtin(Print)(t5)
+make t6 = Int(4)
+call t7 = plain(t6)
+call Builtin(Print)(t7)

@@ -150,7 +150,11 @@ impl<'s> Stepped<'s, '_> {
     pub fn put(&mut self, place: &Place, from: Slot) -> StmtKind {
         let value = self.assigned(from);
         let Some(last) = place.path.last() else {
-            return StmtKind::Assign { place: Expr::Name(self.name(place.root)), value };
+            let slot = self.slots.of(place.root);
+            return match self.slots.begins_by_put(slot) {
+                true => self.first(slot, value, false),
+                false => StmtKind::Assign { place: Expr::Name(self.name(slot)), value },
+            };
         };
         if place.path.len() > 1 {
             return StmtKind::Value(self.no_rust("a new value further in"));

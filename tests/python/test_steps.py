@@ -340,5 +340,4 @@ def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder:
         cwd=fixed_folder,
         check=False,
     )
-    assert (ran.returncode, ran.stdout) == (0, "[97, 98]
-"), ran.stderr
+    assert (ran.returncode, ran.stdout) == (0, "[97, 98]\n"), ran.stderr
