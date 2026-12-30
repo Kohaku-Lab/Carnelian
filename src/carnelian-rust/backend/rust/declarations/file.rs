@@ -20,7 +20,6 @@ use crate::source::SourceFile;
 pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let mut out = Rust::default();
     out.pointers = module.pointers;
-
     let name = (!module.stands_alone).then_some(file.name.as_str());
 
     // What the file is, and what it shows.
@@ -63,9 +62,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let has_foreign = module.has_foreign_copied(&file.name);
     helpers::write(&mut out, &module.helpers, name, has_foreign, has_tests);
     super::library::write(&mut out, &module.library);
-    if let Some(one) = &module.detached {
-        super::detached::write(&mut out, one, file);
-    }
+    super::detached::write(&mut out, module.detached.as_deref(), file);
     remap_origins(&mut out, module, file);
     out
 }

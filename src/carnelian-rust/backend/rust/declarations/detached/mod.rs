@@ -15,18 +15,21 @@ use crate::source::SourceFile;
 use crate::types::Type;
 
 /// Writes the module, which is there only where Python is.
-pub fn write(out: &mut Rust, one: &Detached, file: &SourceFile) {
+pub fn write(out: &mut Rust, one: Option<&Detached>, file: &SourceFile) {
+    let Some(one) = one else { return };
+    let above = "super";
+
     out.line(0, "\n/// What runs while others of Python run, too.", None);
     out.line(0, "#[cfg(feature = \"python\")]", None);
     out.line(0, "mod detached {", None);
     out.line(1, "#[allow(unused_imports)]", None);
-    out.line(1, "use super::*;", None);
+    out.line(1, &format!("use {above}::*;"), None);
     one.entries.iter().for_each(|one| entry(out, one));
 
     if !one.module.functions.is_empty() {
         out.line(1, "\n#[allow(dead_code, unused_imports)]", None);
         out.line(1, "mod inside {", None);
-        out.line(2, "use super::super::*;", None);
+        out.line(2, &format!("use {above}::{above}::*;"), None);
         let rust = print(&one.module, file);
         out.line(0, rust.text.trim_end_matches('\n'), None);
         out.line(1, "}", None);

@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from crates import build, to_rust
 
-PROGRAM = '''
-export total, echo, second, pick, grow, count, squares, largest, table, numbers, stopping, sets, either, both, kept, maybe, short, asked to python
+PROGRAM = """
+export total, echo, second, pick, grow, count, squares, largest, table to python
+export numbers, stopping, sets, either, both, kept, maybe, short, asked to python
 
 
 SEP = ","
@@ -138,7 +139,7 @@ def either(path: str, text: str) -> list[int] raise IoError, ParseError:
     if path != "":
         read_text(path) or raise
     return parts(text) or raise
-'''
+"""
 
 # Each line stops where something else comes out. Numbers go through the arguments first.
 CALLS = """
@@ -164,7 +165,8 @@ fn main() {
     // Something new has no other name.
     let words = [("a".to_owned(), 1)].into_iter().collect();
     let (counted, again) = detached::count(words, ["x".to_owned()].into_iter().collect());
-    assert_eq!((counted.into_iter().collect::<Vec<_>>(), again), (vec![("a".to_owned(), 2)], vec![]));
+    let counted: Vec<_> = counted.into_iter().collect();
+    assert_eq!((counted, again), (vec![("a".to_owned(), 2)], vec![]));
     assert_eq!(detached::squares(4), 15);
     assert_eq!(detached::largest(vec![1, 9], vec![4]), 9);
     assert_eq!(detached::asked("a".to_owned(), 2), "a!!");
@@ -189,7 +191,8 @@ fn main() {
     assert_eq!(detached::numbers("1,2".to_owned()).unwrap(), [1, 2]);
     let wrong: crn::ParseError = detached::numbers("1,x".to_owned()).unwrap_err();
     assert_eq!(wrong.to_string(), numbers("1,x").unwrap_err().to_string());
-    let missing: EitherError = detached::either("no such file".to_owned(), String::new()).unwrap_err();
+    let missing = detached::either("no such file".to_owned(), String::new());
+    let missing: EitherError = missing.unwrap_err();
     assert!(matches!(missing, EitherError::IoError(_)));
     let wrong = detached::either(String::new(), "x".to_owned()).unwrap_err();
     assert!(matches!(wrong, EitherError::ParseError(_)));

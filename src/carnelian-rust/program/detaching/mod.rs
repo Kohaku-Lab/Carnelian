@@ -50,6 +50,7 @@ impl Detaching {
             .enums
             .iter()
             .flat_map(|class| class.consts.iter().map(|one| (Some(class.name.clone()), one)));
+
         let constants = of_file.chain(of_classes).chain(of_enums);
         let constants = constants.filter(|(_, one)| !one.value.is_static_value());
         let constants = constants

@@ -93,7 +93,6 @@ impl Found {
         value.walk(&mut |one| {
             self.ty(&one.ty, one.span);
             self.is_long |= long::is_slow(one);
-
             match &one.kind {
                 ExprKind::Call { function, is_async, .. } => {
                     if *is_async {
@@ -101,6 +100,7 @@ impl Found {
                     }
                     self.uses.push((Key::Call(function.clone()), one.span));
                 }
+
                 ExprKind::CallMethod { name, .. } => {
                     self.keep(&format!("calls the method `{name}`"), one.span)
                 }

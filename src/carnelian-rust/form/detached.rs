@@ -32,6 +32,8 @@ pub fn detached(program: &Program, file: &SourceFile, stands_alone: bool) -> Opt
 fn narrow(program: &Program) -> Program {
     let mut one = program.clone();
     one.needs.goes_to_python = false;
+    one.functions.iter_mut().for_each(|function| function.detaches = false);
+
     one.library.clear();
     one.consts.clear();
     one.traits.clear();
@@ -46,10 +48,11 @@ fn narrow(program: &Program) -> Program {
             ..class.clone()
         };
     }
+
     for of in &mut one.enums {
         *of = Enum { methods: Vec::new(), consts: Vec::new(), ..of.clone() };
     }
-    one.functions.iter_mut().for_each(|function| function.detaches = false);
+
     one
 }
 
@@ -67,6 +70,7 @@ fn copies(whole: &Module, copied: &HashSet<String>) -> Module {
         uses: whole.uses.clone(),
         shown_distinct: whole.shown_distinct.clone(),
         needs: whole.needs,
+
         error_sets: whole.error_sets.clone(),
         functions: functions.collect(),
         parses: whole.parses.clone(),
