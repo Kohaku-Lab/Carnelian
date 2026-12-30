@@ -132,8 +132,7 @@ impl Lowerer<'_> {
 
         if !value.ty.has_text() {
             self.is_shown(&value.ty);
-            let arg =
-                if value.ty.is_plain() { self.plain(value).borrow() } else { self.read(value) };
+            let arg = self.shown_item(value);
             return self.help(Helper::Repr, vec![arg]);
         }
 

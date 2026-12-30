@@ -248,7 +248,7 @@ impl Lowerer<'_> {
             return self.choose(condition, yes, no, &value.ty, true).0;
         }
 
-        if let Some(got) = self.owned_get(value) {
+        if let Some(got) = self.owned_get(value).or_else(|| self.owned_from_temp(value)) {
             return got;
         }
         if self.is_boxed_field(value) {

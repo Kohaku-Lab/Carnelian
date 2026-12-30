@@ -76,6 +76,11 @@ impl Uses {
             if is_loop {
                 self.count += 1;
                 self.loops.push(self.count);
+                if let StmtKind::For { each, .. } = &line.kind {
+                    for var in &each.items {
+                        self.homes.insert(*var, self.loops.clone());
+                    }
+                }
             }
             if is_while {
                 self.line(line);

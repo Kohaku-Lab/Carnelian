@@ -3,10 +3,12 @@
 use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
+use crate::lower::forms::{Expr, Helper};
 use crate::lower::statements::in_tuple;
+use crate::lower::values::collections::lists::is_owned_temp;
 use crate::lower::values::Rep;
-use crate::program::{self, Slot, VarId};
+use crate::program::{self, ExprKind, Slot, VarId};
+use crate::types::Type;
 
 /// How an item is taken from what holds it.
 #[derive(Clone, Copy, PartialEq)]
@@ -73,6 +75,63 @@ impl Lowerer<'_> {
 
         let list = if chained { list.method("into_iter", vec![]) } else { list };
         Some((pattern, list))
+    }
+
+    /// Borrows `sorted(...)` as `Vec<&T>` or moves items out of an owned temporary list/set.
+    pub fn sorted_or_owned_list(
+        &mut self,
+        of: &program::Expr,
+        walk: &mut Walk,
+        chained: bool,
+    ) -> Option<(String, Expr)> {
+        if let ExprKind::Sorted(sort) = &of.kind {
+            if !walk.disturbs(&sort.list) {
+                if let Some(refs) = self.sorted_refs(sort, of.span, false) {
+                    let list = if chained { refs.method("into_iter", vec![]) } else { refs };
+                    return Some((self.item(walk, By::Reference), list));
+                }
+            }
+        }
+
+        if is_owned_temp(of)
+            && !self.holds_references(of)
+            && !walk.items.as_slice().first().is_some_and(Slot::has_list)
+            && !matches!(&of.ty, Type::List(item) | Type::Set(item) if item.is_plain())
+        {
+            let expr = self.plain(of);
+            let list = if chained { expr.method("into_iter", vec![]) } else { expr };
+            return Some((self.item(walk, By::Value), list));
+        }
+        None
+    }
+
+    /// `from..to`, or a count with steps.
+    pub(super) fn range(
+        &mut self,
+        from: Option<&program::Expr>,
+        to: &program::Expr,
+        step: Option<&program::Expr>,
+    ) -> Expr {
+        let span = to.span;
+        let from = from.map_or(Expr::Int(0), |from| self.plain(from));
+        let to = self.plain(to);
+
+        match step {
+            None => Expr::Range { from: Box::new(from), to: Some(Box::new(typed(to))) },
+            Some(step) => {
+                let args = vec![from, to, self.plain(step), self.line(span)];
+                self.help(Helper::Range, args)
+            }
+        }
+    }
+
+    /// The numbers of bytes.
+    pub(super) fn numbers(&mut self, of: &program::Expr, walk: &mut Walk) -> (String, Expr) {
+        let bytes = match walk.disturbs(of) {
+            true => self.owned(of).method("into_iter", vec![]),
+            false => self.plain(of).method("iter", vec![]).method("copied", vec![]),
+        };
+        (self.item(walk, By::Value), bytes.method("map", vec![Expr::name("i64::from")]))
     }
 
     /// The pattern for the parts of a tuple. Rust gives a reference to each when it has one to the whole.

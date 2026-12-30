@@ -146,7 +146,7 @@ pub fn head(file: &mut std::io::BufReader<std::fs::File>, count: i64) -> Result<
     let mut found = Vec::<String>::new();
     for line in crn::lines(file) {
         let line = line?;
-        found.push(line.clone());
+        found.push(line);
         if (found.len() as i64) == count {
             break;
         }

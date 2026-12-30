@@ -81,7 +81,7 @@ pub fn main() {
     println!("{} {} {} {} {}", crn::float_text(f64::from(TENTH)), crn::float_text(WIDE), crn::bool_text(WIDE == f64::from(TENTH)), crn::bool_text(tenth() == TENTH), crn::bool_text(AGAIN == TENTH));
     println!("{} {} {} {}", crn::float_text(f64::from(BELOW)), crn::float_text(f64::abs(-1.5)), crn::float_text(-crn::power(2.5, 2.0, 51)), crn::float_text(*crn::first(&[-0.5, -1.5], 51, |&a, &b| crn::order(b, a, 51))));
     println!("{} {} {} {}", crn::float_text(f64::from(WHOLE)), crn::float_text(SUM), crn::bool_text(SUM == f64::from(TENTH) + f64::from(WHOLE)), crn::bool_text(f64::from(MOST) > 3.3e38));
-    for state in &vec![State::new(7, 80), State::new(1, 443)] {
+    for state in vec![State::new(7, 80), State::new(1, 443)] {
         println!("{} {} {} {} {} {}", crn::count(state.bits, 55), crn::float_text(f64::from(state.ratio)), i64::from(state.step), crn::repr(&state.limit), i64::from(state.port), crn::repr(&state.parts));
     }
 }

@@ -36,8 +36,8 @@ pub fn source_changes() -> Vec<i64> {
 pub fn source_is_replaced() -> Vec<i64> {
     let mut rows = vec![vec![2], vec![1]];
     let mut before = Vec::new();
-    for row in &rows {
-        before.push(row.clone());
+    for row in rows {
+        before.push(row);
     }
     rows = vec![vec![3]];
     vec![*crn::item(crn::item(&before, 0, 21), 0, 21), *crn::item(crn::item(&rows, 0, 21), 0, 21)]
@@ -54,8 +54,8 @@ pub fn passed(team: &Team) -> i64 {
     }
     (crn::int(size(&members)) + size(&({
         let mut out = Vec::new();
-        for m in &members {
-            out.push(m.clone());
+        for m in members {
+            out.push(m);
         }
         out
     }))).at(30)

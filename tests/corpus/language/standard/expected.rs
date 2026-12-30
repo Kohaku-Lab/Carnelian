@@ -38,9 +38,9 @@ pub fn add<W: std::io::Write>(out: &mut W, line: &str) -> Result<(), std::io::Er
 
 pub fn long_lines(path: &str, least: i64) -> Result<Vec<String>, std::io::Error> {
     let mut out = Vec::new();
-    for line in &lines_of(path)? {
+    for line in lines_of(path)? {
         if (line.chars().count() as i64) >= least {
-            out.push(line.clone());
+            out.push(line);
         }
     }
     Ok(out)

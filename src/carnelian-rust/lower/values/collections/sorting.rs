@@ -20,7 +20,7 @@ impl Lowerer<'_> {
     /// A new list with the same items in order.
     pub fn sorted(&mut self, sort: &Sort, span: Span) -> Expr {
         let name = self.plan.fresh("own");
-        let value = self.owned(&sort.list);
+        let value = self.owned_sort_source(sort);
         let kind =
             StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(value) };
 
@@ -36,8 +36,8 @@ impl Lowerer<'_> {
     }
 
     /// Puts `list` in the order that `sort` asks for.
-    fn in_order(&mut self, sort: &Sort, list: Lowered, holds_references: bool, span: Span) -> Expr {
-        let is_copied = sort.ty.is_plain() || holds_references;
+    pub(super) fn in_order(&mut self, sort: &Sort, list: Lowered, refs: bool, span: Span) -> Expr {
+        let is_copied = sort.ty.is_plain() || refs;
         if let Some(key) = sort.key.as_ref().filter(|key| key.value.does_something()) {
             return self.sort_by_keys(sort, key, list, is_copied, span);
         }

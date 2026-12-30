@@ -32,6 +32,13 @@ impl Lowerer<'_> {
                     }
                 }
             }
+            if let ExprKind::Sorted(sort) = &args[0].kind {
+                if sort.key.is_none() {
+                    if let Some(refs) = self.sorted_refs(sort, args[0].span, true) {
+                        return (refs.method("join", vec![text(self.value(of))]), Rep::New);
+                    }
+                }
+            }
             let texts = self.looked_through(&args[0]);
             return (texts.method("join", vec![text(self.value(of))]), Rep::New);
         }

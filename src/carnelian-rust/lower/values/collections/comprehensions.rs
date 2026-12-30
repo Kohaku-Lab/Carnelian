@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
+use crate::lower::values::collections::lists::is_owned_temp;
 use crate::lower::values::{Hold, Rep};
 use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Source, Test};
 use crate::source::Span;
@@ -36,26 +37,24 @@ impl Lowerer<'_> {
         vec![new(out, Expr::NoItems), turns]
     }
 
-    /// Moves items through a filter on a list that a call just made.
+    /// Moves items through a filter on a list or set that is temporary or no longer needed.
     fn taken_items(&mut self, made: &Comprehension) -> Option<(String, Expr)> {
-        let Source::List(of) = &made.each.source else { return None };
+        let (Source::List(of) | Source::Set(of)) = &made.each.source else { return None };
         let ExprKind::Local(item) = made.element.kind else { return None };
         if made.each.items != [item]
             || made.element.ty.is_plain()
             || of.lends().is_some()
+            || of.cut_text().is_some()
             || self.plan.changes(item)
         {
             return None;
         }
 
-        if !matches!(
-            of.kind,
-            ExprKind::Call { .. }
-                | ExprKind::CallMethod { .. }
-                | ExprKind::Comprehension(_)
-                | ExprKind::Join { .. }
-                | ExprKind::List(_)
-        ) {
+        let is_dead_local = matches!(of.kind, ExprKind::Local(v) if self.reps[v] == Rep::Place)
+            && !self.holds_references(of)
+            && self.plan.is_last(of)
+            && !self.is_drop_field(of);
+        if !is_owned_temp(of) && !is_dead_local {
             return None;
         }
 

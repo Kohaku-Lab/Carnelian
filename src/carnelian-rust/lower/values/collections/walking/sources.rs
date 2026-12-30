@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind, Why};
+use crate::lower::values::collections::lists::is_owned_temp;
 use crate::lower::values::collections::walking::items::{typed, By, Walk};
 use crate::lower::values::Rep;
 use crate::program::{self, Each, ExprKind, Failing, Slot, Source, VarId};
@@ -211,6 +212,10 @@ impl Lowerer<'_> {
             return (self.item(walk, By::Piece), pieces);
         }
 
+        if let Some(walked) = self.sorted_or_owned_list(of, walk, chained) {
+            return walked;
+        }
+
         let by = if self.holds_references(of) { By::Twice } else { By::Reference };
         let made = self.value(of);
         let list = match (made.rep, chained) {
@@ -245,6 +250,10 @@ impl Lowerer<'_> {
             let of = self.as_it_is(of);
             return (self.item(walk, By::Value), of.method(apart, vec![]));
         }
+        if is_owned_temp(of) {
+            let own = if looks == "keys" { "into_keys" } else { "into_values" };
+            return (self.item(walk, By::Value), self.plain(of).method(own, vec![]));
+        }
         let of = self.plain(of);
         (self.item(walk, By::Reference), of.method(looks, vec![]))
     }
@@ -260,40 +269,14 @@ impl Lowerer<'_> {
         } else if is_apart {
             let of = self.as_it_is(of).method("into_iter", vec![]);
             (By::Value, By::Value, of)
+        } else if is_owned_temp(of) {
+            let of = self.plain(of).method("into_iter", vec![]);
+            (By::Value, By::Value, of)
         } else {
             (By::Reference, By::Reference, self.plain(of).method("iter", vec![]))
         };
 
         let (key, value) = (self.item(walk, key), self.item(walk, value));
         (format!("({key}, {value})"), of)
-    }
-
-    /// `from..to`, or a count with steps.
-    fn range(
-        &mut self,
-        from: Option<&program::Expr>,
-        to: &program::Expr,
-        step: Option<&program::Expr>,
-    ) -> Expr {
-        let span = to.span;
-        let from = from.map_or(Expr::Int(0), |from| self.plain(from));
-        let to = self.plain(to);
-
-        match step {
-            None => Expr::Range { from: Box::new(from), to: Some(Box::new(typed(to))) },
-            Some(step) => {
-                let args = vec![from, to, self.plain(step), self.line(span)];
-                self.help(Helper::Range, args)
-            }
-        }
-    }
-
-    /// The numbers of bytes.
-    fn numbers(&mut self, of: &program::Expr, walk: &mut Walk) -> (String, Expr) {
-        let bytes = match walk.disturbs(of) {
-            true => self.owned(of).method("into_iter", vec![]),
-            false => self.plain(of).method("iter", vec![]).method("copied", vec![]),
-        };
-        (self.item(walk, By::Value), bytes.method("map", vec![Expr::name("i64::from")]))
     }
 }
