@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Abilities, Added, Contract, Function, Module};
-use crate::layout::{copy_name, is_lower_type, PARTS};
+use crate::layout::{is_lower_type, PARTS};
 use crate::source::Span;
 
 /// Writes a trait.
@@ -16,7 +16,7 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool, is_apart: boo
     let (word, name) = (public(one.public), &one.name);
     let apart = if is_apart { format!(" + {name}Apart") } else { String::new() };
     let above = match one.has_any {
-        true => format!("std::fmt::Debug + {name}Copy{apart} + 'static"),
+        true => format!("std::fmt::Debug{apart} + 'static"),
         false => "Clone + std::fmt::Debug + 'static".to_owned(),
     };
 
@@ -51,11 +51,8 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool, is_apart: boo
     }
     out.line(0, "}", origin);
 
-    if one.has_any {
-        copied(out, name, word, one.span);
-        if is_apart {
-            super::classes::apart::of_any(out, name, word, one.span);
-        }
+    if one.has_any && is_apart {
+        super::classes::apart::of_any(out, name, word, one.span);
     }
 }
 
@@ -99,33 +96,6 @@ pub(super) fn test_type(
     out.line(1, "fn __crn_is(&self, ty: std::any::TypeId) -> bool {", origin);
     out.line(2, &answer, origin);
     out.line(1, "}", origin);
-}
-
-/// Writes how a `Box` of any that has a trait is copied: each one knows how to copy itself.
-pub(super) fn copied(out: &mut Rust, name: &str, word: &str, span: Span) {
-    let method = copy_name(name);
-    let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    out.line(0, "", None);
-    let text = format!(
-        "\
-/// Lets a `Box` of any `{name}` be copied.
-{allow}{word}trait {name}Copy {{
-    fn {method}(&self) -> Box<dyn {name}>;
-}}
-
-impl<T: {name} + Clone> {name}Copy for T {{
-    fn {method}(&self) -> Box<dyn {name}> {{
-        Box::new(self.clone())
-    }}
-}}
-
-impl Clone for Box<dyn {name}> {{
-    fn clone(&self) -> Self {{
-        self.as_ref().{method}()
-    }}
-}}"
-    );
-    out.line(0, &text, Some(span));
 }
 
 /// Writes the order of a type that says which of two comes first.

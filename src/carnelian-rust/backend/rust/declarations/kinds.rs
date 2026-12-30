@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::backend::rust::declarations::classes::apart;
 use crate::backend::rust::declarations::functions::{head, public};
-use crate::backend::rust::declarations::open::{copied, test_type};
+use crate::backend::rust::declarations::open::test_type;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Kinds;
 use crate::source::Span;
@@ -24,8 +24,7 @@ pub fn kinds(
         let apart = if is_apart { format!(" + {name}Apart") } else { String::new() };
         let above: String = one.above.iter().map(|above| format!("{above} + ")).collect();
         out.line(0, &format!("\n/// What every kind of `{}` can do.", one.of), origin);
-        let head_line =
-            format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy{apart} + 'static {{");
+        let head_line = format!("{word}trait {name}: {above}std::fmt::Debug{apart} + 'static {{");
         out.line(0, &head_line, origin);
         if parents.is_some() {
             test_type(out, None, one.span);
@@ -42,7 +41,6 @@ pub fn kinds(
         }
 
         out.line(0, "}", origin);
-        copied(out, name, word, one.span);
         if is_apart {
             apart::of_any(out, name, word, one.span);
         }

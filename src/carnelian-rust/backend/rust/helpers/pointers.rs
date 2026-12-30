@@ -38,17 +38,26 @@ fn own_source(helper: Helper) -> Option<&'static str> {
 }
 
 /// The definitions of the names that a file uses, or its helpers. `text` is the file up to them.
-pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -> Vec<String> {
+pub fn definitions(
+    pointers: Pointers,
+    text: &str,
+    helpers: &BTreeSet<Helper>,
+    handles: &[String],
+) -> Vec<String> {
     // Others have functions of their own with such names. A local variable may have one, too, so only a
     // call or a type counts.
     let for_wholes = helpers.iter().filter_map(|one| own_source(*one)).map(without_head);
-    let helpers: Vec<&str> = helpers.iter().filter_map(|one| source(*one)).collect();
+    let helpers =
+        helpers.iter().filter_map(|one| source(*one)).chain(handles.iter().map(String::as_str));
     let is_in_helper = |name: &str| {
-        let is_it = |end| helpers.iter().any(|one| says(one, "", &format!("{name}{end}")));
+        let is_it = |end| helpers.clone().any(|one| says(one, "", &format!("{name}{end}")));
         is_it("(") || is_it("<")
     };
+
     let of_things = needed(|name| says(text, "crn::", name) || is_in_helper(name));
-    let of_wholes = needed(|name| says(text, "crn::own::", name));
+    let of_wholes = needed(|name| {
+        says(text, "crn::own::", name) || handles.iter().any(|one| says(one, "own::", name))
+    });
 
     if pointers == Pointers::Plain {
         let mut all: Vec<_> = of_things.iter().map(|(_, source)| without_head(source)).collect();

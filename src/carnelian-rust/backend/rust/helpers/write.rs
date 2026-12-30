@@ -49,7 +49,9 @@ pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bo
         sources.insert(0, AT_PLACE.to_owned());
     }
 
-    let mut all = pointers::definitions(out.pointers, &out.text, needed);
+    let handles = super::references::definitions(module);
+    let mut all = pointers::definitions(out.pointers, &out.text, needed, &handles);
+    all.extend(handles);
     all.append(&mut sources);
     if all.is_empty() {
         return;

@@ -160,9 +160,9 @@ pub fn is_lower_type(text: &str) -> bool {
     bare.bytes().next().is_some_and(|byte| !byte.is_ascii_uppercase())
 }
 
-/// The method that copies any value with the trait `name`: `boxed_any_gate` for `AnyGate`.
+/// The method that copies any value with the trait `name`: `apart_any_gate` for `AnyGate`.
 pub fn copy_name(name: &str) -> String {
-    let mut text = String::from("boxed");
+    let mut text = String::from("apart");
     let last = name.rsplit_once("::").map_or(name, |(_, last)| last);
     for letter in last.trim_start_matches('_').chars() {
         if letter.is_uppercase() {

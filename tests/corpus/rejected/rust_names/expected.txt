@@ -15,11 +15,11 @@ main.crn:19:5: type: `BECAUSE` in `Boom` cannot be `because` in Rust
    |     ^^^^^^^
    = rename it: MY_BECAUSE
 
-main.crn:25:9: type: `boxed_any_base` is used by Rust for `any Base`
+main.crn:25:9: type: `apart_any_base` is used by Rust for `any Base`
    |
-25 |     def boxed_any_base(self) -> int:
+25 |     def apart_any_base(self) -> int:
    |         ^^^^^^^^^^^^^^
-   = rename it: my_boxed_any_base
+   = rename it: my_apart_any_base
 
 main.crn:33:7: type: `AnyBase` is used by Rust for `any Base`
    |

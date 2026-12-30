@@ -22,7 +22,7 @@ class Boom(Exception):
 class Base:
     x: int
 
-    def boxed_any_base(self) -> int:
+    def apart_any_base(self) -> int:
         return self.x
 
 
@@ -41,3 +41,7 @@ def bad_param[Self](x: Self) -> Self:
 def bad_rust(LIMIT: int) -> int:
     rust:
         LIMIT + 1
+
+
+def duplicate(base: Base) -> Base:
+    return clone(base)

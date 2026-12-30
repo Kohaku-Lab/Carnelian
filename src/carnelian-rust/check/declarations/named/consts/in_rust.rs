@@ -88,7 +88,7 @@ impl Checker {
         }
     }
 
-    /// Checks that compiler-generated `Any*`, `*Copy`, `boxed_*`, and union names do not collide with user items.
+    /// Checks that compiler-generated `Any*`, `*Apart`, `apart_*`, and union names do not collide with user items.
     pub fn synthetic_names_in_rust(&mut self, module: &tree::Module, program: &Program) {
         let user_types: HashMap<String, (&str, Span)> = module
             .items
@@ -114,7 +114,7 @@ impl Checker {
         self.check_union_synthetics(program, &user_types);
     }
 
-    /// Checks `Any<Class>`, `<Trait>Copy`, and `boxed_*` names against user declarations.
+    /// Checks `Any<Class>`, `<Trait>Apart`, and `apart_*` names against user declarations.
     fn check_any_synthetics(
         &mut self,
         program: &Program,
@@ -132,8 +132,12 @@ impl Checker {
                 None => format!("Any{}", class.name),
             };
             self.refuse_synthetic(&any, &format!("`any {}`", class.name), user_types);
+            if !program.needs.copies_deeply {
+                continue;
+            }
+
             self.refuse_synthetic(
-                &format!("{any}Copy"),
+                &format!("{any}Apart"),
                 &format!("`any {}`", class.name),
                 user_types,
             );
@@ -145,10 +149,14 @@ impl Checker {
             }
         }
 
+        if !program.needs.copies_deeply {
+            return;
+        }
+
         for one in program.traits.iter().filter(|one| !one.has_self) {
             let rust = rust_ident(&one.name, RustKind::Type);
             self.refuse_synthetic(
-                &format!("{rust}Copy"),
+                &format!("{rust}Apart"),
                 &format!("`any {}`", one.name),
                 user_types,
             );

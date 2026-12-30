@@ -194,6 +194,7 @@ fn scalars(out: &mut Rust, module: &Module) {
 
 /// Writes classes and errors.
 fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
+    let common = [false, true].map(|own| helpers::copies_data(module, own));
     for one in &module.structs {
         out.line(0, "", None);
         doc(out, 0, "///", &one.doc, Some(one.span));
@@ -209,18 +210,11 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
             shown(out, one, false, module.needs.goes_round, has_open_text);
         }
 
-        if module.needs.owns_objects && one.is_shared {
-            super::classes::alone(out, one);
-        }
-        if one.is_shared && (one.owns_parts || module.needs.places(&one.written)) {
-            super::classes::place(out, one);
-        }
-
         cross_shown(out, one);
         records(out, one);
         if module.needs.copies_deeply && !one.is_error {
-            let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
-            super::classes::apart::of_class(out, one, &fields);
+            let by_data = common[usize::from(one.owns_parts)];
+            super::classes::apart::of_class(out, one, by_data);
         }
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }

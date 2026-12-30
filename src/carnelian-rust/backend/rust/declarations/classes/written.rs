@@ -62,20 +62,12 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
 /// Writes what an object holds, behind the type that everybody who has it shares, if they do.
 fn holds(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
-    let lower = is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args);
-    if one.is_shared {
-        if lower {
-            out.line(0, "#[allow(non_camel_case_types)]", origin);
-        }
-        handle(out, one);
-        super::handles::forward(out, one);
-    }
-
     let derive = one
         .can
         .iter()
         .filter(|name| name.as_str() != "PartialEq" || one.links.is_empty() || !one.auto_eq);
     let traits = derive.cloned().collect::<Vec<_>>().join(", ");
+
     out.line(0, &format!("#[derive({traits})]"), origin);
     if one.fields.iter().any(|field| has_upper(&field.name)) {
         out.line(0, "#[allow(non_snake_case)]", origin);
@@ -92,73 +84,26 @@ fn holds(out: &mut Rust, one: &Struct) {
         out.line(1, &text, Some(field.span));
     }
     out.line(0, "}\n", origin);
+
     if one.is_shared {
+        handle(out, one);
         super::handles::data(out, one);
     }
 }
 
 /// Writes the type that everybody who has an object holds: a pointer to what is in it.
 fn handle(out: &mut Rust, one: &Struct) {
-    // One that may differ from itself by its fields says which object it is first.
-    let is_same = one.may_differ && one.can.iter().any(|one| one == "PartialEq");
-    let traits = one.can.iter().filter(|name| match name.as_str() {
-        "PartialEq" => !is_same,
-        name => matches!(name, "Clone" | "Eq"),
-    });
-    let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
-
+    let (name, data, args) = (&one.name, &one.data, &one.abilities.args);
     let word = if one.public { "pub " } else { "pub(crate) " };
-    let name = &one.name;
-    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    let holds = &one.abilities.holds;
-    let pointer = pointer(one);
-
-    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    let text = format!(
-        "\
-#[derive({traits})]
-{word}struct {name}{holds}({pointer});
-
-{allow}impl{generics} std::ops::Deref for {name}{args} {{
-    type Target = {pointer};
-
-    fn deref(&self) -> &Self::Target {{
-        &self.0
-    }}
-}}
-"
-    );
-    out.line(0, &text, Some(one.span));
-    if is_same {
-        same(out, one);
+    if is_lower_type(name) || has_lower_type_param(args) {
+        out.line(0, "#[allow(non_camel_case_types)]", Some(one.span));
     }
-}
-
-/// Lets an object be equal to itself, and to another one by its fields.
-fn same(out: &mut Rust, one: &Struct) {
-    let Some(place) = one.abilities.place else { return };
-    let (name, args) = (&one.name, &one.abilities.args);
-    let generics = &one.abilities.compared;
-    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    let text = format!(
-        "\
-{allow}impl{generics} PartialEq for {name}{args} {{
-    fn eq(&self, other: &Self) -> bool {{
-        {place}(&self.0) == {place}(&other.0) || self.0 == other.0
-    }}
-}}
-"
+    let handle = crate::backend::rust::helpers::handle_name(one);
+    out.line(
+        0,
+        &format!("{word}type {name}{args} = crn::{handle}<{data}{args}>;\n"),
+        Some(one.span),
     );
-    out.line(0, &text, Some(one.span));
-}
-
-/// The pointer in a handle.
-pub fn pointer(one: &Struct) -> String {
-    let inside = format!("{}{}", one.data, one.abilities.args);
-    match one.owns_parts {
-        true => format!("crn::own::Shared<{inside}>"),
-        false => format!("crn::Shared<{inside}>"),
-    }
 }
 
 /// An object with these fields.
@@ -177,12 +122,18 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     let Some(defaults) = &one.defaults else { return };
     let values: Vec<String> = defaults.iter().map(|one| value(one, 0)).collect();
     let new = if one.ordered_fields { "__from_fields" } else { "new" };
-    let body = format!("Self::{new}({})", values.join(", "));
-    super::handles::default_for(out, one, &one.data, &body);
-    if one.is_shared {
-        let body = format!("{}::default().into()", one.data);
-        super::handles::default_for(out, one, &one.name, &body);
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+    let name = &one.data;
+
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    if has_lower_type_param(args) {
+        line(0, "#[allow(non_camel_case_types)]");
     }
+    line(0, &format!("\nimpl{generics} Default for {name}{args} {{"));
+    line(1, "fn default() -> Self {");
+    line(2, &format!("Self::{new}({})", values.join(", ")));
+    line(1, "}");
+    line(0, "}");
 }
 
 /// Writes the generated `new` constructor for a class without a custom `__init__`.

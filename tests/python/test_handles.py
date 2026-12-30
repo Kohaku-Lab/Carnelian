@@ -65,6 +65,50 @@ def test_rust_constructs_data_and_handles(tmp_path: Path, model, host):
     subprocess.run([binary], check=True)
 
 
+def test_class_handles_share_a_definition_and_copy_trait_objects(tmp_path: Path):
+    """A shallow handle copy aliases the object, while clone through a trait is independent."""
+    source = tmp_path / "limits.crn"
+    source.write_text(
+        """trait Rule:
+    def allows(self, value: int) -> bool
+
+
+class Limit(Rule):
+    most: int
+
+    def allows(self, value: int) -> bool:
+        return value <= self.most
+
+
+class RuleCopy:
+    first: any Rule
+
+    def boxed_rule(self) -> any Rule:
+        return clone(self.first)
+""",
+        encoding="utf-8",
+    )
+    generated = to_rust(source)
+    assert "pub type LimitRef = crn::Ref<Limit>;" in generated
+    assert "pub type RuleCopyRef = crn::Ref<RuleCopy>;" in generated
+    assert generated.count("pub struct Ref<T>") == 1
+    assert "Box<dyn Rule>" not in generated
+    host = """
+use limits::*;
+fn main() {
+    let rule = LimitRef::new(3);
+    let both = RuleCopyRef::new(std::rc::Rc::new(rule.clone()));
+    let copy = both.boxed_rule();
+    rule.borrow_mut().most = 1;
+    assert!(!both.borrow().first.allows(3));
+    assert!(copy.allows(3));
+}
+"""
+    rust = f"pub mod limits {{\n{generated}\n}}\n{host}"
+    binary = build("handles", {"limits": rust})["limits"]
+    subprocess.run([binary], check=True)
+
+
 def test_rust_calls_an_inherent_method_and_an_empty_trait_method(tmp_path: Path):
     """A public special method and the trait's own visibility work in another module."""
     source = tmp_path / "sink.crn"

@@ -8,7 +8,7 @@ use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
 use crate::types::rust::{choose, RustKind};
-use crate::types::{short, Size, Type};
+use crate::types::{short, Type};
 
 impl File<'_> {
     /// An object and its methods. Error classes are values without a handle.
@@ -52,7 +52,6 @@ impl File<'_> {
             can,
             links: recursive_fields(one),
             auto_eq: one.is_equal && !one.says.equal,
-            may_differ: one.fields.iter().any(|field| self.may_differ(&field.ty)),
             abilities,
             is_error: one.is_error,
             is_shared: shared,
@@ -63,16 +62,6 @@ impl File<'_> {
             methods,
             span: one.span,
         }
-    }
-
-    /// Whether a value of a type may differ from itself. Another object in it is the same one, so only what
-    /// has no pointer of its own counts.
-    fn may_differ(&self, ty: &Type) -> bool {
-        ty.has(&|part| match part {
-            Type::Float | Type::Sized(Size::F32) | Type::Param(_) => true,
-            Type::Enum(one) => !one.is_key,
-            _ => false,
-        })
     }
 
     /// The constructor, giving either data or a handle to the initialized object.

@@ -6,7 +6,7 @@ use crate::layout::copy_name;
 use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.
-pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
+pub fn of_class(out: &mut Rust, one: &Struct, common: bool) {
     let (name, args) = (&one.data, &one.abilities.args);
     let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
     if !one.links.is_empty() {
@@ -18,9 +18,11 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
     line(1, "fn apart(&self) -> Self {");
 
     if one.links.is_empty() {
-        let fields = fields
-            .iter()
-            .map(|field| format!("{field}: carnelian_std::Apart::apart(&self.{field})"));
+        let fields = one.fields.iter().map(|field| {
+            let field = &field.name;
+            format!("{field}: carnelian_std::Apart::apart(&self.{field})")
+        });
+
         let fields = fields.collect::<Vec<_>>().join(", ");
         line(2, &format!("Self {{ {fields} }}").replace("{  }", "{}"));
     } else {
@@ -30,7 +32,7 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
     line(1, "}");
     line(0, "}");
 
-    if one.is_shared {
+    if one.is_shared && !common {
         let handle = &one.name;
         line(0, &format!("\nimpl{generics} carnelian_std::Apart for {handle}{args} {{"));
         line(1, "fn apart(&self) -> Self {");
@@ -73,40 +75,34 @@ pub fn of_enum(out: &mut Rust, one: &Enum) {
     line(0, "}");
 }
 
-/// Writes how a `Box` of any that has a trait is copied with everything in it.
+/// Copies a trait object into a new shared pointer through its concrete type.
 pub fn of_any(out: &mut Rust, name: &str, word: &str, span: Span) {
     // An object may have several such traits.
-    let method = format!("{}_apart", copy_name(name));
+    let method = copy_name(name);
+    let allow =
+        if crate::layout::is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
+
     let text = format!(
         "\
-/// Lets a `Box` of any `{name}` be copied with everything in it.
-{word}trait {name}Apart {{
+/// An independent copy of any `{name}`.
+{allow}{word}trait {name}Apart {{
     /// The copy.
-    fn {method}(&self) -> Box<dyn {name}>;
+    fn {method}(&self) -> std::rc::Rc<dyn {name}>;
 }}
 
 impl<T: {name} + carnelian_std::Apart> {name}Apart for T {{
-    fn {method}(&self) -> Box<dyn {name}> {{
-        Box::new(carnelian_std::Apart::apart(self))
+    fn {method}(&self) -> std::rc::Rc<dyn {name}> {{
+        std::rc::Rc::new(carnelian_std::Apart::apart(self))
     }}
 }}
 
-impl carnelian_std::Apart for Box<dyn {name}> {{
-    fn apart(&self) -> Self {{
-        self.as_ref().{method}()
+impl carnelian_std::ApartRc for dyn {name} {{
+    /// A separate object of the same kind.
+    fn apart_rc(&self) -> std::rc::Rc<Self> {{
+        self.{method}()
     }}
 }}"
     );
     out.line(0, "", None);
-    out.line(0, &text, Some(span));
-
-    let text = format!(
-        "\nimpl carnelian_std::ApartRc for dyn {name} {{
-    /// A separate object of the same kind.
-    fn apart_rc(&self) -> std::rc::Rc<Self> {{
-        std::rc::Rc::from(self.{method}())
-    }}
-}}"
-    );
     out.line(0, &text, Some(span));
 }

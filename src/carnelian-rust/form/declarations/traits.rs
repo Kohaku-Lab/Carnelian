@@ -206,16 +206,11 @@ pub(super) fn abilities(
             name
         }
     }));
-    let compared = brackets(params.iter().map(|arg| {
-        let can = if arg.can.key { "Eq + std::hash::Hash" } else { "PartialEq" };
-        format!("{}: {can}", layout::type_name(&arg.name))
-    }));
 
     rust::Abilities {
         name,
         args,
         holds,
-        compared,
         generics: brackets(params.iter().map(|arg| bound(arg, false))),
         contracts: Vec::new(),
         equal_apart: Vec::new(),

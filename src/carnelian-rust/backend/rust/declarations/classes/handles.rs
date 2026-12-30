@@ -1,26 +1,12 @@
 //! A class's Rust data and the handle shared by its callers.
 
 use crate::backend::rust::declarations::classes::written::{
-    default_new, from_fields, has_lower_type_param, pointer,
+    default_new, from_fields, has_lower_type_param,
 };
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Function, Param, Struct};
 use crate::layout::has_upper;
-
-/// The default value of a class or a shared handle.
-pub fn default_for(out: &mut Rust, one: &Struct, name: &str, body: &str) {
-    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    if has_lower_type_param(args) {
-        line(0, "#[allow(non_camel_case_types)]");
-    }
-    line(0, &format!("\nimpl{generics} Default for {name}{args} {{"));
-    line(1, "fn default() -> Self {");
-    line(2, body);
-    line(1, "}");
-    line(0, "}");
-}
 
 /// The data constructor uses a handle when the initializer calls methods on `self`.
 pub fn data(out: &mut Rust, one: &Struct) {
@@ -122,139 +108,4 @@ pub fn new(out: &mut Rust, one: &Struct) {
     line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")));
     line(2, &format!("{}::new({}).into()", one.data, args.join(", ")));
     line(1, "}");
-}
-
-/// Wrapping data shares its fields. Formatting it shows the data, not the wrapper.
-pub fn forward(out: &mut Rust, one: &Struct) {
-    let made = match one.owns_parts {
-        true => "Self(crn::own::shared(data))",
-        false => "Self(crn::shared(data))",
-    };
-
-    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-    let (name, data) = (&one.name, &one.data);
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
-
-    line(0, &format!("{allow}impl{holds} From<{data}{args}> for {name}{args} {{"));
-    line(1, &format!("fn from(data: {data}{args}) -> Self {{"));
-    line(2, made);
-    line(1, "}");
-    line(0, "}\n");
-
-    if one.can.iter().any(|ability| ability == "Debug") {
-        line(0, &format!("{allow}impl{holds} std::fmt::Debug for {name}{args}"));
-        line(0, &format!("where {data}{args}: std::fmt::Debug {{"));
-        line(1, "fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {");
-        line(2, "std::fmt::Debug::fmt(&*self.0.borrow(), out)");
-        line(1, "}");
-        line(0, "}\n");
-    }
-
-    for ability in &one.can {
-        match ability.as_str() {
-            "serde::Serialize" => serialize(out, one),
-            "serde::Deserialize" => deserialize(out, one),
-            "clap::Parser" => parser(out, one),
-            _ => (),
-        }
-    }
-}
-
-/// What an object needs to leave its pointer, and to be shown without one.
-pub fn alone(out: &mut Rust, one: &Struct) {
-    let (name, pointer) = (&one.name, pointer(one));
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-
-    line(0, &format!("\nimpl{holds} From<{name}{args}> for {pointer} {{"));
-    line(1, &format!("fn from(object: {name}{args}) -> Self {{"));
-    line(2, "object.0");
-    line(1, "}");
-    line(0, "}\n");
-}
-
-/// The pointer to an object as a place, where what stands in the object can have names.
-pub fn place(out: &mut Rust, one: &Struct) {
-    let (name, data) = (&one.name, &one.data);
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
-    line(0, &format!("\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{"));
-
-    let guards = ["carnelian_std::own::Looking", "carnelian_std::own::Changing"];
-    for (way, guard) in ["borrow", "borrow_mut"].into_iter().zip(guards) {
-        line(1, &format!("fn {way}(&self) -> {guard}<'_, {data}{args}> {{"));
-        line(2, &format!("carnelian_std::own::At::{way}(&self.0)"));
-        line(1, "}\n");
-    }
-
-    line(1, "fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {");
-    line(2, "self.0.trail()");
-    line(1, "}");
-    line(0, "}\n");
-}
-
-/// Write the fields through the implementation derived on the data.
-fn serialize(out: &mut Rust, one: &Struct) {
-    let (name, data) = (&one.name, &one.data);
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let text = format!(
-        "impl{holds} serde::Serialize for {name}{args} where {data}{args}: serde::Serialize {{
-    /// Write the data behind this handle.
-    fn serialize<__S: serde::Serializer>(&self, out: __S) -> Result<__S::Ok, __S::Error> {{
-        self.0.borrow().serialize(out)
-    }}
-}}\n"
-    );
-    out.line(0, &text, Some(one.span));
-}
-
-/// Read a new object and put it behind its own handle.
-fn deserialize(out: &mut Rust, one: &Struct) {
-    let (name, data) = (&one.name, &one.data);
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let params = match holds.strip_prefix('<') {
-        Some(rest) => format!("<'de, {rest}"),
-        None => "<'de>".to_owned(),
-    };
-
-    let text = format!(
-        "impl{params} serde::Deserialize<'de> for {name}{args} where {data}{args}: serde::Deserialize<'de> {{
-    /// Give each record its own handle.
-    fn deserialize<__D: serde::Deserializer<'de>>(input: __D) -> Result<Self, __D::Error> {{
-        {data}::deserialize(input).map(Self::from)
-    }}
-}}\n"
-    );
-    out.line(0, &text, Some(one.span));
-}
-
-/// The handle accepts the same commands as the data.
-fn parser(out: &mut Rust, one: &Struct) {
-    let (name, data) = (&one.name, &one.data);
-    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let head = format!("for {name}{args} where {data}{args}: clap::Parser");
-    let text = format!(
-        "impl{holds} clap::Parser {head} {{}}
-
-impl{holds} clap::CommandFactory {head} {{
-    /// The command described by the data.
-    fn command() -> clap::Command {{ <{data}{args}>::command() }}
-    /// The command that updates the data.
-    fn command_for_update() -> clap::Command {{ <{data}{args}>::command_for_update() }}
-}}
-
-impl{holds} clap::FromArgMatches {head} {{
-    /// Wrap the parsed arguments.
-    fn from_arg_matches(args: &clap::ArgMatches) -> Result<Self, clap::Error> {{
-        <{data}{args}>::from_arg_matches(args).map(Self::from)
-    }}
-
-    /// Apply the arguments to the shared data.
-    fn update_from_arg_matches(&mut self, args: &clap::ArgMatches) -> Result<(), clap::Error> {{
-        self.0.borrow_mut().update_from_arg_matches(args)
-    }}
-}}\n"
-    );
-    out.line(0, &text, Some(one.span));
 }
