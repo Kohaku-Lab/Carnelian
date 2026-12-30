@@ -1,0 +1,49 @@
+"""What is only lent stays with its owner. Each `wrong` line is refused, and no other."""
+
+
+class Box:
+    items: list[int]
+
+
+def stored(mutable box: Box, xs: view list[int]):
+    box.items = xs  # wrong
+
+
+def given_back(xs: view list[int]) -> list[int]:
+    return xs  # wrong
+
+
+def put_in(mutable rows: list[list[int]], xs: view list[int]):
+    rows.append(xs)  # wrong
+
+
+def made(xs: view list[int]) -> Box:
+    return Box(xs)  # wrong
+
+
+def plain(xs: list[int]) -> int:
+    return len(xs)
+
+
+def lent(xs: view list[int]) -> int:
+    return len(xs)
+
+
+def handed_on(xs: view list[int]) -> int:
+    return plain(xs)  # wrong
+
+
+def seen_later(xs: view list[int]) -> () -> int:
+    return lambda: len(xs)  # wrong
+
+
+def changed(xs: view list[int]):
+    xs.append(1)  # wrong
+
+
+def none_of_it(xs: view list[int], mutable rows: list[list[int]]) -> list[int]:
+    own = clone(xs)
+    own.append(lent(xs))
+    rows.append(own)
+    rows.append(xs[1:])
+    return sorted(xs)

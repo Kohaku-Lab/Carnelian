@@ -261,6 +261,7 @@ fn error_message_field(span: crate::source::Span) -> Param {
         name: "message".to_owned(),
         ty: Type::Str,
         is_open: false,
+        is_view: false,
         boxed: false,
         default: Some(Default { value, written: "\"\"".to_owned() }),
         span: None,

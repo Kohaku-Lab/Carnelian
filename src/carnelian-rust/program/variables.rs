@@ -50,6 +50,8 @@ pub struct Variable {
     pub stored: bool,
     /// Whether something looks into it, so that it stays where it is.
     pub is_lent: bool,
+    /// Whether it is a parameter that is a `view`.
+    pub is_view: bool,
     /// For an item, what it is an item of, if that has a name.
     pub from: Option<Expr>,
 }
@@ -76,11 +78,13 @@ impl Variable {
             ty,
             role,
             site,
+
             has_alias: false,
             changes: false,
             looks_into: Vec::new(),
             stored: false,
             is_lent: false,
+            is_view: false,
             from: None,
         }
     }

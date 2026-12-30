@@ -73,6 +73,7 @@ impl Checker {
                 name: "0".to_owned(),
                 mode: Mode::Read,
                 ty: member.clone(),
+                is_view: false,
                 boxed: false,
                 is_open: false,
                 passing: Default::default(),

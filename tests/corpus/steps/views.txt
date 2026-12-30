@@ -1,0 +1,202 @@
+total
+make t3 = Int(0)
+name sum_of = t3
+make t4 = Int(0)
+name t5 = t4
+loop 1:
+  call t6 = Count(xs)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
+    leave behind 1
+  name t8 = xs[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name x = t8
+  call t11 = Compute(Add)(sum_of, x)
+  put sum_of = t11
+call t12 = Builtin(Len)(xs)
+call t13 = Compute(Add)(sum_of, t12)
+make t14 = Int(0)
+name t15 = xs[t14]
+call t16 = Compute(Add)(t13, t15)
+leave to the caller with t16
+
+weakest
+make t3 = Int(0)
+name t4 = players[t3]
+name found = t4
+make t5 = Int(1)
+call t6 = Slice { has: [true, false, false] }(players, t5)
+make t7 = Int(0)
+name t8 = t7
+loop 1:
+  call t9 = Count(t6)
+  call t10 = Compare(Less)(t8, t9)
+  if not t10:
+    leave behind 1
+  name t11 = t6[t8]
+  make t12 = Int(1)
+  call t13 = Compute(Add)(t8, t12)
+  put t8 = t13
+  name player = t11
+  name t14 = player.hp
+  name t15 = found.hp
+  call t16 = Compare(Less)(t14, t15)
+  if t16:
+    put found = player
+leave to the caller with found
+
+heal
+call t3 = weakest(players)
+name t4 = t3.name
+make t5 = Text("+")
+call t6 = Join(t4, t5)
+call t7 = weakest(players)
+put t7.name = t6
+make t8 = []
+make t9 = Int(0)
+name t10 = t9
+loop 1:
+  call t11 = Count(players)
+  call t12 = Compare(Less)(t10, t11)
+  if not t12:
+    leave behind 1
+  name t13 = players[t10]
+  make t14 = Int(1)
+  call t15 = Compute(Add)(t10, t14)
+  put t10 = t15
+  name player = t13
+  name t16 = player.hp
+  call Part(Append)(t8, t16)
+call t17 = total(t8)
+call t18 = Compute(Add)(t17, by)
+leave to the caller with t18
+
+double
+call t2 = Builtin(Len)(xs)
+make t3 = Int(0)
+call walk4 = Range { is_back: false }(t3, t2)
+loop 1:
+  call t5 = Next(walk4)
+  open t5 as Some(t6), or
+    leave behind 1
+  name i = t6
+  name t7 = xs[i]
+  make t8 = Int(2)
+  call t9 = Compute(Multiply)(t7, t8)
+  put xs[i] = t9
+call t10 = total(xs)
+call Part(Append)(xs, t10)
+make t11 = Bool(true)
+call Order { by_keys: false, has_reverse: true }(xs, t11)
+
+count
+make t3 = Int(0)
+name t4 = t3
+loop 1:
+  call t5 = Count(words)
+  call t6 = Compare(Less)(t4, t5)
+  if not t6:
+    leave behind 1
+  name t7 = words[t4]
+  make t8 = Int(1)
+  call t9 = Compute(Add)(t4, t8)
+  put t4 = t9
+  name word = t7
+  make t10 = Int(0)
+  call t11 = Part(Get)(seen, word, t10)
+  make t12 = Int(1)
+  call t13 = Compute(Add)(t11, t12)
+  put seen[word] = t13
+
+names
+make t4 = []
+call t5 = Items(Pairs)(players)
+make t6 = Int(0)
+name t7 = t6
+loop 1:
+  call t8 = Count(t5)
+  call t9 = Compare(Less)(t7, t8)
+  if not t9:
+    leave behind 1
+  name t10 = t5[t7]
+  make t11 = Int(1)
+  call t12 = Compute(Add)(t7, t11)
+  put t7 = t12
+  name t13 = t10.0
+  name t14 = t10.1
+  name key = t13
+  name player = t14
+  call t15 = Contains(wanted, key)
+  if not t15:
+    leave again 1
+  name t16 = player.name
+  call Part(Append)(t4, t16)
+leave to the caller with t4
+
+main
+make t6 = Int(1)
+make t7 = Int(2)
+make t8 = Int(3)
+make t9 = [t6, t7, t8]
+name xs = t9
+call t10 = total(xs)
+make t11 = Int(5)
+make t12 = [t11]
+call t13 = total(t12)
+call Builtin(Print)(t10, t13)
+call double(xs)
+call Builtin(Print)(xs)
+make t14 = Text("ann")
+make t15 = Int(10)
+call t16 = new Player(t14, t15)
+name ann = t16
+make t17 = Text("bo")
+make t18 = Int(7)
+call t19 = new Player(t17, t18)
+name bo = t19
+make t20 = [ann, bo]
+name team = t20
+call t21 = weakest(team)
+name t22 = t21.hp
+make t23 = Int(1)
+call t24 = Compute(Add)(t22, t23)
+call t25 = weakest(team)
+put t25.hp = t24
+name t26 = bo.hp
+make t27 = Int(1)
+call t28 = heal(team, t27)
+name t29 = bo.name
+call Builtin(Print)(t26, t28, t29)
+make t30 = {}
+name seen = t30
+make t31 = Text("a")
+make t32 = Text("b")
+make t33 = Text("a")
+make t34 = [t31, t32, t33]
+call count(seen, t34)
+make t35 = []
+call t36 = Items(Keys)(seen)
+make t37 = Int(0)
+name t38 = t37
+loop 1:
+  call t39 = Count(t36)
+  call t40 = Compare(Less)(t38, t39)
+  if not t40:
+    leave behind 1
+  name t41 = t36[t38]
+  make t42 = Int(1)
+  call t43 = Compute(Add)(t38, t42)
+  put t38 = t43
+  name word = t41
+  call Part(Append)(t35, word)
+call count(seen, t35)
+call Builtin(Print)(seen)
+make t44 = Text("a")
+make t45 = Text("b")
+make t46 = {t44: ann, t45: bo}
+make t47 = Text("b")
+make t48 = set(t47)
+call t49 = names(t46, t48)
+call Builtin(Print)(t49)

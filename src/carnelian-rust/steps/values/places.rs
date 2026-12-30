@@ -10,7 +10,9 @@ impl Writer {
     pub fn place(&mut self, value: &Expr) -> Place {
         let (of, link) = match &value.kind {
             ExprKind::Local(var) => return Place::of(*var),
-            ExprKind::Lend(inner) | ExprKind::Give(inner) => return self.place(inner),
+            ExprKind::Lend(inner) | ExprKind::Give(inner) | ExprKind::View(inner) => {
+                return self.place(inner)
+            }
 
             ExprKind::Known(of) => (self.value(of), Link::Known),
             ExprKind::Field { of, name } => (self.value(of), Link::Field(name.clone())),

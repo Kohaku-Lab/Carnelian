@@ -29,6 +29,7 @@ pub fn late(function: &Function) -> BTreeMap<Slot, Vec<Slot>> {
 fn collect<'a>(
     lines: &'a [Stmt],
     written: &mut BTreeMap<Slot, usize>,
+
     definitions: &mut Vec<(Slot, usize, &'a [Expr])>,
 ) {
     for line in lines {
@@ -77,6 +78,7 @@ impl Writer {
             _ => self.value(of),
         };
         let mut slots = vec![function];
+
         slots.extend(self.values(args));
         if let Some(inputs) = self.late.get(&function) {
             slots.extend(inputs);

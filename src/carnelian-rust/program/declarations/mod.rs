@@ -1,5 +1,7 @@
 //! What a module holds.
 
+mod fields;
+
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
@@ -251,6 +253,8 @@ pub struct Param {
     pub ty: Type,
     /// Whether the type was left open, so that even a small value is lent.
     pub is_open: bool,
+    /// Whether the first line says that this is only lent for as long as the function runs.
+    pub is_view: bool,
     /// Whether this optional field breaks a recursive type cycle and is stored as `Option<Box<T>>`.
     pub boxed: bool,
     pub default: Option<Default>,
@@ -264,34 +268,6 @@ pub struct Default {
     pub value: Expr,
     /// How the program writes it.
     pub written: String,
-}
-
-impl Param {
-    /// Whether a field is none of what makes an object: it stays in its file, and has a value by itself.
-    pub fn is_hidden(&self) -> bool {
-        !is_public(&self.name) && self.default.is_some()
-    }
-}
-
-impl Class {
-    /// Whether the caller must fill private fields in sequence with the public ones.
-    pub fn ordered_fields(&self) -> bool {
-        !self.is_error
-            && self.maker.is_none()
-            && self.fields.iter().any(|field| {
-                !is_public(&field.name)
-                    && field.default.as_ref().is_some_and(|default| {
-                        matches!(default.value.kind, crate::program::ExprKind::Call { .. })
-                    })
-            })
-    }
-
-    /// The places of the fields that are none of what makes an object.
-    pub fn hidden(&self) -> Vec<usize> {
-        let fields = self.fields.iter().enumerate();
-        let hidden = fields.filter(|(_, field)| !self.is_error && field.is_hidden());
-        hidden.map(|(at, _)| at).collect()
-    }
 }
 
 /// Whether other modules may use what has this name.

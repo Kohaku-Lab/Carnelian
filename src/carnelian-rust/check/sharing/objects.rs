@@ -54,7 +54,7 @@ impl Checker {
             | ExprKind::Open { value: inner, optional: _ }
             | ExprKind::Known(inner) => self.nodes(inner),
             ExprKind::Hold { body, .. } => self.nodes(body),
-            ExprKind::Handled { call, .. } => self.nodes(call),
+            ExprKind::Handled { call: one, .. } | ExprKind::View(one) => self.nodes(one),
             ExprKind::Leave(..) | ExprKind::Nothing | ExprKind::Broken => Nodes::new(),
 
             ExprKind::Choice { yes, no, .. } => {

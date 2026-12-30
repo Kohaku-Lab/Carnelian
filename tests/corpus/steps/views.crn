@@ -1,0 +1,61 @@
+"""A `view` is what is in a list or a dict, lent for as long as the function runs."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+def total(xs: view list[int]) -> int:
+    sum_of = 0
+    for x in xs:
+        sum_of += x
+    return sum_of + len(xs) + xs[0]
+
+
+def weakest(players: view list[Player]) -> Player:
+    found = players[0]
+    for player in players[1:]:
+        if player.hp < found.hp:
+            found = player
+    return found
+
+
+def heal(mutable players: view list[Player], by: int) -> int:
+    weakest(players).name += "+"
+    return total([player.hp for player in players]) + by
+
+
+def double(mutable xs: view list[int]):
+    for i in range(len(xs)):
+        xs[i] *= 2
+    xs.append(total(xs))
+    xs.sort(reverse=True)
+
+
+def count(mutable seen: view dict[str, int], words: view list[str]):
+    for word in words:
+        seen[word] = seen.get(word, 0) + 1
+
+
+def names(players: view dict[str, Player], wanted: view set[str]) -> list[str]:
+    return [player.name for key, player in players.items() if key in wanted]
+
+
+def main():
+    xs = [1, 2, 3]
+    print(total(xs), total([5]))
+    double(xs)
+    print(xs)
+
+    ann = Player("ann", 10)
+    bo = Player("bo", 7)
+    team = [ann, bo]
+    weakest(team).hp += 1
+    print(bo.hp, heal(team, 1), bo.name)
+
+    seen: dict[str, int] = {}
+    count(seen, ["a", "b", "a"])
+    count(seen, [word for word in seen])
+    print(seen)
+    print(names({"a": ann, "b": bo}, {"b"}))

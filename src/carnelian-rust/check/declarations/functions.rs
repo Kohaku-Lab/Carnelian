@@ -251,7 +251,7 @@ impl Checker {
         for (param, written) in head.params.iter().zip(&function.params) {
             let (name, mode) = (&written.name, param.mode);
             let var = self.parameter(name, param.ty.clone(), Role::Param(mode), mode);
-
+            self.vars[var].is_view = param.is_view;
             if self.apart.contains(&name.span.start) {
                 let kind = self.own_copy(name, var);
                 lines.push(Stmt { kind, span: name.span });

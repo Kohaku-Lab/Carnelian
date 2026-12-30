@@ -56,6 +56,7 @@ impl Writer {
                 _ => None,
             },
             changes: var.changes,
+            is_view: var.is_view,
         });
 
         Self {
@@ -82,7 +83,7 @@ impl Writer {
 
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
-        self.slots.push(Kept { name: None, ty, kind, given: None, changes });
+        self.slots.push(Kept { name: None, ty, kind, given: None, changes, is_view: false });
         self.slots.len() - 1
     }
 

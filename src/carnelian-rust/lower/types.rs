@@ -133,6 +133,15 @@ pub fn lent(ty: &Type, is_list: bool) -> String {
     }
 }
 
+/// The Rust type of a parameter that is a `view`: what is in the object, and not a pointer to it.
+pub fn viewed(ty: &Type, mode: Mode) -> String {
+    match (mode, ty) {
+        (Mode::Mutable, _) => format!("&mut {}", inside(ty)),
+        (_, Type::List(item)) => format!("&[{}]", owned(item)),
+        _ => format!("&{}", inside(ty)),
+    }
+}
+
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {

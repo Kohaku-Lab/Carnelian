@@ -32,6 +32,7 @@ impl Checker {
         head: &Head,
         mut choice: Choice,
         args: &[tree::Arg],
+
         span: Span,
     ) -> Given {
         let name = match key.0.as_ref().filter(|of| self.enums.contains_key(*of)) {
@@ -103,6 +104,7 @@ impl Checker {
         key: &(Option<String>, String),
         param: &Param,
         choice: &mut Choice,
+
         arg: &tree::Expr,
     ) -> Expr {
         if let tree::ExprKind::Generator(_) = arg.kind {
@@ -148,6 +150,7 @@ impl Checker {
         param: &Param,
         mut wanted: Type,
         choice: &mut Choice,
+
         arg: &tree::Expr,
     ) -> Expr {
         let guide =
@@ -170,6 +173,7 @@ impl Checker {
         key: &(Option<String>, String),
         param: &Param,
         value: Expr,
+
         arg: &tree::Expr,
     ) -> Expr {
         // What is changed is the value itself, whichever of several types it has.
@@ -177,8 +181,10 @@ impl Checker {
             ExprKind::AsAny(inner) if param.mode == Mode::Mutable => *inner,
             kind => Expr { kind, ..value },
         };
+
         let (ty, span) = (value.ty.clone(), value.span);
         let kind = match param.mode {
+            Mode::Read if param.is_view && self.by_steps => ExprKind::View(Box::new(value)),
             Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
             Mode::Take => {
                 self.hands_on(&value, span.end);
@@ -190,6 +196,11 @@ impl Checker {
                     return self.broken_at(span);
                 }
                 self.change_by_call(key, &value, &write_value(arg), span);
+
+                let value = match param.is_view && self.by_steps {
+                    true => Expr { kind: ExprKind::View(Box::new(value)), ty: ty.clone(), span },
+                    false => value,
+                };
                 ExprKind::Lend(Box::new(value))
             }
         };

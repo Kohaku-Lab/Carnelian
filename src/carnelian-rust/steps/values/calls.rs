@@ -13,6 +13,15 @@ fn open(args: &[Expr]) -> Vec<usize> {
     args.iter().enumerate().filter_map(marked).collect()
 }
 
+/// The places of the arguments that a function only borrows. The first is at `from`.
+fn viewed(args: &[Expr], from: usize) -> Vec<usize> {
+    let is_view = |arg: &Expr| match &arg.kind {
+        ExprKind::Lend(inner) => matches!(inner.kind, ExprKind::View(_)),
+        kind => matches!(kind, ExprKind::View(_)),
+    };
+    args.iter().zip(from..).filter(|(arg, _)| is_view(arg)).map(|(_, at)| at).collect()
+}
+
 /// The places of the arguments that a function says it changes. The first is at `from`.
 fn lent(args: &[Expr], from: usize) -> Vec<usize> {
     let args = args.iter().zip(from..);
@@ -39,8 +48,9 @@ impl Writer {
         Some(match &value.kind {
             ExprKind::Call { function, types, is_told, args, .. } => {
                 let types = if *is_told { Vec::new() } else { types.clone() };
-                let (open, changes) = (open(args), lent(args, 0));
-                let does = Does::Function { name: function.clone(), types, open, changes };
+                let (open, changes, views) = (open(args), lent(args, 0), viewed(args, 0));
+                let name = function.clone();
+                let does = Does::Function { name, types, open, changes, views };
                 (does, self.values(args))
             }
 
@@ -48,7 +58,8 @@ impl Writer {
                 let (class, name) = (class.clone(), name.clone());
                 let (types, open) = (types.clone(), open(args));
                 let changes = changes.then_some(0).into_iter().chain(lent(args, 1)).collect();
-                let does = Does::Method { class, name, types, open, changes };
+                let views = viewed(args, 1);
+                let does = Does::Method { class, name, types, open, changes, views };
                 (does, self.with(of, args))
             }
 
@@ -56,7 +67,8 @@ impl Writer {
                 let (class, name) = (one.class.clone(), one.name.clone());
                 let types = one.types.clone();
                 let (open, changes) = (open(&one.args), lent(&one.args, 0));
-                let does = Does::Static { class, name, types, open, changes };
+                let views = viewed(&one.args, 0);
+                let does = Does::Static { class, name, types, open, changes, views };
                 (does, self.values(&one.args))
             }
 

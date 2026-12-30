@@ -91,6 +91,7 @@ impl<'s> Stepped<'s, '_> {
         &mut self,
         number: usize,
         body: &'s [Line],
+
         handlers: &'s [Caught],
     ) -> Vec<StmtKind> {
         let all = handlers.iter().flat_map(|one| &one.errors);

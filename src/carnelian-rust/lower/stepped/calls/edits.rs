@@ -6,16 +6,24 @@ use crate::steps::Slot;
 use crate::types::Type;
 
 impl Stepped<'_, '_> {
+    /// The items of a list as a new one, which has the same objects in it.
+    pub fn copied(&mut self, list: Slot) -> Expr {
+        let value = self.local(list);
+        match self.is_view(list) {
+            true => self.low.owned(&value),
+            false => self.low.plain(&value).method("clone", vec![]),
+        }
+    }
+
     /// What is in a list, to be changed.
     fn inside(&self, list: Slot) -> Expr {
-        let list = Expr::Name(self.name(list)).method("borrow_mut", vec![]);
-        Expr::BorrowMut(Box::new(list))
+        self.changed_there(list)
     }
 
     /// `xs[from:to:step] = items`. The items are there before the list is touched, which may be the same one.
     pub fn put_slice(&mut self, args: &[Slot], has: [bool; 3]) -> Vec<StmtKind> {
         let name = self.low.plan.fresh("items");
-        let items = Expr::Name(self.name(args[1])).method("borrow", vec![]).method("clone", vec![]);
+        let items = self.copied(args[1]);
         let held =
             StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(items) };
 

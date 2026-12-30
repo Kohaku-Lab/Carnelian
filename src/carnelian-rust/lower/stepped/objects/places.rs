@@ -147,10 +147,10 @@ impl<'s> Stepped<'s, '_> {
             return StmtKind::Value(no_rust("a new value further in"));
         }
 
-        let of = Expr::Name(self.name(place.root)).method("borrow_mut", vec![]);
+        let of = self.changed(place.root);
         match last {
             Link::Item(at) => {
-                let of = Expr::BorrowMut(Box::new(of));
+                let of = self.changed_there(place.root);
                 let args = vec![of, Expr::Name(self.name(*at)), self.low.line(self.span)];
                 let place = self.low.help(Helper::ItemMut, args).deref();
                 StmtKind::Assign { place, value }

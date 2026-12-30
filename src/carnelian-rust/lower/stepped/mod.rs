@@ -17,7 +17,7 @@ use crate::lower::plan::Plan;
 use crate::lower::stepped::flow::{Frame, Slots};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
-use crate::program::{self, ExprKind, Function, Role, Variable};
+use crate::program::{self, ExprKind, Function, Mode, Role, Variable};
 use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
@@ -91,7 +91,7 @@ impl Lowerer<'_> {
         let empty = Function { vars, body: Vec::new(), ..function.clone() };
         self.plan = Plan::new(&empty, &self.consts);
         self.plan.shared =
-            (0..body.slots.len()).filter(|slot| is_shared(&body.slots[*slot].ty)).collect();
+            (0..body.slots.len()).filter(|slot| is_pointer(&body.slots[*slot])).collect();
 
         let mut taken: HashSet<String> = self.consts.iter().cloned().collect();
         taken.extend(given.iter().flatten().cloned());
@@ -114,10 +114,19 @@ impl Lowerer<'_> {
     }
 }
 
+/// Whether a slot is a pointer that Rust does not hide behind a name.
+fn is_pointer(kept: &crate::steps::Kept) -> bool {
+    is_shared(&kept.ty) && !kept.is_view
+}
+
 /// How a slot is held.
 fn rep(kept: &crate::steps::Kept) -> Rep {
     match (kept.given, &kept.ty) {
         (_, ty) if ty.is_plain() => Rep::Plain,
+        (Some(Mode::Mutable), _) if kept.is_view => Rep::MutRef,
+        (Some(_), Type::List(_)) if kept.is_view => Rep::Slice,
+
+        (Some(_), _) if kept.is_view => Rep::Ref,
         (_, ty) if is_shared(ty) => Rep::Place,
         (None, _) => Rep::Place,
         (Some(_), Type::Str | Type::Bytes | Type::Any(..)) => Rep::Slice,
@@ -145,6 +154,29 @@ impl Stepped<'_, '_> {
     /// The name of a slot in Rust.
     fn name(&self, slot: Slot) -> String {
         self.low.plan.rust(self.slots.of(slot))
+    }
+
+    /// Whether a slot is only lent for as long as the function runs.
+    fn is_view(&self, slot: Slot) -> bool {
+        self.body.slots[self.slots.of(slot)].is_view
+    }
+
+    /// What is in the object of a slot, to call something that changes it.
+    fn changed(&self, slot: Slot) -> Expr {
+        let name = Expr::Name(self.name(slot));
+        match self.is_view(slot) {
+            true => name,
+            false => name.method("borrow_mut", vec![]),
+        }
+    }
+
+    /// The same as a reference.
+    fn changed_there(&self, slot: Slot) -> Expr {
+        let changed = self.changed(slot);
+        match self.is_view(slot) {
+            true => changed,
+            false => Expr::BorrowMut(Box::new(changed)),
+        }
     }
 
     /// What is in a slot, for somebody who keeps it. An error is only there once.

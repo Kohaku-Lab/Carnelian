@@ -31,7 +31,10 @@ pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic
 
     let says = match name {
         "self" => "mutable self".to_owned(),
-        _ => format!("mutable {name}: {}", given.ty),
+        _ => {
+            let view = if given.is_view { "view " } else { "" };
+            format!("mutable {name}: {view}{}", given.ty)
+        }
     };
     let (means, write) = own(changed.unwrap_or(name));
     Diagnostic::new(Kind::Type, span, message).or("say so in the first line", says).or(means, write)

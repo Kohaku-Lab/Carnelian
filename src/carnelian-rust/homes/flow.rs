@@ -37,9 +37,12 @@ impl<'a> Flow<'a> {
     /// A walk that begins with what the caller gives.
     pub fn new(body: &'a Body, reach: &'a Reach, summaries: &'a Summaries) -> Self {
         let owned = body.slots.iter().enumerate().map(|(slot, kept)| match kept.given {
-            Some(_) if kept.ty.can_change() => Owned::by(Owner::Param(slot)),
+            Some(_) if kept.ty.can_change() => Owned::by(&Owner::Param(slot), &kept.ty, reach),
             _ => Owned::default(),
         });
+
+        let takes = body.slots.iter().take_while(|kept| kept.given.is_some());
+        let takes = takes.map(|kept| kept.ty.bare().clone());
 
         Self {
             body,
@@ -52,7 +55,7 @@ impl<'a> Flow<'a> {
             behind: HashMap::new(),
             again: HashMap::new(),
             failed: HashMap::new(),
-            summary: Summary::default(),
+            summary: Summary { takes: takes.collect(), ..Summary::default() },
             found: Vec::new(),
             span: Span::new(0, 0),
         }
@@ -179,7 +182,8 @@ impl<'a> Flow<'a> {
             Make::Const { of, name, .. } if self.body.slots[into].ty.can_change() => {
                 let name = of.iter().map(String::as_str).chain([name.as_str()]);
                 let owner = Owner::File(name.collect::<Vec<_>>().join("."));
-                return self.gets(into, Owned::by(owner));
+                let owned = Owned::by(&owner, &self.body.slots[into].ty, self.reach);
+                return self.gets(into, owned);
             }
 
             Make::Some(one) => {

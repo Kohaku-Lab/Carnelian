@@ -119,37 +119,21 @@ impl Stepped<'_, '_> {
             }
 
             Does::Builtin(Function::Clone) => {
+                // What is only lent is no object of its own, and its copy is one.
+                if self.is_view(args[0]) {
+                    let copied = self.copied(args[0]).borrow();
+                    let copy = Expr::call("carnelian_std::Apart::apart", copied);
+                    return Some((copy, Box::new(shared)));
+                }
                 return Some((self.copy_value(args[0]), as_it_is));
             }
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
 
-            Does::Value => {
-                let function = self.name(args[0]);
-                let args = args[1..].iter().map(|arg| self.passed(*arg)).collect();
-                return Some((Expr::Call { function, args }, as_it_is));
-            }
-
-            Does::Await(one) => {
-                let (made, keeps) = self.result(into, one, args)?;
-                return Some((made.awaited(), keeps));
-            }
-            Does::Function { name: function, types, open, .. } if types.is_empty() => {
-                let args = self.arguments(args, open);
-                let function = function_name(function, "");
-                return Some((Expr::Call { function, args }, as_it_is));
-            }
-
-            Does::Method { name: method, types, open, .. } if types.is_empty() => {
-                let of = Expr::Name(self.name(args[0]));
-                let args = self.arguments(&args[1..], open);
-                return Some((of.method(&method_name(method), args), as_it_is));
-            }
-
-            Does::Static { class, name: method, types, open, .. } if types.is_empty() => {
-                let args = self.arguments(args, open);
-                let function = format!("{}::{}", type_name(class), method_name(method));
-                return Some((Expr::Call { function, args }, as_it_is));
-            }
+            Does::Value
+            | Does::Await(_)
+            | Does::Function { .. }
+            | Does::Method { .. }
+            | Does::Static { .. } => return self.of_program(into, does, args),
             Does::Crate(call) => return self.of_crate(call, args, &ty),
             _ => {}
         }
@@ -160,6 +144,7 @@ impl Stepped<'_, '_> {
     /// A trait object asks the concrete value for a new box.
     fn copy_value(&self, slot: Slot) -> Expr {
         let value = Expr::Name(self.name(slot));
+
         match &self.body.slots[slot].ty {
             Type::Any(owner, class) => {
                 let method = copy_name(&any_name(owner, *class));
@@ -168,6 +153,54 @@ impl Stepped<'_, '_> {
             Type::Str => value.method("to_owned", vec![]),
             Type::Bytes => value.method("to_vec", vec![]),
             _ => Expr::call("carnelian_std::Apart::apart", self.looked_at(slot)),
+        }
+    }
+
+    /// A call of a function that the program says or has as a value.
+    fn of_program(
+        &mut self,
+        into: Option<Slot>,
+        does: &Does,
+        args: &[Slot],
+    ) -> Option<(Expr, Keeps)> {
+        let as_it_is: Keeps = Box::new(|value| value);
+
+        match does {
+            Does::Value => {
+                let function = self.name(args[0]);
+                let args = args[1..].iter().map(|arg| self.passed(*arg)).collect();
+                Some((Expr::Call { function, args }, as_it_is))
+            }
+
+            Does::Await(one) => {
+                let (made, keeps) = self.result(into, one, args)?;
+                Some((made.awaited(), keeps))
+            }
+            Does::Function { name: function, types, open, changes, views, .. }
+                if types.is_empty() =>
+            {
+                let args = self.arguments(args, open, (views, changes));
+                let function = function_name(function, "");
+                Some((Expr::Call { function, args }, as_it_is))
+            }
+
+            Does::Method { name: method, types, open, changes, views, .. } if types.is_empty() => {
+                let of = Expr::Name(self.name(args[0]));
+                let from_one =
+                    |all: &[usize]| all.iter().filter_map(|at| at.checked_sub(1)).collect();
+                let (views, changes): (Vec<_>, Vec<_>) = (from_one(views), from_one(changes));
+                let args = self.arguments(&args[1..], open, (&views, &changes));
+                Some((of.method(&method_name(method), args), as_it_is))
+            }
+
+            Does::Static { class, name: method, types, open, changes, views, .. }
+                if types.is_empty() =>
+            {
+                let args = self.arguments(args, open, (views, changes));
+                let function = format!("{}::{}", type_name(class), method_name(method));
+                Some((Expr::Call { function, args }, as_it_is))
+            }
+            _ => None,
         }
     }
 
@@ -193,9 +226,18 @@ impl Stepped<'_, '_> {
     }
 
     /// Arguments for a function that borrows even the small values of its open types.
-    fn arguments(&self, args: &[Slot], open: &[usize]) -> Vec<Expr> {
-        let arg = |(at, &slot)| match open.contains(&at) {
-            true => self.looked_at(slot),
+    fn arguments(
+        &self,
+        args: &[Slot],
+        open: &[usize],
+
+        (views, changes): (&[usize], &[usize]),
+    ) -> Vec<Expr> {
+        let arg = |(at, &slot): (usize, &Slot)| match views.contains(&at) {
+            true if changes.contains(&at) => self.changed_there(slot),
+            true if self.is_view(slot) => Expr::Name(self.name(slot)),
+            true => Expr::Name(self.name(slot)).method("borrow", vec![]).borrow(),
+            false if open.contains(&at) => self.looked_at(slot),
             false => self.passed(slot),
         };
         args.iter().enumerate().map(arg).collect()

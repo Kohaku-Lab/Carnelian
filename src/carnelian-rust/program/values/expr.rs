@@ -99,6 +99,8 @@ pub enum ExprKind {
     Lend(Box<Expr>),
     /// A value that a function gets to keep.
     Give(Box<Expr>),
+    /// A value that a function only borrows: what is in the object, and not the object.
+    View(Box<Expr>),
     /// Nothing at all, where a line does nothing.
     Unit,
     /// A value as any of several types.

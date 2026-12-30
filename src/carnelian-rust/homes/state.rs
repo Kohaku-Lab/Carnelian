@@ -30,42 +30,18 @@ impl Flow<'_> {
     pub fn gets(&mut self, slot: Slot, owned: Owned) {
         let ty = &self.body.slots[slot].ty;
         let owned = match ty.can_change() {
-            true => owned.only(|owner| self.may_hold(owner, ty), |owner| self.may_meet(owner, ty)),
-            false => self.only_inside(owned, ty),
+            true => owned.of_type(ty, self.reach),
+            false if ty.is_plain() || matches!(ty, Type::Str | Type::Bytes) => Owned::default(),
+            false => owned.held().of_type(ty, self.reach),
         };
         if let Some(all) = &mut self.state {
             all[slot] = owned;
         }
     }
 
-    /// The same for a value that never changes itself, such as a tuple with a list in it.
-    fn only_inside(&self, owned: Owned, ty: &Type) -> Owned {
-        match ty {
-            ty if ty.is_plain() => Owned::default(),
-            Type::Str | Type::Bytes | Type::BigInt => Owned::default(),
-            _ => owned.held(),
-        }
-    }
-
-    /// Whether what somebody has can hold something of a type.
-    fn may_hold(&self, owner: &Owner, ty: &Type) -> bool {
-        match owner {
-            Owner::Param(slot) => self.reach.holds(&self.body.slots[*slot].ty, ty),
-            Owner::File(_) => true,
-        }
-    }
-
-    /// Whether something that somebody has can be in a value of a type.
-    fn may_meet(&self, owner: &Owner, ty: &Type) -> bool {
-        match owner {
-            Owner::Param(slot) => self.reach.meet(&self.body.slots[*slot].ty, ty),
-            Owner::File(_) => true,
-        }
-    }
-
     /// Notes that what these have is in a slot, too, from now on.
     pub fn takes_in(&mut self, slot: Slot, owned: &Owned) {
-        for owner in &self.of(slot).itself {
+        for (owner, _) in self.of(slot).itself.iter() {
             if let Owner::Param(into) = owner {
                 self.summary.keeps(*into, owned);
             }
@@ -109,9 +85,13 @@ impl Flow<'_> {
     pub fn changes_of(&mut self, slot: Slot, ty: &Type) {
         let owned = self.of(slot);
         let is_itself = self.body.slots[slot].ty.bare() == ty;
-        let owners = if is_itself { owned.itself } else { owned.inside };
+        let shares = if is_itself { owned.itself } else { owned.inside };
+        let holds = shares.iter().filter(|(_, from)| self.reach.holds(from, ty));
 
-        let owners: Vec<&Owner> = owners.iter().filter(|one| self.may_hold(one, ty)).collect();
+        // One owner may have it in several ways, and is told once.
+        let mut owners: Vec<&Owner> = holds.map(|(owner, _)| owner).collect();
+        owners.dedup();
+
         for owner in owners {
             if let Owner::Param(param) = owner {
                 self.summary.changes.entry(*param).or_default().push(ty.clone());

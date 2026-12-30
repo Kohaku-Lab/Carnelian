@@ -27,6 +27,8 @@ pub struct Kept {
     pub given: Option<Mode>,
     /// Whether it gets another value after its first one.
     pub changes: bool,
+    /// Whether it is only what is in an object that somebody lent for now, and not the object.
+    pub is_view: bool,
 }
 
 /// What a slot can hold.
@@ -191,6 +193,8 @@ pub enum Does {
         open: Vec<usize>,
         /// The slots, by their places, that it says it changes.
         changes: Vec<usize>,
+        /// Those that it only borrows while it runs.
+        views: Vec<usize>,
     },
     /// A method of a class of the program. The object comes first.
     Method {
@@ -199,6 +203,7 @@ pub enum Does {
         types: Vec<Type>,
         open: Vec<usize>,
         changes: Vec<usize>,
+        views: Vec<usize>,
     },
     /// A `@staticmethod` or `@classmethod`.
     Static {
@@ -207,6 +212,7 @@ pub enum Does {
         types: Vec<Type>,
         open: Vec<usize>,
         changes: Vec<usize>,
+        views: Vec<usize>,
     },
     /// The same for one that has to be waited for. Others may run meanwhile, so nothing is held.
     Await(Box<Does>),
@@ -280,14 +286,4 @@ pub enum Does {
     },
     /// The next item, or `None` behind the last.
     Next,
-}
-
-impl Does {
-    /// What is done, whether or not it has to be waited for.
-    pub fn itself(&self) -> &Does {
-        match self {
-            Does::Await(one) => one,
-            one => one,
-        }
-    }
 }

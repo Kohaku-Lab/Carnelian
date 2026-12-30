@@ -40,7 +40,12 @@ impl Checker {
         }
         let (name, mode, passing) = (param.name.text.clone(), param.mode, param.passing);
 
-        let ty = self.type_of(&param.ty);
+        let is_view = param.ty.is_view && !is_field && passing == tree::Passing::Either;
+        let written = tree::TypeName { is_view: param.ty.is_view && !is_view, ..param.ty.clone() };
+        let ty = self.type_of(&written);
+        if is_view {
+            self.can_be_lent(param, &ty);
+        }
         let ty = match passing {
             tree::Passing::Args => Type::List(Box::new(ty)),
             tree::Passing::Options => Type::Dict(Box::new(Type::Str), Box::new(ty)),
@@ -70,10 +75,26 @@ impl Checker {
             name,
             ty,
             is_open,
+            is_view,
             boxed: false,
             default,
             span: Some(param.name.span),
         }
+    }
+
+    /// Checks that `view` says something about a parameter: that a list, a dict or a set is lent.
+    fn can_be_lent(&mut self, param: &tree::Param, ty: &Type) {
+        if matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Broken) {
+            return;
+        }
+
+        let message = match ty {
+            Type::Str | Type::Bytes => format!("{ty} is only lent anyway"),
+            ty if ty.is_plain() => format!("{ty} is so small that it is always copied"),
+            ty => format!("only a list, a dict or a set can be a `view`, and this is {ty}"),
+        };
+        let write = format!("{}: {ty}", param.name.text);
+        self.wrong_type(param.ty.name.span, message, "leave it out", write);
     }
 
     /// Refuses `ClassVar[...]` on a class field and suggests leaving out the type annotation.
@@ -92,6 +113,7 @@ impl Checker {
             mode: param.mode,
             passing: param.passing,
             name,
+            is_view: false,
             boxed: false,
             ty: Type::Broken,
             is_open: false,
@@ -111,6 +133,7 @@ impl Checker {
         } else if !ty.can_change() && *ty != Type::Broken {
             let message =
                 format!("a value of type {ty} never changes; a name only gets another one");
+
             self.wrong_type(span, message, "give the new one back", format!("-> {ty}:"));
         } else if param.default.is_some() {
             let message = format!("`{name}` is changed for the caller, and a default has none");

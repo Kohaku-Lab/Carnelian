@@ -10,8 +10,10 @@ use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 /// What a function does with what it gets.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Summary {
+    /// The types of its parameters.
+    pub takes: Vec<Type>,
     /// What it gives may be one of its parameters, or have one in it.
     pub gives: Owned,
     /// For each parameter, those that are in it afterwards.
@@ -28,6 +30,7 @@ impl Summary {
 
     /// Everything that either of two says.
     pub fn joins(&mut self, other: &Summary) {
+        self.takes.clone_from(&other.takes);
         self.gives.joins(&other.gives);
         for (into, owned) in &other.keeps {
             self.keeps.entry(*into).or_default().joins(owned);
@@ -85,6 +88,9 @@ impl Flow<'_> {
 
         if let Some(into) = into {
             self.gets(into, gives);
+            if let Does::Part(Method::Get | Method::SetDefault) = does {
+                self.parents.insert(into, args[0]);
+            }
             if matches!(does, Does::Negate) {
                 self.turns(into, args[0]);
             }
@@ -111,14 +117,22 @@ impl Flow<'_> {
             types.iter().for_each(|ty| self.changes_of(args[*at], ty));
         }
 
-        let given = |owner: &Owner| match owner {
-            Owner::Param(at) => args.get(*at).map(|arg| self.of(*arg)).unwrap_or_default(),
-            Owner::File(name) => Owned::by(Owner::File(name.clone())),
+        // A parameter itself is the argument, and anything else of it is a part of that.
+        let given = |owner: &Owner, ty: &Type| match owner {
+            Owner::Param(at) => {
+                let owned = args.get(*at).map(|arg| self.of(*arg)).unwrap_or_default();
+                match summary.takes.get(*at) == Some(ty) {
+                    true => owned,
+                    false => owned.part(),
+                }
+            }
+            Owner::File(_) => Owned::by(owner, ty, self.reach),
         };
+
         let as_here = |owned: &Owned| {
             let mut here = Owned::default();
-            owned.itself.iter().for_each(|owner| here.joins(&given(owner)));
-            owned.inside.iter().for_each(|owner| here.takes_in(&given(owner)));
+            owned.itself.iter().for_each(|(owner, ty)| here.joins(&given(owner, ty)));
+            owned.inside.iter().for_each(|(owner, ty)| here.takes_in(&given(owner, ty)));
             here
         };
 

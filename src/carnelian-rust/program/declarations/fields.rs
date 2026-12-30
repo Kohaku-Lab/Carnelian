@@ -1,0 +1,48 @@
+//! What a parameter or a field says by itself.
+
+use crate::program::{is_public, Class, Mode, Param};
+use crate::types::Type;
+
+impl Param {
+    /// One that nothing is said about but its name, its type and what happens to it.
+    pub fn new(name: &str, ty: Type, mode: Mode) -> Self {
+        Self {
+            mode,
+            passing: Default::default(),
+            name: name.to_owned(),
+            ty,
+
+            is_open: false,
+            is_view: false,
+            boxed: false,
+            default: None,
+            span: None,
+        }
+    }
+
+    /// Whether a field is none of what makes an object: it stays in its file, and has a value by itself.
+    pub fn is_hidden(&self) -> bool {
+        !is_public(&self.name) && self.default.is_some()
+    }
+}
+
+impl Class {
+    /// Whether the caller must fill private fields in sequence with the public ones.
+    pub fn ordered_fields(&self) -> bool {
+        !self.is_error
+            && self.maker.is_none()
+            && self.fields.iter().any(|field| {
+                !is_public(&field.name)
+                    && field.default.as_ref().is_some_and(|default| {
+                        matches!(default.value.kind, crate::program::ExprKind::Call { .. })
+                    })
+            })
+    }
+
+    /// The places of the fields that are none of what makes an object.
+    pub fn hidden(&self) -> Vec<usize> {
+        let fields = self.fields.iter().enumerate();
+        let hidden = fields.filter(|(_, field)| !self.is_error && field.is_hidden());
+        hidden.map(|(at, _)| at).collect()
+    }
+}

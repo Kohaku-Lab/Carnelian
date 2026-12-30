@@ -26,7 +26,7 @@ impl Stepped<'_, '_> {
         let all = "collect::<Vec<_>>";
 
         Some(match (&ty, seen) {
-            (Type::List(_), _) => held.method("clone", vec![]),
+            (Type::List(_), _) => self.copied(of),
             (Type::Set(_), _) => {
                 held.method("iter", vec![]).method("cloned", vec![]).method(all, vec![])
             }
@@ -59,7 +59,7 @@ impl Stepped<'_, '_> {
 
     /// Brings a list into order. The keys are there already, so that nothing of the program runs meanwhile.
     pub fn order(&mut self, args: &[Slot], by_keys: bool, has_reverse: bool) -> StmtKind {
-        let list = Expr::Name(self.name(args[0])).method("borrow_mut", vec![]);
+        let list = self.changed(args[0]);
         let of = if by_keys { args[1] } else { args[0] };
         let Type::List(item) = self.body.slots[of].ty.clone() else {
             return StmtKind::Value(no_rust("this order"));
@@ -92,7 +92,7 @@ impl Stepped<'_, '_> {
         }
 
         let keys = Expr::Name(self.name(args[1])).method("borrow", vec![]).method("clone", vec![]);
-        let list = Expr::BorrowMut(Box::new(list));
+        let list = self.changed_there(args[0]);
         StmtKind::Value(self.low.help(Helper::SortByKeys, vec![list, keys, order]))
     }
 }

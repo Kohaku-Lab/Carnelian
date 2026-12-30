@@ -176,20 +176,8 @@ fn names(lines: &[Line], found: &mut dyn FnMut(Slot, Slot)) {
 
 /// The blocks right below a step, and whether each repeats.
 pub fn below(step: &Step) -> Vec<(&[Line], bool)> {
-    match step {
-        Step::Try { failed, .. } => vec![(failed, false)],
-        Step::Choose { yes, no, .. } => vec![(yes, false), (no, false)],
-        Step::Open { no, .. } => vec![(no, false)],
-        Step::Loop { body, .. } => vec![(body, true)],
-        Step::Scope { body, closes, .. } => vec![(body, false), (closes, false)],
-
-        Step::Catch { body, handlers, .. } => {
-            let caught = handlers.iter().map(|one| (one.body.as_slice(), false));
-            std::iter::once((body.as_slice(), false)).chain(caught).collect()
-        }
-        Step::Make { what: Make::Closure { body, .. }, .. } => vec![(body, true)],
-        _ => vec![],
-    }
+    let repeats = matches!(step, Step::Loop { .. } | Step::Make { .. });
+    step.below().into_iter().map(|lines| (lines, repeats)).collect()
 }
 
 /// Gives every time that a slot is named.

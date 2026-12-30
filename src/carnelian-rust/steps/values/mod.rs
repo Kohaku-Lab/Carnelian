@@ -17,12 +17,15 @@ impl Writer {
     /// The slot that has a value. That of a variable is its own.
     pub fn value(&mut self, value: &Expr) -> Slot {
         let around = std::mem::replace(&mut self.span, value.span);
+
         let slot = match &value.kind {
             ExprKind::Local(var) if self.late.contains_key(var) => {
                 self.misses("passing a local function with rebound captures")
             }
             ExprKind::Local(var) => *var,
-            ExprKind::Lend(inner) | ExprKind::Give(inner) => self.value(inner),
+            ExprKind::Lend(inner) | ExprKind::Give(inner) | ExprKind::View(inner) => {
+                self.value(inner)
+            }
             ExprKind::Open { value: inner, .. } => self.value(inner),
 
             ExprKind::Hold { var, value, body } => {

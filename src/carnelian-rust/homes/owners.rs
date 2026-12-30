@@ -1,8 +1,10 @@
 //! Whose a value may be.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
+use crate::homes::reach::Reach;
 use crate::steps::Slot;
+use crate::types::Type;
 
 /// Somebody who has an object besides the function at hand.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -13,25 +15,56 @@ pub enum Owner {
     File(String),
 }
 
-/// Who else may have a value, and who else may have something in it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// Objects that others have: for each owner the types of those, by how a program writes them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shares(BTreeMap<(Owner, String), Type>);
+
+impl Shares {
+    /// One object of a type.
+    fn one(owner: &Owner, ty: &Type) -> Self {
+        let ty = ty.bare().clone();
+        Self(BTreeMap::from([((owner.clone(), ty.to_string()), ty)]))
+    }
+
+    /// Each owner with a type of what it has.
+    pub fn iter(&self) -> impl Iterator<Item = (&Owner, &Type)> {
+        self.0.iter().map(|((owner, _), ty)| (owner, ty))
+    }
+
+    /// These and those.
+    pub fn joins(&mut self, other: &Shares) {
+        self.0.extend(other.0.iter().map(|(key, ty)| (key.clone(), ty.clone())));
+    }
+
+    /// Only those that `keeps` says yes to.
+    fn only(mut self, keeps: impl Fn(&Type) -> bool) -> Self {
+        self.0.retain(|_, ty| keeps(ty));
+        self
+    }
+}
+
+/// Who else may have a value, and what in it somebody else may have.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Owned {
-    pub itself: BTreeSet<Owner>,
-    pub inside: BTreeSet<Owner>,
+    pub itself: Shares,
+    pub inside: Shares,
     /// Whose the last item of a list may be, as long as nothing came behind it.
     pub last: Option<Box<Owned>>,
 }
 
 impl Owned {
-    /// A value that somebody has, with everything in it.
-    pub fn by(owner: Owner) -> Self {
-        let all = BTreeSet::from([owner]);
-        Self { itself: all.clone(), inside: all, last: None }
+    /// A value of a type that somebody has, with everything in it.
+    pub fn by(owner: &Owner, ty: &Type, reach: &Reach) -> Self {
+        let mut inside = Shares::default();
+        reach.inside(ty.bare()).iter().for_each(|one| inside.joins(&Shares::one(owner, one)));
+        Self { itself: Shares::one(owner, ty), inside, last: None }
     }
 
-    /// Everybody who may have something of it.
-    pub fn all(&self) -> BTreeSet<Owner> {
-        self.itself.union(&self.inside).cloned().collect()
+    /// Everything that somebody may have of it.
+    pub fn all(&self) -> Shares {
+        let mut all = self.itself.clone();
+        all.joins(&self.inside);
+        all
     }
 
     /// Something new that holds this one.
@@ -41,24 +74,22 @@ impl Owned {
 
     /// What is one step inside of it.
     pub fn part(&self) -> Self {
-        Self { itself: self.all(), inside: self.all(), last: None }
+        Self { itself: self.inside.clone(), inside: self.inside.clone(), last: None }
     }
 
-    /// Only the owners that may have it, by `itself`, and those that may have something in it, by `inside`.
-    pub fn only(
-        mut self,
-        itself: impl Fn(&Owner) -> bool,
-        inside: impl Fn(&Owner) -> bool,
-    ) -> Self {
-        self.itself.retain(itself);
-        self.inside.retain(inside);
-        self
+    /// The same for a value of the type `ty`: only what that type can be, and can hold.
+    pub fn of_type(self, ty: &Type, reach: &Reach) -> Self {
+        let mut itself = Shares::default();
+        for (owner, _) in self.itself.only(|from| reach.holds(from, ty)).iter() {
+            itself.joins(&Shares::one(owner, ty));
+        }
+        Self { itself, inside: self.inside.only(|from| reach.meet(from, ty)), last: self.last }
     }
 
     /// Either this or the other.
     pub fn joins(&mut self, other: &Owned) {
-        self.itself.extend(other.itself.iter().cloned());
-        self.inside.extend(other.inside.iter().cloned());
+        self.itself.joins(&other.itself);
+        self.inside.joins(&other.inside);
         if self.last != other.last {
             self.last = None;
         }
@@ -66,6 +97,6 @@ impl Owned {
 
     /// This, and the other is in it now.
     pub fn takes_in(&mut self, other: &Owned) {
-        self.inside.extend(other.all());
+        self.inside.joins(&other.all());
     }
 }

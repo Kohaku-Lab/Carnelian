@@ -40,12 +40,6 @@ main.crn:39:16: type: this is made here, so nobody keeps it for a `view`
    |                ^^^^^^^^^^^^^^^^^^^^^
    = give a value of its own: -> str
 
-main.crn:49:27: type: only what a function gives is a `view`: `-> view T` or `-> list[view T]`
-   |
-49 | def looked_at(names: view list[str]) -> int:
-   |                           ^^^^
-   = leave it out: list[str]
-
 main.crn:53:32: type: nothing that this function reads has str in it, so nobody keeps it
    |
 53 | def nobody(count: int) -> view str:

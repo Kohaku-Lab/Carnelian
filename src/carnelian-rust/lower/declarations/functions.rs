@@ -5,7 +5,7 @@ use crate::lower::errors::{full_name, is_special};
 use crate::lower::forms::{Function, Helper, Param};
 use crate::lower::names::{has_upper, is_lower_type, method_name, name, path, type_name};
 use crate::lower::plan::Plan;
-use crate::lower::types::{lent, owned, param};
+use crate::lower::types::{lent, owned, param, viewed};
 use crate::lower::values::Rep;
 use crate::program::{self, is_public, Lent, Mode, Role, VarId, Variable};
 use crate::types::{short, Type};
@@ -149,6 +149,8 @@ impl Lowerer<'_> {
         let params = function.params.iter().enumerate().map(|(at, one)| {
             let ty = if function.is_async && one.ty.foreign_in(|of| of.lifetimes > 0).is_some() {
                 param(&one.ty.mapped(&mut explicit_lifetimes), one.mode)
+            } else if one.is_view && program::by_steps() {
+                viewed(&one.ty, one.mode)
             } else {
                 param(&one.ty, one.mode)
             };

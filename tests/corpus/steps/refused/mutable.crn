@@ -88,3 +88,21 @@ def none_of_it(players: list[Player], names: list[str], mutable kept: list[Playe
     counts["a"] = 1
     hit(copy)
     print(own, texts, counts)
+
+
+def grouped[T, K: Key](items: list[T], key: (T) -> K) -> dict[K, list[T]]:
+    groups: dict[K, list[T]] = {}
+    for item in items:
+        name = key(item)
+        if name not in groups:
+            groups[name] = []
+        groups[name].append(item)
+    return groups
+
+
+def by_team(players: list[Player]) -> dict[int, list[Player]]:
+    teams: dict[int, list[Player]] = {}
+    for player in players:
+        teams.setdefault(player.hp, []).append(player)
+    teams[0][0].hp = 1  # wrong
+    return teams

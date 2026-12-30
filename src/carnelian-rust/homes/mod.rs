@@ -7,6 +7,7 @@
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `reach`: which types a value of a type can hold
+//! - `views`: what is only lent, and has to stay with its owner
 //! - `refused`: what is said where a word does not hold
 
 mod calls;
@@ -15,6 +16,7 @@ mod owners;
 mod reach;
 mod refused;
 mod state;
+mod views;
 
 use std::collections::BTreeMap;
 
@@ -55,7 +57,8 @@ pub fn check(program: &Program, wrong: &[Span]) -> Vec<Diagnostic> {
     }
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
-    found.collect()
+    let views = bodies.iter().flat_map(|(_, body)| views::kept(body));
+    found.chain(views).collect()
 }
 
 /// Whether a place is in a function.

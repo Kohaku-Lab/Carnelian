@@ -38,8 +38,10 @@ impl Reach {
             }
 
             // What is any of several may be one that nobody sees here.
-            let is_open = |ty: &Type| matches!(ty, Type::Any(..) | Type::Param(_));
-            if ty == *wanted || is_open(&ty) && wanted.can_change() || is_open(wanted) {
+            let is_kind = |one: &Type, other: &Type| {
+                matches!(one, Type::Any(..)) && matches!(other, Type::Any(..) | Type::Class(..))
+            };
+            if ty == *wanted || is_kind(&ty, wanted) || is_kind(wanted, &ty) {
                 return true;
             }
             open.extend(self.inside(&ty));
@@ -69,7 +71,7 @@ impl Reach {
     }
 
     /// The types of what is one step inside of a value.
-    fn inside(&self, ty: &Type) -> Vec<Type> {
+    pub fn inside(&self, ty: &Type) -> Vec<Type> {
         match ty {
             Type::List(item) | Type::Set(item) => vec![(**item).clone()],
             Type::Maybe(inner) => vec![(**inner).clone()],
