@@ -1,0 +1,6 @@
+main.crn:13:30: type: `self` may have this already, and the caller could not know
+   |
+13 |         self.finished.append(card)
+   |                              ^^^^
+   = to move `card`, take it out first: card = self.cards.pop(at)
+   = put in a value of its own:         clone(...)

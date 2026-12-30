@@ -2,10 +2,35 @@
 
 use crate::check::checker::Checker;
 use crate::diagnostics::Repair;
+use crate::program;
 use crate::syntax::tree::{Expr, ExprKind, Stmt, StmtKind};
 use crate::syntax::write_value;
 
 impl Checker {
+    /// Suggest taking an item out when it would otherwise be in two lists of one object.
+    pub fn suggest_move(&mut self, into: &program::Expr, item: &program::Expr) {
+        let program::ExprKind::Index { of, at } = &item.kind else { return };
+        let Some(owner) = of.root() else { return };
+        if !self.is_lent(owner) || into.root() != Some(owner) || into.holds(of) {
+            return;
+        }
+
+        let (file, span) = self.resolve_span(item.span);
+        let Some(name) = file.text.get(span.start..span.end) else { return };
+        if self.meaning(name).is_none() {
+            return;
+        }
+        let (file, list) = self.resolve_span(of.span);
+        let (_, index) = self.resolve_span(at.span);
+        let Some(list) = file.text.get(list.start..list.end) else { return };
+        let Some(index) = file.text.get(index.start..index.end) else { return };
+
+        let write = format!("{name} = {list}.pop({index})");
+        let means = format!("to move `{name}`, take it out first");
+        let hint = Repair { means, write, edit: None };
+        self.found.last_mut().unwrap().repairs.insert(0, hint);
+    }
+
     /// Show the original index or key beside the operation that changes the item.
     pub fn suggest_entry(&mut self, lines: &[Stmt], start: usize) {
         for i in start..self.found.len() {

@@ -135,8 +135,13 @@ impl Checker {
     ) {
         match (method, args.last()) {
             (Method::Add | Method::Append | Method::Insert, Some(item)) => {
+                let before = self.found.len();
                 self.store(of, &Step::Item, item);
+                if self.found.len() > before && method == Method::Append {
+                    self.suggest_move(of, item);
+                }
             }
+
             (Method::SetDefault, _) => {
                 if let Some(key) = args.first().filter(|key| key.ty.can_change()) {
                     self.store(of, &Step::Key, key);
