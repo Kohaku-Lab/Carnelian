@@ -79,7 +79,7 @@ impl Checker {
             let ty = ty.clone();
             self.can_leave(&ty, span);
             self.can_all(name, head, imported, one, &ty, span);
-            self.record_call(name, &ty, span);
+            self.record_call(key, &ty, span);
         }
 
         // What a type of a crate can do depends on what it is made for.

@@ -39,14 +39,16 @@ impl Lowerer<'_> {
     /// Includes a record bound for the corresponding standard library entry point.
     pub fn function_generics(&mut self, function: &Function, class: Option<&str>) -> String {
         let module = self.file.name.strip_prefix("std/").and_then(|name| name.strip_suffix(".crn"));
-        let direction =
-            module.filter(|_| class.is_none()).and_then(|m| conversion(m, &function.name));
+        let direction = module.and_then(|module| match class {
+            Some(class) => conversion(&format!("{module}::{class}"), &function.name),
+            None => conversion(module, &function.name),
+        });
         let Some(direction) = direction else { return self.generics(&function.generics) };
 
         if module == Some("json") {
             self.needs(Helper::JsonRecords);
         }
-        if matches!(direction, Direction::ToJson | Direction::ToCsv) {
+        if module != Some("http") && matches!(direction, Direction::ToJson | Direction::ToCsv) {
             self.needs(Helper::FloatText);
         }
         format!("<T: carnelian_std::{direction:?}>")

@@ -1,8 +1,7 @@
 # The standard library
 
 Modules that come with the compiler. `from std.json import parse` takes a name from one. They are written in Carnelian,
-and a program holds only those that it uses: nothing has to be installed, and `carnelian eject` leaves them in the
-project as Rust.
+and a program holds only those that it uses. `carnelian eject` leaves them in the project as Rust.
 
 Reading and writing files needs none of them: `open`, `read_text`, `write_text` and the ones for bytes are
 [part of the language](../language/README.md#files). What Rust brings along is a step away, too, as
@@ -13,6 +12,7 @@ Reading and writing files needs none of them: `open`, `read_text`, `write_text` 
 | I want to… | Start here |
 |---|---|
 | Read or write data | [JSON](#stdjson), [CSV](#stdcsv), [Base64, hex and URLs](#stdencoding) |
+| Call a web API or download a file | [HTTP](#stdhttp) |
 | Work with text or lists | [Text](#stdtext), [sequences](#stdseq), [queues and counters](#stdcollections) |
 | Calculate | [Math](#stdmath), [decimal amounts](#stddecimal), [statistics](#stdstatistics) |
 | Pick a sample or make a token | [Random samples](#stdrandom), [secure tokens](#stdsecrets) |
@@ -76,6 +76,29 @@ Objects can contain other objects, lists and dictionaries with string keys. An e
 `as_str()`, `as_bool()`, `as_list()`, `as_object()` and `is_null()` ask for one kind. A number without a point and an exponent
 is an `Int`, which keeps every digit; one that does not fit is a `JsonError`. Objects keep the order of their fields. At most 128
 values may stand in each other.
+
+### `std.http`
+
+`users = get_json[list[User]](url) or raise` fetches JSON and reads each object by field name.
+To send an object, use `reply = post_json(url, order) or raise` and `receipt = reply.json[Receipt]() or raise`.
+
+| Name | What it does |
+|---|---|
+| `get(url)` | returns a `Response` after following up to ten redirects |
+| `get_json[T](url, allow_extra=True)` | reads a successful response as `T`, with the same rules as `parse_json[T]` |
+| `post_json(url, value)` | sends JSON and returns a `Response` without following redirects |
+| `download(url, path)` | streams a GET into a file, replacing it only after the download succeeds |
+| `Response` | `status`, `body` as bytes, `header(name)` (case-insensitive, or `None`), `text()` and `json[T](allow_extra=True)` |
+| `HttpError` | `message`, `status` (`None` before a response arrives) and `timed_out` |
+
+All four requests take `headers` (a dictionary of strings) and `timeout` (30 seconds by default, including
+redirects and reading the body). GET drops `Authorization` when the host changes. A status outside 200–299
+raises `HttpError`. Pass `check=False` to `get` or `post_json` to read the response instead.
+
+`text()` raises `ParseError` for invalid UTF-8. JSON errors include the URL, line, column and field path.
+`download` raises `IoError` for local file errors. HTTPS uses the system certificates. On Linux, building
+programs that use `std.http` needs the OpenSSL development files and `pkg-config` (`libssl-dev` and
+`pkg-config` on Ubuntu).
 
 ### `std.csv`
 

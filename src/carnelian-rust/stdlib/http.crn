@@ -1,0 +1,98 @@
+"""Synchronous HTTP requests, typed JSON and streaming file downloads."""
+
+from .json import JsonError
+
+
+class HttpError(Exception):
+    """A failed request, with the HTTP status when a response arrived."""
+
+    message: str
+    status: int | None
+    timed_out: bool
+
+    def __str__(self) -> str:
+        """The request failure without credentials or a query string."""
+        return self.message
+
+
+class Response:
+    """The status, headers and complete body of an HTTP response."""
+
+    status: int
+    body: bytes
+    _headers: dict[str, str]
+    _source: str
+
+    def header(self, name: str) -> str | None:
+        """Looks up a header without regard to case."""
+        return self._headers.get(name.lower())
+
+    def text(self) -> str raises ParseError:
+        """Decodes the body as UTF-8."""
+        return self.body.decode() or raise
+
+    def json[T](self, allow_extra: bool = True) -> T raises JsonError:
+        """Reads the body by field name, reporting the URL on errors."""
+        rust:
+            let text = std::str::from_utf8(&self.body).map_err(|e| {
+                let prefix = &self.body[..e.valid_up_to()];
+                let line = prefix.iter().filter(|&&b| b == b'\n').count() as i64 + 1;
+                let last = prefix.rsplit(|&b| b == b'\n').next().unwrap();
+                let column = std::str::from_utf8(last).unwrap().chars().count() as i64 + 1;
+                super::json::JsonError::new(line, column, "invalid UTF-8".into(), self._source.clone())
+            })?;
+            super::json::parse_json(text, allow_extra).map_err(|mut error| {
+                error.path = self._source.clone();
+                error
+            })
+
+
+def get(
+    url: str, headers: dict[str, str] | None = None, timeout: float = 30.0, check: bool = True
+) -> Response raises HttpError:
+    """Follows up to ten redirects and checks for a 2xx response unless check is False."""
+    return _send(url, headers, timeout, check, None) or raise
+
+
+def get_json[T](
+    url: str, headers: dict[str, str] | None = None, timeout: float = 30.0, allow_extra: bool = True
+) -> T raises HttpError, JsonError:
+    """Fetches a successful response and reads its JSON as the requested type."""
+    reply = get(url, headers, timeout) or raise
+    return reply.json[T](allow_extra) or raise
+
+
+def post_json[T](
+    url: str,
+    value: T,
+    headers: dict[str, str] | None = None,
+    timeout: float = 30.0,
+    check: bool = True,
+) -> Response raises HttpError:
+    """Posts one JSON value without following redirects."""
+    rust:
+        let data = super::json::to_json(value, None);
+        _send(url, headers, timeout, check, Some(&data))
+
+
+def _send(
+    url: str, headers: dict[str, str] | None, timeout: float, check: bool, data: str | None
+) -> Response raises HttpError:
+    """Sends a GET or JSON POST request and reads the entire body."""
+    rust:
+        let reply = carnelian_std::http::fetch(url, headers, timeout, check, data)
+            .map_err(|e| HttpError::new(e.message, e.status, e.timed_out))?;
+        Ok(Response::new(reply.status, reply.body, reply.headers, reply.source))
+
+
+def download(
+    url: str, path: str, headers: dict[str, str] | None = None, timeout: float = 30.0
+) raises HttpError, IoError:
+    """Streams a GET response into a file, replacing the destination on success."""
+    rust:
+        use carnelian_std::http::DownloadError;
+        match carnelian_std::http::download(url, path, headers, timeout) {
+            Ok(()) => Ok(()),
+            Err(DownloadError::Http(e)) => Err(HttpError::new(e.message, e.status, e.timed_out).into()),
+            Err(DownloadError::File(e)) => Err(e.into()),
+        }

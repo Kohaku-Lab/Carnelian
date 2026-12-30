@@ -14,6 +14,8 @@ pub mod bigint;
 pub use similar as diff;
 #[cfg(feature = "hashlib")]
 pub mod hashlib;
+#[cfg(feature = "http")]
+pub mod http;
 #[cfg(feature = "log")]
 pub mod log;
 #[cfg(feature = "random")]

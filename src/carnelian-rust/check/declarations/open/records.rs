@@ -11,8 +11,14 @@ use crate::types::Type;
 
 impl Checker {
     /// Checks a record conversion after the call has selected its type.
-    pub(super) fn record_call(&mut self, function: &str, ty: &Type, span: Span) {
-        let Some((path, name)) = function.rsplit_once("::") else { return };
+    pub(super) fn record_call(&mut self, key: &(Option<String>, String), ty: &Type, span: Span) {
+        let (path, name) = match &key.0 {
+            Some(class) => (class.as_str(), key.1.as_str()),
+            None => match key.1.rsplit_once("::") {
+                Some(pair) => pair,
+                None => return,
+            },
+        };
         let Some(module) = path.strip_prefix(ROOT).and_then(|s| s.strip_prefix("::")) else {
             return;
         };

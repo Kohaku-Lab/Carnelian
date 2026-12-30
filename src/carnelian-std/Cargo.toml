@@ -13,6 +13,7 @@ path = "lib.rs"
 [features]
 bigint = ["dep:num-bigint", "dep:num-integer", "dep:num-traits"]
 diff = ["dep:similar"]
+http = ["dep:ureq", "dep:tempfile"]
 log = ["dep:log", "log/kv"]
 random = ["dep:getrandom"]
 signal = ["dep:ctrlc"]
@@ -34,6 +35,8 @@ num-bigint = { version = "0.5.1", optional = true }
 num-integer = { version = "0.1", optional = true }
 num-traits = { version = "0.2", optional = true }
 similar = { version = "3.3", optional = true }
+tempfile = { version = "3", optional = true }
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls-no-default"], optional = true }
 
 # Hashes and checksums for std.hashlib.
 blake2 = { version = "0.11", optional = true }
