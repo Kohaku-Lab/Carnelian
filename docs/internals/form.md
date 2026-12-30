@@ -56,8 +56,8 @@ change the finished lines.
 
 A nicer way may not change the order of what can be seen, how often it happens, or what stops first. `print` borrows
 nothing and still cannot change places with another `print`. `inline/does.rs` answers that for a value: it does nothing,
-only names things, looks, or acts. It goes by the names of the Rust methods and helpers that change nothing, and takes every
-other call for one that acts.
+only names things, looks, or acts. Whether Rust that a row wrote changes anything is known from the rows
+(`contracts/builtins/quiet.rs`). For what `form` writes itself there is a short list, and every other call acts.
 
 ## Where to change something
 

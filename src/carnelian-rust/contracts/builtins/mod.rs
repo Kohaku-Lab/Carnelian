@@ -4,6 +4,7 @@ mod absent;
 mod collections;
 mod functions;
 mod operators;
+mod quiet;
 mod texts;
 
 use crate::contracts::contract::Contract;
@@ -12,6 +13,7 @@ use crate::types::Type;
 
 pub use functions::of_function;
 pub use operators::of_operator;
+pub use quiet::{called, is_quiet};
 
 /// Whether a method of a type of the language changes what it is called on.
 pub fn changes(method: Method, of: &Type) -> bool {

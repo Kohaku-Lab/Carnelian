@@ -47,6 +47,7 @@ impl<'a> Flow<'a> {
         });
 
         let takes = body.slots.iter().take_while(|kept| kept.given.is_some());
+        let names = takes.clone().map(|kept| kept.name.clone().unwrap_or_default()).collect();
         let takes = takes.map(|kept| kept.ty.bare().clone());
 
         Self {
@@ -63,7 +64,7 @@ impl<'a> Flow<'a> {
             again: HashMap::new(),
             failed: HashMap::new(),
             around: Vec::new(),
-            summary: Summary { takes: takes.collect(), ..Summary::default() },
+            summary: Summary { names, takes: takes.collect(), ..Summary::default() },
             found: Vec::new(),
             span: Span::new(0, 0),
         }

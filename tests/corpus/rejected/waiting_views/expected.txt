@@ -1,0 +1,19 @@
+main.crn:21:12: type: others may change `rows` while `count` waits, which only has a `view` of it
+   |
+21 |     return await count(rows)
+   |            ^^^^^^^^^^^^^^^^^
+   = give a copy:            clone(rows)
+   = take it without `view`: rows: list[int]
+
+main.crn:30:11: type: others may change `team.rows` while `count` waits, which only has a `view` of it
+   |
+30 |     print(await count(team.rows))
+   |           ^^^^^^^^^^^^^^^^^^^^^^
+   = give a copy:            clone(team.rows)
+   = take it without `view`: rows: list[int]
+
+main.crn:31:5: type: others may change `team.rows` while `fill` waits, which only has a `view` of it
+   |
+31 |     await fill(team.rows)
+   |     ^^^^^^^^^^^^^^^^^^^^^
+   = take it without `view`: mutable rows: list[int]

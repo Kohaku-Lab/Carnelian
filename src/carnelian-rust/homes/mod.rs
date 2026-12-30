@@ -23,7 +23,7 @@ mod refused;
 mod state;
 
 pub use choosing::{
-    backwards, effects, homes, operation, text, with_edits, AllEffects, From, Graph, Uses, Want,
+    backwards, effects, homes, operation, with_edits, AllEffects, From, Graph, Uses, Want,
 };
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
@@ -32,10 +32,9 @@ use std::collections::BTreeMap;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
-use crate::homes::lent::kept;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::{steps, Body};
+use crate::steps::steps;
 
 pub use calls::Summary;
 pub use lent::{doubles, Lends};
@@ -104,8 +103,8 @@ pub fn check(
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let lends = lent::lends(program, &bodies, &above);
-    let views = bodies.iter().flat_map(|(_, body)| kept(body, &lends));
-    let found = found.chain(views).chain(unsupported);
+    let lent = lent::wrong(&bodies, &reach, &summaries, &lends);
+    let found = found.chain(lent).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
 }
@@ -114,22 +113,6 @@ pub fn check(
 fn is_in(at: Span, function: &Function) -> bool {
     let end = function.body.last().map_or(function.span.end, |last| last.span.end);
     function.span.start <= at.start && at.start <= end
-}
-
-/// How every function of a program has its things, with its name and its steps.
-pub fn all(program: &Program) -> Vec<(String, Body, Homes)> {
-    let reach = Reach::new(program);
-    let bodies = program
-        .all_functions()
-        .filter_map(|(one, class)| Some((name_of(&one.name, class), steps(one).ok()?)));
-    let bodies: Vec<_> = bodies.collect();
-
-    let all = effects(&bodies, &reach);
-    let decided = bodies.into_iter().map(|(name, body)| {
-        let homes = homes(&body, &reach, &all);
-        (name, body, homes)
-    });
-    decided.collect()
 }
 
 /// A function by its name and that of the class it belongs to.

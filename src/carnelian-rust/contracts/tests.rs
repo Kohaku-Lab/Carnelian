@@ -37,7 +37,7 @@ fn every_method_has_a_row() {
 fn effects_cross_files_and_cycles_but_never_go_back_to_a_callee() {
     let a = Effects { looks: vec![Type::Str, Type::Str], ..Effects::default() };
     let b = Effects { changes: vec![Type::Str], ..Effects::default() };
-    let c = Effects { drops: vec![Type::Bytes], ..Effects::default() };
+    let c = Effects { looks: vec![Type::Bytes], ..Effects::default() };
     let found = settle(BTreeMap::from([
         ("start".into(), (Effects::default(), vec!["a".into(), "rust".into()])),
         ("a".into(), (a, vec!["b.read".into(), "b.read".into()])),
@@ -47,12 +47,8 @@ fn effects_cross_files_and_cycles_but_never_go_back_to_a_callee() {
 
     assert_eq!(found.len(), 4);
     assert_eq!(found["end"], c);
-    let mut common = Effects {
-        looks: vec![Type::Str],
-        changes: vec![Type::Str],
-        drops: vec![Type::Bytes],
-        unseen: false,
-    };
+    let mut common =
+        Effects { looks: vec![Type::Str, Type::Bytes], changes: vec![Type::Str], unseen: false };
     assert_eq!(found["a"], common);
     assert_eq!(found["b.read"], common);
     common.unseen = true;

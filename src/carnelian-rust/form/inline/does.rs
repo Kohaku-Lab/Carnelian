@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use crate::contracts::{called, is_quiet};
 use crate::form::inline::said::count_value;
 use crate::form::rust::{Expr, Helper};
 
@@ -47,7 +48,7 @@ pub fn itself(value: &Expr) -> Does {
         Expr::Call { function, .. } if function == "Some" => Does::Names,
         Expr::Call { function, .. } if function.ends_with("Ref::from") => Does::Names,
 
-        Expr::Help { helper, .. } if QUIET_HELPERS.contains(helper) => Does::Names,
+        Expr::Help { helper, .. } if is_quiet_helper(*helper) => Does::Names,
         Expr::Help { .. } => Does::Acts,
         Expr::Name(text) => of_code(text),
         Expr::Written(parts) => of_text(parts),
@@ -59,13 +60,11 @@ pub fn itself(value: &Expr) -> Does {
     }
 }
 
-/// Calls in Rust that is written out which change nothing.
-const QUIET: [&str; 44] = [
+/// What `form` itself writes around the rows of `contracts`, and changes nothing either.
+const QUIET: [&str; 23] = [
     "Some",
-    "abs",
     "all",
     "any",
-    "as_bytes",
     "as_ref",
     "as_str",
     "borrow",
@@ -76,74 +75,39 @@ const QUIET: [&str; 44] = [
     "contains",
     "contains_key",
     "copied",
-    "count",
-    "count_ones",
-    "ends_with",
-    "fract",
     "get",
-    "is_ascii",
-    "is_disjoint",
-    "is_empty",
-    "is_subset",
-    "is_superset",
-    "is_whitespace",
     "iter",
     "join",
     "keys",
-    "leading_zeros",
     "len",
     "map",
-    "repeat",
-    "starts_with",
-    "strip_prefix",
-    "strip_suffix",
-    "to_lowercase",
     "to_owned",
-    "to_uppercase",
     "to_vec",
-    "trim",
-    "unsigned_abs",
     "unwrap_or",
     "values",
 ];
 
-/// Helpers that change nothing and call no function of the program.
-const QUIET_HELPERS: [Helper; 34] = [
-    Helper::Abs,
-    Helper::BytesCount,
-    Helper::BytesFind,
-    Helper::Capitalize,
+/// The same for the helpers behind a word of a row, such as `{slice}`.
+const QUIET_HELPERS: [Helper; 13] = [
     Helper::CharAt,
-    Helper::Chr,
     Helper::Cut,
-    Helper::Divide,
-    Helper::DivideInts,
     Helper::Entry,
     Helper::Exact,
     Helper::First,
     Helper::Fixed,
     Helper::FloatText,
-    Helper::FloorDivide,
     Helper::Grouped,
-    Helper::Int,
     Helper::IntDivide,
     Helper::IntPower,
-    Helper::IsAlpha,
-    Helper::IsDigit,
-    Helper::IsSpace,
     Helper::Item,
-    Helper::Join,
-    Helper::Ljust,
-    Helper::Ord,
-    Helper::Power,
-    Helper::Remainder,
-    Helper::Rjust,
-    Helper::Round,
     Helper::Slice,
-    Helper::TextCount,
-    Helper::TextFind,
     Helper::TextSlice,
 ];
+
+/// Whether a helper changes nothing. What the rows call is known by them.
+fn is_quiet_helper(helper: Helper) -> bool {
+    QUIET_HELPERS.contains(&helper) || is_quiet(&format!("crn::{}", helper.name()))
+}
 
 /// What Rust that is written out does.
 fn of_text(parts: &[Result<String, Expr>]) -> Does {
@@ -153,15 +117,17 @@ fn of_text(parts: &[Result<String, Expr>]) -> Does {
 
 /// What a piece of Rust does, by the names of what it calls.
 fn of_code(text: &str) -> Does {
-    let is_word = |one: char| one.is_alphanumeric() || one == '_';
-    let mut calls = text.match_indices('(').map(|(at, _)| {
-        let word = text[..at].rsplit(|one| !is_word(one)).next().unwrap_or_default();
-        let is_macro = text[..at].ends_with('!');
-        (word, is_macro)
-    });
+    let is_known = |name: &str| {
+        // A sum that may stop keeps a line and a name of its own.
+        if name == "at" {
+            return false;
+        }
 
-    let is_loud =
-        calls.any(|(word, is_macro)| is_macro || (!word.is_empty() && !QUIET.contains(&word)));
+        let helper = name.strip_prefix("crn::").and_then(Helper::named);
+        is_quiet(name) || QUIET.contains(&name) || helper.is_some_and(is_quiet_helper)
+    };
+    // A macro may write something, whatever its name is.
+    let is_loud = text.contains("!(") || called(text).any(|name| !is_known(name));
     match (is_loud || text.contains("=> {") || text.contains("&mut "), text.contains("borrow(")) {
         (true, _) => Does::Acts,
         (_, true) => Does::Looks,

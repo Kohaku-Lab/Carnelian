@@ -1,0 +1,34 @@
+main.crn:32:5: type: `to` and `more` are both `rows` here, which changes while it is lent
+   |
+32 |     add(rows, rows)
+   |     ^^^^^^^^^^^^^^^
+   = take it without `view`: mutable to: list[int], more: list[int]
+   = give a copy:            clone(rows)
+
+main.crn:33:5: type: `to` and `more` are both `same` here, which changes while it is lent
+   |
+33 |     add(rows, same)
+   |     ^^^^^^^^^^^^^^^
+   = take it without `view`: mutable to: list[int], more: list[int]
+   = give a copy:            clone(same)
+
+main.crn:34:5: type: `to` and `more` are both `rows` here, which changes while it is lent
+   |
+34 |     add_to_own(rows, rows)
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+   = take it without `view`: more: list[int]
+   = give a copy:            clone(rows)
+
+main.crn:39:5: type: `rows` is `team.rows` here, which changes through `team`
+   |
+39 |     grow(team.rows, team)
+   |     ^^^^^^^^^^^^^^^^^^^^^
+   = take it without `view`: rows: list[int]
+   = give a copy:            clone(team.rows)
+
+main.crn:45:5: type: `to` and `more` are both `lists[at]` here, which changes while it is lent
+   |
+45 |     add(lists[at], lists[at])
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = take it without `view`: mutable to: list[int], more: list[int]
+   = give a copy:            clone(lists[at])

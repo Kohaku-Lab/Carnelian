@@ -1,0 +1,32 @@
+"""Others go on while a function waits, so it cannot have a `view` of what they can change."""
+
+
+class Team:
+    rows: list[int]
+
+
+async def count(rows: view list[int]) -> int:
+    return len(rows)
+
+
+async def fill(mutable rows: view list[int]):
+    rows.append(1)
+
+
+async def passed_on(rows: view list[int]) -> int:
+    return await count(rows)
+
+
+async def of_parameter(rows: list[int]) -> int:
+    return await count(rows)
+
+
+async def main():
+    alone = [1]
+    await fill(alone)
+    print(await passed_on(alone))
+
+    team = Team([1])
+    print(await count(team.rows))
+    await fill(team.rows)
+    print(await count(clone(team.rows)))

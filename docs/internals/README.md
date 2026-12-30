@@ -85,12 +85,10 @@ A program that uses it comes first, in `tests/corpus/both/`, where Python and th
 | `check/values/calls/forms/` | the types that it takes and gives |
 | `contracts/builtins/` | its row: what it does with each argument, and its Rust |
 | `form/rust/helpers.rs`, `form/rust/names.rs`, `backend/rust/helpers/` | only if the Rust is a helper |
-| `form/inline/does.rs` | the Rust method or the helper, if it changes nothing, so that it can stand inside of a line |
 
 Most methods are not known by their names anywhere else. The exceptions are those with a nicer form of their own, such as
 `append` in a loop. `every_method_has_a_row` in `contracts/tests.rs` fails without the row; what the row says is only tested
 by programs.
-`homes/calls/giving.rs` needs a line when the result has something old in it that the row does not tell.
 
 An operation that is no method is a `Does` in `steps/step.rs`. Its row stands in `homes/choosing/uses/operations.rs`, and the
 compiler of Rust says when that is missing.

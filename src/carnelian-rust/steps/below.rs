@@ -122,6 +122,16 @@ impl Does {
         }
     }
 
+    /// The places of the arguments that such a function says it changes.
+    pub fn changes(&self) -> &[usize] {
+        match self.itself() {
+            Does::Function { changes, .. }
+            | Does::Method { changes, .. }
+            | Does::Static { changes, .. } => changes,
+            _ => &[],
+        }
+    }
+
     /// What is done, whether or not it has to be waited for.
     pub fn itself(&self) -> &Does {
         match self {

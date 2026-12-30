@@ -1,0 +1,45 @@
+"""A call cannot change something that it also has as a `view`."""
+
+
+class Team:
+    rows: list[int]
+    wins: int
+
+
+def add(mutable to: view list[int], more: view list[int]):
+    to.append(len(more))
+
+
+def add_to_own(mutable to: list[int], more: view list[int]):
+    to.append(len(more))
+
+
+def grow(rows: view list[int], mutable team: Team):
+    team.rows.append(len(rows))
+
+
+def win(rows: view list[int], mutable team: Team):
+    team.wins += len(rows)
+
+
+def share(mutable to: list[int], more: list[int]):
+    to.append(len(more))
+
+
+def main():
+    rows = [1]
+    same = rows
+    add(rows, rows)
+    add(rows, same)
+    add_to_own(rows, rows)
+    add(rows, [1])
+    share(rows, rows)
+
+    team = Team([1], 0)
+    grow(team.rows, team)
+    win(team.rows, team)
+
+    lists = [[1], [2]]
+    at = 1
+    add(lists[0], lists[1])
+    add(lists[at], lists[at])

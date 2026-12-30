@@ -43,8 +43,8 @@ guess prints a wrong result, while a pointer that was not needed only costs time
 `Gives::Pointer` and `Gives::New` are easy to mix up. `team.pop()` gives a `Pointer`: the item leaves the list, but another
 name may still have it. Only something that the operation itself makes is `New`.
 
-An empty `runs` promises that no method of the program runs, and a row that says nothing about `moves` promises that every
-item stays where it is. Nothing checks these promises.
+`Contract::change` asks for `moves`. `Contract::of` is for what changes nothing, so every item stays where it is. An empty
+`runs` promises that no method of the program runs, and nothing checks that.
 
 ## Kinds
 
@@ -101,17 +101,17 @@ functions can call each other in a circle. They go to the files that import it. 
 the method above it is called (`calls/above.rs`).
 
 `lent/` finds what must stay with its owner: a `view` that something would keep, and an item of a `list[own T]` that would be
-in two places.
+in two places. It also refuses a call that surely gets one thing twice, lent and to change (`twice.rs`), and one that waits
+with a `view` of what others can reach (`waiting.rs`). Where two names only may lead to one thing, the program stops at the
+line that changes it.
 
 ## Where to change something
 
 | To | Change |
 |---|---|
-| say what an operation does | its row, and `calls/giving.rs` if the result or an argument has old things in it |
+| say what an operation does | its row. `calls/giving.rs` reads from there whose the result may be |
 | allow a borrow in more places | `choosing/borrowing.rs`, with a program for each way in which it could go wrong |
 | change what a word means | `flow.rs` or `lent/`, with the message in `refused.rs` |
 | add a kind | `held.rs`, `choosing/guesses/`, `layout/types.rs`, `layout/abilities.rs`, `form/plain/single/given.rs` |
 
 What an operation gives is read from its row by `calls/giving.rs`.
-
-`carnelian::homes_text` gives the kinds and how each slot goes on, beside the steps.

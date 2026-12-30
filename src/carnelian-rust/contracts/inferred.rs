@@ -9,7 +9,6 @@ use crate::types::Type;
 pub struct Effects {
     pub looks: Vec<Type>,
     pub changes: Vec<Type>,
-    pub drops: Vec<Type>,
     /// Code outside the known calls may touch anything.
     pub unseen: bool,
 }
@@ -20,11 +19,8 @@ impl Effects {
         let mut more = other.unseen && !self.unseen;
         self.unseen |= other.unseen;
 
-        for (here, there) in [
-            (&mut self.looks, &other.looks),
-            (&mut self.changes, &other.changes),
-            (&mut self.drops, &other.drops),
-        ] {
+        for (here, there) in [(&mut self.looks, &other.looks), (&mut self.changes, &other.changes)]
+        {
             for ty in there {
                 if !here.contains(ty) {
                     here.push(ty.clone());

@@ -10,7 +10,6 @@
 //! - `edits`: looks and writes that one exclusive borrow could cover
 //! - `guesses`: what costs least for each slot to begin with, and what becomes of that where it does not hold
 //! - `deciding`: the kinds, by all of these
-//! - `text`: what was decided, to read
 
 mod borrowing;
 mod deciding;
@@ -18,7 +17,6 @@ mod edits;
 mod graph;
 mod guesses;
 mod ranges;
-mod text;
 mod touching;
 mod uses;
 
@@ -28,7 +26,6 @@ use crate::homes::reach::Reach;
 use crate::steps::{Body, Line};
 
 pub use graph::{backwards, Graph};
-pub use text::text;
 pub use touching::AllEffects;
 pub use uses::{operation, From, Uses, Want};
 

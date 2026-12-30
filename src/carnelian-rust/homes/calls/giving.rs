@@ -15,6 +15,8 @@ use crate::types::Type;
 /// What a function does with what it gets.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Summary {
+    /// The names of its parameters.
+    pub names: Vec<String>,
     /// The types of its parameters.
     pub takes: Vec<Type>,
     /// What it gives may be one of its parameters, or have one in it.
@@ -30,6 +32,7 @@ impl Summary {
     pub fn seen_by(&self, path: &str) -> Self {
         let types = |all: &Vec<Type>| all.iter().map(|ty| moved_type(path, ty)).collect();
         Self {
+            names: self.names.clone(),
             takes: types(&self.takes),
             gives: self.gives.seen_by(path),
             keeps: self.keeps.iter().map(|(at, owned)| (*at, owned.seen_by(path))).collect(),
@@ -47,6 +50,7 @@ impl Summary {
 
     /// Everything that either of two says.
     pub fn joins(&mut self, other: &Summary) {
+        self.names.clone_from(&other.names);
         self.takes.clone_from(&other.takes);
         self.gives.joins(&other.gives);
         for (into, owned) in &other.keeps {
