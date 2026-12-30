@@ -63,14 +63,9 @@ class Rng:
 
     def _next_word(mutable self) -> u64:
         """Goes on by one step of SplitMix64, and gives its 64 bits."""
-        rust:
-            let mut state = u64::from_ne_bytes(self._state.to_ne_bytes());
-            state = state.wrapping_add(0x9e3779b97f4a7c15);
-            self._state = i64::from_ne_bytes(state.to_ne_bytes());
-            let mut word = state;
-            word = (word ^ (word >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-            word = (word ^ (word >> 27)).wrapping_mul(0x94d049bb133111eb);
-            word ^ (word >> 31)
+        state, word = _step(self._state)
+        self._state = state
+        return word
 
     def _below(mutable self, width: u64) -> u64:
         """Gives an unbiased number below `width`, or any number of 64 bits when that is 0."""
@@ -134,6 +129,15 @@ def randbytes(count: int) -> bytes:
     """Gives `count` bytes."""
     rng = _fresh()
     return rng.randbytes(count)
+
+
+def _step(previous: int) -> tuple[int, u64]:
+    """The next state of SplitMix64 and the word it gives."""
+    rust:
+        let state = u64::from_ne_bytes(previous.to_ne_bytes()).wrapping_add(0x9e3779b97f4a7c15);
+        let word = (state ^ (state >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        let word = (word ^ (word >> 27)).wrapping_mul(0x94d049bb133111eb);
+        (i64::from_ne_bytes(state.to_ne_bytes()), word ^ (word >> 31))
 
 
 def _fresh() -> Rng:
