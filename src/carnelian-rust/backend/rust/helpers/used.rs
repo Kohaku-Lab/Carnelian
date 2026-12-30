@@ -1,6 +1,6 @@
 //! Which helpers a file calls, now that its lines are written.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::rust::Helper;
 
@@ -19,6 +19,9 @@ pub fn used(
     let mut found: BTreeSet<Helper> =
         all.iter().copied().filter(|one| asked.contains(one) || is_named(*one)).collect();
 
+    let codes: BTreeMap<Helper, String> =
+        all.iter().map(|one| (*one, code(source(*one)))).collect();
+
     loop {
         let more: Vec<Helper> = all
             .difference(&found)
@@ -27,7 +30,7 @@ pub fn used(
                 let names = names(source(*other));
                 found.iter().any(|one| {
                     one.needs().contains(other)
-                        || names.iter().any(|name| says(source(*one), "", name))
+                        || names.iter().any(|name| says(&codes[one], "", name))
                 })
             })
             .collect();
@@ -37,6 +40,16 @@ pub fn used(
         }
         found.extend(more);
     }
+}
+
+/// The code of a helper, without its comments and without what its texts say.
+fn code(source: &str) -> String {
+    let lines = source.lines().filter(|line| !line.trim_start().starts_with("//"));
+    let code = lines.collect::<Vec<_>>().join("\n");
+
+    // A quote that stands for itself begins no text.
+    let code = code.replace("\\\\", "").replace("\\\"", "").replace("'\"'", "");
+    code.split('"').step_by(2).collect::<Vec<_>>().join("\"\"")
 }
 
 /// The names that a helper has for others.
