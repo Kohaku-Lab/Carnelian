@@ -5,7 +5,8 @@ use crate::backend::rust::declarations::classes::{
 };
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
-use crate::backend::rust::declarations::open::{abilities, added, contract, kinds, shown_impl};
+use crate::backend::rust::declarations::kinds::kinds;
+use crate::backend::rust::declarations::open::{abilities, added, contract, shown_impl};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
@@ -135,7 +136,7 @@ fn types(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
-        contract(out, one, module.parents.is_some());
+        contract(out, one, module.parents.is_some(), module.helpers.contains(&Helper::Apart));
     }
 
     for one in &module.enums {
@@ -147,7 +148,7 @@ fn types(out: &mut Rust, module: &Module) {
 
             enum_fields(out, one);
             if module.helpers.contains(&Helper::Apart) {
-                super::apart::of_enum(out, one);
+                super::classes::apart::of_enum(out, one);
             }
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
         }
@@ -198,12 +199,13 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         records(out, one);
         if module.helpers.contains(&Helper::Apart) {
             let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
-            super::apart::of_class(out, one, &fields);
+            super::classes::apart::of_class(out, one, &fields);
         }
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
 
-    module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref()));
+    let is_apart = module.helpers.contains(&Helper::Apart);
+    module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref(), is_apart));
     module.added.iter().for_each(|one| added(out, one));
 }
 

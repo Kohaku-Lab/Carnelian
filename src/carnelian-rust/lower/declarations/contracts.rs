@@ -183,9 +183,9 @@ impl Lowerer<'_> {
             .filter(|field| !public || is_public(&field.name) || type_is_public(&field.ty))
             .map(|field| {
                 let is_plain = field.ty.is_plain();
-                let ty = match field.boxed {
+                let ty = match field.boxed && !program::by_steps() {
                     true => format!("&Option<Box<{}>>", owned(field.ty.bare())),
-                    false if is_plain => owned(&field.ty),
+                    false if is_plain || program::by_steps() => owned(&field.ty),
                     false if is_part(&field.ty) => read(&field.ty),
                     false => format!("&{}", owned(&field.ty)),
                 };
@@ -195,6 +195,7 @@ impl Lowerer<'_> {
             .collect();
 
         Kinds {
+            is_shared: program::by_steps() && !one.is_error,
             defines,
             public,
             name: any_name(&one.name, true),

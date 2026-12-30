@@ -5,17 +5,18 @@ use std::collections::BTreeMap;
 use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Abilities, Added, Contract, Function, Kinds};
+use crate::lower::forms::{Abilities, Added, Contract, Function};
 use crate::lower::{copy_name, is_lower_type};
 use crate::source::Span;
 
 /// Writes a trait.
-pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
+pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool, is_apart: bool) {
     let origin = Some(one.span);
     doc(out, 0, "///", &one.doc, origin);
     let (word, name) = (public(one.public), &one.name);
+    let apart = if is_apart { format!(" + {name}Apart") } else { String::new() };
     let above = match one.has_any {
-        true => format!("std::fmt::Debug + {name}Copy + 'static"),
+        true => format!("std::fmt::Debug + {name}Copy{apart} + 'static"),
         false => "Clone + std::fmt::Debug + 'static".to_owned(),
     };
 
@@ -52,12 +53,16 @@ pub fn contract(out: &mut Rust, one: &Contract, tests_types: bool) {
 
     if one.has_any {
         copied(out, name, word, one.span);
+        if is_apart {
+            super::classes::apart::of_any(out, name, word, one.span);
+        }
     }
 }
 
 /// Writes the methods that a type gets which is not of this file, and the trait that they need for that.
 pub fn added(out: &mut Rust, one: &Added) {
     let origin = Some(one.span);
+
     if one.is_own {
         out.line(0, &format!("\n/// What this file adds to `{}`.", one.of), origin);
         out.line(0, &format!("trait {} {{", one.name), origin);
@@ -75,60 +80,12 @@ pub fn added(out: &mut Rust, one: &Added) {
     out.line(0, "}", origin);
 }
 
-/// Writes the trait of a class of which the program says `any`, and that every kind of it has that.
-pub fn kinds(out: &mut Rust, one: &Kinds, parents: Option<&BTreeMap<String, String>>) {
-    let name = &one.name;
-    if one.defines {
-        let origin = Some(one.span);
-        let word = public(one.public);
-        let above: String = one.above.iter().map(|above| format!("{above} + ")).collect();
-        out.line(0, &format!("\n/// What every kind of `{}` can do.", one.of), origin);
-        let head_line =
-            format!("{word}trait {name}: {above}std::fmt::Debug + {name}Copy + 'static {{");
-        out.line(0, &head_line, origin);
-        if parents.is_some() {
-            test_type(out, None, one.span);
-        }
-
-        for (field, ty, _) in &one.fields {
-            out.line(1, &format!("fn {field}(&self) -> {ty};"), origin);
-        }
-        for method in &one.methods {
-            if method.has_upper {
-                out.line(1, "#[allow(non_snake_case)]", Some(method.span));
-            }
-            out.line(1, &format!("{};", head(method)), Some(method.span));
-        }
-        out.line(0, "}", origin);
-        copied(out, name, word, one.span);
-    }
-
-    for (kind, span) in &one.kinds {
-        out.line(0, &format!("\nimpl {name} for {kind} {{"), Some(*span));
-        if let Some(parents) = parents {
-            test_type(out, Some((kind, parents)), *span);
-        }
-
-        for (field, ty, is_plain) in &one.fields {
-            let sign = if *is_plain { "" } else { "&" };
-            out.line(1, &format!("fn {field}(&self) -> {ty} {{"), Some(*span));
-            out.line(2, &format!("{sign}self.{field}"), Some(*span));
-            out.line(1, "}", Some(*span));
-        }
-
-        for method in &one.methods {
-            out.line(1, &format!("{} {{", head(method)), Some(*span));
-            let params = method.params.iter().map(|param| format!(", {}", param.name));
-            let params: String = params.collect();
-            out.line(2, &format!("{kind}::{}(self{params})", method.name), Some(*span));
-            out.line(1, "}", Some(*span));
-        }
-        out.line(0, "}", Some(*span));
-    }
-}
-
 /// Tests the concrete type of an object and all ancestors of a subclass.
-fn test_type(out: &mut Rust, class: Option<(&str, &BTreeMap<String, String>)>, span: Span) {
+pub(super) fn test_type(
+    out: &mut Rust,
+    class: Option<(&str, &BTreeMap<String, String>)>,
+    span: Span,
+) {
     let mut answer = "ty == std::any::TypeId::of::<Self>()".to_owned();
     if let Some((name, parents)) = class {
         let Some(parent) = parents.get(name) else { return };
@@ -145,7 +102,7 @@ fn test_type(out: &mut Rust, class: Option<(&str, &BTreeMap<String, String>)>, s
 }
 
 /// Writes how a `Box` of any that has a trait is copied: each one knows how to copy itself.
-fn copied(out: &mut Rust, name: &str, word: &str, span: Span) {
+pub(super) fn copied(out: &mut Rust, name: &str, word: &str, span: Span) {
     let method = copy_name(name);
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
     out.line(0, "", None);
@@ -201,6 +158,7 @@ impl PartialOrd for {} {{
         ("fn le(&self, other: &Self) -> bool {", format!("self.is_at_most({read}other)")),
         ("fn ge(&self, other: &Self) -> bool {", format!("other.is_at_most({read}self)")),
     ];
+
     for (head, line) in more.into_iter().filter(|_| one.says_at_most) {
         out.line(0, "", None);
         out.line(1, head, Some(one.span));
@@ -228,6 +186,7 @@ pub fn abilities(
     parents: Option<&BTreeMap<String, String>>,
 ) {
     let origin = Some(one.span);
+
     for (of, all) in &one.contracts {
         let path = of.strip_prefix("::").unwrap_or(of);
         out.line(0, &format!("\nimpl {path} for {} {{", one.name), origin);

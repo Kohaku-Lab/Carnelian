@@ -83,38 +83,39 @@ name t53 = team.best
 call t54 = IsNone { is_not: true }(t53)
 if t54:
   make t55 = Text("ANN")
-  name t56 = team.best!
-  put t56.name = t55
-name t57 = ann.name
-call Builtin(Print)(t57)
-make t58 = Int(3)
-make t59 = Nothing
-call t60 = new Node(t58, t59)
-name last = t60
-make t61 = Int(1)
-make t62 = Int(2)
-make t63 = Some(last)
-call t64 = new Node(t62, t63)
-make t65 = Some(t64)
-call t66 = new Node(t61, t65)
-name first = t66
-make t67 = Int(30)
-put last.value = t67
-make t68 = Some(first)
-name here = t68
-make t69 = Int(0)
-name total = t69
+  name t56 = team.best
+  name t57 = t56!
+  put t57.name = t55
+name t58 = ann.name
+call Builtin(Print)(t58)
+make t59 = Int(3)
+make t60 = Nothing
+call t61 = new Node(t59, t60)
+name last = t61
+make t62 = Int(1)
+make t63 = Int(2)
+make t64 = Some(last)
+call t65 = new Node(t63, t64)
+make t66 = Some(t65)
+call t67 = new Node(t62, t66)
+name first = t67
+make t68 = Int(30)
+put last.value = t68
+make t69 = Some(first)
+name here = t69
+make t70 = Int(0)
+name total = t70
 loop 1:
-  call t70 = IsNone { is_not: true }(here)
-  if not t70:
+  call t71 = IsNone { is_not: true }(here)
+  if not t71:
     leave behind 1
-  name t71 = here!
-  name t72 = t71.value
-  call t73 = Compute(Add)(total, t72)
-  put total = t73
-  name t74 = here!
-  name t75 = t74.next
-  put here = t75
+  name t72 = here!
+  name t73 = t72.value
+  call t74 = Compute(Add)(total, t73)
+  put total = t74
+  name t75 = here!
+  name t76 = t75.next
+  put here = t76
 call Builtin(Print)(total)
 
 Team.__init__
@@ -134,13 +135,14 @@ if t5:
   name t3 = t5
 if not t5:
   name t6 = player.hp
-  name t7 = self.best!
-  name t8 = t7.hp
-  call t9 = Compare(Greater)(t6, t8)
-  name t3 = t9
+  name t7 = self.best
+  name t8 = t7!
+  name t9 = t8.hp
+  call t10 = Compare(Greater)(t6, t9)
+  name t3 = t10
 if t3:
-  make t10 = Some(player)
-  put self.best = t10
+  make t11 = Some(player)
+  put self.best = t11
 
 Team.heal
 name t3 = self.players

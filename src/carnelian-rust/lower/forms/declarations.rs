@@ -131,6 +131,8 @@ pub struct Added {
 /// The trait of a class of which the program says `any`, and every kind of that class.
 #[derive(Clone, Debug)]
 pub struct Kinds {
+    /// Whether everybody who has such an object shares it, so that a field has to be looked up in it.
+    pub is_shared: bool,
     pub public: bool,
     /// Whether this file defines the trait itself, or only implements one from another file.
     pub defines: bool,

@@ -1,0 +1,43 @@
+"""An object is the same one behind its class, behind `any`, and behind a view."""
+
+
+trait Loud:
+    def shout(self) -> str
+
+
+class Animal:
+    name: str
+    toys: list[str]
+
+
+class Dog(Animal, Loud):
+    age: int = 1
+
+    def shout(self) -> str:
+        return f"{self.name}!"
+
+
+def oldest(dogs: list[Dog]) -> view Dog:
+    found = dogs[0]
+    for dog in dogs:
+        if dog.age > found.age:
+            found = dog
+    return found
+
+
+def main():
+    rex = Dog("rex", ["ball"], 3)
+    ada = Dog("ada", [])
+    all: list[any Animal] = [rex, ada]
+    loud: list[any Loud] = [rex, ada]
+
+    rex.name = "REX"
+    rex.toys.append("bone")
+    print(all[0].name, all[0].toys, [one.shout() for one in loud])
+
+    first = oldest([ada, rex])
+    print(first.toys, first == rex)
+
+    copies = clone(all)
+    rex.toys.clear()
+    print(copies[0].toys, all[0].toys, first.toys)

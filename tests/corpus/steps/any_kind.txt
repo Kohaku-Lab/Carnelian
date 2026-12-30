@@ -1,0 +1,95 @@
+oldest
+make t3 = Int(0)
+name t4 = dogs[t3]
+name found = t4
+make t5 = Int(0)
+name t6 = t5
+loop 1:
+  call t7 = Count(dogs)
+  call t8 = Compare(Less)(t6, t7)
+  if not t8:
+    leave behind 1
+  name t9 = dogs[t6]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t6, t10)
+  put t6 = t11
+  name dog = t9
+  name t12 = dog.age
+  name t13 = found.age
+  call t14 = Compare(Greater)(t12, t13)
+  if t14:
+    put found = dog
+leave to the caller with found
+
+main
+make t7 = Text("rex")
+make t8 = Text("ball")
+make t9 = [t8]
+make t10 = Int(3)
+call t11 = new Dog(t7, t9, t10)
+name rex = t11
+make t12 = Text("ada")
+make t13 = []
+make t14 = Int(1)
+call t15 = new Dog(t12, t13, t14)
+name ada = t15
+call t16 = As(rex)
+call t17 = As(ada)
+make t18 = [t16, t17]
+name all = t18
+call t19 = As(rex)
+call t20 = As(ada)
+make t21 = [t19, t20]
+name loud = t21
+make t22 = Text("REX")
+put rex.name = t22
+name t23 = rex.toys
+make t24 = Text("bone")
+call Part(Append)(t23, t24)
+make t25 = Int(0)
+name t26 = all[t25]
+name t27 = t26.name
+make t28 = Int(0)
+name t29 = all[t28]
+name t30 = t29.toys
+make t31 = []
+make t32 = Int(0)
+name t33 = t32
+loop 1:
+  call t34 = Count(loud)
+  call t35 = Compare(Less)(t33, t34)
+  if not t35:
+    leave behind 1
+  name t36 = loud[t33]
+  make t37 = Int(1)
+  call t38 = Compute(Add)(t33, t37)
+  put t33 = t38
+  name one = t36
+  call t39 = Loud.shout(one)
+  call Part(Append)(t31, t39)
+call Builtin(Print)(t27, t30, t31)
+make t40 = [ada, rex]
+call t41 = oldest(t40)
+name first = t41
+name t42 = first.toys
+call t43 = Compare(Equal)(first, rex)
+call Builtin(Print)(t42, t43)
+call t44 = Builtin(Clone)(all)
+name copies = t44
+name t45 = rex.toys
+call Part(Clear)(t45)
+make t46 = Int(0)
+name t47 = copies[t46]
+name t48 = t47.toys
+make t49 = Int(0)
+name t50 = all[t49]
+name t51 = t50.toys
+name t52 = first.toys
+call Builtin(Print)(t48, t51, t52)
+
+Dog.shout
+name t1 = self.name
+call t2 = format _ "!"(t1)
+leave to the caller with t2
+
+Loud.shout

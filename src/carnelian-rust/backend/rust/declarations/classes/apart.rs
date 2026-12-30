@@ -1,7 +1,9 @@
 //! Copies of objects that have nothing in common with them.
 
 use crate::backend::rust::text::Rust;
+use crate::lower::copy_name;
 use crate::lower::forms::{Enum, Struct};
+use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.
 pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
@@ -23,7 +25,7 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
     }
     let fields = fields.iter().map(|field| format!("{field}: crn::apart(&{of}.{field})"));
     let fields = fields.collect::<Vec<_>>().join(", ");
-    line(2, &super::classes::made(one, &fields));
+    line(2, &super::made(one, &fields));
     line(1, "}");
     line(0, "}");
 }
@@ -53,4 +55,32 @@ pub fn of_enum(out: &mut Rust, one: &Enum) {
     line(2, "}");
     line(1, "}");
     line(0, "}");
+}
+
+/// Writes how a `Box` of any that has a trait is copied with everything in it.
+pub fn of_any(out: &mut Rust, name: &str, word: &str, span: Span) {
+    // An object may have several such traits.
+    let method = format!("{}_apart", copy_name(name));
+    let text = format!(
+        "\
+/// Lets a `Box` of any `{name}` be copied with everything in it.
+{word}trait {name}Apart {{
+    /// The copy.
+    fn {method}(&self) -> Box<dyn {name}>;
+}}
+
+impl<T: {name} + crn::Apart> {name}Apart for T {{
+    fn {method}(&self) -> Box<dyn {name}> {{
+        Box::new(crn::apart(self))
+    }}
+}}
+
+impl crn::Apart for Box<dyn {name}> {{
+    fn apart(&self) -> Self {{
+        self.as_ref().{method}()
+    }}
+}}"
+    );
+    out.line(0, "", None);
+    out.line(0, &text, Some(span));
 }

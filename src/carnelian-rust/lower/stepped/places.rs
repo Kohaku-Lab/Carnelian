@@ -1,10 +1,10 @@
 //! New things, names for what is there, and new values for a place.
 
-use crate::lower::forms::{Arm, Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{field_name, name, type_name, variant_name};
+use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::names::{field_name, type_name};
 use crate::lower::stepped::{is_shared, no_rust, shared, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
-use crate::steps::{Line, Link, Make, Place, Shape, Slot};
+use crate::steps::{Link, Make, Place, Slot};
 use crate::types::Type;
 
 impl<'s> Stepped<'s, '_> {
@@ -92,22 +92,15 @@ impl<'s> Stepped<'s, '_> {
         }
 
         let ty = self.body.slots[into].ty.clone();
-        let made = match place.path.split_last() {
+        let is_maybe = matches!(self.body.slots[place.root].ty, Type::Maybe(_));
+        let made = match place.path.as_slice() {
             // Somebody else may have taken it away since the program asked.
-            Some((Link::Known, before)) => {
-                let before = Place { root: place.root, path: before.to_vec() };
-                let maybe = Type::Maybe(Box::new(ty.clone()));
-                let value = if before.path.is_empty() {
-                    self.local(place.root)
-                } else {
-                    self.at(&before, &maybe)
-                };
-
+            [Link::Known] if is_maybe => {
+                let value = self.kept(place.root);
                 let args = vec![self.low.line(self.span)];
-                let value_there = self.low.owned(&value);
                 let nothing = Box::new(self.low.help(Helper::Nothing, args));
                 let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
-                value_there.method("unwrap_or_else", vec![otherwise])
+                value.method("unwrap_or_else", vec![otherwise])
             }
 
             _ => {
@@ -170,65 +163,6 @@ impl<'s> Stepped<'s, '_> {
         }
     }
 
-    /// The parts of a value that is made like `shape`, or the lines for one that is not.
-    pub fn open(
-        &mut self,
-        on: Slot,
-        shape: &Shape,
-        parts: &[Option<Slot>],
-        no: &'s [Line],
-    ) -> Vec<StmtKind> {
-        let otherwise = self.lines(no);
-
-        let pattern = |inner: &[Option<String>]| self.pattern(shape, inner);
-        let given: Vec<Slot> = parts.iter().flatten().copied().collect();
-        if given.is_empty() {
-            let value = Box::new(self.looked_at(on));
-            let pattern = pattern(&vec![None; parts.len()]);
-            let condition = Expr::Not(Box::new(Expr::Matches { value, pattern }));
-            return vec![StmtKind::If { condition, body: otherwise, otherwise: Vec::new() }];
-        }
-
-        // Each part gets a name of its own first, which only stands in the pattern.
-        let inner: Vec<Option<String>> =
-            parts.iter().map(|part| part.map(|part| format!("part{part}"))).collect();
-        let pattern = pattern(&inner);
-
-        let values: Vec<Expr> = given
-            .iter()
-            .map(|part| {
-                let one = Expr::Name(format!("part{part}"));
-                match self.body.slots[*part].ty.is_plain() {
-                    true => one.deref(),
-                    false => one.method("clone", vec![]),
-                }
-            })
-            .collect();
-
-        let begins = |part: &Slot| self.slots.begins_here(self.slots.of(*part));
-        let is_new = given.iter().all(begins);
-        let names: Vec<String> = given
-            .iter()
-            .map(|part| {
-                let changes = is_new && self.slots.changes(self.slots.of(*part));
-                format!("{}{}", if changes { "mut " } else { "" }, self.name(*part))
-            })
-            .collect();
-
-        let one_or_all = |mut all: Vec<Expr>| match all.len() {
-            1 => all.remove(0),
-            _ => Expr::Tuple(all),
-        };
-        let names =
-            if names.len() == 1 { names[0].clone() } else { format!("({})", names.join(", ")) };
-        let takes = Some(format!("{}{names} = ", if is_new { "let " } else { "" }));
-
-        let last = Stmt { kind: StmtKind::Last(one_or_all(values)), span: self.span };
-        let arm = |pattern, body| Arm { pattern, guard: None, body };
-        let arms = vec![arm(pattern, vec![last]), arm("_".to_owned(), otherwise)];
-        vec![StmtKind::Match { takes, subject: self.looked_at(on), arms, at: None }]
-    }
-
     /// A reference to what is in a slot.
     pub fn looked_at(&self, slot: Slot) -> Expr {
         let name = Expr::Name(self.name(slot));
@@ -236,40 +170,6 @@ impl<'s> Stepped<'s, '_> {
         match kept.given.is_some() && !kept.ty.is_plain() {
             true => name,
             false => name.borrow(),
-        }
-    }
-
-    /// The pattern of a shape, with a name for each part that is needed.
-    fn pattern(&self, shape: &Shape, parts: &[Option<String>]) -> String {
-        let (of, which) = match shape {
-            Shape::Some => {
-                let inner = parts.first().cloned().flatten();
-                return format!("Some({})", inner.unwrap_or_else(|| "_".to_owned()));
-            }
-            Shape::Variant { of, name } => (of, name),
-        };
-
-        let head = format!("{}::{}", type_name(of), variant_name(which));
-        let fields = self.low.variants.get(&(of.clone(), which.clone())).cloned();
-        let fields = fields.unwrap_or_default();
-        if fields.first().is_some_and(|field| field.name == "0") {
-            let parts = parts.iter().map(|part| part.clone().unwrap_or_else(|| "_".to_owned()));
-            return format!("{head}({})", parts.collect::<Vec<_>>().join(", "));
-        }
-
-        let named = fields.iter().zip(parts);
-        let mut all: Vec<String> = named
-            .filter_map(|(field, part)| {
-                part.as_ref().map(|part| format!("{}: {part}", name(&field.name)))
-            })
-            .collect();
-
-        if all.len() < fields.len() {
-            all.push("..".to_owned());
-        }
-        match fields.is_empty() {
-            true => head,
-            false => format!("{head} {{ {} }}", all.join(", ")),
         }
     }
 }

@@ -108,7 +108,8 @@ impl Lowerer<'_> {
 
     /// What stands before the body of a function.
     fn head(&mut self, function: &program::Function, class: Option<&str>) -> Head {
-        let ty = match &function.lent {
+        let lent_of = function.lent.as_ref().filter(|_| !program::by_steps());
+        let ty = match lent_of {
             Some(one) => lent(&function.gives, one.is_list),
             None => owned(&function.gives),
         };
@@ -129,7 +130,7 @@ impl Lowerer<'_> {
             gives,
         };
 
-        if let Some(one) = &function.lent {
+        if let Some(one) = lent_of {
             made.says_what_lives(one);
         }
         made

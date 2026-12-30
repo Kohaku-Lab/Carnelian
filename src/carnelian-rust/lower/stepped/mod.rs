@@ -3,6 +3,7 @@
 //! - `slots`: which slots are the same variable, and where each begins
 //! - `lines`: steps that have lines of their own, and the ways out of them
 //! - `failing`: errors, and how they come to an `except`
+//! - `opening`: values that are taken apart
 //! - `places`: names for what is there, and new values for it
 //! - `pointers`: variables that several share an object by
 //! - `calls`: what a call does, written as the value that it stands for
@@ -10,6 +11,7 @@
 mod calls;
 mod failing;
 mod lines;
+mod opening;
 mod places;
 mod pointers;
 mod slots;
@@ -128,7 +130,7 @@ fn rep(kept: &crate::steps::Kept) -> Rep {
         (_, ty) if ty.is_plain() => Rep::Plain,
         (_, ty) if is_shared(ty) => Rep::Place,
         (None, _) => Rep::Place,
-        (Some(_), Type::Str | Type::Bytes) => Rep::Slice,
+        (Some(_), Type::Str | Type::Bytes | Type::Any(..)) => Rep::Slice,
         (Some(_), _) => Rep::Ref,
     }
 }

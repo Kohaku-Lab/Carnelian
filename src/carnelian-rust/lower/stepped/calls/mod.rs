@@ -121,9 +121,12 @@ impl Stepped<'_, '_> {
 
     /// An argument for a function of the program.
     fn passed(&self, slot: Slot) -> Expr {
-        match self.body.slots[slot].ty.is_plain() {
-            true => Expr::Name(self.name(slot)),
-            false => self.looked_at(slot),
+        match &self.body.slots[slot].ty {
+            Type::Any(..) if self.body.slots[self.slots.of(slot)].given.is_none() => {
+                Expr::Name(self.name(slot)).method("as_ref", vec![])
+            }
+            ty if ty.is_plain() => Expr::Name(self.name(slot)),
+            _ => self.looked_at(slot),
         }
     }
 }
