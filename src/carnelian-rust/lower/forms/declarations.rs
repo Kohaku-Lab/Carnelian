@@ -90,6 +90,8 @@ pub struct Abilities {
     pub is_plain: bool,
     /// Whether the program says when two are equal.
     pub says_equal: bool,
+    /// Open types copied by the equality method.
+    pub equal_apart: Vec<String>,
     /// Whether it is an error, which every error of Rust can write.
     pub is_error: bool,
     /// Whether it says how a dict finds it.

@@ -1,0 +1,17 @@
+"""A generic equality method can call another method that copies its contents."""
+
+
+class Row[T: Equal]:
+    items: list[T]
+
+    def contents(self) -> list[T]:
+        return clone(self.items)
+
+    def __eq__(self, other: Row[T]) -> bool:
+        return self.contents() == other.contents()
+
+
+def main():
+    row = Row([1, 2])
+    print(row == Row([1, 2]))
+    print(row == Row([2, 1]))

@@ -58,7 +58,7 @@ class Heap[T: Ordered]:
         return sorted(self._items) == sorted(other._items)
 
 
-def _first[T](mutable items: list[T]) -> T:
+def _first[T](mutable items: view list[T]) -> T:
     """Takes out the first item, and puts the last one there."""
     rust:
         items.swap_remove(0)
@@ -149,7 +149,7 @@ class Deque[T: Equal]:
         return self.to_list() == other.to_list()
 
 
-def _share[T](mutable full: list[T], mutable empty: list[T]):
+def _share[T](mutable full: view list[T], mutable empty: view list[T]):
     """Gives the half of a list that is further from its end to an empty one, the other way round."""
     rust:
         let half = full.len().div_ceil(2);

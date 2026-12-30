@@ -140,52 +140,49 @@ impl Lowerer<'_> {
     /// Lowers every field of `one`, boxing recursive optional fields.
     fn class_fields(&mut self, one: &program::Class) -> Vec<Field> {
         let hidden = one.hidden();
+        let mut fields = Vec::new();
+        for (at, field) in one.fields.iter().enumerate() {
+            let ty = match field.boxed && !by_steps() {
+                true => format!("Option<Box<{}>>", owned(field.ty.bare())),
+                false => owned(&field.ty),
+            };
 
-        one.fields
-            .iter()
-            .enumerate()
-            .map(|(at, field)| {
-                let ty = match field.boxed && !by_steps() {
-                    true => format!("Option<Box<{}>>", owned(field.ty.bare())),
-                    false => owned(&field.ty),
-                };
+            let value = field
+                .default
+                .as_ref()
+                .filter(|_| one.maker.is_none() && hidden.contains(&at))
+                .map(|default| self.box_arg(&default.value, field.boxed));
 
-                let value = field
-                    .default
-                    .as_ref()
-                    .filter(|_| one.maker.is_none() && hidden.contains(&at))
-                    .map(|default| self.box_arg(&default.value, field.boxed));
-
-                let rust = field_name(&field.name, one.is_error);
-                let local = self.local_name(&rust);
-
-                let repr_expr = has_bytes(&field.ty).then(|| {
-                    let place = if one.name.contains("::") && !is_public(&field.name) {
-                        Expr::name("self").method(&format!("__crn_field_{}", field.name), vec![])
-                    } else {
-                        let of = match one.is_error || !by_steps() {
-                            true => Expr::name("self"),
-                            false => Expr::name("self").method("borrow", vec![]),
-                        };
-                        Expr::Field { of: Box::new(of), name: rust.clone() }.borrow()
-                    };
-                    wrap_held(place, &field.ty)
-                });
-
-                Field {
-                    public: is_public(&field.name),
-                    name: rust,
-                    local,
-                    written: field.name.clone(),
-
-                    ty,
-                    is_plain: !field.boxed && field.ty.is_plain(),
-                    repr_expr,
-                    value,
-                    span: field.span.unwrap_or(one.span),
+            let rust = field_name(&field.name, one.is_error);
+            let public = is_public(&field.name);
+            let repr_expr = has_bytes(&field.ty).then(|| {
+                let me = Expr::name("self");
+                if one.name.contains("::") && !public {
+                    let reader = format!("__crn_field_{}", field.name);
+                    let held = me.method(&reader, vec![]);
+                    let place = if by_steps() { held.borrow() } else { held };
+                    return wrap_held(place, &field.ty);
                 }
-            })
-            .collect()
+
+                let of = if one.is_error || !by_steps() { me } else { me.method("borrow", vec![]) };
+                let place = Expr::Field { of: Box::new(of), name: rust.clone() };
+                wrap_held(place.borrow(), &field.ty)
+            });
+
+            fields.push(Field {
+                public,
+                local: self.local_name(&rust),
+                name: rust,
+                written: field.name.clone(),
+
+                ty,
+                is_plain: !field.boxed && field.ty.is_plain(),
+                repr_expr,
+                value,
+                span: field.span.unwrap_or(one.span),
+            });
+        }
+        fields
     }
 
     /// Lowers a custom `__init__` into `pub fn new(...) -> Self` (or `Result<Self, _>`).

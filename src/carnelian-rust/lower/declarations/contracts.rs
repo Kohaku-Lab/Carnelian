@@ -117,6 +117,7 @@ impl Lowerer<'_> {
             false => type_name(&one.name),
         });
         let held: Vec<String> = held.collect();
+        let equal = methods.iter().map(|(_, method)| method).find(|m| m.name == "equals");
 
         Abilities {
             name: type_name(name),
@@ -132,6 +133,7 @@ impl Lowerer<'_> {
 
             is_plain: false,
             says_equal: says.equal,
+            equal_apart: equal.map(|m| m.apart.clone()).unwrap_or_default(),
             is_error: self.errors.contains(name),
             says_hash: says.hash && generics.is_empty(),
             says_less: says.less && generics.is_empty(),

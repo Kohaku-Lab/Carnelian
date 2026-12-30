@@ -171,7 +171,17 @@ impl PartialOrd for {} {{
 /// Writes that a type has a trait of one method, which has a head and one line.
 fn one_method(out: &mut Rust, one: &Abilities, of: &str, [head, line]: [&str; 2]) {
     let origin = Some(one.span);
-    out.line(0, &format!("\nimpl{} {of} for {}{} {{", one.generics, one.name, one.args), origin);
+    let bounds = if of == "PartialEq" {
+        super::functions::copy_bounds(&one.equal_apart)
+    } else {
+        String::new()
+    };
+    out.line(
+        0,
+        &format!("\nimpl{} {of} for {}{}{bounds} {{", one.generics, one.name, one.args),
+        origin,
+    );
+
     out.line(1, head, origin);
     out.line(2, line, origin);
     out.line(1, "}", origin);

@@ -132,10 +132,7 @@ pub fn head(one: &Function) -> String {
         None => String::new(),
     };
 
-    let bounds =
-        one.apart.iter().map(|name| format!("{name}: carnelian_std::Apart")).collect::<Vec<_>>();
-    let extra =
-        if bounds.is_empty() { String::new() } else { format!(" where {}", bounds.join(", ")) };
+    let extra = copy_bounds(&one.apart);
     let prefix = if one.is_async && !is_entry(one) { "async " } else { "" };
     format!(
         "{}{prefix}fn {}{}({}){gives}{extra}",
@@ -144,6 +141,17 @@ pub fn head(one: &Function) -> String {
         one.generics,
         params.join(", ")
     )
+}
+
+/// Bounds on the open types copied by a method or function.
+pub(super) fn copy_bounds(types: &[String]) -> String {
+    let bounds =
+        types.iter().map(|name| format!("{name}: carnelian_std::Apart")).collect::<Vec<_>>();
+    if bounds.is_empty() {
+        String::new()
+    } else {
+        format!(" where {}", bounds.join(", "))
+    }
 }
 
 /// The word before something that other modules may use.

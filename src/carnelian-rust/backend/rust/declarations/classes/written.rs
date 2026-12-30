@@ -190,8 +190,11 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool) {
         match &field.repr_expr {
             Some(expr) => line(2, &format!("crn::Repr::write(&{}, out);", value(expr, 0))),
             None if is_foreign && !field.public => {
-                line(2, &format!("crn::Repr::write(self.__crn_field_{}(), out);", field.written));
+                let borrow = if one.is_shared { "&*" } else { "" };
+                let name = &field.written;
+                line(2, &format!("crn::Repr::write({borrow}self.__crn_field_{name}(), out);"));
             }
+
             None if one.is_shared => {
                 line(2, &format!("crn::Repr::write(&self.borrow().{}, out);", field.name));
             }
@@ -230,8 +233,15 @@ pub fn cross_shown(out: &mut Rust, one: &Struct) {
     line(0, &format!("\n{allow}impl{holds} {}{args} {{", one.name));
     for field in private {
         line(1, "#[doc(hidden)]");
-        line(1, &format!("pub fn __crn_field_{}(&self) -> &{} {{", field.written, field.ty));
-        line(2, &format!("&self.{}", field.name));
+        let reader = format!("pub fn __crn_field_{}(&self)", field.written);
+
+        if one.is_shared {
+            line(1, &format!("{reader} -> std::cell::Ref<'_, {}> {{", field.ty));
+            line(2, &format!("std::cell::Ref::map(self.0.borrow(), |one| &one.{})", field.name));
+        } else {
+            line(1, &format!("{reader} -> &{} {{", field.ty));
+            line(2, &format!("&self.{}", field.name));
+        }
         line(1, "}");
     }
     line(0, "}");

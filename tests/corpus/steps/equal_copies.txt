@@ -1,0 +1,29 @@
+main
+make t1 = Int(1)
+make t2 = Int(2)
+make t3 = [t1, t2]
+call t4 = new Row(t3)
+name row = t4
+make t5 = Int(1)
+make t6 = Int(2)
+make t7 = [t5, t6]
+call t8 = new Row(t7)
+call t9 = Row.__eq__(row, t8)
+call Builtin(Print)(t9)
+make t10 = Int(2)
+make t11 = Int(1)
+make t12 = [t10, t11]
+call t13 = new Row(t12)
+call t14 = Row.__eq__(row, t13)
+call Builtin(Print)(t14)
+
+Row.contents
+name t1 = self.items
+call t2 = Builtin(Clone)(t1)
+leave to the caller with t2
+
+Row.__eq__
+call t2 = Row.contents(self)
+call t3 = Row.contents(other)
+call t4 = Compare(Equal)(t2, t3)
+leave to the caller with t4

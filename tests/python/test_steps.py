@@ -203,6 +203,22 @@ def test_clone_across_files(
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
+def test_private_generic_field_is_shown_across_files(tmp_path: Path):
+    """The reader lends the field until its value has been written."""
+    model = "class Item[T]:\n    value: T\n    _tag: bytes = b'hi'\n"
+    main = "from .model import Item\n\n\ndef main():\n    print(Item(1))\n"
+    (tmp_path / "model.crn").write_text(model, encoding="utf-8")
+    (tmp_path / "main.crn").write_text(main, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "main.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert (ran.returncode, ran.stdout) == (0, "Item(value=1, _tag=b'hi')\n"), ran.stderr
+
+
 def test_pointer_constants_need_no_thread_destructor(tmp_path: Path):
     """A thread can exit without the GIL while Python still holds a shared value."""
     source = tmp_path / "constant.crn"
