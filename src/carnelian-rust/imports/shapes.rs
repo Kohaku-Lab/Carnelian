@@ -48,6 +48,8 @@ pub enum Shape {
     Function(Box<Closure>),
     /// A value, or the error with this path. Only an iterator gives such things.
     Fallible(Box<Shape>, String),
+    /// An opaque iterator with this item type.
+    Iterator(Box<Shape>),
 }
 
 /// The receiver Rust gives a closure when calling it.
@@ -131,7 +133,7 @@ impl Shape {
             Shape::Items(one) | Shape::List(one) | Shape::Maybe(one) | Shape::Seen(one) => {
                 vec![one]
             }
-            Shape::Fallible(one, _) => vec![one],
+            Shape::Fallible(one, _) | Shape::Iterator(one) => vec![one],
             Shape::Tuple(all) | Shape::Type(_, all) => all.iter().collect(),
             Shape::TypeRef(_, all) | Shape::TypeMut(_, all) => all.iter().collect(),
             Shape::Function(one) => one.takes.iter().chain([&one.gives]).collect(),
@@ -151,6 +153,7 @@ impl Shape {
             Shape::List(one) => Shape::List(Box::new(one.mapped(change))),
             Shape::Maybe(one) => Shape::Maybe(Box::new(one.mapped(change))),
             Shape::Seen(one) => Shape::Seen(Box::new(one.mapped(change))),
+            Shape::Iterator(one) => Shape::Iterator(Box::new(one.mapped(change))),
             Shape::Fallible(one, error) => {
                 Shape::Fallible(Box::new(one.mapped(change)), error.clone())
             }

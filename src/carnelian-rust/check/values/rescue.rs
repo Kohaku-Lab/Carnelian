@@ -51,8 +51,9 @@ impl Checker {
         let is_used = self.rescues.pop().is_some_and(|frame| frame.is_used);
 
         // Something else may fail later: an item, or the end of what a `with` holds.
-        let has_failing_items = matches!(self.item_shape(&value.ty), Some(Shape::Fallible(..)))
-            || is_source && self.is_reader(&value.ty);
+        let has_failing_items = is_source
+            && (matches!(self.iteration(&value), Some((Shape::Fallible(..), _)))
+                || self.is_reader(&value.ty));
         let ends_later = is_given && self.ends_with_writing(&value.ty);
         if is_left {
             self.only_new(found);

@@ -58,7 +58,8 @@ pub fn definitions(doc: Doc, one: &Json, scope: &Scope, path: &str) -> BTreeMap<
 
             if matches!(
                 (path, name),
-                ("std::iter::Iterator", "Item") | ("std::ops::Deref", "Target")
+                ("std::iter::Iterator" | "std::iter::IntoIterator", "Item")
+                    | ("std::ops::Deref", "Target")
             ) {
                 return None;
             }

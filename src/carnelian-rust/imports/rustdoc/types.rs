@@ -242,7 +242,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     scope.me = Some(target.clone());
     let item = match path.as_str() {
         FROM => Some(shape(doc, types_of(of).first()?, &scope).ok()?),
-        "std::iter::Iterator" => item_of(doc, one, &scope, "Item"),
+        "std::iter::Iterator" | "std::iter::IntoIterator" => item_of(doc, one, &scope, "Item"),
         "std::ops::Deref" => item_of(doc, one, &scope, "Target"),
         _ => None,
     };
@@ -260,7 +260,29 @@ fn item_of(doc: Doc, one: &Json, scope: &Scope, name: &str) -> Option<Shape> {
     let mut items = items.filter(|(_, item)| item.get("name").text() == name);
     let (doc, item) = items.next()?;
     let ty = item.get("inner").get("assoc_type").get("type");
+    item_shape(doc, ty, scope)
+}
 
+/// The item type declared on an opaque iterator result.
+pub(super) fn iterator(doc: Doc, ty: &Json, scope: &Scope) -> Option<Shape> {
+    for bound in ty.get("impl_trait").items() {
+        let of = bound.get("trait_bound").get("trait");
+        if doc.path(of.get("id")).as_deref() != Some("std::iter::Iterator") {
+            continue;
+        }
+        let args = of.get("args").get("angle_bracketed");
+        let item =
+            args.get("constraints").items().iter().find(|c| c.get("name").text() == "Item")?;
+        let ty = item.get("binding").get("equality").get("type");
+        if ty != &Json::Null {
+            return Some(Shape::Iterator(Box::new(item_shape(doc, ty, scope)?)));
+        }
+    }
+    None
+}
+
+/// The successful value and optional error of one iterator item.
+fn item_shape(doc: Doc, ty: &Json, scope: &Scope) -> Option<Shape> {
     let known = |ty: &Json| shape(doc, ty, scope).ok();
     match result(doc, ty) {
         Some(Parts::Named(value, error)) => Some(Shape::Fallible(Box::new(known(&value)?), error)),

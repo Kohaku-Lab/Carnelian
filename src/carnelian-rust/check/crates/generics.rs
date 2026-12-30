@@ -111,6 +111,12 @@ impl Checker {
 
             Shape::Items(item) | Shape::List(item) => Type::List(Box::new(one(item)?)),
             Shape::Maybe(inner) => one(inner)?.or_none(),
+            Shape::Iterator(item) => {
+                one(item)?;
+                let path = "impl Iterator".to_owned();
+                Type::Rust(Box::new(Foreign { path, borrows: true, ..Foreign::default() }))
+            }
+
             Shape::Seen(inner) | Shape::Fallible(inner, _) => one(inner)?,
             Shape::Tuple(parts) => Type::Tuple(all(parts)?),
             Shape::Type(path, args) | Shape::TypeRef(path, args) | Shape::TypeMut(path, args) => {

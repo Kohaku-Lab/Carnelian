@@ -270,6 +270,7 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "items" => Shape::Items(Box::new(shape(words)?)),
         "list" => Shape::List(Box::new(shape(words)?)),
         "maybe" => Shape::Maybe(Box::new(shape(words)?)),
+        "iterator" => Shape::Iterator(Box::new(shape(words)?)),
         "may" => {
             let error = name(words)?;
             Shape::Fallible(Box::new(shape(words)?), error)

@@ -3,7 +3,6 @@
 use std::iter::once;
 
 use crate::check::checker::Checker;
-use crate::check::crates::calls::only_lent;
 use crate::imports::{Api, Closure, Impl, Open, Shape, BYTE_LIKE, PATH_LIKE, STANDARD};
 use crate::types::{Chosen, Foreign, Type};
 
@@ -168,13 +167,6 @@ impl Checker {
             (None, [only]) => Some((*only).clone()),
             _ => None,
         }
-    }
-
-    /// The type of what an iterator of a crate gives, for a program.
-    pub fn item_type(&self, ty: &Type) -> Option<Type> {
-        let (rule, chosen) = self.rule_for(ty, "std::iter::Iterator", DEEP)?;
-        let item = rule.item.as_ref()?;
-        self.type_of_shape(item, &chosen).map(|ty| only_lent(item, &ty))
     }
 
     /// What a value of a type gives when it is gone through, if it is an iterator of a crate.

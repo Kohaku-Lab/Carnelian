@@ -31,6 +31,48 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_crate_values_and_opaque_iterators_feed_loops(folder: Path):
+    """An owned directory walk and a borrowed group produce items without collecting them."""
+    (folder / "pages").mkdir()
+    (folder / "pages/tea.txt").write_text("tea", encoding="utf-8")
+    program = """from rust.clap import ArgGroup
+from rust.walkdir import WalkDir
+
+
+def main():
+    group = ArgGroup("inputs").arg("src").arg("dst")
+    for arg in group.get_args():
+        print(str(arg))
+    for entry in WalkDir("pages") or stop:
+        path = entry.path()
+        print(str(path.display()))
+"""
+    expected = f"src\ndst\npages\n{Path('pages/tea.txt')}\n"
+    assert run(folder, program) == (0, expected, "")
+    code, _, error = run(folder, program.replace(" or stop", ""))
+    assert code != 0 and "or stop" in error, error
+    code, _, error = run(folder, program + "    kept = group.get_args()\n")
+    assert code != 0 and "for one in group.get_args():" in error, error
+
+
+def test_csv_records_stream_from_stdin(folder: Path):
+    """A record is used before the next row, including when that row is malformed."""
+    program = """from rust.csv import Reader
+from rust.std.io import stdin
+
+
+def main():
+    reader = Reader.from_reader(stdin())
+    for row in reader.records() or stop:
+        print(row.get(0) or stop, row.get(1) or stop)
+"""
+    data = "name,age\nRay,2\n"
+    assert run(folder, program, data + "Sue,5\n") == (0, "Ray 2\nSue 5\n", "")
+    code, out, error = run(folder, program, data + "Sue\nAda,6\n")
+    assert code != 0 and out == "Ray 2\n", error
+    assert "main.crn:7" in error and "record 2" in error and "1 fields" in error, error
+
+
 def test_a_single_concrete_impl_can_supply_the_owner_type(folder: Path):
     """Reader.from_path and DateTime.from_timestamp belong to specific Rust types."""
     (folder / "people.csv").write_text("name,age\nRay,2\nSue,5\n", encoding="utf-8")

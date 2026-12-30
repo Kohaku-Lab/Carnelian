@@ -59,9 +59,8 @@ impl Checker {
         }
         let (rule, chosen) = self.rule_for(ty, &eq.owner, depth)?;
         let item = match (eq.owner.as_str(), eq.name.as_str()) {
-            ("std::iter::Iterator", "Item") | ("std::ops::Deref", "Target") => {
-                rule.item.as_ref()?
-            }
+            ("std::iter::Iterator" | "std::iter::IntoIterator", "Item")
+            | ("std::ops::Deref", "Target") => rule.item.as_ref()?,
             _ => rule.associated.get(&eq.name)?,
         };
 

@@ -3435,13 +3435,13 @@ impl std::iter::FusedIterator type std::str::SplitTerminator 1 open P 1 P 1 core
 impl std::iter::FusedIterator type std::str::SplitWhitespace 0 0 -
 impl std::iter::FusedIterator type std::str::Utf8Chunks 0 0 -
 impl std::iter::FusedIterator type std::string::Drain 0 0 -
-impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::btree_map::IntoIter 2 open K open V Item tuple 2 open K open V
-impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 - IntoIter type std::collections::btree_set::IntoIter 1 open T Item open T
-impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 - IntoIter type std::collections::binary_heap::IntoIter 1 open T Item open T
-impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 - IntoIter type std::collections::hash_map::IntoIter 2 open K open V Item tuple 2 open K open V
-impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 - IntoIter type std::collections::hash_set::IntoIter 1 open T Item open T
-impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 - IntoIter type std::collections::linked_list::IntoIter 1 open T Item open T
-impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 - IntoIter type std::collections::vec_deque::IntoIter 1 open T Item open T
+impl std::iter::IntoIterator type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 + tuple 2 open K open V IntoIter type std::collections::btree_map::IntoIter 2 open K open V
+impl std::iter::IntoIterator type std::collections::BTreeSet 1 open T 1 T 0 + open T IntoIter type std::collections::btree_set::IntoIter 1 open T
+impl std::iter::IntoIterator type std::collections::BinaryHeap 1 open T 1 T 0 + open T IntoIter type std::collections::binary_heap::IntoIter 1 open T
+impl std::iter::IntoIterator type std::collections::HashMap 2 open K open V 2 K 0 V 0 + tuple 2 open K open V IntoIter type std::collections::hash_map::IntoIter 2 open K open V
+impl std::iter::IntoIterator type std::collections::HashSet 1 open T 1 T 0 + open T IntoIter type std::collections::hash_set::IntoIter 1 open T
+impl std::iter::IntoIterator type std::collections::LinkedList 1 open T 1 T 0 + open T IntoIter type std::collections::linked_list::IntoIter 1 open T
+impl std::iter::IntoIterator type std::collections::VecDeque 1 open T 1 T 0 + open T IntoIter type std::collections::vec_deque::IntoIter 1 open T
 impl std::iter::Iterator type std::char::DecodeUtf16 1 open I 1 I 1 std::iter::Iterator = std::iter::Iterator Item int u16 + may std::char::DecodeUtf16Error char
 impl std::iter::Iterator type std::char::EscapeDebug 0 0 + char
 impl std::iter::Iterator type std::char::EscapeDefault 0 0 + char

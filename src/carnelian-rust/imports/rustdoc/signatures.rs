@@ -94,7 +94,10 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
         None => (output.clone(), None),
     };
 
-    let gives = shape(doc, &value, scope).map_err(|what| format!("it gives {what}"))?;
+    let gives = match super::types::iterator(doc, &value, scope) {
+        Some(iterator) => iterator,
+        None => shape(doc, &value, scope).map_err(|what| format!("it gives {what}"))?,
+    };
     if !gives.is_part() && gives.has(&Shape::is_part) {
         return Err(A_PART.to_owned());
     }
@@ -104,8 +107,12 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
     }
 
     let is_deep = |one: &Shape| one.parts().iter().any(|part| part.has(&|one| *one == Shape::Path));
-    let whole = if let Shape::Maybe(whole) = &gives { whole } else { &gives };
-    if is_deep(whole) || !is_simple(&gives) {
+    let checked = match &gives {
+        Shape::Iterator(one) => one.as_ref(),
+        _ => &gives,
+    };
+    let whole = if let Shape::Maybe(whole) = checked { whole } else { checked };
+    if is_deep(whole) || !is_simple(checked) {
         return Err("it gives numbers of another size inside of something".to_owned());
     }
     Ok((value, gives, raises))

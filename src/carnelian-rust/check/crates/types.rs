@@ -106,7 +106,7 @@ impl Checker {
     /// gone through may be an iterator, and `is_source` says that this is.
     pub fn in_its_place(&mut self, value: Expr, written: &tree::Expr, is_source: bool) -> Expr {
         let span = value.span;
-        if !is_source && self.item_shape(&value.ty).is_some() {
+        if !is_source && self.must_iterate(&value) {
             let message = format!("a `{}` is only gone through, and once", value.ty);
             let write = format!("for one in {}:", write_value(written));
             self.wrong_type(span, message, "go through it", write);

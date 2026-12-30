@@ -121,6 +121,15 @@ impl Lowerer<'_> {
         }
     }
 
+    /// The iterator itself, converting a consumed collection before applying adapters.
+    fn rust_source(&mut self, of: &program::Expr) -> Expr {
+        let source = self.plain(of);
+        match &of.kind {
+            program::ExprKind::Give(_) => Expr::call("std::iter::IntoIterator::into_iter", source),
+            _ => source,
+        }
+    }
+
     /// What an iterator of a crate gives, which is an `item` in Rust.
     fn iterator(&mut self, of: &program::Expr, item: &Shape, walk: &mut Walk) -> (String, Expr) {
         let next = match walk.items.as_slice().first() {
@@ -135,7 +144,7 @@ impl Lowerer<'_> {
         }
 
         // An int of another size becomes one of the language.
-        let of = self.plain(of);
+        let of = self.rust_source(of);
         match one {
             Expr::Name(_) => (pattern, of),
             one => {
@@ -169,7 +178,7 @@ impl Lowerer<'_> {
             "_" => StmtKind::Value(value),
             _ => StmtKind::Let { mutable, name: own, ty: None, value: Some(value) },
         });
-        (name, self.plain(of))
+        (name, self.rust_source(of))
     }
 
     /// The items of a list.

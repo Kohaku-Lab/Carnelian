@@ -191,6 +191,7 @@ fn shape(one: &Shape) -> String {
         Shape::Items(item) => word("items", item),
         Shape::List(item) => word("list", item),
         Shape::Maybe(inner) => word("maybe", inner),
+        Shape::Iterator(inner) => word("iterator", inner),
         Shape::Fallible(inner, error) => format!("may {error} {}", shape(inner)),
         Shape::Tuple(parts) => many("tuple", parts),
         Shape::Type(path, args) => many(&format!("type {path}"), args),
