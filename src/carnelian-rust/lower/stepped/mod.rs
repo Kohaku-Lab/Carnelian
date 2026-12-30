@@ -130,6 +130,16 @@ impl Lowerer<'_> {
         Ok(lines)
     }
 
+    /// Notes that a function looks at things where they stand, if it does.
+    fn uses_places(&mut self, body: &Body) {
+        let stands = |kept: &crate::steps::Kept| {
+            is_place(kept) || kept.ty.has_own_parts() || self.has_own_fields(&kept.ty)
+        };
+        if body.slots.iter().any(stands) {
+            self.uses.insert("carnelian_std::own::At".to_owned());
+        }
+    }
+
     /// Lets every slot be a variable with a name that no other one has.
     fn knows_slots(&mut self, function: &Function, body: &Body, slots: &Slots) {
         let given: Vec<Option<String>> = (0..body.slots.len())
@@ -153,13 +163,7 @@ impl Lowerer<'_> {
         self.plan.own = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_own).collect();
         self.plan.parts =
             (0..body.slots.len()).filter(|slot| is_place(&body.slots[*slot])).collect();
-        if body
-            .slots
-            .iter()
-            .any(|kept| is_place(kept) || kept.ty.has_own_parts() || self.has_own_fields(&kept.ty))
-        {
-            self.uses.insert("carnelian_std::own::At".to_owned());
-        }
+        self.uses_places(body);
 
         let mut taken: HashSet<String> = self.consts.iter().cloned().collect();
         taken.extend(given.iter().flatten().cloned());

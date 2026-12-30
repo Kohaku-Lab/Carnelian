@@ -1706,3 +1706,28 @@ def main():
     print(used(1, 2), keep(1))
 """
     assert run(folder, program) == (0, "5 3\n", "")
+
+
+@pytest.mark.skipif(not STEPS, reason="only by the steps")
+def test_things_right_inside_of_a_list_are_sorted_by_a_key(folder: Path):
+    program = """class Player:
+    hp: int
+
+
+class Team:
+    players: list[own Player]
+
+    def order(mutable self):
+        self.players.sort(key=lambda p: p.hp)
+
+
+def main():
+    team = Team([Player(3), Player(1), Player(2)])
+    team.order()
+    print([p.hp for p in team.players])
+    team.players.sort(key=lambda p: p.hp, reverse=True)
+    team.players[0].hp += 1
+    print(team.players)
+"""
+    said = "[1, 2, 3]\n[Player(hp=4), Player(hp=2), Player(hp=1)]\n"
+    assert run(folder, program) == (0, said, "")

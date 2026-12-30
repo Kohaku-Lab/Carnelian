@@ -174,7 +174,7 @@ impl Checker {
     ) -> (Sort, Option<(VarId, Expr)>) {
         let ty = self.need_list(&list, "this puts in order");
 
-        let (key, reverse, held) = self.sort_args(args, &list, &ty);
+        let (key, reverse, held) = self.sort_args(args, &list, ty.held());
         self.key_only_looks(key.as_ref());
         if args.iter().all(|arg| is_named(arg, "reverse")) {
             self.need_order(&ty, span, "say what to compare");

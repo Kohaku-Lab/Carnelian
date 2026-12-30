@@ -78,6 +78,7 @@ impl Writer {
                 Role::Me(mode) | Role::Param(mode) => Some(mode),
                 _ => None,
             },
+
             changes: var.changes,
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
