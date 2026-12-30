@@ -50,7 +50,7 @@ impl Plain<'_> {
                 let pair = std::iter::from_fn(|| Some((parts.next()?, parts.next()?)));
                 Expr::Entries(pair.collect())
             }
-            Make::Object { class, .. } => return self.object(class, parts),
+            Make::Object { class, .. } => self.object(class, parts),
             Make::Variant { of, name, .. } => return variant(self.program, of, name, parts),
             Make::Closure { .. } => self.no_rust("a function here"),
         };
@@ -116,6 +116,6 @@ impl Plain<'_> {
             return Expr::Record { name: "Self".to_owned(), fields };
         }
         let name = layout::data_name(&one.name);
-        Expr::call("Self::from", Expr::Record { name, fields })
+        Expr::Record { name, fields }
     }
 }

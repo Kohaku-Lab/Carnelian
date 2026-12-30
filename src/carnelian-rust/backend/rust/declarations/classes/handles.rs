@@ -10,9 +10,13 @@ use crate::form::rust::{Function, Pointers, Struct};
 use crate::layout::has_upper;
 
 /// The default value of a class or a shared handle.
-pub fn default_for(out: &mut Rust, name: &str, body: &str, span: crate::source::Span) {
-    let mut line = |depth, text: &str| out.line(depth, text, Some(span));
-    line(0, &format!("\nimpl Default for {name} {{"));
+pub fn default_for(out: &mut Rust, one: &Struct, name: &str, body: &str) {
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+    if has_lower_type_param(args) {
+        line(0, "#[allow(non_camel_case_types)]");
+    }
+    line(0, &format!("\nimpl{generics} Default for {name}{args} {{"));
     line(1, "fn default() -> Self {");
     line(2, body);
     line(1, "}");

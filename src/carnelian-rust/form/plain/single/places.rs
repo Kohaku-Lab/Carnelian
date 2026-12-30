@@ -69,8 +69,20 @@ impl Plain<'_> {
         }
     }
 
-    /// The value of an option after a successful test.
+    /// The part of a union or option after a successful test.
     fn known_part(&mut self, root: Slot, into: Slot, line: Expr) -> Expr {
+        if let Some(one) = self.body.slots[root].ty.union() {
+            let name = layout::type_name(&one.name);
+            let tag = layout::variant_name(&self.body.slots[into].ty.tag());
+            let subject = self.name(root);
+            let found = Expr::Written(vec![
+                Ok("(match &".to_owned()),
+                Err(subject),
+                Ok(format!(" {{ {name}::{tag}(part) => part, _ => unreachable!() }})")),
+            ]);
+            return self.part(into, found);
+        }
+
         let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
         let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
         let of = self.name(root);

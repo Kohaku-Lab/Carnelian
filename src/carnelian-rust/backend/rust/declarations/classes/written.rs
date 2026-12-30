@@ -151,10 +151,10 @@ fn default_impl(out: &mut Rust, one: &Struct) {
     let values: Vec<String> = defaults.iter().map(|one| value(one, 0)).collect();
     let new = if one.ordered_fields { "__from_fields" } else { "new" };
     let body = format!("Self::{new}({})", values.join(", "));
-    super::handles::default_for(out, &one.data, &body, one.span);
+    super::handles::default_for(out, one, &one.data, &body);
     if one.is_shared {
         let body = format!("{}::default().into()", one.data);
-        super::handles::default_for(out, &one.name, &body, one.span);
+        super::handles::default_for(out, one, &one.name, &body);
     }
 }
 

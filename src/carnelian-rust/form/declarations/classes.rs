@@ -94,8 +94,11 @@ impl File<'_> {
             })
             .collect();
 
-        let mut can = derives(&one.derives, one.is_equal && !one.says.equal, abilities.is_plain);
-        if one.ty.is_key() && !one.says.hash && !one.says.equal {
+        let union = self.union(one);
+        let equal =
+            one.is_equal && !one.says.equal && !union.as_ref().is_some_and(|u| u.compare_numbers);
+        let mut can = derives(&one.derives, equal, abilities.is_plain);
+        if one.ty.is_key() && !one.says.hash && equal {
             for name in ["Eq", "Hash"] {
                 if !can.iter().any(|item| item == name) {
                     can.push(name.to_owned());
@@ -115,13 +118,27 @@ impl File<'_> {
             is_shown: false,
             consts: self.constants(&one.consts),
 
-            union: self.program.union_names.get(&one.name).map(|names| rust::Union {
-                aliases: names.iter().map(|s| layout::type_name(s)).collect(),
-                ..rust::Union::default()
-            }),
+            union,
             record: words::record(self.program, &one.name),
             span: one.span,
         }
+    }
+
+    /// A union has one variant per type. Different numeric variants compare by value.
+    fn union(&mut self, one: &program::Enum) -> Option<rust::Union> {
+        let members = &one.ty.union()?.members;
+        let aliases = self.program.union_names.get(&one.name).into_iter().flatten();
+        let compare_numbers = members.iter().filter(|ty| ty.is_number()).count() > 1;
+        if members.contains(&Type::Int) && members.contains(&Type::Float) {
+            self.helpers.insert(rust::Helper::Exact);
+        }
+
+        Some(rust::Union {
+            aliases: aliases.map(|s| layout::type_name(s)).collect(),
+            compare_numbers,
+            hash_numbers: compare_numbers && one.ty.is_key(),
+            ..rust::Union::default()
+        })
     }
 
     /// A class's display wrappers, after all the functions have said what they show.
