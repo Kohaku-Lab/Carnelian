@@ -82,6 +82,7 @@ impl Type {
             Type::List(item) => Type::List(one(item)),
             Type::Set(item) => Type::Set(one(item)),
             Type::Maybe(inner) => Type::Maybe(one(inner)),
+            Type::Own(inner) => Type::Own(one(inner)),
             Type::Dict(key, value) => Type::Dict(one(key), one(value)),
             Type::Tuple(parts) => Type::Tuple(parts.iter().map(|part| *one(part)).collect()),
 
@@ -132,7 +133,9 @@ impl Type {
                 chosen.entry(one.name.clone()).or_insert_with(|| given.clone());
             }
 
-            (Type::Maybe(inner), Type::Maybe(given)) => inner.learn(given, names, chosen),
+            (Type::Maybe(inner), Type::Maybe(given)) | (Type::Own(inner), Type::Own(given)) => {
+                inner.learn(given, names, chosen)
+            }
             (Type::Maybe(inner), given) => inner.learn(given, names, chosen),
             (Type::List(item), Type::List(given)) => item.learn(given, names, chosen),
             (Type::Set(item), Type::Set(given)) => item.learn(given, names, chosen),

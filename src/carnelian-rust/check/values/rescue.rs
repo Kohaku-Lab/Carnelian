@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::declarations::{GIVEN, LEFT};
-use crate::check::values::value::known;
+use crate::check::values::fitting::known;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::Shape;
 use crate::program::{Exit, Expr, ExprKind, Failing, Rescue};

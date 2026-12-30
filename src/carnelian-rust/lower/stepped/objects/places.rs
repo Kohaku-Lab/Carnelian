@@ -2,7 +2,7 @@
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::names::{field_name, type_name};
-use crate::lower::stepped::{is_shared, shared, Stepped};
+use crate::lower::stepped::{is_shared, shared, shared_as, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
 use crate::steps::{Link, Make, Place, Slot};
 use crate::types::Type;
@@ -29,7 +29,7 @@ impl<'s> Stepped<'s, '_> {
             _ => self.low.owned(&value),
         };
         let fresh = is_shared(&ty) && !matches!(what, Make::Const { .. });
-        let made = if fresh { shared(made) } else { made };
+        let made = if fresh { shared_as(&ty)(made) } else { made };
         self.first(into, made, true)
     }
 
@@ -107,6 +107,11 @@ impl<'s> Stepped<'s, '_> {
         }
 
         let ty = self.body.slots[into].ty.clone();
+        if self.body.slots[into].is_part {
+            let made = self.part(place);
+            return vec![self.first(into, made, false)];
+        }
+
         let is_maybe = matches!(self.body.slots[place.root].ty, Type::Maybe(_));
         let made = match place.path.as_slice() {
             // Somebody else may have taken it away since the program asked.
@@ -132,6 +137,19 @@ impl<'s> Stepped<'s, '_> {
         vec![self.first(into, made, false)]
     }
 
+    /// A name for what stands right inside of a list or a dict.
+    fn part(&mut self, place: &Place) -> Expr {
+        let of = Expr::Name(self.name(place.root)).method("clone", vec![]);
+        let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
+        let (name, at) = match place.path.as_slice() {
+            [Link::Item(at)] => ("Item", Expr::Name(self.name(*at))),
+            [Link::Key(key)] => ("Entry", self.kept(*key)),
+            _ => return self.no_rust("a name further in"),
+        };
+        let function = format!("carnelian_std::own::{name}::new");
+        Expr::Call { function, args: vec![of, at, Expr::Text(line)] }
+    }
+
     /// A place as a value of the program.
     fn at(&self, place: &Place, ty: &Type) -> program::Expr {
         let mut value = self.local(place.root);
@@ -155,6 +173,7 @@ impl<'s> Stepped<'s, '_> {
     /// Lets a place be what is in a slot.
     pub fn put(&mut self, place: &Place, from: Slot) -> StmtKind {
         let value = self.assigned(from);
+
         let Some(last) = place.path.last() else {
             let slot = self.slots.of(place.root);
             return match self.slots.begins_by_put(slot) {
@@ -169,6 +188,8 @@ impl<'s> Stepped<'s, '_> {
         let of = self.changed(place.root);
         match last {
             Link::Item(at) => {
+                let places = Expr::Array(vec![Expr::Name(self.name(*at))]).borrow();
+                self.low.plan.asks = self.asks("items", vec![places]);
                 let of = self.changed_there(place.root);
                 let args = vec![of, Expr::Name(self.name(*at)), self.low.line(self.span)];
                 let place = self.low.help(Helper::ItemMut, args).deref();
@@ -176,9 +197,13 @@ impl<'s> Stepped<'s, '_> {
             }
 
             Link::Key(key) => {
+                let looked = self.looked_at(*key);
+                self.low.plan.asks = self.asks("key", vec![looked]);
+                let of = self.changed(place.root);
                 let key = self.kept(*key);
                 StmtKind::Value(of.method("insert", vec![key, value]))
             }
+
             Link::Field(field) => {
                 let name = self.low.field_of(&self.local(place.root), field);
                 let place = Expr::Field { of: Box::new(of), name };

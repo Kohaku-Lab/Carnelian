@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::program::{Function, Mode, Role, Variable};
 use crate::source::Span;
-use crate::steps::{Body, Does, Kept, Kind, Line, Make, Place, Slot, Step, Way};
+use crate::steps::{Body, Does, Kept, Kind, Line, Link, Make, Place, Slot, Step, Way};
 use crate::types::Type;
 
 /// A part of the language that has no steps yet.
@@ -18,13 +18,23 @@ pub struct Missing {
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
     writer.late = super::captures::late(function);
-    writer.gives_own = function.gives_own && function.gives.can_be_own();
+    writer.gives_own = own_result(&function.gives_own);
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     match writer.missing.is_empty() {
-        true => Ok(Body { slots: writer.slots, lines }),
+        true => {
+            let mut body = Body { slots: writer.slots, lines };
+            super::done::let_go(&mut body);
+            Ok(body)
+        }
         false => Err(writer.missing),
     }
+}
+
+/// What a function hands over, if `own` says anything about its result.
+pub fn own_result(gives_own: &Option<Box<Type>>) -> Option<Type> {
+    let ty = gives_own.as_deref()?;
+    (ty.can_be_own() || matches!(ty, Type::Tuple(_))).then(|| ty.clone())
 }
 
 /// The steps of one function, while they are written.
@@ -32,8 +42,8 @@ pub struct Writer {
     pub slots: Vec<Kept>,
     /// Extra arguments read when a local function is called.
     pub late: BTreeMap<Slot, Vec<Slot>>,
-    /// Whether the caller gets the thing itself, and no pointer to it.
-    pub gives_own: bool,
+    /// What the caller gets itself, with no pointer to it.
+    pub gives_own: Option<Type>,
     /// The lines of the innermost block.
     lines: Vec<Line>,
     ways: usize,
@@ -61,12 +71,13 @@ impl Writer {
             changes: var.changes,
             is_view: var.is_view,
             is_own: var.role == Role::Param(Mode::Take) && var.ty.can_be_own(),
+            is_part: false,
         });
 
         Self {
             slots: slots.collect(),
             late: BTreeMap::new(),
-            gives_own: false,
+            gives_own: None,
             lines: Vec::new(),
             ways: 0,
             loops: Vec::new(),
@@ -88,8 +99,10 @@ impl Writer {
 
     /// A slot for something of this kind.
     pub fn slot_of(&mut self, ty: Type, kind: Kind, changes: bool) -> Slot {
-        let (is_view, is_own) = (false, false);
-        self.slots.push(Kept { name: None, ty, kind, given: None, changes, is_view, is_own });
+        let ty = ty.held().clone();
+        let (is_view, is_own, is_part) = (false, false, false);
+        let given = None;
+        self.slots.push(Kept { name: None, ty, kind, given, changes, is_view, is_own, is_part });
         self.slots.len() - 1
     }
 
@@ -102,6 +115,10 @@ impl Writer {
 
     /// The thing in a slot, for somebody who has it alone from now on.
     pub fn hands_over(&mut self, from: Slot) -> Slot {
+        if self.slots[from].is_part {
+            return self.misses("taking this from where it stands into another place");
+        }
+
         let into = self.own_slot(self.slots[from].ty.clone());
         self.push(Step::Call { into: Some(into), does: Does::HandsOver, args: vec![from] });
         into
@@ -124,8 +141,41 @@ impl Writer {
         self.slot(Type::None)
     }
 
+    /// Whether a call would have the things of a list in two places, where each stands in one alone.
+    fn doubles(&self, does: &Does, args: &[Slot]) -> bool {
+        let has_own = args.iter().any(|arg| self.slots[*arg].ty.has_own_parts());
+        has_own && does.doubles_parts()
+    }
+
+    /// Whether a place is right inside of a list or a dict that has its things itself.
+    fn is_part(&self, place: &Place) -> bool {
+        let root = &self.slots[place.root];
+        match place.path.last() {
+            None => root.is_part,
+            Some(Link::Item(_) | Link::Key(_)) => root.ty.has_own_parts(),
+            Some(_) => false,
+        }
+    }
+
     /// The next step. Behind one that goes away there is none.
     pub fn push(&mut self, step: Step) {
+        let step = match step {
+            Step::Put { place, from } if !place.path.is_empty() && self.is_part(&place) => {
+                let from = self.hands_over(from);
+                Step::Put { place, from }
+            }
+
+            Step::Name { into, place } => {
+                self.slots[into].is_part |= self.is_part(&place);
+                Step::Name { into, place }
+            }
+            Step::Call { does, args, into } if self.doubles(&does, &args) => {
+                self.misses("this with things that stand right in a list");
+                Step::Call { does, args, into }
+            }
+            step => step,
+        };
+
         let is_left = self.lines.last().is_some_and(|line| matches!(line.step, Step::Leave { .. }));
         if !is_left {
             self.lines.push(Line { step, span: self.span });

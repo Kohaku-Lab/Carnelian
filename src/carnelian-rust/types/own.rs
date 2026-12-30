@@ -1,0 +1,37 @@
+//! What stands right inside of something else, or is handed over, without a pointer to it.
+
+use crate::types::Type;
+
+impl Type {
+    /// The type of something here, once a name stands for it.
+    pub fn held(&self) -> &Type {
+        match self {
+            Type::Own(inner) => inner,
+            ty => ty,
+        }
+    }
+
+    /// Whether something stands right inside of it, without a pointer.
+    pub fn has_own_parts(&self) -> bool {
+        match self {
+            Type::List(item) | Type::Dict(_, item) => matches!(**item, Type::Own(_)),
+            _ => false,
+        }
+    }
+
+    /// The type of an `own` result here, once its parts are behind pointers as everything is.
+    pub fn settled(&self) -> Type {
+        match self {
+            Type::Tuple(parts) => {
+                Type::Tuple(parts.iter().map(|part| part.held().clone()).collect())
+            }
+            ty => ty.held().clone(),
+        }
+    }
+
+    /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.
+    pub fn can_be_own(&self) -> bool {
+        let is_held = matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Rust(_));
+        !self.is_plain() && (is_held || matches!(self, Type::Str | Type::Bytes))
+    }
+}

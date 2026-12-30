@@ -11,18 +11,18 @@ impl Writer {
     pub fn rescued(&mut self, value: &Expr) -> Slot {
         match &value.kind {
             ExprKind::Handled { call, raises, how, exit } => {
-                let is_own = gives_own(call);
+                let own = gives_own(call);
 
                 let Some(call) = self.does(call) else {
                     return self.misses("this call that may fail");
                 };
                 let into = self.slot(value.ty.clone());
-                if !is_own {
+                let Some(own) = own else {
                     self.tries(Some(into), call, raises, how, *exit);
                     return into;
-                }
+                };
 
-                let own = self.own_slot(value.ty.clone());
+                let own = self.own_slot(own);
                 self.tries(Some(own), call, raises, how, *exit);
                 self.holds(own, into);
                 into

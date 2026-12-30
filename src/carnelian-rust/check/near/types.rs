@@ -73,7 +73,7 @@ impl Checker {
                 vars: Vec::new(),
                 gives: head.gives.clone(),
                 lent: self.lent_by(head),
-                gives_own: head.gives_own,
+                gives_own: head.gives_own.clone(),
 
                 raises: head.raises.clone(),
                 cursors: std::collections::HashSet::new(),

@@ -6,6 +6,7 @@
 mod apart;
 mod csv;
 mod dict;
+
 mod once;
 mod records;
 #[cfg(feature = "serde")]
@@ -22,6 +23,8 @@ pub mod hashlib;
 pub mod http;
 #[cfg(feature = "log")]
 pub mod log;
+#[cfg(feature = "own")]
+pub mod own;
 #[cfg(feature = "random")]
 pub mod random;
 #[cfg(feature = "serde")]

@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::calls::{says_no_type, widened};
-use crate::check::values::value::{fitted, known};
+use crate::check::values::fitting::{fitted, known};
 use crate::diagnostics::Kind;
 use crate::program::{Comparison, Expr, ExprKind, Logic};
 use crate::source::Span;

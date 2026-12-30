@@ -27,7 +27,7 @@ impl Checker {
                         self.need_text(&value);
                     }
                     let spec = self.spec(spec.as_deref().unwrap_or(""), &value, repr);
-                    pieces.push(Piece::Value { value, spec });
+                    pieces.push(Piece::Value { value, spec: Box::new(spec) });
                 }
             }
         }
@@ -77,7 +77,7 @@ impl Checker {
     /// The same, where the enums in `seen` are looked into already.
     fn shows(&self, ty: &Type, seen: &mut Vec<String>) -> bool {
         match ty {
-            Type::Maybe(inner) => self.shows(inner, seen),
+            Type::Maybe(inner) | Type::Own(inner) => self.shows(inner, seen),
             Type::List(item) | Type::Set(item) => self.shows(item, seen),
             Type::Tuple(parts) => {
                 parts.iter().all(|part| *part == Type::None || self.shows(part, seen))

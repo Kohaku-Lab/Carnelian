@@ -31,18 +31,21 @@ impl Checker {
             one.can.stays = is_of_crate && is_only_lent(function, &one.name);
         }
 
-        let (mut params, (gives, view)) = self.with_open(&generics, |checker| {
+        let (mut params, (own, view)) = self.with_open(&generics, |checker| {
             let gives = function.gives.as_ref().map(|written| {
-                let (gives, view) = checker.result_type(written);
+                let (own, view) = checker.result_type(written);
+                let gives = own.settled();
                 if gives.foreign().is_some_and(|one| one.borrows) {
                     checker.can_keep(&gives, written.name.span);
                 }
                 checker.can_leave(&gives, written.name.span);
-                (gives, view)
+                (own, view)
             });
             (checker.params(&function.params, "parameters", false), gives.unwrap_or_default())
         });
 
+        let gives = own.settled();
+        let gives_own = (own != gives).then(|| Box::new(own.held().clone()));
         self.owned_parameters(function, &gives, &mut params);
         let no_args = function.receiver.is_none() && function.params.is_empty();
         let test = no_args && function.name.text.starts_with("test_");
@@ -58,7 +61,7 @@ impl Checker {
 
             gives,
             view,
-            gives_own: function.gives.as_ref().is_some_and(|written| written.is_own),
+            gives_own,
             raises: self.raised(&function.raises),
             ..Head::default()
         }

@@ -1,7 +1,7 @@
 //! Calls: what one does, and the slots that it does it with.
 
 use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName};
-use crate::steps::writer::Writer;
+use crate::steps::writer::{own_result, Writer};
 use crate::steps::{Does, Slot, Step};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
@@ -28,14 +28,17 @@ fn lent(args: &[Expr], from: usize) -> Vec<usize> {
     args.filter(|(arg, _)| matches!(arg.kind, ExprKind::Lend(_))).map(|(_, at)| at).collect()
 }
 
-/// Whether a call gives the thing itself, and no pointer to it.
-pub fn gives_own(value: &Expr) -> bool {
-    let is_own = match &value.kind {
-        ExprKind::Call { gives_own, .. } | ExprKind::CallMethod { gives_own, .. } => *gives_own,
-        ExprKind::CallStatic(one) => one.gives_own,
-        _ => false,
+/// What a call gives itself, with no pointer to it, if it does.
+pub fn gives_own(value: &Expr) -> Option<Type> {
+    let own = match &value.kind {
+        ExprKind::Method { method: Method::Pop, of, .. } if of.ty.has_own_parts() => {
+            return Some(value.ty.clone());
+        }
+        ExprKind::Call { gives_own, .. } | ExprKind::CallMethod { gives_own, .. } => gives_own,
+        ExprKind::CallStatic(one) => &one.gives_own,
+        _ => &None,
     };
-    is_own && value.ty.can_be_own()
+    own_result(own)
 }
 
 impl Writer {
@@ -223,7 +226,7 @@ impl Writer {
             Piece::Text(text) => Ok(text.clone()),
             Piece::Value { value, spec } => {
                 args.push(self.value(value));
-                Err(spec.clone())
+                Err((**spec).clone())
             }
         });
         (Does::Format(pieces.collect()), args)

@@ -1,7 +1,7 @@
 //! Lists that are written out, and what a list holds.
 
 use crate::check::checker::Checker;
-use crate::check::values::value::fitted;
+use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;

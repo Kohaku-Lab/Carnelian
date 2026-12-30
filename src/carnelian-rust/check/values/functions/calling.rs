@@ -126,7 +126,7 @@ impl Checker {
             checker.call_effects(&key, &all, &head.gives, span);
             let (function, types) = (name.to_owned(), Vec::new());
             let lent = checker.lent_by(head).map(Box::new);
-            let gives_own = head.gives_own;
+            let gives_own = head.gives_own.clone();
 
             ExprKind::Call {
                 is_async: false,

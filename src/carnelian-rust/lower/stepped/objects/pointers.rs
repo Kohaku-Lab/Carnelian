@@ -19,6 +19,14 @@ pub fn shared(value: Expr) -> Expr {
     Expr::call("std::rc::Rc::new", Expr::call("std::cell::RefCell::new", value))
 }
 
+/// The same for a value of the type `ty`, which may have things right inside of it.
+pub fn shared_as(ty: &Type) -> fn(Expr) -> Expr {
+    match ty.has_own_parts() {
+        true => |value| Expr::call("carnelian_std::own::Root::new", value),
+        false => shared,
+    }
+}
+
 impl Lowerer<'_> {
     /// Whether objects of this type stay behind a name that everybody who has one shares. Only what is in
     /// them has to be borrowed.
@@ -30,8 +38,11 @@ impl Lowerer<'_> {
     pub fn variable(&self, var: VarId) -> Expr {
         let name = Expr::Name(self.plan.rust(var));
         if self.plan.shared.contains(&var) {
-            let looks = if self.plan.changing.contains(&var) { "borrow_mut" } else { "borrow" };
-            return name.method(looks, vec![]).deref();
+            return match self.plan.changing.contains(&var) {
+                true if self.types[var].has_own_parts() => self.asked(name).deref(),
+                true => name.method("borrow_mut", vec![]).deref(),
+                false => name.method("borrow", vec![]).deref(),
+            };
         }
 
         match self.derefs.contains(&var) {
@@ -50,9 +61,34 @@ impl Lowerer<'_> {
         }
     }
 
+    /// What a pointer to something with things right inside of it points to, to change that. First it is asked
+    /// whether a name still stands for something that would move.
+    pub fn asked(&self, of: Expr) -> Expr {
+        let Some(question) = &self.plan.asks else {
+            return of.method("borrow_mut", vec![]);
+        };
+        let mut args = vec![of.borrow()];
+        args.extend(question.about.iter().cloned());
+        args.push(Expr::Text(question.line.clone()));
+        Expr::Call { function: format!("carnelian_std::own::moving::{}", question.what), args }
+    }
+
+    /// Whether a value is the name of something with things right inside of it, or of such a thing.
+    pub fn is_direct(&self, value: &program::Expr) -> bool {
+        match value.kind {
+            ExprKind::Local(var) => value.ty.has_own_parts() || self.plan.parts.contains(&var),
+            _ => false,
+        }
+    }
+
     /// Another pointer to the object of a variable, if the variable is one.
     pub fn pointer(&self, value: &program::Expr) -> Option<Expr> {
         match value.kind {
+            // A thing itself goes on to the one place that it is for.
+            ExprKind::Local(var) if self.plan.own.contains(&var) => {
+                Some(Expr::Name(self.plan.rust(var)))
+            }
+
             ExprKind::Local(var) if self.plan.shared.contains(&var) => {
                 Some(Expr::Name(self.plan.rust(var)).method("clone", vec![]))
             }

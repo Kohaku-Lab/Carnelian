@@ -10,6 +10,7 @@ use crate::lower::forms::{
 use crate::lower::names::{field_name, method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shared_literal, shown, with_default};
 use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};
+use crate::lower::python::ways::way;
 use crate::lower::values::kept;
 use crate::program::{by_steps, is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::stdlib::python_exception;
@@ -117,6 +118,7 @@ impl Lowerer<'_> {
     fn python_field(&mut self, field: &Param, is_error: bool) -> PyParam {
         let mut param = self.python_param(field, Way::Value, false);
         param.name = field_name(&field.name, is_error);
+
         if field.boxed && !by_steps() {
             if let Some(inner) =
                 param.rust.strip_prefix("Option<").and_then(|s| s.strip_suffix('>'))
@@ -164,6 +166,7 @@ impl Lowerer<'_> {
         let itself = class.filter(|_| !by_steps() && one.receiver == Some(Mode::Mutable));
         meet(&mut params, itself);
 
+        let written = if one.gives_own.is_some() { in_python } else { outside };
         let is_several = one.raises.len() > 1;
         let raised = self.raised_type(&full_name(&one.name, class), &one.raises);
 
@@ -188,14 +191,11 @@ impl Lowerer<'_> {
             gives_itself: one.gives_itself,
             params,
 
-            gives: match class.filter(|_| one.gives_itself) {
-                Some(class) => Type::Class(class.to_owned(), Vec::new()),
-                None => one.gives.clone(),
-            },
+            gives: itself_or(class.filter(|_| one.gives_itself), &one.gives),
             returns_handle: by_steps()
-                && !one.gives_own
+                && one.gives_own.is_none()
                 && matches!(one.gives, Type::List(_) | Type::Dict(..) | Type::Set(_)),
-            gives_rust: if one.gives_own { in_python(&one.gives) } else { outside(&one.gives) },
+            gives_rust: written(&one.gives),
             kept: one.lent.as_ref().filter(|_| !by_steps()).map(|lent| kept(&one.gives, lent)),
             owns,
 
@@ -268,6 +268,7 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
         Type::Tuple(parts) => {
             return parts.iter().any(|part| part == changed || may_hold(part, changed));
         }
+
         Type::List(item) | Type::Set(item) => item,
         Type::Dict(_, value) => value,
         _ => return false,
@@ -275,25 +276,10 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
     ty == changed || **inside == *changed || may_hold(inside, changed)
 }
 
-/// How Python gives an argument.
-pub fn way(param: &Param) -> Way {
-    if by_steps()
-        && matches!(param.ty, Type::Class(..) | Type::Maybe(_) | Type::Enum(_))
-        && !param.ty.is_plain()
-    {
-        return Way::Look;
-    }
-    match (param.mode, &param.ty) {
-        (Mode::Read, Type::Str) => Way::Text,
-        (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,
-        (Mode::Read, Type::Class(..)) => Way::Object,
-        (Mode::Read, Type::Enum(_)) if !param.ty.is_plain() => Way::Object,
-        (Mode::Read, ty) if !ty.is_plain() => Way::Look,
-
-        (Mode::Mutable, Type::List(_)) => Way::ChangedList,
-        (Mode::Mutable, Type::Dict(..)) => Way::ChangedDict,
-        (Mode::Mutable, Type::Set(_)) => Way::ChangedSet,
-        (Mode::Mutable, _) => Way::ChangedObject,
-        _ => Way::Value,
+/// The object itself where a method gives that, or else what it gives.
+fn itself_or(class: Option<&str>, gives: &Type) -> Type {
+    match class {
+        Some(class) => Type::Class(class.to_owned(), Vec::new()),
+        None => gives.clone(),
     }
 }

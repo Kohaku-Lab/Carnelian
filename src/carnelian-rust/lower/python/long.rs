@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::full_name;
 use crate::lower::forms::Way;
-use crate::lower::python::binding::way;
+use crate::lower::python::ways::way;
 use crate::program::{Expr, ExprKind, Function, Program, Stmt, StmtKind};
 use crate::types::builtins;
 

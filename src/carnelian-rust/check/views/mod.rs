@@ -32,7 +32,12 @@ impl Checker {
             _ if written.is_own => {
                 let ty = self.type_of(&tree::TypeName { is_own: false, ..written.clone() });
                 self.can_be_own(written, &ty, &format!("-> {ty}"));
-                return (ty, View::None);
+                return (Type::Own(Box::new(ty)), View::None);
+            }
+
+            parts if written.name.text == "tuple" && parts.iter().any(|part| part.is_own) => {
+                let parts = parts.iter().map(|part| self.part_type(part)).collect();
+                return (Type::Tuple(parts), View::None);
             }
             _ => return (self.type_of(written), View::None),
         };

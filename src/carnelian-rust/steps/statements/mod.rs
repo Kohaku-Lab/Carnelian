@@ -6,7 +6,8 @@ mod failing;
 
 use crate::program::{Expr, ExprKind, Stmt, StmtKind};
 use crate::steps::writer::Writer;
-use crate::steps::{Step, Way};
+use crate::steps::{Make, Slot, Step, Way};
+use crate::types::Type;
 
 impl Writer {
     /// Line after line.
@@ -57,11 +58,31 @@ impl Writer {
 
     /// `return value`.
     pub fn gives(&mut self, value: &Expr) {
-        let mut with = self.value(value);
-        if self.gives_own {
-            with = self.hands_over(with);
-        }
+        let with = match (self.gives_own.clone(), &value.kind) {
+            (None, _) => self.value(value),
+            (Some(Type::Tuple(types)), ExprKind::Tuple(parts)) => self.own_parts(types, parts),
+            (Some(Type::Tuple(_)), _) => self.misses("a tuple with `own` parts under a name"),
+
+            (Some(_), _) => {
+                let with = self.value(value);
+                self.hands_over(with)
+            }
+        };
         self.leave(Way::Caller, Some(with));
+    }
+
+    /// A tuple of which the caller gets some parts themselves.
+    fn own_parts(&mut self, types: Vec<Type>, parts: &[Expr]) -> Slot {
+        let mut slots = self.values(parts);
+        for (slot, ty) in slots.iter_mut().zip(&types) {
+            if matches!(ty, Type::Own(_)) {
+                *slot = self.hands_over(*slot);
+            }
+        }
+
+        let into = self.own_slot(Type::Tuple(types));
+        self.push(Step::Make { into, what: Make::Tuple(slots) });
+        into
     }
 
     /// `while`.

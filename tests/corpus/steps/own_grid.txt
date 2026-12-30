@@ -1,0 +1,102 @@
+widest
+make t3 = Int(0)
+name best = t3
+make t4 = Int(0)
+name t5 = t4
+loop 1:
+  call t6 = Count(grid)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
+    leave behind 1
+  name t8 = grid[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name row = t8
+  call t11 = Builtin(Len)(row)
+  call t12 = Compare(Greater)(t11, best)
+  if t12:
+    call t13 = Builtin(Len)(row)
+    put best = t13
+  call LetGo(row)
+leave to the caller with best
+
+main
+make t5 = Int(1)
+make t6 = Int(2)
+make t7 = [t5, t6]
+call t8 = HandsOver(t7)
+make t9 = Int(3)
+make t10 = [t9]
+call t11 = HandsOver(t10)
+make t12 = [t8, t11]
+name grid = t12
+make t13 = Int(4)
+make t14 = Int(5)
+make t15 = Int(6)
+make t16 = [t13, t14, t15]
+call t17 = HandsOver(t16)
+call Part(Append)(grid, t17)
+make t18 = Int(1)
+name t19 = grid[t18]
+name row = t19
+make t20 = Int(9)
+call Part(Append)(row, t20)
+make t21 = Int(7)
+make t22 = Int(0)
+name t23 = grid[t22]
+make t24 = Int(1)
+put t23[t24] = t21
+call LetGo(t23)
+call t25 = Builtin(Len)(grid)
+call t26 = widest(grid)
+call Builtin(Print)(grid, t25, t26)
+make t27 = Int(0)
+name t28 = t27
+loop 1:
+  call t29 = Count(grid)
+  call t30 = Compare(Less)(t28, t29)
+  if not t30:
+    leave behind 1
+  name t31 = grid[t28]
+  make t32 = Int(1)
+  call t33 = Compute(Add)(t28, t32)
+  put t28 = t33
+  name one#2 = t31
+  make t34 = Int(0)
+  name t35 = one#2[t34]
+  make t36 = Int(10)
+  call t37 = Compute(Add)(t35, t36)
+  make t38 = Int(0)
+  put one#2[t38] = t37
+  call LetGo(one#2)
+call Builtin(Print)(grid, row)
+call LetGo(row)
+make t39 = Int(-1)
+name t40 = grid[t39]
+name last = t40
+make t41 = Int(0)
+make t42 = [t41]
+call t43 = HandsOver(t42)
+call Part(Append)(grid, t43)
+make t44 = Int(1)
+call Part(Append)(last, t44)
+call LetGo(last)
+call Builtin(Print)(grid)
+make t45 = []
+make t46 = Int(0)
+name t47 = t46
+loop 2:
+  call t48 = Count(grid)
+  call t49 = Compare(Less)(t47, t48)
+  if not t49:
+    leave behind 2
+  name t50 = grid[t47]
+  make t51 = Int(1)
+  call t52 = Compute(Add)(t47, t51)
+  put t47 = t52
+  name one#4 = t50
+  call t53 = Builtin(Sum)(one#4)
+  call LetGo(one#4)
+  call Part(Append)(t45, t53)
+call Builtin(Print)(t45)

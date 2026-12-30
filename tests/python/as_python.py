@@ -16,7 +16,7 @@ TYPE = re.compile(r"^type (\w+) = ", re.MULTILINE)
 ENUM = re.compile(r"^enum (\w+):\n((?:(?:    .*)?\n)+)", re.MULTILINE)
 VARIANT = re.compile(r"^    (\w+)(?:\((.*)\))?$", re.MULTILINE)
 ANY = re.compile(r"\bany (?=[A-Z_])")
-VIEW = re.compile(r"((?:->|:) (?:list\[)?)(?:view|own) (?=\w)")
+VIEW = re.compile(r"(?<=[ \[])(?:view|own) (?=[A-Za-z_]+(?:[\[,)\]:= ]|$))", re.MULTILINE)
 FUNCTION = re.compile(r"(?<![\w\]])\([\w\[\], ]*\) -> \w+(?:\[[\w, ]+\])?(?=[,)\]:\n])")
 OPEN = re.compile(r"^ *(?:def|class) (\w+)\[", re.MULTILINE)
 HEAD = re.compile(r"^(    def .*[^:\n])$", re.MULTILINE)
@@ -145,7 +145,7 @@ def abstract(source: str) -> str:
     for name in set(OPEN.findall(source)):
         source = re.sub(rf"\b{name}\[[\w\[\], |]+\]\((?!self)", f"{name}(", source)
     source = HEAD.sub(r"\1: ...", KIND.sub("class ", DERIVE.sub("", source)))
-    source = FUNCTION.sub("object", ANY.sub("", VIEW.sub(r"\1", source)))
+    source = FUNCTION.sub("object", ANY.sub("", VIEW.sub("", source)))
     return as_added(source.replace("def __exit__(mutable self)", "def __exit__(self, *_)"))
 
 

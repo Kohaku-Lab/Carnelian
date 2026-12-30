@@ -528,3 +528,32 @@ def test_an_object_of_another_file_is_written_once(tmp_path: Path, fixed_folder:
         "[Node(name='a', next=[...])] Node(name='a', next=[...])",
         "{'me': Team(lead=Node(name='a', next=[...]), teams={...})}",
     ], ran.stderr
+
+
+MOVED = """def drop_first(mutable rows: list[own list[int]]):
+    rows.pop(0)
+
+
+def main():
+    rows: list[own list[int]] = [[1], [2], [3]]
+    row = rows[1]
+    drop_first(rows)
+    row.append(5)
+    print(rows)
+"""
+
+
+def test_a_name_for_what_would_move_stops(tmp_path: Path, fixed_folder: Path):
+    """Moving what a name stands for stops at that line, and never lets it mean something else."""
+    program = tmp_path / "moved.crn"
+    program.write_text(MOVED, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert (ran.returncode != 0, ran.stdout) == (True, ""), ran.stderr
+    assert "moved.crn:2: this would move what a name still stands for" in ran.stderr

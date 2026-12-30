@@ -17,6 +17,7 @@ pub enum Part {
 impl Part {
     /// An item of `list`.
     pub fn of(ty: Type, list: &Expr) -> Part {
+        let ty = ty.held().clone();
         Part::One { ty, from: Some(Box::new(list.clone())), is_key: false }
     }
 

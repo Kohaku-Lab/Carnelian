@@ -18,7 +18,8 @@ impl Checker {
         }
 
         if written.is_own {
-            let message = "`own` stands before the whole type of a parameter or a result so far";
+            let message =
+                "`own` stands before a parameter, a result, or what a list or a dict holds";
             let write = write_type(&tree::TypeName { is_own: false, ..written.clone() });
             self.wrong_type(written.name.span, message.to_owned(), "leave it out", write);
         }
@@ -154,10 +155,31 @@ impl Checker {
             return Type::List(Box::new(Type::Broken));
         };
 
-        let ty = self.type_of(item);
-        self.can_keep(&ty, item.name.span);
-        self.can_leave(&ty, item.name.span);
+        let ty = self.part_type(item);
+        self.can_keep(ty.held(), item.name.span);
+        self.can_leave(ty.held(), item.name.span);
         Type::List(Box::new(ty))
+    }
+
+    /// The type of what a list or a dict holds. An `own` stands there itself, without a pointer.
+    pub fn part_type(&mut self, written: &tree::TypeName) -> Type {
+        if !written.is_own {
+            return self.type_of(written);
+        }
+
+        let ty = self.type_of(&tree::TypeName { is_own: false, ..written.clone() });
+        self.can_be_own(written, &ty, &ty.to_string());
+        let is_thing = matches!(ty, Type::Class(..) | Type::Rust(_)) || ty.can_be_own();
+        if !is_thing && !ty.is_plain() && ty != Type::Broken {
+            let message = format!("{ty} cannot stand in a list or a dict as `own` so far");
+            self.wrong_type(written.name.span, message, "leave it out", ty.to_string());
+        }
+
+        // Without steps, everything stands there itself.
+        match self.by_steps && is_thing && ty.can_change() {
+            true => Type::Own(Box::new(ty)),
+            false => ty,
+        }
     }
 
     /// `set[item]`.
@@ -202,10 +224,10 @@ impl Checker {
         };
 
         let place = value.name.span;
-        let (key, value) = (self.type_of(key), self.type_of(value));
+        let (key, value) = (self.type_of(key), self.part_type(value));
         self.need_key(&key, span);
-        self.can_keep(&value, place);
-        self.can_leave(&value, place);
+        self.can_keep(value.held(), place);
+        self.can_leave(value.held(), place);
         Type::Dict(Box::new(key), Box::new(value))
     }
 

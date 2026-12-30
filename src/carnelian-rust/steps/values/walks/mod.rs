@@ -84,6 +84,7 @@ impl Writer {
         let mut body = self.block(|writer| writer.go_through(each, inner));
         let has_loan =
             body.iter().any(|line| matches!(&line.step, Step::Call { does: Does::Looks(_), .. }));
+
         if !has_loan {
             for line in body {
                 let span = std::mem::replace(&mut self.span, line.span);
@@ -249,6 +250,7 @@ impl Writer {
         end: Way,
     ) -> Slot {
         let maybe = self.slot(Type::Maybe(Box::new(ty.clone())));
+
         let into = Some(maybe);
         match fails {
             None => self.push(Step::Call { into, does, args }),

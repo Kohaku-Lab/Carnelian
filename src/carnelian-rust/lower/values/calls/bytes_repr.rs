@@ -191,6 +191,7 @@ impl Lowerer<'_> {
             }
 
             Type::Distinct(..) | Type::Enum(_) | Type::Class(..) => self.is_shown_named(ty),
+            Type::Own(inner) => self.is_shown(inner),
             _ => {}
         }
     }

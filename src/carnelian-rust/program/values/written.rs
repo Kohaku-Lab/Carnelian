@@ -22,7 +22,7 @@ impl Expr {
                 is_async: false,
                 args: Vec::new(),
                 lent: None,
-                gives_own: false,
+                gives_own: None,
             },
 
             ExprKind::ClassConst { of, name: which, lazy } => {

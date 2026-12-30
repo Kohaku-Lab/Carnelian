@@ -62,7 +62,7 @@ impl Checker {
             types: Vec::new(),
             args,
             lent: None,
-            gives_own: head.gives_own,
+            gives_own: head.gives_own.clone(),
         };
         Some(Expr { kind, ty: head.gives.clone(), span })
     }

@@ -1,8 +1,6 @@
 //! The types of the language.
 
-use std::fmt;
-
-use crate::types::{short, Foreign, Named, Signature, Size, TypeParam};
+use crate::types::{Foreign, Named, Signature, Size, TypeParam};
 
 /// What a value is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -38,6 +36,8 @@ pub enum Type {
     Rust(Box<Foreign>),
     /// A value of this type, or `None`.
     Maybe(Box<Type>),
+    /// What stands right inside of a list, a dict or an object, without a pointer to it.
+    Own(Box<Type>),
     /// What a function gives that gives nothing.
     #[default]
     None,
@@ -58,6 +58,7 @@ impl Type {
             "int" => Some(Type::Int),
             "bigint" => Some(Type::BigInt),
             "float" => Some(Type::Float),
+
             "bool" => Some(Type::Bool),
             "str" => Some(Type::Str),
             "bytes" => Some(Type::Bytes),
@@ -94,9 +95,12 @@ impl Type {
     /// Whether this is such a type, or one of those that it is written with.
     pub fn has(&self, is_it: &dyn Fn(&Type) -> bool) -> bool {
         let is_inside = match self {
-            Type::List(item) | Type::Set(item) | Type::Maybe(item) => item.has(is_it),
+            Type::List(item) | Type::Set(item) | Type::Maybe(item) | Type::Own(item) => {
+                item.has(is_it)
+            }
             Type::Dict(key, value) => key.has(is_it) || value.has(is_it),
             Type::Tuple(parts) | Type::Class(_, parts) => parts.iter().any(|part| part.has(is_it)),
+
             Type::Rust(one) => one.args.iter().any(|arg| arg.has(is_it)),
             Type::Function(one) => {
                 one.gives.has(is_it) || one.takes.iter().any(|taken| taken.ty.has(is_it))
@@ -123,7 +127,9 @@ impl Type {
     pub fn foreign_in(&self, is_it: fn(&Foreign) -> bool) -> Option<&Foreign> {
         match self {
             Type::Rust(one) => Some(&**one).filter(|one| is_it(one)),
-            Type::List(inner) | Type::Maybe(inner) | Type::Set(inner) => inner.foreign_in(is_it),
+            Type::List(inner) | Type::Maybe(inner) | Type::Set(inner) | Type::Own(inner) => {
+                inner.foreign_in(is_it)
+            }
             Type::Tuple(parts) => parts.iter().find_map(|part| part.foreign_in(is_it)),
             Type::Dict(_, value) => value.foreign_in(is_it),
             _ => None,
@@ -144,7 +150,9 @@ impl Type {
             (Type::Dict(key, value), Type::Dict(given_key, given)) => {
                 key.takes(given_key) && value.takes(given)
             }
-            (Type::Maybe(wanted), Type::Maybe(given)) => wanted.takes(given),
+            (Type::Maybe(wanted), Type::Maybe(given)) | (Type::Own(wanted), Type::Own(given)) => {
+                wanted.takes(given)
+            }
             (Type::Class(name, wanted), Type::Class(other, given)) => {
                 name == other && wanted.iter().zip(given).all(|(one, given)| one.takes(given))
             }
@@ -196,6 +204,7 @@ impl Type {
             Type::Tuple(parts) => parts.iter().any(Type::can_change),
             Type::Enum(one) => one.can_change,
             Type::Rust(one) => one.can_change,
+            Type::Own(inner) => inner.can_change(),
             _ => false,
         }
     }
@@ -206,6 +215,7 @@ impl Type {
             Type::Int | Type::BigInt | Type::Bool | Type::Str | Type::Bytes | Type::Broken => true,
             Type::Sized(size) => !size.is_float(),
             Type::Tuple(parts) => parts.iter().all(Type::is_key),
+
             Type::Param(one) => one.can.key,
             Type::Enum(one) => one.is_key,
             Type::Maybe(base) | Type::Distinct(_, base) => base.is_key(),
@@ -222,12 +232,6 @@ impl Type {
         )
     }
 
-    /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.
-    pub fn can_be_own(&self) -> bool {
-        let is_held = matches!(self, Type::List(_) | Type::Dict(..) | Type::Set(_) | Type::Rust(_));
-        !self.is_plain() && (is_held || matches!(self, Type::Str | Type::Bytes))
-    }
-
     /// Whether a value is so small that using it twice costs nothing.
     pub fn is_plain(&self) -> bool {
         match self.bare() {
@@ -237,61 +241,11 @@ impl Type {
             | Type::Rust(_)
             | Type::Param(_)
             | Type::Function(_) => false,
+
             Type::Tuple(parts) => parts.iter().all(Type::is_plain),
             Type::Enum(one) => one.is_plain,
             Type::Distinct(_, base) => base.is_plain(),
             ty => !ty.can_change(),
-        }
-    }
-}
-
-impl fmt::Display for Type {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Type::Int => out.write_str("int"),
-            Type::BigInt => out.write_str("bigint"),
-            Type::Float => out.write_str("float"),
-            Type::Bool => out.write_str("bool"),
-            Type::Str => out.write_str("str"),
-
-            Type::Bytes => out.write_str("bytes"),
-            Type::Sized(size) => out.write_str(size.name()),
-
-            Type::List(item) => write!(out, "list[{item}]"),
-            Type::Set(item) => write!(out, "set[{item}]"),
-            Type::Tuple(parts) => {
-                let parts: Vec<String> = parts.iter().map(Type::to_string).collect();
-                write!(out, "tuple[{}]", parts.join(", "))
-            }
-            Type::Dict(key, value) => write!(out, "dict[{key}, {value}]"),
-            Type::Class(name, args) if args.is_empty() => out.write_str(short(name)),
-            Type::Class(name, args) => {
-                let args: Vec<String> = args.iter().map(Type::to_string).collect();
-                write!(out, "{}[{}]", short(name), args.join(", "))
-            }
-
-            Type::Param(one) => out.write_str(&one.name),
-            Type::Any(name, _) => write!(out, "any {}", short(name)),
-            Type::Function(one) => {
-                let takes: Vec<String> = one.takes.iter().map(|one| one.ty.to_string()).collect();
-                write!(out, "({})", takes.join(", "))?;
-                match one.gives {
-                    Type::None => Ok(()),
-                    _ => write!(out, " -> {}", one.gives),
-                }
-            }
-
-            Type::Enum(one) if !one.members.is_empty() => {
-                let names: Vec<_> = one.members.iter().map(Type::to_string).collect();
-                out.write_str(&names.join(" | "))
-            }
-            Type::Enum(one) => out.write_str(short(&one.name)),
-            Type::Distinct(name, _) => out.write_str(short(name)),
-            Type::Rust(one) => write!(out, "{one}"),
-            Type::Maybe(inner) => write!(out, "{inner} | None"),
-
-            Type::None => out.write_str("None"),
-            Type::Broken => out.write_str("?"),
         }
     }
 }

@@ -11,7 +11,7 @@ mod objects;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
+use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::names::{name, own_name};
 use crate::lower::plan::Plan;
 use crate::lower::stepped::flow::{Frame, Slots};
@@ -22,7 +22,7 @@ use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
 
-pub use objects::{is_shared, shared};
+pub use objects::{is_shared, shared, shared_as};
 
 /// The steps of a function while they become Rust.
 pub struct Stepped<'s, 'l> {
@@ -144,6 +144,12 @@ impl Lowerer<'_> {
         self.plan.shared =
             (0..body.slots.len()).filter(|slot| is_pointer(&body.slots[*slot])).collect();
 
+        self.plan.own = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_own).collect();
+        self.plan.parts = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_part).collect();
+        if body.slots.iter().any(|kept| kept.is_part || kept.ty.has_own_parts()) {
+            self.uses.insert("carnelian_std::own::At".to_owned());
+        }
+
         let mut taken: HashSet<String> = self.consts.iter().cloned().collect();
         taken.extend(given.iter().flatten().cloned());
         taken.extend(calls::functions(&body.lines).into_iter().map(name));
@@ -224,33 +230,6 @@ impl Stepped<'_, '_> {
     /// Whether a slot has a thing itself, and no pointer to it.
     fn is_own(&self, slot: Slot) -> bool {
         self.body.slots[self.slots.of(slot)].is_own
-    }
-
-    /// The thing in a slot, for somebody who has it alone from now on.
-    fn taken_out(&mut self, slot: Slot) -> Expr {
-        if !is_shared(&self.body.slots[slot].ty) {
-            return self.kept(slot);
-        }
-        let line = self.low.line(self.span);
-        self.low.help(Helper::TakeShared, vec![Expr::Name(self.name(slot)), line])
-    }
-
-    /// What is in the object of a slot, to call something that changes it.
-    fn changed(&self, slot: Slot) -> Expr {
-        let name = Expr::Name(self.name(slot));
-        match self.is_view(slot) {
-            true => name,
-            false => name.method("borrow_mut", vec![]),
-        }
-    }
-
-    /// The same as a reference.
-    fn changed_there(&self, slot: Slot) -> Expr {
-        let changed = self.changed(slot);
-        match self.is_view(slot) {
-            true => changed,
-            false => Expr::BorrowMut(Box::new(changed)),
-        }
     }
 
     /// What is in a slot, for somebody who keeps it. An error is only there once.

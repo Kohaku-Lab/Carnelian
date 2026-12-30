@@ -1,0 +1,59 @@
+//! Things that go from one to another, and what is in them while they change.
+
+use crate::lower::forms::{Expr, Helper};
+use crate::lower::stepped::{is_shared, shared_as, Stepped};
+use crate::steps::Slot;
+use crate::types::Type;
+
+impl Stepped<'_, '_> {
+    /// A tuple that came with some of its parts themselves, once each is behind a pointer.
+    pub fn held_parts(&self, own: Slot) -> Expr {
+        let Type::Tuple(types) = &self.body.slots[own].ty else { return Expr::Unit };
+
+        let parts = types.iter().enumerate().map(|(at, ty)| {
+            let part = Expr::Name(format!("{}.{at}", self.name(own)));
+            match ty {
+                Type::Own(inner) if is_shared(inner) => shared_as(inner)(part),
+                _ => part,
+            }
+        });
+        Expr::Tuple(parts.collect())
+    }
+
+    /// The thing in a slot, for somebody who has it alone from now on.
+    pub fn taken_out(&mut self, slot: Slot) -> Expr {
+        if !is_shared(&self.body.slots[slot].ty) {
+            return self.kept(slot);
+        }
+        let line = self.low.line(self.span);
+        let name = Expr::Name(self.name(slot));
+
+        if self.body.slots[slot].ty.has_own_parts() {
+            let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
+            let function = "carnelian_std::own::Given::given".to_owned();
+            return Expr::Call { function, args: vec![name, Expr::Text(line)] };
+        }
+        self.low.help(Helper::TakeShared, vec![name, line])
+    }
+
+    /// What is in the object of a slot, to call something that changes it.
+    pub fn changed(&self, slot: Slot) -> Expr {
+        let name = Expr::Name(self.name(slot));
+        if self.body.slots[slot].ty.has_own_parts() && !self.is_view(slot) {
+            return self.low.asked(name);
+        }
+        match self.is_view(slot) {
+            true => name,
+            false => name.method("borrow_mut", vec![]),
+        }
+    }
+
+    /// The same as a reference.
+    pub fn changed_there(&self, slot: Slot) -> Expr {
+        let changed = self.changed(slot);
+        match self.is_view(slot) {
+            true => changed,
+            false => Expr::BorrowMut(Box::new(changed)),
+        }
+    }
+}

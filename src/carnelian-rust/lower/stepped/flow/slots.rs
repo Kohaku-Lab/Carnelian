@@ -41,6 +41,7 @@ pub struct Slots {
     same: Vec<Slot>,
     /// The blocks in which a variable begins, with the line, and whether it has its value there at once.
     begins: HashMap<(Block, usize), Vec<(Slot, bool)>>,
+
     /// Those that begin right where they get their value, wherever that is.
     at_once: HashSet<Slot>,
     /// Those of them that only ever get another value, each in a branch of its own.

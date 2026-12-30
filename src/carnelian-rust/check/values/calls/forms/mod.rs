@@ -25,6 +25,9 @@ pub fn form(method: Method, of: &Type, count: usize) -> Form {
         Type::Tuple(parts) => of_tuple(method, &parts[0], count),
         _ => texts::of_text(method, count),
     };
+
+    // What comes out of a list is used like something behind a pointer.
+    let gives = gives.held().clone();
     Form { takes, gives, written }
 }
 

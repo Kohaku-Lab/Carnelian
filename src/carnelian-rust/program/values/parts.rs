@@ -42,7 +42,7 @@ pub enum Exit {
 #[derive(Clone, Debug)]
 pub enum Piece {
     Text(String),
-    Value { value: Expr, spec: Spec },
+    Value { value: Expr, spec: Box<Spec> },
 }
 
 /// How a value is written in a text.
@@ -77,5 +77,5 @@ pub struct StaticCall {
     pub args: Vec<Expr>,
     /// What the result looks at, when it is a `view`.
     pub lent: Option<Box<Lent>>,
-    pub gives_own: bool,
+    pub gives_own: Option<Box<Type>>,
 }

@@ -91,7 +91,7 @@ fn cannot_wrap(head: &Head) -> Option<&'static str> {
     if head.view != View::None {
         return Some("returns a view instead of an owned result");
     }
-    if head.gives_own {
+    if head.gives_own.is_some() {
         return Some("returns an `own` result instead of a pointer");
     }
     if head.is_test {
@@ -115,7 +115,7 @@ fn matches_signature(factory: &Head, expected: &Type) -> bool {
     factory.generics.is_empty()
         && factory.raises.is_empty()
         && factory.view == View::None
-        && !factory.gives_own
+        && factory.gives_own.is_none()
         && param.ty == *expected
         && factory.gives == *expected
         && param.mode == Mode::Take

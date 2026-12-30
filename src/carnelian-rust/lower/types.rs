@@ -20,6 +20,9 @@ pub fn owned(ty: &Type) -> String {
     let inside = inside(ty);
     match by_steps() && matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Rust(_))
     {
+        true if ty.has_own_parts() => {
+            format!("std::rc::Rc<carnelian_std::own::Root<{inside}>>")
+        }
         true => format!("std::rc::Rc<std::cell::RefCell<{inside}>>"),
         false => inside,
     }
@@ -69,8 +72,19 @@ fn inside(ty: &Type) -> String {
         }
 
         Type::Maybe(inner) => format!("Option<{}>", owned(inner)),
+        Type::Own(inner) => itself(inner),
         Type::None => "()".to_owned(),
         Type::Broken => unreachable!("a program with a mistake is not lowered"),
+    }
+}
+
+/// The Rust type of what stands right inside of something else.
+fn itself(ty: &Type) -> String {
+    let Type::Class(..) = ty else { return inside(ty) };
+    let handle = inside(ty);
+    match handle.split_once('<') {
+        Some((name, rest)) => format!("{name}Data<{rest}"),
+        None => format!("{handle}Data"),
     }
 }
 
@@ -135,7 +149,7 @@ pub fn lent(ty: &Type, is_list: bool) -> String {
 
 /// The Rust type of a result that is `own`: the thing itself, and no pointer to it.
 pub fn handed_over(ty: &Type) -> String {
-    match ty.can_be_own() {
+    match ty.can_be_own() || ty.has_own_parts() {
         true => inside(ty),
         false => owned(ty),
     }

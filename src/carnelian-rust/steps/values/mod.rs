@@ -30,6 +30,10 @@ impl Writer {
             }
 
             ExprKind::Local(var) => *var,
+            ExprKind::Own(inner) if matches!(value.ty, Type::Own(_)) => {
+                let from = self.value(inner);
+                self.hands_over(from)
+            }
             ExprKind::Lend(inner)
             | ExprKind::Give(inner)
             | ExprKind::View(inner)
@@ -119,14 +123,16 @@ impl Writer {
             return slot;
         }
 
+        let own = gives_own(value);
         match self.does(value) {
-            Some((does, args)) if gives_own(value) => {
-                let own = self.own_slot(value.ty.clone());
+            Some((does, args)) if own.is_some() => {
+                let own = self.own_slot(own.unwrap_or_default());
                 self.push(Step::Call { into: Some(own), does, args });
                 let into = self.slot(value.ty.clone());
                 self.holds(own, into);
                 into
             }
+
             Some((does, args)) => self.call(does, args, value.ty.clone()),
             None => self.misses("this value"),
         }

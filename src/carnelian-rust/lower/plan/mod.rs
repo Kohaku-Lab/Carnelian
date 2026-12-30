@@ -43,6 +43,23 @@ pub struct Plan {
     /// Those that are pointers to what others may have, too, and those of them that the line at hand changes.
     pub shared: HashSet<VarId>,
     pub changing: HashSet<VarId>,
+    /// Those that have a thing itself, which goes on to the one place that it is for.
+    pub own: HashSet<VarId>,
+    /// Those that are names for what stands right inside of something else.
+    pub parts: HashSet<VarId>,
+    /// What is asked before the line at hand changes something with things right inside of it.
+    pub asks: Option<Question>,
+}
+
+/// Asked before something moves: whether a name still stands for it.
+#[derive(Clone, Debug)]
+pub struct Question {
+    /// The function of `carnelian_std::own::moving`.
+    pub what: &'static str,
+    /// What it is about, such as the place of an item.
+    pub about: Vec<crate::lower::forms::Expr>,
+    /// The file and the line that a stop names.
+    pub line: String,
 }
 
 impl Plan {

@@ -188,7 +188,7 @@ impl Checker {
                 is_told: false,
                 args: Vec::new(),
                 lent: None,
-                gives_own: false,
+                gives_own: None,
             };
             return Expr { kind, ty: ty.clone(), span: value.span };
         }

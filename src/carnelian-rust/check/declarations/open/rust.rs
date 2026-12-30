@@ -181,7 +181,7 @@ impl Header {
             && own.generics.is_empty()
             && own.gives == self.gives
             && own.view == View::None
-            && !own.gives_own
+            && own.gives_own.is_none()
             && own.raises == self.raises
     }
 

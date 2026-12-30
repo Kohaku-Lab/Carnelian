@@ -1,4 +1,4 @@
-main.crn:5:16: type: `own` stands before the whole type of a parameter or a result so far
+main.crn:5:16: type: `own` stands before a parameter, a result, or what a list or a dict holds
   |
 5 |     items: own list[int]
   |                ^^^^
@@ -21,9 +21,3 @@ main.crn:12:18: type: what is `own` may always change here, and the caller has i
 12 | def both(mutable xs: own list[int]):
    |                  ^^
    = leave out `mutable`: xs: own list[int]
-
-main.crn:16:26: type: `own` stands before the whole type of a parameter or a result so far
-   |
-16 | def inner(rows: list[own list[int]]) -> int:
-   |                          ^^^^
-   = leave it out: list[int]

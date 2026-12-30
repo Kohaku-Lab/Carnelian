@@ -4,6 +4,7 @@ mod atoms;
 mod attributes;
 mod calls;
 mod collections;
+mod fitting;
 mod formats;
 mod functions;
 mod logic;
@@ -13,6 +14,6 @@ mod value;
 
 pub use calls::{as_it_is, kept_in, widened, Given};
 pub use collections::{common, Items};
+pub use fitting::fitted;
 pub use functions::opened;
 pub use rescue::Frame;
-pub use value::fitted;

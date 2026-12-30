@@ -43,8 +43,8 @@ pub struct Head {
     pub gives: Type,
     /// Whether that is a `view`.
     pub view: View,
-    /// Whether that is `own`, so the caller gets the thing and no pointer to it.
-    pub gives_own: bool,
+    /// For an `own` result, what the caller gets itself, with no pointer to it.
+    pub gives_own: Option<Box<Type>>,
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
     pub is_class: bool,

@@ -5,7 +5,7 @@ use crate::check::sharing::Step;
 use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::{Items, Part};
-use crate::check::values::value::fitted;
+use crate::check::values::fitting::fitted;
 use crate::diagnostics::{Kind, Repair};
 use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;

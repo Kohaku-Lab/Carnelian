@@ -45,7 +45,7 @@ impl Stepped<'_, '_> {
             Does::Format(pieces) => {
                 let pieces = pieces.iter().map(|piece| match piece {
                     Ok(text) => Piece::Text(text.clone()),
-                    Err(spec) => Piece::Value { value: *one(), spec: spec.clone() },
+                    Err(spec) => Piece::Value { value: *one(), spec: Box::new(spec.clone()) },
                 });
                 ExprKind::Format(pieces.collect())
             }

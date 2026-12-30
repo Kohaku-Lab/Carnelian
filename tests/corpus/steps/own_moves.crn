@@ -1,0 +1,45 @@
+"""What moves the lists that stand right inside of a list, and what does not."""
+
+
+def grown(n: int) -> own list[own list[int]]:
+    rows: list[own list[int]] = []
+    for i in range(n):
+        rows.append([i])
+    return rows
+
+
+def flat(rows: own list[own list[int]]) -> int:
+    rows.append([100])
+    return sum([row[0] for row in rows])
+
+
+def main():
+    rows = grown(4)
+    print(rows)
+    gone = rows.pop(1)
+    gone.append(7)
+    print(gone, rows)
+    print(rows.pop(), rows)
+    rows.insert(0, [9, 9])
+    rows[1] = [5]
+    row = rows[0]
+    row[0] = 1
+    print(rows, row)
+    rows[0], rows[1] = rows[1], rows[0]
+    print(rows)
+    rows.reverse()
+    print(rows)
+    rows.pop(0)
+    print(rows, flat(grown(3)))
+    rows.clear()
+    print(rows, len(rows))
+
+    named: dict[str, own list[int]] = {"a": [1], "b": [2]}
+    named["c"] = [3]
+    named["a"].append(5)
+    both = named["b"]
+    both.append(6)
+    print(named, both)
+    named["b"] = [0]
+    del named["a"]
+    print(named)

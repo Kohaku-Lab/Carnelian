@@ -2,10 +2,40 @@
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::stepped::Stepped;
-use crate::steps::Slot;
+use crate::steps::{Does, Slot};
 use crate::types::Type;
 
 impl Stepped<'_, '_> {
+    /// The lines for what changes the place of things in a list or a dict, if a call does only that.
+    pub fn edits(&mut self, does: &Does, args: &[Slot]) -> Option<Vec<StmtKind>> {
+        Some(match does {
+            Does::PutSlice { has } => self.put_slice(args, *has),
+            Does::DeleteSlice { has } => vec![self.delete_slice(args, *has)],
+
+            Does::LetGo => {
+                let gone = Expr::call("drop", Expr::Name(self.name(args[0])));
+                vec![StmtKind::Value(gone)]
+            }
+            Does::Swap => {
+                let places = [1, 2].map(|at| Expr::Name(self.name(args[at])));
+                self.low.plan.asks = self.asks("swapped", places.to_vec());
+                let mut given = vec![self.changed_there(args[0])];
+                given.extend(places);
+                given.push(self.low.line(self.span));
+                vec![StmtKind::Value(self.low.help(Helper::Swap, given))]
+            }
+
+            Does::Delete => {
+                self.low.plan.asks = self.question(does, args);
+                vec![self.delete(args[0], args[1])]
+            }
+            Does::Order { by_keys, has_reverse } => {
+                vec![self.order(args, *by_keys, *has_reverse)]
+            }
+            _ => return None,
+        })
+    }
+
     /// The items of a list as a new one, which has the same objects in it.
     pub fn copied(&mut self, list: Slot) -> Expr {
         let value = self.local(list);

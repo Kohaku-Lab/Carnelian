@@ -14,6 +14,7 @@ impl Writer {
                 let list = self.value(of);
                 self.start_list(list, item_of(&of.ty), false)
             }
+
             Source::Chars(of) => self.start_items(of, Type::Str),
             Source::Bytes(of) => self.start_items(of, Type::Int),
             Source::Set(_) | Source::Keys(_) | Source::Values(_) | Source::Items(_) => {

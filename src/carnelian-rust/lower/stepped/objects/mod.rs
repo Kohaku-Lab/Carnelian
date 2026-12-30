@@ -6,8 +6,10 @@
 //! - `closures`: functions that are values
 
 mod closures;
+mod handing;
 mod opening;
 mod places;
 mod pointers;
+mod questions;
 
-pub use pointers::{is_shared, shared};
+pub use pointers::{is_shared, shared, shared_as};

@@ -1,0 +1,28 @@
+"""Lists that stand right inside of a list."""
+
+
+def widest(grid: list[own list[int]]) -> int:
+    best = 0
+    for row in grid:
+        if len(row) > best:
+            best = len(row)
+    return best
+
+
+def main():
+    grid: list[own list[int]] = [[1, 2], [3]]
+    grid.append([4, 5, 6])
+    row = grid[1]
+    row.append(9)
+    grid[0][1] = 7
+    print(grid, len(grid), widest(grid))
+
+    for one in grid:
+        one[0] += 10
+    print(grid, row)
+
+    last = grid[-1]
+    grid.append([0])
+    last.append(1)
+    print(grid)
+    print([sum(one) for one in grid])

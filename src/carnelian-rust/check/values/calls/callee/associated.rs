@@ -175,7 +175,7 @@ impl Checker {
             types: method_types,
             args,
             lent,
-            gives_own: head.gives_own,
+            gives_own: head.gives_own.clone(),
         }));
         self.called(kind, &head, waiting, call)
     }

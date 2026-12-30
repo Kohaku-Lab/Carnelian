@@ -3,11 +3,11 @@
 use crate::check::checker::Checker;
 use crate::check::flow::canonical_place;
 use crate::check::near::bare_builtin;
-use crate::check::values::calls::{widened, written_in};
+use crate::check::values::calls::widened;
+use crate::check::values::fitting::{fitted, owning};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
-use crate::types::builtins::Function;
 use crate::types::{short, Size, Type};
 
 impl Checker {
@@ -23,6 +23,11 @@ impl Checker {
         wanted: &Type,
         differs: impl FnOnce(&Type) -> String,
     ) -> Expr {
+        if let Type::Own(inner) = wanted {
+            let value = self.expected(value, inner, differs);
+            return owning(value);
+        }
+
         let value = self.value_as(value, Some(wanted));
         self.infer_collection(&value, wanted.bare(), value.span);
         let value = self.tuple_as(value, wanted.bare());
@@ -167,12 +172,11 @@ impl Checker {
                 .unwrap_or_else(|| self.attribute(of, name, value)),
 
             tree::ExprKind::Index { of, at } => self.index(of, at),
-            tree::ExprKind::Slice { of, from, to, step } => self.slice(of, from, to, step),
-            tree::ExprKind::Lambda(one) => self.lambda(one, inside, span),
             _ => self.made_of_others(value, inside),
         };
 
         // A number that has only so much room is an int or a float, unless the program says it is not.
+        let ty = ty.held().clone();
         let made = self.in_its_place(Expr { kind, ty, span }, written, is_source);
         if !matches!(made.ty, Type::Function(_)) {
             self.can_leave(&made.ty, span);
@@ -206,6 +210,8 @@ impl Checker {
                 self.broken()
             }
 
+            tree::ExprKind::Slice { of, from, to, step } => self.slice(of, from, to, step),
+            tree::ExprKind::Lambda(one) => self.lambda(one, inside, span),
             tree::ExprKind::List(items) => self.list(items, inside, span),
             tree::ExprKind::Expanded { dict, parts } => self.expanded(*dict, parts, inside, span),
             tree::ExprKind::Tuple(parts) => self.tuple(parts, inside, span),
@@ -234,56 +240,4 @@ fn makes_a_size(value: &tree::Expr) -> bool {
         ),
         _ => false,
     }
-}
-
-/// The value as `wanted`, where an int stands for a float, and any value for one that may be `None`.
-pub fn fitted(value: Expr, wanted: &Type) -> Expr {
-    if let Some(union) = wanted.union() {
-        if union.members.contains(&value.ty) {
-            let (span, name) = (value.span, value.ty.tag());
-            let kind = ExprKind::Variant { of: union.name.clone(), name, args: vec![value] };
-            return Expr { kind, ty: wanted.clone(), span };
-        }
-        return value;
-    }
-
-    if let Type::Maybe(inner) = wanted {
-        if matches!(value.kind, ExprKind::Nothing) {
-            return Expr { ty: wanted.clone(), ..value };
-        }
-
-        let value = match value.ty {
-            Type::Maybe(_) | Type::None | Type::Broken => return value,
-            _ => fitted(value, inner),
-        };
-        if !inner.takes(&value.ty) {
-            return value;
-        }
-
-        let span = value.span;
-        return Expr { kind: ExprKind::Some(Box::new(value)), ty: wanted.clone(), span };
-    }
-
-    if let Type::Sized(size) = wanted {
-        return written_in(value, *size);
-    }
-    if *wanted == Type::BigInt && value.ty == Type::Int {
-        let span = value.span;
-        let kind = ExprKind::Builtin { function: Function::BigInt, args: vec![value] };
-        return Expr { kind, ty: Type::BigInt, span };
-    }
-    if *wanted != Type::Float || !matches!(value.ty, Type::Int | Type::BigInt) {
-        return value;
-    }
-
-    let span = value.span;
-    Expr { kind: ExprKind::ToFloat(Box::new(value)), ty: Type::Float, span }
-}
-
-/// The value where it is not `None`.
-pub fn known(value: Expr) -> Expr {
-    let Type::Maybe(inner) = &value.ty else { return value };
-
-    let (ty, span) = ((**inner).clone(), value.span);
-    Expr { kind: ExprKind::Known(Box::new(value)), ty, span }
 }

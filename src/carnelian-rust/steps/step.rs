@@ -32,6 +32,8 @@ pub struct Kept {
     pub is_view: bool,
     /// Whether it is the thing itself, and no pointer to it.
     pub is_own: bool,
+    /// Whether it is a name for what stands right inside of something else.
+    pub is_part: bool,
 }
 
 /// What a slot can hold.
@@ -229,6 +231,10 @@ pub enum Does {
     Options(Vec<String>),
     /// Takes an entry out of a dict, or an item out of a list.
     Delete,
+    /// Ends a name for what stands inside of something else.
+    LetGo,
+    /// Lets two items of a list change places.
+    Swap,
     /// Takes a stretch out of a list, or puts what is in the second slot there. The ends come last.
     DeleteSlice {
         has: [bool; 3],

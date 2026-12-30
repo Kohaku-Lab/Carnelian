@@ -112,8 +112,10 @@ impl Lowerer<'_> {
         let lent_of = function.lent.as_ref().filter(|_| !program::by_steps());
         let ty = match lent_of {
             Some(one) => lent(&function.gives, one.is_list),
-            None if function.gives_own && program::by_steps() => handed_over(&function.gives),
-            None => owned(&function.gives),
+            None => match &function.gives_own {
+                Some(own) if program::by_steps() => handed_over(own),
+                _ => owned(&function.gives),
+            },
         };
 
         let gives = match (&function.gives, &self.raises) {

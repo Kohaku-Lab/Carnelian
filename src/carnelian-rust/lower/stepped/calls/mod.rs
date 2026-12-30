@@ -9,7 +9,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{copy_name, function_name, method_name, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{flow, is_shared, shared, Stepped};
+use crate::lower::stepped::{flow, is_shared, shared, shared_as, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
@@ -60,15 +60,12 @@ impl Stepped<'_, '_> {
                 return vec![StmtKind::Value(Expr::Block { body, value: Box::new(Expr::Unit) })];
             }
 
-            (Does::PutSlice { has }, _) => return self.put_slice(args, *has),
-            (Does::DeleteSlice { has }, _) => return vec![self.delete_slice(args, *has)],
-            (Does::Delete, _) => return vec![self.delete(args[0], args[1])],
-            (Does::Order { by_keys, has_reverse }, _) => {
-                return vec![self.order(args, *by_keys, *has_reverse)];
-            }
             _ => {}
         }
 
+        if let Some(lines) = self.edits(does, args) {
+            return lines;
+        }
         match self.result(into, does, args) {
             Some((made, keeps)) => self.takes(into, keeps(made)),
             None => vec![StmtKind::Value(self.no_rust(&format!("{does:?}")))],
@@ -151,8 +148,11 @@ impl Stepped<'_, '_> {
             }
 
             Does::HandsOver => return Some((self.taken_out(args[0]), as_it_is)),
+            Does::Holds if matches!(ty, Type::Tuple(_)) => {
+                return Some((self.held_parts(args[0]), as_it_is));
+            }
             Does::Holds => {
-                let keeps: Keeps = if is_shared(&ty) { Box::new(shared) } else { as_it_is };
+                let keeps: Keeps = if is_shared(&ty) { Box::new(shared_as(&ty)) } else { as_it_is };
                 return Some((Expr::Name(self.name(args[0])), keeps));
             }
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
@@ -242,13 +242,14 @@ impl Stepped<'_, '_> {
         let kind = self.kind(does, args, &ty)?;
         let value = program::Expr { kind, ty: ty.clone(), span: self.span };
         self.low.plan.changing.extend(value.changed().and_then(program::Expr::root));
+        self.low.plan.asks = self.question(does, args);
         let fails = matches!(does, Does::Builtin(_)) && keeps && is_fallible(does, args, self);
         let made = if fails { self.low.plain(&value) } else { self.low.owned(&value) };
         self.low.plan.changing.clear();
 
         let as_it_is: Keeps = Box::new(|value| value);
         let is_new = is_shared(&ty) && !gives_an_item(does);
-        Some((made, if is_new { Box::new(shared) } else { as_it_is }))
+        Some((made, if is_new { Box::new(shared_as(&ty)) } else { as_it_is }))
     }
 
     /// Arguments for a function that borrows even the small values of its open types.

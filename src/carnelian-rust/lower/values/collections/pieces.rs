@@ -57,6 +57,10 @@ impl Lowerer<'_> {
 
     /// Reference to `value` for `crn::repr`, sorting by reference when `value` is `sorted(...)`.
     pub fn shown_item(&mut self, value: &program::Expr) -> Expr {
+        // What stands right there is shown itself, as nothing points to it alone.
+        if self.is_direct(value) {
+            return self.plain(value).borrow();
+        }
         if let Some(pointer) = self.pointed(value) {
             return pointer;
         }

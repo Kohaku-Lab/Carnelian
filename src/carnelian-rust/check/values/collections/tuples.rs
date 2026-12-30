@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::values::atoms::number_of;
-use crate::check::values::value::fitted;
+use crate::check::values::fitting::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;

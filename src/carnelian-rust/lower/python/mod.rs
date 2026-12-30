@@ -4,5 +4,6 @@ mod binding;
 mod defaults;
 mod enums;
 mod long;
+mod ways;
 
 pub use long::long_ones;

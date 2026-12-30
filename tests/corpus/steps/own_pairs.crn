@@ -1,0 +1,38 @@
+"""A result that hands over some of its parts."""
+
+
+class Bad(Exception):
+    line: int
+
+
+def read(text: str) -> tuple[own list[own list[str]], own list[int]]:
+    rows: list[own list[str]] = []
+    lines: list[int] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if line:
+            rows.append(line.split(","))
+            lines.append(number)
+    return rows, lines
+
+
+def checked(text: str) -> tuple[own list[int], str] raise Bad:
+    found: list[int] = [len(word) for word in text.split()]
+    if not found:
+        raise Bad(1)
+    return found, text
+
+
+def main():
+    rows, lines = read("a,b\n\nc")
+    rows[0].append("z")
+    lines.append(9)
+    print(rows, lines)
+    both = read("x,y")
+    print(both[0], both[1])
+    try:
+        found, text = checked("ab c") or raise
+        found.append(0)
+        print(found, text)
+        print(checked(" ") or raise)
+    except Bad as error:
+        print("bad", error.line)

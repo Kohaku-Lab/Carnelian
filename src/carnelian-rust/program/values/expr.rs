@@ -132,7 +132,7 @@ pub enum ExprKind {
         args: Vec<Expr>,
         /// What the result looks at, when it is a `view`.
         lent: Option<Box<Lent>>,
-        gives_own: bool,
+        gives_own: Option<Box<Type>>,
     },
     /// A call of a `@staticmethod` or `@classmethod` on a class or an enum.
     CallStatic(Box<StaticCall>),
@@ -145,7 +145,7 @@ pub enum ExprKind {
         is_told: bool,
         args: Vec<Expr>,
         lent: Option<Box<Lent>>,
-        gives_own: bool,
+        gives_own: Option<Box<Type>>,
     },
     /// A call of a function or a method of a crate.
     Rust(Box<RustCall>),
