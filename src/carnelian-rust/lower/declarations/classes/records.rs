@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Helper, Record, RecordField, Struct};
-use crate::lower::names::name;
+use crate::lower::names::field_name;
 use crate::program::{is_public, Class, Function, Program};
 use crate::stdlib::{conversion, field_parser, Direction};
 use crate::types::Type;
@@ -42,11 +42,11 @@ impl Lowerer<'_> {
                 .default
                 .as_ref()
                 .filter(|_| record.from_json || record.from_csv)
-                .map(|d| self.box_arg(&d.value, field.boxed));
+                .map(|d| self.first_value(&d.value, field));
 
             RecordField {
                 name: field.name.clone(),
-                rust: name(&field.name),
+                rust: field_name(&field.name, class.is_error),
                 default,
                 optional: matches!(field.ty, Type::Maybe(_)),
             }

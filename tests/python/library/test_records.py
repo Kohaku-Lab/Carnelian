@@ -69,6 +69,68 @@ def main():
     ]
 
 
+def test_defaults_follow_the_parameter_mode(folder: Path):
+    """Defaults, named arguments and extra keywords use the same loans and transfers."""
+    program = """
+
+def tell(n: int) -> list[int]:
+    print(n)
+    return [n]
+
+
+def show(a: view list[int] = [1], b: own list[int] = [2], **others: list[int]):
+    b.append(9)
+    print(a, b, others)
+
+
+def main():
+    show()
+    show(c=tell(4), a=tell(5))
+    show(c=tell(6), b=tell(7))
+    show()
+"""
+    assert lines(folder, program) == [
+        "[1] [2, 9] {}",
+        "4",
+        "5",
+        "[5] [2, 9] {'c': [4]}",
+        "6",
+        "7",
+        "[1] [7, 9] {'c': [6]}",
+        "[1] [2, 9] {}",
+    ]
+
+
+def test_nested_defaults_belong_to_each_record(folder: Path):
+    """Constructors and absent JSON fields create independent nested collections."""
+    program = """
+from std.json import parse_json, to_json
+
+class Settings:
+    groups: list[list[str]] = [["guest"]]
+    table: dict[str, list[int]] = {"x": [1]}
+    tags: list[str] | None = ["on"]
+
+
+def main():
+    items = parse_json[list[Settings]]('[{}, {}, {"tags":null}]') or stop
+    items[0].groups[0].append("two")
+    items[0].table["x"].append(3)
+    print(to_json(items))
+    a, b = Settings(), Settings()
+    a.groups[0].append("local")
+    print(to_json(b))
+"""
+    items, untouched = [json.loads(text) for text in lines(folder, program)]
+    original = {"groups": [["guest"]], "table": {"x": [1]}, "tags": ["on"]}
+    assert items == [
+        {"groups": [["guest", "two"]], "table": {"x": [1, 3]}, "tags": ["on"]},
+        original,
+        {**original, "tags": None},
+    ]
+    assert untouched == original
+
+
 def test_json_file_records(folder: Path):
     """Reads a real file into nested, imported classes and reports the offending value."""
     (folder / "model.crn").write_text(MODEL, encoding="utf-8")

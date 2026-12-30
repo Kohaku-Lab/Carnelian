@@ -8,7 +8,7 @@ use crate::source::Span;
 pub fn enum_fields(out: &mut Rust, one: &Enum) {
     let record = &one.record;
     if record.from_json || record.to_json || record.from_csv || record.to_csv {
-        scalar(out, &one.name, record, &one.variants, one.span);
+        scalar(out, &one.name, &one.name, record, &one.variants, one.span);
     }
 }
 
@@ -16,13 +16,14 @@ pub fn enum_fields(out: &mut Rust, one: &Enum) {
 pub(super) fn scalar(
     out: &mut Rust,
     name: &str,
+    written: &str,
     record: &Record,
     variants: &[Variant],
     span: Span,
 ) {
     let mut line = |depth, text: &str| out.line(depth, text, Some(span));
     let expected = if variants.is_empty() {
-        name.to_owned()
+        written.to_owned()
     } else {
         variants.iter().map(|v| v.written.as_str()).collect::<Vec<_>>().join(" or ")
     };

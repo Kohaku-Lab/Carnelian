@@ -7,7 +7,14 @@ use crate::lower::forms::Struct;
 /// Writes just the directions a program uses.
 pub fn records(out: &mut Rust, class: &Struct) {
     if class.record.parser.is_some() {
-        return super::fields::scalar(out, &class.name, &class.record, &[], class.span);
+        return super::fields::scalar(
+            out,
+            &class.name,
+            &class.written,
+            &class.record,
+            &[],
+            class.span,
+        );
     }
 
     if class.record.from_json {
@@ -34,23 +41,22 @@ fn read_json(out: &mut Rust, class: &Struct) {
     line(3, "return Err(token.expected(start, \"object\"));");
     line(2, "}");
 
-    for field in fields {
-        line(2, &format!("let mut field_{} = None;", field.name));
+    for i in 0..fields.len() {
+        line(2, &format!("let mut field_{i} = None;"));
     }
-    line(2, "input.object(|row, key| match key {");
-    for field in fields {
-        let name = &field.name;
-        line(3, &format!("{name:?} => row.field(&mut field_{name}),"));
+    line(2, "input.object(|_row, key| match key {");
+    for (i, field) in fields.iter().enumerate() {
+        line(3, &format!("{:?} => _row.field(&mut field_{i}),", field.name));
     }
     line(3, "_ => Ok(false),");
     line(2, "})?;");
 
     line(2, "Ok(Self::new(");
-    for field in fields {
+    for (i, field) in fields.iter().enumerate() {
         let name = &field.name;
         let expression = match &field.default {
-            Some(expr) => format!("field_{name}.unwrap_or_else(|| {})", value(expr, 3)),
-            None => format!("carnelian_std::JsonReader::required(field_{name}, start, {name:?})?"),
+            Some(expr) => format!("field_{i}.unwrap_or_else(|| {})", value(expr, 3)),
+            None => format!("carnelian_std::JsonReader::required(field_{i}, start, {name:?})?"),
         };
         line(3, &format!("{expression},"));
     }
@@ -62,12 +68,21 @@ fn read_json(out: &mut Rust, class: &Struct) {
 /// Writes public fields in declaration order under their Carnelian names.
 fn write_json(out: &mut Rust, class: &Struct) {
     let mut line = |depth, text: &str| out.line(depth, text, Some(class.span));
-    line(0, &format!("\nimpl carnelian_std::ToJson for {} {{", class.name));
-    line(1, "fn to_json(&self, out: &mut carnelian_std::JsonWriter) {");
-    line(2, "out.object(|out| {");
+    let method = "fn to_json(&self, out: &mut carnelian_std::JsonWriter) {";
+    if class.is_shared {
+        line(0, &format!("\nimpl carnelian_std::ToJson for {} {{", class.name));
+        line(1, method);
+        line(2, "carnelian_std::ToJson::to_json(&self.0, out);");
+        line(1, "}");
+        line(0, "}");
+    }
+
+    line(0, &format!("\nimpl carnelian_std::ToJson for {} {{", class.data));
+    line(1, method);
+    line(2, "out.object(|_out| {");
 
     for field in &class.record.fields {
-        line(3, &format!("out.field({:?}, &self.{});", field.name, field.rust));
+        line(3, &format!("_out.field({:?}, &self.{});", field.name, field.rust));
     }
     line(2, "});");
     line(1, "}");
@@ -112,8 +127,14 @@ fn write_csv(out: &mut Rust, class: &Struct) {
     line(1, &format!("const HEADER: &'static [&'static str] = &{names:?};"));
     line(1, "fn to_csv(&self, out: &mut carnelian_std::CsvWriter) {");
 
+    let source = if class.is_shared {
+        line(2, "let data = self.0.borrow();");
+        "data"
+    } else {
+        "self"
+    };
     for field in &class.record.fields {
-        line(2, &format!("out.field(&self.{});", field.rust));
+        line(2, &format!("out.field(&{source}.{});", field.rust));
     }
     line(1, "}");
     line(0, "}");

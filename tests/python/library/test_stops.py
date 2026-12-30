@@ -197,6 +197,30 @@ def main():
     assert "JSON cannot contain a value inside itself" in why, why
 
 
+def test_json_record_cycle(folder: Path):
+    """A record may be reused in a list, but its next field cannot refer back to it."""
+    program = folder / "links.crn"
+    program.write_text(
+        """from std.json import parse_json, to_json
+
+
+class Link:
+    next: Link | None = None
+
+
+def main():
+    link = parse_json[Link]("{}") or stop
+    print(to_json([link, link]))
+    link.next = link
+    print(to_json(link))
+""",
+        encoding="utf-8",
+    )
+    code, said, why = run(program, CARNELIAN_STEPS="1")
+    assert code != 0 and said == '[{"next":null},{"next":null}]\n', why
+    assert "JSON cannot contain a value inside itself" in why, why
+
+
 def test_what_has_no_answer_stops_the_program(folder: Path):
     cases = [f"        case {at}:\n            print({call})" for at, call in enumerate(STOPS)]
     program = folder / "stopping.crn"
