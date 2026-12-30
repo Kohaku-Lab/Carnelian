@@ -3,7 +3,8 @@
 use std::collections::HashSet;
 
 use crate::lower::stepped::flow::lines::{way_out, Frame};
-use crate::lower::stepped::flow::slots::{block_of, Slots};
+use crate::lower::stepped::flow::seen::block_of;
+use crate::lower::stepped::flow::slots::Slots;
 use crate::program::Exit;
 use crate::steps::{Body, Line, Make, Slot, Step, Way};
 

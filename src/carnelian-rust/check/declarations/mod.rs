@@ -1,8 +1,8 @@
 //! What stands at the left edge of a file.
 
-mod boxed;
 mod classes;
 mod errors;
+mod fields;
 mod functions;
 mod module;
 mod named;

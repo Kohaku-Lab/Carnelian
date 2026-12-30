@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 import subprocess
 from pathlib import Path
 
@@ -11,9 +12,10 @@ from crates import build, standalone
 
 DUE = Path(__file__).resolve().parents[1] / "corpus" / "due"
 PROGRAMS = sorted(DUE.glob("*.crn"))
+STEPS = os.getenv("CARNELIAN_STEPS") == "1"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: waits for the steps in place of `lower`")
+@pytest.mark.xfail(not STEPS, strict=True, reason="BUG: waits for the steps in place of `lower`")
 @pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
 def test_what_is_due(program: Path):
     rust = (

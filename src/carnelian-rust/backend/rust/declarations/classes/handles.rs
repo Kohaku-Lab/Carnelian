@@ -86,6 +86,7 @@ pub fn forward(out: &mut Rust, one: &Struct) {
     let (name, data) = (&one.name, &one.data);
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
     let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
+
     line(0, &format!("{allow}impl{holds} From<{data}{args}> for {name}{args} {{"));
     line(1, &format!("fn from(data: {data}{args}) -> Self {{"));
     line(
@@ -121,14 +122,14 @@ pub fn forward(out: &mut Rust, one: &Struct) {
 pub fn alone(out: &mut Rust, one: &Struct) {
     let (name, data, cell) = (&one.name, &one.data, cell(one));
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let text = format!(
-        "\nimpl{holds} From<{name}{args}> for std::rc::Rc<{cell}<{data}{args}>> {{
-    fn from(object: {name}{args}) -> Self {{
-        object.0
-    }}
-}}\n"
-    );
-    out.line(0, &text, Some(one.span));
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    let pointer = format!("std::rc::Rc<{cell}<{data}{args}>>");
+
+    line(0, &format!("\nimpl{holds} From<{name}{args}> for {pointer} {{"));
+    line(1, &format!("fn from(object: {name}{args}) -> Self {{"));
+    line(2, "object.0");
+    line(1, "}");
+    line(0, "}\n");
 
     // A class that writes itself does so with a method, which needs a pointer.
     if one.is_shown && !one.abilities.says_repr {
@@ -141,22 +142,19 @@ pub fn alone(out: &mut Rust, one: &Struct) {
 pub fn place(out: &mut Rust, one: &Struct) {
     let (name, data) = (&one.name, &one.data);
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
-    let text = format!(
-        "\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{
-    fn borrow(&self) -> std::cell::Ref<'_, {data}{args}> {{
-        carnelian_std::own::At::borrow(&*self.0)
-    }}
+    let mut line = |depth, text: &str| out.line(depth, text, Some(one.span));
+    line(0, &format!("\nimpl{holds} carnelian_std::own::At<{data}{args}> for {name}{args} {{"));
 
-    fn borrow_mut(&self) -> std::cell::RefMut<'_, {data}{args}> {{
-        carnelian_std::own::At::borrow_mut(&*self.0)
-    }}
+    for (way, guard) in [("borrow", "Ref"), ("borrow_mut", "RefMut")] {
+        line(1, &format!("fn {way}(&self) -> std::cell::{guard}<'_, {data}{args}> {{"));
+        line(2, &format!("carnelian_std::own::At::{way}(&*self.0)"));
+        line(1, "}\n");
+    }
 
-    fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {{
-        self.0.trail()
-    }}
-}}\n"
-    );
-    out.line(0, &text, Some(one.span));
+    line(1, "fn trail(&self) -> Option<carnelian_std::own::Trail<'_>> {");
+    line(2, "self.0.trail()");
+    line(1, "}");
+    line(0, "}\n");
 }
 
 /// Write the fields through the implementation derived on the data.

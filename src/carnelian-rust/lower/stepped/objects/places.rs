@@ -151,6 +151,7 @@ impl<'s> Stepped<'s, '_> {
             false => Expr::Name(self.name(place.root)).method("clone", vec![]),
         };
         let line = self.low.stop_at(self.span).trim_end_matches(": ").to_owned();
+
         let (name, at) = match place.path.as_slice() {
             [Link::Item(at)] => ("Item", Expr::Name(self.name(*at))),
             [Link::Key(key)] => ("Entry", self.kept(*key)),
@@ -163,6 +164,7 @@ impl<'s> Stepped<'s, '_> {
             }
             _ => return self.no_rust("a name further in"),
         };
+
         let function = format!("carnelian_std::own::{name}::new");
         Expr::Call { function, args: vec![of, at, Expr::Text(line)] }
     }
@@ -202,11 +204,17 @@ impl<'s> Stepped<'s, '_> {
             return StmtKind::Value(self.no_rust("a new value further in"));
         }
 
+        self.put_in(place, last, value)
+    }
+
+    /// Lets one item, entry or field of something be this value.
+    fn put_in(&mut self, place: &Place, last: &Link, value: Expr) -> StmtKind {
         // A field that is only a pointer or a number moves nothing.
         if matches!(last, Link::Field(_)) {
             self.low.plan.asks = None;
         }
         let of = self.changed(place.root);
+
         match last {
             Link::Item(at) => {
                 let places = Expr::Array(vec![Expr::Name(self.name(*at))]).borrow();
@@ -237,6 +245,7 @@ impl<'s> Stepped<'s, '_> {
                 let place = Expr::Field { of: Box::new(of), name };
                 StmtKind::Assign { place, value }
             }
+
             _ => StmtKind::Value(self.no_rust("a new value for a part")),
         }
     }

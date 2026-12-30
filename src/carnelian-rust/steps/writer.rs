@@ -85,6 +85,7 @@ impl Writer {
             gives_own: None,
             own_fields: Default::default(),
             lines: Vec::new(),
+
             ways: 0,
             loops: Vec::new(),
             caught: Vec::new(),
@@ -108,12 +109,14 @@ impl Writer {
         let ty = ty.held().clone();
         let (is_view, is_own, is_part, is_lent) = (false, false, false, false);
         let given = None;
+
         self.slots.push(Kept {
             name: None,
             ty,
             kind,
             given,
             changes,
+
             is_view,
             is_own,
             is_part,
@@ -174,6 +177,7 @@ impl Writer {
     /// Whether a place is right inside of a list or a dict that has its things itself.
     fn is_part(&self, place: &Place) -> bool {
         let root = &self.slots[place.root];
+
         match place.path.last() {
             None => root.is_part,
             Some(Link::Item(_) | Link::Key(_)) => root.ty.has_own_parts(),

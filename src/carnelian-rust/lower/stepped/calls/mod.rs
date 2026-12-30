@@ -12,7 +12,7 @@ use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_pointed, is_shared, shared, shared_as, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
-use crate::program::{self, FileCall, Mode};
+use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
 use crate::types::{Size, Type};
@@ -122,6 +122,9 @@ impl Stepped<'_, '_> {
         let ty = into.map_or(Type::None, |into| self.body.slots[into].ty.clone());
         let as_it_is: Keeps = Box::new(|value| value);
 
+        if let Some(made) = self.handed(does, args, &ty) {
+            return Some(made);
+        }
         match does {
             Does::Next { fails } => return Some((self.next(args[0], *fails), as_it_is)),
             Does::Entry(seen) => return Some((self.entry(args[0], args[1], *seen), as_it_is)),
@@ -138,33 +141,7 @@ impl Stepped<'_, '_> {
                 }
             }
 
-            Does::Builtin(Function::Clone) => {
-                // What is only lent is no object of its own, and its copy is one.
-                if self.is_view(args[0]) {
-                    let copied = self.copied(args[0]).borrow();
-                    let copy = Expr::call("carnelian_std::Apart::apart", copied);
-                    return Some((copy, Box::new(shared)));
-                }
-                return Some((self.copy_value(args[0]), as_it_is));
-            }
-
-            Does::HandsOver => return Some((self.taken_out(args[0]), as_it_is)),
-            Does::HoldsLent => {
-                let lent = Expr::Name(self.name(args[0]));
-                let name = match self.body.slots[args[0]].given {
-                    Some(Mode::Mutable) => "LentMut",
-                    _ => "Lent",
-                };
-                let place = format!("carnelian_std::own::{name}::new");
-                return Some((Expr::call(&place, lent), as_it_is));
-            }
-            Does::Holds if matches!(ty, Type::Tuple(_)) => {
-                return Some((self.held_parts(args[0]), as_it_is));
-            }
-            Does::Holds => {
-                let keeps: Keeps = if is_pointed(&ty) { shared_as(&ty) } else { as_it_is };
-                return Some((Expr::Name(self.name(args[0])), keeps));
-            }
+            Does::Builtin(Function::Clone) => return Some(self.cloned(args[0])),
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
 
             Does::Value
@@ -177,6 +154,17 @@ impl Stepped<'_, '_> {
         }
 
         self.operation(does, args, ty, into.is_some())
+    }
+
+    /// A copy with nothing in it that is anywhere else.
+    fn cloned(&mut self, slot: Slot) -> (Expr, Keeps) {
+        // What is only lent is no object of its own, and its copy is one.
+        if self.is_view(slot) {
+            let copied = self.copied(slot).borrow();
+            let copy = Expr::call("carnelian_std::Apart::apart", copied);
+            return (copy, Box::new(shared));
+        }
+        (self.copy_value(slot), Box::new(|value| value))
     }
 
     /// A trait object asks the concrete value for a new box.
@@ -272,6 +260,7 @@ impl Stepped<'_, '_> {
                 Expr::BorrowMut(Box::new(self.changed(slot).deref()))
             }
             true if changes.contains(&at) => self.low.lend_receiver(&self.local(slot)),
+
             true if !is_pointed(&self.body.slots[slot].ty) => self.looked_at(slot),
             true => Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow(),
             false if open.contains(&at) => self.looked_at(slot),

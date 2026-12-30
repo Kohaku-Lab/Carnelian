@@ -3,9 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Field, Function, Helper, Struct};
+use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{data_name, field_name, handle_name};
-use crate::lower::stepped::{is_shared, shared};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_held};
 use crate::program::{self, by_steps, is_public, Class, Param, Program, VarId};
@@ -84,11 +83,6 @@ impl Lowerer<'_> {
             derived.retain(|one| !matches!(one.as_str(), "Clone" | "PartialEq"));
         }
 
-        let owns_parts = one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)));
-        if owns_parts {
-            self.uses.insert("carnelian_std::own::At".to_owned());
-        }
-
         Struct {
             record: Default::default(),
             ordered_fields: one.ordered_fields(),
@@ -109,12 +103,21 @@ impl Lowerer<'_> {
 
             is_error: one.is_error,
             is_shared: by_steps() && !one.is_error,
-            owns_parts: one.fields.iter().any(|field| matches!(field.ty, Type::Own(_))),
+            owns_parts: self.owns_parts(one),
             is_shown: false,
             is_cross_shown: false,
             methods: methods.into_iter().map(|(_, method)| method).collect(),
             span: one.span,
         }
+    }
+
+    /// Whether something stands right inside of the objects. Reaching it takes a trait.
+    fn owns_parts(&mut self, one: &program::Class) -> bool {
+        let owns = one.fields.iter().any(|field| matches!(field.ty, Type::Own(_)));
+        if owns {
+            self.uses.insert("carnelian_std::own::At".to_owned());
+        }
+        owns
     }
 
     /// What the fields allow Rust to derive.
@@ -204,47 +207,6 @@ impl Lowerer<'_> {
             None => "Self".to_owned(),
         });
         Function { public: true, gives, ..made }
-    }
-
-    /// What a field begins with. A function that works it out gives a pointer already.
-    fn first_value(&mut self, value: &program::Expr, boxed: bool) -> Expr {
-        if let program::ExprKind::Own(inner) = &value.kind {
-            let made = self.box_arg(inner, boxed);
-            let line = self.line(value.span);
-            return match inner.kind {
-                program::ExprKind::Call { .. } => self.help(Helper::TakeShared, vec![made, line]),
-                _ => made,
-            };
-        }
-
-        let made = self.box_arg(value, boxed);
-        let is_given = matches!(value.kind, program::ExprKind::Call { .. });
-        match by_steps() && is_shared(&value.ty) && !is_given {
-            true => shared(made),
-            false => made,
-        }
-    }
-
-    /// What each field of a class begins with, if the program can make one without a word. Then Rust can, too.
-    fn defaults(&mut self, one: &program::Class) -> Option<Vec<Expr>> {
-        if one.maker.is_some() || one.is_error || !one.generics.is_empty() {
-            return None;
-        }
-
-        let hidden = if one.ordered_fields() { Vec::new() } else { one.hidden() };
-        let shown = one.fields.iter().enumerate().filter(|(at, _)| !hidden.contains(at));
-        let defaults: Option<Vec<_>> =
-            shown.map(|(_, field)| Some((&field.default.as_ref()?.value, field.boxed))).collect();
-        let defaults = defaults.filter(|all| !all.is_empty())?;
-
-        let before = self.copies.len();
-        let args = defaults.into_iter().map(|(value, boxed)| self.first_value(value, boxed));
-        let args = args.collect();
-
-        for copy in &mut self.copies[before..] {
-            copy.span = one.span;
-        }
-        Some(args)
     }
 
     /// Methods of a type, each with the trait that it is for.

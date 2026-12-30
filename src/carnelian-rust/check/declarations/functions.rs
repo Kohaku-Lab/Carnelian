@@ -1,7 +1,6 @@
 //! Functions: their heads and their bodies.
 
-use std::collections::{BTreeSet, HashSet};
-use std::sync::Arc;
+use std::collections::HashSet;
 
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::open::is_only_lent;
@@ -120,11 +119,7 @@ impl Checker {
         }
         self.check_stored(&body);
         self.need_no_copy(&body);
-        let lent = self.lent_by(&head);
-        self.lends_out(&body);
-        if let (Some(lent), Some(written)) = (&lent, &function.gives) {
-            self.has_something_to_lend(lent, &head, written.name.span);
-        }
+        let lent = self.lending(function, &head, &body);
 
         let (cursors, relinks) = self.resolved_cursors();
         let is_spare = function.is_copy && !function.is_added
@@ -284,20 +279,6 @@ impl Checker {
         self.given(var, mode);
         self.name_var(name, var);
         var
-    }
-
-    /// The fields of all classes known here that are `own`.
-    fn own_fields(&mut self) -> Arc<BTreeSet<(String, String)>> {
-        let heads = &self.heads;
-        let all = self.own_fields.get_or_insert_with(|| {
-            let classes = heads.iter().filter(|(_, head)| head.is_class);
-            let fields = classes.flat_map(|(class, head)| {
-                let own = head.params.iter().filter(|one| matches!(one.ty, Type::Own(_)));
-                own.map(|one| (class.to_string(), one.name.clone()))
-            });
-            Arc::new(fields.collect())
-        });
-        all.clone()
     }
 
     /// Checks that a function cannot end without the value it promises.

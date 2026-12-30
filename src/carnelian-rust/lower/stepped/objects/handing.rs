@@ -1,12 +1,38 @@
 //! Things that go from one to another, and what is in them while they change.
 
 use crate::lower::forms::{Expr, Helper};
+use crate::lower::stepped::calls::Keeps;
 use crate::lower::stepped::{is_pointed, shared_as, Stepped};
 use crate::lower::types::itself;
-use crate::steps::Slot;
+use crate::program::Mode;
+use crate::steps::{Does, Slot};
 use crate::types::Type;
 
 impl Stepped<'_, '_> {
+    /// The Rust of what only goes from one to another, or behind a pointer.
+    pub fn handed(&mut self, does: &Does, args: &[Slot], ty: &Type) -> Option<(Expr, Keeps)> {
+        let as_it_is: Keeps = Box::new(|value| value);
+
+        Some(match does {
+            Does::HandsOver => (self.taken_out(args[0]), as_it_is),
+            Does::HoldsLent => {
+                let name = match self.body.slots[args[0]].given {
+                    Some(Mode::Mutable) => "LentMut",
+                    _ => "Lent",
+                };
+                let place = format!("carnelian_std::own::{name}::new");
+                (Expr::call(&place, Expr::Name(self.name(args[0]))), as_it_is)
+            }
+
+            Does::Holds if matches!(ty, Type::Tuple(_)) => (self.held_parts(args[0]), as_it_is),
+            Does::Holds => {
+                let keeps = if is_pointed(ty) { shared_as(ty) } else { as_it_is };
+                (Expr::Name(self.name(args[0])), keeps)
+            }
+            _ => return None,
+        })
+    }
+
     /// A tuple that came with some of its parts themselves, once each is behind a pointer.
     pub fn held_parts(&self, own: Slot) -> Expr {
         let Type::Tuple(types) = &self.body.slots[own].ty else { return Expr::Unit };
@@ -39,6 +65,7 @@ impl Stepped<'_, '_> {
             let pointer = Expr::call(&pointed, name);
             return self.low.help(Helper::TakeShared, vec![pointer, line]);
         }
+
         if ty.has_own_parts() {
             return self.given(name);
         }
@@ -57,6 +84,7 @@ impl Stepped<'_, '_> {
         let name = Expr::Name(self.name(slot));
         let ty = &self.body.slots[slot].ty;
         let has_parts = ty.has_own_parts() || self.low.has_own_fields(ty);
+
         if has_parts && !self.is_view(slot) {
             return self.low.asked(name);
         }

@@ -39,16 +39,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         out.line(0, &format!("\npub use crn::{shown};"), None);
     }
 
-    if !module.uses.is_empty() {
-        out.line(0, "", None);
-        for one in &module.uses {
-            // A file may only make or hand on what stands in others, and never look into it.
-            if one.starts_with("carnelian_std::own") {
-                out.line(0, "#[allow(unused_imports)]", None);
-            }
-            out.line(0, &format!("use {one} as _;"), None);
-        }
-    }
+    traits(&mut out, module);
     for (name, ty) in &module.callbacks {
         out.line(0, &format!("\ntype {name} = {ty};"), None);
     }
@@ -190,6 +181,20 @@ fn scalars(out: &mut Rust, module: &Module) {
     }
 }
 
+/// Brings the traits into the file whose methods it calls.
+fn traits(out: &mut Rust, module: &Module) {
+    if !module.uses.is_empty() {
+        out.line(0, "", None);
+    }
+    for one in &module.uses {
+        // A file may only make or hand on what stands in others, and never look into it.
+        if one.starts_with("carnelian_std::own") {
+            out.line(0, "#[allow(unused_imports)]", None);
+        }
+        out.line(0, &format!("use {one} as _;"), None);
+    }
+}
+
 /// Writes classes and errors.
 fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
     for one in &module.structs {
@@ -206,12 +211,14 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if one.is_shown {
             shown(out, one, false, module.needs.goes_round);
         }
+
         if module.needs.owns_objects && one.is_shared {
             super::classes::alone(out, one);
         }
         if one.owns_parts {
             super::classes::place(out, one);
         }
+
         cross_shown(out, one);
         records(out, one);
         if module.needs.copies_deeply && !one.is_error {

@@ -1,7 +1,7 @@
 //! Steps with lines of their own, and the ways out of them.
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::stepped::flow::slots::block_of;
+use crate::lower::stepped::flow::seen::block_of;
 use crate::lower::stepped::Stepped;
 use crate::lower::types::owned;
 use crate::program::Exit;

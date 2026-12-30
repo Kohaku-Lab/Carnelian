@@ -27,6 +27,7 @@ pub fn shared_as(ty: &Type) -> Box<dyn FnOnce(Expr) -> Expr> {
             let from = format!("{}::from", handle_name(name));
             Box::new(move |value| Expr::call(&from, value))
         }
+
         ty if ty.has_own_parts() => {
             Box::new(|value| Expr::call("carnelian_std::own::Root::new", value))
         }

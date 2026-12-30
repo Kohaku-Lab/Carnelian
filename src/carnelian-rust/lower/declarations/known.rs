@@ -204,7 +204,7 @@ impl<'a> Lowerer<'a> {
             consts: program.consts.iter().map(|one| const_name(&one.name)).collect(),
             field_names: of_fields(program, |field| field.name.clone()),
             classes: classes(program).map(|c| (c.name.path.clone(), c.name.clone())).collect(),
-            hidden: super::classes::hidden_fields(program),
+            hidden: crate::lower::declarations::classes::hidden_fields(program),
             brought: program.brought.clone(),
             uses: BTreeSet::new(),
 

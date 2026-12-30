@@ -3,7 +3,7 @@
 mod returned;
 
 use crate::check::checker::{Checker, Head};
-use crate::program::{Lent, Mode};
+use crate::program::{Lent, Mode, Stmt};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
@@ -58,6 +58,21 @@ impl Checker {
         };
         self.wrong_type(written.name.span, message, "give it as it is", format!("-> {ty}"));
         (ty, View::None)
+    }
+
+    /// What a function lends, where it has something to lend.
+    pub fn lending(
+        &mut self,
+        function: &tree::Function,
+        head: &Head,
+        body: &[Stmt],
+    ) -> Option<Lent> {
+        let lent = self.lent_by(head);
+        self.lends_out(body);
+        if let (Some(lent), Some(written)) = (&lent, &function.gives) {
+            self.has_something_to_lend(lent, head, written.name.span);
+        }
+        lent
     }
 
     /// What the result of a function may look at. That follows from the types alone, so whoever calls it needs to
