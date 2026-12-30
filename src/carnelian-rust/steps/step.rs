@@ -208,6 +208,8 @@ pub enum Does {
     /// A `@staticmethod` or `@classmethod`.
     Static {
         class: String,
+        /// What the open types of the class are.
+        class_types: Vec<Type>,
         name: String,
         types: Vec<Type>,
         open: Vec<usize>,

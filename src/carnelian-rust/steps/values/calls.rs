@@ -65,10 +65,10 @@ impl Writer {
 
             ExprKind::CallStatic(one) => {
                 let (class, name) = (one.class.clone(), one.name.clone());
-                let types = one.types.clone();
+                let (class_types, types) = (one.class_types.clone(), one.types.clone());
                 let (open, changes) = (open(&one.args), lent(&one.args, 0));
                 let views = viewed(&one.args, 0);
-                let does = Does::Static { class, name, types, open, changes, views };
+                let does = Does::Static { class, class_types, name, types, open, changes, views };
                 (does, self.values(&one.args))
             }
 

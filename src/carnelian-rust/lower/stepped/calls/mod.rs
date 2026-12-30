@@ -11,6 +11,7 @@ use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_shared, no_rust, shared, Stepped};
 use crate::lower::types::any_name;
+use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
@@ -176,28 +177,26 @@ impl Stepped<'_, '_> {
                 let (made, keeps) = self.result(into, one, args)?;
                 Some((made.awaited(), keeps))
             }
-            Does::Function { name: function, types, open, changes, views, .. }
-                if types.is_empty() =>
-            {
+            Does::Function { name: function, types, open, changes, views, .. } => {
                 let args = self.arguments(args, open, (views, changes));
-                let function = function_name(function, "");
+                let function = function_name(function, &in_brackets(types));
                 Some((Expr::Call { function, args }, as_it_is))
             }
 
-            Does::Method { name: method, types, open, changes, views, .. } if types.is_empty() => {
+            Does::Method { name: method, types, open, changes, views, .. } => {
                 let of = Expr::Name(self.name(args[0]));
                 let from_one =
                     |all: &[usize]| all.iter().filter_map(|at| at.checked_sub(1)).collect();
                 let (views, changes): (Vec<_>, Vec<_>) = (from_one(views), from_one(changes));
                 let args = self.arguments(&args[1..], open, (&views, &changes));
-                Some((of.method(&method_name(method), args), as_it_is))
+                let method = method_name(method) + &in_brackets(types);
+                Some((of.method(&method, args), as_it_is))
             }
 
-            Does::Static { class, name: method, types, open, changes, views, .. }
-                if types.is_empty() =>
-            {
+            Does::Static { class, class_types, name: method, types, open, changes, views } => {
                 let args = self.arguments(args, open, (views, changes));
-                let function = format!("{}::{}", type_name(class), method_name(method));
+                let class = type_name(class) + &in_brackets(class_types);
+                let function = format!("{class}::{}{}", method_name(method), in_brackets(types));
                 Some((Expr::Call { function, args }, as_it_is))
             }
             _ => None,

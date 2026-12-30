@@ -11,4 +11,5 @@ mod methods;
 
 pub use bytes_repr::{has_bytes, wrap_held};
 
+pub use functions::in_brackets;
 pub use lent::{kept, Hold};

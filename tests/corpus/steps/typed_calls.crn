@@ -1,0 +1,48 @@
+"""Calls that say their types."""
+
+
+class Shelf:
+    size: int
+
+    def empty[T](self) -> list[T]:
+        rows: list[T] = []
+        return rows
+
+    @staticmethod
+    def pair[T](one: T, other: T) -> list[T]:
+        return [one, other]
+
+
+class Pile[T]:
+    items: list[T]
+
+    @staticmethod
+    def new_one() -> Pile[T]:
+        return Pile([])
+
+
+def nothing[T]() -> list[T]:
+    return []
+
+
+def kept[T](xs: list[T], extra: T) -> list[T]:
+    return xs + [extra]
+
+
+def main():
+    names = nothing[str]()
+    names.append("ann")
+    print(names)
+
+    numbers = Shelf(3).empty[int]()
+    numbers.append(4)
+    print(numbers)
+
+    print(kept[int](numbers, 5))
+    print(Shelf.pair[str]("a", "b"))
+    print(kept[str | None](["a"], None))
+    print(len(nothing[Shelf]()))
+
+    pile = Pile[int].new_one()
+    pile.items.append(6)
+    print(pile.items)

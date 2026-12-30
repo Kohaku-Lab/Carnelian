@@ -1,0 +1,59 @@
+nothing
+make t0 = []
+leave to the caller with t0
+
+kept
+make t2 = [extra]
+call t3 = Join(xs, t2)
+leave to the caller with t3
+
+main
+call t3 = nothing()
+name names = t3
+make t4 = Text("ann")
+call Part(Append)(names, t4)
+call Builtin(Print)(names)
+make t5 = Int(3)
+call t6 = new Shelf(t5)
+call t7 = Shelf.empty(t6)
+name numbers = t7
+make t8 = Int(4)
+call Part(Append)(numbers, t8)
+call Builtin(Print)(numbers)
+make t9 = Int(5)
+call t10 = kept(numbers, t9)
+call Builtin(Print)(t10)
+make t11 = Text("a")
+make t12 = Text("b")
+call t13 = Shelf.pair(t11, t12)
+call Builtin(Print)(t13)
+make t14 = Text("a")
+make t15 = Some(t14)
+make t16 = [t15]
+make t17 = Nothing
+call t18 = kept(t16, t17)
+call Builtin(Print)(t18)
+call t19 = nothing()
+call t20 = Builtin(Len)(t19)
+call Builtin(Print)(t20)
+call t21 = Pile.new_one()
+name pile = t21
+name t22 = pile.items
+make t23 = Int(6)
+call Part(Append)(t22, t23)
+name t24 = pile.items
+call Builtin(Print)(t24)
+
+Shelf.empty
+make t2 = []
+name rows = t2
+leave to the caller with rows
+
+Shelf.pair
+make t2 = [one, other]
+leave to the caller with t2
+
+Pile.new_one
+make t0 = []
+call t1 = new Pile(t0)
+leave to the caller with t1
