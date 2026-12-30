@@ -1,5 +1,6 @@
 //! What stands right inside of something else, or is handed over, without a pointer to it.
 
+use crate::syntax::tree::Mode;
 use crate::types::Type;
 
 impl Type {
@@ -27,6 +28,12 @@ impl Type {
             }
             ty => ty.held().clone(),
         }
+    }
+
+    /// Whether a `view` of it has names for what is inside: an object, or a list that is lent to be changed
+    /// and has its things itself.
+    pub fn is_lent_as_place(&self, mode: Mode) -> bool {
+        matches!(self, Type::Class(..)) || mode == Mode::Mutable && self.has_own_parts()
     }
 
     /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.

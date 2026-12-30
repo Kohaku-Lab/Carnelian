@@ -111,7 +111,8 @@ impl Checker {
 
     /// Checks that `view` says something about a parameter: that something behind a pointer is lent.
     fn can_be_lent(&mut self, param: &tree::Param, ty: &Type) {
-        let is_held = matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_));
+        let is_object = matches!(ty, Type::Class(name, _) if !name.is_error);
+        let is_held = is_object || matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_));
         if is_held || *ty == Type::Broken || matches!(ty, Type::Rust(_)) && !ty.is_plain() {
             return;
         }

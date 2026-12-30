@@ -12,7 +12,7 @@ use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_pointed, is_shared, shared, shared_as, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
-use crate::program::{self, FileCall};
+use crate::program::{self, FileCall, Mode};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
 use crate::types::{Size, Type};
@@ -151,7 +151,12 @@ impl Stepped<'_, '_> {
             Does::HandsOver => return Some((self.taken_out(args[0]), as_it_is)),
             Does::HoldsLent => {
                 let lent = Expr::Name(self.name(args[0]));
-                return Some((Expr::call("carnelian_std::own::LentMut::new", lent), as_it_is));
+                let name = match self.body.slots[args[0]].given {
+                    Some(Mode::Mutable) => "LentMut",
+                    _ => "Lent",
+                };
+                let place = format!("carnelian_std::own::{name}::new");
+                return Some((Expr::call(&place, lent), as_it_is));
             }
             Does::Holds if matches!(ty, Type::Tuple(_)) => {
                 return Some((self.held_parts(args[0]), as_it_is));
@@ -263,11 +268,11 @@ impl Stepped<'_, '_> {
 
         let arg = |(at, &slot): (usize, &Slot)| match views.contains(&at) {
             true if self.is_view(slot) => Expr::Name(self.name(slot)),
-            true if changes.contains(&at) && is_shared(&self.body.slots[slot].ty) => {
+            true if changes.contains(&at) && is_pointed(&self.body.slots[slot].ty) => {
                 Expr::BorrowMut(Box::new(self.changed(slot).deref()))
             }
             true if changes.contains(&at) => self.low.lend_receiver(&self.local(slot)),
-            true if !is_shared(&self.body.slots[slot].ty) => self.looked_at(slot),
+            true if !is_pointed(&self.body.slots[slot].ty) => self.looked_at(slot),
             true => Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow(),
             false if open.contains(&at) => self.looked_at(slot),
             false => self.passed(slot),

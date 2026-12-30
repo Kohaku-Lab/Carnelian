@@ -1,0 +1,46 @@
+"""Objects that are lent, and objects that are handed over."""
+
+
+class Server:
+    name: str
+    port: int
+    tags: list[str]
+
+
+def made(name: str) -> own Server:
+    server = Server(name, 80, [])
+    server.tags.append("new")
+    return server
+
+
+def said(server: view Server) -> str:
+    first = server.tags[0]
+    return f"{server.name}:{server.port} {first} {len(server.tags)}"
+
+
+def moved(mutable server: view Server, port: int):
+    server.port = port
+    server.tags.append(str(port))
+
+
+def kept(server: own Server) -> str:
+    server.name += "!"
+    return server.name
+
+
+def best(all: view list[own Server]) -> str:
+    found = all[0]
+    for one in all:
+        if one.port > found.port:
+            found = one
+    return found.name
+
+
+def main():
+    one = made("a")
+    other = one
+    moved(one, 90)
+    print(said(other), said(one))
+    print(one)
+    print(kept(made("b")))
+    print(best([made("x"), Server("y", 443, [])]))

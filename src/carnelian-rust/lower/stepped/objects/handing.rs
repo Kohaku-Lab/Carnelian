@@ -55,7 +55,9 @@ impl Stepped<'_, '_> {
     /// What is in the object of a slot, to call something that changes it.
     pub fn changed(&self, slot: Slot) -> Expr {
         let name = Expr::Name(self.name(slot));
-        if self.body.slots[slot].ty.has_own_parts() && !self.is_view(slot) {
+        let ty = &self.body.slots[slot].ty;
+        let has_parts = ty.has_own_parts() || self.low.has_own_fields(ty);
+        if has_parts && !self.is_view(slot) {
             return self.low.asked(name);
         }
         match self.is_view(slot) {

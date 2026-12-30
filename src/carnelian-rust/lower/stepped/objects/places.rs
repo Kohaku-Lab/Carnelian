@@ -202,6 +202,10 @@ impl<'s> Stepped<'s, '_> {
             return StmtKind::Value(self.no_rust("a new value further in"));
         }
 
+        // A field that is only a pointer or a number moves nothing.
+        if matches!(last, Link::Field(_)) {
+            self.low.plan.asks = None;
+        }
         let of = self.changed(place.root);
         match last {
             Link::Item(at) => {

@@ -161,7 +161,9 @@ impl Writer {
             does.itself(),
             Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value
         );
-        if calls && args.iter().any(|arg| self.slots[*arg].is_part) {
+        let is_place =
+            |slot: &Kept| slot.is_part || slot.is_lent && matches!(slot.ty, Type::Class(..));
+        if calls && args.iter().any(|arg| is_place(&self.slots[*arg])) {
             return true;
         }
 

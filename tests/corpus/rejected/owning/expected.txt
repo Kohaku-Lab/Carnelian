@@ -1,9 +1,3 @@
-main.crn:5:16: type: `own` stands before a parameter, a result, or what a list or a dict holds
-  |
-5 |     items: own list[int]
-  |                ^^^^
-  = leave it out: list[int]
-
 main.crn:8:18: type: int is so small that it is always copied
   |
 8 | def small(n: own int) -> own int:

@@ -145,11 +145,12 @@ impl Lowerer<'_> {
             (0..body.slots.len()).filter(|slot| is_pointer(&body.slots[*slot])).collect();
 
         self.plan.own = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_own).collect();
-        self.plan.parts = (0..body.slots.len()).filter(|slot| body.slots[*slot].is_part).collect();
+        self.plan.parts =
+            (0..body.slots.len()).filter(|slot| is_place(&body.slots[*slot])).collect();
         if body
             .slots
             .iter()
-            .any(|kept| kept.is_part || kept.ty.has_own_parts() || self.has_own_fields(&kept.ty))
+            .any(|kept| is_place(kept) || kept.ty.has_own_parts() || self.has_own_fields(&kept.ty))
         {
             self.uses.insert("carnelian_std::own::At".to_owned());
         }
@@ -180,6 +181,11 @@ impl Lowerer<'_> {
 /// Whether a slot is a pointer that Rust does not hide behind a name.
 fn is_pointer(kept: &crate::steps::Kept) -> bool {
     is_shared(&kept.ty) && !kept.is_view && !kept.is_own
+}
+
+/// Whether a slot is a name for something without a pointer to it, or a place that somebody lends.
+fn is_place(kept: &crate::steps::Kept) -> bool {
+    kept.is_part || kept.is_lent
 }
 
 /// How a slot is held.

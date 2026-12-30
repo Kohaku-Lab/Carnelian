@@ -1,0 +1,39 @@
+"""Fields that hold their things themselves."""
+
+
+class Item:
+    name: str
+    count: int
+
+
+class Shop:
+    name: str
+    items: own list[own Item]
+    best: own Item
+    prices: own dict[str, int] = {}
+
+    def add(mutable self, name: str, count: int):
+        self.items.append(Item(name, count))
+        self.prices[name] = count * 2
+
+    def total(self) -> int:
+        return sum([item.count for item in self.items])
+
+
+def main():
+    shop = Shop("s", [Item("tea", 1)], Item("gold", 9))
+    same = shop
+    shop.add("milk", 4)
+    print(shop.total(), same.total(), len(shop.items))
+    print(shop)
+    best = shop.best
+    best.count += 1
+    print(same.best.count, best.name)
+    shop.best = Item("ring", 2)
+    print(shop.best, shop.prices)
+    first = shop.items[0]
+    first.name += "!"
+    print(shop.items[0].name, shop.items)
+    print(shop == same, Shop("t", [], Item("x", 1)) == shop)
+    shop.items = [Item("last", 7)]
+    print(same.items, shop.total())

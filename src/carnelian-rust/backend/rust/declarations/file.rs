@@ -41,7 +41,13 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
 
     if !module.uses.is_empty() {
         out.line(0, "", None);
-        module.uses.iter().for_each(|one| out.line(0, &format!("use {one} as _;"), None));
+        for one in &module.uses {
+            // A file may only make or hand on what stands in others, and never look into it.
+            if one.starts_with("carnelian_std::own") {
+                out.line(0, "#[allow(unused_imports)]", None);
+            }
+            out.line(0, &format!("use {one} as _;"), None);
+        }
     }
     for (name, ty) in &module.callbacks {
         out.line(0, &format!("\ntype {name} = {ty};"), None);

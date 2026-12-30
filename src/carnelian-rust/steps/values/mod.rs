@@ -6,7 +6,7 @@ mod order;
 mod places;
 mod walks;
 
-use crate::program::{Comparison, Expr, ExprKind, Logic, Mode};
+use crate::program::{Comparison, Expr, ExprKind, Logic};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Make, Slot, Step};
 use crate::types::Type;
@@ -69,7 +69,7 @@ impl Writer {
     /// Whether a parameter is lent to be changed, and has things right inside of it that can have names.
     fn has_lent_parts(&self, var: Slot) -> bool {
         let kept = &self.slots[var];
-        kept.is_view && kept.given == Some(Mode::Mutable) && kept.ty.has_own_parts()
+        kept.is_view && kept.given.is_some_and(|mode| kept.ty.is_lent_as_place(mode))
     }
 
     /// Several values, one after the other.

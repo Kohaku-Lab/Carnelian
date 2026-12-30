@@ -1,0 +1,126 @@
+main
+make t4 = Text("s")
+make t5 = Text("tea")
+make t6 = Int(1)
+call t7 = new Item(t5, t6)
+call t8 = HandsOver(t7)
+make t9 = [t8]
+call t10 = HandsOver(t9)
+make t11 = Text("gold")
+make t12 = Int(9)
+call t13 = new Item(t11, t12)
+call t14 = HandsOver(t13)
+make t15 = {}
+call t16 = HandsOver(t15)
+call t17 = new Shop(t4, t10, t14, t16)
+name shop = t17
+name same = shop
+make t18 = Text("milk")
+make t19 = Int(4)
+call Shop.add(shop, t18, t19)
+call t20 = Shop.total(shop)
+call t21 = Shop.total(same)
+name t22 = shop.items
+call t23 = Builtin(Len)(t22)
+call LetGo(t22)
+call Builtin(Print)(t20, t21, t23)
+call Builtin(Print)(shop)
+name t24 = shop.best
+name best = t24
+name t25 = best.count
+make t26 = Int(1)
+call t27 = Compute(Add)(t25, t26)
+put best.count = t27
+name t28 = same.best
+name t29 = t28.count
+call LetGo(t28)
+name t30 = best.name
+call LetGo(best)
+call Builtin(Print)(t29, t30)
+make t31 = Text("ring")
+make t32 = Int(2)
+call t33 = new Item(t31, t32)
+call t34 = HandsOver(t33)
+put shop.best = t34
+name t35 = shop.best
+name t36 = shop.prices
+call Builtin(Print)(t35, t36)
+call LetGo(t36)
+call LetGo(t35)
+name t37 = shop.items
+make t38 = Int(0)
+name t39 = t37[t38]
+call LetGo(t37)
+name first = t39
+name t40 = first.name
+make t41 = Text("!")
+call t42 = Join(t40, t41)
+put first.name = t42
+call LetGo(first)
+name t43 = shop.items
+make t44 = Int(0)
+name t45 = t43[t44]
+call LetGo(t43)
+name t46 = t45.name
+call LetGo(t45)
+name t47 = shop.items
+call Builtin(Print)(t46, t47)
+call LetGo(t47)
+call t48 = Compare(Equal)(shop, same)
+make t49 = Text("t")
+make t50 = []
+call t51 = HandsOver(t50)
+make t52 = Text("x")
+make t53 = Int(1)
+call t54 = new Item(t52, t53)
+call t55 = HandsOver(t54)
+make t56 = {}
+call t57 = HandsOver(t56)
+call t58 = new Shop(t49, t51, t55, t57)
+call t59 = Compare(Equal)(t58, shop)
+call Builtin(Print)(t48, t59)
+make t60 = Text("last")
+make t61 = Int(7)
+call t62 = new Item(t60, t61)
+call t63 = HandsOver(t62)
+make t64 = [t63]
+call t65 = HandsOver(t64)
+put shop.items = t65
+name t66 = same.items
+call t67 = Shop.total(shop)
+call Builtin(Print)(t66, t67)
+call LetGo(t66)
+
+Shop.add
+name t3 = self.items
+call t4 = new Item(name, count)
+call t5 = HandsOver(t4)
+call Part(Append)(t3, t5)
+call LetGo(t3)
+make t6 = Int(2)
+call t7 = Compute(Multiply)(count, t6)
+name t8 = self.prices
+put t8[name] = t7
+call LetGo(t8)
+
+Shop.total
+make t2 = []
+name t3 = self.items
+make t4 = Int(0)
+name t5 = t4
+loop 1:
+  call t6 = Count(t3)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
+    leave behind 1
+  name t8 = t3[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name item = t8
+  name t11 = item.count
+  call LetGo(item)
+  call Part(Append)(t2, t11)
+call LetGo(t3)
+call t12 = Builtin(Sum)(t2)
+leave to the caller with t12

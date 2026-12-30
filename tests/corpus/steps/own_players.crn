@@ -1,0 +1,21 @@
+"""Objects that stand right inside of a list."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+def main():
+    team: list[own Player] = [Player("ann", 10), Player("bo", 3)]
+    team.append(Player("cy", 7))
+    weakest = team[0]
+    for player in team:
+        if player.hp < weakest.hp:
+            weakest = player
+    weakest.hp += 5
+    print(weakest.name, team[1].hp, len(team))
+    for player in team:
+        player.hp *= 2
+    print([player.hp for player in team])
+    print(team)
