@@ -28,23 +28,19 @@ impl Interface<'_> {
             value = value.to_text();
         }
 
-        let written = if self.named(&d.value) { "...".to_owned() } else { d.written.clone() };
+        let written = if self.is_literal(&d.value) { d.written.clone() } else { "...".to_owned() };
         Some(PyDefault { value, written })
     }
 
-    /// Whether the spelling of a default refers to something not defined in Python.
-    fn named(&self, value: &program::Expr) -> bool {
+    /// Whether the spelling of a default means the same in Python, without any name of the program.
+    fn is_literal(&self, value: &program::Expr) -> bool {
         if let Some(written) = self.made_for(value) {
-            return self.named(written);
+            return self.is_literal(written);
         }
 
-        matches!(
-            value.kind,
-            ExprKind::Call { .. }
-                | ExprKind::Const(_)
-                | ExprKind::ClassConst { .. }
-                | ExprKind::Variant { .. }
-        ) || value.children().into_iter().any(|one| self.named(one))
+        let is_known =
+            [is_scalar, has_parts, is_only_seen_as].iter().any(|is_it| is_it(&value.kind));
+        is_known && value.children().into_iter().all(|one| self.is_literal(one))
     }
 
     /// What the program writes for a default, when the compiler made a function for it at that place.
@@ -130,4 +126,47 @@ fn inside(value: Expr) -> Expr {
         Expr::Negate(inner) => Expr::Negate(Box::new(inside(*inner))),
         other => other,
     }
+}
+
+/// Whether this is one number, text or the like, which Python writes in the same way.
+fn is_scalar(kind: &ExprKind) -> bool {
+    matches!(
+        kind,
+        ExprKind::Int(_)
+            | ExprKind::BigInt(..)
+            | ExprKind::Float(_)
+            | ExprKind::Bool(_)
+            | ExprKind::Text(_)
+            | ExprKind::Bytes(_)
+            | ExprKind::Nothing
+    )
+}
+
+/// Whether Python writes this in the same way when it does so with the parts.
+fn has_parts(kind: &ExprKind) -> bool {
+    matches!(
+        kind,
+        ExprKind::List(_)
+            | ExprKind::Dict(_)
+            | ExprKind::Set(_)
+            | ExprKind::Tuple(_)
+            | ExprKind::Negate(_)
+            | ExprKind::Arithmetic { .. }
+    )
+}
+
+/// Whether this is a value as another type has it, which the program does not write.
+fn is_only_seen_as(kind: &ExprKind) -> bool {
+    matches!(
+        kind,
+        ExprKind::Some(_)
+            | ExprKind::AsAny(_)
+            | ExprKind::Open { .. }
+            | ExprKind::ToFloat(_)
+            | ExprKind::Widened(_)
+            | ExprKind::Narrowed(_)
+            | ExprKind::Give(_)
+            | ExprKind::View(_)
+            | ExprKind::Own(_)
+    )
 }

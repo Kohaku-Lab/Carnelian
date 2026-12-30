@@ -364,7 +364,7 @@ def test_the_stub_knows_which_part_is_new(team: ModuleType):
     rows.append([3])
     rows[0].append(4)
     assert rows == [[1, 4], [2], [3]] and numbers == [1]
-    assert "-> list[_Sequence[int]]:" in (TEAM / "expected.pyi").read_text(encoding="utf-8")
+    assert "-> list[list[int]]:" in (TEAM / "expected.pyi").read_text(encoding="utf-8")
 
 
 def names(function: ast.FunctionDef) -> list[str]:
