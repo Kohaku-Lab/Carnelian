@@ -217,7 +217,7 @@ impl Lowerer<'_> {
         let made = self.value(of);
         let list = match made.rep {
             Rep::New | Rep::Place if !chained => made.expr.borrow().as_slice(),
-            _ => made.expr,
+            _ => made.expr.as_array(),
         };
         let is_list = matches!(made.rep, Rep::New | Rep::Place | Rep::Ref | Rep::Slice);
         let list = self.chained_by("iter", list, chained || !is_list);

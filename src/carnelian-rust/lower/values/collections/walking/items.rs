@@ -97,7 +97,7 @@ impl Lowerer<'_> {
             && !walk.items.as_slice().first().is_some_and(Slot::has_list)
             && !matches!(&of.ty, Type::List(item) | Type::Set(item) if item.is_plain())
         {
-            let expr = self.plain(of);
+            let expr = self.plain(of).as_array();
             let list = self.chained_by("into_iter", expr, chained);
             return Some((self.item(walk, By::Value), list));
         }

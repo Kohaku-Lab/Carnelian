@@ -59,7 +59,7 @@ pub fn least(words: &[String]) -> Result<f64, ParseError> {
 
 pub fn selected() -> Vec<String> {
     let mut out = Vec::new();
-    for w in vec![String::new(), "a".to_owned(), "b".to_owned()] {
+    for w in [String::new(), "a".to_owned(), "b".to_owned()] {
         if !w.is_empty() {
             out.push(w);
         }

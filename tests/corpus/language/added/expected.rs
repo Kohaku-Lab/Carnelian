@@ -132,7 +132,7 @@ pub fn main() {
     println!("{} {} {}", StrMethods::loud(&text.to_owned()), StrMethods::loud(&"x".to_owned()), StrMethods::loud(&StrMethods::first_word(&text.to_owned())));
     println!("{} {} {}", crn::repr(&areas(&[Box::new(n) as Box<dyn Shape>, Box::new(text.to_owned()) as Box<dyn Shape>, Box::new(3_i64) as Box<dyn Shape>])), crn::float_text(largest::<i64>(&[1, 2, 3])), crn::float_text(largest(&["a".to_owned(), "bcd".to_owned()])));
     println!("{} {}", crn::float_text(n.twice()), crn::float_text(text.to_owned().twice()));
-    for word in vec!["a b".to_owned(), "c".to_owned()] {
+    for word in ["a b".to_owned(), "c".to_owned()] {
         println!("{} {}", StrMethods::loud(&word), StrMethods::first_word(&word));
     }
 }

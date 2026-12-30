@@ -8,7 +8,7 @@ pub fn add(groups: &mut carnelian_std::Dict<String, Vec<i64>>, key: &str, value:
 
 pub fn main() {
     let mut groups = carnelian_std::Dict::<String, Vec<i64>>::new();
-    for key in vec!["a".to_owned(), "b".to_owned(), "a".to_owned()] {
+    for key in ["a".to_owned(), "b".to_owned(), "a".to_owned()] {
         add(&mut groups, &key, 3);
     }
     groups.get_or_insert_ref_with("b", Vec::new).push(42);

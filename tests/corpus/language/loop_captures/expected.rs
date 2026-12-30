@@ -50,7 +50,7 @@ pub fn loop_def() {
 
 pub fn loop_pair() {
     let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
-    for (i, word) in (0_i64..).zip(vec!["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].into_iter()) {
+    for (i, word) in (0_i64..).zip(["a".to_owned(), "bb".to_owned(), "ccc".to_owned()].into_iter()) {
         let a = word.chars().count() as i64;
         let b = i;
         fs.push(std::sync::Arc::new(move || -> i64 {

@@ -29,6 +29,14 @@ impl Expr {
         Expr::Borrow(Box::new(self))
     }
 
+    /// `[a, b]` for `vec![a, b]`, for something that is only gone through.
+    pub fn as_array(self) -> Expr {
+        match self {
+            Expr::Items(items) => Expr::Array(items),
+            other => other,
+        }
+    }
+
     /// The same as a slice: `&[items]` in place of `&vec![items]`.
     pub fn as_slice(self) -> Expr {
         match self {

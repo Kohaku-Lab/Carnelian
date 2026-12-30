@@ -73,7 +73,10 @@ impl Lowerer<'_> {
             _ => None,
         };
         match (by, method, own) {
-            ("into_iter", "", _) if !is_borrowed => Some(list.clone()),
+            ("into_iter", "", _) if !is_borrowed => Some(match list {
+                Expr::Array(items) => Expr::Items(items.clone()),
+                list => list.clone(),
+            }),
             ("iter", "copied", Some(Expr::Array(items))) => Some(Expr::Items(items.clone())),
             ("iter", "copied", Some(own)) if self.can_take(of) => Some(own.clone()),
 

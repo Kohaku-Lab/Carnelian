@@ -79,7 +79,7 @@ impl Lowerer<'_> {
             return None;
         }
 
-        let list = self.plain(of);
+        let list = self.plain(of).as_array();
         self.reps[item] = Rep::Place;
         Some((self.plan.rust(item), list))
     }
