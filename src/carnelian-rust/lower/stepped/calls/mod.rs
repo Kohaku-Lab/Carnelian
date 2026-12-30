@@ -107,11 +107,16 @@ impl Stepped<'_, '_> {
                 return Some((Expr::Call { function, args }, as_it_is));
             }
 
+            Does::Await(one) => {
+                let (made, keeps) = self.result(into, one, args)?;
+                return Some((made.awaited(), keeps));
+            }
             Does::Function { name: function, types, open } if types.is_empty() => {
                 let args = self.arguments(args, open);
                 let function = path(function, name);
                 return Some((Expr::Call { function, args }, as_it_is));
             }
+
             Does::Method { name: method, types, open, .. } if types.is_empty() => {
                 let of = Expr::Name(self.name(args[0]));
                 let args = self.arguments(&args[1..], open);
@@ -136,6 +141,7 @@ impl Stepped<'_, '_> {
         does: &Does,
         args: &[Slot],
         ty: Type,
+
         keeps: bool,
     ) -> Option<(Expr, Keeps)> {
         let kind = self.kind(does, args, &ty)?;
@@ -176,10 +182,10 @@ pub fn functions(lines: &[Line]) -> Vec<&str> {
     let mut all = Vec::new();
 
     for line in lines {
-        if let Step::Call { does: Does::Function { name, .. }, .. }
-        | Step::Try { does: Does::Function { name, .. }, .. } = &line.step
-        {
-            all.push(name.as_str());
+        if let Step::Call { does, .. } | Step::Try { does, .. } = &line.step {
+            if let Does::Function { name, .. } = does.itself() {
+                all.push(name.as_str());
+            }
         }
         all.extend(flow::below(&line.step).into_iter().flat_map(|(lines, _)| functions(lines)));
     }

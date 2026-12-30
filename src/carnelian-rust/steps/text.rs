@@ -151,6 +151,7 @@ impl Text<'_> {
     /// What is done with what.
     fn call(&self, into: Option<Slot>, does: &Does, args: &[Slot]) -> String {
         let does = match does {
+            Does::Await(one) => return self.call(into, one, args).replacen("call ", "await ", 1),
             Does::Function { name, .. } => name.clone(),
             Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
                 format!("{class}.{name}")

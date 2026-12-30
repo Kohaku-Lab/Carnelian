@@ -62,7 +62,7 @@ impl<'s> Stepped<'s, '_> {
         let Kind::Error(raises) = &self.body.slots[error].kind else {
             return;
         };
-        let name = match does {
+        let name = match does.itself() {
             Does::Function { name, .. } => name.clone(),
             Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
                 format!("{class}.{name}")

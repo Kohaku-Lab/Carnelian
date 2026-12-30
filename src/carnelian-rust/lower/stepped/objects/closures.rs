@@ -13,6 +13,7 @@ impl<'s> Stepped<'s, '_> {
         into: Slot,
         params: &[Slot],
         captures: &[Slot],
+
         lines: &'s [Line],
     ) -> StmtKind {
         let Type::Function(signature) = &self.body.slots[into].ty else {
@@ -27,6 +28,7 @@ impl<'s> Stepped<'s, '_> {
         for &slot in captures {
             self.capture(slot, &mut bindings, &mut body);
         }
+
         let params = params
             .iter()
             .zip(&signature.takes)

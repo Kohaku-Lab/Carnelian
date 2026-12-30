@@ -31,6 +31,7 @@ impl<'a> Flow<'a> {
     /// Goes through a block, and gives what is there at its end.
     fn lines(&mut self, lines: &'a [Line], mut there: There) -> There {
         let block = block_of(lines);
+
         for (at, line) in lines.iter().enumerate() {
             let mut now = there?;
             self.slots.before(block, at).iter().for_each(|slot| {
@@ -100,6 +101,7 @@ impl<'a> Flow<'a> {
         match step {
             Step::Loop { way, body } => {
                 self.frames.push(Frame::Way(*way));
+
                 // The second round has what the first one left.
                 for _ in 0..2 {
                     let end = self.lines(body, Some(now.clone()));
@@ -138,6 +140,7 @@ impl<'a> Flow<'a> {
     /// Goes away, through what runs on every way out.
     fn leaves(&mut self, to: Way, now: HashSet<Slot>) {
         let mut there = Some(now);
+
         if !matches!(to, Way::Stop | Way::Never) {
             let around = self.frames.clone();
             for at in (way_out(&around, to)..around.len()).rev() {

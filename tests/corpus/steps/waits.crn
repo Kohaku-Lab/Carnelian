@@ -1,0 +1,36 @@
+"""What waits happens in order, and sees the same objects before and behind."""
+
+
+class NoName(Exception):
+    pass
+
+
+class Shop:
+    orders: list[str]
+    open: bool = True
+
+    async def order(mutable self, name: str) -> int raise NoName:
+        if name == "":
+            raise NoName("no name")
+        self.orders.append(name)
+        return len(self.orders)
+
+
+async def add(mutable shop: Shop, mutable names: list[str]) -> str raise NoName:
+    first = await shop.order(names[0]) or raise
+    names.append("late")
+    return f"{first} {len(names)}"
+
+
+async def main():
+    shop = Shop([])
+    names = ["ann", "bo"]
+    print(await add(shop, names) or stop, names, shop.orders)
+    print((await shop.order("cy") or stop) + (await shop.order("di") or stop))
+    try:
+        await shop.order("") or raise
+    except NoName as error:
+        print(error)
+    for name in names:
+        await shop.order(name) or stop
+    print(shop.orders)

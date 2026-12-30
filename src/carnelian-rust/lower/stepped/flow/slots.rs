@@ -74,6 +74,7 @@ impl Slots {
             self.used.insert(slot);
         }
         let gets = |how: How| seen.iter().filter(move |one| one.how == how).collect::<Vec<_>>();
+
         let firsts = match gets(How::First) {
             // Each of its values comes in a branch, and none of them is known to be the first.
             none if none.is_empty() => gets(How::Again),

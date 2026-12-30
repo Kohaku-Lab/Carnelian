@@ -202,6 +202,8 @@ pub enum Does {
         types: Vec<Type>,
         open: Vec<usize>,
     },
+    /// The same for one that has to be waited for. Others may run meanwhile, so nothing is held.
+    Await(Box<Does>),
     /// Makes an object the way its class says. It says itself what the fields at `left_out` are.
     New {
         class: String,
@@ -272,4 +274,14 @@ pub enum Does {
     },
     /// The next item, or `None` behind the last.
     Next,
+}
+
+impl Does {
+    /// What is done, whether or not it has to be waited for.
+    pub fn itself(&self) -> &Does {
+        match self {
+            Does::Await(one) => one,
+            one => one,
+        }
+    }
 }

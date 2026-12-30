@@ -1,5 +1,6 @@
 """Programs in `tests/corpus/steps`, made by their steps: Python and Rust print the same."""
 
+import asyncio
 import contextlib
 import io
 import os
@@ -29,7 +30,9 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
 
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
-        as_python(program.read_text(encoding="utf-8")).main()
+        done = as_python(program.read_text(encoding="utf-8")).main()
+        if done is not None:
+            asyncio.run(done)
     assert ran.returncode == 0, ran.stderr
     assert len(ran.stdout.splitlines()) > 1
     assert ran.stdout.splitlines() == said.getvalue().splitlines()

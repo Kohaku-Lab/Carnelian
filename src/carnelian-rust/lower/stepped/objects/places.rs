@@ -13,6 +13,7 @@ impl<'s> Stepped<'s, '_> {
         if let Make::Closure { params, captures, body, .. } = what {
             return self.closure(into, params, captures, body);
         }
+
         if let Make::Object { class, fields } = what {
             let made = self.object(class, fields);
             return self.first(into, made, false);

@@ -123,6 +123,7 @@ impl<'s> Stepped<'s, '_> {
     fn leave(&mut self, to: Way, with: Option<Slot>) -> Vec<StmtKind> {
         let from = way_out(&self.frames, to);
         let mut lines = Vec::new();
+
         if !matches!(to, Way::Stop | Way::Never) {
             let around = self.frames.clone();
             for at in (from..around.len()).rev() {

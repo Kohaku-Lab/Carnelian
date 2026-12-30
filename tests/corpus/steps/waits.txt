@@ -1,0 +1,75 @@
+add
+make t3 = Int(0)
+name t4 = names[t3]
+await t5 = Shop.order(shop, t4)
+failed error6:
+  leave failed to the caller with error6
+name first = t5
+make t7 = Text("late")
+call Part(Append)(names, t7)
+call t8 = Builtin(Len)(names)
+call t9 = format _ " " _(first, t8)
+leave to the caller with t9
+
+main
+make t4 = []
+make t5 = Bool(true)
+call t6 = new Shop(t4, t5)
+name shop = t6
+make t7 = Text("ann")
+make t8 = Text("bo")
+make t9 = [t7, t8]
+name names = t9
+await t10 = add(shop, names)
+failed error11:
+  leave stop with error11
+name t12 = shop.orders
+call Builtin(Print)(t10, names, t12)
+make t13 = Text("cy")
+await t14 = Shop.order(shop, t13)
+failed error15:
+  leave stop with error15
+make t16 = Text("di")
+await t17 = Shop.order(shop, t16)
+failed error18:
+  leave stop with error18
+call t19 = Compute(Add)(t14, t17)
+call Builtin(Print)(t19)
+try 1:
+  make t20 = Text("")
+  await t21 = Shop.order(shop, t20)
+  failed error22:
+    leave failed to try 1 with error22
+except NoName in error23:
+  name error = error23
+  call Builtin(Print)(error)
+make t24 = Int(0)
+name t25 = t24
+loop 1:
+  call t26 = Count(names)
+  call t27 = Compare(Less)(t25, t26)
+  if not t27:
+    leave behind 1
+  name t28 = names[t25]
+  make t29 = Int(1)
+  call t30 = Compute(Add)(t25, t29)
+  put t25 = t30
+  name name = t28
+  await t31 = Shop.order(shop, name)
+  failed error32:
+    leave stop with error32
+name t33 = shop.orders
+call Builtin(Print)(t33)
+
+Shop.order
+make t2 = Text("")
+call t3 = Compare(Equal)(name, t2)
+if t3:
+  make t4 = Text("no name")
+  call t5 = new NoName(t4)
+  leave failed to the caller with t5
+name t6 = self.orders
+call Part(Append)(t6, name)
+name t7 = self.orders
+call t8 = Builtin(Len)(t7)
+leave to the caller with t8

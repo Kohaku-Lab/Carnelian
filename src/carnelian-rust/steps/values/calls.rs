@@ -21,10 +21,15 @@ impl Writer {
 
     /// Calls of functions, methods and classes.
     fn of_program(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
-        if is_async(value) {
-            self.misses("await");
+        let (does, args) = self.of_program_itself(value)?;
+        match waits(value) {
+            true => Some((Does::Await(Box::new(does)), args)),
+            false => Some((does, args)),
         }
+    }
 
+    /// The same without waiting for it.
+    fn of_program_itself(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
         Some(match &value.kind {
             ExprKind::Call { function, types, is_told, args, .. } => {
                 let types = if *is_told { Vec::new() } else { types.clone() };
@@ -168,12 +173,11 @@ impl Writer {
     }
 }
 
-/// Whether a call itself has to be waited for.
-fn is_async(value: &Expr) -> bool {
+/// Whether a call of a function of the program has to be waited for. That of a crate says so itself.
+fn waits(value: &Expr) -> bool {
     match &value.kind {
         ExprKind::Call { is_async, .. } | ExprKind::CallMethod { is_async, .. } => *is_async,
         ExprKind::CallStatic(one) => one.is_async,
-        ExprKind::Rust(one) => one.is_async,
         _ => false,
     }
 }

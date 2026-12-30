@@ -44,6 +44,7 @@ impl Writer {
             Type::Dict(..) => (Make::Dict(Vec::new()), Method::Update),
             _ => return self.misses("this expansion"),
         };
+
         let into = self.make(empty, ty.clone());
         for part in parts {
             let from = self.value(part);
