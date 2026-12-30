@@ -41,6 +41,7 @@ impl Plain<'_> {
                 let name = self.field(root, name);
                 self.at_place(into, Expr::Field { of, name })
             }
+
             Link::Part(at) => {
                 let of = Box::new(self.inside(root));
                 let name = self.part_name(root, *at);
@@ -51,6 +52,7 @@ impl Plain<'_> {
                 if self.item_of(root) == Helper::CharAt {
                     self.note_scan();
                 }
+
                 let of = self.looked_at(root);
                 let at = self.name(*at);
 

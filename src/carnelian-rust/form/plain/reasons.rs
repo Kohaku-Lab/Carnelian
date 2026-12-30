@@ -9,6 +9,8 @@ use crate::types::Type;
 
 /// Where something stands that a slot is a name for.
 enum Origin {
+    /// The very thing in this slot.
+    Same(Slot),
     /// A part of what is in this slot.
     Part(Slot),
     /// An item of what a loop goes through.
@@ -52,6 +54,8 @@ impl Plain<'_> {
             let found = origin(self, &self.body.lines, here);
             let Some(origin) = found.filter(|_| !self.body.slots[here].changes) else { break };
             let (of, is_piece) = match origin {
+                Origin::Same(of) if of == slot => break,
+                Origin::Same(of) => return self.why(of),
                 Origin::Part(of) => (of, false),
                 Origin::Item(of) => {
                     is_item = true;
@@ -137,7 +141,12 @@ fn origin(plain: &Plain<'_>, lines: &[Line], slot: Slot) -> Option<Origin> {
                 // Only a loop counts with a number of its own.
                 let is_item = matches!(place.path.as_slice(), [Link::Item(at)]
                     if plain.body.slots[*at].name.is_none() && plain.body.slots[*at].changes);
-                Some(if is_item { Origin::Item(place.root) } else { Origin::Part(place.root) })
+
+                Some(match is_item {
+                    true => Origin::Item(place.root),
+                    false if place.path.is_empty() => Origin::Same(place.root),
+                    false => Origin::Part(place.root),
+                })
             }
 
             Step::Call { into: Some(into), does: Does::Entry(_), args } if *into == slot => {
@@ -147,6 +156,7 @@ fn origin(plain: &Plain<'_>, lines: &[Line], slot: Slot) -> Option<Origin> {
             step => {
                 let mut fills = Uses::of(plain.body, step).fills.into_iter();
                 let (_, from) = fills.find(|(into, _)| *into == slot)?;
+
                 let is_text = plain.body.slots[slot].ty.bare() == &Type::Str;
 
                 match from {
@@ -154,7 +164,7 @@ fn origin(plain: &Plain<'_>, lines: &[Line], slot: Slot) -> Option<Origin> {
                         all.first().map(|of| Origin::Piece(*of))
                     }
                     From::Inside(all) => all.first().map(|of| Origin::Part(*of)),
-                    From::Same(of) => Some(Origin::Part(of)),
+                    From::Same(of) => Some(Origin::Same(of)),
                     _ => None,
                 }
             }

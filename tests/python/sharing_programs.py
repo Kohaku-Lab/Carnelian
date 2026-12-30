@@ -1,7 +1,7 @@
 """Small programs in which something is seen from two sides, or only looks like it."""
 
-# Two sides would show different things in Rust, so the compiler has to refuse these.
-REFUSED = {
+# Something changes on one side, and the other one has to show it.
+SHARED = {
     "the new row still holds what is put into it": """
 def run() -> int:
     shared = [1]
@@ -565,8 +565,8 @@ def run() -> int:
 """,
 }
 
-# Ordinary programs, which do the same in both languages.
-ACCEPTED = {
+# Nothing is seen from two sides here, or nothing changes meanwhile.
+ORDINARY = {
     "nested scans of the same rows": """
 def run() -> int:
     rows = [[1], [2]]

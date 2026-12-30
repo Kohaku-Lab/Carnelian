@@ -1443,8 +1443,7 @@ def main():
     )
     assert explain.returncode == 0, explain.stderr
     assert "base.crn:5:" in explain.stdout
-    if not STEPS:
-        assert "main.crn:9 needs `label` again" in explain.stdout
+    assert "main.crn:9 needs `label` again" in explain.stdout
 
 
 def test_class_and_enum_constants_across_files(folder: Path):

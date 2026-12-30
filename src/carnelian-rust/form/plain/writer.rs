@@ -113,25 +113,27 @@ impl<'a> Plain<'a> {
             helpers,
             names,
             anywhere,
+
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
-
             changing: changing(body, homes, &begins),
             unread,
             begins,
+
             frames: Vec::new(),
             labels: BTreeSet::new(),
             raises: Raises::of(function, class),
             raised_by: HashMap::new(),
             caught: HashMap::new(),
-
             exact: HashMap::new(),
+
             sources: Sources::default(),
             updates: Updates::default(),
             sorts: false,
             open: Vec::new(),
             comes: From::New,
+
             span: function.span,
 
             number: 0,
