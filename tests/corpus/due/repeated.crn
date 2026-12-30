@@ -1,0 +1,16 @@
+"""The left side of `*` comes first."""
+
+
+def count() -> int:
+    print("count")
+    return 2
+
+
+def items() -> list[int]:
+    print("items")
+    return [1]
+
+
+def main():
+    print(count() * items())
+    print(items() * count())

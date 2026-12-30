@@ -1,0 +1,6 @@
+"""A variable called `one` says what to strip."""
+
+
+def main():
+    one = "xy"
+    print("xyabyx".strip(one), "xyabyx".lstrip(one), "xyabyx".rstrip(one))

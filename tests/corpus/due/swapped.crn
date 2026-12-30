@@ -1,0 +1,17 @@
+"""Each place of a swap is worked out each time it is written."""
+
+
+def left() -> int:
+    print("left")
+    return 0
+
+
+def right() -> int:
+    print("right")
+    return 1
+
+
+def main():
+    xs = [1, 2]
+    xs[left()], xs[right()] = xs[right()], xs[left()]
+    print(xs)

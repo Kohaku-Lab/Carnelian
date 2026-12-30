@@ -1,0 +1,14 @@
+"""A variable called `value` gets what a `try` found."""
+
+
+def number(text: str) -> int:
+    value = 0
+    try:
+        value = int(text)
+    except ParseError:
+        pass
+    return value
+
+
+def main():
+    print(number("12"), number("x"))

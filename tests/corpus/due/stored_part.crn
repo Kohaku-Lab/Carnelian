@@ -1,0 +1,17 @@
+"""The items come before the part they go to."""
+
+
+def start() -> int:
+    print("start")
+    return 1
+
+
+def items() -> list[int]:
+    print("items")
+    return [7]
+
+
+def main():
+    xs = [1, 2, 3]
+    xs[start() :] = items()
+    print(xs)

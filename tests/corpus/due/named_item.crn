@@ -1,0 +1,21 @@
+"""A name stays with its object when what found it changes."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+class State:
+    turn: int = 0
+
+
+def main():
+    players = [Player("ann", 1), Player("bo", 2)]
+    state = State()
+    one = players[state.turn]
+    state.turn = 1
+    one.hp += 100
+    print(one.name, one.hp)
+    for player in players:
+        print(player.name, player.hp)

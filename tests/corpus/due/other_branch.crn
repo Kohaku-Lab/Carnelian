@@ -1,0 +1,12 @@
+"""A key is looked up only on the way that asks for it."""
+
+
+def pick(counts: dict[str, int], known: bool) -> dict[str, int]:
+    own = dict(counts)
+    own["a"] = own["a"] if known else 0
+    return own
+
+
+def main():
+    print(pick({"b": 1}, False))
+    print(pick({"a": 1}, True))

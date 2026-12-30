@@ -1,0 +1,17 @@
+"""The value comes before the place it goes to."""
+
+
+def key() -> str:
+    print("key")
+    return "a"
+
+
+def value() -> int:
+    print("value")
+    return 1
+
+
+def main():
+    found: dict[str, int] = {}
+    found[key()] = value()
+    print(found)

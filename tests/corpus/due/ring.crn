@@ -1,0 +1,8 @@
+"""The place of an item may look at the list."""
+
+
+def main():
+    xs = [1, 2]
+    i = 3
+    xs[i % len(xs)] = 9
+    print(xs)

@@ -1,0 +1,16 @@
+"""The left side of a comparison comes first, also between an int and a float."""
+
+
+def part() -> float:
+    print("part")
+    return 1.5
+
+
+def whole() -> int:
+    print("whole")
+    return 2
+
+
+def main():
+    print(part() < whole())
+    print(whole() > part())

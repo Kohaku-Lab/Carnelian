@@ -1,0 +1,10 @@
+"""A name that nobody reads does not hide another."""
+
+
+def given(_x: int) -> int:
+    x = 5
+    return _x
+
+
+def main():
+    print(given(1))

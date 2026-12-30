@@ -1,0 +1,13 @@
+"""A variable called `at` is not the one that the compiler needs for itself."""
+
+
+def key() -> str:
+    print("asked")
+    return "a"
+
+
+def main():
+    at = 7
+    counts = {"a": 1}
+    counts[key()] += 1
+    print(at, counts)

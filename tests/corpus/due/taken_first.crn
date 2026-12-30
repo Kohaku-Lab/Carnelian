@@ -1,0 +1,32 @@
+"""What an argument looks at is still there."""
+
+
+class Node:
+    value: int
+    next: Node | None = None
+
+
+class Chain:
+    head: Node | None = None
+
+    def length(self) -> int:
+        count = 0
+        here = self.head
+        while here is not None:
+            count += 1
+            here = here.next
+        return count
+
+    def push(mutable self):
+        self.head = Node(self.length(), self.head)
+
+
+def main():
+    chain = Chain()
+    for _ in range(3):
+        chain.push()
+    print(chain.length())
+    here = chain.head
+    while here is not None:
+        print(here.value)
+        here = here.next
