@@ -1,5 +1,7 @@
 //! Representations of `bytes` in Rust calls and formatted output.
 
+use std::collections::HashSet;
+
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::program::{self, ExprKind};
@@ -90,6 +92,42 @@ fn wrap_tuple(expr: Expr, parts: &[Type]) -> Expr {
 }
 
 impl Lowerer<'_> {
+    /// Marks a custom-field error class for `crn::Repr` so `Display` matches regular classes.
+    pub fn note_shown_error(&mut self, one: &program::Class) {
+        let single_message = one.fields.len() == 1 && one.fields[0].name == "message";
+        if one.is_error
+            && !one.says.text
+            && !one.fields.is_empty()
+            && !single_message
+            && one.fields.iter().all(|f| self.can_repr(&f.ty, &HashSet::new()))
+        {
+            self.is_shown(&Type::Class(one.name.clone(), Vec::new()));
+        }
+    }
+
+    /// Whether every part of `ty` implements `crn::Repr`.
+    fn can_repr(&self, ty: &Type, seen: &HashSet<String>) -> bool {
+        !ty.has(&|one| match one {
+            Type::Rust(_) | Type::Any(..) | Type::Function(_) | Type::None => true,
+            Type::Class(name, _) if !seen.contains(name) && !self.shown.custom.contains(name) => {
+                let mut next = seen.clone();
+                next.insert(name.clone());
+                self.fields.get(name).is_some_and(|fs| fs.iter().any(|f| !self.can_repr(f, &next)))
+            }
+
+            Type::Enum(of) if !seen.contains(&of.name) => {
+                let mut next = seen.clone();
+                next.insert(of.name.clone());
+                self.variants
+                    .iter()
+                    .filter(|((owner, _), _)| owner == &of.name)
+                    .flat_map(|(_, parts)| parts)
+                    .any(|p| !self.can_repr(&p.ty, &next))
+            }
+            _ => false,
+        })
+    }
+
     /// Notes which `crn::Repr` helpers and type `Repr` impls a value of `ty` needs.
     pub fn is_shown(&mut self, ty: &Type) {
         match ty {

@@ -20,8 +20,7 @@ pub struct Program {
     /// The types of crates that have a name here, with the path of each.
     pub imports: BTreeMap<String, String>,
     pub library: Library,
-    /// The classes and enums of other files that are known here, without their methods. The name of each
-    /// has the path to its file before it.
+    /// Classes and enums of other files, named with their module paths.
     pub others: Vec<Class>,
     pub other_enums: Vec<Enum>,
     /// The types for the errors of the functions of other files that raise several, by the names of these.
@@ -32,15 +31,12 @@ pub struct Program {
     pub distinct: Vec<(String, Type)>,
     /// The names given to each union in this file.
     pub union_names: BTreeMap<String, Vec<String>>,
-    /// The classes of this file that need a trait for `any`, because this or another file uses it.
+    /// Classes needing `any`, record conversions, or cross-file `Repr`.
     pub any_classes: BTreeSet<String>,
-    /// Classes that are read from or written to records in this file.
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
-    /// Classes formatted via `crn::Repr` here or in another file that imports this one.
     pub shown: BTreeSet<String>,
-    /// Whether runtime type tests need dynamic dispatch in this project.
+    /// Whether runtime type tests or Serde collections are needed in this project.
     pub tests_types: bool,
-    /// Whether Rust reads or writes an ordered collection through Serde.
     pub serde_collections: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,

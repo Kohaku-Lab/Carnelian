@@ -92,11 +92,10 @@ pub struct Checker {
     pub entering: HashMap<String, bool>,
     /// The class that each class is a kind of, if it is one.
     pub parents: HashMap<String, String>,
-    /// Inheritable class blueprints from other files, by full name.
+    /// Inheritable class blueprints from other files, and pre-flattened classes of this file.
     pub blueprints: BTreeMap<String, Blueprint>,
-    /// Pre-flattened classes of this file, kept so `exports()` can qualify and export them.
     pub own_blueprints: Vec<tree::Class>,
-    /// Classes of this file used with `any Class`.
+    /// Classes needing `any`, record conversions, cross-file `Repr`, type tests, or Serde collections.
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     pub repr_classes: BTreeSet<String>,
@@ -110,15 +109,12 @@ pub struct Checker {
     pub copied_spans: Vec<CopiedSpan>,
     /// Next unused byte offset for a shifted foreign class copy.
     pub next_copied: usize,
-    /// The types that the file gives another name, as they are written, and those of these that are
-    /// being looked up.
+    /// Type aliases as written and those currently being resolved.
     pub written_types: HashMap<String, tree::TypeName>,
     pub renaming: Vec<String>,
-    /// The names that create new scalar types instead of aliases.
+    /// Distinct scalar types, `Copy` types, and types explicitly declaring `Eq`.
     pub distinct: HashSet<String>,
-    /// Classes and enums that ask for Rust's `Copy`.
     pub copied: HashSet<String>,
-    /// Types declaring Eq explicitly, including types in Rust files.
     pub declared_eq: HashSet<String>,
     /// The enums as they are written, their types, and what each of their variants holds.
     pub written_enums: BTreeMap<String, tree::Enum>,

@@ -67,6 +67,7 @@ pub fn check(
             class.fields.iter().for_each(|f| checker.note_shown(&f.ty));
         }
     }
+
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
     program.shown = checker.repr_classes;
