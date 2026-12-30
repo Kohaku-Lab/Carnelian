@@ -29,6 +29,10 @@ impl Checker {
         let near = said.first().map(|one| one.ty.clone());
         let early = early.iter().map(|one| self.value_as(one, wanted.or(near.as_ref())));
         let mut made: Vec<Expr> = early.collect::<Vec<Expr>>().into_iter().chain(said).collect();
+
+        if self.missing_value(&made, "list") {
+            return self.broken();
+        }
         if wanted.is_none() && shared_union(&made) {
             made = made.into_iter().map(Expr::whole_union).collect();
         }
@@ -61,6 +65,14 @@ impl Checker {
 
         let items = made.into_iter().map(|one| self.item(one, &item)).collect();
         (ExprKind::List(items), Type::List(Box::new(item)))
+    }
+
+    /// A call that returns nothing cannot supply a collection item.
+    pub(super) fn missing_value(&mut self, items: &[Expr], kind: &str) -> bool {
+        let missing = |one: &&Expr| one.ty == Type::None && !matches!(one.kind, ExprKind::Nothing);
+        let Some(one) = items.iter().find(missing) else { return false };
+        self.wrong(Kind::Type, one.span, format!("this gives nothing, and a {kind} holds values"));
+        true
     }
 
     /// A value as an item of a list that holds `wanted`.

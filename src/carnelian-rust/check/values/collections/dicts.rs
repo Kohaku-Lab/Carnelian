@@ -29,6 +29,9 @@ impl Checker {
             values.push(self.value_as(value, inner));
         }
 
+        if self.missing_value(&keys, "dict") || self.missing_value(&values, "dict") {
+            return self.broken();
+        }
         let first = common(&keys).zip(common(&values));
         let Some((key, value)) = wanted.or(first) else {
             let message = "nothing says what this dict holds".to_owned();

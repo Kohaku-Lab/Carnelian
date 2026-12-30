@@ -20,6 +20,10 @@ impl Checker {
         let wanted = item_of(wanted);
         let items: Vec<Expr> = items.iter().map(|one| self.value_as(one, wanted)).collect();
 
+        if self.missing_value(&items, "set") {
+            return self.broken();
+        }
+
         let Some(item) = wanted.cloned().or_else(|| common(&items)) else {
             let message = "nothing says what this set holds".to_owned();
             self.wrong_type(

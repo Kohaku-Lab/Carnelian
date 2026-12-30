@@ -41,9 +41,6 @@ impl Checker {
         let parts = parts.iter().zip(wanted).map(|(part, wanted)| {
             let part = self.value_as(part, wanted);
             let part = fitted(part, wanted.unwrap_or(&Type::Broken));
-            if part.ty == Type::None && !matches!(part.kind, ExprKind::Nothing) {
-                self.wrong(Kind::Type, part.span, "this gives nothing, and a tuple holds values");
-            }
             if part.ty.foreign().is_some() {
                 self.can_keep(&part.ty.clone(), part.span);
             }
@@ -51,6 +48,9 @@ impl Checker {
         });
 
         let parts: Vec<Expr> = parts.collect();
+        if self.missing_value(&parts, "tuple") {
+            return self.broken();
+        }
         let ty = Type::Tuple(parts.iter().map(|part| part.ty.clone()).collect());
         (ExprKind::Tuple(parts), ty)
     }

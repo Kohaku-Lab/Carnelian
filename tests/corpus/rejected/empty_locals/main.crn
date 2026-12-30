@@ -26,3 +26,16 @@ def missing():
     print(7 in counts)
     groups = {}
     groups.setdefault("a", set())
+
+
+def shown(text: str):
+    print(text)
+
+
+def calls():
+    first = [shown("x"), 3]
+    last = [3, shown("x")]
+    keys = {shown("x"): 1}
+    values = {"x": shown("x")}
+    group = {shown("x"), None}
+    print(first, last, keys, values, group)

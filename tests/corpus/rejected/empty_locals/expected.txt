@@ -66,3 +66,28 @@ main.crn:28:28: type: nothing says what this set holds
 28 |     groups.setdefault("a", set())
    |                            ^^^^^
    = say it with the name: s: set[int] = set()
+
+main.crn:36:14: type: this gives nothing, and a list holds values
+   |
+36 |     first = [shown("x"), 3]
+   |              ^^^^^^^^^^
+
+main.crn:37:16: type: this gives nothing, and a list holds values
+   |
+37 |     last = [3, shown("x")]
+   |                ^^^^^^^^^^
+
+main.crn:38:13: type: this gives nothing, and a dict holds values
+   |
+38 |     keys = {shown("x"): 1}
+   |             ^^^^^^^^^^
+
+main.crn:39:20: type: this gives nothing, and a dict holds values
+   |
+39 |     values = {"x": shown("x")}
+   |                    ^^^^^^^^^^
+
+main.crn:40:14: type: this gives nothing, and a set holds values
+   |
+40 |     group = {shown("x"), None}
+   |              ^^^^^^^^^^
