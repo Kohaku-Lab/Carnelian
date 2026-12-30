@@ -66,7 +66,7 @@ impl Lowerer<'_> {
                 Expr::Call { function, args }
             }
 
-            (RustName::Path(path) | RustName::Method(path), _)
+            (RustName::Path(path) | RustName::Tuple(path) | RustName::Method(path), _)
             | (RustName::OfTrait(_, path) | RustName::Field(path), _) => {
                 Expr::Call { function: format!("{path}{brackets}"), args }
             }

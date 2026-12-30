@@ -52,7 +52,7 @@ impl Checker {
         };
 
         if let Some(sig) = self.type_at(path).and_then(|one| one.tuple.as_deref()).cloned() {
-            let path = RustName::Path(path.clone());
+            let path = RustName::Tuple(path.clone());
             let called = Called { path, name, of: None, known: Chosen::new() };
             return self.call_rust(called, &Ok(sig), written);
         }

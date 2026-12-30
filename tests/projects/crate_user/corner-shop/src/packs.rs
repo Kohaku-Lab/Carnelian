@@ -1,5 +1,8 @@
 //! A package with different operations for different contents.
 
+/// Two values placed side by side.
+pub struct Pair<T>(pub T, pub T);
+
 /// A shipment that starts without tracking data.
 pub struct Shipment<S = ()>(S);
 

@@ -44,6 +44,7 @@ impl RustCall {
     pub fn written(&self) -> &str {
         match &self.name {
             RustName::Path(name)
+            | RustName::Tuple(name)
             | RustName::Constant(name)
             | RustName::OfType(_, _, name)
             | RustName::Associated(_, _, name) => name,
@@ -61,6 +62,8 @@ pub enum RustName {
     Range,
     /// The path of a function.
     Path(String),
+    /// A tuple struct constructor whose arguments become its fields.
+    Tuple(String),
     /// The path of an associated constant.
     Constant(String),
     /// A function of a type. An explicit empty list selects the type's defaults.

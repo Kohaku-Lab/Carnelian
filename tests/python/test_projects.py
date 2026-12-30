@@ -334,6 +334,69 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
+def test_rust_tuple_struct_constructor_keeps_argument_identity(folder: Path):
+    """A nested field remembers its source, including repeated arguments and loop iterations."""
+    project = copy("crate_user", folder)
+    sample = project / "src/shared.crn"
+    source = """from rust.shop import Pair
+from rust.std.cmp import Reverse
+
+
+def direct():
+    row = [5]
+    other = Reverse(row)
+    other[0].append(6)
+    print(row)
+
+
+def swapped():
+    row = [5]
+    other = Reverse(row)
+    row.append(6)
+    print(other[0])
+
+
+def nested():
+    row = [5]
+    other = [Reverse(Reverse(row))]
+    other[0][0][0].append(6)
+    print(row)
+
+
+def mapping():
+    row = [5]
+    other = {1: Reverse(row)}
+    other[1][0].append(6)
+    print(row)
+
+
+def repeated():
+    row = [5]
+    pair = Pair(row, row)
+    pair[0].append(6)
+    print(pair[1])
+
+
+def looped():
+    row = [5]
+    many: list[Reverse[list[int]]] = []
+    for _ in range(2):
+        many.append(Reverse(row))
+    many[0][0].append(6)
+    print(many[1][0])
+"""
+    sample.write_text(source, encoding="utf-8")
+    checked = run(sys.executable, "-m", "carnelian", "check", sample, at=project)
+    assert checked.returncode != 0, checked.stderr
+    assert checked.stderr.count("both would change") == 6, checked.stderr
+    assert checked.stderr.count("holds the same value twice") == 2, checked.stderr
+
+    sample.write_text(source.split("    print(row)")[0], encoding="utf-8")
+    built = run(sys.executable, "-m", "carnelian", "build", sample, at=project)
+    assert built.returncode == 0, built.stderr
+    assert "Reverse::<Vec<i64>>(row)" in built.stdout and "clone()" not in built.stdout
+
+
 def test_only_public_tuple_structs_expose_their_fields(folder: Path):
     """A private field prevents construction, indexing and pattern matching."""
     project = copy("crate_user", folder)

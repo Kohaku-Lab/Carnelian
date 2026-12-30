@@ -2,7 +2,7 @@
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Node, Nodes, Site, Step};
-use crate::program::{Expr, ExprKind, Param};
+use crate::program::{Expr, ExprKind, Param, RustName};
 use crate::source::Span;
 use crate::types::builtins::Method;
 use crate::types::Type;
@@ -38,7 +38,10 @@ impl Checker {
             ExprKind::Part { of, at } => self.part(of, &Step::Field(at.to_string())),
             ExprKind::Index { of, .. } => self.index_nodes(of, value.span),
             ExprKind::Entry { of, .. } => self.part(of, &Step::Item),
-            ExprKind::Const(one) => self.of_the_file(&one.name),
+            ExprKind::Const(one) => {
+                let Some(one) = self.consts.get(&one.name) else { return Nodes::new() };
+                self.const_node(one.span, one.value.ty.clone())
+            }
             ExprKind::ClassConst { of, name, .. } => self.of_class_const(of, name),
 
             ExprKind::Known(inner) if inner.ty.union().is_some() => {
@@ -66,14 +69,6 @@ impl Checker {
             }
             _ => self.made(value),
         }
-    }
-
-    /// The object that a name of the whole file means. Everybody has it, so it never changes.
-    fn of_the_file(&mut self, name: &str) -> Nodes {
-        let Some(one) = self.consts.get(name) else {
-            return Nodes::new();
-        };
-        self.const_node(one.span, one.value.ty.clone())
     }
 
     /// The object that a class or enum constant means. Everybody has it, so it never changes.
@@ -120,9 +115,9 @@ impl Checker {
                 let keys = keys.filter(|(_, key)| key.ty.can_change());
                 self.hold(&node, keys.chain(entries.iter().map(|(_, one)| (Step::Item, one))));
             }
-            ExprKind::Tuple(parts) => {
-                let parts = parts.iter().enumerate();
-                self.hold(&node, parts.map(|(at, one)| (Step::Field(at.to_string()), one)));
+            ExprKind::Tuple(parts) => self.numbered(&node, parts),
+            ExprKind::Rust(call) if matches!(call.name, RustName::Tuple(_)) => {
+                self.numbered(&node, &call.args);
             }
 
             ExprKind::Make { class, args, .. } | ExprKind::Fields { class, args } => {
@@ -167,8 +162,13 @@ impl Checker {
     /// The fields of an object of type `ty`, which is of this class.
     fn fields_of(&self, class: &str, ty: &Type) -> Vec<Param> {
         let fields = self.heads.get(class).into_iter().flat_map(|head| &head.params);
-        let fields = fields.map(|field| Param { ty: self.inside(ty, &field.ty), ..field.clone() });
-        fields.collect()
+        fields.map(|f| Param { ty: self.inside(ty, &f.ty), ..f.clone() }).collect()
+    }
+
+    /// The arguments of a tuple or tuple struct, held under their positions.
+    fn numbered(&mut self, node: &Node, parts: &[Expr]) {
+        let fields = parts.iter().enumerate().map(|(i, part)| (Step::Field(i.to_string()), part));
+        self.hold(node, fields);
     }
 
     /// Puts values into a new object. What several of them have in common is there twice.
