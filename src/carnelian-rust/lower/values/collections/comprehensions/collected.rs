@@ -1,4 +1,4 @@
-//! Lists that an iterator of Rust collects, where nothing leaves before the end.
+//! Lists, dicts and sets that an iterator of Rust collects, where nothing leaves before the end.
 
 use std::collections::HashSet;
 
@@ -8,25 +8,28 @@ use crate::lower::values::Rep;
 use crate::program::{self, Comprehension, Each, ExprKind, Logic, Slot, Source};
 
 impl Lowerer<'_> {
-    /// The list as an iterator collects it, for the loop `turns` that builds it.
-    pub(super) fn collected(&mut self, made: &Comprehension, turns: &StmtKind) -> Option<Expr> {
+    /// What an iterator collects for the loop `turns`, which makes something of these `values` for each item.
+    pub(super) fn collected(
+        &mut self,
+        each: &Each,
+        values: &[&program::Expr],
+        turns: &StmtKind,
+    ) -> Option<Expr> {
         let StmtKind::For { pattern, source, body, .. } = turns else {
             return None;
         };
-        let is_simple = !can_leave(&made.each, &made.element) && !pattern.contains("mut ");
-        if !is_simple || made.each.conditions.iter().any(|one| self.is_apart(one, &made.element)) {
+        let mut parts = each.conditions.iter().chain(values.iter().copied());
+        if can_leave(each, values)
+            || pattern.contains("mut ")
+            || parts.any(|part| self.is_apart(part, values[0]))
+        {
             return None;
         }
 
         // An item that is no reference moves, so that a condition cannot have it before.
         let (condition, element) = added(body)?;
-        let is_borrowed = made.each.items.iter().all(|item| self.reps[*item] != Rep::Place);
-        let method = same_item(pattern, element).filter(|method| method.is_none() || is_borrowed);
-        if let (None, Some(method)) = (&condition, method) {
-            if let Some(whole) = self.whole(made, source, method, is_borrowed) {
-                return Some(whole);
-            }
-        }
+        let is_borrowed = each.items.iter().all(|item| self.reps[*item] != Rep::Place);
+        let method = same_item(pattern, &element).filter(|method| method.is_none() || is_borrowed);
 
         let source = match (self.chain, source) {
             (None, source) => source.clone(),
@@ -34,14 +37,14 @@ impl Lowerer<'_> {
             (Some(by), list) => list.clone().method(by, vec![]),
         };
         let items = match (condition, method) {
-            (None, method) => mapped(source, pattern, method, element),
+            (None, method) => mapped(source, pattern, method, &element),
             (Some(condition), Some(method)) if is_borrowed => {
                 filtered(source, pattern, method, condition)
             }
-            (Some(condition), None) if is_borrowed && asks_and_gives(made) => {
+            (Some(condition), None) if is_borrowed && asks_and_gives(each, values) => {
                 let is_copied = pattern.starts_with('&');
                 let items = filtered(source, pattern, is_copied.then_some("copied"), condition);
-                mapped(items, pattern.trim_start_matches('&'), None, element)
+                mapped(items, pattern.trim_start_matches('&'), None, &element)
             }
             _ => return None,
         };
@@ -49,17 +52,21 @@ impl Lowerer<'_> {
     }
 
     /// The items of another list, all of them: that list itself if nobody else needs it, or a copy.
-    fn whole(
-        &mut self,
-        made: &Comprehension,
-        list: &Expr,
-        method: Option<&str>,
-        is_borrowed: bool,
-    ) -> Option<Expr> {
-        let Source::List(of) = &made.each.source else {
+    pub(super) fn whole(&mut self, made: &Comprehension, turns: &StmtKind) -> Option<Expr> {
+        let (Source::List(of), StmtKind::For { pattern, source: list, body, .. }) =
+            (&made.each.source, turns)
+        else {
             return None;
         };
+        let (None, element) = added(body)? else {
+            return None;
+        };
+        if can_leave(&made.each, &[&made.element]) || pattern.contains("mut ") {
+            return None;
+        }
 
+        let method = same_item(pattern, &element)?;
+        let is_borrowed = made.each.items.iter().all(|item| self.reps[*item] != Rep::Place);
         let (by, method) = (self.chain?, method.unwrap_or_default());
         let own = match list {
             Expr::Borrow(own) => Some(&**own),
@@ -91,8 +98,8 @@ impl Lowerer<'_> {
     }
 }
 
-/// The condition around the line that adds an item to a list, and that item.
-fn added(mut lines: &[Stmt]) -> Option<(Option<Expr>, &Expr)> {
+/// The condition around the line that adds an item, and that item. The one of a dict is a key with a value.
+fn added(mut lines: &[Stmt]) -> Option<(Option<Expr>, Expr)> {
     let mut condition: Option<Expr> = None;
     while let [Stmt { kind: StmtKind::If { condition: next, body, .. }, .. }] = lines {
         condition = Some(match condition {
@@ -102,19 +109,20 @@ fn added(mut lines: &[Stmt]) -> Option<(Option<Expr>, &Expr)> {
         lines = body;
     }
 
-    match lines {
-        [Stmt { kind: StmtKind::Value(Expr::Method { args, .. }), .. }] => {
-            Some((condition, args.first()?))
-        }
-        _ => None,
-    }
+    let [Stmt { kind: StmtKind::Value(Expr::Method { args, .. }), .. }] = lines else {
+        return None;
+    };
+    Some(match &args[..] {
+        [item] => (condition, item.clone()),
+        parts => (condition, Expr::Tuple(parts.to_vec())),
+    })
 }
 
-/// Whether the conditions and the element both look at each part of an item, so that no name is for nothing.
-fn asks_and_gives(made: &Comprehension) -> bool {
-    let asked: HashSet<_> = made.each.conditions.iter().flat_map(program::Expr::vars).collect();
-    let given = made.element.vars();
-    made.each.items.iter().all(|item| asked.contains(item) && given.contains(item))
+/// Whether the conditions and the values both look at each part of an item, so that no name is for nothing.
+fn asks_and_gives(each: &Each, values: &[&program::Expr]) -> bool {
+    let asked: HashSet<_> = each.conditions.iter().flat_map(program::Expr::vars).collect();
+    let given: HashSet<_> = values.iter().flat_map(|value| value.vars()).collect();
+    each.items.iter().all(|item| asked.contains(item) && given.contains(item))
 }
 
 /// Each item as `element` has it.
@@ -154,14 +162,14 @@ fn same_item(pattern: &str, element: &Expr) -> Option<Option<&'static str>> {
 }
 
 /// Whether something may leave before the last item, change what is around, or need lines of its own.
-fn can_leave(each: &Each, element: &program::Expr) -> bool {
+fn can_leave(each: &Each, values: &[&program::Expr]) -> bool {
     let is_simple =
         each.next.is_none() && !each.source.may_fail() && !each.slots.iter().any(Slot::has_list);
     if !is_simple {
         return true;
     }
 
-    each.conditions.iter().chain([element]).any(|value| {
+    each.conditions.iter().chain(values.iter().copied()).any(|value| {
         let mut leaves = value.waits() || !value.changed_places().is_empty();
         value.walk(&mut |one| {
             leaves |= matches!(one.kind, ExprKind::Handled { .. } | ExprKind::Leave(..));

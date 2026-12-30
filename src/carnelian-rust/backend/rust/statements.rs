@@ -12,40 +12,53 @@ const WIDTH: usize = 100;
 pub fn block(out: &mut Rust, deep: usize, lines: &[Stmt]) {
     let mut lines = lines.iter().peekable();
     while let Some(line) = lines.next() {
-        let StmtKind::Collect { mutable, name, items, is_known, lines: turns } = &line.kind else {
-            statement(out, deep, line);
-            continue;
-        };
+        match collected(line, lines.peek().copied()) {
+            Some((text, is_given, span)) if 4 * deep + text.chars().count() <= WIDTH => {
+                out.line(deep, &text, Some(span));
+                lines.next_if(|_| is_given);
+            }
 
-        // A list that the next line gives needs no name.
-        let given = lines.peek().and_then(|next| {
-            let items = if *is_known { items.clone() } else { with_type(items) };
-            given_at_once(&next.kind, name, items)
-        });
-        let is_given = given.is_some();
-        let text = simple(&given.unwrap_or_else(|| StmtKind::Let {
-            mutable: *mutable,
-            name: name.clone(),
-            ty: None,
-            value: Some(with_type(items)),
-        }));
-
-        if 4 * deep + text.chars().count() <= WIDTH && !text.contains('\n') {
-            out.line(deep, &text, turns.first().map(|turn| turn.span));
-            lines.next_if(|_| is_given);
-        } else {
-            let turns = turns.iter().map(|turn| Stmt { kind: turn.kind.clone(), span: line.span });
-            turns.for_each(|turn| statement(out, deep, &turn));
+            _ => match &line.kind {
+                StmtKind::Collect { lines, .. } => {
+                    let turns = lines.iter().map(|turn| Stmt { span: line.span, ..turn.clone() });
+                    turns.for_each(|turn| statement(out, deep, &turn));
+                }
+                _ => statement(out, deep, line),
+            },
         }
     }
 }
 
-/// The line that gives the list `name`, with the list itself in the place of its name.
+/// The one line that collects something, whether the `next` line gives it so that it needs no name, and where it
+/// comes from.
+fn collected(line: &Stmt, next: Option<&Stmt>) -> Option<(String, bool, Span)> {
+    let StmtKind::Collect { mutable, name, ty, items, is_known, lines } = &line.kind else {
+        return None;
+    };
+
+    let typed = with_type(items, ty);
+    let given = next.and_then(|next| {
+        let items = if *is_known { items } else { &typed };
+        given_at_once(&next.kind, name, items.clone())
+    });
+    let is_given = given.is_some();
+    let text = simple(&given.unwrap_or_else(|| StmtKind::Let {
+        mutable: *mutable,
+        name: name.clone(),
+        ty: None,
+        value: Some(typed),
+    }));
+
+    let span = lines.first().map_or(line.span, |first| first.span);
+    (!text.contains('\n')).then_some((text, is_given, span))
+}
+
+/// The line that gives `name`, with the value itself in the place of its name.
 fn given_at_once(line: &StmtKind, name: &str, items: Expr) -> Option<StmtKind> {
-    let is_list = |one: &Expr| matches!(one, Expr::Name(one) if one == name);
+    let is_it = |one: &Expr| matches!(one, Expr::Name(one) if one == name);
     let of_value = |given: &Expr| match given {
-        one if is_list(one) => Some(items),
-        Expr::Call { function, args } if function == "Ok" && args.iter().all(is_list) => {
+        one if is_it(one) => Some(items),
+        Expr::Call { function, args } if function == "Ok" && args.iter().all(is_it) => {
             Some(Expr::call("Ok", items))
         }
         _ => None,
@@ -58,11 +71,11 @@ fn given_at_once(line: &StmtKind, name: &str, items: Expr) -> Option<StmtKind> {
     }
 }
 
-/// `items.collect::<Vec<_>>()`, where nothing else says that it is a list.
-fn with_type(items: &Expr) -> Expr {
+/// `items.collect::<ty>()`, where nothing else says what it is.
+fn with_type(items: &Expr, ty: &str) -> Expr {
     match items {
         Expr::Method { on, name, args } if name == "collect" => {
-            on.clone().method("collect::<Vec<_>>", args.clone())
+            on.clone().method(&format!("collect::<{ty}>"), args.clone())
         }
         items => items.clone(),
     }

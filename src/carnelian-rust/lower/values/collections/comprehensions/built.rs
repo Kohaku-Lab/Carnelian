@@ -56,17 +56,10 @@ impl Lowerer<'_> {
             vec![StmtKind::Value(Expr::name(out).method("push", vec![element]))]
         });
 
-        let items = self.collected(made, &turns);
-        let span = made.element.span;
-        let lines = vec![new(out, Expr::NoItems), turns];
-        match items {
-            Some(items) => {
-                let name = out.to_owned();
-                let lines = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
-                vec![StmtKind::Collect { mutable: false, name, items, is_known: false, lines }]
-            }
-            None => lines,
-        }
+        let items = self
+            .whole(made, &turns)
+            .or_else(|| self.collected(&made.each, &[&made.element], &turns));
+        gathered(out, ("Vec<_>", Expr::NoItems), items, turns, made.element.span)
     }
 
     /// Moves items through a filter on a list or set that is temporary or no longer needed.
@@ -108,8 +101,9 @@ impl Lowerer<'_> {
             vec![StmtKind::Value(Expr::name(&out).method("insert", entry))]
         });
 
-        let lines = vec![new(&out, Expr::NoEntries), turns];
-        in_a_block(lines, Expr::Name(out), span)
+        let items = self.collected(&made.each, &[&made.key, &made.value], &turns);
+        let empty = ("carnelian_std::Dict<_, _>", Expr::NoEntries);
+        in_a_block(gathered(&out, empty, items, turns, span), Expr::Name(out), span)
     }
 
     /// The set as one value.
@@ -120,7 +114,9 @@ impl Lowerer<'_> {
             vec![StmtKind::Value(Expr::name(&out).method("insert", member))]
         });
 
-        in_a_block(vec![new(&out, Expr::NoMembers), turns], Expr::Name(out), span)
+        let items = self.collected(&made.each, &[&made.element], &turns);
+        let empty = ("carnelian_std::Set<_>", Expr::NoMembers);
+        in_a_block(gathered(&out, empty, items, turns, span), Expr::Name(out), span)
     }
 
     /// Whether something holds for one item, or for all of them.
@@ -207,6 +203,24 @@ impl Lowerer<'_> {
 /// `let mut name = value;`
 pub fn new(name: &str, value: Expr) -> StmtKind {
     StmtKind::Let { mutable: true, name: name.to_owned(), ty: None, value: Some(value) }
+}
+
+/// The lines that fill what is `empty` at first, whose type is said with it, or the one line that collects `items`.
+fn gathered(
+    name: &str,
+    (ty, empty): (&'static str, Expr),
+    items: Option<Expr>,
+    turns: StmtKind,
+    span: Span,
+) -> Vec<StmtKind> {
+    let lines = vec![new(name, empty), turns];
+    let Some(items) = items else {
+        return lines;
+    };
+
+    let name = name.to_owned();
+    let lines = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+    vec![StmtKind::Collect { mutable: false, name, ty, items, is_known: false, lines }]
 }
 
 /// `{ lines value }`
