@@ -5,6 +5,7 @@ mod errors;
 mod futures;
 mod inputs;
 mod seen;
+mod unpin;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -20,6 +21,7 @@ pub use conversions::{from_text, requirement};
 pub use futures::awaited;
 pub use inputs::input;
 pub use seen::{is_unstable, re_exports};
+pub use unpin::projected;
 
 /// The text that marks what stands in for a `.crn` file while the project is looked into.
 pub const STAND_IN: &str = "carnelian: of a `.crn` file";

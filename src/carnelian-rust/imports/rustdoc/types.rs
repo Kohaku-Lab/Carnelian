@@ -235,7 +235,9 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
         return super::associated::blanket(doc, one, path);
     }
     let mut scope = Scope::default();
-    super::associated::read(&mut scope, doc, one.get("generics")).ok()?;
+    if super::associated::read(&mut scope, doc, one.get("generics")).is_err() {
+        scope = super::docs::projected(doc, one, &path)?;
+    }
     let target = shape(doc, one.get("for"), &scope).ok()?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {

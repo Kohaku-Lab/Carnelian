@@ -32,6 +32,34 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_async_log_lines(folder: Path):
+    """Read a log one line at a time, including empty lines and a final unterminated line."""
+    program = """from rust.tokio.fs import File
+from rust.tokio.io import AsyncBufReadExt, BufReader
+
+
+async def main():
+    file = await File.open("access.log") or stop
+    reader = BufReader(file)
+    lines = reader.lines()
+    count = 0
+    while True:
+        line = await lines.next_line() or stop
+        if line is None:
+            break
+        count += 1
+        if line.startswith("ERROR "):
+            print(count, line)
+    print(count)
+"""
+    log = folder / "access.log"
+    log.write_bytes(b"INFO start\r\n\r\nERROR timeout\r\nERROR unavailable")
+    assert run(folder, program) == (0, "3 ERROR timeout\n4 ERROR unavailable\n4\n", "")
+    log.write_bytes(b"ERROR first\n\xff\nERROR last\n")
+    code, out, error = run(folder, program)
+    assert code != 0 and out == "1 ERROR first\n" and "main.crn:11" in error, error
+
+
 def test_read_json_catalog_views(folder: Path):
     """Read an optional array and look up fields without copying the array or each object."""
     program = """from rust.serde_json import from_str, Value
