@@ -1,6 +1,6 @@
 //! Which values go to where they are used.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::form::inline::does::{changes, changes_any, does, holds, itself, may_stop, Does};
 use crate::form::inline::said::{count_value, said_once};

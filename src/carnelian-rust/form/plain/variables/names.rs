@@ -40,7 +40,10 @@ impl Names {
         for slot in given {
             let is_me = matches!(function.vars.get(slot).map(|var| var.role), Some(Role::Me(_)));
             names.slots[slot] = match is_me {
-                true if is_kept(&body.lines, slot) => THIS.to_owned(),
+                // A small value is there itself, and no reference to it.
+                true if is_kept(&body.lines, slot) || body.slots[slot].ty.is_plain() => {
+                    THIS.to_owned()
+                }
                 true => "self".to_owned(),
                 false => names.choose(&written(body, slot), unread[slot]),
             };
@@ -73,11 +76,6 @@ impl Names {
         let name = self.fresh(&like);
         self.open.insert(slot, name.clone());
         name
-    }
-
-    /// Gives a value its own name in a method, where Rust has `self` for a reference to it.
-    pub fn rename_me(&mut self, slot: Slot) {
-        self.slots[slot] = THIS.to_owned();
     }
 
     /// The object of a method, if it has another name than `self`.

@@ -2,6 +2,7 @@
 //! its place where the steps show that nothing else comes of it.
 
 pub mod declarations;
+mod fixed;
 mod inline;
 mod labels;
 mod last;

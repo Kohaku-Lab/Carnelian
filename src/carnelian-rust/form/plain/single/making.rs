@@ -87,7 +87,7 @@ impl Plain<'_> {
 
             // What is not for every thread is reached through a function.
             (true, _) if !layout::abilities(self.program, ty, Home::Shared).send => {
-                let clone = Expr::name("one").method("clone", vec![]);
+                let clone = Expr::name("one").deref().deref().method("clone", vec![]);
                 let params = vec!["one".to_owned()];
                 place.method("with", vec![Expr::Closure { params, value: Box::new(clone) }])
             }

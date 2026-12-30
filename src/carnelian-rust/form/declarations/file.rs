@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::dependencies::library;
 use crate::form::declarations::errors::Errors;
+use crate::form::fixed::fixed;
 use crate::form::rust::{self, Helper};
 use crate::form::words::Words;
 use crate::homes::Home;
@@ -155,7 +156,10 @@ impl File<'_> {
                     name: layout::const_name(&one.name),
                     public: is_public(&one.name),
                     ty: written,
-                    value: (self.value)(&one.value, &one.vars, &mut self.helpers),
+                    value: match fixed(&one.value).filter(|_| !is_made) {
+                        Some(value) => value,
+                        None => (self.value)(&one.value, &one.vars, &mut self.helpers),
+                    },
                     is_made,
                     thread_local: is_made
                         && !layout::abilities(self.program, ty, Home::Shared).send,
