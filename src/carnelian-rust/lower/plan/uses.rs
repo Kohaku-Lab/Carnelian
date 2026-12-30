@@ -8,6 +8,9 @@ use crate::program::{Closure, Exit, Expr, ExprKind, Function, Stmt, StmtKind, Va
 /// The latest movable addresses of each variable so far (`None` when a use cannot move).
 pub type Latest = HashMap<VarId, Option<Vec<usize>>>;
 
+/// A variable that something looks at, where that is in memory, and whether it may run more than once.
+pub type Use = (VarId, usize, bool);
+
 /// The uses of the variables of a function.
 #[derive(Default)]
 pub struct Uses {
@@ -68,10 +71,13 @@ impl Uses {
 
             let is_loop = matches!(line.kind, StmtKind::While { .. } | StmtKind::For { .. });
             let is_while = matches!(line.kind, StmtKind::While { .. });
+            let mut found = Vec::new();
+            line.values().into_iter().for_each(|value| collect(value, false, &mut found));
+
             if !is_while {
-                self.line(line);
+                self.line(line, &found);
             }
-            self.renewed(line, &lines[at + 1..]);
+            self.renewed(line, &found, &lines[at + 1..]);
 
             if is_loop {
                 self.count += 1;
@@ -83,7 +89,7 @@ impl Uses {
                 }
             }
             if is_while {
-                self.line(line);
+                self.line(line, &found);
             }
 
             self.sub_blocks(line);
@@ -134,15 +140,13 @@ impl Uses {
 
     /// Notes the variables in a line that get another value in one of the `next` lines, before anything
     /// looks at them again. The line can have the old one.
-    fn renewed(&mut self, line: &Stmt, next: &[Stmt]) {
+    fn renewed(&mut self, line: &Stmt, found: &[Use], next: &[Stmt]) {
         if may_leave(line) {
             return;
         }
-        let mut found = Vec::new();
-        line.values().into_iter().for_each(|value| collect(value, false, &mut found));
 
         let mut checked = HashSet::new();
-        for (var, _, _) in &found {
+        for (var, _, _) in found {
             if !checked.insert(*var) || self.held.contains(var) {
                 continue;
             }
@@ -157,7 +161,7 @@ impl Uses {
             }
 
             let safe = safe_last_in_line(line, *var);
-            for (v, at, is_again) in &found {
+            for (v, at, is_again) in found {
                 if v == var && !*is_again && safe.contains(at) {
                     self.last.insert(*at);
                 }
@@ -208,7 +212,7 @@ impl Uses {
     }
 
     /// Notes the uses in one line.
-    fn line(&mut self, line: &Stmt) {
+    fn line(&mut self, line: &Stmt, found: &[Use]) {
         let leaves = match line.kind {
             StmtKind::Return(_) | StmtKind::Raise { exit: Exit::Caller, .. } => self.at_last == 0,
             _ => false,
@@ -217,31 +221,23 @@ impl Uses {
         // A function in this one may run at any time, and as often as somebody likes.
         for value in line.values() {
             let mut inner: Vec<&Closure> = Vec::new();
-            value.walk(&mut |one| {
-                if let ExprKind::Closure(one) = &one.kind {
-                    inner.push(one);
+
+            value.walk(&mut |one| match &one.kind {
+                ExprKind::Closure(one) => inner.push(one),
+                ExprKind::Comprehension(made) | ExprKind::SetComprehension(made) => {
+                    let sources = made.each.levels().flat_map(|level| level.source.values());
+                    self.sources.extend(sources.filter_map(Expr::root));
                 }
+                _ => {}
             });
             inner.into_iter().for_each(|one| self.closure(one));
         }
 
-        let mut found: Vec<(VarId, usize, bool)> = Vec::new();
-        for value in line.values() {
-            collect(value, false, &mut found);
-            value.walk(&mut |one| {
-                if let ExprKind::Comprehension(made) | ExprKind::SetComprehension(made) = &one.kind
-                {
-                    let sources = made.each.levels().flat_map(|level| level.source.values());
-                    self.sources.extend(sources.filter_map(Expr::root));
-                }
-            });
-        }
-
-        self.record_line_uses(line, &found, leaves);
+        self.record_line_uses(line, found, leaves);
     }
 
     /// Updates `latest` and `last` for every variable appearing in `found`.
-    fn record_line_uses(&mut self, line: &Stmt, found: &[(VarId, usize, bool)], leaves: bool) {
+    fn record_line_uses(&mut self, line: &Stmt, found: &[Use], leaves: bool) {
         let mut seen = HashSet::new();
         for (var, _, _) in found {
             if !seen.insert(*var) {

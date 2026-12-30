@@ -2,11 +2,11 @@
 
 use std::collections::HashSet;
 
-use crate::lower::plan::uses::{place, Latest};
+use crate::lower::plan::uses::{place, Latest, Use};
 use crate::program::{Each, Expr, ExprKind, Stmt, StmtKind, VarId};
 
 /// Collects every local variable use in `value`, with its address and whether it may run more than once.
-pub fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool)>) {
+pub fn collect(value: &Expr, is_again: bool, found: &mut Vec<Use>) {
     if let ExprKind::Local(var) = value.kind {
         found.push((var, place(value), is_again));
         return;
@@ -40,12 +40,7 @@ pub fn collect(value: &Expr, is_again: bool, found: &mut Vec<(VarId, usize, bool
 }
 
 /// Collects uses inside a comprehension or generator test: the outermost source runs once.
-fn collect_each(
-    each: &Each,
-    body: &[&Expr],
-    is_again: bool,
-    found: &mut Vec<(VarId, usize, bool)>,
-) {
+fn collect_each(each: &Each, body: &[&Expr], is_again: bool, found: &mut Vec<Use>) {
     each.source.values().into_iter().for_each(|arg| collect(arg, is_again, found));
     each.conditions.iter().for_each(|cond| collect(cond, true, found));
     match &each.next {
