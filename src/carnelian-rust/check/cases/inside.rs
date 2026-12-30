@@ -134,8 +134,9 @@ impl Checker {
         });
 
         let parts = made.collect();
+        let types = head.params.into_iter().map(|part| part.ty).collect();
         found.is_inside = was_inside;
-        Case::Variant { of: of.name.clone(), name: name.text.clone(), parts }
+        Case::Variant { of: of.name.clone(), name: name.text.clone(), types, parts }
     }
 
     /// The variant named by `Shape.Circle` or the member tested by `int(n)`.

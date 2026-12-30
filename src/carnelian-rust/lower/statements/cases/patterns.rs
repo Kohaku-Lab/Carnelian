@@ -80,7 +80,7 @@ impl Lowerer<'_> {
                 format!("{}({})", type_name(path), fields.collect::<Vec<_>>().join(", "))
             }
 
-            Case::Variant { of, name, parts } => self.variant_pattern(of, name, parts, found),
+            Case::Variant { of, name, parts, .. } => self.variant_pattern(of, name, parts, found),
             Case::List { before, rest, after } => {
                 let mut all: Vec<String> =
                     before.iter().map(|one| self.pattern(one, found, false)).collect();

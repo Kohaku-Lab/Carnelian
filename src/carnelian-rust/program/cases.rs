@@ -47,6 +47,7 @@ pub enum Case {
     Variant {
         of: String,
         name: String,
+        types: Vec<crate::types::Type>,
         parts: Vec<Case>,
     },
     /// One of several.

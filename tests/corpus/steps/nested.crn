@@ -1,0 +1,24 @@
+"""Mixed, nested literal and binding cases."""
+
+
+enum Message:
+    Move(pair: tuple[int, int])
+    Say(times: int, word: str)
+    Stop
+
+
+def read(message: Message) -> str:
+    """Read only the payload of the matching variant."""
+    match message:
+        case Message.Move((0, y)) | Message.Move((y, 0)):
+            return str(y)
+        case Message.Say(_, ("hey" | "hi") as word) if word != "hey":
+            return word
+        case _:
+            return "other"
+
+
+def main():
+    """The second pattern succeeds only after the first fails."""
+    print(read(Message.Move((0, 4))), read(Message.Move((3, 0))))
+    print(read(Message.Say(2, "hi")), read(Message.Say(1, "hey")), read(Message.Stop))

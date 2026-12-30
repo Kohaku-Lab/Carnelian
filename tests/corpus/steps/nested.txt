@@ -1,0 +1,80 @@
+read
+scope 1:
+  scope 2:
+    scope 3:
+      scope 4:
+        open message as Message.Move(t3), or
+          leave behind 4
+        name t4 = t3.0
+        make t5 = Int(0)
+        call t6 = Compare(Equal)(t4, t5)
+        if not t6:
+          leave behind 4
+        name t7 = t3.1
+        name y = t7
+        leave behind 3
+      scope 5:
+        open message as Message.Move(t8), or
+          leave behind 5
+        name t9 = t8.0
+        name y = t9
+        name t10 = t8.1
+        make t11 = Int(0)
+        call t12 = Compare(Equal)(t10, t11)
+        if not t12:
+          leave behind 5
+        leave behind 3
+      leave behind 2
+    call t13 = Builtin(Str)(y)
+    leave to the caller with t13
+  scope 6:
+    open message as Message.Say(_, t14), or
+      leave behind 6
+    scope 7:
+      scope 8:
+        make t15 = Text("hey")
+        call t16 = Compare(Equal)(t14, t15)
+        if not t16:
+          leave behind 8
+        leave behind 7
+      scope 9:
+        make t17 = Text("hi")
+        call t18 = Compare(Equal)(t14, t17)
+        if not t18:
+          leave behind 9
+        leave behind 7
+      leave behind 6
+    name word = t14
+    make t19 = Text("hey")
+    call t20 = Compare(Differs)(word, t19)
+    if not t20:
+      leave behind 6
+    leave to the caller with word
+  scope 10:
+    make t21 = Text("other")
+    leave to the caller with t21
+  leave never
+
+main
+make t0 = Int(0)
+make t1 = Int(4)
+make t2 = (t0, t1)
+make t3 = Message.Move(t2)
+call t4 = read(t3)
+make t5 = Int(3)
+make t6 = Int(0)
+make t7 = (t5, t6)
+make t8 = Message.Move(t7)
+call t9 = read(t8)
+call Builtin(Print)(t4, t9)
+make t10 = Int(2)
+make t11 = Text("hi")
+make t12 = Message.Say(t10, t11)
+call t13 = read(t12)
+make t14 = Int(1)
+make t15 = Text("hey")
+make t16 = Message.Say(t14, t15)
+call t17 = read(t16)
+make t18 = Message.Stop()
+call t19 = read(t18)
+call Builtin(Print)(t13, t17, t19)

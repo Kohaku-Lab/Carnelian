@@ -78,9 +78,9 @@ impl Writer {
             },
             Case::Wrapped { types, parts, .. } => self.parts(parts, types, on, other),
 
-            Case::Variant { of, name, parts } => {
+            Case::Variant { of, name, types, parts } => {
                 let shape = Shape::Variant { of: of.clone(), name: name.clone() };
-                self.variant(shape, parts, on, other);
+                self.variant(shape, parts, types, on, other);
             }
             Case::List { .. } => self.list(case, on, other),
             Case::Either(all) => {
@@ -113,13 +113,12 @@ impl Writer {
     }
 
     /// One of an enum, with its parts.
-    fn variant(&mut self, shape: Shape, parts: &[Case], on: Slot, other: Way) {
-        let slots = parts.iter().map(|part| match part {
-            Case::Any => None,
-            Case::Name(var) => Some(self.slot(self.slots[*var].ty.clone())),
-            _ => Some(self.misses("a case inside of a part of an enum")),
-        });
-        let slots: Vec<Option<Slot>> = slots.collect();
+    fn variant(&mut self, shape: Shape, parts: &[Case], types: &[Type], on: Slot, other: Way) {
+        let slots: Vec<_> = parts
+            .iter()
+            .zip(types)
+            .map(|(part, ty)| (!matches!(part, Case::Any)).then(|| self.slot(ty.clone())))
+            .collect();
 
         self.opens(on, shape, slots.clone(), other);
         for (part, slot) in parts.iter().zip(slots) {
