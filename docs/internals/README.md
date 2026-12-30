@@ -1,32 +1,54 @@
 # Inside the compiler
 
-A `.crn` file passes these stages. Each is a module of `src/carnelian-rust/`, and one may use only
-those above it in this table (`tests/compiler/layers.rs`).
+A `.crn` file passes these stages. Each is a module of `src/carnelian-rust/`, and one may use only those above it in the
+table (`tests/compiler/layers.rs`).
 
-| Module | Takes | Gives |
-|---|---|---|
-| `source` | the text of a file | lines, columns and spans |
-| `diagnostics` | a mistake | the message a user sees |
-| `syntax` | text | the syntax tree, and text again |
-| `stdlib` | a standard library path | the embedded Carnelian source |
-| `types` | | types, and what fits where |
-| `imports` | a Rust crate | its public functions, as signatures |
-| `program` | | a program whose names and types are settled |
-| `check` | the syntax tree | a program, or everything that is wrong |
-| `lower` | a program | the forms the backends know |
-| `backend` | forms | Rust, and the binding for Python |
-| `cargo` | a project | a build, with errors at the line of the `.crn` file |
-| `serve` | what an editor says | what is wrong with its open files |
-| `cli` | arguments | what the command says |
+```mermaid
+flowchart TD
+    text[".crn file"] --> syntax -->|tree| check
+    crates["Rust crate"] --> imports -->|signatures| check
+    check -->|program| steps -->|what is done, in order| homes
+    homes -->|a word that does not hold| wrong["message"]
+    check -->|a rule that is broken| wrong
+    homes -->|how each thing is had| form
+    steps --> form
+    layout -->|types in Rust| form
+    contracts[("contracts")] -.-> check
+    contracts -.-> homes
+    contracts -.-> form
+    form -->|forms of Rust| backend --> rust["Rust, binding, stub"]
+```
 
-More about one of them: [parsing](parsing.md), [checking](checking.md), [sharing](sharing.md),
-[lowering](lowering.md), [Rust crates](crates.md), [the binding for Python](python.md), [cargo](cargo.md),
-[editors](editors.md), [testing](testing.md).
+| Module | Takes | Gives | It decides |
+|---|---|---|---|
+| `source` | the text of a file | lines, columns and spans | |
+| `diagnostics` | a mistake | the message a user sees | |
+| `syntax` | text | the syntax tree, and text again | what can be written |
+| `stdlib` | a standard library path | the embedded Carnelian source | |
+| `types` | | types, and the names of the built-in functions and methods | what fits where |
+| `imports` | a Rust crate | its public functions, as signatures | which of them can be called |
+| `contracts` | an operation | its row | what it does with its arguments, and its Rust |
+| `program` | | a program whose names and types are settled | |
+| `check` | the syntax tree | a program, or everything that is wrong | what each name and value means |
+| `steps` | a function of a program | what it does, one thing after the other | the order |
+| `homes` | steps | how each thing is had, or a word that does not hold | pointer, borrow or the thing itself |
+| `layout` | a type and how it is had | the type in Rust | |
+| `form` | steps and homes | a small tree of Rust | how the Rust reads |
+| `backend` | that tree | Rust, the binding for Python and its stub | |
+| `cargo` | a project | a build, with errors at the line of the `.crn` file | |
+| `serve` | what an editor says | what is wrong with its open files | |
+| `cli` | arguments | what the command says | |
+
+`homes` runs twice. Behind the check it says which words of the program do not hold, and `form` asks it again how each thing is
+had. Both times it works on the steps of the same program.
+
+More about one of them: [parsing](parsing.md), [checking](checking.md), [steps](steps.md),
+[homes, contracts and layout](homes.md), [form](form.md), [Rust crates](crates.md),
+[the binding for Python](python.md), [cargo](cargo.md), [editors](editors.md), [testing](testing.md).
 
 ## The same parts in every stage
 
-`syntax/tree`, `syntax/parser`, `syntax/writer`, `program`, `check`, `lower`, `lower/forms` and
-`backend/rust` are divided alike:
+`syntax/tree`, `syntax/parser`, `syntax/writer`, `program`, `check`, `form/rust` and `backend/rust` are divided alike:
 
 | Part | About |
 |---|---|
@@ -35,8 +57,8 @@ More about one of them: [parsing](parsing.md), [checking](checking.md), [sharing
 | `values` | values, operators and calls |
 
 A part is a file for as long as it has one subject, and a folder of the same name after that. The
-files in it are named alike in every stage too: calls are in `values/calls` of the check and of
-`lower`. So the name of a thing in the language is enough to find it everywhere.
+files in it are named alike too: calls are in `values/calls` of the check and of `steps`. `steps` has no declarations.
+`homes` and `form/plain` are divided by what they answer, because a step no longer has the shape of the program.
 
 Two limits keep it that way, and one does not stand in for the other. A long file is hard to read. A
 folder with many files is hard to search, however short they are; it hides which of them belong
@@ -49,9 +71,49 @@ table of them. `check/declarations/shaped` turns a tree into a simpler one befor
 
 ## Adding something to the language
 
-1. Write a case in `tests/corpus/language/` and one in `tests/corpus/rejected/`.
-2. Add it to `docs/language/grammar.md`; the grammar test now fails.
-3. Follow it through the stages, in the part of the same name in each: tree, parser, writer,
-   program, check, lower, backend. The compiler of Rust names each `match` that misses it.
-4. `CARNELIAN_BLESS=1 cargo test` writes the expected files. Read them before you keep them.
-5. Say in `docs/language/README.md` what a user can do now.
+A program that uses it comes first, in `tests/corpus/both/`, where Python and the Rust have to print the same.
+`CARNELIAN_BLESS=1 cargo test` writes the expected files of the other corpora. Read them before you keep them. At the end,
+`docs/language/README.md` says what a user can do.
+
+### An operation
+
+`text.removeprefix("x")` is a new method. It goes through these files:
+
+| File | What to write |
+|---|---|
+| `types/builtins/methods.rs` | the `Method`, and its name for each type that has it |
+| `check/values/calls/forms/` | the types that it takes and gives |
+| `contracts/builtins/` | its row: what it does with each argument, and its Rust |
+| `form/rust/helpers.rs`, `form/rust/names.rs`, `backend/rust/helpers/` | only if the Rust is a helper |
+| `form/inline/does.rs` | the Rust method or the helper, if it changes nothing, so that it can stand inside of a line |
+
+Most methods are not known by their names anywhere else. The exceptions are those with a nicer form of their own, such as
+`append` in a loop. `every_method_has_a_row` in `contracts/tests.rs` fails without the row; what the row says is only tested
+by programs.
+`homes/calls/giving.rs` needs a line when the result has something old in it that the row does not tell.
+
+An operation that is no method is a `Does` in `steps/step.rs`. Its row stands in `homes/choosing/uses/operations.rs`, and the
+compiler of Rust says when that is missing.
+
+### A syntax
+
+1. `docs/language/grammar.md`: the grammar test fails now.
+2. `syntax/tree`, `syntax/parser`, `syntax/writer`, and `syntax/tree/walk` for what goes through a tree.
+3. `program` and `check`, with a case in `tests/corpus/rejected/` for each new message.
+4. `steps`: the steps in the order in which Python does them, with a program in `tests/corpus/steps/`.
+
+Most syntax ends there, because it is made of steps that exist. `with` never reaches `program`: the check turns it into a
+`try` with a `finally`. Only a new kind of step goes on through `homes` and `form/plain`
+([steps](steps.md#where-to-change-something)). The compiler of Rust names most of the matches that miss it. Look for `_ =>`
+in `homes/flow.rs` and `homes/choosing/uses/mod.rs` yourself.
+
+### A nicer way to write something
+
+The program does the same before and after, so `syntax` to `homes` stay as they are.
+
+1. Look at the Rust with `CARNELIAN_PLAIN=all`. If that is wrong, a nicer way is not the repair.
+2. Decide what proves that the new Rust is the same. A borrow that lasts longer needs an answer of `homes`, such as `quiet`
+   for a loop. What only moves inside of finished lines can ask `form/inline/does.rs`.
+3. Write it in a folder of `form/`, and give it a name and a place in `form/nicer.rs`.
+4. Add a program where it applies, and one for each reason why it may not.
+5. Leave it out by its name in `CARNELIAN_PLAIN`: the program prints the same.

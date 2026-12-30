@@ -7,6 +7,8 @@
 | `tests/compiler/grammar/` | the parser reads a program for each choice in `docs/language/grammar.md` |
 | `tests/compiler/layers.rs` | no stage uses one above it |
 | `tests/compiler/style.rs` | files and functions keep the rules of `CLAUDE.md` |
+| `tests/corpus/steps/` | `NAME.txt` has the steps of `NAME.crn`, and Python prints the same as the Rust |
+| `tests/corpus/steps/refused/` | each line that says `# wrong` is refused, and no other |
 | `tests/corpus/explain/`, `tests/corpus/layout/` | what `carnelian explain` says, and what `carnelian format` makes |
 | `tests/corpus/both/` | Python and the Rust of a program print the same |
 | `tests/corpus/parity/` | Python runs a `.crn` file as it is, and the Rust of it gives the same for every line of its `cases.py` |
@@ -22,17 +24,24 @@ warnings too.
 A parity case makes long lists as well as short ones: Rust sorts up to 20 items in a way that keeps
 equal ones in place even where it does not promise to.
 
-## Sharing
+## Objects with several names
 
-`test_sharing.py` has programs that must be refused, and ordinary ones that must not be. A program that was let through or refused by
-mistake becomes one more of them.
+This is where a wrong guess prints a wrong result and nothing else tells. `test_sharing.py` has programs in which two names
+lead to one object, and compares what they print with Python. A program that differed, or that was refused by mistake, becomes one more of them.
+
+`contracts/tests.rs` finds a method without a row. A row that says something wrong is only found by a program that runs. So a
+row with `moves`, `runs` or `Gives::Pointer` needs one: something that has a name while the list moves, a class with an
+`__eq__` of its own, a second name for what comes out.
+
+`CARNELIAN_PLAIN=all` leaves out every nicer way of [`form`](form.md). A program that is right with it and wrong without it has
+its mistake there. One that is wrong with both has it in the check, `steps`, `homes`, `contracts` or `form/plain`.
 
 ## How much is tested
 
 Each feature has a test for what it does and one for what it refuses. Where several things meet, the test goes through their
 combinations one by one. Nothing is random: what fails today fails tomorrow.
 
-`cargo test` takes half a minute, and is for every commit. `pytest` builds and imports what Python gets. All that its tests build lies in one
+`cargo test` takes some minutes, and is for every commit. `pytest` builds and imports what Python gets. All that its tests build lies in one
 folder for temporary files, `carnelian-tests`, so that a crate such as PyO3 is built once.
 
 `style.rs` and `layers.rs` have a test of their own that feeds them code which breaks each rule.

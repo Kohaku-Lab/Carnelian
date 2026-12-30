@@ -1,0 +1,113 @@
+# Homes
+
+A `Player` that two names share is behind a pointer. One that nobody else can reach can be a plain struct, and a name that
+only looks at it can be a reference. `homes` finds out which of these each slot of a function gets.
+
+| It knows | It does not know |
+|---|---|
+| the steps, and every way through them | how the program was written |
+| what each operation does with its arguments | what Rust looks like |
+| what the functions that are called may do | why the program does it |
+
+It does two jobs, with the same steps:
+
+| Job | Entry | Says |
+|---|---|---|
+| checks the words of the program | `homes::check`, called after the check | a mistake where `mutable`, `view` or `own` does not hold |
+| decides where the program says nothing | `homes::homes`, called by `form` | the `Homes` of a function; never a mistake |
+
+**What the program says holds. Where it says nothing, a guess must be proven. What cannot be proven is a pointer.** A wrong
+guess prints a wrong result, while a pointer that was not needed only costs time.
+
+## Contracts
+
+`contracts` is the table that both jobs read. A row says what one operation does (`contracts/contract.rs`):
+
+| Column | Question |
+|---|---|
+| `uses` | for each argument: does it look, change, keep, reuse or take? |
+| `gives` | is the result new, or may others have it, or does it stand in an argument? |
+| `moves` | which items have another place afterwards? |
+| `shares` | are the things of an argument in something else, too? |
+| `runs` | which methods of the program may run meanwhile, such as `__eq__`? |
+| `borrows` | which arguments does the result of a crate look into? |
+| `rust` | the Rust, with holes for the arguments |
+
+| Rows for | Where |
+|---|---|
+| methods, functions and operators of the language | `contracts/builtins/` |
+| every other `Does` | `homes/choosing/uses/operations.rs` |
+| calls of a crate | made from the signature, `contracts/crates.rs` |
+| functions of the program | none: their first line says it, and `contracts/inferred.rs` what they touch |
+
+`Gives::Pointer` and `Gives::New` are easy to mix up. `team.pop()` gives a `Pointer`: the item leaves the list, but another
+name may still have it. Only something that the operation itself makes is `New`.
+
+An empty `runs` promises that no method of the program runs, and a row that says nothing about `moves` promises that every
+item stays where it is. Nothing checks these promises.
+
+## Kinds
+
+`Kind` says how a slot has its thing (`homes/held.rs`; other modules call it `Home`):
+
+| `Kind` | Rust of a `Player` | Of a list of numbers |
+|---|---|---|
+| `Shared` | `PlayerRef` | `crn::Shared<Vec<i64>>` |
+| `View(Pointer)` | `&PlayerRef` | `&crn::Shared<Vec<i64>>` |
+| `View(Data)` | `&Player` | `&[i64]` |
+| `Change(Data)` | `&mut Player` | `&mut Vec<i64>` |
+| `Own` | `Player` | `Vec<i64>` |
+| `Item` | a name for an `own Player` inside of a list, which the list knows of | |
+| `Value` | what never changes: numbers, texts, tuples, enums | |
+
+`layout` is the only place that turns a type and a kind into the text of a Rust type (`layout/types.rs`), and it also says
+what that type can do (`layout/abilities.rs`). An object in a field or in a list is always `Shared` where nothing is said.
+The Rust signature of a function follows from its first line alone, so a change in its lines never changes how others call it.
+
+`Held` says how a slot goes to one step: a borrow, one more pointer, a copy of a value, or the thing itself. `Kind::held` is
+the table for that. Its `None` means that this kind does not do here, and then a guess is given up.
+
+## How a guess is made
+
+`choosing/deciding.rs` begins with what costs least for each slot (`guesses/first.rs`) and asks for each guess whether it
+holds. Those that do not go back to a pointer, or to a value of their own (`guesses/back.rs`). That can make another guess
+wrong, so it asks again until nothing changes.
+
+A name for something inside of another thing, such as `best = team[0]`, can be a reference when for its whole range:
+
+- nothing touches what it leads to, by the types: two objects of one type may be the same one
+- the variable that it comes from gets no other value
+- no code runs that nobody can see here: a function value, a method of a trait, `rust:`, the first use of a lazy constant,
+  an `await`
+
+The range goes from the borrow to the last use of all that depends on it, and around a loop if the next round needs it
+(`borrowing.rs`, `ranges.rs`). Something new can be `Own` when no line wants a pointer to it.
+
+`Homes` has more answers for `form`: `opened` (borrow once for these lines, or for a whole loop where that is safe), `quiet`
+(does not change while this loop runs), `edits` (this write can share a borrow with that read) and `guests` (only lent, and
+still knows of the names for its parts).
+
+## Whether the words hold
+
+`flow.rs` walks through the steps and keeps, for each slot, whose its value may be (`owners.rs`): a parameter, a constant of
+the file, or somebody who only lent it. A change of something that the caller has needs `mutable` in the first line.
+
+What a call gives, keeps and changes is its `Summary`. The summaries of a file are worked out until nothing new is found, so
+functions can call each other in a circle. They go to the files that import it. Whatever a method does may also happen where
+the method above it is called (`calls/above.rs`).
+
+`lent/` finds what must stay with its owner: a `view` that something would keep, and an item of a `list[own T]` that would be
+in two places.
+
+## Where to change something
+
+| To | Change |
+|---|---|
+| say what an operation does | its row, and `calls/giving.rs` if the result or an argument has old things in it |
+| allow a borrow in more places | `choosing/borrowing.rs`, with a program for each way in which it could go wrong |
+| change what a word means | `flow.rs` or `lent/`, with the message in `refused.rs` |
+| add a kind | `held.rs`, `choosing/guesses/`, `layout/types.rs`, `layout/abilities.rs`, `form/plain/single/given.rs` |
+
+`calls/giving.rs` has no row that has to be written. An operation it does not name counts as something new made of old things.
+
+`carnelian::homes_text` gives the kinds and how each slot goes on, beside the steps.

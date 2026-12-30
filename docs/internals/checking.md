@@ -7,7 +7,7 @@ one that does.
 ## One mistake is said once
 
 A value that is wrong gets the type `Broken`, which fits everywhere. `zebra * 2 + 1` with an unknown
-`zebra` is one message and not three. A program with a `Broken` in it is never lowered: `compile`
+`zebra` is one message and not three. A program with a `Broken` in it never becomes Rust: `compile`
 stops when there is any diagnostic.
 
 ## Repairs
@@ -29,15 +29,15 @@ an empty list has none of its own, and it turns an `int` into a `float` where on
 
 ## Names and variables
 
-The check turns names into variables (`program::Variable`), and nothing after it looks at a name again.
-`Checker::names` says what each name means at the moment: a variable, or a place in one.
+The check turns names into variables (`program::Variable`), and nothing after it asks what a name means.
+`Checker::names` says what each name means at the moment: a variable, or a place in one, as a name in a `case` does.
 
-`b = a` makes no variable. It lets `b` mean what `a` means, which is what Python does, and gives no Rust.
-A number is copied instead, since its name may get another value soon.
+`b = a` gives `b` a variable of its own. That both are one object afterwards, as in Python, is said by the
+[steps](steps.md).
 
-That a name needs a variable of its own after all may show only later: its list gets another value, or
-the name gets one in an inner block. The place where the name stands is then noted in `Checker::apart`,
-and the function is checked again from its start.
+A parameter or the item of a loop needs a second variable when its name gets another value in the function. That may show
+only later. The place where the name stands is then noted in `Checker::apart`, and the function is checked again from its
+start.
 
 ## Ways that meet
 
@@ -45,10 +45,10 @@ and the function is checked again from its start.
 The body of a loop is read until its end says nothing new about its start; mistakes count only the last
 time.
 
-## Values in two places
+## The words `mutable`, `view` and `own`
 
-One list in Python can be two in Rust. [Sharing](sharing.md) says how the check finds out when a program
-could tell.
+The check only reads them. Whether they hold depends on what the lines do, and that is found out on the steps of the function,
+behind the check ([homes](homes.md#whether-the-words-hold)). Both say their mistakes together, in the order of the file.
 
 ## Keys of a sort
 
@@ -108,7 +108,7 @@ do more with it. So a call never finds a mistake inside of the function, and the
 
 A call finds what `T` is from its arguments, from the left to the right (`check/declarations/open/choosing.rs`). What says
 nothing by itself comes last: a `lambda`, `None`, an empty list. Then the head has real types, and everything after
-that, sharing too, works as for any other call. An argument for a parameter that is `T` alone is marked
+that works as for any other call. An argument for a parameter that is `T` alone is marked
 (`ExprKind::Open`), since Rust takes `&T` there, and also for an `int`.
 
 `Type::Any` is a trait, or a class with those below it. A value becomes one by `ExprKind::AsAny`.
@@ -116,9 +116,9 @@ that, sharing too, works as for any other call. An argument for a parameter that
 ## Functions that are values
 
 A `lambda` and a function in another one are the same thing, `ExprKind::Closure`. Its lines are checked as a function
-of their own (`check/values/functions/new.rs`): a `return`, a loop or a `try` around it does not count in there. It
-borrows what it looks at for as long as it is used. Nobody may change that or give the name another value until
-then, which Python would show and Rust refuses.
+of their own (`check/values/functions/new.rs`): a `return`, a loop or a `try` around it does not count in there. A name
+of the function around it may get another value later, and a function in another one then sees that, as in Python
+([steps](steps.md#easy-to-get-wrong)).
 
 ## Cases
 
@@ -128,8 +128,7 @@ a list of rows is a matrix. The first column is split by the ways in which its v
 answer is an example, which the message shows. The same question with the case at hand in front says whether anything
 still comes to it. A column that no case looks at is not split, and that ends at a type that holds itself.
 
-The names of a case are places in the value, as `row = rows[i]` is, so a change through one is a change of the value.
-The nodes of [sharing](sharing.md) go down with the case, step by step.
+The names of a case are places in the value, so a change through one is a change of the value.
 
 A mistake in one case would make others wrong too. Then nothing is said about what is left out.
 
@@ -147,8 +146,9 @@ made (`ExprKind::Narrowed`), or digits that fit.
 
 ## Other files
 
-A file is checked alone, with what the others offer (`check/near/exports.rs`): heads, types, constants, class
-blueprints (`check/near/blueprint/`), and what each function keeps, gives back and changes. All names in it get the
+A file is checked alone, with what the others offer (`check/near/exports.rs`): heads, types, constants and
+class blueprints (`check/near/blueprint/`). What each function keeps, gives back and changes comes beside that, from
+`homes`. All names in it get the
 path that leads there from here (`moved`), and that is also how Rust names them: `super::shop::Item`. So a class has
 one name in a file, whichever way it came. A subclass in another file flattens the blueprint of each ancestor above it
 as if it stood in the same file.

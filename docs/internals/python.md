@@ -1,9 +1,13 @@
 # The binding for Python
 
-What an `export` line names gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
-says what may go over. In the new generator `backend/python/exports` takes the checked declarations,
-Rust layout and default expressions from `form`. The binding and the `.pyi` stub read the same forms
-(`form/rust/python.rs`). The older generator fills them in `lower/python/`.
+What an `export` line names gets a module `python` at the end of the Rust file.
+
+| Question | Where |
+|---|---|
+| what may go over | `check/declarations/python.rs` |
+| which functions let go of the lock | `check/declarations/module/gil.rs`, `program/detaching/` |
+| the declarations as Python sees them | `backend/python/exports/`, into the forms of `form/rust/python.rs` |
+| the binding, and the `.pyi` stub | the rest of `backend/python/`; both read these forms |
 
 ## Importing a file
 
@@ -26,14 +30,14 @@ A class becomes a `pyclass` that holds the struct. A method call borrows it, wha
 would be an object of Python that is turned into a struct for each call; then a lookup in a large index
 would cost as much as making the index.
 
-The price is that a field comes out as a copy. PyO3 alone gives a plain list there, and
-`user.tags.append("x")` does nothing without a word. Here such a copy refuses to change:
+What the `pyclass` holds is a pointer (`carnelian_std::shared::python`), and several of them can lead to one object. So
+`team.lead.hp -= 5` changes the player that the team holds, and `Team(ann)` keeps `ann` herself. Python may get another
+wrapper each time, so `==` finds that two are the same and `is` does not.
 
-- a list, dict or set is of a subclass whose changing methods raise (`ListCopy`, `DictCopy`, `SetCopy`), so it is still a
-  `list` for `isinstance`, `==` and `json`;
-- an object has a flag, `is_part`, which its setters and its `mutable` methods look at.
-
-`copy.copy(...)`, `list(...)` and `dict(...)` give one that can be changed.
+A list, a dict or a set is one of Python on the other side, and its items are converted. A field therefore comes out as a
+copy. With a plain list, `user.tags.append("x")` would do nothing without a word, so the copy refuses to change: it is of a
+subclass whose changing methods raise (`ListCopy`, `DictCopy`, `SetCopy`). It is still a `list` for `isinstance`, `==`
+and `json`. `list(...)` and `dict(...)` give one that can be changed. The objects in it are the same as in the field.
 
 The stub says the same: a field that is a list is a `Sequence` to read and takes a list, so a type
 checker finds the `append` before anybody runs it.
@@ -42,8 +46,8 @@ checker finds the `append` before anybody runs it.
 
 An enum is a class that holds the value, with a class below it for each kind. Python makes objects of those, so
 `isinstance(x, Shape.Circle)` and `case Shape.Circle(r):` work, and `__match_args__` has the order of the parts. A
-kind that holds nothing is one object that is made once. All of them are `frozen`: nothing in Python can change one, so a
-part that comes out can only be a copy that says so.
+kind that holds nothing is one object that is made once. All of them are `frozen`: nothing in Python can give a part another
+value. A list in one comes out as a copy that refuses to change, and an object as itself.
 
 ## Methods that the language calls
 
@@ -57,90 +61,52 @@ A method that a trait has for all of its types goes over with each class, since 
 The class belongs to the binding of its own file. Another binding gives such a value to that one
 (`sources/near.rs`), so that Python sees one class. `add_to` has to be called for both.
 
-## How much of a result is new
+## What comes out, and what goes in
 
-`best(users)` gives one of the users. In Python that is the same object, and here it is a copy of it. The
-check of sharing knows whether a result may be something that the function was given
-(`Checker::returning`), or may have something like that in it (`keeping`). From that comes `Owns`:
+`Owns` says whether Python may change what it gets. What a function gives is `Owns::All`, and what an object or an enum holds
+is `Owns::Nothing`. That is about the list, the dict or the set alone. The objects in it are pointers in either case.
 
-| `Owns` | The result | What can be changed |
+| Python has | Rust gets | Afterwards |
 |---|---|---|
-| `All` | is new | everything |
-| `Outside` | is a new list or dict with old things in it | the list, not what is in it |
-| `Nothing` | may be an argument, or a part of one | nothing |
+| an object of an exported class | the pointer | both see every change |
+| a list, a dict or a set | a new one, with the items converted | |
+| the same for a `mutable` parameter | a new one | the items are put back into the same list, also when the function raises |
 
-What goes in has no such mark. `Team(ann)` copies `ann`, and nobody can see from Rust that Python changes
-`ann` later. The language guide says so.
+The check refuses a `mutable` list of lists or of objects for Python, since a change in an item would not be seen there
+(`change_is_seen`).
 
-## What changes in place
+A list can come twice in one call. In Rust it has to be one list then, too. Where the types allow that, `Objects`
+(`backend/python/sources/containers/`) keeps one table for the call:
 
-A `mutable` object is borrowed. A `mutable` list or dict is copied to Rust, changed there, and its items are
-put back into the same list, also when the function raises. The objects in it would be others afterwards,
-so a list of objects cannot be `mutable` for Python.
+- **In:** the address of the Python object leads to the pointer that it became.
+- **Out:** the address of the pointer leads to the object of Python. So a function that gives back its `mutable` argument
+  gives the very list that it got.
+- **Written back** once, however often the list came.
 
-Two arguments that are one object in Python are two in Rust. Where the types allow it (`may_hold`), the
-binding keeps the object of Python beside its value (`crn::Given`) and looks before the call (`crn::apart`).
+Two arguments that are only read may convert the same list to different types. A `mutable` one may not, and it may not be a
+`view` at the same time.
 
 ## The lock of Python
 
-`Function.releases` holds what the mark says. Without that, `lower/python/long.rs` decides: it looks for a loop or something
-that waits, in the function or in one that it calls, and for a parameter that is an object of Python (`Way::Object`). Lists
-and dicts are already copied when the call begins, so they are no reason to keep the lock.
+The pointers count without atomics and check that the thread is attached to Python. That needs one CPython with a GIL in the
+process. `add_to` calls `carnelian_std::shared::python::own` before it makes any object, and that refuses anything else.
 
-The call then stands in `py.detach(...)`, inside of `crn::run`, so that a stop is caught where the lock is held again. What the
-closure needs of an object is borrowed before it, because `PyRef` belongs to the lock. While it is borrowed, another thread that
-wants to change the object gets the error of PyO3.
+A function can run without the lock when nothing in it, or in what it calls, needs the pointers of Python.
+`program/detaching/` answers three questions:
 
-### Calls made by the new generator
+| Question | Where |
+|---|---|
+| what does a function use that rules it out: an object, `rust:`, a function as a value, another file? | `found.rs` |
+| are the parameters and the result plain data through and through? | `boundary.rs` |
+| does it take long, by a loop, a sort, a file or a call of a crate? | `long.rs` |
 
-`Pointers::Python` uses a frozen Python wrapper around a Rust handle. A new wrapper can still refer to
-the same data: `team.lead.hp -= 5` changes the player that the team holds. A getter for a collection
-returns a snapshot, not a way to edit the field. `add_to` calls `carnelian_std::shared::python::own`
-before it creates any objects. These handles require a single CPython runtime, its main interpreter and
-a GIL. Attachment is checked by the handle, not inferred from the presence of a Python frame.
+`export ... (release_gil=True)` asks for it, and is a mistake where the function cannot. Without the mark, a function that can
+does so if it takes long. `Function.detaches` holds the answer.
 
-When a collection can occur twice, `Objects` in `backend/python/sources/containers` keeps one table for
-the call. The input key is the Python object's address; the table holds the object and its converted
-handles. The output key is the handle's address. A mutable argument also supplies its Python object for
-the output table, so returning that handle gives back the original Python container. Repeated mutable
-arguments are written back once, including when the call raises or stops. Two read-only arguments can
-convert the same object to different types. A mutable argument cannot do that or overlap a view.
-
-The private `detached` functions accept plain data. An input seen twice instead takes the attached
-branch. When an output could repeat an earlier handle, the private function numbers collections in
-argument order, then result order, outside first. A repeated collection occupies one position with no
-children. `Returned` uses the pairs of positions to recover the original handles. No Python object or
-shared handle needs to go into `py.detach`.
-
-### Thread-local handles in the older step generator
-
-A class or an enum that can hold an object has just one field in its Python wrapper: `owner::Local<T>`.
-Plain enums need no thread check. The private fields of `Local` are the creating
-thread's `ThreadId` and a `ManuallyDrop<T>` holding the Rust handle. `Local::get` checks the thread
-before returning a reference. The generated accessors, methods, comparisons and conversions, including
-conversions inside collections, use that check. A fresh Python wrapper can hold the same Rust object.
-Neither `Local` nor the wrapper derives traits that read its contents. There are no Python references
-to traverse inside the handle.
-
-A handwritten PyO3 function can ask for a shared `PlayerRef` or for a `Player` by value. Both check
-the owner thread before reading the handle. The latter clones the outer data only: replacing a field
-leaves the Python object unchanged, but a field that is itself a handle still points to the same object.
-
-The GIL is not a condition of memory safety. Only the owner drops the handle. On another thread even
-changing the `Rc` count would be unsafe, so the handle and everything reachable from it can leak for the
-life of the process. Very late in thread shutdown, `std::thread::current()` can panic if Rust's thread
-state is already gone. A panic during destruction can abort the process.
-
-The checker propagates two facts from callees to callers. A known object access rules out releasing the
-GIL, including an explicit request. A `rust:` block or a call without a visible body rules out automatic
-release, but not an explicit request on a function that takes and returns plain data. Reading a lazy
-constant can run its initializer, so it contributes the same facts as a call. These checks also cover
-class and enum constants and the expressions for omitted arguments.
-
-A package function cannot reach Carnelian objects except through the values the caller supplies.
-Calls with plain arguments and results can release the lock. A receiver, argument or callback that
-can carry an object keeps it held. This differs from `rust:` in the same module, which has access to
-the enclosing program.
+Such a function exists twice. `form/detached.rs` makes the second one in the module `detached`, with pointers for one thread. Plain
+data goes in and comes out (`carnelian_std::shared::crossing`), and only that call stands in `py.detach(...)`. An
+argument that comes twice takes the way with the lock. When a list of the result may be one that went in, or come twice, both
+sides number their lists in the same order, and `Returned` finds the one that each number means.
 
 ## Errors and stops
 

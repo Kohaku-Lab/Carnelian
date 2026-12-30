@@ -10,7 +10,9 @@ JSON. `imports` is the only module that knows this form.
 | the JSON as signatures in the words of the language | `imports/rustdoc/` |
 | what Rust brings along, read long ago | `imports/summary/` |
 | names, types and calls | `check/crates/` |
-| the call in Rust | `lower/values/calls/crates.rs` |
+| what the call does with each argument | `contracts/crates.rs` |
+| the call as a step | `steps/values/crates.rs` |
+| the call in Rust | `form/plain/single/crates/` |
 
 ## Waiting for calls
 
@@ -61,8 +63,9 @@ The answer is kept, with a hash of all `.rs` files, of the stand-ins and of `Car
 a `.crn` file does not ask again. A change in the Rust does, which takes about as long as `cargo check`.
 
 `check/near/own.rs` turns the types that hold only what the language knows into the `Exports` that another `.crn` file
-would have. All that is known about classes of other files is then right for them. Their names begin with `crate::`,
-which is how lowering knows that they have no `new`. Any other type goes the way of a crate.
+would have. All that is known about classes of other files is then right for them. Their names begin with `crate::`
+(`types::is_of_project`), which is how `layout` knows that they have no type for a pointer, such as `PlayerRef`. Any other type
+goes the way of a crate.
 
 ## Paths
 
@@ -156,7 +159,8 @@ lent, but only when the type of the result does not depend on it.
 ## Values that change
 
 A type can change when one of its methods takes `&mut self` (`Foreign::can_change`). Its values are then objects like those
-of the program, with a node in the [graph](sharing.md), and the method is a change like `append`. A type with only `&self` is
+of the program, behind a pointer when somebody else may have them ([homes](homes.md)), and the method is a change like
+`append`. A type with only `&self` is
 treated like a `str`: two names for one value are never a problem.
 
 A method may give `&mut T` of what it is called on (`Shape::is_part`). Nobody can tell from the signature whether that is
@@ -176,7 +180,8 @@ which arguments that are. The language has no word for it, so the check makes su
 - What it looks into has a name, or is a part of a parameter that is only read.
 - `Variable::looks_into` holds these variables. While the value is still used, or a loop goes through it, they cannot
   get another value on an inner line. In the same block they get another variable instead.
-- `Variable::is_lent` keeps the lowering from giving such a variable away on its last use.
-
-- What is looked into does not change meanwhile (`Checker::can_change_now`). When an iterator changes what it comes from,
-  as the rows of a statement do, nothing else uses that while the loop goes on (`Checker::held`).
+- `Variable::is_lent` marks each of them, so that a name for one gets no other value while something looks into it
+  (`Checker::no_longer_lent`).
+- What a loop goes through does not change until the loop is over. `homes/state.rs` finds that on the steps (`check_walk`).
+  When an iterator changes what it comes from, as the rows of a statement do, nothing else uses that while the loop goes on
+  (`Checker::held`).
