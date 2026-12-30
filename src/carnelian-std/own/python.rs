@@ -46,11 +46,8 @@ impl<T> At<T> for Whole<T> {
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        if is_attached() {
-            self.rc().trail()
-        } else {
-            None
-        }
+        // Where the names are does not change. Whoever looks at them is asked then.
+        self.rc().trail().map(Trail::shared)
     }
 }
 

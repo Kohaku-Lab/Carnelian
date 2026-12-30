@@ -55,7 +55,7 @@ impl<O: At<Vec<T>>, T> At<T> for Item<O, T> {
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        self.list.trail().map(|trail| trail.at(self.number))
+        Some(named(self.list.trail()).at(self.number))
     }
 }
 
@@ -71,9 +71,6 @@ impl<O: At<Vec<T>> + Clone, T> Clone for Item<O, T> {
 impl<O: At<Vec<T>>, T> Drop for Item<O, T> {
     #[inline]
     fn drop(&mut self) {
-        // Who is elsewhere leaves the name there, and what it stands for never moves.
-        if let Some(trail) = self.list.trail() {
-            trail.done(self.number);
-        }
+        named(self.list.trail()).done(self.number);
     }
 }

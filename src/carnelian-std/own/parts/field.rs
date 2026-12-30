@@ -44,7 +44,7 @@ impl<O: At<S>, S, T> At<T> for Field<O, S, T> {
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        self.of.trail().map(|trail| trail.at(self.number))
+        Some(named(self.of.trail()).at(self.number))
     }
 }
 
@@ -60,9 +60,6 @@ impl<O: At<S> + Clone, S, T> Clone for Field<O, S, T> {
 impl<O: At<S>, S, T> Drop for Field<O, S, T> {
     #[inline]
     fn drop(&mut self) {
-        // Who is elsewhere leaves the name there, and what it stands for never moves.
-        if let Some(trail) = self.of.trail() {
-            trail.done(self.number);
-        }
+        named(self.of.trail()).done(self.number);
     }
 }

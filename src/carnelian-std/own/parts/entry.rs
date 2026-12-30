@@ -73,7 +73,7 @@ impl<O: At<Dict<K, V>>, K: Hash + Eq, V> At<V> for Entry<O, K, V> {
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        self.dict.trail().map(|trail| trail.at(self.number))
+        Some(named(self.dict.trail()).at(self.number))
     }
 }
 
@@ -89,9 +89,6 @@ impl<O: At<Dict<K, V>> + Clone, K: Hash + Eq + Clone, V> Clone for Entry<O, K, V
 impl<O: At<Dict<K, V>>, K: Hash + Eq, V> Drop for Entry<O, K, V> {
     #[inline]
     fn drop(&mut self) {
-        // Who is elsewhere leaves the name there, and what it stands for never moves.
-        if let Some(trail) = self.dict.trail() {
-            trail.done(self.number);
-        }
+        named(self.dict.trail()).done(self.number);
     }
 }

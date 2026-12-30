@@ -14,8 +14,7 @@ pub trait At<T: ?Sized> {
     /// The thing, to change it where it is. What moves its parts asks `moving` for it instead.
     fn borrow_mut(&self) -> Changing<'_, T>;
 
-    /// The way to it, for names of its parts. A thing whose parts are never named has none, nor has
-    /// one of Python for a thread that is not attached.
+    /// The way to it, for names of its parts. A thing whose parts are never named has none.
     fn trail(&self) -> Option<Trail<'_>>;
 }
 

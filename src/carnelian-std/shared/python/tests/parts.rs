@@ -1,7 +1,7 @@
 //! Things with parts that stand right inside of them, and the names for these.
 
 use super::{attached, hand_over, stops, while_detached};
-use crate::own::{moving, At, Field, Given, Item, LentMut, Looking};
+use crate::own::{moving, At, Changing, Field, Given, Item, LentMut, Looking, Trail};
 use crate::shared::python::{new, whole, Whole};
 
 /// Where all of this stands.
@@ -126,5 +126,39 @@ fn it_is_given_only_alone_and_compares_by_what_is_in_it() {
         let other = one.clone();
         assert!(stops("a.crn:7: somebody else", || drop(one.given(LINE))));
         assert_eq!(other.given(LINE).rows, [1, 2]);
+    });
+}
+
+/// A pointer that gives the way it was made with, as anybody may write one.
+struct Kept<'a, T>(&'a Whole<T>, Trail<'a>);
+
+impl<T> At<T> for Kept<'_, T> {
+    fn borrow(&self) -> Looking<'_, T> {
+        self.0.borrow()
+    }
+
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        self.0.borrow_mut()
+    }
+
+    fn trail(&self) -> Option<Trail<'_>> {
+        Some(self.1)
+    }
+}
+
+#[test]
+fn a_way_that_somebody_kept_asks_at_each_look() {
+    attached(|py| {
+        let list = whole(vec![1, 2]);
+        let kept = Kept(&list, list.trail().unwrap());
+        let name = Item::new(&kept, 0, LINE);
+
+        while_detached(py, || {
+            assert_eq!(format!("{:?}", kept.1), "Trail { here: None, .. }");
+            assert!(stops("not attached", || drop(name.clone())));
+            assert!(stops("not attached", || drop(moving::anything(&kept, LINE))));
+            drop(name);
+        });
+        assert!(is_held(&list), "the name stays known");
     });
 }
