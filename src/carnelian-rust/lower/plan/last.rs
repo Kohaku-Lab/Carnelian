@@ -195,31 +195,17 @@ fn is_borrow_free(expr: &Expr) -> bool {
 
 /// Merges `latest` maps produced by mutually exclusive branches starting from `before`.
 pub fn merge_branches(before: &Latest, branches: &[Latest]) -> Latest {
-    let mut keys = HashSet::new();
-    keys.extend(before.keys().copied());
-    for one in branches {
-        keys.extend(one.keys().copied());
-    }
+    let is_new = |var: &VarId| branches.iter().any(|one| one.get(var) != before.get(var));
+    let vars = branches.iter().flat_map(|one| one.keys().copied());
+    let looked_at: HashSet<VarId> = vars.filter(is_new).collect();
 
-    let mut merged = Latest::new();
-    for var in keys {
-        let prior = before.get(&var);
-        if branches.iter().all(|one| one.get(&var) == prior) {
-            if let Some(entry) = prior {
-                merged.insert(var, entry.clone());
-            }
-            continue;
-        }
-
-        let prior_ats: HashSet<usize> =
-            prior.and_then(|one| one.as_ref()).into_iter().flatten().copied().collect();
+    let mut merged = before.clone();
+    for var in looked_at {
+        let prior = before.get(&var).and_then(Option::as_deref).unwrap_or_default();
         let mut fresh = Vec::new();
-
-        for one in branches {
-            for at in one.get(&var).and_then(|v| v.as_ref()).into_iter().flatten() {
-                if !prior_ats.contains(at) && !fresh.contains(at) {
-                    fresh.push(*at);
-                }
+        for at in branches.iter().filter_map(|one| one.get(&var)?.as_ref()).flatten() {
+            if !prior.contains(at) && !fresh.contains(at) {
+                fresh.push(*at);
             }
         }
         merged.insert(var, (!fresh.is_empty()).then_some(fresh));
