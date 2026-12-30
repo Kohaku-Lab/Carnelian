@@ -242,7 +242,7 @@ impl Field {
 }
 
 /// `fn name(params) -> gives { body }`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Function {
     pub is_async: bool,
     pub decorators: Vec<String>,

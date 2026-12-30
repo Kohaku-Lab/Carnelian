@@ -1,0 +1,117 @@
+//! A whole file: its declarations, with the lines of every function and the value of every constant.
+
+use std::collections::BTreeSet;
+
+use crate::form::declarations::{self, Errors};
+use crate::form::plain::{Places, Plain};
+use crate::form::rust::{self, Expr, Helper, StmtKind};
+use crate::homes::{effects, homes, AllEffects, Reach};
+use crate::program::{self, Function, Program, Variable};
+use crate::source::SourceFile;
+use crate::steps::{steps, Body};
+
+/// What everything in a file needs to know about the program.
+struct Whole<'a> {
+    program: &'a Program,
+    places: Places<'a>,
+    reach: Reach,
+    effects: AllEffects,
+    errors: Errors,
+}
+
+/// The Rust of a program that is one file, or one of several.
+pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust::Module {
+    let reach = Reach::new(program);
+    let bodies: Vec<(String, Body)> = program
+        .all_functions()
+        .filter_map(|(one, class)| {
+            let name = class.map_or(one.name.clone(), |class| format!("{class}.{}", one.name));
+            Some((name, steps(one).ok()?))
+        })
+        .collect();
+
+    let effects = effects(&bodies, &reach);
+    let places = Places { file, copied: &program.copied, stands_alone };
+    let whole = Whole { program, places, reach, effects, errors: Errors::new(program) };
+
+    let mut module = declarations::module(
+        program,
+        file,
+        stands_alone,
+        |one, class, made, helpers| whole.body(one, class, made, helpers),
+        |value, vars, helpers| whole.value(value, vars, helpers),
+    );
+    module.stands_alone = stands_alone;
+    module
+}
+
+impl Whole<'_> {
+    /// Writes the lines of a function into its head.
+    fn body(
+        &self,
+        function: &Function,
+        class: Option<&str>,
+        made: &mut rust::Function,
+        helpers: &mut BTreeSet<Helper>,
+    ) {
+        let body = match steps(function) {
+            Ok(body) => body,
+            Err(missing) => {
+                let what = missing.first().map_or("this", |one| one.what);
+                let todo = Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")));
+                made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span: function.span }];
+                return;
+            }
+        };
+
+        let homes = homes(&body, &self.reach, &self.effects);
+        let mut plain = Plain::new(
+            self.program,
+            (function, class),
+            (&body, &homes),
+            (&self.errors, self.places),
+            helpers,
+        );
+        plain.write(made);
+
+        // Half of a function helps nobody.
+        if let Some((what, span)) = plain.missing.take() {
+            let todo = Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")));
+            made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span }];
+        }
+    }
+
+    /// The value of a constant or of a parameter that is left out: that of a function which only gives it.
+    fn value(
+        &self,
+        value: &program::Expr,
+        vars: &[Variable],
+        helpers: &mut BTreeSet<Helper>,
+    ) -> Expr {
+        let gives = program::Stmt {
+            kind: program::StmtKind::Return(Some(value.clone())),
+            span: value.span,
+        };
+        let function = Function {
+            vars: vars.to_vec(),
+            gives: value.ty.clone(),
+            body: vec![gives],
+            span: value.span,
+            ..Function::default()
+        };
+
+        let mut made = rust::Function::default();
+        self.body(&function, None, &mut made, helpers);
+        match made.body.as_slice() {
+            [rust::Stmt { kind: StmtKind::Last(one) | StmtKind::Return(Some(one)), .. }] => {
+                one.clone()
+            }
+            [rust::Stmt { kind: StmtKind::Let { value: Some(one), .. }, .. }, _] => one.clone(),
+            _ => {
+                let gives = Some(crate::layout::stored(&value.ty));
+                let function = Expr::Function { params: Vec::new(), gives, body: made.body };
+                Expr::Invoke { function: Box::new(function), args: Vec::new() }
+            }
+        }
+    }
+}

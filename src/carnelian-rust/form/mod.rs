@@ -4,4 +4,7 @@
 pub mod declarations;
 pub mod plain;
 pub mod rust;
+mod whole;
 pub mod words;
+
+pub use whole::module;

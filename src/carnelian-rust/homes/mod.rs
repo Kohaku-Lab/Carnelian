@@ -33,14 +33,13 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::homes::calls::{above, stands_in, unknown, Above};
 use crate::homes::flow::Flow;
 use crate::homes::lent::kept;
-use crate::homes::reach::Reach;
 use crate::program::{Function, Program};
 use crate::source::Span;
 use crate::steps::{steps, Body};
 
 pub use calls::Summary;
 pub use lent::Lends;
-pub use reach::is_object;
+pub use reach::{is_object, Reach};
 
 /// A callback whose current inputs are available only to its direct calls.
 fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {

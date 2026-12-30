@@ -102,7 +102,10 @@ impl Shared {
         });
 
         self.records.share(program, here);
-        let mut module = lower(program, file, stands_alone);
+        let mut module = match std::env::var_os("CARNELIAN_FORM") {
+            Some(_) => crate::form::module(program, file, stands_alone),
+            None => lower(program, file, stands_alone),
+        };
         self.unions.share(program, &mut module, here);
         module.library.extend(shared);
         module

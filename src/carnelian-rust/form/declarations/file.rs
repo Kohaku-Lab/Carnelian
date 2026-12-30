@@ -31,7 +31,8 @@ pub(super) struct File<'a> {
 /// Builds a Rust module, handing the body writer each function with its parameter and result types.
 pub fn module(
     program: &Program,
-    file: &str,
+    source: &crate::source::SourceFile,
+    _stands_alone: bool,
     mut body: impl FnMut(&program::Function, Option<&str>, &mut rust::Function, &mut BTreeSet<Helper>),
     mut value: impl FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr,
 ) -> rust::Module {
@@ -42,7 +43,7 @@ pub fn module(
 
     let mut writer = File {
         program,
-        path: file,
+        path: source.name.as_str(),
         helpers,
         shown,
         errors: Errors::new(program),
