@@ -56,6 +56,13 @@ class Shop(BaseHTTPRequestHandler):
             self.reply(200, b"x" * SIZE)
         elif path == "/file":
             self.reply(302, location="/large")
+        elif path == "/steady":
+            self.send_response(200)
+            self.send_header("Content-Length", "8")
+            self.end_headers()
+            for _ in range(8):
+                self.server.finish.wait(0.1)
+                self.wfile.write(b"x")
         elif path in ("/slow", "/short"):
             self.send_response(200)
             self.send_header("Content-Length", "7")
@@ -186,26 +193,32 @@ def test_download(folder: Path, shop):
     url, _ = shop
     target = folder / "archive.bin"
     target.write_bytes(b"old")
+    mode = target.stat().st_mode
     program = """
 from std.http import get, download, HttpError
 
 
 def main():
-    for path in ["/status", "/short"]:
+    for path in ["/status", "/short", "/slow"]:
         try:
-            download(BASE + path, TARGET)
+            download(BASE + path, TARGET, timeout=0.5)
         except HttpError as error:
-            print(error.status, read_bytes(TARGET) or stop)
+            print(error.status, error.timed_out, read_bytes(TARGET) or stop)
         except IoError:
             assert False
+    download(BASE + "/steady", TARGET, timeout=0.5) or stop
+    print(read_bytes(TARGET) or stop)
     data = get(BASE + "/large") or stop
     print(len(data.body))
     download(BASE + "/file", TARGET) or stop
 """
     assert lines(folder, program, base=url, target=str(target)) == [
-        "503 b'old'",
-        "200 b'old'",
+        "503 False b'old'",
+        "200 False b'old'",
+        "200 True b'old'",
+        "b'xxxxxxxx'",
         str(SIZE),
     ]
     assert target.read_bytes() == b"x" * SIZE
+    assert target.stat().st_mode == mode
     assert {p.name for p in folder.iterdir()} == {target.name, "program.crn"}

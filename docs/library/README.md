@@ -91,8 +91,10 @@ To send an object, use `reply = post_json(url, order) or raise` and `receipt = r
 | `Response` | `status`, `body` as bytes, `header(name)` (case-insensitive, or `None`), `text()` and `json[T](allow_extra=True)` |
 | `HttpError` | `message`, `status` (`None` before a response arrives) and `timed_out` |
 
-All four requests take `headers` (a dictionary of strings) and `timeout` (30 seconds by default, including
-redirects and reading the body). GET drops `Authorization` when the host changes. A status outside 200–299
+All four requests take `headers` (a dictionary of strings) and `timeout` (30 seconds by default).
+For `download`, the timeout applies separately to DNS lookup, connecting and each read; for the other three
+it covers the whole request, including redirects and reading the body.
+GET drops `Authorization` when the host changes. A status outside 200–299
 raises `HttpError`. Pass `check=False` to `get` or `post_json` to read the response instead.
 
 `text()` raises `ParseError` for invalid UTF-8. JSON errors include the URL, line, column and field path.

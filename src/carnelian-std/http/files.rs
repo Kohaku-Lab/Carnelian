@@ -1,11 +1,13 @@
 //! Stream a successful response to a file before replacing the destination.
 
 use std::io::{self, Read, Write};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use tempfile::NamedTempFile;
+use tempfile::Builder;
 
-use super::client::{request, Error};
+use super::client::{request, Error, Timeout};
 use crate::Dict;
 
 /// A network failure or a problem writing the local file.
@@ -21,9 +23,14 @@ pub fn download(
     headers: Option<&Dict<String, String>>,
     timeout: f64,
 ) -> Result<(), DownloadError> {
-    let mut reply = request(url, headers, timeout, true, None).map_err(DownloadError::Http)?;
+    let mut reply = request(url, headers, Timeout::PerRead(timeout), true, None)
+        .map_err(DownloadError::Http)?;
+
     let folder = Path::new(path).parent().unwrap_or(Path::new("."));
-    let mut file = NamedTempFile::new_in(folder).map_err(DownloadError::File)?;
+    let builder = &mut Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::fs::Permissions::from_mode(0o666));
+    let mut file = builder.tempfile_in(folder).map_err(DownloadError::File)?;
     let mut buffer = [0; 32 * 1024];
 
     let mut reader = reply.raw.body_mut().as_reader();
