@@ -15,7 +15,7 @@ pub use names::{
     variant_name,
 };
 pub use types::{any_name, argument, class_name, data, parameter, rust, stored, type_name};
-pub use wrapping::{field, share, share_whole, shared, whole};
+pub use wrapping::{boxed, field, share, share_whole, shared, whole};
 
 #[cfg(test)]
 mod tests;

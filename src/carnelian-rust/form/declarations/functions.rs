@@ -53,7 +53,7 @@ impl File<'_> {
             doc: one.doc.clone(),
 
             receiver,
-            params: parameters(one),
+            params: parameters(self.program, one),
             gives,
             raises: !one.raises.is_empty(),
             is_replaced: false,
@@ -85,8 +85,9 @@ impl File<'_> {
 }
 
 /// Fresh Rust names in the same order as the public parameters.
-fn parameters(one: &program::Function) -> Vec<rust::Param> {
-    let mut taken = HashSet::new();
+fn parameters(program: &program::Program, one: &program::Function) -> Vec<rust::Param> {
+    let mut taken: HashSet<_> =
+        program.consts.iter().map(|one| layout::const_name(&one.name)).collect();
     one.params
         .iter()
         .map(|arg| {

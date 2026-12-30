@@ -99,7 +99,7 @@ impl<'a> Plain<'a> {
     /// Whether a part of one of an enum is of the same enum, and stands in a box there.
     fn is_boxed(&self, shape: &Shape, part: Slot) -> bool {
         let ty = &self.body.slots[part].ty;
-        matches!(shape, Shape::Variant { of, .. } if ty.key() == Some(of))
+        matches!(shape, Shape::Variant { of, .. } if crate::layout::boxed(of, ty))
     }
 
     /// The variants of an enum of the program.

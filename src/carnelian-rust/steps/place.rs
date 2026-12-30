@@ -1,6 +1,7 @@
 //! Where something is: in a slot, or a step further in.
 
-use crate::steps::Slot;
+use crate::steps::{Body, Slot};
+use crate::types::Type;
 
 /// A slot, and the way from there to a part of what is in it.
 #[derive(Clone, Debug)]
@@ -44,6 +45,14 @@ pub struct LentBy {
 }
 
 impl Place {
+    /// The getter of an open type supplies a value, not a reference to a field.
+    pub fn getter(&self, body: &Body) -> Option<&str> {
+        match (&body.slots[self.root].ty, self.path.as_slice()) {
+            (Type::Any(..) | Type::Param(_), [Link::Field(name)]) => Some(name),
+            _ => None,
+        }
+    }
+
     /// All that is in a slot.
     pub fn of(root: Slot) -> Self {
         Self { root, path: Vec::new() }

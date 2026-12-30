@@ -23,17 +23,10 @@ impl Names {
     /// Names for all slots. Those that somebody never looks at begin with `_`. The parameters have the names
     /// that the head of the function says.
     pub fn new(program: &Program, function: &Function, body: &Body, unread: &[bool]) -> Self {
-        let mut taken: HashSet<String> =
-            program.consts.iter().map(|one| const_name(&one.name)).collect();
-        called(&body.lines, &mut |function| {
-            taken.insert(name(function));
-        });
+        let taken = program.consts.iter().map(|one| const_name(&one.name)).collect();
 
-        let mut names = Self {
-            slots: vec![String::new(); body.slots.len()],
-            taken: HashSet::new(),
-            open: HashMap::new(),
-        };
+        let mut names =
+            Self { slots: vec![String::new(); body.slots.len()], taken, open: HashMap::new() };
         let (given, others): (Vec<Slot>, Vec<Slot>) =
             (0..body.slots.len()).partition(|slot| body.slots[*slot].given.is_some());
 
@@ -49,7 +42,9 @@ impl Names {
             };
         }
 
-        names.taken.extend(taken);
+        called(&body.lines, &mut |function| {
+            names.taken.insert(name(function));
+        });
         names.taken.insert(THIS.to_owned());
         for slot in others {
             names.slots[slot] = names.choose(&written(body, slot), unread[slot]);

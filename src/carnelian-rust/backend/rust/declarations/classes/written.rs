@@ -13,7 +13,7 @@ use crate::layout::{has_upper, is_lower_type};
 pub fn class(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
     let params: Vec<String> =
-        one.fields.iter().map(|field| format!("{}: {}", field.name, field.ty)).collect();
+        one.fields.iter().map(|field| format!("{}: {}", field.local, field.ty)).collect();
 
     holds(out, one);
 
@@ -34,7 +34,7 @@ pub fn class(out: &mut Rust, one: &Struct) {
 
     if one.ordered_fields {
         let args = params.join(", ");
-        let fields: Vec<_> = one.fields.iter().map(|field| field.name.as_str()).collect();
+        let fields: Vec<_> = one.fields.iter().map(|field| field.with_local()).collect();
         out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
         out.line(2, &made(one, &fields.join(", ")), origin);
         out.line(1, "}", origin);
@@ -204,13 +204,16 @@ pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
             let scope = format!("{owner}.{}", name.trim_start_matches("r#"));
             let borrow = if one.thread_local { "" } else { "&'static " };
             out.in_scope(&scope, |out| {
+                if has_upper(name) {
+                    out.line(1, "#[allow(non_snake_case)]", origin);
+                }
                 out.line(1, &format!("{vis}fn {name}() -> {borrow}{ty} {{"), origin);
 
                 if one.is_forward {
                     out.line(2, &value(&one.value, 0), origin);
                 } else if one.thread_local {
                     out.line(2, &local_static(one, "", "VALUE"), origin);
-                    out.line(2, "VALUE.with(|value| (**value).clone())", origin);
+                    out.line(2, &format!("VALUE.with(|value| <{ty}>::clone(value))"), origin);
                 } else {
                     out.line(2, &lazy_static(one, "VALUE"), origin);
                     out.line(2, "&VALUE", origin);

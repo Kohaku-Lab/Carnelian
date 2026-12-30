@@ -117,7 +117,6 @@ impl Checker {
             others: self.others(),
             other_enums: self.other_enums(),
             brought: self.brought(),
-            any_classes: self.any_classes.clone(),
             copied: self.copied_spans.clone(),
             ..Program::default()
         };
@@ -156,6 +155,7 @@ impl Checker {
             }
         }
 
+        program.any_classes.clone_from(&self.any_classes);
         program.enums.extend(self.union_enums());
         program.needs = self.brings(&program);
         program

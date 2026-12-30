@@ -14,6 +14,11 @@ impl Plain<'_> {
             let value = self.given(line, 0);
             return self.fill(into, value);
         }
+        if let Some(name) = place.getter(self.body) {
+            let getter = self.looked_at(place.root).method(&layout::field_name(name), vec![]);
+            return self.fill(into, getter);
+        }
+
         if self.homes.kinds[into] == Home::Item {
             let value = self.item(into, place);
             return self.fill(into, value);
@@ -60,18 +65,21 @@ impl Plain<'_> {
             }
 
             // Somebody else may have taken it away since the program asked.
-            Link::Known => {
-                let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
-                let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
-                let of = self.name(root);
-
-                if self.body.slots[into].ty.is_plain() {
-                    return of.method("unwrap_or_else", vec![otherwise]);
-                }
-                let found = of.method("as_ref", vec![]).method("unwrap_or_else", vec![otherwise]);
-                self.part(into, found)
-            }
+            Link::Known => self.known_part(root, into, line),
         }
+    }
+
+    /// The value of an option after a successful test.
+    fn known_part(&mut self, root: Slot, into: Slot, line: Expr) -> Expr {
+        let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
+        let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
+        let of = self.name(root);
+
+        if self.body.slots[into].ty.is_plain() {
+            return of.method("unwrap_or_else", vec![otherwise]);
+        }
+        let found = of.method("as_ref", vec![]).method("unwrap_or_else", vec![otherwise]);
+        self.part(into, found)
     }
 
     /// A reference to what is one step inside of something that is only shown.

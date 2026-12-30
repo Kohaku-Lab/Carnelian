@@ -7,6 +7,7 @@ use crate::form::words::{self, Words};
 use crate::layout;
 use crate::program::{self, is_public, Param};
 use crate::source::Span;
+use crate::types::rust::{choose, RustKind};
 use crate::types::{short, Type};
 
 impl File<'_> {
@@ -18,7 +19,7 @@ impl File<'_> {
         abilities.is_error = one.is_error;
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
-        let mut fields = fields(&one.fields, one.span);
+        let mut fields = self.fields(&one.fields, one.span, None);
         let defaults = self.initializers(one, &mut fields);
         let mut record = words::record(self.program, &one.name);
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
@@ -88,17 +89,26 @@ impl File<'_> {
             .map(|case| rust::Variant {
                 name: layout::variant_name(&case.name),
                 written: case.name.clone(),
-                fields: fields(&case.parts, case.span),
+                fields: self.fields(&case.parts, case.span, Some(&one.name)),
                 span: case.span,
             })
             .collect();
+
+        let mut can = derives(&one.derives, one.is_equal && !one.says.equal, abilities.is_plain);
+        if one.ty.is_key() && !one.says.hash && !one.says.equal {
+            for name in ["Eq", "Hash"] {
+                if !can.iter().any(|item| item == name) {
+                    can.push(name.to_owned());
+                }
+            }
+        }
 
         rust::Enum {
             name,
             public: is_public(&one.name),
             written: short(&one.name).to_owned(),
             doc: one.doc.clone(),
-            can: derives(&one.derives, one.is_equal && !one.says.equal, abilities.is_plain),
+            can,
             abilities,
             variants,
             methods,
@@ -118,8 +128,8 @@ impl File<'_> {
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
         if made.is_shown {
-            let prefix = if made.is_shared { "self.borrow()." } else { "self." };
             let foreign = crate::types::in_file(&class.name);
+            let prefix = if made.is_shared && foreign { "self.borrow()." } else { "self." };
             self.show_fields(&class.fields, &mut made.fields, prefix, foreign);
         }
     }
@@ -147,31 +157,44 @@ impl File<'_> {
             let value = if foreign && !field.public {
                 Expr::Name(format!("*self.__crn_field_{}()", field.written))
             } else {
-                Expr::Name(format!("{prefix}{}", field.name))
+                let name = if prefix.is_empty() { &field.local } else { &field.name };
+                Expr::Name(format!("{prefix}{name}"))
             };
             let value = if field.is_plain || prefix.is_empty() { value } else { value.borrow() };
             field.repr_expr = words.field_repr(&part.ty, value);
         }
     }
-}
 
-/// Names for storage and bindings, and types in declaration order.
-fn fields(parts: &[Param], span: Span) -> Vec<rust::Field> {
-    parts
-        .iter()
-        .map(|part| rust::Field {
-            public: is_public(&part.name),
-            name: layout::field_name(&part.name),
-            local: layout::name(&part.name),
-            written: part.name.clone(),
-            ty: layout::field(part),
-            is_plain: part.ty.is_plain(),
+    /// Names for storage and bindings, and types in declaration order.
+    fn fields(&self, parts: &[Param], span: Span, of: Option<&str>) -> Vec<rust::Field> {
+        let mut taken =
+            self.program.consts.iter().map(|one| layout::const_name(&one.name)).collect();
+        parts
+            .iter()
+            .map(|part| {
+                let local = choose(&part.name, RustKind::Local, &taken);
+                taken.insert(local.clone());
 
-            repr_expr: None,
-            value: None,
-            span: part.span.unwrap_or(span),
-        })
-        .collect()
+                rust::Field {
+                    public: is_public(&part.name),
+                    name: layout::field_name(&part.name),
+                    local,
+                    written: part.name.clone(),
+
+                    ty: if of.is_some_and(|name| layout::boxed(name, &part.ty)) {
+                        format!("Box<{}>", layout::field(part))
+                    } else {
+                        layout::field(part)
+                    },
+                    is_plain: part.ty.is_plain(),
+
+                    repr_expr: None,
+                    value: None,
+                    span: part.span.unwrap_or(span),
+                }
+            })
+            .collect()
+    }
 }
 
 /// The traits derived directly on the data.

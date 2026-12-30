@@ -1,5 +1,13 @@
 //! Copies that have nothing in common with what they were made of.
 
+use std::rc::Rc;
+
+/// A type that can make an independent copy behind a shared pointer, even when unsized.
+pub trait ApartRc {
+    /// A pointer to an independent copy of the value.
+    fn apart_rc(&self) -> Rc<Self>;
+}
+
 /// What can be copied with everything in it.
 pub trait Apart {
     /// The copy.
@@ -32,9 +40,15 @@ impl<T: Apart> Apart for Box<T> {
     }
 }
 
-impl<T: Apart> Apart for std::rc::Rc<std::cell::RefCell<T>> {
+impl<T: Apart> ApartRc for std::cell::RefCell<T> {
+    fn apart_rc(&self) -> Rc<Self> {
+        Rc::new(Self::new(self.borrow().apart()))
+    }
+}
+
+impl<T: ?Sized + ApartRc> Apart for Rc<T> {
     fn apart(&self) -> Self {
-        std::rc::Rc::new(std::cell::RefCell::new(self.borrow().apart()))
+        self.as_ref().apart_rc()
     }
 }
 

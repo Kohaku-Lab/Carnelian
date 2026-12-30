@@ -63,12 +63,23 @@ pub fn error(out: &mut Rust, one: &Struct) {
         out.line(1, &format!("pub {}: {},", field.name, field.ty), Some(field.span));
     }
 
-    out.line(1, &format!("cause: Option<{}>,", cause.ty), origin);
-    out.line(0, &error_impls(one, &params, &names, upper_local, cause), origin);
+    let mut field = String::from("cause");
+    while one.fields.iter().any(|one| one.name == field) {
+        field.push('_');
+    }
+    out.line(1, &format!("{field}: Option<{}>,", cause.ty), origin);
+    out.line(0, &error_impls(one, &params, &names, upper_local, cause, &field), origin);
 }
 
 /// The `new`, `because`, `Display`, and `Error` implementations for an error struct.
-fn error_impls(one: &Struct, params: &str, names: &str, upper: bool, cause: Cause) -> String {
+fn error_impls(
+    one: &Struct,
+    params: &str,
+    names: &str,
+    upper: bool,
+    cause: Cause,
+    field: &str,
+) -> String {
     let name = &one.name;
     let Cause { input, store, .. } = cause;
     let allow = if upper { "    #[allow(non_snake_case)]\n" } else { "" };
@@ -78,13 +89,13 @@ fn error_impls(one: &Struct, params: &str, names: &str, upper: bool, cause: Caus
 
 impl {name} {{
 {allow}    pub fn new({params}) -> Self {{
-        Self {{ {names}cause: None }}
+        Self {{ {names}{field}: None }}
     }}
 
     /// The same error with what caused it.
     #[allow(dead_code)]
     pub fn because(mut self, cause: {input}) -> Self {{
-        self.cause = Some({store});
+        self.{field} = Some({store});
         self
     }}
 }}
@@ -97,7 +108,7 @@ impl std::fmt::Display for {name} {{
 
 impl std::error::Error for {name} {{
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {{
-        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+        self.{field}.as_ref().map(|cause| cause.as_ref() as _)
     }}
 }}",
         shown(one)

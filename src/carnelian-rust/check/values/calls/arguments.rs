@@ -182,15 +182,19 @@ impl Checker {
         }
 
         // What is changed is the value itself, whichever of several types it has.
-        let value = match value.kind {
-            ExprKind::AsAny(inner) => *inner,
-            kind => Expr { kind, ..value },
+        let place = match &value.kind {
+            ExprKind::AsAny(inner) => inner.as_ref(),
+            _ => &value,
         };
-        if !self.need_place(&value) {
+        if !self.need_place(place) {
             return self.broken_at(value.span);
         }
-        self.change_by_call(key, &value, &write_value(arg), value.span);
+        self.change_by_call(key, place, &write_value(arg), value.span);
 
+        let value = match value.kind {
+            ExprKind::AsAny(inner) if !self.by_steps => *inner,
+            kind => Expr { kind, ..value },
+        };
         let (ty, span) = (value.ty.clone(), value.span);
         let value = self.passed_value(param, value);
         Expr { kind: ExprKind::Lend(Box::new(value)), ty, span }

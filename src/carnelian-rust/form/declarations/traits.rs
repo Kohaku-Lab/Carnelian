@@ -63,10 +63,16 @@ impl File<'_> {
                 .filter(|p| is_public(&p.name))
                 .map(|p| (layout::field_name(&p.name), layout::field(p), p.ty.is_plain()))
                 .collect();
+
             let methods = base
                 .methods
                 .iter()
-                .filter(|m| m.receiver.is_some() && m.generics.is_empty() && is_public(&m.name))
+                .filter(|m| {
+                    m.contract.is_none()
+                        && m.receiver.is_some()
+                        && m.generics.is_empty()
+                        && is_public(&m.name)
+                })
                 .map(|m| self.head(m, Some(name)))
                 .collect();
 
@@ -85,6 +91,29 @@ impl File<'_> {
             });
         }
         all
+    }
+
+    /// A method shared with a class above also has a place in that family's trait.
+    fn also_in_family(&self, class: &str, method: &program::Function) -> bool {
+        let mut classes = self.program.classes.iter().chain(&self.program.others);
+        let mut next = classes.find(|one| one.name.path == class);
+        while let Some(parent) = next.and_then(|one| one.parent.as_deref()) {
+            next = self
+                .program
+                .classes
+                .iter()
+                .chain(&self.program.others)
+                .find(|c| c.name.path == parent);
+
+            if self.program.any_classes.contains(parent)
+                && next.is_some_and(|c| {
+                    c.methods.iter().any(|m| m.contract.is_none() && m.name == method.name)
+                })
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// Separates inherent methods from trait implementations, including marker traits.
@@ -108,16 +137,36 @@ impl File<'_> {
             }
 
             match &method.contract {
-                Some(name) => contracts.entry(layout::type_name(name)).or_default().push(made),
+                Some(name) => {
+                    let contract = layout::type_name(name);
+                    if self.also_in_family(class, method) {
+                        own.push(forward(&contract, &made));
+                    }
+                    contracts.entry(contract).or_default().push(made);
+                }
+
                 None => {
                     made.public = is_public(&made.name);
                     own.push(made);
                 }
             }
         }
+
         abilities.contracts = contracts.into_iter().collect();
         own
     }
+}
+
+/// The inherent method calls the specific implementation also used by the family.
+fn forward(contract: &str, method: &rust::Function) -> rust::Function {
+    let mut result = method.clone();
+    result.public = true;
+    let mut args = vec![rust::Expr::name("self")];
+    args.extend(method.params.iter().map(|p| rust::Expr::Name(p.name.clone())));
+    let function = format!("<Self as {contract}>::{}", method.name);
+    let value = rust::Expr::Call { function, args };
+    result.body = vec![rust::Stmt { span: method.span, kind: rust::StmtKind::Return(Some(value)) }];
+    result
 }
 
 /// Whether a class belongs to this family.

@@ -49,9 +49,13 @@ impl Uses {
 
         match step {
             Step::Make { into, what } => uses.make(*into, what),
+
             Step::Name { into, place } => {
                 if place.path.is_empty() {
                     uses.names(*into, place.root);
+                } else if place.getter(body).is_some() {
+                    uses.look(place.root);
+                    uses.fills.push((*into, From::Anyone));
                 } else {
                     uses.look(place.root);
                     uses.links(&place.path);
@@ -135,8 +139,10 @@ impl Uses {
     /// The numbers and the keys on the way to a place.
     fn links(&mut self, path: &[Link]) {
         for link in path {
-            if let Link::Item(at) | Link::Key(at) = link {
-                self.look(*at);
+            match link {
+                Link::Item(at) => self.look(*at),
+                Link::Key(key) => self.wants.push((*key, Want::Pointer)),
+                _ => (),
             }
         }
     }
@@ -182,6 +188,12 @@ impl Uses {
             }
 
             Does::Crate(call) => self.of_crate(body, call, args),
+            Does::Contains if matches!(body.slots[args[1]].ty, crate::types::Type::Class(..)) => {
+                self.look(args[0]);
+                self.wants.push((args[1], Want::Pointer));
+                self.runs.extend([Runs::Equals, Runs::Hashes]);
+                From::New
+            }
 
             does => match operation(body, does, args, into) {
                 Some(contract) => self.by_contract(&contract, args),

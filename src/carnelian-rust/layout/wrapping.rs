@@ -33,6 +33,11 @@ pub(super) fn collection(ty: &Type, inside: &str) -> String {
     }
 }
 
+/// An enum's payload needs a box when it is another value of the same enum.
+pub fn boxed(of: &str, ty: &Type) -> bool {
+    ty.key() == Some(of)
+}
+
 /// The type of a field, with a box inside the optional where it breaks a cycle.
 pub fn field(one: &Param) -> String {
     if one.boxed {

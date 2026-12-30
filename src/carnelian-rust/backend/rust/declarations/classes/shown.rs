@@ -6,7 +6,24 @@ use crate::backend::rust::values::value;
 use crate::form::rust::{Pointers, Struct};
 
 /// Writes how an object is written as text, which is how the program makes it.
-pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool) {
+pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, open_text: bool) {
+    let delegate = out.pointers != Pointers::Spelled
+        && one.is_shared
+        && !is_foreign
+        && !one.abilities.says_repr;
+    if delegate {
+        let data = Struct { name: one.data.clone(), is_shared: false, ..one.clone() };
+        write_repr(out, &data, false, false, false);
+        if open_text && !one.abilities.says_text && one.abilities.generics.is_empty() {
+            out.line(0, &format!("\nimpl crn::Shown for {} {{}}", one.data), Some(one.span));
+        }
+    }
+
+    write_repr(out, one, is_foreign, goes_round, delegate);
+}
+
+/// The handle guards circular references and delegates to its data.
+fn write_repr(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, delegate: bool) {
     let once = match (out.pointers, one.owns_parts) {
         (Pointers::Spelled, _) => "write(&**self",
         (_, true) => "write_at(crn::own::place(self)",
@@ -37,7 +54,12 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool) {
     if is_once {
         line(2, &format!("carnelian_std::Once::{once}, \"...\", out, |out| {{"));
     }
-    fields_shown(out, one, is_foreign, if is_once { 3 } else { 2 });
+    let deep = if is_once { 3 } else { 2 };
+    if delegate {
+        line(deep, "crn::Repr::write(&*self.borrow(), out);");
+    } else {
+        fields_shown(out, one, is_foreign, deep);
+    }
 
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     if is_once {

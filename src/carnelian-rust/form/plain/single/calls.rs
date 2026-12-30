@@ -143,7 +143,8 @@ impl Plain<'_> {
             }
             false => layout::data_name(&one.name),
         };
-        Expr::Call { function: format!("{name}::new"), args }
+        let make = if one.ordered_fields() { "__from_fields" } else { "new" };
+        Expr::Call { function: format!("{name}::{make}"), args }
     }
 
     /// The name of a function or a constructor.

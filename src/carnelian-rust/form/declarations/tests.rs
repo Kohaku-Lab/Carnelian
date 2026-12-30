@@ -33,20 +33,22 @@ fn declared_in_a_standard_module() {
     assert!(!rust.helpers.contains(&Helper::ParseError));
 }
 
-/// A borrowed and an owned callback can share the alias but not the reference.
+/// A function takes callbacks by reference and returns the shared callback itself.
 #[test]
 fn borrowed_and_owned_callback_signatures() {
     let signature = Signature { takes: Vec::new(), gives: Type::Int, raises: None };
     let ty = Type::Function(Box::new(signature));
     let one = Param::new("first", ty.clone(), Mode::Read);
-    let two = Param::new("second", ty, Mode::Take);
-    let function = Function { name: "run".into(), params: vec![one, two], ..Function::default() };
+    let two = Param::new("second", ty.clone(), Mode::Take);
+    let function =
+        Function { name: "run".into(), params: vec![one, two], gives: ty, ..Function::default() };
     let program = Program { functions: vec![function], ..Program::default() };
 
     let rust = render(&program);
     assert_eq!(rust.callbacks[0].1, "std::rc::Rc<dyn Fn() -> i64>");
     assert_eq!(rust.functions[0].params[0].ty, "&Callback1");
-    assert_eq!(rust.functions[0].params[1].ty, "Callback1");
+    assert_eq!(rust.functions[0].params[1].ty, "&Callback1");
+    assert_eq!(rust.functions[0].gives.as_deref(), Some("Callback1"));
 }
 
 /// Several errors have a single return type and an alternative for each cause.

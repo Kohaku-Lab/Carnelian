@@ -18,6 +18,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
         Function::Hash => Contract::of("{0:hash}").runs(&[Runs::Hashes]),
         Function::Bool => Contract::of("{0:truth}").runs(&[Runs::Shows]),
         Function::Len => of_len(first),
+        Function::Clone if matches!(first, Type::Any(..)) => {
+            Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer)
+        }
         Function::Clone => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
         Function::IsInstance => Contract::of("{0:is}"),
 

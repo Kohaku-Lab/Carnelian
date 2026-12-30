@@ -11,6 +11,7 @@ use crate::homes::held::{Held, Homes, Kind, Layer};
 use crate::homes::reach::{is_object, Reach};
 use crate::program::Mode;
 use crate::steps::{Body, Kind as Holds, Make, Slot, Step};
+use crate::types::Type;
 
 /// One function, while its kinds are decided.
 pub struct Deciding<'a> {
@@ -248,6 +249,13 @@ impl<'a> Deciding<'a> {
         let is_last = self.is_last(line, at, slot, borrowing);
         let is_fixed = !is_object(&self.body.slots[slot].ty);
 
+        let want = match want {
+            Want::Use(crate::contracts::Use::Look) if self.compares_handles(line, slot) => {
+                Want::Pointer
+            }
+            _ => want,
+        };
+
         match want {
             Want::Pointer if is_fixed => Some(Held::Borrow),
             Want::Pointer => match kind {
@@ -257,6 +265,24 @@ impl<'a> Deciding<'a> {
             Want::Use(wants) => kind.held(wants, is_last, is_fixed),
             Want::Name(into) => kind.named(self.kinds[into], is_last),
         }
+    }
+
+    /// Both sides of a class comparison must have the same representation.
+    fn compares_handles(&self, line: usize, slot: Slot) -> bool {
+        let uses = &self.uses[line];
+        let ty = &self.body.slots[slot].ty;
+        if !matches!(ty, Type::Class(..)) || !uses.runs.contains(&crate::contracts::Runs::Equals) {
+            return false;
+        }
+
+        uses.wants.iter().any(|(other, _)| {
+            *other != slot
+                && self.body.slots[*other].ty == *ty
+                && matches!(
+                    self.kinds[*other],
+                    Kind::Shared | Kind::View(Layer::Pointer) | Kind::Change(Layer::Pointer)
+                )
+        })
     }
 
     /// How each slot goes on at a line. A word that does not hold was refused before.

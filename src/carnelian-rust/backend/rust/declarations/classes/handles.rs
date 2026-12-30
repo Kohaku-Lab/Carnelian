@@ -34,9 +34,9 @@ pub fn data(out: &mut Rust, one: &Struct) {
     }
 
     if one.ordered_fields {
-        let args = one.fields.iter().map(|f| format!("{}: {}", f.name, f.ty));
+        let args = one.fields.iter().map(|f| format!("{}: {}", f.local, f.ty));
         let args = args.collect::<Vec<_>>().join(", ");
-        let fields = one.fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
+        let fields = one.fields.iter().map(|f| f.with_local()).collect::<Vec<_>>().join(", ");
         out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
         out.line(2, &format!("Self {{ {fields} }}"), origin);
         out.line(1, "}", origin);
@@ -139,9 +139,9 @@ pub fn alone(out: &mut Rust, one: &Struct) {
     line(0, "}\n");
 
     // A class that writes itself does so with a method, which needs a pointer.
-    if one.is_shown && !one.abilities.says_repr {
+    if out.pointers == Pointers::Spelled && one.is_shown && !one.abilities.says_repr {
         let data = Struct { name: data.clone(), is_shared: false, ..one.clone() };
-        shown(out, &data, false, false);
+        shown(out, &data, false, false, false);
     }
 }
 

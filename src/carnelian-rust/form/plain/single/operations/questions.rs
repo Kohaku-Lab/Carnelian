@@ -49,6 +49,9 @@ impl Plain<'_> {
             return self.lent(slot);
         }
         let value = self.looked_at(slot);
+        if matches!(ty, Type::Str) && self.homes.kinds[slot] == crate::homes::Home::Value {
+            return self.name(slot).method("as_str", vec![]);
+        }
         if !ty.has(&|t| matches!(t, Type::Class(..) | Type::Enum(_) | Type::Param(_))) {
             return value;
         }
@@ -140,7 +143,13 @@ impl Plain<'_> {
                 }
             }
             (_, Type::Distinct(name, _)) => Expr::call(&layout::type_name(name), value),
-            (_, Type::Any(..)) => Expr::call("std::rc::Rc::new", value),
+            (_, Type::Any(..)) => {
+                let pointer = match source {
+                    Type::Any(..) => value,
+                    _ => Expr::call("std::rc::Rc::new", value),
+                };
+                Expr::As { value: Box::new(pointer), ty: layout::stored(target) }
+            }
             _ => self.no_rust("this conversion"),
         }
     }
@@ -168,6 +177,10 @@ impl Plain<'_> {
         let of = self.looked_at(slot);
         let ty = layout::stored(target);
         let id = Expr::Call { function: format!("std::any::TypeId::of::<{ty}>"), args: vec![] };
+        if let Type::Any(name, is_class) = &self.body.slots[slot].ty {
+            let owner = layout::any_name(name, *is_class);
+            return Expr::Call { function: format!("{owner}::__crn_is"), args: vec![of, id] };
+        }
         of.method("__crn_is", vec![id])
     }
 }

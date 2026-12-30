@@ -71,7 +71,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
 fn shown_others(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.shown_structs {
-        shown(out, one, true, module.needs.goes_round);
+        shown(out, one, true, module.needs.goes_round, has_open_text);
         if has_open_text {
             shown_impl(out, &one.abilities);
         }
@@ -210,7 +210,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
 
         if one.is_shown {
-            shown(out, one, false, module.needs.goes_round);
+            shown(out, one, false, module.needs.goes_round, has_open_text);
         }
 
         if module.needs.owns_objects && one.is_shared {

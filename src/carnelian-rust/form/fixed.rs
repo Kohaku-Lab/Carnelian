@@ -56,7 +56,7 @@ pub fn variant(program: &Program, of: &str, which: &str, parts: Vec<Expr>) -> Ex
     }
 
     // An enum in itself has no size without a box.
-    let parts = fields.iter().zip(parts).map(|(field, part)| match field.ty.key() == Some(of) {
+    let parts = fields.iter().zip(parts).map(|(field, part)| match layout::boxed(of, &field.ty) {
         true => (field, Expr::call("Box::new", part)),
         false => (field, part),
     });
