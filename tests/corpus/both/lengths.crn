@@ -42,6 +42,11 @@ def nth(mutable log: list[int]) -> str:
 def main():
     print(tell([], "", {}, set(), b"", Bag([])))
     print(tell([1, 2], "é😀", {"a": 1}, {1}, b"ab", Bag([1])))
+    for text in ["", "é", "😀a", "abc"]:
+        print(len(text) == 0, len(text) < 2, len(text) == 2, len(text) != 3, len(text) >= 1)
+    for xs in [[0], [1, 2, 3]]:
+        print(len([x for x in xs if x > 0]) == 0, len([x for x in xs if x > 1]) == 2)
+
     log: list[int] = []
     print(
         nth(log) in WORDS,
