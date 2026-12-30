@@ -2,6 +2,7 @@
 //!
 //! - `given`: how a thing goes to a step, and how what comes of one is kept
 //! - `making`: new things
+//! - `items`: names for things that stand right inside of others
 //! - `places`: names for what is at a place, and new things for it
 //! - `calls`: the functions of the program, and everything else that is done
 //! - `template`: the Rust that a contract has for an operation
@@ -11,13 +12,14 @@
 mod calls;
 mod crates;
 mod given;
+mod items;
 mod making;
 mod operations;
 mod places;
 mod template;
 
 use crate::form::plain::Plain;
-use crate::form::rust::StmtKind;
+use crate::form::rust::{Expr, StmtKind};
 use crate::steps::{Does, Line, Step};
 use crate::types::Type;
 
@@ -32,7 +34,13 @@ impl Plain<'_> {
             Step::Name { into, place } => vec![self.names_place(line, *into, place)],
             Step::Put { place, .. } => self.puts(line, place),
 
-            Step::Call { does: Does::LetGo, .. } => Vec::new(),
+            // Only a name that something knows of keeps that from moving.
+            Step::Call { does: Does::LetGo, args, .. } => {
+                let is_item = self.homes.kinds[args[0]] == crate::homes::Home::Item;
+                let drops = is_item.then(|| Expr::call("drop", self.name(args[0])));
+                drops.map(StmtKind::Value).into_iter().collect()
+            }
+
             Step::Call { into, .. } => {
                 let value = self.made(line);
                 vec![match into {
@@ -44,6 +52,7 @@ impl Plain<'_> {
                     None => StmtKind::Value(value),
                 }]
             }
+
             _ => vec![StmtKind::Value(self.no_rust("this step"))],
         }
     }

@@ -62,7 +62,12 @@ impl Plain<'_> {
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
 
             // A thing that somebody has alone from now on, or that everybody has from now on.
-            Does::HandsOver | Does::Holds | Does::HoldsLent => self.given(line, 0),
+            Does::HandsOver | Does::Holds => self.given(line, 0),
+            Does::HoldsLent => {
+                let is_changed = matches!(self.homes.kinds[args[0]], Home::Change(_));
+                let name = if is_changed { "LentMut" } else { "Lent" };
+                Expr::call(&format!("carnelian_std::own::{name}::new"), self.name(args[0]))
+            }
             Does::LetGo => Expr::Unit,
             Does::Looks(true) => self.changed(args[0]),
             Does::Looks(false) => self.looked_at(args[0]),

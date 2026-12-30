@@ -12,6 +12,7 @@ impl Plain<'_> {
     pub fn given(&mut self, line: &Line, at: usize) -> Expr {
         let (slot, held) = self.homes.held[line.number][at];
         let want = Uses::of(self.body, &line.step).wants[at].1;
+
         match want {
             Want::Name(into) => self.named(into, slot, held),
             Want::Use(crate::contracts::Use::Take) => self.itself(slot, held),
@@ -127,6 +128,7 @@ impl Plain<'_> {
     fn named(&mut self, into: Slot, slot: Slot, held: Held) -> Expr {
         let name = self.name(slot);
         let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
+
         match held {
             Held::Borrow if is_borrowed => name,
             Held::Borrow => self.as_view(into, name),
@@ -150,6 +152,7 @@ impl Plain<'_> {
     /// Something that a step gives a reference to, as the slot has it that gets it.
     pub fn part(&mut self, into: Slot, found: Expr) -> Expr {
         let ty = &self.body.slots[into].ty;
+
         match self.homes.kinds[into] {
             Home::View(_) => found,
             _ if ty.is_plain() => found.deref(),
@@ -200,11 +203,11 @@ impl Plain<'_> {
     }
 
     /// Whether what a slot has is behind a pointer that has to be opened.
-    fn is_behind(&self, slot: Slot) -> bool {
+    pub(super) fn is_behind(&self, slot: Slot) -> bool {
         let ty = &self.body.slots[slot].ty;
         let is_pointer = matches!(
             self.homes.kinds[slot],
-            Home::Shared | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
+            Home::Shared | Home::Item | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
         );
         is_pointer && is_object(ty) && !matches!(ty, Type::Maybe(_) | Type::Any(..))
     }

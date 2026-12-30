@@ -88,8 +88,10 @@ impl Borrowing {
         for (leads, range) in self.leads.iter().zip(&self.ranges) {
             let Some(range) = range else { continue };
             for (root, _) in leads.iter().filter(|(root, is_inside)| {
-                let is_pointer =
-                    matches!(of.kinds[*root], Kind::Shared | Kind::View(Layer::Pointer));
+                let is_pointer = matches!(
+                    of.kinds[*root],
+                    Kind::Shared | Kind::Item | Kind::View(Layer::Pointer)
+                );
                 *is_inside && is_pointer && is_object(&of.body.slots[*root].ty)
             }) {
                 join(of, &mut all, *root, *range);

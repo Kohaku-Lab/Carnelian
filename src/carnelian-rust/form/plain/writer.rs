@@ -78,6 +78,7 @@ impl<'a> Plain<'a> {
             raises: Raises::of(function, class),
             raised_by: HashMap::new(),
             caught: HashMap::new(),
+
             exact: HashMap::new(),
             open: Vec::new(),
             comes: From::New,
@@ -155,7 +156,10 @@ impl<'a> Plain<'a> {
         let kept = &self.body.slots[slot];
         let is_said = kept.kind == Kind::Value
             && !matches!(kept.ty, Type::Rust(_) | Type::None | Type::Broken)
-            && !matches!(self.homes.kinds[slot], Home::View(Layer::Data) | Home::Change(_));
+            && !matches!(
+                self.homes.kinds[slot],
+                Home::View(Layer::Data) | Home::Change(_) | Home::Item
+            );
         is_said.then(|| layout::rust(&kept.ty, self.homes.kinds[slot]))
     }
 

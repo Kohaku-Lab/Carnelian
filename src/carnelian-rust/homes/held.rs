@@ -26,6 +26,8 @@ pub enum Kind {
     Change(Layer),
     /// The thing itself.
     Own,
+    /// A name for something that stands right inside of another thing, which knows of the name.
+    Item,
 }
 
 /// How a slot is given to a step.
@@ -96,6 +98,8 @@ impl Kind {
         Some(match (self, into) {
             (_, Kind::View(_)) => Held::Borrow,
             (Kind::Change(_), Kind::Change(_)) => Held::BorrowMut,
+            (Kind::Item, Kind::Item) if is_last => Held::Move,
+            (Kind::Item, Kind::Item) => Held::Point,
             (Kind::Own | Kind::Shared | Kind::Value, _) if is_last => Held::Move,
 
             (Kind::Value | Kind::View(Data), Kind::Value) => Held::Copy,

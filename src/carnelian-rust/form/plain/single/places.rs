@@ -14,8 +14,8 @@ impl Plain<'_> {
             let value = self.given(line, 0);
             return self.fill(into, value);
         }
-        if self.body.slots[into].is_part && self.homes.kinds[into] == Home::Own {
-            let value = self.no_rust("a name for a thing right inside of another");
+        if self.homes.kinds[into] == Home::Item {
+            let value = self.item(into, place);
             return self.fill(into, value);
         }
 
@@ -29,6 +29,7 @@ impl Plain<'_> {
     /// What one step inside of a slot is, as `into` has it.
     fn read(&mut self, into: Slot, root: Slot, link: &Link) -> Expr {
         let line = self.places.line(self.span);
+
         match link {
             Link::Field(name) => {
                 let of = Box::new(self.inside(root));
@@ -58,12 +59,36 @@ impl Plain<'_> {
                 let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
                 let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
                 let of = self.name(root);
+
                 if self.body.slots[into].ty.is_plain() {
                     return of.method("unwrap_or_else", vec![otherwise]);
                 }
                 let found = of.method("as_ref", vec![]).method("unwrap_or_else", vec![otherwise]);
                 self.part(into, found)
             }
+        }
+    }
+
+    /// A reference to what is one step inside of something that is only shown.
+    pub(super) fn seen(&mut self, root: Slot, link: &Link) -> Expr {
+        let line = self.places.line(self.span);
+        let of = self.looked_at(root);
+
+        match link {
+            Link::Item(at) => {
+                let at = self.name(*at);
+                self.help(Helper::Item, vec![of, at, line])
+            }
+            Link::Key(key) => {
+                let key = self.key(*key);
+                self.help(Helper::Entry, vec![of, key, line])
+            }
+
+            Link::Field(name) => {
+                let (of, name) = (Box::new(of), self.field(root, name));
+                Expr::Field { of, name }.borrow()
+            }
+            _ => self.no_rust("a name for such a part"),
         }
     }
 
@@ -96,21 +121,38 @@ impl Plain<'_> {
         let line_of = self.places.line(self.span);
         let there = match link {
             Link::Field(name) => {
-                let of = Box::new(self.inside_changed(root));
-                Expr::Field { of, name: self.field(root, name) }
+                let of = match self.is_own_field(root, name) {
+                    true => self.moving(root, "field", vec![Expr::Text(name.clone())]),
+                    false => self.inside_changed(root),
+                };
+                Expr::Field { of: Box::new(of), name: self.field(root, name) }
             }
+
             Link::Part(at) => {
                 let of = Box::new(self.inside_changed(root));
                 Expr::Field { of, name: at.to_string() }
             }
 
             Link::Item(at) => {
-                let args = vec![self.changed(root), self.name(*at), line_of];
+                let of = match self.has_names(root) {
+                    true => {
+                        let at = Expr::Array(vec![self.name(*at)]).borrow();
+                        let of = self.moving(root, "items", vec![at]);
+                        Expr::BorrowMut(Box::new(of.deref()))
+                    }
+                    false => self.changed(root),
+                };
+                let args = vec![of, self.name(*at), line_of];
                 self.help(Helper::ItemMut, args).deref()
             }
+
             Link::Key(_) => {
+                let looked = self.looked_at(self.homes.held[line.number][2].0);
                 let key = self.given(line, 2);
-                let of = self.inside_changed(root);
+                let of = match self.has_names(root) {
+                    true => self.moving(root, "key", vec![looked]),
+                    false => self.inside_changed(root),
+                };
                 return self.replaced(root, link, of.method("insert", vec![key, value]));
             }
             Link::Known => return vec![StmtKind::Value(self.no_rust("a new value for a part"))],
@@ -137,11 +179,13 @@ impl Plain<'_> {
     /// Whether lines of a crate may run when what was at a place goes away.
     fn lets_go(&self, root: Slot, link: &Link) -> bool {
         let ty = self.body.slots[root].ty.bare();
+
         let there = match (ty, link) {
             (Type::List(item), Link::Item(_)) | (Type::Dict(_, item), Link::Key(_)) => {
                 Some(&**item)
             }
             (Type::Tuple(parts), Link::Part(at)) => parts.get(*at),
+
             (Type::Class(name, _), Link::Field(field)) => {
                 let mut all = self.program.classes.iter().chain(&self.program.others);
                 let class = all.find(|one| one.name == *name);
@@ -151,6 +195,7 @@ impl Plain<'_> {
             }
             _ => None,
         };
+
         there.is_none_or(|ty| !ty.is_plain() && !matches!(ty, Type::Str | Type::Bytes))
     }
 }

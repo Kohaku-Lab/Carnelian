@@ -73,6 +73,8 @@ pub fn rust(ty: &Type, home: Home) -> String {
         Home::Change(layer) => borrow(ty, layer, true),
         Home::Shared => value(ty, true),
         Home::Value | Home::Own => value(ty, false),
+        // What it is made of depends on where it stands.
+        Home::Item => "_".to_owned(),
     }
 }
 

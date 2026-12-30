@@ -25,6 +25,7 @@ pub fn abilities(program: &Program, ty: &Type, home: Home) -> Abilities {
     match home {
         Home::View(_) => Abilities { send: false, ..SCALAR },
         Home::Change(_) => Abilities::default(),
+        Home::Item => POINTER,
         Home::Shared => check.entry(ty),
         Home::Own | Home::Value => check.data(ty),
     }

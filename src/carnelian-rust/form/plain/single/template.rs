@@ -45,6 +45,7 @@ impl Plain<'_> {
         contract: &Contract,
         line: &Line,
         (does, args): (&Does, &[Slot]),
+
         into: Option<Slot>,
     ) -> Vec<Result<String, Expr>> {
         if hole == "line" {
@@ -73,6 +74,15 @@ impl Plain<'_> {
         vec![Err(match (sign, contract.use_of(at)) {
             (Some('&'), _) => self.compared(slot),
             (Some(_), _) => Expr::call("Some", self.looked_at(slot)),
+            (None, Use::Change) if self.has_names(slot) => {
+                let of = self.asked(slot, contract.moves, args);
+                if is_receiver {
+                    of
+                } else {
+                    Expr::BorrowMut(Box::new(of.deref()))
+                }
+            }
+
             (None, Use::Change) if is_receiver => self.inside_changed(slot),
             (None, Use::Look) if is_receiver => self.inside(slot),
             _ => self.given(line, at),
@@ -114,6 +124,7 @@ impl Plain<'_> {
             if rust.contains(" / ") || rust.contains(" % ") {
                 self.needs(Helper::IntDivide);
             }
+
             if [" | ", " & ", " ^ ", " << ", " >> "].iter().any(|sign| rust.contains(sign)) {
                 self.needs(Helper::IntBits);
             }
@@ -125,12 +136,14 @@ impl Plain<'_> {
 /// has a space behind it.
 fn split(rust: &str) -> Option<(String, (&str, &str))> {
     let mut from = 0;
+
     loop {
         let at = from + rust[from..].find('{')?;
         let behind = &rust[at + 1..];
         let is_hole =
             behind.starts_with(|one: char| one.is_ascii_alphanumeric() || "*&?".contains(one));
         let end = behind.find('}').filter(|_| is_hole);
+
         match end {
             Some(end) => {
                 return Some((unescaped(&rust[..at]), (&behind[..end], &behind[end + 1..])))

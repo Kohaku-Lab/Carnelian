@@ -52,6 +52,7 @@ impl Whole<'_> {
         function: &Function,
         class: Option<&str>,
         made: &mut rust::Function,
+
         helpers: &mut BTreeSet<Helper>,
     ) {
         let body = match steps(function) {
@@ -92,6 +93,7 @@ impl Whole<'_> {
             kind: program::StmtKind::Return(Some(value.clone())),
             span: value.span,
         };
+
         let function = Function {
             vars: vars.to_vec(),
             gives: value.ty.clone(),
@@ -107,6 +109,7 @@ impl Whole<'_> {
                 one.clone()
             }
             [rust::Stmt { kind: StmtKind::Let { value: Some(one), .. }, .. }, _] => one.clone(),
+
             _ => {
                 let gives = Some(crate::layout::stored(&value.ty));
                 let function = Expr::Function { params: Vec::new(), gives, body: made.body };

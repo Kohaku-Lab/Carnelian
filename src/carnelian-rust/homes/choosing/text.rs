@@ -33,6 +33,7 @@ fn of_kind(kind: Kind) -> &'static str {
         Kind::Change(Layer::Pointer) => "change of a pointer",
         Kind::Change(Layer::Data) => "change",
         Kind::Own => "own",
+        Kind::Item => "item",
     }
 }
 
