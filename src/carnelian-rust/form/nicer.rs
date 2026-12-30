@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::inline::inline;
+use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{heads, Sources};
 use crate::form::rust::Stmt;
@@ -18,6 +19,8 @@ pub struct Nicer {
     pub inline: bool,
     /// What a function gives at its end stands there without `return`.
     pub last: bool,
+    /// A way out of the innermost loop has no label.
+    pub labels: bool,
 }
 
 impl Nicer {
@@ -25,7 +28,12 @@ impl Nicer {
     pub fn chosen() -> Self {
         let without = std::env::var("CARNELIAN_PLAIN").unwrap_or_default();
         let has = |name: &str| !without.split(',').any(|one| one == name || one == "all");
-        Self { loops: has("loops"), inline: has("inline"), last: has("last") }
+        Self {
+            loops: has("loops"),
+            inline: has("inline"),
+            last: has("last"),
+            labels: has("labels"),
+        }
     }
 
     /// The loops that ask for what they go through.
@@ -45,8 +53,15 @@ impl Nicer {
         if self.inline {
             inline(lines, temporary);
         }
+        // What a loop asks may stand in one line only now.
+        if self.loops {
+            heads(lines);
+        }
         if self.last {
             last(lines);
+        }
+        if self.labels {
+            labels(lines);
         }
     }
 }

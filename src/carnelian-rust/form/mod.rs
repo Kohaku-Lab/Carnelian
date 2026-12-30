@@ -3,6 +3,7 @@
 
 pub mod declarations;
 mod inline;
+mod labels;
 mod last;
 mod loops;
 mod nicer;

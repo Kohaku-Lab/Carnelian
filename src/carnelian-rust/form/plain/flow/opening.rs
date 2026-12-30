@@ -1,5 +1,6 @@
 //! Values that are taken apart when they are made in some way.
 
+use crate::form::plain::variables::How;
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
 use crate::homes::Home;
@@ -31,6 +32,10 @@ impl<'a> Plain<'a> {
             return vec![StmtKind::If { condition, body, otherwise: Vec::new() }];
         }
 
+        if let Some(line) = self.opens_some(line, shape, &given, no) {
+            return vec![line];
+        }
+
         // Each part has a name of its own first, which only stands in the pattern.
         let inner: Vec<Option<String>> =
             parts.iter().map(|part| part.map(|part| format!("part{part}"))).collect();
@@ -51,6 +56,31 @@ impl<'a> Plain<'a> {
             arms.push(Arm { pattern: "_".to_owned(), guard: None, body: self.lines(no) });
         }
         vec![StmtKind::Match { takes, subject, arms, at: None }]
+    }
+
+    /// The one part of an `Option`, where it can have its name right in the pattern.
+    fn opens_some(
+        &mut self,
+        line: &Line,
+        shape: &Shape,
+        given: &[Slot],
+        no: &'a [Line],
+    ) -> Option<StmtKind> {
+        let (Shape::Some, &[part]) = (shape, given) else { return None };
+        if !self.begins.begins_with(part, How::First) {
+            return None;
+        }
+
+        // A small value is copied out, and a view leads into the option.
+        let (slot, _) = self.homes.held[line.number][0];
+        let value = match self.homes.kinds[part] {
+            Home::View(_) => self.subject(line),
+            Home::Value if self.body.slots[slot].ty.is_plain() => self.name(slot),
+            _ => return None,
+        };
+        let word = if self.changing[part] { "mut " } else { "" };
+        let name = format!("{word}{}", self.names.of(part));
+        Some(StmtKind::LetSome { name, value, otherwise: self.lines(no) })
     }
 
     /// A reference to the value, so that its parts are references too.

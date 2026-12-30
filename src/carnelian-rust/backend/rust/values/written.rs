@@ -29,7 +29,36 @@ pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
 
     match around > 0 && is_loose(&text) {
         true => format!("({text})"),
+        false if around == 0 => unwrapped(&text).to_owned(),
         false => text,
+    }
+}
+
+/// A text without brackets that are around all of it. A tuple keeps its own.
+fn unwrapped(text: &str) -> &str {
+    let Some(inner) = text.strip_prefix('(').and_then(|rest| rest.strip_suffix(')')) else {
+        return text;
+    };
+
+    let (mut depth, mut in_text, mut last) = (0, false, ' ');
+    for one in inner.chars() {
+        match one {
+            '"' if last != '\\' => in_text = !in_text,
+            _ if in_text => {}
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => return text,
+            _ => {}
+        }
+        if depth < 0 {
+            return text;
+        }
+        last = one;
+    }
+    if inner.is_empty() {
+        text
+    } else {
+        inner
     }
 }
 
