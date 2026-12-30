@@ -39,7 +39,7 @@ use crate::steps::{steps, Body};
 
 pub use calls::Summary;
 pub use lent::Lends;
-pub use reach::{is_object, Reach};
+pub use reach::{is_behind, is_object, Reach};
 
 /// A callback whose current inputs are available only to its direct calls.
 fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {

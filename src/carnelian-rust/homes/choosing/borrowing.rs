@@ -6,7 +6,7 @@ use crate::homes::choosing::ranges::Range;
 use crate::homes::choosing::touches::reaches;
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Kind, Layer, Opened};
-use crate::homes::reach::is_object;
+use crate::homes::reach::{is_behind, is_object};
 use crate::steps::Slot;
 
 /// The borrows of a function, by the kinds of now.
@@ -92,7 +92,7 @@ impl Borrowing {
                     of.kinds[*root],
                     Kind::Shared | Kind::Item | Kind::View(Layer::Pointer)
                 );
-                *is_inside && is_pointer && is_object(&of.body.slots[*root].ty)
+                *is_inside && is_pointer && is_behind(&of.body.slots[*root].ty)
             }) {
                 join(of, &mut all, *root, *range);
             }

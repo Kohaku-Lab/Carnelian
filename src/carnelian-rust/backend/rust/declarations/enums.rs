@@ -25,11 +25,18 @@ pub fn enumeration(out: &mut Rust, one: &Enum) {
     out.line(0, &format!("{}enum {} {{", public(one.public), one.name), origin);
 
     for variant in &one.variants {
-        let fields = variant.fields.iter().map(|field| format!("{}: {}", field.name, field.ty));
+        // Parts without a name in the program have their places.
+        let is_tuple = variant.fields.first().is_some_and(|field| field.name == "0");
+        let fields = variant.fields.iter().map(|field| match is_tuple {
+            true => field.ty.clone(),
+            false => format!("{}: {}", field.name, field.ty),
+        });
         let fields: Vec<String> = fields.collect();
-        let line = match fields.is_empty() {
-            true => format!("{},", variant.name),
-            false => format!("{} {{ {} }},", variant.name, fields.join(", ")),
+
+        let line = match (fields.is_empty(), is_tuple) {
+            (true, _) => format!("{},", variant.name),
+            (_, true) => format!("{}({}),", variant.name, fields.join(", ")),
+            _ => format!("{} {{ {} }},", variant.name, fields.join(", ")),
         };
         out.line(1, &line, Some(variant.span));
     }

@@ -2,7 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, StmtKind};
-use crate::homes::{is_object, From, Held, Home, Layer, Uses, Want};
+use crate::homes::{is_behind, From, Held, Home, Layer, Uses, Want};
 use crate::layout;
 use crate::steps::{Line, Slot};
 use crate::types::Type;
@@ -202,7 +202,7 @@ impl Plain<'_> {
 
     /// Something new behind its first pointer.
     pub fn behind(&self, ty: &Type, value: Expr) -> Expr {
-        if !is_object(ty) || matches!(ty, Type::Maybe(_) | Type::Any(..)) {
+        if !is_behind(ty) {
             return value;
         }
 
@@ -227,7 +227,7 @@ impl Plain<'_> {
             self.homes.kinds[slot],
             Home::Shared | Home::Item | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
         );
-        is_pointer && is_object(ty) && !matches!(ty, Type::Maybe(_) | Type::Any(..))
+        is_pointer && is_behind(ty)
     }
 
     /// Opens a thing for some lines, so that names can lead into it.

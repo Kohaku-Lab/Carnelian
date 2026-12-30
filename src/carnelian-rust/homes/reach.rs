@@ -15,6 +15,11 @@ pub fn is_object(ty: &Type) -> bool {
     }
 }
 
+/// Whether such an object is right behind a pointer that is opened to get to it.
+pub fn is_behind(ty: &Type) -> bool {
+    is_object(ty) && !matches!(ty, Type::Maybe(_) | Type::Any(..))
+}
+
 /// The types of the fields and parts of what a program declares.
 pub struct Reach {
     parts: HashMap<String, Vec<Type>>,

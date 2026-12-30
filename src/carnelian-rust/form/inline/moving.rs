@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::inline::does::{changes, changes_any, does, holds, itself, may_stop, Does};
-use crate::form::inline::said::said_once;
+use crate::form::inline::said::{count_value, said_once};
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
 /// Puts values where they are used, in the lines of a function. `temporary` are the names that no program says.
@@ -134,6 +134,15 @@ fn is_lent(value: &Expr, name: &str) -> bool {
 
 /// Whether a line may keep open what a value looks into until the line is over.
 fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> bool {
+    // A name cannot get another value while its old one is open.
+    if let StmtKind::Assign { place: Expr::Name(place), .. } = line {
+        let mut names = HashMap::new();
+        count_value(value, &mut names);
+        if names.contains_key(place) {
+            return false;
+        }
+    }
+
     let is_short = matches!(
         line,
         StmtKind::Let { .. }
