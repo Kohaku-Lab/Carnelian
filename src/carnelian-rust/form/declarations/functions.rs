@@ -16,9 +16,7 @@ impl File<'_> {
     /// A named function, a method, or the maker of a class.
     pub fn function(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let mut made = self.head(one, class);
-        if !one.body.is_empty() {
-            (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
-        }
+        (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
         made
     }
 
@@ -42,7 +40,7 @@ impl File<'_> {
         rust::Function {
             is_async: one.is_async,
             decorators: one.decorators.clone(),
-            public: maker || is_public(&one.name),
+            public: maker || (class.is_none() && is_public(&one.name)),
             name,
             written: one.name.clone(),
             generics: self.bounds(one, class),

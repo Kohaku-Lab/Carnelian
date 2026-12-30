@@ -15,13 +15,13 @@ use crate::types::TypeParam;
 impl File<'_> {
     /// Required and provided methods of a trait.
     pub fn contract(&mut self, one: &program::Trait) -> rust::Contract {
-        let mut method = |func: &program::Function| self.function(func, Some(&one.name));
+        let needed = one.needed.iter().map(|func| self.head(func, Some(&one.name))).collect();
         rust::Contract {
             public: is_public(&one.name),
             name: layout::type_name(&one.name),
             doc: one.doc.clone(),
-            needed: one.needed.iter().map(&mut method).collect(),
-            methods: one.methods.iter().map(method).collect(),
+            needed,
+            methods: one.methods.iter().map(|func| self.function(func, Some(&one.name))).collect(),
             has_any: !one.has_self,
             span: one.span,
         }
@@ -102,13 +102,17 @@ impl File<'_> {
         }
 
         for method in methods {
-            let made = self.function(method, Some(class));
+            let mut made = self.function(method, Some(class));
             if method.name == "__eq__" {
                 abilities.equal_apart = made.apart.clone();
             }
+
             match &method.contract {
                 Some(name) => contracts.entry(layout::type_name(name)).or_default().push(made),
-                None => own.push(made),
+                None => {
+                    made.public = is_public(&made.name);
+                    own.push(made);
+                }
             }
         }
         abilities.contracts = contracts.into_iter().collect();

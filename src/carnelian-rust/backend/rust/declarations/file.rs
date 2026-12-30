@@ -277,6 +277,7 @@ fn thread_static(one: &Const, vis: &str, name: &str) -> String {
     {vis}static {name}: std::mem::ManuallyDrop<{ty}> = {{
         {{
             static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+
             let here = std::thread::current().id();
             if *OWNER.get_or_init(|| here) != here {{
                 todo!("no Rust yet for sharing a constant with pointers between threads");

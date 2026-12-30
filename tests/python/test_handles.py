@@ -66,6 +66,43 @@ def test_rust_constructs_data_and_handles(tmp_path: Path, monkeypatch, model, ho
     subprocess.run([binary], check=True)
 
 
+def test_rust_calls_an_inherent_method_and_an_empty_trait_method(tmp_path: Path, monkeypatch):
+    """A public special method and the trait's own visibility work in another module."""
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    monkeypatch.setenv("CARNELIAN_FORM", "1")
+    source = tmp_path / "sink.crn"
+    source.write_text(
+        """from rust.std.io import Write
+
+
+class Sink(Write):
+    name: str
+
+    def __str__(self) -> str:
+        return self.name
+
+    def write(mutable self, buf: bytes) -> usize raise IoError:
+        return usize(0)
+
+    def flush(mutable self) raise IoError:
+        pass
+""",
+        encoding="utf-8",
+    )
+    host = """
+use std::io::Write;
+fn main() {
+    let mut sink = model::SinkRef::new("tea".to_owned());
+    assert_eq!(sink.text(), "tea");
+    assert_eq!(sink.write(b"hello").unwrap(), 0);
+    sink.flush().unwrap();
+}
+"""
+    rust = f"pub mod model {{\n{to_rust(source)}\n}}\n{host}"
+    binary = build("methods", {"caller": rust})["caller"]
+    subprocess.run([binary], check=True)
+
+
 def test_an_error_copy_keeps_the_same_cause(tmp_path: Path, monkeypatch):
     """Cloning an error retains its original source, even when that source cannot be cloned."""
     monkeypatch.setenv("CARNELIAN_STEPS", "1")
