@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{env, fs};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{env, fs, thread};
 
 use carnelian::compile;
 use carnelian::source::SourceFile;
@@ -69,24 +70,41 @@ fn formatting_preserves_the_steps() {
     let mut found = Vec::new();
     ["examples", "tests", "src"].iter().for_each(|name| programs(&root.join(name), &mut found));
 
-    let mut compiled = 0;
-    for path in &found {
-        let name = path.to_string_lossy().replace('\\', "/");
-        let file = SourceFile::new(name.clone(), &fs::read_to_string(path).unwrap());
-        let made = match format(&file) {
-            Ok(made) => made,
-            Err(NoLayout::Wrong(_)) => continue,
-            Err(why) => panic!("{name}: {why:?}"),
-        };
+    let next = AtomicUsize::new(0);
+    let compiled = AtomicUsize::new(0);
+    let workers = thread::available_parallelism().map_or(1, |n| n.get().min(6));
 
-        let again = SourceFile::new(name.clone(), &made);
-        assert_eq!(format(&again).unwrap(), made, "{name}");
-
-        // The plain Rust spells out the steps before and after formatting.
-        if let Some(before) = rust(&file) {
-            assert_eq!(rust(&again), Some(before), "{name}");
-            compiled += 1;
+    thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                while let Some(path) = found.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    if check(path) {
+                        compiled.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
         }
-    }
+    });
+
+    let compiled = compiled.into_inner();
+    eprintln!("{} files, {compiled} compiled", found.len());
     assert!(found.len() > 150 && compiled > 100, "{} files, {compiled} compiled", found.len());
+}
+
+/// Checks the layout twice and compares both compilations where the original program compiled.
+fn check(path: &Path) -> bool {
+    let name = path.to_string_lossy().replace('\\', "/");
+    let file = SourceFile::new(name.clone(), &fs::read_to_string(path).unwrap());
+    let made = match format(&file) {
+        Ok(made) => made,
+        Err(NoLayout::Wrong(_)) => return false,
+        Err(why) => panic!("{name}: {why:?}"),
+    };
+
+    let again = SourceFile::new(name.clone(), &made);
+    assert_eq!(format(&again).unwrap(), made, "{name}");
+
+    let Some(before) = rust(&file) else { return false };
+    assert_eq!(rust(&again), Some(before), "{name}");
+    true
 }
