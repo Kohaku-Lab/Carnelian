@@ -115,11 +115,6 @@ impl Checker {
         self.needs_inner(ty, target, seen, true)
     }
 
-    /// Whether every value of this type needs `target` without crossing any `T | None` boundary.
-    pub fn needs_direct(&self, ty: &Type, target: &str, seen: &mut Vec<String>) -> bool {
-        self.needs_inner(ty, target, seen, false)
-    }
-
     /// Walks fields and tuple parts to detect recursive cycles, optionally crossing `Type::Maybe`.
     fn needs_inner(
         &self,
@@ -164,7 +159,7 @@ impl Checker {
 
     /// Whether objects of this class stand somewhere else than what holds them.
     fn is_apart(&self, name: &str) -> bool {
-        self.by_steps && self.heads.get(name).is_some_and(|head| head.is_class && !head.is_error)
+        self.heads.get(name).is_some_and(|head| head.is_class && !head.is_error)
     }
 
     /// Whether somebody who makes a value of this type needs one of `target` first.

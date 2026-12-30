@@ -4,7 +4,6 @@ use crate::backend::rust::docs::doc;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Function;
-use crate::program::by_steps;
 
 /// Writes a function that stands `deep` steps from the left edge.
 pub fn function(out: &mut Rust, deep: usize, one: &Function) {
@@ -67,18 +66,14 @@ fn decorated(out: &mut Rust, one: &Function) {
     let original = free(one, &body.text, "original");
     let wrapped = free(one, &body.text, "WRAPPED");
 
-    let pointer = if by_steps() { "std::rc::Rc" } else { "std::sync::Arc" };
-    let ty = if by_steps() {
-        format!("{pointer}<{signature}>")
-    } else {
-        format!("{pointer}<{signature} + Send + Sync>")
-    };
+    let pointer = "std::rc::Rc";
+    let ty = format!("{pointer}<{signature}>");
     let start = format!("{pointer}::new({original})");
-    let start = if by_steps() { format!("({start} as {ty})") } else { start };
+    let start = format!("({start} as {ty})");
 
     let applied = one.decorators.iter().rev().fold(start, |f, mark| {
         let here = if mark.contains("::") { "" } else { "self::" };
-        let borrow = if by_steps() { "&" } else { "" };
+        let borrow = "&";
         format!("{here}{mark}({borrow}{f})")
     });
 
@@ -91,18 +86,11 @@ fn decorated(out: &mut Rust, one: &Function) {
     out.append(body);
     out.line(1, "}", origin);
 
-    if by_steps() {
-        let call = free(one, "", "call");
-        out.line(1, "std::thread_local! {", origin);
-        out.line(2, &format!("static {wrapped}: {ty} = {applied};"), origin);
-        out.line(1, "}", origin);
-        out.line(1, &format!("{wrapped}.with(|{call}| {call}({names}))"), origin);
-    } else {
-        let lock = "std::sync::LazyLock";
-        out.line(1, &format!("\nstatic {wrapped}: {lock}<{ty}> ="), origin);
-        out.line(2, &format!("{lock}::new(|| {applied});"), origin);
-        out.line(1, &format!("{wrapped}({names})"), origin);
-    }
+    let call = free(one, "", "call");
+    out.line(1, "std::thread_local! {", origin);
+    out.line(2, &format!("static {wrapped}: {ty} = {applied};"), origin);
+    out.line(1, "}", origin);
+    out.line(1, &format!("{wrapped}.with(|{call}| {call}({names}))"), origin);
 
     out.line(0, "}", origin);
 }

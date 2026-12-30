@@ -2,7 +2,7 @@
 
 use crate::backend::python::functions::calling::{free, now};
 use crate::form::rust::{Binding, PyFunction, PyParam, Way};
-use crate::program::{by_steps, Passing};
+use crate::program::Passing;
 use crate::types::Type;
 
 /// How many handles may occur in a value, up to the first possible repetition.
@@ -16,21 +16,15 @@ pub fn count(ty: &Type) -> usize {
     }
 }
 
-/// Whether calls use the new module's shared container layout.
-fn shared() -> bool {
-    by_steps()
-}
-
 /// Whether more than one container can cross the boundary in these values.
 pub fn many(fields: &[PyParam]) -> bool {
-    shared() && fields.iter().map(|field| count(&field.ty)).sum::<usize>() > 1
+    fields.iter().map(|field| count(&field.ty)).sum::<usize>() > 1
 }
 
 /// Whether either direction of a call needs to recognize a repeated handle.
 pub fn tracks(one: &PyFunction) -> bool {
     let n = count(&one.gives);
-    many(&one.params)
-        || shared() && (n > 1 || n == 1 && one.params.iter().any(|p| p.way.is_changed()))
+    many(&one.params) || n > 1 || n == 1 && one.params.iter().any(|p| p.way.is_changed())
 }
 
 /// Whether the module contains any such calls or fields.

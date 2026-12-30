@@ -5,7 +5,6 @@ use crate::backend::python::functions::identity::many;
 use crate::backend::python::functions::params::{signature, taken};
 use crate::backend::rust::Rust;
 use crate::form::rust::PyFunction;
-use crate::program::by_steps;
 
 /// Writes how Python makes an object where the class has an `__init__`.
 pub fn made(out: &mut Rust, one: &PyFunction) {
@@ -32,8 +31,7 @@ pub fn made(out: &mut Rust, one: &PyFunction) {
         format!(".map_err(|error| raised({py}, &error))?")
     };
     out.line(3, &format!("let value = {result}?{check};"), origin);
-    let made =
-        if by_steps() { "Ok(Self::wrap(value))" } else { "Ok(Self { value, is_part: false })" };
+    let made = "Ok(Self::wrap(value))";
     out.line(3, made, origin);
     out.line(2, "}", origin);
 }

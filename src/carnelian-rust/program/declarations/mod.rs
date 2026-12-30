@@ -4,12 +4,10 @@ mod fields;
 mod needs;
 mod rounds;
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::program::{
-    CopiedSpan, Expr, Keeps, Lent, MethodKind, Mode, Passing, Relink, Stmt, VarId, Variable,
-};
+use crate::program::{CopiedSpan, Expr, Lent, MethodKind, Mode, Passing, Stmt, Variable};
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
@@ -225,8 +223,6 @@ pub struct Function {
     pub releases: Option<bool>,
     /// Whether they do, which the check works out for a function that Python may call.
     pub detaches: bool,
-    /// How much of what it gives may be something that it was given.
-    pub keeps: Keeps,
     pub generics: Vec<TypeParam>,
     pub copied_types: BTreeSet<String>,
     /// Whether it is an `__enter__` that gives the object itself.
@@ -253,10 +249,6 @@ pub struct Function {
     pub gives_own: Option<Box<Type>>,
     /// The names of the errors it may raise.
     pub raises: Vec<String>,
-    /// Locals lowered as reborrowed mutable cursors (`&mut T`).
-    pub cursors: HashSet<VarId>,
-    /// In-place linked-list relinking loops lowered via `.take()`.
-    pub relinks: Vec<Relink>,
     pub body: Vec<Stmt>,
     /// Where its name stands.
     pub span: Span,

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use crate::check::checker::Checker;
 use crate::check::statements::every_value;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Function, Program};
+use crate::program::{ExprKind, Function, Program};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::Type;
@@ -49,7 +49,7 @@ impl Checker {
             );
         }
 
-        self.passed_on(Expr { kind, ty, span: inner.span }, span)
+        (kind, ty)
     }
 
     /// Whether the call that must be awaited has its own `await`.

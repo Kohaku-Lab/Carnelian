@@ -23,7 +23,7 @@ pub fn check(
     near: &Near,
 ) -> (Program, Vec<Diagnostic>, Exports) {
     let own_source = Arc::new(file.clone());
-    let mut checker = Checker { apis: apis.clone(), own_source, ..started() };
+    let mut checker = Checker { apis: apis.clone(), own_source, ..Checker::default() };
     let (from_near, from_crates): (Vec<&tree::Import>, Vec<&tree::Import>) =
         module.imports.iter().partition(|one| one.origin != Origin::Rust || one.is_own());
 
@@ -53,7 +53,6 @@ pub fn check(
     checker.async_functions(&program);
     checker.python_threads(&mut program);
     checker.decorators(module);
-    checker.keeps_word(&program);
     checker.synthetic_names_in_rust(module, &program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
@@ -101,11 +100,9 @@ impl Checker {
         items
     }
 
-    /// How much is known about what functions do with what they are given.
-    fn known(&self) -> [usize; 4] {
-        let given = self.keeping.len() + self.returning.len() + self.doubling.len();
-        let copied = self.copied_types.values().map(|types| types.len()).sum();
-        [given, self.storing.len(), self.changing.len(), copied]
+    /// How much is known about which open types functions copy.
+    fn known(&self) -> usize {
+        self.copied_types.values().map(|types| types.len()).sum()
     }
 
     /// The classes and functions with what is in them.
@@ -166,15 +163,9 @@ impl Checker {
         Needs {
             tests_types: self.tests_types,
             copies_deeply: !self.copied_types.is_empty(),
-            goes_round: self.by_steps && program.has_rounds(),
-            owns_objects: self.by_steps && self.owns_objects,
+            goes_round: program.has_rounds(),
+            owns_objects: self.owns_objects,
             goes_to_python: program.needs.goes_to_python,
         }
     }
-}
-
-/// A checker that knows nothing yet. With `CARNELIAN_STEPS` it leaves to the steps what lives where, so
-/// that each name is a variable of its own and nobody asks who else has an object.
-fn started() -> Checker {
-    Checker { by_steps: crate::program::by_steps(), ..Checker::default() }
 }

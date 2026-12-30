@@ -1,28 +1,16 @@
 //! Functions: their heads and their bodies.
 
-use std::collections::HashSet;
-
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::open::is_only_lent;
 use crate::check::flow::{entered, mentions, State};
-use crate::check::sharing::RelinkStepSpec;
 use crate::diagnostics::Kind;
-use crate::program::{Function, Keeps, MethodKind, Mode, Relink, RelinkStep, Role, Stmt, VarId};
+use crate::program::{Function, MethodKind, Mode, Role, Stmt, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::syntax::write_param;
 use crate::types::{short, Type};
 
 impl Checker {
-    /// How much of what the function at hand gives may be something that it was given.
-    fn keeps(&self) -> Keeps {
-        match (self.returning.contains(&self.at), self.keeping.contains(&self.at)) {
-            (true, _) => Keeps::Itself,
-            (_, true) => Keeps::Inside,
-            _ => Keeps::Nothing,
-        }
-    }
-
     /// What a function takes and gives.
     pub fn function_head(&mut self, function: &tree::Function) -> Head {
         let mut generics = self.type_params(&function.generics);
@@ -91,11 +79,6 @@ impl Checker {
                 lines
             });
 
-            self.mean_places();
-            if !self.again {
-                self.find_cursors(&lines);
-                self.find_relinks(&lines);
-            }
             if !self.again {
                 return lines;
             }
@@ -118,10 +101,8 @@ impl Checker {
             self.gives_something(function, &body);
         }
         self.check_stored(&body);
-        self.need_no_copy(&body);
         let lent = self.lending(function, &head, &body);
 
-        let (cursors, relinks) = self.resolved_cursors();
         let is_spare = function.is_copy && !function.is_added
             || function.gives_itself && function.body.len() == 1;
         Function {
@@ -134,7 +115,6 @@ impl Checker {
             releases: function.releases,
             detaches: false,
 
-            keeps: self.keeps(),
             copied_types: self.copied_types.get(&self.at).cloned().unwrap_or_default(),
             generics: head.generics,
             contract: None,
@@ -152,51 +132,9 @@ impl Checker {
             gives_own: head.gives_own,
 
             raises: head.raises,
-            cursors,
-            relinks,
             body,
             span: function.name.span,
         }
-    }
-
-    /// Resolves cursor sites and relink specs into variable IDs for lowering.
-    fn resolved_cursors(&self) -> (HashSet<VarId>, Vec<Relink>) {
-        let var_at = |site| self.vars.iter().position(|v| v.role == Role::Local && v.site == site);
-
-        let cursors = self
-            .vars
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| v.role == Role::Local && self.cursors.contains(&v.site))
-            .map(|(id, _)| id)
-            .collect();
-
-        let relinks = self
-            .relinks
-            .iter()
-            .filter_map(|s| {
-                let (rest, take_var) = (var_at(s.rest_site)?, s.take_site.and_then(var_at));
-
-                let step = match s.step {
-                    RelinkStepSpec::Always { acc_site } => {
-                        RelinkStep::Always { acc: var_at(acc_site)? }
-                    }
-                    RelinkStepSpec::Branch { then_site, else_site } => RelinkStep::Branch {
-                        then_acc: then_site.and_then(var_at),
-                        else_acc: else_site.and_then(var_at),
-                    },
-                };
-
-                Some(Relink {
-                    loop_span: s.loop_span,
-                    take_var,
-                    field: s.field.clone(),
-                    rest,
-                    step,
-                })
-            })
-            .collect();
-        (cursors, relinks)
     }
 
     /// Resets per-function checker state before reading the body.
@@ -223,11 +161,7 @@ impl Checker {
         self.entered = entered(&function.body);
         self.empty.clear();
         self.apart.clear();
-        self.in_place.clear();
-        self.parts.clear();
 
-        self.cursors.clear();
-        self.relinks.clear();
         self.told.clear();
     }
 
@@ -252,12 +186,12 @@ impl Checker {
         if let (Some(class), Some(mode)) = (class, head.receiver) {
             let name = tree::Name { text: "self".to_owned(), span: function.name.span };
             let var = self.parameter(&name, self.own_type(class), Role::Me(mode), mode);
-            self.vars[var].is_view = self.by_steps && self.vars[var].ty.views_self();
+            self.vars[var].is_view = self.vars[var].ty.views_self();
         }
 
         // Lines of Rust get what is handed over as it comes.
         let is_rust = matches!(function.body.as_slice(), [one] if matches!(one.kind, tree::StmtKind::Rust(_)));
-        let is_shared = self.by_steps && !is_rust;
+        let is_shared = !is_rust;
 
         let mut lines = Vec::new();
         for (param, written) in head.params.iter().zip(&function.params) {
@@ -276,9 +210,8 @@ impl Checker {
     }
 
     /// A variable for something that the function is given.
-    fn parameter(&mut self, name: &tree::Name, ty: Type, role: Role, mode: Mode) -> VarId {
+    fn parameter(&mut self, name: &tree::Name, ty: Type, role: Role, _mode: Mode) -> VarId {
         let var = self.variable(&name.text, ty, role, name.span);
-        self.given(var, mode);
         self.name_var(name, var);
         var
     }

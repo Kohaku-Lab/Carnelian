@@ -113,19 +113,6 @@ impl Checker {
         }
     }
 
-    /// An entry remains in its dictionary until the last use of its name.
-    pub fn borrow_entry(&mut self, var: VarId, value: &Expr) {
-        if self.by_steps {
-            return;
-        }
-        let Some(root) = value.root() else { return };
-        self.pin(&HashSet::from([root]));
-        let entry = &mut self.vars[var];
-        entry.from = Some(value.clone());
-        entry.has_alias = true;
-        entry.looks_into.push(root);
-    }
-
     /// An exclusive entry borrow rules out reading the whole dictionary too.
     pub fn borrowed_entry(&self, owner: VarId, end: usize) -> Option<String> {
         if !self.vars[owner].is_lent {
@@ -152,21 +139,6 @@ impl Checker {
     pub fn no_longer_lent(&mut self, var: VarId, name: &tree::Name, end: usize) {
         if let Some(message) = self.still_lent(var, &name.text, end) {
             self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
-        }
-    }
-
-    /// Checks that nothing looks into a value that changes at `span`.
-    pub fn can_change_now(&mut self, var: VarId, written: &str, span: Span) {
-        if self.by_steps {
-            return;
-        }
-        if self.held.contains(&var) {
-            // The name was refused already.
-            return;
-        }
-        if let Some(message) = self.still_lent(var, written, span.end) {
-            let wrong = Diagnostic::new(Kind::Type, span, message);
-            self.found.push(wrong.or("keep what you need of that before", "kept = ..."));
         }
     }
 

@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::flow::KnownPlace;
-use crate::check::sharing::{Nodes, Step};
 use crate::program::{self, ExprKind as Checked, Logic, VarId};
 use crate::syntax::tree::{Expr, ExprKind};
 use crate::types::Type;
@@ -125,50 +124,23 @@ impl Checker {
         self.state.known.retain(|one, _| one.var != var);
     }
 
-    /// Invalidates narrowed fields affected by writing `of.field` (`target`), and records
-    /// `target` as known when `has_value` is true (e.g. `self.head = Node(...)`).
-    pub fn invalidate_field(
-        &mut self,
-        of: &program::Expr,
-        field: &str,
-        target: &program::Expr,
-        has_value: bool,
-    ) {
-        let of_nodes = self.nodes(of);
-        let target_place = canonical_place(target);
-
-        let drop: Vec<KnownPlace> = self
-            .state
-            .known
-            .keys()
-            .filter(|kp| self.field_write_affects(kp, target_place.as_ref(), field, &of_nodes))
-            .cloned()
-            .collect();
-        for one in drop {
-            self.state.known.remove(&one);
-        }
+    /// Forgets what is known about the field `target` and what is below it, which gets another value. Then it
+    /// `has_value`, or may be `None`.
+    pub fn invalidate_field(&mut self, target: &program::Expr, has_value: bool) {
+        let Some(target) = canonical_place(target) else { return };
+        self.state.known.retain(|one, _| !one.is_in(&target));
 
         if has_value {
-            if let Some(tp) = target_place {
-                self.state.known.entry(tp).or_default().present = true;
-            }
+            self.state.known.entry(target).or_default().present = true;
         }
     }
 
-    /// Invalidates narrowed fields beneath `place` or on any object overlapping `changed`.
-    pub fn invalidate_under(&mut self, place: &program::Expr, changed: &Nodes) {
-        let place_key = canonical_place(place);
-
-        let drop: Vec<KnownPlace> = self
-            .state
-            .known
-            .keys()
-            .filter(|kp| self.mutation_affects(kp, place_key.as_ref(), changed))
-            .cloned()
-            .collect();
-        for one in drop {
-            self.state.known.remove(&one);
-        }
+    /// Forgets what is known about the fields of `place`.
+    pub fn invalidate_under(&mut self, place: &program::Expr) {
+        let Some(place) = canonical_place(place) else { return };
+        let is_below =
+            |one: &KnownPlace| one.is_in(&place) && one.fields.len() > place.fields.len();
+        self.state.known.retain(|one, _| !is_below(one));
     }
 
     /// Forgets all narrowed fields (for example across an inline `rust:` block).
@@ -194,65 +166,5 @@ impl Checker {
             }
             _ => None,
         }
-    }
-
-    /// Whether writing `field` on an object in `of_nodes` (at `target`) may invalidate `kp`.
-    fn field_write_affects(
-        &self,
-        kp: &KnownPlace,
-        target: Option<&KnownPlace>,
-        field: &str,
-        of_nodes: &Nodes,
-    ) -> bool {
-        if let Some(tp) = target {
-            if kp.var == tp.var && kp.fields.starts_with(&tp.fields) {
-                return true;
-            }
-        }
-        if of_nodes.is_empty() || kp.fields.is_empty() {
-            return false;
-        }
-
-        let mut owner = self.state.heap.vars.get(kp.var).cloned().unwrap_or_default();
-        for step in &kp.fields {
-            if step == field && owner.iter().any(|node| of_nodes.contains(node)) {
-                return true;
-            }
-            owner = self.state.heap.step(&owner, &Step::Field(step.clone()));
-        }
-        false
-    }
-
-    /// Whether an opaque/mutable call on `place_key` changing `changed` may invalidate `kp`.
-    fn mutation_affects(
-        &self,
-        kp: &KnownPlace,
-        place_key: Option<&KnownPlace>,
-        changed: &Nodes,
-    ) -> bool {
-        if kp.fields.is_empty() {
-            return false;
-        }
-
-        if let Some(pk) = place_key.filter(|pk| pk.var == kp.var) {
-            if pk.fields.starts_with(&kp.fields) {
-                return false;
-            }
-            if kp.fields.starts_with(&pk.fields) && kp.fields.len() > pk.fields.len() {
-                return true;
-            }
-        }
-
-        if changed.is_empty() {
-            return false;
-        }
-        let mut owner = self.state.heap.vars.get(kp.var).cloned().unwrap_or_default();
-        for step in &kp.fields {
-            if owner.iter().any(|node| changed.contains(node)) {
-                return true;
-            }
-            owner = self.state.heap.step(&owner, &Step::Field(step.clone()));
-        }
-        false
     }
 }

@@ -1,11 +1,9 @@
 //! Traits, and which types have them.
 
-use std::collections::HashSet;
-
 use crate::check::checker::{Checker, Head};
 use crate::check::declarations::shaped::rewritten;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Mode, Param, Program, Trait};
+use crate::program::{Mode, Param, Trait};
 use crate::source::Span;
 use crate::syntax::tree::{self, Function, TypeName};
 use crate::syntax::write_head;
@@ -152,60 +150,6 @@ impl Checker {
                 let write = format!("implement {}:", short(&of.text));
                 self.wrong_type(method.name.span, message, "add it by itself", write);
             }
-        }
-    }
-
-    /// Checks that a method for a trait or parent class of another file shares nothing unknown there.
-    pub fn keeps_word(&mut self, program: &Program) {
-        let classes = program.classes.iter().map(|one| (&one.name.path, &one.methods));
-        let enums = program.enums.iter().map(|one| (&one.name, &one.methods));
-        let mut wrong = Vec::new();
-
-        for (of, methods) in classes.chain(enums) {
-            for method in methods {
-                let far = |name: &&String| name.contains("::") && !name.starts_with("::");
-                let mut targets: Vec<_> = method.contract.iter().filter(far).cloned().collect();
-                let above = self.classes_above(of).filter(|class| {
-                    let key = ((*class).clone(), method.name.clone());
-                    class.contains("::") && self.methods.contains_key(&key)
-                });
-                targets.extend(above.cloned());
-
-                if let Some(what) =
-                    targets.iter().find_map(|target| self.breaks_word(of, &method.name, target))
-                {
-                    wrong.push((method.span, what));
-                }
-            }
-        }
-
-        for (span, what) in wrong {
-            let message = format!("this {what}, and the other file does not know that");
-            self.wrong_type(span, message, "use a copy", "clone(...)".to_owned());
-        }
-    }
-
-    /// What a method shares beyond the contract of another file.
-    fn breaks_word(&self, of: &str, method: &str, target: &str) -> Option<&'static str> {
-        let key = (Some(of.to_owned()), method.to_owned());
-        let is_known = |these: &HashSet<(Option<String>, String)>| {
-            these.iter().any(|(class, name)| {
-                let class = class.as_deref().unwrap_or_default();
-                let has_it = self.kept.get(class).is_some_and(|all| all.contains(target));
-                *name == method
-                    && class.contains("::")
-                    && (has_it || class == target || self.is_kind_of(class, target))
-            })
-        };
-
-        if self.keeping.contains(&key) && !is_known(&self.keeping) {
-            Some("gives something that it was given or has")
-        } else if self.storing.contains(&key) && !is_known(&self.storing) {
-            Some("keeps something that it was given")
-        } else if self.changes_unknown(&key, target).is_some() {
-            Some("changes something that another one may have kept")
-        } else {
-            None
         }
     }
 

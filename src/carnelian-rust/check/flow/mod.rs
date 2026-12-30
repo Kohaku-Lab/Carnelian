@@ -1,6 +1,5 @@
 //! What is known at a line, on every way that leads there.
 
-mod around;
 mod blocks;
 mod known;
 mod live;

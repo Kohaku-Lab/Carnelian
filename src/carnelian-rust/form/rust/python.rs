@@ -1,8 +1,8 @@
 //! What Python may use of a file.
 
 use crate::form::rust::Expr;
+use crate::program::MethodKind;
 use crate::program::Passing;
-use crate::program::{by_steps, MethodKind};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -239,7 +239,7 @@ impl PyParam {
         }
         let has_own = self.ty.has(&|ty| {
             matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_) | Type::Distinct(..))
-                || by_steps() && matches!(ty, Type::Class(..) | Type::List(_) | Type::Enum(_))
+                || matches!(ty, Type::Class(..) | Type::List(_) | Type::Enum(_))
         });
         self.is_kept() || self.rust.starts_with("Option<Box<") || has_own && !self.way.is_changed()
     }

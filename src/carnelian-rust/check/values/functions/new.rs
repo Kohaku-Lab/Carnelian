@@ -5,16 +5,12 @@ use std::collections::BTreeSet;
 use crate::check::checker::Checker;
 use crate::check::failing::{Catching, Caught};
 use crate::check::flow::Loop;
-use crate::check::sharing::Site;
 use crate::check::values::Frame;
 use crate::diagnostics::Kind;
 use crate::program::{Closure, Expr, ExprKind, Mode, Role, Stmt, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::{Signature, Taken, Type};
-
-/// The `part` of a site for what a function that is a value looks at.
-const SEEN: usize = 16;
 
 /// What goes on around a function in another one.
 struct Around {
@@ -103,9 +99,6 @@ impl Checker {
             let mut locals = checker.rebound_params(params, &vars);
             let (lines, value, gives) = body(checker);
             locals.extend(lines);
-            if let Some(value) = value.as_ref().filter(|value| value.ty.can_change()) {
-                checker.give_new(value, first);
-            }
             (vars, (locals, value, gives))
         });
 
@@ -118,8 +111,7 @@ impl Checker {
         value.iter().for_each(&mut see);
 
         self.state = before;
-        self.state.heap.vars.resize(self.vars.len(), Default::default());
-        self.looked_at(&looks, span);
+        looks.iter().for_each(|var| self.vars[*var].is_lent = true);
 
         let takes = params.iter().map(|(_, taken)| taken.clone()).collect();
         let ty = Type::Function(Box::new(Signature {
@@ -146,7 +138,7 @@ impl Checker {
     fn rebound_params(&mut self, params: &[(tree::Name, Taken)], vars: &[VarId]) -> Vec<Stmt> {
         let mut locals = Vec::new();
         for ((name, _), &var) in params.iter().zip(vars) {
-            if self.by_steps && self.apart.contains(&name.span.start) {
+            if self.apart.contains(&name.span.start) {
                 let kind = self.own_copy(name, var);
                 locals.push(Stmt { kind, span: name.span });
             }
@@ -158,21 +150,8 @@ impl Checker {
     fn param_in(&mut self, name: &tree::Name, taken: &Taken) -> VarId {
         let mode = if taken.is_own { Mode::Take } else { Mode::Read };
         let var = self.variable(&name.text, taken.ty.clone(), Role::Param(mode), name.span);
-        self.given(var, mode);
         self.name_var(name, var);
         var
-    }
-
-    /// Notes which variables a function at `span` looks at.
-    fn looked_at(&mut self, looks: &BTreeSet<VarId>, span: Span) {
-        let heap = &mut self.state.heap;
-        let seen = looks.iter().flat_map(|var| heap.vars[*var].iter().cloned()).collect();
-        heap.results.insert(Site::new(span, SEEN), seen);
-
-        for var in looks {
-            self.vars[*var].is_lent = true;
-            self.vars[*var].has_alias |= !self.by_steps;
-        }
     }
 
     /// Takes away what goes on around a function in another one, since nothing of that goes on in there.
@@ -195,12 +174,6 @@ impl Checker {
         (self.caught, self.rescues) = (around.caught, around.rescues);
         (self.raises, self.at) = (around.raises, around.at);
         (self.sealed, self.depth) = (around.sealed, around.depth);
-    }
-
-    /// The objects that a function which is a value looks at.
-    pub fn seen_by(&self, value: &Expr) -> crate::check::sharing::Nodes {
-        let site = Site::new(value.span, SEEN);
-        self.state.heap.results.get(&site).cloned().unwrap_or_default()
     }
 }
 

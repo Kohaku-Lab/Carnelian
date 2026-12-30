@@ -42,12 +42,7 @@ pub struct Exports {
     /// The names for other types, with what they mean.
     pub types: HashMap<String, Type>,
 
-    /// What the functions do with what they are given.
-    pub keeping: HashSet<Key>,
-    pub returning: HashSet<Key>,
-    pub doubling: HashSet<Key>,
-    pub storing: HashSet<Key>,
-    pub changing: HashSet<(Key, Type)>,
+    /// The open types that the functions copy.
     pub copied_types: HashMap<Key, BTreeSet<String>>,
 }
 
@@ -109,11 +104,6 @@ impl Checker {
             class_consts: self.class_consts.clone(),
             types,
 
-            keeping: self.keeping.clone(),
-            returning: self.returning.clone(),
-            doubling: self.doubling.clone(),
-            storing: self.storing.clone(),
-            changing: self.changing.clone(),
             copied_types: self.copied_types.clone(),
         }
     }
@@ -133,7 +123,6 @@ impl Exports {
     pub fn seen_by(&self, path: &str) -> Exports {
         let name = |text: &String| moved(path, text);
         let names = |all: &HashSet<String>| all.iter().map(name).collect();
-        let keys = |all: &HashSet<Key>| all.iter().map(|key| moved_key(path, key)).collect();
 
         Exports {
             heads: renamed(path, &self.heads, |one| moved_head(path, one)),
@@ -158,20 +147,10 @@ impl Exports {
             class_consts: moved_class_consts(path, &self.class_consts),
             types: renamed(path, &self.types, |ty| moved_type(path, ty)),
 
-            keeping: keys(&self.keeping),
-            returning: keys(&self.returning),
-            doubling: keys(&self.doubling),
-            storing: keys(&self.storing),
             copied_types: self
                 .copied_types
                 .iter()
                 .map(|(key, types)| (moved_key(path, key), types.clone()))
-                .collect(),
-
-            changing: self
-                .changing
-                .iter()
-                .map(|(key, ty)| (moved_key(path, key), moved_type(path, ty)))
                 .collect(),
         }
     }

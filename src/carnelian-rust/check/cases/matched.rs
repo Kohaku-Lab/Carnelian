@@ -4,7 +4,6 @@ use crate::check::cases::coverage::{is_reached, left_out, Variants};
 use crate::check::cases::parts::Found;
 use crate::check::checker::{Checker, Head};
 use crate::check::flow::{given_everywhere, State};
-use crate::check::statements::every_value;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Arm, Case, Expr, ExprKind, Role, Stmt, StmtKind};
 use crate::source::Span;
@@ -55,7 +54,6 @@ impl Checker {
             ends.push(end);
         }
         self.meet(ends);
-        self.guards_apart(&made);
 
         if is_right {
             self.is_complete(&subject, &made, asked.span);
@@ -97,7 +95,6 @@ impl Checker {
         let span = value.span;
         let var = self.variable("value", value.ty.clone(), Role::Waiting, span);
         self.holds_on(var, &value);
-        self.land(var, &value);
         lines.push(StmtKind::Set { var, value, is_first: true });
         self.local(var, span)
     }
@@ -115,10 +112,9 @@ impl Checker {
         let (mut made, mut is_wrong) = ((Case::Any, None), false);
         let is_past_none = covers_none(before);
 
-        let (body, mut end) = self.way(start, |checker| {
+        let (body, end) = self.way(start, |checker| {
             checker.line = arm.case.span.start;
-            let nodes = checker.nodes(subject);
-            let mut found = Found::new(subject, nodes);
+            let mut found = Found::new(subject);
             found.is_past_none = is_past_none;
             let count = checker.found.len();
             let case = checker.case(&arm.case, &subject.ty, &mut found);
@@ -137,11 +133,6 @@ impl Checker {
             checker.stays_apart(&vars, &lines);
             lines
         });
-
-        // Nothing has the names of the case behind it, so what they took out is a part again.
-        if let Some(end) = &mut end {
-            end.heap.leave(|site| site.is_in(arm.case.span));
-        }
 
         let names = names_of(&arm.case);
         names.into_iter().for_each(|name| self.stays_hidden(name, span, "case other:"));
@@ -164,17 +155,7 @@ impl Checker {
     /// Checks that lines look at nothing that the names of their case are parts of, when they change
     /// one of these.
     fn stays_apart(&mut self, vars: &[usize], lines: &[Stmt]) {
-        let values = every_value(lines);
-        self.items_alone(vars, &values, "the case");
         self.source_stays(vars, lines, "the case");
-    }
-
-    /// Checks that no condition looks at the whole of what a case changes a part of. All of them are asked
-    /// while the value is open for that.
-    fn guards_apart(&mut self, arms: &[Arm]) {
-        let vars: Vec<usize> = arms.iter().flat_map(|arm| arm.case.vars()).collect();
-        let guards: Vec<&Expr> = arms.iter().filter_map(|arm| arm.guard.as_ref()).collect();
-        self.items_alone(&vars, &guards, "a case");
     }
 
     /// Checks that no case before this one takes everything that it is for.

@@ -2,7 +2,6 @@
 
 use crate::check::cases::parts::Found;
 use crate::check::checker::Checker;
-use crate::check::sharing::Nodes;
 use crate::diagnostics::Kind;
 use crate::program::Case;
 use crate::source::Span;
@@ -32,7 +31,6 @@ impl Checker {
     /// Lets the names in a case that is wrong mean something, so that nobody misses them.
     pub fn nameless(&mut self, case: &tree::Case, found: &mut Found) -> Case {
         for inner in case.children() {
-            found.nodes = Nodes::new();
             match &inner.kind {
                 CaseKind::Rest(Some(name)) => {
                     self.found_name(name, &Type::Broken, found);

@@ -28,7 +28,6 @@ pub struct Catching {
     /// How many variables, loops and things to go through there were before it.
     pub vars: usize,
     pub loops: usize,
-    pub sources: usize,
 }
 
 impl Checker {
@@ -96,10 +95,6 @@ impl Checker {
         let one = &self.tries[at];
         let mut state = self.state.clone();
 
-        for around in self.loops.iter().skip(one.loops).rev() {
-            state.heap.leave(|site| site.is_in(around.span));
-        }
-        state.heap.sources.truncate(one.sources);
         state.cut(one.vars);
         state
     }

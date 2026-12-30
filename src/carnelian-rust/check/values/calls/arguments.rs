@@ -171,11 +171,11 @@ impl Checker {
     /// A value in the way that a parameter takes it.
     fn passed(
         &mut self,
-        key: &(Option<String>, String),
+        _key: &(Option<String>, String),
         param: &Param,
         value: Expr,
 
-        arg: &tree::Expr,
+        _arg: &tree::Expr,
     ) -> Expr {
         if param.mode != Mode::Mutable {
             return self.passed_value(param, value);
@@ -189,12 +189,8 @@ impl Checker {
         if !self.need_place(place) {
             return self.broken_at(value.span);
         }
-        self.change_by_call(key, place, &write_value(arg), value.span);
+        self.change_by_call(place, value.span);
 
-        let value = match value.kind {
-            ExprKind::AsAny(inner) if !self.by_steps => *inner,
-            kind => Expr { kind, ..value },
-        };
         let (ty, span) = (value.ty.clone(), value.span);
         let value = self.passed_value(param, value);
         Expr { kind: ExprKind::Lend(Box::new(value)), ty, span }
@@ -206,13 +202,13 @@ impl Checker {
         let kind = match param.mode {
             Mode::Take => {
                 self.hands_on(&value, span.end);
-                match self.by_steps && param.ty.can_be_own() {
+                match param.ty.can_be_own() {
                     true => ExprKind::Own(Box::new(value)),
                     false => ExprKind::Give(Box::new(value)),
                 }
             }
 
-            _ if param.is_view && self.by_steps => {
+            _ if param.is_view => {
                 let optional = matches!(param.ty, Type::Maybe(_));
                 ExprKind::View(Box::new(opened(value, param.is_open, optional)))
             }
@@ -252,7 +248,6 @@ impl Checker {
         let var = self.variable(name, value.ty.clone(), Role::Waiting, value.span);
         let value = std::mem::replace(value, self.local(var, value.span));
         let value = if reads { snapshot(value) } else { value };
-        self.land(var, &value);
         (var, value)
     }
 

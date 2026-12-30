@@ -7,7 +7,6 @@ use crate::backend::python::functions::{function, needed};
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
-use crate::program::by_steps;
 use crate::types::Type;
 
 /// A Python class's thread-local handle.
@@ -61,7 +60,7 @@ pub mod python {
     out.line(0, "", None);
     add_to(out, one);
 
-    if by_steps() && !one.shared && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
+    if !one.shared && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
         out.line(0, "", None);
         out.line(1, body(OWNER), None);
     }
@@ -97,7 +96,7 @@ fn support(out: &mut Rust, one: &Binding) {
     let numbered = one.all_functions().any(|one| one.detached == Some(true));
     let more = [
         (include_str!("sources/containers/returned.rs"), numbered),
-        (COLLECTIONS, by_steps() && !one.shared),
+        (COLLECTIONS, !one.shared),
         (include_str!("sources/containers/python.rs"), one.shared),
         (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
@@ -177,11 +176,7 @@ fn add_to(out: &mut Rust, one: &Binding) {
 fn near(out: &mut Rust, one: &PyNear) {
     if !one.is_error {
         out.line(0, "", None);
-        let get = if by_steps() {
-            "{BINDING}::crn::FromPython::from_python(given)"
-        } else {
-            "given.extract()"
-        };
+        let get = "{BINDING}::crn::FromPython::from_python(given)";
         let text = filled(NEAR, &[("GET", get), ("TYPE", &one.rust), ("BINDING", &one.binding)]);
         out.line(1, &text, None);
     }

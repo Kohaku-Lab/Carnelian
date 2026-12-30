@@ -27,10 +27,8 @@ impl Checker {
     /// Give each class its name before resolving signatures, including forward references.
     pub fn name_classes(&mut self) {
         let mut taken = std::collections::HashSet::new();
-        if self.by_steps {
-            for name in self.classes.difference(&self.errors) {
-                taken.insert(crate::types::rust::reference(name));
-            }
+        for name in self.classes.difference(&self.errors) {
+            taken.insert(crate::types::rust::reference(name));
         }
 
         let mut names: Vec<_> = self.classes.iter().collect();

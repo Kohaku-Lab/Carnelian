@@ -24,7 +24,9 @@ impl Checker {
         if let (true, Some(whole)) = (is_of_part, whole(call)) {
             let looks = |one: &&Expr| one.places().into_iter().any(|place| place.overlaps(whole));
             if let Some(arg) = call.args.iter().find(looks) {
-                self.not_settled(arg);
+                let message = "another part of this line changes this at the same time";
+                let wrong = Diagnostic::new(Kind::Type, arg.span, message);
+                self.found.push(wrong.or("do one of them on a line before", "first = ..."));
             }
         }
 

@@ -1,8 +1,6 @@
 //! Lists and dicts made from something that is gone through.
 
 use crate::check::checker::Checker;
-use crate::check::sharing::Step;
-use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::{Items, Part};
 use crate::check::values::fitting::fitted;
@@ -81,13 +79,10 @@ impl Checker {
                 checker.found.last_mut().expect("a list needs values").repairs.push(as_loop(one));
             }
 
-            checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             element
         });
-        self.each_alone(&each, &[&element]);
 
         let ty = Type::List(Box::new(element.ty.clone()));
-        self.collected(span, ty.clone());
         (ExprKind::Comprehension(Box::new(Comprehension { element, each })), ty)
     }
 
@@ -109,7 +104,7 @@ impl Checker {
             let key = checker.value(key);
             let value = checker.value_as(value, wanted.map(|(_, value)| value));
             let value = fitted(value, wanted.map_or(&Type::Broken, |(_, value)| value));
-            checker.collect_pair(key, value, span)
+            (key, value)
         });
         self.pairs(each, key, value, span)
     }
@@ -177,7 +172,7 @@ impl Checker {
 
         let (Items { vars: items, slots }, (key, value)) =
             self.repeated(part.places(), span, |checker| {
-                let items = checker.items(&target, &part, false);
+                let items = checker.items(&target, &part);
                 let (key, value) = match &part {
                     Part::One { .. } => {
                         (checker.local(items.vars[0], span), checker.local(items.vars[1], span))
@@ -189,29 +184,18 @@ impl Checker {
                         (key, checker.whole_item(&parts[1], &mut vars, span))
                     }
                 };
-                (items, checker.collect_pair(key, value, span))
+                (items, (key, value))
             });
 
         let each = Each { items, slots, source, conditions: Vec::new(), next: None };
         self.pairs(each, key, value, span)
     }
 
-    /// The key and value stored by one iteration.
-    fn collect_pair(&mut self, key: Expr, value: Expr, span: Span) -> (Expr, Expr) {
-        if key.ty.can_change() {
-            self.collect_at(span, dict_of(&key, &value), &Step::Key, &key);
-        }
-        self.collect(span, dict_of(&key, &value), &value);
-        (key, value)
-    }
-
     /// A dict filled in source order.
-    fn pairs(&mut self, each: Each, key: Expr, value: Expr, span: Span) -> (ExprKind, Type) {
+    fn pairs(&mut self, each: Each, key: Expr, value: Expr, _span: Span) -> (ExprKind, Type) {
         self.need_key(&key.ty, key.span);
-        self.each_alone(&each, &[&key, &value]);
 
         let ty = dict_of(&key, &value);
-        self.collected(span, ty.clone());
         (ExprKind::DictComprehension(Box::new(DictComprehension { key, value, each })), ty)
     }
 
@@ -219,7 +203,6 @@ impl Checker {
     pub fn test(&mut self, is_all: bool, value: &tree::Expr, span: Span) -> ExprKind {
         if let tree::ExprKind::Generator(one) = &value.kind {
             let (each, condition) = self.each(&one.each, span, |c| c.condition(&one.element));
-            self.each_alone(&each, &[&condition]);
             return ExprKind::Test(Box::new(Test { is_all, condition, each }));
         }
 
@@ -257,7 +240,7 @@ impl Checker {
 
         let ((items, slots), conditions, next, made) =
             self.repeated(part.places(), span, |checker| {
-                let Items { vars: items, slots } = checker.items(&each.target, &part, false);
+                let Items { vars: items, slots } = checker.items(&each.target, &part);
                 let mut conditions: Vec<Expr> = Vec::new();
                 for one in &each.conditions {
                     conditions.push(checker.condition(one));
@@ -276,16 +259,6 @@ impl Checker {
             });
 
         (Each { items, slots, source, conditions, next }, made)
-    }
-
-    /// Checks changes to an item against the later clauses and the result.
-    pub fn each_alone(&mut self, each: &Each, result: &[&Expr]) {
-        for level in each.levels() {
-            let mut used = level.next.as_ref().map_or_else(Vec::new, |inner| inner.values());
-            used.extend(&level.conditions);
-            used.extend_from_slice(result);
-            self.items_alone(&level.items, &used, LOOP);
-        }
     }
 }
 

@@ -52,9 +52,6 @@ impl Checker {
             self.gives_nothing_hidden(&name, head, &left_out, &args);
             ExprKind::Make { class: name, left_out, args }
         } else {
-            let all: Vec<&Expr> = args.iter().collect();
-            self.call_effects(&key, &all, &head.gives, call.span);
-
             let (function, types, is_told, lent) = if is_made {
                 (format!("{name}::new"), Vec::new(), true, None)
             } else {
@@ -71,7 +68,7 @@ impl Checker {
     /// `of.name(args)`, a method of the program. The program writes `of` as `written`.
     pub fn call_method(
         &mut self,
-        (of, written): (Expr, &str),
+        (of, _written): (Expr, &str),
         name: &str,
         head: &Head,
 
@@ -104,13 +101,9 @@ impl Checker {
         let head = &head;
         let changes = head.receiver == Some(Mode::Mutable);
 
-        let mut object = of.clone();
         if changes && self.method_receiver(&of, &head.gives) {
-            self.change_by_call(&key, &of, written, of.span);
-            object.kind = ExprKind::Lend(Box::new(of.clone()));
+            self.change_by_call(&of, of.span);
         }
-        let all: Vec<&Expr> = std::iter::once(&object).chain(&args).collect();
-        self.call_effects(&key, &all, &head.gives, call.span);
 
         let (name, of) = (name.to_owned(), Box::new(of));
         let is_async = head.is_async;
@@ -157,25 +150,7 @@ impl Checker {
 
     /// A method can use a fresh receiver while computing a result.
     pub fn method_receiver(&mut self, of: &Expr, gives: &Type) -> bool {
-        if *gives == Type::None || !of.is_temporary() {
-            return self.need_place(of);
-        }
-
-        let objects = self.nodes(of);
-        let heap = &self.state.heap;
-        let changed = heap.reach(&objects);
-        let shared = heap
-            .vars
-            .iter()
-            .chain(&heap.sources)
-            .any(|vars| !heap.reach(vars).is_disjoint(&changed));
-
-        if shared || !heap.caller.is_disjoint(&changed) || heap.is_doubled(&objects, &changed) {
-            let message = "this temporary may share what the method changes".to_owned();
-            self.wrong_type(of.span, message, "change a copy", "clone(...)".to_owned());
-            return false;
-        }
-        true
+        *gives != Type::None && of.is_temporary() || self.need_place(of)
     }
 
     /// Whether a value that is to be changed has a place. If not, that is said.

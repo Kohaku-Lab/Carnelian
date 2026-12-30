@@ -117,11 +117,8 @@ impl Checker {
             let safe = matches!(seen.ty, Type::Int | Type::Float | Type::Bool | Type::Sized(_))
                 || matches!(seen.ty, Type::Str | Type::Bytes | Type::Function(_));
 
-            let shared = self.by_steps
-                && matches!(
-                    seen.ty,
-                    Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..)
-                );
+            let shared =
+                matches!(seen.ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..));
 
             let rebound =
                 stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);

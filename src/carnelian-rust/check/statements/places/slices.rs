@@ -1,7 +1,6 @@
 //! Slice assignment and deletion on lists.
 
 use crate::check::checker::Checker;
-use crate::check::sharing::Change;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, StmtKind};
 use crate::source::Span;
@@ -42,8 +41,7 @@ impl Checker {
             format!("`{written}` holds {list_ty}, and this is {other}")
         });
         if list.ty != Type::Broken && self.need_place(&list) {
-            self.change(&list, Change::Itself, &written, list.span);
-            self.store_items(&list, &given);
+            self.change(&list, list.span);
         }
 
         let slice = Expr {
@@ -73,12 +71,8 @@ impl Checker {
             return vec![];
         }
 
-        let written = match &place.kind {
-            tree::ExprKind::Slice { of, .. } => write_value(of),
-            _ => write_value(place),
-        };
         if self.need_place(of) {
-            self.change(of, Change::Itself, &written, place.span);
+            self.change(of, place.span);
         }
         vec![StmtKind::Delete(target)]
     }

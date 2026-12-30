@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use crate::check::cases::lists::written;
 use crate::check::checker::Checker;
-use crate::check::sharing::{Nodes, Site};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Case, Expr, ExprKind, VarId};
 use crate::syntax::tree::{self, CaseKind};
@@ -14,10 +13,6 @@ use crate::types::Type;
 pub struct Found {
     /// The value that is compared, if it has a name.
     pub from: Option<Expr>,
-    /// The objects that the part at hand may be.
-    pub nodes: Nodes,
-    /// The objects that have a name already.
-    pub named: Nodes,
     /// The names that the case has given so far.
     names: BTreeMap<String, VarId>,
     /// The names that another side of a `|` gave, which this one has to give too.
@@ -35,12 +30,10 @@ pub struct Found {
 }
 
 impl Found {
-    /// Before a case for `subject`, which may be these objects.
-    pub fn new(subject: &Expr, nodes: Nodes) -> Self {
+    /// Before a case for `subject`.
+    pub fn new(subject: &Expr) -> Self {
         Found {
             from: subject.root().is_some().then(|| subject.clone()),
-            nodes,
-            named: Nodes::new(),
             names: BTreeMap::new(),
             other: None,
             is_whole: true,
@@ -77,9 +70,7 @@ impl Checker {
             }
 
             (CaseKind::As(inner, name), _) => {
-                let nodes = found.nodes.clone();
                 let inner = self.case(inner, ty, found);
-                found.nodes = nodes;
                 Case::As(Box::new(inner), self.found_name(name, ty, found))
             }
             (CaseKind::Either(all), _) => self.either(all, ty, found, is_whole),
@@ -203,7 +194,7 @@ impl Checker {
 
     /// One of several cases, which all give the same names.
     fn either(&mut self, all: &[tree::Case], ty: &Type, found: &mut Found, is_whole: bool) -> Case {
-        let (before, nodes, other) = (found.names.clone(), found.nodes.clone(), found.other.take());
+        let (before, other) = (found.names.clone(), found.other.take());
         // Compare names within this `|`, but reuse bindings from an enclosing alternative.
         let mut first: Option<BTreeMap<String, VarId>> = None;
         let is_many = all.len() > 1;
@@ -211,7 +202,6 @@ impl Checker {
 
         for one in all {
             found.names = before.clone();
-            found.nodes = nodes.clone();
             found.is_whole = is_whole;
             found.other =
                 first.as_ref().or(other.as_ref()).cloned().or_else(|| is_many.then(BTreeMap::new));
@@ -233,13 +223,6 @@ impl Checker {
 
     /// The variable for the part at hand, which gets a name.
     pub fn found_name(&mut self, name: &tree::Name, ty: &Type, found: &mut Found) -> VarId {
-        let nodes = match ty.can_change() {
-            true => self.state.heap.focus(&found.nodes, Site::new(name.span, Site::FOCUS)),
-            false => Nodes::new(),
-        };
-
-        found.named.extend(nodes.iter().cloned());
-        found.nodes = nodes;
         self.name_for(name, ty, found.from.clone(), found)
     }
 
@@ -264,11 +247,10 @@ impl Checker {
                     let message = format!("{message} {first} on the other side, and {ty} here");
                     self.wrong(Kind::Type, name.span, message);
                 }
-                self.state.heap.vars[var].extend(found.nodes.iter().cloned());
                 var
             }
 
-            None => self.item_var(name, ty.clone(), from, found.nodes.clone()),
+            None => self.item_var(name, ty.clone(), from),
         };
 
         found.names.insert(name.text.clone(), var);

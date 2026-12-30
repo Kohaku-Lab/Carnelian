@@ -103,12 +103,12 @@ impl Checker {
     }
 
     /// `list(value)`, which is always a new list.
-    fn new_list(&mut self, value: &tree::Expr, span: Span) -> (ExprKind, Type) {
+    fn new_list(&mut self, value: &tree::Expr, _span: Span) -> (ExprKind, Type) {
         let list = self.as_list(value);
         let ty = list.ty.clone();
 
         match list.kind {
-            ExprKind::Comprehension(_) | ExprKind::Broken => self.passed_on(list, span),
+            ExprKind::Comprehension(_) | ExprKind::Broken => (list.kind, list.ty),
             _ => (ExprKind::Slice { of: Box::new(list), from: None, to: None, step: None }, ty),
         }
     }
@@ -162,7 +162,7 @@ impl Checker {
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
 
         let gives = self.what_it_gives(function, &first);
-        if function == Function::Clone && crate::program::by_steps() {
+        if function == Function::Clone {
             self.copies_deeply(&gives);
         }
 

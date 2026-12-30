@@ -103,12 +103,10 @@ impl Checker {
             .map(|name| (rust_ident(&name.text, RustKind::Type), (name.text.as_str(), name.span)))
             .collect();
 
-        if self.by_steps {
-            for class in program.classes.iter().filter(|c| !c.is_error) {
-                let rust = crate::types::rust::reference(&class.name);
-                if !self.classes.contains(&rust) {
-                    self.refuse_synthetic(&rust, &format!("`{}`", class.name), &user_types);
-                }
+        for class in program.classes.iter().filter(|c| !c.is_error) {
+            let rust = crate::types::rust::reference(&class.name);
+            if !self.classes.contains(&rust) {
+                self.refuse_synthetic(&rust, &format!("`{}`", class.name), &user_types);
             }
         }
 

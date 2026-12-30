@@ -26,7 +26,7 @@ impl Checker {
         let target = self.value_to_change(place);
         let is_name = matches!(place.kind, tree::ExprKind::Name(_));
         let is_repeated = matches!((&target.ty, op), (Type::List(_), Op::Multiply));
-        if self.by_steps && target.ty != Type::Broken && (!is_name || is_repeated) {
+        if target.ty != Type::Broken && (!is_name || is_repeated) {
             return self.update_once(target, place, (op, value), span);
         }
 
@@ -68,7 +68,6 @@ impl Checker {
         let mut lines = Vec::new();
         let slot = known(&target);
         let right = self.value(value);
-        self.stays_there(&target, &right);
         let target = self.found_once(target, &mut lines);
 
         let made = self.renewed_value(&target, place, (op, right), span);
@@ -79,7 +78,7 @@ impl Checker {
             }
             None => (target, made),
         };
-        lines.extend(self.put_into(target, made, place, true));
+        lines.extend(self.put_into(target, made, place));
         lines
     }
 
@@ -114,7 +113,7 @@ impl Checker {
                     Some(inner) => (inner.clone(), fitted(made, &inner.ty)),
                     None => (target.clone(), made),
                 };
-                self.put_into(target, made, place, true)
+                self.put_into(target, made, place)
             }
         };
 

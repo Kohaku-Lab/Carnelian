@@ -1,15 +1,11 @@
 //! What an `except` knows of the error that came, and what it can do with it.
 
 use crate::check::checker::Checker;
-use crate::check::sharing::{Node, Nodes, Site};
 use crate::diagnostics::Kind;
 use crate::program::{Role, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
-
-/// The `part` of a site for an error that came.
-const ERROR: usize = 15;
 
 /// The error that the lines at hand are for.
 pub struct Caught {
@@ -35,12 +31,7 @@ impl Checker {
 
         let is_text = own.is_none();
         let ty = own.unwrap_or(Type::Str);
-        let var = self.variable(&name.text, ty.clone(), Role::Item, name.span);
-        if !is_text {
-            let node = Node::made(Site::new(name.span, ERROR), ty);
-            self.plant(&node);
-            self.state.heap.vars[var] = Nodes::from([node]);
-        }
+        let var = self.variable(&name.text, ty, Role::Item, name.span);
         self.name_var(name, var);
         Some((var, is_text))
     }

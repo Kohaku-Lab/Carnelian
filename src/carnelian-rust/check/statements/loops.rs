@@ -3,10 +3,9 @@
 use crate::check::checker::Checker;
 use crate::check::values::Items;
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Each, Expr, ExprKind, Role, Stmt, StmtKind, VarId};
+use crate::program::{Each, Expr, Role, Stmt, StmtKind, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::builtins::Function;
 
 /// What changes the items that it goes through, for a message.
 pub const LOOP: &str = "the loop";
@@ -19,10 +18,6 @@ impl Checker {
         body: &[tree::Stmt],
         span: Span,
     ) -> StmtKind {
-        if let Some(spec) = self.relinks.iter().find(|r| r.loop_span == span).cloned() {
-            return self.relink_while(condition, body, span, &spec);
-        }
-
         let (condition, body) = self.repeated(Vec::new(), span, |checker| {
             checker.line = condition.span.start;
             let asked = checker.condition(condition);
@@ -43,9 +38,8 @@ impl Checker {
     ) -> StmtKind {
         let (source, part) = self.source(source);
 
-        let read_only = self.read_only_loop(target, body);
         let (items, body) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(target, &part, read_only);
+            let items = checker.items(target, &part);
             let mut lines = checker.own_items(&items.vars);
             lines.extend(checker.block(body));
             (items, lines)
@@ -54,51 +48,11 @@ impl Checker {
         target.names().into_iter().for_each(|name| self.stays_hidden(name, span, "for one in"));
 
         let Items { vars: items, slots } = items;
-        self.items_alone(&items, &every_value(&body), LOOP);
         self.source_stays(&items, &body, LOOP);
         StmtKind::For {
             each: Box::new(Each { items, slots, source, conditions: Vec::new(), next: None }),
             body,
         }
-    }
-
-    /// Whether the loop reads its items without changing or retaining any object.
-    fn read_only_loop(&self, target: &tree::Pattern, body: &[tree::Stmt]) -> bool {
-        if target.names().iter().any(|name| self.meaning(&name.text).is_some()) {
-            return false;
-        }
-
-        for line in body {
-            match &line.kind {
-                tree::StmtKind::For { target, body, .. } if self.read_only_loop(target, body) => {}
-                tree::StmtKind::Pass | tree::StmtKind::Value(_) => {}
-                tree::StmtKind::Update { place, .. } => {
-                    let tree::ExprKind::Name(name) = &place.kind else { return false };
-                    if !self.meaning(name).is_some_and(|binding| binding.place.ty.is_number()) {
-                        return false;
-                    }
-                }
-                _ => return false,
-            }
-
-            for value in line.values() {
-                let mut reads = true;
-                value.walk(&mut |one| {
-                    if let tree::ExprKind::Call { callee, .. } = &one.kind {
-                        let function = callee.name().and_then(|name| self.builtin_named(name));
-                        reads &= matches!(
-                            function,
-                            Some(Function::Print | Function::Len | Function::Range)
-                        );
-                    }
-                });
-
-                if !reads {
-                    return false;
-                }
-            }
-        }
-        true
     }
 
     /// Checks that a name behind `for` or `case` had no value that is looked at after the lines at `span`,
@@ -142,43 +96,8 @@ impl Checker {
         let (ty, value) = (self.vars[var].ty.clone(), self.local(var, name.span));
 
         let var = self.variable(&name.text, ty, Role::Local, name.span);
-        self.land(var, &value);
         self.name_var(name, var);
         StmtKind::Set { var, value, is_first: true }
-    }
-
-    /// Checks that none of these values, which stand in a loop, looks at what the loop goes
-    /// through, when it changes the items of that. `who` is the loop, or the case that has them.
-    pub fn items_alone(&mut self, items: &[VarId], values: &[&Expr], who: &str) {
-        if self.by_steps {
-            return;
-        }
-        for item in items.iter().filter(|item| self.vars[**item].changes) {
-            let Some(from) = self.origin(*item) else {
-                continue;
-            };
-            let from = match &from.kind {
-                ExprKind::Slice { of, .. } => of,
-                _ => &from,
-            };
-
-            let mut places = values.iter().flat_map(|value| value.places());
-            if let Some(place) = places.find(|place| place.overlaps(from)) {
-                // It says who changes it, and how to do without.
-                let name = &self.vars[*item].name;
-                let message = format!("{who} changes `{name}`, and this looks at what it is in");
-                let wrong = Diagnostic::new(Kind::Type, place.span, message);
-
-                self.found.push(match who {
-                    LOOP => {
-                        let write = "for at in range(len(xs)):".to_owned();
-                        wrong.or("go through the numbers of the items", write)
-                    }
-                    _ => wrong.or("take what it needs before the `match`", "found = ..."),
-                });
-                return;
-            }
-        }
     }
 }
 

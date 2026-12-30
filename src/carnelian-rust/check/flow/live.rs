@@ -1,36 +1,9 @@
 //! What is still needed after a line.
 
 use crate::check::checker::Checker;
-use crate::check::flow::{Binding, Loop};
-use crate::program::{ExprKind, VarId};
+use crate::check::flow::Binding;
 
 impl Checker {
-    /// Whether the program may look at a variable on this line or later.
-    pub fn is_live(&self, var: VarId) -> bool {
-        let known = self.around.iter().chain([&self.names]).flat_map(|names| names.values());
-        let mut known = known.filter(|binding| binding.place.root() == Some(var));
-
-        known.any(|binding| self.is_used(binding, self.line))
-    }
-
-    /// Forgets what the variables of this turn of a loop have, when the program does not look at them any more
-    /// before the turn is over.
-    pub fn let_go(&mut self) {
-        let Some(start) = self.loops.last().map(|one| one.span.start) else {
-            return;
-        };
-
-        let of_turn = self.names.values().filter(|binding| binding.site >= start);
-        let vars = of_turn.filter_map(|binding| match binding.place.kind {
-            ExprKind::Local(var) => Some(var),
-            _ => None,
-        });
-        let is_item = |var: &VarId| self.loops.iter().any(|one| one.items.contains(var));
-        let gone: Vec<VarId> = vars.filter(|var| !is_item(var) && !self.is_live(*var)).collect();
-
-        gone.into_iter().for_each(|var| self.state.heap.vars[var].clear());
-    }
-
     /// Whether the program says a name from the place `from` on. In a loop, what stands before is
     /// said again, unless the name gets its meaning anew there.
     pub fn is_used(&self, binding: &Binding, from: usize) -> bool {
@@ -68,12 +41,5 @@ impl Checker {
         let end = end.unwrap_or(own.end);
         let next = said().filter(|at| *at >= end).min();
         !comes_again && next.is_none_or(|next| is_new(end, next))
-    }
-
-    /// Whether the body of a loop looks at one of its items, now or when it comes again.
-    pub fn is_used_in(&self, around: &Loop, item: VarId) -> bool {
-        let (name, span) = (&self.vars[item].name, around.span);
-        let mut said = self.mentions.iter().filter(|mention| mention.name == *name);
-        said.any(|mention| (span.start..span.end).contains(&mention.at))
     }
 }

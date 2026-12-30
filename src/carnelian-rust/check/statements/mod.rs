@@ -11,4 +11,4 @@ mod unpacking;
 mod unused;
 
 pub use inference::Empty;
-pub use loops::{every_value, LOOP};
+pub use loops::every_value;

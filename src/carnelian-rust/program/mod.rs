@@ -30,12 +30,7 @@ pub use values::{
     Closure, Comprehension, DictComprehension, Each, Exit, Expr, ExprKind, Failing, Key, Piece,
     Rescue, Slot, Sort, Source, Spec, StaticCall, Test,
 };
-pub use variables::{Relink, RelinkStep, Role, VarId, Variable};
-
-/// Every function becomes Rust by its steps.
-pub fn by_steps() -> bool {
-    true
-}
+pub use variables::{Role, VarId, Variable};
 
 /// A constant at a use site, with the storage chosen by its declaration.
 #[derive(Clone, Debug)]

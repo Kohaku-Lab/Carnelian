@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::values::fitted;
-use crate::program::{Expr, ExprKind};
+use crate::program::Expr;
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::builtins::Function;
@@ -95,9 +95,6 @@ impl Checker {
                 let mut value = default.value.clone();
                 value.span = span;
 
-                if let ExprKind::Call { function, .. } = &value.kind {
-                    self.call_effects(&(None, function.clone()), &[], &value.ty, span);
-                }
                 let value = fitted(value, &param.ty);
                 self.passed_value(param, value)
             })

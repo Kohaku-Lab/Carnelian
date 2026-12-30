@@ -2,7 +2,7 @@
 
 use crate::check::checker::{Checker, Head};
 use crate::check::values::calls::many;
-use crate::diagnostics::{Diagnostic, Kind};
+use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Mode, Role, VarId};
 use crate::source::Span;
 use crate::syntax::tree;
@@ -43,7 +43,7 @@ impl Checker {
             let takes: Vec<Type> = args.iter().map(|arg| arg.ty.clone()).collect();
             self.tell(callee, &takes);
         }
-        self.called_value(of, args, signature.gives, call.span)
+        self.called_value(of, args, signature.gives)
     }
 
     /// Calls a function in a field or a collection held by a field.
@@ -72,17 +72,7 @@ impl Checker {
     }
 
     /// The call with its values.
-    pub fn called_value(
-        &mut self,
-        of: Expr,
-        args: Vec<Expr>,
-        gives: Type,
-
-        span: Span,
-    ) -> (ExprKind, Type) {
-        if gives.can_change() {
-            self.gives_new(&gives, span);
-        }
+    pub fn called_value(&mut self, of: Expr, args: Vec<Expr>, gives: Type) -> (ExprKind, Type) {
         (ExprKind::CallValue { of: Box::new(of), args }, gives)
     }
 
@@ -121,9 +111,6 @@ impl Checker {
         let signature =
             Signature { takes: takes.collect(), gives: head.gives.clone(), raises: None };
         self.passed_by(&signature, span, |checker, args| {
-            let key = (None, name.to_owned());
-            let all: Vec<&Expr> = args.iter().collect();
-            checker.call_effects(&key, &all, &head.gives, span);
             let (function, types) = (name.to_owned(), Vec::new());
             let lent = checker.lent_by(head).map(Box::new);
             let gives_own = head.gives_own.clone();
@@ -170,7 +157,7 @@ impl Checker {
         let (kind, ty) = self.passed_by(wanted, span, |checker, args| {
             let args = args.into_iter().zip(&given.takes);
             let args = args.map(|(arg, taken)| opened(arg, taken.is_open, false)).collect();
-            checker.called_value(value, args, given.gives.clone(), span).0
+            checker.called_value(value, args, given.gives.clone()).0
         });
         Expr { kind, ty, span }
     }
@@ -195,46 +182,6 @@ impl Checker {
             let gives = signature.gives.clone();
             (Vec::new(), Some(Expr { kind, ty: gives.clone(), span }), gives)
         })
-    }
-
-    /// Notes that a variable has a function which looks at others. They stay as they are while it is used.
-    pub fn looks_on(&mut self, var: VarId, value: &Expr) {
-        if self.by_steps {
-            return;
-        }
-        if let ExprKind::Closure(one) = &value.kind {
-            self.vars[var].looks_into = one.looks.iter().filter_map(Expr::root).collect();
-        }
-    }
-
-    /// Checks that no function that is still used looks at a variable, which changes at `span`.
-    pub fn nobody_looks(&mut self, var: VarId, span: Span) {
-        if self.by_steps {
-            return;
-        }
-
-        if self.sealed.is_some_and(|first| var < first && var < self.vars.len()) {
-            let name = &self.vars[var].name;
-            let message =
-                format!("a function in another one only looks at `{name}`, which is not its own");
-            let write = format!("def f(mutable {name}: ...):");
-            self.wrong_type(span, message, "put it beside this one, and say so", write);
-            return;
-        }
-
-        let looks = |one: &VarId| {
-            let one = &self.vars[*one];
-            matches!(one.ty, Type::Function(_)) && one.looks_into.contains(&var)
-        };
-        let user = (0..self.vars.len()).filter(looks).find(|one| self.is_live(*one));
-
-        if let Some(user) = user {
-            let message =
-                format!("`{}` looks at this, and would see the change", self.vars[user].name);
-            let wrong = Diagnostic::new(Kind::Type, span, message);
-            let wrong = wrong.or("give the new value a name of its own", "other = ...");
-            self.found.push(wrong.or("change a copy", "own = clone(...)"));
-        }
     }
 }
 

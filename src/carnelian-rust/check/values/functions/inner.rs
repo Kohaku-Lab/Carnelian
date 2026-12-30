@@ -46,8 +46,6 @@ impl Checker {
 
         let value = Expr { kind, ty: ty.clone(), span };
         let var = self.variable(&one.name.text, ty, Role::Local, span);
-        self.looks_on(var, &value);
-        self.land(var, &value);
         self.name_var(&one.name, var);
         if one.params.iter().any(|param| matches!(param.ty.form, TypeForm::LeftOut)) {
             let params = one.params.iter().map(|param| param.name.clone());

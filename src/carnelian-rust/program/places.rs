@@ -116,7 +116,7 @@ impl Expr {
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
             | ExprKind::Method { method: Method::SetDefault, of, .. } => of.is_place(),
-            _ => crate::program::by_steps() && self.gives_an_object(),
+            _ => self.gives_an_object(),
         }
     }
 

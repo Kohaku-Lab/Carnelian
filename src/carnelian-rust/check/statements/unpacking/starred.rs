@@ -20,7 +20,6 @@ impl Checker {
         let tree::ExprKind::Tuple(names) = &target.kind else { return Vec::new() };
         let value = self.value(source);
         let var = self.variable("unpacked", value.ty.clone(), Role::Waiting, source.span);
-        self.land(var, &value);
         let mut lines = vec![StmtKind::Set { var, value, is_first: true }];
         let held = self.local(var, source.span);
         let fixed = names.len() - 1;

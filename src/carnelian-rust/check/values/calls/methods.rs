@@ -2,7 +2,6 @@
 
 use crate::check::checker::Checker;
 use crate::check::crates::{traits_said, Written};
-use crate::check::sharing::{Change, Step};
 use crate::check::values::calls::forms::form;
 use crate::contracts::changes;
 use crate::diagnostics::Kind;
@@ -28,7 +27,7 @@ impl Checker {
                 return self.call_instance_associated(of, name, &head, how);
             }
             self.is_of_this_file(&of.ty, name);
-            if self.by_steps && head.rust_contract.is_some() {
+            if head.rust_contract.is_some() {
                 if let Some(call) = self.rust_default(&of, &name.text, how) {
                     return call;
                 }
@@ -127,12 +126,7 @@ impl Checker {
         }
 
         if changes(method, &of.ty) && self.need_place(&of) {
-            let change = match method {
-                Method::Remove | Method::Pop | Method::PopItem | Method::Discard => Change::Removal,
-                _ => Change::Itself,
-            };
-            self.change(&of, change, written, of.span);
-            self.note_method_change(method, &of, &args, &form.gives, span);
+            self.change(&of, of.span);
         }
 
         let kind = ExprKind::Method { method, of: Box::new(of), args };
@@ -143,46 +137,6 @@ impl Checker {
         // Not all bytes are a text.
         let made = Expr { kind, ty: form.gives, span };
         self.handled(made, &["ParseError".to_owned()], &format!("{written}.decode()"))
-    }
-
-    /// Records sharing updates for a mutating method of the language.
-    fn note_method_change(
-        &mut self,
-        method: Method,
-        of: &Expr,
-        args: &[Expr],
-        gives: &Type,
-        span: Span,
-    ) {
-        match (method, args.last()) {
-            (Method::Add | Method::Append | Method::Insert, Some(item)) => {
-                let before = self.found.len();
-                self.store(of, &Step::Item, item);
-                if self.found.len() > before && method == Method::Append {
-                    self.suggest_move(of, item);
-                }
-            }
-
-            (Method::SetDefault, _) => {
-                if let Some(key) = args.first().filter(|key| key.ty.can_change()) {
-                    self.store(of, &Step::Key, key);
-                }
-                if let Some(default) = args.get(1) {
-                    self.store(of, &Step::Item, default);
-                }
-            }
-
-            (Method::Extend | Method::Update | Method::SymmetricDifferenceUpdate, Some(items)) => {
-                self.store_items(of, items);
-                if matches!(&of.ty, Type::Dict(key, _) if key.can_change()) {
-                    self.store_keys(of, items);
-                }
-            }
-
-            (Method::Pop, _) if gives.can_change() => self.take_out(of, args.get(1), span),
-            (Method::PopItem, _) if gives.can_change() => self.take_entry(of, gives, span),
-            _ => {}
-        }
     }
 
     /// A repair for Rust extraction methods on optional or fallible calls.
@@ -234,8 +188,7 @@ impl Checker {
             self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"))
         };
 
-        self.change(&target, Change::Itself, &written, span);
-        self.store_items(&target, &value);
+        self.change(&target, span);
         let (method, of) = (Method::Extend, Box::new(target));
         let kind = ExprKind::Method { method, of, args: vec![value] };
         Expr { kind, ty: Type::None, span }

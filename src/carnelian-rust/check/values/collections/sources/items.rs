@@ -3,11 +3,9 @@
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
-use crate::check::sharing::{Nodes, Site, Step};
 use crate::check::values::collections::sources::Part;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Role, Slot, VarId};
-use crate::source::Span;
 use crate::syntax::tree::{self, Pattern};
 use crate::types::Type;
 
@@ -22,9 +20,9 @@ pub struct Items {
 
 impl Checker {
     /// Variables for the names behind `for`, each with an item of `part`.
-    pub fn items(&mut self, target: &Pattern, part: &Part, read_only: bool) -> Items {
+    pub fn items(&mut self, target: &Pattern, part: &Part) -> Items {
         let mut found = Items::default();
-        self.bind(target, part, &mut found, read_only);
+        self.bind(target, part, &mut found);
 
         // A name stands for one thing.
         let mut names = HashSet::new();
@@ -44,30 +42,22 @@ impl Checker {
     }
 
     /// Lets the names of a pattern mean the parts of an item.
-    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items, read_only: bool) {
+    fn bind(&mut self, target: &Pattern, part: &Part, found: &mut Items) {
         match (target, part) {
             (Pattern::Name(name), Part::One { ty, from, .. }) => {
-                let (at, items) = self.next_item(ty, from.as_deref(), name.span, read_only);
-                let var = self.item_var(name, ty.clone(), from.as_deref().cloned(), items);
-                self.comes_from(var, at);
+                let var = self.item_var(name, ty.clone(), from.as_deref().cloned());
                 found.vars.push(var);
                 found.slots.push(Slot::One(var));
             }
 
             (Pattern::Several(names), Part::Several(parts)) if part.unpacks(names.len()) => {
-                names
-                    .iter()
-                    .zip(parts)
-                    .for_each(|(name, part)| self.bind(name, part, found, read_only));
+                names.iter().zip(parts).for_each(|(name, part)| self.bind(name, part, found));
             }
 
             // A tuple or list has no name here, and each of its parts has one.
             (Pattern::Several(names), Part::One { ty, from, .. }) if part.unpacks(names.len()) => {
-                let (at, items) = self.next_item(ty, from.as_deref(), target.span(), read_only);
                 let whole = self.variable("", ty.clone(), Role::Item, target.span());
                 self.vars[whole].from = from.as_deref().cloned();
-                self.state.heap.vars[whole] = items;
-                self.comes_from(whole, at);
 
                 let whole = self.local(whole, target.span());
                 let slot = self.bind_parts(target, whole, found);
@@ -82,8 +72,7 @@ impl Checker {
     fn bind_parts(&mut self, target: &Pattern, place: Expr, found: &mut Items) -> Slot {
         let names = match target {
             Pattern::Name(name) => {
-                let nodes = self.nodes(&place);
-                let var = self.item_var(name, place.ty.clone(), Some(place), nodes);
+                let var = self.item_var(name, place.ty.clone(), Some(place));
                 found.vars.push(var);
                 return Slot::One(var);
             }
@@ -126,66 +115,18 @@ impl Checker {
             self.wrong_type(target.span(), message, "a name for each", write);
         }
         target.names().into_iter().for_each(|name| {
-            let var = self.item_var(name, Type::Broken, None, Nodes::new());
+            let var = self.item_var(name, Type::Broken, None);
             found.vars.push(var);
         });
     }
 
-    /// Where the next thing is that the innermost loop goes through and has no name for, and the next
-    /// item of it, for what stands at `span`.
-    fn next_item(
-        &mut self,
-        ty: &Type,
-        from: Option<&Expr>,
-        span: Span,
-        read_only: bool,
-    ) -> (Option<usize>, Nodes) {
-        let mut step = Step::Item;
-        let at = from.and_then(|_| {
-            let around = self.loops.last()?;
-            if around.places.get(around.from.len()).is_some_and(|gone| gone.is_keys) {
-                step = Step::Key;
-            }
-            Some(around.base + around.from.len())
-        });
-
-        let heap = &mut self.state.heap;
-        let nodes = match at {
-            Some(at) if ty.can_change() => {
-                let items = heap.step(&heap.sources[at], &step);
-                if read_only {
-                    items
-                } else {
-                    heap.focus_next(&items, Site::new(span, Site::FOCUS))
-                }
-            }
-            _ => Nodes::new(),
-        };
-
-        (at, nodes)
-    }
-
-    /// Notes which of the things that loops go through an item is from.
-    fn comes_from(&mut self, var: VarId, at: Option<usize>) {
-        if let (Some(at), Some(around)) = (at, self.loops.last_mut()) {
-            around.from.push((var, at));
-        }
-    }
-
     /// The variable for an item.
-    pub fn item_var(
-        &mut self,
-        name: &tree::Name,
-        ty: Type,
-        from: Option<Expr>,
-        nodes: Nodes,
-    ) -> VarId {
+    pub fn item_var(&mut self, name: &tree::Name, ty: Type, from: Option<Expr>) -> VarId {
         let var = self.variable(&name.text, ty, Role::Item, name.span);
         if let Some(from) = &from {
             self.holds_on(var, from);
         }
         self.vars[var].from = from;
-        self.state.heap.vars[var] = nodes;
         self.name_var(name, var);
         var
     }

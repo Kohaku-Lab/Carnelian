@@ -6,7 +6,6 @@ use crate::check::crates::generics::{marked, unmarked};
 use crate::check::crates::traits::{with_types, DEEP};
 use crate::check::crates::Written;
 use crate::check::declarations::Choice;
-use crate::check::sharing::Change;
 use crate::check::values::Given;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::imports::{Callable, Receiver, Shape, Signature};
@@ -105,7 +104,7 @@ impl Checker {
         called: &Called,
         args: &[Expr],
     ) -> (Vec<crate::program::VarId>, Option<Span>) {
-        if self.by_steps && sig.raises.is_none() && snapshot(sig, ty) {
+        if sig.raises.is_none() && snapshot(sig, ty) {
             return (Vec::new(), None);
         }
         if ty.foreign_in(|one| one.borrows).is_some() || sig.lends_itself || !sig.lends.is_empty() {
@@ -171,9 +170,8 @@ impl Checker {
             }
 
             Some(Receiver::Changes) if self.need_place(&of) => {
-                self.change(&of, Change::Itself, &object_of(call), span);
-                let changed = self.nodes(&of);
-                self.invalidate_under(&of, &changed);
+                self.change(&of, span);
+                self.invalidate_under(&of);
                 ExprKind::Lend(Box::new(of))
             }
 

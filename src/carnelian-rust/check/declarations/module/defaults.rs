@@ -16,7 +16,7 @@ impl Checker {
         let mut add = |owner: &str, params: &[Param], open: &[Generic]| {
             for param in params {
                 let Some(value) = &param.default else { continue };
-                let direct = if self.by_steps { simple(value, &param.ty) } else { written(value) };
+                let direct = simple(value, &param.ty);
                 if direct || self.defaults.contains_key(&value.span.start) {
                     continue;
                 }

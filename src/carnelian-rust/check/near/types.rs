@@ -1,7 +1,7 @@
 //! The classes and enums of other files, as the program of this one has them.
 
 use crate::check::checker::{Checker, Head};
-use crate::program::{Class, Enum, Function, Keeps, Variant};
+use crate::program::{Class, Enum, Function, Variant};
 use crate::source::Span;
 
 impl Checker {
@@ -56,7 +56,6 @@ impl Checker {
                 releases: None,
                 detaches: false,
 
-                keeps: Keeps::Nothing,
                 copied_types: self
                     .copied_types
                     .get(&(Some(class.to_owned()), name.to_owned()))
@@ -78,8 +77,6 @@ impl Checker {
                 gives_own: head.gives_own.clone(),
 
                 raises: head.raises.clone(),
-                cursors: std::collections::HashSet::new(),
-                relinks: Vec::new(),
                 body: Vec::new(),
                 span: Span::default(),
             })

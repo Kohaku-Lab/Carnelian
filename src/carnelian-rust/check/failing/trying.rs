@@ -39,7 +39,6 @@ impl Checker {
             leaving: Vec::new(),
             vars: self.vars.len(),
             loops: self.loops.len(),
-            sources: self.state.heap.sources.len(),
         });
 
         // The way without an error.

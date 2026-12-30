@@ -1,13 +1,11 @@
 //! Parts of something that get a value.
 
 mod collections;
-mod hints;
 mod slices;
 mod updates;
 mod writeback;
 
 use crate::check::checker::Checker;
-use crate::check::sharing::{Change, Step};
 use crate::check::values::as_it_is;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Role, StmtKind};
@@ -46,7 +44,7 @@ impl Checker {
         if let ExprKind::Entry { of, .. } | ExprKind::Index { of, .. } = &target.kind {
             self.collection_origin(of, before, place.span.start);
         }
-        self.put_into(target, value, place, false)
+        self.put_into(target, value, place)
     }
 
     /// Checks that what changes is no value of the whole file.
@@ -81,8 +79,7 @@ impl Checker {
             return vec![];
         };
 
-        let written = written_before(place);
-        self.change(&of.clone(), Change::Removal, &written, place.span);
+        self.change(&of.clone(), place.span);
         vec![StmtKind::Delete(target)]
     }
 
@@ -120,14 +117,8 @@ impl Checker {
         self.broken_at(place.span)
     }
 
-    /// Puts a value into a part of something. `is_there` says that this has one already.
-    pub fn put_into(
-        &mut self,
-        target: Expr,
-        value: Expr,
-        written: &tree::Expr,
-        is_there: bool,
-    ) -> Vec<StmtKind> {
+    /// Puts a value into a part of something.
+    pub fn put_into(&mut self, target: Expr, value: Expr, written: &tree::Expr) -> Vec<StmtKind> {
         if self.read_only_field(&target, written.span) {
             return vec![];
         }
@@ -139,31 +130,10 @@ impl Checker {
             _ => return vec![],
         };
 
-        let (step, how) = match &target.kind {
-            ExprKind::Field { name, .. } => (Step::Field(name.clone()), Change::Itself),
-            ExprKind::Part { at, .. } => (Step::Field(at.to_string()), Change::Itself),
-            ExprKind::Entry { key, .. } => {
-                let key = match key.kind {
-                    ExprKind::Local(var) if !self.vars[var].changes => Some(var),
-                    _ => None,
-                };
-                (Step::Item, Change::Entry { key, exists: is_there })
-            }
-            _ => (Step::Item, Change::Itself),
-        };
-
-        self.change(&of, how, &written_before(written), written.span);
-        if let ExprKind::Entry { key, .. } = &target.kind {
-            if key.ty.can_change() {
-                self.store(&of, &Step::Key, key);
-            }
-        }
-        self.store(&of, &step, &value);
-        self.replaced(&target, true);
-
-        if let ExprKind::Field { name, .. } = &target.kind {
+        self.change(&of, written.span);
+        if let ExprKind::Field { .. } = &target.kind {
             let has_value = matches!(value.kind, ExprKind::Some(_));
-            self.invalidate_field(&of, name, &target, has_value);
+            self.invalidate_field(&target, has_value);
         }
         vec![StmtKind::Put { place: target, value }]
     }
@@ -172,8 +142,6 @@ impl Checker {
     pub fn found_once(&mut self, mut place: Expr, lines: &mut Vec<StmtKind>) -> Expr {
         if place.inserts_entry() {
             let var = self.variable("entry", place.ty.clone(), Role::Waiting, place.span);
-            self.borrow_entry(var, &place);
-            self.land(var, &place);
             let local = self.local(var, place.span);
             lines.push(StmtKind::Set { var, value: place, is_first: true });
             return local;
@@ -198,13 +166,5 @@ impl Checker {
             _ => {}
         }
         place
-    }
-}
-
-/// How the program writes what a place is a part of.
-fn written_before(place: &tree::Expr) -> String {
-    match &place.kind {
-        tree::ExprKind::Attribute { of, .. } | tree::ExprKind::Index { of, .. } => write_value(of),
-        _ => write_value(place),
     }
 }

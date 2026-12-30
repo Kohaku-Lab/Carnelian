@@ -225,13 +225,11 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
     program.lends = lends;
     program.library = library;
 
-    if program::by_steps() {
-        let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
-        let more;
-        (more, program.lends, summaries) = homes::check(&program, &wrong, &summaries);
-        found.extend(more);
-        found.sort_by_key(|one| one.span.start);
-    }
+    let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
+    let more;
+    (more, program.lends, summaries) = homes::check(&program, &wrong, &summaries);
+    found.extend(more);
+    found.sort_by_key(|one| one.span.start);
     Read { program, found, exports, summaries }
 }
 

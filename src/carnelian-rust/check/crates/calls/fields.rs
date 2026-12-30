@@ -70,7 +70,7 @@ impl Checker {
         sig: &Signature,
         call: &mut crate::program::RustCall,
     ) {
-        if !self.by_steps || !matches!(call.name, RustName::Tuple(_)) {
+        if !matches!(call.name, RustName::Tuple(_)) {
             return;
         }
         let Type::Rust(one) = ty else { return };

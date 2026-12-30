@@ -2,7 +2,6 @@
 
 use crate::check::cases::parts::Found;
 use crate::check::checker::{Checker, Head};
-use crate::check::sharing::{Nodes, Step};
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::Case;
 use crate::syntax::tree::{self, CaseKind, CasePart};
@@ -25,7 +24,6 @@ impl Checker {
             return self.nameless(case, found);
         }
 
-        let whole = found.nodes.clone();
         let was_inside = std::mem::replace(&mut found.is_inside, !found.is_for_all);
         let columns = match found.is_for_all {
             true => std::mem::take(&mut found.columns),
@@ -38,7 +36,7 @@ impl Checker {
                 found.from = Some(column.clone());
                 found.is_whole = true;
             }
-            self.case_at(one, ty, &whole, &Step::Field(at.to_string()), found)
+            self.case(one, ty, found)
         });
 
         let made = Case::Tuple(made.collect());
@@ -96,15 +94,12 @@ impl Checker {
             return self.nameless(case, found);
         };
 
-        let mut whole = found.nodes.clone();
-        let (head, prefix, written) = if of.members.is_empty() {
-            (head, format!("{}.", name.text), format!("{short}.{}", name.text))
+        let (head, is_class, written) = if of.members.is_empty() {
+            (head, false, format!("{short}.{}", name.text))
         } else if let Type::Class(class, _) = &head.params[0].ty {
-            let step = Step::Field(format!("{}.0", name.text));
-            whole = self.state.heap.step(&whole, &step);
-            (self.heads[&class.path].clone(), String::new(), path[0].text.clone())
+            (self.heads[&class.path].clone(), true, path[0].text.clone())
         } else {
-            (head, format!("{}.", name.text), path[0].text.clone())
+            (head, false, path[0].text.clone())
         };
 
         let Some(cases) = self.in_order(case, &written, &head, parts) else {
@@ -114,7 +109,7 @@ impl Checker {
         let was_inside = std::mem::replace(&mut found.is_inside, true);
         let made = head.params.iter().zip(cases).map(|(part, one)| match one {
             Some(one) => {
-                if prefix.is_empty() {
+                if is_class {
                     let field = tree::Name { text: part.name.clone(), span: one.span };
                     self.is_of_this_file(&head.gives, &field);
                 }
@@ -127,8 +122,7 @@ impl Checker {
                     self.not_yet(one.span, &what, write);
                 }
 
-                let step = Step::Field(format!("{prefix}{}", part.name));
-                self.case_at(one, &part.ty, &whole, &step, found)
+                self.case(one, &part.ty, found)
             }
             None => Case::Any,
         });
@@ -210,19 +204,6 @@ impl Checker {
             }
         }
         Some(cases)
-    }
-
-    /// A case for the part of a value that is one `step` inside of it.
-    fn case_at(
-        &mut self,
-        case: &tree::Case,
-        ty: &Type,
-        whole: &Nodes,
-        step: &Step,
-        found: &mut Found,
-    ) -> Case {
-        found.nodes = self.state.heap.step(whole, step);
-        self.case(case, ty, found)
     }
 
     /// Says that a case is for nothing that is in this enum.

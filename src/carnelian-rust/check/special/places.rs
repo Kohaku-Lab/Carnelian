@@ -18,7 +18,7 @@ impl Checker {
             (OPEN, _) => self.opened(written),
             (GIVEN, [value]) => {
                 let value = self.value_as(&value.value, written.wanted);
-                self.passed_on(value, call.span)
+                (value.kind, value.ty)
             }
             (LEFT, [held, said]) => self.left(&held.value, &said.value, call.span),
             (word, [held, ..]) => self.entered(word, &held.value, written.wanted),
@@ -38,13 +38,9 @@ impl Checker {
     }
 
     /// A branch cannot change the name of the resource that the outer block closes.
-    pub fn split_alias(&mut self, before: &Binding, name: &tree::Name) -> StmtKind {
-        if self.by_steps {
-            let message = format!("`{}` names the resource of the outer `with`", name.text);
-            self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
-        } else {
-            self.set_apart(before.site);
-        }
+    pub fn split_alias(&mut self, _before: &Binding, name: &tree::Name) -> StmtKind {
+        let message = format!("`{}` names the resource of the outer `with`", name.text);
+        self.wrong_type(name.span, message, "use another name", "other = ...".to_owned());
         StmtKind::Pass
     }
 

@@ -136,9 +136,7 @@ impl Checker {
             };
 
             if one.bounds.is_static {
-                if self.by_steps {
-                    self.crossing(arg);
-                }
+                self.crossing(arg);
                 continue;
             }
 

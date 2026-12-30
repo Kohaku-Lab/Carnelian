@@ -24,7 +24,6 @@ impl Checker {
         let span = value.span;
         let (each, element) = self.every_item(source, &part, span);
         let ty = Type::List(Box::new(element.ty.clone()));
-        self.collected(span, ty.clone());
         let kind = ExprKind::Comprehension(Box::new(Comprehension { element, each }));
         Expr { kind, ty, span }
     }
@@ -50,10 +49,9 @@ impl Checker {
         let target = part.names(span, &mut 0);
 
         let (items, element) = self.repeated(part.places(), span, |checker| {
-            let items = checker.items(&target, part, false);
+            let items = checker.items(&target, part);
             let mut vars = items.vars.iter().copied();
             let element = checker.whole_item(part, &mut vars, span);
-            checker.collect(span, Type::List(Box::new(element.ty.clone())), &element);
             (items, element)
         });
         let Items { vars: items, slots } = items;

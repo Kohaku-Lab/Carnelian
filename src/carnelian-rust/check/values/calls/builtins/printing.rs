@@ -30,7 +30,6 @@ impl Checker {
             let value = if spread && at + 1 < args.len() { snapshot(value) } else { value };
             let name = format!("printed{at}");
             let var = self.variable(&name, value.ty.clone(), Role::Waiting, span);
-            self.land(var, &value);
             waiting.push((var, value));
             parts.push(self.printed_part(self.local(var, span), spread));
         }

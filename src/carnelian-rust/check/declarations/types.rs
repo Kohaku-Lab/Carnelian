@@ -177,7 +177,7 @@ impl Checker {
         }
 
         // Without steps, everything stands there itself.
-        match self.by_steps && is_thing && ty.can_change() {
+        match is_thing && ty.can_change() {
             true => Type::Own(Box::new(ty)),
             false => ty,
         }

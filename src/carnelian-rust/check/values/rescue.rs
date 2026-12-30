@@ -68,7 +68,7 @@ impl Checker {
 
         let has_reason = is_used || has_failing_items || ends_later || is_left;
         if has_reason || value.ty == Type::Broken {
-            return self.passed_on(value, span);
+            return (value.kind, value.ty);
         }
         if matches!(how, Rescue::Pass) {
             let message = "nothing here can fail, so there is nothing to pass on".to_owned();

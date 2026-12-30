@@ -5,7 +5,7 @@ use crate::backend::python::exports::names::outside;
 use crate::form::rust::{Owns, PyFunction, PyParam, Way};
 use crate::homes::Home;
 use crate::layout;
-use crate::program::{Function, Keeps, Mode, Param};
+use crate::program::{Function, Mode, Param};
 use crate::types::Type;
 
 impl Interface<'_> {
@@ -23,11 +23,6 @@ impl Interface<'_> {
         let detached = owner.is_none().then(|| self.detached.get(&one.name).copied()).flatten();
         let gives = one.gives_own.as_deref().unwrap_or(&one.gives);
         let home = if one.gives_own.is_some() { Home::Own } else { Home::Shared };
-        let owns = match one.keeps {
-            Keeps::Nothing => Owns::All,
-            Keeps::Inside => Owns::Outside,
-            Keeps::Itself => Owns::Nothing,
-        };
 
         PyFunction {
             name: one.name.clone(),
@@ -50,7 +45,7 @@ impl Interface<'_> {
             returns_handle: home == Home::Shared && collection(gives),
             gives_rust: outside(gives, home),
             kept: None,
-            owns,
+            owns: Owns::All,
             raises,
             raises_as: raises_as.map(str::to_owned),
             span: one.span,

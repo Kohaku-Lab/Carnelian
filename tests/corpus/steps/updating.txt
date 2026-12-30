@@ -495,21 +495,21 @@ loop 1:
   call t17 = Compute(Add)(t12, t16)
   put t12 = t17
   name text = t15
-  try 2:
+  try 1:
     call t18 = add(xs, text)
     failed error19:
-      leave failed to try 2 with error19
+      leave failed to try 1 with error19
     call t20 = append(rows, text)
     failed error21:
-      leave failed to try 2 with error21
+      leave failed to try 1 with error21
   except ParseError in error22:
     make t23 = Text("no")
     call Builtin(Print)(t23)
-try 3:
+try 2:
   make t24 = Text("y")
   call t25 = append(rows, t24)
   failed error26:
-    leave failed to try 3 with error26
+    leave failed to try 2 with error26
 except ParseError in error27:
   make t28 = Text("no")
   call Builtin(Print)(t28)

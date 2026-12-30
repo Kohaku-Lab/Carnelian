@@ -9,7 +9,6 @@ use crate::check::failing::{Catching, Caught};
 use crate::check::flow::{Binding, Entered, Loop, Mention, State};
 use crate::check::near::Blueprint;
 use crate::check::nearest::nearest;
-use crate::check::sharing::RelinkSpec;
 use crate::check::statements::Empty;
 use crate::check::values::Frame;
 use crate::check::views::View;
@@ -59,7 +58,6 @@ pub struct Head {
 /// The names that are known, and what is wrong so far.
 #[derive(Default)]
 pub struct Checker {
-    pub by_steps: bool,
     /// The functions and classes of the module.
     pub heads: HashMap<String, Head>,
     pub defaults: HashMap<usize, String>,
@@ -132,8 +130,6 @@ pub struct Checker {
     /// Those of them that are errors.
     pub errors: HashSet<String>,
     pub found: Vec<Diagnostic>,
-    /// Sharing errors that can point back to the expression for a container item.
-    pub item_changes: HashMap<usize, (String, String)>,
     /// The crates that the module takes names from.
     pub apis: Apis,
     /// The full name of what each name from another file means, and the types among them.
@@ -146,16 +142,6 @@ pub struct Checker {
     /// Whether the function being checked can wait and which call is being awaited.
     pub in_async: bool,
     pub awaiting: Option<Span>,
-    /// Functions whose result may hold what they were given, keyed by class and name.
-    pub keeping: HashSet<(Option<String>, String)>,
-    /// Those of them where the result itself may be what was given.
-    pub returning: HashSet<(Option<String>, String)>,
-    /// Those that lend a list which may hold the same thing twice.
-    pub doubling: HashSet<(Option<String>, String)>,
-    /// Those that may put something they were given into what they change.
-    pub storing: HashSet<(Option<String>, String)>,
-    /// Each function that changes what it was lent, with a type of object that it changes there.
-    pub changing: HashSet<((Option<String>, String), Type)>,
     pub owns_objects: bool,
     /// The fields that are `own`, by the class and the name, once somebody asked.
     pub own_fields: Option<Arc<BTreeSet<(String, String)>>>,
@@ -199,14 +185,6 @@ pub struct Checker {
     pub apart: HashSet<usize>,
     /// The type learned for each local empty collection, by declaration site.
     pub empty: HashMap<usize, Empty>,
-    /// The names that have to mean the place itself, because something changes there, by where they stand.
-    pub in_place: HashSet<usize>,
-    /// The names that mean a part of what the function only reads, by where they stand.
-    pub parts: HashSet<usize>,
-    /// Sites of locals promoted to reborrowed mutable cursors (`&mut T`).
-    pub cursors: HashSet<usize>,
-    /// In-place linked-list relinking loops discovered in this function.
-    pub relinks: Vec<RelinkSpec>,
     /// Whether the function has to be checked again, because of what was found out on the way.
     pub again: bool,
 
@@ -286,7 +264,6 @@ impl Checker {
 
         let (ty, span) = (value.ty.clone(), value.span);
         let var = self.variable(name, ty, Role::Waiting, span);
-        self.land(var, &value);
 
         let local = self.local(var, span);
         let body = body(self, local);

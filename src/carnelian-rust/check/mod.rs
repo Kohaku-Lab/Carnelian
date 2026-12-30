@@ -1,6 +1,7 @@
 //! Tree to program, and every rule on the way.
 
 mod cases;
+mod changing;
 mod checker;
 mod crates;
 mod declarations;
@@ -8,7 +9,6 @@ mod failing;
 mod flow;
 mod near;
 mod nearest;
-mod sharing;
 mod special;
 mod statements;
 mod values;

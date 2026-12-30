@@ -3,7 +3,6 @@
 use std::collections::HashSet;
 
 use crate::check::checker::Checker;
-use crate::check::sharing::{Change, Nodes, Step};
 use crate::check::values::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, Role, Slot, StmtKind};
@@ -64,9 +63,8 @@ impl Checker {
 
     /// Assigns the parts of a tuple or list to new names and existing places.
     pub(super) fn parts_into(&mut self, target: &tree::Expr, value: Expr) -> Vec<StmtKind> {
-        let nodes = self.nodes(&value);
         let mut waiting = Waiting::new();
-        let slot = self.slot(target, &value.ty.clone(), &nodes, &mut waiting);
+        let slot = self.slot(target, &value.ty.clone(), &mut waiting);
         let mut lines = vec![StmtKind::Unpack { slot, value }];
 
         // The places that were there before get their parts now, from the left to the right.
@@ -88,23 +86,14 @@ impl Checker {
         }
     }
 
-    /// The variables for the parts of a value of type `ty`, which may be these objects.
-    fn slot<'a>(
-        &mut self,
-        target: &'a tree::Expr,
-        ty: &Type,
-        nodes: &Nodes,
-        waiting: &mut Waiting<'a>,
-    ) -> Slot {
+    /// The variables for the parts of a value of type `ty`.
+    fn slot<'a>(&mut self, target: &'a tree::Expr, ty: &Type, waiting: &mut Waiting<'a>) -> Slot {
         if let Written::Tuple(targets) = &target.kind {
             let parts = self.parts_for(targets.len(), ty, target.span);
 
             let list = matches!(ty, Type::List(_));
-            let slots = targets.iter().zip(parts).enumerate().map(|(at, (target, ty))| {
-                let step = if list { Step::Item } else { Step::Field(at.to_string()) };
-                let nodes = self.state.heap.step(nodes, &step);
-                self.slot(target, &ty, &nodes, waiting)
-            });
+            let slots = targets.iter().zip(parts);
+            let slots = slots.map(|(target, ty)| self.slot(target, &ty, waiting));
             return if list {
                 Slot::List(slots.collect(), target.span)
             } else {
@@ -119,7 +108,6 @@ impl Checker {
 
             if !self.names.contains_key(text) {
                 let var = self.variable(text, ty.clone(), Role::Local, name.span);
-                self.state.heap.vars[var].clone_from(nodes);
                 self.name_var(&name, var);
                 return Slot::One(var);
             }
@@ -131,7 +119,6 @@ impl Checker {
             _ => "part",
         };
         let var = self.variable(name, ty.clone(), Role::Waiting, target.span);
-        self.state.heap.vars[var].clone_from(nodes);
         waiting.push((target, self.local(var, target.span)));
         Slot::One(var)
     }
@@ -170,7 +157,7 @@ impl Checker {
             let message = format!("`{}` is {}, and this is {given}", write_value(place), target.ty);
             self.wrong(Kind::Type, place.span, message);
         }
-        self.put_into(target, part, place, false)
+        self.put_into(target, part, place)
     }
 
     /// `xs[i], xs[j] = xs[j], xs[i]`, where two items of a list change places.
@@ -204,8 +191,7 @@ impl Checker {
         }
 
         let (at, to) = (self.place(at), self.place(to));
-        self.change(&list, Change::Itself, &write_value(of), of.span);
-        self.replaced(&list, false);
+        self.change(&list, of.span);
         Some(StmtKind::Swap { of: list, first: at, second: to })
     }
 }

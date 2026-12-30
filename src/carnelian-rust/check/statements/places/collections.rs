@@ -1,7 +1,6 @@
 //! Updating sets and dicts in place (`|=`).
 
 use crate::check::checker::Checker;
-use crate::check::sharing::Change;
 use crate::program::{Expr, ExprKind, Op, StmtKind};
 use crate::syntax::tree;
 use crate::syntax::write_value;
@@ -28,7 +27,7 @@ impl Checker {
 
         let value =
             self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
-        self.change(&target, Change::Itself, &written, span);
+        self.change(&target, span);
         let (method, of) = (Method::Update, Box::new(target));
         let kind = ExprKind::Method { method, of, args: vec![value] };
         vec![StmtKind::Value(Expr { kind, ty: Type::None, span })]
@@ -51,11 +50,7 @@ impl Checker {
 
         let value =
             self.expected(value, &ty, |given| format!("`{written}` is {ty}, and this is {given}"));
-        self.change(&target, Change::Itself, &written, span);
-        self.store_items(&target, &value);
-        if matches!(&ty, Type::Dict(key, _) if key.can_change()) {
-            self.store_keys(&target, &value);
-        }
+        self.change(&target, span);
 
         let (method, of) = (Method::Update, Box::new(target));
         let kind = ExprKind::Method { method, of, args: vec![value] };

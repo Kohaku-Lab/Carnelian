@@ -1,7 +1,6 @@
 //! `xs.sort(key=..., reverse=...)`.
 
 use crate::check::checker::Checker;
-use crate::check::sharing::Change;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind, Key, Sort, StmtKind, VarId};
 use crate::source::Span;
@@ -29,7 +28,7 @@ impl Checker {
 
         let (sort, held) = self.order(list, args, span);
         self.key_leaves(&sort, written);
-        self.change(&sort.list, Change::Itself, written, sort.list.span);
+        self.change(&sort.list, sort.list.span);
         self.sorted_value(sort, held, Type::None, span)
     }
 

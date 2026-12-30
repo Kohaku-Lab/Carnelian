@@ -1,7 +1,6 @@
 //! Evaluating `key=` arguments for `sort`, `sorted`, `min`, and `max`, plus callable refusals.
 
 use crate::check::checker::{Checker, Head};
-use crate::check::sharing::Step;
 use crate::check::values::calls::many;
 use crate::check::values::{fitted, opened};
 use crate::diagnostics::Kind;
@@ -50,10 +49,8 @@ impl Checker {
         item: &Type,
         body: impl FnOnce(&mut Self, VarId) -> Expr,
     ) -> Key {
-        let lists = self.nodes(list);
-        let items = self.state.heap.step(&lists, &Step::Item);
         let (var, value) = self.nested(|checker| {
-            let var = checker.item_var(name, item.clone(), Some(list.clone()), items);
+            let var = checker.item_var(name, item.clone(), Some(list.clone()));
             (var, body(checker, var))
         });
 
@@ -99,7 +96,6 @@ impl Checker {
             ExprKind::Local(_) => (func, None),
             _ => {
                 let var = self.variable("key", func.ty.clone(), Role::Waiting, func.span);
-                self.land(var, &func);
                 (self.local(var, value.span), Some((var, func)))
             }
         };
@@ -108,7 +104,7 @@ impl Checker {
         let key = self.key_body(&name, list, item, |checker, var| {
             let arg = checker.as_any(checker.local(var, value.span), &taken.ty);
             let arg = opened(fitted(arg, &taken.ty), taken.is_open, false);
-            let (kind, ty) = checker.called_value(of, vec![arg], sig.gives.clone(), value.span);
+            let (kind, ty) = checker.called_value(of, vec![arg], sig.gives.clone());
             Expr { kind, ty, span: value.span }
         });
         (Some(key), held)

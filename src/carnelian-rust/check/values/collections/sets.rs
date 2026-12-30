@@ -54,10 +54,8 @@ impl Checker {
             checker.in_set(element, &item)
         });
         self.need_key(&element.ty, element.span);
-        self.each_alone(&each, &[&element]);
 
         let ty = Type::Set(Box::new(element.ty.clone()));
-        self.collected(span, ty.clone());
         (ExprKind::SetComprehension(Box::new(Comprehension { element, each })), ty)
     }
 
@@ -79,7 +77,6 @@ impl Checker {
                 let (each, element) = self.every_item(source, &part, value.span);
                 self.need_key(&element.ty, element.span);
                 let ty = Type::Set(Box::new(element.ty.clone()));
-                self.collected(call.span, ty.clone());
                 (ExprKind::SetComprehension(Box::new(Comprehension { element, each })), ty)
             }
 

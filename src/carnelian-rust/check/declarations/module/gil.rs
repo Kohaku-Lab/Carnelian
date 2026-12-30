@@ -10,9 +10,6 @@ use crate::types::Type;
 impl Checker {
     /// Keep shared handles under the GIL, including in helpers called by an export.
     pub(super) fn python_threads(&mut self, program: &mut Program) {
-        if !self.by_steps {
-            return;
-        }
         if self.pythons.is_empty() && !program.functions.iter().any(|one| one.is_python) {
             return;
         }

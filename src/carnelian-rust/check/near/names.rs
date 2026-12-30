@@ -104,11 +104,6 @@ impl Checker {
             self.class_consts.entry(key).or_insert(value);
         }
 
-        self.keeping.extend(one.keeping);
-        self.returning.extend(one.returning);
-        self.doubling.extend(one.doubling);
-        self.storing.extend(one.storing);
-        self.changing.extend(one.changing);
         self.copied_types.extend(one.copied_types);
     }
 

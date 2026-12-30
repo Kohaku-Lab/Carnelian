@@ -164,8 +164,6 @@ impl Checker {
             self.copies_receiver(&key, &class_types);
         }
 
-        let all: Vec<&Expr> = args.iter().collect();
-        self.call_effects(&key, &all, &head.gives, call.span);
         let kind = ExprKind::CallStatic(Box::new(StaticCall {
             is_async: head.is_async,
             class: owner.to_owned(),

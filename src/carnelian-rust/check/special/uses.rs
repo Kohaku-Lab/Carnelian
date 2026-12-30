@@ -30,7 +30,6 @@ impl Checker {
     pub fn special(&mut self, of: &Expr, name: &str, args: Vec<Expr>, span: Span) -> Option<Expr> {
         let head = self.method_of(&of.ty, name)?;
         let class = self.owner_of(&of.ty, name);
-        let key = (Some(class.clone()), name.to_owned());
 
         let args = args.into_iter().zip(&head.params).map(|(arg, param)| {
             let arg = self.as_any(fitted(arg, &param.ty), &param.ty);
@@ -43,13 +42,9 @@ impl Checker {
         let args: Vec<Expr> = args.collect();
 
         let changes = head.receiver == Some(Mode::Mutable);
-        let mut object = of.clone();
         if changes && self.method_receiver(of, &head.gives) {
-            self.change_by_call(&key, of, "this", of.span);
-            object.kind = ExprKind::Lend(Box::new(of.clone()));
+            self.change_by_call(of, of.span);
         }
-        let all: Vec<&Expr> = std::iter::once(&object).chain(&args).collect();
-        self.call_effects(&key, &all, &head.gives, span);
 
         let (name, of) = (name.to_owned(), Box::new(of.clone()));
         let kind = ExprKind::CallMethod {

@@ -194,10 +194,10 @@ loop 1:
   call t31 = Compute(Add)(t26, t30)
   put t26 = t31
   name text = t29
-  try 2:
+  try 1:
     call t32 = wrapped(text)
     failed error33:
-      leave failed to try 2 with error33
+      leave failed to try 1 with error33
     call Builtin(Print)(t32)
   except Wrapped in error34:
     name error = error34

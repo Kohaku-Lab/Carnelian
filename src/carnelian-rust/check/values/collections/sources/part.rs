@@ -9,7 +9,7 @@ use crate::types::Type;
 /// What an item is.
 pub enum Part {
     /// A value, and what it is an item of, if that has a name.
-    One { ty: Type, from: Option<Box<Expr>>, is_key: bool },
+    One { ty: Type, from: Option<Box<Expr>> },
     /// Several values side by side.
     Several(Vec<Part>),
 }
@@ -18,17 +18,17 @@ impl Part {
     /// An item of `list`.
     pub fn of(ty: Type, list: &Expr) -> Part {
         let ty = ty.held().clone();
-        Part::One { ty, from: Some(Box::new(list.clone())), is_key: false }
+        Part::One { ty, from: Some(Box::new(list.clone())) }
     }
 
     /// A key of `dict`.
     pub fn key(ty: Type, dict: &Expr) -> Part {
-        Part::One { ty, from: Some(Box::new(dict.clone())), is_key: true }
+        Part::One { ty, from: Some(Box::new(dict.clone())) }
     }
 
     /// An item that comes from nowhere else.
     pub fn new(ty: Type) -> Part {
-        Part::One { ty, from: None, is_key: false }
+        Part::One { ty, from: None }
     }
 
     /// Whether an item can be unpacked into `count` names.
@@ -59,8 +59,8 @@ impl Part {
     /// Everything that items come from.
     pub fn places(&self) -> Vec<Gone> {
         match self {
-            Part::One { from: Some(place), is_key, .. } => {
-                vec![Gone { place: (**place).clone(), is_keys: *is_key }]
+            Part::One { from: Some(place), .. } => {
+                vec![Gone { place: (**place).clone() }]
             }
             Part::One { .. } => vec![],
             Part::Several(parts) => parts.iter().flat_map(Part::places).collect(),

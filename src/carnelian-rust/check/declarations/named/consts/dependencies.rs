@@ -116,9 +116,6 @@ impl Checker {
             if one.value.is_static_value() || one.value.ty == Type::Broken {
                 continue;
             }
-            if !crate::program::by_steps() {
-                self.shared_constant(one);
-            }
             graph.insert(name.clone(), links([&one.value]));
         }
         if graph.is_empty() {
@@ -149,42 +146,6 @@ impl Checker {
     fn constant_cycle(&mut self, span: Span, path: &[&str], name: &str) {
         let through = path.join(" -> ");
         self.wrong(Kind::Type, span, format!("constant cycle: {through} -> {name}"));
-    }
-
-    /// A type inside a lazy constant that forbids sharing it across threads.
-    fn shared_constant(&mut self, one: &Const) {
-        let mut seen = HashSet::new();
-        let mut types = vec![one.value.ty.clone()];
-        while let Some(ty) = types.pop() {
-            if !seen.insert(ty.clone()) {
-                continue;
-            }
-
-            match ty.bare() {
-                Type::Class(_, _)
-                | Type::Enum(_)
-                | Type::List(_)
-                | Type::Tuple(_)
-                | Type::Dict(_, _)
-                | Type::Set(_) => {
-                    types.extend(self.steps_of(&ty).into_iter().map(|(_, ty)| ty));
-                }
-
-                _ => {
-                    for bound in ["Sync", "Send"] {
-                        if !self.has_rust_trait(&ty, &format!("std::marker::{bound}")) {
-                            let message = format!(
-                                "`{}` is shared across threads, but {ty} is not `{bound}`",
-                                one.name
-                            );
-
-                            self.wrong(Kind::Type, one.span, message);
-                            return;
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -9,12 +9,8 @@ use crate::types::Type;
 
 impl Checker {
     /// A deliberate discard has no binding that could keep the result alive.
-    pub(super) fn discard(&mut self, value: Expr, span: crate::source::Span) -> StmtKind {
-        if self.by_steps {
-            return StmtKind::Value(value);
-        }
-        let var = self.variable("_", value.ty.clone(), crate::program::Role::Local, span);
-        StmtKind::Set { var, value, is_first: true }
+    pub(super) fn discard(&self, value: Expr) -> StmtKind {
+        StmtKind::Value(value)
     }
 
     /// A statement can discard a result if evaluating it has an effect of its own.
