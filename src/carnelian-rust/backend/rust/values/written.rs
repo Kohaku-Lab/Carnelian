@@ -50,11 +50,13 @@ fn unwrapped(text: &str) -> &str {
             ',' if depth == 0 => return text,
             _ => {}
         }
+
         if depth < 0 {
             return text;
         }
         last = one;
     }
+
     if inner.is_empty() {
         text
     } else {
@@ -77,6 +79,7 @@ fn is_loose(text: &str) -> bool {
             ' ' if depth == 0 => return true,
             _ => {}
         }
+
         last = one;
     }
     text.starts_with(['-', '&', '*', '!'])

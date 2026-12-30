@@ -1,11 +1,19 @@
 //! How often each name is said.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
+/// Those of the temporary names that lines use once.
+pub fn said_once(lines: &mut [Stmt], temporary: &HashSet<String>) -> HashSet<String> {
+    let mut said = HashMap::new();
+    count(lines, &mut said);
+    let once = |name: &&String| said.get(*name) == Some(&1);
+    temporary.iter().filter(once).cloned().collect()
+}
+
 /// How often lines say each word that could be a name.
-pub fn count(lines: &mut [Stmt], said: &mut HashMap<String, usize>) {
+fn count(lines: &mut [Stmt], said: &mut HashMap<String, usize>) {
     for line in lines {
         match &line.kind {
             StmtKind::Rust(text) | StmtKind::RustInText(text) => words(text, said),

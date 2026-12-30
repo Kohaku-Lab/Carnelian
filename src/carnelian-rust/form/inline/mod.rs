@@ -2,12 +2,15 @@
 //! and nothing is borrowed for longer than that allows.
 //!
 //! - `moving`: which values go where
+//! - `naming`: loops that call their items what the program calls them
 //! - `does`: what a value does while it is worked out
 //! - `said`: how often each name is said
 
 mod does;
 mod moving;
+mod naming;
 mod said;
 
 pub use does::holds;
 pub use moving::inline;
+pub use naming::naming;

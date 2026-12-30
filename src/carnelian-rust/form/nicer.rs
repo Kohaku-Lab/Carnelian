@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::inline::inline;
+use crate::form::inline::{inline, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{heads, Sources};
@@ -56,6 +56,10 @@ impl Nicer {
         // What a loop asks may stand in one line only now.
         if self.loops {
             heads(lines);
+        }
+
+        if self.inline {
+            naming(lines, temporary);
         }
         if self.last {
             last(lines);

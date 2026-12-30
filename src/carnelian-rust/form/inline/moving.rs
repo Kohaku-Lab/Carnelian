@@ -1,17 +1,14 @@
 //! Which values go to where they are used.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use crate::form::inline::does::{changes, changes_any, does, holds, itself, may_stop, Does};
-use crate::form::inline::said::count;
+use crate::form::inline::said::said_once;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
 /// Puts values where they are used, in the lines of a function. `temporary` are the names that no program says.
 pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
-    let mut said = HashMap::new();
-    count(lines, &mut said);
-    let once = |name: &String| said.get(name) == Some(&1) && temporary.contains(name);
-    let once: HashSet<String> = said.keys().filter(|name| once(name)).cloned().collect();
+    let once = said_once(lines, temporary);
     block(lines, &once);
 }
 
@@ -20,7 +17,6 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
     for line in lines.iter_mut() {
         line.kind.blocks_mut().into_iter().for_each(|below| block(below, once));
         line.kind.values_mut().into_iter().for_each(|value| inside(value, once));
-        takes_name(&mut line.kind, once);
     }
 
     let mut at = lines.len();
@@ -46,31 +42,6 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
         if let StmtKind::Let { name, value: Some(value), .. } = taken.kind {
             put(&mut lines[user - 1].kind, &name, value);
         }
-    }
-}
-
-/// Lets a loop call its items what the program calls them, where that is all that its first lines do.
-fn takes_name(line: &mut StmtKind, once: &HashSet<String>) {
-    let (item, body) = match line {
-        StmtKind::For { pattern, body, .. } => (pattern, body),
-        StmtKind::While { condition: Some(Expr::IsSome { name, .. }), body, .. } => (name, body),
-        _ => return,
-    };
-    while let Some(StmtKind::Let { mutable, name, value: Some(Expr::Name(from)), .. }) =
-        body.first().map(|line| &line.kind)
-    {
-        let mut names: Vec<&str> = item.trim_matches(['(', ')']).split(", ").collect();
-        let Some(at) = names.iter().position(|one| one == from && once.contains(from)) else {
-            return;
-        };
-
-        let name = if *mutable { format!("mut {name}") } else { name.clone() };
-        names[at] = &name;
-        *item = match names.as_slice() {
-            [one] => (*one).to_owned(),
-            all => format!("({})", all.join(", ")),
-        };
-        body.remove(0);
     }
 }
 
@@ -115,7 +86,9 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     let Some(at) = all.iter().position(|one| find(one, name, &mut before)) else { return false };
 
     // A value that nobody says the type of has to get it from the line.
-    let is_typed = matches!(line, StmtKind::Let { ty: Some(_), .. } | StmtKind::Return(_));
+    let is_whole = matches!(all[at], Expr::Name(_));
+    let is_typed =
+        is_whole && matches!(line, StmtKind::Let { ty: Some(_), .. } | StmtKind::Return(_));
     if !is_typed && is_empty(value) {
         return false;
     }

@@ -16,6 +16,7 @@ fn leave_out(lines: &mut [Stmt], around: Option<&str>, said: &mut HashSet<String
             StmtKind::Value(Expr::Leave { label, value: None }) if around == Some(label) => {
                 line.kind = StmtKind::Break;
             }
+
             StmtKind::ContinueAt(label) if around == Some(label) => line.kind = StmtKind::Continue,
             StmtKind::ContinueAt(label) => {
                 said.insert(label.clone());
@@ -31,6 +32,7 @@ fn leave_out(lines: &mut [Stmt], around: Option<&str>, said: &mut HashSet<String
                     *label = None;
                 }
             }
+
             kind => {
                 kind.blocks_mut().into_iter().for_each(|below| leave_out(below, around, said));
             }
