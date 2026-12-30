@@ -9,7 +9,7 @@ use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
 use crate::form::rust::{self, Copy, Expr, Helper, Scan, Stmt, StmtKind};
 use crate::form::updates::Updates;
-use crate::homes::{name_of, From, Home, Homes, Layer};
+use crate::homes::{name_of, From, Home, Homes, Layer, Reach};
 use crate::layout;
 use crate::program::{Function, Program};
 use crate::source::Span;
@@ -21,6 +21,7 @@ pub struct Plain<'a> {
     pub program: &'a Program,
     pub body: &'a Body,
     pub homes: &'a Homes,
+    pub reach: &'a Reach,
     pub errors: &'a Errors,
     pub places: Places<'a>,
     pub helpers: &'a mut BTreeSet<Helper>,
@@ -94,7 +95,7 @@ impl<'a> Plain<'a> {
     pub fn new(
         program: &'a Program,
         (function, class): (&Function, Option<&str>),
-        (body, homes): (&'a Body, &'a Homes),
+        (body, homes, reach): (&'a Body, &'a Homes, &'a Reach),
         (errors, places): (&'a Errors, Places<'a>),
 
         helpers: &'a mut BTreeSet<Helper>,
@@ -109,6 +110,7 @@ impl<'a> Plain<'a> {
             program,
             body,
             homes,
+            reach,
             errors,
             places,
             helpers,

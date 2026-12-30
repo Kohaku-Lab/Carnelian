@@ -251,6 +251,6 @@ impl Plain<'_> {
             _ => None,
         };
 
-        there.is_none_or(|ty| !ty.is_plain() && !matches!(ty, Type::Str | Type::Bytes))
+        there.is_none_or(|ty| ty.has_own_parts() || self.reach.runs_at_its_end(ty))
     }
 }

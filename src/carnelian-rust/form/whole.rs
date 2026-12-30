@@ -133,7 +133,7 @@ impl<'a> Whole<'a> {
         let mut plain = Plain::new(
             self.program,
             (function, class),
-            (&body, &homes),
+            (&body, &homes, &self.reach),
             (&self.errors, self.places),
             helpers,
         );

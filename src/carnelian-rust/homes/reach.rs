@@ -100,6 +100,18 @@ impl Reach {
         })
     }
 
+    /// Whether lines that are not Carnelian's may run when a value of this type goes away: something of a crate
+    /// or a closure may be in it, or something that nobody can look into here.
+    pub fn runs_at_its_end(&self, ty: &Type) -> bool {
+        self.within(ty).iter().any(|one| match one {
+            Type::Any(..) | Type::Param(_) | Type::Function(_) | Type::Rust(_) => true,
+            Type::Own(_) | Type::Broken => true,
+            Type::Class(name, _) => !self.parts.contains_key(&name.path),
+            Type::Enum(one) => !self.parts.contains_key(&one.name),
+            _ => false,
+        })
+    }
+
     /// A type and those of what stands right inside of it, with no pointer in between.
     pub fn directly(&self, ty: &Type) -> Vec<Type> {
         let mut all = vec![ty.bare().held().clone()];
