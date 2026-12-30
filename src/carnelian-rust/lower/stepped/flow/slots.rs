@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::lower::stepped::repeats::repeated;
+use crate::lower::stepped::flow::repeats::repeated;
 use crate::steps::{Body, Line, Link, Make, Place, Slot, Step};
 
 /// A block, by the place of its lines in memory. The steps do not move while they are written.

@@ -1,23 +1,12 @@
 //! Steps to Rust, in the plainest way: a line for each step, and a variable for each value that is kept.
 //!
-//! - `slots`: which slots are the same variable, and where each begins
-//! - `lines`: steps that have lines of their own, and the ways out of them
-//! - `failing`: errors, and how they come to an `except`
-//! - `opening`: values that are taken apart
-//! - `places`: names for what is there, and new values for it
-//! - `pointers`: variables that several share an object by
-//! - `repeats`: variables that get a value again
+//! - `flow`: where the lines go, and where the variables begin
+//! - `objects`: things, and what they are known by
 //! - `calls`: what a call does, written as the value that it stands for
 
 mod calls;
-mod closures;
-mod failing;
-mod lines;
-mod opening;
-mod places;
-mod pointers;
-mod repeats;
-mod slots;
+mod flow;
+mod objects;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -25,8 +14,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::names::{name, own_name};
 use crate::lower::plan::Plan;
-use crate::lower::stepped::lines::Frame;
-use crate::lower::stepped::slots::Slots;
+use crate::lower::stepped::flow::{Frame, Slots};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, Function, Role, Variable};
@@ -34,7 +22,7 @@ use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
 
-pub use pointers::{is_shared, shared};
+pub use objects::{is_shared, shared};
 
 /// The steps of a function while they become Rust.
 pub struct Stepped<'s, 'l> {
@@ -78,7 +66,7 @@ impl Lowerer<'_> {
         };
 
         let mut lines = stepped.lines(&body.lines);
-        if !lines::ends(&body.lines) && self.raises.is_some() {
+        if !flow::ends(&body.lines) && self.raises.is_some() {
             let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
             lines.push(Stmt { kind, span: function.span });
         }

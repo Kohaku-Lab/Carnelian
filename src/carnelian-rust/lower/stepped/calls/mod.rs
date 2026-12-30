@@ -9,7 +9,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{is_shared, no_rust, shared, slots, Stepped};
+use crate::lower::stepped::{flow, is_shared, no_rust, shared, Stepped};
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
@@ -181,7 +181,7 @@ pub fn functions(lines: &[Line]) -> Vec<&str> {
         {
             all.push(name.as_str());
         }
-        all.extend(slots::below(&line.step).into_iter().flat_map(|(lines, _)| functions(lines)));
+        all.extend(flow::below(&line.step).into_iter().flat_map(|(lines, _)| functions(lines)));
     }
     all
 }

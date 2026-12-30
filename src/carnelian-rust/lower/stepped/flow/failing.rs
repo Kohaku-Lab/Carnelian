@@ -2,7 +2,7 @@
 
 use crate::lower::errors::{case_name, PARSE};
 use crate::lower::forms::{Arm, Expr, Helper, Stmt, StmtKind};
-use crate::lower::stepped::lines::{ends, Frame};
+use crate::lower::stepped::flow::lines::{ends, Frame};
 use crate::lower::stepped::Stepped;
 use crate::program::Exit;
 use crate::steps::{Caught, Does, Kind, Line, Slot, Way};
@@ -22,7 +22,7 @@ impl<'s> Stepped<'s, '_> {
         lines: &'s [Line],
     ) -> Vec<StmtKind> {
         let Some((made, keeps)) = self.result(into, does, args) else {
-            return vec![StmtKind::Value(super::no_rust(&format!("{does:?}")))];
+            return vec![StmtKind::Value(crate::lower::stepped::no_rust(&format!("{does:?}")))];
         };
 
         // Rust has a word for the program that stops with the error.
@@ -185,7 +185,7 @@ impl<'s> Stepped<'s, '_> {
                 StmtKind::Match { takes: None, subject: value, arms, at: None }
             }
 
-            _ => StmtKind::Value(super::no_rust("one of several errors")),
+            _ => StmtKind::Value(crate::lower::stepped::no_rust("one of several errors")),
         }
     }
 }
