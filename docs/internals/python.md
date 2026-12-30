@@ -108,7 +108,14 @@ state is already gone. A panic during destruction can abort the process.
 
 The checker propagates two facts from callees to callers. A known object access rules out releasing the
 GIL, including an explicit request. A `rust:` block or a call without a visible body rules out automatic
-release, but not an explicit request on a function that takes and returns plain data.
+release, but not an explicit request on a function that takes and returns plain data. Reading a lazy
+constant can run its initializer, so it contributes the same facts as a call. These checks also cover
+class and enum constants and the expressions for omitted arguments.
+
+A package function cannot reach Carnelian objects except through the values the caller supplies.
+Calls with plain arguments and results can release the lock. A receiver, argument or callback that
+can carry an object keeps it held. This differs from `rust:` in the same module, which has access to
+the enclosing program.
 
 ## Errors and stops
 

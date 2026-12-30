@@ -4,17 +4,24 @@ use std::collections::{HashMap, HashSet};
 
 use crate::check::checker::Checker;
 use crate::check::statements::every_value;
-use crate::program::{ExprKind, Function, Program, Stmt, StmtKind};
+use crate::program::{Expr, ExprKind, Function, Program, Stmt, StmtKind};
 use crate::source::Span;
 use crate::types::Type;
 
-/// A function and the class it belongs to, if any.
-type Key = (Option<String>, String);
+/// A call or a lazy read, with its owner when it belongs to a type.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Key {
+    Call(Option<String>, String),
+    Read(Option<String>, String),
+}
 
 impl Checker {
     /// Keep shared handles under the GIL, including in helpers called by an export.
     pub(super) fn python_threads(&mut self, program: &mut Program) {
-        if !self.by_steps || self.pythons.is_empty() {
+        if !self.by_steps {
+            return;
+        }
+        if self.pythons.is_empty() && !program.functions.iter().any(|one| one.is_python) {
             return;
         }
 
@@ -42,7 +49,7 @@ impl Checker {
 
         let (locked, opaque) = protected(program);
         for function in program.functions.iter_mut().filter(|one| one.is_python) {
-            let key = (None, function.name.clone());
+            let key = Key::Call(None, function.name.clone());
             if locked.contains(&key) || function.releases.is_none() && opaque.contains(&key) {
                 if function.releases == Some(true) {
                     self.needs_gil(&function.name, function.span);
@@ -105,7 +112,7 @@ fn protected(program: &Program) -> (HashSet<Key>, HashSet<Key>) {
     let (mut locked, mut opaque) = (HashSet::new(), HashSet::new());
 
     for (one, owner) in program.all_functions() {
-        let key = (owner.map(str::to_owned), one.name.clone());
+        let key = Key::Call(owner.map(str::to_owned), one.name.clone());
         let mut callees = Vec::new();
         if holds_handle(one, &mut callees) {
             locked.insert(key.clone());
@@ -114,6 +121,19 @@ fn protected(program: &Program) -> (HashSet<Key>, HashSet<Key>) {
             opaque.insert(key.clone());
         }
         calls.insert(key, callees);
+    }
+
+    let classes = program.classes.iter().map(|c| (Some(&c.name), &c.consts));
+    let enums = program.enums.iter().map(|e| (Some(&e.name), &e.consts));
+    for (owner, constants) in classes.chain(enums).chain([(None, &program.consts)]) {
+        for one in constants.iter().filter(|c| !c.value.is_static_value()) {
+            let key = Key::Read(owner.cloned(), one.name.clone());
+            let mut callees = Vec::new();
+            if uses_handle(&one.value, &mut callees) || one.value.ty.has(&has_pointer) {
+                locked.insert(key.clone());
+            }
+            calls.insert(key, callees);
+        }
     }
 
     loop {
@@ -142,34 +162,40 @@ fn has_rust(lines: &[Stmt]) -> bool {
 
 /// Whether the signature or the body touches a handle that may also live in Python.
 fn holds_handle(one: &Function, calls: &mut Vec<Key>) -> bool {
-    let handle = |ty: &Type| matches!(ty, Type::Class(..) | Type::Enum(_) | Type::Any(..));
-    if one.gives.has(&handle) || one.params.iter().any(|p| p.ty.has(&handle)) {
-        return true;
-    }
-
-    let mut protected = !one.decorators.is_empty();
     let defaults = one.params.iter().filter_map(|p| p.default.as_ref().map(|d| &d.value));
-    for value in every_value(&one.body).into_iter().chain(defaults) {
-        value.walk(&mut |value| {
-            protected |= value.ty.has(&handle);
+    !one.decorators.is_empty()
+        || one.gives.has(&handle)
+        || one.params.iter().any(|p| p.ty.has(&handle))
+        || every_value(&one.body).into_iter().chain(defaults).any(|value| uses_handle(value, calls))
+}
 
-            match &value.kind {
-                ExprKind::Call { function, .. } => calls.push((None, function.clone())),
-                ExprKind::CallMethod { class, name, .. } => {
-                    calls.push((Some(class.clone()), name.clone()))
-                }
-                ExprKind::CallStatic(call) => {
-                    calls.push((Some(call.class.clone()), call.name.clone()))
-                }
+/// A type that may carry an object into a call, directly or through a callback.
+fn handle(ty: &Type) -> bool {
+    matches!(ty, Type::Class(..) | Type::Enum(_) | Type::Any(..) | Type::Function(_))
+}
 
-                ExprKind::Const(_) | ExprKind::ClassConst { .. } => {
-                    protected |= value.ty.has(&has_pointer);
-                }
-                ExprKind::CallValue { .. } | ExprKind::Closure(_) => protected = true,
-                _ => {}
+/// The handles and dependencies of a body, an omitted argument or a constant initializer.
+fn uses_handle(value: &Expr, calls: &mut Vec<Key>) -> bool {
+    let mut protected = false;
+    value.walk(&mut |value| {
+        protected |= value.ty.has(&handle);
+        match &value.kind {
+            ExprKind::Call { function, .. } => calls.push(Key::Call(None, function.clone())),
+            ExprKind::CallMethod { class, name, .. } => {
+                calls.push(Key::Call(Some(class.clone()), name.clone()))
             }
-        });
-    }
+            ExprKind::CallStatic(call) => {
+                calls.push(Key::Call(Some(call.class.clone()), call.name.clone()))
+            }
+
+            ExprKind::Const(c) if c.lazy => calls.push(Key::Read(None, c.name.clone())),
+            ExprKind::ClassConst { of, name, lazy: true } => {
+                calls.push(Key::Read(Some(of.clone()), name.clone()))
+            }
+            ExprKind::CallValue { .. } | ExprKind::Closure(_) => protected = true,
+            _ => {}
+        }
+    });
     protected
 }
 
