@@ -1,5 +1,6 @@
 //! Blocks, loops, scopes and choices.
 
+use crate::form::inline::holds;
 use crate::form::plain::flow::Frame;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Stmt, StmtKind};
@@ -156,9 +157,13 @@ pub fn labelled(label: String, body: Vec<Stmt>) -> StmtKind {
 /// Lines in braces, so that what begins in them ends there.
 fn block(mut body: Vec<Stmt>) -> Expr {
     match body.pop() {
-        Some(Stmt { kind: StmtKind::Value(value) | StmtKind::Last(value), .. }) => {
+        // What a value keeps open there would last longer than the lines before it.
+        Some(Stmt { kind: StmtKind::Value(value) | StmtKind::Last(value), .. })
+            if !holds(&value) =>
+        {
             Expr::Block { body, value: Box::new(value) }
         }
+
         last => {
             body.extend(last);
             Expr::Block { body, value: Box::new(Expr::Unit) }

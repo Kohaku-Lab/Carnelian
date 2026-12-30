@@ -44,6 +44,14 @@ impl Plain<'_> {
             Link::Item(at) => {
                 let of = self.looked_at(root);
                 let at = self.name(*at);
+                if *self.body.slots[root].ty.bare() == Type::Str {
+                    let found = self.help(Helper::CharAt, vec![of, at, line]);
+                    return match self.homes.kinds[into] {
+                        Home::View(_) => found,
+                        _ => found.method("to_owned", vec![]),
+                    };
+                }
+
                 let found = self.help(Helper::Item, vec![of, at, line]);
                 // A byte is a small number in Rust, and an int here.
                 match self.body.slots[root].ty.bare() {
@@ -51,6 +59,7 @@ impl Plain<'_> {
                     _ => self.part(into, found),
                 }
             }
+
             Link::Key(key) => {
                 let of = self.looked_at(root);
                 let key = self.key(*key);

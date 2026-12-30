@@ -20,7 +20,7 @@ pub struct Missing {
 /// What a function does. Its variables are the first slots, with the same numbers.
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
-    writer.late = super::captures::late(function);
+    writer.late = super::closures::late(function);
     writer.gives_own = own_result(&function.gives_own);
     writer.own_fields = function.own_fields.clone();
     let lines = writer.block(|writer| writer.lines(&function.body));

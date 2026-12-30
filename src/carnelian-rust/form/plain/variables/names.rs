@@ -1,6 +1,6 @@
 //! What the variables of a function are called.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::layout::{const_name, name};
 use crate::program::{Function, Program, Role};
@@ -15,6 +15,8 @@ const THIS: &str = "this";
 pub struct Names {
     slots: Vec<String>,
     taken: HashSet<String>,
+    /// The names for what is in the slots that are open.
+    open: HashMap<Slot, String>,
 }
 
 impl Names {
@@ -27,8 +29,11 @@ impl Names {
             taken.insert(name(function));
         });
 
-        let mut names =
-            Self { slots: vec![String::new(); body.slots.len()], taken: HashSet::new() };
+        let mut names = Self {
+            slots: vec![String::new(); body.slots.len()],
+            taken: HashSet::new(),
+            open: HashMap::new(),
+        };
         let (given, others): (Vec<Slot>, Vec<Slot>) =
             (0..body.slots.len()).partition(|slot| body.slots[*slot].given.is_some());
         for slot in given {
@@ -56,6 +61,22 @@ impl Names {
     /// A name that nothing else has.
     pub fn fresh(&mut self, like: &str) -> String {
         self.choose(like, false)
+    }
+
+    /// The name for what is in a slot while that is open.
+    pub fn opened(&mut self, slot: Slot) -> String {
+        if let Some(name) = self.open.get(&slot) {
+            return name.clone();
+        }
+        let like = format!("{}_", self.slots[slot].trim_start_matches('_'));
+        let name = self.fresh(&like);
+        self.open.insert(slot, name.clone());
+        name
+    }
+
+    /// Gives a value its own name in a method, where Rust has `self` for a reference to it.
+    pub fn rename_me(&mut self, slot: Slot) {
+        self.slots[slot] = THIS.to_owned();
     }
 
     /// The object of a method, if it has another name than `self`.

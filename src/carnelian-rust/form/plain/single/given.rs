@@ -220,8 +220,7 @@ impl Plain<'_> {
     /// Opens a thing for some lines, so that names can lead into it.
     pub fn opens(&mut self, slot: Slot) -> StmtKind {
         let value = self.name(slot).method("borrow", vec![]);
-        let like = format!("{}_", self.names.of(slot).trim_start_matches('_'));
-        let name = self.names.fresh(&like);
+        let name = self.names.opened(slot);
         self.open.push((slot, name.clone()));
         StmtKind::Let { mutable: false, name, ty: None, value: Some(value) }
     }

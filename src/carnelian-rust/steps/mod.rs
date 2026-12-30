@@ -5,14 +5,13 @@
 //! - `writer`: writes them in order, and numbers what they keep
 //! - `values`: a step for each part of a value, from left to right
 //! - `statements`: lines, and the ways out of them
-//! - `captures`, `renaming`: what a function in another one sees of it
+//! - `closures`: what a function in another one sees of it
 //! - `text`: steps as text, to read and to compare
 
 mod below;
-mod captures;
+mod closures;
 mod done;
 mod place;
-mod renaming;
 mod statements;
 mod step;
 mod text;

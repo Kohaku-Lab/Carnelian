@@ -124,7 +124,10 @@ impl<'a> Plain<'a> {
     fn me(&mut self, slot: Slot) -> Option<Stmt> {
         let itself = Expr::name("self");
         let value = match self.homes.kinds[slot] {
-            Home::Value => itself.deref(),
+            Home::Value => {
+                self.names.rename_me(slot);
+                itself.deref()
+            }
             _ if self.names.is_this(slot) => itself,
             _ => return None,
         };

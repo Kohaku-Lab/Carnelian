@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind};
-use crate::steps::renaming::rename;
+use crate::steps::closures::rename;
 use crate::steps::writer::Writer;
 use crate::steps::{Kept, Make, Slot, Step};
 use crate::types::{Taken, Type};

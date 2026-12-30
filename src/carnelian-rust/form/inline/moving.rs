@@ -176,30 +176,66 @@ fn is_empty(value: &Expr) -> bool {
 fn put(line: &mut StmtKind, name: &str, value: Expr) {
     let mut value = Some(value);
     for one in line.values_mut() {
-        replace(one, name, &mut value, false);
+        replace(one, name, &mut value, At::Known);
     }
 }
 
-/// The same in one value. A number behind a reference says that it is an int.
-fn replace(of: &mut Expr, name: &str, value: &mut Option<Expr>, is_open: bool) {
+/// Where a value stands, as far as a number has to say its type there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum At {
+    Known,
+    /// Behind a reference, where any type would do.
+    Open,
+    /// In front of the name of a method.
+    Receiver,
+}
+
+/// The same in one value.
+fn replace(of: &mut Expr, name: &str, value: &mut Option<Expr>, at: At) {
     if matches!(of, Expr::Name(one) if one == name) {
         if let Some(value) = value.take() {
-            *of = match value {
-                Expr::Int(number) if is_open => Expr::Name(format!("{number}_i64")),
-                value => value,
-            };
+            *of = typed(value, at);
         }
         return;
     }
-
     if value.is_none() {
         return;
     }
 
-    let is_open = match of {
-        Expr::Borrow(_) | Expr::Format { .. } | Expr::Written(_) => true,
-        Expr::Help { helper, .. } => helper.takes_any(),
-        _ => false,
+    match of {
+        Expr::Written(parts) => {
+            for one in 0..parts.len() {
+                let behind = parts.get(one + 1).and_then(|part| part.as_ref().ok());
+                let is_receiver = behind.is_some_and(|text| text.starts_with('.'));
+                if let Err(part) = &mut parts[one] {
+                    replace(part, name, value, if is_receiver { At::Receiver } else { At::Open });
+                }
+            }
+        }
+
+        Expr::Method { on, args, .. } => {
+            replace(on, name, value, At::Receiver);
+            args.iter_mut().for_each(|part| replace(part, name, value, At::Known));
+        }
+
+        _ => {
+            let at = match of {
+                Expr::Borrow(_) | Expr::Format { .. } => At::Open,
+                Expr::Help { helper, .. } if helper.takes_any() => At::Open,
+                _ => At::Known,
+            };
+            of.all_parts_mut().into_iter().for_each(|part| replace(part, name, value, at));
+        }
+    }
+}
+
+/// A number with its type, where nothing around it says that.
+fn typed(value: Expr, at: At) -> Expr {
+    let text = match value {
+        Expr::Int(number) if at != At::Known => format!("{number}_i64"),
+        Expr::Float(number) if at != At::Known && number.is_finite() => format!("{number:?}_f64"),
+        value => return value,
     };
-    of.all_parts_mut().into_iter().for_each(|part| replace(part, name, value, is_open));
+    let is_split = at == At::Receiver && text.starts_with('-');
+    Expr::Name(if is_split { format!("({text})") } else { text })
 }
