@@ -162,6 +162,11 @@ fn scalars(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for (name, base, is_public) in &module.distinct {
         distinct(out, name, base, *is_public);
+        if module.copies_deeply {
+            out.line(0, &format!("\nimpl carnelian_std::Apart for {name} {{"), None);
+            out.line(1, "fn apart(&self) -> Self { self.clone() }", None);
+            out.line(0, "}", None);
+        }
     }
 
     for name in &module.shown_distinct {
