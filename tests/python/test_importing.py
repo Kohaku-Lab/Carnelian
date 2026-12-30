@@ -387,9 +387,10 @@ enum Choice:
 
 class FieldErr(Exception):
     crate: int
+    note: str
 
 def fail_err() raises FieldErr:
-    raise FieldErr(9)
+    raise FieldErr(9, "none")
 
 def pick(type: int = 4, fn: int = 5) -> int:
     return type * 10 + fn
@@ -425,6 +426,6 @@ except ImportError as err:
         "9 8\n"
         "5 6 Choice.One(type=5, fn=6)\n"
         "23 45\n"
-        "ERR:FieldErr(crate=9)\n"
+        "ERR:FieldErr(crate=9, note='none')\n"
         "BAD:True"
     )

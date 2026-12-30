@@ -86,6 +86,9 @@ fn shown(one: &Struct) -> String {
             "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"
         );
     }
+    if one.is_shown {
+        return "out.write_str(&crn::repr(self))".to_owned();
+    }
 
     let holds: Vec<String> =
         one.fields.iter().map(|field| format!("{}={{:?}}", field.written)).collect();

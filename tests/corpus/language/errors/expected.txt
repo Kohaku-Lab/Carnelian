@@ -13,7 +13,7 @@ cannot read the config | true | true
 "9223372036854775808" does not fit into int
 ["10", "9", "8"]
 "x" is no int
-a | NotFound(name="", tried=2)
+a | NotFound(name='', tried=2)
 8084.5
 "\"\" is no float"
 "\"many\" is no int"

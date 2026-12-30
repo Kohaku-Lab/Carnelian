@@ -1,5 +1,5 @@
 Ok(12)
-Err(NoNumber { text: "none", cause: None }) NoNumber(text="none")
+Err(NoNumber { text: "none", cause: None }) NoNumber(text='none')
 ["ab", "cd", "ef"]
 Some("2026/12 at 3 to 10") None
 2 e (0)

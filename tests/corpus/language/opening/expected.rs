@@ -23,13 +23,22 @@ impl Bad {
 
 impl std::fmt::Display for Bad {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(out, "Bad(path={:?})", self.path)
+        out.write_str(&crn::repr(self))
     }
 }
 
 impl std::error::Error for Bad {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+impl crn::Repr for Bad {
+    fn write(&self, out: &mut String) {
+        *out += "Bad(";
+        *out += "path=";
+        crn::Repr::write(&self.path, out);
+        *out += ")";
     }
 }
 

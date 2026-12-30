@@ -8,6 +8,6 @@ banana none
 "a\nb\nc\n\nd" 8 13
 raw
 "xy"
-Bad(path="not/there") true
+Bad(path='not/there') true
 written not written
 true not there
