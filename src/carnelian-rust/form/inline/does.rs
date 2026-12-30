@@ -213,6 +213,12 @@ pub fn changes(value: &Expr) -> bool {
     is_open || value.parts().is_none_or(|parts| parts.into_iter().any(changes))
 }
 
+/// The same, where what a closure opens is closed again when that returns.
+pub fn opens_to_change(value: &Expr) -> bool {
+    let opens = || value.parts().is_none_or(|parts| parts.into_iter().any(opens_to_change));
+    is_changed(value) || !matches!(value, Expr::Closure { .. }) && opens()
+}
+
 /// Whether a value may change a variable that another one names.
 pub fn changes_any(value: &Expr, other: &Expr) -> bool {
     let mut names = HashMap::new();

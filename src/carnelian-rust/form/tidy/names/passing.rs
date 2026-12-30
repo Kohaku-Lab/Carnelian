@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::form::inline::{does, holds, may_stop, put_in, Does};
+use crate::form::inline::{does, holds, may_stop, put_in, stays_changing, Does};
 use crate::form::plain::Places;
 use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::form::tidy::going::{each_block, given, rename, times};
@@ -159,6 +159,9 @@ fn joins_end(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places)
     let is_whole = matches!(used, Expr::Name(_));
     let is_said = is_whole && matches!(lines[at + 1].kind, StmtKind::Return(_));
     if !(is_known || is_said) || !is_first(used, name) {
+        return false;
+    }
+    if stays_changing(&lines[at + 1].kind, name, value) {
         return false;
     }
 

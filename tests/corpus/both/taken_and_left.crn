@@ -1,0 +1,48 @@
+"""What takes something out and what looks at the rest can stand in one `return`."""
+
+
+def added(mutable own: list[int]) -> int:
+    return own.pop(0) + len(own)
+
+
+def compared(mutable own: list[int]) -> bool:
+    return own.pop(0) == len(own)
+
+
+def written(mutable own: list[int]) -> str:
+    return f"{own.pop(0)} {len(own)}"
+
+
+def paired(mutable own: list[int]) -> tuple[int, int]:
+    return own.pop(0), own[0]
+
+
+def listed(mutable own: list[int]) -> list[int]:
+    return [own.pop(0), len(own)]
+
+
+def of_dict(mutable own: dict[str, int]) -> int:
+    return own.pop("a") * len(own)
+
+
+def floats(mutable own: list[float]) -> float:
+    return own.pop(0) * own[0]
+
+
+def texts(mutable own: list[str]) -> str:
+    return own.pop(0) + own[0]
+
+
+def main():
+    xs = [1, 2, 3, 4, 5, 6, 7, 8]
+    ys = xs
+    print(added(xs), compared(xs), written(xs), paired(xs), listed(xs), ys)
+    m = {"a": 2, "b": 3}
+    n = m
+    print(of_dict(m), n)
+    fs = [1.5, 2.0, 3.0]
+    gs = fs
+    print(floats(fs), gs)
+    ss = ["a", "b"]
+    ts = ss
+    print(texts(ss), ts)

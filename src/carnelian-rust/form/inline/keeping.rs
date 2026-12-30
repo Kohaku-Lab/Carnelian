@@ -1,6 +1,6 @@
 //! What a line may keep open until it is over.
 
-use crate::form::inline::does::{changes, itself, Does};
+use crate::form::inline::does::{changes, itself, opens_to_change, Does};
 use crate::form::rust::{Expr, Helper, StmtKind};
 
 /// Whether a line may keep open what a value looks into until the line is over.
@@ -58,6 +58,11 @@ fn opens_only_self(value: &Expr) -> bool {
         Expr::Written(parts) if parts.iter().flatten().any(|text| text.contains("borrow")) => false,
         _ => value.parts().is_some_and(|parts| parts.into_iter().all(opens_only_self)),
     }
+}
+
+/// Whether a value would keep something open to change it while another part of the line may look at that.
+pub fn stays_changing(line: &StmtKind, name: &str, value: &Expr) -> bool {
+    opens_to_change(value) && line.values().iter().any(|one| without(one, name) > Does::Names)
 }
 
 /// What a value does besides the part with this name.
