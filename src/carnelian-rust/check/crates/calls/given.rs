@@ -15,6 +15,7 @@ impl Checker {
         &mut self,
         signature: &Signature,
         chosen: &Chosen,
+        args: &[Expr],
         name: &str,
         span: Span,
     ) -> Vec<Shape> {
@@ -24,7 +25,22 @@ impl Checker {
                 continue;
             };
 
-            match self.shape_given(signature, one, ty) {
+            let choice = match one.traits.as_slice() {
+                [bound] if bound.starts_with("Into<") => {
+                    let is_it =
+                        |(_, s): &(String, Shape)| matches!(s, Shape::Open(n) if n == &one.name);
+                    let at = signature.params.iter().position(is_it);
+
+                    self.converted_argument(
+                        &bound[5..bound.len() - 1],
+                        ty,
+                        at.and_then(|i| args.get(i)),
+                    )
+                }
+                _ => self.shape_given(signature, one, ty),
+            };
+
+            match choice {
                 Ok(shape) => given.push((&one.name, shape)),
                 Err(missing) => {
                     let message = format!("`{name}` takes what is {missing}, and {ty} is not");
@@ -48,6 +64,37 @@ impl Checker {
             shape => with_types(shape, chosen),
         });
         shapes.collect()
+    }
+
+    /// An argument that the target type can be made from, including a literal static string.
+    fn converted_argument(
+        &self,
+        path: &str,
+        ty: &Type,
+        arg: Option<&Expr>,
+    ) -> Result<Shape, String> {
+        let target = Shape::Type(path.to_owned(), vec![]);
+        let source = shape_of(ty);
+        if source == target {
+            return Ok(source);
+        }
+        let api = self.api(path.split("::").next().unwrap_or_default());
+        let mut rules = api.into_iter().flat_map(|api| &api.impls).filter(|rule| {
+            rule.of == "std::convert::From" && rule.target == target && rule.open.is_empty()
+        });
+
+        if rules.clone().any(|one| one.item.as_ref() == Some(&source)) {
+            return Ok(source);
+        }
+        let name = path.rsplit("::").next().unwrap_or(path);
+        if *ty == Type::Str && rules.any(|one| one.item == Some(Shape::Text)) {
+            let written = arg.map(|a| if let ExprKind::Give(inner) = &a.kind { inner } else { a });
+            if written.is_some_and(|one| matches!(one.kind, ExprKind::Text(_))) {
+                return Ok(Shape::Text);
+            }
+            return Err(format!("a string literal or {name}"));
+        }
+        Err(format!("convertible to {name}"))
     }
 
     /// A callback that can cross threads borrows only values that are safe to share.

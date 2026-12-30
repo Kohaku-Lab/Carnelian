@@ -2,6 +2,7 @@
 
 mod errors;
 mod futures;
+mod inputs;
 mod seen;
 
 use std::collections::{BTreeMap, HashMap};
@@ -15,6 +16,7 @@ use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
 pub use futures::awaited;
+pub use inputs::input;
 pub use seen::{is_unstable, re_exports};
 
 /// The text that marks what stands in for a `.crn` file while the project is looked into.

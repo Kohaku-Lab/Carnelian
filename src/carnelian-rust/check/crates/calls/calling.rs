@@ -48,7 +48,7 @@ impl Checker {
         let mut known = unmarked(&names.zip(types).collect());
         known.extend(called.known.clone());
 
-        let takes = self.shapes_given(&signature, &known, called.name, span);
+        let takes = self.shapes_given(&signature, &known, &args, called.name, span);
         self.check_thread_callbacks(&args, &takes);
         let gives = with_types(&signature.gives, &known);
         self.gives_no_part(&gives, &chosen.gives, called.name, span);

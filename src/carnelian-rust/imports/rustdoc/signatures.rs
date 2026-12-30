@@ -1,10 +1,10 @@
 //! What functions take and give.
 
 use crate::imports::rustdoc::aliases::{resolved, result, types_of, Parts};
-use crate::imports::rustdoc::docs::{awaited, Doc};
-use crate::imports::rustdoc::open::{view_bound, Scope, BYTE_LIKE};
+use crate::imports::rustdoc::docs::{awaited, input, Doc};
+use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Json, Open, Receiver, Shape, Signature};
+use crate::imports::{Json, Receiver, Shape, Signature};
 
 /// The block that a function stands in, with what its names mean.
 pub struct Block<'a> {
@@ -174,16 +174,7 @@ fn receiver(ty: &Json) -> Result<Receiver, String> {
 
 /// A parameter of this type, or why nothing can be given for it.
 fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
-    if let [bound] = ty.get("impl_trait").items() {
-        if view_bound(doc, bound) == Some(BYTE_LIKE) {
-            let name = format!("#{}", scope.open.len());
-            let traits = vec![BYTE_LIKE.to_owned()];
-            scope.open.push(Open { name: name.clone(), traits, equalities: Vec::new() });
-            return Ok(Shape::Open(name));
-        }
-    }
-
-    let made = shape(doc, ty, scope).map_err(|what| format!("it takes {what}"))?;
+    let made = input(doc, ty, scope).map_err(|what| format!("it takes {what}"))?;
     let mut lifetimes = Vec::new();
     lifetimes_in(ty, &mut lifetimes);
 

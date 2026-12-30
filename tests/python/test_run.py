@@ -31,6 +31,25 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_arguments_can_choose_an_anonymous_trait_parameter(folder: Path):
+    """A flag accepts static text while its help also accepts an owned String."""
+    program = """from rust.clap import Arg
+
+
+def make(help: str) -> Arg:
+    return Arg("report").long("report").help(help)
+
+
+def main():
+    arg = make("write a report")
+    print(arg.get_long() or stop)
+    print(str(arg.get_help() or stop))
+"""
+    assert run(folder, program) == (0, "report\nwrite a report\n", "")
+    code, _, error = run(folder, program.replace('long("report")', "long(help)"))
+    assert code != 0 and "a string literal or Str" in error, error
+
+
 def test_a_re_export_keeps_the_traits_of_the_original_crate(folder: Path):
     """The status can be copied, displayed and compared, and a bad code raises its own error."""
     program = """from rust.reqwest import StatusCode

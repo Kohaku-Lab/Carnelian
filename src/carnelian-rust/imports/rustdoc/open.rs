@@ -166,7 +166,7 @@ pub fn view_bound(doc: Doc, bound: &Json) -> Option<&'static str> {
 }
 
 /// The paths of the traits that are asked for.
-fn traits(
+pub(super) fn traits(
     doc: Doc,
     bounds: &[&Json],
     scope: &Scope,
