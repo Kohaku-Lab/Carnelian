@@ -1,0 +1,39 @@
+last
+name xs#1 = xs#0
+loop 1:
+  call t2 = Builtin(Len)(xs#1)
+  make t3 = Int(1)
+  call t4 = Compare(Greater)(t2, t3)
+  if not t4:
+    leave behind 1
+  make t5 = Int(1)
+  call t6 = Slice { has: [true, false, false] }(xs#1, t5)
+  put xs#1 = t6
+make t7 = Int(0)
+name t8 = xs#1[t7]
+leave to the caller with t8
+
+main
+make t9 = lambda n#0:
+  name n#1 = n#0
+  make t4 = Int(2)
+  call t5 = Compute(Remainder)(n#1, t4)
+  call t6 = Truth(t5)
+  if t6:
+    make t7 = Int(1)
+    call t8 = Compute(Add)(n#1, t7)
+    put n#1 = t8
+  leave to the caller with n#1
+name even = t9
+make t10 = Int(2)
+make t11 = Int(3)
+make t12 = Int(4)
+make t13 = [t10, t11, t12]
+name xs = t13
+call t14 = last(xs)
+call Builtin(Print)(t14, xs)
+make t15 = Int(3)
+call t16 = Value(even, t15)
+make t17 = Int(4)
+call t18 = Value(even, t17)
+call Builtin(Print)(t16, t18)

@@ -1,0 +1,18 @@
+"""A parameter can take a new value without changing the caller's binding."""
+
+
+def last(xs: list[int]) -> int:
+    while len(xs) > 1:
+        xs = xs[1:]
+    return xs[0]
+
+
+def main():
+    def even(n: int) -> int:
+        if n % 2:
+            n += 1
+        return n
+
+    xs = [2, 3, 4]
+    print(last(xs), xs)
+    print(even(3), even(4))

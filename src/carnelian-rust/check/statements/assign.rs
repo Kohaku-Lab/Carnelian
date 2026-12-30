@@ -202,8 +202,10 @@ impl Checker {
             self.wrong_type(name.span, message, "use another name", "own = ...".to_owned());
             return StmtKind::Pass;
         }
-        if self.vars[var].role != Role::Local && !self.by_steps {
-            self.set_apart(before.site);
+
+        let role = self.vars[var].role;
+        if matches!(role, Role::Param(_)) || !self.by_steps && role != Role::Local {
+            self.again |= self.apart.insert(before.site);
             return StmtKind::Pass;
         }
 

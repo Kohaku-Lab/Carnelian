@@ -100,11 +100,13 @@ impl Checker {
         let (vars, (lines, value, gives)) = self.nested(|checker| {
             let vars = params.iter().map(|(name, taken)| checker.param_in(name, taken));
             let vars: Vec<VarId> = vars.collect();
-            let made = body(checker);
-            if let Some(value) = made.1.as_ref().filter(|value| value.ty.can_change()) {
+            let mut locals = checker.rebound_params(params, &vars);
+            let (lines, value, gives) = body(checker);
+            locals.extend(lines);
+            if let Some(value) = value.as_ref().filter(|value| value.ty.can_change()) {
                 checker.give_new(value, first);
             }
-            (vars, made)
+            (vars, (locals, value, gives))
         });
 
         self.come_back(around);
@@ -138,6 +140,18 @@ impl Checker {
             raises: raises.cloned(),
         };
         (ExprKind::Closure(Box::new(made)), ty)
+    }
+
+    /// Local bindings for parameters reassigned on a branch inside this function.
+    fn rebound_params(&mut self, params: &[(tree::Name, Taken)], vars: &[VarId]) -> Vec<Stmt> {
+        let mut locals = Vec::new();
+        for ((name, _), &var) in params.iter().zip(vars) {
+            if self.by_steps && self.apart.contains(&name.span.start) {
+                let kind = self.own_copy(name, var);
+                locals.push(Stmt { kind, span: name.span });
+            }
+        }
+        locals
     }
 
     /// The variable for a parameter of such a function.
