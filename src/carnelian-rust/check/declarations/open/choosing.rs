@@ -178,10 +178,10 @@ impl Checker {
             return matches!(item, Type::Int | Type::Float | Type::Bool | Type::Str);
         }
 
-        !matches!(
-            ty.bare(),
-            Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_) | Type::Bytes
-        ) && self.can_show(ty)
+        // A generic `Shown` sees bytes and a list of u8 as the same Rust type.
+        !ty.has(&|part| *part == Type::Bytes)
+            && !matches!(ty.bare(), Type::Dict(..) | Type::Set(_) | Type::Tuple(_) | Type::Sized(_))
+            && self.can_show(ty)
     }
 
     /// The types that a call writes in brackets behind the name.

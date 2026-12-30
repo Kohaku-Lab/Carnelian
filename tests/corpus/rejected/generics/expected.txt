@@ -104,3 +104,8 @@ main.crn:69:19: type: nothing says what this list holds
 69 |     empty = Stack([])
    |                   ^^
    = say it with the name: xs: list[int] = []
+
+main.crn:70:11: type: `shown` takes what is Shown, and list[bytes] is not
+   |
+70 |     print(shown([b"a"]))
+   |           ^^^^^^^^^^^^^

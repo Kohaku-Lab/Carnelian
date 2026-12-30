@@ -67,3 +67,4 @@ def main():
     other: Stack[str] = Stack([1])
     point: Point[int] = Point(1)
     empty = Stack([])
+    print(shown([b"a"]))
