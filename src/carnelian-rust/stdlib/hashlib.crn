@@ -17,7 +17,7 @@ _HMAC = [
 
 
 trait _State:
-    def update(mutable self, data: bytes)
+    def update(self, data: bytes)
     def digest(self, length: int) -> bytes | None
     def size(self) -> int
 
@@ -27,22 +27,39 @@ def _start(name: str, data: bytes, size: int | None, key: bytes | None) -> any _
     rust:
         /// A running hash or HMAC.
         #[derive(Clone, Debug)]
-        struct Running(carnelian_std::hashlib::State);
+        struct Running(std::cell::RefCell<carnelian_std::hashlib::State>);
+
+        impl carnelian_std::Apart for Running {
+            /// Takes an independent snapshot of the message so far.
+            fn apart(&self) -> Self { self.clone() }
+        }
 
         impl _State for Running {
             /// Adds bytes to the message.
-            fn update(&mut self, data: &[u8]) { self.0.update(data); }
+            fn update(&self, data: &[u8]) { self.0.borrow_mut().update(data); }
 
             /// The digest at this point in the message.
-            fn digest(&self, length: i64) -> Option<Vec<u8>> { self.0.digest(length) }
+            fn digest(&self, length: i64) -> Option<Vec<u8>> { self.0.borrow().digest(length) }
 
             /// The size of a digest, or zero for SHAKE.
-            fn size(&self) -> i64 { self.0.size() }
+            fn size(&self) -> i64 { self.0.borrow().size() }
         }
 
-        let mut state = carnelian_std::hashlib::State::new(name, size, key);
+        let mut state = carnelian_std::hashlib::State::new(name, size, key.as_deref());
         state.update(data);
-        Box::new(Running(state))
+        Box::new(Running(std::cell::RefCell::new(state)))
+
+
+def _update(state: view list[any _State], data: bytes):
+    """Write directly to the running state, without copying it."""
+    rust:
+        state[0].update(data);
+
+
+def _digest(state: view list[any _State], length: int) -> bytes | None:
+    """Read the digest without taking the running state."""
+    rust:
+        state[0].digest(length)
 
 
 class Hash:
@@ -50,7 +67,7 @@ class Hash:
 
     name: str
     digest_size: int
-    _state: any _State
+    _state: list[any _State]
 
     def __init__(
         self, name: str, data: bytes = b"", digest_size: int | None = None, key: bytes | None = None
@@ -75,15 +92,15 @@ class Hash:
         state = _start(name, data, digest_size, key)
         self.name = name if key is None else f"hmac-{name}"
         self.digest_size = state.size()
-        self._state = state
+        self._state = [state]
 
     def update(mutable self, data: bytes):
         """Adds more bytes to the message."""
-        self._state.update(data)
+        _update(self._state, data)
 
     def digest(self) -> bytes:
         """The digest of the bytes so far, without changing the hash."""
-        result = self._state.digest(0)
+        result = _digest(self._state, 0)
         assert result is not None, "hash output is too large"
         return result
 
@@ -105,7 +122,7 @@ class Shake:
 
     name: str
     digest_size: int
-    _state: any _State
+    _state: list[any _State]
 
     def __init__(self, name: str, data: bytes = b""):
         """Starts a SHAKE hash by name."""
@@ -114,16 +131,16 @@ class Shake:
         ), f"unknown hash {name}, choose from shake_128, shake_256"
         self.name = name
         self.digest_size = 0
-        self._state = _start(name, data, None, None)
+        self._state = [_start(name, data, None, None)]
 
     def update(mutable self, data: bytes):
         """Adds more bytes to the message."""
-        self._state.update(data)
+        _update(self._state, data)
 
     def digest(self, length: int) -> bytes:
         """The first length bytes of the output, without changing the hash."""
         assert length >= 0, "hash length must be a non-negative byte count"
-        result = self._state.digest(length)
+        result = _digest(self._state, length)
         assert result is not None, "hash output is too large"
         return result
 

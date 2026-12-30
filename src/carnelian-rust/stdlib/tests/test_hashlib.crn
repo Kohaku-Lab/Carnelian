@@ -128,12 +128,14 @@ def check_streaming():
         running.update(payload)
         mid = running.digest()
         branch = running.copy()
+        snapshot = clone(running)
         assert running == branch
         assert running.digest() == mid and branch.digest() == mid
         running.update(b"alpha")
         branch.update(b"beta")
         assert running != branch
         assert running.digest() != mid and branch.digest() != mid
+        assert snapshot.digest() == mid
         assert len(mid) == running.digest_size
 
 
