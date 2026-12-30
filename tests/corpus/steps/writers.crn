@@ -1,0 +1,12 @@
+"""A writer reaches a second generic function as the same mutable writer."""
+
+from rust.std.io import Write
+
+
+def one[W: Write](mutable out: W) raise IoError:
+    out.write_all(b"tea\n") or raise
+
+
+def relay[W: Write](mutable out: W) raise IoError:
+    one(out) or raise
+    one(out) or raise

@@ -122,6 +122,36 @@ def main() raise IoError:
     assert ran.stdout.splitlines() == ["['tea', '', 'coffee']", "read failed"]
 
 
+def test_a_generic_writer_can_be_lent_twice(tmp_path: Path):
+    """Forwarding a mutable writer lends the same file or class instance each time."""
+    source = (STEPS / "writers.crn").read_text(encoding="utf-8")
+    counter = (STEPS / "counter.crn").read_text(encoding="utf-8")
+    source = source.replace("from rust.std.io", "from rust.std.fs import File\nfrom rust.std.io")
+    source += "\n\nclass Counter" + counter.split("class Counter", 1)[1]
+    source += """
+
+def main() raise IoError:
+    out = File.create("result.txt") or raise
+    relay(out) or raise
+    one(out) or raise
+    counter = Counter()
+    relay(counter) or raise
+    relay(counter) or raise
+    print(counter.count)
+"""
+    (tmp_path / "writers.crn").write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "writers.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert (tmp_path / "result.txt").read_bytes() == b"tea\ntea\ntea\n"
+    assert ran.stdout.splitlines() == ["16"]
+
+
 def test_rust_writes_through_the_same_counter(tmp_path: Path):
     """The mutable Write receiver changes the object held by its caller."""
     source = (STEPS / "counter.crn").read_text(encoding="utf-8")

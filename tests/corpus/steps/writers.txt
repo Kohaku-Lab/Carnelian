@@ -1,0 +1,13 @@
+one
+make t1 = Bytes([116, 101, 97, 10])
+call t2 = crate write_all(out, t1)
+failed error3:
+  leave failed to the caller with error3
+
+relay
+call t1 = one(out)
+failed error2:
+  leave failed to the caller with error2
+call t3 = one(out)
+failed error4:
+  leave failed to the caller with error4

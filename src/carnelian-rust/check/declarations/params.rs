@@ -51,6 +51,8 @@ impl Checker {
         };
 
         let is_open = matches!(ty.bare(), Type::Param(_));
+        let lends = matches!(&ty, Type::Param(one) if one.can.stays);
+        let is_view = is_view || self.by_steps && is_whole && !is_own && lends;
         let default = param.default.as_ref().map(|value| Default {
             value: self.default(&name, &ty, value),
             written: write_value(value),
