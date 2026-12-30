@@ -129,6 +129,11 @@ impl<'a> Deciding<'a> {
             }
         }
 
+        // A name is one kind of reference, whatever it stands for.
+        for slot in Borrowing::new(self).beside_pointers(self) {
+            self.kinds[slot] = Kind::Shared;
+        }
+
         self.lent = Borrowing::new(self).of_own(self);
         for slot in &self.lent {
             self.kinds[*slot] = Kind::View(Layer::Data);

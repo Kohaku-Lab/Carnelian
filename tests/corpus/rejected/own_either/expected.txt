@@ -1,0 +1,12 @@
+main.crn:11:12: type: this either stands right in a list or a dict, or stands by itself
+   |
+11 |     best = team[0] if len(team) > 3 else alone
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = let the list have pointers: list[Player]
+
+main.crn:16:5: type: `one` is a name for what stands right in a list or a dict, and this stands by itself
+   |
+16 |     one = alone
+   |     ^^^^^^^^^^^
+   = give each a name of its own: other_one = ...
+   = let the list have pointers:  list[Player]

@@ -43,6 +43,7 @@ fn lines(body: &Body, all: &[Line], lends: &Lends, found: &mut Vec<Diagnostic>) 
             found.extend(doubled(body, *into, does, args).map(|slot| twice(body, slot, line)));
         }
 
+        found.extend(both(body, line));
         let parts = moved(body, &line.step, &stays);
         found.extend(parts.into_iter().map(|slot| taken(body, slot, line)));
         line.step.below().into_iter().for_each(|below| lines(body, below, lends, found));
@@ -86,6 +87,36 @@ fn taken(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
     .or("let the list have pointers", format!("list[{}]", body.slots[slot].ty))
 }
 
+/// Says that a name for something that stands in a list would be one for something else, too.
+fn both(body: &Body, line: &Line) -> Option<Diagnostic> {
+    let (into, from) = match &line.step {
+        Step::Name { into, place } if place.path.is_empty() => (*into, place.root),
+        Step::Put { place, from } if place.path.is_empty() => (place.root, *from),
+        _ => return None,
+    };
+
+    let is_part = |slot: Slot| body.slots[slot].is_part;
+    if !is_part(into) || is_part(from) {
+        return None;
+    }
+
+    let ty = &body.slots[into].ty;
+    let place = "stands right in a list or a dict";
+    let wrong = match &body.slots[into].name {
+        Some(name) => {
+            let message = format!("`{name}` is a name for what {place}, and this stands by itself");
+            Diagnostic::new(Kind::Type, line.span, message)
+                .or("give each a name of its own", format!("other_{name} = ..."))
+        }
+
+        None => {
+            let message = format!("this either {place}, or stands by itself");
+            Diagnostic::new(Kind::Type, line.span, message)
+        }
+    };
+    Some(wrong.or("let the list have pointers", format!("list[{ty}]")))
+}
+
 /// Says that an operation would have the things of a list in a second one.
 fn twice(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
     let ty = &body.slots[slot].ty;
@@ -100,6 +131,7 @@ fn twice(body: &Body, slot: Slot, line: &Line) -> Diagnostic {
             format!("{{key: clone(one) for key, one in {name}.items()}}"),
             format!("dict[{key}, {}]", item.held()),
         ),
+
         Type::List(item) => {
             (format!("[clone(one) for one in {name}]"), format!("list[{}]", item.held()))
         }

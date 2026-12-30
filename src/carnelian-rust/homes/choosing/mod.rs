@@ -7,12 +7,14 @@
 //! - `uses`: what a line does with each slot
 //! - `touches`: what a line may do to what others borrow
 //! - `borrowing`: how long each borrow lasts, and whether what it leads to stays
+//! - `edits`: looks and writes that one exclusive borrow could cover
 //! - `guesses`: what costs least for each slot to begin with, and what becomes of that where it does not hold
 //! - `deciding`: the kinds, by all of these
 //! - `text`: what was decided, to read
 
 mod borrowing;
 mod deciding;
+mod edits;
 mod graph;
 mod guesses;
 mod ranges;

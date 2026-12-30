@@ -1,0 +1,17 @@
+"""One name for something in a list and for something that stands by itself."""
+
+
+class Player:
+    hp: int
+
+
+def main():
+    team: list[own Player] = [Player(1), Player(2)]
+    alone = Player(5)
+    best = team[0] if len(team) > 3 else alone
+    print(best.hp)
+
+    one = team[0]
+    print(one.hp)
+    one = alone
+    print(one.hp)

@@ -1,0 +1,31 @@
+"""A name for one of two things, of which one is in a list and the other stands by itself."""
+
+
+class Talk:
+    title: str
+    size: int
+
+
+def larger(one: Talk, talks: list[Talk]) -> str:
+    best = one if one.size > talks[0].size else talks[0]
+    return best.title
+
+
+def main():
+    talks = [Talk("a", 1), Talk("b", 2)]
+    alone = Talk("c", 3)
+    empty: list[Talk] = []
+    print(larger(alone, talks), larger(talks[0], talks))
+
+    for size in [2, 4]:
+        best = alone if alone.size > size else talks[1]
+        print(best.title, best.size)
+
+    other = Talk("d", 0)
+    print(max(talks, key=lambda one: one.size, default=other).title)
+    print(max(empty, key=lambda one: one.size, default=other).title)
+
+    either = talks[0] if len(talks) > 5 else other
+    either.size = 7
+    print(other.size, talks[0].size)
+    print(min(talks, key=lambda one: -one.size).title)
