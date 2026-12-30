@@ -1,7 +1,7 @@
 //! MessagePack for rows and doors: the writer and the reader hold what belongs to others, and `bytes.crn` knows
 //! what the bytes mean.
 
-use super::bytes::{self, Found, Head};
+use super::bytes::{self, Head};
 
 /// Writes values, one behind the other.
 pub struct Packer<'a>(pub &'a mut Vec<u8>);
@@ -76,7 +76,7 @@ impl<'a> Reader<'a> {
     }
 
     fn head(&mut self) -> Option<Head> {
-        let Found { head, size } = bytes::head_of(self.0)?;
+        let (head, size) = bytes::read_head(self.0)?;
         self.take(size)?;
         Some(head)
     }

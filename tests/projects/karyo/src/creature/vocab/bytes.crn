@@ -23,7 +23,7 @@ class Found:
     size: usize
 
 
-def put_uint(mutable out: list[u8], value: u64):
+def put_uint(mutable out: view list[u8], value: u64):
     if value < 0x80:
         put_last(out, value, 1)
     elif value < 0x100:
@@ -36,7 +36,7 @@ def put_uint(mutable out: list[u8], value: u64):
         put_marked(out, 0xCF, value, 8)
 
 
-def put_int(mutable out: list[u8], value: int):
+def put_int(mutable out: view list[u8], value: int):
     if value >= 0:
         put_uint(out, bits(value))
     elif value >= -0x20:
@@ -51,11 +51,11 @@ def put_int(mutable out: list[u8], value: int):
         put_marked(out, 0xD3, bits(value), 8)
 
 
-def put_float(mutable out: list[u8], value: float):
+def put_float(mutable out: view list[u8], value: float):
     put_marked(out, 0xCB, float_bits(value), 8)
 
 
-def put_text_head(mutable out: list[u8], size: usize):
+def put_text_head(mutable out: view list[u8], size: usize):
     if size < 32:
         out.append(u8(0xA0 + size))
     elif size < 0x100:
@@ -64,14 +64,14 @@ def put_text_head(mutable out: list[u8], size: usize):
         put_long(out, 0xDA, size)
 
 
-def put_bin_head(mutable out: list[u8], size: usize):
+def put_bin_head(mutable out: view list[u8], size: usize):
     if size < 0x100:
         put_marked(out, 0xC4, u64(size), 1)
     else:
         put_long(out, 0xC5, size)
 
 
-def put_list_head(mutable out: list[u8], count: usize):
+def put_list_head(mutable out: view list[u8], count: usize):
     """`count` values follow."""
     if count < 16:
         out.append(u8(0x90 + count))
@@ -79,7 +79,7 @@ def put_list_head(mutable out: list[u8], count: usize):
         put_long(out, 0xDC, count)
 
 
-def put_map_head(mutable out: list[u8], count: usize):
+def put_map_head(mutable out: view list[u8], count: usize):
     """`count` pairs of values follow."""
     if count < 16:
         out.append(u8(0x80 + count))
@@ -87,7 +87,7 @@ def put_map_head(mutable out: list[u8], count: usize):
         put_long(out, 0xDE, count)
 
 
-def put_long(mutable out: list[u8], mark: u8, size: usize):
+def put_long(mutable out: view list[u8], mark: u8, size: usize):
     """A length of two bytes, or of four. The mark for four follows that for two."""
     if size < 0x1_0000:
         put_marked(out, mark, u64(size), 2)
@@ -95,9 +95,16 @@ def put_long(mutable out: list[u8], mark: u8, size: usize):
         put_marked(out, u8(mark + 1), u64(size), 4)
 
 
-def put_marked(mutable out: list[u8], mark: u8, value: u64, count: usize):
+def put_marked(mutable out: view list[u8], mark: u8, value: u64, count: usize):
     out.append(mark)
     put_last(out, value, count)
+
+
+def read_head(data: bytes) -> tuple[Head, usize] | None:
+    found = head_of(data)
+    if found is None:
+        return None
+    return (found.head, found.size)
 
 
 def head_of(data: bytes) -> Found | None:
@@ -228,7 +235,7 @@ def is_text(data: bytes) -> bool:
         std::str::from_utf8(data).is_ok()
 
 
-def put_last(mutable out: list[u8], value: u64, count: usize):
+def put_last(mutable out: view list[u8], value: u64, count: usize):
     """The last `count` bytes of a number, the largest first."""
     rust:
         out.extend_from_slice(&value.to_be_bytes()[8 - count..]);
