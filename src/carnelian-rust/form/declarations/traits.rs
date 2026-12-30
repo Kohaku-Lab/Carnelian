@@ -1,0 +1,169 @@
+//! Traits, extensions, and the methods a class or enum supplies for each trait.
+
+use std::collections::BTreeSet;
+
+use crate::check::methods_name;
+use crate::form::declarations::file::File;
+use crate::form::declarations::functions::{bound, brackets};
+use crate::form::rust;
+use crate::homes::Home;
+use crate::layout;
+use crate::program::{self, is_public, Says};
+use crate::source::Span;
+use crate::types::TypeParam;
+
+impl File<'_> {
+    /// Required and provided methods of a trait.
+    pub fn contract(&mut self, one: &program::Trait) -> rust::Contract {
+        let mut method = |func: &program::Function| self.function(func, Some(&one.name));
+        rust::Contract {
+            public: is_public(&one.name),
+            name: layout::type_name(&one.name),
+            doc: one.doc.clone(),
+            needed: one.needed.iter().map(&mut method).collect(),
+            methods: one.methods.iter().map(method).collect(),
+            has_any: !one.has_self,
+            span: one.span,
+        }
+    }
+
+    /// An implementation for a type that already exists outside this file.
+    pub fn added(&mut self, one: &program::Added) -> rust::Added {
+        let methods = one.methods.iter().map(|f| self.function(f, Some(&one.key)));
+        let name = one.contract.as_deref().map(layout::type_name);
+        rust::Added {
+            name: name.unwrap_or_else(|| methods_name(&one.key)),
+            is_own: one.contract.is_none(),
+            of: layout::rust(&one.ty, Home::Own),
+            methods: methods.collect(),
+            span: one.span,
+        }
+    }
+
+    /// The trait and implementations needed by each `any Class` in this file.
+    pub fn kinds(&mut self) -> Vec<rust::Kinds> {
+        let program = self.program;
+        let classes = program.classes.iter().chain(&program.others);
+        let by_name: std::collections::BTreeMap<_, _> =
+            classes.map(|class| (class.name.path.as_str(), class)).collect();
+        let mut all = Vec::new();
+
+        for name in &program.any_classes {
+            let Some(&base) = by_name.get(name.as_str()) else { continue };
+            let kinds = program
+                .classes
+                .iter()
+                .filter(|class| is_kind(class, name, &by_name))
+                .map(|c| (layout::handle_name(&c.name), c.span))
+                .collect();
+
+            let fields = base
+                .fields
+                .iter()
+                .filter(|p| is_public(&p.name))
+                .map(|p| (layout::field_name(&p.name), layout::field(p), p.ty.is_plain()))
+                .collect();
+            let methods = base
+                .methods
+                .iter()
+                .filter(|m| m.receiver.is_some() && m.generics.is_empty() && is_public(&m.name))
+                .map(|m| self.head(m, Some(name)))
+                .collect();
+
+            all.push(rust::Kinds {
+                name: layout::any_name(name, true),
+                of: layout::handle_name(&base.name),
+                is_shared: !base.is_error,
+                public: is_public(name),
+                defines: !crate::types::in_file(name),
+                above: base.kept.iter().map(|t| layout::type_name(t)).collect(),
+
+                fields,
+                methods,
+                kinds,
+                span: base.span,
+            });
+        }
+        all
+    }
+
+    /// Separates inherent methods from trait implementations, including marker traits.
+    pub fn methods(
+        &mut self,
+        class: &str,
+        kept: &BTreeSet<String>,
+        methods: &[program::Function],
+        abilities: &mut rust::Abilities,
+    ) -> Vec<rust::Function> {
+        let mut own = Vec::new();
+        let mut contracts = std::collections::BTreeMap::new();
+        for name in kept {
+            contracts.insert(layout::type_name(name), Vec::new());
+        }
+
+        for method in methods {
+            let made = self.function(method, Some(class));
+            if method.name == "__eq__" {
+                abilities.equal_apart = made.apart.clone();
+            }
+            match &method.contract {
+                Some(name) => contracts.entry(layout::type_name(name)).or_default().push(made),
+                None => own.push(made),
+            }
+        }
+        abilities.contracts = contracts.into_iter().collect();
+        own
+    }
+}
+
+/// Whether a class belongs to this family.
+fn is_kind(
+    class: &program::Class,
+    name: &str,
+    classes: &std::collections::BTreeMap<&str, &program::Class>,
+) -> bool {
+    let mut current = Some(class);
+    while let Some(one) = current {
+        if one.name.path == name {
+            return true;
+        }
+        current = one.parent.as_deref().and_then(|p| classes.get(p).copied());
+    }
+    false
+}
+
+/// Traits supplied by a type's special methods and the bounds on its open types.
+pub(super) fn abilities(
+    name: String,
+    says: Says,
+    params: &[TypeParam],
+    span: Span,
+) -> rust::Abilities {
+    let args = brackets(params.iter().map(|arg| layout::type_name(&arg.name)));
+    let holds = brackets(params.iter().map(|arg| {
+        let name = layout::type_name(&arg.name);
+        if arg.can.key {
+            format!("{name}: Eq + std::hash::Hash")
+        } else {
+            name
+        }
+    }));
+    rust::Abilities {
+        name,
+        args,
+        holds,
+        generics: brackets(params.iter().map(|arg| bound(arg, false))),
+        contracts: Vec::new(),
+        equal_apart: Vec::new(),
+
+        is_plain: false,
+        is_error: false,
+        says_equal: says.equal,
+        says_hash: says.hash,
+        says_less: says.less,
+        says_at_most: says.at_most,
+        says_text: says.text,
+        says_repr: says.repr,
+        span,
+    }
+}

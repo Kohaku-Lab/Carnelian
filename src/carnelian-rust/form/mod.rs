@@ -1,5 +1,6 @@
 //! How the steps of a program look in Rust: a plain way for every step, and nicer ones that may take
 //! its place where the steps show that nothing else comes of it.
 
+pub mod declarations;
 pub mod rust;
 pub mod words;

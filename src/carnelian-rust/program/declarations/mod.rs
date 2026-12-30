@@ -18,6 +18,13 @@ pub use needs::Needs;
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
 
+/// The error type of a function and the variant for each error it can raise.
+#[derive(Clone, Debug)]
+pub struct Raised {
+    pub ty: String,
+    pub cases: Vec<(String, String)>,
+}
+
 /// A whole module.
 #[derive(Clone, Debug, Default)]
 pub struct Program {
@@ -31,6 +38,8 @@ pub struct Program {
     pub other_enums: Vec<Enum>,
     /// The types for the errors of the functions of other files that raise several, by the names of these.
     pub sets: BTreeMap<String, String>,
+    /// Errors of imported functions, including the variant names chosen in their own file.
+    pub raised: BTreeMap<String, Raised>,
     /// The places of the parameters that stay with the caller, by the names of the functions.
     pub lends: BTreeMap<String, BTreeSet<usize>>,
     /// The traits of other files that methods belong to, by the names of the type and the method.

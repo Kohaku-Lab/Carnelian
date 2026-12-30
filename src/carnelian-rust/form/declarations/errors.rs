@@ -1,0 +1,158 @@
+//! Error types and conversions for a file's fallible functions.
+
+use std::collections::{BTreeMap, HashSet};
+
+use crate::check::moved;
+use crate::form::rust::ErrorSet;
+use crate::layout::type_name;
+use crate::program::{is_public, Function, Program, Raised};
+use crate::types::rust::{choose, RustKind};
+use crate::types::short;
+
+/// One name for every set in a signature and in the bodies that use it.
+#[derive(Default)]
+pub struct Errors {
+    pub entries: BTreeMap<String, Raised>,
+    pub sets: Vec<ErrorSet>,
+}
+
+impl Errors {
+    /// The type names of every fallible operation in a file.
+    pub fn new(program: &Program) -> Self {
+        let mut errors = Self { entries: program.raised.clone(), sets: Vec::new() };
+        let mut taken: HashSet<String> =
+            program.classes.iter().map(|c| c.name.rust.clone()).collect();
+        taken.extend(program.enums.iter().map(|e| type_name(&e.name)));
+        taken.extend(program.traits.iter().map(|t| type_name(&t.name)));
+
+        let mut implementations = Vec::new();
+        for (function, class) in program.all_functions() {
+            if let Some(trait_name) = &function.contract {
+                if Some(trait_name.as_str()) != class && !trait_name.starts_with("::") {
+                    implementations.push((full(function, class), full(function, Some(trait_name))));
+                    continue;
+                }
+            }
+
+            let info = match function.raises.as_slice() {
+                [] => continue,
+                [error] => Raised { ty: error_type(program, error), cases: Vec::new() },
+                _ => {
+                    let set = error_set(program, function, class, &taken);
+
+                    let cases = function
+                        .raises
+                        .iter()
+                        .cloned()
+                        .zip(set.errors.iter().map(|(case, _)| case.clone()))
+                        .collect();
+                    let ty = set.name.clone();
+                    taken.insert(ty.clone());
+                    errors.sets.push(set);
+                    Raised { ty, cases }
+                }
+            };
+
+            errors.entries.insert(full(function, class), info);
+        }
+
+        for (method, contract) in implementations {
+            if let Some(raised) = errors.entries.get(&contract) {
+                errors.entries.insert(method, raised.clone());
+            }
+        }
+        errors
+    }
+
+    /// The error in a function's `Result`, if any.
+    pub fn of(&self, function: &Function, class: Option<&str>) -> Option<&str> {
+        self.lookup(&full(function, class))
+    }
+
+    /// The Rust error type of a function by its qualified name.
+    pub fn lookup(&self, full: &str) -> Option<&str> {
+        self.entries.get(full).map(|one| one.ty.as_str())
+    }
+
+    /// Each error path with the corresponding Rust variant from its defining file.
+    pub fn cases(&self, full: &str) -> &[(String, String)] {
+        self.entries.get(full).map_or(&[], |one| &one.cases)
+    }
+}
+
+/// The names exported by another module as seen along the path to it.
+pub fn imported_errors(
+    path: &str,
+    entries: BTreeMap<String, Raised>,
+) -> impl Iterator<Item = (String, Raised)> + '_ {
+    entries.into_iter().map(move |(name, mut raised)| {
+        raised.ty = moved(path, &raised.ty);
+        for (ty, _) in &mut raised.cases {
+            *ty = moved(path, ty);
+        }
+        (moved(path, &name), raised)
+    })
+}
+
+/// A function name, with the type of its receiver when it is a method.
+fn full(function: &Function, class: Option<&str>) -> String {
+    match class {
+        Some(name) => format!("{name}.{}", function.name),
+        None => function.name.clone(),
+    }
+}
+
+/// An imported error type or the name of a class declared here.
+fn error_type(program: &Program, name: &str) -> String {
+    match name {
+        "IoError" => "std::io::Error".to_owned(),
+        "ParseError" => "crn::ParseError".to_owned(),
+        _ => program.imports.get(name).cloned().unwrap_or_else(|| {
+            let mut types = program.classes.iter().chain(&program.others);
+            match types.find(|one| one.name.path == name) {
+                Some(class) => crate::layout::data_name(&class.name),
+                None => type_name(name),
+            }
+        }),
+    }
+}
+
+/// A name for a function's alternatives, with a distinct variant for each error.
+fn error_set(
+    program: &Program,
+    one: &Function,
+    class: Option<&str>,
+    taken: &HashSet<String>,
+) -> ErrorSet {
+    let mut name = class.map(short).unwrap_or_default().to_owned();
+    for part in one.name.split('_') {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            name.extend(first.to_uppercase());
+            name.push_str(chars.as_str());
+        }
+    }
+
+    name.push_str("Error");
+    let name = choose(&name, RustKind::Type, taken);
+
+    let mut used = HashSet::new();
+    let errors = one
+        .raises
+        .iter()
+        .map(|error| {
+            let case = choose(short(error), RustKind::Variant, &used);
+            used.insert(case.clone());
+            (case, error_type(program, error))
+        })
+        .collect();
+
+    ErrorSet {
+        public: is_public(&one.name),
+        name,
+        errors,
+        parses: Vec::new(),
+        from: Vec::new(),
+        span: one.span,
+    }
+}

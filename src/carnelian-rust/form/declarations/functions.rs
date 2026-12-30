@@ -1,0 +1,154 @@
+//! Function and method heads, with the bindings used by the body.
+
+use std::collections::HashSet;
+
+use crate::check::INIT;
+use crate::form::declarations::file::File;
+use crate::form::rust::{self, Helper};
+use crate::form::words;
+use crate::homes::Home;
+use crate::layout;
+use crate::program::{self, is_public, Mode};
+use crate::types::rust::{choose, has_upper, is_lower_type, RustKind};
+use crate::types::{Type, TypeParam};
+
+impl File<'_> {
+    /// A named function, a method, or the maker of a class.
+    pub fn function(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
+        let mut made = self.head(one, class);
+        if !one.body.is_empty() {
+            (self.body)(one, class, &mut made, &mut self.helpers);
+        }
+        made
+    }
+
+    /// A signature without a body, also used for every kind of a class.
+    pub fn head(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
+        let maker = one.name == INIT;
+        let name = match class {
+            Some(_) => layout::method_name(&one.name),
+            None => layout::name(&one.name),
+        };
+        let error = self.errors.of(one, class);
+        let gives = result(one, error);
+
+        let borrowed = one.vars.first().is_some_and(|var| var.is_view);
+        let external = one.contract.as_deref().is_some_and(|name| name.starts_with("::"));
+        let receiver = one.receiver.filter(|_| !maker).map(|mode| match mode {
+            Mode::Mutable if borrowed || external => "&mut self",
+            _ => "&self",
+        });
+
+        rust::Function {
+            is_async: one.is_async,
+            decorators: one.decorators.clone(),
+            public: maker || is_public(&one.name),
+            name,
+            written: one.name.clone(),
+            generics: self.bounds(one, class),
+            apart: one.copied_types.iter().map(|s| layout::type_name(s)).collect(),
+            is_spare: one.is_spare,
+            doc: one.doc.clone(),
+
+            receiver,
+            params: parameters(one),
+            gives,
+            raises: !one.raises.is_empty(),
+            is_replaced: false,
+            is_test: one.is_test,
+            has_upper: has_upper(&one.name) || one.vars.iter().any(|v| has_upper(&v.name)),
+            has_lower_type: one.generics.iter().any(|t| is_lower_type(&t.name)),
+            body: Vec::new(),
+            span: one.span,
+        }
+    }
+
+    /// The declared bounds and those required by the operations in the body.
+    fn bounds(&mut self, one: &program::Function, class: Option<&str>) -> String {
+        if one.raises.iter().any(|e| e == "ParseError") {
+            self.helpers.insert(Helper::ParseError);
+        }
+        if let Some(record) = words::record_bound(self.path, class, &one.name, &mut self.helpers) {
+            return record;
+        }
+
+        let params = one.generics.iter().map(|arg| {
+            if arg.can.text {
+                self.helpers.insert(Helper::Shown);
+            }
+            bound(arg, one.copied_types.contains(&arg.name))
+        });
+        brackets(params)
+    }
+}
+
+/// Fresh Rust names in the same order as the public parameters.
+fn parameters(one: &program::Function) -> Vec<rust::Param> {
+    let mut taken = HashSet::new();
+    one.params
+        .iter()
+        .map(|arg| {
+            let name = choose(&arg.name, RustKind::Local, &taken);
+            taken.insert(name.clone());
+            rust::Param { mutable: false, name, ty: layout::parameter(arg) }
+        })
+        .collect()
+}
+
+/// The result, with the error type of this particular function.
+fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
+    let value = if one.name == INIT {
+        "Self".to_owned()
+    } else if let Some(own) = &one.gives_own {
+        layout::rust(own, Home::Own)
+    } else {
+        layout::stored(&one.gives)
+    };
+    match error {
+        Some(error) => Some(format!("Result<{value}, {error}>")),
+        None if one.gives == Type::None && one.name != INIT => None,
+        None => Some(value),
+    }
+}
+
+/// Type arguments or bounds, omitting the brackets when empty.
+pub(super) fn brackets(args: impl Iterator<Item = String>) -> String {
+    let all = args.collect::<Vec<_>>().join(", ");
+    if all.is_empty() {
+        all
+    } else {
+        format!("<{all}>")
+    }
+}
+
+/// A type parameter and the traits its uses require.
+pub(super) fn bound(arg: &TypeParam, copied: bool) -> String {
+    let mut bounds = Vec::new();
+    let can = arg.can;
+    if !can.stays {
+        bounds.push("Clone");
+    }
+    if copied {
+        bounds.push("carnelian_std::Apart");
+    }
+    if can.key {
+        bounds.extend(["Eq", "std::hash::Hash"]);
+    } else if can.equal && !can.order {
+        bounds.push("PartialEq");
+    }
+
+    if can.order {
+        bounds.push("PartialOrd");
+    }
+    if can.text {
+        bounds.push("crn::Shown");
+    }
+    let traits = arg.traits.iter().map(|s| layout::type_name(s));
+    let all = bounds.into_iter().map(str::to_owned).chain(traits).collect::<Vec<_>>();
+    let name = layout::type_name(&arg.name);
+    if all.is_empty() {
+        name
+    } else {
+        format!("{name}: {}", all.join(" + "))
+    }
+}

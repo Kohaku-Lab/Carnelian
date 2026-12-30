@@ -1,0 +1,162 @@
+//! The declarations in one source file, with their expressions and function bodies.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::form::declarations::errors::Errors;
+use crate::form::rust::{self, Helper};
+use crate::form::words::Words;
+use crate::homes::Home;
+use crate::layout;
+use crate::program::{self, is_public, Program, Variable};
+use crate::types::Type;
+
+/// The body of a function in the context of its owner, if any.
+type Body<'a> =
+    dyn FnMut(&program::Function, Option<&str>, &mut rust::Function, &mut BTreeSet<Helper>) + 'a;
+
+/// A value in a declaration, such as a default or a constant.
+type Value<'a> = dyn FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr + 'a;
+
+/// The names and helpers shared by every declaration of a file.
+pub(super) struct File<'a> {
+    pub program: &'a Program,
+    pub path: &'a str,
+    pub helpers: BTreeSet<Helper>,
+    pub shown: BTreeSet<String>,
+    pub errors: Errors,
+    pub body: &'a mut Body<'a>,
+    value: &'a mut Value<'a>,
+}
+
+/// Builds a Rust module, handing the body writer each function with its parameter and result types.
+pub fn module(
+    program: &Program,
+    file: &str,
+    mut body: impl FnMut(&program::Function, Option<&str>, &mut rust::Function, &mut BTreeSet<Helper>),
+    mut value: impl FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr,
+) -> rust::Module {
+    let mut helpers = BTreeSet::new();
+    let mut words = Words::new(program, &mut helpers);
+    words.declarations();
+    let shown = words.shown_types;
+
+    let mut writer = File {
+        program,
+        path: file,
+        helpers,
+        shown,
+        errors: Errors::new(program),
+        body: &mut body,
+        value: &mut value,
+    };
+
+    let mut result = rust::Module {
+        doc: program.doc.clone(),
+        copied: program.copied.clone(),
+        needs: program.needs,
+        distinct: program
+            .distinct
+            .iter()
+            .map(|(name, ty)| (layout::type_name(name), layout::stored(ty), ty.is_plain()))
+            .collect(),
+        ..rust::Module::default()
+    };
+
+    result.consts = writer.constants(&program.consts);
+    result.contracts = program.traits.iter().map(|one| writer.contract(one)).collect();
+    result.added = program.added.iter().map(|one| writer.added(one)).collect();
+    result.structs = program.classes.iter().map(|one| writer.class(one)).collect();
+    result.enums = program.enums.iter().map(|one| writer.enumeration(one)).collect();
+    result.functions = program.functions.iter().map(|one| writer.function(one, None)).collect();
+    result.kinds = writer.kinds();
+    result.parents = program.needs.tests_types.then(|| parents(program));
+
+    result.shown_distinct = program
+        .distinct
+        .iter()
+        .filter(|(name, _)| writer.shown.contains(name))
+        .map(|(name, _)| layout::type_name(name))
+        .collect();
+    result.error_sets = writer.errors.sets;
+    result.helpers = writer.helpers;
+    result
+}
+
+/// The parent handle for every class that can be named by a type test.
+fn parents(program: &Program) -> BTreeMap<String, String> {
+    let all = program.classes.iter().chain(&program.others);
+    let names: BTreeMap<_, _> =
+        all.clone().map(|c| (&c.name.path, layout::handle_name(&c.name))).collect();
+    all.filter_map(|c| Some((layout::handle_name(&c.name), names.get(c.parent.as_ref()?)?.clone())))
+        .collect()
+}
+
+/// The unwrapped defaults available to a Python caller, keyed by the checked expression's site.
+pub fn defaults(
+    program: &Program,
+    helpers: &mut BTreeSet<Helper>,
+    mut value: impl FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr,
+) -> BTreeMap<usize, rust::Expr> {
+    let functions =
+        program.functions.iter().filter(|one| one.is_python).flat_map(|one| &one.params);
+    let classes = program.classes.iter().filter(|one| one.is_python).flat_map(|one| {
+        let methods = one.maker.iter().chain(&one.methods);
+        one.fields.iter().chain(methods.flat_map(|f| &f.params))
+    });
+    let enums = program.enums.iter().filter(|one| one.is_python).flat_map(|one| {
+        let fields = one.variants.iter().flat_map(|v| &v.parts);
+        fields.chain(one.methods.iter().flat_map(|f| &f.params))
+    });
+
+    let mut result = BTreeMap::new();
+    for param in functions.chain(classes).chain(enums) {
+        let Some(default) = &param.default else { continue };
+        let expr = &default.value;
+        let inner = match &expr.kind {
+            program::ExprKind::Own(inner) | program::ExprKind::View(inner) => inner,
+            _ => expr,
+        };
+        result.entry(expr.span.start).or_insert_with(|| value(inner, &[], helpers));
+    }
+    result
+}
+
+impl File<'_> {
+    /// Constants are eager where the checked expression is a Rust constant.
+    pub fn constants(&mut self, values: &[program::Const]) -> Vec<rust::Const> {
+        values
+            .iter()
+            .map(|one| {
+                let is_made = !one.value.is_static_value();
+                let ty = &one.value.ty;
+                let written = match (is_made, ty) {
+                    (false, Type::Str) => "&str".to_owned(),
+                    (false, Type::Bytes) => "&[u8]".to_owned(),
+                    _ => layout::stored(ty),
+                };
+
+                rust::Const {
+                    name: layout::const_name(&one.name),
+                    public: is_public(&one.name),
+                    ty: written,
+                    value: (self.value)(&one.value, &one.vars, &mut self.helpers),
+                    is_made,
+                    thread_local: is_made
+                        && !layout::abilities(self.program, ty, Home::Shared).send,
+
+                    is_forward: matches!(
+                        one.value.kind,
+                        program::ExprKind::ClassConst { lazy: true, .. }
+                    ),
+                    span: one.span,
+                }
+            })
+            .collect()
+    }
+
+    /// A checked default expression or a call of its factory.
+    pub fn default_value(&mut self, one: &program::Param) -> Option<rust::Expr> {
+        let value = &one.default.as_ref()?.value;
+        Some((self.value)(value, &[], &mut self.helpers))
+    }
+}

@@ -16,7 +16,7 @@ pub enum Standard {
 }
 
 /// A Rust file.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Module {
     /// Whether nobody keeps the `.crn` file, so that no message may name it.
     pub stands_alone: bool,
