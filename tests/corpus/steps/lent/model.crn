@@ -1,0 +1,16 @@
+"""Functions that another file calls."""
+
+
+class Item:
+    count: int
+
+    def is_there(self) -> bool:  # lends self
+        return self.count > 0
+
+
+def total(items: list[Item]) -> int:  # lends items
+    return sum(item.count for item in items)
+
+
+def stored(mutable into: list[Item], item: Item):  # lends into
+    into.append(item)

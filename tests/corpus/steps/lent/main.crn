@@ -1,0 +1,157 @@
+"""Behind each function stand the parameters that stay with the caller."""
+
+from .model import Item, stored, total
+
+
+class Player:
+    name: str
+    hp: int
+    friends: list[Player]
+
+    def is_alive(self) -> bool:  # lends self
+        return self.hp > 0
+
+    def hit(self, mutable other: Player):  # lends self, other
+        other.hp -= 1 if self.is_alive() else 0
+
+    def joins(mutable self, other: Player):  # lends self
+        self.friends.append(other)
+
+    def meets(mutable self, mutable other: Player):  # lends
+        self.joins(other)
+        other.joins(self)
+
+    def itself(self) -> Player:  # lends
+        return self
+
+
+trait Shape:
+    def area(self, sizes: list[int]) -> int
+
+
+class Square(Shape):
+    side: int
+
+    def area(self, sizes: list[int]) -> int:  # lends
+        return self.side * len(sizes)
+
+
+class Team:
+    players: list[Player]
+    by_name: dict[str, Player]
+
+
+def looks(xs: list[int], d: dict[str, int], s: set[int]) -> str:  # lends xs, d, s
+    first = xs[0]
+    more = xs + [first]
+    return f"{xs} {len(d)} {1 in s} {sorted(xs)} {more == xs} {list(xs)}"
+
+
+def goes_through(players: list[Player]) -> int:  # lends players
+    out = 0
+    for player in players:
+        out += player.hp
+    return out
+
+
+def changes(mutable xs: list[int], mutable d: dict[str, int]):  # lends xs, d
+    xs.append(1)
+    xs.sort()
+    d["a"] = 1
+    xs.extend(xs)
+
+
+def given_back(xs: list[int]) -> list[int]:  # lends
+    return xs
+
+
+def one_of(xs: list[int], ys: list[int]) -> list[int]:  # lends
+    return min(xs, ys)
+
+
+def least(xs: list[int]) -> int:  # lends xs
+    return min(xs)
+
+
+def fallback(d: dict[str, list[int]], other: list[int]) -> int:  # lends d
+    return len(d.get("a", other))
+
+
+def in_a_tuple(xs: list[int], n: int) -> tuple[list[int], int]:  # lends
+    return xs, n
+
+
+def in_a_list(player: Player, other: Player) -> list[Player]:  # lends other
+    return [player, clone(other)]
+
+
+def in_an_object(players: list[Player]) -> Team:  # lends
+    return Team(players, {})
+
+
+def in_a_field(mutable team: Team, players: list[Player]):  # lends team
+    team.players = players
+
+
+def as_a_value(mutable team: Team, player: Player):  # lends team
+    team.by_name[player.name] = player
+
+
+def by_name(player: Player) -> int:  # lends
+    other = player
+    return other.hp
+
+
+def in_a_function(xs: list[int]) -> () -> int:  # lends
+    return lambda: len(xs)
+
+
+def passes(xs: list[int]) -> list[int]:  # lends
+    return passes_on(xs)
+
+
+def passes_on(xs: list[int]) -> list[int]:  # lends
+    return given_back(xs)
+
+
+def by_shape(xs: list[int]) -> int:  # lends xs
+    match xs:
+        case [one]:
+            return one
+        case [one, *_]:
+            return one + 1
+        case _:
+            return 0
+
+
+def even(xs: list[int], ys: list[int], n: int) -> list[int]:  # lends xs
+    if n == 0:
+        return ys
+    return odd(xs, ys, n - 1)
+
+
+def odd(xs: list[int], ys: list[int], n: int) -> list[int]:  # lends xs
+    if n == 0:
+        return []
+    return even(xs, ys, n - 1)
+
+
+def round_and_round(xs: list[int], n: int) -> int:  # lends xs
+    return len(xs) if n == 0 else round_and_round(xs, n - 1)
+
+
+def taken(xs: own list[int], ys: view list[int]) -> int:  # lends ys
+    return len(xs) + len(ys)
+
+
+def by_a_trait(shape: Square, sizes: list[int]) -> int:  # lends
+    return shape.area(sizes)
+
+
+def by_a_value(run: (list[int]) -> int, xs: list[int]) -> int:  # lends
+    return run(xs)
+
+
+def far(mutable items: list[Item], item: Item) -> int:  # lends items
+    stored(items, item)
+    return total(items) if item.is_there() else 0

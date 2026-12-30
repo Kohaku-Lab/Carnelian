@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::cargo::files::module_name;
 use crate::check::Exports;
+use crate::homes::Lends;
 use crate::program::Library;
 use crate::source::SourceFile;
 use crate::stdlib;
@@ -18,6 +19,8 @@ pub struct Offered {
     pub library: Library,
     /// The types for the errors of its functions that raise several, by the names of these.
     pub sets: BTreeMap<String, String>,
+    /// The parameters that stay with whoever calls its functions, by the names of these.
+    pub lends: Lends,
 }
 
 /// A file in the project or an embedded module.

@@ -42,6 +42,7 @@ pub use cargo::{build, eject, Crates};
 use cargo::{Found, Offered};
 use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
+use homes::Lends;
 use lower::forms::Module;
 use program::{Library, Program};
 use source::SourceFile;
@@ -117,6 +118,24 @@ pub fn steps_text(file: &SourceFile, crates: &mut Crates) -> Result<String, Vec<
     Ok(all.collect::<Vec<_>>().join("\n"))
 }
 
+/// The names of the parameters that stay with the caller, for each function of a file, or everything that is
+/// wrong with the file.
+pub fn lent(
+    file: &SourceFile,
+    crates: &mut Crates,
+) -> Result<BTreeMap<String, Vec<String>>, Vec<Diagnostic>> {
+    let program = program(file, crates)?;
+    let all = program.all_functions().map(|(one, class)| {
+        let class = class.map(|class| format!("{class}.")).unwrap_or_default();
+        let name = format!("{class}{}", one.name);
+
+        let places = program.lends.get(&name).into_iter().flatten();
+        let names = places.map(|at| one.vars[*at].name.clone()).collect();
+        (name, names)
+    });
+    Ok(all.collect())
+}
+
 /// The program of a file, or everything that is wrong with it.
 fn program(file: &SourceFile, crates: &mut Crates) -> Result<Program, Vec<Diagnostic>> {
     checked(file, crates).map(|(program, _)| program)
@@ -135,10 +154,12 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         }
     }
 
-    let (program, mut found, exports) = analyze(file, &module, crates);
+    let (mut program, mut found, exports) = analyze(file, &module, crates);
     if program::by_steps() {
         let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
-        found.extend(homes::check(&program, &wrong));
+        let (more, lends) = homes::check(&program, &wrong);
+        program.lends = lends;
+        found.extend(more);
         found.sort_by_key(|one| one.span.start);
     }
     match found.is_empty() {
@@ -158,7 +179,7 @@ fn analyze(
     }
 
     let mut library = Library::new();
-    let (mut near, mut sets) = (Near::new(), BTreeMap::new());
+    let (mut near, mut sets, mut lends) = (Near::new(), BTreeMap::new(), Lends::new());
     for import in &module.imports {
         let Some(path) = near_path(import) else {
             import.path.first().into_iter().for_each(|name| crates.look_into(&name.text));
@@ -173,6 +194,8 @@ fn analyze(
         let offered = offered(file, import, crates).map(|offered| {
             let own = offered.sets.iter().map(|(one, set)| (moved(&path, one), moved(&path, set)));
             sets.extend(own);
+            let far = offered.lends.into_iter();
+            lends.extend(far.map(|(one, all)| (moved(&path, &one), all)));
             library.extend(offered.library);
             offered.exports.seen_by(&path)
         });
@@ -181,6 +204,7 @@ fn analyze(
 
     let (mut program, found, exports) = check::check(module, file, crates.apis(), &near);
     program.sets = sets;
+    program.lends = lends;
     program.library = library;
     (program, found, exports)
 }
@@ -199,10 +223,11 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
             let mut library = std::mem::take(&mut program.library);
             let mut sets: BTreeMap<_, _> = lower::set_names(&program).into_iter().collect();
             sets.extend(program.sets.clone());
+            let lends = program.lends.clone();
             if let Some(key) = crates.files.standard() {
                 library.insert(key.to_owned(), Arc::new((program, other.clone())));
             }
-            Ok(Offered { exports, sets, library })
+            Ok(Offered { exports, sets, lends, library })
         }
 
         Err(found) if crates.files.standard().is_some() => {

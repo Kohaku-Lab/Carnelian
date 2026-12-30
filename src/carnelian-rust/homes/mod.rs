@@ -7,33 +7,37 @@
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `reach`: which types a value of a type can hold
-//! - `views`: what is only lent, and has to stay with its owner
+//! - `lent`: what a function only borrows from its caller
 //! - `refused`: what is said where a word does not hold
 
 mod calls;
 mod flow;
+mod lent;
 mod owners;
 mod reach;
 mod refused;
 mod state;
-mod views;
 
 use std::collections::BTreeMap;
 
 use crate::diagnostics::Diagnostic;
 use crate::homes::calls::Summary;
 use crate::homes::flow::Flow;
+use crate::homes::lent::kept;
 use crate::homes::reach::Reach;
 use crate::program::{Function, Program};
 use crate::source::Span;
 use crate::steps::{steps, Body};
 
+pub use lent::Lends;
+
 /// What functions do with what they get, by their names.
 pub type Summaries = BTreeMap<String, Summary>;
 
 /// Everything that changes something which its first line does not say it changes. A function in which
-/// something is wrong already, at one of the places `wrong`, is not looked at.
-pub fn check(program: &Program, wrong: &[Span]) -> Vec<Diagnostic> {
+/// something is wrong already, at one of the places `wrong`, is not looked at. With it comes what each
+/// function only borrows.
+pub fn check(program: &Program, wrong: &[Span]) -> (Vec<Diagnostic>, Lends) {
     let reach = Reach::new(program);
     let bodies: Vec<(String, Body)> = program
         .all_functions()
@@ -57,8 +61,8 @@ pub fn check(program: &Program, wrong: &[Span]) -> Vec<Diagnostic> {
     }
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
-    let views = bodies.iter().flat_map(|(_, body)| views::kept(body));
-    found.chain(views).collect()
+    let views = bodies.iter().flat_map(|(_, body)| kept(body));
+    (found.chain(views).collect(), lent::lends(program, &bodies))
 }
 
 /// Whether a place is in a function.

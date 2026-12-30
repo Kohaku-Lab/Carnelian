@@ -94,6 +94,27 @@ pub(super) fn goes_to(lines: &[Line], way: Way) -> bool {
 }
 
 impl Does {
+    /// The function of the program that it is about, with the class it belongs to.
+    pub fn name(&self) -> Option<String> {
+        match self.itself() {
+            Does::Function { name, .. } => Some(name.clone()),
+            Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
+                Some(format!("{class}.{name}"))
+            }
+            _ => None,
+        }
+    }
+
+    /// The places of the arguments that such a function says it only borrows.
+    pub fn views(&self) -> &[usize] {
+        match self.itself() {
+            Does::Function { views, .. }
+            | Does::Method { views, .. }
+            | Does::Static { views, .. } => views,
+            _ => &[],
+        }
+    }
+
     /// What is done, whether or not it has to be waited for.
     pub fn itself(&self) -> &Does {
         match self {

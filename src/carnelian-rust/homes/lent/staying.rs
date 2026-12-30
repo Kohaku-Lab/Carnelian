@@ -1,0 +1,104 @@
+//! Which parameters stay with the caller, because the function only uses them while it runs.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::homes::lent::holding::held;
+use crate::program::{ExprKind, Function, Program};
+use crate::steps::{Body, Does, Kept, Line, Slot, Step};
+use crate::types::Type;
+
+/// For each function, the places of the parameters that stay with the caller. One that is not here may
+/// keep all that it gets.
+pub type Lends = BTreeMap<String, BTreeSet<usize>>;
+
+/// What the functions of a file only use while they run, and those of other files.
+pub fn lends(program: &Program, bodies: &[(String, Body)]) -> Lends {
+    let mut lends = program.lends.clone();
+    for (name, body) in bodies {
+        lends.insert(name.clone(), given(body).filter(|_| !is_open(program, name)).collect());
+    }
+
+    // One that hands it on keeps it if the other one does, until nothing new is found.
+    loop {
+        let mut is_done = true;
+        for (name, body) in bodies {
+            let kept = kept(body, &lends);
+            let all = lends.entry(name.clone()).or_default();
+            let count = all.len();
+            all.retain(|slot| !kept.contains(slot));
+            is_done &= all.len() == count;
+        }
+
+        if is_done {
+            return lends;
+        }
+    }
+}
+
+/// The parameters that are pointers.
+fn given(body: &Body) -> impl Iterator<Item = Slot> + '_ {
+    let is_pointer =
+        |ty: &Type| matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..));
+    let is_given = |one: &Kept| one.given.is_some() && !one.is_own;
+    let params = body.slots.iter().enumerate().filter(move |(_, one)| is_given(one));
+    params.filter(move |(_, one)| is_pointer(&one.ty)).map(|(slot, _)| slot)
+}
+
+/// Whether a method does what a trait asks for, so that others may do it in their own way.
+fn is_open(program: &Program, name: &str) -> bool {
+    let Some((class, method)) = name.rsplit_once('.') else { return false };
+    let is_it = |one: &Function| one.name == method;
+    let is_added =
+        program.added.iter().any(|one| one.key == class && one.methods.iter().any(is_it));
+
+    let mut all = program.all_functions().filter(|(one, of)| is_it(one) && *of == Some(class));
+    is_added
+        || program.traits.iter().any(|one| one.name == class)
+        || all.any(|(one, _)| one.contract.is_some())
+}
+
+/// The slots of what somebody has after these steps.
+fn kept(body: &Body, lends: &Lends) -> BTreeSet<Slot> {
+    let mut kept = BTreeSet::new();
+    find(body, &body.lines, lends, &mut kept);
+    kept
+}
+
+/// Goes through these lines and the blocks below them.
+fn find(body: &Body, lines: &[Line], lends: &Lends, kept: &mut BTreeSet<Slot>) {
+    for line in lines {
+        match &line.step {
+            // Nobody knows what Rust does with it.
+            Step::Rust(_) => kept.extend(given(body)),
+
+            Step::Call { does, args, .. } | Step::Try { does, args, .. } => {
+                if let Does::Crate(call) = does.itself() {
+                    let values = call.values().into_iter().zip(args);
+                    let taken = values.filter(|(one, _)| !matches!(one.kind, ExprKind::Lend(_)));
+                    kept.extend(taken.map(|(_, slot)| *slot));
+                }
+            }
+            _ => {}
+        }
+
+        // Which method runs is only known for an object of that very class.
+        let stays = |does: &Does, at: usize| {
+            let is_exact =
+                |slot: &Slot| matches!(body.slots[*slot].ty, Type::Class(..) | Type::Enum(_));
+            let is_known =
+                !matches!(does, Does::Method { .. }) || first(&line.step).is_some_and(is_exact);
+            let known = does.name().and_then(|name| lends.get(&name));
+            is_known && known.is_some_and(|all| all.contains(&at)) || does.views().contains(&at)
+        };
+        kept.extend(held(&line.step, &stays));
+        line.step.below().into_iter().for_each(|below| find(body, below, lends, kept));
+    }
+}
+
+/// The first argument of a call.
+fn first(step: &Step) -> Option<&Slot> {
+    match step {
+        Step::Call { args, .. } | Step::Try { args, .. } => args.first(),
+        _ => None,
+    }
+}

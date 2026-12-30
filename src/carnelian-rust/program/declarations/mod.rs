@@ -31,6 +31,8 @@ pub struct Program {
     pub other_enums: Vec<Enum>,
     /// The types for the errors of the functions of other files that raise several, by the names of these.
     pub sets: BTreeMap<String, String>,
+    /// The places of the parameters that stay with the caller, by the names of the functions.
+    pub lends: BTreeMap<String, BTreeSet<usize>>,
     /// The traits of other files that methods belong to, by the names of the type and the method.
     pub brought: BTreeMap<(String, String), String>,
     /// Distinct scalars with the types of their values.
