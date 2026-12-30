@@ -233,8 +233,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     if *one.get("blanket_impl") != Json::Null {
         return super::associated::blanket(doc, one, path);
     }
-    let mut scope = Scope::default();
-    scope.read(doc, one.get("generics")).ok()?;
+    let (mut scope, projected) = super::associated::implementation(doc, one.get("generics"))?;
     let target = shape(doc, one.get("for"), &scope).ok()?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
@@ -247,7 +246,8 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     // What stands for a type that nobody has to say is of no interest.
     let is_in = |name: &str| target.has(&|one| matches!(one, Shape::Open(of) if of == name));
     let associated = super::associated::definitions(doc, one, &scope, &path);
-    let open = scope.open.into_iter().filter(|one| is_in(&one.name)).collect();
+    let inputs = scope.open.into_iter().filter(|one| is_in(&one.name));
+    let open = inputs.chain(projected).collect();
     Some(Impl { of: path, target, open, item, associated })
 }
 

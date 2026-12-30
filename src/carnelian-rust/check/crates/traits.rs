@@ -78,7 +78,7 @@ impl Checker {
     fn meets(&self, open: &[Open], chosen: &Chosen, deep: usize) -> bool {
         open.iter().all(|one| {
             let ty = chosen.get(&one.name);
-            ty.is_none_or(|ty| one.traits.iter().all(|of| self.has_it(ty, of, deep - 1)))
+            ty.is_some_and(|ty| one.traits.iter().all(|of| self.has_it(ty, of, deep - 1)))
         })
     }
 

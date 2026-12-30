@@ -5,7 +5,72 @@ use std::collections::BTreeMap;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Equality, Impl, Json, Shape};
+use crate::imports::{Equality, Impl, Json, Open, Shape};
+
+/// The scope of an implementation and its bounds on associated types.
+pub(super) fn implementation(doc: Doc, generics: &Json) -> Option<(Scope, Vec<Open>)> {
+    let mut scope = Scope::default();
+    let predicates = generics.get("where_predicates").items();
+    let direct = |rule: &Json| {
+        let bound = rule.get("bound_predicate");
+        *bound == Json::Null || !bound.get("type").get("generic").text().is_empty()
+    };
+    if predicates.iter().all(direct) {
+        scope.read(doc, generics).ok()?;
+        return Some((scope, Vec::new()));
+    }
+
+    let Json::Object(mut plain) = generics.clone() else { return None };
+    let Json::List(rules) = plain.get_mut("where_predicates")? else { return None };
+    rules.retain(direct);
+    scope.read(doc, &Json::Object(plain)).ok()?;
+
+    let mut extra = Vec::new();
+    for rule in predicates.iter().filter(|rule| !direct(rule)) {
+        let bound = rule.get("bound_predicate");
+        let ty = bound.get("type");
+        let bounds = bound.get("bounds").items();
+        if !bounds.iter().all(plain_trait) {
+            return None;
+        }
+        if ty.only().0 == "resolved_path" && *ty.get("resolved_path").get("args") == Json::Null {
+            continue;
+        }
+
+        let path = ty.get("qualified_path");
+        let part = projection(doc, path, &mut scope, extra.len())?;
+        let refs = bounds.iter().collect::<Vec<_>>();
+        let (traits, equalities) = super::open::traits(doc, &refs, &scope).ok()?;
+        extra.push(Open { name: part, traits, equalities });
+    }
+    Some((scope, extra))
+}
+
+/// A trait whose arguments do not introduce further type or lifetime requirements.
+fn plain_trait(bound: &Json) -> bool {
+    let one = bound.get("trait_bound");
+    one.get("modifier").text() == "none"
+        && one.get("generic_params").items().is_empty()
+        && *one.get("trait").get("args") == Json::Null
+}
+
+/// Binds a fresh name to the associated type in `<T as Trait>::Part: Bound`.
+fn projection(doc: Doc, path: &Json, scope: &mut Scope, at: usize) -> Option<String> {
+    let of = path.get("trait");
+    if *of.get("args") != Json::Null || *path.get("args") != Json::Null {
+        return None;
+    }
+    let name = path.get("name").text();
+    let id = of.get("id");
+    let owner = declares(doc, id, name).or_else(|| doc.path(id))?;
+
+    let target = path.get("self_type").get("generic").text();
+    let param = scope.open.iter_mut().find(|one| one.name == target)?;
+    let key = format!("@{at}");
+    let shape = Shape::Open(key.clone());
+    param.equalities.push(Equality { owner, name: name.to_owned(), shape });
+    Some(key)
+}
 
 /// An implementation for every `T` satisfying its bounds, rather than the example Rust lists it on.
 pub(super) fn blanket(doc: Doc, one: &Json, of: String) -> Option<Impl> {

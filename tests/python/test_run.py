@@ -326,6 +326,47 @@ def main():
     assert run(folder, "def main():\n    _ = 7\n    print(_)\n") == (0, "7\n", "")
 
 
+def test_discarded_assignments_are_independent(folder: Path):
+    """An unread underscore keeps neither the preceding type nor an alias to the source."""
+    program = """from rust.regex import Regex
+
+
+def made() -> int:
+    print("made")
+    return 3
+
+
+def main():
+    _ = made()
+    word = Regex("aa") or stop
+    _ = word.is_match("aa")
+    row = [1]
+    _ = row
+    row.append(2)
+    print(row)
+"""
+    assert run(folder, program) == (0, "made\n[1, 2]\n", "")
+
+
+def test_datetime_order_uses_the_offset_trait_bounds(folder: Path):
+    """The Clone and Copy implementations require the time zone's associated offset type."""
+    program = """from rust.chrono import DateTime, Utc
+
+
+def order(mutable values: list[DateTime[Utc]]):
+    values.sort()
+
+
+def main():
+    later = DateTime.from_timestamp(9, 0) or stop
+    first = DateTime.from_timestamp(3, 0) or stop
+    times = [later, first]
+    order(times)
+    print(times[0].timestamp(), times[1].timestamp(), later.timestamp())
+"""
+    assert run(folder, program) == (0, "3 9 9\n", "")
+
+
 def test_a_single_concrete_impl_can_supply_the_owner_type(folder: Path):
     """Reader.from_path and DateTime.from_timestamp belong to specific Rust types."""
     (folder / "people.csv").write_text("name,age\nRay,2\nSue,5\n", encoding="utf-8")

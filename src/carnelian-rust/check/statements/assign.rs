@@ -17,9 +17,15 @@ impl Checker {
         value: &tree::Expr,
     ) -> StmtKind {
         self.is_not_const(name);
+        let said = ty.map(|written| self.type_of(written));
+        if name.text == "_" && !self.mentions.iter().any(|one| one.name == "_") {
+            let value = self.assigned("_", said.as_ref(), value);
+            let var = self.variable("_", value.ty.clone(), Role::Local, name.span);
+            return StmtKind::Set { var, value, is_first: true };
+        }
+
         let before = self.names.get(&name.text).cloned();
         let known = self.type_of_name(&name.text);
-        let said = ty.map(|written| self.type_of(written));
 
         if let (Some(known), Some(said)) = (&known, &said) {
             if !known.takes(said) {
@@ -130,13 +136,6 @@ impl Checker {
             (Role::Item, Some(from)) => self.is_lasting(from),
             _ => false,
         }
-    }
-
-    /// Whether a name meant what a `with` holds, right in the lines of that, and is not said behind them.
-    fn is_done_with(&self, before: &Binding) -> bool {
-        let is_in_loop = self.loops.iter().any(|around| around.span.start > before.site);
-        let is_right_there = before.depth + 1 == self.depth && !is_in_loop;
-        is_right_there && self.is_only_held(&before.name, before.site, None)
     }
 
     /// Lets the names of parts that change mean the place itself. The function is checked again then.

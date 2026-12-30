@@ -2758,6 +2758,7 @@ impl std::clone::Clone type std::iter::Map 2 open I open F 2 I 1 std::clone::Clo
 impl std::clone::Clone type std::iter::MapWhile 2 open I open P 2 I 1 std::clone::Clone P 1 std::clone::Clone -
 impl std::clone::Clone type std::iter::Once 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::iter::OnceWith 1 open F 1 F 1 std::clone::Clone -
+impl std::clone::Clone type std::iter::Peekable 1 open I 2 I 2 std::clone::Clone std::iter::Iterator = std::iter::Iterator Item open @0 @0 1 std::clone::Clone -
 impl std::clone::Clone type std::iter::Repeat 1 open A 1 A 1 std::clone::Clone -
 impl std::clone::Clone type std::iter::RepeatN 1 open A 1 A 1 std::clone::Clone -
 impl std::clone::Clone type std::iter::RepeatWith 1 open F 1 F 1 std::clone::Clone -
@@ -3467,6 +3468,7 @@ impl std::fmt::Debug type std::iter::Map 2 open I open F 2 I 1 std::fmt::Debug F
 impl std::fmt::Debug type std::iter::MapWhile 2 open I open P 2 I 1 std::fmt::Debug P 0 -
 impl std::fmt::Debug type std::iter::Once 1 open T 1 T 1 std::fmt::Debug -
 impl std::fmt::Debug type std::iter::OnceWith 1 open F 1 F 0 -
+impl std::fmt::Debug type std::iter::Peekable 1 open I 2 I 2 std::fmt::Debug std::iter::Iterator = std::iter::Iterator Item open @0 @0 1 std::fmt::Debug -
 impl std::fmt::Debug type std::iter::Repeat 1 open A 1 A 1 std::fmt::Debug -
 impl std::fmt::Debug type std::iter::RepeatN 1 open A 1 A 1 std::fmt::Debug -
 impl std::fmt::Debug type std::iter::RepeatWith 1 open F 1 F 0 -
@@ -4278,6 +4280,7 @@ impl std::marker::Send type std::iter::Empty 1 open T 1 T 0 -
 impl std::marker::Send type std::iter::Enumerate 1 open I 1 I 1 std::marker::Send -
 impl std::marker::Send type std::iter::Filter 2 open I open P 2 I 1 std::marker::Send P 1 std::marker::Send -
 impl std::marker::Send type std::iter::FilterMap 2 open I open F 2 I 1 std::marker::Send F 1 std::marker::Send -
+impl std::marker::Send type std::iter::FlatMap 3 open I open U open F 4 I 1 std::marker::Send U 0 = std::iter::IntoIterator IntoIter open @0 F 1 std::marker::Send @0 1 std::marker::Send -
 impl std::marker::Send type std::iter::FromFn 1 open F 1 F 1 std::marker::Send -
 impl std::marker::Send type std::iter::Fuse 1 open I 1 I 1 std::marker::Send -
 impl std::marker::Send type std::iter::Inspect 2 open I open F 2 I 1 std::marker::Send F 1 std::marker::Send -
@@ -4285,6 +4288,7 @@ impl std::marker::Send type std::iter::Map 2 open I open F 2 I 1 std::marker::Se
 impl std::marker::Send type std::iter::MapWhile 2 open I open P 2 I 1 std::marker::Send P 1 std::marker::Send -
 impl std::marker::Send type std::iter::Once 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::iter::OnceWith 1 open F 1 F 1 std::marker::Send -
+impl std::marker::Send type std::iter::Peekable 1 open I 2 I 1 std::marker::Send = std::iter::Iterator Item open @0 @0 1 std::marker::Send -
 impl std::marker::Send type std::iter::Repeat 1 open A 1 A 1 std::marker::Send -
 impl std::marker::Send type std::iter::RepeatN 1 open A 1 A 1 std::marker::Send -
 impl std::marker::Send type std::iter::RepeatWith 1 open F 1 F 1 std::marker::Send -
@@ -4518,6 +4522,7 @@ impl std::marker::Sync type std::iter::Empty 1 open T 1 T 0 -
 impl std::marker::Sync type std::iter::Enumerate 1 open I 1 I 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::Filter 2 open I open P 2 I 1 std::marker::Sync P 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::FilterMap 2 open I open F 2 I 1 std::marker::Sync F 1 std::marker::Sync -
+impl std::marker::Sync type std::iter::FlatMap 3 open I open U open F 4 I 1 std::marker::Sync U 0 = std::iter::IntoIterator IntoIter open @0 F 1 std::marker::Sync @0 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::FromFn 1 open F 1 F 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::Fuse 1 open I 1 I 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::Inspect 2 open I open F 2 I 1 std::marker::Sync F 1 std::marker::Sync -
@@ -4525,6 +4530,7 @@ impl std::marker::Sync type std::iter::Map 2 open I open F 2 I 1 std::marker::Sy
 impl std::marker::Sync type std::iter::MapWhile 2 open I open P 2 I 1 std::marker::Sync P 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::Once 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::OnceWith 1 open F 1 F 1 std::marker::Sync -
+impl std::marker::Sync type std::iter::Peekable 1 open I 2 I 1 std::marker::Sync = std::iter::Iterator Item open @0 @0 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::Repeat 1 open A 1 A 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::RepeatN 1 open A 1 A 1 std::marker::Sync -
 impl std::marker::Sync type std::iter::RepeatWith 1 open F 1 F 1 std::marker::Sync -
@@ -4772,6 +4778,7 @@ impl std::marker::Unpin type std::iter::Empty 1 open T 1 T 0 -
 impl std::marker::Unpin type std::iter::Enumerate 1 open I 1 I 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Filter 2 open I open P 2 I 1 std::marker::Unpin P 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::FilterMap 2 open I open F 2 I 1 std::marker::Unpin F 1 std::marker::Unpin -
+impl std::marker::Unpin type std::iter::FlatMap 3 open I open U open F 4 I 1 std::marker::Unpin U 0 = std::iter::IntoIterator IntoIter open @0 F 1 std::marker::Unpin @0 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::FromFn 1 open F 1 F 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Fuse 1 open I 1 I 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Inspect 2 open I open F 2 I 1 std::marker::Unpin F 1 std::marker::Unpin -
@@ -4779,6 +4786,7 @@ impl std::marker::Unpin type std::iter::Map 2 open I open F 2 I 1 std::marker::U
 impl std::marker::Unpin type std::iter::MapWhile 2 open I open P 2 I 1 std::marker::Unpin P 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Once 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::OnceWith 1 open F 1 F 1 std::marker::Unpin -
+impl std::marker::Unpin type std::iter::Peekable 1 open I 2 I 1 std::marker::Unpin = std::iter::Iterator Item open @0 @0 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::Repeat 1 open A 1 A 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::RepeatN 1 open A 1 A 1 std::marker::Unpin -
 impl std::marker::Unpin type std::iter::RepeatWith 1 open F 1 F 1 std::marker::Unpin -
