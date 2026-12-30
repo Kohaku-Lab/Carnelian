@@ -1703,6 +1703,10 @@ fn is_multicast looks 0 0 0 bool - 0 -
 fn is_unspecified looks 0 0 0 bool - 0 -
 fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 -
 type std::net::Ipv4Addr owns 0
+associated BITS int u32
+associated BROADCAST type std::net::Ipv4Addr 0
+associated LOCALHOST type std::net::Ipv4Addr 0
+associated UNSPECIFIED type std::net::Ipv4Addr 0
 fn from_bits none 0 0 1 bits int u32 type std::net::Ipv4Addr 0 - 0 -
 no from_octets it takes an array
 fn is_broadcast looks 0 0 0 bool - 0 -
@@ -1718,6 +1722,9 @@ fn to_bits uses 0 0 0 int u32 - 0 -
 fn to_ipv6_compatible looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
 fn to_ipv6_mapped looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
 type std::net::Ipv6Addr owns 0
+associated BITS int u32
+associated LOCALHOST type std::net::Ipv6Addr 0
+associated UNSPECIFIED type std::net::Ipv6Addr 0
 fn from_bits none 0 0 1 bits int u128 type std::net::Ipv6Addr 0 - 0 -
 no from_octets it takes an array
 no from_segments it takes an array
@@ -2028,6 +2035,8 @@ fn stdout changes 1 T 0 1 cfg type std::process::Stdio 0 mut std::process::Comma
 type std::process::CommandArgs borrows 0
 type std::process::CommandEnvs borrows 0
 type std::process::ExitCode owns 0
+associated FAILURE type std::process::ExitCode 0
+associated SUCCESS type std::process::ExitCode 0
 type std::process::ExitStatus owns 0
 fn code looks 0 0 0 maybe int i32 - 0 -
 fn success looks 0 0 0 bool - 0 -
@@ -2182,6 +2191,8 @@ fn std::thread::spawn none 2 F T 1 T 1 std::marker::Send 1 f fnonce+static+send 
 fn std::thread::yield_now none 0 0 0 () - 0 -
 other std::time a module
 type std::time::Duration owns 0
+associated MAX type std::time::Duration 0
+associated ZERO type std::time::Duration 0
 fn abs_diff uses 0 0 1 other type std::time::Duration 0 type std::time::Duration 0 - 0 -
 fn as_micros looks 0 0 0 int u128 - 0 -
 fn as_millis looks 0 0 0 int u128 - 0 -
@@ -2227,6 +2238,7 @@ fn elapsed looks 0 0 0 type std::time::Duration 0 - 0 -
 fn now none 0 0 0 type std::time::Instant 0 - 0 -
 fn saturating_duration_since looks 0 0 1 earlier type std::time::Instant 0 type std::time::Duration 0 - 0 -
 type std::time::SystemTime owns 0
+associated UNIX_EPOCH type std::time::SystemTime 0
 fn checked_add looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::SystemTime 0 - 0 -
 fn checked_sub looks 0 0 1 duration type std::time::Duration 0 maybe type std::time::SystemTime 0 - 0 -
 fn duration_since looks 0 0 1 earlier type std::time::SystemTime 0 type std::time::Duration 0 std::time::SystemTimeError 0 -

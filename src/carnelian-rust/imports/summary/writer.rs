@@ -2,6 +2,11 @@
 
 use crate::imports::{Api, Bounds, CallKind, Callable, Item, Open, Receiver, Shape, Signature};
 
+/// A field or an associated constant of the preceding type.
+fn member(kind: &str, name: &str, ty: &Shape) -> String {
+    format!("{kind} {name} {}", shape(ty))
+}
+
 /// The whole text.
 pub fn write(api: &Api) -> String {
     let mut lines = Vec::new();
@@ -22,8 +27,8 @@ pub fn write(api: &Api) -> String {
             Item::Type(one) => {
                 let borrows = lifetimes(one.lifetimes);
                 lines.push(format!("type {path} {borrows} {}", counted(&one.open)));
-                let field = |(name, one): (&String, &Shape)| format!("field {name} {}", shape(one));
-                lines.extend(one.fields.iter().map(field));
+                lines.extend(one.fields.iter().map(|(n, ty)| member("field", n, ty)));
+                lines.extend(one.constants.iter().map(|(n, ty)| member("associated", n, ty)));
                 lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
             }
 

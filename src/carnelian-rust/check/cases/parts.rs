@@ -128,8 +128,19 @@ impl Checker {
 
             (CaseKind::List(_), _) => self.other_case(case, "a list", ty, found),
             (CaseKind::Tuple(_), _) => self.other_case(case, "several values", ty, found),
+
             (CaseKind::Made { path, .. }, _) => {
                 let path: Vec<&str> = path.iter().map(|name| name.text.as_str()).collect();
+                if let [owner, name] = path.as_slice() {
+                    let of = self.taken_type(owner).and_then(|path| self.type_at(path));
+                    if of.is_some_and(|one| one.constants.contains_key(*name)) {
+                        let message = "a Rust constant cannot be used as a case".to_owned();
+                        let write = format!("case value if value == {owner}.{name}:");
+                        self.wrong_type(case.span, message, "compare it instead", write);
+                        return self.nameless(case, found);
+                    }
+                }
+
                 self.other_case(case, &format!("`{}`", path.join(".")), ty, found)
             }
             (CaseKind::Rest(_), _) => {

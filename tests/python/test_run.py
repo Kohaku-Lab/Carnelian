@@ -31,6 +31,28 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_rust_constants_belong_to_their_types(folder: Path):
+    """Use constants as arguments, values, receivers and operands of a guard."""
+    program = """from rust.std.net import Ipv4Addr as IP
+from rust.std.time import Duration
+
+
+def local(address: IP) -> bool:
+    match address:
+        case value if value == IP.LOCALHOST:
+            return True
+        case _:
+            return False
+
+
+def main():
+    wait = Duration.ZERO
+    print(wait.as_secs(), IP.BITS, IP.LOCALHOST.is_loopback())
+    print(local(IP.LOCALHOST), local(IP.BROADCAST))
+"""
+    assert run(folder, program) == (0, "0 32 True\nTrue False\n", "")
+
+
 def test_writing_text_and_bytes_through_as_ref(folder: Path):
     """Named and anonymous AsRef bounds both accept UTF-8 text and binary data."""
     program = r"""from rust.std.fs import write as save

@@ -44,18 +44,19 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
         "type" => {
             let lifetimes = lifetimes(words.next()?)?;
             let open = many(&mut words, |words| words.next().map(str::to_owned))?;
+
             let (functions, fields) = (BTreeMap::new(), BTreeMap::new());
             let path = name.clone();
-            let one = RustType { path, open, lifetimes, functions, fields, data: None };
+            let constants = BTreeMap::new();
+            let one = RustType { path, open, lifetimes, functions, fields, constants, data: None };
             last.clone_from(&name);
             api.items.insert(name, Item::Type(one));
         }
 
-        "field" => {
-            let one = shape(&mut words)?;
-            if let Some(Item::Type(of)) = api.items.get_mut(last) {
-                of.fields.insert(name, one);
-            }
+        "field" | "associated" => {
+            let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
+            let map = if kind == "field" { &mut of.fields } else { &mut of.constants };
+            map.insert(name, shape(&mut words)?);
         }
 
         "trait" => {

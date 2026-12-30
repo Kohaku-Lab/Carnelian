@@ -33,6 +33,7 @@ impl RustCall {
     pub fn written(&self) -> &str {
         match &self.name {
             RustName::Path(name)
+            | RustName::Constant(name)
             | RustName::OfType(_, _, name)
             | RustName::Associated(_, _, name) => name,
             RustName::Method(name) | RustName::OfTrait(_, name) | RustName::Field(name) => name,
@@ -46,6 +47,8 @@ impl RustCall {
 pub enum RustName {
     /// The path of a function.
     Path(String),
+    /// The path of an associated constant.
+    Constant(String),
     /// A function of a type, which has these types in its brackets.
     OfType(String, Vec<Type>, String),
     /// An associated function called through its trait.

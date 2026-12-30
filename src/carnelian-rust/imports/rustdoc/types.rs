@@ -27,8 +27,10 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         lifetimes: params.iter().filter(|one| is_kind(one, "lifetime")).count(),
         functions: BTreeMap::new(),
         fields: BTreeMap::new(),
+        constants: BTreeMap::new(),
         data: None,
     };
+
     found.fields = fields(doc, &found, inner);
 
     for id in inner.get("impls").items() {
@@ -42,20 +44,31 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         }
 
         // Its own functions. One that several blocks have, for some of its forms, is that of none.
-        let block = block(doc, &found, params, one);
-        for id in one.get("items").items() {
-            let public = doc.item(id).filter(|(_, item)| doc.shows(item));
-            let Some((_, item)) = public.filter(|(_, one)| one.get("inner").only().0 == "function")
-            else {
-                continue;
-            };
-
-            let made = block.as_ref().map_err(Clone::clone);
-            let made = made.and_then(|block| signature(doc, item, Some(block)));
-            found.functions.insert(item.get("name").text().to_owned(), made);
-        }
+        members(doc, &mut found, params, one);
     }
     found
+}
+
+/// Public functions and associated constants of a type.
+fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Json) {
+    let block = block(doc, found, params, one);
+    for id in one.get("items").items() {
+        let public = doc.item(id).filter(|(_, item)| doc.shows(item));
+        let Some((doc, item)) = public else { continue };
+        let name = item.get("name").text().to_owned();
+        let (kind, inner) = item.get("inner").only();
+
+        if kind == "function" {
+            let made = block.as_ref().map_err(Clone::clone);
+            let made = made.and_then(|block| signature(doc, item, Some(block)));
+            found.functions.insert(name, made);
+        } else if kind == "assoc_const" && params.is_empty() {
+            let Ok(block) = &block else { continue };
+            if let Ok(ty) = shape(doc, inner.get("type"), &block.scope) {
+                found.constants.insert(name, ty);
+            }
+        }
+    }
 }
 
 /// The fields of a struct that a program can read.

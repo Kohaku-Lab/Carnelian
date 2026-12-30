@@ -3,10 +3,11 @@
 use crate::check::checker::Checker;
 use crate::check::crates::calls::Called;
 use crate::check::crates::Written;
+use crate::diagnostics::Kind;
 use crate::imports::{Receiver, Shape, Signature};
 use crate::program::{Expr, ExprKind, RustName};
 use crate::syntax::tree;
-use crate::types::Type;
+use crate::types::{Chosen, Type};
 
 impl Checker {
     /// What a field of a crate's type holds, if everybody can read it.
@@ -15,6 +16,26 @@ impl Checker {
             return None;
         };
         self.type_at(&one.path)?.fields.get(name).cloned()
+    }
+
+    /// `Type.NAME`, including a constant reached through a re-export.
+    pub fn rust_constant(
+        &mut self,
+        owner: &str,
+        name: &tree::Name,
+        whole: &tree::Expr,
+    ) -> (ExprKind, Type) {
+        let path = self.taken_type(owner).unwrap_or_default();
+        let gives = self.type_at(path).and_then(|ty| ty.constants.get(&name.text));
+        let Some(gives) = gives.cloned() else {
+            let message = format!("`{owner}` has no public constant `{}`", name.text);
+            self.wrong(Kind::Name, name.span, message);
+            return self.broken();
+        };
+
+        let path = RustName::Constant(format!("{path}::{}", name.text));
+        let called = Called { path, name: &name.text, of: None, known: Chosen::new() };
+        self.member_value(called, gives, whole)
     }
 
     /// `of.name`, which is read like a method that takes nothing and lends what it gives.
@@ -29,20 +50,30 @@ impl Checker {
         let open = self.type_at(&one.path).map(|one| one.open.clone()).unwrap_or_default();
         let known = open.into_iter().zip(one.args).collect();
 
+        let path = RustName::Field(name.text.clone());
+        let called = Called { path, name: &name.text, of: Some(of), known };
+        self.member_value(called, gives, whole)
+    }
+
+    /// A field or a constant as a value with no arguments.
+    fn member_value(
+        &mut self,
+        called: Called,
+        gives: Shape,
+        whole: &tree::Expr,
+    ) -> (ExprKind, Type) {
         let signature = Signature {
             is_async: false,
-            receiver: Some(Receiver::Looks),
+            receiver: called.of.as_ref().map(|_| Receiver::Looks),
             generics: Vec::new(),
             open: Vec::new(),
             params: Vec::new(),
             gives,
             raises: None,
             lends: Vec::new(),
-            lends_itself: true,
+            lends_itself: called.of.is_some(),
         };
 
-        let path = RustName::Field(name.text.clone());
-        let called = Called { path, name: &name.text, of: Some(of), known };
         let written = Written { args: &[], brackets: None, wanted: None, call: whole };
         self.call_rust(called, &Ok(signature), written)
     }

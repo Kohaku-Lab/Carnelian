@@ -59,6 +59,11 @@ impl Checker {
         if let Some(one) = self.class_named(of) {
             return self.class_attribute(&one, name);
         }
+        if let tree::ExprKind::Name(owner) = &of.kind {
+            if self.meaning(owner).is_none() && self.taken_type(owner).is_some() {
+                return self.rust_constant(owner, name, whole);
+            }
+        }
         self.field(of, name, whole)
     }
 

@@ -16,7 +16,7 @@ class Stock:
 async def fetch(client: Client, url: str) -> Stock raises HttpError:
     reply = await client.get(url).send() or raise
     status: StatusCode = reply.status()
-    if not status.is_success():
+    if status != StatusCode.OK:
         print("HTTP", status.as_u16())
     checked = reply.error_for_status() or raise
     return await checked.json[Stock]() or raise

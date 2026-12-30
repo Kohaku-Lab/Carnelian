@@ -1,0 +1,13 @@
+from rust.std.time import Duration
+
+
+def missing() -> Duration:
+    return Duration.UNKNOWN
+
+
+def matches(elapsed: Duration) -> bool:
+    match elapsed:
+        case Duration.ZERO:
+            return True
+        case _:
+            return False

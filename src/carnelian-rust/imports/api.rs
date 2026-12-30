@@ -74,6 +74,7 @@ pub struct RustType {
     pub functions: BTreeMap<String, Callable>,
     /// The fields that everybody can read, as they are lent.
     pub fields: BTreeMap<String, Shape>,
+    pub constants: BTreeMap<String, Shape>,
     /// What it holds, when it is of the project itself and a program can see all of that.
     pub data: Option<Data>,
 }

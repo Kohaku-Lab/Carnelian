@@ -39,6 +39,7 @@ impl Lowerer<'_> {
                 without_a_mark(of).method(&format!("{}{brackets}", name(method)), args)
             }
 
+            (RustName::Constant(path), _) => Expr::name(path),
             (RustName::Field(field), Some(of)) => lent_field(self.plain(of), field, &call.gives),
 
             (RustName::Associated(ty, path, method), _) => {

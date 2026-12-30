@@ -1,0 +1,10 @@
+main.crn:5:21: name: `Duration` has no public constant `UNKNOWN`
+  |
+5 |     return Duration.UNKNOWN
+  |                     ^^^^^^^
+
+main.crn:10:14: type: a Rust constant cannot be used as a case
+   |
+10 |         case Duration.ZERO:
+   |              ^^^^^^^^^^^^^
+   = compare it instead: case value if value == Duration.ZERO:
