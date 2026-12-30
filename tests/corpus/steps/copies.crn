@@ -1,0 +1,36 @@
+"""A copy that the program asks for has nothing in common with what it was made of."""
+
+
+class Bag:
+    owner: str
+    items: list[list[int]]
+    next: Bag | None = None
+
+
+enum Found:
+    Nothing
+    In(bag: Bag, at: int)
+
+
+def main():
+    first = Bag("ann", [[1], [2]])
+    second = Bag("bo", [[3]], first)
+    copy = clone(second)
+    second.items[0].append(4)
+    first.owner = "cy"
+    print(second, copy)
+
+    found = Found.In(first, 1)
+    kept = clone(found)
+    first.items.clear()
+    match kept:
+        case Found.In(bag, at):
+            print(bag.items, at, first.items)
+        case Found.Nothing:
+            print("nothing")
+
+    rows = [[1, 2, 3], [4]]
+    others = clone(rows)
+    rows[0][1:] = rows[1]
+    rows[1].append(5)
+    print(rows, others)

@@ -35,8 +35,11 @@ fn steps() {
         let file = SourceFile::new(name, &text);
 
         let made = steps_text(&file, &mut Crates::near(&file.name)).unwrap_or_else(|found| {
-            found.iter().map(|one| render(one, &file)).collect::<Vec<_>>().join("\n")
+            let found: Vec<String> = found.iter().map(|one| render(one, &file)).collect();
+            panic!("{}", found.join("\n"))
         });
+        assert!(!made.contains("missing "), "{name} has a part without steps:\n{made}");
+
         let expected = path.with_extension("txt");
         if is_new {
             fs::write(&expected, &made).unwrap();

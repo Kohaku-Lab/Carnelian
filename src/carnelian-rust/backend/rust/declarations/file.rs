@@ -144,7 +144,11 @@ fn types(out: &mut Rust, module: &Module) {
             super::unions::write(out, one, union, has_open_text);
         } else {
             enumeration(out, one);
+
             enum_fields(out, one);
+            if module.helpers.contains(&Helper::Apart) {
+                super::apart::of_enum(out, one);
+            }
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
         }
     }
@@ -165,6 +169,7 @@ fn scalars(out: &mut Rust, module: &Module) {
         out.line(2, "crn::Repr::write(&self.0, out);", None);
         out.line(1, "}", None);
         out.line(0, "}", None);
+
         if has_open_text {
             out.line(0, &format!("impl crn::Shown for {name} {{"), None);
             out.line(1, "fn shown(&self) -> String { self.to_string() }", None);
@@ -191,8 +196,13 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
         cross_shown(out, one);
         records(out, one);
+        if module.helpers.contains(&Helper::Apart) {
+            let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
+            super::apart::of_class(out, one, &fields);
+        }
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
+
     module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref()));
     module.added.iter().for_each(|one| added(out, one));
 }

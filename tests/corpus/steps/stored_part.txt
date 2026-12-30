@@ -1,0 +1,23 @@
+start
+make t0 = Text("start")
+call Builtin(Print)(t0)
+make t1 = Int(1)
+leave to the caller with t1
+
+items
+make t0 = Text("items")
+call Builtin(Print)(t0)
+make t1 = Int(7)
+make t2 = [t1]
+leave to the caller with t2
+
+main
+make t1 = Int(1)
+make t2 = Int(2)
+make t3 = Int(3)
+make t4 = [t1, t2, t3]
+name xs = t4
+call t5 = items()
+call t6 = start()
+call PutSlice { has: [true, false, false] }(xs, t5, t6)
+call Builtin(Print)(xs)

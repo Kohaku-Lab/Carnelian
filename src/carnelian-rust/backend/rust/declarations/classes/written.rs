@@ -100,7 +100,7 @@ impl{generics} std::ops::Deref for {name}{args} {{
 }
 
 /// An object with these fields.
-fn made(one: &Struct, fields: &str) -> String {
+pub fn made(one: &Struct, fields: &str) -> String {
     let fields = format!("{{ {fields} }}").replace("{  }", "{}");
     match one.is_shared {
         true => {

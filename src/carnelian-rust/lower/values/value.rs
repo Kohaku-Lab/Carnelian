@@ -104,7 +104,10 @@ impl Lowerer<'_> {
             }
             ExprKind::Field { of, name: field } => {
                 let name = self.field_of(of, field);
-                (Expr::Field { of: Box::new(self.plain(of)), name }, Rep::Place)
+                let looks = self.is_handle(&of.ty);
+                let of = self.plain(of);
+                let of = if looks { of.method("borrow", vec![]) } else { of };
+                (Expr::Field { of: Box::new(of), name }, Rep::Place)
             }
 
             ExprKind::Part { of, at } => {

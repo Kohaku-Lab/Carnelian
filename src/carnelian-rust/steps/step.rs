@@ -237,8 +237,15 @@ pub enum Does {
     Spread,
     /// Named arguments from dicts, without the names that are taken.
     Options(Vec<String>),
-    /// Takes an entry out of a dict.
+    /// Takes an entry out of a dict, or an item out of a list.
     Delete,
+    /// Takes a stretch out of a list, or puts what is in the second slot there. The ends come last.
+    DeleteSlice {
+        has: [bool; 3],
+    },
+    PutSlice {
+        has: [bool; 3],
+    },
     /// An error with the one that came before it as its cause.
     Because,
     /// What an error says.

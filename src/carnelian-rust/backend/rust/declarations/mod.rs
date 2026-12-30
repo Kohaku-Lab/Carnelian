@@ -1,5 +1,6 @@
 //! A file with its values, its types and its functions.
 
+mod apart;
 mod classes;
 mod enums;
 mod file;

@@ -1,0 +1,72 @@
+main
+make t9 = Text("ann")
+make t10 = Int(1)
+make t11 = [t10]
+make t12 = Int(2)
+make t13 = [t12]
+make t14 = [t11, t13]
+make t15 = Nothing
+call t16 = new Bag(t9, t14, t15)
+name first = t16
+make t17 = Text("bo")
+make t18 = Int(3)
+make t19 = [t18]
+make t20 = [t19]
+make t21 = Some(first)
+call t22 = new Bag(t17, t20, t21)
+name second = t22
+call t23 = Builtin(Clone)(second)
+name copy = t23
+name t24 = second.items
+make t25 = Int(0)
+name t26 = t24[t25]
+make t27 = Int(4)
+call Part(Append)(t26, t27)
+make t28 = Text("cy")
+put first.owner = t28
+call Builtin(Print)(second, copy)
+make t29 = Int(1)
+make t30 = Found.In(first, t29)
+name found = t30
+call t31 = Builtin(Clone)(found)
+name kept = t31
+name t32 = first.items
+call Part(Clear)(t32)
+scope 1:
+  scope 2:
+    open kept as Found.In(t33, t34), or
+      leave behind 2
+    name bag = t33
+    name at = t34
+    name t35 = bag.items
+    name t36 = first.items
+    call Builtin(Print)(t35, at, t36)
+    leave behind 1
+  scope 3:
+    open kept as Found.Nothing(), or
+      leave behind 3
+    make t37 = Text("nothing")
+    call Builtin(Print)(t37)
+    leave behind 1
+  leave never
+make t38 = Int(1)
+make t39 = Int(2)
+make t40 = Int(3)
+make t41 = [t38, t39, t40]
+make t42 = Int(4)
+make t43 = [t42]
+make t44 = [t41, t43]
+name rows = t44
+call t45 = Builtin(Clone)(rows)
+name others = t45
+make t46 = Int(1)
+name t47 = rows[t46]
+make t48 = Int(0)
+name t49 = rows[t48]
+make t50 = Int(1)
+call PutSlice { has: [true, false, false] }(t49, t47, t50)
+make t51 = Int(1)
+name t52 = rows[t51]
+make t53 = Int(5)
+call Part(Append)(t52, t53)
+call Builtin(Print)(rows, others)

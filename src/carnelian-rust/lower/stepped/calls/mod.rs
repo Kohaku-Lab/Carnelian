@@ -1,6 +1,7 @@
 //! What a call does, written as the value of the program that it stands for.
 
 mod crates;
+mod edits;
 mod items;
 mod kinds;
 
@@ -11,6 +12,7 @@ use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{is_shared, no_rust, shared, slots, Stepped};
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
+use crate::types::builtins::Function;
 use crate::types::Type;
 
 /// What makes the value that is kept from what a call gives.
@@ -40,6 +42,9 @@ impl Stepped<'_, '_> {
                 return vec![StmtKind::Let { mutable: true, name, ty: None, value }];
             }
 
+            (Does::PutSlice { has }, _) => return self.put_slice(args, *has),
+            (Does::DeleteSlice { has }, _) => return vec![self.delete_slice(args, *has)],
+            (Does::Delete, _) => return vec![self.delete(args[0], args[1])],
             (Does::Order { by_keys, has_reverse }, _) => {
                 return vec![self.order(args, *by_keys, *has_reverse)];
             }
@@ -73,6 +78,10 @@ impl Stepped<'_, '_> {
         match does {
             Does::Next => return Some((self.next(args[0]), as_it_is)),
             Does::Items(seen) => return Some((self.items(args[0], *seen)?, Box::new(shared))),
+            Does::Builtin(Function::Clone) => {
+                let copy = self.low.help(Helper::Apart, vec![self.looked_at(args[0])]);
+                return Some((copy, as_it_is));
+            }
             Does::Because => {
                 let [error, cause] = [args[0], args[1]].map(|slot| Expr::Name(self.name(slot)));
                 return Some((error.method("because", vec![cause]), as_it_is));

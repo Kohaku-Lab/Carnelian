@@ -2,7 +2,7 @@
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::Expr;
-use crate::program::{self, ExprKind, VarId};
+use crate::program::{self, by_steps, ExprKind, VarId};
 use crate::types::Type;
 
 /// Whether a value of this type is a pointer that Rust does not hide behind a name.
@@ -16,9 +16,10 @@ pub fn shared(value: Expr) -> Expr {
 }
 
 impl Lowerer<'_> {
-    /// Whether objects of this type are known by a pointer, which everybody who has one shares.
-    pub fn is_pointer(&self, ty: &Type) -> bool {
-        is_shared(ty) || matches!(ty, Type::Class(name, _) if !self.errors.contains(name))
+    /// Whether objects of this type stay behind a name that everybody who has one shares. Only what is in
+    /// them has to be borrowed.
+    pub fn is_handle(&self, ty: &Type) -> bool {
+        by_steps() && matches!(ty, Type::Class(name, _) if !self.errors.contains(name))
     }
 
     /// A variable, or what it refers to where that is small.

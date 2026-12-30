@@ -38,6 +38,19 @@ impl Writer {
 
     /// Lets a place be what is in a slot.
     fn puts(&mut self, place: &Expr, from: Slot) {
+        if let ExprKind::Slice { of, from: first, to, step } = &place.kind {
+            let ends = [first, to, step];
+            let mut args = vec![self.value(of), from];
+            args.extend(ends.into_iter().flatten().map(|end| self.value(end)));
+            let does = Does::PutSlice { has: ends.map(Option::is_some) };
+            return self.push(Step::Call { into: None, does, args });
+        }
+
+        if !place.is_place() {
+            self.misses("a new value for this");
+            return;
+        }
+
         let place = self.place(place);
         self.push(Step::Put { place, from });
     }
@@ -61,6 +74,14 @@ impl Writer {
 
     /// `del entries[key]`.
     fn deletes(&mut self, place: &Expr) {
+        if let ExprKind::Slice { of, from, to, step } = &place.kind {
+            let ends = [from, to, step];
+            let mut args = vec![self.value(of)];
+            args.extend(ends.into_iter().flatten().map(|end| self.value(end)));
+            let does = Does::DeleteSlice { has: ends.map(Option::is_some) };
+            return self.push(Step::Call { into: None, does, args });
+        }
+
         let ty = place.part_of().map_or(Type::None, |of| of.ty.clone());
         let Place { root, mut path } = self.place(place);
         let Some(Link::Key(key) | Link::Item(key)) = path.pop() else {
