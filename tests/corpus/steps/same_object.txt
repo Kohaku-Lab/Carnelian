@@ -1,25 +1,25 @@
 hit
-name t2 = enemy.hp
+name old = enemy.hp
 name t3 = me.attack
-call t4 = Compute(Subtract)(t2, t3)
+call t4 = Compute(Subtract)(old, t3)
 put enemy.hp = t4
 
 main
-make t5 = Int(10)
-make t6 = Int(3)
-call t7 = new Player(t5, t6)
-name ann = t7
-make t8 = [ann]
-name team = t8
+make t6 = Int(10)
+make t7 = Int(3)
+call t8 = new Player(t6, t7)
+name ann = t8
 make t9 = [ann]
-name injured = t9
+name team = t9
+make t10 = [ann]
+name injured = t10
 call hit(ann, ann)
-make t10 = Int(0)
-name t11 = team[t10]
-name first = t11
-name t12 = first.hp
+make t11 = Int(0)
+name t12 = team[t11]
+name first = t12
+name old = first.hp
 make t13 = Int(5)
-call t14 = Compute(Add)(t12, t13)
+call t14 = Compute(Add)(old, t13)
 put first.hp = t14
 name t15 = ann.hp
 make t16 = Int(0)
@@ -35,9 +35,9 @@ name t22 = a.balance
 call Builtin(Print)(t22)
 
 Account.transfer
-name t3 = self.balance
-call t4 = Compute(Subtract)(t3, amount)
-put self.balance = t4
-name t5 = other.balance
-call t6 = Compute(Add)(t5, amount)
+name old#3 = self.balance
+call t5 = Compute(Subtract)(old#3, amount)
+put self.balance = t5
+name old#4 = other.balance
+call t6 = Compute(Add)(old#4, amount)
 put other.balance = t6

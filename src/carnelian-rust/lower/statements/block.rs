@@ -88,6 +88,7 @@ impl Lowerer<'_> {
             program::StmtKind::Set { var, value, is_first } => self.set(*var, value, *is_first),
             program::StmtKind::Unpack { slot, value } => self.unpacked(slot, value),
             program::StmtKind::Put { place, value } => self.put(place, value),
+            program::StmtKind::Update { .. } => unreachable!("only the steps get such a line"),
             program::StmtKind::Swap { of, first, second } => {
                 self.swapped(of, first, second, line.span)
             }

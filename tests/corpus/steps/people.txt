@@ -22,41 +22,41 @@ loop 1:
 leave to the caller with found
 
 main
-make t10 = Text("ann")
-make t11 = Int(10)
-make t12 = Int(3)
-call t13 = new Player(t10, t11, t12)
-name ann = t13
-make t14 = Text("bo")
-make t15 = Int(7)
-make t16 = Int(2)
-call t17 = new Player(t14, t15, t16)
-name bo = t17
-call t18 = Team::new()
-name team = t18
+make t12 = Text("ann")
+make t13 = Int(10)
+make t14 = Int(3)
+call t15 = new Player(t12, t13, t14)
+name ann = t15
+make t16 = Text("bo")
+make t17 = Int(7)
+make t18 = Int(2)
+call t19 = new Player(t16, t17, t18)
+name bo = t19
+call t20 = Team::new()
+name team = t20
 call Team.add(team, ann)
 call Team.add(team, bo)
-make t19 = [ann]
-name injured = t19
-name t20 = ann.hp
-make t21 = Int(5)
-call t22 = Compute(Subtract)(t20, t21)
-put ann.hp = t22
-name t23 = team.players
-make t24 = Int(0)
-name t25 = t23[t24]
-name t26 = t25.hp
-make t27 = Int(0)
-name t28 = injured[t27]
-name t29 = t28.hp
-name t30 = ann.hp
-call Builtin(Print)(t26, t29, t30)
-name t31 = team.players
-call t32 = weakest(t31)
-name low = t32
-name t33 = low.hp
+make t21 = [ann]
+name injured = t21
+name old#4 = ann.hp
+make t22 = Int(5)
+call t23 = Compute(Subtract)(old#4, t22)
+put ann.hp = t23
+name t24 = team.players
+make t25 = Int(0)
+name t26 = t24[t25]
+name t27 = t26.hp
+make t28 = Int(0)
+name t29 = injured[t28]
+name t30 = t29.hp
+name t31 = ann.hp
+call Builtin(Print)(t27, t30, t31)
+name t32 = team.players
+call t33 = weakest(t32)
+name low = t33
+name old#6 = low.hp
 make t34 = Int(50)
-call t35 = Compute(Add)(t33, t34)
+call t35 = Compute(Add)(old#6, t34)
 put low.hp = t35
 name t36 = low.name
 name t37 = ann.hp
@@ -145,21 +145,21 @@ if t3:
   put self.best = t11
 
 Team.heal
-name t3 = self.players
-make t4 = Int(0)
-name t5 = t4
+name t4 = self.players
+make t5 = Int(0)
+name t6 = t5
 loop 1:
-  call t6 = Count(t3)
-  call t7 = Compare(Less)(t5, t6)
-  if not t7:
+  call t7 = Count(t4)
+  call t8 = Compare(Less)(t6, t7)
+  if not t8:
     leave behind 1
-  name t8 = t3[t5]
-  make t9 = Int(1)
-  call t10 = Compute(Add)(t5, t9)
-  put t5 = t10
-  name player = t8
-  name t11 = player.hp
-  call t12 = Compute(Add)(t11, by)
+  name t9 = t4[t6]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t6, t10)
+  put t6 = t11
+  name player = t9
+  name old = player.hp
+  call t12 = Compute(Add)(old, by)
   put player.hp = t12
 name t13 = self.players
 call t14 = Builtin(Len)(t13)

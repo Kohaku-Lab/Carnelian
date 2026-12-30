@@ -17,15 +17,15 @@ call Part(Append)(own, t6)
 leave to the caller with own
 
 main
-make t7 = Int(0)
-call t8 = new Count(t7)
-name count = t8
-make t9 = []
-name seen = t9
+make t8 = Int(0)
+call t9 = new Count(t8)
+name count = t9
+make t10 = []
+name seen = t10
 make t15 = lambda keeping count, seen:
-  name t10 = count.n
+  name old = count.n
   make t11 = Int(1)
-  call t12 = Compute(Add)(t10, t11)
+  call t12 = Compute(Add)(old, t11)
   put count.n = t12
   name t13 = count.n
   call Part(Append)(seen, t13)

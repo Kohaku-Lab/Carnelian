@@ -48,43 +48,42 @@ loop 1:
 leave to the caller with found
 
 heal
-call t3 = weakest(players)
-name t4 = t3.name
+call t4 = weakest(players)
+name old = t4.name
 make t5 = Text("+")
-call t6 = Join(t4, t5)
-call t7 = weakest(players)
-put t7.name = t6
-make t8 = []
-make t9 = Int(0)
-name t10 = t9
+call t6 = Join(old, t5)
+put t4.name = t6
+make t7 = []
+make t8 = Int(0)
+name t9 = t8
 loop 1:
-  call t11 = Count(players)
-  call t12 = Compare(Less)(t10, t11)
-  if not t12:
+  call t10 = Count(players)
+  call t11 = Compare(Less)(t9, t10)
+  if not t11:
     leave behind 1
-  name t13 = players[t10]
-  make t14 = Int(1)
-  call t15 = Compute(Add)(t10, t14)
-  put t10 = t15
-  name player = t13
-  name t16 = player.hp
-  call Part(Append)(t8, t16)
-call t17 = total(t8)
-call t18 = Compute(Add)(t17, by)
-leave to the caller with t18
+  name t12 = players[t9]
+  make t13 = Int(1)
+  call t14 = Compute(Add)(t9, t13)
+  put t9 = t14
+  name player = t12
+  name t15 = player.hp
+  call Part(Append)(t7, t15)
+call t16 = total(t7)
+call t17 = Compute(Add)(t16, by)
+leave to the caller with t17
 
 double
-call t2 = Builtin(Len)(xs)
-make t3 = Int(0)
-call walk4 = Range { is_back: false }(t3, t2)
+call t3 = Builtin(Len)(xs)
+make t4 = Int(0)
+call walk5 = Range { is_back: false }(t4, t3)
 loop 1:
-  call t5 = Next(walk4)
-  open t5 as Some(t6), or
+  call t6 = Next(walk5)
+  open t6 as Some(t7), or
     leave behind 1
-  name i = t6
-  name t7 = xs[i]
+  name i = t7
+  name old = xs[i]
   make t8 = Int(2)
-  call t9 = Compute(Multiply)(t7, t8)
+  call t9 = Compute(Multiply)(old, t8)
   put xs[i] = t9
 call t10 = total(xs)
 call Part(Append)(xs, t10)
@@ -129,60 +128,59 @@ loop 1:
 leave to the caller with t4
 
 main
-make t6 = Int(1)
-make t7 = Int(2)
-make t8 = Int(3)
-make t9 = [t6, t7, t8]
-name xs = t9
-call t10 = total(xs)
-make t11 = Int(5)
-make t12 = [t11]
-call t13 = total(t12)
-call Builtin(Print)(t10, t13)
+make t7 = Int(1)
+make t8 = Int(2)
+make t9 = Int(3)
+make t10 = [t7, t8, t9]
+name xs = t10
+call t11 = total(xs)
+make t12 = Int(5)
+make t13 = [t12]
+call t14 = total(t13)
+call Builtin(Print)(t11, t14)
 call double(xs)
 call Builtin(Print)(xs)
-make t14 = Text("ann")
-make t15 = Int(10)
-call t16 = new Player(t14, t15)
-name ann = t16
-make t17 = Text("bo")
-make t18 = Int(7)
-call t19 = new Player(t17, t18)
-name bo = t19
-make t20 = [ann, bo]
-name team = t20
-call t21 = weakest(team)
-name t22 = t21.hp
+make t15 = Text("ann")
+make t16 = Int(10)
+call t17 = new Player(t15, t16)
+name ann = t17
+make t18 = Text("bo")
+make t19 = Int(7)
+call t20 = new Player(t18, t19)
+name bo = t20
+make t21 = [ann, bo]
+name team = t21
+call t22 = weakest(team)
+name old = t22.hp
 make t23 = Int(1)
-call t24 = Compute(Add)(t22, t23)
-call t25 = weakest(team)
-put t25.hp = t24
-name t26 = bo.hp
-make t27 = Int(1)
-call t28 = heal(team, t27)
-name t29 = bo.name
-call Builtin(Print)(t26, t28, t29)
-make t30 = {}
-name seen = t30
-make t31 = Text("a")
-make t32 = Text("b")
-make t33 = Text("a")
-make t34 = [t31, t32, t33]
-call count(seen, t34)
-make t35 = []
-call walk36 = Walk(seen)
+call t24 = Compute(Add)(old, t23)
+put t22.hp = t24
+name t25 = bo.hp
+make t26 = Int(1)
+call t27 = heal(team, t26)
+name t28 = bo.name
+call Builtin(Print)(t25, t27, t28)
+make t29 = {}
+name seen = t29
+make t30 = Text("a")
+make t31 = Text("b")
+make t32 = Text("a")
+make t33 = [t30, t31, t32]
+call count(seen, t33)
+make t34 = []
+call walk35 = Walk(seen)
 loop 1:
-  call t37 = Entry(Keys)(walk36, seen)
-  open t37 as Some(t38), or
+  call t36 = Entry(Keys)(walk35, seen)
+  open t36 as Some(t37), or
     leave behind 1
-  name word = t38
-  call Part(Append)(t35, word)
-call count(seen, t35)
+  name word = t37
+  call Part(Append)(t34, word)
+call count(seen, t34)
 call Builtin(Print)(seen)
-make t39 = Text("a")
-make t40 = Text("b")
-make t41 = {t39: ann, t40: bo}
-make t42 = Text("b")
-make t43 = set(t42)
-call t44 = names(t41, t43)
-call Builtin(Print)(t44)
+make t38 = Text("a")
+make t39 = Text("b")
+make t40 = {t38: ann, t39: bo}
+make t41 = Text("b")
+make t42 = set(t41)
+call t43 = names(t40, t42)
+call Builtin(Print)(t43)

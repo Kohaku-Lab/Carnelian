@@ -18,60 +18,58 @@ name t12 = t2[t11]
 leave to the caller with t12
 
 main
-make t5 = Text("ann")
-make t6 = Int(10)
-call t7 = new Player(t5, t6)
-name ann = t7
-make t8 = Text("bo")
-make t9 = Int(7)
-call t10 = new Player(t8, t9)
-name bo = t10
-make t11 = [ann, bo]
-call t12 = new Team(t11)
-name team = t12
-name t13 = team.players
-call t14 = weakest(t13)
-name t15 = t14.hp
+make t6 = Text("ann")
+make t7 = Int(10)
+call t8 = new Player(t6, t7)
+name ann = t8
+make t9 = Text("bo")
+make t10 = Int(7)
+call t11 = new Player(t9, t10)
+name bo = t11
+make t12 = [ann, bo]
+call t13 = new Team(t12)
+name team = t13
+name t14 = team.players
+call t15 = weakest(t14)
+name old = t15.hp
 make t16 = Int(5)
-call t17 = Compute(Add)(t15, t16)
-name t18 = team.players
-call t19 = weakest(t18)
-put t19.hp = t17
-name t20 = bo.hp
-call Builtin(Print)(t20)
-make t21 = Text("ANN")
-call t22 = Team.first(team)
-put t22.name = t21
-name t23 = ann.name
-call Builtin(Print)(t23)
-make t24 = Text("bo")
-call t25 = Team.find(team, t24)
-name found = t25
-call t26 = IsNone { is_not: true }(found)
-if t26:
-  make t27 = Int(1)
-  name t28 = found!
-  put t28.hp = t27
-name t29 = bo.hp
-name t30 = team.players
-make t31 = Int(-1)
-name t32 = t30[t31]
-name t33 = t32.hp
-call Builtin(Print)(t29, t33)
-make t34 = Text("a")
-make t35 = Int(1)
-make t36 = [t35]
-make t37 = {t34: t36}
-name scores = t37
-make t38 = Text("a")
-name t39 = scores[t38]
-make t40 = Int(2)
-call Part(Append)(t39, t40)
-make t41 = Text("a")
-make t42 = []
-call t43 = Part(Get)(scores, t41, t42)
-make t44 = Int(3)
-call Part(Append)(t43, t44)
+call t17 = Compute(Add)(old, t16)
+put t15.hp = t17
+name t18 = bo.hp
+call Builtin(Print)(t18)
+make t19 = Text("ANN")
+call t20 = Team.first(team)
+put t20.name = t19
+name t21 = ann.name
+call Builtin(Print)(t21)
+make t22 = Text("bo")
+call t23 = Team.find(team, t22)
+name found = t23
+call t24 = IsNone { is_not: true }(found)
+if t24:
+  make t25 = Int(1)
+  name t26 = found!
+  put t26.hp = t25
+name t27 = bo.hp
+name t28 = team.players
+make t29 = Int(-1)
+name t30 = t28[t29]
+name t31 = t30.hp
+call Builtin(Print)(t27, t31)
+make t32 = Text("a")
+make t33 = Int(1)
+make t34 = [t33]
+make t35 = {t32: t34}
+name scores = t35
+make t36 = Text("a")
+name t37 = scores[t36]
+make t38 = Int(2)
+call Part(Append)(t37, t38)
+make t39 = Text("a")
+make t40 = []
+call t41 = Part(Get)(scores, t39, t40)
+make t42 = Int(3)
+call Part(Append)(t41, t42)
 call Builtin(Print)(scores)
 
 Team.find

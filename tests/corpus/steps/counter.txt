@@ -13,9 +13,9 @@ failed error8:
   leave failed to the caller with error8
 
 Counter.write
-name t2 = self.count
+name old = self.count
 call t3 = Builtin(Len)(data)
-call t4 = Compute(Add)(t2, t3)
+call t4 = Compute(Add)(old, t3)
 put self.count = t4
 call t5 = Builtin(Len)(data)
 call t6 = As(t5)

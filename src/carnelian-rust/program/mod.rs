@@ -23,7 +23,7 @@ pub use declarations::{
     Trait, Variant,
 };
 pub use kept::{Keeps, Kept, Lent};
-pub use statements::{Handler, Stmt, StmtKind, Try};
+pub use statements::{Handler, Made, Stmt, StmtKind, Try};
 pub use values::{
     Closure, Comprehension, DictComprehension, Each, Exit, Expr, ExprKind, Failing, Key, Piece,
     Rescue, Slot, Sort, Source, Spec, StaticCall, Test,

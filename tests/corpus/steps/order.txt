@@ -31,7 +31,7 @@ except ParseError in error5:
 
 main
 make t5 = Int(7)
-name at#0 = t5
+name at = t5
 make t6 = Text("a")
 make t7 = Int(0)
 make t8 = {t6: t7}
@@ -40,39 +40,38 @@ call t9 = value()
 call t10 = key()
 put counts[t10] = t9
 call t11 = key()
-name at#2 = t11
-name t12 = counts[at#2]
-call t13 = value()
-call t14 = Compute(Add)(t12, t13)
-put counts[at#2] = t14
-make t15 = Text("a")
-name t16 = counts[t15]
-call Builtin(Print)(at#0, t16)
-make t17 = Text("a")
-make t18 = Text("b")
-make t19 = [t17, t18]
-name names = t19
-make t20 = []
-make t21 = Int(0)
-name t22 = t21
+name old = counts[t11]
+call t12 = value()
+call t13 = Compute(Add)(old, t12)
+put counts[t11] = t13
+make t14 = Text("a")
+name t15 = counts[t14]
+call Builtin(Print)(at, t15)
+make t16 = Text("a")
+make t17 = Text("b")
+make t18 = [t16, t17]
+name names = t18
+make t19 = []
+make t20 = Int(0)
+name t21 = t20
 loop 1:
-  call t23 = Count(names)
-  call t24 = Compare(Less)(t22, t23)
-  if not t24:
+  call t22 = Count(names)
+  call t23 = Compare(Less)(t21, t22)
+  if not t23:
     leave behind 1
-  name t25 = names[t22]
-  make t26 = Int(1)
-  call t27 = Compute(Add)(t22, t26)
-  put t22 = t27
-  name n = t25
-  call t28 = Builtin(Len)(n)
-  make t29 = Int(1)
-  call t30 = Compare(Equal)(t28, t29)
-  if not t30:
+  name t24 = names[t21]
+  make t25 = Int(1)
+  call t26 = Compute(Add)(t21, t25)
+  put t21 = t26
+  name n = t24
+  call t27 = Builtin(Len)(n)
+  make t28 = Int(1)
+  call t29 = Compare(Equal)(t27, t28)
+  if not t29:
     leave again 1
-  call t31 = Join(n, n)
-  call t32 = join(names, t31)
-  call Part(Append)(t20, t32)
-call Builtin(Print)(t20)
-call t33 = number(names)
-call Builtin(Print)(t33)
+  call t30 = Join(n, n)
+  call t31 = join(names, t30)
+  call Part(Append)(t19, t31)
+call Builtin(Print)(t19)
+call t32 = number(names)
+call Builtin(Print)(t32)

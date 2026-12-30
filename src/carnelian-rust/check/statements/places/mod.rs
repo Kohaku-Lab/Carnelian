@@ -3,17 +3,17 @@
 mod collections;
 mod hints;
 mod slices;
+mod updates;
 mod writeback;
 
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Step};
-use crate::check::values::{as_it_is, fitted, widened};
+use crate::check::values::as_it_is;
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Op, Role, StmtKind};
-use crate::source::Span;
+use crate::program::{Expr, ExprKind, Role, StmtKind};
 use crate::syntax::tree;
 use crate::syntax::write_value;
-use crate::types::{Size, Type};
+use crate::types::Type;
 
 impl Checker {
     /// `place = value`. The value is worked out first, as in Python.
@@ -49,90 +49,8 @@ impl Checker {
         self.put_into(target, value, place, false)
     }
 
-    /// `place op= value`.
-    pub fn update(
-        &mut self,
-        place: &tree::Expr,
-        op: Op,
-        value: &tree::Expr,
-        span: Span,
-    ) -> Vec<StmtKind> {
-        let (left, right) = (Box::new(place.clone()), Box::new(value.clone()));
-        let sum = tree::Expr { kind: tree::ExprKind::Binary { op, left, right }, span };
-        self.not_everywhere(place);
-
-        // A list gets longer where it is, and its other names see it.
-        let target = self.value_to_change(place);
-        if let (Type::List(_), Op::Add) = (&target.ty, op) {
-            return vec![StmtKind::Value(self.extended(target, place, value))];
-        }
-        if let Type::Set(_) = &target.ty {
-            return self.set_updated(target, place, op, value);
-        }
-        if let Type::Dict(..) = &target.ty {
-            return self.dict_updated(target, place, op, value);
-        }
-
-        if target.ty == Type::Broken {
-            self.value(value);
-            return vec![];
-        }
-        if let tree::ExprKind::Name(text) = &place.kind {
-            let name = tree::Name { text: text.clone(), span: place.span };
-            let sum = match target.ty {
-                Type::Sized(size) => in_size(size, sum),
-                _ => sum,
-            };
-            return vec![self.assign(&name, None, &sum)];
-        }
-
-        self.update_place(target, place, op, value, span)
-    }
-
-    /// Updates a field, index, or dict entry in place with `op=`.
-    fn update_place(
-        &mut self,
-        target: Expr,
-        place: &tree::Expr,
-        op: Op,
-        value: &tree::Expr,
-        span: Span,
-    ) -> Vec<StmtKind> {
-        let slot = match &target.kind {
-            ExprKind::Known(inner) => Some((**inner).clone()),
-            _ => None,
-        };
-        let mut lines = Vec::new();
-        let right = self.value(value);
-        self.stays_there(&target, &right);
-        let target = self.found_once(target, &mut lines);
-
-        let (kind, ty) = self.calculated(op, widened(target.clone()), right, span);
-        let made = if target.ty.widened() == &ty && target.ty != ty {
-            let inner = Box::new(Expr { kind, ty, span });
-            Expr { kind: ExprKind::Narrowed(inner), ty: target.ty.clone(), span }
-        } else {
-            if !target.ty.takes(&ty) {
-                let message =
-                    format!("`{}` is {}, and this gives {ty}", write_value(place), target.ty);
-                self.wrong(Kind::Type, span, message);
-            }
-            Expr { kind, ty, span }
-        };
-
-        let (target, made) = match slot {
-            Some(inner) => {
-                let made = fitted(made, &inner.ty);
-                (self.found_once(inner, &mut lines), made)
-            }
-            None => (target, made),
-        };
-        lines.extend(self.put_into(target, made, place, true));
-        lines
-    }
-
     /// Checks that what changes is no value of the whole file.
-    fn not_everywhere(&mut self, place: &tree::Expr) {
+    pub(super) fn not_everywhere(&mut self, place: &tree::Expr) {
         if let tree::ExprKind::Name(text) = &place.kind {
             self.is_not_const(&tree::Name { text: text.clone(), span: place.span });
         }
@@ -281,14 +199,6 @@ impl Checker {
         }
         place
     }
-}
-
-/// `size(value)`.
-fn in_size(size: Size, value: tree::Expr) -> tree::Expr {
-    let span = value.span;
-    let callee = Box::new(tree::Expr { kind: tree::ExprKind::Name(size.name().to_owned()), span });
-    let args = vec![tree::Arg { name: None, value }];
-    tree::Expr { kind: tree::ExprKind::Call { callee, args }, span }
 }
 
 /// How the program writes what a place is a part of.

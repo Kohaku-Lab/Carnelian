@@ -1,0 +1,205 @@
+"""`place op= value`: the way to the place is gone once, and before the value is worked out."""
+
+
+class Box:
+    n: int
+    xs: list[int]
+    other: Box | None = None
+
+    def bump(mutable self) -> int:
+        self.n += 1
+        self.xs = [100]
+        return 5
+
+    def grow(mutable self):
+        self.xs[0] += self.bump()
+        self.n += self.bump()
+
+
+class Money:
+    n: int
+
+    def __add__(self, other: Money) -> Money:
+        return Money(self.n + other.n)
+
+
+def at(mutable log: list[int], n: int) -> int:
+    log.append(n)
+    return n
+
+
+def pick(mutable log: list[int], box: Box) -> Box:
+    log.append(100)
+    return box
+
+
+def turned(mutable rows: list[list[int]]) -> int:
+    rows.reverse()
+    return 10
+
+
+def renewed(mutable box: Box) -> list[int]:
+    box.xs = [7]
+    return [10]
+
+
+def number(text: str) -> int raise ParseError:
+    return int(text) or raise
+
+
+def in_order():
+    log: list[int] = []
+    ns = [1, 2]
+    ns[at(log, 1)] += 5
+    ns[at(log, 0)] += at(log, at(log, 3))
+    rows = [[1], [2]]
+    rows[at(log, 0)][at(log, 0)] += at(log, 3)
+    table = {"k": {"i": 1}}
+    keys = ["k", "i"]
+    table[keys[at(log, 0)]][keys[at(log, 1)]] += 1
+
+    box = Box(1, [1])
+    pick(log, box).n += at(log, 2)
+    pick(log, box).xs += [at(log, 2)]
+    print(log, ns, rows, table, box)
+
+
+def rows_that_go():
+    rows = [[1], [2]]
+    rows[-1] += rows.pop()
+    print(rows)
+
+    rows = [[1], [2]]
+    rows[-1][0] += rows.pop()[0]
+    print(rows)
+
+    rows = [[1], [2]]
+    rows[0][0] += turned(rows)
+    rows[0] += [turned(rows)]
+    print(rows)
+
+    ns = [1, 2]
+    ns[-1] += ns.pop()
+    print(ns)
+
+
+def fields_that_change():
+    box = Box(1, [1])
+    xs = box.xs
+    box.xs += renewed(box)
+    print(box, xs)
+    box.xs[0] += renewed(box)[0]
+    print(box, xs)
+    box.grow()
+    print(box, xs)
+
+    other = Box(5, [3])
+    box.other = other
+    other.xs[0] += renewed(other)[0]
+    print(box)
+
+
+def entries_that_go():
+    d = {"a": [1], "b": [2]}
+    a = d["a"]
+    d["a"] += d.pop("a")
+    print(d, a)
+    d["b"][0] += d.pop("b")[0]
+    print(d)
+
+    groups = {"a": {1}}
+    group = groups["a"]
+    groups["a"] |= {2}
+    more = {"a": {"x": 1}}
+    one = more["a"]
+    more["a"] |= {"y": 2}
+    print(groups, group, more, one)
+
+
+def times():
+    log: list[int] = []
+    xs = [1, 2]
+    same = xs
+    xs *= 2
+    rows = [xs, [0]]
+    rows[1] *= at(log, 3)
+    print(xs, same, rows, log)
+    xs *= 0
+    print(same)
+
+    maybe: list[int] | None = same
+    count: int | None = 3
+    if len(log) > 5:
+        maybe = None
+        count = None
+    if maybe is not None and count is not None:
+        maybe += [1]
+        maybe *= 2
+        count += len(maybe)
+    print(maybe, count, xs)
+
+
+def right_in_a_list():
+    log: list[int] = []
+    rows: list[own list[int]] = [[1], [2, 3]]
+    row = rows[0]
+    row[0] += 1
+    row += [7]
+    rows[0] *= 2
+    rows[at(log, 1)] += [at(log, 5)]
+    named: dict[str, own list[int]] = {"a": [1]}
+    named["a"][at(log, 0)] += at(log, 9)
+    print(rows, row, named, log)
+
+
+def new_values():
+    all = [Money(1), Money(2)]
+    first = all[0]
+    all[0] += all.pop()
+    one = Money(1)
+    two = one
+    one += Money(5)
+    print(all, first, one, two)
+
+    names = {"a": "x"}
+    names["a"] += "y"
+    parts = [1.5]
+    parts[0] /= 3
+    small: list[u8] = [250]
+    small[0] += 5
+    print(names, parts, small)
+
+
+def add(mutable xs: list[int], text: str) raise ParseError:
+    xs[0] += number(text) or raise
+
+
+def append(mutable rows: list[list[int]], text: str) raise ParseError:
+    rows[0] += [number(text) or raise]
+
+
+def nothing_changes_when_it_fails():
+    xs = [1]
+    rows = [[1]]
+    for text in ["2", "x"]:
+        try:
+            add(xs, text)
+            append(rows, text)
+        except ParseError:
+            print("no")
+    try:
+        append(rows, "y")
+    except ParseError:
+        print("no")
+    print(xs, rows)
+
+
+def main():
+    in_order()
+    rows_that_go()
+    fields_that_change()
+    entries_that_go()
+    times()
+    right_in_a_list()
+    new_values()
+    nothing_changes_when_it_fails()

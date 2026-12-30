@@ -1,0 +1,556 @@
+at
+call Part(Append)(log, n)
+leave to the caller with n
+
+pick
+make t2 = Int(100)
+call Part(Append)(log, t2)
+leave to the caller with box
+
+turned
+call Part(Reverse)(rows)
+make t1 = Int(10)
+leave to the caller with t1
+
+renewed
+make t1 = Int(7)
+make t2 = [t1]
+put box.xs = t2
+make t3 = Int(10)
+make t4 = [t3]
+leave to the caller with t4
+
+number
+call t1 = Builtin(Int)(text)
+failed error2:
+  leave failed to the caller with error2
+leave to the caller with t1
+
+in_order
+make t12 = []
+name log = t12
+make t13 = Int(1)
+make t14 = Int(2)
+make t15 = [t13, t14]
+name ns = t15
+make t16 = Int(1)
+call t17 = at(log, t16)
+name old#2 = ns[t17]
+make t18 = Int(5)
+call t19 = Compute(Add)(old#2, t18)
+put ns[t17] = t19
+make t20 = Int(0)
+call t21 = at(log, t20)
+name old#3 = ns[t21]
+make t22 = Int(3)
+call t23 = at(log, t22)
+call t24 = at(log, t23)
+call t25 = Compute(Add)(old#3, t24)
+put ns[t21] = t25
+make t26 = Int(1)
+make t27 = [t26]
+make t28 = Int(2)
+make t29 = [t28]
+make t30 = [t27, t29]
+name rows = t30
+make t31 = Int(0)
+call t32 = at(log, t31)
+name t33 = rows[t32]
+make t34 = Int(0)
+call t35 = at(log, t34)
+name old#5 = t33[t35]
+make t36 = Int(3)
+call t37 = at(log, t36)
+call t38 = Compute(Add)(old#5, t37)
+put t33[t35] = t38
+make t39 = Text("k")
+make t40 = Text("i")
+make t41 = Int(1)
+make t42 = {t40: t41}
+make t43 = {t39: t42}
+name table = t43
+make t44 = Text("k")
+make t45 = Text("i")
+make t46 = [t44, t45]
+name keys = t46
+make t47 = Int(0)
+call t48 = at(log, t47)
+name t49 = keys[t48]
+name t50 = table[t49]
+make t51 = Int(1)
+call t52 = at(log, t51)
+name t53 = keys[t52]
+name old#8 = t50[t53]
+make t54 = Int(1)
+call t55 = Compute(Add)(old#8, t54)
+put t50[t53] = t55
+make t56 = Int(1)
+make t57 = Int(1)
+make t58 = [t57]
+make t59 = Nothing
+call t60 = new Box(t56, t58, t59)
+name box = t60
+call t61 = pick(log, box)
+name old#10 = t61.n
+make t62 = Int(2)
+call t63 = at(log, t62)
+call t64 = Compute(Add)(old#10, t63)
+put t61.n = t64
+call t65 = pick(log, box)
+name old#11 = t65.xs
+make t66 = Int(2)
+call t67 = at(log, t66)
+make t68 = [t67]
+call t69 = Part(Copy)(t68)
+call Part(Extend)(old#11, t69)
+put t65.xs = old#11
+call Builtin(Print)(log, ns, rows, table, box)
+
+rows_that_go
+make t7 = Int(1)
+make t8 = [t7]
+make t9 = Int(2)
+make t10 = [t9]
+make t11 = [t8, t10]
+name rows = t11
+make t12 = Int(-1)
+name old#1 = rows[t12]
+call t13 = Part(Pop)(rows)
+call t14 = Part(Copy)(t13)
+call Part(Extend)(old#1, t14)
+put rows[t12] = old#1
+call Builtin(Print)(rows)
+make t15 = Int(1)
+make t16 = [t15]
+make t17 = Int(2)
+make t18 = [t17]
+make t19 = [t16, t18]
+put rows = t19
+make t20 = Int(-1)
+name t21 = rows[t20]
+make t22 = Int(0)
+name old#2 = t21[t22]
+call t23 = Part(Pop)(rows)
+make t24 = Int(0)
+name t25 = t23[t24]
+call t26 = Compute(Add)(old#2, t25)
+put t21[t22] = t26
+call Builtin(Print)(rows)
+make t27 = Int(1)
+make t28 = [t27]
+make t29 = Int(2)
+make t30 = [t29]
+make t31 = [t28, t30]
+put rows = t31
+make t32 = Int(0)
+name t33 = rows[t32]
+make t34 = Int(0)
+name old#3 = t33[t34]
+call t35 = turned(rows)
+call t36 = Compute(Add)(old#3, t35)
+put t33[t34] = t36
+make t37 = Int(0)
+name old#4 = rows[t37]
+call t38 = turned(rows)
+make t39 = [t38]
+call t40 = Part(Copy)(t39)
+call Part(Extend)(old#4, t40)
+put rows[t37] = old#4
+call Builtin(Print)(rows)
+make t41 = Int(1)
+make t42 = Int(2)
+make t43 = [t41, t42]
+name ns = t43
+make t44 = Int(-1)
+name old#6 = ns[t44]
+call t45 = Part(Pop)(ns)
+call t46 = Compute(Add)(old#6, t45)
+put ns[t44] = t46
+call Builtin(Print)(ns)
+
+fields_that_change
+make t6 = Int(1)
+make t7 = Int(1)
+make t8 = [t7]
+make t9 = Nothing
+call t10 = new Box(t6, t8, t9)
+name box = t10
+name t11 = box.xs
+name xs = t11
+name old#2 = box.xs
+call t12 = renewed(box)
+call t13 = Part(Copy)(t12)
+call Part(Extend)(old#2, t13)
+put box.xs = old#2
+call Builtin(Print)(box, xs)
+name t14 = box.xs
+make t15 = Int(0)
+name old#3 = t14[t15]
+call t16 = renewed(box)
+make t17 = Int(0)
+name t18 = t16[t17]
+call t19 = Compute(Add)(old#3, t18)
+put t14[t15] = t19
+call Builtin(Print)(box, xs)
+call Box.grow(box)
+call Builtin(Print)(box, xs)
+make t20 = Int(5)
+make t21 = Int(3)
+make t22 = [t21]
+make t23 = Nothing
+call t24 = new Box(t20, t22, t23)
+name other = t24
+make t25 = Some(other)
+put box.other = t25
+name t26 = other.xs
+make t27 = Int(0)
+name old#5 = t26[t27]
+call t28 = renewed(other)
+make t29 = Int(0)
+name t30 = t28[t29]
+call t31 = Compute(Add)(old#5, t30)
+put t26[t27] = t31
+call Builtin(Print)(box)
+
+entries_that_go
+make t10 = Text("a")
+make t11 = Int(1)
+make t12 = [t11]
+make t13 = Text("b")
+make t14 = Int(2)
+make t15 = [t14]
+make t16 = {t10: t12, t13: t15}
+name d = t16
+make t17 = Text("a")
+name t18 = d[t17]
+name a = t18
+make t19 = Text("a")
+name old#2 = d[t19]
+make t20 = Text("a")
+call t21 = Part(Pop)(d, t20)
+call t22 = Part(Copy)(t21)
+call Part(Extend)(old#2, t22)
+put d[t19] = old#2
+call Builtin(Print)(d, a)
+make t23 = Text("b")
+name t24 = d[t23]
+make t25 = Int(0)
+name old#3 = t24[t25]
+make t26 = Text("b")
+call t27 = Part(Pop)(d, t26)
+make t28 = Int(0)
+name t29 = t27[t28]
+call t30 = Compute(Add)(old#3, t29)
+put t24[t25] = t30
+call Builtin(Print)(d)
+make t31 = Text("a")
+make t32 = Int(1)
+make t33 = set(t32)
+make t34 = {t31: t33}
+name groups = t34
+make t35 = Text("a")
+name t36 = groups[t35]
+name group = t36
+make t37 = Text("a")
+name old#6 = groups[t37]
+make t38 = Int(2)
+make t39 = set(t38)
+call t40 = Part(Copy)(t39)
+call Part(Update)(old#6, t40)
+make t41 = Text("a")
+make t42 = Text("x")
+make t43 = Int(1)
+make t44 = {t42: t43}
+make t45 = {t41: t44}
+name more = t45
+make t46 = Text("a")
+name t47 = more[t46]
+name one = t47
+make t48 = Text("a")
+name old#9 = more[t48]
+make t49 = Text("y")
+make t50 = Int(2)
+make t51 = {t49: t50}
+call t52 = Part(Copy)(t51)
+call Part(Update)(old#9, t52)
+call Builtin(Print)(groups, group, more, one)
+
+times
+make t8 = []
+name log = t8
+make t9 = Int(1)
+make t10 = Int(2)
+make t11 = [t9, t10]
+name xs = t11
+name same = xs
+make t12 = Int(2)
+call t13 = Repeat(xs, t12)
+call PutSlice { has: [false, false, false] }(xs, t13)
+make t14 = Int(0)
+make t15 = [t14]
+make t16 = [xs, t15]
+name rows = t16
+make t17 = Int(1)
+name old#4 = rows[t17]
+make t18 = Int(3)
+call t19 = at(log, t18)
+call t20 = Repeat(old#4, t19)
+call PutSlice { has: [false, false, false] }(old#4, t20)
+put rows[t17] = old#4
+call Builtin(Print)(xs, same, rows, log)
+make t21 = Int(0)
+call t22 = Repeat(xs, t21)
+call PutSlice { has: [false, false, false] }(xs, t22)
+call Builtin(Print)(same)
+make t23 = Some(same)
+name maybe = t23
+make t24 = Int(3)
+make t25 = Some(t24)
+name count = t25
+call t26 = Builtin(Len)(log)
+make t27 = Int(5)
+call t28 = Compare(Greater)(t26, t27)
+if t28:
+  make t29 = Nothing
+  put maybe = t29
+  make t30 = Nothing
+  put count = t30
+call t32 = IsNone { is_not: true }(maybe)
+if t32:
+  call t33 = IsNone { is_not: true }(count)
+  name t31 = t33
+if not t32:
+  name t31 = t32
+if t31:
+  name t34 = maybe!
+  make t35 = Int(1)
+  make t36 = [t35]
+  call t37 = Part(Copy)(t36)
+  call Part(Extend)(t34, t37)
+  name old#7 = maybe!
+  make t38 = Int(2)
+  call t39 = Repeat(old#7, t38)
+  call PutSlice { has: [false, false, false] }(old#7, t39)
+  name t40 = count!
+  name t41 = maybe!
+  call t42 = Builtin(Len)(t41)
+  call t43 = Compute(Add)(t40, t42)
+  make t44 = Some(t43)
+  put count = t44
+call Builtin(Print)(maybe, count, xs)
+
+right_in_a_list
+make t8 = []
+name log = t8
+make t9 = Int(1)
+make t10 = [t9]
+call t11 = HandsOver(t10)
+make t12 = Int(2)
+make t13 = Int(3)
+make t14 = [t12, t13]
+call t15 = HandsOver(t14)
+make t16 = [t11, t15]
+name rows = t16
+make t17 = Int(0)
+name t18 = rows[t17]
+name row = t18
+make t19 = Int(0)
+name old#3 = row[t19]
+make t20 = Int(1)
+call t21 = Compute(Add)(old#3, t20)
+put row[t19] = t21
+make t22 = Int(7)
+make t23 = [t22]
+call t24 = Part(Copy)(t23)
+call Part(Extend)(row, t24)
+make t25 = Int(0)
+name old#4 = rows[t25]
+make t26 = Int(2)
+call t27 = Repeat(old#4, t26)
+call PutSlice { has: [false, false, false] }(old#4, t27)
+call LetGo(old#4)
+make t28 = Int(1)
+call t29 = at(log, t28)
+name old#5 = rows[t29]
+make t30 = Int(5)
+call t31 = at(log, t30)
+make t32 = [t31]
+call t33 = Part(Copy)(t32)
+call Part(Extend)(old#5, t33)
+call LetGo(old#5)
+make t34 = Text("a")
+make t35 = Int(1)
+make t36 = [t35]
+call t37 = HandsOver(t36)
+make t38 = {t34: t37}
+name named = t38
+make t39 = Text("a")
+name t40 = named[t39]
+make t41 = Int(0)
+call t42 = at(log, t41)
+name old#7 = t40[t42]
+make t43 = Int(9)
+call t44 = at(log, t43)
+call t45 = Compute(Add)(old#7, t44)
+put t40[t42] = t45
+call LetGo(t40)
+call Builtin(Print)(rows, row, named, log)
+call LetGo(row)
+
+new_values
+make t11 = Int(1)
+call t12 = new Money(t11)
+make t13 = Int(2)
+call t14 = new Money(t13)
+make t15 = [t12, t14]
+name all = t15
+make t16 = Int(0)
+name t17 = all[t16]
+name first = t17
+make t18 = Int(0)
+name old#2 = all[t18]
+call t19 = Part(Pop)(all)
+call t20 = Money.__add__(old#2, t19)
+put all[t18] = t20
+make t21 = Int(1)
+call t22 = new Money(t21)
+name one = t22
+name two = one
+make t23 = Int(5)
+call t24 = new Money(t23)
+call t25 = Money.__add__(one, t24)
+put one = t25
+call Builtin(Print)(all, first, one, two)
+make t26 = Text("a")
+make t27 = Text("x")
+make t28 = {t26: t27}
+name names = t28
+make t29 = Text("a")
+name old#6 = names[t29]
+make t30 = Text("y")
+call t31 = Join(old#6, t30)
+put names[t29] = t31
+make t32 = Float(1.5)
+make t33 = [t32]
+name parts = t33
+make t34 = Int(0)
+name old#8 = parts[t34]
+make t35 = Int(3)
+call t36 = As(t35)
+call t37 = Compute(Divide)(old#8, t36)
+put parts[t34] = t37
+make t38 = Int(250)
+call t39 = As(t38)
+make t40 = [t39]
+name small = t40
+make t41 = Int(0)
+name old#10 = small[t41]
+call t42 = As(old#10)
+make t43 = Int(5)
+call t44 = Compute(Add)(t42, t43)
+call t45 = As(t44)
+put small[t41] = t45
+call Builtin(Print)(names, parts, small)
+
+add
+make t3 = Int(0)
+name old = xs[t3]
+call t4 = number(text)
+failed error5:
+  leave failed to the caller with error5
+call t6 = Compute(Add)(old, t4)
+put xs[t3] = t6
+
+append
+make t3 = Int(0)
+name old = rows[t3]
+call t4 = number(text)
+failed error5:
+  leave failed to the caller with error5
+make t6 = [t4]
+call t7 = Part(Copy)(t6)
+call Part(Extend)(old, t7)
+put rows[t3] = old
+
+nothing_changes_when_it_fails
+make t3 = Int(1)
+make t4 = [t3]
+name xs = t4
+make t5 = Int(1)
+make t6 = [t5]
+make t7 = [t6]
+name rows = t7
+make t8 = Text("2")
+make t9 = Text("x")
+make t10 = [t8, t9]
+make t11 = Int(0)
+name t12 = t11
+loop 1:
+  call t13 = Count(t10)
+  call t14 = Compare(Less)(t12, t13)
+  if not t14:
+    leave behind 1
+  name t15 = t10[t12]
+  make t16 = Int(1)
+  call t17 = Compute(Add)(t12, t16)
+  put t12 = t17
+  name text = t15
+  try 2:
+    call t18 = add(xs, text)
+    failed error19:
+      leave failed to try 2 with error19
+    call t20 = append(rows, text)
+    failed error21:
+      leave failed to try 2 with error21
+  except ParseError in error22:
+    make t23 = Text("no")
+    call Builtin(Print)(t23)
+try 3:
+  make t24 = Text("y")
+  call t25 = append(rows, t24)
+  failed error26:
+    leave failed to try 3 with error26
+except ParseError in error27:
+  make t28 = Text("no")
+  call Builtin(Print)(t28)
+call Builtin(Print)(xs, rows)
+
+main
+call in_order()
+call rows_that_go()
+call fields_that_change()
+call entries_that_go()
+call times()
+call right_in_a_list()
+call new_values()
+call nothing_changes_when_it_fails()
+
+Box.bump
+name old = self.n
+make t2 = Int(1)
+call t3 = Compute(Add)(old, t2)
+put self.n = t3
+make t4 = Int(100)
+make t5 = [t4]
+put self.xs = t5
+make t6 = Int(5)
+leave to the caller with t6
+
+Box.grow
+name t3 = self.xs
+make t4 = Int(0)
+name old#1 = t3[t4]
+call t5 = Box.bump(self)
+call t6 = Compute(Add)(old#1, t5)
+put t3[t4] = t6
+name old#2 = self.n
+call t7 = Box.bump(self)
+call t8 = Compute(Add)(old#2, t7)
+put self.n = t8
+
+Money.__add__
+name t2 = self.n
+name t3 = other.n
+call t4 = Compute(Add)(t2, t3)
+call t5 = new Money(t4)
+leave to the caller with t5

@@ -47,6 +47,12 @@ pub enum StmtKind {
         place: Expr,
         value: Expr,
     },
+    /// `place op= value`. The variable `old` is what is there before.
+    Update {
+        place: Expr,
+        old: VarId,
+        made: Made,
+    },
     /// Two items of a list change places.
     Swap {
         of: Expr,
@@ -97,6 +103,26 @@ pub struct Try {
     pub finally: Vec<Stmt>,
 }
 
+/// What `place op= value` does with what is there.
+#[derive(Clone, Debug)]
+pub enum Made {
+    /// This value takes its place.
+    Another(Expr),
+    /// This call changes it where it is.
+    InPlace(Expr),
+    /// The items of a list come so many times.
+    Repeated(Expr),
+}
+
+impl Made {
+    /// The value that is worked out.
+    pub fn value(&self) -> &Expr {
+        match self {
+            Made::Another(value) | Made::InPlace(value) | Made::Repeated(value) => value,
+        }
+    }
+}
+
 /// The lines for some errors.
 #[derive(Clone, Debug)]
 pub struct Handler {
@@ -121,6 +147,8 @@ impl Stmt {
 
             StmtKind::Set { value, .. } | StmtKind::Value(value) => vec![value],
             StmtKind::Put { place, value } => vec![place, value],
+            StmtKind::Update { place, made, .. } => vec![place, made.value()],
+
             StmtKind::Swap { of, first, second } => vec![of, first, second],
             StmtKind::Delete(place) => vec![place],
             StmtKind::If { condition, .. } | StmtKind::While { condition, .. } => vec![condition],

@@ -1,6 +1,6 @@
 //! Lines that give something a value.
 
-use crate::program::{Expr, ExprKind, Slot as Names, StmtKind};
+use crate::program::{Expr, ExprKind, Made, Slot as Names, StmtKind};
 use crate::steps::values::Got;
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Link, Make, Place, Slot, Step};
@@ -28,6 +28,7 @@ impl Writer {
                 self.puts(place, from);
             }
 
+            StmtKind::Update { place, old, made } => self.updates(place, *old, made),
             StmtKind::Swap { of, first, second } => self.swaps(of, first, second),
             StmtKind::Delete(place) => self.deletes(place),
             _ => {
@@ -53,6 +54,50 @@ impl Writer {
 
         let place = self.place(place);
         self.push(Step::Put { place, from });
+    }
+
+    /// `place op= value`. The way to the place is gone once, before the value is worked out.
+    fn updates(&mut self, place: &Expr, old: Slot, made: &Made) {
+        let (target, is_known) = match &place.kind {
+            ExprKind::Known(inner) => (&**inner, true),
+            _ => (place, false),
+        };
+        let at = self.place(target);
+
+        // A part of something gets the name, and a variable has it already.
+        let mut there = at.root;
+        if !at.path.is_empty() {
+            there = if is_known { self.slot(target.ty.clone()) } else { old };
+            self.push(Step::Name { into: there, place: at.clone() });
+        }
+        if is_known {
+            let known = Place { root: there, path: vec![Link::Known] };
+            self.push(Step::Name { into: old, place: known });
+        }
+
+        match made {
+            Made::Another(value) => there = self.value(value),
+            Made::InPlace(call) => self.done(call),
+            Made::Repeated(count) => {
+                let args = vec![old, self.value(count)];
+                let all = self.call(Does::Repeat, args, place.ty.clone());
+                let does = Does::PutSlice { has: [false; 3] };
+                self.push(Step::Call { into: None, does, args: vec![old, all] });
+            }
+        }
+
+        // What changed where it is goes back only if something else may be there by now. One that stands
+        // right in its place cannot leave it while it has a name.
+        let stands = target.part_of().is_some_and(|of| of.ty.has_own_parts());
+        let is_there = match made {
+            Made::InPlace(_) | Made::Repeated(_) if stands => true,
+            Made::Another(_) => false,
+            Made::InPlace(call) => !call.children().into_iter().any(Expr::does_something),
+            Made::Repeated(count) => !count.does_something(),
+        };
+        if !is_there && !at.path.is_empty() {
+            self.push(Step::Put { place: at, from: there });
+        }
     }
 
     /// `xs[a], xs[b] = xs[b], xs[a]`, where each number is worked out each time that it stands there.
