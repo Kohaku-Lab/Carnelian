@@ -294,7 +294,9 @@ fn in_brackets(types: &[Option<Type>]) -> String {
     if types.is_empty() {
         return String::new();
     }
-    let types: Vec<String> =
-        types.iter().map(|ty| ty.as_ref().map_or("_".to_owned(), owned)).collect();
+    let types: Vec<String> = types
+        .iter()
+        .map(|ty| ty.as_ref().map_or("_".to_owned(), crate::lower::types::handed_over))
+        .collect();
     format!("::<{}>", types.join(", "))
 }

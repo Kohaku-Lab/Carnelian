@@ -2,7 +2,7 @@
 
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
 use crate::lower::names::{name, type_name, variant_name};
-use crate::lower::stepped::Stepped;
+use crate::lower::stepped::{is_pointer, Stepped};
 use crate::steps::{Line, Shape, Slot};
 
 impl<'s> Stepped<'s, '_> {
@@ -19,7 +19,7 @@ impl<'s> Stepped<'s, '_> {
         let pattern = |inner: &[Option<String>]| self.pattern(shape, inner);
         let given: Vec<Slot> = parts.iter().flatten().copied().collect();
         if given.is_empty() {
-            let value = Box::new(self.looked_at(on));
+            let value = Box::new(self.subject(on));
             let pattern = pattern(&vec![None; parts.len()]);
             let condition = Expr::Not(Box::new(Expr::Matches { value, pattern }));
             return vec![StmtKind::If { condition, body: otherwise, otherwise: Vec::new() }];
@@ -37,7 +37,16 @@ impl<'s> Stepped<'s, '_> {
         let takes = Some(self.takes_several(&given));
         let arm = |pattern, body| Arm { pattern, guard: None, body };
         let arms = vec![arm(pattern, vec![last]), arm("_".to_owned(), otherwise)];
-        vec![StmtKind::Match { takes, subject: self.looked_at(on), arms, at: None }]
+        vec![StmtKind::Match { takes, subject: self.subject(on), arms, at: None }]
+    }
+
+    /// The object whose variant the pattern tests.
+    fn subject(&self, slot: Slot) -> Expr {
+        if is_pointer(&self.body.slots[slot]) {
+            Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow()
+        } else {
+            self.looked_at(slot)
+        }
     }
 
     /// A part as somebody keeps it, whose name in the pattern is a reference to it.

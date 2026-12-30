@@ -10,7 +10,7 @@ pub fn owner(path: &str, args: Option<&[Type]>) -> String {
         None => path.to_owned(),
         Some([]) => format!("<{path}>"),
         Some(args) => {
-            format!("{path}::<{}>", args.iter().map(owned).collect::<Vec<_>>().join(", "))
+            format!("{path}::<{}>", args.iter().map(inside).collect::<Vec<_>>().join(", "))
         }
     }
 }
@@ -18,8 +18,7 @@ pub fn owner(path: &str, args: Option<&[Type]>) -> String {
 /// The Rust type of a value somebody owns.
 pub fn owned(ty: &Type) -> String {
     let inside = inside(ty);
-    match by_steps() && matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Rust(_))
-    {
+    match by_steps() && crate::lower::stepped::is_shared(ty) {
         true if ty.has_own_parts() => {
             format!("std::rc::Rc<carnelian_std::own::Root<{inside}>>")
         }

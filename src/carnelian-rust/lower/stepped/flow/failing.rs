@@ -29,7 +29,16 @@ impl<'s> Stepped<'s, '_> {
         if let [Line { step: crate::steps::Step::Leave { to: Way::Stop, with }, .. }] = lines {
             if *with == Some(error) {
                 let line = self.low.line(self.span);
-                let stopped = self.low.help(Helper::Stop, vec![made, line]);
+                let kind = &self.body.slots[error].kind;
+                let stopped = match (does.itself(), kind) {
+                    (Does::Crate(call), Kind::Error(errors))
+                        if errors == &[crate::imports::UNIT_ERROR] =>
+                    {
+                        let name = Expr::Text(call.written().to_owned());
+                        self.low.help(Helper::StopUnit, vec![made, name, line])
+                    }
+                    _ => self.low.help(Helper::Stop, vec![made, line]),
+                };
                 return self.takes(into, keeps(stopped));
             }
         }
