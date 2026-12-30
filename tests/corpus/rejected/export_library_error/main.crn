@@ -5,7 +5,7 @@ from std.json import Json
 export BadRow, read, received to python
 
 
-def read() raises BadRow:
+def read() raise BadRow:
     raise BadRow(1, 1, "missing name")
 
 

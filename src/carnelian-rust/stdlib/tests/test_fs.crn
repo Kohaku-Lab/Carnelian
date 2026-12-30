@@ -32,7 +32,7 @@ def _is_refused(source: str, target: str) -> bool:
     return False
 
 
-def check_files(root: str) raises IoError:
+def check_files(root: str) raise IoError:
     """Writes, copies, renames and removes files."""
     data, copied, renamed = f"{root}/nested/data.txt", f"{root}/nested/copy.txt", f"{root}/z.txt"
     append_text(data, "λ") or raise
@@ -63,7 +63,7 @@ def check_files(root: str) raises IoError:
     assert text == "hello world\n" and not exists(copied)
 
 
-def check_folders(root: str) raises IoError:
+def check_folders(root: str) raise IoError:
     """Lists what is in a folder and below it."""
     names = list_dir(root) or raise
     assert names == ["nested", "z.txt"]
@@ -87,7 +87,7 @@ def check_folders(root: str) raises IoError:
         assert not exists(f"{root}/a")
 
 
-def main() raises IoError:
+def main() raise IoError:
     """Run all filesystem checks."""
     folder = temp_dir() or raise
     root = folder.replace("\\", "/") + f"/carnelian-fs-{_process()}"

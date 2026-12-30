@@ -205,7 +205,7 @@ impl Checker {
             format!("`{}` goes to the caller, and the function does not say so", said(error));
         let wrong = Diagnostic::new(Kind::Error, span, message);
         self.found
-            .push(wrong.or("say so in its first line", format!("raises {}", raises.join(", "))));
+            .push(wrong.or("say so in its first line", format!("raise {}", raises.join(", "))));
     }
 
     /// The error behind a `raise`, and where it goes.

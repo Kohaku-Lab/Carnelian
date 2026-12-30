@@ -2,7 +2,7 @@ main.crn:3:47: type: this error is called `IoError` in the language
   |
 3 | from rust.std.io import BufReader, BufWriter, Error, Read, Write
   |                                               ^^^^^
-  = write that: raises IoError
+  = write that: raise IoError
 
 main.crn:9:5: type: `out` belongs to the caller, who would see the change
   |

@@ -45,7 +45,7 @@ class Parsed:
         self._is_known(name, "option")
         return clone(self._values.get(name, []))
 
-    def option_int(self, name: str) -> int | None raises CliError:
+    def option_int(self, name: str) -> int | None raise CliError:
         """The option as an integer, or None if absent."""
         value = self.option(name)
         if value is None:
@@ -54,7 +54,7 @@ class Parsed:
         number = int(value) or raise CliError(f"invalid integer for --{name}: '{value}'")
         return number
 
-    def option_float(self, name: str) -> float | None raises CliError:
+    def option_float(self, name: str) -> float | None raise CliError:
         """The option as a floating-point number, or None if absent."""
         value = self.option(name)
         if value is None:
@@ -218,14 +218,14 @@ class Parser:
             assert taken == [], f"`-{short}` stands for something already"
         self._known[name] = kind
 
-    def _find(self, spelling: str) -> _Option raises CliError:
+    def _find(self, spelling: str) -> _Option raise CliError:
         """The declaration for a long or short spelling."""
         for spec in self._options:
             if spelling == "--" + spec.name or (spec.short and spelling == "-" + spec.short):
                 return spec
         raise CliError(f"unknown option: {spelling}")
 
-    def _switch(self, argv: list[str], at: int, mutable parsed: Parsed) -> int raises CliError:
+    def _switch(self, argv: list[str], at: int, mutable parsed: Parsed) -> int raise CliError:
         """Read one option or group of short switches and return the next index."""
         token = argv[at]
         parts = token.split("=")
@@ -270,7 +270,7 @@ class Parser:
         else:
             parsed._values[spec.name] = [value]
 
-    def _complete(self, mutable parsed: Parsed) raises CliError:
+    def _complete(self, mutable parsed: Parsed) raise CliError:
         """Check required options and supply defaults for absent optional ones."""
         for spec in self._options:
             if spec.name in parsed._values:
@@ -282,7 +282,7 @@ class Parser:
             if value is not None:
                 parsed._values[spec.name] = [value]
 
-    def _assign(self, words: list[str], mutable parsed: Parsed) raises CliError:
+    def _assign(self, words: list[str], mutable parsed: Parsed) raise CliError:
         """Assign words in order, reserving enough for later required arguments."""
         needed = sum(1 for spec in self._positions if spec.required)
         at = 0
@@ -304,13 +304,13 @@ class Parser:
         if left > 0 and not (self._keeps_rest and left <= len(parsed._rest)):
             raise CliError(f"unexpected positional: {words[at]}")
 
-    def parse(self, argv: list[str] | None = None) -> Parsed raises CliError:
+    def parse(self, argv: list[str] | None = None) -> Parsed raise CliError:
         """Parses the command line or the given list, without the program name."""
         if argv is None:
             return self._parse(args()) or raise
         return self._parse(argv) or raise
 
-    def _parse(self, argv: list[str]) -> Parsed raises CliError:
+    def _parse(self, argv: list[str]) -> Parsed raise CliError:
         """Parse arguments without the program name. Help skips required checks.
 
         After --, words are literal positionals. The entire suffix is available through rest().

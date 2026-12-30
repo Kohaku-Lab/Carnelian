@@ -216,14 +216,14 @@ def hmac(key: bytes, message: bytes, digestmod: str) -> Hash:
     return Hash(digestmod, message, key=key)
 
 
-def file_digest(path: str, digest: str) -> Hash raises IoError:
+def file_digest(path: str, digest: str) -> Hash raise IoError:
     """Hashes a file in chunks and returns the running hash."""
     result = Hash(digest)
     _read_file(result, path) or raise
     return result
 
 
-def _read_file(mutable result: Hash, path: str) raises IoError:
+def _read_file(mutable result: Hash, path: str) raise IoError:
     """Adds the contents of a binary file to a hash."""
     rust:
         use std::io::Read;

@@ -10,7 +10,7 @@ refused.crn:15:31: error: `OrderError` goes to the caller, and the function does
    |
 15 |     return int(text) or raise OrderError("the size of the order is wrong")
    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = say so in its first line: raises OrderError
+   = say so in its first line: raise OrderError
 
 refused.crn:20:12: type: nothing here can fail, so there is nothing to pass on
    |

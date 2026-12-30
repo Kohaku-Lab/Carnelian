@@ -16,7 +16,7 @@ class TooFew(Exception):
     pass
 
 
-def closest(places: list[Place]) -> tuple[str, str] raises TooFew:
+def closest(places: list[Place]) -> tuple[str, str] raise TooFew:
     """The names of the two places that are nearest to each other."""
     if len(places) < 2:
         raise TooFew("it takes two places to be close")

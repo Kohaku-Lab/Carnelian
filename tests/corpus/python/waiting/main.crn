@@ -63,7 +63,7 @@ class Late(Exception):
     seconds: float
 
 
-def failing(seconds: float) -> int raises Late:
+def failing(seconds: float) -> int raise Late:
     if wait(seconds) >= 0:
         raise Late(seconds)
     return 0

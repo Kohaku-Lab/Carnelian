@@ -41,7 +41,7 @@ def first_long(words: list[str]) -> str | None:
     return None
 
 
-def checked(value: int) -> int raises Refused:
+def checked(value: int) -> int raise Refused:
     with Room("check"):
         if value < 0:
             raise Refused("too small")
@@ -60,7 +60,7 @@ class Gate:
     def __exit__(mutable self):
         self.names.append("shut")
 
-    def through(mutable self, name: str) -> int raises Refused:
+    def through(mutable self, name: str) -> int raise Refused:
         if name == "":
             raise Refused("nobody")
         self.names.append(name)

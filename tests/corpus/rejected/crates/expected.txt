@@ -139,7 +139,7 @@ main.crn:107:28: error: `Missing` goes to the caller, and the function does not 
     |
 107 |     parts = found or raise Missing()
     |                            ^^^^^^^^^
-    = say so in its first line: raises Missing
+    = say so in its first line: raise Missing
 
 main.crn:112:12: type: this may be None, which has no `end`
     |

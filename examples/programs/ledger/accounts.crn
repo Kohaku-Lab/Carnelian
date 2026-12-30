@@ -31,7 +31,7 @@ class Account:
     def put(mutable self, amount: Money):
         self.balance = self.balance + amount
 
-    def take_out(mutable self, amount: Money) raises Refused:
+    def take_out(mutable self, amount: Money) raise Refused:
         if self.available() < amount:
             raise Refused(self.name, amount - self.available())
         self.balance = self.balance - amount
@@ -74,13 +74,13 @@ class Ledger:
         self.lines.append(f"{account.name} opens with {account.balance}")
         self.accounts.append(clone(account))
 
-    def place(self, name: str) -> int raises Unknown:
+    def place(self, name: str) -> int raise Unknown:
         for at, account in enumerate(self.accounts):
             if account.name == name:
                 return at
         raise Unknown(name)
 
-    def move(mutable self, amount: Money, source: str, target: str) raises Unknown, Refused:
+    def move(mutable self, amount: Money, source: str, target: str) raise Unknown, Refused:
         """Moves an amount. Nothing happens unless all of it can."""
         first = self.place(source) or raise
         second = self.place(target) or raise

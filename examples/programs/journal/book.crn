@@ -17,13 +17,13 @@ class Unreadable(Exception):
         return f"line {self.line} has no day at its beginning"
 
 
-def write_all(path: PathBuf, entries: list[Entry]) raises IoError:
+def write_all(path: PathBuf, entries: list[Entry]) raise IoError:
     with (open(path, "w") or raise) as file:
         for entry in entries:
             file.write(f"{entry.day} {entry.text}\n") or raise
 
 
-def entries_in(path: PathBuf) -> list[Entry] raises IoError, Unreadable:
+def entries_in(path: PathBuf) -> list[Entry] raise IoError, Unreadable:
     entries: list[Entry] = []
     count = 0
     with (open(path) or raise) as file:
@@ -33,6 +33,6 @@ def entries_in(path: PathBuf) -> list[Entry] raises IoError, Unreadable:
     return entries
 
 
-def understood(line: str) -> Entry raises WrongDay:
+def understood(line: str) -> Entry raise WrongDay:
     words = line.split(" ")
     return Entry(day_in(words[0]) or raise, " ".join(words[1:]))

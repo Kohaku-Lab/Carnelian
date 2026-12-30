@@ -42,7 +42,7 @@ main.crn:46:5: name: `made` is for every file, and `_Secret` stays in this one
 
 main.crn:50:5: name: `lost` is for every file, and `_Lost` stays in this one
    |
-50 | def lost() raises _Lost:
+50 | def lost() raise _Lost:
    |     ^^^^
    = let both stay: _lost
    = show both:     Lost

@@ -5,7 +5,7 @@ from rust.rusqlite.types import FromSql
 
 
 implement Connection:
-    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+    def scalar[T: FromSql](self, sql: str) -> T raise SqlError:
         """The only value that a question gives."""
         return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
 
@@ -16,7 +16,7 @@ class Person:
     note: str | None
 
 
-def opened(people: list[Person]) -> Connection raises SqlError:
+def opened(people: list[Person]) -> Connection raise SqlError:
     db = Connection.open_in_memory() or raise
     db.execute("CREATE TABLE people (name TEXT, age INTEGER, note TEXT)", ()) or raise
     for one in people:
@@ -24,16 +24,16 @@ def opened(people: list[Person]) -> Connection raises SqlError:
     return db
 
 
-def person(row: Row) -> Person raises SqlError:
+def person(row: Row) -> Person raise SqlError:
     return Person(row.get("name") or raise, row.get(1) or raise, None)
 
 
-def older_than(db: Connection, age: int) -> list[Person] raises SqlError:
+def older_than(db: Connection, age: int) -> list[Person] raise SqlError:
     found = db.prepare("SELECT * FROM people WHERE age > ?1 ORDER BY name") or raise
     return [one for one in found.query_map((age,), lambda row: person(row) or raise) or raise]
 
 
-def told(people: list[Person]) -> str raises SqlError:
+def told(people: list[Person]) -> str raise SqlError:
     db = opened(people) or raise
     count = db.scalar[int]("SELECT COUNT(*) FROM people") or raise
     oldest: str = db.scalar("SELECT name FROM people ORDER BY age DESC") or raise

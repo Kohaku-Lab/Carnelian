@@ -15,7 +15,7 @@ class Misunderstood(Exception):
     pass
 
 
-def understood(line: str) -> Command raises Misunderstood:
+def understood(line: str) -> Command raise Misunderstood:
     """The command in a line. A `#` begins a tag, and each `!` makes a task more urgent."""
     match line.split():
         case []:
@@ -38,7 +38,7 @@ def understood(line: str) -> Command raises Misunderstood:
             raise Misunderstood(f"what does {word} mean here?")
 
 
-def _task(words: list[str]) -> Task raises Misunderstood:
+def _task(words: list[str]) -> Task raise Misunderstood:
     title = [word for word in words if word != "!" and not word.startswith("#")]
     if len(title) == 0:
         raise Misunderstood("add needs a title: add buy tea")
@@ -48,7 +48,7 @@ def _task(words: list[str]) -> Task raises Misunderstood:
     return Task(" ".join(title), urgency, tags)
 
 
-def _number(text: str) -> int raises Misunderstood:
+def _number(text: str) -> int raise Misunderstood:
     try:
         return int(text)
     except ParseError:

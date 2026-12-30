@@ -5,7 +5,7 @@ class NoSuchItem(Exception):
     name: str
 
 
-def price_of(prices: dict[str, str], name: str) -> float raises NoSuchItem, ParseError:
+def price_of(prices: dict[str, str], name: str) -> float raise NoSuchItem, ParseError:
     if name not in prices:
         raise NoSuchItem(name)
     return float(prices[name]) or raise

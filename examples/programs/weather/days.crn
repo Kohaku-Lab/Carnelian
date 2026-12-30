@@ -19,7 +19,7 @@ class Day:
     rain: float | None
 
 
-def read_days(text: str) -> list[Day] raises CsvError, NoNumber:
+def read_days(text: str) -> list[Day] raise CsvError, NoNumber:
     """The days of a table with the columns date, town, degrees and rain."""
     days: list[Day] = []
     for row in parse_dicts(text) or raise:
@@ -30,6 +30,6 @@ def read_days(text: str) -> list[Day] raises CsvError, NoNumber:
     return days
 
 
-def number(date: str, column: str, text: str) -> float raises NoNumber:
+def number(date: str, column: str, text: str) -> float raise NoNumber:
     """The number in a field."""
     return float(text) or raise NoNumber(date, column, text)

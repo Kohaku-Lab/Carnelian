@@ -6,7 +6,7 @@ class Missing:
 
 
 implement Write for Missing:
-    def flush(mutable self) raises IoError:
+    def flush(mutable self) raise IoError:
         pass
 
 
@@ -28,7 +28,7 @@ implement Read for Wrong:
 
 
 implement Write for str:
-    def flush(mutable self) raises IoError:
+    def flush(mutable self) raise IoError:
         pass
 
 

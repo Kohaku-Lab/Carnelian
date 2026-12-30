@@ -23,7 +23,7 @@ class LineItem:
     tax_pct: Decimal
 
 
-def read_items(text: str) -> list[LineItem] raises CsvError, RowError:
+def read_items(text: str) -> list[LineItem] raise CsvError, RowError:
     """Reads a CSV table with columns client, description, quantity, unit_price and tax_pct."""
     items: list[LineItem] = []
     for index, row in enumerate(parse_dicts(text) or raise, 2):
@@ -44,6 +44,6 @@ def read_items(text: str) -> list[LineItem] raises CsvError, RowError:
     return items
 
 
-def _decimal_field(row: int, column: str, text: str) -> Decimal raises RowError:
+def _decimal_field(row: int, column: str, text: str) -> Decimal raise RowError:
     """Parses one CSV cell as a Decimal, wrapping parse failures with row and column."""
     return parse_decimal(text) or raise RowError(row, column, text, "not a valid decimal")

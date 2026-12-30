@@ -114,7 +114,7 @@ class JsonError(Exception):
         return f"{source}line {self.line}, column {self.column}: {self.message}"
 
 
-def read_json(path: str) -> Json raises IoError, JsonError:
+def read_json(path: str) -> Json raise IoError, JsonError:
     """Reads one JSON value from a UTF-8 file."""
     text = read_text(path) or raise
     try:
@@ -123,7 +123,7 @@ def read_json(path: str) -> Json raises IoError, JsonError:
         raise JsonError(error.line, error.column, error.message, path)
 
 
-def write_json[T](path: str, value: T, indent: int | None = None) raises IoError:
+def write_json[T](path: str, value: T, indent: int | None = None) raise IoError:
     """Writes one value to a UTF-8 file, replacing any existing contents."""
     write_text(path, to_json(value, indent)) or raise
 
@@ -134,13 +134,13 @@ def to_json[T](value: T, indent: int | None = None) -> str:
         carnelian_std::JsonWriter::encode(value, indent, crn::float_text)
 
 
-def parse_json[T](text: str, allow_extra: bool = True) -> T raises JsonError:
+def parse_json[T](text: str, allow_extra: bool = True) -> T raise JsonError:
     """Reads a JSON document as the requested type, matching fields by name."""
     rust:
         crn::document(text, true, allow_extra)
 
 
-def parse(text: str) -> Json raises JsonError:
+def parse(text: str) -> Json raise JsonError:
     """The one value that a text stands for."""
     rust:
         crn::document(text, false, true)

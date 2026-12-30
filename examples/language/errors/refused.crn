@@ -16,5 +16,5 @@ def order_size(text: str) -> int:
 
 
 # Nothing here can fail, so there is nothing to pass on.
-def doubled(number: int) -> int raises OrderError:
+def doubled(number: int) -> int raise OrderError:
     return number * 2 or raise

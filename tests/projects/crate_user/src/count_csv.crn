@@ -7,11 +7,11 @@ from rust.std.io import Write
 class Counter(Write):
     count: int = 0
 
-    def write(mutable self, buf: bytes) -> usize raises IoError:
+    def write(mutable self, buf: bytes) -> usize raise IoError:
         self.count += len(buf)
         return usize(len(buf))
 
-    def flush(mutable self) raises IoError:
+    def flush(mutable self) raise IoError:
         pass
 
 

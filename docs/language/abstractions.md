@@ -94,7 +94,7 @@ class Seat:
 ```
 
 `Seat("12-B")` has row `12` and letter `"B"`. Once every field has a value, including defaults, `__init__` can
-call methods, pass `self` to a function or return early. An `__init__` that declares `raises` makes construction
+call methods, pass `self` to a function or return early. An `__init__` that declares `raise` makes construction
 itself a [call that can fail](README.md#errors).
 
 ### Static and class methods

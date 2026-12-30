@@ -5,17 +5,17 @@ from rust.std.iter import empty
 from rust.std.time import Duration
 
 
-def not_mine(out: File, text: str) raises IoError:
+def not_mine(out: File, text: str) raise IoError:
     out.write_all(text.encode()) or raise
 
 
-def gone(path: str) -> int raises IoError:
+def gone(path: str) -> int raise IoError:
     file = File.open(path) or raise
     lines = BufReader(file)
     return (file.metadata() or raise).len()
 
 
-def gone_in_a_loop(path: str) raises IoError:
+def gone_in_a_loop(path: str) raise IoError:
     file = File.create(path) or raise
     for _ in range(3):
         out = BufWriter(file)
@@ -63,11 +63,11 @@ def in_the_loop(ages: HashMap[str, int]) -> int:
     return 0
 
 
-def said[W: Write](mutable out: W, times: int) raises IoError:
+def said[W: Write](mutable out: W, times: int) raise IoError:
     out.write_all(times) or raise
 
 
-def told() raises IoError:
+def told() raise IoError:
     wait = Duration.from_secs(1)
     said(wait, 1) or raise
 

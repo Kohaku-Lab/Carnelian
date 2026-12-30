@@ -17,7 +17,7 @@ class Door:
     def __exit__(mutable self):
         print("shut", self.name)
 
-    def knock(self) -> int raises Closed:
+    def knock(self) -> int raise Closed:
         if self.name == "cellar":
             raise Closed(self.name)
         return len(self.name)

@@ -42,7 +42,7 @@ class Queue:
         """The one with a name."""
         return self.names.get(name)
 
-    def last(self) -> view Event raises Empty:
+    def last(self) -> view Event raise Empty:
         """The one at the end."""
         if not self.events:
             raise Empty("nobody waits")

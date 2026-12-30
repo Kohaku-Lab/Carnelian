@@ -21,7 +21,7 @@ def parser() -> Parser:
     return parser
 
 
-def selected(given: Parsed) -> tuple[bool, str | None, int] raises CliError:
+def selected(given: Parsed) -> tuple[bool, str | None, int] raise CliError:
     """Read the playback mode, cartridge and instructions per tick."""
     cycles = given.option_int("cycles") or raise
     if cycles is None or cycles < 1:
@@ -43,7 +43,7 @@ class Keypad:
     held: int = 0
     pending: int = 0
 
-    def read(mutable self) -> int raises IoError:
+    def read(mutable self) -> int raise IoError:
         """Returns the held mask, or -1 to quit."""
         while True:
             key = poll_key() or raise
@@ -72,7 +72,7 @@ def frame(mutable cpu: Cpu, cycles: int, trace: bool):
         cpu.step() or stop
 
 
-def main() raises CliError, IoError, RomError:
+def main() raise CliError, IoError, RomError:
     """Play the selected cartridge or print three reproducible snapshots."""
     given = parser().parse() or raise
     if given.help_requested:

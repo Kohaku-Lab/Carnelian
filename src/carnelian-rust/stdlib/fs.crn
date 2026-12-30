@@ -23,13 +23,13 @@ def is_dir(path: str) -> bool:
         std::path::Path::new(path).is_dir()
 
 
-def file_size(path: str) -> int raises IoError:
+def file_size(path: str) -> int raise IoError:
     """How many bytes a file holds."""
     rust:
         Ok(std::fs::metadata(path)?.len() as i64)
 
 
-def list_dir(path: str) -> list[str] raises IoError:
+def list_dir(path: str) -> list[str] raise IoError:
     """The names of what is in a folder, in the order of their letters."""
     rust:
         let mut names = std::fs::read_dir(path)?
@@ -42,7 +42,7 @@ def list_dir(path: str) -> list[str] raises IoError:
         Ok(names)
 
 
-def list_tree(path: str) -> list[str] raises IoError:
+def list_tree(path: str) -> list[str] raise IoError:
     """The paths of all that is in a folder and in the folders below it, each folder before what is in it.
 
     It does not go through links, so that it always comes to an end.
@@ -66,50 +66,50 @@ def list_tree(path: str) -> list[str] raises IoError:
         Ok(found)
 
 
-def mkdir(path: str) raises IoError:
+def mkdir(path: str) raise IoError:
     """Makes a folder in one that is there already."""
     rust:
         std::fs::create_dir(path)
 
 
-def mkdir_all(path: str) raises IoError:
+def mkdir_all(path: str) raise IoError:
     """Makes a folder with all that lead to it, unless they are there."""
     rust:
         std::fs::create_dir_all(path)
 
 
-def remove_file(path: str) raises IoError:
+def remove_file(path: str) raise IoError:
     """Removes a file, or a link."""
     rust:
         std::fs::remove_file(path)
 
 
-def remove_dir(path: str) raises IoError:
+def remove_dir(path: str) raise IoError:
     """Removes an empty folder."""
     rust:
         std::fs::remove_dir(path)
 
 
-def remove_dir_all(path: str) raises IoError:
+def remove_dir_all(path: str) raise IoError:
     """Removes a folder with everything in it. Links in it are removed, and not what they lead to."""
     rust:
         std::fs::remove_dir_all(path)
 
 
-def replace(source: str, target: str) raises IoError:
+def replace(source: str, target: str) raise IoError:
     """Gives a file or a folder another path. A file that is there already is replaced, on every system."""
     rust:
         std::fs::rename(source, target)
 
 
-def copy_file(source: str, target: str) -> int raises IoError:
+def copy_file(source: str, target: str) -> int raise IoError:
     """Copies a file over another one or to a new path, and gives the number of bytes."""
     if exists(target) and _is_same(source, target) or raise:
         _refuse(f"{source} and {target} are the same file") or raise
     return _copy(source, target) or raise
 
 
-def _is_same(one: str, other: str) -> bool raises IoError:
+def _is_same(one: str, other: str) -> bool raise IoError:
     """Whether two paths lead to one file. Copied over itself, it would be empty."""
     rust:
         #[cfg(unix)]
@@ -122,31 +122,31 @@ def _is_same(one: str, other: str) -> bool raises IoError:
         Ok(std::fs::canonicalize(one)? == std::fs::canonicalize(other)?)
 
 
-def _refuse(message: str) raises IoError:
+def _refuse(message: str) raise IoError:
     """An error with this text."""
     rust:
         Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, message))
 
 
-def _copy(source: str, target: str) -> int raises IoError:
+def _copy(source: str, target: str) -> int raise IoError:
     """Copies a file over another one."""
     rust:
         Ok(std::fs::copy(source, target)? as i64)
 
 
-def append_text(path: str, text: str) raises IoError:
+def append_text(path: str, text: str) raise IoError:
     """Appends UTF-8 text to a file or creates it, without adding a newline."""
     append_bytes(path, text.encode()) or raise
 
 
-def append_bytes(path: str, data: bytes) raises IoError:
+def append_bytes(path: str, data: bytes) raise IoError:
     """Writes bytes behind what is in a file, or to a new one."""
     rust:
         let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
         std::io::Write::write_all(&mut file, data)
 
 
-def temp_dir() -> str raises IoError:
+def temp_dir() -> str raise IoError:
     """The folder for files that nobody needs for long."""
     rust:
         std::env::temp_dir().into_os_string().into_string().map_err(|name| {
@@ -154,7 +154,7 @@ def temp_dir() -> str raises IoError:
         })
 
 
-def real_path(path: str) -> str raises IoError:
+def real_path(path: str) -> str raise IoError:
     """The whole path to something that is there, without links and `..`."""
     rust:
         let path = std::fs::canonicalize(path)?;

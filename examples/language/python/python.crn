@@ -22,7 +22,7 @@ class Item:
         return f"{self.name}: {self.count} x {self.price:.2f}"
 
     # `mutable self` changes the object that Python holds.
-    def sell(mutable self, count: int) raises SoldOut:
+    def sell(mutable self, count: int) raise SoldOut:
         if count > self.count:
             raise SoldOut(self.name, self.count)
         self.count -= count
@@ -45,7 +45,7 @@ def add_tag(mutable tags: list[str], tag: str):
 
 
 # `ParseError` is a `ValueError` in Python.
-def price_in(text: str) -> float raises ParseError:
+def price_in(text: str) -> float raise ParseError:
     return float(text.replace("$", "")) or raise
 
 

@@ -10,18 +10,18 @@ from as_python import as_python
 from crates import build, to_rust
 
 PROGRAM = """
-def save(path: str, words: list[str]) raises IoError:
+def save(path: str, words: list[str]) raise IoError:
     with (open(path, "w", encoding="utf-8") or raise) as file:
         for word in words:
             file.write(word + "\\n") or raise
 
 
-def more(path: str, word: str) raises IoError:
+def more(path: str, word: str) raise IoError:
     with (open(path, mode="a", encoding="utf-8") or raise) as file:
         file.write(word) or raise
 
 
-def lines(path: str) -> list[str] raises IoError:
+def lines(path: str) -> list[str] raise IoError:
     found: list[str] = []
     with (open(path, encoding="utf-8") or raise) as file:
         for at, line in enumerate(file or raise):
@@ -29,7 +29,7 @@ def lines(path: str) -> list[str] raises IoError:
     return found
 
 
-def parts(path: str) -> str raises IoError:
+def parts(path: str) -> str raise IoError:
     with (open(path, "r", encoding="utf-8") or raise) as file:
         first = [line for line in file or raise if "a" in line]
         return f"{first} {file.read() or raise}."

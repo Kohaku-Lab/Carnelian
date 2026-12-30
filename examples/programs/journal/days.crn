@@ -28,7 +28,7 @@ implement Day:
         return hash((self.year, self.month, self.day))
 
 
-def day_in(text: str) -> Day raises WrongDay:
+def day_in(text: str) -> Day raise WrongDay:
     match text.split("-"):
         case [year, month, day]:
             found = Day(number(year) or raise, number(month) or raise, number(day) or raise)
@@ -39,5 +39,5 @@ def day_in(text: str) -> Day raises WrongDay:
             raise WrongDay(text)
 
 
-def number(text: str) -> int raises WrongDay:
+def number(text: str) -> int raise WrongDay:
     return int(text) or raise WrongDay(text)

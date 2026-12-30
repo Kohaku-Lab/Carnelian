@@ -37,7 +37,7 @@ implement Money:
         return Money(round(float(self.cents) * percent / 100))
 
 
-def amount(text: str) -> Money raises NoAmount:
+def amount(text: str) -> Money raise NoAmount:
     """The amount that a text such as `12.50` says."""
     match text.split("."):
         case [whole]:

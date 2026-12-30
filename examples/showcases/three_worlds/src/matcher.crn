@@ -40,7 +40,7 @@ class QueryError(Exception):
     text: str
 
 
-def parse_level(word: str) -> Level raises QueryError:
+def parse_level(word: str) -> Level raise QueryError:
     """The level that a word names, in large or small letters."""
     match word.upper():
         case "DEBUG":
@@ -55,7 +55,7 @@ def parse_level(word: str) -> Level raises QueryError:
             raise QueryError(word)
 
 
-def parse(line: str) -> LogEntry raises QueryError:
+def parse(line: str) -> LogEntry raise QueryError:
     """The parts of a line. Its message may have a `|` of its own."""
     match split_once(line, "|"):
         case (level, rest):
@@ -128,7 +128,7 @@ def fuzzy_match(entry: LogEntry, word: str) -> MatchResult | None:
     return result(entry, places) if places else None
 
 
-def query(lines: list[str], wanted: str) -> list[MatchResult] raises QueryError:
+def query(lines: list[str], wanted: str) -> list[MatchResult] raise QueryError:
     """The lines that have everything in `wanted`, and the best of them first.
 
     `level=warn` and `service=db` choose lines, `regex=...` searches, and other words are fuzzy.

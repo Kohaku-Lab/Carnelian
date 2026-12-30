@@ -16,7 +16,7 @@ class Server:
     debug: bool = False
 
 
-def parse(text: str) -> dict[str, str] raises SettingsError:
+def parse(text: str) -> dict[str, str] raise SettingsError:
     """The settings of a text with a `name = value` on each line."""
     values: dict[str, str] = {}
     for number, line in enumerate(text.split("\n"), 1):
@@ -31,12 +31,12 @@ def parse(text: str) -> dict[str, str] raises SettingsError:
     return values
 
 
-def required(values: dict[str, str], name: str) -> str raises MissingSetting:
+def required(values: dict[str, str], name: str) -> str raise MissingSetting:
     """The value of a name. An empty one counts as missing."""
     return values.get(name, "") or raise MissingSetting(name)
 
 
-def server(values: dict[str, str]) -> Server raises MissingSetting, SettingsError:
+def server(values: dict[str, str]) -> Server raise MissingSetting, SettingsError:
     """The server that the settings describe."""
     host = required(values, "host") or raise
     port_text = required(values, "port") or raise
@@ -49,7 +49,7 @@ def server(values: dict[str, str]) -> Server raises MissingSetting, SettingsErro
     return Server(host, port, workers=workers, debug=debug)
 
 
-def load(path: str) -> Server raises MissingSetting, SettingsError:
+def load(path: str) -> Server raise MissingSetting, SettingsError:
     text = read_text(path) or raise SettingsError(f"cannot read {path}")
     return server(parse(text)) or raise
 
@@ -58,7 +58,7 @@ def load_or_stop(path: str) -> Server:
     return load(path) or stop
 
 
-def save(path: str, server: Server) raises IoError:
+def save(path: str, server: Server) raise IoError:
     debug = "yes" if server.debug else "no"
     lines = [
         "# Written by the program.",

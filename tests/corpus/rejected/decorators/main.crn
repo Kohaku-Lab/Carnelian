@@ -31,7 +31,7 @@ def generic[T](x: T) -> T:
 
 
 @twice
-def risky(x: int) -> int raises ParseError:
+def risky(x: int) -> int raise ParseError:
     return int(str(x)) or raise
 
 

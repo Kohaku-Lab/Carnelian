@@ -7,7 +7,7 @@ class NoNumber(Exception):
     text: str
 
 
-def first_number(text: str) -> int raises NoNumber:
+def first_number(text: str) -> int raise NoNumber:
     """The first number in a text."""
     digits = Regex("[0-9]+") or stop
     found = digits.find(text) or raise NoNumber(text)
@@ -33,7 +33,7 @@ def year(text: str) -> str | None:
     return f"{year.as_str()}/{month.as_str()} at {year.start()} to {month.end()}"
 
 
-def pattern(words: list[str]) -> Regex raises RegexError:
+def pattern(words: list[str]) -> Regex raise RegexError:
     """Matches any of these words."""
     escaped = [escape(word) for word in words]
     return Regex("|".join(escaped)) or raise
@@ -75,7 +75,7 @@ def any_of(patterns: list[Regex], text: str) -> bool:
     return any(one.is_match(text) for one in patterns)
 
 
-def tell(wrong: str) -> str raises RegexError:
+def tell(wrong: str) -> str raise RegexError:
     made = pattern(["a.b", "c"]) or raise
     both = [made, Regex(wrong) or raise]
     return f"{count(made, 'a.b axb c')} {any_of(both, 'zz')} {longest(made, 'c a.b')}"

@@ -14,7 +14,7 @@ class Stock:
     available: int
 
 
-async def request(client: Client, url: str) -> Response raises HttpError:
+async def request(client: Client, url: str) -> Response raise HttpError:
     query = client.get(url).header("Accept", "application/json")
     reply = await query.header("X-Item", url.split("/")[-1]).send() or raise
     assert reply.headers().get("content-type") is not None
@@ -25,7 +25,7 @@ async def request(client: Client, url: str) -> Response raises HttpError:
     return reply.error_for_status() or raise
 
 
-async def fetch(client: Client, url: str) -> Stock raises HttpError:
+async def fetch(client: Client, url: str) -> Stock raise HttpError:
     if url.endswith("/tea"):
         raw = await request(client, url) or raise
         body: bytes = await raw.bytes() or raise
@@ -40,7 +40,7 @@ async def fetch(client: Client, url: str) -> Stock raises HttpError:
     return await checked.json[Stock]() or raise
 
 
-async def restock(mutable rows: list[Stock], client: Client, url: str) raises HttpError:
+async def restock(mutable rows: list[Stock], client: Client, url: str) raise HttpError:
     row = await fetch(client, url) or raise
     rows.append(row)
 

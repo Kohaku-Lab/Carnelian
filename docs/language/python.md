@@ -76,7 +76,7 @@ value, as in `Delivery.Pickup`. Python's `case Delivery.Ship(address):` unpacks 
 ## Errors
 
 An exported error becomes a Python exception with the same fields. The original error is its `__cause__`.
-For standard library errors, write `raises` on the function and leave the error out of `export`.
+For standard library errors, write `raise` on the function and leave the error out of `export`.
 Python catches bad input (`ParseError`, `CsvError`, `JsonError` and other format errors) as `ValueError`.
 File, network and process errors become `OSError`; a process timeout becomes `TimeoutError`.
 The message and public fields stay with the exception, such as `error.line` and `error.column` for CSV.

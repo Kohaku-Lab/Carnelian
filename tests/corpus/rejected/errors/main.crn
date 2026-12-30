@@ -10,7 +10,7 @@ class Odd(Plain):
     name: str
 
 
-def load(path: str) -> str raises IoError:
+def load(path: str) -> str raise IoError:
     return read_text(path)
 
 
@@ -18,21 +18,21 @@ def silent(path: str) -> int:
     return int(load(path) or raise) or stop
 
 
-def nothing_to_pass(number: int) -> int raises ConfigError:
+def nothing_to_pass(number: int) -> int raise ConfigError:
     return number or raise
 
 
-def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
+def made_for_nothing() raise ConfigError, ConfigError, Plain, ConfgError:
     error = ConfigError("a")
     raise Plain("a")
     raise "text"
 
 
-def says_less(path: str) -> int raises ConfigError:
+def says_less(path: str) -> int raise ConfigError:
     raise ConfigError(load(path) or raise)
 
 
-def too_much(path: str) -> str raises ConfigError:
+def too_much(path: str) -> str raise ConfigError:
     return load(path) or raise ConfigError(load("b") or stop)
 
 
@@ -40,5 +40,5 @@ def not_said():
     raise ConfigError()
 
 
-def without_a_value(path: str) -> int raises IoError:
+def without_a_value(path: str) -> int raise IoError:
     text = load(path) or raise

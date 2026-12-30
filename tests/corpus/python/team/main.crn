@@ -61,7 +61,7 @@ def promote(mutable team: Team):
     team.lead.score += 1.0
 
 
-def load_port(path: str) -> int raises ConfigError, ParseError, Missing:
+def load_port(path: str) -> int raise ConfigError, ParseError, Missing:
     text = read_text(path) or raise ConfigError("cannot read the config")
     if text == "":
         raise Missing("port", 3)
@@ -82,7 +82,7 @@ def by_name(users: list[User]) -> dict[str, User]:
 
 
 # Names that mean something in Rust, or in the binding.
-def add_to(py: int, type: int = 2, where: str = "x", given_: list[int] = [1]) -> str raises Missing:
+def add_to(py: int, type: int = 2, where: str = "x", given_: list[int] = [1]) -> str raise Missing:
     if py == type:
         raise Missing(where, len(given_))
     return where
@@ -134,7 +134,7 @@ class Option(Exception):
     pass
 
 
-def no_option() raises Option:
+def no_option() raise Option:
     raise Option()
 
 

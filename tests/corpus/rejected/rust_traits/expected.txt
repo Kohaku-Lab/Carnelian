@@ -2,19 +2,19 @@ main.crn:8:11: type: `Missing` needs `write` for `Write`
   |
 8 | implement Write for Missing:
   |           ^^^^^
-  = add this method: def write(mutable self, buf: bytes) -> usize raises IoError:
+  = add this method: def write(mutable self, buf: bytes) -> usize raise IoError:
 
 main.crn:17:11: type: `Wrong` needs `flush` for `Write`
    |
 17 | implement Write for Wrong:
    |           ^^^^^
-   = add this method: def flush(mutable self) raises IoError:
+   = add this method: def flush(mutable self) raise IoError:
 
 main.crn:18:9: type: `write` does not match `Write`
    |
 18 |     def write(self, buf: bytes) -> int:
    |         ^^^^^
-   = use this signature: def write(mutable self, buf: bytes) -> usize raises IoError:
+   = use this signature: def write(mutable self, buf: bytes) -> usize raise IoError:
 
 main.crn:21:9: type: `Write` has no method `close`
    |

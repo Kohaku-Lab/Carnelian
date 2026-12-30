@@ -49,13 +49,13 @@ fn classes_lists_and_lambdas_stay_as_they_are() {
 fn errors_stay_as_they_are() {
     let class = "class ConfigError(Exception):\n    pass\n\n\n";
     let functions = lines(&[
-        "def load(path: str) -> int raises ConfigError, ParseError:",
+        "def load(path: str) -> int raise ConfigError, ParseError:",
         "    text = read(path) or raise ConfigError(\"no\")",
         "    raise ConfigError(path)",
         "    return int(text) + 1 or raise",
         "",
         "",
-        "def check() raises ConfigError:",
+        "def check() raise ConfigError:",
         "    (load(\"a\") or stop) + 1",
     ]);
 

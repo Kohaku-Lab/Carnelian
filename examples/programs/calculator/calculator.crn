@@ -28,13 +28,13 @@ class Reader:
     def next_is(self, choices: list[str]) -> bool:
         return not self.is_done() and self.tokens[self.at].text in choices
 
-    def next_token(mutable self) -> Token raises CalculationError:
+    def next_token(mutable self) -> Token raise CalculationError:
         if self.is_done():
             raise CalculationError("something is missing at the end")
         self.at += 1
         return self.tokens[self.at - 1]
 
-    def sum(mutable self) -> float raises CalculationError:
+    def sum(mutable self) -> float raise CalculationError:
         total = self.product() or raise
         while self.next_is(["+", "-"]):
             sign = self.next_token() or raise
@@ -42,7 +42,7 @@ class Reader:
             total = total + right if sign.text == "+" else total - right
         return total
 
-    def product(mutable self) -> float raises CalculationError:
+    def product(mutable self) -> float raise CalculationError:
         total = self.power() or raise
         while self.next_is(["*", "/"]):
             sign = self.next_token() or raise
@@ -55,7 +55,7 @@ class Reader:
                 raise CalculationError(f"{sign.shown()} divides by zero")
         return total
 
-    def power(mutable self) -> float raises CalculationError:
+    def power(mutable self) -> float raise CalculationError:
         if self.next_is(["-"]):
             self.next_token() or raise
             return -self.power() or raise
@@ -66,7 +66,7 @@ class Reader:
         self.next_token() or raise
         return base ** self.power() or raise
 
-    def value(mutable self) -> float raises CalculationError:
+    def value(mutable self) -> float raise CalculationError:
         token = self.next_token() or raise
         shown = token.shown()
         if token.text == "(":
@@ -105,7 +105,7 @@ def tokens_in(formula: str) -> list[Token]:
     return tokens
 
 
-def calculate(formula: str, names: dict[str, float]) -> float raises CalculationError:
+def calculate(formula: str, names: dict[str, float]) -> float raise CalculationError:
     reader = Reader(tokens_in(formula), names)
     result = reader.sum() or raise
     if not reader.is_done():

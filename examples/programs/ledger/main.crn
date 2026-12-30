@@ -9,7 +9,7 @@ MONTHS = {
 }
 
 
-def happens(mutable ledger: Ledger, line: str) raises Unknown, Refused, NoAmount:
+def happens(mutable ledger: Ledger, line: str) raise Unknown, Refused, NoAmount:
     """Does what a line such as `80.50 daily market` says."""
     match line.split():
         case [much, source, target]:

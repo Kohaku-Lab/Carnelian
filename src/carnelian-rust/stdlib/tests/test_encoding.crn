@@ -6,7 +6,7 @@ from std.encoding.url import UrlError, encode_query, parse_query, percent_decode
 
 
 # Checks that standard Base64 vectors encode and decode in both forms.
-def check_base64_vectors() raises EncodingError:
+def check_base64_vectors() raise EncodingError:
     vectors = [
         (b"", ""),
         (b"f", "Zg=="),
@@ -27,7 +27,7 @@ def check_base64_vectors() raises EncodingError:
 
 
 # Checks URL-safe alphabet, optional padding, and UTF-8 bytes.
-def check_base64_url_and_unicode() raises EncodingError:
+def check_base64_url_and_unicode() raise EncodingError:
     data = "Carnelian: café ☕".encode()
     text = encode_url(data, padded=False)
     decoded = decode_url(text, padded=False) or raise
@@ -82,7 +82,7 @@ def check_base64_errors():
 
 
 # Checks lowercase, uppercase, and case-insensitive hexadecimal forms.
-def check_hex() raises HexError:
+def check_hex() raise HexError:
     data = b"\x00\x01\xab\xcd\xef\xff"
     assert encode_hex(data) == "0001abcdefff"
     assert encode_upper(data) == "0001ABCDEFFF"
@@ -104,7 +104,7 @@ def check_hex_errors():
 
 
 # Checks RFC 3986 escaping and UTF-8 round-trips.
-def check_percent_encoding() raises UrlError:
+def check_percent_encoding() raise UrlError:
     text = "a b+c/d? café/☕~-_.!"
     encoded = percent_encode(text)
     assert encoded == "a%20b%2Bc%2Fd%3F%20caf%C3%A9%2F%E2%98%95~-_.%21"
@@ -126,7 +126,7 @@ def check_percent_errors():
 
 
 # Checks query parsing and form-style plus handling.
-def check_queries() raises UrlError:
+def check_queries() raise UrlError:
     query = "?name=Ann+Lee&flag&encoded=a%3Db&empty="
     parsed = parse_query(query) or raise
     assert parsed == [
@@ -147,7 +147,7 @@ def check_queries() raises UrlError:
 
 
 # Runs every encoding check for `carnelian run`.
-def main() raises EncodingError, HexError, UrlError:
+def main() raise EncodingError, HexError, UrlError:
     check_base64_vectors() or raise
     check_base64_url_and_unicode() or raise
     check_base64_errors()

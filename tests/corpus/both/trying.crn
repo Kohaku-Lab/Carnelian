@@ -17,7 +17,7 @@ class TooLate(Exception):
         return f"closed at {self.hour}"
 
 
-def enter(hour: int) -> str raises TooLate, Missing:
+def enter(hour: int) -> str raise TooLate, Missing:
     if hour > 18:
         raise TooLate(18)
     if hour < 8:
@@ -32,7 +32,7 @@ def told(hour: int) -> str:
         return f"{error}!"
 
 
-def find(names: list[str], name: str) -> int raises Missing:
+def find(names: list[str], name: str) -> int raise Missing:
     for at, one in enumerate(names):
         if one == name:
             return at
@@ -88,7 +88,7 @@ def always(xs: list[int], mutable log: list[str]) -> int:
     return -1
 
 
-def passed_on(text: str, mutable log: list[str]) -> int raises Closed:
+def passed_on(text: str, mutable log: list[str]) -> int raise Closed:
     try:
         return int(text)
     except ParseError:
@@ -97,7 +97,7 @@ def passed_on(text: str, mutable log: list[str]) -> int raises Closed:
         log.append("closed")
 
 
-def again(text: str) -> int raises Closed:
+def again(text: str) -> int raise Closed:
     log: list[str] = []
     try:
         return passed_on(text, log)
@@ -162,7 +162,7 @@ class Range:
     low: int
     high: int
 
-    def __init__(self, text: str) raises Empty, ParseError:
+    def __init__(self, text: str) raise Empty, ParseError:
         parts = text.split("-")
         if len(parts) < 2:
             raise Empty("no range")
@@ -170,7 +170,7 @@ class Range:
         self.high = int(parts[1]) or raise
 
 
-def width(text: str) -> int raises Empty, ParseError:
+def width(text: str) -> int raise Empty, ParseError:
     range = Range(text) or raise
     return range.high - range.low
 
@@ -220,7 +220,7 @@ def in_a_loop(texts: list[str]) -> list[int]:
     return out
 
 
-def at_last(text: str, mutable log: list[str]) -> int raises Closed:
+def at_last(text: str, mutable log: list[str]) -> int raise Closed:
     try:
         number = int(text)
         if number > 90:
@@ -247,7 +247,7 @@ def given_early(texts: list[str]) -> int:
     return found * 100 + last
 
 
-def in_branches(text: str, is_read: bool) -> int raises Closed:
+def in_branches(text: str, is_read: bool) -> int raise Closed:
     if is_read:
         try:
             try:

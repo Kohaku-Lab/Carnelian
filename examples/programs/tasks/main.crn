@@ -20,7 +20,7 @@ show
 """
 
 
-def answer(mutable tasks: Tasks, line: str) -> str raises Misunderstood, NoSuchTask:
+def answer(mutable tasks: Tasks, line: str) -> str raise Misunderstood, NoSuchTask:
     """Does what a line says, and says what became of it."""
     command = understood(line) or raise
     match command:

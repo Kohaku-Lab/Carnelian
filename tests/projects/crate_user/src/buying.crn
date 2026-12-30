@@ -52,7 +52,7 @@ def prices() -> list[int]:
     return [least(Offer.Ask), least(Offer.Price(12)), least(Offer.Range(low=4, high=9))]
 
 
-def bill(names: list[str]) -> float raises Trouble, Empty:
+def bill(names: list[str]) -> float raise Trouble, Empty:
     if not names:
         raise Empty("nothing to buy")
 

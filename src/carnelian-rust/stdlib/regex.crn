@@ -75,7 +75,7 @@ def _make_match(found: RustMatch, text: str, byte_at: int, char_at: int) -> Matc
         Match::new(found.as_str().to_owned(), start, end)
 
 
-def _compile(pattern: str) -> RustRegex raises RegexError:
+def _compile(pattern: str) -> RustRegex raise RegexError:
     """Reuses the last sixteen patterns compiled on this thread."""
     rust:
         thread_local! {
@@ -96,8 +96,8 @@ def _compile(pattern: str) -> RustRegex raises RegexError:
         })
 
 
-def parse_regex(text: str) -> Regex raises RegexError:
-    """Compiles a pattern supplied by a user or raises RegexError."""
+def parse_regex(text: str) -> Regex raise RegexError:
+    """Compiles a pattern supplied by a user or raise RegexError."""
     rust:
         _compile(text).map(|_regex| Regex { _regex })
 

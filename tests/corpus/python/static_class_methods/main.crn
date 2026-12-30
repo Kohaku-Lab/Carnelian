@@ -28,7 +28,7 @@ class User:
         return cls(text.removeprefix(prefix))
 
     @classmethod
-    def checked(cls, text: str) -> User raises BadUser:
+    def checked(cls, text: str) -> User raise BadUser:
         if not cls.is_valid(text):
             raise BadUser("bad name")
         return cls(text)

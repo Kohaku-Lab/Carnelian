@@ -48,7 +48,7 @@ enum Opcode:
     Restore(x: int)
 
 
-def decode(word: int) -> Opcode raises UnknownOpcode:
+def decode(word: int) -> Opcode raise UnknownOpcode:
     """Split the instruction into fields and reject reserved encodings."""
     if word < 0 or word > 0xFFFF:
         raise UnknownOpcode(f"{word}")

@@ -47,7 +47,7 @@ def made() -> _Secret:
     return _Secret(1)
 
 
-def lost() raises _Lost:
+def lost() raise _Lost:
     raise _Lost("x")
 
 

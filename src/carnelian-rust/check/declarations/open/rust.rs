@@ -197,7 +197,7 @@ impl Header {
             head.push_str(&format!(" -> {}", self.gives));
         }
         if !self.raises.is_empty() {
-            head.push_str(&format!(" raises {}", self.raises.join(", ")));
+            head.push_str(&format!(" raise {}", self.raises.join(", ")));
         }
         format!("{head}:")
     }

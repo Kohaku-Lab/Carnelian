@@ -3,7 +3,7 @@
 from std.bytes import ByteBuffer, ByteOrder, ByteReader, BytesError
 
 
-def check_integers(order: ByteOrder) raises BytesError:
+def check_integers(order: ByteOrder) raise BytesError:
     """Checks integer widths and the upper half of the unsigned 64-bit range."""
     buffer = ByteBuffer(order, capacity=64)
     for width in range(1, 9):
@@ -23,7 +23,7 @@ def check_integers(order: ByteOrder) raises BytesError:
     assert buffer.to_bytes() == b"\xff" * 8
 
 
-def check_layout() raises BytesError:
+def check_layout() raise BytesError:
     """Checks known big- and little-endian byte strings independently of writing."""
     big = ByteReader(b"\x12\x34\x56\xfb\x2e\x3f\xc0\x00\x00", ByteOrder.Big)
     large = big.read_uint(3) or raise
@@ -37,7 +37,7 @@ def check_layout() raises BytesError:
     assert small == 0x1234 and double == 1.5
 
 
-def check_text() raises BytesError, ParseError:
+def check_text() raise BytesError, ParseError:
     """Checks byte counts and the UTF-8 boundary of a text field."""
     buffer = ByteBuffer(ByteOrder.Big)
     buffer.write_text("Ω")
@@ -85,7 +85,7 @@ def check_failures():
             assert len(buffer) == 0
 
 
-def main() raises BytesError, ParseError:
+def main() raise BytesError, ParseError:
     """Runs the binary format checks."""
     check_integers(ByteOrder.Big) or raise
     check_integers(ByteOrder.Little) or raise

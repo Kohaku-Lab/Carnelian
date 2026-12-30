@@ -147,7 +147,7 @@ class Gone(Exception):
 def renamed(mutable item: Item, name: str):
     item.name = name
 
-def find(items: list[Item], name: str) -> Item raises Gone:
+def find(items: list[Item], name: str) -> Item raise Gone:
     for item in items:
         if item.name == name:
             return clone(item)
@@ -167,7 +167,7 @@ class Shelf:
     items: list[Item] = []
     kind: Kind = Kind.New
 
-def pick(shelf: Shelf, name: str) -> Item raises Missing, Closed:
+def pick(shelf: Shelf, name: str) -> Item raise Missing, Closed:
     if len(shelf.items) == 0:
         raise Closed("nothing here")
     return find(shelf.items, name) or raise

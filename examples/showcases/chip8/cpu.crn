@@ -30,7 +30,7 @@ class Cpu:
     sound: int = 0
     keys: int = 0
 
-    def install(mutable self, data: bytes) raises RomError:
+    def install(mutable self, data: bytes) raise RomError:
         """Copy a program and any trailing sprite bytes into program space."""
         if len(data) < 2 or len(data) > SIZE - START:
             raise RomError("expected 2 to 3584 bytes")
@@ -40,7 +40,7 @@ class Cpu:
         for offset in range(len(data)):
             self.memory[START + offset] = u8(data[offset])
 
-    def load_rom(mutable self, path: str) raises RomError, IoError:
+    def load_rom(mutable self, path: str) raise RomError, IoError:
         """Load a raw CHIP-8 binary from disk."""
         data = read_bytes(path) or raise
         self.install(data) or raise
@@ -50,13 +50,13 @@ class Cpu:
         self.delay = max(0, self.delay - 1)
         self.sound = max(0, self.sound - 1)
 
-    def fetch(self) -> int raises RomError:
+    def fetch(self) -> int raise RomError:
         """Read the next word, most significant byte first."""
         if self.pc < 0 or self.pc + 1 >= SIZE:
             raise RomError("instruction outside RAM")
         return self.memory[self.pc] << 8 | self.memory[self.pc + 1]
 
-    def check_span(self, count: int) raises RomError:
+    def check_span(self, count: int) raise RomError:
         """Validate an entire transfer before touching RAM."""
         if self.i < 0 or self.i + count > SIZE:
             raise RomError("transfer outside RAM")
@@ -66,7 +66,7 @@ class Cpu:
         if condition:
             self.pc += 2
 
-    def step(mutable self) raises UnknownOpcode, RomError:
+    def step(mutable self) raise UnknownOpcode, RomError:
         """Execute one word, writing flags after the destination register."""
         word = self.fetch() or raise
         op = decode(word) or raise

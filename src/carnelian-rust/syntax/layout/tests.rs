@@ -11,8 +11,8 @@ fn laid_out(text: &str) -> String {
 
 #[test]
 fn spaces_are_where_they_belong() {
-    let text = "def f( a:int,b : list[ int ]=[ ] )->int raises  Bad,Worse:\n  x=a+-b[ 0 ]*2**a  #note\n  return g(x,key =x)[1 :len( b )]\n";
-    let made = "def f(a: int, b: list[int] = []) -> int raises Bad, Worse:\n    x = a + -b[0] * 2**a  # note\n    return g(x, key=x)[1 : len(b)]\n";
+    let text = "def f( a:int,b : list[ int ]=[ ] )->int raise  Bad,Worse:\n  x=a+-b[ 0 ]*2**a  #note\n  return g(x,key =x)[1 :len( b )]\n";
+    let made = "def f(a: int, b: list[int] = []) -> int raise Bad, Worse:\n    x = a + -b[0] * 2**a  # note\n    return g(x, key=x)[1 : len(b)]\n";
     assert_eq!(laid_out(text), made);
 }
 

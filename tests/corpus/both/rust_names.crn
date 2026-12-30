@@ -11,11 +11,11 @@ def Some(x: int) -> int | None:
     return None
 
 
-def Ok(x: int) -> int raises Boom:
+def Ok(x: int) -> int raise Boom:
     raise Boom()
 
 
-def Err(take e: Boom) -> int raises Boom:
+def Err(take e: Boom) -> int raise Boom:
     return 999
 
 
@@ -25,11 +25,11 @@ def maybe(flag: bool) -> int | None:
     return None
 
 
-def work() -> int raises Boom:
+def work() -> int raise Boom:
     return 42
 
 
-def fail() -> int raises Boom:
+def fail() -> int raise Boom:
     raise Boom()
 
 
@@ -188,9 +188,9 @@ def main():
     print([LIMIT for LIMIT in [7, 8]], sorted([3, 1], key=lambda LIMIT: -LIMIT))
 
 
-def raise_field_err() raises FieldErr:
+def raise_field_err() raise FieldErr:
     raise FieldErr(9)
 
 
-def raise_cause_err() raises CauseErr:
+def raise_cause_err() raise CauseErr:
     raise CauseErr("disk")

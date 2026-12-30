@@ -22,7 +22,7 @@ def percent_encode(text: str) -> str:
     return bytes(made).decode() or stop
 
 
-def percent_decode(text: str) -> str raises UrlError:
+def percent_decode(text: str) -> str raise UrlError:
     """The text that was written with percent signs. A `+` stays one."""
     letters = text.encode()
     data: list[int] = []
@@ -45,7 +45,7 @@ def percent_decode(text: str) -> str raises UrlError:
     return bytes(data).decode() or raise UrlError("this is no UTF-8")
 
 
-def parse_query(query: str) -> list[tuple[str, str]] raises UrlError:
+def parse_query(query: str) -> list[tuple[str, str]] raise UrlError:
     """The names and values of a query, in their order. A `?` may stand before them, and a `+` is a space.
 
     A name without a value has an empty one.

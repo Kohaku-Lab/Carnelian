@@ -15,7 +15,7 @@ main.crn:18:16: error: `IoError` goes to the caller, and the function does not s
    |
 18 |     return int(load(path) or raise) or stop
    |                ^^^^^^^^^^
-   = say so in its first line: raises IoError
+   = say so in its first line: raise IoError
 
 main.crn:22:12: type: nothing here can fail, so there is nothing to pass on
    |
@@ -23,21 +23,21 @@ main.crn:22:12: type: nothing here can fail, so there is nothing to pass on
    |            ^^^^^^^^^^^^^^^
    = raise an error of your own: or raise SomeError(...)
 
-main.crn:25:44: name: `ConfigError` is there twice
+main.crn:25:43: name: `ConfigError` is there twice
    |
-25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
-   |                                            ^^^^^^^^^^^
+25 | def made_for_nothing() raise ConfigError, ConfigError, Plain, ConfgError:
+   |                                           ^^^^^^^^^^^
 
-main.crn:25:57: type: `Plain` is no error, and only an error is raised
+main.crn:25:56: type: `Plain` is no error, and only an error is raised
    |
-25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
-   |                                                         ^^^^^
+25 | def made_for_nothing() raise ConfigError, ConfigError, Plain, ConfgError:
+   |                                                        ^^^^^
    = make it one: class Plain(Exception):
 
-main.crn:25:64: name: there is no error `ConfgError`
+main.crn:25:63: name: there is no error `ConfgError`
    |
-25 | def made_for_nothing() raises ConfigError, ConfigError, Plain, ConfgError:
-   |                                                                ^^^^^^^^^^
+25 | def made_for_nothing() raise ConfigError, ConfigError, Plain, ConfgError:
+   |                                                               ^^^^^^^^^^
    = the nearest name: ConfigError
 
 main.crn:26:13: type: a `ConfigError` can only be made to be raised
@@ -61,7 +61,7 @@ main.crn:32:23: error: `IoError` goes to the caller, and the function does not s
    |
 32 |     raise ConfigError(load(path) or raise)
    |                       ^^^^^^^^^^
-   = say so in its first line: raises ConfigError, IoError
+   = say so in its first line: raise ConfigError, IoError
 
 main.crn:36:32: type: work this out on a line of its own, before something can fail
    |
@@ -72,10 +72,10 @@ main.crn:40:11: error: `ConfigError` goes to the caller, and the function does n
    |
 40 |     raise ConfigError()
    |           ^^^^^^^^^^^^^
-   = say so in its first line: raises ConfigError
+   = say so in its first line: raise ConfigError
 
 main.crn:43:5: type: `without_a_value` can end without giving int
    |
-43 | def without_a_value(path: str) -> int raises IoError:
+43 | def without_a_value(path: str) -> int raise IoError:
    |     ^^^^^^^^^^^^^^^
    = give it on the last line: return ...

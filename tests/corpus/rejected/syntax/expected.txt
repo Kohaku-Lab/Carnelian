@@ -91,3 +91,9 @@ main.crn:46:12: syntax: the text does not end; `"` is missing
    |
 46 |     return r"\S+\"
    |            ^^^^^^^
+
+main.crn:49:18: syntax: `raises` is now `raise`
+   |
+49 | def old_raises() raises IoError:
+   |                  ^^^^^^
+   = use `raise`: raise

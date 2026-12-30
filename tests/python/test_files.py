@@ -15,7 +15,7 @@ from .kv.store import Store, Missing, LIMIT
 class Shop:
     store: Store
 
-    def price(self, name: str) -> float raises Missing, ParseError:
+    def price(self, name: str) -> float raise Missing, ParseError:
         return self.store.find(name) * float("2") or raise
 
 def limited(xs: list[int], limit: int = LIMIT) -> list[int]:
@@ -33,7 +33,7 @@ class Missing(Exception):
 class Store:
     entries: list[tuple[str, float]]
 
-    def find(self, name: str) -> float raises Missing:
+    def find(self, name: str) -> float raise Missing:
         for one, price in self.entries:
             if one == name:
                 return price
@@ -424,13 +424,13 @@ class Empty(Exception):
 class Reader:
     texts: list[str]
 
-    def number(self, at: int) -> int raises ParseError:
+    def number(self, at: int) -> int raise ParseError:
         return int(self.texts[at]) or raise
 
-def number(text: str) -> int raises ParseError:
+def number(text: str) -> int raise ParseError:
     return int(text) or raise
 
-def first(texts: list[str]) -> int raises Empty, ParseError:
+def first(texts: list[str]) -> int raise Empty, ParseError:
     if len(texts) == 0:
         raise Empty("no text")
     return number(texts[0]) or raise
@@ -442,15 +442,15 @@ from .reading import Empty, Reader, first, number
 class Closed(Exception):
     pass
 
-def passed(text: str) -> int raises ParseError:
+def passed(text: str) -> int raise ParseError:
     return number(text) or raise
 
-def both(texts: list[str]) -> int raises Empty, ParseError, Closed:
+def both(texts: list[str]) -> int raise Empty, ParseError, Closed:
     if len(texts) > 2:
         raise Closed("too many")
     return first(texts) + Reader(texts).number(0) or raise
 
-def other(text: str) -> int raises Closed:
+def other(text: str) -> int raise Closed:
     return number(text) or raise Closed("closed")
 
 def main():
@@ -602,7 +602,7 @@ class Speaker:
         extra = BONUS if self.mood == Mood.Loud else 0
         return sum(xs) + extra
 
-    def load(self, text: str) -> int raises Bad, Empty:
+    def load(self, text: str) -> int raise Bad, Empty:
         if not text:
             raise Empty()
         if text == "x":
@@ -614,7 +614,7 @@ CHILD_RICH = """
 from .base import Speaker, Mood, Bad, Empty
 
 class LoudSpeaker(Speaker):
-    def load(self, text: str) -> int raises Bad, Empty:
+    def load(self, text: str) -> int raise Bad, Empty:
         if text == "boom":
             raise Bad("boom")
         return super().load(text) + 1 or raise
@@ -624,7 +624,7 @@ MAIN_RICH = """
 from .base import Speaker, Mood, Bad, Empty
 from .child import LoudSpeaker
 
-def check(s: any Speaker, text: str) -> int raises Bad, Empty:
+def check(s: any Speaker, text: str) -> int raise Bad, Empty:
     return s.load(text) or raise
 
 def main():
@@ -1633,7 +1633,7 @@ class Local:
 class BadUser(Exception):
     user: User
 
-def fail_user() raises BadUser:
+def fail_user() raise BadUser:
     raise BadUser(User("Bo"))
 
 def pick(flag: bool) -> User | int:

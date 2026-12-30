@@ -15,8 +15,8 @@ def numbers() -> str:
     return f"{floor(2.9)} {sqrt(2.0)} {round_to(PI, 2)} {round_to(2.675, 2)}"
 
 
-# `match` looks into a value of JSON. `raises` says that the text may be none.
-def names_in(text: str) -> list[str] raises JsonError:
+# `match` looks into a value of JSON. `raise` says that the text may be none.
+def names_in(text: str) -> list[str] raise JsonError:
     value = parse(text) or raise
     names = []
     match value:
@@ -38,7 +38,7 @@ def checked(text: str) -> str:
 
 
 # Rows with names, put together by one of them.
-def by_kind(table: str) -> dict[str, list[str]] raises CsvError:
+def by_kind(table: str) -> dict[str, list[str]] raise CsvError:
     rows = parse_dicts(table) or raise
     groups = grouped(rows, lambda row: row["kind"])
     return {kind: [row["name"] for row in group] for kind, group in groups.items()}

@@ -9,7 +9,7 @@ class ShopClosed(Exception):
     pass
 
 
-def price_of(prices: dict[str, int], name: str) -> int raises NoSuchItem:
+def price_of(prices: dict[str, int], name: str) -> int raise NoSuchItem:
     if name not in prices:
         raise NoSuchItem(name)
     return prices[name]
@@ -40,7 +40,7 @@ def buy(prices: dict[str, int], name: str, count: str) -> list[str]:
 
 
 # Which errors can come is known, so only those that no `except` is for go on to the caller.
-def price_today(is_open: bool, prices: dict[str, int], name: str) -> int raises ShopClosed:
+def price_today(is_open: bool, prices: dict[str, int], name: str) -> int raise ShopClosed:
     try:
         if not is_open:
             raise ShopClosed("come back tomorrow")

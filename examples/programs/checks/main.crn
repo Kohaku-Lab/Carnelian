@@ -79,7 +79,7 @@ def render_report(outcomes: list[Outcome], at: DateTime) -> str:
     return "\n".join(lines)
 
 
-def execute(given: Parsed) -> str raises CliError, HistoryError, DateTimeError, IoError:
+def execute(given: Parsed) -> str raise CliError, HistoryError, DateTimeError, IoError:
     """Loads history, runs selected checks, optionally saves history, and formats the report."""
     if given.flag("quiet"):
         set_level(OFF)

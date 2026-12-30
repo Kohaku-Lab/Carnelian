@@ -38,6 +38,6 @@ def encode(samples: list[float], sample_rate: int) -> bytes:
     return b"RIFF" + little_u32(len(body)) + body
 
 
-def save(path: str, samples: list[float], sample_rate: int) raises IoError:
+def save(path: str, samples: list[float], sample_rate: int) raise IoError:
     """Write a valid PCM WAVE file and pass filesystem errors to the caller."""
     write_bytes(path, encode(samples, sample_rate)) or raise

@@ -149,7 +149,7 @@ def check_stack():
         assert cpu.pc == address
     assert cpu.sp == 0
 
-    # Returning on an empty stack raises RomError.
+    # Returning on an empty stack raise RomError.
     cpu = boot()
     cpu.install(bytes([0x00, 0xEE])) or stop
     try:
@@ -160,7 +160,7 @@ def check_stack():
     except UnknownOpcode:
         assert False, "00EE should decode"
 
-    # Calling deeper than 16 levels raises RomError.
+    # Calling deeper than 16 levels raise RomError.
     cpu = boot()
     cpu.install(bytes([0x22, 0x00])) or stop
     for _ in range(16):

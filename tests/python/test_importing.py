@@ -28,7 +28,7 @@ export cheapest, NoPrice, counted to python
 class NoPrice(Exception):
     shop: str
 
-def cheapest(prices: list[Price]) -> Price raises NoPrice:
+def cheapest(prices: list[Price]) -> Price raise NoPrice:
     if not prices:
         raise NoPrice("corner")
     return sorted(prices, key=lambda one: one.cents)[0]
@@ -115,7 +115,7 @@ def test_a_module_that_only_raises_io_errors(folder: Path, monkeypatch: pytest.M
     monkeypatch.setenv("RUSTFLAGS", "-D warnings")
     source = """export read to python
 
-def read(path: str) -> str raises IoError:
+def read(path: str) -> str raise IoError:
     return read_text(path) or raise
 """
     write(folder, reader=source)
@@ -143,11 +143,11 @@ class Page:
     name: str
 
 
-def read_pages(path: str) -> list[Page] raises IoError, BadRow:
+def read_pages(path: str) -> list[Page] raise IoError, BadRow:
     return parse_csv[Page](read_text(path) or raise) or raise
 
 
-def fail(code: int) raises HttpError, ProcessError, TimeoutError:
+def fail(code: int) raise HttpError, ProcessError, TimeoutError:
     if code == 0:
         raise TimeoutError(["greet"], 0.5)
     if code == 1:
@@ -155,11 +155,11 @@ def fail(code: int) raises HttpError, ProcessError, TimeoutError:
     raise HttpError("https://example.test: 503", code, False)
 
 
-def wrapped() raises BadRow:
+def wrapped() raise BadRow:
     parse("[1,]") or raise BadRow(2, 3, "bad JSON", "pages.csv")
 
 
-def load() raises BadInput:
+def load() raise BadInput:
     wrapped() or raise BadInput("bad data")
 """
     problem = "export BadInput to python\n\nclass BadInput(Exception):\n    message: str\n"
@@ -389,7 +389,7 @@ class FieldErr(Exception):
     crate: int
     note: str
 
-def fail_err() raises FieldErr:
+def fail_err() raise FieldErr:
     raise FieldErr(9, "none")
 
 def pick(type: int = 4, fn: int = 5) -> int:

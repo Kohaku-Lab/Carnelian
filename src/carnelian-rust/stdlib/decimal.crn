@@ -168,13 +168,13 @@ class Decimal:
         return _root(self._digits, self._place)
 
 
-def parse_decimal(text: str) -> Decimal raises DecimalError:
+def parse_decimal(text: str) -> Decimal raise DecimalError:
     """An exact finite decimal from text, with an optional sign, point and exponent."""
     negative, digits, place = _parts(text) or raise
     return _make(negative, digits, place)
 
 
-def _parts(text: str) -> tuple[bool, list[int], int] raises DecimalError:
+def _parts(text: str) -> tuple[bool, list[int], int] raise DecimalError:
     """The sign, significant digits and last place of a finite decimal."""
     letters = text.chars()
     at = 0

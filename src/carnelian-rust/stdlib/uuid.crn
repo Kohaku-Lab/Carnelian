@@ -95,12 +95,12 @@ def namespace_x500() -> Uuid:
     return Uuid(b"\x6b\xa7\xb8\x14\x9d\xad\x11\xd1\x80\xb4\x00\xc0\x4f\xd4\x30\xc8")
 
 
-def parse_uuid(text: str) -> Uuid raises UuidError:
+def parse_uuid(text: str) -> Uuid raise UuidError:
     """Parses a UUID from hyphenated, compact hex, `{...}` braced, or `urn:uuid:` form."""
     return Uuid(_uuid_bytes(text) or raise)
 
 
-def _uuid_bytes(text: str) -> bytes raises UuidError:
+def _uuid_bytes(text: str) -> bytes raise UuidError:
     """The 16 bytes of a UUID written as text."""
     raw = text.encode()
     if len(raw) >= 9 and text.lower().startswith("urn:uuid:"):
@@ -119,7 +119,7 @@ def _uuid_bytes(text: str) -> bytes raises UuidError:
     return bytes(out)
 
 
-def _strip_canonical_hyphens(raw: bytes) -> bytes raises UuidError:
+def _strip_canonical_hyphens(raw: bytes) -> bytes raise UuidError:
     """Accepts either 32 compact hex bytes or 36 bytes with hyphens at 8, 13, 18 and 23."""
     if len(raw) == 32:
         return clone(raw)
@@ -139,7 +139,7 @@ def uuid5(namespace: Uuid, name: str) -> Uuid:
     return Uuid(bytes(raw))
 
 
-def uuid4() -> Uuid raises IoError:
+def uuid4() -> Uuid raise IoError:
     """Random version 4 UUID generated from the operating system's secure random source."""
     data = _os_random(16) or raise
     raw = [byte for byte in data]
@@ -148,7 +148,7 @@ def uuid4() -> Uuid raises IoError:
     return Uuid(bytes(raw))
 
 
-def _os_random(count: int) -> bytes raises IoError:
+def _os_random(count: int) -> bytes raise IoError:
     """Requests `count` random bytes from the operating system."""
     rust:
         carnelian_std::random::os_random(count)

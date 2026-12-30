@@ -16,10 +16,10 @@ main.crn:16:9: type: the language calls `__eq__`, and in another way
    |         ^^^^^^
    = how it is written: def __eq__(self, other: Vector) -> bool:
 
-main.crn:19:37: type: the language calls `__str__`, and no line says what happens if it fails
+main.crn:19:36: type: the language calls `__str__`, and no line says what happens if it fails
    |
-19 |     def __str__(self) -> str raises IoError:
-   |                                     ^^^^^^^
+19 |     def __str__(self) -> str raise IoError:
+   |                                    ^^^^^^^
    = end the program there: or stop
 
 main.crn:36:9: name: `__getitem__` and `item` have the same name in Rust

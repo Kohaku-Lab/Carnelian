@@ -11,7 +11,7 @@ or look up the words that change how you read a line.
 | [`any`](abstractions.md#traits) | Accept any type with this trait, or a class and its subclasses. |
 | [`or raise`](#errors) | Pass an error on to the caller. |
 | [`or stop`](#errors) | Stop the program and report the error. |
-| [`raises`](#errors) | These are the errors the caller may receive. |
+| [`raise`](#errors) | These are the errors the caller may receive. |
 | [`implement`](abstractions.md#structs-and-adding-methods) | Add methods to a type, optionally to satisfy a trait. |
 | [`distinct`](abstractions.md#distinct-types) | Make a new type, not another name for the same type. |
 | [`export`](python.md) | Make these names available to Python. |
@@ -449,14 +449,14 @@ the original variable as an `Item`. `case Item() as item:` also names the object
 
 ## Errors
 
-A function lists the errors it can pass to its caller after `raises`.
+A function lists the errors it can pass to its caller after `raise`.
 
 ```python
 class ConfigError(Exception):
     pass
 
 
-def load_port(path: str) -> int raises ConfigError, ParseError:
+def load_port(path: str) -> int raise ConfigError, ParseError:
     text = read_text(path) or raise ConfigError("cannot read the config")
     return int(text.strip()) or raise
 ```
@@ -500,7 +500,7 @@ the program directly; `except` does not catch a stop.
 `read_bytes` and `write_bytes`. These operations can raise `IoError`.
 
 ```python
-def shouted(source: str, target: str) raises IoError:
+def shouted(source: str, target: str) raise IoError:
     with (open(source) or raise) as old, (open(target, "w") or raise) as new:
         for line in old or raise:
             new.write(line.upper()) or raise

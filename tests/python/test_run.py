@@ -411,7 +411,7 @@ async def main():
     code, _, error = run(folder, program)
     assert code != 0 and "streams do nothing unless polled" in error, error
     assert 'one = await read_dir(".") or stop' in error and "or drop it on purpose: _ =" in error
-    passing = program.replace("main():", "main() raises IoError:").replace("or stop", "or raise")
+    passing = program.replace("main():", "main() raise IoError:").replace("or stop", "or raise")
     code, _, error = run(folder, passing)
     assert code != 0 and 'one = await read_dir(".") or raise' in error, error
     explicit = program.replace("await read_dir", "_ = await read_dir")
@@ -889,14 +889,14 @@ class Problem(Exception):
     pass
 
 
-async def fill(mutable rows: list[int], n: int) raises Problem:
+async def fill(mutable rows: list[int], n: int) raise Problem:
     if n < 0:
         raise Problem("negative")
     rows.append(n)
     rows.append(await twice(n))
 
 
-async def main() raises Problem:
+async def main() raise Problem:
     rows: list[int] = []
     for n in [2, 3]:
         await fill(rows, n) or raise
@@ -1291,7 +1291,7 @@ def test_an_error_that_comes_out_is_said_with_its_cause(folder: Path):
 class NoNumber(Exception):
     pass
 
-def main() raises NoNumber:
+def main() raise NoNumber:
     print(int("x") or raise NoNumber("this is no number"))
 """
     assert run(folder, program) == (1, "", 'this is no number: "x" is no int\n')
@@ -1562,13 +1562,13 @@ class Talk:
         self.start += 1
         return self.start
 
-    def parse(self) -> int raises ParseError:
+    def parse(self) -> int raise ParseError:
         return int(self.name) or raise
 
     async def later(self) -> int:
         return self.start
 
-def bad_raise(x: str) -> int raises ParseError:
+def bad_raise(x: str) -> int raise ParseError:
     return int(x) or raise
 
 def bad_mut(mutable t: Talk) -> int:
@@ -1581,7 +1581,7 @@ async def bad_async(t: Talk) -> int:
 def two(a: int, b: int) -> int:
     return a + b
 
-async def main() raises ParseError:
+async def main() raise ParseError:
     talks = [Talk("1", 1)]
     print(sorted(["2", "1"], key=int))
     print(sorted(["2", "1"], key=int) or raise)

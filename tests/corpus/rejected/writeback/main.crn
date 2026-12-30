@@ -22,7 +22,7 @@ def different(mutable d: dict[str, list[int]], k: str):
     d["other"] = nos
 
 
-def early(mutable d: dict[str, list[int]], k: str, text: str) raises ParseError:
+def early(mutable d: dict[str, list[int]], k: str, text: str) raise ParseError:
     nos = d.get(k, [])
     nos.append(1)
     print(int(text) or raise)

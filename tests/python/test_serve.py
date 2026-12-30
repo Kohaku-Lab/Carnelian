@@ -176,7 +176,7 @@ def test_the_message_has_the_repairs(editor: Editor):
         ("def sort(xs: list[int]):\n    xs.sort()\n", "mutable "),
         ("def load(p: str) -> str:\n    return read_text(p).strip()\n", "(read_text(p) or stop)"),
         (
-            "def load(p: str) -> str raises IoError:\n    return read_text(p)\n",
+            "def load(p: str) -> str raise IoError:\n    return read_text(p)\n",
             "(read_text(p) or raise)",
         ),
     ],

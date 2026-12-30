@@ -35,11 +35,11 @@ class Tasks:
         self.tasks.append(clone(task))
         return len(self.tasks)
 
-    def finish(mutable self, number: int, day: str) raises NoSuchTask:
+    def finish(mutable self, number: int, day: str) raise NoSuchTask:
         self._need(number) or raise
         self.tasks[number - 1].state = State.Done(day)
 
-    def remove(mutable self, number: int) -> str raises NoSuchTask:
+    def remove(mutable self, number: int) -> str raise NoSuchTask:
         """Takes a task away, and gives its title."""
         self._need(number) or raise
         return self.tasks.pop(number - 1).title
@@ -54,6 +54,6 @@ class Tasks:
         lines.sort(key=lambda line: line[0], reverse=True)
         return [line for _, line in lines]
 
-    def _need(self, number: int) raises NoSuchTask:
+    def _need(self, number: int) raise NoSuchTask:
         if not 1 <= number <= len(self.tasks):
             raise NoSuchTask(number)

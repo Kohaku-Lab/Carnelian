@@ -16,7 +16,7 @@ class Vector:
     def __eq__(self, other: int) -> bool:
         return True
 
-    def __str__(self) -> str raises IoError:
+    def __str__(self) -> str raise IoError:
         return ""
 
 

@@ -49,5 +49,5 @@ def grow(mutable boxes: list[Box], mutable rows: list[list[int]], error: Full):
     pass
 
 
-def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+def first(boxes: list[Hidden]) -> int raise Broken, IoError:
     raise Broken()

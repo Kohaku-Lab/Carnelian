@@ -31,7 +31,7 @@ carnelian run examples/language/functions/functions.crn
 | [Sharing](language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Lambdas](language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
 | [Generics](language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |
-| [Errors](language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Errors](language/errors/errors.crn) | `raise`, `or raise`, `or stop` |
 | [Trying](language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
 | [Traits](language/traits/traits.crn) | what different types can do in the same way: `trait`, `struct`, `implement`, `any` |
 | [Extending](language/extending/extending.crn) | methods for types that were there before, such as `int` |

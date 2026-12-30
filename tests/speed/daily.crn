@@ -237,7 +237,7 @@ def bench_class_method() -> int:
     return int(acc) % 1_000_000_007
 
 
-def bench_io_read_lines(path: str) -> int raises IoError:
+def bench_io_read_lines(path: str) -> int raise IoError:
     total = 0
     for _ in range(35):
         with (open(path) or raise) as f:
@@ -246,7 +246,7 @@ def bench_io_read_lines(path: str) -> int raises IoError:
     return total
 
 
-def bench_io_read_whole(path: str) -> int raises IoError:
+def bench_io_read_whole(path: str) -> int raise IoError:
     total = 0
     for _ in range(80):
         text = read_text(path) or raise
@@ -254,7 +254,7 @@ def bench_io_read_whole(path: str) -> int raises IoError:
     return total
 
 
-def bench_io_write_small(path: str) -> int raises IoError:
+def bench_io_write_small(path: str) -> int raise IoError:
     total = 0
     for _ in range(30):
         with (open(path, "w") or raise) as f:

@@ -30,7 +30,7 @@ from std.math import round_to
 from std.seq import grouped
 
 
-def means(text: str) -> str raises CsvError:
+def means(text: str) -> str raise CsvError:
     days = parse_dicts(text) or raise
     fields: dict[str, Json] = {}
     for town, rows in grouped(days, lambda day: day["town"]).items():
@@ -45,7 +45,7 @@ def means(text: str) -> str raises CsvError:
   where `find` gives `-1`.
 - **A mistake in the program stops it**, and names the line, as `items[9]` does: `sqrt(-1.0)`, a chunk of 0 items,
   an option that was never declared.
-- **Something wrong with what comes from outside is an error** that `raises` shows: a text that is no JSON, a file that is
+- **Something wrong with what comes from outside is an error** that `raise` shows: a text that is no JSON, a file that is
   not there, an option that the user left out.
 - What a function gives is the caller's own. `T | None` says that there may be nothing.
 - Fields of standard library classes are read-only. To change a date, write `day = day.replace(year=2027)`.
@@ -188,7 +188,7 @@ from std.hashlib import file_digest, hmac, sha3_256
 from std.secrets import compare_digest
 
 
-def check(path: str, key: bytes, tag: bytes) -> bool raises IoError:
+def check(path: str, key: bytes, tag: bytes) -> bool raise IoError:
     content = file_digest(path, "sha256") or raise
     expected = hmac(key, content.digest(), "sha256")
     return compare_digest(expected.digest(), tag)
@@ -550,7 +550,7 @@ read, not even the keyboard.
 from std.cli import CliError, Parser
 
 
-def main() raises CliError:
+def main() raise CliError:
     parser = Parser("greet", "Says hello.")
     parser.positional("name", "who it is for")
     parser.option("times", "n", "how often", default="1")

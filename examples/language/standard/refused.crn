@@ -5,7 +5,7 @@ from rust.std.io import BufWriter, Write
 
 
 # A file cannot be copied. The writer has it now, and nobody else can use it.
-def used_twice(path: str) raises IoError:
+def used_twice(path: str) raise IoError:
     file = File.create(path) or raise
     out = BufWriter(file)
     out.write_all(b"one") or raise
@@ -13,5 +13,5 @@ def used_twice(path: str) raises IoError:
 
 
 # The file belongs to the caller, who would see that something was written.
-def write_to(file: File, text: str) raises IoError:
+def write_to(file: File, text: str) raise IoError:
     file.write_all(text.encode()) or raise

@@ -29,7 +29,7 @@ and `Instant()` instead. See [std.time](../library/README.md#stdtime).
 from rust.regex import Error as RegexError, Regex
 
 
-def numbers(text: str) -> list[int] raises RegexError, ParseError:
+def numbers(text: str) -> list[int] raise RegexError, ParseError:
     number = Regex("[0-9]+") or raise
     return [int(found.as_str()) or raise for found in number.find_iter(text)]
 ```
@@ -223,7 +223,7 @@ and `interleave` from [std.seq](../library/README.md#stdseq).
 from rust.std.process import Command
 
 
-def status(folder: str) -> bool raises IoError:
+def status(folder: str) -> bool raise IoError:
     git = Command("git")
     git.arg("status").current_dir(folder)
     done = git.status() or raise
@@ -241,7 +241,7 @@ from rust.std.fs import File
 from rust.std.io import BufReader, BufWriter
 
 
-def copied(source: str, target: str) raises IoError:
+def copied(source: str, target: str) raise IoError:
     out = BufWriter(File.create(target) or raise)
     for line in BufReader(File.open(source) or raise).lines() or raise:
         out.write_all(line.encode()) or raise
@@ -264,11 +264,11 @@ from rust.rusqlite.types import FromSql
 
 
 implement Connection:
-    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+    def scalar[T: FromSql](self, sql: str) -> T raise SqlError:
         return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
 
 
-def people(db: Connection) -> int raises SqlError:
+def people(db: Connection) -> int raise SqlError:
     return db.scalar[int]("SELECT COUNT(*) FROM people") or raise
 ```
 
@@ -289,11 +289,11 @@ class Counter:
 
 
 implement Write for Counter:
-    def write(mutable self, buf: bytes) -> usize raises IoError:
+    def write(mutable self, buf: bytes) -> usize raise IoError:
         self.count += len(buf)
         return usize(len(buf))
 
-    def flush(mutable self) raises IoError:
+    def flush(mutable self) raise IoError:
         pass
 
 
@@ -492,7 +492,7 @@ generated Rust, including `carnelian-std`, stay in place. Check failures leave t
 ## Types at the boundary
 
 Public names become Rust items; names starting with `_` stay private. Rust supplies every argument, including
-ones with defaults. A function with `raises` returns a `Result`: one declared error is the error type, and
+ones with defaults. A function with `raise` returns a `Result`: one declared error is the error type, and
 several produce an enum such as `LoadPortError` for `load_port`.
 
 | Carnelian | Stored in Rust | Read-only parameter |

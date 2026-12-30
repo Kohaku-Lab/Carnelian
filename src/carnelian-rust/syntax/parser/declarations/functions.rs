@@ -13,6 +13,21 @@ impl Parser {
         self.is_word("def") || self.is_word("async")
     }
 
+    /// Eats `raise`, or reports the old `raises` spelling once and keeps reading the error list.
+    pub fn eat_raise(&mut self) -> bool {
+        if self.eat_word("raise") {
+            return true;
+        }
+        let span = self.here().span;
+        if self.eat_word("raises") {
+            let note = Diagnostic::new(Wrong::Syntax, span, "`raises` is now `raise`")
+                .or("use `raise`", "raise");
+            self.found.push(note);
+            return true;
+        }
+        false
+    }
+
     /// Reads a function including its body.
     pub fn function(&mut self) -> Parsed<Function> {
         let head = self.function_head(|parser| parser.param("the parameter"))?;
@@ -48,7 +63,7 @@ impl Parser {
         };
 
         let mut raises = Vec::new();
-        if self.eat_word("raises") {
+        if self.eat_raise() {
             raises = self.list(":", |parser| parser.name("the error"))?;
         }
 

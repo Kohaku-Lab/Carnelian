@@ -115,7 +115,7 @@ class Drawer:
     names: list[str]
     papers: list[Paper]
 
-    def first(self) -> view str raises Lost:
+    def first(self) -> view str raise Lost:
         """The first name."""
         if not self.names:
             raise Lost("the drawer is empty")

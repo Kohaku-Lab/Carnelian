@@ -2,7 +2,7 @@
 
 Reads `name = value` lines, checks them, and gives a `Server` or an error that says what is wrong.
 
-- Each first line says which errors come out: `-> Server raises MissingSetting, SettingsError`. In Rust that
+- Each first line says which errors come out: `-> Server raise MissingSetting, SettingsError`. In Rust that
   is a `Result` with an `enum` of the two.
 - `read_text(path) or raise SettingsError(...)` raises an error of its own and keeps the first as its
   cause.

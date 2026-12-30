@@ -21,7 +21,7 @@ class Shelf(Named):
     words: list[str]
     closed: int = 0
 
-    def __init__(self, label: str, words: list[str] = [], limit: int = 5) raises Wrong:
+    def __init__(self, label: str, words: list[str] = [], limit: int = 5) raise Wrong:
         if len(words) > limit:
             raise Wrong("too many words")
         self.label = label.strip()

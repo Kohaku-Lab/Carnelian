@@ -15,7 +15,7 @@ class CsvError(Exception):
         return f"{source}line {self.line}, column {self.column}: {self.message}"
 
 
-def _validate(delimiter: str, quote: str) raises CsvError:
+def _validate(delimiter: str, quote: str) raise CsvError:
     """Checks that the field separator and quote are distinct, non-newline characters."""
     if len(delimiter) != 1 or delimiter in "\r\n":
         raise CsvError(1, 1, "delimiter must be one character other than CR or LF")
@@ -27,7 +27,7 @@ def _validate(delimiter: str, quote: str) raises CsvError:
 
 def parse_csv[T](
     text: str, delimiter: str = ",", quote: str = '"', allow_extra: bool = True
-) -> list[T] raises CsvError:
+) -> list[T] raise CsvError:
     """Reads one object per row, matching columns by name from the header."""
     rust:
         _validate(delimiter, quote)?;
@@ -46,7 +46,7 @@ def to_csv[T](rows: list[T], delimiter: str = ",", quote: str = '"') -> str:
 
 def read_rows(
     path: str, delimiter: str = ",", quote: str = '"'
-) -> list[list[str]] raises IoError, ParseError, CsvError:
+) -> list[list[str]] raise IoError, ParseError, CsvError:
     """Reads rows from a UTF-8 file, preserving line breaks inside quoted fields."""
     text = read_bytes(path).decode() or raise
     try:
@@ -57,7 +57,7 @@ def read_rows(
 
 def read_dicts(
     path: str, delimiter: str = ",", quote: str = '"'
-) -> list[dict[str, str]] raises IoError, ParseError, CsvError:
+) -> list[dict[str, str]] raise IoError, ParseError, CsvError:
     """Reads a UTF-8 file using the first row as field names."""
     text = read_bytes(path).decode() or raise
     try:
@@ -68,7 +68,7 @@ def read_dicts(
 
 def parse_rows(
     text: str, delimiter: str = ",", quote: str = '"'
-) -> list[list[str]] raises CsvError:
+) -> list[list[str]] raise CsvError:
     """Reads LF or CRLF records, preserving line breaks inside quoted fields.
     A blank line is a row without fields, as in Python. An empty text holds no rows.
     Delimiter and quote must be distinct characters other than CR or LF.
@@ -81,7 +81,7 @@ def parse_rows(
 
 def _read(
     text: str, delimiter: str, quote: str
-) -> tuple[list[list[str]], list[int]] raises CsvError:
+) -> tuple[list[list[str]], list[int]] raise CsvError:
     """Reads the rows of a text, and the line where each begins."""
     rust:
         _validate(delimiter, quote)?;
@@ -91,7 +91,7 @@ def _read(
 
 def parse_dicts(
     text: str, delimiter: str = ",", quote: str = '"'
-) -> list[dict[str, str]] raises CsvError:
+) -> list[dict[str, str]] raise CsvError:
     """Uses the first row as keys. Blank lines are left out, and missing fields are empty.
     A row with more fields than the first one is an error. For repeated headers the last column wins.
     """

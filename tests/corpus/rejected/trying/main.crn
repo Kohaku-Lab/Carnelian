@@ -10,7 +10,7 @@ class Plain:
     pass
 
 
-def find(name: str) -> int raises Missing, Closed:
+def find(name: str) -> int raise Missing, Closed:
     raise Missing(name)
 
 
@@ -77,7 +77,7 @@ def alone():
     raise
 
 
-def several(name: str) raises Missing, Closed:
+def several(name: str) raise Missing, Closed:
     try:
         find(name)
     except (Missing, Closed) as error:
@@ -85,7 +85,7 @@ def several(name: str) raises Missing, Closed:
         raise
 
 
-def wrong_cause(name: str) raises Closed:
+def wrong_cause(name: str) raise Closed:
     try:
         find(name)
     except (Missing, Closed) as error:

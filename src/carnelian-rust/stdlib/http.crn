@@ -31,11 +31,11 @@ class Response:
         """Looks up a header without regard to case."""
         return self._headers.get(name.lower())
 
-    def text(self) -> str raises ParseError:
+    def text(self) -> str raise ParseError:
         """Decodes the body as UTF-8."""
         return self.body.decode() or raise
 
-    def json[T](self, allow_extra: bool = True) -> T raises JsonError:
+    def json[T](self, allow_extra: bool = True) -> T raise JsonError:
         """Reads the body by field name, reporting the URL on errors."""
         rust:
             let text = std::str::from_utf8(&self.body).map_err(|e| {
@@ -53,14 +53,14 @@ class Response:
 
 def get(
     url: str, headers: dict[str, str] | None = None, timeout: float = 30.0, check: bool = True
-) -> Response raises HttpError:
+) -> Response raise HttpError:
     """Follows up to ten redirects and checks for a 2xx response unless check is False."""
     return _send(url, headers, timeout, check, None) or raise
 
 
 def get_json[T](
     url: str, headers: dict[str, str] | None = None, timeout: float = 30.0, allow_extra: bool = True
-) -> T raises HttpError, JsonError:
+) -> T raise HttpError, JsonError:
     """Fetches a successful response and reads its JSON as the requested type."""
     reply = get(url, headers, timeout) or raise
     return reply.json[T](allow_extra) or raise
@@ -72,7 +72,7 @@ def post_json[T](
     headers: dict[str, str] | None = None,
     timeout: float = 30.0,
     check: bool = True,
-) -> Response raises HttpError:
+) -> Response raise HttpError:
     """Posts one JSON value without following redirects."""
     rust:
         let data = super::json::to_json(value, None);
@@ -81,7 +81,7 @@ def post_json[T](
 
 def _send(
     url: str, headers: dict[str, str] | None, timeout: float, check: bool, data: str | None
-) -> Response raises HttpError:
+) -> Response raise HttpError:
     """Sends a GET or JSON POST request and reads the entire body."""
     rust:
         let reply = carnelian_std::http::fetch(url, headers, timeout, check, data)
@@ -91,7 +91,7 @@ def _send(
 
 def download(
     url: str, path: str, headers: dict[str, str] | None = None, timeout: float = 30.0
-) raises HttpError, IoError:
+) raise HttpError, IoError:
     """Streams a GET response into a file, replacing the destination on success."""
     rust:
         use carnelian_std::http::DownloadError;

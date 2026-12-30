@@ -107,19 +107,19 @@ def size() -> tuple[int, int] | None:
         carnelian_std::term::size()
 
 
-def move_to(row: int, column: int) raises IoError:
+def move_to(row: int, column: int) raise IoError:
     """Moves the cursor to a row and column counted from one."""
     assert 1 <= row <= 65535 and 1 <= column <= 65535, "terminal positions are from 1 to 65535"
     _move(row, column) or raise
 
 
-def _move(row: int, column: int) raises IoError:
+def _move(row: int, column: int) raise IoError:
     """Writes the cursor position."""
     rust:
         carnelian_std::term::move_to(row, column)
 
 
-def clear_screen() raises IoError:
+def clear_screen() raise IoError:
     """Clears the visible terminal and moves to the top left."""
     rust:
         carnelian_std::term::clear_screen()
@@ -138,7 +138,7 @@ class Screen:
         _leave()
 
 
-def _enter() raises IoError:
+def _enter() raise IoError:
     """Starts a terminal session."""
     rust:
         carnelian_std::term::enter()
@@ -150,19 +150,19 @@ def _leave():
         carnelian_std::term::leave();
 
 
-def read_key() -> str raises IoError:
+def read_key() -> str raise IoError:
     """Waits for a character or a named key such as up or enter."""
     rust:
         carnelian_std::term::read_key()
 
 
-def poll_key(timeout_ms: int = 0) -> str | None raises IoError:
+def poll_key(timeout_ms: int = 0) -> str | None raise IoError:
     """Gives a key, or None when the timeout in milliseconds expires."""
     assert timeout_ms >= 0, "a timeout is never negative"
     return _poll(timeout_ms) or raise
 
 
-def _poll(timeout_ms: int) -> str | None raises IoError:
+def _poll(timeout_ms: int) -> str | None raise IoError:
     """Waits up to the given timeout for a key."""
     rust:
         carnelian_std::term::poll_key(timeout_ms)

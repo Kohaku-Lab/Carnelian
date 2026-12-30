@@ -1,7 +1,7 @@
 """Standard input and output helpers."""
 
 
-def read_line() -> str | None raises IoError:
+def read_line() -> str | None raise IoError:
     """Reads one line from standard input, without its line end. Gives None behind the last one."""
     rust:
         let stdin = std::io::stdin();
@@ -20,7 +20,7 @@ def read_line() -> str | None raises IoError:
         Ok(Some(line))
 
 
-def read_stdin() -> str raises IoError:
+def read_stdin() -> str raise IoError:
     """Reads all standard input as UTF-8 text, with `\n` for every line end."""
     rust:
         let stdin = std::io::stdin();
@@ -30,7 +30,7 @@ def read_stdin() -> str raises IoError:
         Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 
 
-def read_stdin_bytes() -> bytes raises IoError:
+def read_stdin_bytes() -> bytes raise IoError:
     """Reads all standard input as bytes."""
     rust:
         let stdin = std::io::stdin();
@@ -40,14 +40,14 @@ def read_stdin_bytes() -> bytes raises IoError:
         Ok(data)
 
 
-def write_stdout(text: str) raises IoError:
+def write_stdout(text: str) raise IoError:
     """Writes text to standard output."""
     rust:
         let mut stdout = std::io::stdout();
         std::io::Write::write_all(&mut stdout, text.as_bytes())
 
 
-def write_stderr(text: str) raises IoError:
+def write_stderr(text: str) raise IoError:
     """Writes text to standard error."""
     rust:
         let mut stderr = std::io::stderr();
@@ -60,21 +60,21 @@ def eprint(text: str):
         let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("{text}\n"));
 
 
-def flush_stdout() raises IoError:
+def flush_stdout() raise IoError:
     """Flushes standard output."""
     rust:
         let mut stdout = std::io::stdout();
         std::io::Write::flush(&mut stdout)
 
 
-def flush_stderr() raises IoError:
+def flush_stderr() raise IoError:
     """Flushes standard error."""
     rust:
         let mut stderr = std::io::stderr();
         std::io::Write::flush(&mut stderr)
 
 
-def prompt(message: str) -> str | None raises IoError:
+def prompt(message: str) -> str | None raise IoError:
     """Writes a question, and reads one line from standard input."""
     write_stdout(message) or raise
     flush_stdout() or raise

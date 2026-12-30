@@ -32,7 +32,7 @@ def parser() -> Parser:
     return parser
 
 
-def answer(given: Parsed) -> str raises CliError, CsvError, NoNumber, IoError:
+def answer(given: Parsed) -> str raise CliError, CsvError, NoNumber, IoError:
     """What the program writes for these arguments."""
     path = given.positional("table")
     text = SAMPLE if path is None else read_text(path) or raise

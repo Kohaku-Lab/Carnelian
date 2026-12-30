@@ -60,7 +60,7 @@ def change(file: Path, old: str, new: str):
     file.write_text(text.replace(old, new), encoding="utf-8")
 
 
-RANDOM = """def draw(count: int) -> bytes raises IoError:
+RANDOM = """def draw(count: int) -> bytes raise IoError:
     rust:
         carnelian_std::random::os_random(count)
 """
@@ -466,7 +466,7 @@ def test_what_rust_would_refuse_is_refused_before(folder: Path):
     head += "from rust.std.iter import once\n\nclass Missing(Exception):\n    pass\n"
 
     for body, why in REFUSED.items():
-        program = f"{head}\ndef f() raises Missing:\n    {body}\n"
+        program = f"{head}\ndef f() raise Missing:\n    {body}\n"
         (project / "src/edges.crn").write_text(program, encoding="utf-8")
         checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
         assert checked.returncode == 1, body

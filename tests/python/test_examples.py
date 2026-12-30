@@ -197,7 +197,7 @@ def test_python_prints_the_same_for_a_topic(topic: Path):
 @pytest.mark.parametrize("program", PROGRAMS, ids=name_of)
 def test_python_gives_the_same_for_a_program(program: Path):
     text = source(program).read_text(encoding="utf-8")
-    can_run = " raises " not in text
+    can_run = not re.search(r"\bdef\b[^\n]*\braise [A-Z]", text)
     assert can_run == (program.name in IN_PYTHON)
 
     if can_run:

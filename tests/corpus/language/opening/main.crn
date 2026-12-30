@@ -9,18 +9,18 @@ class Bad(Exception):
     path: str
 
 
-def save(path: str, words: list[str]) raises IoError:
+def save(path: str, words: list[str]) raise IoError:
     with (open(path, "w") or raise) as file:
         for word in words:
             file.write(word + "\n") or raise
 
 
-def more(path: str, word: str) raises Bad:
+def more(path: str, word: str) raise Bad:
     with (open(path, "a", encoding="utf-8") or raise Bad(path)) as file:
         file.write(word) or raise Bad(path)
 
 
-def total(path: str) -> int raises IoError:
+def total(path: str) -> int raise IoError:
     count = 0
     with (open(path) or raise) as file:
         for line in file or raise:
@@ -28,7 +28,7 @@ def total(path: str) -> int raises IoError:
     return count
 
 
-def first_long(path: str, least: int) -> str raises IoError:
+def first_long(path: str, least: int) -> str raise IoError:
     with (open(path, mode="r") or raise) as file:
         for line in file or raise:
             if len(line) > least:
@@ -36,12 +36,12 @@ def first_long(path: str, least: int) -> str raises IoError:
     return "none"
 
 
-def copied(source: str, target: str) raises IoError:
+def copied(source: str, target: str) raise IoError:
     with (open(source) or raise) as a, (open(target, "w") or raise) as b:
         b.write(a.read() or raise) or raise
 
 
-def head(mutable file: BufReader[File], count: int) -> list[str] raises IoError:
+def head(mutable file: BufReader[File], count: int) -> list[str] raise IoError:
     found: list[str] = []
     for line in file or raise:
         found.append(line)
@@ -50,7 +50,7 @@ def head(mutable file: BufReader[File], count: int) -> list[str] raises IoError:
     return found
 
 
-def two_parts(path: str) -> str raises IoError:
+def two_parts(path: str) -> str raise IoError:
     with (open(path) or raise) as file:
         first = head(file, 1) or raise
         rest = file.read() or raise
@@ -65,7 +65,7 @@ def tried(path: str) -> str:
         return "not there"
 
 
-def by_rust(path: PathBuf) raises IoError:
+def by_rust(path: PathBuf) raise IoError:
     with (File.create(path) or raise) as file:
         file.write_all(b"raw") or raise
     with (open(path) or raise) as file:
@@ -73,14 +73,14 @@ def by_rust(path: PathBuf) raises IoError:
 
 
 # A file that is given on is closed by whoever has it then.
-def filled(path: PathBuf, words: list[str]) raises IoError:
+def filled(path: PathBuf, words: list[str]) raise IoError:
     with (BufWriter(File.create(path) or raise) or raise) as out:
         for word in words:
             out.write_all(word.encode()) or raise
 
 
 # The name may mean another file later.
-def twice(path: str) -> int raises IoError:
+def twice(path: str) -> int raise IoError:
     count = 0
     try:
         with open(path) as file:

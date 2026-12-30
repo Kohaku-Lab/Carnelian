@@ -84,7 +84,7 @@ def total(*limit: int) -> int:
     return out
 
 
-def risky(limit: int) -> int raises Bad:
+def risky(limit: int) -> int raise Bad:
     if limit > 1:
         raise Bad("too many")
     return limit

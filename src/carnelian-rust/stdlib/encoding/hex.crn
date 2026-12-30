@@ -15,7 +15,7 @@ def encode_upper(data: bytes) -> str:
     return data.hex().upper()
 
 
-def decode(text: str) -> bytes raises HexError:
+def decode(text: str) -> bytes raise HexError:
     """The bytes that the digits stand for, in small or capital letters."""
     digits = text.encode()
     if len(digits) % 2 != 0:

@@ -12,35 +12,35 @@ class SoldOut(Exception):
     wanted: int
 
 
-# `raises` says which errors can come out, and `or raise` passes one on.
-def number_in(text: str) -> int raises ParseError:
+# `raise` says which errors can come out, and `or raise` passes one on.
+def number_in(text: str) -> int raise ParseError:
     return int(text) or raise
 
 
 # One `or raise` is enough for all calls before it.
-def total(first: str, second: str) -> int raises ParseError:
+def total(first: str, second: str) -> int raise ParseError:
     return int(first) + int(second) or raise
 
 
 # `raise` on a line of its own raises an error.
-def take_from_stock(name: str, stock: int, wanted: int) -> int raises SoldOut:
+def take_from_stock(name: str, stock: int, wanted: int) -> int raise SoldOut:
     if wanted > stock:
         raise SoldOut(name, wanted)
     return stock - wanted
 
 
 # `or raise SomeError(...)` raises another error, with the first one as its cause.
-def order_size(text: str) -> int raises OrderError:
+def order_size(text: str) -> int raise OrderError:
     return int(text) or raise OrderError("the size of the order is wrong")
 
 
 # Where nothing can fail, `or raise` is for a value that counts as False.
-def required(name: str) -> str raises OrderError:
+def required(name: str) -> str raise OrderError:
     return name or raise OrderError("the order has no name")
 
 
 # A function that calls the others names every error that can come out.
-def order(name: str, text: str, stock: int) -> str raises OrderError, SoldOut:
+def order(name: str, text: str, stock: int) -> str raise OrderError, SoldOut:
     size = order_size(text) or raise
     left = take_from_stock(required(name), stock, size) or raise
     return f"{size} x {name}, {left} left"

@@ -746,7 +746,7 @@ def _ascii_digit(byte: int) -> int | None:
     return None
 
 
-def _parse_fixed_digits(data: bytes, start: int, count: int) -> int raises DateTimeError:
+def _parse_fixed_digits(data: bytes, start: int, count: int) -> int raise DateTimeError:
     """Reads exactly `count` ASCII digits from `data` starting at `start`."""
     if start + count > len(data):
         raise DateTimeError(f"expected {count} digits at position {start + 1}")
@@ -759,7 +759,7 @@ def _parse_fixed_digits(data: bytes, start: int, count: int) -> int raises DateT
     return value
 
 
-def _validate_date(year: int, month: int, day: int) -> Date raises DateTimeError:
+def _validate_date(year: int, month: int, day: int) -> Date raise DateTimeError:
     """Validates a calendar date from external input, raising `DateTimeError` when invalid."""
     if not _MIN_YEAR <= year <= _MAX_YEAR:
         raise DateTimeError(f"year {year} is out of range 1..9999")
@@ -771,7 +771,7 @@ def _validate_date(year: int, month: int, day: int) -> Date raises DateTimeError
     return Date(year, month, day)
 
 
-def _validate_iso_week_date(year: int, week: int, weekday: int) -> Date raises DateTimeError:
+def _validate_iso_week_date(year: int, week: int, weekday: int) -> Date raise DateTimeError:
     """Validates an ISO week date from external input, raising `DateTimeError` when invalid."""
     if not _MIN_YEAR <= year <= _MAX_YEAR:
         raise DateTimeError(f"ISO year {year} is out of range 1..9999")
@@ -788,7 +788,7 @@ def _validate_iso_week_date(year: int, week: int, weekday: int) -> Date raises D
     return Date(y, m, d)
 
 
-def _parse_date_bytes(data: bytes) -> Date raises DateTimeError:
+def _parse_date_bytes(data: bytes) -> Date raise DateTimeError:
     """Parses `YYYY-MM-DD`, `YYYYMMDD`, `YYYY-Www-D`, `YYYYWwwD`, `YYYY-Www`, or `YYYYWww`."""
     size = len(data)
     if size == 10 and data[4] == 45:
@@ -826,12 +826,12 @@ def _parse_date_bytes(data: bytes) -> Date raises DateTimeError:
     raise DateTimeError("invalid ISO 8601 date")
 
 
-def parse_date(text: str) -> Date raises DateTimeError:
+def parse_date(text: str) -> Date raise DateTimeError:
     """Parses an ISO 8601 date as `date.fromisoformat` of Python 3.13 takes it."""
     return _parse_date_bytes(text.encode()) or raise
 
 
-def _parse_fraction_bytes(data: bytes, start: int) -> tuple[int, int] raises DateTimeError:
+def _parse_fraction_bytes(data: bytes, start: int) -> tuple[int, int] raise DateTimeError:
     """Reads fractional digits after `.` or `,`, returning `(microseconds, next_index)`."""
     at = start
     if at >= len(data) or _ascii_digit(data[at]) is None:
@@ -853,7 +853,7 @@ def _parse_fraction_bytes(data: bytes, start: int) -> tuple[int, int] raises Dat
     return micros, at
 
 
-def _parse_iso_offset(data: bytes, start: int) -> tuple[int, int] raises DateTimeError:
+def _parse_iso_offset(data: bytes, start: int) -> tuple[int, int] raise DateTimeError:
     """Parses `Z`, `±HH`, `±HH:MM`, `±HHMM`, or zero-second `±HH:MM:00` / `±HHMM00`."""
     if data[start] == 90:
         return 0, start + 1
@@ -909,7 +909,7 @@ def _parse_iso_offset(data: bytes, start: int) -> tuple[int, int] raises DateTim
     return sign * (hours * 60 + minutes), at
 
 
-def parse_datetime(text: str) -> DateTime raises DateTimeError:
+def parse_datetime(text: str) -> DateTime raise DateTimeError:
     """Parses an ISO 8601 date or datetime as `datetime.fromisoformat` of Python 3.13 takes it.
 
     Offset minutes must be in `00`..`59`.
@@ -1104,7 +1104,7 @@ enum _Token:
     Directive(code: str)
 
 
-def _tokenize_format(format: str) -> list[_Token] raises DateTimeError:
+def _tokenize_format(format: str) -> list[_Token] raise DateTimeError:
     """Splits a `strptime` format into tokens and rejects unknown or duplicate directives."""
     chars = format.chars()
     tokens: list[_Token] = []
@@ -1352,7 +1352,7 @@ def _match_tokens(
             return None
 
 
-def strptime(text: str, format: str) -> DateTime raises DateTimeError:
+def strptime(text: str, format: str) -> DateTime raise DateTimeError:
     """Parses `text` according to `format` using locale-independent `%` directives."""
     tokens = _tokenize_format(format) or raise
     matched = _match_tokens(tokens, 0, text.chars(), 0)

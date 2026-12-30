@@ -35,7 +35,7 @@ class Another:
 export missing_type to python
 
 
-def held(path: str) raises IoError:
+def held(path: str) raise IoError:
     with open(path) or raise as file, open(path) or stop as other:
         print(file.read() or raise, other.read() or raise)
     with (open(path)) or raise as file:
@@ -44,3 +44,7 @@ def held(path: str) raises IoError:
 
 def endless_pattern() -> str:
     return r"\S+\"
+
+
+def old_raises() raises IoError:
+    pass

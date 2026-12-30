@@ -21,7 +21,7 @@ class BadLine(Exception):
     number: int
 
 
-def read_log(path: str) -> list[Event] raises IoError, BadLine:
+def read_log(path: str) -> list[Event] raise IoError, BadLine:
     """The events of a log. Lines with no time in front are left out."""
     time = Regex(r"^\d{2}:\d{2} ") or stop
     events: list[Event] = []
@@ -54,7 +54,7 @@ def best_customers(events: list[Event], limit: int = 3) -> list[str]:
     return [f"{user} spent {total:.2f}" for user, total in best]
 ```
 
-`Regex` is [the crate](https://crates.io/crates/regex), and nobody wrote a binding for it. `raises` and `or raise` stand
+`Regex` is [the crate](https://crates.io/crates/regex), and nobody wrote a binding for it. `raise` and `or raise` stand
 wherever something can go wrong, and a call that says nothing about it is not compiled. Let this be `shop.log`:
 
 ```log
@@ -96,7 +96,7 @@ except BadLine as error:
 
 | In the program | In the Rust that it becomes |
 |---|---|
-| `raises IoError, BadLine` | an `enum` of the two, with `Display`, `Error` and a `From` for each |
+| `raise IoError, BadLine` | an `enum` of the two, with `Display`, `Error` and a `From` for each |
 | `float(amount) or raise BadLine(number)` | a `match`, and the first error is kept as the cause of the new one |
 | `events: list[Event]` | `&[Event]`, because the function only looks at them |
 | `export ... to python` | the binding, the type stub, and an exception for the error |
@@ -126,12 +126,12 @@ from rust.rusqlite.types import FromSql
 
 
 implement Connection:
-    def scalar[T: FromSql](self, sql: str) -> T raises SqlError:
+    def scalar[T: FromSql](self, sql: str) -> T raise SqlError:
         """The only value that a question gives."""
         return self.query_row(sql, (), lambda row: row.get(0) or raise) or raise
 
 
-def is_empty(db: Connection) -> bool raises SqlError:
+def is_empty(db: Connection) -> bool raise SqlError:
     users = db.scalar[int]("SELECT COUNT(*) FROM users") or raise
     return users == 0
 ```
@@ -253,7 +253,7 @@ refused.crn:3:12: error: this may raise `IoError`, and nothing says what happens
 
 ## Errors
 
-A function says in its first line which errors it `raises`, and each call that can fail says what happens
+A function says in its first line which errors it can `raise`, and each call that can fail says what happens
 then.
 
 ```python
@@ -261,7 +261,7 @@ class ConfigError(Exception):
     pass
 
 
-def load_port(path: str) -> int raises ConfigError, ParseError:
+def load_port(path: str) -> int raise ConfigError, ParseError:
     text = read_text(path) or raise ConfigError("cannot read the config")
     return int(text.strip()) or raise
 
@@ -293,7 +293,7 @@ In Rust, `load_port` gives a `Result<i64, LoadPortError>`, and `LoadPortError` i
 | [`take`](docs/language/README.md#what-is-copied) | Keep the argument and reuse its storage when possible. |
 | [`view`](docs/language/README.md#results-to-look-at) | Return a reference to part of an input. |
 | [`any`](docs/language/abstractions.md#traits) | Accept any implementation or subclass. |
-| [`raises`](docs/language/README.md#errors) | List the errors a caller may receive. |
+| [`raise`](docs/language/README.md#errors) | List the errors a caller may receive. |
 | [`or raise`](docs/language/README.md#errors) | Pass the error on. |
 | [`or stop`](docs/language/README.md#errors) | End the program and report the error. |
 | [`implement`](docs/language/abstractions.md#structs-and-adding-methods) | Add methods to a type. |
@@ -370,7 +370,7 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 | Classes | fields, constants, `__init__`, `@staticmethod`, `@classmethod`, operators, `Node \| None`, inheritance across files with `super()` | |
 | Traits | `trait`, `implement`, `any`, adding methods to existing types, `@derive` | a generic class implementing a trait |
 | Enums and unions | recursive enums, `isinstance`, exhaustive `match`, matching fields of a class in a union | |
-| Errors | `raises`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
+| Errors | `raise`, `or raise`, `or stop`, `try`, `except`, `else`, `finally`, `with`, `assert` | |
 | Expressions | unpacking, comprehensions, slices, sorting, f-strings, bit operations | |
 | Files | relative imports, private names, constants, reading and writing text or bytes | |
 | [Standard library](docs/library/README.md) | regular expressions, dates, numbers, collections, data formats, paths, processes, signals and more | time zones by name |
@@ -476,7 +476,7 @@ The language, one topic in each file, in reading order:
 | [Sharing](examples/language/sharing/sharing.crn) | two names for one list, and `clone` |
 | [Lambdas](examples/language/lambdas/lambdas.crn) | functions that are given to functions: `lambda`, `def` inside, `(T) -> bool` |
 | [Generics](examples/language/generics/generics.crn) | functions and classes for any type: `[T]`, `[T: Ordered]` |
-| [Errors](examples/language/errors/errors.crn) | `raises`, `or raise`, `or stop` |
+| [Errors](examples/language/errors/errors.crn) | `raise`, `or raise`, `or stop` |
 | [Trying](examples/language/trying/trying.crn) | `try`, `except`, `else`, `finally` |
 | [Traits](examples/language/traits/traits.crn) | what different types can do in the same way: `trait`, `struct`, `implement`, `any` |
 | [Extending](examples/language/extending/extending.crn) | methods for types that were there before, such as `int` |

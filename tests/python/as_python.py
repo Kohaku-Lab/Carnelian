@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 WORDS = re.compile(r"\b(?:mutable|take) (?=\w+:|self\b)")
-RAISES = re.compile(r"^(\s*def .*?) raises [\w, ]+(:?)$", re.MULTILINE)
+RAISES = re.compile(r"^(\s*def .*?) raise [\w, ]+(:?)$", re.MULTILINE)
 ON = re.compile(r" or raise(?! [A-Z])")
 NEAR = re.compile(r"^from (\.+)([\w.]+) import (.*)$", re.MULTILINE)
 GIVEN = re.compile(r"^( *)(return|\w+ =) (match .*:\n(?:\1    case .*\n)+)", re.MULTILINE)

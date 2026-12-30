@@ -16,7 +16,7 @@ class New:
         return self.name
 
 
-def order(n: int) -> int raises OrderError, SoldOut:
+def order(n: int) -> int raise OrderError, SoldOut:
     if n > 2:
         raise OrderError("too many")
     if n > 1:
@@ -24,7 +24,7 @@ def order(n: int) -> int raises OrderError, SoldOut:
     return n
 
 
-def order_again(n: int) -> int raises OrderError, SoldOut:
+def order_again(n: int) -> int raise OrderError, SoldOut:
     return order(n) or raise
 
 

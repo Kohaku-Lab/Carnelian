@@ -14,7 +14,7 @@ class ProcessError(Exception):
     code: int
     stderr: bytes
 
-    def stderr_text(self) -> str raises ParseError:
+    def stderr_text(self) -> str raise ParseError:
         """Standard error decoded as UTF-8 text, with `\\n` for every line end."""
         text = self.stderr.decode() or raise
         return text.replace("\r\n", "\n").replace("\r", "\n")
@@ -49,23 +49,23 @@ class Output:
         """Whether the program ended with exit code 0."""
         return self.code == 0
 
-    def stdout_text(self) -> str raises ParseError:
+    def stdout_text(self) -> str raise ParseError:
         """Standard output decoded as UTF-8 text, with `\\n` for every line end."""
         text = self.stdout.decode() or raise
         return text.replace("\r\n", "\n").replace("\r", "\n")
 
-    def stderr_text(self) -> str raises ParseError:
+    def stderr_text(self) -> str raise ParseError:
         """Standard error decoded as UTF-8 text, with `\\n` for every line end."""
         text = self.stderr.decode() or raise
         return text.replace("\r\n", "\n").replace("\r", "\n")
 
-    def check(self) raises ProcessError:
+    def check(self) raise ProcessError:
         """Raises `ProcessError` when the exit code is not 0."""
         if self.code != 0:
             raise ProcessError(self.code, clone(self.stderr))
 
 
-def output_of(command: list[str]) -> str raises IoError, TimeoutError, ProcessError, ParseError:
+def output_of(command: list[str]) -> str raise IoError, TimeoutError, ProcessError, ParseError:
     """Runs a command and returns its UTF-8 output on success, including the final newline."""
     result = run(command) or raise
     result.check() or raise
@@ -78,7 +78,7 @@ def run(
     cwd: str | None = None,
     env: dict[str, str] | None = None,
     timeout: float | None = None,
-) -> Output raises IoError, TimeoutError:
+) -> Output raise IoError, TimeoutError:
     """Runs a program without a shell and captures its exit code, stdout and stderr.
 
     `input` is written to standard input before closing it. `cwd` sets the working folder.
@@ -114,7 +114,7 @@ def _run_raw(
     cwd: str | None,
     env: dict[str, str] | None,
     timeout: float | None,
-) -> Output | None raises IoError:
+) -> Output | None raise IoError:
     """Spawns the program, streams stdio concurrently, and returns None on timeout."""
     rust:
         let mut command = std::process::Command::new(&args[0]);

@@ -10,7 +10,7 @@ class HistoryError(Exception):
     text: str
 
 
-def parse_history(text: str) -> dict[str, DateTime] raises HistoryError:
+def parse_history(text: str) -> dict[str, DateTime] raise HistoryError:
     """Reads `ISO8601_UTC  name` lines into the latest passing UTC time for each check."""
     passed: dict[str, DateTime] = {}
     for number, raw in enumerate(text.split("\n"), 1):

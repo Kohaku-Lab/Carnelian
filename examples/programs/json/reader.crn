@@ -14,7 +14,7 @@ class JsonError(Exception):
     at: int
 
 
-def read(text: str) -> Json raises JsonError:
+def read(text: str) -> Json raise JsonError:
     """The value that a text says."""
     reader = Reader(text.chars())
     value = reader.value() or raise
@@ -38,14 +38,14 @@ class Reader:
         while self.next() in SPACES:
             self.at += 1
 
-    def need(mutable self, word: str) raises JsonError:
+    def need(mutable self, word: str) raise JsonError:
         """Goes past a word that has to be there."""
         for letter in word.chars():
             if self.next() != letter:
                 raise JsonError(f"`{word}` is missing", self.at)
             self.at += 1
 
-    def value(mutable self) -> Json raises JsonError:
+    def value(mutable self) -> Json raise JsonError:
         self.skip_spaces()
         match self.next():
             case "n":
@@ -66,7 +66,7 @@ class Reader:
             case _:
                 return self.number() or raise
 
-    def number(mutable self) -> Json raises JsonError:
+    def number(mutable self) -> Json raise JsonError:
         begin = self.at
         while self.next() in IN_NUMBERS:
             self.at += 1
@@ -76,7 +76,7 @@ class Reader:
         except ParseError:
             raise JsonError("a value is missing", begin)
 
-    def text(mutable self) -> str raises JsonError:
+    def text(mutable self) -> str raise JsonError:
         self.need('"') or raise
         found: list[str] = []
         while True:
@@ -96,7 +96,7 @@ class Reader:
                 case _:
                     found.append(letter)
 
-    def goes_on(mutable self, end: str, is_first: bool) -> bool raises JsonError:
+    def goes_on(mutable self, end: str, is_first: bool) -> bool raise JsonError:
         """Whether another item comes before the `end`, which it goes past."""
         self.skip_spaces()
         if self.next() == end:
@@ -106,14 +106,14 @@ class Reader:
             self.need(",") or raise
         return True
 
-    def items(mutable self) -> Json raises JsonError:
+    def items(mutable self) -> Json raise JsonError:
         self.need("[") or raise
         items: list[Json] = []
         while self.goes_on("]", len(items) == 0) or raise:
             items.append(self.value()) or raise
         return Json.List(items)
 
-    def entries(mutable self) -> Json raises JsonError:
+    def entries(mutable self) -> Json raise JsonError:
         self.need("{") or raise
         entries: dict[str, Json] = {}
         while self.goes_on("}", len(entries) == 0) or raise:

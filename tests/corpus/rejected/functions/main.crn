@@ -61,7 +61,7 @@ def main():
     functions = [below]
     print(below(1, 2), below)
 
-    def fails(x: int) -> int raises IoError:
+    def fails(x: int) -> int raise IoError:
         return x
 
     def again(x: int) -> int:

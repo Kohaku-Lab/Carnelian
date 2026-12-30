@@ -39,7 +39,7 @@ def day_and_month(text: str) -> str:
 
 
 # A type of a crate is a type like any other. The error of the crate has a name from the first lines.
-def pattern_of(words: list[str]) -> Regex raises RegexError:
+def pattern_of(words: list[str]) -> Regex raise RegexError:
     return Regex("|".join(words)) or raise
 
 

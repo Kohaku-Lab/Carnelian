@@ -77,7 +77,7 @@ def test_screen_and_keys(folder: Path):
         """from std.term import Screen, poll_key, read_key, red
 
 
-def main() raises IoError:
+def main() raise IoError:
     with Screen():
         assert (poll_key() or raise) is None
         print(red("ready"))

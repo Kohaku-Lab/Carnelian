@@ -88,7 +88,7 @@ impl Checker {
         match api.items.get(&full) {
             Some(Item::Type(one)) if one.path == IO_ERROR => {
                 let message = "this error is called `IoError` in the language".to_owned();
-                self.wrong_type(name.span, message, "write that", "raises IoError".to_owned());
+                self.wrong_type(name.span, message, "write that", "raise IoError".to_owned());
                 None
             }
 

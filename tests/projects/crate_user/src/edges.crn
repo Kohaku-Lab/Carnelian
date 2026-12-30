@@ -21,5 +21,5 @@ def below_zero() -> int:
     return same(-1)
 
 
-def risked(number: int) -> int raises Local:
+def risked(number: int) -> int raise Local:
     return risky(number) or raise

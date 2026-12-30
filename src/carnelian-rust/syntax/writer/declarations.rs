@@ -227,7 +227,7 @@ pub fn head(one: &Function) -> String {
     let errors: Vec<&str> = one.raises.iter().map(|error| error.text.as_str()).collect();
     let raises = match errors.is_empty() {
         true => String::new(),
-        false => format!(" raises {}", errors.join(", ")),
+        false => format!(" raise {}", errors.join(", ")),
     };
 
     let prefix = if one.is_async { "async " } else { "" };

@@ -23,12 +23,12 @@ def encode_url(data: bytes, padded: bool = True) -> str:
     return _written(data, _FOR_URLS, padded)
 
 
-def decode(text: str, padded: bool = True) -> bytes raises EncodingError:
+def decode(text: str, padded: bool = True) -> bytes raise EncodingError:
     """The bytes that a text stands for."""
     return _read(text, _STANDARD, padded) or raise
 
 
-def decode_url(text: str, padded: bool = True) -> bytes raises EncodingError:
+def decode_url(text: str, padded: bool = True) -> bytes raise EncodingError:
     """The bytes that a text with `-` and `_` stands for."""
     return _read(text, _FOR_URLS, padded) or raise
 
@@ -56,7 +56,7 @@ def _written(data: bytes, letters: bytes, padded: bool) -> str:
     return bytes(text).decode() or stop
 
 
-def _read(text: str, letters: bytes, padded: bool) -> bytes raises EncodingError:
+def _read(text: str, letters: bytes, padded: bool) -> bytes raise EncodingError:
     """The bytes for a text in this alphabet."""
     values = _values(text.encode(), letters, padded) or raise
     data: list[int] = []
@@ -82,7 +82,7 @@ def _read(text: str, letters: bytes, padded: bool) -> bytes raises EncodingError
     return bytes(data)
 
 
-def _values(text: bytes, letters: bytes, padded: bool) -> list[int] raises EncodingError:
+def _values(text: bytes, letters: bytes, padded: bool) -> list[int] raise EncodingError:
     """The number that each letter stands for, without what fills up the last group."""
     fills = 0
     while padded and fills < min(len(text), 2) and text[-1 - fills] == _FILL:

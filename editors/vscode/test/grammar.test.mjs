@@ -63,7 +63,7 @@ test("what may fail stands out", () => {
   assert.equal(scope(line, "or"), "keyword.control.exception");
   assert.equal(scope(line, "raise"), "keyword.control.exception");
   assert.equal(scope("found = a or b", "or"), "keyword.operator.logical");
-  assert.equal(scope("def f() -> int raises IoError, Bad:", "raises"), "keyword.control.exception");
+  assert.equal(scope("def f() -> int raise IoError, Bad:", "raise"), "keyword.control.exception");
 });
 
 test("declarations have their names", () => {

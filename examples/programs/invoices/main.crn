@@ -35,13 +35,13 @@ def parser() -> Parser:
     return cli
 
 
-def _option_decimal(given: Parsed, name: str) -> Decimal raises CliError:
+def _option_decimal(given: Parsed, name: str) -> Decimal raise CliError:
     """Parses a decimal CLI option or turns parse failures into `CliError`."""
     raw = given.option_or(name, "0")
     return parse_decimal(raw) or raise CliError(f"invalid decimal for --{name}: '{raw}'")
 
 
-def answer(given: Parsed) -> str raises CliError, CsvError, RowError, IoError:
+def answer(given: Parsed) -> str raise CliError, CsvError, RowError, IoError:
     """Reads items, applies filters and discounts, and formats the summary."""
     path = given.positional("table")
     text = SAMPLE if path is None else read_text(path) or raise

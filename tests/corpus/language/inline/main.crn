@@ -23,7 +23,7 @@ def move_all(mutable points: list[Point], by: float):
         }
 
 
-def byte_at(text: str, at: int) -> int raises OutOfRange, ParseError:
+def byte_at(text: str, at: int) -> int raise OutOfRange, ParseError:
     rust:
         let place = usize::try_from(at).map_err(|_| OutOfRange::new(at))?;
         let quote = '"';

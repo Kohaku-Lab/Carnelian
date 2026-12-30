@@ -34,7 +34,7 @@ class ByteBuffer:
         rust:
             self._data.extend_from_slice(text.as_bytes());
 
-    def write_uint(mutable self, value: u64, width: int) raises BytesError:
+    def write_uint(mutable self, value: u64, width: int) raise BytesError:
         """Appends an unsigned integer in one to eight bytes."""
         rust:
             let width = _integer_width(width);
@@ -44,7 +44,7 @@ class ByteBuffer:
             self._write(value, width);
             Ok(())
 
-    def write_int(mutable self, value: int, width: int) raises BytesError:
+    def write_int(mutable self, value: int, width: int) raise BytesError:
         """Appends a signed integer in one to eight bytes."""
         rust:
             let width = _integer_width(width);
@@ -107,37 +107,37 @@ class ByteReader:
         """The number of unread bytes."""
         return len(self._data) - self._at
 
-    def skip(mutable self, count: int) raises BytesError:
+    def skip(mutable self, count: int) raise BytesError:
         """Advances by count bytes."""
         self._check_count(count) or raise
         self._at += count
 
-    def read_bytes(mutable self, count: int) -> bytes raises BytesError:
+    def read_bytes(mutable self, count: int) -> bytes raise BytesError:
         """Reads exactly count bytes."""
         start = self._at
         self.skip(count) or raise
         return self._data[start : self._at]
 
-    def read_text(mutable self, count: int) -> str raises BytesError, ParseError:
+    def read_text(mutable self, count: int) -> str raise BytesError, ParseError:
         """Reads exactly count bytes as UTF-8."""
         self._check_count(count) or raise
         text = self._data[self._at : self._at + count].decode() or raise
         self._at += count
         return text
 
-    def read_uint(mutable self, width: int) -> u64 raises BytesError:
+    def read_uint(mutable self, width: int) -> u64 raise BytesError:
         """Reads an unsigned integer in one to eight bytes."""
         rust:
             self._read(_integer_width(width))
 
-    def read_int(mutable self, width: int) -> int raises BytesError:
+    def read_int(mutable self, width: int) -> int raise BytesError:
         """Reads a signed integer in one to eight bytes."""
         rust:
             let bits = self._read(_integer_width(width))?;
             let shift = 64 - width * 8;
             Ok(((bits << shift) as i64) >> shift)
 
-    def read_float(mutable self, width: int) -> float raises BytesError:
+    def read_float(mutable self, width: int) -> float raise BytesError:
         """Reads an IEEE-754 number in four or eight bytes."""
         rust:
             let bits = self._read(_float_width(width))?;
@@ -152,13 +152,13 @@ class ByteReader:
         self._at = len(self._data)
         return rest
 
-    def _check_count(self, count: int) raises BytesError:
+    def _check_count(self, count: int) raise BytesError:
         """Checks that the next count bytes are available."""
         assert count >= 0, "a byte count is never negative"
         if count > self.remaining():
             raise BytesError("the binary data ends too soon")
 
-    def _read(mutable self, width: int) -> u64 raises BytesError:
+    def _read(mutable self, width: int) -> u64 raise BytesError:
         """Reads the bits of the next number in the chosen byte order."""
         rust:
             let start = self._at as usize;

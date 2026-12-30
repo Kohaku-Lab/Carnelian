@@ -74,7 +74,7 @@ main.crn:61:11: error: `IoError` goes to the caller, and the function does not s
    |
 61 |     with (open(path) or raise) as file:
    |           ^^^^^^^^^^
-   = say so in its first line: raises IoError
+   = say so in its first line: raise IoError
 
 main.crn:62:21: error: this may raise `IoError`, and nothing says what happens then
    |

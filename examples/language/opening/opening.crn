@@ -5,20 +5,20 @@ from rust.std.fs import remove_file
 
 
 # `or raise` stands for all that can go wrong with the file itself: when it opens, and when it closes.
-def save(path: str, names: list[str]) raises IoError:
+def save(path: str, names: list[str]) raise IoError:
     with (open(path, "w") or raise) as file:
         for name in names:
             file.write(f"{name}\n") or raise
 
 
 # "a" writes behind what is there.
-def add(path: str, name: str) raises IoError:
+def add(path: str, name: str) raise IoError:
     with (open(path, "a") or raise) as file:
         file.write(f"{name}\n") or raise
 
 
 # A loop gets line after line, so that a file of any length needs little room.
-def longest(path: str) -> str raises IoError:
+def longest(path: str) -> str raise IoError:
     best = ""
     with (open(path) or raise) as file:
         for line in file or raise:
@@ -28,7 +28,7 @@ def longest(path: str) -> str raises IoError:
 
 
 # Two at once. Both are closed, also when a line between fails.
-def copy(source: str, target: str) raises IoError:
+def copy(source: str, target: str) raise IoError:
     with (open(source) or raise) as old, (open(target, "w") or raise) as new:
         new.write(old.read() or raise) or raise
 

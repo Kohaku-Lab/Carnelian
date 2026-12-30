@@ -75,12 +75,12 @@ main.crn:48:74: type: `Full` is an error, and Python can only catch it
 
 main.crn:52:18: type: Python meets `Hidden` here, and may not use it
    |
-52 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
+52 | def first(boxes: list[Hidden]) -> int raise Broken, IoError:
    |                  ^^^^
    = show it, too: export Full, _inner, grow, first, Hidden to python
 
-main.crn:52:46: type: Python meets `Broken` here, and may not use it
+main.crn:52:45: type: Python meets `Broken` here, and may not use it
    |
-52 | def first(boxes: list[Hidden]) -> int raises Broken, IoError:
-   |                                              ^^^^^^
+52 | def first(boxes: list[Hidden]) -> int raise Broken, IoError:
+   |                                             ^^^^^^
    = show it, too: export Full, _inner, grow, first, Broken to python

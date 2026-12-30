@@ -17,11 +17,11 @@ def best(words: list[str]) -> str:
     return max([w for w in words if w], key=lambda w: len(w))
 
 
-def integers(words: list[str]) -> int raises ParseError:
+def integers(words: list[str]) -> int raise ParseError:
     return sum([int(w) or raise for w in words if w])
 
 
-def least(words: list[str]) -> float raises ParseError:
+def least(words: list[str]) -> float raise ParseError:
     return min([float(w) or raise for w in words])
 
 

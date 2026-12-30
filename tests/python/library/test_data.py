@@ -397,7 +397,7 @@ from std.bytes import ByteBuffer, ByteOrder, BytesError
 from std.math import infinity
 
 
-def main() raises BytesError:
+def main() raise BytesError:
     for order in [ByteOrder.Little, ByteOrder.Big]:
         buffer = ByteBuffer(order)
         buffer.write_uint(255, 1) or raise

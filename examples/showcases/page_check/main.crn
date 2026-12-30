@@ -39,7 +39,7 @@ async def check(client: Client, page: Page) -> Result:
     return Result(page.name, status)
 
 
-async def main() raises CsvError, IoError, CheckError:
+async def main() raise CsvError, IoError, CheckError:
     """Visit pages in CSV order and save the report before reporting failures."""
     files = args()
     if len(files) != 2:

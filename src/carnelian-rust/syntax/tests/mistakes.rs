@@ -86,6 +86,19 @@ fn a_keyword_is_no_name() {
 }
 
 #[test]
+fn the_old_raises_spelling_suggests_raise() {
+    let file = crate::source::SourceFile::new(
+        "old.crn",
+        "def read(path: str) -> str raises IoError:\n    return path\n",
+    );
+    let (module, found) = crate::syntax::parse(&file);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].message, "`raises` is now `raise`");
+    assert_eq!(found[0].repairs[0].write, "raise");
+    assert_eq!(module.items.len(), 1);
+}
+
+#[test]
 fn the_parser_ends_on_any_text() {
     let whole = "def f(a: int) -> int:\n    return (a + 1) * f(-a)\n";
     for end in 0..=whole.len() {

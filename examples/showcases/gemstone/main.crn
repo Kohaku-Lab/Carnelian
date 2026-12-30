@@ -223,7 +223,7 @@ enum Mode:
     Ppm
 
 
-def parse_mode(name: str) -> Mode raises CliError:
+def parse_mode(name: str) -> Mode raise CliError:
     """Selects a renderer by name."""
     match name:
         case "spin":
@@ -236,7 +236,7 @@ def parse_mode(name: str) -> Mode raises CliError:
             raise CliError(f"unknown mode '{name}', choose spin, frame or ppm")
 
 
-def spin(angle: float, size: int, limit: int) raises IoError:
+def spin(angle: float, size: int, limit: int) raise IoError:
     """Caches one eighth-turn and repeats it until the frame limit."""
     frames: list[str] = []
     interval = milliseconds(28)
@@ -256,7 +256,7 @@ def spin(angle: float, size: int, limit: int) raises IoError:
                 sleep_duration(interval.saturating_sub(start.elapsed()))
 
 
-def main() raises CliError, IoError:
+def main() raise CliError, IoError:
     """Spins the stone or renders its opening frame once."""
     parser = Parser("gemstone", "Render a faceted Carnelian gemstone.")
     parser.option("mode", "m", "spin, frame or ppm (default spin)")

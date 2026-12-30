@@ -39,7 +39,7 @@ promised  = [ "async" ] "def" NAME [ generics ] "(" [ "mutable" ] "self" [ "," p
 
 function  = { decorator } [ "async" ] "def" NAME [ generics ] "(" [ parameters [ "," ] ] ")" head body ;
 decorator = "@" NAME NEWLINE ;
-head      = [ "->" result ] [ "raises" NAME { "," NAME } ] ;
+head      = [ "->" result ] [ "raise" NAME { "," NAME } ] ;
 result    = [ "view" ] type | NAME "[" "view" type "]" ;
 parameters = parameter { "," parameter } [ "," starred-parameters ] | starred-parameters ;
 parameter = [ "mutable" | "take" ] variable ;

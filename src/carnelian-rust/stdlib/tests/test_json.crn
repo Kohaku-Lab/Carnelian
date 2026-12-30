@@ -4,7 +4,7 @@ from std.json import Json, JsonError, parse, stringify
 
 
 def must_reject(text: str) -> bool:
-    """Whether parsing text raises JsonError."""
+    """Whether parsing text raise JsonError."""
     try:
         parse(text) or raise
     except JsonError:

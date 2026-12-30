@@ -80,7 +80,7 @@ class Maze:
         return "\n".join(["".join(row) for row in rows])
 
 
-def read_maze(drawing: str) -> Maze raises Unclear:
+def read_maze(drawing: str) -> Maze raise Unclear:
     rows = [list(line) for line in drawing.strip().split("\n")]
 
     def place_of(letter: str) -> Place | None:
