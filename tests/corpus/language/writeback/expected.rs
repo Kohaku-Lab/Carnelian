@@ -3,7 +3,7 @@
 //! Appending directly and through an immediately written-back temporary.
 
 pub fn add(groups: &mut carnelian_std::Dict<String, Vec<i64>>, key: &str, value: i64) {
-    groups.get_or_insert_with(key.to_owned(), Vec::new).push(value);
+    groups.get_or_insert_ref_with(key, Vec::new).push(value);
 }
 
 pub fn main() {
@@ -11,8 +11,8 @@ pub fn main() {
     for key in vec!["a".to_owned(), "b".to_owned(), "a".to_owned()] {
         add(&mut groups, &key, 3);
     }
-    groups.get_or_insert_with("b".to_owned(), Vec::new).push(42);
-    groups.get_or_insert_with("c".to_owned(), Vec::new).push(8);
+    groups.get_or_insert_ref_with("b", Vec::new).push(42);
+    groups.get_or_insert_ref_with("c", Vec::new).push(8);
     println!("{}", crn::repr(&groups));
     let mut index = carnelian_std::Dict::from([(2, vec!["a".to_owned()])]);
     index.get_or_insert_with(2, Vec::new).push("b".to_owned());

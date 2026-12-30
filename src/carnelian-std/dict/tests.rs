@@ -93,6 +93,13 @@ fn a_key_keeps_its_place_until_it_is_taken_out() {
     assert_eq!(dict["a"], 5);
     *dict.get_or_insert_with("d", || 0) += 1;
     assert_eq!(dict.iter().next_back(), Some((&"d", &1)));
+
+    let mut owned: Dict<String, Vec<i64>> = Dict::new();
+    owned.get_or_insert_ref_with("a", Vec::new).push(1);
+    owned.get_or_insert_ref_with("a", || panic!("existing key should not call make")).push(2);
+    assert_eq!(owned.get("a"), Some(&vec![1, 2]));
+    *owned.get_or_insert_ref("b", vec![3]) = vec![4];
+    assert_eq!(owned.get("b"), Some(&vec![4]));
 }
 
 #[test]

@@ -57,19 +57,35 @@ impl Lowerer<'_> {
         }
     }
 
-    /// `setdefault` evaluates both arguments, even for an existing key.
+    /// `setdefault` looks up by reference when possible, owning the key only on insertion.
     fn inserted(&mut self, of: &program::Expr, args: &[program::Expr]) -> Expr {
-        let key = self.owned(&args[0]);
-        let default = args.get(1);
-        if matches!(default.map(|v| &v.kind), Some(ExprKind::List(items)) if items.is_empty()) {
-            return self
-                .place(of)
-                .expr
-                .method("get_or_insert_with", vec![key, Expr::name("Vec::new")]);
+        let is_same = of.root().is_some_and(|root| args[0].vars().contains(&root));
+        let (key, borrowed) = if args[0].ty.is_plain() || is_same {
+            (self.owned(&args[0]), false)
+        } else {
+            let made = self.value(&args[0]);
+            if made.rep == Rep::New || (made.rep == Rep::Place && self.plan.is_last(&args[0])) {
+                (made.expr, false)
+            } else {
+                let key = if args[0].ty == Type::Str { text(made) } else { made.read() };
+                (key, true)
+            }
+        };
+
+        let empty_ctor = match args.get(1).map(|v| &v.kind) {
+            Some(ExprKind::List(items)) if items.is_empty() => Some("Vec::new"),
+            Some(ExprKind::Dict(pairs)) if pairs.is_empty() => Some("carnelian_std::Dict::new"),
+            Some(ExprKind::Set(items)) if items.is_empty() => Some("carnelian_std::Set::new"),
+            _ => None,
+        };
+        if let Some(ctor) = empty_ctor {
+            let method = if borrowed { "get_or_insert_ref_with" } else { "get_or_insert_with" };
+            return self.place(of).expr.method(method, vec![key, Expr::name(ctor)]);
         }
 
-        let value = default.map_or_else(|| Expr::name("None"), |v| self.owned(v));
-        self.place(of).expr.method("get_or_insert", vec![key, value])
+        let value = args.get(1).map_or_else(|| Expr::name("None"), |v| self.owned(v));
+        let method = if borrowed { "get_or_insert_ref" } else { "get_or_insert" };
+        self.place(of).expr.method(method, vec![key, value])
     }
 
     /// `&mut place`.

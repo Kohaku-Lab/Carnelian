@@ -37,6 +37,30 @@ impl<K: Hash + Eq, V, S: BuildHasher> Dict<K, V, S> {
         }
     }
 
+    /// The stored value for a borrowed key, owning the key and inserting `default` only if absent.
+    pub fn get_or_insert_ref<Q>(&mut self, key: &Q, default: V) -> &mut V
+    where
+        Q: ?Sized + Hash + Equivalent<K> + ToOwned<Owned = K>,
+    {
+        self.get_or_insert_ref_with(key, || default)
+    }
+
+    /// The value for a borrowed key, owning the key and calling `make` only if absent.
+    pub fn get_or_insert_ref_with<Q>(&mut self, key: &Q, make: impl FnOnce() -> V) -> &mut V
+    where
+        Q: ?Sized + Hash + Equivalent<K> + ToOwned<Owned = K>,
+    {
+        let (hash, place) = self.place(key);
+        let at = match place {
+            Some(at) => at,
+            None => self.push(hash, key.to_owned(), make()),
+        };
+        match &mut self.slots[at] {
+            Some(slot) => &mut slot.value,
+            None => unreachable!("the table knows only slots with an entry"),
+        }
+    }
+
     /// Puts an entry behind the others, whose key is not there yet, and gives its place.
     fn push(&mut self, hash: u64, key: K, value: V) -> usize {
         let at = self.slots.len();
