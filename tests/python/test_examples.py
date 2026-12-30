@@ -148,6 +148,11 @@ def binary() -> Path:
     for program in PROGRAMS:
         line = f"mod {program.name};\n"
         main = (program / "main.rs").read_text(encoding="utf-8")
+        if not BY_STEPS and program.name == "inventory":
+            main = main.replace("InventoryRef", "Inventory").replace("let shop", "let mut shop")
+            main = main.replace("shop.borrow_mut()", "shop").replace(
+                "use carnelian_std::own::At;", ""
+            )
         assert line in main
         module = f"mod {program.name} {{\n{standalone(source(program))}}}\n"
         programs[program.name] = main.replace(line, module)
@@ -227,6 +232,9 @@ def test_what_is_refused_gets_its_message():
     for topic in refused:
         program = "refused.crn"
         if BY_STEPS and (topic / "refused_steps.crn").exists():
+            local = carnelian("check", program, folder=topic)
+            assert local.returncode == 1
+            assert local.stderr == (topic / "refused_local.txt").read_text(encoding="utf-8") + "\n"
             program = "refused_steps.crn"
         expected = topic / "refused.txt"
         if BY_STEPS and (topic / "refused_steps.txt").exists():

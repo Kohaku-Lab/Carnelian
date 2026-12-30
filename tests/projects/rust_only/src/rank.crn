@@ -7,20 +7,20 @@ class Player:
     points: float
 
 
-def top_names(players: list[Player], limit: int = 10) -> list[str]:
+def top_names(players: view list[own Player], limit: int = 10) -> own list[str]:
     """The names of the players with the most points."""
-    best = sorted(players, key=lambda player: player.points, reverse=True)
-    return [player.name for player in best[:limit]]
+    best = sorted(range(len(players)), key=lambda i: players[i].points, reverse=True)
+    return [players[i].name for i in best[:limit]]
 
 
-def count_by_team(players: list[Player]) -> dict[str, int]:
+def count_by_team(players: view list[own Player]) -> own dict[str, int]:
     counts: dict[str, int] = {}
     for player in players:
         counts[player.team] = counts.get(player.team, 0) + 1
     return counts
 
 
-def spread(players: list[Player]) -> float:
+def spread(players: view list[own Player]) -> float:
     """The distance between the most and the fewest points."""
     rust:
         let points = || players.iter().map(|player| player.points);

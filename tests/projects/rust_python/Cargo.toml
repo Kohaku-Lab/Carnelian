@@ -16,7 +16,7 @@ crate-type = ["cdylib", "rlib"]
 python = ["dep:pyo3"]
 
 [dependencies]
-carnelian-std = { path = "../../../src/carnelian-std" }
+carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"], optional = true }
 
 [build-dependencies]

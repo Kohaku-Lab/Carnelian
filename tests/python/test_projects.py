@@ -149,9 +149,8 @@ def prices() -> dict[str, int]:
     assert built.returncode == 0, built.stderr
     module.write_text(source.replace("list[str]", "dict[str, str]"), encoding="utf-8")
     built = run("cargo", "check", "--quiet", at=project)
-    assert built.returncode != 0 and 'features = ["serde"]' in built.stderr, built.stderr
-    line = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
-    change(manifest, line, line[:-2] + ', features = ["serde"] }')
+    assert built.returncode != 0 and 'features = ["own", "serde"]' in built.stderr, built.stderr
+    change(manifest, '["own"]', '["own", "serde"]')
     built = run("cargo", "check", "--quiet", at=project)
     assert built.returncode == 0, built.stderr
 
@@ -159,21 +158,22 @@ def prices() -> dict[str, int]:
 def test_the_dependency_and_its_features_in_a_project(folder: Path):
     project = copy("rust_only", folder)
     manifest = project / "Cargo.toml"
-    line = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
+    line = next(s for s in manifest.read_text().splitlines() if s.startswith("carnelian-std ="))
     change(manifest, line, "")
     check = run("cargo", "check", "--quiet", at=project)
     assert check.returncode != 0 and "carnelian-std = { git = " in check.stderr, check.stderr
 
     (project / "src/draw.crn").write_text(RANDOM, encoding="utf-8")
     left = run(sys.executable, "-m", "carnelian", "eject", at=project)
-    assert left.returncode != 0 and 'features = ["random"]' in left.stderr, left.stderr
+    needed = '["own", "random"]' if "CARNELIAN_STEPS" in os.environ else '["random"]'
+    assert left.returncode != 0 and f"features = {needed}" in left.stderr, left.stderr
     assert not (project / "src/draw.rs").exists()
 
     change(manifest, "[dependencies]", f"[dependencies]\n{line}")
     check = run("cargo", "check", "--quiet", at=project)
-    assert check.returncode != 0 and 'features = ["random"]' in check.stderr, check.stderr
+    assert check.returncode != 0 and 'features = ["own", "random"]' in check.stderr, check.stderr
 
-    enabled = line[:-2] + ', features = ["random"] }'
+    enabled = line.replace('["own"]', '["own", "random"]')
     change(manifest, line, enabled)
     check = run("cargo", "check", "--quiet", at=project)
     assert check.returncode == 0, check.stderr
@@ -248,7 +248,7 @@ fn main() {
 def test_a_rust_logger_controls_the_log_but_not_standard_error(folder: Path):
     project = copy("rust_only", folder)
     change(project / "Cargo.toml", "[dependencies]", '[dependencies]\nlog = "0.4"')
-    change(project / "Cargo.toml", 'carnelian-std" }', 'carnelian-std", features = ["log"] }')
+    change(project / "Cargo.toml", '["own"]', '["own", "log"]')
     (project / "src/events.crn").write_text(LOGGING, encoding="utf-8")
     (project / "src/main.rs").write_text(HOST, encoding="utf-8")
 

@@ -23,10 +23,12 @@ def clock(minutes: int) -> str:
     return f"{minutes // 60:02}:{minutes % 60:02}"
 
 
-def assign_rooms(talks: list[Talk]) -> list[Room]:
+def assign_rooms(talks: view list[own Talk]) -> list[Room]:
     """As few rooms as possible, so that no two talks in one room overlap."""
     rooms: list[Room] = []
-    for talk in sorted(talks, key=lambda talk: talk.start):
+    ordered = [clone(talk) for talk in talks]
+    ordered.sort(key=lambda talk: talk.start)
+    for talk in ordered:
         free = [i for i, room in enumerate(rooms) if room.is_free(talk.start)]
         if free:
             rooms[free[0]].talks.append(talk)
@@ -35,16 +37,16 @@ def assign_rooms(talks: list[Talk]) -> list[Room]:
     return rooms
 
 
-def by_topic(talks: list[Talk]) -> dict[str, list[Talk]]:
+def by_topic(talks: view list[own Talk]) -> dict[str, list[Talk]]:
     groups: dict[str, list[Talk]] = {}
     for talk in talks:
         if talk.topic not in groups:
             groups[talk.topic] = []
-        groups[talk.topic].append(talk)
+        groups[talk.topic].append(clone(talk))
     return groups
 
 
-def minutes_by_topic(talks: list[Talk]) -> dict[str, int]:
+def minutes_by_topic(talks: view list[own Talk]) -> dict[str, int]:
     return {topic: sum(talk.minutes for talk in group) for topic, group in by_topic(talks).items()}
 
 
@@ -57,7 +59,7 @@ def show_rooms(rooms: list[Room]) -> str:
     return "\n".join(lines)
 
 
-def show_topics(talks: list[Talk]) -> str:
+def show_topics(talks: view list[own Talk]) -> str:
     minutes = minutes_by_topic(talks)
     topics = sorted(minutes, key=lambda topic: minutes[topic], reverse=True)
     return "\n".join([f"{topic:<10}{minutes[topic]:>4} min" for topic in topics])

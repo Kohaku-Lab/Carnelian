@@ -36,7 +36,7 @@ def required(values: dict[str, str], name: str) -> str raise MissingSetting:
     return values.get(name, "") or raise MissingSetting(name)
 
 
-def server(values: dict[str, str]) -> Server raise MissingSetting, SettingsError:
+def server(values: dict[str, str]) -> own Server raise MissingSetting, SettingsError:
     """The server that the settings describe."""
     host = required(values, "host") or raise
     port_text = required(values, "port") or raise
@@ -58,7 +58,7 @@ def load_or_stop(path: str) -> Server:
     return load(path) or stop
 
 
-def save(path: str, server: Server) raise IoError:
+def save(path: str, server: view Server) raise IoError:
     debug = "yes" if server.debug else "no"
     lines = [
         "# Written by the program.",

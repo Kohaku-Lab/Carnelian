@@ -1,4 +1,4 @@
-def joined(names: list[str], between: str) -> str:
+def joined(names: view list[str], between: str) -> str:
     """Names on one line. None of this is Rust, and none of it is run as a test:\r
 
     ~~~

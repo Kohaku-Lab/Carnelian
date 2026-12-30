@@ -3,14 +3,14 @@ class Bag:
     items: list[int]
 
 
-def two_names(numbers: list[int]) -> list[int]:
+def two_names(numbers: view list[int]) -> own list[int]:
     a = [n for n in numbers]
     b = a
     b.sort()
-    return a
+    return a[:]
 
 
-def then_a_new_value(numbers: list[int]) -> list[list[int]]:
+def then_a_new_value(numbers: view list[int]) -> own list[own list[int]]:
     a = [n for n in numbers]
     b = a
     b = [9, 8]
@@ -19,7 +19,7 @@ def then_a_new_value(numbers: list[int]) -> list[list[int]]:
     return [a, b]
 
 
-def then_another_source(numbers: list[int]) -> list[list[int]]:
+def then_another_source(numbers: view list[int]) -> own list[own list[int]]:
     a = [n for n in numbers]
     b = a
     a = [9, 8]
@@ -27,22 +27,22 @@ def then_another_source(numbers: list[int]) -> list[list[int]]:
     return [a, b]
 
 
-def part_of_an_object(numbers: list[int]) -> list[list[int]]:
+def part_of_an_object(numbers: view list[int]) -> own list[own list[int]]:
     bag = Bag("b", [n for n in numbers])
     items = bag.items
     same = items
     same.sort()
-    return [clone(bag.items), items]
+    return [clone(bag.items), items[:]]
 
 
-def hidden_by_an_item(numbers: list[int]) -> list[int]:
-    a = [numbers, [1]]
+def hidden_by_an_item(numbers: view list[int]) -> own list[int]:
+    a = [numbers[:], [1]]
     b = a
     return [a[0] + b[0][0] + len(b) for a in b]
 
 
-def three_names(numbers: list[int]) -> int:
-    a = numbers
+def three_names(numbers: view list[int]) -> int:
+    a = numbers[:]
     b = a
     c = b
     return len(a) + len(b) + c[0]

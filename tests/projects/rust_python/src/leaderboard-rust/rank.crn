@@ -18,10 +18,10 @@ class NoPlayers(Exception):
     pass
 
 
-def top_names(players: list[Player], limit: int = 10) -> list[str]:
+def top_names(players: view list[own Player], limit: int = 10) -> own list[str]:
     """The names of the players with the most points."""
-    best = sorted(players, key=lambda player: player.points, reverse=True)
-    return [player.name for player in best[:limit]]
+    best = sorted(range(len(players)), key=lambda i: players[i].points, reverse=True)
+    return [players[i].name for i in best[:limit]]
 
 
 def average(players: list[Player]) -> float raise NoPlayers:
