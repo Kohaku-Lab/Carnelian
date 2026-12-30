@@ -83,62 +83,64 @@ put xs[t53] = t50
 make t54 = Int(2)
 put xs[t54] = t52
 make t55 = []
-make t56 = Int(0)
-name t57 = t56
-call t58 = Count(xs)
-name t59 = t58
+name t56 = xs
+make t57 = Int(0)
+name t58 = t57
+call t59 = Count(t56)
+name t60 = t59
 loop 2:
-  make t60 = Int(0)
-  call t61 = Compare(Greater)(t59, t60)
-  if not t61:
+  make t61 = Int(0)
+  call t62 = Compare(Greater)(t60, t61)
+  if not t62:
     leave behind 2
-  make t62 = Int(1)
-  call t63 = Compute(Subtract)(t59, t62)
-  put t59 = t63
-  call t64 = Count(xs)
-  call t65 = Compare(Less)(t59, t64)
-  if not t65:
+  make t63 = Int(1)
+  call t64 = Compute(Subtract)(t60, t63)
+  put t60 = t64
+  call t65 = Count(t56)
+  call t66 = Compare(Less)(t60, t65)
+  if not t66:
     leave behind 2
-  name t66 = xs[t59]
-  name x#9 = t66
-  make t67 = Int(2)
-  call t68 = Compute(Multiply)(x#9, t67)
-  call Part(Append)(t55, t68)
+  name t67 = t56[t60]
+  name x#9 = t67
+  make t68 = Int(2)
+  call t69 = Compute(Multiply)(x#9, t68)
+  call Part(Append)(t55, t69)
 call Builtin(Print)(xs, t55)
-make t69 = Int(0)
-name t70 = t69
-make t71 = Text("abc")
-call t72 = Items(t71)
-make t73 = Int(0)
-name t74 = t73
+name t70 = xs
+make t71 = Int(0)
+name t72 = t71
+make t73 = Text("abc")
+call t74 = Items(t73)
 make t75 = Int(0)
 name t76 = t75
+make t77 = Int(0)
+name t78 = t77
 loop 3:
-  call t77 = Count(xs)
-  call t78 = Compare(Less)(t70, t77)
-  if not t78:
+  call t79 = Count(t70)
+  call t80 = Compare(Less)(t72, t79)
+  if not t80:
     leave behind 3
-  name t79 = xs[t70]
-  make t80 = Int(1)
-  call t81 = Compute(Add)(t70, t80)
-  put t70 = t81
-  call t82 = Count(t72)
-  call t83 = Compare(Less)(t74, t82)
-  if not t83:
+  name t81 = t70[t72]
+  make t82 = Int(1)
+  call t83 = Compute(Add)(t72, t82)
+  put t72 = t83
+  call t84 = Count(t74)
+  call t85 = Compare(Less)(t76, t84)
+  if not t85:
     leave behind 3
-  name t84 = t72[t74]
-  make t85 = Int(1)
-  call t86 = Compute(Add)(t74, t85)
-  put t74 = t86
-  name t87 = t76
-  make t88 = Int(1)
-  call t89 = Compute(Add)(t76, t88)
-  put t76 = t89
-  name i = t87
-  name x#11 = t79
-  name y = t84
+  name t86 = t74[t76]
+  make t87 = Int(1)
+  call t88 = Compute(Add)(t76, t87)
+  put t76 = t88
+  name t89 = t78
   make t90 = Int(1)
-  call t91 = Compare(Equal)(i, t90)
-  if t91:
+  call t91 = Compute(Add)(t78, t90)
+  put t78 = t91
+  name i = t89
+  name x#11 = t81
+  name y = t86
+  make t92 = Int(1)
+  call t93 = Compare(Equal)(i, t92)
+  if t93:
     leave again 3
   call Builtin(Print)(i, x#11, y)

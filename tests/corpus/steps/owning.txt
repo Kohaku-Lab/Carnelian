@@ -23,26 +23,27 @@ call t4 = Holds(words#0)
 name words#1 = t4
 make t5 = {}
 name seen = t5
-make t6 = Int(0)
-name t7 = t6
+name t6 = words#1
+make t7 = Int(0)
+name t8 = t7
 loop 1:
-  call t8 = Count(words#1)
-  call t9 = Compare(Less)(t7, t8)
-  if not t9:
+  call t9 = Count(t6)
+  call t10 = Compare(Less)(t8, t9)
+  if not t10:
     leave behind 1
-  name t10 = words#1[t7]
-  make t11 = Int(1)
-  call t12 = Compute(Add)(t7, t11)
-  put t7 = t12
-  name word = t10
-  make t13 = Int(0)
-  call t14 = Part(Get)(seen, word, t13)
-  make t15 = Int(1)
-  call t16 = Compute(Add)(t14, t15)
-  put seen[word] = t16
+  name t11 = t6[t8]
+  make t12 = Int(1)
+  call t13 = Compute(Add)(t8, t12)
+  put t8 = t13
+  name word = t11
+  make t14 = Int(0)
+  call t15 = Part(Get)(seen, word, t14)
+  make t16 = Int(1)
+  call t17 = Compute(Add)(t15, t16)
+  put seen[word] = t17
 call Part(Clear)(words#1)
-call t17 = HandsOver(seen)
-leave to the caller with t17
+call t18 = HandsOver(seen)
+leave to the caller with t18
 
 louder
 call t2 = Holds(text#0)

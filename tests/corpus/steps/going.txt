@@ -1,14 +1,15 @@
 hit
-call walk3 = Walk(all)
+name t3 = all
+call walk4 = Walk(t3)
 loop 1:
-  call t4 = Entry(Values)(walk3, all)
-  open t4 as Some(t5), or
+  call t5 = Entry(Values)(walk4, t3)
+  open t5 as Some(t6), or
     leave behind 1
-  name one = t5
+  name one = t6
   name old = one.hp
-  make t6 = Int(1)
-  call t7 = Compute(Subtract)(old, t6)
-  put one.hp = t7
+  make t7 = Int(1)
+  call t8 = Compute(Subtract)(old, t7)
+  put one.hp = t8
 
 main
 make t18 = Int(1)
@@ -19,150 +20,160 @@ make t22 = Int(3)
 make t23 = Int(3)
 make t24 = {t18: t19, t20: t21, t22: t23}
 name d = t24
-call walk25 = Walk(d)
+name t25 = d
+call walk26 = Walk(t25)
 loop 1:
-  call t26 = Entry(Pairs)(walk25, d)
-  open t26 as Some(t27), or
+  call t27 = Entry(Pairs)(walk26, t25)
+  open t27 as Some(t28), or
     leave behind 1
-  name t28 = t27.0
-  name t29 = t27.1
-  name key#1 = t28
-  name value#2 = t29
-  make t30 = Int(10)
-  call t31 = Compute(Multiply)(value#2, t30)
-  put d[key#1] = t31
-call walk32 = Walk(d)
+  name t29 = t28.0
+  name t30 = t28.1
+  name key#1 = t29
+  name value#2 = t30
+  make t31 = Int(10)
+  call t32 = Compute(Multiply)(value#2, t31)
+  put d[key#1] = t32
+name t33 = d
+call walk34 = Walk(t33)
 loop 2:
-  call t33 = Entry(Values)(walk32, d)
-  open t33 as Some(t34), or
+  call t35 = Entry(Values)(walk34, t33)
+  open t35 as Some(t36), or
     leave behind 2
-  name value#3 = t34
+  name value#3 = t36
   call Builtin(Print)(value#3)
-call walk35 = Walk(d)
+name t37 = d
+call walk38 = Walk(t37)
 loop 3:
-  call t36 = Entry(Keys)(walk35, d)
-  open t36 as Some(t37), or
+  call t39 = Entry(Keys)(walk38, t37)
+  open t39 as Some(t40), or
     leave behind 3
-  name key#4 = t37
+  name key#4 = t40
   call Builtin(Print)(key#4)
-  make t38 = Int(1)
-  call t39 = Compare(Equal)(key#4, t38)
-  if t39:
-    make t40 = Int(2)
-    call t41 = Part(Pop)(d, t40)
-    make t42 = Int(7)
-    make t43 = Int(7)
-    put d[t43] = t42
-call walk44 = Walk(d)
+  make t41 = Int(1)
+  call t42 = Compare(Equal)(key#4, t41)
+  if t42:
+    make t43 = Int(2)
+    call t44 = Part(Pop)(d, t43)
+    make t45 = Int(7)
+    make t46 = Int(7)
+    put d[t46] = t45
+name t47 = d
+call walk48 = Walk(t47)
 loop 4:
-  call t45 = Entry(Pairs)(walk44, d)
-  open t45 as Some(t46), or
+  call t49 = Entry(Pairs)(walk48, t47)
+  open t49 as Some(t50), or
     leave behind 4
-  name t47 = t46.0
-  name t48 = t46.1
-  name key#5 = t47
-  name value#6 = t48
+  name t51 = t50.0
+  name t52 = t50.1
+  name key#5 = t51
+  name value#6 = t52
   call Builtin(Print)(key#5, value#6)
-make t49 = Int(1)
-make t50 = Int(2)
-make t51 = set(t49, t50)
-name seen = t51
-call walk52 = Walk(seen)
+make t53 = Int(1)
+make t54 = Int(2)
+make t55 = set(t53, t54)
+name seen = t55
+name t56 = seen
+call walk57 = Walk(t56)
 loop 5:
-  call t53 = Entry(Keys)(walk52, seen)
-  open t53 as Some(t54), or
+  call t58 = Entry(Keys)(walk57, t56)
+  open t58 as Some(t59), or
     leave behind 5
-  name one#8 = t54
-  make t55 = Int(10)
-  call t56 = Compute(Add)(one#8, t55)
-  call Part(Add)(seen, t56)
-  make t57 = Int(10)
-  call t58 = Compute(Add)(one#8, t57)
-  call Part(Remove)(seen, t58)
-  call t59 = Builtin(Len)(seen)
-  call Builtin(Print)(one#8, t59)
-make t60 = []
-call walk61 = Walk(d)
+  name one#8 = t59
+  make t60 = Int(10)
+  call t61 = Compute(Add)(one#8, t60)
+  call Part(Add)(seen, t61)
+  make t62 = Int(10)
+  call t63 = Compute(Add)(one#8, t62)
+  call Part(Remove)(seen, t63)
+  call t64 = Builtin(Len)(seen)
+  call Builtin(Print)(one#8, t64)
+make t65 = []
+name t66 = d
+call walk67 = Walk(t66)
 loop 6:
-  call t62 = Entry(Keys)(walk61, d)
-  open t62 as Some(t63), or
+  call t68 = Entry(Keys)(walk67, t66)
+  open t68 as Some(t69), or
     leave behind 6
-  name one#9 = t63
-  call Part(Append)(t60, one#9)
-make t64 = Int(0)
-name t65 = t64
+  name one#9 = t69
+  call Part(Append)(t65, one#9)
+make t70 = Int(0)
+name t71 = t70
 loop 7:
-  call t66 = Count(t60)
-  call t67 = Compare(Less)(t65, t66)
-  if not t67:
+  call t72 = Count(t65)
+  call t73 = Compare(Less)(t71, t72)
+  if not t73:
     leave behind 7
-  name t68 = t60[t65]
-  make t69 = Int(1)
-  call t70 = Compute(Add)(t65, t69)
-  put t65 = t70
-  name key#10 = t68
-  call t71 = Part(Pop)(d, key#10)
-make t72 = []
-call walk73 = Walk(d)
+  name t74 = t65[t71]
+  make t75 = Int(1)
+  call t76 = Compute(Add)(t71, t75)
+  put t71 = t76
+  name key#10 = t74
+  call t77 = Part(Pop)(d, key#10)
+make t78 = []
+name t79 = d
+call walk80 = Walk(t79)
 loop 8:
-  call t74 = Entry(Keys)(walk73, d)
-  open t74 as Some(t75), or
+  call t81 = Entry(Keys)(walk80, t79)
+  open t81 as Some(t82), or
     leave behind 8
-  name key#11 = t75
-  call Part(Append)(t72, key#11)
-make t76 = []
-call walk77 = Walk(seen)
+  name key#11 = t82
+  call Part(Append)(t78, key#11)
+make t83 = []
+name t84 = seen
+call walk85 = Walk(t84)
 loop 9:
-  call t78 = Entry(Keys)(walk77, seen)
-  open t78 as Some(t79), or
+  call t86 = Entry(Keys)(walk85, t84)
+  open t86 as Some(t87), or
     leave behind 9
-  name one#12 = t79
-  make t80 = Int(1)
-  call t81 = Compare(Greater)(one#12, t80)
-  if not t81:
+  name one#12 = t87
+  make t88 = Int(1)
+  call t89 = Compare(Greater)(one#12, t88)
+  if not t89:
     leave again 9
-  call Part(Append)(t76, one#12)
-call Builtin(Print)(d, t72, t76)
-make t82 = Text("a")
-make t83 = Int(3)
-call t84 = new Player(t83)
-make t85 = Text("b")
-make t86 = Int(5)
-call t87 = new Player(t86)
-make t88 = {t82: t84, t85: t87}
-name all = t88
+  call Part(Append)(t83, one#12)
+call Builtin(Print)(d, t78, t83)
+make t90 = Text("a")
+make t91 = Int(3)
+call t92 = new Player(t91)
+make t93 = Text("b")
+make t94 = Int(5)
+call t95 = new Player(t94)
+make t96 = {t90: t92, t93: t95}
+name all = t96
 call hit(all)
-make t89 = []
-call walk90 = Walk(all)
-make t91 = Int(0)
-name t92 = t91
+make t97 = []
+name t98 = all
+call walk99 = Walk(t98)
+make t100 = Int(0)
+name t101 = t100
 loop 10:
-  call t93 = Entry(Pairs)(walk90, all)
-  open t93 as Some(t94), or
+  call t102 = Entry(Pairs)(walk99, t98)
+  open t102 as Some(t103), or
     leave behind 10
-  name t95 = t94.0
-  name t96 = t94.1
-  name t97 = t92
-  make t98 = Int(1)
-  call t99 = Compute(Add)(t92, t98)
-  put t92 = t99
-  name i = t97
-  name name#15 = t95
-  name one#16 = t96
-  name t100 = one#16.hp
-  make t101 = (i, name#15, t100)
-  call Part(Append)(t89, t101)
-call Builtin(Print)(t89)
-call walk102 = Walk(all)
+  name t104 = t103.0
+  name t105 = t103.1
+  name t106 = t101
+  make t107 = Int(1)
+  call t108 = Compute(Add)(t101, t107)
+  put t101 = t108
+  name i = t106
+  name name#15 = t104
+  name one#16 = t105
+  name t109 = one#16.hp
+  make t110 = (i, name#15, t109)
+  call Part(Append)(t97, t110)
+call Builtin(Print)(t97)
+name t111 = all
+call walk112 = Walk(t111)
 loop 11:
-  call t103 = Entry(Keys)(walk102, all)
-  open t103 as Some(t104), or
+  call t113 = Entry(Keys)(walk112, t111)
+  open t113 as Some(t114), or
     leave behind 11
-  name name#17 = t104
-  make t105 = Int(1)
-  call t106 = new Player(t105)
-  make t107 = Text("c")
-  put all[t107] = t106
+  name name#17 = t114
+  make t115 = Int(1)
+  call t116 = new Player(t115)
+  make t117 = Text("c")
+  put all[t117] = t116
   leave behind 11
-call t108 = Builtin(Len)(all)
-call Builtin(Print)(t108)
+call t118 = Builtin(Len)(all)
+call Builtin(Print)(t118)

@@ -2,31 +2,33 @@ update
 call t4 = Part(Copy)(right)
 call Part(Update)(left, t4)
 make t5 = []
-call walk6 = Walk(left)
+name t6 = left
+call walk7 = Walk(t6)
 loop 1:
-  call t7 = Entry(Keys)(walk6, left)
-  open t7 as Some(t8), or
+  call t8 = Entry(Keys)(walk7, t6)
+  open t8 as Some(t9), or
     leave behind 1
-  name one#2 = t8
+  name one#2 = t9
   call Part(Append)(t5, one#2)
-call t9 = Items(t5)
-call Order { by_keys: false, has_reverse: false }(t9)
-call Builtin(Print)(t9)
-call t10 = Part(Copy)(right)
-call Part(IntersectionUpdate)(left, t10)
-make t11 = []
-call walk12 = Walk(left)
+call t10 = Items(t5)
+call Order { by_keys: false, has_reverse: false }(t10)
+call Builtin(Print)(t10)
+call t11 = Part(Copy)(right)
+call Part(IntersectionUpdate)(left, t11)
+make t12 = []
+name t13 = left
+call walk14 = Walk(t13)
 loop 2:
-  call t13 = Entry(Keys)(walk12, left)
-  open t13 as Some(t14), or
+  call t15 = Entry(Keys)(walk14, t13)
+  open t15 as Some(t16), or
     leave behind 2
-  name one#3 = t14
-  call Part(Append)(t11, one#3)
-call t15 = Items(t11)
-call Order { by_keys: false, has_reverse: false }(t15)
-call Builtin(Print)(t15)
-call t16 = Part(Copy)(right)
-call Part(SymmetricDifferenceUpdate)(left, t16)
+  name one#3 = t16
+  call Part(Append)(t12, one#3)
+call t17 = Items(t12)
+call Order { by_keys: false, has_reverse: false }(t17)
+call Builtin(Print)(t17)
+call t18 = Part(Copy)(right)
+call Part(SymmetricDifferenceUpdate)(left, t18)
 
 main
 make t4 = Int(1)
@@ -35,27 +37,28 @@ make t6 = set(t4, t5)
 name nums = t6
 call update(nums, nums)
 make t7 = []
-call walk8 = Walk(nums)
+name t8 = nums
+call walk9 = Walk(t8)
 loop 1:
-  call t9 = Entry(Keys)(walk8, nums)
-  open t9 as Some(t10), or
+  call t10 = Entry(Keys)(walk9, t8)
+  open t10 as Some(t11), or
     leave behind 1
-  name one = t10
+  name one = t11
   call Part(Append)(t7, one)
-call t11 = Items(t7)
-call Order { by_keys: false, has_reverse: false }(t11)
-call Builtin(Print)(t11)
-make t12 = Text("tea")
-make t13 = Int(2)
-make t14 = {t12: t13}
-name prices = t14
-call t15 = Part(Copy)(prices)
-call Part(Update)(prices, t15)
+call t12 = Items(t7)
+call Order { by_keys: false, has_reverse: false }(t12)
+call Builtin(Print)(t12)
+make t13 = Text("tea")
+make t14 = Int(2)
+make t15 = {t13: t14}
+name prices = t15
+call t16 = Part(Copy)(prices)
+call Part(Update)(prices, t16)
 call Builtin(Print)(prices)
-make t16 = Int(3)
-make t17 = Int(4)
-make t18 = [t16, t17]
-name row = t18
-call t19 = Part(Copy)(row)
-call Part(Extend)(row, t19)
+make t17 = Int(3)
+make t18 = Int(4)
+make t19 = [t17, t18]
+name row = t19
+call t20 = Part(Copy)(row)
+call Part(Extend)(row, t20)
 call Builtin(Print)(row)

@@ -1,21 +1,21 @@
 copies
-make t3 = Int(0)
-name t4 = t3
+make t4 = Int(0)
+name t5 = t4
 loop 1:
-  call t5 = Count(pairs)
-  call t6 = Compare(Less)(t4, t5)
-  if not t6:
+  call t6 = Count(pairs)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
     leave behind 1
-  name t7 = pairs[t4]
-  make t8 = Int(1)
-  call t9 = Compute(Add)(t4, t8)
-  put t4 = t9
-  name pair = t7
-  call t10 = Builtin(Clone)(pair)
-  name other = t10
-  name t11 = other.number
+  name t8 = pairs[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name pair = t8
+  call t11 = Builtin(Clone)(pair)
+  name other = t11
+  name old = other.number
   make t12 = Int(4)
-  call t13 = Compute(Add)(t11, t12)
+  call t13 = Compute(Add)(old, t12)
   put other.number = t13
   name t14 = other.values
   make t15 = Int(5)
@@ -28,31 +28,31 @@ loop 1:
   call Builtin(Print)(t16, t17, t18, t19)
 
 main
-make t3 = Int(1)
-make t4 = Int(2)
-make t5 = [t4]
-call t6 = new Pair(t3, t5)
-call t7 = HandsOver(t6)
-make t8 = [t7]
-name pairs = t8
+make t4 = Int(1)
+make t5 = Int(2)
+make t6 = [t5]
+call t7 = new Pair(t4, t6)
+call t8 = HandsOver(t7)
+make t9 = [t8]
+name pairs = t9
 call copies(pairs)
-make t9 = Int(0)
-name t10 = t9
+make t10 = Int(0)
+name t11 = t10
 loop 1:
-  call t11 = Count(pairs)
-  call t12 = Compare(Less)(t10, t11)
-  if not t12:
+  call t12 = Count(pairs)
+  call t13 = Compare(Less)(t11, t12)
+  if not t13:
     leave behind 1
-  name t13 = pairs[t10]
-  make t14 = Int(1)
-  call t15 = Compute(Add)(t10, t14)
-  put t10 = t15
-  name pair = t13
-  call t16 = Builtin(Clone)(pair)
-  name other = t16
-  name t17 = other.number
+  name t14 = pairs[t11]
+  make t15 = Int(1)
+  call t16 = Compute(Add)(t11, t15)
+  put t11 = t16
+  name pair = t14
+  call t17 = Builtin(Clone)(pair)
+  name other = t17
+  name old = other.number
   make t18 = Int(8)
-  call t19 = Compute(Add)(t17, t18)
+  call t19 = Compute(Add)(old, t18)
   put other.number = t19
   name t20 = other.values
   make t21 = Int(9)

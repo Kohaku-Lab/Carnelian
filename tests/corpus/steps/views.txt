@@ -168,19 +168,20 @@ make t32 = Text("a")
 make t33 = [t30, t31, t32]
 call count(seen, t33)
 make t34 = []
-call walk35 = Walk(seen)
+name t35 = seen
+call walk36 = Walk(t35)
 loop 1:
-  call t36 = Entry(Keys)(walk35, seen)
-  open t36 as Some(t37), or
+  call t37 = Entry(Keys)(walk36, t35)
+  open t37 as Some(t38), or
     leave behind 1
-  name word = t37
+  name word = t38
   call Part(Append)(t34, word)
 call count(seen, t34)
 call Builtin(Print)(seen)
-make t38 = Text("a")
-make t39 = Text("b")
-make t40 = {t38: ann, t39: bo}
-make t41 = Text("b")
-make t42 = set(t41)
-call t43 = names(t40, t42)
-call Builtin(Print)(t43)
+make t39 = Text("a")
+make t40 = Text("b")
+make t41 = {t39: ann, t40: bo}
+make t42 = Text("b")
+make t43 = set(t42)
+call t44 = names(t41, t43)
+call Builtin(Print)(t44)

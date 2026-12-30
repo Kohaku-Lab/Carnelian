@@ -43,23 +43,24 @@ try 1:
 except NoName in error23:
   name error = error23
   call Builtin(Print)(error)
-make t24 = Int(0)
-name t25 = t24
+name t24 = names
+make t25 = Int(0)
+name t26 = t25
 loop 1:
-  call t26 = Count(names)
-  call t27 = Compare(Less)(t25, t26)
-  if not t27:
+  call t27 = Count(t24)
+  call t28 = Compare(Less)(t26, t27)
+  if not t28:
     leave behind 1
-  name t28 = names[t25]
-  make t29 = Int(1)
-  call t30 = Compute(Add)(t25, t29)
-  put t25 = t30
-  name name = t28
-  await t31 = Shop.order(shop, name)
-  failed error32:
-    leave stop with error32
-name t33 = shop.orders
-call Builtin(Print)(t33)
+  name t29 = t24[t26]
+  make t30 = Int(1)
+  call t31 = Compute(Add)(t26, t30)
+  put t26 = t31
+  name name = t29
+  await t32 = Shop.order(shop, name)
+  failed error33:
+    leave stop with error33
+name t34 = shop.orders
+call Builtin(Print)(t34)
 
 Shop.order
 make t2 = Text("")

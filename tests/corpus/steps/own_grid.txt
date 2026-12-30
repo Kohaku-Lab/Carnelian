@@ -51,51 +51,53 @@ call LetGo(t24)
 call t26 = Builtin(Len)(grid)
 call t27 = widest(grid)
 call Builtin(Print)(grid, t26, t27)
-make t28 = Int(0)
-name t29 = t28
+name t28 = grid
+make t29 = Int(0)
+name t30 = t29
 loop 1:
-  call t30 = Count(grid)
-  call t31 = Compare(Less)(t29, t30)
-  if not t31:
+  call t31 = Count(t28)
+  call t32 = Compare(Less)(t30, t31)
+  if not t32:
     leave behind 1
-  name t32 = grid[t29]
-  make t33 = Int(1)
-  call t34 = Compute(Add)(t29, t33)
-  put t29 = t34
-  name one#2 = t32
-  make t35 = Int(0)
-  name old = one#2[t35]
-  make t36 = Int(10)
-  call t37 = Compute(Add)(old, t36)
-  put one#2[t35] = t37
+  name t33 = t28[t30]
+  make t34 = Int(1)
+  call t35 = Compute(Add)(t30, t34)
+  put t30 = t35
+  name one#2 = t33
+  make t36 = Int(0)
+  name old = one#2[t36]
+  make t37 = Int(10)
+  call t38 = Compute(Add)(old, t37)
+  put one#2[t36] = t38
   call LetGo(one#2)
 call Builtin(Print)(grid, row)
 call LetGo(row)
-make t38 = Int(-1)
-name t39 = grid[t38]
-name last = t39
-make t40 = Int(0)
-make t41 = [t40]
-call t42 = HandsOver(t41)
-call Part(Append)(grid, t42)
-make t43 = Int(1)
-call Part(Append)(last, t43)
+make t39 = Int(-1)
+name t40 = grid[t39]
+name last = t40
+make t41 = Int(0)
+make t42 = [t41]
+call t43 = HandsOver(t42)
+call Part(Append)(grid, t43)
+make t44 = Int(1)
+call Part(Append)(last, t44)
 call LetGo(last)
 call Builtin(Print)(grid)
-make t44 = []
-make t45 = Int(0)
-name t46 = t45
+make t45 = []
+name t46 = grid
+make t47 = Int(0)
+name t48 = t47
 loop 2:
-  call t47 = Count(grid)
-  call t48 = Compare(Less)(t46, t47)
-  if not t48:
+  call t49 = Count(t46)
+  call t50 = Compare(Less)(t48, t49)
+  if not t50:
     leave behind 2
-  name t49 = grid[t46]
-  make t50 = Int(1)
-  call t51 = Compute(Add)(t46, t50)
-  put t46 = t51
-  name one#5 = t49
-  call t52 = Builtin(Sum)(one#5)
+  name t51 = t46[t48]
+  make t52 = Int(1)
+  call t53 = Compute(Add)(t48, t52)
+  put t48 = t53
+  name one#5 = t51
+  call t54 = Builtin(Sum)(one#5)
   call LetGo(one#5)
-  call Part(Append)(t44, t52)
-call Builtin(Print)(t44)
+  call Part(Append)(t45, t54)
+call Builtin(Print)(t45)

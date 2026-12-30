@@ -34,22 +34,23 @@ call Part(Append)(pairs, t31)
 make t32 = Int(5)
 call Part(Append)(first, t32)
 call Builtin(Print)(row, second, tail)
-make t33 = Int(0)
-name t34 = t33
+name t33 = pairs
+make t34 = Int(0)
+name t35 = t34
 loop 1:
-  call t35 = Count(pairs)
-  call t36 = Compare(Less)(t34, t35)
-  if not t36:
+  call t36 = Count(t33)
+  call t37 = Compare(Less)(t35, t36)
+  if not t37:
     leave behind 1
-  name t37 = pairs[t34]
-  make t38 = Int(1)
-  call t39 = Compute(Add)(t34, t38)
-  put t34 = t39
-  call HasCount(2)(t37)
-  make t40 = Int(0)
-  name t41 = t37[t40]
-  name left = t41
-  make t42 = Int(1)
-  name t43 = t37[t42]
-  name right = t43
+  name t38 = t33[t35]
+  make t39 = Int(1)
+  call t40 = Compute(Add)(t35, t39)
+  put t35 = t40
+  call HasCount(2)(t38)
+  make t41 = Int(0)
+  name t42 = t38[t41]
+  name left = t42
+  make t43 = Int(1)
+  name t44 = t38[t43]
+  name right = t44
   call Builtin(Print)(left, right)

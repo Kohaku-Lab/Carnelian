@@ -22,24 +22,25 @@ make t5 = [t4]
 call t6 = HandsOver(t5)
 call Part(Append)(rows#1, t6)
 make t7 = []
-make t8 = Int(0)
-name t9 = t8
+name t8 = rows#1
+make t9 = Int(0)
+name t10 = t9
 loop 1:
-  call t10 = Count(rows#1)
-  call t11 = Compare(Less)(t9, t10)
-  if not t11:
+  call t11 = Count(t8)
+  call t12 = Compare(Less)(t10, t11)
+  if not t12:
     leave behind 1
-  name t12 = rows#1[t9]
-  make t13 = Int(1)
-  call t14 = Compute(Add)(t9, t13)
-  put t9 = t14
-  name row = t12
-  make t15 = Int(0)
-  name t16 = row[t15]
+  name t13 = t8[t10]
+  make t14 = Int(1)
+  call t15 = Compute(Add)(t10, t14)
+  put t10 = t15
+  name row = t13
+  make t16 = Int(0)
+  name t17 = row[t16]
   call LetGo(row)
-  call Part(Append)(t7, t16)
-call t17 = Builtin(Sum)(t7)
-leave to the caller with t17
+  call Part(Append)(t7, t17)
+call t18 = Builtin(Sum)(t7)
+leave to the caller with t18
 
 main
 make t5 = Int(4)
