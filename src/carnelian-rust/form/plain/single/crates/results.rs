@@ -49,7 +49,9 @@ impl Plain<'_> {
             return value.borrow();
         }
 
-        if matches!(ty, Type::Str | Type::Bytes)
+        let snapshot = matches!(shape, Shape::TypeRef(..))
+            && ty.foreign().is_some_and(|one| one.is_clone && !one.borrows);
+        if (matches!(ty, Type::Str | Type::Bytes) || snapshot)
             && borrowed(shape, ty)
             && !matches!(self.comes, From::Inside(_))
         {
@@ -70,6 +72,9 @@ impl Plain<'_> {
                 return self.no_rust("a fallible Rust value containing a loan");
             }
             if let (Shape::Maybe(item), Type::Maybe(element)) = (shape, ty) {
+                if self.body.slots[slot].is_view {
+                    return self.lent_option(item, value);
+                }
                 if borrowed(item, element) && element.foreign().is_some_and(|one| !one.is_clone) {
                     return value.borrow();
                 }
@@ -82,6 +87,15 @@ impl Plain<'_> {
             mapped(value, converted)
         } else {
             self.incoming(shape, ty, value)
+        }
+    }
+
+    /// An optional borrow of a vector is a slice; other borrowed objects stay as they are.
+    fn lent_option(&self, item: &Shape, value: Expr) -> Expr {
+        if matches!(item, Shape::Seen(one) if matches!(**one, Shape::List(_))) {
+            value.method("map", vec![Expr::name("Vec::as_slice")]).borrow()
+        } else {
+            value.borrow()
         }
     }
 

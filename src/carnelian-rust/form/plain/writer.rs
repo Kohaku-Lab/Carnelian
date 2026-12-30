@@ -79,6 +79,7 @@ fn anywhere(
     body: &Body,
 ) -> Vec<bool> {
     let called = name_of(&function.name, class);
+
     let slots = body.slots.iter().enumerate();
     let is_it = |(slot, kept): (Slot, &Kept)| {
         let is_given = kept.given.is_some() && !kept.is_view && !kept.is_own;
@@ -94,6 +95,7 @@ impl<'a> Plain<'a> {
         (function, class): (&Function, Option<&str>),
         (body, homes): (&'a Body, &'a Homes),
         (errors, places): (&'a Errors, Places<'a>),
+
         helpers: &'a mut BTreeSet<Helper>,
     ) -> Self {
         let begins = Begins::new(body);
@@ -131,6 +133,7 @@ impl<'a> Plain<'a> {
             open: Vec::new(),
             comes: From::New,
             span: function.span,
+
             number: 0,
             turns: 0,
             copies: Vec::new(),
@@ -170,6 +173,7 @@ impl<'a> Plain<'a> {
             _ if self.names.is_this(slot) => itself,
             _ => return None,
         };
+
         let name = self.names.of(slot).to_owned();
         let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(value) };
         Some(self.at_hand(kind))
@@ -208,6 +212,7 @@ impl<'a> Plain<'a> {
     /// has a guard around it, and the types of iterators and errors come from what makes them.
     fn type_of(&self, slot: Slot) -> Option<String> {
         let kept = &self.body.slots[slot];
+
         let is_said = match (&kept.ty, self.homes.kinds[slot]) {
             _ if kept.kind != Kind::Value => false,
             (Type::Rust(_) | Type::None | Type::Broken, _) => false,

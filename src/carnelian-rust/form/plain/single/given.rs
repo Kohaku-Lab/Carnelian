@@ -129,7 +129,7 @@ impl Plain<'_> {
 
         let line = self.places.line(self.span);
         let pointer = match ty {
-            Type::Class(..) => {
+            Type::Class(class, _) if !crate::types::is_of_project(class) => {
                 let inside = layout::rust(ty, Home::Own);
                 Expr::call(&format!("crn::Shared::<{inside}>::from"), name)
             }
@@ -220,7 +220,7 @@ impl Plain<'_> {
         if ty.has_own_parts() {
             return Expr::call("crn::own::shared", value);
         }
-        if let Type::Class(..) = ty {
+        if matches!(ty, Type::Class(name, _) if !crate::types::is_of_project(name)) {
             let head = layout::rust(ty, Home::Shared);
             let head = head.split_once('<').map_or(head.as_str(), |(name, _)| name).to_owned();
             return Expr::call(&format!("{head}::from"), value);

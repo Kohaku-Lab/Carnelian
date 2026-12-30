@@ -64,19 +64,19 @@ def test_check_names_missing_features_only_for_project_sources(tmp_path: Path):
         ["cargo", "generate-lockfile", "--offline"], cwd=tmp_path, env=environment(), check=True
     )
 
-    missing = check(tmp_path, "app/shop.crn", CARNELIAN_STEPS="1")
+    missing = check(tmp_path, "app/shop.crn")
     assert missing.returncode == 1
     assert missing.stderr == (
         'carnelian: in Cargo.toml, give `carnelian-std` these features: features = ["own"]\n'
     )
-    both = check(tmp_path, "app/shop.crn", "app/grid.crn", CARNELIAN_STEPS="1")
+    both = check(tmp_path, "app/shop.crn", "app/grid.crn")
     assert (both.returncode, both.stderr) == (1, missing.stderr)
-    script = check(tmp_path, "script.crn", CARNELIAN_STEPS="1")
+    script = check(tmp_path, "script.crn")
     assert script.returncode == 0, script.stderr
 
     enabled = line[:-2] + ', features = ["own"] }'
     manifest.write_text(f"{PACKAGE}\n[dependencies]\n{enabled}\n", encoding="utf-8")
-    repaired = check(tmp_path, "app/shop.crn", CARNELIAN_STEPS="1")
+    repaired = check(tmp_path, "app/shop.crn")
     assert repaired.returncode == 0, repaired.stderr
 
 

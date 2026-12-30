@@ -2,7 +2,7 @@
 
 use crate::contracts::Use;
 use crate::homes::choosing::deciding::Deciding;
-use crate::homes::choosing::ranges::Range;
+use crate::homes::choosing::ranges::{used, widest, Range};
 use crate::homes::choosing::touches::{reaches, with_slots};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Kind, Layer, Opened};
@@ -51,7 +51,12 @@ impl Borrowing {
     pub fn of_own(&self, of: &Deciding) -> Vec<Slot> {
         let leads_to_own = |slot: &Slot| {
             let mut leads = self.leads[*slot].iter();
-            leads.any(|(root, is_inside)| !is_inside && of.kinds[*root] == Kind::Own)
+            leads.any(|(root, is_inside)| {
+                let ty = &of.body.slots[*root].ty;
+                let data = matches!(ty, crate::types::Type::Rust(one) if one.stored.is_empty())
+                    || matches!(ty, crate::types::Type::Class(n, _) if crate::types::is_of_project(n));
+                *is_inside && data || !is_inside && of.kinds[*root] == Kind::Own
+            })
         };
         let slots = (0..of.kinds.len()).filter(leads_to_own);
         slots.filter(|slot| of.kinds[*slot] == Kind::View(Layer::Pointer)).collect()
@@ -206,18 +211,6 @@ pub(super) fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> b
     }
 }
 
-/// The outermost loop around a range in which a slot is `quiet`, or the range where there is none. An item is
-/// not the whole of what it is in, and stays with the lines that need it.
-fn widest(of: &Deciding, quiet: &[(usize, Slot)], slot: Slot, range: Range) -> Range {
-    if of.kinds[slot] == Kind::Item {
-        return range;
-    }
-
-    let loops = quiet.iter().filter(|(_, one)| *one == slot);
-    let mut around = loops.filter_map(|(line, _)| of.blocks.around([*line]));
-    around.find(|one| one.first < range.first && range.end <= one.end).unwrap_or(range)
-}
-
 /// Adds a range to those of a slot, as one with all that it meets.
 fn join(of: &Deciding, all: &mut Vec<(Slot, Range)>, slot: Slot, mut range: Range) {
     while let Some(at) = all.iter().position(|(one, there)| *one == slot && there.meets(&range)) {
@@ -230,14 +223,21 @@ fn join(of: &Deciding, all: &mut Vec<(Slot, Range)>, slot: Slot, mut range: Rang
 fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
     let is_borrow = |slot: Slot| matches!(of.kinds[slot], Kind::View(_) | Kind::Change(_));
     let mut found = Vec::new();
-    let mut open = if is_borrow(slot) { vec![slot] } else { Vec::new() };
+    let carries = of.body.slots[slot].ty.foreign().is_some_and(|one| one.borrows)
+        || of.body.slots[slot].kind == crate::steps::Kind::Walk;
+    let mut open = if is_borrow(slot) || carries { vec![slot] } else { Vec::new() };
     let mut seen = open.clone();
 
     while let Some(one) = open.pop() {
-        for from in of.sources(one) {
+        let sources = if carries {
+            of.fills[one].iter().map(|(_, from)| from.clone()).collect()
+        } else {
+            of.sources(one)
+        };
+        for from in sources {
             let (roots, is_inside) = match from {
                 From::Same(root) => (vec![root], false),
-                From::Inside(roots) => (roots, true),
+                From::Inside(roots) | From::Holding(roots) => (roots, true),
                 From::New | From::Anyone => continue,
             };
 
@@ -245,7 +245,7 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
                 // A borrow of the data itself, or a second name for a borrow, is that borrow.
                 let is_data =
                     matches!(of.kinds[root], Kind::View(Layer::Data) | Kind::Change(Layer::Data));
-                let passes = is_borrow(root) && (!is_inside || is_data);
+                let passes = !is_inside && carries || is_borrow(root) && (!is_inside || is_data);
 
                 if passes && of.body.slots[root].given.is_none() {
                     if !seen.contains(&root) {
@@ -260,15 +260,4 @@ fn leads(of: &Deciding, slot: Slot) -> Vec<(Slot, bool)> {
         }
     }
     found
-}
-
-/// The lines from where a slot gets its value to the last that uses it.
-fn used(of: &Deciding, slot: Slot) -> Option<Range> {
-    let uses = of.uses.iter().enumerate();
-    let uses = uses.filter(|(_, uses)| uses.wants.iter().any(|(one, _)| *one == slot));
-    let fills = of.fills[slot].iter().map(|(line, _)| *line);
-
-    // A round of a loop that needs what the last one left makes it last for the whole loop.
-    let loops = of.blocks.loops.iter().copied().filter(|line| of.before[*line][slot]);
-    of.blocks.around(uses.map(|(line, _)| line).chain(fills).chain(loops))
 }

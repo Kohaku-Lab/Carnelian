@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-carnelian-std = { path = "../../../src/carnelian-std" }
+carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }
 
 [build-dependencies]
 carnelian = { path = "../../.." }

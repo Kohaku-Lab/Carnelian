@@ -63,9 +63,8 @@ fn main() {
 """
 
 
-def test_calls_into_sqlite(monkeypatch, tmp_path: Path):
+def test_calls_into_sqlite(tmp_path: Path):
     """The README and the Rust guide borrow the same SQLite object from two layouts."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     project = TARGET / "callbacks"
     src = project / "src"
     renew(project / "Cargo.toml", GUIDE.replace('name = "guide"', 'name = "callbacks"'))
@@ -78,9 +77,8 @@ def test_calls_into_sqlite(monkeypatch, tmp_path: Path):
     subprocess.run([binary], cwd=tmp_path, check=True)
 
 
-def test_extension_cannot_retain_a_borrowed_receiver(monkeypatch, tmp_path: Path):
+def test_extension_cannot_retain_a_borrowed_receiver(tmp_path: Path):
     """A borrowed extension method has no object of its own to hand out."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     source = """from rust.rusqlite import Connection
 
 implement Connection:

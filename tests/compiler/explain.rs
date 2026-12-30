@@ -60,6 +60,7 @@ fn copies(line: &str) -> bool {
     if line.trim() == "Box::new(self.clone())" {
         return false;
     }
+
     let mut line = line.to_owned();
     if line.contains("if ") && line.contains("{ \"") {
         line = line.replace("\" }).to_owned()", "");
@@ -77,6 +78,7 @@ fn copies(line: &str) -> bool {
     ] {
         line = line.replace(known, "");
     }
+
     COPIES.iter().any(|copy| line.contains(copy))
 }
 

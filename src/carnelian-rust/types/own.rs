@@ -38,7 +38,8 @@ impl Type {
     /// Whether a `view` of it has names for what is inside: an object, or a list that is lent to be changed
     /// and has its things itself.
     pub fn is_lent_as_place(&self, mode: Mode) -> bool {
-        matches!(self, Type::Class(..)) || mode == Mode::Mutable && self.has_own_parts()
+        matches!(self, Type::Class(name, _) if !crate::types::is_of_project(name))
+            || mode == Mode::Mutable && self.has_own_parts()
     }
 
     /// Whether `own` hands over the thing itself, where others share a pointer to it or only look at it.

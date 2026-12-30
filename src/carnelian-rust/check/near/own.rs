@@ -186,7 +186,16 @@ pub(crate) fn type_of(shape: &Shape, known: &Known) -> Option<Type> {
         Shape::OwnText => Type::Str,
         Shape::OwnBytes => Type::Bytes,
 
-        Shape::List(item) => Type::List(Box::new(one(item)?)),
+        Shape::List(item) => {
+            let item = one(item)?;
+            let data = match item {
+                Type::Class(..) | Type::List(_) => Type::Own(Box::new(item)),
+                Type::Rust(ref one) if one.can_change => Type::Own(Box::new(item)),
+                _ => item,
+            };
+            Type::List(Box::new(data))
+        }
+
         Shape::Maybe(inner) => match one(inner)? {
             Type::Maybe(_) => return None,
             ty => ty.or_none(),

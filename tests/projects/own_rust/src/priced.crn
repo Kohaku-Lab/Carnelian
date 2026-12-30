@@ -5,5 +5,5 @@ trait Priced:
     def price(self) -> int
 
 
-def together(all: list[any Priced]) -> int:
+def together(all: view list[any Priced]) -> int:
     return sum([one.price() for one in all])

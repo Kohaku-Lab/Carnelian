@@ -24,10 +24,7 @@ fn a_crate_with_another_name_is_used() {
     assert_eq!(buying::bill(&names(&["pot"])).unwrap_err().to_string(), "there is no pot");
     assert_eq!(buying::bill(&[]).unwrap_err().to_string(), "nothing to buy");
 
-    #[cfg(steps)]
     let (open, none, b) = (&Some("open".to_owned()), &None, &Some("b".to_owned()));
-    #[cfg(not(steps))]
-    let (open, none, b) = (Some("open"), None, Some("b"));
     assert_eq!(buying::told(open, 3), "open tea [4, 2] ['tea', 'cup'] 1 None");
     assert_eq!(buying::displayed(), "TEA [TEA] [TEA]");
     let printer = finder::printing::named(&String::from("tea"));

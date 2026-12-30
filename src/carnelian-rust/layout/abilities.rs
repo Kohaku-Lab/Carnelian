@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::homes::{is_object, Home};
 use crate::program::Program;
-use crate::types::{is_of_project, Chosen, Type};
+use crate::types::{Chosen, Type};
 
 /// Properties guaranteed by a Rust representation. `send` means safe to send without a loan.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,7 +58,7 @@ impl<'a> Check<'a> {
     /// What a container, tuple or class holds in a particular position.
     fn entry(&mut self, ty: &Type) -> Abilities {
         match ty {
-            Type::Class(name, _) if !name.is_error && !is_of_project(name) => self.pointer(ty),
+            Type::Class(name, _) if !name.is_error => self.pointer(ty),
             Type::List(_) | Type::Dict(..) | Type::Set(_) => self.pointer(ty),
             Type::Rust(_) if is_object(ty) => POINTER,
             _ => self.data(ty),

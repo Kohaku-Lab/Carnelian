@@ -283,7 +283,8 @@ fn is_told(signature: &Signature, name: &str) -> bool {
 fn said_types(signature: &Signature, known: &Chosen) -> Vec<Option<Type>> {
     let is_given = |name: &String| {
         let is_it = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
-        signature.gives.has(&is_it)
+        let inferred = |(_, shape): &(String, Shape)| matches!(shape, Shape::Function(one) if one.gives.has(&is_it));
+        signature.gives.has(&is_it) && !signature.params.iter().any(inferred)
     };
     if !signature.generics.iter().any(is_given) {
         return Vec::new();

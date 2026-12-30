@@ -55,8 +55,12 @@ impl RustCall {
             return true;
         }
 
-        let class = self.types.iter().flatten().any(|ty| matches!(ty, Type::Class(..)));
-        class && !self.takes.iter().any(|ty| ty.has(&|part| part == &self.gives))
+        let data = self
+            .types
+            .iter()
+            .flatten()
+            .any(|ty| matches!(ty, Type::Class(..) | Type::Dict(..) | Type::Set(_)));
+        data && !self.takes.iter().any(|ty| ty.has(&|part| part == &self.gives))
     }
 
     /// Whether the result is itself a reference rather than an object containing references.

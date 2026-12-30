@@ -34,7 +34,7 @@ fn rust_uses_all_that_the_file_declares() {
     let (answer, mood) = (Answer::No { reason: "late".to_owned() }, Held(Mood::Bad, 3));
     let board = Board { answer, both: Pair::new(1, 2), mood };
     assert_eq!(board.price(), 6);
-    assert_eq!(together(&[Box::new(board)]), 6);
+    assert_eq!(together(&[std::rc::Rc::new(board)]), 6);
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use super::{From, Uses, Want};
 use crate::contracts::Use;
-use crate::imports::Receiver;
+use crate::imports::{Receiver, Shape};
 use crate::program::RustCall;
 use crate::steps::{Body, Slot};
 
@@ -25,6 +25,11 @@ impl Uses {
         }
 
         let sources = contract.borrows.iter().filter_map(|at| args.get(*at).copied());
-        From::Inside(sources.collect())
+        match call.gives {
+            Shape::Type(..) | Shape::Iterator(_) => From::Holding(sources.collect()),
+            Shape::Path => From::New,
+            Shape::TypeRef(..) if call.looks_into.is_empty() && !call.raises => From::New,
+            _ => From::Inside(sources.collect()),
+        }
     }
 }

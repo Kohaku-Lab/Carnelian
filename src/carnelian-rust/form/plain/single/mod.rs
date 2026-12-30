@@ -60,9 +60,14 @@ impl Plain<'_> {
 
             Step::Call { into, .. } => {
                 let value = self.made(line);
+                let unit = |slot: &usize| {
+                    self.body.slots[*slot].ty == Type::None
+                        && self.body.slots[*slot].kind == crate::steps::Kind::Value
+                };
+
                 vec![match into {
                     // Nothing comes of it, and somebody may still name that.
-                    Some(into) if self.body.slots[*into].ty == Type::None => {
+                    Some(into) if unit(into) => {
                         let call = StmtKind::Value(value);
                         return match self.unread[*into] {
                             true => vec![call],

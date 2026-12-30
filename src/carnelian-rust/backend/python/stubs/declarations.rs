@@ -254,6 +254,7 @@ fn own(ty: &Type) -> String {
 /// A type as Python writes it, where `part` says how those in it are written.
 fn with_parts(ty: &Type, part: fn(&Type) -> String) -> String {
     match ty {
+        Type::Own(inner) => part(inner),
         Type::List(item) => format!("list[{}]", part(item)),
         Type::Set(item) => format!("set[{}]", part(item)),
         Type::Dict(key, value) => format!("dict[{}, {}]", own(key), part(value)),

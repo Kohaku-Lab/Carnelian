@@ -22,7 +22,10 @@ pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
                     text.is_empty() || text.ends_with(['(', '[', '{']) || text.ends_with(", ");
                 let behind = parts.get(at + 1).and_then(|next| next.as_ref().ok());
                 let is_last = behind.is_none_or(|next| next.starts_with([',', ')', ']', '}']));
-                text.push_str(&value(one, if is_first && is_last { 0 } else { TIGHT }));
+                let subject =
+                    text.ends_with("match ") && behind.is_some_and(|next| next.starts_with(" {"));
+                let plain = is_first && is_last || subject;
+                text.push_str(&value(one, if plain { 0 } else { TIGHT }));
             }
         }
     }

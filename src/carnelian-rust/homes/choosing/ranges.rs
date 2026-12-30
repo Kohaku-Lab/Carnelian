@@ -1,5 +1,7 @@
 //! Stretches of lines in one block, for as long as something is borrowed.
 
+use crate::homes::choosing::deciding::Deciding;
+use crate::homes::held::Kind;
 use crate::steps::{Body, Does, Line, Slot, Step};
 
 /// Lines beside each other in one block, with all that is below them.
@@ -106,8 +108,49 @@ impl Blocks {
         Range { first, last, end: self.ends[last] }
     }
 
+    /// Includes the end of the block, where Rust drops values with loans of their own.
+    fn to_end(&self, mut range: Range) -> Range {
+        let way = &self.ways[range.last];
+        let block = way.last().map(|one| one.0);
+        while self.ways.get(range.end).and_then(|path| path.last()).map(|one| one.0) == block {
+            range.last = range.end;
+            range.end = self.ends[range.last];
+        }
+        range
+    }
+
     /// One range that has all lines of two.
     pub fn both(&self, one: Range, other: Range) -> Range {
         self.with(self.with(one, other.first), other.last)
+    }
+}
+
+/// The outermost loop around a range in which a slot is `quiet`, or the range where there is none.
+pub(super) fn widest(of: &Deciding, quiet: &[(usize, Slot)], slot: Slot, range: Range) -> Range {
+    if of.kinds[slot] == Kind::Item {
+        return range;
+    }
+
+    let loops = quiet.iter().filter(|(_, one)| *one == slot);
+    let mut around = loops.filter_map(|(line, _)| of.blocks.around([*line]));
+    around.find(|one| one.first < range.first && range.end <= one.end).unwrap_or(range)
+}
+
+/// A borrow lasts through its last use, including a destructor that can use the owner.
+pub(super) fn used(of: &Deciding, slot: Slot) -> Option<Range> {
+    let uses = of.uses.iter().enumerate();
+    let uses = uses.filter(|(_, uses)| uses.wants.iter().any(|(one, _)| *one == slot));
+    let fills = of.fills[slot].iter().map(|(line, _)| *line);
+    let loops = of.blocks.loops.iter().copied().filter(|line| of.before[*line][slot]);
+    let range = of.blocks.around(uses.map(|(line, _)| line).chain(fills).chain(loops))?;
+
+    let kept = &of.body.slots[slot];
+    let owns_borrow = kept.ty.foreign().is_some_and(|one| one.borrows && !one.is_copy);
+    if kept.kind == crate::steps::Kind::Walk
+        || kept.name.is_some() && owns_borrow && of.kinds[slot] == Kind::Value
+    {
+        Some(of.blocks.to_end(range))
+    } else {
+        Some(range)
     }
 }

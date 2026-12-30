@@ -103,7 +103,7 @@ impl Plain<'_> {
         match does {
             // A thing that somebody has alone from now on, or that everybody has from now on.
             Does::HandsOver => self.given(line, 0),
-            Does::Holds if self.body.slots[of].is_own => {
+            Does::Holds if !matches!(self.homes.kinds[of], Home::View(_) | Home::Change(_)) => {
                 let given = self.given(line, 0);
                 self.held_by_all(&self.body.slots[of].ty, given)
             }
@@ -160,6 +160,12 @@ impl Plain<'_> {
             let function = format!("{}::new", layout::type_name(class));
             return Expr::Call { function, args };
         };
+
+        if crate::types::is_of_project(class) {
+            let names = one.fields.iter().map(|field| layout::field_name(&field.name));
+            let fields = names.zip(args).collect();
+            return Expr::Record { name: layout::data_name(&one.name), fields };
+        }
 
         // It gets its first pointer right here where it needs one.
         let is_shared = into.is_some_and(|into| self.homes.kinds[into] == Home::Shared);

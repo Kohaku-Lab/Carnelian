@@ -25,13 +25,13 @@ class Summary:
     text: str
 
 
-def new_order(no: OrderNo, items: dict[str, int]) -> Order:
+def new_order(no: OrderNo, items: view dict[str, int]) -> own Order:
     """An open order, in which each thing costs 100."""
-    lines = [Line(item, count, 100) for item, count in items.items()]
+    lines: list[own Line] = [Line(item, count, 100) for item, count in items.items()]
     return Order(no, Stage.Open, lines, None)
 
 
-def total(order: Order) -> int:
+def total(order: view Order) -> int:
     whole = sum([line.price * line.count for line in order.lines])
     return reduced(whole) if order.count() >= 10 else whole
 
@@ -48,20 +48,20 @@ def describe(payment: Payment | None) -> str:
             return f"{first} and {second}"
 
 
-def pay(mutable order: Order, payment: Payment, mutable log: Log):
+def pay(mutable order: view Order, payment: Payment, mutable log: view Log):
     assert order.stage == Stage.Open, "this order is paid"
     order.payment = payment
     order.go_to(Stage.Paid)
     log.add(f"{order.no}: {describe(payment)}")
 
 
-def halves(order: Order) -> Payment:
+def halves(order: view Order) -> Payment:
     whole = total(order)
     return Payment.Split(whole // 2, whole - whole // 2)
 
 
-def by_stage(orders: list[Order]) -> dict[Stage, list[OrderNo]]:
-    found: dict[Stage, list[OrderNo]] = {}
+def by_stage(orders: view list[own Order]) -> own dict[Stage, own list[OrderNo]]:
+    found: dict[Stage, own list[OrderNo]] = {}
     for order in orders:
         if order.stage not in found:
             found[order.stage] = []
@@ -69,8 +69,15 @@ def by_stage(orders: list[Order]) -> dict[Stage, list[OrderNo]]:
     return found
 
 
-def sum_up(order: Order) -> Summary:
+def sum_up(order: view Order) -> own Summary:
     return Summary(order.no, total(order), f"{order.payment}")
+
+
+def test_names_of_a_rust_record_share_its_changes():
+    order = new_order(1, {"pen": 1})
+    other = order
+    other.stage = Stage.Paid
+    assert order.stage == Stage.Paid
 
 
 def opens(name: str, code: int) -> bool:

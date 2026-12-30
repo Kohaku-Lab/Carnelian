@@ -45,31 +45,7 @@ pub fn module_with_defaults(
     file: &SourceFile,
     stands_alone: bool,
 ) -> (rust::Module, BTreeMap<usize, Expr>) {
-    let reach = Reach::new(program);
-
-    let bodies: Vec<(String, Body)> = program
-        .all_functions()
-        .filter_map(|(one, class)| {
-            let name = class.map_or(one.name.clone(), |class| format!("{class}.{}", one.name));
-            Some((name, steps(one).ok()?))
-        })
-        .collect();
-
-    let effects = effects(&bodies, &reach);
-    let places = Places { file, copied: &program.copied, stands_alone };
-    let whole = Whole {
-        program,
-        places,
-        reach,
-        effects,
-        errors: Errors::new(program),
-        parses: RefCell::default(),
-        copies: RefCell::default(),
-        clones: Cell::new(0),
-        scans: RefCell::default(),
-        nicer: Nicer::chosen(),
-        names_parts: Cell::new(false),
-    };
+    let whole = Whole::of(program, file, stands_alone);
 
     let mut module = declarations::module(
         program,
@@ -99,7 +75,37 @@ pub fn module_with_defaults(
     (module, defaults)
 }
 
-impl Whole<'_> {
+impl<'a> Whole<'a> {
+    /// What the functions of a file have to know of the whole of it.
+    fn of(program: &'a Program, file: &'a SourceFile, stands_alone: bool) -> Self {
+        let reach = Reach::new(program);
+
+        let bodies: Vec<(String, Body)> = program
+            .all_functions()
+            .filter_map(|(one, class)| {
+                let name = class.map_or(one.name.clone(), |class| format!("{class}.{}", one.name));
+                Some((name, steps(one).ok()?))
+            })
+            .collect();
+
+        let effects = effects(&bodies, &reach);
+        let places = Places { file, copied: &program.copied, stands_alone };
+        Self {
+            program,
+            places,
+            reach,
+            effects,
+            errors: Errors::new(program),
+
+            parses: RefCell::default(),
+            copies: RefCell::default(),
+            clones: Cell::new(0),
+            scans: RefCell::default(),
+            nicer: Nicer::chosen(),
+            names_parts: Cell::new(false),
+        }
+    }
+
     /// Writes the lines of a function into its head.
     fn body(
         &self,

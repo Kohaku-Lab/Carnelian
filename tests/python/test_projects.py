@@ -1,6 +1,5 @@
 """Whole projects that use Carnelian as a user does."""
 
-import os
 import re
 import shutil
 import subprocess
@@ -80,12 +79,15 @@ def test_a_program_and_an_extension_get_the_features_they_need(folder: Path):
     assert ran.returncode == 0 and ran.stdout == "51\n", ran.stderr
 
 
-def test_cargo_rebuilds_when_the_generator_changes(folder: Path, monkeypatch: pytest.MonkeyPatch):
-    """Switch generators in one Cargo project without touching any source file."""
+def test_cargo_rebuilds_when_a_return_type_changes(folder: Path):
+    """Cargo sees the difference between an owned and a shared result."""
     manifest = f"""[package]
-name = "switch_generator"
+name = "collection_result"
 version = "0.0.0"
 edition = "2021"
+
+[dependencies]
+carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std", features = ["own"] }}
 
 [build-dependencies]
 carnelian = {{ path = "{ROOT.as_posix()}" }}
@@ -94,15 +96,14 @@ carnelian = {{ path = "{ROOT.as_posix()}" }}
     (folder / "build.rs").write_text('fn main() { carnelian::build("src"); }')
     src = folder / "src"
     src.mkdir()
-    (src / "items.crn").write_text("def values() -> list[int]:\n    return [1]\n")
     (src / "main.rs").write_text(
         'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\n'
         'fn main() { println!("{}", std::any::type_name_of_val(&items::values())); }\n'
     )
 
-    monkeypatch.delenv("CARNELIAN_STEPS", raising=False)
-    for extra, expected in [({}, "Vec"), ({"CARNELIAN_STEPS": "1"}, "Rc"), ({}, "Vec")]:
-        ran = run("cargo", "run", "--quiet", at=folder, **extra)
+    for prefix, expected in [("", "Rc"), ("own ", "Vec"), ("", "Rc")]:
+        (src / "items.crn").write_text(f"def values() -> {prefix}list[int]:\n    return [1]\n")
+        ran = run("cargo", "run", "--quiet", at=folder)
         assert ran.returncode == 0, ran.stderr
         assert ran.stdout.partition("<")[0].split("::")[-1] == expected
 
@@ -165,7 +166,7 @@ def test_the_dependency_and_its_features_in_a_project(folder: Path):
 
     (project / "src/draw.crn").write_text(RANDOM, encoding="utf-8")
     left = run(sys.executable, "-m", "carnelian", "eject", at=project)
-    needed = '["own", "random"]' if "CARNELIAN_STEPS" in os.environ else '["random"]'
+    needed = '["own", "random"]'
     assert left.returncode != 0 and f"features = {needed}" in left.stderr, left.stderr
     assert not (project / "src/draw.rs").exists()
 
@@ -364,7 +365,6 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
 
 
 @pytest.mark.xfail(
-    bool(os.getenv("CARNELIAN_STEPS")),
     strict=True,
     reason="Waiting for together: to tell which stored functions can cross threads",
 )
@@ -431,28 +431,17 @@ def looped():
     many[0][0].append(6)
     print(many[1][0])
 """
-    if os.getenv("CARNELIAN_STEPS"):
-        cases = ["direct", "swapped", "nested", "mapping", "repeated", "looped"]
-        main = "\n\ndef main():\n" + "".join(f"    {case}()\n" for case in cases)
-        sample.write_text(source + main, encoding="utf-8")
-        library = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
-        change(project / "Cargo.toml", "[dependencies]", f"[dependencies]\n{library}")
-        (project / "src/bin/shared.rs").write_text("fn main() { finder::shared::main(); }\n")
-        ran = run("cargo", "run", "--quiet", "--bin", "shared", at=project)
-        assert ran.returncode == 0, ran.stderr
-        assert ran.stdout == "[5, 6]\n" * len(cases)
-        return
-
-    sample.write_text(source, encoding="utf-8")
-    checked = run(sys.executable, "-m", "carnelian", "check", sample, at=project)
-    assert checked.returncode != 0, checked.stderr
-    assert checked.stderr.count("both would change") == 6, checked.stderr
-    assert checked.stderr.count("holds the same value twice") == 2, checked.stderr
-
-    sample.write_text(source.split("    print(row)")[0], encoding="utf-8")
-    built = run(sys.executable, "-m", "carnelian", "build", sample, at=project)
-    assert built.returncode == 0, built.stderr
-    assert "Reverse::<Vec<i64>>(row)" in built.stdout and "clone()" not in built.stdout
+    cases = ["direct", "swapped", "nested", "mapping", "repeated", "looped"]
+    main = "\n\ndef main():\n" + "".join(f"    {case}()\n" for case in cases)
+    sample.write_text(source + main, encoding="utf-8")
+    library = (
+        f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std", features = ["own"] }}'
+    )
+    change(project / "Cargo.toml", "[dependencies]", f"[dependencies]\n{library}")
+    (project / "src/bin/shared.rs").write_text("fn main() { finder::shared::main(); }\n")
+    ran = run("cargo", "run", "--quiet", "--bin", "shared", at=project)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout == "[5, 6]\n" * len(cases)
 
 
 def test_only_public_tuple_structs_expose_their_fields(folder: Path):
@@ -501,6 +490,7 @@ LOOKS = """text = 'a' + 'b'
 CHANGED_TITLE = '''title = "tea"
     printer = Printer(lambda n: title)
     title = "milk"'''
+LOCAL_CAPTURE = 'names = ["tea"]\n    printer = Printer(lambda n: names[0])'
 REFUSED = {
     "print(for_good('a' + 'b'))": "it takes something that is there as long as the program",
     "print(chosen())": "it is for types that the call does not say",
@@ -511,6 +501,7 @@ REFUSED = {
     "print(join_words(once(12)))": "does not have the required `std::iter::Iterator::Item`",
     "print(joined(once(12)))": "it requires `Borrow` of a specific type",
     CHANGED_TITLE: "a stored function needs a value that stays the same",
+    LOCAL_CAPTURE: "`names` holds a pointer local to this thread",
 }
 
 
@@ -522,11 +513,7 @@ def test_what_rust_would_refuse_is_refused_before(folder: Path):
     )
     head += "from rust.std.iter import once\n\nclass Missing(Exception):\n    pass\n"
 
-    refused = REFUSED.copy()
-    if os.getenv("CARNELIAN_STEPS"):
-        capture = 'names = ["tea"]\n    printer = Printer(lambda n: names[0])'
-        refused[capture] = "`names` holds a pointer local to this thread"
-    for body, why in refused.items():
+    for body, why in REFUSED.items():
         program = f"{head}\ndef f() raise Missing:\n    {body}\n"
         (project / "src/edges.crn").write_text(program, encoding="utf-8")
         checked = run(sys.executable, "-m", "carnelian", "check", "src/edges.crn", at=project)
@@ -655,7 +642,7 @@ def test_generated_rust_compiles_without_warnings(name: str):
         assert ran.returncode == 0, ran.stderr
 
 
-@pytest.mark.xfail(bool(os.getenv("CARNELIAN_STEPS")), strict=True, reason="Step 3: readable Rust")
+@pytest.mark.xfail(strict=True, reason="Step 3: readable Rust")
 @pytest.mark.parametrize("name", ["rust_python", "crate_user"])
 def test_clippy_has_nothing_to_say(name: str):
     if run("cargo", "clippy", "--version", at=ROOT).returncode != 0:

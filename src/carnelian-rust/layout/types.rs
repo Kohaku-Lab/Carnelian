@@ -116,12 +116,16 @@ fn value(ty: &Type, pointer: bool) -> String {
         Type::Rust(one) if pointer && is_object(ty) => foreign(one),
         Type::Rust(one) => return foreign(one),
 
+        Type::Class(name, args) if is_of_project(name) => {
+            applied(class_name(name, Home::Own), args.iter().map(stored))
+        }
         Type::Class(name, args) => {
             let home = if pointer { Home::Shared } else { Home::Own };
             return applied(class_name(name, home), args.iter().map(stored));
         }
         _ => return fixed(ty),
     };
+
     if pointer {
         collection(ty, &data)
     } else {

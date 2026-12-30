@@ -53,6 +53,7 @@ impl Plain<'_> {
                 }
                 let of = self.looked_at(root);
                 let at = self.name(*at);
+
                 let found = self.help(self.item_of(root), vec![of, at, line]);
                 // A byte is a small number in Rust, and an int here.
                 match self.body.slots[root].ty.bare() {
@@ -90,6 +91,7 @@ impl Plain<'_> {
             let name = layout::type_name(&one.name);
             let tag = layout::variant_name(&self.body.slots[into].ty.tag());
             let subject = self.name(root);
+
             let found = Expr::Written(vec![
                 Ok("(match &".to_owned()),
                 Err(subject),
@@ -198,7 +200,7 @@ impl Plain<'_> {
             }
 
             Link::Key(_) => {
-                let looked = self.looked_at(self.homes.held[line.number][2].0);
+                let looked = self.key(self.homes.held[line.number][2].0);
                 let key = self.given(line, 2);
                 let of = match self.has_names(root) {
                     true => self.moving(root, "key", vec![looked]),

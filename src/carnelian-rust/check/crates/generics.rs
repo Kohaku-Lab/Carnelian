@@ -26,6 +26,12 @@ pub fn unmarked(chosen: &Chosen) -> Chosen {
     own.map(|(name, ty)| (name.to_owned(), ty.clone())).collect()
 }
 
+/// A tuple struct that can expose a mutable field.
+fn mutable_fields(made: &Foreign, sig: &Signature) -> bool {
+    let mutable = |s: &Shape| matches!(s, Shape::List(_) | Shape::Type(..));
+    made.args.iter().any(Type::can_change) || sig.params.iter().any(|(_, s)| s.has(&mutable))
+}
+
 impl Checker {
     /// The type of a crate with this path and these types in its brackets.
     pub fn rust_type(&self, path: &str, args: Vec<Type>) -> Option<Type> {
@@ -52,7 +58,11 @@ impl Checker {
         };
 
         let ty = Type::Rust(Box::new(made.clone()));
-        let is_changed = |of: &Signature| of.receiver == Some(Receiver::Changes);
+        let is_clone = self.has_rust_trait(&ty, CLONE);
+        let is_changed = |of: &Signature| {
+            of.receiver == Some(Receiver::Changes)
+                || !is_clone && of.receiver == Some(Receiver::UsesUp)
+        };
         let own = one.functions.values().flatten().any(is_changed);
         let is_iterator = self.item_shape(&ty).is_some();
 
@@ -64,17 +74,13 @@ impl Checker {
             functions.any(|all| all.values().flatten().any(is_changed))
         };
 
-        let fields_change = one.tuple.as_deref().is_some_and(|sig| {
-            let mutable = |s: &Shape| matches!(s, Shape::List(_) | Shape::Type(..));
-            made.args.iter().any(Type::can_change)
-                || sig.params.iter().any(|(_, s)| s.has(&mutable))
-        });
+        let fields_change = one.tuple.as_deref().is_some_and(|sig| mutable_fields(&made, sig));
 
         let can_change = !is_iterator && (fields_change || own || by_trait());
         let is_found = ["std::cmp::Eq", "std::hash::Hash", CLONE];
         Some(Type::Rust(Box::new(Foreign {
             is_key: !can_change && is_found.iter().all(|of| self.has_rust_trait(&ty, of)),
-            is_clone: self.has_rust_trait(&ty, CLONE),
+            is_clone,
             is_copy: self.has_rust_trait(&ty, "std::marker::Copy"),
             can_change,
             ..made

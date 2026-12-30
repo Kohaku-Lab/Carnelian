@@ -167,7 +167,8 @@ impl<'a> Words<'a> {
     /// Follows fields unless the type itself supplies the text, stopping at a recursive edge.
     fn named(&mut self, name: &str, open: bool) {
         self.need(Helper::Repr);
-        if !self.shown_types.insert(name.to_owned()) || (!open && name.contains("::")) {
+        let external = !open && name.contains("::") && !crate::types::is_of_project(name);
+        if !self.shown_types.insert(name.to_owned()) || external {
             return;
         }
 

@@ -69,6 +69,7 @@ impl Plain<'_> {
                 None => here = of,
             }
         }
+
         if is_item {
             return Why::ItemOf(None);
         }
@@ -94,6 +95,7 @@ impl Plain<'_> {
                     let is_text = matches!(what, Make::Text(_) | Make::Written(_) | Make::Bytes(_));
                     all.push(is_text.then_some(slot));
                 }
+
                 step => {
                     let fills = Uses::of(self.body, step).fills.into_iter();
                     all.extend(fills.filter(|(into, _)| *into == slot).map(
@@ -104,6 +106,7 @@ impl Plain<'_> {
                     ));
                 }
             }
+
             line.step.below().into_iter().for_each(|lines| self.fillings(lines, slot, all));
         }
     }
@@ -140,10 +143,12 @@ fn origin(plain: &Plain<'_>, lines: &[Line], slot: Slot) -> Option<Origin> {
             Step::Call { into: Some(into), does: Does::Entry(_), args } if *into == slot => {
                 args.get(1).map(|of| Origin::Item(*of))
             }
+
             step => {
                 let mut fills = Uses::of(plain.body, step).fills.into_iter();
                 let (_, from) = fills.find(|(into, _)| *into == slot)?;
                 let is_text = plain.body.slots[slot].ty.bare() == &Type::Str;
+
                 match from {
                     From::Inside(all) if is_text && matches!(step, Step::Call { .. }) => {
                         all.first().map(|of| Origin::Piece(*of))

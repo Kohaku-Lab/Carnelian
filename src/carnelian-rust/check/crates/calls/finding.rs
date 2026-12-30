@@ -210,7 +210,10 @@ impl Checker {
     fn borrow_receiver(of: &mut Expr) {
         let ExprKind::Rust(call) = &mut of.kind else { return };
         if !call.raises && call.gives == Shape::Path {
-            call.gives = Shape::TypeRef("std::path::Path".to_owned(), Vec::new());
+            let path = "std::path::Path".to_owned();
+            call.gives = Shape::TypeRef(path.clone(), Vec::new());
+            let lent = crate::types::Foreign { path, borrows: true, ..Default::default() };
+            of.ty = Type::Rust(Box::new(lent));
         }
     }
 

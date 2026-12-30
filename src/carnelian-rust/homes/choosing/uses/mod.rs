@@ -32,6 +32,8 @@ pub enum From {
     Same(Slot),
     /// What stands in these, or a stretch of it.
     Inside(Vec<Slot>),
+    /// A value which itself holds references into these slots.
+    Holding(Vec<Slot>),
 }
 
 /// A line, as far as it matters for how things are had.
@@ -68,7 +70,7 @@ impl Uses {
         let mut uses = Self::default();
 
         match step {
-            Step::Make { into, what } => uses.make(*into, what),
+            Step::Make { into, what } => uses.make(body, *into, what),
 
             Step::Name { into, place } => {
                 if place.path.is_empty() {
@@ -168,9 +170,12 @@ impl Uses {
     }
 
     /// Something new, which keeps what it is made of.
-    fn make(&mut self, into: Slot, what: &Make) {
+    fn make(&mut self, body: &Body, into: Slot, what: &Make) {
         let parts = what.parts().into_iter();
-        self.wants.extend(parts.map(|part| (part, Want::Use(Use::Keep))));
+        let raw = matches!(what, Make::Variant { .. })
+            && matches!(body.slots[into].ty, crate::types::Type::Rust(_));
+        let how = if raw { Use::Take } else { Use::Keep };
+        self.wants.extend(parts.map(|part| (part, Want::Use(how))));
 
         let from = match what {
             Make::Const { .. } => From::Anyone,
@@ -196,8 +201,9 @@ impl Uses {
                 From::Anyone
             }
 
-            Does::New { .. } => {
-                self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(Use::Keep))));
+            Does::New { class, .. } => {
+                let how = if crate::types::is_of_project(class) { Use::Take } else { Use::Keep };
+                self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(how))));
                 From::New
             }
             Does::Value => {

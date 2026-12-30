@@ -16,7 +16,7 @@ class Person:
     note: str | None
 
 
-def opened(people: list[Person]) -> Connection raise SqlError:
+def opened(people: view list[own Person]) -> Connection raise SqlError:
     db = Connection.open_in_memory() or raise
     db.execute("CREATE TABLE people (name TEXT, age INTEGER, note TEXT)", ()) or raise
     for one in people:
@@ -24,7 +24,7 @@ def opened(people: list[Person]) -> Connection raise SqlError:
     return db
 
 
-def person(row: Row) -> Person raise SqlError:
+def person(row: view Row) -> Person raise SqlError:
     return Person(row.get("name") or raise, row.get(1) or raise, None)
 
 
@@ -33,7 +33,7 @@ def older_than(db: Connection, age: int) -> list[Person] raise SqlError:
     return [one for one in found.query_map((age,), lambda row: person(row) or raise) or raise]
 
 
-def told(people: list[Person]) -> str raise SqlError:
+def told(people: view list[own Person]) -> str raise SqlError:
     db = opened(people) or raise
     count = db.scalar[int]("SELECT COUNT(*) FROM people") or raise
     oldest: str = db.scalar("SELECT name FROM people ORDER BY age DESC") or raise
@@ -41,7 +41,7 @@ def told(people: list[Person]) -> str raise SqlError:
     return f"{count} {oldest} {names}"
 
 
-def is_wrong(people: list[Person]) -> bool:
+def is_wrong(people: view list[own Person]) -> bool:
     try:
         db = opened(people)
         db.scalar[int]("SELECT nothing FROM people")
