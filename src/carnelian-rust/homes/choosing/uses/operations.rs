@@ -66,8 +66,8 @@ fn row(
         Entry(seen) => entry(*seen, second?),
 
         LetGo => Contract::of("drop({0})").uses(&[Use::Take]).gives(Gives::Nothing),
-        HandsOver => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
-        Holds | HoldsLent => Contract::of("{0}").uses(&[Use::Keep]).gives(Gives::New),
+        HandsOver | Holds => Contract::of("{0}").uses(&[Use::Take]).gives(Gives::New),
+        HoldsLent => Contract::of("{0}").uses(&[Use::Keep]).gives(Gives::New),
         Looks(changes) => looked_at(*changes),
     })
 }

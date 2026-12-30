@@ -4,6 +4,7 @@ use crate::contracts::{Contract, Use};
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
 use crate::steps::{Does, Line, Slot};
+use crate::types::Type;
 
 impl Plain<'_> {
     /// The Rust of an operation with the slots of a line in it.
@@ -73,7 +74,7 @@ impl Plain<'_> {
 
         vec![Err(match (sign, contract.use_of(at)) {
             (Some('&'), _) => self.compared(slot),
-            (Some(_), _) => Expr::call("Some", self.looked_at(slot)),
+            (Some(_), _) => self.maybe(slot),
             (None, Use::Change) if self.has_names(slot) => {
                 let of = self.asked(slot, contract.moves, args);
                 if is_receiver {
@@ -87,6 +88,23 @@ impl Plain<'_> {
             (None, Use::Look) if is_receiver => self.inside(slot),
             _ => self.given(line, at),
         })]
+    }
+
+    /// A reference to what a slot has, if it has anything, where Rust wants an `Option`.
+    fn maybe(&mut self, slot: Slot) -> Expr {
+        let Type::Maybe(inner) = &self.body.slots[slot].ty else {
+            return match self.body.slots[slot].ty {
+                Type::None => Expr::name("None::<&str>"),
+                _ => Expr::call("Some", self.looked_at(slot)),
+            };
+        };
+
+        let name = self.name(slot);
+        match &**inner {
+            ty if ty.is_plain() => name,
+            Type::Str | Type::Bytes => name.method("as_deref", vec![]),
+            _ => name.method("as_ref", vec![]),
+        }
     }
 
     /// A reference to a thing as others keep it, to find the same one among them.

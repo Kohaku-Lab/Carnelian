@@ -96,9 +96,20 @@ impl Uses {
             Step::Catch { handlers, .. } => {
                 self.fills.extend(handlers.iter().map(|one| (one.into, From::New)));
             }
+
             Step::Leave { to, with } => {
-                let want = if *to == Way::Stop { Use::Look } else { Use::Keep };
-                self.wants.extend(with.iter().map(|slot| (*slot, Want::Use(want))));
+                // The caller gets what this made for him alone where the first line says so.
+                let is_own = |slot: Slot| {
+                    let kept = &body.slots[slot];
+                    kept.is_own && kept.given.is_none()
+                };
+
+                let want = |slot: Slot| match to {
+                    Way::Stop => Use::Look,
+                    Way::Caller if is_own(slot) => Use::Take,
+                    _ => Use::Keep,
+                };
+                self.wants.extend(with.iter().map(|slot| (*slot, Want::Use(want(*slot)))));
             }
 
             Step::Rust(lines) => {
