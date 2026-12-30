@@ -94,7 +94,7 @@ class Queue:
                 return True
         return False
 
-    def wake_for(mutable self, nos: list[u64]):
+    def wake_for(mutable self, nos: view list[u64]):
         """Let events that wait open a turn, at the place their age gives them."""
         woken = [clone(one) for one in self.aside if one.no in nos]
         if not woken:
@@ -109,7 +109,7 @@ class Queue:
                 one.when = When.Shared
         self.line = self.line[:start] + rest
 
-    def dont_wake_for(mutable self, nos: list[u64]):
+    def dont_wake_for(mutable self, nos: view list[u64]):
         """Let these events open no turn; the next one takes them along."""
         for one in self.aside:
             if one.no in nos:
@@ -119,7 +119,7 @@ class Queue:
         self.aside.extend(moved)
         self.aside.sort(key=lambda one: one.age)
 
-    def remove(mutable self, gone: (QueuedEvent) -> bool) -> list[QueuedEvent]:
+    def remove(mutable self, gone: (QueuedEvent) -> bool) -> own list[QueuedEvent]:
         """Take out everything that `gone` names, oldest first."""
         return self.take_out([one.age for one in self.waiting() if gone(one)])
 
@@ -136,7 +136,7 @@ class Queue:
         found = self.remove(lambda one: one.no in nos)
         return sorted(found, key=lambda one: place(nos, one.no))
 
-    def claim(mutable self) -> list[QueuedEvent]:
+    def claim(mutable self) -> own list[QueuedEvent]:
         """What the next turn opens with: one event that keeps its turn, or all that may share
         one. Empty when nothing opens a turn."""
         if not self.opens_own_turn():
@@ -154,7 +154,7 @@ class Queue:
             self.aside = [one for one in self.aside if one.when != When.NoWake]
         return run
 
-    def claim_more(mutable self, limits: own JoinLimits) -> list[QueuedEvent]:
+    def claim_more(mutable self, limits: own JoinLimits) -> own list[QueuedEvent]:
         """What may join the running turn, oldest first.
 
         An event that keeps its own turn stays, with all its sender said after it, and one

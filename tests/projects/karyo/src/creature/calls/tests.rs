@@ -1,6 +1,10 @@
 //! The calls alone.
 
-use super::{Calls, Started};
+#[cfg(steps)]
+use super::order::CallsRef as Calls;
+#[cfg(not(steps))]
+use super::Calls;
+use super::Started;
 use crate::creature::vocab::{CallEnd, CallNo};
 
 /// Ordered calls 1, 2, .. of one answer, of which the first runs.
@@ -48,7 +52,9 @@ fn a_call_beside_the_turn_keeps_its_place_unless_it_is_passed() {
 
 #[test]
 fn every_call_is_answered_once() {
-    let mut calls = ordered(2);
+    let calls = ordered(2);
+    #[cfg(not(steps))]
+    let mut calls = calls;
     let refused = calls.add(1, false, true, true, vec![]);
     assert_eq!(calls.take_ended(), [(refused, CallEnd::Refused)]);
     calls.end(1, CallEnd::IgnoredStop);
@@ -63,7 +69,10 @@ fn every_call_is_answered_once() {
 
 #[test]
 fn the_next_answer_waits_for_an_ordered_call_of_a_line_that_was_left() {
+    #[cfg(not(steps))]
     let mut calls = ordered(1);
+    #[cfg(steps)]
+    let calls = ordered(1);
     assert!(calls.abandon(1));
     calls.add(2, true, true, false, vec![]);
     assert_eq!(calls.start_ready(2), [Started::Waits { call: 2, behind: 1 }]);

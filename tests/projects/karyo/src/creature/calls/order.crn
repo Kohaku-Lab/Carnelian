@@ -85,7 +85,7 @@ class Calls:
         self.all.append(call)
         return self.last_no
 
-    def start_ready(mutable self, answer: u64) -> list[Started]:
+    def start_ready(mutable self, answer: u64) -> own list[Started]:
         """Let those calls of one answer run whose turn it is. An ordered call that a line left
         behind still runs goes before all of them."""
         first: u64 | None = None
@@ -180,7 +180,7 @@ class Calls:
                     pass
         return False
 
-    def take_ended(mutable self) -> list[tuple[u64, CallEnd]]:
+    def take_ended(mutable self) -> own list[tuple[u64, CallEnd]]:
         """The calls that are over and that the conversation waits for, as the model wrote them.
         Each is given once."""
         found: list[tuple[u64, CallEnd]] = []
