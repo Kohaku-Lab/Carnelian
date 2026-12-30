@@ -86,8 +86,9 @@ impl Checker {
             return ExprKind::Compare { op, left, right };
         }
 
-        // A written int is as good as a float. Another one is compared as it is.
-        let is_written = |one: &Expr| matches!(one.kind, ExprKind::Int(_));
+        // A literal can stand for a float only if the conversion preserves it exactly.
+        let is_written =
+            |one: &Expr| matches!(one.kind, ExprKind::Int(n) if n as f64 as i128 == i128::from(n));
         let left = if is_written(&left) { fitted(left, &right.ty) } else { left };
         let right = if is_written(&right) { fitted(right, &left.ty) } else { right };
         ExprKind::Compare { op, left: Box::new(left), right: Box::new(right) }
