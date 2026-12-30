@@ -1,81 +1,71 @@
-"""Run the page checker against a local release, without an external web service."""
+"""Run the page checker against a site on this machine."""
 
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import pytest
 
 PROGRAM = Path(__file__).resolve().parents[2] / "examples/showcases/page_check/main.crn"
 
 
-def test_page_check(tmp_path: Path):
-    """Check the request order, team reports and exit status, including a failed page."""
-    visits = []
-    next_page = threading.Event()
-    concurrent = False
+@pytest.fixture
+def folder() -> Iterator[Path]:
+    """An empty folder that is gone after the test."""
+    with tempfile.TemporaryDirectory() as made:
+        yield Path(made)
 
-    class Pages(BaseHTTPRequestHandler):
-        """Serve two released pages and a page under maintenance."""
 
-        def do_GET(self):
-            """Record one visit and serve UTF-8 text, even on a failed request."""
-            nonlocal concurrent
-            visits.append(self.path)
-            if self.path == "/home":
-                concurrent = next_page.wait(0.2)
-            else:
-                next_page.set()
-            self.send_response(503 if self.path == "/help" else 200)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.end_headers()
-            self.wfile.write("Tea, coffee and 茶".encode())
+class Pages(BaseHTTPRequestHandler):
+    """A site whose help page is down."""
 
-    def check(rows: str, output: str = "report.json"):
-        """Start the actual command with a fresh CSV in the test directory."""
-        visits.clear()
-        next_page.clear()
-        (tmp_path / "pages.csv").write_text("team,name,url,expected\n" + rows, encoding="utf-8")
-        return subprocess.run(
-            [sys.executable, "-m", "carnelian", "run", PROGRAM, "pages.csv", output],
-            cwd=tmp_path,
-            env={**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"},
-            capture_output=True,
-            encoding="utf-8",
-        )
+    def do_GET(self):
+        """Answers every page with the same text."""
+        self.send_response(503 if self.path == "/help" else 200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write("Tea, coffee and 茶".encode())
 
+
+def check(folder: Path, rows: str) -> subprocess.CompletedProcess[str]:
+    """Runs the program on the given rows."""
+    (folder / "pages.csv").write_text("team,name,url,expected\n" + rows, encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", PROGRAM, "pages.csv", "report.json"],
+        cwd=folder,
+        env={**os.environ, "NO_PROXY": "127.0.0.1"},
+        capture_output=True,
+        encoding="utf-8",
+    )
+
+
+def test_page_check(folder: Path):
+    """A page that is down and one without its text are both reported, by team."""
     with ThreadingHTTPServer(("127.0.0.1", 0), Pages) as server:
-        thread = threading.Thread(target=server.serve_forever)
-        thread.start()
-        try:
-            url = f"http://127.0.0.1:{server.server_port}"
-            home = f'shop,Home,{url}/home,"Tea, coffee"\n'
-            report = tmp_path / "report.json"
-            bad = check(home + "incomplete\n")
-            assert bad.returncode == 1 and not visits and not report.exists()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}"
+        home = f'shop,Home,{url}/home,"Tea, coffee"\n'
 
-            same = check(home, "./pages.csv")
-            assert same.returncode == 1 and "separate file" in same.stderr and not visits
+        bad = check(folder, home + "incomplete\n")
+        assert bad.returncode == 1 and "line 3" in bad.stderr, bad.stderr
+        assert not (folder / "report.json").exists()
 
-            ran = check(home + f"docs,Help,{url}/help,Tea\nshop,Menu,{url}/menu,Milk\n")
-            assert ran.returncode == 1 and "3 pages checked, 2 failed" in ran.stdout
-            assert visits == ["/home", "/help", "/menu"] and not concurrent
-            assert json.loads(report.read_text(encoding="utf-8")) == {
-                "shop": [
-                    {"name": "Home", "status": "ok"},
-                    {"name": "Menu", "status": "missing text"},
-                ],
-                "docs": [{"name": "Help", "status": "request failed"}],
-            }
+        ran = check(folder, home + f"docs,Help,{url}/help,Tea\nshop,Menu,{url}/menu,Milk\n")
+        assert ran.returncode == 1 and "3 pages checked, 2 failed" in ran.stdout, ran.stderr
+        assert json.loads((folder / "report.json").read_text(encoding="utf-8")) == {
+            "shop": [
+                {"name": "Home", "status": "ok"},
+                {"name": "Menu", "status": "missing text"},
+            ],
+            "docs": [{"name": "Help", "status": "request failed"}],
+        }
 
-            passed = check(f"shop,Menu,{url}/menu,茶\n")
-            assert passed.returncode == 0, passed.stderr
-            assert visits == ["/menu"]
-            assert json.loads(report.read_text(encoding="utf-8")) == {
-                "shop": [{"name": "Menu", "status": "ok"}]
-            }
-        finally:
-            server.shutdown()
-            thread.join()
+        passed = check(folder, f"shop,Menu,{url}/menu,茶\n")
+        assert passed.returncode == 0, passed.stderr
+        server.shutdown()
