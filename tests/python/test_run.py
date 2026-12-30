@@ -1138,6 +1138,52 @@ def test_eager_expressions_stop_on_their_own_line(folder: Path, expression: str)
     assert code == 101 and not said and why.endswith("main.crn:3: division by zero\n"), why
 
 
+def test_membership_borrows_left_and_stops_before_right(folder: Path):
+    """`xs[i] in ys` stops on an out-of-bounds left operand before evaluating a printing right side,
+    and borrows the left item instead of copying when the right side does not mutate it."""
+    stopping = """
+def right() -> list[str]:
+    print("right")
+    return ["a"]
+
+def main():
+    xs = ["a"]
+    print(xs[5] in right())
+"""
+    code, said, why = run(folder, stopping)
+    assert code == 101 and not said and "main.crn:8: there is no item 5 in a list of 1" in why, (
+        code,
+        said,
+        why,
+    )
+
+    borrowing = """
+def right() -> list[str]:
+    print("right")
+    return ["a"]
+
+def check(xs: list[str], ys: list[str], zs: list[str], seen: dict[str, int]) -> bool:
+    return (
+        xs[0] in ys
+        and xs[0] not in seen
+        and xs[0] in right()
+        and xs[0] == ys[0] == zs[0]
+        and xs[0] < ys[0] < zs[0]
+    )
+"""
+    source = folder / "borrow.crn"
+    source.write_text(borrowing, encoding="utf-8")
+    explained = subprocess.run(
+        [sys.executable, "-m", "carnelian", "explain", str(source)],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert explained.returncode == 0, explained.stderr
+    assert "nothing is copied" in explained.stdout, explained.stdout
+
+
 def test_unpack_checks_the_list_before_assignment(folder: Path):
     """A list must hold exactly as many values as there are names."""
     program = 'def main():\n    key, value = "a=b=c".split("=")\n    print(key, value)\n'

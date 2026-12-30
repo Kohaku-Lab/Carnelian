@@ -122,7 +122,23 @@ impl Checker {
             }
             _ => item,
         };
-        if !item.may_act_or_stop() {
+
+        let literal_texts = matches!(
+            &of.kind,
+            ExprKind::List(items)
+                if item.ty == Type::Str
+                    && items.iter().all(|one| matches!(one.kind, ExprKind::Text(_)))
+        );
+
+        let loops_over = match &of.ty {
+            Type::Bytes => true,
+            Type::List(inner) => {
+                matches!(**inner, Type::Sized(_)) || (item.ty.is_slice() && !literal_texts)
+            }
+            _ => false,
+        };
+        let quiet_right = !of.may_act_or_stop() || literal_texts;
+        if !item.may_act_or_stop() || (quiet_right && !loops_over) {
             return self.contains(item, of);
         }
 

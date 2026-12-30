@@ -7,8 +7,8 @@ use std::collections::HashSet;
 
 use crate::lower::plan::uses::Uses;
 use crate::lower::plan::views::copies::Copies;
-pub use crate::lower::plan::views::looking::lent_roots;
 use crate::lower::plan::views::looking::{all_stay, can_look};
+pub use crate::lower::plan::views::looking::{can_borrow_hold, lent_roots};
 use crate::program::{Expr, ExprKind, Function, Kept, Slot, Source, Stmt, StmtKind, VarId};
 use crate::types::Type;
 

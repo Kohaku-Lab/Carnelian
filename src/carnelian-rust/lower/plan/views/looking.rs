@@ -14,8 +14,53 @@ pub fn can_look(value: &Expr, uses: &Uses, copies: &Copies, views: &Views) -> bo
         ExprKind::Handled { call, .. } => call,
         _ => value,
     };
+
+    if let ExprKind::Index { of, .. } = &value.kind {
+        if let Some(root) = of.root() {
+            if views.pieces.contains(&root)
+                && !copies.vars[root].changes
+                && uses.assigned.get(&root).is_none_or(|count| *count == 1)
+                && !copies.found.contains(&root)
+            {
+                return true;
+            }
+        }
+    }
+
     let is_one = call.lends().is_some_and(|(lent, _)| !lent.is_list) || is_borrowed_expr(value);
     is_one && !value.ty.is_plain() && all_stay(value, uses, copies, views)
+}
+
+/// Whether a `Hold` block can borrow `value` instead of cloning it.
+pub fn can_borrow_hold(
+    var: VarId,
+    value: &Expr,
+    body: &Expr,
+    is_last: impl Fn(&Expr) -> bool,
+) -> bool {
+    if value.ty.is_plain() || body.ty != Type::Bool || !value.changed_vars().is_empty() {
+        return false;
+    }
+    let Some(roots) = lent_roots(value) else {
+        return false;
+    };
+
+    let mut blocked = false;
+    body.walk(&mut |one| {
+        if one.changed().and_then(Expr::root).is_some_and(|r| roots.contains(&r) || r == var) {
+            blocked = true;
+        }
+        if let ExprKind::Give(inner) = &one.kind {
+            if inner.root().is_some_and(|r| roots.contains(&r) || r == var) {
+                blocked = true;
+            }
+        }
+
+        if one.root().is_some_and(|r| roots.contains(&r)) && is_last(one) {
+            blocked = true;
+        }
+    });
+    !blocked
 }
 
 /// Whether `value` produces a borrowed view (`&str`, `&[T]`, `&V`, or `Option<&V>`) directly.
@@ -30,7 +75,10 @@ fn is_borrowed_expr(value: &Expr) -> bool {
 
         ExprKind::Choice { .. } => value.ty == Type::Str,
         ExprKind::Slice { of, step: None, .. } => matches!(of.ty, Type::Str | Type::Bytes),
-        ExprKind::Index { of, .. } => of.ty == Type::Str,
+        ExprKind::Index { of, .. } => {
+            of.ty == Type::Str
+                || matches!(of.ty, Type::List(_)) && !matches!(value.ty, Type::Maybe(_))
+        }
         ExprKind::Method { method: Method::Get, of, args } if matches!(of.ty, Type::Dict(..)) => {
             args.len() == 1 || !matches!(value.ty, Type::Maybe(_) | Type::Any(..))
         }

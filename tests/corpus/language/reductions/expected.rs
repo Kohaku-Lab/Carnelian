@@ -128,10 +128,7 @@ pub fn main() {
         }
         joined_
     });
-    println!("{} {}", crn::repr(&combine(selected(), &words)), crn::bool_text({
-        let item = crn::item(&words, 1, 45).clone();
-        ["one", "two"].contains(&item.as_str())
-    }));
+    println!("{} {}", crn::repr(&combine(selected(), &words)), crn::bool_text(["one", "two"].contains(&crn::item(&words, 1, 45).as_str())));
     println!("{}", crn::stop(integers(&["1".to_owned(), String::new(), "3".to_owned()]), 46));
     let failed = 'tried1: {
         println!("{}", match integers(&["1".to_owned(), "oops".to_owned()]) {

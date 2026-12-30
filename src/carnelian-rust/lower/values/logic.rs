@@ -3,6 +3,7 @@
 use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::names::variant_name;
+use crate::lower::plan::can_borrow_hold;
 use crate::lower::types::{any_name, owned};
 use crate::lower::values::{text, Lowered, Rep};
 use crate::program::{self, Comparison, ExprKind, VarId};
@@ -20,6 +21,19 @@ impl Lowerer<'_> {
                 value: Some(if self.plan.changes(var) {
                     self.reps[var] = Rep::MutRef;
                     self.lend(value)
+                } else if can_borrow_hold(var, value, body, |one| self.plan.is_last(one)) {
+                    let made = self.value(value);
+                    match made.rep {
+                        Rep::New | Rep::Plain => made.expr,
+                        Rep::Place => {
+                            self.reps[var] = Rep::Ref;
+                            made.expr.borrow()
+                        }
+                        rep => {
+                            self.reps[var] = rep;
+                            made.expr
+                        }
+                    }
                 } else {
                     self.owned(value)
                 }),

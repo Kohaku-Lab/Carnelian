@@ -16,6 +16,16 @@ def descending() -> bool:
     return True
 
 
+def shown_words() -> list[str]:
+    print("right")
+    return ["b", "c"]
+
+
+def pop_words(mutable xs: list[str]) -> list[str]:
+    print("pop")
+    return [xs.pop()]
+
+
 def main():
     print(any([seen(i) > 0 for i in [1, 2]]))
     print(all([seen(i) < 0 for i in [1, 2]]))
@@ -34,3 +44,8 @@ def main():
     print(rows)
     rows[seen(0)].sort(reverse=rows[0][0] < 0)
     print(rows)
+    print(words[0] in shown_words(), words[1] not in shown_words())
+    pair = ["a", "b"]
+    found = pair[1] in pop_words(pair)
+    print(found, pair)
+    print(words[2] < words[0] < words[1], words[0] == words[0] == "b")

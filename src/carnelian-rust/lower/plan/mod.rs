@@ -9,7 +9,7 @@ mod views;
 
 pub use told::Origin;
 pub use uses::{every_value, place};
-pub use views::lent_roots;
+pub use views::{can_borrow_hold, lent_roots};
 
 use std::collections::HashSet;
 
