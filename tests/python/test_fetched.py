@@ -6,6 +6,7 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import urlsplit
 
 from crates import cargo_build, environment
 
@@ -20,7 +21,8 @@ class Inventory(BaseHTTPRequestHandler):
     def do_GET(self):
         """Serve stock counts or inject a status, syntax or type error."""
         self.server.seen.append(self.path)
-        _, case, item = self.path.split("/")
+        _, case, item = urlsplit(self.path).path.split("/")
+        self.server.headers_seen.append((self.headers.get("Accept"), self.headers.get("X-Item")))
         count = {"tea": 7, "coffee": 4, "milk": 2}[item]
         status = 200
         if item == "coffee":
@@ -44,16 +46,20 @@ def test_fetched():
     target = cargo_build(PROJECT, "--bin", "fetched")
     binary = target / ("fetched.exe" if os.name == "nt" else "fetched")
     env = environment() | {"NO_PROXY": "*", "no_proxy": "*"}
-    cases = {"ok": "", "status": "503", "type": "invalid type", "syntax": "EOF"}
+    cases = {"ok": "", "status": "503", "type": "invalid type", "syntax": "EOF", "proxy": ""}
     with ThreadingHTTPServer(("127.0.0.1", 0), Inventory) as http:
         thread = Thread(target=http.serve_forever, daemon=True)
         thread.start()
         try:
             for case, error in cases.items():
                 http.seen = []
-                base = f"http://127.0.0.1:{http.server_port}/{case}"
+                http.headers_seen = []
+                server = f"http://127.0.0.1:{http.server_port}"
+                args = [f"{server}/{case}"]
+                if case == "proxy":
+                    args = ["http://127.0.0.1:1/proxy", server]
                 ran = subprocess.run(
-                    [binary, base],
+                    [binary, *args],
                     cwd=PROJECT,
                     env=env,
                     encoding="utf-8",
@@ -61,7 +67,9 @@ def test_fetched():
                     timeout=300,
                 )
                 items = ["tea", "coffee"] if error else ["tea", "coffee", "milk"]
-                assert http.seen == [f"/{case}/{item}" for item in items], ran.stderr
+                prefix = args[0] if case == "proxy" else f"/{case}"
+                assert http.seen == [f"{prefix}/{item}" for item in items], ran.stderr
+                assert http.headers_seen == [("application/json", item) for item in items]
                 if error:
                     assert ran.returncode != 0 and error in ran.stderr, ran.stderr
                     expected = "tea 7\nHTTP 503\n" if case == "status" else "tea 7\n"

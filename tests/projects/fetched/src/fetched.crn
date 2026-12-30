@@ -1,6 +1,6 @@
 """Read three inventory summaries, one request at a time."""
 
-from rust.reqwest import Client, Error as HttpError, Response, StatusCode
+from rust.reqwest import Client, Error as HttpError, Proxy, Response, StatusCode
 from rust.serde import Deserialize
 from rust.serde_json import Value, from_slice
 from rust.std.time import Duration
@@ -15,7 +15,8 @@ class Stock:
 
 
 async def request(client: Client, url: str) -> Response raises HttpError:
-    reply = await client.get(url).send() or raise
+    query = client.get(url).header("Accept", "application/json")
+    reply = await query.header("X-Item", url.split("/")[-1]).send() or raise
     assert reply.headers().get("content-type") is not None
     assert reply.headers().get("x") is None
     status: StatusCode = reply.status()
@@ -45,8 +46,12 @@ async def restock(mutable rows: list[Stock], client: Client, url: str) raises Ht
 
 
 async def main():
-    client = Client()
     base = args()[0]
+    if len(args()) == 2:
+        proxy = Proxy.http(args()[1]) or stop
+        client = Client.builder().proxy(proxy).build() or stop
+    else:
+        client = Client()
     rows: list[Stock] = []
     for item in ["tea", "coffee", "milk"]:
         await restock(rows, client, base + "/" + item) or stop

@@ -31,7 +31,7 @@ pub(super) fn read(scope: &mut Scope, doc: Doc, generics: &Json) -> Result<(), S
         let bound = rule.get("bound_predicate");
         let ty = bound.get("type");
         let bounds = bound.get("bounds").items();
-        if text_key(doc, ty, bounds, scope) {
+        if text_key(doc, ty, bounds, scope) || super::docs::from_text(doc, bound, scope).is_some() {
             continue;
         }
         if !bounds.iter().all(plain_trait) {

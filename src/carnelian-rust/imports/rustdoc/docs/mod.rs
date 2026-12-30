@@ -1,5 +1,6 @@
 //! What rustdoc wrote, item by item.
 
+mod conversions;
 mod errors;
 mod futures;
 mod inputs;
@@ -15,6 +16,7 @@ use crate::imports::rustdoc::signatures::signature;
 use crate::imports::rustdoc::types::{impls_of_trait, rust_trait, rust_type};
 use crate::imports::{Api, Impl, Item, Json, RustType, Shape};
 
+pub use conversions::{from_text, requirement};
 pub use futures::awaited;
 pub use inputs::input;
 pub use seen::{is_unstable, re_exports};

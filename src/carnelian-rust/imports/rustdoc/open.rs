@@ -202,7 +202,7 @@ pub(super) fn traits(
             return Err("it asks more of its types than the language can say".to_owned());
         }
         equalities.extend(super::associated::constraints(doc, of, scope)?);
-        found.push(doc.path(of.get("id")).unwrap_or_else(|| tail(bound).to_owned()));
+        found.push(super::docs::requirement(doc, of).unwrap_or_else(|| tail(bound).to_owned()));
     }
     Ok((found, equalities))
 }
