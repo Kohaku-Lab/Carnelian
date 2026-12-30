@@ -26,13 +26,11 @@ class ByteBuffer:
 
     def write_bytes(mutable self, data: bytes):
         """Appends the bytes in their original order."""
-        rust:
-            self._data.extend_from_slice(data);
+        _append_bytes(self._data, data)
 
     def write_text(mutable self, text: str):
         """Appends the UTF-8 bytes of the text."""
-        rust:
-            self._data.extend_from_slice(text.as_bytes());
+        _append_text(self._data, text)
 
     def write_uint(mutable self, value: u64, width: int) raise BytesError:
         """Appends an unsigned integer in one to eight bytes."""
@@ -66,12 +64,7 @@ class ByteBuffer:
 
     def _write(mutable self, bits: u64, width: int):
         """Appends the low bytes of a number in the buffer's byte order."""
-        rust:
-            let n = width as usize;
-            match self._order {
-                ByteOrder::Little => self._data.extend_from_slice(&bits.to_le_bytes()[..n]),
-                ByteOrder::Big => self._data.extend_from_slice(&bits.to_be_bytes()[8 - n..]),
-            }
+        _append_bits(self._data, self._order, bits, width)
 
     def to_bytes(self) -> bytes:
         """An independent copy of the bytes in the buffer."""
@@ -89,13 +82,13 @@ class ByteBuffer:
 class ByteReader:
     """A cursor that advances after each successful read."""
 
-    _data: bytes
+    _data: list[u8]
     _order: ByteOrder
     _at: int
 
     def __init__(self, data: own bytes, order: ByteOrder):
         """Starts at the first byte of data."""
-        self._data = data
+        self._data = _items(data)
         self._order = order
         self._at = 0
 
@@ -116,12 +109,12 @@ class ByteReader:
         """Reads exactly count bytes."""
         start = self._at
         self.skip(count) or raise
-        return self._data[start : self._at]
+        return bytes(self._data[start : self._at])
 
     def read_text(mutable self, count: int) -> str raise BytesError, ParseError:
         """Reads exactly count bytes as UTF-8."""
         self._check_count(count) or raise
-        text = self._data[self._at : self._at + count].decode() or raise
+        text = bytes(self._data[self._at : self._at + count]).decode() or raise
         self._at += count
         return text
 
@@ -148,7 +141,7 @@ class ByteReader:
 
     def read_rest(mutable self) -> bytes:
         """Reads all remaining bytes."""
-        rest = self._data[self._at :]
+        rest = bytes(self._data[self._at :])
         self._at = len(self._data)
         return rest
 
@@ -160,22 +153,54 @@ class ByteReader:
 
     def _read(mutable self, width: int) -> u64 raise BytesError:
         """Reads the bits of the next number in the chosen byte order."""
-        rust:
-            let start = self._at as usize;
-            self.skip(width)?;
-            let data = &self._data[start..self._at as usize];
-            let mut bytes = [0; 8];
+        start = self._at
+        self.skip(width) or raise
+        return _bits(self._data, self._order, start, self._at)
 
-            Ok(match self._order {
-                ByteOrder::Little => {
-                    bytes[..data.len()].copy_from_slice(data);
-                    u64::from_le_bytes(bytes)
-                }
-                ByteOrder::Big => {
-                    bytes[8 - data.len()..].copy_from_slice(data);
-                    u64::from_be_bytes(bytes)
-                }
-            })
+
+def _items(data: own bytes) -> own list[u8]:
+    """The bytes of a reader as a list."""
+    rust:
+        data
+
+
+def _bits(source: view list[u8], order: ByteOrder, start: int, end: int) -> u64:
+    """A number read from the given byte range."""
+    rust:
+        let data = &source[start as usize..end as usize];
+        let mut bytes = [0; 8];
+        match order {
+            ByteOrder::Little => {
+                bytes[..data.len()].copy_from_slice(data);
+                u64::from_le_bytes(bytes)
+            }
+            ByteOrder::Big => {
+                bytes[8 - data.len()..].copy_from_slice(data);
+                u64::from_be_bytes(bytes)
+            }
+        }
+
+
+def _append_bytes(mutable output: view list[u8], data: bytes):
+    """Adds the given bytes to the buffer."""
+    rust:
+        output.extend_from_slice(data);
+
+
+def _append_text(mutable output: view list[u8], text: str):
+    """Adds the UTF-8 bytes to the buffer."""
+    rust:
+        output.extend_from_slice(text.as_bytes());
+
+
+def _append_bits(mutable output: view list[u8], order: ByteOrder, bits: u64, width: int):
+    """Adds the low bytes of the number to the buffer."""
+    rust:
+        let n = width as usize;
+        match order {
+            ByteOrder::Little => output.extend_from_slice(&bits.to_le_bytes()[..n]),
+            ByteOrder::Big => output.extend_from_slice(&bits.to_be_bytes()[8 - n..]),
+        }
 
 
 def _integer_width(width: int) -> int:
@@ -190,7 +215,7 @@ def _float_width(width: int) -> int:
     return width
 
 
-def _empty(capacity: int) -> list[u8]:
+def _empty(capacity: int) -> own list[u8]:
     """An empty byte list with space reserved for capacity bytes."""
     rust:
         Vec::with_capacity(capacity as usize)
