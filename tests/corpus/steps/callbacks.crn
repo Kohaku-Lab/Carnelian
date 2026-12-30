@@ -1,0 +1,21 @@
+"""Pass and store a function that sees a shared list after its maker returns."""
+
+
+def counter(items: list[int]) -> (int) -> int:
+    def count(extra: int) -> int:
+        return len(items) + extra
+
+    return count
+
+
+def use(f: (int) -> int, n: int) -> int:
+    return f(n)
+
+
+def main():
+    items = [1]
+    count = counter(items)
+    items.append(2)
+    print(use(count, 3))
+    functions: list[(int) -> int] = [count, lambda n: n * 2]
+    print(functions[0](4), functions[1](4))

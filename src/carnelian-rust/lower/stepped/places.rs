@@ -9,7 +9,10 @@ use crate::types::Type;
 
 impl<'s> Stepped<'s, '_> {
     /// Something new in a slot. Nothing happens when nobody looks at it.
-    pub fn make(&mut self, into: Slot, what: &Make) -> StmtKind {
+    pub fn make(&mut self, into: Slot, what: &'s Make) -> StmtKind {
+        if let Make::Closure { params, captures, body, .. } = what {
+            return self.closure(into, params, captures, body);
+        }
         if let Make::Object { class, fields } = what {
             let made = self.object(class, fields);
             return self.first(into, made, false);

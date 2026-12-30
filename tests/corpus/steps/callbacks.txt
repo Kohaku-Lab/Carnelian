@@ -1,0 +1,38 @@
+counter
+make t5 = lambda extra keeping items:
+  call t3 = Builtin(Len)(items)
+  call t4 = Compute(Add)(t3, extra)
+  leave to the caller with t4
+name count = t5
+leave to the caller with count
+
+use
+call t2 = Value(f, n)
+leave to the caller with t2
+
+main
+make t4 = Int(1)
+make t5 = [t4]
+name items = t5
+call t6 = counter(items)
+name count = t6
+make t7 = Int(2)
+call Part(Append)(items, t7)
+make t8 = Int(3)
+call t9 = use(count, t8)
+call Builtin(Print)(t9)
+make t12 = lambda n:
+  make t10 = Int(2)
+  call t11 = Compute(Multiply)(n, t10)
+  leave to the caller with t11
+make t13 = [count, t12]
+name functions = t13
+make t14 = Int(0)
+name t15 = functions[t14]
+make t16 = Int(4)
+call t17 = Value(t15, t16)
+make t18 = Int(1)
+name t19 = functions[t18]
+make t20 = Int(4)
+call t21 = Value(t19, t20)
+call Builtin(Print)(t17, t21)

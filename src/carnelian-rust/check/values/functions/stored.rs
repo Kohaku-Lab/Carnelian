@@ -123,7 +123,12 @@ impl Checker {
                     | Type::Function(_)
             );
 
-            if !safe || variable.changes || later {
+            let shared = crate::program::by_steps()
+                && matches!(
+                    seen.ty,
+                    Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..)
+                );
+            if !(safe || shared) || variable.changes || later {
                 self.capture_error(closure, span, var, safe);
             }
         }

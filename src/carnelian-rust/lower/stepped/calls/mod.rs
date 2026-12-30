@@ -96,19 +96,25 @@ impl Stepped<'_, '_> {
                 return Some((error.method("because", vec![cause]), as_it_is));
             }
 
-            Does::Function { name: function, types } if types.is_empty() => {
-                let args = args.iter().map(|arg| self.passed(*arg)).collect();
+            Does::Value => {
+                let function = self.name(args[0]);
+                let args = args[1..].iter().map(|arg| self.passed(*arg)).collect();
+                return Some((Expr::Call { function, args }, as_it_is));
+            }
+
+            Does::Function { name: function, types, open } if types.is_empty() => {
+                let args = self.arguments(args, open);
                 let function = path(function, name);
                 return Some((Expr::Call { function, args }, as_it_is));
             }
-            Does::Method { name: method, types, .. } if types.is_empty() => {
+            Does::Method { name: method, types, open, .. } if types.is_empty() => {
                 let of = Expr::Name(self.name(args[0]));
-                let args = args[1..].iter().map(|arg| self.passed(*arg)).collect();
+                let args = self.arguments(&args[1..], open);
                 return Some((of.method(&method_name(method), args), as_it_is));
             }
 
-            Does::Static { class, name: method, types } if types.is_empty() => {
-                let args = args.iter().map(|arg| self.passed(*arg)).collect();
+            Does::Static { class, name: method, types, open } if types.is_empty() => {
+                let args = self.arguments(args, open);
                 let function = format!("{}::{}", type_name(class), method_name(method));
                 return Some((Expr::Call { function, args }, as_it_is));
             }
@@ -116,16 +122,36 @@ impl Stepped<'_, '_> {
             _ => {}
         }
 
+        self.operation(does, args, ty, into.is_some())
+    }
+
+    /// A language operation and the representation of its result.
+    fn operation(
+        &mut self,
+        does: &Does,
+        args: &[Slot],
+        ty: Type,
+        keeps: bool,
+    ) -> Option<(Expr, Keeps)> {
         let kind = self.kind(does, args, &ty)?;
         let value = program::Expr { kind, ty: ty.clone(), span: self.span };
         self.low.plan.changing.extend(value.changed().and_then(program::Expr::root));
-        let fails =
-            matches!(does, Does::Builtin(_)) && into.is_some() && is_fallible(does, args, self);
+        let fails = matches!(does, Does::Builtin(_)) && keeps && is_fallible(does, args, self);
         let made = if fails { self.low.plain(&value) } else { self.low.owned(&value) };
         self.low.plan.changing.clear();
 
+        let as_it_is: Keeps = Box::new(|value| value);
         let is_new = is_shared(&ty) && !gives_an_item(does);
         Some((made, if is_new { Box::new(shared) } else { as_it_is }))
+    }
+
+    /// Arguments for a function that borrows even the small values of its open types.
+    fn arguments(&self, args: &[Slot], open: &[usize]) -> Vec<Expr> {
+        let arg = |(at, &slot)| match open.contains(&at) {
+            true => self.looked_at(slot),
+            false => self.passed(slot),
+        };
+        args.iter().enumerate().map(arg).collect()
     }
 
     /// An argument for a function of the program.

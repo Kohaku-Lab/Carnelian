@@ -6,6 +6,13 @@ use crate::steps::{Does, Slot, Step};
 use crate::types::builtins::Method;
 use crate::types::Type;
 
+/// Argument positions whose parameters are open types.
+fn open(args: &[Expr]) -> Vec<usize> {
+    let marked =
+        |(at, arg): (usize, &Expr)| matches!(arg.kind, ExprKind::Open { .. }).then_some(at);
+    args.iter().enumerate().filter_map(marked).collect()
+}
+
 impl Writer {
     /// What a call does, once everything that it needs is in a slot. `None` is for what is no call.
     pub fn does(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
@@ -21,16 +28,21 @@ impl Writer {
         Some(match &value.kind {
             ExprKind::Call { function, types, is_told, args, .. } => {
                 let types = if *is_told { Vec::new() } else { types.clone() };
-                (Does::Function { name: function.clone(), types }, self.values(args))
+                let does = Does::Function { name: function.clone(), types, open: open(args) };
+                (does, self.values(args))
             }
+
             ExprKind::CallMethod { class, name, of, types, args, .. } => {
                 let (class, name) = (class.clone(), name.clone());
-                (Does::Method { class, name, types: types.clone() }, self.with(of, args))
+                let does = Does::Method { class, name, types: types.clone(), open: open(args) };
+                (does, self.with(of, args))
             }
 
             ExprKind::CallStatic(one) => {
                 let (class, name) = (one.class.clone(), one.name.clone());
-                (Does::Static { class, name, types: one.types.clone() }, self.values(&one.args))
+                let types = one.types.clone();
+                let does = Does::Static { class, name, types, open: open(&one.args) };
+                (does, self.values(&one.args))
             }
 
             ExprKind::Make { class, left_out, args } => {

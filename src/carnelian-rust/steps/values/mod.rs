@@ -152,13 +152,20 @@ impl Writer {
             }
 
             ExprKind::Closure(one) => {
+                let captures = self.values(&one.looks);
                 let loops = std::mem::take(&mut self.loops);
                 let body = self.block(|writer| {
                     writer.lines(&one.body);
                     one.value.iter().for_each(|value| writer.gives(value));
                 });
                 self.loops = loops;
-                Make::Closure { params: one.params.clone(), body, gives: one.gives.clone() }
+
+                Make::Closure {
+                    params: one.params.clone(),
+                    captures,
+                    body,
+                    gives: one.gives.clone(),
+                }
             }
             _ => return None,
         })

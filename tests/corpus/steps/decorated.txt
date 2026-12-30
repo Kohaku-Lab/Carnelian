@@ -1,0 +1,27 @@
+twice
+make t4 = lambda x keeping f:
+  call t2 = Value(f, x)
+  call t3 = Value(f, t2)
+  leave to the caller with t3
+leave to the caller with t4
+
+double
+make t5 = lambda x keeping f:
+  make t2 = Int(2)
+  call t3 = Value(f, x)
+  call t4 = Compute(Multiply)(t2, t3)
+  leave to the caller with t4
+leave to the caller with t5
+
+add_one
+make t1 = Int(1)
+call t2 = Compute(Add)(x, t1)
+leave to the caller with t2
+
+main
+make t0 = Int(1)
+call t1 = add_one(t0)
+call Builtin(Print)(t1)
+make t2 = Int(3)
+call t3 = add_one(t2)
+call Builtin(Print)(t3)

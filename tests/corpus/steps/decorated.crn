@@ -1,0 +1,20 @@
+"""Apply stacked decorators once, in the order nearest the function first."""
+
+
+def twice(f: (int) -> int) -> (int) -> int:
+    return lambda x: f(f(x))
+
+
+def double(f: (int) -> int) -> (int) -> int:
+    return lambda x: 2 * f(x)
+
+
+@double
+@twice
+def add_one(x: int) -> int:
+    return x + 1
+
+
+def main():
+    print(add_one(1))
+    print(add_one(3))

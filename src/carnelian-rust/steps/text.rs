@@ -131,8 +131,16 @@ impl Text<'_> {
 
             Make::Object { class, fields } => format!("{class}({})", self.slots(fields)),
             Make::Variant { of, name, parts } => format!("{of}.{name}({})", self.slots(parts)),
-            Make::Closure { params, body, .. } => {
-                let head = format!("make {} = lambda {}:", self.slot(into), self.slots(params));
+
+            Make::Closure { params, captures, body, .. } => {
+                let kept = if captures.is_empty() {
+                    String::new()
+                } else {
+                    format!(" keeping {}", self.slots(captures))
+                };
+
+                let head =
+                    format!("make {} = lambda {}{kept}:", self.slot(into), self.slots(params));
                 return self.below(&head, body);
             }
             other => format!("{other:?}"),

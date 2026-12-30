@@ -56,10 +56,8 @@ fn inside(ty: &Type) -> String {
         Type::Param(one) if one.name == "Self" => "Self".to_owned(),
         Type::Param(one) => type_name(&one.name),
         Type::Any(name, is_class) => format!("Box<dyn {}>", any_name(name, *is_class)),
-        Type::Function(_) => {
-            let borrowed = read(ty);
-            format!("std::sync::Arc<{} + Send + Sync>", &borrowed[1..])
-        }
+        Type::Function(_) if by_steps() => format!("std::rc::Rc<{}>", callback(ty)),
+        Type::Function(_) => format!("std::sync::Arc<{} + Send + Sync>", callback(ty)),
 
         Type::Enum(one) => type_name(&one.name),
         Type::Distinct(name, _) => type_name(name),
@@ -105,26 +103,26 @@ pub fn read(ty: &Type) -> String {
         Type::List(item) => format!("&[{}]", owned(item)),
         Type::Rust(_) => format!("&{}", owned(ty)),
         Type::Any(name, is_class) => format!("&dyn {}", any_name(name, *is_class)),
-        Type::Function(one) => {
-            let takes = one.takes.iter().map(|taken| match taken.is_open {
-                true => format!("&{}", owned(&taken.ty)),
-                false => read(&taken.ty),
-            });
-
-            let takes: Vec<String> = takes.collect();
-            let gives = match &one.gives {
-                Type::None => String::new(),
-                ty => format!(" -> {}", owned(ty)),
-            };
-            match gives.is_empty() {
-                true => format!("&dyn Fn({})", takes.join(", ")),
-                false => format!("&dyn Fn({}){gives}", takes.join(", ")),
-            }
-        }
+        Type::Function(_) if !by_steps() => format!("&{}", callback(ty)),
 
         ty if !ty.is_plain() => format!("&{}", owned(ty)),
         _ => owned(ty),
     }
+}
+
+/// The callable behind a stored function or a borrowed one.
+fn callback(ty: &Type) -> String {
+    let Type::Function(one) = ty else { unreachable!() };
+    let takes = one.takes.iter().map(|taken| match taken.is_open {
+        true => format!("&{}", owned(&taken.ty)),
+        false => read(&taken.ty),
+    });
+    let takes = takes.collect::<Vec<_>>().join(", ");
+    let gives = match &one.gives {
+        Type::None => String::new(),
+        ty => format!(" -> {}", owned(ty)),
+    };
+    format!("dyn Fn({takes}){gives}")
 }
 
 /// The Rust type of a result that looks at what the function was given.

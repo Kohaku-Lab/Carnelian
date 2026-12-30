@@ -10,6 +10,7 @@
 //! - `calls`: what a call does, written as the value that it stands for
 
 mod calls;
+mod closures;
 mod failing;
 mod lines;
 mod opening;

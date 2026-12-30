@@ -138,6 +138,7 @@ pub enum Make {
     /// A function that looks at the slots around it.
     Closure {
         params: Vec<Slot>,
+        captures: Vec<Slot>,
         body: Vec<Line>,
         gives: Type,
     },
@@ -184,18 +185,22 @@ pub enum Does {
     Function {
         name: String,
         types: Vec<Type>,
+        /// The arguments taken as type parameters even when the caller knows their type.
+        open: Vec<usize>,
     },
     /// A method of a class of the program. The object comes first.
     Method {
         class: String,
         name: String,
         types: Vec<Type>,
+        open: Vec<usize>,
     },
     /// A `@staticmethod` or `@classmethod`.
     Static {
         class: String,
         name: String,
         types: Vec<Type>,
+        open: Vec<usize>,
     },
     /// Makes an object the way its class says. It says itself what the fields at `left_out` are.
     New {

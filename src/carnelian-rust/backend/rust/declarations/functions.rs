@@ -4,6 +4,7 @@ use crate::backend::rust::docs::doc;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::lower::forms::Function;
+use crate::program::by_steps;
 
 /// Writes a function that stands `deep` steps from the left edge.
 pub fn function(out: &mut Rust, deep: usize, one: &Function) {
@@ -58,18 +59,29 @@ fn decorated(out: &mut Rust, one: &Function) {
     let origin = Some(one.span);
     let params = one.params.iter().map(|p| p.ty.as_str()).collect::<Vec<_>>().join(", ");
     let result = one.gives.as_ref().map_or(String::new(), |ty| format!(" -> {ty}"));
-    let ty = format!("std::sync::Arc<dyn Fn({params}){result} + Send + Sync>");
+    let signature = format!("dyn Fn({params}){result}");
     let names = one.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
 
     let mut body = Rust::default();
     body.in_scope(&one.written, |body| block(body, 2, &one.body));
     let original = free(one, &body.text, "original");
     let wrapped = free(one, &body.text, "WRAPPED");
-    let start = format!("std::sync::Arc::new({original})");
+
+    let pointer = if by_steps() { "std::rc::Rc" } else { "std::sync::Arc" };
+    let ty = if by_steps() {
+        format!("{pointer}<{signature}>")
+    } else {
+        format!("{pointer}<{signature} + Send + Sync>")
+    };
+    let start = format!("{pointer}::new({original})");
+    let start = if by_steps() { format!("({start} as {ty})") } else { start };
+
     let applied = one.decorators.iter().rev().fold(start, |f, mark| {
         let here = if mark.contains("::") { "" } else { "self::" };
-        format!("{here}{mark}({f})")
+        let borrow = if by_steps() { "&" } else { "" };
+        format!("{here}{mark}({borrow}{f})")
     });
+
     let original = Function { name: original, public: false, ..one.clone() };
     let mut wrapper = one.clone();
     wrapper.params.iter_mut().for_each(|p| p.mutable = false);
@@ -79,10 +91,19 @@ fn decorated(out: &mut Rust, one: &Function) {
     out.append(body);
     out.line(1, "}", origin);
 
-    let lock = "std::sync::LazyLock";
-    out.line(1, &format!("\nstatic {wrapped}: {lock}<{ty}> ="), origin);
-    out.line(2, &format!("{lock}::new(|| {applied});"), origin);
-    out.line(1, &format!("{wrapped}({names})"), origin);
+    if by_steps() {
+        let call = free(one, "", "call");
+        out.line(1, "std::thread_local! {", origin);
+        out.line(2, &format!("static {wrapped}: {ty} = {applied};"), origin);
+        out.line(1, "}", origin);
+        out.line(1, &format!("{wrapped}.with(|{call}| {call}({names}))"), origin);
+    } else {
+        let lock = "std::sync::LazyLock";
+        out.line(1, &format!("\nstatic {wrapped}: {lock}<{ty}> ="), origin);
+        out.line(2, &format!("{lock}::new(|| {applied});"), origin);
+        out.line(1, &format!("{wrapped}({names})"), origin);
+    }
+
     out.line(0, "}", origin);
 }
 
