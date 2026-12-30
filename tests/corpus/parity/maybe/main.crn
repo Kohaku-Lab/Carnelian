@@ -16,7 +16,7 @@ def find(users: list[User], name: str) -> User | None:
     return None
 
 
-def first(xs: list[int], least: int) -> int | None:
+def first(xs: view list[int], least: int) -> int | None:
     found: int | None = None
     for x in xs:
         if found is None and x >= least:
@@ -62,7 +62,7 @@ def values(xs: list[int | None]) -> str:
     return f"{known} {zeros} {both} {xs} {None in xs} {3 in xs}"
 
 
-def loops(xs: list[int]) -> str:
+def loops(xs: view list[int]) -> str:
     seen: dict[int, str] = {}
     last: int | None = None
     total = 0
@@ -92,7 +92,7 @@ def compared(a: int | None, b: int | None, text: str | None) -> str:
     return f"{same} {is_three} {is_a} {is_true} {any_text} {a is None or a > 2}"
 
 
-def answer(xs: list[int], text: str) -> str:
+def answer(xs: view list[int], text: str) -> str:
     users = [User("ann", first(xs, 2)), User("bob", tags=["x"]), User("eve", 0)]
     found = find(users, text)
     team = Team(clone(users), clone(find(users, "bob")))
@@ -104,7 +104,7 @@ def answer(xs: list[int], text: str) -> str:
     a = maybe[0] if maybe else None
     names = {user.name: user.age for user in users}
     parts = [
-        describe(found, text, xs),
+        describe(found, text, xs[:]),
         describe(find(users, "bob"), None),
         describe(None, text),
         str(older(users[0])),

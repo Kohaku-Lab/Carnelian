@@ -45,7 +45,7 @@ def nested(words: list[str]) -> str:
     return ";".join([f"{key}:{'.'.join(table[key])}" for key in keys])
 
 
-def flags(numbers: list[int]) -> str:
+def flags(numbers: view list[int]) -> str:
     seen = {True: 0, False: 0}
     for n in numbers:
         seen[n > 2] += n
@@ -54,7 +54,7 @@ def flags(numbers: list[int]) -> str:
     return f"{seen[True]} {seen[False]} {sum([v for v in squares.values()])} {len(squares)} {same}"
 
 
-def answer(numbers: list[int], text: str) -> str:
+def answer(numbers: view list[int], text: str) -> str:
     words = text.split()
     counts = count(words)
     parts = [shown(counts), changed(counts), nested(words), flags(numbers), str(bool_of(counts))]

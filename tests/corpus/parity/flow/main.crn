@@ -46,7 +46,7 @@ def ranges(a: int, b: int, step: int) -> list[int]:
     return out + [i for i in range(a)] + [i for i in range(b, a)]
 
 
-def pairs(xs: list[int], text: str) -> str:
+def pairs(xs: view list[int], text: str) -> str:
     out = ""
     for i, (x, letter) in enumerate(zip(xs, text), 1):
         out += f"{i}{letter}{x} "
@@ -57,7 +57,7 @@ def pairs(xs: list[int], text: str) -> str:
     return out
 
 
-def until(xs: list[int], limit: int) -> int:
+def until(xs: view list[int], limit: int) -> int:
     total = 0
     at = 0
     while True:
@@ -79,9 +79,9 @@ def swap(a: list[int], b: list[int], n: int) -> list[int]:
     return first[:2] + second
 
 
-def answer(xs: list[int], text: str, a: int, b: int, step: int) -> str:
+def answer(xs: view list[int], text: str, a: int, b: int, step: int) -> str:
     parts = [sign(a), str(steps(abs(b) + 1)), pairs(xs, text), str(until(xs, a))]
-    lists = [primes(b * 3), ranges(a, b, step), swap(xs, [a, b], abs(a))]
+    lists = [primes(b * 3), ranges(a, b, step), swap(xs[:], [a, b], abs(a))]
     for one in lists:
         parts.append(",".join([str(n) for n in one]))
     return "|".join(parts)

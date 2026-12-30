@@ -3,19 +3,19 @@ class Point:
     y: float
 
 
-def ordered(a: int, b: int, x: float) -> list[bool]:
+def ordered(a: int, b: int, x: float) -> own list[bool]:
     return [a < b, a <= b, a == b, a != b, a > b, a >= b, a < x, x <= a, a == x, x != b, x < x]
 
 
-def chained(a: int, b: int, c: int) -> list[bool]:
+def chained(a: int, b: int, c: int) -> own list[bool]:
     return [a < b < c, a <= b <= c, a == b == c, a < b > c, 0 <= a < 3]
 
 
-def either(a: int, b: int, text: str) -> list[int]:
+def either(a: int, b: int, text: str) -> own list[int]:
     return [a or b, a and b, a or b or 7, len(text or "none"), len(text and "some"), a and b or 5]
 
 
-def true(a: int, x: float, text: str, numbers: list[int]) -> list[bool]:
+def true(a: int, x: float, text: str, numbers: view list[int]) -> own list[bool]:
     return [
         not a,
         not x,
@@ -32,9 +32,9 @@ def chosen(a: int, b: int, text: str) -> str:
     return text if a < b else "same" if a == b else "more"
 
 
-def found(a: int, text: str, numbers: list[int]) -> list[bool]:
+def found(a: int, text: str, numbers: view list[int]) -> own list[bool]:
     words = [text, "b"]
-    rows = [numbers, [a]]
+    rows = [numbers[:], [a]]
     points = [Point(a, 0.5), Point(1, 1.0)]
     return [
         a in numbers,
@@ -54,5 +54,5 @@ def found(a: int, text: str, numbers: list[int]) -> list[bool]:
     ]
 
 
-def kept(numbers: list[int], a: int) -> list[int]:
+def kept(numbers: view list[int], a: int) -> own list[int]:
     return [n for n in numbers if n and n != a or n > 3 if not n == 2]

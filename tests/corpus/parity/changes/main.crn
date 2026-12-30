@@ -76,7 +76,7 @@ def grid(n: int, m: int) -> list[list[int]]:
     return rows
 
 
-def answer(xs: list[int], names: str, by: int) -> str:
+def answer(xs: view list[int], names: str, by: int) -> str:
     shop = Shop()
     out: list[str] = []
     for name, n in zip(names, xs):
