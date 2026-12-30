@@ -178,6 +178,7 @@ impl Checker {
             raises,
             types: Vec::new(),
             looks_into: Vec::new(),
+            temporary: None,
         }));
 
         match raises {

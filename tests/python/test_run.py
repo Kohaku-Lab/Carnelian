@@ -44,8 +44,7 @@ def main():
     for arg in group.get_args():
         print(str(arg))
     for entry in WalkDir("pages") or stop:
-        path = entry.path()
-        print(str(path.display()))
+        print(entry.path().display())
 """
     expected = f"src\ndst\npages\n{Path('pages/tea.txt')}\n"
     assert run(folder, program) == (0, expected, "")
@@ -53,6 +52,24 @@ def main():
     assert code != 0 and "or stop" in error, error
     code, _, error = run(folder, program + "    kept = group.get_args()\n")
     assert code != 0 and "for one in group.get_args():" in error, error
+
+
+def test_a_temporary_loan_ends_with_its_expression(folder: Path):
+    """An immediate result may borrow a temporary; one kept for the next line may not."""
+    program = """from rust.regex import Regex
+from rust.url import Url
+
+
+def main():
+    url = Url.parse("https://example.test/") or stop
+    print((url.host() or stop).to_string())
+    word = Regex("ab") or stop
+    print(word.find(" abc ".strip()) is not None)
+"""
+    assert run(folder, program) == (0, "example.test\nTrue\n", "")
+    kept = '    found = word.find(" abc ".strip())\n    print(found is not None)\n'
+    code, _, error = run(folder, program + kept)
+    assert code != 0 and "has no name that stays" in error, error
 
 
 def test_csv_records_stream_from_stdin(folder: Path):

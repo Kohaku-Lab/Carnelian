@@ -191,6 +191,10 @@ impl Checker {
                 found.push(rule.of.clone());
             }
         }
+
+        if self.has_rust_trait(&ty, "std::fmt::Display") {
+            found.push("std::string::ToString".to_owned());
+        }
         found
     }
 }

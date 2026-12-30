@@ -146,7 +146,7 @@ impl Checker {
     /// `of.name(args)`, where `of` is a value of a crate.
     pub fn call_on_rust(
         &mut self,
-        of: Expr,
+        mut of: Expr,
         name: &tree::Name,
         written: Written,
     ) -> (ExprKind, Type) {
@@ -178,6 +178,7 @@ impl Checker {
 
                 None => match self.of_another(&of.ty, &name.text) {
                     Some((known, signature)) => {
+                        Self::borrow_receiver(&mut of);
                         (RustName::Method(name.text.clone()), signature, known)
                     }
                     None => {
@@ -195,6 +196,14 @@ impl Checker {
             return self.not_called(written.args);
         }
         self.call_rust(Called { path, name: &name.text, of: Some(of), known }, &signature, written)
+    }
+
+    /// Keeps a borrowed path when the next method takes `&Path`, not its owned `PathBuf`.
+    fn borrow_receiver(of: &mut Expr) {
+        let ExprKind::Rust(call) = &mut of.kind else { return };
+        if !call.raises && call.gives == Shape::Path {
+            call.gives = Shape::TypeRef("std::path::Path".to_owned(), Vec::new());
+        }
     }
 
     /// `of.name(args)`, where `of` is of an open type that has traits of crates.

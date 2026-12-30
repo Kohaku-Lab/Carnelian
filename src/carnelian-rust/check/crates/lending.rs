@@ -10,48 +10,46 @@ use crate::source::Span;
 use crate::syntax::tree;
 
 impl Checker {
-    /// The variables that the result of a call looks into.
+    /// The owners and any temporary that the result of a Rust call borrows.
     pub fn looked_into(
-        &mut self,
+        &self,
         signature: &Signature,
         of: Option<&Expr>,
         args: &[Expr],
-    ) -> Vec<VarId> {
+    ) -> (Vec<VarId>, Option<Span>) {
         let mut found = HashSet::new();
+        let mut temporary = None;
         for at in &signature.lends {
-            self.lend_out(&args[*at], &mut found);
+            temporary = self.lend_out(&args[*at], &mut found).or(temporary);
         }
 
-        // What a method finds in a value may look into the same things as that.
         if let Some(of) = of {
-            found.extend(self.owners(of));
             if signature.lends_itself {
-                self.lend_out(of, &mut found);
+                temporary = self.lend_out(of, &mut found).or(temporary);
+            } else {
+                found.extend(self.owners(of));
             }
         }
 
-        let mut found: Vec<VarId> = found.into_iter().collect();
+        let mut found: Vec<_> = found.into_iter().collect();
         found.sort_unstable();
-        found
+        (found, temporary)
     }
 
-    /// Notes what holds a value that something looks into. It needs a name, so that it stays.
-    fn lend_out(&mut self, value: &Expr, found: &mut HashSet<VarId>) {
+    /// Follows a borrowed reference to its owner, stopping at an owned temporary.
+    fn lend_out(&self, value: &Expr, found: &mut HashSet<VarId>) -> Option<Span> {
         found.extend(self.owners(value));
-
-        match value.root() {
-            _ if matches!(value.kind, ExprKind::Text(_) | ExprKind::Broken) => {}
-            Some(root) if self.can_lend(value, root) => {
-                found.insert(root);
-            }
-
-            root => {
-                let message = "the result looks into this, which has no name that stays";
-                let write = if root.is_some() { "looked = clone(...)" } else { "looked = ..." };
-                let wrong = Diagnostic::new(Kind::Type, value.span, message);
-                self.found.push(wrong.or("give it one on a line before", write));
-            }
+        match &value.kind {
+            ExprKind::Text(_) | ExprKind::Broken => return None,
+            ExprKind::Rust(call) if call.lends_reference() => return call.temporary,
+            _ => {}
         }
+
+        if let Some(root) = value.root().filter(|root| self.can_lend(value, *root)) {
+            found.insert(root);
+            return None;
+        }
+        Some(value.span)
     }
 
     /// Whether a value in the variable `root` stays where it is while the function goes on.
@@ -86,9 +84,33 @@ impl Checker {
             return;
         }
 
+        if self.vars[var].role != Role::Item {
+            self.check_temporary(value);
+        }
         let owners = self.owners(value);
         self.pin(&owners);
         self.vars[var].looks_into = owners.into_iter().collect();
+    }
+
+    /// Checks the lifetime of the result that survives the statement.
+    fn check_temporary(&mut self, value: &Expr) {
+        match &value.kind {
+            ExprKind::Rust(call) => {
+                let Some(span) = call.temporary else { return };
+                let message = "the result looks into this, which has no name that stays";
+                let wrong = Diagnostic::new(Kind::Type, span, message);
+                self.found.push(wrong.or("give it one on a line before", "looked = ..."));
+            }
+
+            ExprKind::Handled { call, .. } => self.check_temporary(call),
+            ExprKind::Hold { body, .. } => self.check_temporary(body),
+            ExprKind::Known(inner) | ExprKind::Some(inner) => self.check_temporary(inner),
+            ExprKind::Choice { yes, no, .. } => {
+                self.check_temporary(yes);
+                self.check_temporary(no);
+            }
+            _ => {}
+        }
     }
 
     /// An entry remains in its dictionary until the last use of its name.

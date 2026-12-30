@@ -2,6 +2,7 @@
 
 use crate::imports::Shape;
 use crate::program::{Expr, VarId};
+use crate::source::Span;
 use crate::types::Type;
 
 /// A call of a function or a method of a crate.
@@ -21,9 +22,19 @@ pub struct RustCall {
     pub types: Vec<Option<Type>>,
     /// The variables that the result looks into.
     pub looks_into: Vec<VarId>,
+    /// The expression that would have to outlive this statement if the result were kept.
+    pub temporary: Option<Span>,
 }
 
 impl RustCall {
+    /// Whether the result is itself a reference rather than an object containing references.
+    pub fn lends_reference(&self) -> bool {
+        matches!(
+            self.gives,
+            Shape::TypeRef(..) | Shape::Seen(_) | Shape::Text | Shape::Bytes | Shape::Items(_)
+        )
+    }
+
     /// Whether it gives a part of what it is called on, to be changed on the same line.
     pub fn gives_part(&self) -> bool {
         self.gives.is_part()

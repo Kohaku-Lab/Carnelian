@@ -23,13 +23,7 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
-        let signature = self.select_form(&mut called, signature, written);
-        let head = |one: Signature| {
-            self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
-            self.head_of(&one, &called.known).map(|head| (one, head))
-        };
-
-        let (signature, head) = match signature.and_then(head) {
+        let (signature, head) = match self.call_head(&mut called, signature, written) {
             Ok(made) => made,
             Err(why) => {
                 let message = format!("`{}` cannot be called from here: {why}", called.name);
@@ -56,23 +50,67 @@ impl Checker {
         self.keeps_no_hold(&signature, &chosen.gives, called.name, span);
 
         // What the result looks into, and what happens to the value.
-        let looks_into = match chosen.gives.foreign_in(|one| one.borrows).is_some() {
-            true => self.looked_into(&signature, called.of.as_ref(), &args),
-            false => Vec::new(),
-        };
+        let (looks_into, temporary) = self.call_loans(&signature, &chosen.gives, &called, &args);
         let of = called.of.map(|of| self.receives(of, &signature, written.call));
 
         let types = said_types(&signature, &known);
-        let name = match called.path {
-            RustName::OfType(path, _, name) => {
-                RustName::OfType(path.clone(), self.args_said(&path, &signature, &known), name)
-            }
-            name => name,
-        };
+        let name = self.qualified(called.path, &signature, &known);
         let raises = signature.raises.is_some();
         let is_async = signature.is_async;
-        let kind = RustCall { name, of, args, takes, gives, raises, types, looks_into, is_async };
+
+        let kind = RustCall {
+            name,
+            of,
+            args,
+            takes,
+            gives,
+            raises,
+            types,
+            looks_into,
+            temporary,
+            is_async,
+        };
+
         self.called(ExprKind::Rust(Box::new(kind)), &chosen, waiting, written.call)
+    }
+
+    /// The name of an associated function with its concrete receiver arguments.
+    fn qualified(&self, name: RustName, signature: &Signature, known: &Chosen) -> RustName {
+        match name {
+            RustName::OfType(path, _, method) => {
+                let args = self.args_said(&path, signature, known);
+                RustName::OfType(path, args, method)
+            }
+            other => other,
+        }
+    }
+
+    /// The signature and its checked head, including any concrete receiver arguments.
+    fn call_head(
+        &self,
+        called: &mut Called,
+        signature: &Callable,
+        written: Written,
+    ) -> Result<(Signature, Head), String> {
+        let one = self.select_form(called, signature, written)?;
+        self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
+        let head = self.head_of(&one, &called.known)?;
+        Ok((one, head))
+    }
+
+    /// Any loans that can reach the next call or a new binding.
+    fn call_loans(
+        &self,
+        sig: &Signature,
+        ty: &Type,
+        called: &Called,
+        args: &[Expr],
+    ) -> (Vec<crate::program::VarId>, Option<Span>) {
+        if ty.foreign_in(|one| one.borrows).is_some() || sig.lends_itself || !sig.lends.is_empty() {
+            self.looked_into(sig, called.of.as_ref(), args)
+        } else {
+            (Vec::new(), None)
+        }
     }
 
     /// The open types of a call, as far as the brackets and the result tell them. In the brackets stand those
