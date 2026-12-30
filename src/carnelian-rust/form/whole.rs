@@ -39,6 +39,7 @@ pub fn module_with_defaults(
     stands_alone: bool,
 ) -> (rust::Module, BTreeMap<usize, Expr>) {
     let reach = Reach::new(program);
+
     let bodies: Vec<(String, Body)> = program
         .all_functions()
         .filter_map(|(one, class)| {
@@ -107,6 +108,7 @@ impl Whole<'_> {
             (&self.errors, self.places),
             helpers,
         );
+
         plain.sources = self.nicer.sources(&body, &homes);
         plain.write(made);
         self.parses.borrow_mut().append(&mut plain.parses);

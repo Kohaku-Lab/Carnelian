@@ -36,6 +36,7 @@ impl Plain<'_> {
                 let function = self.function(name, types);
                 Expr::Call { function, args }
             }
+
             Does::Method { name, types, open, .. } => {
                 let of = self.receiver(line, args[0]);
                 let args = self.arguments(line, args, open, 1);
@@ -61,20 +62,9 @@ impl Plain<'_> {
             Does::Crate(call) => self.of_crate(line, call, args),
             Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
 
-            // A thing that somebody has alone from now on, or that everybody has from now on.
-            Does::HandsOver => self.given(line, 0),
-            Does::Holds => {
-                let given = self.given(line, 0);
-                self.held_by_all(&self.body.slots[args[0]].ty, given)
+            Does::HandsOver | Does::Holds | Does::HoldsLent | Does::LetGo | Does::Looks(_) => {
+                self.handed(line, does.itself(), args[0])
             }
-            Does::HoldsLent => {
-                let is_changed = matches!(self.homes.kinds[args[0]], Home::Change(_));
-                let name = if is_changed { "LentMut" } else { "Lent" };
-                Expr::call(&format!("carnelian_std::own::{name}::new"), self.name(args[0]))
-            }
-            Does::LetGo => Expr::Unit,
-            Does::Looks(true) => self.changed(args[0]),
-            Does::Looks(false) => self.looked_at(args[0]),
 
             does => match crate::homes::operation(self.body, does, args, into) {
                 Some(contract) if !contract.rust.is_empty() => {
@@ -85,9 +75,32 @@ impl Plain<'_> {
         }
     }
 
+    /// A thing that goes from one who has it to another, or that is lent.
+    fn handed(&mut self, line: &Line, does: &Does, of: Slot) -> Expr {
+        match does {
+            // A thing that somebody has alone from now on, or that everybody has from now on.
+            Does::HandsOver => self.given(line, 0),
+            Does::Holds => {
+                let given = self.given(line, 0);
+                self.held_by_all(&self.body.slots[of].ty, given)
+            }
+
+            Does::HoldsLent => {
+                let is_changed = matches!(self.homes.kinds[of], Home::Change(_));
+                let name = if is_changed { "LentMut" } else { "Lent" };
+                Expr::call(&format!("carnelian_std::own::{name}::new"), self.name(of))
+            }
+            Does::LetGo => Expr::Unit,
+            Does::Looks(true) => self.changed(of),
+            Does::Looks(false) => self.looked_at(of),
+            _ => self.no_rust("this way to hand something over"),
+        }
+    }
+
     /// The arguments behind the first `from`. A type that is open gets even small values by reference.
     fn arguments(&mut self, line: &Line, args: &[Slot], open: &[usize], from: usize) -> Vec<Expr> {
         let args = args.iter().enumerate().skip(from);
+
         let args = args.map(|(at, slot)| {
             let ty = &self.body.slots[*slot].ty;
             match (open.contains(&(at - from)), ty) {
@@ -97,6 +110,7 @@ impl Plain<'_> {
                     Home::View(_) => self.another(*slot).borrow(),
                     _ => self.name(*slot).borrow(),
                 },
+
                 _ => self.given(line, at),
             }
         });

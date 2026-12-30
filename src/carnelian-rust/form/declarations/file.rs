@@ -48,6 +48,7 @@ pub fn module(
         &mut BTreeSet<Helper>,
         &mut BTreeSet<String>,
     ),
+
     mut value: impl FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr,
     standard: impl FnMut(&Program, &SourceFile) -> rust::Module,
 ) -> rust::Module {
@@ -116,6 +117,7 @@ pub fn defaults(
 ) -> BTreeMap<usize, rust::Expr> {
     let functions =
         program.functions.iter().filter(|one| one.is_python).flat_map(|one| &one.params);
+
     let classes = program.classes.iter().filter(|one| one.is_python).flat_map(|one| {
         let methods = one.maker.iter().chain(&one.methods);
         one.fields.iter().chain(methods.flat_map(|f| &f.params))
@@ -145,6 +147,7 @@ impl File<'_> {
             .iter()
             .map(|one| {
                 let is_made = !one.value.is_static_value();
+
                 let ty = &one.value.ty;
                 let written = match (is_made, ty) {
                     (false, Type::Str) => "&str".to_owned(),
