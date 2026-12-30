@@ -67,6 +67,41 @@ def build(name: str, programs: dict[str, str]) -> dict[str, Path]:
     return {program: target / f"{file}{suffix}" for program, file in files.items()}
 
 
+def standalone(source: Path) -> str:
+    """Compile a single-file case without scanning unrelated projects for subclasses."""
+    local = TARGET / "standalone" / source.parent.name / source.stem / source.name
+    local.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, local)
+    return to_rust(local)
+
+
+def build_group(name: str, programs: dict[str, str]) -> Path:
+    """One binary for the group, with a named Rust source file for each case's diagnostics."""
+    folder = TARGET / name
+    src = folder / "src"
+    renew(folder / "Cargo.toml", MANIFEST.replace("NAME", name))
+    modules = []
+    arms = []
+    for case, rust in programs.items():
+        module = f"case_{case}"
+        renew(src / f"{module}.rs", rust + "\npub(super) fn run_case() { main() }\n")
+        modules.append(f"mod {module};")
+        arms.append(f'        "{case}" => {module}::run_case(),')
+
+    main = [
+        *modules,
+        "fn main() {",
+        '    match std::env::args().nth(1).expect("case name").as_str() {',
+        *arms,
+        '        other => panic!("unknown case: {other}"),',
+        "    }",
+        "}",
+    ]
+    renew(src / "main.rs", "\n".join(main) + "\n")
+    target = cargo_build(folder, "--bin", f"made-{name}")
+    return target / (f"made-{name}" + (".exe" if os.name == "nt" else ""))
+
+
 def environment() -> dict[str, str]:
     """What cargo is told in every test. With other flags it would build the same crates again."""
     return os.environ | {

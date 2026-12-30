@@ -8,21 +8,21 @@ from pathlib import Path
 
 import pytest
 from as_python import as_python
-from crates import build, to_rust
+from crates import build, build_group, standalone, to_rust
 
 BOTH = Path(__file__).resolve().parents[1] / "corpus" / "both"
 PROGRAMS = sorted(BOTH.glob("*.crn"))
 
 
 @pytest.fixture(scope="module")
-def binaries() -> dict[str, Path]:
-    """Each program, with a `main.rs` that calls its `main`."""
+def binary() -> Path:
+    """All programs, each with an entry point that calls its `main`."""
     main = "\nfn main() {\n    made::main()\n}\n"
     programs = {
-        program.stem: f"#[allow(dead_code)]\nmod made {{\n{to_rust(program)}}}\n{main}"
+        program.stem: f"#[allow(dead_code)]\nmod made {{\n{standalone(program)}}}\n{main}"
         for program in PROGRAMS
     }
-    return build("both", programs)
+    return build_group("both", programs)
 
 
 QUESTIONS = """def main():
@@ -50,8 +50,8 @@ def test_input_prompt_line_ends_and_eof():
 
 
 @pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
-def test_python_and_rust_print_the_same(program: Path, binaries: dict[str, Path]):
-    ran = subprocess.run([binaries[program.stem]], capture_output=True, encoding="utf-8")
+def test_python_and_rust_print_the_same(program: Path, binary: Path):
+    ran = subprocess.run([binary, program.stem], capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, ran.stderr
 
     said = io.StringIO()

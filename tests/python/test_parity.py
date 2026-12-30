@@ -7,30 +7,30 @@ from types import SimpleNamespace
 
 import pytest
 from as_python import as_python
-from crates import build, to_rust
+from crates import build_group, standalone
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus" / "parity"
 FOLDERS = sorted(CORPUS.iterdir())
 
 
 @pytest.fixture(scope="module")
-def binaries() -> dict[str, Path]:
+def binary() -> Path:
     """The program of each case, built around its `use.rs`."""
     programs = {}
     for case in FOLDERS:
         use = (case / "use.rs").read_text(encoding="utf-8")
-        programs[case.name] = f"mod made {{\n{to_rust(case / 'main.crn')}}}\n{use}"
-    return build("parity", programs)
+        programs[case.name] = f"mod made {{\n{standalone(case / 'main.crn')}}}\n{use}"
+    return build_group("parity", programs)
 
 
 @pytest.mark.parametrize("case", FOLDERS, ids=lambda case: case.name)
-def test_python_and_rust_give_the_same(case: Path, binaries: dict[str, Path]):
+def test_python_and_rust_give_the_same(case: Path, binary: Path):
     cases = SimpleNamespace(**runpy.run_path(str(case / "cases.py")))
     lines = cases.lines()
     assert len(lines) >= 30
 
     ran = subprocess.run(
-        [binaries[case.name]],
+        [binary, case.name],
         input="\n".join(lines),
         capture_output=True,
         encoding="utf-8",

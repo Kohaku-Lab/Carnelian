@@ -15,7 +15,18 @@ from types import SimpleNamespace
 
 import pytest
 from as_python import as_python
-from crates import LIBRARY, TARGET, build, build_extension, cargo_build, environment, renew, to_rust
+from crates import (
+    LIBRARY,
+    TARGET,
+    build,
+    build_extension,
+    build_group,
+    cargo_build,
+    environment,
+    renew,
+    standalone,
+    to_rust,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
@@ -119,27 +130,25 @@ def carnelian(*args: str, folder: Path) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.fixture(scope="module")
-def binaries() -> dict[str, Path]:
+def binary() -> Path:
     """Each example as a program: a topic with its own `main`, the others with their `main.rs`."""
     programs = {}
     for topic in TOPICS:
-        module = f"mod made {{\n{to_rust(source(topic))}}}\n"
+        module = f"mod made {{\n{standalone(source(topic))}}}\n"
         programs[topic.name] = module + "fn main() {\n    made::main()\n}\n"
 
     for program in PROGRAMS:
         line = f"mod {program.name};\n"
         main = (program / "main.rs").read_text(encoding="utf-8")
         assert line in main
-        module = f"mod {program.name} {{\n{to_rust(source(program))}}}\n"
+        module = f"mod {program.name} {{\n{standalone(source(program))}}}\n"
         programs[program.name] = main.replace(line, module)
-    return build("examples", programs)
+    return build_group("examples", programs)
 
 
 @pytest.mark.parametrize("example", TOPICS + PROGRAMS, ids=name_of)
-def test_an_example_prints_what_it_should(example: Path, binaries: dict[str, Path]):
-    ran = subprocess.run(
-        [binaries[example.name]], capture_output=True, encoding="utf-8", check=False
-    )
+def test_an_example_prints_what_it_should(example: Path, binary: Path):
+    ran = subprocess.run([binary, example.name], capture_output=True, encoding="utf-8", check=False)
     assert ran.stdout == expected(example)
 
     # `stopped.txt` belongs to one that ends with an error on purpose.
