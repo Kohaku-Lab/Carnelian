@@ -4,7 +4,7 @@ use crate::lower::declarations::{asked_place, AskedPlace, Lowerer};
 use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::names::name as rust_name;
 use crate::lower::plan::place as in_memory;
-use crate::lower::statements::assign::computes;
+use crate::lower::statements::assign::{computes, has_exit, join_parts};
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, VarId};
 use crate::types::builtins::Method;
@@ -52,6 +52,45 @@ impl Lowerer<'_> {
             false => StmtKind::Assign { place: one, value },
         };
         Some(vec![begin, line])
+    }
+
+    /// `place = place + more` as in-place `push_str` / `extend` on a field, index, or dict entry.
+    pub fn put_longer(
+        &mut self,
+        place: &program::Expr,
+        value: &program::Expr,
+    ) -> Option<Vec<StmtKind>> {
+        if !matches!(place.ty, Type::Str | Type::Bytes | Type::List(_)) || !place.is_fixed() {
+            return None;
+        }
+        let root = place.root()?;
+        let parts = join_parts(value);
+        let [first, others @ ..] = parts.as_slice() else {
+            return None;
+        };
+
+        let is_simple = others
+            .iter()
+            .all(|part| !part.vars().contains(&root) && !has_exit(part) && part.ty == place.ty);
+        if others.is_empty() || !self.is_before(place, first) || !is_simple {
+            return None;
+        }
+
+        if let [only] = others {
+            let target = self.place(place).expr;
+            return Some(vec![self.append_part(target, only)]);
+        }
+
+        let found = self.place(place);
+        let found = match found.rep {
+            Rep::MutRef => found.expr,
+            _ => Expr::BorrowMut(Box::new(found.expr)),
+        };
+        let name = self.plan.free("place");
+        let begin =
+            StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(found) };
+        let steps = others.iter().map(|part| self.append_part(Expr::name(&name), part));
+        Some(std::iter::once(begin).chain(steps).collect())
     }
 
     /// A small value, in which `made` stands for the value `one` in it.

@@ -204,15 +204,13 @@ pub fn changed<T: Clone, U: Clone>(items: &[T], change: impl Fn(&T) -> U) -> Vec
 
 /// How many rules let a number pass.
 pub fn count(rules: &[Box<dyn Rule>], value: i64) -> i64 {
-    ({
-        let mut out = Vec::new();
-        for rule in rules {
-            if rule.allows(value) {
-                out.push(rule.clone());
-            }
+    let mut count = 0_i64;
+    for rule in rules {
+        if rule.allows(value) {
+            count = count + 1;
         }
-        out
-    }).len() as i64
+    }
+    count
 }
 
 /// The bound of every kind of limit.

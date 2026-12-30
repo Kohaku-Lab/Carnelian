@@ -265,19 +265,19 @@ pub fn twice(path: &str) -> Result<i64, std::io::Error> {
             Err(error) => break 'tried1 Some(error),
         };
         count = (crn::int(count) + ({
-            let mut out = Vec::new();
-            for line in crn::lines(&mut held2) {
-                let line = match line {
+            let mut count_ = 0_i64;
+            for one in crn::lines(&mut held2) {
+                match one {
                     Ok(value) => value,
                     Err(error) => {
                     let raised_ = error;
                     break 'tried1 Some(raised_)
                 },
                 };
-                out.push(line.clone());
+                count_ = count_ + 1;
             }
-            out
-        }).len() as i64).at(89);
+            count_
+        })).at(89);
         std::mem::drop(held2);
         None
     };

@@ -6,6 +6,7 @@ use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind, Logic};
 use crate::source::Span;
 use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// A method of a text.
@@ -19,6 +20,17 @@ impl Lowerer<'_> {
         if method == Method::Join {
             if let ExprKind::Comprehension(made) = &args[0].kind {
                 return (self.join_texts(of, made, span), Rep::New);
+            }
+            if matches!(&of.kind, ExprKind::Text(sep) if sep.is_empty()) {
+                if let ExprKind::Slice { of: inner, from, to, step: None } = &args[0].kind {
+                    if let ExprKind::Method { method: Method::Chars, of: text, .. } = &inner.kind {
+                        if text.ty == Type::Str {
+                            let (from, to) = self.ends(from.as_deref(), to.as_deref());
+                            let args = vec![self.read(text), from, to];
+                            return (self.help(Helper::TextSlice, args), Rep::Slice);
+                        }
+                    }
+                }
             }
             let texts = self.looked_through(&args[0]);
             return (texts.method("join", vec![text(self.value(of))]), Rep::New);

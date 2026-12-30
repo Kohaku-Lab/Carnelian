@@ -5,10 +5,12 @@ use std::collections::HashSet;
 use crate::imports::Shape;
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind, Why};
-use crate::lower::values::collections::walking::items::{By, Walk};
+use crate::lower::values::collections::walking::items::{typed, By, Walk};
 use crate::lower::values::Rep;
 use crate::program::{self, Each, ExprKind, Failing, Slot, Source, VarId};
 use crate::source::Span;
+use crate::types::builtins::Method;
+use crate::types::Type;
 
 impl Lowerer<'_> {
     /// What stands behind `for` and behind `in`.
@@ -42,6 +44,15 @@ impl Lowerer<'_> {
     /// iterator.
     fn source(&mut self, source: &Source, walk: &mut Walk, chained: bool) -> (String, Expr) {
         match source {
+            Source::List(of) if !walk.next_changes(self) => match &of.kind {
+                ExprKind::Method { method: Method::Chars, of: text, .. }
+                    if text.ty == Type::Str =>
+                {
+                    self.chars(text, walk)
+                }
+                _ => self.list(of, walk, chained),
+            },
+
             Source::List(of) | Source::Set(of) => self.list(of, walk, chained),
             Source::Applied(one) => self.adapted(one, walk),
             Source::Bytes(of) => self.numbers(of, walk),
@@ -284,13 +295,5 @@ impl Lowerer<'_> {
             false => self.plain(of).method("iter", vec![]).method("copied", vec![]),
         };
         (self.item(walk, By::Value), bytes.method("map", vec![Expr::name("i64::from")]))
-    }
-}
-
-/// A number that says its type.
-fn typed(number: Expr) -> Expr {
-    match number {
-        Expr::Int(number) => Expr::Name(format!("{number}_i64")),
-        number => number,
     }
 }

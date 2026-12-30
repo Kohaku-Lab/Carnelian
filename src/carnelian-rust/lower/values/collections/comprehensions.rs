@@ -23,7 +23,7 @@ impl Lowerer<'_> {
             .flatten();
         let by_value = taken.is_some();
 
-        let turns = self.turns(&made.each, &[&made.element], taken, |this| {
+        let turns = self.turns(&made.each, &[&made.element], made.element.span, taken, |this| {
             let element = match hold {
                 Hold::Own if by_value => this.plain(&made.element),
                 Hold::Own => this.owned(&made.element),
@@ -67,7 +67,7 @@ impl Lowerer<'_> {
     /// The dict as one value.
     pub fn dict_of(&mut self, made: &DictComprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.key.span);
-        let turns = self.turns(&made.each, &[&made.key, &made.value], None, |this| {
+        let turns = self.turns(&made.each, &[&made.key, &made.value], span, None, |this| {
             let entry = vec![this.owned(&made.key), this.owned(&made.value)];
             vec![StmtKind::Value(Expr::name(&out).method("insert", entry))]
         });
@@ -79,7 +79,7 @@ impl Lowerer<'_> {
     /// The set as one value.
     pub fn set_of(&mut self, made: &Comprehension) -> Expr {
         let (out, span) = (self.plan.free("out"), made.element.span);
-        let turns = self.turns(&made.each, &[&made.element], None, |this| {
+        let turns = self.turns(&made.each, &[&made.element], span, None, |this| {
             let member = vec![this.owned(&made.element)];
             vec![StmtKind::Value(Expr::name(&out).method("insert", member))]
         });
@@ -127,7 +127,7 @@ impl Lowerer<'_> {
     /// The same as a loop, which can leave the function.
     fn test_by_lines(&mut self, test: &Test) -> Expr {
         let (label, span) = (self.plan.fresh("found"), test.condition.span);
-        let turns = self.turns(&test.each, &[&test.condition], None, |this| {
+        let turns = self.turns(&test.each, &[&test.condition], span, None, |this| {
             let mut condition = this.plain(&test.condition);
             if test.is_all {
                 condition = condition.turned();
@@ -147,6 +147,7 @@ impl Lowerer<'_> {
         &mut self,
         each: &Each,
         values: &[&program::Expr],
+        span: Span,
         taken: Option<(String, Expr)>,
         steps: impl FnOnce(&mut Self) -> Vec<StmtKind>,
     ) -> StmtKind {
@@ -155,11 +156,10 @@ impl Lowerer<'_> {
             self.walk(each, &used, &changed)
         });
         let first = std::mem::take(&mut self.first);
-        let span = values[0].span;
 
         let lines = match &each.next {
             None => steps(self),
-            Some(next) => vec![self.turns(next, values, None, steps)],
+            Some(next) => vec![self.turns(next, values, span, None, steps)],
         };
         let lines = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
         let body = self.when(&each.conditions, lines);

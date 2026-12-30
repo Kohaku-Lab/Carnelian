@@ -7,6 +7,7 @@ use crate::lower::values::collections::comprehensions::{in_a_block, new};
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind};
 use crate::source::Span;
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -55,6 +56,13 @@ impl Lowerer<'_> {
         at: &program::Expr,
         value: &program::Expr,
     ) -> (Expr, Rep) {
+        if let ExprKind::Method { method: Method::Chars, of: text, .. } = &of.kind {
+            if text.ty == Type::Str {
+                let args = vec![self.read(text), self.plain(at), self.line(value.span)];
+                return (self.help(Helper::CharAt, args), Rep::Slice);
+            }
+        }
+
         if let Some(pieces) = self.lent_pieces(of) {
             let args = vec![pieces, self.plain(at), self.line(value.span)];
             return (self.help(Helper::Piece, args), Rep::Slice);
@@ -98,6 +106,17 @@ impl Lowerer<'_> {
             let line = self.line(span);
             let helper = if of.ty == Type::Str { Helper::TextSliceStep } else { Helper::SliceStep };
             return (self.help(helper, vec![of_expr, from, to, step, line]), Rep::New);
+        }
+
+        if let ExprKind::Method { method: Method::Chars, of: text, .. } = &of.kind {
+            if text.ty == Type::Str {
+                let text = self.read(text);
+                let (from, to) = self.ends(from, to);
+                let cut = self.help(Helper::TextSlice, vec![text, from, to]);
+                let chars =
+                    cut.method("chars", vec![]).method("map", vec![Expr::name("String::from")]);
+                return (chars.method("collect::<Vec<String>>", vec![]), Rep::New);
+            }
         }
 
         let helper = if of.ty == Type::Str { Helper::TextSlice } else { Helper::Slice };

@@ -313,7 +313,7 @@ pub fn parse_query(query: &str) -> Result<Vec<(String, String)>, UrlError> {
     let mut query = query.to_owned();
     let mut pairs = Vec::<(String, String)>::new();
     if query.starts_with("?") {
-        query = crn::slice(&query.chars().map(String::from).collect::<Vec<String>>(), 1, i64::MAX).join("");
+        query = crn::text_slice(&query, 1, i64::MAX).to_owned();
     }
     for &one in &crn::cut(&query, "&", 57) {
         if one != "" {
@@ -503,6 +503,22 @@ mod crn {
             cause = one.source();
         }
         panic!("std/encoding/url.crn:{line}: {said}")
+    }
+
+    /// The characters from `from` up to `to`, counted from the end when negative.
+    pub fn text_slice(text: &str, from: i64, to: i64) -> &str {
+        let count = text.chars().count() as i64;
+        let place = |at: i64| {
+            let at = if at < 0 { at + count } else { at };
+            at.clamp(0, count) as usize
+        };
+
+        let (start, end) = (place(from), place(to));
+        if start >= end {
+            return "";
+        }
+        let byte = |at: usize| text.char_indices().nth(at).map_or(text.len(), |(byte, _)| byte);
+        &text[byte(start)..byte(end)]
     }
 
     /// A byte for each int, or a stop that names the line when one does not fit.

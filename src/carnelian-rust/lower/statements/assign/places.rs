@@ -1,7 +1,7 @@
 //! Variables and places that get a value.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::named::needs_size;
 use crate::lower::types::owned;
 use crate::lower::values::{Hold, Rep};
@@ -142,29 +142,45 @@ impl Lowerer<'_> {
         lines.into_iter().map(|line| line.kind).chain([swap]).collect()
     }
 
-    /// `var = var + text`, as an addition to the text that is there.
+    /// `var = var + more`, as in-place `push_str` / `extend` on `var`.
     fn longer(&mut self, var: VarId, value: &program::Expr) -> Option<Vec<StmtKind>> {
-        let parts = parts(value);
+        let parts = join_parts(value);
         let [first, others @ ..] = parts.as_slice() else {
             return None;
         };
 
         let is_itself = matches!(first.kind, ExprKind::Local(one) if one == var);
-        let is_simple = others.iter().all(|part| {
-            !part.does_something() && !part.vars().contains(&var) && part.ty == Type::Str
-        });
+        let is_simple = others
+            .iter()
+            .all(|part| !part.vars().contains(&var) && !has_exit(part) && part.ty == first.ty);
         if others.is_empty() || !is_itself || !is_simple {
             return None;
         }
 
         let name = self.plan.rust(var);
-        let push = |part| Expr::name(&name).method("push_str", vec![part]);
-        Some(others.iter().map(|part| StmtKind::Value(push(self.read(part)))).collect())
+        Some(others.iter().map(|part| self.append_part(Expr::name(&name), part)).collect())
+    }
+
+    /// Appends one `part` in place onto `target` (`push_str`, `extend`, or `extend_from_slice`).
+    pub(crate) fn append_part(&mut self, target: Expr, part: &program::Expr) -> StmtKind {
+        if part.ty == Type::Str {
+            return StmtKind::Value(target.method("push_str", vec![self.read(part)]));
+        }
+        let made = self.value(part);
+        let own = made.rep == Rep::New
+            || (made.rep == Rep::Place && self.plan.is_last(part))
+            || matches!(part.kind, ExprKind::Bytes(_));
+
+        if own {
+            return StmtKind::Value(target.method("extend", vec![made.expr]));
+        }
+        self.note_because(part, Why::Together);
+        StmtKind::Value(target.method("extend_from_slice", vec![made.read()]))
     }
 
     /// `place = value`.
     pub fn put(&mut self, place: &program::Expr, value: &program::Expr) -> Vec<StmtKind> {
-        if let Some(lines) = self.renewed(place, value) {
+        if let Some(lines) = self.renewed(place, value).or_else(|| self.put_longer(place, value)) {
             return lines;
         }
         if let ExprKind::Entry { of, key } = &place.kind {
@@ -221,6 +237,30 @@ pub fn parts(value: &program::Expr) -> Vec<&program::Expr> {
         }
         _ => vec![value],
     }
+}
+
+/// The parts of a text, bytes, or list joined from several, from the first to the last.
+pub fn join_parts(value: &program::Expr) -> Vec<&program::Expr> {
+    match &value.kind {
+        ExprKind::Join { left, right }
+            if matches!(value.ty, Type::Str | Type::Bytes | Type::List(_)) =>
+        {
+            [join_parts(left), join_parts(right)].concat()
+        }
+        _ => vec![value],
+    }
+}
+
+/// Whether evaluating `value` can leave early via `or raise`, `or stop`, or a closure.
+pub fn has_exit(value: &program::Expr) -> bool {
+    let mut leaves = false;
+    value.walk(&mut |one| {
+        leaves |= matches!(
+            one.kind,
+            ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Closure(_)
+        );
+    });
+    leaves
 }
 
 /// Whether Rust may work out a value after it looked at the place that gets it. Ints say where they do not fit.

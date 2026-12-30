@@ -3,4 +3,4 @@
 mod places;
 mod unpack;
 
-pub use places::{computes, in_tuple, parts, unbox_option};
+pub use places::{computes, has_exit, in_tuple, join_parts, parts, unbox_option};

@@ -154,3 +154,11 @@ impl Walk<'_> {
         self.items.as_slice().first().is_some_and(|item| lowerer.slot_changes(item))
     }
 }
+
+/// A number that says its type.
+pub fn typed(number: Expr) -> Expr {
+    match number {
+        Expr::Int(number) => Expr::Name(format!("{number}_i64")),
+        number => number,
+    }
+}

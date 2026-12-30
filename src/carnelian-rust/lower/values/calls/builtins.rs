@@ -278,15 +278,4 @@ impl Lowerer<'_> {
         let args = args.iter().map(|one| self.read(one)).collect();
         self.help(helper, args)
     }
-
-    /// `len(of)`.
-    fn len(&mut self, of: &program::Expr) -> Expr {
-        let list = self.looked_through(of);
-
-        let count = match of.ty {
-            Type::Str => list.method("chars", vec![]).method("count", vec![]),
-            _ => list.method("len", vec![]),
-        };
-        count.cast("i64")
-    }
 }
