@@ -144,7 +144,10 @@ pub fn main() {
     assert!(crn::hash(crn::entry(&names, &number, 42).0.as_str()) == crn::hash("open") && crn::hash(&(number.0 as i64)) == crn::hash(&5), "main.crn:42: assert hash(names[number]) == hash(\"open\") and hash(number) == hash(5)");
     println!("{} {} {}", crn::repr(&names), crn::entry(&names, &number, 43), crn::entry(&names, &number, 43).to_string());
     crn::check(&Label("a".to_owned()), &Label("b".to_owned()), |a, b| a < b, "main.crn:44: assert Label(\"a\") < Label(\"b\")");
-    crn::check(&EventNo(5), &carnelian_std::Set::from([number]), |a, b| b.contains(a), "main.crn:45: assert EventNo(5) in {number}");
+    assert!({
+        let item = EventNo(5);
+        carnelian_std::Set::from([number]).contains(&item)
+    }, "main.crn:45: assert EventNo(5) in {{number}}");
     crn::check(&f64::from(Level(1.5).0), &1.5, |a, b| a == b, "main.crn:46: assert float(Level(1.5)) == 1.5");
     println!("{} {} {}", Reading(3.0), Level(1.25), crn::float_text(Reading(3.0).0));
     println!("{}", crn::repr(&({
@@ -455,24 +458,6 @@ mod crn {
                 key.write(out);
                 *out += ": ";
                 value.write(out);
-            }
-            out.push('}');
-        }
-    }
-
-    impl<T: Repr> Repr for carnelian_std::Set<T> {
-        fn write(&self, out: &mut String) {
-            if self.is_empty() {
-                *out += "set()";
-                return;
-            }
-
-            out.push('{');
-            for (at, one) in self.iter().enumerate() {
-                if at > 0 {
-                    *out += ", ";
-                }
-                one.write(out);
             }
             out.push('}');
         }

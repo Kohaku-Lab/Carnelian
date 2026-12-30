@@ -249,7 +249,7 @@ impl Checker {
 
     /// The same place, where numbers and keys that take work have a variable. The lines before it
     /// give them their values.
-    fn found_once(&mut self, mut place: Expr, lines: &mut Vec<StmtKind>) -> Expr {
+    pub fn found_once(&mut self, mut place: Expr, lines: &mut Vec<StmtKind>) -> Expr {
         if place.inserts_entry() {
             let var = self.variable("entry", place.ty.clone(), Role::Waiting, place.span);
             self.borrow_entry(var, &place);
@@ -260,7 +260,7 @@ impl Checker {
         }
 
         match &mut place.kind {
-            ExprKind::Field { of, .. } => {
+            ExprKind::Field { of, .. } | ExprKind::Part { of, .. } | ExprKind::Known(of) => {
                 let inner = self.found_once((**of).clone(), lines);
                 **of = inner;
             }
@@ -268,7 +268,7 @@ impl Checker {
                 let inner = self.found_once((**of).clone(), lines);
                 **of = inner;
 
-                if key.does_something() {
+                if key.may_act_or_stop() {
                     let (ty, span) = (key.ty.clone(), key.span);
                     let var = self.variable("at", ty, Role::Local, span);
                     let value = std::mem::replace(&mut **key, self.local(var, span));

@@ -29,7 +29,11 @@ pub fn source_changes() -> Vec<i64> {
     for row in &rows {
         before.push(row.clone());
     }
-    rows.sort_by(|a, b| (*crn::item(a, 0, 13)).cmp(&*crn::item(b, 0, 13)));
+    let mut keys = Vec::new();
+    for row in rows.iter() {
+        keys.push(*crn::item(row, 0, 13));
+    }
+    crn::sort_by_keys(&mut rows, keys, |&a, &b| a.cmp(&b));
     crn::item(&before, 0, 14).clone()
 }
 
@@ -98,7 +102,11 @@ pub fn taken_names(out: &[i64], b: i64) -> Vec<i64> {
     for &out in out {
         own.push(out);
     }
-    own.sort_by(|&a_, &b_| (crn::int(a_) * a - b).at(47).cmp(&(crn::int(b_) * a - b).at(47)));
+    let mut keys = Vec::new();
+    for &out in own.iter() {
+        keys.push((crn::int(out) * a - b).at(47));
+    }
+    crn::sort_by_keys(&mut own, keys, |&a_, &b_| a_.cmp(&b_));
     let mut out_ = Vec::new();
     for &x in &own {
         out_.push((crn::int(x) + a).at(48));
@@ -185,5 +193,16 @@ mod crn {
         };
 
         all.get(place(from)..place(to)).unwrap_or(&[])
+    }
+
+    /// Puts a list in the order of its keys. Items with equal keys stay as they were.
+    pub fn sort_by_keys<T, K>(
+        all: &mut Vec<T>,
+        keys: Vec<K>,
+        order: impl Fn(&K, &K) -> std::cmp::Ordering,
+    ) {
+        let mut pairs: Vec<(K, T)> = keys.into_iter().zip(all.drain(..)).collect();
+        pairs.sort_by(|a, b| order(&a.0, &b.0));
+        all.extend(pairs.into_iter().map(|pair| pair.1));
     }
 }

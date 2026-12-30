@@ -6,10 +6,32 @@ use crate::check::statements::LOOP;
 use crate::check::values::collections::lists::item_of;
 use crate::check::values::collections::sources::Items;
 use crate::check::values::value::fitted;
-use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Test};
+use crate::program::{Comprehension, DictComprehension, Each, Expr, ExprKind, Slot, Source, Test};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::Type;
+
+/// Iteration, unpacking, filters and the element must all be safe to omit.
+fn can_short_circuit(made: &Comprehension) -> bool {
+    let each = &made.each;
+    let simple = matches!(
+        each.source,
+        Source::List(_)
+            | Source::Range { .. }
+            | Source::Chars(_)
+            | Source::Set(_)
+            | Source::Bytes(_)
+            | Source::Keys(_)
+            | Source::Values(_)
+            | Source::Items(_)
+    );
+
+    simple
+        && each.next.is_none()
+        && !each.slots.iter().any(Slot::has_list)
+        && !each.conditions.iter().any(Expr::may_act_or_stop)
+        && !made.element.may_act_or_stop()
+}
 
 impl Checker {
     /// `[element for target in source if condition]`.
@@ -64,12 +86,24 @@ impl Checker {
         (ExprKind::DictComprehension(Box::new(DictComprehension { key, value, each })), ty)
     }
 
-    /// Whether `one` holds for all of its items, or for one of them.
-    pub fn test(&mut self, is_all: bool, one: &tree::Comprehension, span: Span) -> ExprKind {
-        let (each, condition) =
-            self.each(&one.each, span, |checker| checker.condition(&one.element));
-        self.each_alone(&each, &[&condition]);
+    /// Generators stop at the deciding item. A list must finish first unless its tail is unobservable.
+    pub fn test(&mut self, is_all: bool, value: &tree::Expr, span: Span) -> ExprKind {
+        if let tree::ExprKind::Generator(one) = &value.kind {
+            let (each, condition) = self.each(&one.each, span, |c| c.condition(&one.element));
+            self.each_alone(&each, &[&condition]);
+            return ExprKind::Test(Box::new(Test { is_all, condition, each }));
+        }
 
+        let (source, part) = self.source(value);
+        let (each, item) = match source {
+            Source::List(Expr { kind: ExprKind::Comprehension(made), .. })
+                if can_short_circuit(&made) =>
+            {
+                (made.each, made.element)
+            }
+            source => self.every_item(source, &part, value.span),
+        };
+        let condition = self.truth(item);
         ExprKind::Test(Box::new(Test { is_all, condition, each }))
     }
 

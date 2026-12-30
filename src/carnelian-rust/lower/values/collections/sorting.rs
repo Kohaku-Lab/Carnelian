@@ -38,7 +38,7 @@ impl Lowerer<'_> {
     /// Puts `list` in the order that `sort` asks for.
     pub(super) fn in_order(&mut self, sort: &Sort, list: Lowered, refs: bool, span: Span) -> Expr {
         let is_copied = sort.ty.is_plain() || refs;
-        if let Some(key) = sort.key.as_ref().filter(|key| key.value.does_something()) {
+        if let Some(key) = sort.key.as_ref().filter(|key| key.value.may_act_or_stop()) {
             return self.sort_by_keys(sort, key, list, is_copied, span);
         }
         let closure = self.order_of_two(sort, is_copied, span);
@@ -47,7 +47,7 @@ impl Lowerer<'_> {
 
     /// `sorted(...)[0]`: a reference to the item that comes first, which needs no list in order.
     pub fn first_of(&mut self, sort: &Sort, span: Span) -> Option<(Expr, Rep)> {
-        if sort.key.as_ref().is_some_and(|key| key.value.does_something()) {
+        if sort.key.as_ref().is_some_and(|key| key.value.may_act_or_stop()) {
             return None;
         }
 

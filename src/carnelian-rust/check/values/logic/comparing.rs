@@ -112,8 +112,29 @@ impl Checker {
         }
     }
 
-    /// `item in of`.
+    /// `item in of` evaluates the left operand before the receiver.
     fn contained(&mut self, item: Expr, of: Expr) -> ExprKind {
+        let item = match (&item.kind, &of.ty) {
+            (ExprKind::Widened(one), Type::List(t) | Type::Set(t) | Type::Dict(t, _))
+                if one.ty == **t =>
+            {
+                as_it_is(item)
+            }
+            _ => item,
+        };
+        if !item.may_act_or_stop() {
+            return self.contains(item, of);
+        }
+
+        let (kind, _) = self.once("item", item, |c, item| {
+            let span = item.span;
+            Expr { kind: c.contains(item, of), ty: Type::Bool, span }
+        });
+        kind
+    }
+
+    /// Membership using `__contains__` or a built-in collection.
+    fn contains(&mut self, item: Expr, of: Expr) -> ExprKind {
         let span = of.span;
         if let Some(one) = self.special(&of, "__contains__", vec![item.clone()], span) {
             return one.kind;
@@ -139,25 +160,13 @@ impl Checker {
             return ExprKind::Broken;
         }
 
-        let item = match &item.kind {
-            ExprKind::Widened(one) if one.ty == wanted => as_it_is(item),
-            _ => fitted(item, &wanted),
-        };
+        let item = fitted(item, &wanted);
         let is_number_in_list = matches!(of.ty, Type::List(_)) && *wanted.widened() == item.ty;
         if !wanted.takes(&item.ty) && !is_number_in_list {
             let message = format!("a {} is never in a {}", item.ty, of.ty);
             self.wrong(Kind::Type, item.span, message);
         }
-        if !item.does_something() {
-            return ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
-        }
-
-        let (kind, _) = self.once("item", item, |_, item| {
-            let span = item.span;
-            let kind = ExprKind::Contains { of: Box::new(of), item: Box::new(item) };
-            Expr { kind, ty: Type::Bool, span }
-        });
-        kind
+        ExprKind::Contains { of: Box::new(of), item: Box::new(item) }
     }
 }
 

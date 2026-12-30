@@ -7,7 +7,7 @@ use crate::check::values::value::fitted;
 use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
-use crate::syntax::tree::{self, Pattern};
+use crate::syntax::tree;
 use crate::syntax::write_value;
 use crate::types::builtins::Function;
 use crate::types::{Size, Type};
@@ -52,8 +52,8 @@ impl Checker {
         }
 
         if let Function::Any | Function::All = function {
-            let one = one_by_one(&args[0].value);
-            return (self.test(function == Function::All, &one, call.span), Type::Bool);
+            let test = self.test(function == Function::All, &args[0].value, call.span);
+            return (test, Type::Bool);
         }
         if function == Function::List {
             return self.new_list(&args[0].value, call.span);
@@ -277,20 +277,5 @@ fn written(function: Function) -> &'static str {
         Function::WriteBytes => "write_bytes(path, data)",
         Function::WriteText => "write_text(path, text)",
         _ => "print(x)",
-    }
-}
-
-/// The items of what `any` or `all` looks at, each with what is asked of it.
-fn one_by_one(value: &tree::Expr) -> tree::Comprehension {
-    if let tree::ExprKind::Generator(one) | tree::ExprKind::Comprehension(one) = &value.kind {
-        return (**one).clone();
-    }
-
-    let name = tree::Name { text: "one".to_owned(), span: value.span };
-    let element = tree::Expr { kind: tree::ExprKind::Name(name.text.clone()), span: value.span };
-    let (target, source) = (Pattern::Name(name), value.clone());
-    tree::Comprehension {
-        element,
-        each: tree::Each { target, source, conditions: Vec::new(), next: None },
     }
 }

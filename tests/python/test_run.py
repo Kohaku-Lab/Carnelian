@@ -531,6 +531,27 @@ def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     assert run(folder, program) == (101, "1\n", said)
 
 
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "any([1 // x > 0 for x in [1, 0]])",
+        "all([1 // x < 0 for x in [1, 0]])",
+        "sorted([0], key=lambda x: 1 // x)[0]",
+        "sorted([1, 0], key=lambda x: (x, 1 // x))",
+        "min([0], key=lambda x: 1 // x)",
+        "max([0], default=1, key=lambda x: 1 // x)",
+        "items.sort(key=lambda x: 1 // x)",
+        "items.sort(reverse=1 // items[0] > 0)",
+        '10 // 0 in b""',
+    ],
+)
+def test_eager_expressions_stop_on_their_own_line(folder: Path, expression: str):
+    """An ignored result still evaluates the list, all key parts and the sort direction."""
+    program = f'def main():\n    items = [0]\n    {expression}\n    print("done")\n'
+    code, said, why = run(folder, program)
+    assert code == 101 and not said and why.endswith("main.crn:3: division by zero\n"), why
+
+
 def test_unpack_checks_the_list_before_assignment(folder: Path):
     """A list must hold exactly as many values as there are names."""
     program = 'def main():\n    key, value = "a=b=c".split("=")\n    print(key, value)\n'

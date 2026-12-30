@@ -17,7 +17,12 @@ impl Lowerer<'_> {
                 mutable: false,
                 name: self.plan.rust(var),
                 ty: None,
-                value: Some(self.owned(value)),
+                value: Some(if self.plan.changes(var) {
+                    self.reps[var] = Rep::MutRef;
+                    self.lend(value)
+                } else {
+                    self.owned(value)
+                }),
             },
             false if value.ty == Type::None => StmtKind::Value(self.plain(value)),
             false => StmtKind::Unused(self.plain(value)),

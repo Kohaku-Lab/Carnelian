@@ -3,7 +3,7 @@
 use crate::check::checker::Checker;
 use crate::check::sharing::{Change, Step};
 use crate::diagnostics::Kind;
-use crate::program::{Expr, ExprKind, Key, Sort};
+use crate::program::{Expr, ExprKind, Key, Sort, StmtKind};
 use crate::source::Span;
 use crate::syntax::tree;
 use crate::types::builtins::Function;
@@ -48,19 +48,68 @@ impl Checker {
         self.sorted_value(sort, ty, call.span)
     }
 
-    /// Computes an awaited direction once, outside the comparison function.
-    fn sorted_value(&mut self, mut sort: Sort, ty: Type, span: Span) -> (ExprKind, Type) {
-        let make = if ty == Type::None { ExprKind::Sort } else { ExprKind::Sorted };
-        let kind = |sort| make(Box::new(sort));
-        if !sort.reverse.as_ref().is_some_and(Expr::waits) {
-            return (kind(sort), ty);
+    /// Evaluates the source before the direction, both outside the comparison function.
+    fn sorted_value(&mut self, sort: Sort, ty: Type, span: Span) -> (ExprKind, Type) {
+        let direction = sort
+            .reverse
+            .as_ref()
+            .is_some_and(|r| !matches!(r.kind, ExprKind::Bool(_) | ExprKind::Local(_)));
+        let keys = ty == Type::None && sort.key.as_ref().is_some_and(|k| k.value.may_act_or_stop());
+
+        if (direction || keys) && sort.list.may_act_or_stop() {
+            if ty == Type::None
+                && direction
+                && sort
+                    .list
+                    .root()
+                    .is_some_and(|root| sort.reverse.as_ref().unwrap().vars().contains(&root))
+            {
+                return self.sort_reading_source(sort, span);
+            }
+
+            return self.once("items", sort.list, |c, list| {
+                if let (Type::None, ExprKind::Local(var)) = (&ty, &list.kind) {
+                    c.vars[*var].changes = true;
+                }
+                let (kind, ty) = c.direction(Sort { list, ..sort }, ty, span);
+                Expr { kind, ty, span }
+            });
         }
 
-        let reverse = sort.reverse.take().unwrap();
-        self.once("descending", reverse, |_, local| {
+        self.direction(sort, ty, span)
+    }
+
+    /// A literal direction stays in the comparison. A computed one runs before it.
+    fn direction(&mut self, mut sort: Sort, ty: Type, span: Span) -> (ExprKind, Type) {
+        let make = if ty == Type::None { ExprKind::Sort } else { ExprKind::Sorted };
+        if matches!(sort.reverse.as_ref().map(|r| &r.kind), None | Some(ExprKind::Bool(_))) {
+            return (make(Box::new(sort)), ty);
+        }
+
+        self.once("descending", sort.reverse.take().unwrap(), |_, local| {
             sort.reverse = Some(local);
-            Expr { kind: kind(sort), ty, span }
+            Expr { kind: make(Box::new(sort)), ty, span }
         })
+    }
+
+    /// `rows[f()].sort(reverse=rows[0][0] > 0)` checks the target before reading rows again.
+    fn sort_reading_source(&mut self, mut sort: Sort, span: Span) -> (ExprKind, Type) {
+        let mut lines = Vec::new();
+        sort.list = self.found_once(sort.list, &mut lines);
+        let read = sort.list.clone();
+        let (kind, ty) = self.once("target", read, |c, _| {
+            let (kind, ty) = c.direction(sort, Type::None, span);
+            Expr { kind, ty, span }
+        });
+
+        let mut body = Expr { kind, ty, span };
+        for line in lines.into_iter().rev() {
+            let StmtKind::Set { var, value, .. } = line else { unreachable!() };
+            self.vars[var].changes = value.inserts_entry();
+            let kind = ExprKind::Hold { var, value: Box::new(value), body: Box::new(body) };
+            body = Expr { kind, ty: Type::None, span };
+        }
+        (body.kind, body.ty)
     }
 
     /// `min(xs, key=...)` or `max(xs, key=...)`: the first item of the list in that order. Of several that
