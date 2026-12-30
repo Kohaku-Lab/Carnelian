@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::program::{self, ExprKind};
+use crate::lower::stepped::is_shared;
+use crate::program::{self, by_steps, ExprKind};
 use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
@@ -44,19 +45,15 @@ pub fn wrap_bytes(expr: Expr, ty: &Type) -> Expr {
 
     match ty {
         Type::Bytes => Expr::Help { helper: Helper::ReprBytes, args: vec![expr] },
-        Type::Maybe(inner) => {
-            let body = wrap_bytes(Expr::name("one"), inner);
-            let closure = Expr::Closure { params: vec!["one".to_owned()], value: Box::new(body) };
-            expr.method("as_ref", vec![]).method("map", vec![closure])
-        }
+        Type::Maybe(inner) => wrap_each(expr.method("as_ref", vec![]), inner),
 
         Type::List(inner) => wrap_iter(expr, inner, "collect::<Vec<_>>"),
         Type::Set(inner) => wrap_iter(expr, inner, "collect::<carnelian_std::Set<_>>"),
 
         Type::Dict(key, value) => {
             let pair = Expr::Tuple(vec![
-                wrap_bytes(Expr::name("k"), key),
-                wrap_bytes(Expr::name("v"), value),
+                wrap_held(Expr::name("k"), key),
+                wrap_held(Expr::name("v"), value),
             ]);
             let closure =
                 Expr::Closure { params: vec!["(k, v)".to_owned()], value: Box::new(pair) };
@@ -70,11 +67,25 @@ pub fn wrap_bytes(expr: Expr, ty: &Type) -> Expr {
     }
 }
 
+/// Wraps what something else holds. An object is written while it is looked at.
+pub fn wrap_held(expr: Expr, ty: &Type) -> Expr {
+    if !(by_steps() && is_shared(ty) && has_bytes(ty)) {
+        return wrap_bytes(expr, ty);
+    }
+    let items = wrap_bytes(expr.method("borrow", vec![]), ty).borrow();
+    let text = Expr::Help { helper: Helper::Repr, args: vec![items] };
+    Expr::Help { helper: Helper::ReprWritten, args: vec![text] }
+}
+
+/// Wraps what `map` gives, one after the other.
+fn wrap_each(expr: Expr, inner: &Type) -> Expr {
+    let value = Box::new(wrap_held(Expr::name("one"), inner));
+    expr.method("map", vec![Expr::Closure { params: vec!["one".to_owned()], value }])
+}
+
 /// Wraps every element of a list or set holding `bytes`.
 fn wrap_iter(expr: Expr, inner: &Type, collect: &str) -> Expr {
-    let body = wrap_bytes(Expr::name("one"), inner);
-    let closure = Expr::Closure { params: vec!["one".to_owned()], value: Box::new(body) };
-    expr.method("iter", vec![]).method("map", vec![closure]).method(collect, vec![])
+    wrap_each(expr.method("iter", vec![]), inner).method(collect, vec![])
 }
 
 /// Wraps every `bytes`-bearing slot of a tuple.
@@ -85,7 +96,7 @@ fn wrap_tuple(expr: Expr, parts: &[Type]) -> Expr {
         .map(|(at, part)| {
             let field = Expr::Field { of: Box::new(expr.clone()), name: at.to_string() };
             let borrowed = if part.is_plain() { field } else { field.borrow() };
-            wrap_bytes(borrowed, part)
+            wrap_held(borrowed, part)
         })
         .collect();
     Expr::Tuple(elems)
@@ -136,8 +147,11 @@ impl Lowerer<'_> {
 
     /// Notes which `crn::Repr` helpers and type `Repr` impls a value of `ty` needs.
     pub fn is_shown(&mut self, ty: &Type) {
-        if crate::program::by_steps() && crate::lower::stepped::is_shared(ty) {
+        if by_steps() && is_shared(ty) {
             self.needs(Helper::ReprShared);
+            if has_bytes(ty) {
+                self.needs(Helper::ReprWritten);
+            }
         }
 
         match ty {
@@ -232,9 +246,7 @@ impl Lowerer<'_> {
 
         if let Type::Maybe(inner) = &value.ty {
             let arg = self.read(value);
-            let body = wrap_bytes(Expr::name("one"), inner);
-            let closure = Expr::Closure { params: vec!["one".to_owned()], value: Box::new(body) };
-            let wrapped = arg.method("map", vec![closure]);
+            let wrapped = wrap_each(arg, inner);
             return self.help(Helper::Repr, vec![wrapped.borrow()]);
         }
 
@@ -274,9 +286,7 @@ impl Lowerer<'_> {
 
         if let Type::Maybe(inner) = &value.ty {
             let arg = self.read(value);
-            let body = wrap_bytes(Expr::name("one"), inner);
-            let closure = Expr::Closure { params: vec!["one".to_owned()], value: Box::new(body) };
-            return Some(arg.method("map", vec![closure]).borrow());
+            return Some(wrap_each(arg, inner).borrow());
         }
 
         if matches!(value.ty, Type::Tuple(_)) && !matches!(value.kind, ExprKind::Local(_)) {

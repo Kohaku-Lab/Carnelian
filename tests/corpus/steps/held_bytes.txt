@@ -1,0 +1,66 @@
+shown
+call t2 = format _(deep)
+call Builtin(Print)(maybe, t2)
+
+fails
+make t0 = Bytes([97])
+make t1 = Bytes([98])
+make t2 = [t1]
+call t3 = new Broken(t0, t2)
+leave failed to the caller with t3
+
+main
+make t4 = Bytes([97, 39, 98])
+make t5 = Bytes([0])
+make t6 = [t4, t5]
+name parts = t6
+make t7 = Text("k")
+make t8 = Bytes([118])
+make t9 = {t7: t8}
+name names = t9
+make t10 = Bytes([104, 105])
+make t11 = Nothing
+make t12 = Bytes([111, 110, 101])
+make t13 = set(t12)
+make t14 = Text("d")
+make t15 = {t14: parts}
+make t16 = Int(1)
+make t17 = (parts, t16)
+make t18 = Int(65)
+call t19 = As(t18)
+make t20 = Int(66)
+call t21 = As(t20)
+make t22 = [t19, t21]
+call t23 = new Packet(t10, t11, parts, t13, names, t15, t17, t22)
+name packet = t23
+make t24 = Bytes([108, 97, 116, 101, 114])
+call Part(Append)(parts, t24)
+call Builtin(Print)(packet)
+make t25 = Bytes([255])
+make t26 = Frame.Raw(t25)
+make t27 = Frame.Parts(parts)
+make t28 = []
+make t29 = [parts, t28]
+make t30 = Frame.Deep(t29)
+call Builtin(Print)(t26, t27, t30)
+make t31 = Nothing
+make t32 = Nothing
+call shown(t31, t32)
+make t33 = Bytes([97])
+make t34 = [t33]
+make t35 = Some(t34)
+make t36 = Bytes([98])
+make t37 = [t36]
+make t38 = []
+make t39 = [t37, t38]
+make t40 = Some(t39)
+call shown(t35, t40)
+try 1:
+  call t41 = fails()
+  failed error42:
+    leave failed to try 1 with error42
+except Broken in error43:
+  name error = error43
+  name t44 = error.data
+  name t45 = error.parts
+  call Builtin(Print)(t44, t45)

@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Enum, Expr, Field, Helper, Union, Variant};
 use crate::lower::names::{name, type_name, variant_name};
 use crate::lower::types::owned;
-use crate::lower::values::calls::{has_bytes, wrap_bytes};
+use crate::lower::values::calls::{has_bytes, wrap_held};
 use crate::program::{self, is_public, ExprKind, Param};
 use crate::types::{short, Type};
 
@@ -96,7 +96,7 @@ fn enum_variants(lowerer: &Lowerer, one: &program::Enum) -> Vec<Variant> {
             } else {
                 Expr::name(&var_name)
             };
-            wrap_bytes(place, &part.ty)
+            wrap_held(place, &part.ty)
         });
 
         let ty =

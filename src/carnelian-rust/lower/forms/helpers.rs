@@ -184,6 +184,7 @@ pub enum Helper {
     ReprSized,
     ReprStr,
     ReprTuple,
+    ReprWritten,
     /// Gives one of several pieces of a text.
     Piece,
     /// Gives a key of a dict a value that is made of the one before.
@@ -280,7 +281,7 @@ impl Helper {
             ReprBool => &[Repr, BoolText],
             ReprFloat | ReprFloat32 => &[Repr, FloatText],
             ReprBox | ReprBytes | ReprDict | ReprInt | ReprList | ReprNone | ReprOption
-            | ReprSet | ReprShared | ReprSized | ReprStr | ReprTuple => &[Repr],
+            | ReprSet | ReprShared | ReprSized | ReprStr | ReprTuple | ReprWritten => &[Repr],
             Shown => &[Repr, ReprInt, ReprFloat, ReprBool, ReprStr, ReprList, ReprOption],
             _ => &[],
         }

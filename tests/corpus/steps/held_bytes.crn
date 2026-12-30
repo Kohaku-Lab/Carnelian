@@ -1,0 +1,47 @@
+"""Bytes in what classes, enums, errors and lists hold, written as Python does."""
+
+
+class Packet:
+    head: bytes
+    maybe: bytes | None
+    parts: list[bytes]
+    kinds: set[bytes]
+    names: dict[str, bytes]
+    deep: dict[str, list[bytes]]
+    pair: tuple[list[bytes], int]
+    numbers: list[u8]
+
+
+enum Frame:
+    Raw(data: bytes)
+    Parts(parts: list[bytes])
+    Deep(deep: list[list[bytes]])
+
+
+class Broken(Exception):
+    data: bytes
+    parts: list[bytes]
+
+
+def shown(maybe: list[bytes] | None, deep: list[list[bytes]] | None):
+    print(maybe, f"{deep}")
+
+
+def fails() raise Broken:
+    raise Broken(b"a", [b"b"])
+
+
+def main():
+    parts = [b"a'b", b"\x00"]
+    names = {"k": b"v"}
+    packet = Packet(b"hi", None, parts, {b"one"}, names, {"d": parts}, (parts, 1), [65, 66])
+    parts.append(b"later")
+    print(packet)
+    print(Frame.Raw(b"\xff"), Frame.Parts(parts), Frame.Deep([parts, []]))
+
+    shown(None, None)
+    shown([b"a"], [[b"b"], []])
+    try:
+        fails()
+    except Broken as error:
+        print(error.data, error.parts)

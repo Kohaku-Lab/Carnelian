@@ -9,6 +9,6 @@ mod functions;
 mod lent;
 mod methods;
 
-pub use bytes_repr::{has_bytes, wrap_bytes};
+pub use bytes_repr::{has_bytes, wrap_held};
 
 pub use lent::{kept, Hold};

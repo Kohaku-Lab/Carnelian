@@ -7,7 +7,7 @@ use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{field_name, type_name};
 use crate::lower::stepped::{is_shared, shared};
 use crate::lower::types::owned;
-use crate::lower::values::calls::{has_bytes, wrap_bytes};
+use crate::lower::values::calls::{has_bytes, wrap_held};
 use crate::program::{self, by_steps, is_public, Class, Param, Program, VarId};
 use crate::types::{short, Type};
 
@@ -163,10 +163,13 @@ impl Lowerer<'_> {
                     let place = if one.name.contains("::") && !is_public(&field.name) {
                         Expr::name("self").method(&format!("__crn_field_{}", field.name), vec![])
                     } else {
-                        Expr::Field { of: Box::new(Expr::name("self")), name: rust.clone() }
-                            .borrow()
+                        let of = match one.is_error || !by_steps() {
+                            true => Expr::name("self"),
+                            false => Expr::name("self").method("borrow", vec![]),
+                        };
+                        Expr::Field { of: Box::new(of), name: rust.clone() }.borrow()
                     };
-                    wrap_bytes(place, &field.ty)
+                    wrap_held(place, &field.ty)
                 });
 
                 Field {
