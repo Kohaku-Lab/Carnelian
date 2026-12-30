@@ -84,15 +84,14 @@ impl Case {
             .then_some((optional, items))
     }
 
-    /// Whether a text stands in it where Rust has no pattern for that: inside of something else. With
-    /// `is_outside` the case itself is in none.
-    pub fn has_text_inside(&self, is_outside: bool) -> bool {
+    /// Whether a string or byte literal needs a test instead of a Rust pattern.
+    pub fn needs_test(&self, is_outside: bool) -> bool {
         match self {
-            Case::Text(_) => !is_outside,
+            Case::Text(_) | Case::Bytes(_) => !is_outside,
             Case::List { .. } | Case::Tuple(_) | Case::Wrapped { .. } | Case::Variant { .. } => {
-                self.children().iter().any(|one| one.has_text_inside(false))
+                self.children().iter().any(|one| one.needs_test(false))
             }
-            _ => self.children().iter().any(|one| one.has_text_inside(is_outside)),
+            _ => self.children().iter().any(|one| one.needs_test(is_outside)),
         }
     }
 

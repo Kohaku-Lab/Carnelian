@@ -203,7 +203,11 @@ impl Lowerer<'_> {
             }
 
             Case::Either(all) => {
-                self.alternatives(all, found, |c, one, f| c.side_by_side(one, by, f))
+                let split = all.iter().any(|side| match side {
+                    Case::Tuple(parts) => parts.iter().any(|part| part.needs_test(true)),
+                    _ => side.needs_test(true),
+                });
+                self.alternatives(all, found, split, |c, one, f| c.side_by_side(one, by, f))
             }
             _ => "_".to_owned(),
         }

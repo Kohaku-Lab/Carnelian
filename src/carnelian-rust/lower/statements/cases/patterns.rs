@@ -34,11 +34,6 @@ pub struct Pattern<'a> {
     pub depth: usize,
 }
 
-/// Whether a side has a byte pattern, including one inside a tuple or variant.
-fn has_bytes(case: &Case) -> bool {
-    matches!(case, Case::Bytes(_)) || case.children().into_iter().any(has_bytes)
-}
-
 impl Pattern<'_> {
     /// Select the next combination of sides, from the innermost alternative outwards.
     pub fn advance(&mut self) -> bool {
@@ -95,15 +90,14 @@ impl Lowerer<'_> {
             }
 
             Case::Either(all) => {
-                if let Some((optional, items)) = Case::slices(all) {
-                    if is_outside {
-                        let sides = all.iter().map(|one| self.pattern(one, found, true));
-                        return sides.collect::<Vec<_>>().join(" | ");
+                let split = all.iter().any(|one| one.needs_test(is_outside));
+                if split {
+                    if let Some((optional, items)) = Case::slices(all) {
+                        let name = self.slice_pattern(&items, found);
+                        return if optional { format!("Some({name})") } else { name };
                     }
-                    let name = self.slice_pattern(&items, found);
-                    return if optional { format!("Some({name})") } else { name };
                 }
-                self.alternatives(all, found, |c, one, f| c.pattern(one, f, is_outside))
+                self.alternatives(all, found, split, |c, one, f| c.pattern(one, f, is_outside))
             }
 
             Case::As(inner, var) => self.pattern_as(inner, *var, found, is_outside),
@@ -134,14 +128,15 @@ impl Lowerer<'_> {
         name
     }
 
-    /// Separate sides whose byte tests bind different parts of the subject.
+    /// Separate sides whose tests bind different parts of the subject.
     pub(super) fn alternatives(
         &mut self,
         all: &[Case],
         found: &mut Pattern,
+        split: bool,
         lower: impl Fn(&mut Self, &Case, &mut Pattern) -> String,
     ) -> String {
-        if all.iter().any(has_bytes) {
+        if split {
             let at = found.depth;
             if at == found.choices.len() {
                 found.choices.push((0, all.len()));

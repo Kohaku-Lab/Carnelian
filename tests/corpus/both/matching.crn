@@ -115,16 +115,27 @@ def floats(x: float) -> str:
 
 
 enum Part:
-    Raw(data: bytes)
+    Raw(data: bytes, size: int)
+    Text(text: str, size: int)
     Empty
 
 
 def known(part: Part) -> bool:
     match part:
-        case Part.Raw(b"ab" | b"abc"):
+        case Part.Raw(b"ab" | b"abc", _):
             return True
         case _:
             return False
+
+
+def size(part: Part) -> int:
+    match part:
+        case Part.Text("a", n) | Part.Text("b", n):
+            return n
+        case Part.Raw(b"ab", n) | Part.Text("ab" | "abc", n):
+            return n + 1
+        case _:
+            return 0
 
 
 def kind(pair: tuple[bytes, int]) -> str:
@@ -146,7 +157,8 @@ def selected(row: tuple[bytes, int, int]) -> int:
 
 
 def main():
-    print(known(Part.Raw(b"abc")), known(Part.Raw(b"x")), known(Part.Empty))
+    print(known(Part.Raw(b"abc", 3)), known(Part.Raw(b"x", 1)), known(Part.Empty))
+    print(size(Part.Text("b", 3)), size(Part.Text("abc", 4)), size(Part.Raw(b"ab", 5)))
     print(kind((b"abc", 1)), kind((b"q", 3)), kind((b"z", 7)), kind((b"z", 1)))
     print(selected((b"x", 7, 9)), selected((b"y", 7, 9)))
     print([named(n) for n in [0, 1, 3, 4, -1, -7]])

@@ -204,7 +204,8 @@ impl Checker {
     /// One of several cases, which all give the same names.
     fn either(&mut self, all: &[tree::Case], ty: &Type, found: &mut Found, is_whole: bool) -> Case {
         let (before, nodes, other) = (found.names.clone(), found.nodes.clone(), found.other.take());
-        let mut first: Option<BTreeMap<String, VarId>> = other;
+        // Compare names within this `|`, but reuse bindings from an enclosing alternative.
+        let mut first: Option<BTreeMap<String, VarId>> = None;
         let is_many = all.len() > 1;
         let mut made = Vec::new();
 
@@ -212,12 +213,12 @@ impl Checker {
             found.names = before.clone();
             found.nodes = nodes.clone();
             found.is_whole = is_whole;
-            found.other = first.clone().or_else(|| is_many.then(BTreeMap::new));
+            found.other =
+                first.as_ref().or(other.as_ref()).cloned().or_else(|| is_many.then(BTreeMap::new));
             made.push(self.case(one, ty, found));
 
             // Whichever it is, the lines below find the same names.
-            let mine: Vec<&String> = found.names.keys().collect();
-            let same = first.as_ref().is_none_or(|first| first.keys().collect::<Vec<_>>() == mine);
+            let same = first.as_ref().is_none_or(|first| first.keys().eq(found.names.keys()));
             if !same {
                 let message = "each side of `|` gives the same names, and these differ";
                 let wrong = Diagnostic::new(Kind::Name, one.span, message);
@@ -226,20 +227,7 @@ impl Checker {
             first.get_or_insert_with(|| found.names.clone());
         }
 
-        // A text inside of a list is asked for behind the pattern, for all sides at once.
-        let is_apart = is_whole && !found.columns.is_empty();
-        let is_mixed = made.iter().any(|one| match one {
-            Case::Tuple(parts) if is_apart => parts.iter().any(|part| part.has_text_inside(true)),
-            one => one.has_text_inside(is_whole),
-        });
-
-        if is_mixed && Case::slices(&made).is_none() {
-            let span = all[0].span.to(all[all.len() - 1].span);
-            let message = "`|` stands between texts, and not around them, in a list so far";
-            let wrong = Diagnostic::new(Kind::Type, span, message);
-            self.found.push(wrong.or("write a case for each", "case ...:"));
-        }
-        found.other = None;
+        found.other = other;
         Case::Either(made)
     }
 
