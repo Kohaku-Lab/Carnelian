@@ -20,7 +20,7 @@ pub fn frames(info: &std::panic::PanicHookInfo<'_>, map: &str) -> String {
 
 /// Prints a stop message with its Carnelian traceback to stderr.
 pub fn print_panic(info: &std::panic::PanicHookInfo<'_>, map: &str) {
-    let message = payload(info);
+    let message = output_message(info);
     let stack = frames(info, map);
     if stack.is_empty() {
         eprintln!("{message}");
@@ -31,13 +31,13 @@ pub fn print_panic(info: &std::panic::PanicHookInfo<'_>, map: &str) {
 
 /// Prints a Carnelian stop if the panic passed through `.crn` code; returns false for pure Rust.
 pub fn print_if_mapped(info: &std::panic::PanicHookInfo<'_>, map: &str) -> bool {
+    let message = output_message(info);
     let trace = Backtrace::force_capture().to_string();
     let found = collect(&trace, map);
     if found.is_empty() {
         return false;
     }
 
-    let message = payload(info);
     let stack = format_for(&found, &message);
     if stack.is_empty() {
         eprintln!("{message}");
@@ -59,6 +59,20 @@ fn format_for(found: &[Entry<'_>], message: &str) -> String {
         }
     }
     format_frames(found)
+}
+
+/// A command ends quietly when the reader of its stdout pipe has closed it.
+fn output_message(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let message = payload(info);
+    let code = message.strip_prefix("failed printing to stdout: ")
+        .and_then(|text| text.strip_suffix(')'))
+        .and_then(|text| text.rsplit_once("(os error "))
+        .and_then(|(_, code)| code.parse().ok());
+
+    if code.is_some_and(|n| std::io::Error::from_raw_os_error(n).kind() == std::io::ErrorKind::BrokenPipe) {
+        std::process::exit(0);
+    }
+    message
 }
 
 /// Extracts the text payload of a panic.

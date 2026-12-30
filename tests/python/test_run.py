@@ -724,6 +724,20 @@ def unused(_a: int) -> int:
     assert run(folder, program) == (0, "{'tea': 2, 'cup': 1}\n", "")
 
 
+def test_print_stops_quietly_when_the_reader_leaves(folder: Path):
+    """A reader like `head -1` can close stdout without a traceback."""
+    source = folder / "main.crn"
+    source.write_text(
+        "def main():\n    for i in range(1000000):\n        print(i)\n", encoding="utf-8"
+    )
+    command = [sys.executable, "-m", "carnelian", "run", str(source)]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        assert child.stdout.readline().strip() == b"0"
+        child.stdout.close()
+        assert child.stderr.read() == b""
+        assert child.wait() == 0
+
+
 def test_a_stop_names_the_line_and_nothing_of_rust(folder: Path):
     program = "def main():\n    xs = [1]\n    print(xs[0])\n    print(xs[3])\n"
     said = "main.crn:4: there is no item 3 in a list of 1\n"
