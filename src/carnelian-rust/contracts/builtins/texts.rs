@@ -52,6 +52,7 @@ fn parts_of_text(method: Method, count: usize) -> Option<Contract> {
         Method::Rstrip if count == 0 => {
             piece("{0}.trim_end_matches(|one: char| one.is_whitespace() || ('\\x1c'..='\\x1f').contains(&one))")
         }
+
         Method::Strip => piece("{0}.trim_matches(|one: char| {1}.contains(one))"),
         Method::Lstrip => piece("{0}.trim_start_matches(|one: char| {1}.contains(one))"),
         Method::Rstrip => piece("{0}.trim_end_matches(|one: char| {1}.contains(one))"),

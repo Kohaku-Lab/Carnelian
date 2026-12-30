@@ -3,9 +3,11 @@
 
 mod builtins;
 mod contract;
+mod inferred;
 
 #[cfg(test)]
 mod tests;
 
 pub use builtins::{of_function, of_method, of_operator};
 pub use contract::{Contract, Gives, Moves, Runs, Use};
+pub use inferred::{settle, Effects};

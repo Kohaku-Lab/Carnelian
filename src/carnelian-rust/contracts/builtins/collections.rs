@@ -49,6 +49,7 @@ pub fn of_dict(method: Method) -> Option<Contract> {
             .uses(PUT)
             .gives(Gives::Part(0))
             .runs(FINDS),
+
         Method::Pop => Contract::change("crn::remove({0}, {&1}, {line})")
             .uses(&[Use::Change, Use::Look, Use::Keep])
             .gives(Gives::New)
