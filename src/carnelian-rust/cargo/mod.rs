@@ -14,7 +14,6 @@ mod stand_ins;
 pub use build::build;
 pub use command::cargo;
 pub use crates::Crates;
-pub use crates::ONLY_THERE;
 pub use eject::eject;
 pub(crate) use near::path_from;
 pub use near::{Found, Offered};

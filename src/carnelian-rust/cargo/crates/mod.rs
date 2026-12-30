@@ -73,6 +73,15 @@ impl Crates {
         self.own.is_some()
     }
 
+    /// How to run a file that imports the project's Rust.
+    pub(crate) fn run_hint(&self) -> &'static str {
+        if self.is_strict {
+            "this file imports the project's Rust; run the project with `cargo run`"
+        } else {
+            ONLY_THERE
+        }
+    }
+
     /// The data types in the Rust of the project itself, or why nobody knows them.
     pub fn own_types(&mut self) -> Result<Exports, String> {
         if let Some(own) = &self.own {

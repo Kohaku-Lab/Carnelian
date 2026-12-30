@@ -294,7 +294,8 @@ def test_what_a_file_cannot_do_with_the_rust_beside_it(folder: Path):
     text = "from rust.crate.model import Stage\n\n\ndef main():\n    print(Stage.Open)\n"
     (project / "src/match.crn").write_text(text, encoding="utf-8")
     ran = run(sys.executable, "-m", "carnelian", "run", "src/match.crn", at=project)
-    assert "only the project can build that" in ran.stderr, ran.stderr
+    assert ran.returncode != 0 and "`cargo run`" in ran.stderr, ran.stderr
+    assert "build.rs" not in ran.stderr
 
     trait = "\n\ntrait Named:\n    def name(self) -> str\n"
     (project / "src/match.crn").write_text(text + trait, encoding="utf-8")
