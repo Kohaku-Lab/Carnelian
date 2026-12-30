@@ -106,7 +106,7 @@ fn has_lower_type_param(args: &str) -> bool {
 }
 
 /// Writes how an object is written as text, which is how the program makes it.
-pub fn shown(out: &mut Rust, one: &Struct) {
+pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
 
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
@@ -119,19 +119,61 @@ pub fn shown(out: &mut Rust, one: &Struct) {
         line(1, "}");
         return line(0, "}");
     }
-    line(2, &format!("*out += \"{}(\";", one.written));
 
+    if is_foreign && args.is_empty() {
+        line(2, "self.__crn_repr(out);");
+        line(1, "}");
+        return line(0, "}");
+    }
+
+    line(2, &format!("*out += \"{}(\";", one.written));
     for (at, field) in one.fields.iter().enumerate() {
         let before = if at > 0 { ", " } else { "" };
         line(2, &format!("*out += \"{before}{}=\";", field.written));
         match &field.repr_expr {
             Some(expr) => line(2, &format!("crn::Repr::write(&{}, out);", value(expr, 0))),
+            None if is_foreign && !field.public => {
+                line(2, &format!("crn::Repr::write(self.__crn_field_{}(), out);", field.written));
+            }
             None => line(2, &format!("crn::Repr::write(&self.{}, out);", field.name)),
         }
     }
 
     line(2, "*out += \")\";");
     line(1, "}");
+    line(0, "}");
+}
+
+/// Exposes `Repr` formatting (or private field readers on generic structs) for other files.
+pub fn cross_shown(out: &mut Rust, one: &Struct) {
+    if !one.is_cross_shown || one.abilities.says_repr {
+        return;
+    }
+
+    let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
+    let (holds, args) = (&one.abilities.holds, &one.abilities.args);
+    if args.is_empty() {
+        line(0, &format!("\nimpl {} {{", one.name));
+        line(1, "#[doc(hidden)]");
+        line(1, "pub fn __crn_repr(&self, out: &mut String) {");
+        line(2, "crn::Repr::write(self, out);");
+        line(1, "}");
+        return line(0, "}");
+    }
+
+    let private: Vec<_> = one.fields.iter().filter(|f| !f.public).collect();
+    if private.is_empty() {
+        return;
+    }
+
+    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    line(0, &format!("\n{allow}impl{holds} {}{args} {{", one.name));
+    for field in private {
+        line(1, "#[doc(hidden)]");
+        line(1, &format!("pub fn __crn_field_{}(&self) -> &{} {{", field.written, field.ty));
+        line(2, &format!("&self.{}", field.name));
+        line(1, "}");
+    }
     line(0, "}");
 }
 

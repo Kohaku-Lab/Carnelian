@@ -99,6 +99,7 @@ impl Lowerer<'_> {
 
             is_error: one.is_error,
             is_shown: false,
+            is_cross_shown: false,
             methods: methods.into_iter().map(|(_, method)| method).collect(),
             span: one.span,
         }
@@ -191,9 +192,13 @@ impl Lowerer<'_> {
                 let local = self.local_name(&rust);
 
                 let repr_expr = has_bytes(&field.ty).then(|| {
-                    let place =
-                        Expr::Field { of: Box::new(Expr::name("self")), name: rust.clone() };
-                    wrap_bytes(place.borrow(), &field.ty)
+                    let place = if one.name.contains("::") && !is_public(&field.name) {
+                        Expr::name("self").method(&format!("__crn_field_{}", field.name), vec![])
+                    } else {
+                        Expr::Field { of: Box::new(Expr::name("self")), name: rust.clone() }
+                            .borrow()
+                    };
+                    wrap_bytes(place, &field.ty)
                 });
 
                 Field {

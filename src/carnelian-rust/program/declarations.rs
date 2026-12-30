@@ -36,6 +36,8 @@ pub struct Program {
     pub any_classes: BTreeSet<String>,
     /// Classes that are read from or written to records in this file.
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
+    /// Classes formatted via `crn::Repr` here or in another file that imports this one.
+    pub shown: BTreeSet<String>,
     /// Whether runtime type tests need dynamic dispatch in this project.
     pub tests_types: bool,
     /// Whether Rust reads or writes an ordered collection through Serde.

@@ -260,11 +260,21 @@ pub fn abilities(
         has("std::fmt::Display", [head, "out.write_str(&self.text())"]);
     }
 
-    if is_open_text && one.generics.is_empty() {
-        match (one.says_text, one.says_repr) {
-            (true, _) => has("crn::Shown", ["fn shown(&self) -> String {", "self.text()"]),
-            _ => out.line(0, &format!("\nimpl crn::Shown for {} {{}}", one.name), origin),
-        }
+    if is_open_text {
+        shown_impl(out, one);
+    }
+}
+
+/// Writes `impl crn::Shown` for a non-generic type when the file prints generic or union values.
+pub fn shown_impl(out: &mut Rust, one: &Abilities) {
+    if !one.generics.is_empty() {
+        return;
+    }
+    if one.says_text {
+        let lines = ["fn shown(&self) -> String {", "self.text()"];
+        one_method(out, one, "crn::Shown", lines);
+    } else {
+        out.line(0, &format!("\nimpl crn::Shown for {} {{}}", one.name), Some(one.span));
     }
 }
 

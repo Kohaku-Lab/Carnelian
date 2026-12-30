@@ -31,6 +31,8 @@ pub struct Struct {
     pub is_error: bool,
     /// Whether the program writes one as text.
     pub is_shown: bool,
+    /// Whether another file formats this class via `crn::Repr`.
+    pub is_cross_shown: bool,
     pub methods: Vec<Function>,
     pub span: Span,
 }

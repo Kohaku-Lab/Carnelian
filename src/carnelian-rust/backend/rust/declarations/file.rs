@@ -1,11 +1,11 @@
 //! A file, from its first line to its last.
 
 use crate::backend::rust::declarations::classes::{
-    class, enum_fields, error_methods, records, shown,
+    class, cross_shown, enum_fields, error_methods, records, shown,
 };
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
-use crate::backend::rust::declarations::open::{abilities, added, contract, kinds};
+use crate::backend::rust::declarations::open::{abilities, added, contract, kinds, shown_impl};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
@@ -58,8 +58,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
         function(&mut out, 0, one);
     }
 
-    module.shown_structs.iter().for_each(|one| shown(&mut out, one));
-    module.shown_enums.iter().for_each(|one| variants_shown(&mut out, one));
+    shown_others(&mut out, module);
 
     let has_tests = module.functions.iter().any(|one| one.is_test);
     let has_foreign = module.has_foreign_copied(&file.name);
@@ -67,6 +66,24 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     super::library::write(&mut out, &module.library);
     remap_origins(&mut out, module, file);
     out
+}
+
+/// Writes `Repr` (and `Shown` when needed) for structs and enums imported from other files.
+fn shown_others(out: &mut Rust, module: &Module) {
+    let has_open_text = module.helpers.contains(&Helper::Shown);
+    for one in &module.shown_structs {
+        shown(out, one, true);
+        if has_open_text {
+            shown_impl(out, &one.abilities);
+        }
+    }
+
+    for one in &module.shown_enums {
+        variants_shown(out, one);
+        if has_open_text {
+            shown_impl(out, &one.abilities);
+        }
+    }
 }
 
 /// Resolves traceback frames and maps shifted spans back to own-file or subclass spans.
@@ -170,8 +187,9 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
 
         if one.is_shown {
-            shown(out, one);
+            shown(out, one, false);
         }
+        cross_shown(out, one);
         records(out, one);
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }

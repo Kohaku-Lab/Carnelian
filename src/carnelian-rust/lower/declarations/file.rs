@@ -27,7 +27,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
     // Every line is known now, and so is what is written as text.
-    mark_shown(&mut structs, &mut enums, program, &lowerer);
+    mark_shown(&mut structs, &mut enums, program, &mut lowerer);
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
     let (distinct, python) = (scalars(&mut lowerer, program), lowerer.python(program));
 
@@ -96,11 +96,19 @@ fn mark_shown(
     structs: &mut [Struct],
     enums: &mut [Enum],
     program: &Program,
-    lowerer: &Lowerer<'_>,
+    lowerer: &mut Lowerer<'_>,
 ) {
+    for class in &program.classes {
+        if program.shown.contains(&class.name) && class.generics.is_empty() {
+            lowerer.is_shown(&crate::types::Type::Class(class.name.clone(), Vec::new()));
+        }
+    }
+
     for (one, class) in structs.iter_mut().zip(&program.classes) {
         one.is_shown = lowerer.shown.types.contains(&class.name);
+        one.is_cross_shown = program.shown.contains(&class.name);
     }
+
     for (one, written) in enums.iter_mut().zip(&program.enums) {
         one.is_shown = lowerer.shown.types.contains(&written.name);
         one.record = Record::for_type(program, &written.name);

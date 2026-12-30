@@ -57,8 +57,19 @@ pub fn check(
     checker.synthetic_names_in_rust(module, &program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
+
+    for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {
+        let single_message = class.fields.len() == 1 && class.fields[0].name == "message";
+        if !class.fields.is_empty()
+            && !single_message
+            && class.fields.iter().all(|f| checker.can_show(&f.ty))
+        {
+            class.fields.iter().for_each(|f| checker.note_shown(&f.ty));
+        }
+    }
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
+    program.shown = checker.repr_classes;
     (program, checker.found, exports)
 }
 

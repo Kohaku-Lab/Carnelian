@@ -1,10 +1,12 @@
 //! Texts with values in them.
 
+use std::collections::HashSet;
+
 use crate::check::checker::Checker;
 use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{is_public, Expr, ExprKind, Piece, Spec};
 use crate::syntax::tree::FormatPart;
-use crate::types::Type;
+use crate::types::{short, Type};
 
 impl Checker {
     /// `f"..."`.
@@ -46,14 +48,20 @@ impl Checker {
         let is_error = matches!(&value.ty, Type::Class(name, _) if self.errors.contains(name));
         let is_told = matches!(value.ty, Type::Rust(_))
             && self.has_rust_trait(&value.ty, "std::fmt::Display");
-        if !is_error && !is_told && !self.can_show(&value.ty) {
-            let message = format!("{} is not written as text", value.ty);
-            let wrong = Diagnostic::new(Kind::Type, value.span, message);
-            self.found.push(match &value.ty {
-                Type::Class(..) => wrong.or("say how in its class", "def __repr__(self) -> str:"),
-                _ => wrong,
-            });
+
+        if is_error || is_told {
+            return;
         }
+        if self.can_show(&value.ty) {
+            return self.note_shown(&value.ty);
+        }
+
+        let message = format!("{} is not written as text", value.ty);
+        let wrong = Diagnostic::new(Kind::Type, value.span, message);
+        self.found.push(match &value.ty {
+            Type::Class(..) => wrong.or("say how in its class", "def __repr__(self) -> str:"),
+            _ => wrong,
+        });
     }
 
     /// Whether a value of this type can be written as text. An error is raised, and not written.
@@ -81,12 +89,14 @@ impl Checker {
             Type::Class(name, _) => {
                 seen.push(name.clone());
 
-                // What stays in another file cannot be written here.
-                let is_near = name.contains("::");
-                let fields = self.heads.get(name).into_iter().flat_map(|head| &head.params);
+                let head = self.heads.get(name);
+                let generic_near =
+                    name.contains("::") && head.is_some_and(|h| !h.generics.is_empty());
+                let fields = head.into_iter().flat_map(|head| &head.params);
                 let mut fields = fields.map(|one| (&one.name, self.inside(ty, &one.ty)));
-                let is_shown = |(name, ty): (&String, Type)| {
-                    (!is_near || is_public(name)) && self.shows(&ty, seen)
+                let is_shown = |(field, ty): (&String, Type)| {
+                    (!generic_near || is_public(field) || !has_private_type(&ty))
+                        && self.shows(&ty, seen)
                 };
                 !self.errors.contains(name) && fields.all(is_shown)
             }
@@ -94,6 +104,55 @@ impl Checker {
             Type::Param(one) => one.can.text,
             Type::Any(..) | Type::Function(_) => false,
             ty => ty.has_text(),
+        }
+    }
+
+    /// Records imported classes formatted via `crn::Repr` so their defining files emit `__crn_repr`.
+    pub fn note_shown(&mut self, ty: &Type) {
+        self.note_shown_in(ty, &mut HashSet::new());
+    }
+
+    /// Walks `ty` and records every reachable public class from another file without custom `__repr__`.
+    fn note_shown_in(&mut self, ty: &Type, seen: &mut HashSet<String>) {
+        match ty {
+            Type::Maybe(inner)
+            | Type::List(inner)
+            | Type::Set(inner)
+            | Type::Distinct(_, inner) => {
+                self.note_shown_in(inner, seen);
+            }
+            Type::Dict(key, value) => {
+                self.note_shown_in(key, seen);
+                self.note_shown_in(value, seen);
+            }
+            Type::Tuple(parts) => parts.iter().for_each(|part| self.note_shown_in(part, seen)),
+
+            Type::Enum(one) if seen.insert(one.name.clone()) => {
+                let heads = self.variants.get(&one.name).cloned().unwrap_or_default();
+                let parts = heads.into_iter().flat_map(|(_, head)| head.params);
+                parts.for_each(|part| self.note_shown_in(&part.ty, seen));
+            }
+
+            Type::Class(name, args) => {
+                args.iter().for_each(|arg| self.note_shown_in(arg, seen));
+                if !seen.insert(name.clone()) || self.says(name).repr {
+                    return;
+                }
+
+                if name.contains("::") && is_public(short(name)) && !self.errors.contains(name) {
+                    self.repr_classes.insert(name.clone());
+                }
+                let fields: Vec<Type> = self
+                    .heads
+                    .get(name)
+                    .into_iter()
+                    .flat_map(|head| &head.params)
+                    .map(|one| self.inside(ty, &one.ty))
+                    .collect();
+                fields.iter().for_each(|field| self.note_shown_in(field, seen));
+            }
+
+            _ => {}
         }
     }
 
@@ -191,4 +250,13 @@ fn read_width<'a>(written: &'a str, spec: &mut Spec) -> Option<&'a str> {
 /// How many digits a text begins with.
 fn count_digits(text: &str) -> usize {
     text.len() - text.trim_start_matches(|one: char| one.is_ascii_digit()).len()
+}
+
+/// Whether `ty` mentions a private class, enum, or distinct type.
+fn has_private_type(ty: &Type) -> bool {
+    ty.has(&|one| match one {
+        Type::Class(name, _) | Type::Distinct(name, _) => !is_public(short(name)),
+        Type::Enum(one) => !is_public(short(&one.name)),
+        _ => false,
+    })
 }

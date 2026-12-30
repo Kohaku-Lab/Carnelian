@@ -99,6 +99,7 @@ pub struct Checker {
     /// Classes of this file used with `any Class`.
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
+    pub repr_classes: BTreeSet<String>,
     pub tests_types: bool,
     pub serde_collections: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.

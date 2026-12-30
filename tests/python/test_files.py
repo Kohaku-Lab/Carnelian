@@ -1588,3 +1588,85 @@ def main():
     bad = "from .super import one\n\ndef main():\n    print(one())\n"
     code, _, err = run(folder, super="def one() -> int:\n    return 1\n", main=bad)
     assert code == 1 and "cannot be the name of a module" in err, err
+
+
+def test_cross_file_repr_with_private_fields_and_stdlib(folder: Path):
+    """Classes in other files and stdlib print identically even with private fields."""
+    leaf = """class _Tag:
+    code: int
+
+class Leaf:
+    label: str
+    _tag: _Tag
+    _raw: bytes
+
+    def __init__(self, label: str):
+        self.label = label
+        self._tag = _Tag(7)
+        self._raw = b"hi"
+"""
+    model = """from .leaf import Leaf
+
+class User:
+    name: str
+    _secret: str
+    _leaf: Leaf
+
+    def __init__(self, name: str):
+        self.name = name
+        self._secret = "tok"
+        self._leaf = Leaf("ok")
+
+class Box[T]:
+    value: T
+    _hidden: list[T] = []
+"""
+    main = """from .model import Box, User
+from std.collections import Counter, Deque, Heap
+from std.datetime import Date, TimeDelta
+from std.time import Duration
+from std.uuid import parse_uuid
+
+class Local:
+    n: int
+
+class BadUser(Exception):
+    user: User
+
+def fail_user() raises BadUser:
+    raise BadUser(User("Bo"))
+
+def pick(flag: bool) -> User | int:
+    if flag:
+        return User("Ada")
+    return 1
+
+def main():
+    u = User("Ada")
+    print(u)
+    assert u == User("Ada")
+    print(pick(True), pick(False))
+    try:
+        fail_user()
+    except BadUser as err:
+        print(err)
+    print(Box(Local(3)))
+    h: Heap[int] = Heap([3, 1])
+    q: Deque[str] = Deque(["a"])
+    c: Counter[str] = Counter(["x", "x"])
+    print(h, q, c)
+    print([Date(2024, 2, 29)], [TimeDelta(days=1)], [Duration(500)])
+    print([parse_uuid("550e8400-e29b-41d4-a716-446655440000") or stop])
+"""
+    expected = (
+        "User(name='Ada', _secret='tok', _leaf=Leaf(label='ok', _tag=_Tag(code=7), _raw=b'hi'))\n"
+        "User(name='Ada', _secret='tok', _leaf=Leaf(label='ok', _tag=_Tag(code=7), _raw=b'hi')) 1\n"
+        "BadUser(user=User(name='Bo', _secret='tok', "
+        "_leaf=Leaf(label='ok', _tag=_Tag(code=7), _raw=b'hi')))\n"
+        "Box(value=Local(n=3), _hidden=[])\n"
+        "Heap(_items=[1, 3]) Deque(_front=[], _back=['a']) Counter(_counts={'x': 2})\n"
+        "[Date(year=2024, month=2, day=29)] "
+        "[TimeDelta(days=1, seconds=0, microseconds=0)] [500ns]\n"
+        "[Uuid('550e8400-e29b-41d4-a716-446655440000')]\n"
+    )
+    assert run(folder, leaf=leaf, model=model, main=main) == (0, expected, "")

@@ -1,6 +1,6 @@
 //! The files of a program in one file of Rust, each as a module where its folder says.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{self, Component, Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
@@ -23,9 +23,9 @@ use crate::types::short;
 pub struct Shared {
     owners: BTreeMap<String, PathBuf>,
     unions: super::owners::Owners,
-    any_needed: BTreeMap<PathBuf, BTreeSet<String>>,
+    any: super::owners::ClassRequests,
     records: super::owners::Records,
-    std_any_needed: BTreeMap<String, BTreeSet<String>>,
+    shown: super::owners::ClassRequests,
     tests_types: bool,
     pub library: Library,
 }
@@ -34,7 +34,7 @@ impl Shared {
     /// Whether another file needs generated implementations for a class at `path`.
     pub fn needs_any(&self, path: &Path) -> bool {
         let path = norm_path(path);
-        self.any_needed.contains_key(&path) || self.records.needs(&path)
+        self.any.needs(&path) || self.records.needs(&path) || self.shown.needs(&path)
     }
 
     /// Notes foreign ancestor and `any` classes that a checked program needs traits for.
@@ -49,12 +49,13 @@ impl Shared {
             program.tests_types || program.library.values().any(|p| p.0.tests_types);
 
         self.records.note(program, here);
+        self.shown.note_all(here, &program.shown);
         let all = || program.classes.iter().chain(&program.others);
         for class in all() {
             let mut parent = class.parent.as_deref();
             while let Some(name) = parent {
                 if name.contains("::") && is_public(short(name)) {
-                    self.note_any(here, name);
+                    self.any.note_one(here, name);
                 }
                 parent = all().find(|one| one.name == name).and_then(|one| one.parent.as_deref());
             }
@@ -62,22 +63,8 @@ impl Shared {
 
         for name in &program.any_classes {
             if name.contains("::") && is_public(short(name)) {
-                self.note_any(here, name);
+                self.any.note_one(here, name);
             }
-        }
-    }
-
-    /// Maps a qualified foreign class path to its defining file or standard module.
-    fn note_any(&mut self, here: &Path, full: &str) {
-        if let Some(rest) = full.strip_prefix(&format!("{ROOT}::")) {
-            if let Some((module, class)) = rest.rsplit_once("::") {
-                let key = module.replace("::", "/");
-                self.std_any_needed.entry(key).or_default().insert(class.to_owned());
-            }
-            return;
-        }
-        if let Some((path, class)) = resolve_near(here, full) {
-            self.any_needed.entry(path).or_default().insert(class);
         }
     }
 
@@ -91,18 +78,16 @@ impl Shared {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.tests_types = self.tests_types;
-        if let Some(extra) = self.any_needed.get(&norm_path(here)) {
-            program.any_classes.extend(extra.iter().cloned());
-        }
+        self.any.share(&mut program.any_classes, here);
+        self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
             if self.tests_types {
                 Arc::make_mut(entry).0.tests_types = true;
             }
-            if let Some(extra) = self.std_any_needed.get(key) {
-                Arc::make_mut(entry).0.any_classes.extend(extra.iter().cloned());
-            }
+            self.any.share_std(key, entry, |p| &mut p.any_classes);
+            self.shown.share_std(key, entry, |p| &mut p.shown);
         }
 
         program.library.retain(|key, _| {

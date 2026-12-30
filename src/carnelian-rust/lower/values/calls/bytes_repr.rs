@@ -158,7 +158,7 @@ impl Lowerer<'_> {
                     return;
                 }
                 self.needs(Helper::Repr);
-                if self.shown.custom.contains(name) {
+                if self.shown.custom.contains(name) || (name.contains("::") && args.is_empty()) {
                     return;
                 }
 
