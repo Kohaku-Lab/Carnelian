@@ -109,10 +109,11 @@ fn collect<'a>(trace: &str, map: &'a str) -> Vec<Entry<'a>> {
     found
 }
 
-/// Whether a line of a backtrace names a closure, which Windows writes as `closure$0`.
+/// Whether a line of a backtrace names a closure: `{{closure}}`, `{closure#0}`, or `closure$0` on Windows.
 fn is_closure(symbol: &str) -> bool {
     let own = symbol.split('<').next().unwrap_or(symbol);
     symbol.ends_with("{{closure}}")
+        || symbol.rsplit("::").next().is_some_and(|name| name.starts_with("{closure#"))
         || own.rsplit("::").next().is_some_and(|name| name.starts_with("closure$"))
 }
 
