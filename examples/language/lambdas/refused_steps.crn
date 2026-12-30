@@ -1,0 +1,9 @@
+"""A saved callback cannot follow an outside name that is given a new value."""
+
+
+def changes() -> int:
+    step = 1
+    callbacks: list[() -> int] = []
+    callbacks.append(lambda: step)
+    step = 10
+    return callbacks[0]()

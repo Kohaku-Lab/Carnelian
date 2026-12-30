@@ -111,10 +111,10 @@ call `users::python::add_to(module)` to register the exports of `users.crn`. See
 
 On Python builds with a global interpreter lock (GIL), a long-running function taking plain values can release
 the lock while it runs. Loops, comprehensions, sorts, file access and calls into crates count as long-running.
-A method keeps the lock by default. You can choose explicitly:
+Methods keep the lock. You can also ask a function to keep it:
 
 ```python
-export Index to python(release_gil=True)
+export Index to python
 export total to python(release_gil=False)
 
 

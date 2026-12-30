@@ -1,0 +1,6 @@
+refused.crn:6:5: type: `first` may be in `rows`, which belongs to the caller, who would see the change
+  |
+6 |     first.clear()
+  |     ^^^^^^^^^^^^^
+  = say so in the first line: mutable rows: list[list[int]]
+  = change one of your own:   own = clone(first)

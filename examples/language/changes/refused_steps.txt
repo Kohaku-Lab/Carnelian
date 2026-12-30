@@ -1,0 +1,26 @@
+refused.crn:7:9: type: `scores` belongs to the caller, who would see the change
+  |
+7 |         scores[i] += bonus
+  |         ^^^^^^^^^^^^^^^^^^
+  = say so in the first line: mutable scores: list[int]
+  = change one of your own:   own = clone(scores)
+
+refused.crn:12:5: type: `scores` belongs to the caller, who would see the change
+   |
+12 |     scores.sort(reverse=True)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable scores: list[int]
+   = change one of your own:   own = clone(scores)
+
+refused.crn:17:20: type: a value of type int never changes; a name only gets another one
+   |
+17 | def double(mutable points: int):
+   |                    ^^^^^^
+   = give the new one back: -> int:
+
+refused.crn:26:9: type: `self` belongs to the caller, who would see the change
+   |
+26 |         self.points += points
+   |         ^^^^^^^^^^^^^^^^^^^^^
+   = say so in the first line: mutable self
+   = change one of your own:   own = clone(self)

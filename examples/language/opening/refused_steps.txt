@@ -1,0 +1,11 @@
+refused.crn:6:12: type: a file is opened by `with`, which closes it again
+  |
+6 |     file = open(path) or raise
+  |            ^^^^
+  = how it is written: with open(path) as file:
+
+refused.crn:18:14: type: this file is open to be read
+   |
+18 |         file.write("one") or raise
+   |              ^^^^^
+   = open it to be written: open(path, "w")
