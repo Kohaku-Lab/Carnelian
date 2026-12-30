@@ -631,16 +631,21 @@ impl Duration {
         self._nanos == other._nanos
     }
 
+    /// The hash of the duration in nanoseconds.
+    pub fn hashed(&self) -> i64 {
+        crn::hash(&self._nanos)
+    }
+
     /// The time in the largest unit that fits, as in `1.5ms`.
     pub fn text(&self) -> String {
         if self._nanos >= 1000000000 {
-            return _written(crn::divide_ints(self._nanos, 1000000000, 65), "s");
+            return _written(crn::divide_ints(self._nanos, 1000000000, 69), "s");
         }
         if self._nanos >= 1000000 {
-            return _written(crn::divide_ints(self._nanos, 1000000, 67), "ms");
+            return _written(crn::divide_ints(self._nanos, 1000000, 71), "ms");
         }
         if self._nanos >= 1000 {
-            return _written(crn::divide_ints(self._nanos, 1000, 69), "us");
+            return _written(crn::divide_ints(self._nanos, 1000, 73), "us");
         }
         format!("{}ns", self._nanos)
     }
@@ -654,6 +659,14 @@ impl Duration {
 impl PartialEq for Duration {
     fn eq(&self, other: &Self) -> bool {
         self.equals(other)
+    }
+}
+
+impl Eq for Duration {}
+
+impl std::hash::Hash for Duration {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_i64(self.hashed());
     }
 }
 
@@ -708,7 +721,7 @@ impl Instant {
 
     /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new((crn::int(self._nanos) - earlier._nanos).at(131).max(0))
+        Duration::new((crn::int(self._nanos) - earlier._nanos).at(135).max(0))
     }
 
     /// Whether it is the earlier one.
@@ -725,11 +738,24 @@ impl Instant {
     pub fn equals(&self, other: &Instant) -> bool {
         self._nanos == other._nanos
     }
+
+    /// The hash of the instant's clock reading.
+    pub fn hashed(&self) -> i64 {
+        crn::hash(&self._nanos)
+    }
 }
 
 impl PartialEq for Instant {
     fn eq(&self, other: &Self) -> bool {
         self.equals(other)
+    }
+}
+
+impl Eq for Instant {}
+
+impl std::hash::Hash for Instant {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_i64(self.hashed());
     }
 }
 
@@ -770,20 +796,20 @@ fn _written(value: f64, unit: &str) -> String {
 
 /// A non-negative number of seconds, rounded to the nearest nanosecond.
 pub fn seconds(value: f64) -> Duration {
-    assert!(value >= 0.0, "std/time.crn:87: a duration is never negative");
-    let whole = crn::whole(value, 88);
-    let fraction = crn::round((value - whole as f64) * 1000000000.0, 89);
-    Duration::new((crn::int(whole) * 1000000000 + fraction).at(90))
+    assert!(value >= 0.0, "std/time.crn:91: a duration is never negative");
+    let whole = crn::whole(value, 92);
+    let fraction = crn::round((value - whole as f64) * 1000000000.0, 93);
+    Duration::new((crn::int(whole) * 1000000000 + fraction).at(94))
 }
 
 /// A span of whole milliseconds.
 pub fn milliseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000000).at(95))
+    Duration::new((crn::int(value) * 1000000).at(99))
 }
 
 /// A span of whole microseconds.
 pub fn microseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000).at(100))
+    Duration::new((crn::int(value) * 1000).at(104))
 }
 
 /// A span of nanoseconds.
@@ -829,7 +855,7 @@ pub fn unix_timestamp_millis() -> i64 {
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
 pub fn unix_timestamp_float() -> f64 {
-    crn::divide_ints(_unix_nanos(), 1000000000, 179)
+    crn::divide_ints(_unix_nanos(), 1000000000, 187)
 }
 
 mod crn {
@@ -853,6 +879,46 @@ mod crn {
 
         let size = digits as f64 * f64::from_bits(u64::from(1023 - shift) << 52);
         if (a < 0) == (b < 0) { size } else { -size }
+    }
+
+    /// What has a number that is the same for all that is equal to it.
+    pub trait Hashed {
+        /// The number. That of an int is the one of Python.
+        fn hashed(&self) -> i64;
+    }
+
+    impl Hashed for i64 {
+        fn hashed(&self) -> i64 {
+            match *self % ((1 << 61) - 1) {
+                -1 => -2,
+                number => number,
+            }
+        }
+    }
+
+    impl Hashed for bool {
+        fn hashed(&self) -> i64 {
+            i64::from(*self)
+        }
+    }
+
+    impl Hashed for [u8] {
+        fn hashed(&self) -> i64 {
+            let mut state = std::hash::DefaultHasher::new();
+            std::hash::Hash::hash(self, &mut state);
+            std::hash::Hasher::finish(&state) as i64
+        }
+    }
+
+    impl Hashed for str {
+        fn hashed(&self) -> i64 {
+            self.as_bytes().hashed()
+        }
+    }
+
+    /// The number of a value.
+    pub fn hash<T: Hashed + ?Sized>(value: &T) -> i64 {
+        value.hashed()
     }
 
     /// A float formatted with a fixed number of digits behind the point.
