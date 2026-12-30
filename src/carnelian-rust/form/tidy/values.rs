@@ -83,7 +83,10 @@ fn shorter(value: &mut Expr, lists: &HashSet<String>) {
         },
 
         Expr::Method { .. } => once(value, lists),
-        Expr::Block { body, value: inner } if body.is_empty() => Some((**inner).clone()),
+        // `{ name }` is a value of its own, which can be changed where the name cannot.
+        Expr::Block { body, value: inner } if body.is_empty() && !is_place(inner) => {
+            Some((**inner).clone())
+        }
         _ => None,
     };
     if let Some(made) = made {
