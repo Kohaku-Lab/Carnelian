@@ -174,6 +174,28 @@ def test_clone_across_files(
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
 
 
+def test_pointer_constants_need_no_thread_destructor(tmp_path: Path):
+    """A thread can exit without the GIL while Python still holds a shared value."""
+    source = tmp_path / "constant.crn"
+    source.write_text(
+        """VALUES = [1, 2]
+
+
+def main():
+    rust:
+        fn needs_drop<T>(_: &T) -> bool { std::mem::needs_drop::<T>() }
+        assert!(!VALUES.with(needs_drop));
+""",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", source],
+        cwd=tmp_path,
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        check=True,
+    )
+
+
 @pytest.mark.parametrize("replacement", ["seen = []", "if seen:\n        seen = []"])
 def test_rebinding_a_stored_capture_is_refused(tmp_path: Path, replacement: str):
     """Replacing the captured list would leave the stored function with a stale object."""

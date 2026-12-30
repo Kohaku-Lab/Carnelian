@@ -227,13 +227,13 @@ fn constant(out: &mut Rust, one: &Const) {
     }
 }
 
-/// A constant with a pointer. A Rust caller on a different thread cannot initialize it again.
+/// A pointer constant lives past thread teardown, which can run without Python's GIL.
 pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
     let ty = &one.ty;
     let init = value(&one.value, 0).replace('\n', "\n        ");
     format!(
         r#"std::thread_local! {{
-    {vis}static {name}: {ty} = {{
+    {vis}static {name}: std::mem::ManuallyDrop<{ty}> = {{
         {{
             static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
             let here = std::thread::current().id();
@@ -241,7 +241,7 @@ pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
                 todo!("no Rust yet for sharing a constant with pointers between threads");
             }}
         }}
-        {init}
+        std::mem::ManuallyDrop::new({init})
     }};
 }}"#
     )

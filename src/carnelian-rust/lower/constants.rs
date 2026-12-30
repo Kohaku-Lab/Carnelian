@@ -111,7 +111,8 @@ impl Lowerer<'_> {
         }
         let made = Expr::Name(rust);
         if one.lazy && self.local_constant(ty) {
-            return (made.method("with", vec![Expr::name("Clone::clone")]), Rep::New);
+            let read = Expr::name("|value| (**value).clone()");
+            return (made.method("with", vec![read]), Rep::New);
         }
 
         let value = if one.lazy { made.deref() } else { made };

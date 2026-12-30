@@ -251,7 +251,7 @@ pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
                     out.line(2, &value(&one.value, 0), origin);
                 } else if one.thread_local {
                     out.line(2, &local_static(one, "", "VALUE"), origin);
-                    out.line(2, "VALUE.with(Clone::clone)", origin);
+                    out.line(2, "VALUE.with(|value| (**value).clone())", origin);
                 } else {
                     out.line(2, &lazy_static(one, "VALUE"), origin);
                     out.line(2, "&VALUE", origin);
