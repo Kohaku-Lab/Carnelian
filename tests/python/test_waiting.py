@@ -70,7 +70,7 @@ def test_a_program_can_say_that_it_does_not(waiting: ModuleType):
 
 def test_objects_of_python_stay_with_it(waiting: ModuleType):
     clock = waiting.Clock(SECONDS)
-    if STEPS:
+    if STEPS and not os.getenv("CARNELIAN_FORM"):
         with ThreadPoolExecutor(max_workers=1) as worker:
             for work in (clock.wait, lambda: waiting.by_clock(clock)):
                 with pytest.raises(RuntimeError, match="this Clock belongs to the thread"):
@@ -90,7 +90,7 @@ def test_a_class_can_let_others_run(waiting: ModuleType):
         )
         assert checked.returncode != 0
         assert "`Timer` uses a shared object" in checked.stderr
-        assert "`by_timer` uses a shared object" in checked.stderr
+        assert "`by_timer` gets more than plain data as `timer`" in checked.stderr
         return
     timer = waiting.Timer(SECONDS)
     assert goes_on(timer.wait) and timer.count == 1

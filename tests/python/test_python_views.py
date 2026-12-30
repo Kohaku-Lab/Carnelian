@@ -1,5 +1,6 @@
 """An extension passes views to Rust and moves owned data over the Python boundary."""
 
+import os
 from types import ModuleType
 
 import pytest
@@ -124,7 +125,11 @@ def test_detached_collections_are_written_back_even_on_error(views: ModuleType):
     assert xs == result == [1, 2]
     with pytest.raises(ValueError):
         views.fail(xs, "bad")
-    assert xs == [1, 2, 3] and result == [1, 2]
+    assert xs == [1, 2, 3]
+    if os.getenv("CARNELIAN_FORM"):
+        assert result is xs
+    else:
+        assert result == [1, 2]
     with pytest.raises(RuntimeError, match="not empty"):
         views.halt(xs)
     assert xs == [1, 2, 3, 4]

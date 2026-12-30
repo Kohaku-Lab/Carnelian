@@ -8,6 +8,9 @@ fn place<T>(value: &Shared<T>) -> usize {
     std::rc::Rc::as_ptr(value) as usize
 }
 
+#[allow(unused_imports)]
+pub use self::held as shared;
+
 /// A collection that lives behind a handle only during a call without the GIL.
 pub fn held<T>(value: T) -> std::rc::Rc<RefCell<T>> {
     std::rc::Rc::new(RefCell::new(value))

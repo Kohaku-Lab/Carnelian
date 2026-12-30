@@ -40,11 +40,10 @@ pub fn constants(owner: &str, values: &[Const]) -> Vec<PyConst> {
         .iter()
         .filter(|c| is_public(&c.name))
         .map(|one| {
-            let member = if one.value.is_static_value() {
-                layout::const_name(&one.name)
-            } else {
-                format!("{}()", layout::name(&one.name.to_lowercase()))
-            };
+            let mut member = layout::const_name(&one.name);
+            if !one.value.is_static_value() {
+                member.push_str("()");
+            }
             let value = format!("super::{owner}::{member}");
             let ty = one.value.ty.clone();
 

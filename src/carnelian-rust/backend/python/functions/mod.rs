@@ -2,6 +2,7 @@
 
 mod calling;
 mod constructor;
+mod detached;
 mod identity;
 mod params;
 mod special;

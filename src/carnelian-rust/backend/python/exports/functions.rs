@@ -41,7 +41,7 @@ impl Interface<'_> {
             local: false,
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself: false,
-            releases: detached.is_some() || owner.is_none() && scalar_call(one),
+            releases: detached.is_some(),
             detached,
             gives_itself: one.gives_itself,
 
@@ -81,14 +81,6 @@ impl Interface<'_> {
 /// Whether the type itself is a collection that lives behind a shared handle.
 fn collection(ty: &Type) -> bool {
     matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_))
-}
-
-/// A scalar boundary that needs no conversion to a private collection representation.
-fn scalar_call(one: &Function) -> bool {
-    let object = |ty: &Type| collection(ty) || matches!(ty, Type::Class(..) | Type::Enum(_));
-    one.releases == Some(true)
-        && !one.gives.has(&object)
-        && !one.params.iter().any(|arg| arg.ty.has(&object))
 }
 
 /// The way the Rust signature accepts one Python argument.

@@ -36,8 +36,11 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     before.iter().for_each(|text| line(deep + 1, text));
 
     let call = kept(one, call(one, class));
-    let call = if one.releases { detached(one, call) } else { call };
-    let mut ran = format!("crn::run(|| {call})");
+    let mut ran = match one.detached {
+        Some(numbered) => super::detached::run(one, &call, numbered),
+        None if one.releases => format!("crn::run(|| {})", detached(one, call)),
+        None => format!("crn::run(|| {call})"),
+    };
     if !after.is_empty() {
         let given = free(one, "given");
         line(deep + 1, &format!("let {given} = {ran};"));
@@ -214,7 +217,7 @@ fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: 
         Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
         Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-            let shared = by_steps() && !one.releases;
+            let shared = by_steps() && (!one.releases || one.detached.is_some());
             let change = if shared { "" } else { "mut " };
             before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
 
@@ -232,12 +235,14 @@ fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: 
 
 /// The call of the function in Rust.
 pub fn call(one: &PyFunction, class: Option<&str>) -> String {
+    let releases = one.releases && one.detached.is_none();
+
     let args = one.params.iter().map(|param| match param.way {
         Way::Value => given(param),
-        Way::Look if param.is_view && !one.releases => format!("&{}.borrow()", given(param)),
+        Way::Look if param.is_view && !releases => format!("&{}.borrow()", given(param)),
         Way::Look
             if by_steps()
-                && one.releases
+                && releases
                 && !param.is_view
                 && matches!(param.ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) =>
         {
@@ -256,7 +261,7 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
 
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             let temp = now(one, param);
-            match (by_steps(), one.releases, param.is_view) {
+            match (by_steps(), releases, param.is_view) {
                 (true, true, false) => temp,
                 (true, false, true) => format!("&mut {temp}.borrow_mut()"),
                 (true, false, false) => format!("&{temp}"),

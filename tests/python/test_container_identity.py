@@ -1,10 +1,12 @@
 """An extension sees one container wherever the same object occurs in a call."""
 
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import ModuleType
 
 import pytest
 from crates import build_extension, to_rust
+from test_detached import PROGRAM
 
 MODULE = """
 export echo, twice, generated, by_key, pair, mixed, reject, fail, halt to python(release_gil=False)
@@ -93,6 +95,36 @@ def containers(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
         patch.setenv("CARNELIAN_STEPS", "1")
         patch.setenv("CARNELIAN_FORM", "1")
         return build_extension("container_identity", to_rust(path))
+
+
+def test_detached_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """The detached path and its attached fallback preserve the same repeated containers."""
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    monkeypatch.setenv("CARNELIAN_FORM", "1")
+    path = tmp_path / "main.crn"
+    path.write_text(PROGRAM, encoding="utf-8")
+    rust = to_rust(path)
+    assert "super::detached::pick(" in rust
+    module = build_extension("detached_identity", rust)
+
+    rows = [[1], [2, 3]]
+    out = module.pick(rows)
+    assert out == [[1], [1], [2, 3], [2, 3], [7]]
+    assert out[0] is out[1] and out[2] is out[3] and out[0] is not out[2]
+    repeated = module.pick([rows[0]] * 2)
+    assert all(row is repeated[0] for row in repeated[:4])
+    table = module.table(2)
+    assert table["0"] is table["1"] and table["0"] == [2]
+    assert module.both("two", rows) == (6, [1])
+    assert module.maybe(None) is None and module.maybe([1]) == [1]
+
+    xs = [4]
+    assert module.grow(xs, 2) is xs and xs == [4, 0, 1]
+    with pytest.raises(RuntimeError):
+        module.stopping(xs, 20)
+    assert xs == [4, 0, 1, 0, 1, 2]
+    with pytest.raises(ValueError):
+        module.numbers("bad")
 
 
 def test_repeated_input_and_result(containers: ModuleType):

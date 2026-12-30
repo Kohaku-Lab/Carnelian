@@ -10,7 +10,7 @@ impl Interface<'_> {
     pub(super) fn default(&self, param: &Param, way: Way) -> Option<PyDefault> {
         let d = param.default.as_ref()?;
         let source = self.defaults.get(&d.value.span.start)?;
-        let mut value = inside(source.clone());
+        let mut value = empty(&d.value).unwrap_or_else(|| inside(source.clone()));
         let literal = matches!(
             value,
             Expr::NoItems
@@ -30,6 +30,17 @@ impl Interface<'_> {
 
         let written = if named(&d.value) { "...".to_owned() } else { d.written.clone() };
         Some(PyDefault { value, written })
+    }
+}
+
+/// An empty container whose element type comes from the binding's qualified signature.
+fn empty(value: &program::Expr) -> Option<Expr> {
+    match &value.kind {
+        ExprKind::Own(inner) | ExprKind::View(inner) => empty(inner),
+        ExprKind::List(items) if items.is_empty() => Some(Expr::NoItems),
+        ExprKind::Dict(items) if items.is_empty() => Some(Expr::NoEntries),
+        ExprKind::Set(items) if items.is_empty() => Some(Expr::NoMembers),
+        _ => None,
     }
 }
 
@@ -78,11 +89,22 @@ fn inside(value: Expr) -> Expr {
             name: path(name),
             fields: fields.into_iter().map(|(k, v)| (k, inside(v))).collect(),
         },
+
+        Expr::Help { helper, args } => {
+            Expr::Call { function: format!("super::crn::{}", helper.name()), args: all(args) }
+        }
+        Expr::HelpAs { helper, ty, args } => Expr::Call {
+            function: format!("super::crn::{}::<{ty}>", helper.name()),
+            args: all(args),
+        },
         Expr::Call { function, args } => Expr::Call { function: path(function), args: all(args) },
         Expr::Method { on, name, args } => {
             Expr::Method { on: Box::new(inside(*on)), name, args: all(args) }
         }
 
+        Expr::Written(parts) => {
+            Expr::Written(parts.into_iter().map(|one| one.map_err(inside)).collect())
+        }
         Expr::Borrow(inner) => inside(*inner).borrow(),
         Expr::Deref(inner) => inside(*inner).deref(),
         Expr::Negate(inner) => Expr::Negate(Box::new(inside(*inner))),

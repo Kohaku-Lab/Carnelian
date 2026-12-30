@@ -14,13 +14,13 @@ use crate::types::Type;
 const OWNER: &str = include_str!("sources/classes/owner.rs");
 
 /// Conversions for containers behind a shared handle.
-const COLLECTIONS: &str = include_str!("sources/classes/collections.rs");
+const COLLECTIONS: &str = include_str!("sources/containers/collections.rs");
 
 /// The table and the paths to each potentially repeated container.
 const OBJECTS: [&str; 3] = [
-    include_str!("sources/classes/objects.rs"),
-    include_str!("sources/classes/routes.rs"),
-    include_str!("sources/classes/parts.rs"),
+    include_str!("sources/containers/objects.rs"),
+    include_str!("sources/containers/routes.rs"),
+    include_str!("sources/containers/parts.rs"),
 ];
 
 /// How a type of another file goes over.
@@ -94,14 +94,17 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(0, "", None);
     out.line(2, body(COPIES), None);
 
+    let numbered = one.all_functions().any(|one| one.detached == Some(true));
     let more = [
+        (include_str!("sources/containers/returned.rs"), numbered),
         (COLLECTIONS, by_steps() && !one.shared),
-        (include_str!("sources/classes/python.rs"), one.shared),
+        (include_str!("sources/containers/python.rs"), one.shared),
         (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
         (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
         (TUPLES, one.has(&|ty| matches!(ty, Type::Tuple(_)))),
     ];
+
     for (source, _) in more.into_iter().filter(|(_, is_needed)| *is_needed) {
         out.line(0, "", None);
         out.line(2, body(source), None);

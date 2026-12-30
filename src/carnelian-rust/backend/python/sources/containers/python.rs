@@ -1,6 +1,7 @@
 //! Collections shared by the threads of Python.
 
-pub use carnelian_std::shared::python::{shared as held, Shared};
+pub use carnelian_std::shared::python::{shared, Shared};
+pub use self::shared as held;
 
 /// The address of a collection retained by this call.
 fn place<T>(value: &Shared<T>) -> usize {

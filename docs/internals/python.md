@@ -1,9 +1,9 @@
 # The binding for Python
 
 What an `export` line names gets a module `python` at the end of the Rust file. `check/declarations/python.rs`
-says what may go over, `lower/python/` decides how, and `backend/python/` writes it, together with the
-`.pyi` stub, from the same forms (`lower/forms/python.rs`). So the stub cannot say anything else than the
-binding does.
+says what may go over. In the new generator `backend/python/exports` takes the checked declarations,
+Rust layout and default expressions from `form`. The binding and the `.pyi` stub read the same forms
+(`form/rust/python.rs`). The older generator fills them in `lower/python/`.
 
 ## Importing a file
 
@@ -91,7 +91,28 @@ The call then stands in `py.detach(...)`, inside of `crn::run`, so that a stop i
 closure needs of an object is borrowed before it, because `PyRef` belongs to the lock. While it is borrowed, another thread that
 wants to change the object gets the error of PyO3.
 
-### Object handles in the step generator
+### Calls made by the new generator
+
+`Pointers::Python` uses a frozen Python wrapper around a Rust handle. A new wrapper can still refer to
+the same data: `team.lead.hp -= 5` changes the player that the team holds. A getter for a collection
+returns a snapshot, not a way to edit the field. `add_to` calls `carnelian_std::shared::python::own`
+before it creates any objects. These handles require a single CPython runtime, its main interpreter and
+a GIL. Attachment is checked by the handle, not inferred from the presence of a Python frame.
+
+When a collection can occur twice, `Objects` in `backend/python/sources/containers` keeps one table for
+the call. The input key is the Python object's address; the table holds the object and its converted
+handles. The output key is the handle's address. A mutable argument also supplies its Python object for
+the output table, so returning that handle gives back the original Python container. Repeated mutable
+arguments are written back once, including when the call raises or stops. Two read-only arguments can
+convert the same object to different types. A mutable argument cannot do that or overlap a view.
+
+The private `detached` functions accept plain data. An input seen twice instead takes the attached
+branch. When an output could repeat an earlier handle, the private function numbers collections in
+argument order, then result order, outside first. A repeated collection occupies one position with no
+children. `Returned` uses the pairs of positions to recover the original handles. No Python object or
+shared handle needs to go into `py.detach`.
+
+### Thread-local handles in the older step generator
 
 A class or an enum that can hold an object has just one field in its Python wrapper: `owner::Local<T>`.
 Plain enums need no thread check. The private fields of `Local` are the creating
