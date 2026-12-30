@@ -16,6 +16,7 @@ fn a_crate_with_another_name_is_used() {
     let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
     assert_eq!(buying::prices(), [0, 12, 4]);
     assert_eq!(buying::packed(), (7, true, 0, false));
+    assert_eq!(buying::boxed(), ("tea".to_owned(), 7, 3, 7));
     assert_eq!(buying::selection(1, 7), (6, true, false));
     assert_eq!(buying::labels(&[0, 255, 7]), (vec![0, 255, 7], vec![7, 255, 0]));
     assert_eq!(buying::bill(&names(&["tea", "cup"])).unwrap(), 6.5);
@@ -42,7 +43,7 @@ fn a_crate_with_another_name_is_used() {
 }
 
 #[test]
-#[should_panic(expected = "src/buying.crn:10: 256 does not fit here")]
+#[should_panic(expected = "src/buying.crn:12: 256 does not fit here")]
 fn a_number_that_does_not_fit_stops_at_its_line() {
     buying::stock(256);
 }

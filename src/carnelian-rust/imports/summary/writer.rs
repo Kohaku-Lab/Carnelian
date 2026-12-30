@@ -76,6 +76,9 @@ fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType
 /// A type with its fields, constants and functions.
 fn rust_type(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType) {
     type_head(lines, path, one);
+    if let Some(constructor) = &one.tuple {
+        lines.push(format!("tuple {path} {}", written(constructor)));
+    }
     lines.extend(one.fields.iter().map(|(n, ty)| member("field", n, ty)));
     lines.extend(one.constants.iter().map(|(n, ty)| member("associated", n, ty)));
     lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));

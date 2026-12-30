@@ -25,13 +25,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         path: path.to_owned(),
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
         lifetimes: params.iter().filter(|one| is_kind(one, "lifetime")).count(),
-        functions: BTreeMap::new(),
-        fields: BTreeMap::new(),
-        constants: BTreeMap::new(),
-        forms: BTreeMap::new(),
-        non_exhaustive: false,
-        unavailable: BTreeMap::new(),
-        data: None,
+        ..RustType::default()
     };
 
     found.fields = fields(doc, &found, inner);

@@ -6,7 +6,7 @@ use crate::imports::rustdoc::docs::{root_of, Doc, Docs};
 use crate::imports::{Json, STANDARD};
 
 /// The modules of the standard library that a program can take something from.
-const MODULES: [&str; 23] = [
+const MODULES: [&str; 24] = [
     "char",
     "clone",
     "cmp",
@@ -23,6 +23,7 @@ const MODULES: [&str; 23] = [
     "iter",
     "marker",
     "net",
+    "num",
     "ops",
     "path",
     "process",

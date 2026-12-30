@@ -26,6 +26,10 @@ impl Checker {
         if let Type::Tuple(parts) = of.ty.clone() {
             return self.part_at(of, &parts, at);
         }
+        if let Some(parts) = self.tuple_fields(&of.ty) {
+            return self.part_at(of, &parts, at);
+        }
+
         if of.ty == Type::Bytes {
             let at = self.place(at);
             return (ExprKind::Index { of: Box::new(of), at: Box::new(at) }, Type::Int);

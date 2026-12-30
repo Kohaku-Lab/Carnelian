@@ -110,6 +110,10 @@ impl Checker {
 
     /// A case that says what is in the value, or what the value is.
     fn case_inside(&mut self, case: &tree::Case, ty: &Type, found: &mut Found) -> Case {
+        if let Some(wrapped) = self.wrapped_case(case, ty, found) {
+            return wrapped;
+        }
+
         match (&case.kind, ty) {
             (CaseKind::Value(value), _) => self.written_case(value, ty),
             (CaseKind::List(all), Type::List(item)) => self.list_case(all, item, found),

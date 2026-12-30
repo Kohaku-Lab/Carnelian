@@ -55,6 +55,10 @@ run `cargo add reqwest --features blocking,json`.
 | `bytes::Bytes`, `Cow<[u8]>` results | `bytes`, including `body = await reply.bytes() or stop` |
 | `&[T]`, `Vec<T>` for other element types | `list[T]` |
 
+A Rust tuple struct with all fields public uses positional arguments: `reply = Json("tea")`.
+Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
+`rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.
+
 Use a crate's enum variants as values, arguments or patterns. For example, `SeekFrom.End(-4)`
 constructs a variant and `case SeekFrom.End(offset):` reads its field. For a Rust enum marked
 `#[non_exhaustive]`, add `case _:` even if you listed every variant you know. Comparison requires

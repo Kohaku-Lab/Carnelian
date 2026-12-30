@@ -334,6 +334,33 @@ def test_a_project_takes_what_it_needs_from_crates(folder: Path):
     assert "cargo add rand" in built.stderr
 
 
+def test_only_public_tuple_structs_expose_their_fields(folder: Path):
+    """A private field prevents construction, indexing and pattern matching."""
+    project = copy("crate_user", folder)
+    sample = project / "src/hidden.crn"
+    source = """from rust.shop import Pack
+
+
+def hidden(value: Pack[int]) -> int:
+    return value[0]
+
+
+def build():
+    print(Pack(3))
+
+
+def unwrap(value: Pack[int]) -> int:
+    match value:
+        case Pack(n):
+            return n
+"""
+    sample.write_text(source, encoding="utf-8")
+    checked = run(sys.executable, "-m", "carnelian", "check", sample, at=project)
+    assert checked.returncode != 0, checked.stderr
+    for line in (5, 9, 14):
+        assert f"hidden.crn:{line}:" in checked.stderr, checked.stderr
+
+
 def test_a_derive_needs_the_macro_not_just_a_trait(folder: Path):
     """Serde exports the trait even when the macro is unavailable."""
     project = copy("crate_user", folder)

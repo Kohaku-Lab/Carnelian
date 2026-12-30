@@ -36,6 +36,13 @@ pub enum Case {
         after: Vec<Case>,
     },
     Tuple(Vec<Case>),
+    /// The positional fields of a Rust tuple struct.
+    Wrapped {
+        path: String,
+        name: String,
+        types: Vec<crate::types::Type>,
+        parts: Vec<Case>,
+    },
     /// One of an enum, with a case for each of its parts.
     Variant {
         of: String,
@@ -54,6 +61,7 @@ impl Case {
         match self {
             Case::Some(inner) | Case::As(inner, _) => vec![inner],
             Case::List { before, after, .. } => before.iter().chain(after).collect(),
+            Case::Wrapped { parts, .. } => parts.iter().collect(),
             Case::Either(all) | Case::Tuple(all) | Case::Variant { parts: all, .. } => {
                 all.iter().collect()
             }
@@ -82,7 +90,7 @@ impl Case {
     pub fn has_text_inside(&self, is_outside: bool) -> bool {
         match self {
             Case::Text(_) => !is_outside,
-            Case::List { .. } | Case::Tuple(_) | Case::Variant { .. } => {
+            Case::List { .. } | Case::Tuple(_) | Case::Wrapped { .. } | Case::Variant { .. } => {
                 self.children().iter().any(|one| one.has_text_inside(false))
             }
             _ => self.children().iter().any(|one| one.has_text_inside(is_outside)),

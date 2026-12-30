@@ -53,7 +53,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             of.forms.entry(name).or_default().push((args, signature(&mut words)?));
         }
 
-        "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
+        "tuple" | "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
         "unavailable" => {
             let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
             of.unavailable.insert(name, rest(words));
@@ -92,18 +92,7 @@ fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
     let open = many(&mut words, |words| words.next().map(str::to_owned))?;
     let non_exhaustive = words.next() == Some("more");
 
-    Some(RustType {
-        path,
-        open,
-        lifetimes,
-        non_exhaustive,
-        unavailable: BTreeMap::new(),
-        forms: BTreeMap::new(),
-        functions: BTreeMap::new(),
-        fields: BTreeMap::new(),
-        constants: BTreeMap::new(),
-        data: None,
-    })
+    Some(RustType { path, open, lifetimes, non_exhaustive, ..RustType::default() })
 }
 
 /// One field, associated constant or variant of the preceding type.
@@ -115,7 +104,9 @@ fn member(
     words: &mut SplitWhitespace,
 ) -> Option<()> {
     let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
-    if kind == "variant" {
+    if kind == "tuple" {
+        of.tuple = Some(Box::new(signature(words)?));
+    } else if kind == "variant" {
         let data = of.data.get_or_insert_with(|| crate::imports::Data::Variants(vec![]));
         let crate::imports::Data::Variants(variants) = data else { return None };
         let parts = many(words, |w| Some((w.next()?.to_owned(), shape(w)?)))?;
@@ -124,6 +115,7 @@ fn member(
         let map = if kind == "field" { &mut of.fields } else { &mut of.constants };
         map.insert(name, shape(words)?);
     }
+
     Some(())
 }
 

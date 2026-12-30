@@ -6,7 +6,43 @@ use crate::imports::rustdoc::aliases::{resolved, types_of};
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Data, Json, Shape};
+use crate::imports::{Data, Json, RustType, Shape, Signature};
+
+/// The constructor of a public tuple struct whose fields can be held as they are.
+pub(super) fn tuple(doc: Doc, of: &RustType, inner: &Json) -> Option<Box<Signature>> {
+    let Json::List(ids) = inner.get("kind").get("tuple") else { return None };
+    let mut scope = Scope::default();
+    scope.read(doc, inner.get("generics")).ok()?;
+    if of.lifetimes != 0 || of.open.len() != scope.open.len() {
+        return None;
+    }
+
+    let mut params = Vec::new();
+    for (at, id) in ids.iter().enumerate() {
+        let (doc, item) = doc.item(id)?;
+        if item.get("visibility").text() != "public" || !doc.shows(item) {
+            return None;
+        }
+        let ty = shape(doc, item.get("inner").get("struct_field"), &scope).ok()?;
+        if ty.has(&|s| s.converted() || matches!(s, Shape::TypeRef(..) | Shape::TypeMut(..))) {
+            return None;
+        }
+        params.push((at.to_string(), ty));
+    }
+
+    let args = of.open.iter().cloned().map(Shape::Open).collect();
+    Some(Box::new(Signature {
+        receiver: None,
+        is_async: false,
+        open: scope.open,
+        generics: of.open.clone(),
+        params,
+        gives: Shape::Type(of.path.clone(), args),
+        raises: None,
+        lends: Vec::new(),
+        lends_itself: false,
+    }))
+}
 
 /// The fields of a struct or the individually usable variants of an enum.
 pub fn data(

@@ -226,6 +226,26 @@ path core::net::parser::AddrParseError std::net::AddrParseError
 path core::net::socket_addr::SocketAddr std::net::SocketAddr
 path core::net::socket_addr::SocketAddrV4 std::net::SocketAddrV4
 path core::net::socket_addr::SocketAddrV6 std::net::SocketAddrV6
+path core::num::FpCategory std::num::FpCategory
+path core::num::error::IntErrorKind std::num::IntErrorKind
+path core::num::error::ParseIntError std::num::ParseIntError
+path core::num::error::TryFromIntError std::num::TryFromIntError
+path core::num::float_parse::ParseFloatError std::num::ParseFloatError
+path core::num::nonzero::NonZero std::num::NonZero
+path core::num::nonzero::NonZeroI128 std::num::NonZeroI128
+path core::num::nonzero::NonZeroI16 std::num::NonZeroI16
+path core::num::nonzero::NonZeroI32 std::num::NonZeroI32
+path core::num::nonzero::NonZeroI64 std::num::NonZeroI64
+path core::num::nonzero::NonZeroI8 std::num::NonZeroI8
+path core::num::nonzero::NonZeroIsize std::num::NonZeroIsize
+path core::num::nonzero::NonZeroU128 std::num::NonZeroU128
+path core::num::nonzero::NonZeroU16 std::num::NonZeroU16
+path core::num::nonzero::NonZeroU32 std::num::NonZeroU32
+path core::num::nonzero::NonZeroU64 std::num::NonZeroU64
+path core::num::nonzero::NonZeroU8 std::num::NonZeroU8
+path core::num::nonzero::NonZeroUsize std::num::NonZeroUsize
+path core::num::saturating::Saturating std::num::Saturating
+path core::num::wrapping::Wrapping std::num::Wrapping
 path core::ops std::ops
 path core::ops::arith::Add std::ops::Add
 path core::ops::arith::AddAssign std::ops::AddAssign
@@ -433,6 +453,7 @@ fn le looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn lt looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs bool - 0 -
 fn partial_cmp looks 0 1 Rhs 1 core::marker::PointeeSized 1 other openref Rhs maybe type std::cmp::Ordering 0 - 0 -
 type std::cmp::Reverse owns 1 T
+tuple std::cmp::Reverse none 1 T 1 T 0 1 0 open T type std::cmp::Reverse 1 open T - 0 -
 fn std::cmp::max none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
 fn std::cmp::max_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
 fn std::cmp::max_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
@@ -1434,7 +1455,7 @@ fn into_parts uses 0 1 W 1 std::io::Write 0 tuple 2 open W type core::result::Re
 fn new none 0 1 W 1 std::io::Write 1 inner open W type std::io::BufWriter 1 open W - 0 -
 fn with_capacity none 0 1 W 1 std::io::Write 2 capacity int usize inner open W type std::io::BufWriter 1 open W - 0 -
 type std::io::Bytes owns 1 R
-type std::io::Chain owns 2 T U
+type std::io::Chain owns 2 T U more
 no get_mut it gives something that it changes
 fn get_ref looks 0 2 T 0 U 0 0 tuple 2 openref T openref U - 0 lends
 fn into_inner uses 0 2 T 0 U 0 0 tuple 2 open T open U - 0 -
@@ -1445,7 +1466,7 @@ fn into_inner uses 0 1 T 0 0 open T - 0 -
 fn new none 0 1 T 0 1 inner open T type std::io::Cursor 1 open T - 0 -
 fn position looks 0 1 T 0 0 int u64 - 0 -
 fn set_position changes 0 1 T 0 1 pos int u64 () - 0 -
-type std::io::Empty owns 0
+type std::io::Empty owns 0 more
 type std::io::Error owns 0
 fn downcast uses 1 E 1 E 3 std::error::Error std::marker::Send std::marker::Sync 0 open E std::io::Error 0 -
 fn from_raw_os_error none 0 0 1 code int i32 type std::io::Error 0 - 0 -
@@ -1535,7 +1556,7 @@ no read_to_end it takes something that it changes
 no read_to_string it takes something that it changes
 no read_vectored it takes something that it changes
 fn take uses 0 1 Self 1 std::marker::Sized 1 limit int u64 type std::io::Take 1 open Self - 0 -
-type std::io::Repeat owns 0
+type std::io::Repeat owns 0 more
 other std::io::Result another name for a type
 trait std::io::Seek needs seek
 fn rewind changes 0 0 0 () std::io::Error 0 -
@@ -1546,7 +1567,7 @@ type std::io::SeekFrom owns 0
 variant Start 1 0 int u64
 variant End 1 0 int i64
 variant Current 1 0 int i64
-type std::io::Sink owns 0
+type std::io::Sink owns 0 more
 type std::io::Split owns 1 B
 type std::io::Stderr owns 0
 fn lock looks 0 0 0 type std::io::StderrLock 0 - 0 -
@@ -1559,7 +1580,7 @@ type std::io::StdinLock borrows 0
 type std::io::Stdout owns 0
 fn lock looks 0 0 0 type std::io::StdoutLock 0 - 0 -
 type std::io::StdoutLock borrows 0
-type std::io::Take owns 1 T
+type std::io::Take owns 1 T more
 no get_mut it gives something that it changes
 fn get_ref looks 0 1 T 0 0 openref T - 0 lends
 fn into_inner uses 0 1 T 0 0 open T - 0 -
@@ -1894,6 +1915,270 @@ fn take_error looks 0 0 0 maybe type std::io::Error 0 std::io::Error 0 -
 fn try_clone looks 0 0 0 type std::net::UdpSocket 0 std::io::Error 0 -
 fn ttl looks 0 0 0 int u32 std::io::Error 0 -
 fn write_timeout looks 0 0 0 maybe type std::time::Duration 0 std::io::Error 0 -
+other std::num a module
+type std::num::FpCategory owns 0
+variant Nan 0
+variant Infinite 0
+variant Zero 0
+variant Subnormal 0
+variant Normal 0
+type std::num::IntErrorKind owns 0 more
+unavailable NotAPowerOfTwo Rust marks it unstable
+variant Empty 0
+variant InvalidDigit 0
+variant PosOverflow 0
+variant NegOverflow 0
+variant Zero 0
+type std::num::NonZero owns 1 T
+fn abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+no bit_width it gives numbers of another size inside of something
+fn cast_signed uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+no cast_unsigned it gives numbers of another size inside of something
+fn checked_abs uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
+no checked_add it gives numbers of another size inside of something
+fn checked_mul uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 -
+fn checked_neg uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
+no checked_next_power_of_two it gives numbers of another size inside of something
+fn checked_pow uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 -
+no count_ones it gives numbers of another size inside of something
+no div_ceil it takes something that the language keeps in another way
+fn get uses 0 1 T 1 core::num::nonzero::ZeroablePrimitive 0 open T - 0 -
+fn highest_one uses 0 0 0 int u32 - 0 -
+fn ilog10 uses 0 0 0 int u32 - 0 -
+fn ilog2 uses 0 0 0 int u32 - 0 -
+fn is_negative uses 0 0 0 bool - 0 -
+fn is_positive uses 0 0 0 bool - 0 -
+fn is_power_of_two uses 0 0 0 bool - 0 -
+fn isolate_highest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn isolate_lowest_one uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+no isqrt it gives numbers of another size inside of something
+fn leading_zeros uses 0 0 0 int u32 - 0 -
+fn lowest_one uses 0 0 0 int u32 - 0 -
+no midpoint it takes something that the language keeps in another way
+fn new none 0 1 T 1 core::num::nonzero::ZeroablePrimitive 1 n open T maybe type std::num::NonZero 1 open T - 0 -
+no new_unchecked it is `unsafe`
+fn overflowing_abs uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+fn overflowing_neg uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+fn saturating_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+no saturating_add it gives numbers of another size inside of something
+fn saturating_mul uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 -
+fn saturating_neg uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn saturating_pow uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 -
+fn trailing_zeros uses 0 0 0 int u32 - 0 -
+no unsigned_abs it gives numbers of another size inside of something
+fn wrapping_abs uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+fn wrapping_neg uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form cast_signed 1 int u64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form checked_abs 1 int i64 uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
+form checked_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 maybe type std::num::NonZero 1 int i64 - 0 -
+form checked_neg 1 int i64 uses 0 0 0 maybe type std::num::NonZero 1 int i64 - 0 -
+form checked_pow 1 int i64 uses 0 0 1 other int u32 maybe type std::num::NonZero 1 int i64 - 0 -
+form highest_one 1 int u8 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int u16 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int u32 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int u64 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int u128 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int usize uses 0 0 0 int u32 - 0 -
+form highest_one 1 int i8 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int i16 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int i32 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int i64 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int i128 uses 0 0 0 int u32 - 0 -
+form highest_one 1 int isize uses 0 0 0 int u32 - 0 -
+form ilog10 1 int u8 uses 0 0 0 int u32 - 0 -
+form ilog10 1 int u16 uses 0 0 0 int u32 - 0 -
+form ilog10 1 int u32 uses 0 0 0 int u32 - 0 -
+form ilog10 1 int u64 uses 0 0 0 int u32 - 0 -
+form ilog10 1 int u128 uses 0 0 0 int u32 - 0 -
+form ilog10 1 int usize uses 0 0 0 int u32 - 0 -
+form ilog2 1 int u8 uses 0 0 0 int u32 - 0 -
+form ilog2 1 int u16 uses 0 0 0 int u32 - 0 -
+form ilog2 1 int u32 uses 0 0 0 int u32 - 0 -
+form ilog2 1 int u64 uses 0 0 0 int u32 - 0 -
+form ilog2 1 int u128 uses 0 0 0 int u32 - 0 -
+form ilog2 1 int usize uses 0 0 0 int u32 - 0 -
+form is_negative 1 int i8 uses 0 0 0 bool - 0 -
+form is_negative 1 int i16 uses 0 0 0 bool - 0 -
+form is_negative 1 int i32 uses 0 0 0 bool - 0 -
+form is_negative 1 int i64 uses 0 0 0 bool - 0 -
+form is_negative 1 int i128 uses 0 0 0 bool - 0 -
+form is_negative 1 int isize uses 0 0 0 bool - 0 -
+form is_positive 1 int i8 uses 0 0 0 bool - 0 -
+form is_positive 1 int i16 uses 0 0 0 bool - 0 -
+form is_positive 1 int i32 uses 0 0 0 bool - 0 -
+form is_positive 1 int i64 uses 0 0 0 bool - 0 -
+form is_positive 1 int i128 uses 0 0 0 bool - 0 -
+form is_positive 1 int isize uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int usize uses 0 0 0 bool - 0 -
+form isolate_highest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form isolate_lowest_one 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int u8 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int u16 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int u32 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int u64 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int u128 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int usize uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int i8 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int i16 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int i32 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int i64 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int i128 uses 0 0 0 int u32 - 0 -
+form lowest_one 1 int isize uses 0 0 0 int u32 - 0 -
+form overflowing_abs 1 int i64 uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+form overflowing_neg 1 int i64 uses 0 0 0 tuple 2 type std::num::NonZero 1 int i64 bool - 0 -
+form saturating_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form saturating_mul 1 int i64 uses 0 0 1 other type std::num::NonZero 1 int i64 type std::num::NonZero 1 int i64 - 0 -
+form saturating_neg 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form saturating_pow 1 int i64 uses 0 0 1 other int u32 type std::num::NonZero 1 int i64 - 0 -
+form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 -
+form wrapping_abs 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+form wrapping_neg 1 int i64 uses 0 0 0 type std::num::NonZero 1 int i64 - 0 -
+other std::num::NonZeroI128 another name for a type
+other std::num::NonZeroI16 another name for a type
+other std::num::NonZeroI32 another name for a type
+other std::num::NonZeroI64 another name for a type
+other std::num::NonZeroI8 another name for a type
+other std::num::NonZeroIsize another name for a type
+other std::num::NonZeroU128 another name for a type
+other std::num::NonZeroU16 another name for a type
+other std::num::NonZeroU32 another name for a type
+other std::num::NonZeroU64 another name for a type
+other std::num::NonZeroU8 another name for a type
+other std::num::NonZeroUsize another name for a type
+type std::num::ParseFloatError owns 0
+type std::num::ParseIntError owns 0
+fn kind looks 0 0 0 ref std::num::IntErrorKind 0 - 0 lends
+type std::num::Saturating owns 1 T
+tuple std::num::Saturating none 1 T 1 T 0 1 0 open T type std::num::Saturating 1 open T - 0 -
+fn abs uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn count_ones uses 0 0 0 int u32 - 0 -
+fn count_zeros uses 0 0 0 int u32 - 0 -
+fn from_be none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
+fn from_le none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
+fn is_negative uses 0 0 0 bool - 0 -
+fn is_positive uses 0 0 0 bool - 0 -
+fn is_power_of_two uses 0 0 0 bool - 0 -
+fn leading_zeros uses 0 0 0 int u32 - 0 -
+fn pow uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 -
+fn reverse_bits uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn rotate_left uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
+fn rotate_right uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
+fn signum uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn swap_bytes uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn to_be uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn to_le uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+fn trailing_zeros uses 0 0 0 int u32 - 0 -
+form abs 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form count_ones 1 int usize uses 0 0 0 int u32 - 0 -
+form count_ones 1 int u8 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int u16 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int u32 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int u64 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int u128 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int isize uses 0 0 0 int u32 - 0 -
+form count_ones 1 int i8 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int i16 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int i32 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int i64 uses 0 0 0 int u32 - 0 -
+form count_ones 1 int i128 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int usize uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int isize uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
+form count_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+form from_be 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
+form from_le 1 int i64 none 0 0 1 x type std::num::Saturating 1 int i64 type std::num::Saturating 1 int i64 - 0 -
+form is_negative 1 int isize uses 0 0 0 bool - 0 -
+form is_negative 1 int i8 uses 0 0 0 bool - 0 -
+form is_negative 1 int i16 uses 0 0 0 bool - 0 -
+form is_negative 1 int i32 uses 0 0 0 bool - 0 -
+form is_negative 1 int i64 uses 0 0 0 bool - 0 -
+form is_negative 1 int i128 uses 0 0 0 bool - 0 -
+form is_positive 1 int isize uses 0 0 0 bool - 0 -
+form is_positive 1 int i8 uses 0 0 0 bool - 0 -
+form is_positive 1 int i16 uses 0 0 0 bool - 0 -
+form is_positive 1 int i32 uses 0 0 0 bool - 0 -
+form is_positive 1 int i64 uses 0 0 0 bool - 0 -
+form is_positive 1 int i128 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int usize uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u8 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u16 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u32 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u64 uses 0 0 0 bool - 0 -
+form is_power_of_two 1 int u128 uses 0 0 0 bool - 0 -
+form leading_zeros 1 int isize uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int usize uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
+form leading_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
+form pow 1 int i64 uses 0 0 1 exp int u32 type std::num::Saturating 1 int i64 - 0 -
+form reverse_bits 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form rotate_left 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
+form rotate_right 1 int i64 uses 0 0 1 n int u32 type std::num::Saturating 1 int i64 - 0 -
+form signum 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form swap_bytes 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form to_be 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form to_le 1 int i64 uses 0 0 0 type std::num::Saturating 1 int i64 - 0 -
+form trailing_zeros 1 int usize uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u8 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u16 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u32 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u64 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int u128 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int isize uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i8 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i16 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i32 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i64 uses 0 0 0 int u32 - 0 -
+form trailing_zeros 1 int i128 uses 0 0 0 int u32 - 0 -
+type std::num::TryFromIntError owns 0
+type std::num::Wrapping owns 1 T
+tuple std::num::Wrapping none 1 T 1 T 0 1 0 open T type std::num::Wrapping 1 open T - 0 -
+fn reverse_bits uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 -
+form reverse_bits 1 int i64 uses 0 0 0 type std::num::Wrapping 1 int i64 - 0 -
 other std::ops a module
 trait std::ops::Add blocked the trait needs type parameters
 no add it gives a type that the language does not have
@@ -2135,7 +2420,7 @@ type std::str::Lines borrows 0
 type std::str::LinesAny borrows 0
 type std::str::MatchIndices borrows 1 P
 type std::str::Matches borrows 1 P
-type std::str::ParseBoolError owns 0
+type std::str::ParseBoolError owns 0 more
 type std::str::RMatchIndices borrows 1 P
 type std::str::RMatches borrows 1 P
 type std::str::RSplit borrows 1 P
@@ -2210,7 +2495,7 @@ fn with_capacity none 0 0 1 capacity int usize String - 0 -
 trait std::string::ToString needs to_string
 fn to_string looks 0 0 0 String - 0 -
 other std::thread a module
-type std::thread::AccessError owns 0
+type std::thread::AccessError owns 0 more
 type std::thread::Builder owns 0
 fn name uses 0 0 1 name String type std::thread::Builder 0 - 0 -
 fn new none 0 0 0 type std::thread::Builder 0 - 0 -
@@ -2422,6 +2707,14 @@ impl std::clone::Clone type std::net::Shutdown 0 0 -
 impl std::clone::Clone type std::net::SocketAddr 0 0 -
 impl std::clone::Clone type std::net::SocketAddrV4 0 0 -
 impl std::clone::Clone type std::net::SocketAddrV6 0 0 -
+impl std::clone::Clone type std::num::FpCategory 0 0 -
+impl std::clone::Clone type std::num::IntErrorKind 0 0 -
+impl std::clone::Clone type std::num::NonZero 1 open T 1 T 1 core::num::nonzero::ZeroablePrimitive -
+impl std::clone::Clone type std::num::ParseFloatError 0 0 -
+impl std::clone::Clone type std::num::ParseIntError 0 0 -
+impl std::clone::Clone type std::num::Saturating 1 open T 1 T 1 std::clone::Clone -
+impl std::clone::Clone type std::num::TryFromIntError 0 0 -
+impl std::clone::Clone type std::num::Wrapping 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::Bound 1 open T 1 T 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::ControlFlow 1 open B 1 B 1 std::clone::Clone -
 impl std::clone::Clone type std::ops::Range 1 open Idx 1 Idx 1 std::clone::Clone -
@@ -2507,6 +2800,14 @@ impl std::cmp::Eq type std::net::Shutdown 0 0 -
 impl std::cmp::Eq type std::net::SocketAddr 0 0 -
 impl std::cmp::Eq type std::net::SocketAddrV4 0 0 -
 impl std::cmp::Eq type std::net::SocketAddrV6 0 0 -
+impl std::cmp::Eq type std::num::FpCategory 0 0 -
+impl std::cmp::Eq type std::num::IntErrorKind 0 0 -
+impl std::cmp::Eq type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::cmp::Eq -
+impl std::cmp::Eq type std::num::ParseFloatError 0 0 -
+impl std::cmp::Eq type std::num::ParseIntError 0 0 -
+impl std::cmp::Eq type std::num::Saturating 1 open T 1 T 1 std::cmp::Eq -
+impl std::cmp::Eq type std::num::TryFromIntError 0 0 -
+impl std::cmp::Eq type std::num::Wrapping 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::Bound 1 open T 1 T 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::ControlFlow 1 open B 1 B 1 std::cmp::Eq -
 impl std::cmp::Eq type std::ops::Range 1 open Idx 1 Idx 1 std::cmp::Eq -
@@ -2555,6 +2856,9 @@ impl std::cmp::Ord type std::net::Ipv6Addr 0 0 -
 impl std::cmp::Ord type std::net::SocketAddr 0 0 -
 impl std::cmp::Ord type std::net::SocketAddrV4 0 0 -
 impl std::cmp::Ord type std::net::SocketAddrV6 0 0 -
+impl std::cmp::Ord type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::cmp::Ord -
+impl std::cmp::Ord type std::num::Saturating 1 open T 1 T 1 std::cmp::Ord -
+impl std::cmp::Ord type std::num::Wrapping 1 open T 1 T 1 std::cmp::Ord -
 impl std::cmp::Ord type std::path::Component 0 0 -
 impl std::cmp::Ord type std::path::Components 0 0 -
 impl std::cmp::Ord type std::path::Path 0 0 -
@@ -2606,6 +2910,14 @@ impl std::cmp::PartialEq type std::net::Shutdown 0 0 -
 impl std::cmp::PartialEq type std::net::SocketAddr 0 0 -
 impl std::cmp::PartialEq type std::net::SocketAddrV4 0 0 -
 impl std::cmp::PartialEq type std::net::SocketAddrV6 0 0 -
+impl std::cmp::PartialEq type std::num::FpCategory 0 0 -
+impl std::cmp::PartialEq type std::num::IntErrorKind 0 0 -
+impl std::cmp::PartialEq type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::num::ParseFloatError 0 0 -
+impl std::cmp::PartialEq type std::num::ParseIntError 0 0 -
+impl std::cmp::PartialEq type std::num::Saturating 1 open T 1 T 1 std::cmp::PartialEq -
+impl std::cmp::PartialEq type std::num::TryFromIntError 0 0 -
+impl std::cmp::PartialEq type std::num::Wrapping 1 open T 1 T 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::Bound 1 open T 1 T 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::ControlFlow 1 open B 1 B 1 std::cmp::PartialEq -
 impl std::cmp::PartialEq type std::ops::Range 1 open Idx 1 Idx 1 std::cmp::PartialEq -
@@ -2655,6 +2967,9 @@ impl std::cmp::PartialOrd type std::net::Ipv6Addr 0 0 -
 impl std::cmp::PartialOrd type std::net::SocketAddr 0 0 -
 impl std::cmp::PartialOrd type std::net::SocketAddrV4 0 0 -
 impl std::cmp::PartialOrd type std::net::SocketAddrV6 0 0 -
+impl std::cmp::PartialOrd type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::cmp::PartialOrd -
+impl std::cmp::PartialOrd type std::num::Saturating 1 open T 1 T 1 std::cmp::PartialOrd -
+impl std::cmp::PartialOrd type std::num::Wrapping 1 open T 1 T 1 std::cmp::PartialOrd -
 impl std::cmp::PartialOrd type std::path::Component 0 0 -
 impl std::cmp::PartialOrd type std::path::Components 0 0 -
 impl std::cmp::PartialOrd type std::path::Path 0 0 -
@@ -2669,9 +2984,9 @@ impl std::convert::AsRef type std::ffi::OsStr 0 0 -
 impl std::convert::AsRef type std::path::Path 0 0 -
 impl std::convert::From type std::collections::BinaryHeap 1 open T 1 T 1 std::cmp::Ord + list open T
 impl std::convert::From type std::collections::VecDeque 1 open T 1 T 0 + list open T
-impl std::convert::From type std::ffi::CString 0 0 + list type core::num::nonzero::NonZero 1 int u8
+impl std::convert::From type std::ffi::CString 0 0 + list type std::num::NonZero 1 int u8
 impl std::convert::From type std::ffi::CString 0 0 + ref std::ffi::CStr 0
-impl std::convert::From type std::ffi::CString 0 0 + list type core::num::nonzero::NonZero 1 int u8
+impl std::convert::From type std::ffi::CString 0 0 + list type std::num::NonZero 1 int u8
 impl std::convert::From type std::ffi::CString 0 0 + ref std::ffi::CStr 0
 impl std::convert::From type std::ffi::OsString 0 0 + String
 impl std::convert::From type std::ffi::OsString 0 0 + &str
@@ -2723,6 +3038,77 @@ impl std::convert::From type std::net::TcpStream 0 0 + type std::os::windows::io
 impl std::convert::From type std::net::TcpStream 0 0 + type std::os::fd::owned::OwnedFd 0
 impl std::convert::From type std::net::UdpSocket 0 0 + type std::os::windows::io::socket::OwnedSocket 0
 impl std::convert::From type std::net::UdpSocket 0 0 + type std::os::fd::owned::OwnedFd 0
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i32
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i64
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u64
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i32
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int i64
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int i128 0 + type std::num::NonZero 1 int u64
+impl std::convert::From type std::num::NonZero 1 int i16 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i16 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i16 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i16 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i32 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i32
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int i32
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int i64 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int i8
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int i16
+impl std::convert::From type std::num::NonZero 1 int isize 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u64
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int u128 0 + type std::num::NonZero 1 int u64
+impl std::convert::From type std::num::NonZero 1 int u16 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u32 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u32 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u32 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u32 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int u64 0 + type std::num::NonZero 1 int u32
+impl std::convert::From type std::num::NonZero 1 int usize 0 + type core::mem::alignment::Alignment 0
+impl std::convert::From type std::num::NonZero 1 int usize 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int usize 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::NonZero 1 int usize 0 + type std::num::NonZero 1 int u8
+impl std::convert::From type std::num::NonZero 1 int usize 0 + type std::num::NonZero 1 int u16
+impl std::convert::From type std::num::TryFromIntError 0 0 + type std::convert::Infallible 0
 impl std::convert::From type std::ops::Range 1 open T 1 T 0 + type core::range::Range 1 open T
 impl std::convert::From type std::ops::RangeFrom 1 open T 1 T 0 + type core::range::RangeFrom 1 open T
 impl std::convert::From type std::ops::RangeInclusive 1 open T 1 T 0 + type core::range::RangeInclusive 1 open T
@@ -2814,6 +3200,8 @@ impl std::default::Default type std::iter::RepeatN 1 open A 1 A 0 -
 impl std::default::Default type std::iter::Rev 1 open I 1 I 1 std::default::Default -
 impl std::default::Default type std::marker::PhantomData 1 open T 1 T 1 core::marker::PointeeSized -
 impl std::default::Default type std::marker::PhantomPinned 0 0 -
+impl std::default::Default type std::num::Saturating 1 open T 1 T 1 std::default::Default -
+impl std::default::Default type std::num::Wrapping 1 open T 1 T 1 std::default::Default -
 impl std::default::Default type std::ops::Range 1 open Idx 1 Idx 1 std::default::Default -
 impl std::default::Default type std::ops::RangeFull 0 0 -
 impl std::default::Default type std::path::PathBuf 0 0 -
@@ -2839,6 +3227,9 @@ impl std::error::Error type std::io::Error 0 0 -
 impl std::error::Error type std::io::IntoInnerError 1 open W 1 W 2 std::marker::Send std::fmt::Debug -
 impl std::error::Error type std::io::WriterPanicked 0 0 -
 impl std::error::Error type std::net::AddrParseError 0 0 -
+impl std::error::Error type std::num::ParseFloatError 0 0 -
+impl std::error::Error type std::num::ParseIntError 0 0 -
+impl std::error::Error type std::num::TryFromIntError 0 0 -
 impl std::error::Error type std::path::StripPrefixError 0 0 -
 impl std::error::Error type std::str::ParseBoolError 0 0 -
 impl std::error::Error type std::str::Utf8Error 0 0 -
@@ -2847,6 +3238,9 @@ impl std::error::Error type std::string::FromUtf8Error 0 0 -
 impl std::error::Error type std::thread::AccessError 0 0 -
 impl std::error::Error type std::time::SystemTimeError 0 0 -
 impl std::error::Error type std::time::TryFromFloatSecsError 0 0 -
+impl std::fmt::Binary type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::Binary -
+impl std::fmt::Binary type std::num::Saturating 1 open T 1 T 1 std::fmt::Binary -
+impl std::fmt::Binary type std::num::Wrapping 1 open T 1 T 1 std::fmt::Binary -
 impl std::fmt::Debug type std::char::CharTryFromError 0 0 -
 impl std::fmt::Debug type std::char::DecodeUtf16 1 open I 1 I 2 std::iter::Iterator std::fmt::Debug = std::iter::Iterator Item int u16 -
 impl std::fmt::Debug type std::char::DecodeUtf16Error 0 0 -
@@ -3026,6 +3420,14 @@ impl std::fmt::Debug type std::net::SocketAddrV6 0 0 -
 impl std::fmt::Debug type std::net::TcpListener 0 0 -
 impl std::fmt::Debug type std::net::TcpStream 0 0 -
 impl std::fmt::Debug type std::net::UdpSocket 0 0 -
+impl std::fmt::Debug type std::num::FpCategory 0 0 -
+impl std::fmt::Debug type std::num::IntErrorKind 0 0 -
+impl std::fmt::Debug type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::Debug -
+impl std::fmt::Debug type std::num::ParseFloatError 0 0 -
+impl std::fmt::Debug type std::num::ParseIntError 0 0 -
+impl std::fmt::Debug type std::num::Saturating 1 open T 1 T 1 std::fmt::Debug -
+impl std::fmt::Debug type std::num::TryFromIntError 0 0 -
+impl std::fmt::Debug type std::num::Wrapping 1 open T 1 T 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::Bound 1 open T 1 T 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::ControlFlow 1 open B 1 B 1 std::fmt::Debug -
 impl std::fmt::Debug type std::ops::Range 1 open Idx 1 Idx 1 std::fmt::Debug -
@@ -3120,6 +3522,12 @@ impl std::fmt::Display type std::net::Ipv6Addr 0 0 -
 impl std::fmt::Display type std::net::SocketAddr 0 0 -
 impl std::fmt::Display type std::net::SocketAddrV4 0 0 -
 impl std::fmt::Display type std::net::SocketAddrV6 0 0 -
+impl std::fmt::Display type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::Display -
+impl std::fmt::Display type std::num::ParseFloatError 0 0 -
+impl std::fmt::Display type std::num::ParseIntError 0 0 -
+impl std::fmt::Display type std::num::Saturating 1 open T 1 T 1 std::fmt::Display -
+impl std::fmt::Display type std::num::TryFromIntError 0 0 -
+impl std::fmt::Display type std::num::Wrapping 1 open T 1 T 1 std::fmt::Display -
 impl std::fmt::Display type std::path::Display 0 0 -
 impl std::fmt::Display type std::path::StripPrefixError 0 0 -
 impl std::fmt::Display type std::process::ExitStatus 0 0 -
@@ -3133,6 +3541,17 @@ impl std::fmt::Display type std::string::FromUtf8Error 0 0 -
 impl std::fmt::Display type std::thread::AccessError 0 0 -
 impl std::fmt::Display type std::time::SystemTimeError 0 0 -
 impl std::fmt::Display type std::time::TryFromFloatSecsError 0 0 -
+impl std::fmt::LowerExp type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::LowerExp -
+impl std::fmt::LowerHex type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::LowerHex -
+impl std::fmt::LowerHex type std::num::Saturating 1 open T 1 T 1 std::fmt::LowerHex -
+impl std::fmt::LowerHex type std::num::Wrapping 1 open T 1 T 1 std::fmt::LowerHex -
+impl std::fmt::Octal type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::Octal -
+impl std::fmt::Octal type std::num::Saturating 1 open T 1 T 1 std::fmt::Octal -
+impl std::fmt::Octal type std::num::Wrapping 1 open T 1 T 1 std::fmt::Octal -
+impl std::fmt::UpperExp type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::UpperExp -
+impl std::fmt::UpperHex type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::fmt::UpperHex -
+impl std::fmt::UpperHex type std::num::Saturating 1 open T 1 T 1 std::fmt::UpperHex -
+impl std::fmt::UpperHex type std::num::Wrapping 1 open T 1 T 1 std::fmt::UpperHex -
 impl std::fmt::Write type std::ffi::OsString 0 0 -
 impl std::fmt::Write type std::fmt::Formatter 0 0 -
 impl std::hash::BuildHasher type std::hash::BuildHasherDefault 1 open H 1 H 2 std::default::Default std::hash::Hasher - Hasher open H
@@ -3159,6 +3578,10 @@ impl std::hash::Hash type std::net::Ipv6Addr 0 0 -
 impl std::hash::Hash type std::net::SocketAddr 0 0 -
 impl std::hash::Hash type std::net::SocketAddrV4 0 0 -
 impl std::hash::Hash type std::net::SocketAddrV6 0 0 -
+impl std::hash::Hash type std::num::IntErrorKind 0 0 -
+impl std::hash::Hash type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::hash::Hash -
+impl std::hash::Hash type std::num::Saturating 1 open T 1 T 1 std::hash::Hash -
+impl std::hash::Hash type std::num::Wrapping 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::Bound 1 open T 1 T 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::ControlFlow 1 open B 1 B 1 std::hash::Hash -
 impl std::hash::Hash type std::ops::Range 1 open Idx 1 Idx 1 std::hash::Hash -
@@ -3339,16 +3762,16 @@ impl std::iter::ExactSizeIterator type std::ops::Range 1 int u16 0 -
 impl std::iter::ExactSizeIterator type std::ops::Range 1 int u32 0 -
 impl std::iter::ExactSizeIterator type std::ops::Range 1 int u8 0 -
 impl std::iter::ExactSizeIterator type std::ops::Range 1 int usize 0 -
-impl std::iter::ExactSizeIterator type std::ops::Range 1 type core::num::nonzero::NonZero 1 int u16 0 -
-impl std::iter::ExactSizeIterator type std::ops::Range 1 type core::num::nonzero::NonZero 1 int u8 0 -
-impl std::iter::ExactSizeIterator type std::ops::Range 1 type core::num::nonzero::NonZero 1 int usize 0 -
+impl std::iter::ExactSizeIterator type std::ops::Range 1 type std::num::NonZero 1 int u16 0 -
+impl std::iter::ExactSizeIterator type std::ops::Range 1 type std::num::NonZero 1 int u8 0 -
+impl std::iter::ExactSizeIterator type std::ops::Range 1 type std::num::NonZero 1 int usize 0 -
 impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 int i16 0 -
 impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 int i8 0 -
 impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 int u16 0 -
 impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 int u8 0 -
-impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type core::num::nonzero::NonZero 1 int u16 0 -
-impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type core::num::nonzero::NonZero 1 int u8 0 -
-impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type core::num::nonzero::NonZero 1 int usize 0 -
+impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type std::num::NonZero 1 int u16 0 -
+impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type std::num::NonZero 1 int u8 0 -
+impl std::iter::ExactSizeIterator type std::ops::RangeInclusive 1 type std::num::NonZero 1 int usize 0 -
 impl std::iter::ExactSizeIterator type std::process::CommandArgs 0 0 -
 impl std::iter::ExactSizeIterator type std::process::CommandEnvs 0 0 -
 impl std::iter::ExactSizeIterator type std::str::Bytes 0 0 -
@@ -3557,6 +3980,42 @@ impl std::iter::Iterator type std::str::SplitTerminator 1 open P 1 P 1 core::str
 impl std::iter::Iterator type std::str::SplitWhitespace 0 0 + &str
 impl std::iter::Iterator type std::str::Utf8Chunks 0 0 + type std::str::Utf8Chunk 0
 impl std::iter::Iterator type std::string::Drain 0 0 + char
+impl std::iter::Product type std::num::Saturating 1 int u128 0 -
+impl std::iter::Product type std::num::Saturating 1 int u16 0 -
+impl std::iter::Product type std::num::Saturating 1 int u32 0 -
+impl std::iter::Product type std::num::Saturating 1 int u64 0 -
+impl std::iter::Product type std::num::Saturating 1 int u8 0 -
+impl std::iter::Product type std::num::Saturating 1 int usize 0 -
+impl std::iter::Product type std::num::Wrapping 1 int i128 0 -
+impl std::iter::Product type std::num::Wrapping 1 int i16 0 -
+impl std::iter::Product type std::num::Wrapping 1 int i32 0 -
+impl std::iter::Product type std::num::Wrapping 1 int i64 0 -
+impl std::iter::Product type std::num::Wrapping 1 int i8 0 -
+impl std::iter::Product type std::num::Wrapping 1 int isize 0 -
+impl std::iter::Product type std::num::Wrapping 1 int u128 0 -
+impl std::iter::Product type std::num::Wrapping 1 int u16 0 -
+impl std::iter::Product type std::num::Wrapping 1 int u32 0 -
+impl std::iter::Product type std::num::Wrapping 1 int u64 0 -
+impl std::iter::Product type std::num::Wrapping 1 int u8 0 -
+impl std::iter::Product type std::num::Wrapping 1 int usize 0 -
+impl std::iter::Sum type std::num::Saturating 1 int u128 0 -
+impl std::iter::Sum type std::num::Saturating 1 int u16 0 -
+impl std::iter::Sum type std::num::Saturating 1 int u32 0 -
+impl std::iter::Sum type std::num::Saturating 1 int u64 0 -
+impl std::iter::Sum type std::num::Saturating 1 int u8 0 -
+impl std::iter::Sum type std::num::Saturating 1 int usize 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int i128 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int i16 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int i32 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int i64 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int i8 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int isize 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int u128 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int u16 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int u32 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int u64 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int u8 0 -
+impl std::iter::Sum type std::num::Wrapping 1 int usize 0 -
 impl std::iter::Sum type std::time::Duration 0 0 -
 impl std::marker::Copy type std::char::CharTryFromError 0 0 -
 impl std::marker::Copy type std::char::TryFromCharError 0 0 -
@@ -3585,6 +4044,12 @@ impl std::marker::Copy type std::net::Shutdown 0 0 -
 impl std::marker::Copy type std::net::SocketAddr 0 0 -
 impl std::marker::Copy type std::net::SocketAddrV4 0 0 -
 impl std::marker::Copy type std::net::SocketAddrV6 0 0 -
+impl std::marker::Copy type std::num::FpCategory 0 0 -
+impl std::marker::Copy type std::num::IntErrorKind 0 0 -
+impl std::marker::Copy type std::num::NonZero 1 open T 1 T 1 core::num::nonzero::ZeroablePrimitive -
+impl std::marker::Copy type std::num::Saturating 1 open T 1 T 1 std::marker::Copy -
+impl std::marker::Copy type std::num::TryFromIntError 0 0 -
+impl std::marker::Copy type std::num::Wrapping 1 open T 1 T 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::Bound 1 open T 1 T 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Copy -
 impl std::marker::Copy type std::ops::RangeFull 0 0 -
@@ -3773,6 +4238,14 @@ impl std::marker::Send type std::net::SocketAddrV6 0 0 -
 impl std::marker::Send type std::net::TcpListener 0 0 -
 impl std::marker::Send type std::net::TcpStream 0 0 -
 impl std::marker::Send type std::net::UdpSocket 0 0 -
+impl std::marker::Send type std::num::FpCategory 0 0 -
+impl std::marker::Send type std::num::IntErrorKind 0 0 -
+impl std::marker::Send type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::marker::Send -
+impl std::marker::Send type std::num::ParseFloatError 0 0 -
+impl std::marker::Send type std::num::ParseIntError 0 0 -
+impl std::marker::Send type std::num::Saturating 1 open T 1 T 1 std::marker::Send -
+impl std::marker::Send type std::num::TryFromIntError 0 0 -
+impl std::marker::Send type std::num::Wrapping 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::ops::Bound 1 open T 1 T 1 std::marker::Send -
 impl std::marker::Send type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Send -
 impl std::marker::Send type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Send -
@@ -4005,6 +4478,14 @@ impl std::marker::Sync type std::net::SocketAddrV6 0 0 -
 impl std::marker::Sync type std::net::TcpListener 0 0 -
 impl std::marker::Sync type std::net::TcpStream 0 0 -
 impl std::marker::Sync type std::net::UdpSocket 0 0 -
+impl std::marker::Sync type std::num::FpCategory 0 0 -
+impl std::marker::Sync type std::num::IntErrorKind 0 0 -
+impl std::marker::Sync type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::marker::Sync -
+impl std::marker::Sync type std::num::ParseFloatError 0 0 -
+impl std::marker::Sync type std::num::ParseIntError 0 0 -
+impl std::marker::Sync type std::num::Saturating 1 open T 1 T 1 std::marker::Sync -
+impl std::marker::Sync type std::num::TryFromIntError 0 0 -
+impl std::marker::Sync type std::num::Wrapping 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::Bound 1 open T 1 T 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Sync -
 impl std::marker::Sync type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Sync -
@@ -4250,6 +4731,14 @@ impl std::marker::Unpin type std::net::SocketAddrV6 0 0 -
 impl std::marker::Unpin type std::net::TcpListener 0 0 -
 impl std::marker::Unpin type std::net::TcpStream 0 0 -
 impl std::marker::Unpin type std::net::UdpSocket 0 0 -
+impl std::marker::Unpin type std::num::FpCategory 0 0 -
+impl std::marker::Unpin type std::num::IntErrorKind 0 0 -
+impl std::marker::Unpin type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::marker::Unpin -
+impl std::marker::Unpin type std::num::ParseFloatError 0 0 -
+impl std::marker::Unpin type std::num::ParseIntError 0 0 -
+impl std::marker::Unpin type std::num::Saturating 1 open T 1 T 1 std::marker::Unpin -
+impl std::marker::Unpin type std::num::TryFromIntError 0 0 -
+impl std::marker::Unpin type std::num::Wrapping 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::Bound 1 open T 1 T 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::ControlFlow 1 open B 1 B 1 std::marker::Unpin -
 impl std::marker::Unpin type std::ops::Range 1 open Idx 1 Idx 1 std::marker::Unpin -
@@ -4313,16 +4802,209 @@ impl std::marker::Unpin type std::time::TryFromFloatSecsError 0 0 -
 impl std::net::ToSocketAddrs type std::net::SocketAddr 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
 impl std::net::ToSocketAddrs type std::net::SocketAddrV4 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
 impl std::net::ToSocketAddrs type std::net::SocketAddrV6 0 0 - Iter type core::option::IntoIter 1 type std::net::SocketAddr 0
+impl std::ops::Add type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Add type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Add type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Add type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Add type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Add type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Add type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Add type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Add type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Add type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Add type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Add type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Add type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Add type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Add type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Add type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Add type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Add type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Add type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Add type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Add type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Add type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Add type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Add type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
 impl std::ops::Add type std::time::Duration 0 0 - Output type std::time::Duration 0
+impl std::ops::AddAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::AddAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::AddAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::AddAssign type std::time::Duration 0 0 -
 impl std::ops::BitAnd type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
 impl std::ops::BitAnd type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
+impl std::ops::BitAnd type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::BitAnd type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::BitAnd type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::BitAnd type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::BitAnd type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::BitAnd type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::BitAnd type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::BitAnd type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::BitAnd type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::BitAnd type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::BitAnd type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::BitAnd type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::BitAnd type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::BitAnd type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::BitAnd type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::BitAnd type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::BitAnd type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::BitAnd type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::BitAnd type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::BitAnd type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::BitAnd type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::BitAnd type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::BitAnd type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::BitAnd type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
 impl std::ops::BitAndAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitAndAssign type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::BitAndAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::BitAndAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::BitOr type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
 impl std::ops::BitOr type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
+impl std::ops::BitOr type std::num::NonZero 1 open T 1 T 2 core::num::nonzero::ZeroablePrimitive std::ops::BitOr = std::ops::BitOr Output open T - Output type std::num::NonZero 1 open T
+impl std::ops::BitOr type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::BitOr type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::BitOr type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::BitOr type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::BitOr type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::BitOr type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::BitOr type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::BitOr type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::BitOr type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::BitOr type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::BitOr type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::BitOr type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::BitOr type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::BitOr type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::BitOr type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::BitOr type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::BitOr type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::BitOr type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::BitOr type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::BitOr type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::BitOr type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::BitOr type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::BitOr type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::BitOr type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
 impl std::ops::BitOrAssign type std::net::Ipv4Addr 0 0 -
 impl std::ops::BitOrAssign type std::net::Ipv6Addr 0 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::BitOrAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::BitOrAssign type std::num::Wrapping 1 int usize 0 -
+impl std::ops::BitXor type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::BitXor type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::BitXor type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::BitXor type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::BitXor type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::BitXor type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::BitXor type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::BitXor type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::BitXor type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::BitXor type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::BitXor type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::BitXor type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::BitXor type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::BitXor type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::BitXor type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::BitXor type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::BitXor type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::BitXor type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::BitXor type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::BitXor type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::BitXor type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::BitXor type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::BitXor type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::BitXor type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::BitXorAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::BitXorAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::BitXorAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::Deref type std::collections::binary_heap::PeekMut 1 open T 1 T 1 std::cmp::Ord + open T
 impl std::ops::Deref type std::ffi::CString 0 0 + type std::ffi::CStr 0
 impl std::ops::Deref type std::ffi::OsString 0 0 + type std::ffi::OsStr 0
@@ -4333,6 +5015,54 @@ impl std::ops::DerefMut type std::collections::binary_heap::PeekMut 1 open T 1 T
 impl std::ops::DerefMut type std::ffi::OsString 0 0 -
 impl std::ops::DerefMut type std::io::IoSliceMut 0 0 -
 impl std::ops::DerefMut type std::path::PathBuf 0 0 -
+impl std::ops::Div type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Div type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Div type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Div type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Div type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Div type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Div type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Div type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Div type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Div type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Div type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Div type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Div type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Div type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Div type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Div type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Div type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Div type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Div type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Div type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Div type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Div type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Div type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Div type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::DivAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::DivAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::DivAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::Drop type std::collections::BTreeMap 2 open K open V 2 K 0 V 0 -
 impl std::ops::Drop type std::collections::LinkedList 1 open T 1 T 0 -
 impl std::ops::Drop type std::collections::VecDeque 1 open T 1 T 0 -
@@ -4342,10 +5072,202 @@ impl std::ops::Drop type std::collections::vec_deque::Drain 1 open T 1 T 0 -
 impl std::ops::Drop type std::ffi::CString 0 0 -
 impl std::ops::Drop type std::io::BufWriter 1 open W 1 W 2 ?Sized std::io::Write -
 impl std::ops::Drop type std::string::Drain 0 0 -
+impl std::ops::Mul type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Mul type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Mul type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Mul type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Mul type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Mul type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Mul type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Mul type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Mul type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Mul type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Mul type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Mul type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Mul type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Mul type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Mul type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Mul type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Mul type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Mul type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Mul type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Mul type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Mul type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Mul type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Mul type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Mul type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::MulAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::MulAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::MulAssign type std::num::Wrapping 1 int usize 0 -
+impl std::ops::Neg type std::num::NonZero 1 int i128 0 - Output type std::num::NonZero 1 int i128
+impl std::ops::Neg type std::num::NonZero 1 int i16 0 - Output type std::num::NonZero 1 int i16
+impl std::ops::Neg type std::num::NonZero 1 int i32 0 - Output type std::num::NonZero 1 int i32
+impl std::ops::Neg type std::num::NonZero 1 int i64 0 - Output type std::num::NonZero 1 int i64
+impl std::ops::Neg type std::num::NonZero 1 int i8 0 - Output type std::num::NonZero 1 int i8
+impl std::ops::Neg type std::num::NonZero 1 int isize 0 - Output type std::num::NonZero 1 int isize
+impl std::ops::Neg type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Neg type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Neg type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Neg type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Neg type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Neg type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Neg type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Neg type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Neg type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Neg type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Neg type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Neg type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Neg type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Neg type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Neg type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Neg type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Neg type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Neg type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
 impl std::ops::Not type std::net::Ipv4Addr 0 0 - Output type std::net::Ipv4Addr 0
 impl std::ops::Not type std::net::Ipv6Addr 0 0 - Output type std::net::Ipv6Addr 0
+impl std::ops::Not type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Not type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Not type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Not type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Not type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Not type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Not type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Not type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Not type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Not type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Not type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Not type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Not type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Not type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Not type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Not type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Not type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Not type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Not type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Not type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Not type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Not type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Not type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Not type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::Rem type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Rem type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Rem type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Rem type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Rem type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Rem type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Rem type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Rem type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Rem type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Rem type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Rem type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Rem type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Rem type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Rem type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Rem type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Rem type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Rem type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Rem type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Rem type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Rem type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Rem type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Rem type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Rem type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Rem type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::RemAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::RemAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::RemAssign type std::num::Wrapping 1 int usize 0 -
+impl std::ops::Sub type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
+impl std::ops::Sub type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
+impl std::ops::Sub type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
+impl std::ops::Sub type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
+impl std::ops::Sub type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
+impl std::ops::Sub type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
+impl std::ops::Sub type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
+impl std::ops::Sub type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
+impl std::ops::Sub type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
+impl std::ops::Sub type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
+impl std::ops::Sub type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
+impl std::ops::Sub type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
+impl std::ops::Sub type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
+impl std::ops::Sub type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
+impl std::ops::Sub type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
+impl std::ops::Sub type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
+impl std::ops::Sub type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
+impl std::ops::Sub type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
+impl std::ops::Sub type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
+impl std::ops::Sub type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
+impl std::ops::Sub type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
+impl std::ops::Sub type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
+impl std::ops::Sub type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
+impl std::ops::Sub type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
 impl std::ops::Sub type std::time::Duration 0 0 - Output type std::time::Duration 0
 impl std::ops::Sub type std::time::Instant 0 0 - Output type std::time::Duration 0
+impl std::ops::SubAssign type std::num::Saturating 1 int i128 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int i16 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int i32 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int i64 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int i8 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int isize 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int u128 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int u16 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int u32 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int u64 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int u8 0 -
+impl std::ops::SubAssign type std::num::Saturating 1 int usize 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int i128 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int i16 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int i32 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int i64 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int i8 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int isize 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int u128 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int u16 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int u32 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int u64 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int u8 0 -
+impl std::ops::SubAssign type std::num::Wrapping 1 int usize 0 -
 impl std::ops::SubAssign type std::time::Duration 0 0 -
 impl std::process::Termination type std::convert::Infallible 0 0 -
 impl std::process::Termination type std::process::ExitCode 0 0 -
@@ -4357,4 +5279,16 @@ impl std::str::FromStr type std::net::Ipv6Addr 0 0 - Err type std::net::AddrPars
 impl std::str::FromStr type std::net::SocketAddr 0 0 - Err type std::net::AddrParseError 0
 impl std::str::FromStr type std::net::SocketAddrV4 0 0 - Err type std::net::AddrParseError 0
 impl std::str::FromStr type std::net::SocketAddrV6 0 0 - Err type std::net::AddrParseError 0
+impl std::str::FromStr type std::num::NonZero 1 int i128 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int i16 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int i32 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int i64 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int i8 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int isize 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int u128 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int u16 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int u32 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int u64 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int u8 0 - Err type std::num::ParseIntError 0
+impl std::str::FromStr type std::num::NonZero 1 int usize 0 - Err type std::num::ParseIntError 0
 impl std::str::FromStr type std::path::PathBuf 0 0 - Err type std::convert::Infallible 0

@@ -63,7 +63,7 @@ pub struct RustTrait {
 pub type Callable = Result<Signature, String>;
 
 /// A type of a crate.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RustType {
     pub path: String,
     /// The names of the types that it leaves open, such as the `W` of `BufWriter<W>`.
@@ -72,6 +72,8 @@ pub struct RustType {
     pub lifetimes: usize,
     /// Its functions and methods, or why the language cannot call them.
     pub functions: BTreeMap<String, Callable>,
+    /// The constructor of a tuple struct with only public fields.
+    pub tuple: Option<Box<Signature>>,
     /// The fields that everybody can read, as they are lent.
     pub fields: BTreeMap<String, Shape>,
     pub constants: BTreeMap<String, Shape>,

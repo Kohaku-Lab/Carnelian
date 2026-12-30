@@ -10,6 +10,15 @@ use crate::syntax::tree;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// Concrete field types of a public Rust tuple struct.
+    pub fn tuple_fields(&self, ty: &Type) -> Option<Vec<Type>> {
+        let Type::Rust(of) = ty else { return None };
+        let owner = self.type_at(&of.path)?;
+        let sig = owner.tuple.as_ref()?;
+        let known = owner.open.iter().cloned().zip(of.args.iter().cloned()).collect();
+        sig.params.iter().map(|(_, shape)| self.type_of_shape(shape, &known)).collect()
+    }
+
     /// What a field of a crate's type holds, if everybody can read it.
     pub fn rust_field(&self, of: &Type, name: &str) -> Option<Shape> {
         let Type::Rust(one) = of else {

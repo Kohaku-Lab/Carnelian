@@ -1,5 +1,7 @@
-from rust.shop import Item, Offer, Pack, Shop, Trouble, covers, label, render, span
+from rust.shop import Boxed, Item, Offer, Pack, Shop, Trouble, covers, label, render, span
 from rust.shop.prices import named, total
+from rust.std.cmp import Reverse
+from rust.std.num import Wrapping
 from .tags import Tag
 
 class Empty(Exception):
@@ -8,6 +10,13 @@ class Empty(Exception):
 
 def stock(count: int) -> list[Item]:
     return [Item("tea", 2.5, count), Item("cup", 4, 1)]
+
+
+def boxed() -> tuple[str, int, int, int]:
+    box = Boxed("tea", 7)
+    match box:
+        case Boxed(name, count):
+            return name, count, Wrapping(3)[0], Reverse(box[-1])[0]
 
 
 def labels(data: bytes) -> tuple[bytes, bytes]:

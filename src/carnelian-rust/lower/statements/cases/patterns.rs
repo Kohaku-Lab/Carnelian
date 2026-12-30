@@ -69,6 +69,11 @@ impl Lowerer<'_> {
             Case::Tuple(parts) => {
                 in_tuple(parts.iter().map(|one| self.pattern(one, found, false)).collect())
             }
+            Case::Wrapped { path, parts, .. } => {
+                let fields = parts.iter().map(|one| self.pattern(one, found, false));
+                format!("{}({})", type_name(path), fields.collect::<Vec<_>>().join(", "))
+            }
+
             Case::Variant { of, name, parts } => self.variant_pattern(of, name, parts, found),
             Case::List { before, rest, after } => {
                 let mut all: Vec<String> =

@@ -1,5 +1,8 @@
 //! A package with different operations for different contents.
 
+/// A product name and the number in a box.
+pub struct Boxed<T>(pub T, pub i64);
+
 /// A label in its original order or a reversed copy.
 pub fn label(bytes: &[u8], reverse: bool) -> std::borrow::Cow<'_, [u8]> {
     if reverse {

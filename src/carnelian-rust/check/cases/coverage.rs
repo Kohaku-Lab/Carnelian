@@ -20,6 +20,8 @@ enum Way {
     Some,
     /// The only way there is, as for a tuple.
     Only,
+    /// The only constructor of a Rust tuple struct and its field types.
+    Wrapped(String, Vec<Type>),
     /// One of an enum, with the number of its parts.
     Variant(String, usize),
     /// A number or a text that a case names, as it is written.
@@ -82,15 +84,28 @@ fn missing(rows: Vec<Row>, want: Row, types: &[Type], variants: &Variants) -> Op
     None
 }
 
-/// The ways to make the first value of these rows.
-fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
+/// A single constructor known from the patterns alone.
+fn only_way(rows: &[Row], want: &Row) -> Option<Way> {
     // Where no case looks at it, all values are the same. That also ends at a type that holds itself.
     let mut is_looked_at = false;
+    let mut wrapper = None;
     for row in rows.iter().chain([want]) {
-        each_side(row[0], &mut |case| is_looked_at |= !matches!(case, Case::Any | Case::Name(_)));
+        each_side(row[0], &mut |case| match case {
+            Case::Wrapped { name, types, .. } => {
+                wrapper = Some(Way::Wrapped(name.clone(), types.clone()))
+            }
+            Case::Any | Case::Name(_) => (),
+            _ => is_looked_at = true,
+        });
     }
-    if !is_looked_at {
-        return vec![Way::Other];
+
+    wrapper.or_else(|| (!is_looked_at).then_some(Way::Other))
+}
+
+/// The ways to make the first value of these rows.
+fn ways(rows: &[Row], want: &Row, ty: &Type, variants: &Variants) -> Vec<Way> {
+    if let Some(only) = only_way(rows, want) {
+        return vec![only];
     }
 
     match ty {
@@ -165,7 +180,7 @@ fn written(case: &Case) -> Option<String> {
 fn parts_of(way: &Way, ty: &Type, variants: &Variants) -> Vec<Type> {
     match (way, ty) {
         (Way::Some, Type::Maybe(inner)) => vec![(**inner).clone()],
-        (Way::Only, Type::Tuple(parts)) => parts.clone(),
+        (Way::Only, Type::Tuple(parts)) | (Way::Wrapped(_, parts), _) => parts.clone(),
         (Way::Variant(name, _), _) => {
             let mut all = variants_of(ty, variants).into_iter().flatten();
             all.find(|(one, _)| one == name).map_or(Vec::new(), |(_, parts)| parts.clone())
@@ -185,7 +200,9 @@ fn made<'a>(row: &Row<'a>, way: &Way, count: usize) -> Vec<Row<'a>> {
             (Case::Bool(true), Way::True) | (Case::Bool(false), Way::False) => Some(vec![]),
             (Case::Nothing, Way::Nothing) => Some(vec![]),
             (Case::Some(inner), Way::Some) => Some(vec![inner]),
-            (Case::Tuple(parts), Way::Only) => Some(parts.iter().collect()),
+            (Case::Tuple(parts), Way::Only) | (Case::Wrapped { parts, .. }, Way::Wrapped(..)) => {
+                Some(parts.iter().collect())
+            }
             (Case::Variant { name, parts, .. }, Way::Variant(one, _)) if name == one => {
                 Some(parts.iter().collect())
             }
@@ -225,6 +242,7 @@ fn say(way: &Way, parts: &[String], ty: &Type) -> String {
             part => part.to_owned(),
         },
 
+        Way::Wrapped(name, _) => format!("{name}({})", parts.join(", ")),
         Way::Only if parts.len() == 1 => format!("({},)", parts[0]),
         Way::Only => format!("({})", parts.join(", ")),
         Way::Variant(name, 0) if ty.union().is_none() => format!("{ty}.{name}"),

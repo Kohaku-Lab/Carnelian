@@ -49,6 +49,35 @@ impl Checker {
         made
     }
 
+    /// A public Rust tuple struct with a positional pattern for every field.
+    pub fn wrapped_case(
+        &mut self,
+        case: &tree::Case,
+        ty: &Type,
+        found: &mut Found,
+    ) -> Option<Case> {
+        let CaseKind::Made { path, parts: Some(parts) } = &case.kind else { return None };
+        let [name] = path.as_slice() else { return None };
+        let of = ty.foreign()?;
+        if self.taken_type(&name.text)? != of.path {
+            return None;
+        }
+        let types = self.tuple_fields(ty)?;
+
+        if parts.len() != types.len() || parts.iter().any(|one| one.name.is_some()) {
+            let why = format!("`{}` takes {} positional fields", name.text, types.len());
+            let write = format!("case {}({}):", name.text, vec!["_"; types.len()].join(", "));
+            self.wrong_type(case.span, why, "match each position", write);
+            return Some(self.nameless(case, found));
+        }
+
+        let all: Vec<_> = parts.iter().map(|one| one.case.clone()).collect();
+        let Case::Tuple(parts) = self.tuple_case(case, &all, &types, found) else {
+            return Some(Case::Any);
+        };
+        Some(Case::Wrapped { path: of.path.clone(), name: name.text.clone(), types, parts })
+    }
+
     /// `Shape.Circle(r)`, for a value of the enum `of`.
     pub fn variant_case(
         &mut self,

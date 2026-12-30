@@ -227,8 +227,10 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
         "struct" | "enum" => {
             let mut one = rust_type(doc, path, inner, impls);
             let attrs = item.get("attrs").items();
-            let non_exhaustive =
-                kind == "enum" && attrs.iter().any(|a| a.text() == "non_exhaustive");
+            let non_exhaustive = attrs.iter().any(|a| a.text() == "non_exhaustive");
+            if kind == "struct" && !non_exhaustive {
+                one.tuple = super::data::tuple(doc, &one, inner);
+            }
             let data = data(doc, kind, inner, &mut one.unavailable);
             Item::Type(RustType { data, non_exhaustive, ..one })
         }
