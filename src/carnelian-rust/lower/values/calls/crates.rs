@@ -181,7 +181,8 @@ impl Lowerer<'_> {
             Shape::Int(name) => (self.int_of(made, name, span), Rep::Plain),
             Shape::SmallFloat => (Expr::call("f64::from", made), Rep::Plain),
             Shape::Char => (Expr::call("String::from", made), Rep::New),
-            Shape::EitherText => (made.method("into_owned", vec![]), Rep::New),
+            Shape::EitherText | Shape::EitherBytes => (made.method("into_owned", vec![]), Rep::New),
+            Shape::Buffer => (Expr::call("Vec::<u8>::from", made), Rep::New),
             Shape::Array { .. } => (made.method("to_vec", vec![]), Rep::New),
             Shape::Nothing | Shape::Bool | Shape::Float => (made, Rep::Plain),
 

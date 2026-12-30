@@ -189,11 +189,11 @@ fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
         return Err("it takes something that is there as long as the program".to_owned());
     }
     let range = matches!(&made, Shape::Type(path, _) if path == "std::ops::Range");
-    let nested = !matches!(made, Shape::Array { .. });
+    let direct = matches!(made, Shape::Char | Shape::Array { .. });
     let other = made.has(&|s| {
-        matches!(s, Shape::Char | Shape::EitherText) || nested && matches!(s, Shape::Array { .. })
+        s.returned_bytes() || matches!(s, Shape::Char | Shape::EitherText | Shape::Array { .. })
     });
-    match made != Shape::Char && !range && (other || !is_simple(&made)) {
+    match !direct && !range && (other || !is_simple(&made)) {
         true => Err("it takes something that the language keeps in another way".to_owned()),
         false => Ok(made),
     }

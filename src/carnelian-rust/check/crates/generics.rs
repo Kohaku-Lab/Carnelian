@@ -108,6 +108,7 @@ impl Checker {
             Shape::Path => self.rust_type("std::path::PathBuf", Vec::new())?,
             Shape::Text | Shape::OwnText | Shape::Char | Shape::EitherText => Type::Str,
             Shape::Bytes | Shape::OwnBytes | Shape::Array { .. } => Type::Bytes,
+            Shape::EitherBytes | Shape::Buffer => Type::Bytes,
 
             Shape::Items(item) | Shape::List(item) => Type::List(Box::new(one(item)?)),
             Shape::Maybe(inner) => one(inner)?.or_none(),

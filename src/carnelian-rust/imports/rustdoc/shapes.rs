@@ -94,6 +94,19 @@ fn borrowed(doc: Doc, inner: &Json, scope: &Scope) -> Result<Shape, String> {
     }
 }
 
+/// A copy-on-write string or byte slice from the standard library.
+fn cow(doc: Doc, path: &Json, ty: &Json) -> Result<Shape, String> {
+    if doc.written_at(path.get("id")).as_deref() == Some("alloc::borrow::Cow") {
+        if ty.get("primitive").text() == "str" {
+            return Ok(Shape::EitherText);
+        }
+        if ty.get("slice").get("primitive").text() == "u8" {
+            return Ok(Shape::EitherBytes);
+        }
+    }
+    Err("`Cow`".to_owned())
+}
+
 /// A type with a name: one that every program knows, or one of a crate.
 fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
     let ty = resolved(doc, ty);
@@ -123,7 +136,8 @@ fn named(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
 
         ("Vec", Some(ty)) if ty.get("primitive").text() == "u8" => return Ok(Shape::OwnBytes),
         ("Vec", Some(ty)) => return Ok(Shape::List(Box::new(plain(shape(doc, ty, scope)?)?))),
-        ("Cow", Some(ty)) if ty.get("primitive").text() == "str" => return Ok(Shape::EitherText),
+        ("Cow", Some(ty)) => return cow(doc, inner, ty),
+        (_, None) if doc.is_buffer(inner.get("id")) => return Ok(Shape::Buffer),
         ("Box" | "Rc" | "Arc" | "Cow" | "Pin", _) => return Err(format!("`{name}`")),
         _ => {}
     }

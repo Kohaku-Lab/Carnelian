@@ -2,7 +2,7 @@
 
 from rust.reqwest import Client, Error as HttpError, Response, StatusCode
 from rust.serde import Deserialize
-from rust.serde_json import Value
+from rust.serde_json import Value, from_slice
 from rust.std.time import Duration
 from rust.tokio.time import sleep
 from std.env import args
@@ -25,6 +25,10 @@ async def request(client: Client, url: str) -> Response raises HttpError:
 
 
 async def fetch(client: Client, url: str) -> Stock raises HttpError:
+    if url.endswith("/tea"):
+        raw = await request(client, url) or raise
+        body: bytes = await raw.bytes() or raise
+        return from_slice[Stock](body) or stop
     if url.endswith("/milk"):
         reply = await request(client, url) or raise
         data = await reply.json[Value]() or raise

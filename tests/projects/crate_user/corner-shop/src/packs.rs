@@ -1,5 +1,14 @@
 //! A package with different operations for different contents.
 
+/// A label in its original order or a reversed copy.
+pub fn label(bytes: &[u8], reverse: bool) -> std::borrow::Cow<'_, [u8]> {
+    if reverse {
+        std::borrow::Cow::Owned(bytes.iter().rev().copied().collect())
+    } else {
+        std::borrow::Cow::Borrowed(bytes)
+    }
+}
+
 /// The number of packages in the selected span.
 pub fn span(bounds: std::ops::Range<usize>) -> usize {
     bounds.len()

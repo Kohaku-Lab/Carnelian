@@ -24,6 +24,10 @@ pub enum Shape {
     Bytes,
     /// `Vec<u8>`
     OwnBytes,
+    /// `Cow<[u8]>`
+    EitherBytes,
+    /// `bytes::Bytes`
+    Buffer,
     /// A fixed-size byte array or a shared reference to it.
     Array {
         len: usize,
@@ -104,7 +108,13 @@ impl Shape {
     /// Values that need conversion at a crate boundary, even inside a callback.
     pub fn converted(&self) -> bool {
         matches!(self, Shape::SmallFloat | Shape::Char | Shape::EitherText | Shape::Array { .. })
+            || self.returned_bytes()
             || self.is_other_int()
+    }
+
+    /// Byte buffers that Rust can return as owned bytes.
+    pub fn returned_bytes(&self) -> bool {
+        matches!(self, Shape::EitherBytes | Shape::Buffer)
     }
 
     /// Whether it is an int that is not the one of the language.

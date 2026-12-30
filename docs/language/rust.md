@@ -52,6 +52,7 @@ run `cargo add reqwest --features blocking,json`.
 | `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |
 | `&str`, `String` | `str` |
 | `&[u8]`, `Vec<u8>`, `[u8; N]`, `&[u8; N]` | `bytes`; fixed lengths are checked at the literal or at the call |
+| `bytes::Bytes`, `Cow<[u8]>` results | `bytes`, including `body = await reply.bytes() or stop` |
 | `&[T]`, `Vec<T>` for other element types | `list[T]` |
 
 Use a crate's enum variants as values, arguments or patterns. For example, `SeekFrom.End(-4)`

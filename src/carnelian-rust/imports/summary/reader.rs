@@ -264,6 +264,8 @@ fn shape(words: &mut SplitWhitespace) -> Option<Shape> {
         "text" => Shape::EitherText,
         "&bytes" => Shape::Bytes,
         "bytes" => Shape::OwnBytes,
+        "cow-bytes" => Shape::EitherBytes,
+        "buffer" => Shape::Buffer,
         word @ ("array" | "&array") => {
             Shape::Array { len: words.next()?.parse().ok()?, borrowed: word == "&array" }
         }

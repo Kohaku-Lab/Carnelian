@@ -81,10 +81,15 @@ impl<'a> Doc<'a> {
     }
 
     /// The path where something is written.
-    fn written_at(self, id: &Json) -> Option<String> {
+    pub(super) fn written_at(self, id: &Json) -> Option<String> {
         let path = self.docs.parts[self.at].paths.get(&id.id()?).get("path");
         let path: Vec<&str> = path.items().iter().map(Json::text).collect();
         (!path.is_empty()).then(|| path.join("::"))
+    }
+
+    /// A reference-counted byte buffer, including a re-export under a different name.
+    pub fn is_buffer(self, id: &Json) -> bool {
+        self.written_at(id).as_deref() == Some("bytes::bytes::Bytes")
     }
 
     /// Whether a type has a lifetime. Of one that nobody knows it may have one.
@@ -94,6 +99,9 @@ impl<'a> Doc<'a> {
             return params.iter().any(|one| one.get("kind").only().0 == "lifetime");
         }
 
+        if self.is_buffer(id) {
+            return false;
+        }
         let path = self.path(id).unwrap_or_default();
         let standard = self.docs.standard.and_then(|api| api.items.get(&path));
         let is_known = ["Option", "Result", "String", "Vec"];
