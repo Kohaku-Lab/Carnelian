@@ -8,7 +8,7 @@ use crate::lower::forms::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
 use crate::lower::names::{field_name, method_name, name, type_name};
-use crate::lower::python::defaults::{inside, shown, with_default};
+use crate::lower::python::defaults::{inside, shared_literal, shown, with_default};
 use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};
 use crate::lower::values::kept;
 use crate::program::{by_steps, is_public, Class, Function, Keeps, Mode, Param, Program};
@@ -115,7 +115,7 @@ impl Lowerer<'_> {
 
     /// Lowers one class field for Python, boxing recursive optional fields as `Option<Box<T>>`.
     fn python_field(&mut self, field: &Param, is_error: bool) -> PyParam {
-        let mut param = self.python_param(field, Way::Value);
+        let mut param = self.python_param(field, Way::Value, false);
         param.name = field_name(&field.name, is_error);
         if field.boxed && !by_steps() {
             if let Some(inner) =
@@ -158,13 +158,8 @@ impl Lowerer<'_> {
     /// A function, or a method of `class`.
     pub fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
         let releases = one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one));
-        let params = one.params.iter().map(|param| self.python_param(param, way(param)));
+        let params = one.params.iter().map(|param| self.python_param(param, way(param), releases));
         let mut params: Vec<PyParam> = params.collect();
-        if releases {
-            for param in params.iter_mut().filter(|p| p.is_view) {
-                param.rust = in_python(&param.ty);
-            }
-        }
 
         let itself = class.filter(|_| !by_steps() && one.receiver == Some(Mode::Mutable));
         meet(&mut params, itself);
@@ -207,12 +202,14 @@ impl Lowerer<'_> {
     }
 
     /// A parameter that is given in this way.
-    pub fn python_param(&mut self, one: &Param, way: Way) -> PyParam {
+    pub fn python_param(&mut self, one: &Param, way: Way, releases: bool) -> PyParam {
         let way = with_default(one, way);
+        let shared = by_steps() && one.mode != Mode::Take && !(one.is_view && releases);
 
         let default = one.default.as_ref().map(|default| PyDefault {
             value: match way {
                 Way::Text => inside(self.read(&default.value)),
+                _ if shared => shared_literal(inside(self.owned(&default.value))),
                 _ => inside(self.box_arg(&default.value, one.boxed)),
             },
             written: shown(default),
@@ -223,7 +220,7 @@ impl Lowerer<'_> {
             name: name(&one.name),
             written: one.name.clone(),
             ty: one.ty.clone(),
-            rust: if one.mode == Mode::Take { in_python(&one.ty) } else { outside(&one.ty) },
+            rust: if shared { outside(&one.ty) } else { in_python(&one.ty) },
             is_view: by_steps() && one.is_view,
 
             way,

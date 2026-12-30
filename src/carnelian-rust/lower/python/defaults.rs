@@ -1,6 +1,7 @@
 //! Defaults of parameters, as the binding of a file sees them.
 
 use crate::lower::forms::{Expr, Way};
+use crate::lower::stepped::shared;
 use crate::program::{self, ExprKind};
 use crate::types::is_of_project;
 
@@ -16,6 +17,19 @@ pub fn with_default(one: &program::Param, way: Way) -> Way {
     }
 }
 
+/// A fresh collection literal stored behind a handle for each omitted argument.
+pub fn shared_literal(value: Expr) -> Expr {
+    match value {
+        Expr::NoItems
+        | Expr::NoEntries
+        | Expr::NoMembers
+        | Expr::Items(_)
+        | Expr::Members(_)
+        | Expr::Entries(_) => shared(value),
+        _ => value,
+    }
+}
+
 /// The value of a default inside of the binding. The types of what is empty in it are known from the
 /// parameter, and the names of the file have a path before them.
 pub fn inside(value: Expr) -> Expr {
@@ -27,7 +41,8 @@ pub fn inside(value: Expr) -> Expr {
         Expr::NoEntriesOf(_) => Expr::NoEntries,
         Expr::NoMembersOf(_) => Expr::NoMembers,
         Expr::Name(name) if name != "None" && name != "Box::new" => {
-            Expr::Name(format!("super::{name}"))
+            let local = name.strip_prefix("self::").unwrap_or(&name);
+            Expr::Name(format!("super::{local}"))
         }
 
         Expr::Items(items) => Expr::Items(all(items)),

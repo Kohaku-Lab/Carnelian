@@ -8,6 +8,26 @@ from crates import build_extension, to_rust
 MODULE = """
 export sizes, change, items, words, seen, upper, raw, lengths to python
 export total, add to python(release_gil=True)
+export Book, limit, initial to python
+
+LIMIT = 11
+
+
+class Book:
+    tags: list[str] = []
+    pages: dict[str, int] = {}
+
+    def record(mutable self):
+        self.tags.append("new")
+        self.pages["new"] = 1
+
+
+def limit(n: int = LIMIT) -> int:
+    return n
+
+
+def initial(values: list[int] = [3, 6]) -> int:
+    return values[1]
 
 
 def sizes(xs: view list[int], ds: view dict[str, int], ss: view set[int]) -> int:
@@ -61,6 +81,16 @@ def views(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("CARNELIAN_STEPS", "1")
         return build_extension("views", to_rust(path))
+
+
+def test_defaults_get_their_own_containers(views: ModuleType):
+    first = views.Book()
+    first.record()
+    second = views.Book()
+    assert first.tags == ["new"] and first.pages == {"new": 1}
+    assert second.tags == [] and second.pages == {}
+    assert views.limit() == 11 and views.limit(4) == 4
+    assert views.initial() == 6 and views.initial([2, 8]) == 8
 
 
 def test_views_change_the_original_containers(views: ModuleType):

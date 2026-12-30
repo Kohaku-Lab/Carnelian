@@ -17,7 +17,7 @@ impl Lowerer<'_> {
             PyVariant {
                 name: variant_name(&variant.name),
                 python: variant.name.clone(),
-                fields: fields.map(|part| self.python_param(part, Way::Value)).collect(),
+                fields: fields.map(|part| self.python_param(part, Way::Value, false)).collect(),
                 is_inside: variant.parts.iter().map(|part| part.ty == one.ty).collect(),
                 span: variant.span,
             }
