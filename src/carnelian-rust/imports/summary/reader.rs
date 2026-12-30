@@ -47,6 +47,12 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             api.items.insert(name, Item::Type(one));
         }
 
+        "form" => {
+            let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
+            let args = many(&mut words, shape)?;
+            of.forms.entry(name).or_default().push((args, signature(&mut words)?));
+        }
+
         "field" | "associated" | "variant" => member(api, last, kind, name, &mut words)?,
         "unavailable" => {
             let Some(Item::Type(of)) = api.items.get_mut(last) else { return None };
@@ -92,6 +98,7 @@ fn read_type(path: String, mut words: SplitWhitespace) -> Option<RustType> {
         lifetimes,
         non_exhaustive,
         unavailable: BTreeMap::new(),
+        forms: BTreeMap::new(),
         functions: BTreeMap::new(),
         fields: BTreeMap::new(),
         constants: BTreeMap::new(),

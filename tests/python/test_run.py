@@ -31,6 +31,21 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_a_single_concrete_impl_can_supply_the_owner_type(folder: Path):
+    """Reader.from_path and DateTime.from_timestamp belong to specific Rust types."""
+    (folder / "people.csv").write_text("name,age\nRay,2\nSue,5\n", encoding="utf-8")
+    program = """from rust.csv import Reader
+from rust.chrono import DateTime
+
+
+def main():
+    reader = Reader.from_path("people.csv") or stop
+    epoch = DateTime.from_timestamp(0, 0) or stop
+    print(reader.has_headers(), epoch.timestamp())
+"""
+    assert run(folder, program) == (0, "True 0\n", "")
+
+
 def test_a_command_accepts_flags_and_text_arguments(folder: Path):
     """Pass an Arg itself, a character, a Rust enum and a list of strings to clap."""
     program = """from rust.clap import Arg, ArgAction, Command

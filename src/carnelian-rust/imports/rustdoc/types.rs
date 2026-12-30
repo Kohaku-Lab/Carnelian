@@ -28,6 +28,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
         functions: BTreeMap::new(),
         fields: BTreeMap::new(),
         constants: BTreeMap::new(),
+        forms: BTreeMap::new(),
         non_exhaustive: false,
         unavailable: BTreeMap::new(),
         data: None,
@@ -63,13 +64,29 @@ fn members(doc: Doc, found: &mut RustType, params: &[Json], one: &Json) {
         if kind == "function" {
             let made = block.as_ref().map_err(Clone::clone);
             let made = made.and_then(|block| signature(doc, item, Some(block)));
-            found.functions.insert(name, made);
+            if let (Ok(block), Ok(sig)) = (&block, &made) {
+                remember_form(found, &name, block, sig);
+            }
+
+            if made.is_ok() || !found.functions.contains_key(&name) {
+                found.functions.insert(name, made);
+            }
         } else if kind == "assoc_const" && params.is_empty() {
             let Ok(block) = &block else { continue };
             if let Ok(ty) = shape(doc, inner.get("type"), &block.scope) {
                 found.constants.insert(name, ty);
             }
         }
+    }
+}
+
+/// The receiver arguments of a method that is only available on one concrete type.
+fn remember_form(found: &mut RustType, name: &str, block: &Block, sig: &crate::imports::Signature) {
+    let Some(Shape::Type(_, args)) = &block.scope.me else { return };
+    let concrete =
+        !args.is_empty() && !args.iter().any(|a| a.has(&|part| matches!(part, Shape::Open(_))));
+    if concrete {
+        found.forms.entry(name.to_owned()).or_default().push((args.clone(), sig.clone()));
     }
 }
 
@@ -101,6 +118,7 @@ fn default_of(param: &Json) -> &Json {
 fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<Block<'a>, String> {
     let args = one.get("for").get("resolved_path").get("args").get("angle_bracketed");
     let (mut scope, mut defaults) = (Scope::default(), Vec::new());
+    let mut fixed = BTreeMap::new();
 
     for (param, arg) in params.iter().zip(args.get("args").items()) {
         let (name, default) = (param.get("name").text(), default_of(param));
@@ -123,12 +141,23 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
                     return Err(ONE_FORM.to_owned());
                 }
             }
-            "" => return Err(ONE_FORM.to_owned()),
+
+            "" => {
+                let ty = shape(doc, given, &Scope::default()).map_err(|_| ONE_FORM.to_owned())?;
+                fixed.insert(name.to_owned(), ty);
+            }
             own => scope.name(own, Shape::Open(name.to_owned())),
         }
     }
 
-    let args = of.open.iter().map(|name| Shape::Open(name.clone())).collect();
+    if !fixed.is_empty() && fixed.len() != of.open.len() {
+        return Err(ONE_FORM.to_owned());
+    }
+    let args = of
+        .open
+        .iter()
+        .map(|name| fixed.remove(name).unwrap_or_else(|| Shape::Open(name.clone())))
+        .collect();
     scope.me = Some(Shape::Type(of.path.clone(), args));
     scope.read(doc, one.get("generics"))?;
     Ok(Block { scope, generics: one.get("generics"), defaults })

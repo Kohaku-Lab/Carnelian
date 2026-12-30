@@ -23,12 +23,13 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
+        let signature = self.select_form(&mut called, signature, written);
         let head = |one: Signature| {
             self.resolve_bounds(&one.open, &mut called.known, DEEP)?;
             self.head_of(&one, &called.known).map(|head| (one, head))
         };
 
-        let (signature, head) = match signature.clone().and_then(head) {
+        let (signature, head) = match signature.and_then(head) {
             Ok(made) => made,
             Err(why) => {
                 let message = format!("`{}` cannot be called from here: {why}", called.name);
@@ -38,7 +39,6 @@ impl Checker {
             }
         };
 
-        // The arguments, which also tell what the open types are.
         let span = written.call.span;
         let choice = self.rust_choice(&called, &signature, &head, written);
         let key = (None, called.name.to_owned());

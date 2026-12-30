@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+mod packs;
+pub use packs::Pack;
+
 /// A quoted price or a reason to ask for one.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {

@@ -79,6 +79,8 @@ pub struct RustType {
     pub non_exhaustive: bool,
     /// Members whose payload or visibility prevents construction and matching.
     pub unavailable: BTreeMap<String, String>,
+    /// The alternatives when a method is defined for concrete forms of this type.
+    pub forms: BTreeMap<String, Vec<(Vec<Shape>, Signature)>>,
     /// The variants of an enum or the public fields of a struct in the project.
     pub data: Option<Data>,
 }

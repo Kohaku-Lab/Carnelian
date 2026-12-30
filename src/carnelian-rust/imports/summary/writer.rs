@@ -25,10 +25,7 @@ pub fn write(api: &Api) -> String {
     for (path, item) in &api.items {
         match item {
             Item::Type(one) => {
-                type_head(&mut lines, path, one);
-                lines.extend(one.fields.iter().map(|(n, ty)| member("field", n, ty)));
-                lines.extend(one.constants.iter().map(|(n, ty)| member("associated", n, ty)));
-                lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
+                rust_type(&mut lines, path, one);
             }
 
             Item::Trait(one) => {
@@ -72,6 +69,21 @@ fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType
         for (name, parts) in variants {
             let fields = parts.iter().map(|(field, ty)| format!("{field} {}", shape(ty)));
             lines.push(format!("variant {name} {}", counted(&fields.collect::<Vec<_>>())));
+        }
+    }
+}
+
+/// A type with its fields, constants and functions.
+fn rust_type(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType) {
+    type_head(lines, path, one);
+    lines.extend(one.fields.iter().map(|(n, ty)| member("field", n, ty)));
+    lines.extend(one.constants.iter().map(|(n, ty)| member("associated", n, ty)));
+    lines.extend(one.functions.iter().map(|(name, one)| function(name, one)));
+
+    for (name, forms) in &one.forms {
+        for (args, sig) in forms {
+            let args = counted(&args.iter().map(shape).collect::<Vec<_>>());
+            lines.push(format!("form {name} {args} {}", written(sig)));
         }
     }
 }
