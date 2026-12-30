@@ -37,9 +37,10 @@ impl Lowerer<'_> {
         };
 
         if matches!(chars.kind, ExprKind::Text(_) | ExprKind::Local(_)) {
-            let pat = self.plain(chars).method("contains", vec![Expr::name("one")]);
+            let one = self.plan.free("one");
+            let pat = self.plain(chars).method("contains", vec![Expr::name(&one)]);
             let closure =
-                Expr::Closure { params: vec!["one: char".to_owned()], value: Box::new(pat) };
+                Expr::Closure { params: vec![format!("{one}: char")], value: Box::new(pat) };
             return (self.plain(of).method(rust_method, vec![closure]), Rep::Slice);
         }
 

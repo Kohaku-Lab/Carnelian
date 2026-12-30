@@ -1,0 +1,10 @@
+"""The set of characters belongs to the caller, not the trim predicate."""
+
+
+def stripped(one: str, one_2: str):
+    print("abcdaa".strip(one))
+    print("abcdaa".lstrip(one_2), "abcdaa".rstrip(one))
+
+
+def main():
+    stripped("ab", "ac")

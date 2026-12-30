@@ -1,0 +1,14 @@
+stripped
+make t2 = Text("abcdaa")
+call t3 = Part(Strip)(t2, one)
+call Builtin(Print)(t3)
+make t4 = Text("abcdaa")
+call t5 = Part(Lstrip)(t4, one_2)
+make t6 = Text("abcdaa")
+call t7 = Part(Rstrip)(t6, one)
+call Builtin(Print)(t5, t7)
+
+main
+make t0 = Text("ab")
+make t1 = Text("ac")
+call stripped(t0, t1)
