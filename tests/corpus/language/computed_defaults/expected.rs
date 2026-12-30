@@ -39,6 +39,25 @@ impl Default for Shape {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bag {
+    pub items: Vec<i64>,
+    pub deep: Vec<Vec<i64>>,
+    pub more: Vec<Vec<i64>>,
+}
+
+impl Bag {
+    pub fn new(items: Vec<i64>, deep: Vec<Vec<i64>>, more: Vec<Vec<i64>>) -> Self {
+        Self { items, deep, more }
+    }
+}
+
+impl Default for Bag {
+    fn default() -> Self {
+        Self::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]])
+    }
+}
+
 pub fn moved(by: &Point) -> i64 {
     by.x
 }
@@ -76,6 +95,13 @@ pub fn main() {
     });
     println!("{}", total(7, 8, total_default_c()));
     println!("{} {}", choose::<i64>(&7, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()));
+    let mut bag = Bag::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]]);
+    let other = Bag::new(Vec::<i64>::new(), vec![Vec::<i64>::new()], vec![vec![1], vec![2]]);
+    bag.items.push(3);
+    crn::item_mut(&mut bag.deep, 0, 50).push(4);
+    crn::item_mut(&mut bag.more, 1, 51).push(5);
+    println!("{} {} {}", crn::repr(&bag.items), crn::repr(&bag.deep), crn::repr(&bag.more));
+    println!("{} {} {}", crn::repr(&other.items), crn::repr(&other.deep), crn::repr(&other.more));
 }
 
 pub fn shape_default_at() -> Point {
@@ -168,6 +194,60 @@ mod crn {
         match usize::try_from(place).ok().and_then(|place| all.get(place)) {
             Some(item) => item,
             None => panic!("main.crn:{line}: there is no item {at} in a list of {}", all.len()),
+        }
+    }
+
+    /// An item to change, counted from the end when `at` is negative, or a stop that names the line.
+    pub fn item_mut<T>(all: &mut [T], at: i64, line: u32) -> &mut T {
+        let len = all.len();
+        let place = if at < 0 { at + len as i64 } else { at };
+        match usize::try_from(place).ok().and_then(|place| all.get_mut(place)) {
+            Some(item) => item,
+            None => panic!("main.crn:{line}: there is no item {at} in a list of {len}"),
+        }
+    }
+
+    /// A value as it is written in a program.
+    pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
+        let mut out = String::new();
+        value.write(&mut out);
+        out
+    }
+
+    /// What can be written as in a program.
+    pub trait Repr {
+        /// Adds the value to a text.
+        fn write(&self, out: &mut String);
+    }
+
+    impl<T: Repr + ?Sized> Repr for &T {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
+    impl Repr for i64 {
+        fn write(&self, out: &mut String) {
+            *out += &self.to_string();
+        }
+    }
+
+    impl<T: Repr> Repr for [T] {
+        fn write(&self, out: &mut String) {
+            out.push('[');
+            for (at, one) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                one.write(out);
+            }
+            out.push(']');
+        }
+    }
+
+    impl<T: Repr> Repr for Vec<T> {
+        fn write(&self, out: &mut String) {
+            self.as_slice().write(out);
         }
     }
 }

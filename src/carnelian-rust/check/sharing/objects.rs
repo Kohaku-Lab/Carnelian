@@ -127,12 +127,12 @@ impl Checker {
 
             ExprKind::Make { class, args, .. } | ExprKind::Fields { class, args } => {
                 let fields = self.fields_of(class, &value.ty);
-                self.object(&node, &fields, "", args, value.span);
+                self.object(&node, &fields, "", args, value);
             }
             ExprKind::Variant { of, name, args } => {
                 let mut heads = self.variants[of].iter();
                 let fields = heads.find(|(one, _)| one == name).unwrap().1.params.clone();
-                self.object(&node, &fields, &format!("{name}."), args, value.span);
+                self.object(&node, &fields, &format!("{name}."), args, value);
             }
 
             // A new collection of what is in another.
@@ -173,8 +173,7 @@ impl Checker {
 
     /// Puts values into a new object. What several of them have in common is there twice.
     fn hold<'a>(&mut self, node: &Node, parts: impl Iterator<Item = (Step, &'a Expr)>) {
-        let parts: Vec<(Step, Nodes)> =
-            parts.map(|(step, part)| (step, self.nodes(part))).collect();
+        let parts = parts.map(|(step, part)| (step, self.nodes(part))).collect();
         self.fill_new(node, parts);
     }
 
@@ -191,19 +190,21 @@ impl Checker {
         }
     }
 
-    /// A new object with these fields, whose steps begin with `before`. Its defaults are made anew for
-    /// each.
-    fn object(&mut self, node: &Node, fields: &[Param], before: &str, args: &[Expr], span: Span) {
+    /// Each omitted field has its own tree of fresh values at this call.
+    fn object(&mut self, node: &Node, fields: &[Param], before: &str, args: &[Expr], value: &Expr) {
         let mut parts = Vec::new();
-
         for (at, (field, arg)) in fields.iter().zip(args).enumerate() {
-            let is_written = span.start <= arg.span.start && arg.span.end <= span.end;
-            let nodes = if is_written || !self.has_identity(&arg.ty) {
-                self.nodes(arg)
-            } else {
-                let default = Node::made(Site::new(span, DEFAULT + at), field.ty.clone());
+            let omitted = match &value.kind {
+                ExprKind::Make { left_out, .. } => left_out.contains(&at),
+                _ => field.default.is_some() && arg.span == value.span,
+            };
+
+            let nodes = if omitted && self.has_identity(&arg.ty) {
+                let default = Node::made(Site::new(value.span, DEFAULT + at), field.ty.clone());
                 self.plant(&default);
                 Nodes::from([default])
+            } else {
+                self.nodes(arg)
             };
             parts.push((Step::Field(format!("{before}{}", field.name)), nodes));
         }

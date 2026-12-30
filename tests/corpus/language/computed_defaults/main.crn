@@ -43,3 +43,17 @@ def main():
     print(total(c=seen(9)))
     print(total(a=7, b=8))
     print(choose(7), choose("x"))
+
+    bag = Bag()
+    other = Bag()
+    bag.items.append(3)
+    bag.deep[0].append(4)
+    bag.more[1].append(5)
+    print(bag.items, bag.deep, bag.more)
+    print(other.items, other.deep, other.more)
+
+
+class Bag:
+    items: list[int] = []
+    deep: list[list[int]] = [[]]
+    more: list[list[int]] = [[1], [2]]
