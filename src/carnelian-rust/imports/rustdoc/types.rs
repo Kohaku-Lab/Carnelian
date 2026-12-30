@@ -192,7 +192,7 @@ pub fn impls_of_trait(doc: Doc, inner: &Json, impls: &mut Vec<Impl>) {
 }
 
 /// The rule that a block with a trait is, if the language can say it.
-fn rule(doc: Doc, one: &Json) -> Option<Impl> {
+pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     let of = one.get("trait");
     if *one.get("blanket_impl") != Json::Null || one.get("is_negative").is_true() {
         return None;

@@ -234,7 +234,17 @@ impl Checker {
         if path == IO_ERROR {
             return Ok(());
         }
+
         let ty = self.type_at(path);
+        if ty.is_none() {
+            let foreign = Foreign { path: path.to_owned(), ..Foreign::default() };
+            if self.has_rust_trait(&Type::Rust(Box::new(foreign)), "std::error::Error") {
+                if self.stops_here() {
+                    return Ok(());
+                }
+                return Err(format!("`{path}` is not re-exported; handle it here with `or stop`"));
+            }
+        }
 
         if let Some(ty) =
             ty.filter(|one| !one.open.is_empty() && one.lifetimes == 0 && self.stoppable_error(one))

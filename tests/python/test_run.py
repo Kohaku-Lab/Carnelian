@@ -31,6 +31,22 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_a_re_export_keeps_the_traits_of_the_original_crate(folder: Path):
+    """The status can be copied, displayed and compared, and a bad code raises its own error."""
+    program = """from rust.reqwest import StatusCode
+
+
+def main():
+    status = StatusCode.from_u16(404) or stop
+    print(status == StatusCode.NOT_FOUND, str(status))
+    print(clone(status).as_u16(), status.as_u16())
+    print(StatusCode.from_u16(99).as_u16() or stop)
+"""
+    code, out, error = run(folder, program)
+    assert code != 0 and out == "True 404 Not Found\n404 404\n", error
+    assert "invalid status code" in error.lower()
+
+
 def test_rust_constants_belong_to_their_types(folder: Path):
     """Use constants as arguments, values, receivers and operands of a guard."""
     program = """from rust.std.net import Ipv4Addr as IP

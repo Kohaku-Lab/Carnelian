@@ -1,5 +1,6 @@
 //! What rustdoc wrote, item by item.
 
+mod errors;
 mod futures;
 mod seen;
 
@@ -147,6 +148,8 @@ pub fn read<'a>(
 
     if standard.is_none() {
         impls.retain(|one| is_needed(one, &items));
+    } else if docs.parts.len() > 1 {
+        errors::originals(&docs, &items, &mut impls);
     }
     for path in items.keys() {
         docs.known_as.entry(path.clone()).or_insert_with(|| path.clone());

@@ -315,13 +315,17 @@ Compare it by name with `reply.status() == StatusCode.NOT_FOUND`. A public assoc
 such as `Duration.ZERO` or `Ipv4Addr.LOCALHOST` is a value you can pass to a function. In a
 `match`, use a guard: `case value if value == StatusCode.NOT_FOUND:`.
 
+`StatusCode.from_u16(404) or stop` converts a number back to a status. The error for an
+invalid code belongs to `http` and `reqwest` does not re-export it. Handle it at the call
+with `or stop`.
+
 Both `rust.tokio.fs.write` and `rust.std.fs.write` take `AsRef<[u8]>` for the contents. Pass
 `str` to write UTF-8 or `bytes` to write the bytes unchanged. A Rust parameter declared `&[u8]`
 still requires `bytes`.
 
 ## How much of a crate
 
-In a survey of 15 crates, the compiler accepted 1,771 of 2,778 public functions (64%). All accepted calls compiled
+In a survey of 15 crates, the compiler accepted 1,792 of 2,778 public functions (65%). All accepted calls compiled
 with rustc. The survey excluded trait methods and macros. These figures describe the tested versions, not a guarantee
 for future crate releases. See [how crate signatures are read](../internals/crates.md).
 
@@ -330,11 +334,14 @@ for future crate releases. See [how crate signatures are read](../internals/crat
 | `semver` | 13 | 100% | `uuid` | 103 | 55% |
 | `regex` | 141 | 92% | `tokio` | 791 | 68% |
 | `walkdir` | 27 | 81% | `serde_json` | 112 | 61% |
-| `chrono` | 345 | 76% | `rand` | 28 | 43% |
+| `chrono` | 345 | 76% | `rand` | 28 | 46% |
 | `csv` | 130 | 78% | `rayon` | 22 | 32% |
 | `clap` | 489 | 68% | `itertools` | 80 | 25% |
-| `url` | 58 | 67% | `ndarray` | 300 | 24% |
-| `reqwest` | 139 | 68% | | | |
+| `url` | 58 | 69% | `ndarray` | 300 | 24% |
+| `reqwest` | 139 | 82% | | | |
+
+Associated constants are counted separately: 113 of 118 compiled. The five others belonged
+to the generic `chrono` types `Date` and `DateTime`.
 
 For APIs with unsupported bounds or specialized types, write a [Rust body](#rust-in-a-program).
 

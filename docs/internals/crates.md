@@ -37,7 +37,9 @@ none of the variables that the outer one sets for its build.
 `Api::re_exports` finds the libraries behind public `use` declarations. `clap` exposes all of
 `clap_builder`, while `reqwest` exposes individual types such as `http::StatusCode`. Cargo selects
 the dependency of the exporting package. Only names exposed by that package enter its API, under
-their public paths and aliases.
+their public paths and aliases. When the error of a method has no such name, `docs/errors.rs`
+reads implementations from the defining package without exposing the type. A concrete error
+that implements `std::error::Error` can be handled with `or stop` without naming it in Rust.
 
 In a `build.rs`, a crate that the project does not name is a mistake, because rustc would not find it. The command takes
 the newest version instead, so that a file alone can use a crate. `carnelian run` writes the version and the
