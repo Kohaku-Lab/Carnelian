@@ -1,0 +1,106 @@
+//! What the variables of a function are called.
+
+use std::collections::HashSet;
+
+use crate::layout::{const_name, name};
+use crate::program::{Function, Program, Role};
+use crate::steps::{Body, Does, Kind, Line, Make, Slot, Step};
+use crate::types::rust::{choose, RustKind};
+
+/// The name of the object of a method where it cannot be `self`.
+const THIS: &str = "this";
+
+/// The names of a function, none of which stands for two things.
+#[derive(Debug, Default)]
+pub struct Names {
+    slots: Vec<String>,
+    taken: HashSet<String>,
+}
+
+impl Names {
+    /// Names for all slots. Those that somebody never looks at begin with `_`. The parameters have the names
+    /// that the head of the function says.
+    pub fn new(program: &Program, function: &Function, body: &Body, unread: &[bool]) -> Self {
+        let mut taken: HashSet<String> =
+            program.consts.iter().map(|one| const_name(&one.name)).collect();
+        called(&body.lines, &mut |function| {
+            taken.insert(name(function));
+        });
+
+        let mut names =
+            Self { slots: vec![String::new(); body.slots.len()], taken: HashSet::new() };
+        let (given, others): (Vec<Slot>, Vec<Slot>) =
+            (0..body.slots.len()).partition(|slot| body.slots[*slot].given.is_some());
+        for slot in given {
+            let is_me = matches!(function.vars.get(slot).map(|var| var.role), Some(Role::Me(_)));
+            names.slots[slot] = match is_me {
+                true if is_kept(&body.lines, slot) => THIS.to_owned(),
+                true => "self".to_owned(),
+                false => names.choose(&written(body, slot), unread[slot]),
+            };
+        }
+
+        names.taken.extend(taken);
+        names.taken.insert(THIS.to_owned());
+        for slot in others {
+            names.slots[slot] = names.choose(&written(body, slot), unread[slot]);
+        }
+        names
+    }
+
+    /// The name of a slot.
+    pub fn of(&self, slot: Slot) -> &str {
+        &self.slots[slot]
+    }
+
+    /// A name that nothing else has.
+    pub fn fresh(&mut self, like: &str) -> String {
+        self.choose(like, false)
+    }
+
+    /// The object of a method, if it has another name than `self`.
+    pub fn is_this(&self, slot: Slot) -> bool {
+        self.slots[slot] == THIS
+    }
+
+    /// Takes a name for good.
+    fn choose(&mut self, like: &str, is_unread: bool) -> String {
+        let like = if is_unread { format!("_{like}") } else { like.to_owned() };
+        let chosen = choose(&like, RustKind::Local, &self.taken);
+        self.taken.insert(chosen.clone());
+        chosen
+    }
+}
+
+/// How a program or the compiler calls a slot. What the compiler named has a dot in its name.
+fn written(body: &Body, slot: Slot) -> String {
+    let kept = &body.slots[slot];
+    match (&kept.name, &kept.kind) {
+        (Some(name), _) => name.rsplit('.').next().unwrap_or(name).to_owned(),
+        (None, Kind::Error(_)) => format!("error{slot}"),
+        (None, _) => format!("t{slot}"),
+    }
+}
+
+/// Whether a function in these lines keeps a slot.
+fn is_kept(lines: &[Line], slot: Slot) -> bool {
+    lines.iter().any(|line| {
+        let keeps = match &line.step {
+            Step::Make { what: Make::Closure { captures, .. }, .. } => captures.contains(&slot),
+            _ => false,
+        };
+        keeps || line.step.below().into_iter().any(|lines| is_kept(lines, slot))
+    })
+}
+
+/// Gives the name of every function of the program that these lines call.
+fn called(lines: &[Line], found: &mut dyn FnMut(&str)) {
+    for line in lines {
+        if let Step::Call { does, .. } | Step::Try { does, .. } = &line.step {
+            if let Does::Function { name, .. } = does.itself() {
+                found(name);
+            }
+        }
+        line.step.below().into_iter().for_each(|lines| called(lines, found));
+    }
+}

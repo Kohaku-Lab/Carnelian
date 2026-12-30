@@ -1,0 +1,17 @@
+//! A plain way to write every step: a line for each, and a variable for each value. How a thing is had was
+//! decided before, by `homes`, and nothing here decides it again.
+//!
+//! - `writer`: a function while its steps become Rust
+//! - `variables`: what each slot is called, where it begins, and whether it needs `mut`
+//! - `flow`: steps with lines of their own, and the ways out of them
+//! - `single`: steps without lines of their own
+//! - `places`: where a stop says that it was
+
+mod flow;
+mod places;
+mod single;
+mod variables;
+mod writer;
+
+pub use places::Places;
+pub use writer::Plain;

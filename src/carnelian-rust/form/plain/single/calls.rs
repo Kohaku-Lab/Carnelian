@@ -1,0 +1,146 @@
+//! Calls of the functions of the program.
+
+use crate::form::plain::Plain;
+use crate::form::rust::Expr;
+use crate::homes::{From, Home, Uses, Want};
+use crate::layout;
+use crate::steps::{Does, Line, Slot};
+use crate::types::rust::module_path;
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// A call as it is written, with what comes of it. One that may fail gives a `Result`.
+    pub fn made(&mut self, line: &Line) -> Expr {
+        let (into, does, args) = match &line.step {
+            crate::steps::Step::Call { into, does, args }
+            | crate::steps::Step::Try { into, does, args, .. } => (*into, does, args),
+            _ => return self.no_rust("this step as a call"),
+        };
+
+        let fills = Uses::of(self.body, &line.step).fills;
+        let from = fills.into_iter().find(|(slot, _)| Some(*slot) == into);
+        self.comes = from.map_or(From::New, |(_, from)| from);
+
+        let made = self.call(line, does, args, into);
+        match does {
+            Does::Await(_) => made.awaited(),
+            _ => made,
+        }
+    }
+
+    /// What one thing that is done looks like.
+    fn call(&mut self, line: &Line, does: &Does, args: &[Slot], into: Option<Slot>) -> Expr {
+        match does.itself() {
+            Does::Function { name, types, open, .. } => {
+                let args = self.arguments(line, args, open, 0);
+                let function = self.function(name, types);
+                Expr::Call { function, args }
+            }
+            Does::Method { name, types, open, .. } => {
+                let of = self.receiver(line, args[0]);
+                let args = self.arguments(line, args, open, 1);
+                of.method(&(layout::method_name(name) + &in_brackets(types)), args)
+            }
+
+            Does::Static { class, class_types, name, types, open, .. } => {
+                let args = self.arguments(line, args, open, 0);
+                let class = self.owner(class) + &in_brackets(class_types);
+                let name = layout::method_name(name);
+                Expr::Call { function: format!("{class}::{name}{}", in_brackets(types)), args }
+            }
+            Does::New { class, .. } => {
+                let args = (0..args.len()).map(|at| self.given(line, at)).collect();
+                self.new_object(class, args, into)
+            }
+
+            Does::Value => {
+                let function = Box::new(self.name(args[0]));
+                let args = (1..args.len()).map(|at| self.given(line, at)).collect();
+                Expr::Invoke { function, args }
+            }
+            Does::Crate(call) => self.of_crate(line, call, args),
+            Does::Next { item, fails } => self.next(line, args, item.as_deref(), *fails),
+
+            // A thing that somebody has alone from now on, or that everybody has from now on.
+            Does::HandsOver | Does::Holds | Does::HoldsLent => self.given(line, 0),
+            Does::LetGo => Expr::Unit,
+            Does::Looks(true) => self.changed(args[0]),
+            Does::Looks(false) => self.looked_at(args[0]),
+
+            does => match crate::homes::operation(self.body, does, args, into) {
+                Some(contract) => self.filled(&contract, line, (does, args), into),
+                None => self.no_rust(&format!("{does:?}")),
+            },
+        }
+    }
+
+    /// The arguments behind the first `from`. A type that is open gets even small values by reference.
+    fn arguments(&mut self, line: &Line, args: &[Slot], open: &[usize], from: usize) -> Vec<Expr> {
+        let args = args.iter().enumerate().skip(from);
+        let args = args.map(|(at, slot)| {
+            let is_small = self.body.slots[*slot].ty.is_plain();
+            match open.contains(&(at - from)) && is_small {
+                true => self.name(*slot).borrow(),
+                false => self.given(line, at),
+            }
+        });
+        args.collect()
+    }
+
+    /// The object that a method belongs to.
+    fn receiver(&mut self, line: &Line, of: Slot) -> Expr {
+        match Uses::of(self.body, &line.step).wants[0].1 {
+            Want::Pointer => self.name(of),
+            Want::Use(crate::contracts::Use::Change) => self.inside_changed(of),
+            _ => self.inside(of),
+        }
+    }
+
+    /// An object of a class without an `__init__` of its own.
+    fn new_object(&mut self, class: &str, args: Vec<Expr>, into: Option<Slot>) -> Expr {
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        let Some(one) = all.find(|one| one.name.path == class) else {
+            let function = format!("{}::new", layout::type_name(class));
+            return Expr::Call { function, args };
+        };
+
+        // It gets its first pointer right here where it needs one.
+        let is_shared = into.is_some_and(|into| self.homes.kinds[into] == Home::Shared);
+        let name = match is_shared && !one.name.is_error {
+            true => {
+                self.comes = From::Anyone;
+                layout::handle_name(&one.name)
+            }
+            false => layout::data_name(&one.name),
+        };
+        Expr::Call { function: format!("{name}::new"), args }
+    }
+
+    /// The name of a function or a constructor.
+    fn function(&self, name: &str, types: &[Type]) -> String {
+        let types = in_brackets(types);
+        if let Some(class) = name.strip_suffix("::new") {
+            return format!("{}{types}::new", self.owner(class));
+        }
+        match name.rsplit_once("::") {
+            Some((file, name)) => format!("{}::{}{types}", module_path(file), layout::name(name)),
+            None => format!("{}{types}", layout::name(name)),
+        }
+    }
+
+    /// The type whose name stands before that of a method.
+    fn owner(&self, class: &str) -> String {
+        let mut all = self.program.classes.iter().chain(&self.program.others);
+        let class_of = all.find(|one| one.name.path == class);
+        class_of.map_or_else(|| layout::type_name(class), |one| layout::handle_name(&one.name))
+    }
+}
+
+/// `::<A, B>`, or nothing.
+fn in_brackets(types: &[Type]) -> String {
+    if types.is_empty() {
+        return String::new();
+    }
+    let types: Vec<String> = types.iter().map(layout::stored).collect();
+    format!("::<{}>", types.join(", "))
+}

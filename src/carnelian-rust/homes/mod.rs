@@ -22,7 +22,9 @@ mod reach;
 mod refused;
 mod state;
 
-pub use choosing::{effects, homes, text, AllEffects, From, Uses, Want};
+pub use choosing::{
+    backwards, effects, homes, operation, text, AllEffects, From, Graph, Uses, Want,
+};
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
 use std::collections::BTreeMap;
@@ -38,6 +40,7 @@ use crate::steps::{steps, Body};
 
 pub use calls::Summary;
 pub use lent::Lends;
+pub use reach::is_object;
 
 /// A callback whose current inputs are available only to its direct calls.
 fn cannot_pass(name: &str, input: &str, span: Span) -> Diagnostic {

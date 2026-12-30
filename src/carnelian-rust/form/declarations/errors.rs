@@ -74,6 +74,11 @@ impl Errors {
         self.entries.get(full).map(|one| one.ty.as_str())
     }
 
+    /// The Rust type of one error.
+    pub fn type_of(&self, program: &Program, error: &str) -> String {
+        error_type(program, error)
+    }
+
     /// Each error path with the corresponding Rust variant from its defining file.
     pub fn cases(&self, full: &str) -> &[(String, String)] {
         self.entries.get(full).map_or(&[], |one| &one.cases)

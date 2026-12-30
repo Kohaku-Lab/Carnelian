@@ -1,0 +1,50 @@
+//! Steps without lines of their own: one thing is made, named, put somewhere, or done.
+//!
+//! - `given`: how a thing goes to a step, and how what comes of one is kept
+//! - `making`: new things
+//! - `places`: names for what is at a place, and new things for it
+//! - `calls`: the functions of the program, and everything else that is done
+//! - `template`: the Rust that a contract has for an operation
+//! - `operations`: the words in it that depend on the types
+//! - `crates`: calls of a crate
+
+mod calls;
+mod crates;
+mod given;
+mod making;
+mod operations;
+mod places;
+mod template;
+
+use crate::form::plain::Plain;
+use crate::form::rust::StmtKind;
+use crate::steps::{Does, Line, Step};
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// The Rust of such a step.
+    pub fn single(&mut self, line: &Line) -> Vec<StmtKind> {
+        match &line.step {
+            Step::Make { into, what } => {
+                let value = self.makes(line, *into, what);
+                vec![self.fill(*into, value)]
+            }
+            Step::Name { into, place } => vec![self.names_place(line, *into, place)],
+            Step::Put { place, .. } => self.puts(line, place),
+
+            Step::Call { does: Does::LetGo, .. } => Vec::new(),
+            Step::Call { into, .. } => {
+                let value = self.made(line);
+                vec![match into {
+                    Some(into) if self.body.slots[*into].ty == Type::None => StmtKind::Value(value),
+                    Some(into) => {
+                        let value = self.kept(*into, value);
+                        self.fill(*into, value)
+                    }
+                    None => StmtKind::Value(value),
+                }]
+            }
+            _ => vec![StmtKind::Value(self.no_rust("this step"))],
+        }
+    }
+}

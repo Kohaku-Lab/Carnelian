@@ -1,0 +1,177 @@
+//! Calls that may fail, and the lines of a `try` with those of each `except`.
+
+use crate::form::plain::flow::errors::tried;
+use crate::form::plain::flow::lines::labelled;
+use crate::form::plain::flow::Frame;
+use crate::form::plain::variables::How;
+use crate::form::plain::Plain;
+use crate::form::rust::{Arm, Expr, Helper, Stmt, StmtKind};
+use crate::imports::UNIT_ERROR;
+use crate::steps::{ends, Caught, Does, Line, Slot, Step, Way};
+
+impl<'a> Plain<'a> {
+    /// A call that may fail. Whatever it looks at is free again before anything else happens.
+    pub fn tries(
+        &mut self,
+        line: &Line,
+        into: Option<Slot>,
+        does: &Does,
+        error: Slot,
+        failed: &'a [Line],
+    ) -> Vec<StmtKind> {
+        let mut made = self.made(line);
+        if stops(failed, error) {
+            let value = self.or_stops(does, error, made);
+            return vec![match into {
+                Some(into) => {
+                    let value = self.kept(into, value);
+                    self.fill(into, value)
+                }
+                None => StmtKind::Value(value),
+            }];
+        }
+
+        if let Some(function) = raised(does) {
+            // The error of another file is one of this file from here on.
+            let is_parse = self.errors_in(error).as_slice() == ["ParseError"];
+            if is_parse && function.contains("::") {
+                made = made.method("map_err", vec![Expr::name("crn::ParseError::from")]);
+            }
+            self.raised_by.insert(error, function);
+        }
+
+        let result = self.names.fresh("result");
+        let held =
+            StmtKind::Let { mutable: false, name: result.clone(), ty: None, value: Some(made) };
+        let good = match into {
+            Some(into) => {
+                let value = self.kept(into, Expr::name("value"));
+                Arm { pattern: "Ok(value)".to_owned(), guard: None, body: self.last(value) }
+            }
+            None => Arm { pattern: "Ok(_)".to_owned(), guard: None, body: Vec::new() },
+        };
+
+        let takes = into.map(|into| self.takes(&[into]));
+        let pattern = format!("Err({})", self.names.of(error));
+        let bad = Arm { pattern, guard: None, body: self.lines(failed) };
+        let subject = Expr::Name(result);
+        vec![held, StmtKind::Match { takes, subject, arms: vec![good, bad], at: None }]
+    }
+
+    /// The value of a call, or a stop that says the error.
+    fn or_stops(&mut self, does: &Does, error: Slot, made: Expr) -> Expr {
+        let line = self.places.line(self.span);
+        match does.itself() {
+            Does::Crate(call) if self.errors_in(error).as_slice() == [UNIT_ERROR] => {
+                let name = Expr::Text(call.written().to_owned());
+                self.help(Helper::StopUnit, vec![made, name, line])
+            }
+            _ => self.help(Helper::Stop, vec![made, line]),
+        }
+    }
+
+    /// `let (a, b) = `, or without the `let` where one of them began before.
+    pub fn takes(&self, slots: &[Slot]) -> String {
+        let is_new = slots.iter().all(|slot| self.begins.begins_with(*slot, How::First));
+        let names = slots.iter().map(|slot| {
+            let changes = is_new && self.changing[*slot];
+            format!("{}{}", if changes { "mut " } else { "" }, self.names.of(*slot))
+        });
+
+        let names: Vec<String> = names.collect();
+        let word = if is_new { "let " } else { "" };
+        match names.as_slice() {
+            [one] => format!("{word}{one} = "),
+            names => format!("{word}({}) = ", names.join(", ")),
+        }
+    }
+
+    /// Lines that only give a value.
+    pub fn last(&self, value: Expr) -> Vec<Stmt> {
+        vec![self.at_hand(StmtKind::Last(value))]
+    }
+
+    /// Lines with those for the errors that come out of them.
+    pub fn catch(
+        &mut self,
+        number: usize,
+        body: &'a [Line],
+        handlers: &'a [Caught],
+    ) -> Vec<StmtKind> {
+        let errors: Vec<String> = handlers.iter().flat_map(|one| one.errors.clone()).collect();
+        self.caught.insert(number, errors.clone());
+        let cases = errors.iter().map(|error| {
+            let ty = self.errors.type_of(self.program, error);
+            (self.case_in(number, error), ty)
+        });
+        let cases = cases.collect();
+        let is_read = handlers.iter().all(|one| !self.names.of(one.into).starts_with('_'));
+        let types = StmtKind::OneOf { name: tried(number), cases, is_read };
+
+        self.frames.push(Frame::Catch(number));
+        let mut lines = self.lines(body);
+        self.frames.pop();
+
+        // Without an error nothing of the rest runs.
+        let done = format!("done{number}");
+        let is_through = !ends(body);
+        if is_through {
+            let leaves = Expr::Leave { label: done.clone(), value: None };
+            lines.push(self.at_hand(StmtKind::Value(leaves)));
+        }
+
+        let value = Expr::Labelled { label: format!("tried{number}"), body: lines, end: None };
+        let error = self.names.fresh("failed");
+        let (name, ty) = (error.clone(), Some(tried(number)));
+        let held = StmtKind::Let { mutable: false, name, ty, value: Some(value) };
+
+        let arms = handlers.iter().flat_map(|one| self.handler(number, one)).collect();
+        let goes_on = StmtKind::Match { takes: None, subject: Expr::Name(error), arms, at: None };
+        let all = vec![types, held, goes_on];
+        if !is_through {
+            return all;
+        }
+        let all = all.into_iter().map(|kind| self.at_hand(kind)).collect();
+        vec![labelled(done, all)]
+    }
+
+    /// The lines of an `except`, once for each error that it is for: there it is known which one it is.
+    fn handler(&mut self, number: usize, one: &'a Caught) -> Vec<Arm> {
+        let names: Vec<Slot> = one.body.iter().filter_map(|line| same(line, one.into)).collect();
+        let around = self.exact.clone();
+
+        let arms = one.errors.iter().map(|error| {
+            for slot in names.iter().chain([&one.into]) {
+                self.exact.insert(*slot, error.clone());
+            }
+            let (case, name) = (self.case_in(number, error), self.names.of(one.into));
+            let pattern = format!("{}::{case}({name})", tried(number));
+            Arm { pattern, guard: None, body: self.lines(&one.body) }
+        });
+        let arms = arms.collect();
+        self.exact = around;
+        arms
+    }
+}
+
+/// Whether these lines only stop the program with the error.
+fn stops(lines: &[Line], error: Slot) -> bool {
+    let [Line { step: Step::Leave { to: Way::Stop, with }, .. }] = lines else { return false };
+    *with == Some(error)
+}
+
+/// The function of the program whose errors a call gives.
+fn raised(does: &Does) -> Option<String> {
+    match does.itself() {
+        Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
+        does => does.name(),
+    }
+}
+
+/// The slot that is another name for this one from a line on.
+fn same(line: &Line, slot: Slot) -> Option<Slot> {
+    match &line.step {
+        Step::Name { into, place } if place.root == slot && place.path.is_empty() => Some(*into),
+        _ => None,
+    }
+}

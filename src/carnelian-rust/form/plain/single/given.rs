@@ -1,0 +1,227 @@
+//! How a thing goes on: looked at, changed, as one more pointer, as a copy, or itself.
+
+use crate::form::plain::Plain;
+use crate::form::rust::{Expr, Helper, StmtKind};
+use crate::homes::{is_object, From, Held, Home, Layer, Uses, Want};
+use crate::layout;
+use crate::steps::{Line, Slot};
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// What a step gets for the slot that it uses at the place `at`.
+    pub fn given(&mut self, line: &Line, at: usize) -> Expr {
+        let (slot, held) = self.homes.held[line.number][at];
+        let want = Uses::of(self.body, &line.step).wants[at].1;
+        match want {
+            Want::Name(into) => self.named(into, slot, held),
+            Want::Use(crate::contracts::Use::Take) => self.itself(slot, held),
+            _ => match held {
+                Held::Borrow => self.looked_at(slot),
+                Held::BorrowMut => self.changed(slot),
+                Held::Lend => self.lent(slot),
+                Held::Point | Held::Copy => self.another(slot),
+                Held::Move | Held::TakeOut => self.stored(slot),
+            },
+        }
+    }
+
+    /// A reference to what a slot has, or a small value itself.
+    pub fn looked_at(&mut self, slot: Slot) -> Expr {
+        let (ty, kind) = (&self.body.slots[slot].ty, self.homes.kinds[slot]);
+        let name = self.name(slot);
+        if kind == Home::Value && ty.is_plain() {
+            return name;
+        }
+
+        match (ty, kind) {
+            (Type::Any(..), Home::View(Layer::Pointer)) => name.deref().deref().borrow(),
+            (Type::Any(..), Home::Shared) => name.deref().borrow(),
+            _ if !self.is_behind(slot) => match kind {
+                Home::View(_) | Home::Change(_) => name,
+                _ => name.borrow(),
+            },
+            _ => self.inside(slot).deref().borrow(),
+        }
+    }
+
+    /// What a slot has, to call its methods or to name its parts.
+    pub fn inside(&mut self, slot: Slot) -> Expr {
+        let name = self.name(slot);
+        if let Some((_, open)) = self.open.iter().rev().find(|(one, _)| *one == slot) {
+            return Expr::name(open);
+        }
+        match self.is_behind(slot) {
+            true => name.method("borrow", vec![]),
+            false => name,
+        }
+    }
+
+    /// The same to change it.
+    pub fn inside_changed(&mut self, slot: Slot) -> Expr {
+        let name = self.name(slot);
+        match self.is_behind(slot) {
+            true => name.method("borrow_mut", vec![]),
+            false => name,
+        }
+    }
+
+    /// A reference through which what a slot has can change.
+    pub fn changed(&mut self, slot: Slot) -> Expr {
+        let of = self.inside_changed(slot);
+        let is_borrowed = matches!(self.homes.kinds[slot], Home::Change(_) | Home::View(_));
+        let place = if self.is_behind(slot) || is_borrowed { of.deref() } else { of };
+        Expr::BorrowMut(Box::new(place))
+    }
+
+    /// The pointer, for somebody who may want one of his own.
+    pub fn lent(&mut self, slot: Slot) -> Expr {
+        let name = self.name(slot);
+        match self.homes.kinds[slot] {
+            Home::View(_) | Home::Change(_) => name,
+            Home::Value if self.body.slots[slot].ty.is_plain() => name,
+            _ => name.borrow(),
+        }
+    }
+
+    /// One more pointer to the same thing, or a copy of what never changes.
+    pub fn another(&mut self, slot: Slot) -> Expr {
+        let name = self.name(slot);
+        let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
+        match &self.body.slots[slot].ty {
+            ty if ty.is_plain() => name,
+            Type::Str if is_borrowed => name.method("to_owned", vec![]),
+            Type::Bytes if is_borrowed => name.method("to_vec", vec![]),
+            _ => name.method("clone", vec![]),
+        }
+    }
+
+    /// A slot that nobody uses any more, as things are kept: an object is behind a pointer.
+    fn stored(&mut self, slot: Slot) -> Expr {
+        let name = self.name(slot);
+        match self.homes.kinds[slot] {
+            Home::Own => self.behind(&self.body.slots[slot].ty, name),
+            _ => name,
+        }
+    }
+
+    /// The thing itself, for somebody who has it alone from now on.
+    fn itself(&mut self, slot: Slot, held: Held) -> Expr {
+        let ty = &self.body.slots[slot].ty;
+        let name = self.name(slot);
+        if held != Held::TakeOut {
+            return if held == Held::Copy { self.another(slot) } else { name };
+        }
+
+        let line = self.places.line(self.span);
+        let pointer = match ty {
+            Type::Class(..) => {
+                let inside = layout::rust(ty, Home::Own);
+                Expr::call(&format!("std::rc::Rc::<std::cell::RefCell<{inside}>>::from"), name)
+            }
+            _ => name,
+        };
+        self.help(Helper::TakeShared, vec![pointer, line])
+    }
+
+    /// A slot under another name.
+    fn named(&mut self, into: Slot, slot: Slot, held: Held) -> Expr {
+        let name = self.name(slot);
+        let is_borrowed = matches!(self.homes.kinds[slot], Home::View(_) | Home::Change(_));
+        match held {
+            Held::Borrow if is_borrowed => name,
+            Held::Borrow => self.as_view(into, name),
+            Held::BorrowMut => Expr::BorrowMut(Box::new(name.deref())),
+            Held::Point | Held::Copy => self.another(slot),
+            _ if self.homes.kinds[into] == Home::Shared => self.stored(slot),
+            _ => name,
+        }
+    }
+
+    /// A value that a step gives, as the slot has it that gets it.
+    pub fn kept(&mut self, into: Slot, value: Expr) -> Expr {
+        let ty = &self.body.slots[into].ty;
+        match &self.comes {
+            From::New if self.homes.kinds[into] == Home::Shared => self.behind(ty, value),
+            From::Inside(_) | From::Same(_) => self.part(into, value),
+            _ => value,
+        }
+    }
+
+    /// Something that a step gives a reference to, as the slot has it that gets it.
+    pub fn part(&mut self, into: Slot, found: Expr) -> Expr {
+        let ty = &self.body.slots[into].ty;
+        match self.homes.kinds[into] {
+            Home::View(_) => found,
+            _ if ty.is_plain() => found.deref(),
+            _ => match ty {
+                Type::Str => found.method("to_owned", vec![]),
+                Type::Bytes => found.method("to_vec", vec![]),
+                _ => found.method("clone", vec![]),
+            },
+        }
+    }
+
+    /// What stands at a place, as the slot has it that gets it.
+    pub fn at_place(&mut self, into: Slot, place: Expr) -> Expr {
+        match self.homes.kinds[into] {
+            Home::View(_) => self.as_view(into, place),
+            _ if self.body.slots[into].ty.is_plain() => place,
+            _ => place.method("clone", vec![]),
+        }
+    }
+
+    /// A reference to a place, in the form in which a view of this type is.
+    fn as_view(&self, into: Slot, place: Expr) -> Expr {
+        match (&self.body.slots[into].ty, self.homes.kinds[into]) {
+            (Type::Str, Home::View(Layer::Data)) => place.method("as_str", vec![]),
+            (Type::Bytes, Home::View(Layer::Data)) => place.method("as_slice", vec![]),
+            _ => place.borrow(),
+        }
+    }
+
+    /// Something new behind its first pointer.
+    pub fn behind(&self, ty: &Type, value: Expr) -> Expr {
+        if !is_object(ty) || matches!(ty, Type::Maybe(_) | Type::Any(..)) {
+            return value;
+        }
+
+        if ty.has_own_parts() {
+            return Expr::call("carnelian_std::own::Root::new", value);
+        }
+        if let Type::Class(..) = ty {
+            let head = layout::rust(ty, Home::Shared);
+            let head = head.split_once('<').map_or(head.as_str(), |(name, _)| name).to_owned();
+            return Expr::call(&format!("{head}::from"), value);
+        }
+
+        let around = layout::share("{}");
+        let (before, behind) = around.split_once("{}").unwrap_or((&around, ""));
+        Expr::Written(vec![Ok(before.to_owned()), Err(value), Ok(behind.to_owned())])
+    }
+
+    /// Whether what a slot has is behind a pointer that has to be opened.
+    fn is_behind(&self, slot: Slot) -> bool {
+        let ty = &self.body.slots[slot].ty;
+        let is_pointer = matches!(
+            self.homes.kinds[slot],
+            Home::Shared | Home::View(Layer::Pointer) | Home::Change(Layer::Pointer)
+        );
+        is_pointer && is_object(ty) && !matches!(ty, Type::Maybe(_) | Type::Any(..))
+    }
+
+    /// Opens a thing for some lines, so that names can lead into it.
+    pub fn opens(&mut self, slot: Slot) -> StmtKind {
+        let value = self.name(slot).method("borrow", vec![]);
+        let like = format!("{}_", self.names.of(slot).trim_start_matches('_'));
+        let name = self.names.fresh(&like);
+        self.open.push((slot, name.clone()));
+        StmtKind::Let { mutable: false, name, ty: None, value: Some(value) }
+    }
+
+    /// Closes it again. The end of a block does that by itself.
+    pub fn closes(&mut self, slot: Slot, is_end: bool) -> Option<StmtKind> {
+        let at = self.open.iter().rposition(|(one, _)| *one == slot)?;
+        let (_, name) = self.open.remove(at);
+        (!is_end).then(|| StmtKind::Value(Expr::call("drop", Expr::Name(name))))
+    }
+}

@@ -1,0 +1,153 @@
+//! Blocks, loops, scopes and choices.
+
+use crate::form::plain::flow::Frame;
+use crate::form::plain::Plain;
+use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::steps::{ends, Line, Make, Step, Way};
+
+impl<'a> Plain<'a> {
+    /// The lines of a block.
+    pub fn lines(&mut self, lines: &'a [Line]) -> Vec<Stmt> {
+        let mut out = Vec::new();
+        for (at, line) in lines.iter().enumerate() {
+            self.span = line.span;
+            for slot in self.begins.before(line.number).to_vec() {
+                out.push(self.at_hand(self.declared(slot, None)));
+            }
+            for slot in self.opened(|one| one.first == line.number) {
+                let kind = self.opens(slot);
+                out.push(self.at_hand(kind));
+            }
+
+            match &line.step {
+                Step::Rust(written) => out.extend(written.iter().map(|one| {
+                    let kind = if one.in_text { StmtKind::RustInText } else { StmtKind::Rust };
+                    Stmt { kind: kind(one.text.clone()), span: one.span }
+                })),
+                _ => {
+                    out.extend(self.step(line));
+                    self.span = line.span;
+                }
+            }
+
+            // Nothing comes to the lines behind this one.
+            if ends(std::slice::from_ref(line)) {
+                break;
+            }
+
+            let is_end = at + 1 == lines.len();
+            for slot in self.opened(|one| one.last == line.number).into_iter().rev() {
+                let kind = self.closes(slot, is_end);
+                out.extend(kind.map(|kind| self.at_hand(kind)));
+            }
+        }
+        out
+    }
+
+    /// The slots that are open for some lines, of those that `is_it` says yes to.
+    fn opened(&self, is_it: impl Fn(&crate::homes::Opened) -> bool) -> Vec<crate::steps::Slot> {
+        self.homes.opened.iter().filter(|one| is_it(one)).map(|one| one.slot).collect()
+    }
+
+    /// The Rust of one step.
+    fn step(&mut self, line: &'a Line) -> Vec<Stmt> {
+        let kinds = match &line.step {
+            Step::Leave { to, with } => return self.leave(line, *to, *with),
+            Step::Make { into, what: Make::Closure { params, body, .. } } => {
+                vec![self.closure(line, *into, params, body)]
+            }
+            Step::Try { into, does, error, failed, .. } => {
+                self.tries(line, *into, does, *error, failed)
+            }
+            Step::Choose { yes, no, .. } => self.choose(line, yes, no),
+            Step::Open { shape, parts, no, .. } => self.open(line, shape, parts, no),
+
+            Step::Loop { way, body } => vec![self.repeats(*way, body)],
+            Step::Scope { way, body, closes } => self.scope(*way, body, closes),
+            Step::Catch { number, body, handlers } => self.catch(*number, body, handlers),
+            _ => self.single(line),
+        };
+        self.span = line.span;
+        kinds.into_iter().map(|kind| self.at_hand(kind)).collect()
+    }
+
+    /// One of two ways.
+    fn choose(&mut self, line: &Line, yes: &'a [Line], no: &'a [Line]) -> Vec<StmtKind> {
+        let condition = self.given(line, 0);
+        let (yes, no) = (self.lines(yes), self.lines(no));
+        vec![match (yes.is_empty(), no.is_empty()) {
+            (true, true) => return Vec::new(),
+            (true, false) => {
+                let condition = Expr::Not(Box::new(condition));
+                StmtKind::If { condition, body: no, otherwise: Vec::new() }
+            }
+            _ => StmtKind::If { condition, body: yes, otherwise: no },
+        }]
+    }
+
+    /// Lines that run until something leaves them. Without a way to a second round they are a block.
+    fn repeats(&mut self, way: usize, body: &'a [Line]) -> StmtKind {
+        self.frames.push(Frame::Way(way));
+        let lines = self.lines(body);
+        self.frames.pop();
+
+        let label = self.label(way);
+        let is_once = ends(body) && !goes_to(body, Way::Again(way));
+        match label {
+            Some(label) if is_once => labelled(label, lines),
+            None if is_once => StmtKind::Value(block(lines)),
+            label => StmtKind::While { label, condition: None, body: lines },
+        }
+    }
+
+    /// Lines that something leaves, with what runs on every way out.
+    fn scope(&mut self, way: usize, body: &'a [Line], closes: &'a [Line]) -> Vec<StmtKind> {
+        self.frames.push(Frame::Way(way));
+        self.frames.push(Frame::Closes(closes));
+        let mut lines = self.lines(body);
+        self.frames.pop();
+        self.frames.pop();
+
+        // Whoever goes behind the scope passed these lines already.
+        if !ends(body) {
+            lines.extend(self.lines(closes));
+        }
+        vec![match self.label(way) {
+            Some(label) => labelled(label, lines),
+            None if lines.is_empty() => return Vec::new(),
+            None => StmtKind::Value(block(lines)),
+        }]
+    }
+
+    /// The label of a loop or a scope, if something goes there.
+    fn label(&self, way: usize) -> Option<String> {
+        let label = format!("way{way}");
+        self.labels.contains(&label).then_some(label)
+    }
+}
+
+/// A block that something can leave.
+pub fn labelled(label: String, body: Vec<Stmt>) -> StmtKind {
+    StmtKind::Value(Expr::Labelled { label, body, end: None })
+}
+
+/// Lines in braces, so that what begins in them ends there.
+fn block(mut body: Vec<Stmt>) -> Expr {
+    match body.pop() {
+        Some(Stmt { kind: StmtKind::Value(value) | StmtKind::Last(value), .. }) => {
+            Expr::Block { body, value: Box::new(value) }
+        }
+        last => {
+            body.extend(last);
+            Expr::Block { body, value: Box::new(Expr::Unit) }
+        }
+    }
+}
+
+/// Whether a step in these lines goes there. What a closure does stays in it.
+fn goes_to(lines: &[Line], way: Way) -> bool {
+    lines.iter().any(|line| match &line.step {
+        Step::Leave { to, .. } => *to == way,
+        step => step.below().into_iter().any(|lines| goes_to(lines, way)),
+    })
+}

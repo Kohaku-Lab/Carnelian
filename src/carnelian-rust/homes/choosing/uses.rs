@@ -241,6 +241,11 @@ fn given(body: &Body, arg: Slot, is_view: bool, changes: &[usize], at: usize) ->
     }
 }
 
+/// The row for one of the operations of the language, by the slots of a function.
+pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) -> Option<Contract> {
+    contract(does, args, into, &|slot| &body.slots[slot].ty)
+}
+
 /// The row for one of the operations of the language, or `None` for one that only looks.
 fn contract<'a>(
     does: &Does,

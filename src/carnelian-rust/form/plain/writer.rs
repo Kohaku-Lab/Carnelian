@@ -1,0 +1,185 @@
+//! A function while its steps become Rust.
+
+use std::collections::{BTreeSet, HashMap};
+
+use crate::form::declarations::Errors;
+use crate::form::plain::flow::{Frame, Raises};
+use crate::form::plain::variables::{changing, unread, Begins, How, Names};
+use crate::form::plain::Places;
+use crate::form::rust::{self, Expr, Helper, Stmt, StmtKind};
+use crate::homes::{From, Home, Homes, Layer};
+use crate::layout;
+use crate::program::{Function, Program};
+use crate::source::Span;
+use crate::steps::{ends, Body, Kind, Slot};
+use crate::types::Type;
+
+/// The lines of one function, with all that is known about its slots.
+pub struct Plain<'a> {
+    pub program: &'a Program,
+    pub body: &'a Body,
+    pub homes: &'a Homes,
+    pub errors: &'a Errors,
+    pub places: Places<'a>,
+    pub helpers: &'a mut BTreeSet<Helper>,
+    pub names: Names,
+
+    pub(super) begins: Begins,
+    /// By the number of the slot.
+    pub(super) changing: Vec<bool>,
+    /// The loops, scopes and `try` around the line at hand, from the outside in.
+    pub(super) frames: Vec<Frame<'a>>,
+    /// The labels that something goes to.
+    pub(super) labels: BTreeSet<String>,
+    /// What the function or the closure at hand gives where it fails.
+    pub(super) raises: Raises,
+    /// For each slot with an error of a function that raises several, that function.
+    pub(super) raised_by: HashMap<Slot, String>,
+    /// The errors that come to each `try`, by its number.
+    pub(super) caught: HashMap<usize, Vec<String>>,
+    /// For each slot with one of several errors, the one that it is in the lines at hand.
+    pub(super) exact: HashMap<Slot, String>,
+
+    /// The things that are open at the line at hand, with the names of what is in them.
+    pub(super) open: Vec<(Slot, String)>,
+    /// How the value at hand came to be.
+    pub(super) comes: From,
+    /// The part of the program that the line at hand comes from.
+    pub span: Span,
+    /// The first part of the function that nothing here can write yet.
+    pub missing: Option<(String, Span)>,
+}
+
+impl<'a> Plain<'a> {
+    /// A function of a program, or a method of `class`, with what was decided about it.
+    pub fn new(
+        program: &'a Program,
+        (function, class): (&Function, Option<&str>),
+        (body, homes): (&'a Body, &'a Homes),
+        (errors, places): (&'a Errors, Places<'a>),
+        helpers: &'a mut BTreeSet<Helper>,
+    ) -> Self {
+        let begins = Begins::new(body);
+        let names = Names::new(program, function, body, &unread(body));
+
+        Self {
+            program,
+            body,
+            homes,
+            errors,
+            places,
+            helpers,
+            names,
+
+            changing: changing(body, homes, &begins),
+            begins,
+            frames: Vec::new(),
+            labels: BTreeSet::new(),
+            raises: Raises::of(function, class),
+            raised_by: HashMap::new(),
+            caught: HashMap::new(),
+            exact: HashMap::new(),
+            open: Vec::new(),
+            comes: From::New,
+            span: function.span,
+            missing: None,
+        }
+    }
+
+    /// Writes the lines of the function, and what its head says about the parameters.
+    pub fn write(&mut self, made: &mut rust::Function) {
+        let given = self.body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
+        let given: Vec<Slot> = given.map(|(slot, _)| slot).collect();
+        let is_me = usize::from(made.receiver.is_some());
+        for (param, slot) in made.params.iter_mut().zip(given.iter().skip(is_me)) {
+            param.name = self.names.of(*slot).to_owned();
+            param.mutable = self.changing[*slot];
+        }
+
+        let me = given.first().filter(|_| made.receiver.is_some()).copied();
+        made.body = me.and_then(|slot| self.me(slot)).into_iter().collect();
+        let lines = self.lines(&self.body.lines);
+        made.body.extend(lines);
+
+        if !ends(&self.body.lines) && self.raises.is_any() {
+            let kind = StmtKind::Return(Some(Expr::call("Ok", Expr::Unit)));
+            made.body.push(self.at_hand(kind));
+        }
+    }
+
+    /// The line that gives the object of a method a name of its own, where `self` does not do.
+    fn me(&mut self, slot: Slot) -> Option<Stmt> {
+        let itself = Expr::name("self");
+        let value = match self.homes.kinds[slot] {
+            Home::Value => itself.deref(),
+            _ if self.names.is_this(slot) => itself,
+            _ => return None,
+        };
+        let name = self.names.of(slot).to_owned();
+        let kind = StmtKind::Let { mutable: false, name, ty: None, value: Some(value) };
+        Some(self.at_hand(kind))
+    }
+
+    /// The name of a slot.
+    pub fn name(&self, slot: Slot) -> Expr {
+        Expr::name(self.names.of(slot))
+    }
+
+    /// Gives a slot its value, in a new variable if it begins here.
+    pub fn fill(&mut self, slot: Slot, value: Expr) -> StmtKind {
+        self.gives(slot, How::First, value)
+    }
+
+    /// Gives a slot another value.
+    pub fn refill(&mut self, slot: Slot, value: Expr) -> StmtKind {
+        self.gives(slot, How::Again, value)
+    }
+
+    /// Gives a slot a value.
+    fn gives(&mut self, slot: Slot, how: How, value: Expr) -> StmtKind {
+        if !self.begins.begins_with(slot, how) {
+            return StmtKind::Assign { place: self.name(slot), value };
+        }
+        self.declared(slot, Some(value))
+    }
+
+    /// The line in which a variable begins.
+    pub(super) fn declared(&self, slot: Slot, value: Option<Expr>) -> StmtKind {
+        let (mutable, name) = (self.changing[slot], self.names.of(slot).to_owned());
+        StmtKind::Let { mutable, name, ty: self.type_of(slot), value }
+    }
+
+    /// The type of a slot, where it has a name that a function can say. What borrows into something open
+    /// has a guard around it, and the types of iterators and errors come from what makes them.
+    fn type_of(&self, slot: Slot) -> Option<String> {
+        let kept = &self.body.slots[slot];
+        let is_said = kept.kind == Kind::Value
+            && !matches!(kept.ty, Type::Rust(_) | Type::None | Type::Broken)
+            && !matches!(self.homes.kinds[slot], Home::View(Layer::Data) | Home::Change(_));
+        is_said.then(|| layout::rust(&kept.ty, self.homes.kinds[slot]))
+    }
+
+    /// A line that comes from the part of the program at hand.
+    pub(super) fn at_hand(&self, kind: StmtKind) -> Stmt {
+        Stmt { kind, span: self.span }
+    }
+
+    /// A call of a helper, which the file then needs.
+    pub fn help(&mut self, helper: Helper, args: Vec<Expr>) -> Expr {
+        self.needs(helper);
+        Expr::Help { helper, args }
+    }
+
+    /// Notes a helper, and those that it needs.
+    pub fn needs(&mut self, helper: Helper) {
+        if self.helpers.insert(helper) {
+            helper.needs().iter().for_each(|one| self.needs(*one));
+        }
+    }
+
+    /// Stands for something that nothing here can write yet, and says so.
+    pub fn no_rust(&mut self, what: &str) -> Expr {
+        self.missing.get_or_insert_with(|| (what.to_owned(), self.span));
+        Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")))
+    }
+}

@@ -1,0 +1,156 @@
+//! Names for what is at a place, and new things for it.
+
+use crate::form::plain::Plain;
+use crate::form::rust::{Expr, Helper, StmtKind};
+use crate::homes::Home;
+use crate::layout;
+use crate::steps::{Line, Link, Place, Slot};
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// Lets a slot be what is at a place.
+    pub(super) fn names_place(&mut self, line: &Line, into: Slot, place: &Place) -> StmtKind {
+        if place.path.is_empty() {
+            let value = self.given(line, 0);
+            return self.fill(into, value);
+        }
+        if self.body.slots[into].is_part && self.homes.kinds[into] == Home::Own {
+            let value = self.no_rust("a name for a thing right inside of another");
+            return self.fill(into, value);
+        }
+
+        let value = match place.path.as_slice() {
+            [link] => self.read(into, place.root, link),
+            _ => self.no_rust("a place further in"),
+        };
+        self.fill(into, value)
+    }
+
+    /// What one step inside of a slot is, as `into` has it.
+    fn read(&mut self, into: Slot, root: Slot, link: &Link) -> Expr {
+        let line = self.places.line(self.span);
+        match link {
+            Link::Field(name) => {
+                let of = Box::new(self.inside(root));
+                let name = self.field(root, name);
+                self.at_place(into, Expr::Field { of, name })
+            }
+            Link::Part(at) => {
+                let of = Box::new(self.inside(root));
+                self.at_place(into, Expr::Field { of, name: at.to_string() })
+            }
+
+            Link::Item(at) => {
+                let of = self.looked_at(root);
+                let at = self.name(*at);
+                let found = self.help(Helper::Item, vec![of, at, line]);
+                self.part(into, found)
+            }
+            Link::Key(key) => {
+                let of = self.looked_at(root);
+                let key = self.key(*key);
+                let found = self.help(Helper::Entry, vec![of, key, line]);
+                self.part(into, found)
+            }
+
+            // Somebody else may have taken it away since the program asked.
+            Link::Known => {
+                let nothing = Box::new(self.help(Helper::Nothing, vec![line]));
+                let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
+                let of = self.name(root);
+                if self.body.slots[into].ty.is_plain() {
+                    return of.method("unwrap_or_else", vec![otherwise]);
+                }
+                let found = of.method("as_ref", vec![]).method("unwrap_or_else", vec![otherwise]);
+                self.part(into, found)
+            }
+        }
+    }
+
+    /// The name of a field in Rust.
+    fn field(&self, of: Slot, name: &str) -> String {
+        match self.body.slots[of].ty.bare() {
+            Type::Distinct(..) => "0".to_owned(),
+            Type::Rust(_) => name.to_owned(),
+            _ => layout::field_name(name),
+        }
+    }
+
+    /// A key to look for.
+    fn key(&mut self, key: Slot) -> Expr {
+        match self.body.slots[key].ty.is_plain() {
+            true => self.name(key).borrow(),
+            false => self.lent(key),
+        }
+    }
+
+    /// Lets a place be what is in a slot.
+    pub(super) fn puts(&mut self, line: &Line, place: &Place) -> Vec<StmtKind> {
+        let value = self.given(line, 0);
+        let (root, link) = match place.path.as_slice() {
+            [] => return vec![self.refill(place.root, value)],
+            [link] => (place.root, link),
+            _ => return vec![StmtKind::Value(self.no_rust("a new value further in"))],
+        };
+
+        let line_of = self.places.line(self.span);
+        let there = match link {
+            Link::Field(name) => {
+                let of = Box::new(self.inside_changed(root));
+                Expr::Field { of, name: self.field(root, name) }
+            }
+            Link::Part(at) => {
+                let of = Box::new(self.inside_changed(root));
+                Expr::Field { of, name: at.to_string() }
+            }
+
+            Link::Item(at) => {
+                let args = vec![self.changed(root), self.name(*at), line_of];
+                self.help(Helper::ItemMut, args).deref()
+            }
+            Link::Key(_) => {
+                let key = self.given(line, 2);
+                let of = self.inside_changed(root);
+                return self.replaced(root, link, of.method("insert", vec![key, value]));
+            }
+            Link::Known => return vec![StmtKind::Value(self.no_rust("a new value for a part"))],
+        };
+
+        if !self.lets_go(root, link) {
+            return vec![StmtKind::Assign { place: there, value }];
+        }
+        let args = vec![Expr::BorrowMut(Box::new(there)), value];
+        let old = Expr::Call { function: "std::mem::replace".to_owned(), args };
+        self.replaced(root, link, old)
+    }
+
+    /// Lets go of the old thing once nobody has the place open any more.
+    fn replaced(&mut self, root: Slot, link: &Link, old: Expr) -> Vec<StmtKind> {
+        if !self.lets_go(root, link) {
+            return vec![StmtKind::Value(old)];
+        }
+        let name = self.names.fresh("old");
+        let held = StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(old) };
+        vec![held, StmtKind::Value(Expr::call("drop", Expr::Name(name)))]
+    }
+
+    /// Whether lines of a crate may run when what was at a place goes away.
+    fn lets_go(&self, root: Slot, link: &Link) -> bool {
+        let ty = self.body.slots[root].ty.bare();
+        let there = match (ty, link) {
+            (Type::List(item), Link::Item(_)) | (Type::Dict(_, item), Link::Key(_)) => {
+                Some(&**item)
+            }
+            (Type::Tuple(parts), Link::Part(at)) => parts.get(*at),
+            (Type::Class(name, _), Link::Field(field)) => {
+                let mut all = self.program.classes.iter().chain(&self.program.others);
+                let class = all.find(|one| one.name == *name);
+                class
+                    .and_then(|one| one.fields.iter().find(|one| one.name == *field))
+                    .map(|one| &one.ty)
+            }
+            _ => None,
+        };
+        there.is_none_or(|ty| !ty.is_plain() && !matches!(ty, Type::Str | Type::Bytes))
+    }
+}

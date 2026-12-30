@@ -1,0 +1,126 @@
+//! One of several errors, as another function or a `try` has them.
+
+use crate::form::plain::Plain;
+use crate::form::rust::{Arm, Expr, StmtKind};
+use crate::layout::case_name;
+use crate::program::{Exit, Function};
+use crate::steps::{Kind, Slot};
+
+/// The error of the language that each file has a type of its own for.
+const PARSE: &str = "ParseError";
+
+/// What a function or a closure gives where it fails.
+#[derive(Clone, Debug, Default)]
+pub struct Raises {
+    /// Whether it may fail.
+    is_any: bool,
+    /// The function, if it raises several errors, which have a type together then.
+    several: Option<String>,
+}
+
+impl Raises {
+    /// A function, or a method of `class`.
+    pub fn of(function: &Function, class: Option<&str>) -> Self {
+        let name = match class {
+            Some(class) => format!("{class}.{}", function.name),
+            None => function.name.clone(),
+        };
+        let is_any = !function.raises.is_empty();
+        Self { is_any, several: (function.raises.len() > 1).then_some(name) }
+    }
+
+    /// A closure, which raises one error at most.
+    pub fn closure(is_any: bool) -> Self {
+        Self { is_any, several: None }
+    }
+
+    /// Whether it may fail.
+    pub fn is_any(&self) -> bool {
+        self.is_any
+    }
+}
+
+impl Plain<'_> {
+    /// Goes away with an error to the caller or to a `try`.
+    pub fn fails(&mut self, error: Slot, value: Expr, exit: Exit) -> StmtKind {
+        let errors = self.errors_in(error);
+        if let [one] = errors.as_slice() {
+            return self.sends(one, value, exit);
+        }
+
+        // Each of several goes there as what it is.
+        let cases = match self.raised_by.get(&error) {
+            Some(function) => self.cases_of(function),
+            None => return StmtKind::Value(self.no_rust("one of several errors")),
+        };
+
+        let arms = cases.into_iter().map(|(one, case)| {
+            let is_far = one == PARSE && !case.starts_with(PARSE) && case.matches("::").count() > 1;
+            let value = Expr::name("error");
+            let value = if is_far { Expr::call("crn::ParseError::from", value) } else { value };
+
+            let goes = self.sends(&one, value, exit);
+            Arm { pattern: format!("{case}(error)"), guard: None, body: vec![self.at_hand(goes)] }
+        });
+        let arms = arms.collect();
+        StmtKind::Match { takes: None, subject: value, arms, at: None }
+    }
+
+    /// The errors that a slot may have.
+    pub fn errors_in(&self, slot: Slot) -> Vec<String> {
+        if let Some(one) = self.exact.get(&slot) {
+            return vec![one.clone()];
+        }
+        let kept = &self.body.slots[slot];
+        match &kept.kind {
+            Kind::Error(errors) => errors.clone(),
+            _ => kept.ty.key().map(str::to_owned).into_iter().collect(),
+        }
+    }
+
+    /// Goes away with an error of which it is known which one it is.
+    fn sends(&mut self, error: &str, value: Expr, exit: Exit) -> StmtKind {
+        match exit {
+            Exit::Try(number) => {
+                let case = format!("{}::{}", tried(number), self.case_in(number, error));
+                let value = Some(Box::new(Expr::call(&case, value)));
+                StmtKind::Value(Expr::Leave { label: format!("tried{number}"), value })
+            }
+            Exit::Caller => {
+                let several = self.raises.several.clone();
+                let cases = several.map(|function| self.cases_of(&function)).unwrap_or_default();
+
+                let case = cases.into_iter().find(|(one, _)| one == error).map(|(_, case)| case);
+                let value = match case {
+                    Some(case) => Expr::call(&case, value),
+                    None if self.raises.several.is_some() => self.no_rust("this error here"),
+                    None => value,
+                };
+                StmtKind::Return(Some(Expr::call("Err", value)))
+            }
+        }
+    }
+
+    /// The errors of a function that raises several, each with the path to its case.
+    fn cases_of(&self, function: &str) -> Vec<(String, String)> {
+        let ty = self.errors.lookup(function).unwrap_or_default();
+        let cases = self.errors.cases(function).iter();
+        cases.map(|(error, case)| (error.clone(), format!("{ty}::{case}"))).collect()
+    }
+
+    /// What an error is called among those that come to a `try`. Two files may each have one of this name.
+    pub fn case_in(&self, number: usize, error: &str) -> String {
+        let name = case_name(error);
+        let all = self.caught.get(&number).map_or(&[][..], Vec::as_slice);
+        let mut same = all.iter().filter(|one| case_name(one) == name);
+        match same.position(|one| one == error) {
+            None | Some(0) => name,
+            Some(at) => format!("{name}{}", at + 1),
+        }
+    }
+}
+
+/// The name of the type for the errors that come to a `try`.
+pub fn tried(number: usize) -> String {
+    format!("Failed{number}")
+}

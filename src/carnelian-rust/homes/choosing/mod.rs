@@ -23,9 +23,10 @@ use crate::homes::held::Homes;
 use crate::homes::reach::Reach;
 use crate::steps::{Body, Line};
 
+pub use graph::{backwards, Graph};
 pub use text::text;
 pub use touches::AllEffects;
-pub use uses::{From, Uses, Want};
+pub use uses::{operation, From, Uses, Want};
 
 /// What each function may do, itself and by those that it calls.
 pub fn effects(bodies: &[(String, Body)], reach: &Reach) -> AllEffects {

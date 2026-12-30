@@ -1,0 +1,90 @@
+//! What is true of the variables on every way through a function.
+
+use crate::form::plain::variables::begins::{params, Begins};
+use crate::form::plain::variables::seen::{fills, uses};
+use crate::homes::{backwards, Graph, Held, Home, Homes};
+use crate::steps::{Body, Slot, Step};
+
+/// For each slot, whether its variable needs `mut`: it gets a value where it may have one already, or
+/// somebody borrows it to change what it has itself.
+pub fn changing(body: &Body, homes: &Homes, begins: &Begins) -> Vec<bool> {
+    let graph = Graph::new(body);
+    let count = body.slots.len();
+    let mut changing = vec![false; count];
+
+    for (slot, held) in homes.held.iter().flatten() {
+        let has_it = matches!(homes.kinds[*slot], Home::Own | Home::Value);
+        changing[*slot] |= *held == Held::BorrowMut && has_it;
+    }
+
+    // Which variables may have a value before each line.
+    let mut there = vec![vec![false; count]; graph.lines.len()];
+    let mut open = Vec::new();
+    if let Some(first) = there.first_mut() {
+        params(body).into_iter().for_each(|slot| first[slot] = true);
+        open.push(0);
+    }
+    let mut came = vec![false; graph.lines.len()];
+
+    while let Some(at) = open.pop() {
+        came[at] = true;
+        let step = &graph.lines[at].step;
+
+        let mut now = there[at].clone();
+        begins.before(at).iter().for_each(|slot| now[*slot] = false);
+        let around = now.clone();
+
+        for (slot, how) in fills(step) {
+            changing[slot] |= now[slot] && !begins.begins_with(slot, how);
+            now[slot] = true;
+        }
+
+        for &to in &graph.next[at] {
+            let has = if is_other(step, to) { &around } else { &now };
+            let mut is_new = !came[to];
+
+            for (one, has) in there[to].iter_mut().zip(has) {
+                is_new |= *has && !*one;
+                *one |= *has;
+            }
+            if is_new {
+                open.push(to);
+            }
+        }
+    }
+    changing
+}
+
+/// Whether a line behind a step is where it goes when nothing comes of it.
+fn is_other(step: &Step, to: usize) -> bool {
+    match step {
+        Step::Try { failed: other, .. } | Step::Open { no: other, .. } => {
+            other.first().is_some_and(|line| line.number == to)
+        }
+        _ => false,
+    }
+}
+
+/// For each slot, whether it gets a value that nobody looks at, or has one from the start.
+pub fn unread(body: &Body) -> Vec<bool> {
+    let graph = Graph::new(body);
+    let at = |line: usize| &graph.lines[line].step;
+    let comes_to = |line: usize, holds: &mut Vec<bool>| {
+        fills(at(line)).iter().for_each(|(slot, _)| holds[*slot] = false);
+        uses(body, at(line)).into_iter().for_each(|slot| holds[slot] = true);
+    };
+    let behind = backwards(&graph, body.slots.len(), comes_to);
+
+    let mut unread = vec![false; body.slots.len()];
+    for (line, behind) in behind.iter().enumerate() {
+        fills(at(line)).iter().for_each(|(slot, _)| unread[*slot] |= !behind[*slot]);
+    }
+
+    let mut first = behind.first().cloned().unwrap_or_else(|| vec![false; body.slots.len()]);
+    if !graph.lines.is_empty() {
+        comes_to(0, &mut first);
+    }
+    let given = body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
+    given.for_each(|(slot, _): (Slot, _)| unread[slot] |= !first[slot]);
+    unread
+}
