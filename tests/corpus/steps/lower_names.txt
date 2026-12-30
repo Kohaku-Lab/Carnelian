@@ -1,0 +1,9 @@
+main
+make t0 = Int(1)
+call t1 = new std(t0)
+name t2 = t1.n
+call Builtin(Print)(t2)
+make t3 = Int(2)
+call t4 = new i64(t3)
+name t5 = t4.n
+call Builtin(Print)(t5)

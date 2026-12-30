@@ -51,7 +51,11 @@ pub fn class(out: &mut Rust, one: &Struct) {
 /// Writes what an object holds, behind the type that everybody who has it shares, if they do.
 fn holds(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
+    let lower = is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args);
     if one.is_shared {
+        if lower {
+            out.line(0, "#[allow(non_camel_case_types)]", origin);
+        }
         handle(out, one);
     }
 
@@ -60,7 +64,7 @@ fn holds(out: &mut Rust, one: &Struct) {
         out.line(0, "#[allow(non_snake_case)]", origin);
     }
     let joined = one.is_shared && one.name.ends_with('_');
-    if joined || is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
+    if joined || lower {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
 
@@ -83,12 +87,13 @@ fn handle(out: &mut Rust, one: &Struct) {
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let (holds, inside) = (&one.abilities.holds, format!("std::cell::RefCell<{name}Data{args}>"));
 
+    let allow = if has_lower_type_param(args) { "#[allow(non_camel_case_types)]\n" } else { "" };
     let text = format!(
         "\
 #[derive({traits})]
 {word}struct {name}{holds}(std::rc::Rc<{inside}>);
 
-impl{generics} std::ops::Deref for {name}{args} {{
+{allow}impl{generics} std::ops::Deref for {name}{args} {{
     type Target = {inside};
 
     fn deref(&self) -> &Self::Target {{

@@ -1,0 +1,14 @@
+"""Shared classes keep the spellings chosen to avoid Rust's names."""
+
+
+class std:
+    n: int
+
+
+class i64:
+    n: int
+
+
+def main():
+    print(std(1).n)
+    print(i64(2).n)
