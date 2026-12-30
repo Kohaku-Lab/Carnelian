@@ -98,7 +98,7 @@ impl Checker {
         }
     }
 
-    /// A static lazy value is shared by every thread and must not initialize itself through a call.
+    /// A lazy value must not initialize itself through a call.
     pub fn check_initializers(&mut self, program: &Program) {
         let mut graph = HashMap::new();
         let mut constants: Vec<_> =
@@ -116,7 +116,9 @@ impl Checker {
             if one.value.is_static_value() || one.value.ty == Type::Broken {
                 continue;
             }
-            self.shared_constant(one);
+            if !crate::program::by_steps() {
+                self.shared_constant(one);
+            }
             graph.insert(name.clone(), links([&one.value]));
         }
         if graph.is_empty() {

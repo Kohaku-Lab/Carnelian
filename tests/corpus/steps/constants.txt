@@ -1,0 +1,21 @@
+names
+make t0 = Text("first use")
+call Builtin(Print)(t0)
+make t1 = Text("tea")
+make t2 = Text("cup")
+make t3 = [t1, t2]
+leave to the caller with t3
+
+main
+make t0 = Const { of: None, name: "NAMES", lazy: true }
+make t1 = Const { of: Some("Shop"), name: "PRICES", lazy: true }
+make t2 = Text("tea")
+name t3 = t1[t2]
+call Builtin(Print)(t0, t3)
+make t4 = Const { of: None, name: "NAMES", lazy: true }
+call t5 = Builtin(Len)(t4)
+make t6 = Const { of: Some("Shop"), name: "PRICES", lazy: true }
+make t7 = Text("cup")
+make t8 = Int(0)
+call t9 = Part(Get)(t6, t7, t8)
+call Builtin(Print)(t5, t9)

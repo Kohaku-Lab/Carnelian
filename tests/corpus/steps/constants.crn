@@ -1,0 +1,18 @@
+"""A file and a class use the same constants on each read."""
+
+
+def names() -> list[str]:
+    print("first use")
+    return ["tea", "cup"]
+
+
+NAMES = names()
+
+
+class Shop:
+    PRICES = {"tea": 3}
+
+
+def main():
+    print(NAMES, Shop.PRICES["tea"])
+    print(len(NAMES), Shop.PRICES.get("cup", 0))

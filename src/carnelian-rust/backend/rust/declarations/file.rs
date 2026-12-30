@@ -213,12 +213,36 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
 fn constant(out: &mut Rust, one: &Const) {
     let (vis, name, ty) = (public(one.public), &one.name, &one.ty);
     if one.is_made {
-        let line = format!("{vis}{}", lazy_static(one, name));
+        let line = if one.thread_local {
+            local_static(one, vis, name)
+        } else {
+            format!("{vis}{}", lazy_static(one, name))
+        };
         out.in_scope(name.trim_start_matches("r#"), |out| out.line(0, &line, Some(one.span)));
     } else {
         let given = value(&one.value, 0);
         out.line(0, &format!("{vis}const {name}: {ty} = {given};"), Some(one.span));
     }
+}
+
+/// A constant with a pointer. A Rust caller on a different thread cannot initialize it again.
+pub(super) fn local_static(one: &Const, vis: &str, name: &str) -> String {
+    let ty = &one.ty;
+    let init = value(&one.value, 0).replace('\n', "\n        ");
+    format!(
+        r#"std::thread_local! {{
+    {vis}static {name}: {ty} = {{
+        {{
+            static OWNER: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+            let here = std::thread::current().id();
+            if *OWNER.get_or_init(|| here) != here {{
+                todo!("no Rust yet for sharing a constant with pointers between threads");
+            }}
+        }}
+        {init}
+    }};
+}}"#
+    )
 }
 
 /// A shared initializer, using the function directly for a call with no arguments.

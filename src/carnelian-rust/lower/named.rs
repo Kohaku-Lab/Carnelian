@@ -1,95 +1,14 @@
-//! Values that have a name in the whole file, and enums.
+//! Enums and values written as text.
 
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Const, Enum, Expr, Field, Helper, Union, Variant};
-use crate::lower::names::{const_name, name, type_name, variant_name};
+use crate::lower::forms::{Enum, Expr, Field, Helper, Union, Variant};
+use crate::lower::names::{name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_bytes};
-use crate::lower::values::Rep;
 use crate::program::{self, is_public, ExprKind, Param};
 use crate::types::{short, Type};
 
-/// A reference to the one shared value held by a class or enum.
-fn class_accessor(owner: &str, which: &str) -> Expr {
-    let function = format!("{owner}::{}", name(&which.to_lowercase()));
-    Expr::Call { function, args: Vec::new() }
-}
-
 impl Lowerer<'_> {
-    /// `const NAME: ty = value;`, or a `static` for what has to be made when it is needed first.
-    pub fn constant(&mut self, one: &program::Const) -> Const {
-        let ty = &one.value.ty;
-        let is_made = !one.value.is_static_value();
-
-        if !one.vars.is_empty() {
-            let kind = program::StmtKind::Return(Some(one.value.clone()));
-            let init = program::Function {
-                vars: one.vars.clone(),
-                gives: ty.clone(),
-                name: one.name.clone(),
-                body: vec![program::Stmt { kind, span: one.span }],
-                ..Default::default()
-            };
-            self.enters_function(&init, None);
-        }
-
-        let (ty, value) = match ty {
-            Type::Str if !is_made => ("&str".to_owned(), self.plain(&one.value)),
-            Type::Bytes if !is_made => ("&[u8]".to_owned(), self.plain(&one.value)),
-            ty => (owned(ty), self.owned(&one.value)),
-        };
-
-        Const {
-            public: is_public(&one.name),
-            name: const_name(&one.name),
-            ty,
-            value,
-            is_made,
-            is_forward: false,
-            span: one.span,
-        }
-    }
-
-    /// A constant of a class or an enum; container constants become lowercased associated methods.
-    pub fn class_constant(&mut self, one: &program::Const) -> Const {
-        let copies = self.copies.len();
-        let mut made = self.constant(one);
-        if made.is_made {
-            made.name = name(&one.name.to_lowercase());
-
-            // One from a class above is that one, and no copy of it.
-            if let ExprKind::ClassConst { of, name: which, .. } = &one.value.kind {
-                self.copies.truncate(copies);
-                made.value = class_accessor(&type_name(of), which);
-                made.is_forward = true;
-            }
-        }
-        made
-    }
-
-    /// The value of a name of the whole file.
-    pub fn named_value(&self, one: &program::ConstRef, ty: &Type) -> (Expr, Rep) {
-        let made = Expr::Name(crate::lower::names::path(&one.name, const_name));
-        let value = if one.lazy { made.deref() } else { made };
-        match ty {
-            ty if ty.is_plain() => (value, Rep::Plain),
-            _ if one.lazy => (value, Rep::Place),
-            _ => (value, Rep::Slice),
-        }
-    }
-
-    /// The value of a constant belonging to a class or an enum.
-    pub fn class_const_value(&self, of: &str, which: &str, ty: &Type, lazy: bool) -> (Expr, Rep) {
-        let owner = type_name(of);
-        if lazy {
-            let call = class_accessor(&owner, which);
-            return if ty.is_plain() { (call.deref(), Rep::Plain) } else { (call, Rep::Ref) };
-        }
-
-        let made = Expr::Name(format!("{owner}::{}", const_name(which)));
-        (made, if ty.is_plain() { Rep::Plain } else { Rep::Slice })
-    }
-
     /// An enum with its methods.
     pub fn enumeration(&mut self, one: &program::Enum) -> Enum {
         let variants = enum_variants(self, one);

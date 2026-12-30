@@ -1,7 +1,7 @@
 //! Classes and errors.
 
 use crate::backend::rust::declarations::classes::recursive;
-use crate::backend::rust::declarations::file::lazy_static;
+use crate::backend::rust::declarations::file::{lazy_static, local_static};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
@@ -240,17 +240,21 @@ pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
         if !one.is_made {
             let given = value(&one.value, 0);
             out.line(1, &format!("{vis}const {name}: {ty} = {given};"), origin);
-        } else if one.is_forward {
-            out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
-            out.line(2, &value(&one.value, 0), origin);
-            out.line(1, "}", origin);
         } else {
             let scope = format!("{owner}.{}", name.trim_start_matches("r#"));
-
+            let borrow = if one.thread_local { "" } else { "&'static " };
             out.in_scope(&scope, |out| {
-                out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
-                out.line(2, &lazy_static(one, "VALUE"), origin);
-                out.line(2, "&VALUE", origin);
+                out.line(1, &format!("{vis}fn {name}() -> {borrow}{ty} {{"), origin);
+
+                if one.is_forward {
+                    out.line(2, &value(&one.value, 0), origin);
+                } else if one.thread_local {
+                    out.line(2, &local_static(one, "", "VALUE"), origin);
+                    out.line(2, "VALUE.with(Clone::clone)", origin);
+                } else {
+                    out.line(2, &lazy_static(one, "VALUE"), origin);
+                    out.line(2, "&VALUE", origin);
+                }
                 out.line(1, "}", origin);
             });
         }

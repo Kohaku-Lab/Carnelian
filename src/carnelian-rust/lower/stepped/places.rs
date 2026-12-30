@@ -24,7 +24,8 @@ impl<'s> Stepped<'s, '_> {
             (Make::Nothing, Type::None) => Expr::Unit,
             _ => self.low.owned(&value),
         };
-        let made = if is_shared(&ty) { shared(made) } else { made };
+        let fresh = is_shared(&ty) && !matches!(what, Make::Const { .. });
+        let made = if fresh { shared(made) } else { made };
         self.first(into, made, true)
     }
 
