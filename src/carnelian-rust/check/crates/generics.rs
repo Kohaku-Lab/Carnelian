@@ -107,7 +107,7 @@ impl Checker {
             Shape::Int(_) => Type::Int,
             Shape::Path => self.rust_type("std::path::PathBuf", Vec::new())?,
             Shape::Text | Shape::OwnText | Shape::Char | Shape::EitherText => Type::Str,
-            Shape::Bytes | Shape::OwnBytes => Type::Bytes,
+            Shape::Bytes | Shape::OwnBytes | Shape::Array { .. } => Type::Bytes,
 
             Shape::Items(item) | Shape::List(item) => Type::List(Box::new(one(item)?)),
             Shape::Maybe(inner) => one(inner)?.or_none(),
@@ -281,15 +281,8 @@ impl Checker {
 
 /// Checks that a program can write a function that takes and gives this, without another number between.
 fn can_be_written(one: &crate::imports::Closure) -> Result<(), String> {
-    let is_other = |shape: &Shape| {
-        shape.has(&|one| {
-            one.is_other_int()
-                || matches!(
-                    one,
-                    Shape::SmallFloat | Shape::Char | Shape::EitherText | Shape::TypeMut(..)
-                )
-        })
-    };
+    let is_other =
+        |shape: &Shape| shape.has(&|one| one.converted() || matches!(one, Shape::TypeMut(..)));
 
     match one.takes.iter().chain([&one.gives]).any(is_other) {
         true => {

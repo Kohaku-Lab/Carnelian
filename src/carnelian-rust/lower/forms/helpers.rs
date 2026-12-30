@@ -80,6 +80,8 @@ pub enum Helper {
     Exact,
     /// Gives the first of several values, in some order.
     First,
+    /// Checks a byte slice against the length required by a Rust array.
+    ByteArray,
     /// Gives an int as one of another size.
     Fit,
     /// The number by which a dict finds something.

@@ -81,6 +81,29 @@ def main():
     assert run(folder, program) == (0, "tea\n", "")
 
 
+def test_byte_array_arguments_have_the_required_length(folder: Path):
+    """Check fixed arrays at the literal or, for a parameter, at the call site."""
+    program = """from rust.uuid import Uuid
+
+
+def checked(data: bytes) -> bytes:
+    return Uuid.from_bytes(data).into_bytes()
+
+
+def main():
+    item = Uuid.from_bytes(b"0123456789abcdef")
+    print(item, item.as_bytes().hex())
+    print(checked(b"9876543210abcdef").hex())
+"""
+    expected = "30313233-3435-3637-3839-616263646566 30313233343536373839616263646566\n"
+    expected += "39383736353433323130616263646566\n"
+    assert run(folder, program) == (0, expected, "")
+    code, output, error = run(folder, program.replace("0123456789abcdef", "abc"))
+    assert code != 0 and output == "" and "type: expected 16 bytes, got 3" in error, error
+    code, output, error = run(folder, program + '    print(checked(b"abc"))\n')
+    assert code != 0 and output == expected and "main.crn:5: expected 16 bytes, got 3" in error
+
+
 def test_caught_rust_error_keeps_its_type(folder: Path):
     """A crate error can be displayed, compared and matched, but is not already a string."""
     program = """from rust.url import Url, ParseError as UrlError

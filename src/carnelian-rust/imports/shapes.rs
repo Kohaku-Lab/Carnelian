@@ -24,6 +24,11 @@ pub enum Shape {
     Bytes,
     /// `Vec<u8>`
     OwnBytes,
+    /// A fixed-size byte array or a shared reference to it.
+    Array {
+        len: usize,
+        borrowed: bool,
+    },
     /// `&Path`
     Path,
     /// `&[T]`
@@ -94,6 +99,12 @@ impl Shape {
     /// Whether it is a part of something, which can be changed there.
     pub fn is_part(&self) -> bool {
         matches!(self, Shape::TypeMut(..))
+    }
+
+    /// Values that need conversion at a crate boundary, even inside a callback.
+    pub fn converted(&self) -> bool {
+        matches!(self, Shape::SmallFloat | Shape::Char | Shape::EitherText | Shape::Array { .. })
+            || self.is_other_int()
     }
 
     /// Whether it is an int that is not the one of the language.

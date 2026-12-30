@@ -51,7 +51,8 @@ run `cargo add reqwest --features blocking,json`.
 | iterator | `for`, a comprehension or `list(...)` |
 | `usize`, `u8`, `i32` and other integer widths | an `int`, checked when crossing the boundary |
 | `&str`, `String` | `str` |
-| `&[T]`, `Vec<T>` | `list[T]` |
+| `&[u8]`, `Vec<u8>`, `[u8; N]`, `&[u8; N]` | `bytes`; fixed lengths are checked at the literal or at the call |
+| `&[T]`, `Vec<T>` for other element types | `list[T]` |
 
 Use a crate's enum variants as values, arguments or patterns. For example, `SeekFrom.End(-4)`
 constructs a variant and `case SeekFrom.End(offset):` reads its field. For a Rust enum marked

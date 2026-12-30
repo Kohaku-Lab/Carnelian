@@ -1,9 +1,27 @@
-//! Wrapping `bytes` values so `crn::Repr` formats them as `b'...'` without conflicting with `list[u8]`.
+//! Representations of `bytes` in Rust calls and formatted output.
 
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::program::{self, ExprKind};
 use crate::types::Type;
+
+impl Lowerer<'_> {
+    /// A borrowed or copied fixed-size byte array for a Rust call.
+    pub(super) fn byte_array(&mut self, inner: &program::Expr, borrowed: bool) -> Expr {
+        let value = match inner.kind {
+            ExprKind::Bytes(_) => self.plain(inner),
+            _ => {
+                let args = vec![self.read_exactly(inner), self.line(inner.span)];
+                self.help(Helper::ByteArray, args)
+            }
+        };
+        if borrowed {
+            value
+        } else {
+            value.deref()
+        }
+    }
+}
 
 /// Whether `ty` is `bytes` or a container directly holding `bytes` outside classes and enums.
 pub fn has_bytes(ty: &Type) -> bool {

@@ -26,6 +26,10 @@ pub fn shape(doc: Doc, ty: &Json, scope: &Scope) -> Result<Shape, String> {
 
         "generic" => scope.meaning(inner.text()),
         "impl_trait" => converted(doc, inner.items(), scope)?.ok_or_else(chosen_by_call),
+        "array" if inner.get("type").get("primitive").text() == "u8" => {
+            let len = inner.get("len").text().parse().map_err(|_| "an array of unknown length")?;
+            Ok(Shape::Array { len, borrowed: false })
+        }
         "array" => Err("an array".to_owned()),
         "function_pointer" => Err("a function".to_owned()),
         "dyn_trait" => Err("a value that is any of several".to_owned()),
@@ -85,6 +89,7 @@ fn borrowed(doc: Doc, inner: &Json, scope: &Scope) -> Result<Shape, String> {
         Shape::Open(name) => Ok(Shape::OpenRef(name)),
         Shape::OwnText | Shape::Text => Ok(Shape::Text),
         Shape::OwnBytes => Ok(Shape::Bytes),
+        Shape::Array { len, .. } => Ok(Shape::Array { len, borrowed: true }),
         _ => Err("a reference that the language does not have".to_owned()),
     }
 }

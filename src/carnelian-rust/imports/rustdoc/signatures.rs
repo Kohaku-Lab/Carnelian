@@ -189,7 +189,10 @@ fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
         return Err("it takes something that is there as long as the program".to_owned());
     }
     let range = matches!(&made, Shape::Type(path, _) if path == "std::ops::Range");
-    let other = made.has(&|one| matches!(one, Shape::Char | Shape::EitherText));
+    let nested = !matches!(made, Shape::Array { .. });
+    let other = made.has(&|s| {
+        matches!(s, Shape::Char | Shape::EitherText) || nested && matches!(s, Shape::Array { .. })
+    });
     match made != Shape::Char && !range && (other || !is_simple(&made)) {
         true => Err("it takes something that the language keeps in another way".to_owned()),
         false => Ok(made),
@@ -198,10 +201,7 @@ fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
 
 /// Whether nothing that Rust keeps in another way is deep inside of a value.
 fn is_simple(shape: &Shape) -> bool {
-    let is_other = |one: &Shape| {
-        let is_kept = matches!(one, Shape::SmallFloat | Shape::Char | Shape::EitherText);
-        is_kept || one.is_other_int() || matches!(one, Shape::Fallible(..))
-    };
+    let is_other = |one: &Shape| one.converted() || matches!(one, Shape::Fallible(..));
     match shape {
         Shape::Maybe(inner) => inner.parts().iter().all(|one| !one.has(&is_other)),
         Shape::Function(_) => true,

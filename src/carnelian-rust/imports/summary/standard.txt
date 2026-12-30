@@ -1768,7 +1768,7 @@ associated BROADCAST type std::net::Ipv4Addr 0
 associated LOCALHOST type std::net::Ipv4Addr 0
 associated UNSPECIFIED type std::net::Ipv4Addr 0
 fn from_bits none 0 0 1 bits int u32 type std::net::Ipv4Addr 0 - 0 -
-no from_octets it takes an array
+fn from_octets none 0 0 1 octets array 4 type std::net::Ipv4Addr 0 - 0 -
 fn is_broadcast looks 0 0 0 bool - 0 -
 fn is_documentation looks 0 0 0 bool - 0 -
 fn is_link_local looks 0 0 0 bool - 0 -
@@ -1777,7 +1777,7 @@ fn is_multicast looks 0 0 0 bool - 0 -
 fn is_private looks 0 0 0 bool - 0 -
 fn is_unspecified looks 0 0 0 bool - 0 -
 fn new none 0 0 4 a int u8 b int u8 c int u8 d int u8 type std::net::Ipv4Addr 0 - 0 -
-no octets it gives an array
+fn octets looks 0 0 0 array 4 - 0 lends
 fn to_bits uses 0 0 0 int u32 - 0 -
 fn to_ipv6_compatible looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
 fn to_ipv6_mapped looks 0 0 0 type std::net::Ipv6Addr 0 - 0 -
@@ -1786,7 +1786,7 @@ associated BITS int u32
 associated LOCALHOST type std::net::Ipv6Addr 0
 associated UNSPECIFIED type std::net::Ipv6Addr 0
 fn from_bits none 0 0 1 bits int u128 type std::net::Ipv6Addr 0 - 0 -
-no from_octets it takes an array
+fn from_octets none 0 0 1 octets array 16 type std::net::Ipv6Addr 0 - 0 -
 no from_segments it takes an array
 fn is_loopback looks 0 0 0 bool - 0 -
 fn is_multicast looks 0 0 0 bool - 0 -
@@ -1794,7 +1794,7 @@ fn is_unicast_link_local looks 0 0 0 bool - 0 -
 fn is_unique_local looks 0 0 0 bool - 0 -
 fn is_unspecified looks 0 0 0 bool - 0 -
 fn new none 0 0 8 a int u16 b int u16 c int u16 d int u16 e int u16 f int u16 g int u16 h int u16 type std::net::Ipv6Addr 0 - 0 -
-no octets it gives an array
+fn octets looks 0 0 0 array 16 - 0 lends
 no segments it gives an array
 fn to_bits uses 0 0 0 int u128 - 0 -
 fn to_canonical looks 0 0 0 type std::net::IpAddr 0 - 0 -
@@ -2693,12 +2693,22 @@ impl std::convert::From type std::io::PipeWriter 0 0 + type std::os::windows::io
 impl std::convert::From type std::io::PipeWriter 0 0 + type std::os::fd::owned::OwnedFd 0
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv4Addr 0
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv6Addr 0
+impl std::convert::From type std::net::IpAddr 0 0 + array 4
+impl std::convert::From type std::net::IpAddr 0 0 + array 16
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv4Addr 0
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv6Addr 0
+impl std::convert::From type std::net::IpAddr 0 0 + array 4
+impl std::convert::From type std::net::IpAddr 0 0 + array 16
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv4Addr 0
 impl std::convert::From type std::net::IpAddr 0 0 + type std::net::Ipv6Addr 0
 impl std::convert::From type std::net::Ipv4Addr 0 0 + int u32
+impl std::convert::From type std::net::Ipv4Addr 0 0 + array 4
+impl std::convert::From type std::net::Ipv4Addr 0 0 + int u32
+impl std::convert::From type std::net::Ipv4Addr 0 0 + array 4
 impl std::convert::From type std::net::Ipv6Addr 0 0 + int u128
+impl std::convert::From type std::net::Ipv6Addr 0 0 + array 16
+impl std::convert::From type std::net::Ipv6Addr 0 0 + int u128
+impl std::convert::From type std::net::Ipv6Addr 0 0 + array 16
 impl std::convert::From type std::net::SocketAddr 0 0 + type std::net::SocketAddrV4 0
 impl std::convert::From type std::net::SocketAddr 0 0 + type std::net::SocketAddrV6 0
 impl std::convert::From type std::net::SocketAddr 0 0 + tuple 2 type std::net::IpAddr 0 int u16

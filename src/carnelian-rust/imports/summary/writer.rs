@@ -185,6 +185,8 @@ fn shape(one: &Shape) -> String {
         Shape::EitherText => "text".to_owned(),
         Shape::Bytes => "&bytes".to_owned(),
         Shape::OwnBytes => "bytes".to_owned(),
+        Shape::Array { len, borrowed: true } => format!("&array {len}"),
+        Shape::Array { len, borrowed: false } => format!("array {len}"),
         Shape::Path => "&path".to_owned(),
         Shape::Int(name) => format!("int {name}"),
 

@@ -19,7 +19,7 @@ impl Checker {
         name: &str,
         span: Span,
     ) -> Vec<Shape> {
-        self.character_arguments(args, signature);
+        self.literal_arguments(args, signature);
 
         let mut given: Vec<(&str, Shape)> = Vec::new();
         for one in &signature.open {
@@ -68,9 +68,16 @@ impl Checker {
         shapes.collect()
     }
 
-    /// Checks arguments that must represent one Unicode scalar value.
-    fn character_arguments(&mut self, args: &[Expr], signature: &Signature) {
+    /// Checks the width of character and byte array literals.
+    fn literal_arguments(&mut self, args: &[Expr], signature: &Signature) {
         for (arg, (_, shape)) in args.iter().zip(&signature.params) {
+            if let (Shape::Array { len, .. }, ExprKind::Bytes(value)) = (shape, &arg.kind) {
+                if value.len() != *len {
+                    let why = format!("expected {len} bytes, got {}", value.len());
+                    self.wrong(Kind::Type, arg.span, why);
+                }
+            }
+
             if *shape == Shape::Char
                 && !matches!(&arg.kind, ExprKind::Text(t) if t.chars().count() == 1)
             {

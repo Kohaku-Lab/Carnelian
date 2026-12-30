@@ -135,6 +135,7 @@ impl Lowerer<'_> {
                 ExprKind::Text(text) => Expr::Name(format!("{:?}", text.chars().next().unwrap())),
                 _ => unreachable!("Rust char arguments are single-character literals"),
             },
+            Shape::Array { borrowed, .. } => self.byte_array(inner, *borrowed),
             Shape::Bytes => without_a_copy(match inner.kind {
                 ExprKind::Bytes(_) => self.plain(inner),
                 _ => self.read_exactly(inner),
@@ -168,12 +169,8 @@ impl Lowerer<'_> {
             ExprKind::Int(number) if fits(number, name) => Expr::Int(number),
             _ => {
                 let args = vec![self.plain(arg), self.line(span)];
-                match self.help(Helper::Fit, args) {
-                    Expr::Help { args, .. } => {
-                        Expr::Call { function: format!("crn::fit::<{name}>"), args }
-                    }
-                    other => other,
-                }
+                self.needs(Helper::Fit);
+                Expr::HelpAs { helper: Helper::Fit, ty: name.to_owned(), args }
             }
         }
     }
@@ -185,6 +182,7 @@ impl Lowerer<'_> {
             Shape::SmallFloat => (Expr::call("f64::from", made), Rep::Plain),
             Shape::Char => (Expr::call("String::from", made), Rep::New),
             Shape::EitherText => (made.method("into_owned", vec![]), Rep::New),
+            Shape::Array { .. } => (made.method("to_vec", vec![]), Rep::New),
             Shape::Nothing | Shape::Bool | Shape::Float => (made, Rep::Plain),
 
             Shape::Path => (made.method("to_path_buf", vec![]), Rep::New),
