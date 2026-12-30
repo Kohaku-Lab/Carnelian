@@ -20,6 +20,7 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
     for line in lines.iter_mut() {
         line.kind.blocks_mut().into_iter().for_each(|below| block(below, once));
         line.kind.values_mut().into_iter().for_each(|value| inside(value, once));
+        takes_name(&mut line.kind, once);
     }
 
     let mut at = lines.len();
@@ -45,6 +46,25 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
         if let StmtKind::Let { name, value: Some(value), .. } = taken.kind {
             put(&mut lines[user - 1].kind, &name, value);
         }
+    }
+}
+
+/// Lets a loop call its items what the program calls them, where that is all that its first line does.
+fn takes_name(line: &mut StmtKind, once: &HashSet<String>) {
+    let (item, body) = match line {
+        StmtKind::For { pattern, body, .. } => (pattern, body),
+        StmtKind::While { condition: Some(Expr::IsSome { name, .. }), body, .. } => (name, body),
+        _ => return,
+    };
+    let Some(StmtKind::Let { mutable, name, value: Some(Expr::Name(from)), .. }) =
+        body.first().map(|line| &line.kind)
+    else {
+        return;
+    };
+
+    if from == item && once.contains(from) {
+        *item = if *mutable { format!("mut {name}") } else { name.clone() };
+        body.remove(0);
     }
 }
 

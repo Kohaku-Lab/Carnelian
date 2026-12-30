@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::form::inline::inline;
+use crate::form::last::last;
 use crate::form::loops::{heads, Lists};
 use crate::form::rust::Stmt;
 use crate::homes::Homes;
@@ -15,6 +16,8 @@ pub struct Nicer {
     pub loops: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
+    /// What a function gives at its end stands there without `return`.
+    pub last: bool,
 }
 
 impl Nicer {
@@ -22,7 +25,7 @@ impl Nicer {
     pub fn chosen() -> Self {
         let without = std::env::var("CARNELIAN_PLAIN").unwrap_or_default();
         let has = |name: &str| !without.split(',').any(|one| one == name || one == "all");
-        Self { loops: has("loops"), inline: has("inline") }
+        Self { loops: has("loops"), inline: has("inline"), last: has("last") }
     }
 
     /// The loops that ask a list for its items.
@@ -41,6 +44,9 @@ impl Nicer {
         }
         if self.inline {
             inline(lines, temporary);
+        }
+        if self.last {
+            last(lines);
         }
     }
 }

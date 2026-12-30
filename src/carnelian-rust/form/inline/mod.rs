@@ -9,4 +9,5 @@ mod does;
 mod moving;
 mod said;
 
+pub use does::holds;
 pub use moving::inline;
