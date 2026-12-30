@@ -61,23 +61,33 @@ fn copies(line: &str) -> bool {
         return false;
     }
     let mut line = line.to_owned();
+    if line.contains("if ") && line.contains("{ \"") {
+        line = line.replace("\" }).to_owned()", "");
+    }
 
     // The last ones are how a type is copied, and stand in no function of the program.
     for known in [
         "\".to_owned()",
         "\".to_vec()",
+        "\".as_slice().to_vec()",
         ".as_bytes().to_vec()",
         ".error.clone()",
         "self.as_ref().boxed_",
+        "self.boxed_",
     ] {
         line = line.replace(known, "");
     }
     COPIES.iter().any(|copy| line.contains(copy))
 }
 
+/// Whether what a line of Rust copies is more than a pointer, as far as its words say that.
+fn is_whole(line: &str) -> bool {
+    copies(&line.replace(".clone()", "").replace(".cloned()", ""))
+}
+
 /// Whether a line of Rust calls a helper that copies some of what it gets, and nothing that is new.
 fn may_copy(line: &str) -> bool {
-    line.contains("crn::join(") || line.contains("crn::renew(")
+    ["crn::join(", "crn::renew(", "crn::bool_text("].iter().any(|one| line.contains(one))
 }
 
 /// The lines from the first to the last one of a part of a file.
@@ -85,7 +95,8 @@ fn lines(file: &SourceFile, span: Span) -> BTreeSet<usize> {
     (file.place(span.start).line..=file.place(span.end).line).collect()
 }
 
-/// The lines of the program that a line of Rust stands for. `Self { ... }` is all that `__init__` does.
+/// The lines of the program that a line of Rust stands for. `Self { ... }` is all that `__init__` does, and what
+/// a function inside of another one does stands for all of it.
 fn reach(file: &SourceFile, line: &str, span: Span) -> BTreeSet<usize> {
     let mut all = lines(file, span);
     if line.trim_start().starts_with("Self {") {
@@ -93,7 +104,25 @@ fn reach(file: &SourceFile, line: &str, span: Span) -> BTreeSet<usize> {
         let count = file.text.lines().count();
         all.extend((first..=count).take_while(|at| !file.line(*at).trim().is_empty()));
     }
+
+    let first = file.place(span.start).line;
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let head = file.line(first);
+    if head.trim_start().starts_with("def ") && depth(head) > 0 {
+        let below = (first + 1..=file.text.lines().count()).take_while(|at| {
+            file.line(*at).trim().is_empty() || depth(file.line(*at)) > depth(head)
+        });
+        all.extend(below);
+    }
     all
+}
+
+/// The name that a line of Rust gives to a text or bytes that stand in the program.
+fn text_name(line: &str) -> Option<&str> {
+    let (name, value) = line.trim().strip_prefix("let ")?.split_once(": &")?;
+    let is_chosen = value.starts_with("str = if ") && value.contains("{ \"");
+    let is_written = value.starts_with("str = \"") || value.starts_with("[u8] = b\"");
+    (is_chosen || is_written).then_some(name)
 }
 
 /// The lines of Rust that copy something, or may do so, each with the lines of the program that it stands for.
@@ -102,9 +131,27 @@ fn made(module: &Module, file: &SourceFile) -> Vec<(String, BTreeSet<usize>)> {
 
     // What the lines of the program became, without helpers and the standard library.
     let is_of_us = |line: &&str| !line.starts_with("mod crn") && !line.contains("mod __crn_std");
-    let own = made.text.lines().take_while(is_of_us).zip(&made.origins);
+    let own: Vec<&str> = made.text.lines().take_while(is_of_us).collect();
+    let mut texts: Vec<&str> = own.iter().filter_map(|line| text_name(line)).collect();
+    let later =
+        own.iter().filter_map(|line| line.trim().strip_prefix("let ")?.strip_suffix(": &str;"));
+    texts.extend(later.filter(|name| {
+        let puts = own.iter().filter_map(|line| line.trim().strip_prefix(&format!("{name} = ")));
+        puts.into_iter().all(|value| value.starts_with('"'))
+    }));
+
+    // A name for a text that stands in the program is that text.
+    let without = |line: &str| {
+        let less = |line: String, name: &&str| {
+            line.replace(&format!("{name}.to_owned()"), "").replace(&format!("{name}.to_vec()"), "")
+        };
+        texts.iter().fold(line.to_owned(), less)
+    };
+    let own = own.iter().zip(&made.origins).map(|(line, at)| (without(line), at));
     let rows = own.filter(|(line, _)| copies(line) || may_copy(line));
-    let rows = rows.filter_map(|(line, at)| Some((line, reach(file, line, (*at)?))));
+    let rows: Vec<_> = rows.collect();
+    let rows = rows.iter().map(|(line, at)| (line.as_str(), at));
+    let rows = rows.filter_map(|(line, at)| Some((line, reach(file, line, (**at)?))));
 
     // Lines of `rust:` are as the program has them, so nothing there is made for it.
     let is_written =
@@ -128,7 +175,8 @@ fn differences(module: &Module, file: &SourceFile) -> Vec<String> {
         let is_asked = at
             .iter()
             .any(|at| file.line(*at).contains("clone(") || file.line(*at).contains(".copy()"));
-        if !is_asked && copies(line) && said.iter().all(|one| one.is_disjoint(at)) {
+        let is_new = line.contains("crn::bool_text(");
+        if !is_asked && !is_new && is_whole(line) && said.iter().all(|one| one.is_disjoint(at)) {
             wrong.push(format!("{name}:{at:?} not told of: {}", line.trim()));
         }
     }

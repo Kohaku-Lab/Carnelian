@@ -1,7 +1,7 @@
 //! Slice bounds, container edits and sorting without a live loan across a comparison.
 
 use crate::form::plain::Plain;
-use crate::form::rust::{Expr, Helper, Sign, StmtKind};
+use crate::form::rust::{Expr, Helper, Sign, StmtKind, Why};
 use crate::homes::operation;
 use crate::program::Comparison;
 use crate::steps::{Does, Line, Make, Slot, Step};
@@ -36,6 +36,7 @@ impl Plain<'_> {
         }
 
         // The right side may be the same list. Finish reading it first.
+        self.note_together(slots[1]);
         let name = self.names.fresh("items");
         let items = self.looked_at(slots[1]).method("to_vec", vec![]);
         let kind =
@@ -55,6 +56,7 @@ impl Plain<'_> {
         }
 
         let args = vec![of, start.unwrap_or(Expr::Int(0)), end.unwrap_or(Expr::Int(i64::MAX))];
+        self.note_whole(self.span, Type::None, Why::Together);
         if text {
             self.help(Helper::TextSlice, args).to_text()
         } else {

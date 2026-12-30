@@ -51,9 +51,7 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
 
 /// The blocks that stand in a value.
 fn inside(value: &mut Expr, once: &HashSet<String>) {
-    if let Some(lines) = value.lines_mut() {
-        block(lines, once);
-    }
+    value.change_lines(|lines| block(lines, once));
     value.all_parts_mut().into_iter().for_each(|part| inside(part, once));
 }
 

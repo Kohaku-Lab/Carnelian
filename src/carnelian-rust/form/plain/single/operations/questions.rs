@@ -61,6 +61,7 @@ impl Plain<'_> {
             Type::Set(_) | Type::Dict(..) => value.method("clone", vec![]),
             _ => return value,
         };
+        self.note_together(slot);
         let name = self.names.fresh("snapshot");
         let kind =
             StmtKind::Let { mutable: false, name: name.clone(), ty: None, value: Some(copy) };

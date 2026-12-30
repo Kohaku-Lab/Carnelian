@@ -1,6 +1,6 @@
 //! The Rust name of a callable and the call with its arguments in their original order.
 
-use crate::form::plain::Plain;
+use crate::form::plain::{count, Plain};
 use crate::form::rust::{Expr, Helper};
 use crate::homes::{Home, Uses};
 use crate::imports::Receiver;
@@ -35,13 +35,19 @@ impl Plain<'_> {
         let arguments = call.args.iter().zip(&call.takes);
         for (at, (source, shape)) in (offset..).zip(arguments) {
             let value = self.given_as(line, at, uses.wants[at].1);
-            inputs.push(self.crate_arg(source, shape, args[at], value));
+            let before = count(&value);
+            let value = self.crate_arg(source, shape, args[at], value);
+            self.note_crossing(&value, before, args[at]);
+            inputs.push(value);
         }
 
         let made = self.rust_call(call, inputs);
         let made = if call.is_async { made.awaited() } else { made };
         let Some(into) = target(line) else { return made };
-        self.crate_result(into, made, &call.gives, call.raises)
+        let before = count(&made);
+        let made = self.crate_result(into, made, &call.gives, call.raises);
+        self.note_crossing(&made, before, into);
+        made
     }
 
     /// A function, method, associated item or field.

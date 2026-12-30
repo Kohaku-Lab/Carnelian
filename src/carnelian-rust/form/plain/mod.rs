@@ -6,12 +6,17 @@
 //! - `flow`: steps with lines of their own, and the ways out of them
 //! - `single`: steps without lines of their own
 //! - `places`: where a stop says that it was
+//! - `copies`: what the lines copy, for `carnelian explain`
+//! - `reasons`: why they have to
 
+mod copies;
 mod flow;
 mod places;
+mod reasons;
 mod single;
 mod variables;
 mod writer;
 
+pub use copies::{count, still_there};
 pub use places::Places;
 pub use writer::{todo, Plain};

@@ -89,6 +89,7 @@ impl Plain<'_> {
         let first = if moved && alone {
             self.name(left)
         } else {
+            self.note_together(left);
             self.inside(left).method("to_vec", vec![])
         };
 
@@ -96,6 +97,7 @@ impl Plain<'_> {
         let start =
             StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(first) };
         let result = Expr::Name(name);
+        self.note_together(right);
         let add = result.clone().method("extend_from_slice", vec![self.looked_at(right)]);
         let body = vec![self.at_hand(start), self.at_hand(StmtKind::Value(add))];
         Expr::Block { body, value: Box::new(result) }

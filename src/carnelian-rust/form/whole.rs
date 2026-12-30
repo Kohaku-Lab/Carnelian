@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::form::declarations::{self, Errors};
 use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
-use crate::form::plain::{todo, Places, Plain};
+use crate::form::plain::{still_there, todo, Places, Plain};
 use crate::form::questions::Known;
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::form::updates::Updates;
@@ -26,6 +26,10 @@ struct Whole<'a> {
     nicer: Nicer,
     /// The errors of other files that become a `ParseError` of this one.
     parses: RefCell<BTreeSet<String>>,
+    /// What the lines copy, how often they ask for that, and where they look for a character.
+    copies: RefCell<Vec<rust::Copy>>,
+    clones: Cell<usize>,
+    scans: RefCell<Vec<rust::Scan>>,
     /// Whether a function goes to things that stand right inside of others.
     names_parts: Cell<bool>,
 }
@@ -60,6 +64,9 @@ pub fn module_with_defaults(
         effects,
         errors: Errors::new(program),
         parses: RefCell::default(),
+        copies: RefCell::default(),
+        clones: Cell::new(0),
+        scans: RefCell::default(),
         nicer: Nicer::chosen(),
         names_parts: Cell::new(false),
     };
@@ -82,6 +89,9 @@ pub fn module_with_defaults(
     }
 
     module.parses = whole.parses.take().into_iter().collect();
+    (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());
+    module.copies.sort_by_key(|one| one.span.start);
+    module.clones = whole.clones.get();
     if whole.names_parts.get() && !module.uses.iter().any(|one| one == layout::PARTS) {
         module.uses.push(layout::PARTS.to_owned());
     }
@@ -134,6 +144,11 @@ impl Whole<'_> {
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned());
         let temporary = temporary.chain(plain.temporary.iter().cloned()).collect();
         self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain));
+
+        let copies = std::mem::take(&mut plain.copies);
+        self.copies.borrow_mut().extend(still_there(copies, &mut made.body, self.places));
+        self.scans.borrow_mut().append(&mut plain.scans);
+        self.clones.set(self.clones.get() + plain.clones);
 
         // Half of a function helps nobody.
         if let Some((what, span)) = plain.missing.take() {

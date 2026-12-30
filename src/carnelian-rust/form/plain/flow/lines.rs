@@ -15,7 +15,7 @@ impl<'a> Plain<'a> {
             if self.sources.left_out.contains(&line.number) {
                 continue;
             }
-            self.span = line.span;
+            (self.span, self.number) = (line.span, line.number);
             for slot in self.begins.before(line.number).to_vec() {
                 out.push(self.at_hand(self.declared(slot, None)));
             }
@@ -31,7 +31,7 @@ impl<'a> Plain<'a> {
                 })),
                 _ => {
                     out.extend(self.step(line));
-                    self.span = line.span;
+                    (self.span, self.number) = (line.span, line.number);
                 }
             }
 
@@ -78,7 +78,7 @@ impl<'a> Plain<'a> {
             Step::Catch { number, body, handlers } => self.catch(*number, body, handlers),
             _ => self.single(line),
         };
-        self.span = line.span;
+        (self.span, self.number) = (line.span, line.number);
         kinds.into_iter().map(|kind| self.at_hand(kind)).collect()
     }
 
@@ -102,12 +102,15 @@ impl<'a> Plain<'a> {
         let span = self.span;
         let source = self.sources.loops.get(&number).cloned();
         let source = source.map(|(source, gives)| (self.source(&source, &gives), gives));
-        self.frames.push(Frame::Way(way));
-        let lines = self.lines(body);
-        self.frames.pop();
-
-        let label = self.label(way);
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
+
+        self.frames.push(Frame::Way(way));
+        self.turns += usize::from(!is_once);
+        let lines = self.lines(body);
+        self.turns -= usize::from(!is_once);
+        self.frames.pop();
+        let label = self.label(way);
+
         if let Some((source, gives)) = source {
             let names: Vec<&str> = gives.iter().map(|slot| self.names.of(*slot)).collect();
             let pattern = match names.as_slice() {

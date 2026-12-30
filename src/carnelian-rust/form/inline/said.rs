@@ -4,12 +4,37 @@ use std::collections::{HashMap, HashSet};
 
 use crate::form::rust::{Expr, Stmt, StmtKind};
 
-/// Those of the temporary names that lines use once.
+/// Those of the temporary names that lines use once. Lines that stand in several places, as those of `finally`
+/// do, name a thing in each.
 pub fn said_once(lines: &mut [Stmt], temporary: &HashSet<String>) -> HashSet<String> {
     let mut said = HashMap::new();
     count(lines, &mut said);
-    let once = |name: &&String| said.get(*name) == Some(&1);
+    let mut made = HashMap::new();
+    named(lines, &mut made);
+
+    let once = |name: &&String| {
+        said.get(*name).is_some_and(|times| times == made.get(*name).unwrap_or(&1))
+    };
     temporary.iter().filter(once).cloned().collect()
+}
+
+/// How often lines give each name to something.
+fn named(lines: &mut [Stmt], made: &mut HashMap<String, usize>) {
+    for line in lines {
+        if let StmtKind::Let { name, .. } = &line.kind {
+            *made.entry(name.clone()).or_default() += 1;
+        }
+        line.kind.values_mut().into_iter().for_each(|value| named_in(value, made));
+        line.kind.blocks_mut().into_iter().for_each(|below| named(below, made));
+    }
+}
+
+/// The same for the lines in a value.
+fn named_in(value: &mut Expr, made: &mut HashMap<String, usize>) {
+    if let Some(lines) = value.lines_mut() {
+        named(lines, made);
+    }
+    value.all_parts_mut().into_iter().for_each(|part| named_in(part, made));
 }
 
 /// How often lines say each word that could be a name.

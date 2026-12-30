@@ -7,7 +7,7 @@ use crate::form::loops::Sources;
 use crate::form::plain::flow::{Frame, Raises};
 use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
-use crate::form::rust::{self, Expr, Helper, Stmt, StmtKind};
+use crate::form::rust::{self, Copy, Expr, Helper, Scan, Stmt, StmtKind};
 use crate::form::updates::Updates;
 use crate::homes::{name_of, From, Home, Homes, Layer};
 use crate::layout;
@@ -61,6 +61,13 @@ pub struct Plain<'a> {
     pub(super) comes: From,
     /// The part of the program that the line at hand comes from.
     pub span: Span,
+    /// Its number, and how many loops are around it.
+    pub(super) number: usize,
+    pub(super) turns: usize,
+    /// What the lines copy, how often they ask for that, and where they look for a character.
+    pub copies: Vec<Copy>,
+    pub clones: usize,
+    pub scans: Vec<Scan>,
     /// The first part of the function that nothing here can write yet.
     pub missing: Option<(String, Span)>,
 }
@@ -124,6 +131,11 @@ impl<'a> Plain<'a> {
             open: Vec::new(),
             comes: From::New,
             span: function.span,
+            number: 0,
+            turns: 0,
+            copies: Vec::new(),
+            clones: 0,
+            scans: Vec::new(),
             missing: None,
         }
     }

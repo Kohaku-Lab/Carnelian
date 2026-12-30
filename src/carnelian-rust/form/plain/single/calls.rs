@@ -64,6 +64,7 @@ impl Plain<'_> {
 
             does => match crate::homes::operation(self.body, does, args, into) {
                 Some(contract) if !contract.rust.is_empty() => {
+                    self.note_operation(&contract, does, args, into);
                     self.filled(&contract, line, (does, args), into)
                 }
                 _ => self.no_rust(&format!("{does:?}")),
@@ -142,6 +143,7 @@ impl Plain<'_> {
     /// The object that a method belongs to.
     fn receiver(&mut self, line: &Line, of: Slot) -> Expr {
         if self.body.slots[of].ty == Type::Str && matches!(self.homes.kinds[of], Home::View(_)) {
+            self.note_kept(of);
             return self.inside(of).to_text();
         }
         match Uses::of(self.body, &line.step).wants[0].1 {

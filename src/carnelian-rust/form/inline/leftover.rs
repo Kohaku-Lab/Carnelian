@@ -76,7 +76,13 @@ fn moves(lines: &mut [Stmt], at: usize, temporary: &HashSet<String>) {
     let name = name.clone();
     let says = |line: &Stmt| format!("{line:?}").matches(&format!("Name({name:?})")).count();
     let mut users = (at + 1..lines.len()).filter(|line| lines[*line].says(&name));
-    let (Some(user), None) = (users.next(), users.next()) else { return };
+    let Some(user) = users.next_back() else { return };
+
+    // What only fills the list leaves nothing that looks into it.
+    let fills = |line: usize| matches!(lines[line].kind, StmtKind::For { .. } | StmtKind::Value(_));
+    if !users.all(fills) {
+        return;
+    }
 
     let is_once = !matches!(lines[user].kind, StmtKind::While { .. });
     if is_once && says(&lines[user]) == 1 {
@@ -103,6 +109,12 @@ fn hand_over(value: &mut Expr, name: &str) {
 
     if is_copy {
         *value = Expr::name(name);
+    } else if let Expr::Block { body, .. } = value {
+        let is_plain =
+            |line: &&mut Stmt| matches!(line.kind, StmtKind::Let { .. } | StmtKind::Value(_));
+        for line in body.iter_mut().take_while(is_plain) {
+            line.kind.values_mut().into_iter().for_each(|one| hand_over(one, name));
+        }
     } else if value.parts().is_some() {
         value.all_parts_mut().into_iter().for_each(|part| hand_over(part, name));
     }

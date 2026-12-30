@@ -1,6 +1,7 @@
 //! Formatting already evaluated values, in the order of their holes or print arguments.
 
 use crate::form::rust::{Expr, Helper, Sign};
+use crate::form::words::shown::or_none;
 use crate::form::words::Words;
 use crate::program::{Op, Spec};
 use crate::types::builtins::Function;
@@ -51,6 +52,7 @@ impl Words<'_> {
         match ty {
             Type::Str | Type::Int | Type::BigInt | Type::Distinct(..) => value,
             Type::Bool => self.help(Helper::BoolText, vec![value]),
+            Type::Maybe(inner) if **inner == Type::Str => or_none(value),
             _ => self.shown(ty, value),
         }
     }

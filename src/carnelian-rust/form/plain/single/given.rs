@@ -97,9 +97,10 @@ impl Plain<'_> {
             ty if ty.is_plain() => name,
             // One more reference is as good as this one.
             _ if self.anywhere[slot] => name,
-            Type::Str if is_borrowed => name.method("to_owned", vec![]),
-            Type::Bytes if is_borrowed => name.method("to_vec", vec![]),
-            _ => name.method("clone", vec![]),
+            ty => {
+                self.note_kept(slot);
+                name.method(copying(ty, is_borrowed), vec![])
+            }
         }
     }
 
@@ -169,11 +170,10 @@ impl Plain<'_> {
         match self.homes.kinds[into] {
             Home::View(_) | Home::Change(_) => found,
             _ if ty.is_plain() => found.deref(),
-            _ => match ty {
-                Type::Str => found.method("to_owned", vec![]),
-                Type::Bytes => found.method("to_vec", vec![]),
-                _ => found.method("clone", vec![]),
-            },
+            _ => {
+                self.note_part(into);
+                found.method(copying(ty, true), vec![])
+            }
         }
     }
 
@@ -182,7 +182,10 @@ impl Plain<'_> {
         match self.homes.kinds[into] {
             Home::View(_) => self.as_view(into, place),
             _ if self.body.slots[into].ty.is_plain() => place,
-            _ => place.method("clone", vec![]),
+            _ => {
+                self.note_part(into);
+                place.method("clone", vec![])
+            }
         }
     }
 
@@ -253,5 +256,14 @@ impl Plain<'_> {
         let at = self.open.iter().rposition(|(one, _)| *one == slot)?;
         let (_, name) = self.open.remove(at);
         (!is_end).then(|| StmtKind::Value(Expr::call("drop", Expr::Name(name))))
+    }
+}
+
+/// The method that gives another value of a type, of a reference to one or of a value itself.
+fn copying(ty: &Type, is_borrowed: bool) -> &'static str {
+    match ty {
+        Type::Str if is_borrowed => "to_owned",
+        Type::Bytes if is_borrowed => "to_vec",
+        _ => "clone",
     }
 }

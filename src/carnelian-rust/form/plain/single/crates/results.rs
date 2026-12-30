@@ -27,11 +27,13 @@ impl Plain<'_> {
 
         let (Some(slot), Some(item)) = (target(line), item) else { return value };
         let ty = &self.body.slots[slot].ty;
-        if fails {
+        let made = if fails {
             mapped(value, self.some_item(ty, item, Expr::name("one")))
         } else {
             self.some_item(ty, item, value)
-        }
+        };
+        self.note_crossing(&made, 0, slot);
+        made
     }
 
     /// A successful call, immediately or as the `Ok` in a `Result`.

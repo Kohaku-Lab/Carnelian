@@ -48,6 +48,9 @@ impl Plain<'_> {
             }
 
             Link::Item(at) => {
+                if self.item_of(root) == Helper::CharAt {
+                    self.note_scan();
+                }
                 let of = self.looked_at(root);
                 let at = self.name(*at);
                 let found = self.help(self.item_of(root), vec![of, at, line]);
@@ -113,6 +116,9 @@ impl Plain<'_> {
 
         match link {
             Link::Item(at) => {
+                if self.item_of(root) == Helper::CharAt {
+                    self.note_scan();
+                }
                 let at = self.name(*at);
                 self.help(self.item_of(root), vec![of, at, line])
             }

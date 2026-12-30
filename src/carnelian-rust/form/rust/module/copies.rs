@@ -34,12 +34,8 @@ pub enum Why {
     NeededAt(String, Span),
     /// The next turn of the loop needs it.
     NeededAgain(String),
-    /// What is gone through, or looked at, changes meanwhile.
-    Changes,
     /// A new list has items of lists that stay.
     Together,
-    /// A dict keeps the key of a new entry.
-    NewKey,
     /// It is there for as long as the program runs.
     Constant,
     /// It is a slice of a text or bytes value, which keeps it (if named).

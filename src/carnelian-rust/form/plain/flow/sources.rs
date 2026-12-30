@@ -11,6 +11,12 @@ impl Plain<'_> {
     /// The parts of something that stays as it is, one after the other, as the slots have them that get them.
     pub(super) fn source(&mut self, source: &Source, gives: &[Slot]) -> Expr {
         let one = gives[0];
+        if let Source::Items(of) | Source::Entries(of, _) | Source::Chars(of) | Source::Words(of) =
+            source
+        {
+            self.note_items(*of, gives);
+        }
+
         match source {
             Source::Changing(of) => self.inside_changed(*of).method("iter_mut", vec![]),
             Source::Items(of) => {

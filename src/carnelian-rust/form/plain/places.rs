@@ -39,15 +39,42 @@ impl<'a> Places<'a> {
 
     /// What stands in a part of the program.
     pub fn written(&self, span: Span) -> String {
-        let found = self.copied.iter().find_map(|one| one.resolve(span));
-        let (file, span) = found.unwrap_or((self.file, span));
+        let (file, span) = self.origin(span);
         file.text[span.start..span.end].to_owned()
+    }
+
+    /// Whether two parts of the program have a line in common.
+    pub fn meet(&self, one: Span, other: Span) -> bool {
+        let lines = |span: Span| {
+            let (file, span) = self.origin(span);
+            (&file.name, file.place(span.start).line, file.place(span.end).line)
+        };
+        let ((file, first, last), (of, start, end)) = (lines(one), lines(other));
+        file == of && first <= end && start <= last
+    }
+
+    /// Where a part of the program says a name, each time.
+    pub fn names_in(&self, span: Span, name: &str) -> Vec<Span> {
+        let text = self.written(span);
+        let is_word = |one: char| one.is_alphanumeric() || one == '_';
+        let is_whole = |at: usize| {
+            !text[..at].ends_with(|one| is_word(one) || one == '.')
+                && !text[at + name.len()..].starts_with(is_word)
+        };
+
+        let all = text.match_indices(name).filter(|(at, _)| is_whole(*at));
+        all.map(|(at, _)| Span::new(span.start + at, span.start + at + name.len())).collect()
     }
 
     /// The file and the line that a part of the program comes from.
     fn find(&self, span: Span) -> (&'a SourceFile, usize) {
-        let found = self.copied.iter().find_map(|one| one.resolve(span));
-        let (file, span) = found.unwrap_or((self.file, span));
+        let (file, span) = self.origin(span);
         (file, file.place(span.start).line)
+    }
+
+    /// The file that a part of the program was written in, and where.
+    fn origin(&self, span: Span) -> (&'a SourceFile, Span) {
+        let found = self.copied.iter().find_map(|one| one.resolve(span));
+        found.unwrap_or((self.file, span))
     }
 }

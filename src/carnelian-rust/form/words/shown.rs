@@ -54,10 +54,7 @@ impl<'a> Words<'a> {
             | Type::Rust(_) => value.method("to_string", vec![]),
             Type::Class(id, _) if id.is_error => value.method("to_string", vec![]),
 
-            Type::Maybe(inner) if **inner == Type::Str => value
-                .method("as_deref", vec![])
-                .method("unwrap_or", vec![Expr::Text("None".into())])
-                .to_text(),
+            Type::Maybe(inner) if **inner == Type::Str => or_none(value).to_text(),
             ty if matches!(ty.bare(), Type::Param(_)) => self.open_text(reference(ty, value)),
             ty if ty.bare().union().is_some() => {
                 self.describe(ty);
@@ -193,4 +190,9 @@ pub(super) fn reference(ty: &Type, value: Expr) -> Expr {
     } else {
         value
     }
+}
+
+/// The characters of a text that may be missing.
+pub(super) fn or_none(value: Expr) -> Expr {
+    value.method("as_deref", vec![]).method("unwrap_or", vec![Expr::Text("None".into())])
 }

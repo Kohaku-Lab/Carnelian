@@ -2,7 +2,7 @@
 
 use crate::form::fixed::variant;
 use crate::form::plain::Plain;
-use crate::form::rust::Expr;
+use crate::form::rust::{Expr, Why};
 use crate::homes::{From, Home};
 use crate::layout;
 use crate::steps::{Line, Make, Slot};
@@ -83,6 +83,10 @@ impl Plain<'_> {
             true => Expr::Call { function: name, args: vec![] },
             false => Expr::Name(name),
         };
+        if !matches!(self.homes.kinds[into], Home::View(_)) {
+            self.note(self.span, ty.clone(), Why::Constant);
+        }
+
         match (is_lazy, ty) {
             (false, _) if ty.is_plain() => place,
             (false, _) if is_text => {
