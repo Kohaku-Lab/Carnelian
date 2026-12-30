@@ -21,7 +21,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     can_be_called(item, inner.get("header"))?;
 
     let mut scope = block.map(|block| block.scope.clone()).unwrap_or_default();
-    scope.read(doc, inner.get("generics"))?;
+    super::associated::read(&mut scope, doc, inner.get("generics"))?;
 
     let sig = inner.get("sig");
     let mut inputs = sig.get("inputs").items().iter().map(Json::items).peekable();

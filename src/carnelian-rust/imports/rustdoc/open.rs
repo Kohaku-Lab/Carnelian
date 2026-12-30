@@ -54,10 +54,13 @@ impl Scope {
         for (name, bounds) in &asked {
             for bound in bounds.iter().filter(|one| tail(one) == "Borrow") {
                 let of = types_of(bound.get("trait_bound").get("trait"));
-                let of = of.first().map(|ty| ty.get("generic").text()).unwrap_or_default();
+                let ty = of.first().ok_or("missing `Borrow` target")?;
+                let of = ty.get("generic").text();
                 if of.is_empty() {
-                    return Err("it requires `Borrow` of a specific type".to_owned());
+                    super::associated::borrowed_item(doc, self, &asked, name, ty)?;
+                    continue;
                 }
+
                 let own = known.get(name).cloned().unwrap_or(Shape::Open(name.clone()));
                 self.names.insert(of.to_owned(), own);
             }
@@ -65,8 +68,7 @@ impl Scope {
 
         // Every other name is open, until something says that it stands for a type of the language.
         let borrowed = self.names.clone();
-        let fresh = asked.iter().filter(|(name, _)| !borrowed.contains_key(name));
-        let fresh: Vec<&(String, Vec<&Json>)> = fresh.collect();
+        let fresh: Vec<_> = asked.iter().filter(|(n, _)| !borrowed.contains_key(n)).collect();
         for (name, _) in &fresh {
             self.names.insert(name.clone(), Shape::Open(name.clone()));
         }

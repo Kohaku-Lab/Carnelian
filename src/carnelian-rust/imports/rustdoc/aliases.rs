@@ -3,7 +3,56 @@
 use std::collections::HashMap;
 
 use crate::imports::rustdoc::docs::Doc;
-use crate::imports::Json;
+use crate::imports::rustdoc::open::Scope;
+use crate::imports::rustdoc::shapes::shape;
+use crate::imports::{Item, Json, Shape};
+
+/// An alias that forwards its parameters in order to a named type.
+pub(super) fn alias(doc: Doc, inner: &Json) -> Item {
+    let ty = inner.get("type");
+    let mut scope = Scope::default();
+    let params = inner.get("generics").get("params").items();
+    let mut expected = Vec::new();
+    for param in params {
+        if param.get("kind").only().0 == "type" {
+            let name = param.get("name").text();
+            let open = Shape::Open(name.to_owned());
+            scope.name(name, open.clone());
+            expected.push(open);
+        }
+    }
+
+    if let Ok(target) = shape(doc, ty, &scope) {
+        if doc.is_own() && params.is_empty() {
+            return Item::Alias(target);
+        }
+        if let Shape::Type(path, args) = target {
+            if args == expected && expected.len() == params.len() {
+                return Item::Alias(Shape::Type(path, Vec::new()));
+            }
+        }
+    }
+    Item::Other(format!("another name for `{}`", spelling(ty)))
+}
+
+/// The Rust target in a diagnostic for an alias that needs more than direct substitution.
+fn spelling(ty: &Json) -> String {
+    let (kind, value) = ty.only();
+    match kind {
+        "generic" | "primitive" => value.text().to_owned(),
+        "resolved_path" => {
+            let name = value.get("path").text();
+            let args = types_of(value).into_iter().map(spelling).collect::<Vec<_>>();
+
+            if args.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{name}<{}>", args.join(", "))
+            }
+        }
+        _ => kind.to_owned(),
+    }
+}
 
 /// `io::Result`, where it is written. Other crates only name it.
 const IO_RESULT: &str = "std::io::error::Result";

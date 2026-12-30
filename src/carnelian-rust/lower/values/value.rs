@@ -77,6 +77,11 @@ impl Lowerer<'_> {
             if left.ty == Type::BigInt {
                 return (self.big_operation(*op, left, right, value.span), Rep::New);
             }
+
+            if matches!(left.ty, Type::Rust(_)) {
+                let (left, right) = (self.owned(left), self.owned(right));
+                return (Expr::binary(left, Sign::Op(*op), right), Rep::New);
+            }
             if matches!(value.ty, Type::Set(_) | Type::Dict(..)) {
                 let (left, right) = (self.read(left), self.read(right));
                 return (Expr::binary(left, Sign::Op(*op), right), Rep::New);

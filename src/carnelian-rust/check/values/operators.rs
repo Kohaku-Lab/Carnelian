@@ -78,13 +78,12 @@ impl Checker {
 
         let ty = match (op, &left.ty, &right.ty) {
             (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
+            (_, Type::Rust(_), Type::Rust(_)) => {
+                return self.crate_operation(op, left, right, span)
+            }
 
             (_, Type::Distinct(_, base), _) | (_, _, Type::Distinct(_, base)) => {
-                let message =
-                    format!("`{}` cannot combine {} and {}", op.mark(), left.ty, right.ty);
-                let write = format!("{}(...)", base.widened());
-                self.wrong_type(span, message, "take the value first", write);
-                return self.broken();
+                return self.distinct_operands(op, &left.ty, &right.ty, base, span);
             }
 
             (_, Type::Dict(..), _) | (_, _, Type::Dict(..)) => {
@@ -117,6 +116,40 @@ impl Checker {
         };
 
         self.of_numbers(op, left, right, ty)
+    }
+
+    /// The conversion needed before arithmetic on distinct values.
+    fn distinct_operands(
+        &mut self,
+        op: tree::Op,
+        left: &Type,
+        right: &Type,
+        base: &Type,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let message = format!("`{}` cannot combine {left} and {right}", op.mark());
+        let write = format!("{}(...)", base.widened());
+        self.wrong_type(span, message, "take the value first", write);
+        self.broken()
+    }
+
+    /// The two operands consumed by a Rust operation.
+    fn crate_operation(
+        &mut self,
+        op: tree::Op,
+        left: Expr,
+        right: Expr,
+        span: Span,
+    ) -> (ExprKind, Type) {
+        let Some(ty) = self.rust_sum(op, &left.ty, &right.ty) else {
+            let message = format!("`{}` cannot combine {} and {}", op.mark(), left.ty, right.ty);
+            self.wrong(Kind::Type, span, message);
+            return self.broken();
+        };
+        self.hands_on(&left, left.span.end);
+        self.hands_on(&right, right.span.end);
+        let (left, right) = (Box::new(left), Box::new(right));
+        (ExprKind::Arithmetic { op, left, right }, ty)
     }
 
     /// Promotes integers before arithmetic, keeping counts as machine integers.

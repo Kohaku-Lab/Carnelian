@@ -66,6 +66,7 @@ fn read_line(api: &mut Api, last: &mut String, line: &str) -> Option<()> {
             api.items.insert(name, Item::Trait(contract(words)?));
         }
         "const" => drop(api.items.insert(name, Item::Constant(shape(&mut words)?))),
+        "alias" => drop(api.items.insert(name, Item::Alias(shape(&mut words)?))),
 
         "other" => drop(api.items.insert(name, Item::Other(rest(words)))),
         "fn" => belongs(api, last, name, Ok(signature(&mut words)?)),

@@ -2,48 +2,88 @@
 
 use std::collections::BTreeMap;
 
+use crate::imports::rustdoc::aliases::types_of;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Equality, Impl, Json, Open, Shape};
 
-/// The scope of an implementation and its bounds on associated types.
-pub(super) fn implementation(doc: Doc, generics: &Json) -> Option<(Scope, Vec<Open>)> {
-    let mut scope = Scope::default();
+/// Reads a function or impl's bounds, including requirements on projections of its parameters.
+pub(super) fn read(scope: &mut Scope, doc: Doc, generics: &Json) -> Result<(), String> {
+    let why = "it asks more of its types than the language can say";
     let predicates = generics.get("where_predicates").items();
     let direct = |rule: &Json| {
         let bound = rule.get("bound_predicate");
         *bound == Json::Null || !bound.get("type").get("generic").text().is_empty()
     };
     if predicates.iter().all(direct) {
-        scope.read(doc, generics).ok()?;
-        return Some((scope, Vec::new()));
+        return scope.read(doc, generics);
     }
 
-    let Json::Object(mut plain) = generics.clone() else { return None };
-    let Json::List(rules) = plain.get_mut("where_predicates")? else { return None };
+    let Json::Object(mut plain) = generics.clone() else { return Err(why.to_owned()) };
+    let Some(Json::List(rules)) = plain.get_mut("where_predicates") else {
+        return Err(why.to_owned());
+    };
     rules.retain(direct);
-    scope.read(doc, &Json::Object(plain)).ok()?;
+    scope.read(doc, &Json::Object(plain))?;
 
-    let mut extra = Vec::new();
     for rule in predicates.iter().filter(|rule| !direct(rule)) {
         let bound = rule.get("bound_predicate");
         let ty = bound.get("type");
         let bounds = bound.get("bounds").items();
         if !bounds.iter().all(plain_trait) {
-            return None;
+            return Err(why.to_owned());
         }
         if ty.only().0 == "resolved_path" && *ty.get("resolved_path").get("args") == Json::Null {
             continue;
         }
 
         let path = ty.get("qualified_path");
-        let part = projection(doc, path, &mut scope, extra.len())?;
+        let name = projection(doc, path, scope, scope.open.len()).ok_or(why)?;
         let refs = bounds.iter().collect::<Vec<_>>();
-        let (traits, equalities) = super::open::traits(doc, &refs, &scope).ok()?;
-        extra.push(Open { name: part, traits, equalities });
+        let (traits, equalities) = super::open::traits(doc, &refs, scope)?;
+        scope.open.push(Open { name, traits, equalities });
     }
-    Some((scope, extra))
+    Ok(())
+}
+
+/// `I: Iterator<Item = B>, B: Borrow<X>` is satisfied by an iterator of `X` itself.
+pub(super) fn borrowed_item(
+    doc: Doc,
+    scope: &mut Scope,
+    asked: &[(String, Vec<&Json>)],
+    name: &str,
+    ty: &Json,
+) -> Result<(), String> {
+    let why = "it requires `Borrow` of a specific type";
+    let (_, bounds) = asked.iter().find(|(n, _)| n == name).ok_or(why)?;
+    if bounds.len() != 1 || scope.meaning(name).is_ok() {
+        return Err(why.to_owned());
+    }
+
+    let is_item = asked.iter().flat_map(|(_, bounds)| bounds).any(|bound| {
+        let of = bound.get("trait_bound").get("trait");
+        let args = of.get("args").get("angle_bracketed");
+        args.get("constraints")
+            .items()
+            .iter()
+            .any(|one| one.get("binding").get("equality").get("type").get("generic").text() == name)
+    });
+    let target = shape(doc, ty, scope)?;
+    if !is_item || !matches!(&target, Shape::Type(_, args) if args.is_empty()) {
+        return Err(why.to_owned());
+    }
+    scope.name(name, target);
+    Ok(())
+}
+
+/// The right operand of Add or Sub, defaulting to the left type.
+pub(super) fn operand(doc: Doc, of: &Json, scope: &Scope) -> Option<Shape> {
+    match types_of(of).as_slice() {
+        [] => scope.me.clone(),
+        [other] => shape(doc, other, scope).ok(),
+        _ => None,
+    }
 }
 
 /// A trait whose arguments do not introduce further type or lifetime requirements.
@@ -65,6 +105,7 @@ fn projection(doc: Doc, path: &Json, scope: &mut Scope, at: usize) -> Option<Str
     let owner = declares(doc, id, name).or_else(|| doc.path(id))?;
 
     let target = path.get("self_type").get("generic").text();
+    let Shape::Open(target) = scope.meaning(target).ok()? else { return None };
     let param = scope.open.iter_mut().find(|one| one.name == target)?;
     let key = format!("@{at}");
     let shape = Shape::Open(key.clone());

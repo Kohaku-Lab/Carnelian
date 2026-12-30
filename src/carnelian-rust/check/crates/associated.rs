@@ -11,6 +11,36 @@ use crate::source::Span;
 use crate::types::{Chosen, Type};
 
 impl Checker {
+    /// The output of an owned addition or subtraction on two crate values.
+    pub fn rust_sum(&self, op: crate::program::Op, left: &Type, right: &Type) -> Option<Type> {
+        let path = match op {
+            crate::program::Op::Add => "std::ops::Add",
+            crate::program::Op::Subtract => "std::ops::Sub",
+            _ => return None,
+        };
+        let rules = self.all_apis().flat_map(|api| &api.impls).filter(|r| r.of == path);
+
+        for rule in rules {
+            let Some(rhs) = rule.item.as_ref() else { continue };
+            let Some(output @ Shape::Type(..)) = rule.associated.get("Output") else { continue };
+            let mut chosen = Chosen::new();
+            if !fits(&rule.target, left, &mut chosen) || !fits(rhs, right, &mut chosen) {
+                continue;
+            }
+
+            if self.resolve_bounds(&rule.open, &mut chosen, DEEP).is_err()
+                || !self.meets(&rule.open, &chosen, DEEP)
+            {
+                continue;
+            }
+            let ty = self.type_of_shape(output, &chosen)?;
+            if ty.foreign_in(|one| one.borrows).is_none() {
+                return Some(ty);
+            }
+        }
+        None
+    }
+
     /// What an argument's trait tells the call about its remaining parameters.
     pub fn infer_associated(&mut self, choice: &mut Choice, span: Span) {
         if choice.equations.is_empty() {

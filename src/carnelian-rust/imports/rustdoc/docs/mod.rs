@@ -268,10 +268,7 @@ fn made_of(doc: Doc, path: &str, item: &Json, impls: &mut Vec<Impl>) -> Item {
         },
 
         "static" => other("a value that others may change"),
-        "type_alias" => match shape(doc, inner.get("type"), &Scope::default()) {
-            Ok(shape) if doc.is_own() => Item::Alias(shape),
-            _ => other("another name for a type"),
-        },
+        "type_alias" => super::aliases::alias(doc, inner),
         _ => other("no type and no function"),
     }
 }

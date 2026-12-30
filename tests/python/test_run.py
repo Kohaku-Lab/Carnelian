@@ -457,6 +457,32 @@ def main():
     assert run(folder, program) == (0, "3 9 9\n", "")
 
 
+def test_crate_aliases_arithmetic_and_projected_bounds(folder: Path):
+    """Read an alias and use the offset's Display implementation across a year boundary."""
+    program = """from rust.chrono import DateTime, Datelike, Duration, TimeZone, Utc
+
+
+def first_of(year: int, month: int) -> DateTime[Utc]:
+    return Utc.with_ymd_and_hms(year, month, 1, 0, 0, 0).unwrap()
+
+
+def main():
+    start = first_of(2026, 12)
+    step: Duration = Duration.days(31)
+    later = start + step
+    print(later.year(), later.month(), (later - start).num_days())
+    print(start < later, start == first_of(2026, 12))
+    print({start.to_rfc3339(): 1})
+    zone = Utc
+    print(zone.timestamp_opt(0, 0).unwrap().format("%Y/%m/%d").to_string())
+"""
+    expected = "2027 1 31\nTrue True\n{'2026-12-01T00:00:00+00:00': 1}\n1970/01/01\n"
+    code, output, error = run(folder, program)
+    assert (code, output, error) == (0, expected, ""), error
+    code, _, error = run(folder, program.replace("start + step", "start + start"))
+    assert code != 0 and "cannot combine DateTime[Utc] and DateTime[Utc]" in error, error
+
+
 def test_a_single_concrete_impl_can_supply_the_owner_type(folder: Path):
     """Reader.from_path and DateTime.from_timestamp belong to specific Rust types."""
     (folder / "people.csv").write_text("name,age\nRay,2\nSue,5\n", encoding="utf-8")

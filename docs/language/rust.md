@@ -62,6 +62,11 @@ A public Rust unit struct is also a value. With `from rust.chrono import TimeZon
 `Utc.now()` for the associated function, `Utc.timestamp_opt(5, 0)` for a trait method, and
 `date.with_timezone(Utc)` to pass the value. `Utc` needs no parentheses.
 
+A Rust alias such as `chrono.Duration` names the same type as `chrono.TimeDelta`. You can also
+import aliases that pass their type parameters straight through in order. For two crate values,
+`+` and `-` use Rust's `Add` and `Sub` implementations. For example, `day + Duration.days(7)`
+gives a date and `later - day` gives a duration.
+
 A Rust tuple struct with all fields public uses positional arguments: `reply = Json("tea")`.
 Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
 `rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.

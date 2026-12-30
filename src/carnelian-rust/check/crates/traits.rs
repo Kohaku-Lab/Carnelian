@@ -25,7 +25,7 @@ impl Checker {
     }
 
     /// Everything that is known about crates here.
-    fn all_apis(&self) -> impl Iterator<Item = &Api> {
+    pub(super) fn all_apis(&self) -> impl Iterator<Item = &Api> {
         once(Api::standard()).chain(self.apis.values().filter_map(|one| one.as_ref().ok()))
     }
 
@@ -63,22 +63,23 @@ impl Checker {
 
     /// The rule by which a type has a trait, with what its open types are.
     pub(super) fn rule_for(&self, ty: &Type, of: &str, deep: usize) -> Option<(&Impl, Chosen)> {
-        let rules = self.all_apis().flat_map(|api| &api.impls).filter(|one| one.of == of);
-        let mut fitting = rules.filter_map(|one| {
+        let mut rules = self.all_apis().flat_map(|api| &api.impls).filter(|one| one.of == of);
+        rules.find_map(|one| {
             let mut chosen = Chosen::new();
+            let binary = matches!(of, "std::ops::Add" | "std::ops::Sub");
             let has_all = fits(&one.target, ty, &mut chosen)
+                && (!binary || fits(one.item.as_ref()?, ty, &mut chosen))
                 && self.resolve_bounds(&one.open, &mut chosen, deep - 1).is_ok()
                 && self.meets(&one.open, &chosen, deep);
             has_all.then_some((one, chosen))
-        });
-        fitting.next()
+        })
     }
 
     /// Whether the types that were chosen have what a rule asks of them.
-    fn meets(&self, open: &[Open], chosen: &Chosen, deep: usize) -> bool {
+    pub(super) fn meets(&self, open: &[Open], chosen: &Chosen, deep: usize) -> bool {
         open.iter().all(|one| {
-            let ty = chosen.get(&one.name);
-            ty.is_some_and(|ty| one.traits.iter().all(|of| self.has_it(ty, of, deep - 1)))
+            let Some(ty) = chosen.get(&one.name) else { return false };
+            one.traits.iter().all(|of| self.has_it(ty, of, deep - 1))
         })
     }
 

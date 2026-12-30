@@ -153,7 +153,7 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
         .map(|name| fixed.remove(name).unwrap_or_else(|| Shape::Open(name.clone())))
         .collect();
     scope.me = Some(Shape::Type(of.path.clone(), args));
-    scope.read(doc, one.get("generics"))?;
+    super::associated::read(&mut scope, doc, one.get("generics"))?;
     Ok(Block { scope, generics: one.get("generics") })
 }
 
@@ -225,29 +225,34 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     // `PartialEq<Other>` says nothing about two of the same.
     let path = doc.path(of.get("id"))?;
+    let binary = matches!(path.as_str(), "std::ops::Add" | "std::ops::Sub");
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
-    if path != FROM && !types_of(of).iter().all(is_itself) {
+    if !binary && path != FROM && !types_of(of).iter().all(is_itself) {
         return None;
     }
 
     if *one.get("blanket_impl") != Json::Null {
         return super::associated::blanket(doc, one, path);
     }
-    let (mut scope, projected) = super::associated::implementation(doc, one.get("generics"))?;
+    let mut scope = Scope::default();
+    super::associated::read(&mut scope, doc, one.get("generics")).ok()?;
     let target = shape(doc, one.get("for"), &scope).ok()?;
     scope.me = Some(target.clone());
     let item = match path.as_str() {
         FROM => Some(shape(doc, types_of(of).first()?, &scope).ok()?),
+        _ if binary => Some(super::associated::operand(doc, of, &scope)?),
         "std::iter::Iterator" | "std::iter::IntoIterator" => item_of(doc, one, &scope, "Item"),
         "std::ops::Deref" => item_of(doc, one, &scope, "Target"),
         _ => None,
     };
 
-    // What stands for a type that nobody has to say is of no interest.
-    let is_in = |name: &str| target.has(&|one| matches!(one, Shape::Open(of) if of == name));
+    let inputs = |name: &str| {
+        let has = |one: &Shape| matches!(one, Shape::Open(of) if of == name);
+        target.has(&has) || (binary && item.as_ref().is_some_and(|rhs| rhs.has(&has)))
+    };
     let associated = super::associated::definitions(doc, one, &scope, &path);
-    let inputs = scope.open.into_iter().filter(|one| is_in(&one.name));
-    let open = inputs.chain(projected).collect();
+    let open = scope.open.iter().filter(|p| inputs(&p.name) || scope.defines(&p.name));
+    let open = open.cloned().collect();
     Some(Impl { of: path, target, open, item, associated })
 }
 
