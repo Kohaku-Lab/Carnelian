@@ -20,8 +20,8 @@ fn count(lines: &mut [Stmt], said: &mut HashMap<String, usize>) {
 
             StmtKind::Match { takes, arms, .. } => {
                 takes.iter().for_each(|text| words(text, said));
+                // A pattern gives names, and uses none.
                 for arm in arms {
-                    words(&arm.pattern, said);
                     arm.guard.iter().for_each(|guard| count_value(guard, said));
                 }
             }
