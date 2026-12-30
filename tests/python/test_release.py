@@ -91,9 +91,8 @@ def with_callback(n: int) -> int:
 
 
 @pytest.mark.parametrize("source", [CONSTANTS, PACKAGES], ids=["constants", "packages"])
-def test_automatic_release(source: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_automatic_release(source: str, tmp_path: Path):
     """Only the long function using plain data gives up the GIL automatically."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     path = tmp_path / "main.crn"
     path.write_text(source, encoding="utf-8")
     bodies = to_rust(path).split("fn call_")[1:]
@@ -101,9 +100,8 @@ def test_automatic_release(source: str, tmp_path: Path, monkeypatch: pytest.Monk
     assert released == {"plain"}
 
 
-def test_required_release(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_required_release(tmp_path: Path):
     """Lazy reads of objects rule out an explicit request even when only numbers cross over."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     path = tmp_path / "main.crn"
     path.write_text(CONSTANTS.replace("to python", "to python(release_gil=True)"), encoding="utf-8")
     result = subprocess.run(

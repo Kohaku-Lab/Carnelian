@@ -26,6 +26,9 @@ pub fn of_function(function: Function, first: &Type, arity: usize) -> Contract {
             Contract::of("({0}).iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
                 .gives(Gives::New)
         }
+        Function::Clone if first.is_plain() => Contract::of("{0}"),
+        Function::Clone if *first == Type::Str => Contract::of("{0}.to_owned()"),
+        Function::Clone if *first == Type::Bytes => Contract::of("{0}.to_vec()"),
         Function::Clone => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
         Function::IsInstance => Contract::of("{0:is}"),
 

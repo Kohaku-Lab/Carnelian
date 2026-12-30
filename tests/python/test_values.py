@@ -1,7 +1,6 @@
 """Enums, tuples, sets, bytes and small numbers, and types of several files, used from Python."""
 
 import copy
-import os
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -220,13 +219,10 @@ def test_what_is_lent_is_a_value_for_python(values: ModuleType):
     assert drawer.paper(1).size == (3, 4.0) and list(drawer.all()) == drawer.names
 
     names = drawer.all()
-    if os.getenv("CARNELIAN_STEPS") == "1":
-        names.append("x")
-        assert names == ["ab", "long one", "other", "x"]
-        assert drawer.names == ["ab", "long one", "other"]
-        drawer.paper(1).copies = 3
-        assert papers[1].copies == 3
-    else:
-        refused(lambda: names.append("x"), TypeError)
+    names.append("x")
+    assert names == ["ab", "long one", "other", "x"]
+    assert drawer.names == ["ab", "long one", "other"]
+    drawer.paper(1).copies = 3
+    assert papers[1].copies == 3
     drawer.names = []
     assert "empty" in refused(drawer.first, values.Lost)

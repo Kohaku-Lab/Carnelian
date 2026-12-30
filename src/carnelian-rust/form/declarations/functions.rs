@@ -10,7 +10,7 @@ use crate::homes::{name_of, Home};
 use crate::layout;
 use crate::program::{self, is_public, Mode};
 use crate::types::rust::{choose, has_upper, is_lower_type, RustKind};
-use crate::types::{Type, TypeParam};
+use crate::types::{short, Type, TypeParam};
 
 impl File<'_> {
     /// A named function, a method, or the maker of a class.
@@ -46,7 +46,10 @@ impl File<'_> {
             decorators: one.decorators.clone(),
             public: maker || (class.is_none() && is_public(&one.name)),
             name,
-            written: one.name.clone(),
+            written: match class {
+                Some(class) => format!("{}.{}", short(class), one.name),
+                None => one.name.clone(),
+            },
             generics: self.bounds(one, class),
             apart: one.copied_types.iter().map(|s| layout::type_name(s)).collect(),
             is_spare: one.is_spare,

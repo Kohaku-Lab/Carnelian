@@ -205,13 +205,6 @@ fn main() {
 """
 
 
-@pytest.fixture(autouse=True)
-def new_printing(monkeypatch: pytest.MonkeyPatch):
-    """Only this way of writing Rust has functions without the GIL."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
-    monkeypatch.setenv("CARNELIAN_FORM", "1")
-
-
 def without_python(source: Path) -> str:
     """The Rust of a file with what runs without the GIL, and without its binding."""
     rust = to_rust(source).split("/// The module that Python imports", maxsplit=1)[0]

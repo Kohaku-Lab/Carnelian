@@ -56,9 +56,8 @@ def read(other: PlayerRef) -> int:
     ],
     ids=["collision", "generic"],
 )
-def test_rust_constructs_data_and_handles(tmp_path: Path, monkeypatch, model, host):
+def test_rust_constructs_data_and_handles(tmp_path: Path, model, host):
     """The caller can keep data by value or share changes between handles."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     source = tmp_path / "model.crn"
     source.write_text(model, encoding="utf-8")
     rust = f"pub mod model {{\n{to_rust(source)}\n}}\nuse model::*;\nfn main() {{\n    {host}\n}}"
@@ -66,10 +65,8 @@ def test_rust_constructs_data_and_handles(tmp_path: Path, monkeypatch, model, ho
     subprocess.run([binary], check=True)
 
 
-def test_rust_calls_an_inherent_method_and_an_empty_trait_method(tmp_path: Path, monkeypatch):
+def test_rust_calls_an_inherent_method_and_an_empty_trait_method(tmp_path: Path):
     """A public special method and the trait's own visibility work in another module."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
-    monkeypatch.setenv("CARNELIAN_FORM", "1")
     source = tmp_path / "sink.crn"
     source.write_text(
         """from rust.std.io import Write
@@ -103,10 +100,8 @@ fn main() {
     subprocess.run([binary], check=True)
 
 
-def test_an_error_copy_keeps_the_same_cause(tmp_path: Path, monkeypatch):
+def test_an_error_copy_keeps_the_same_cause(tmp_path: Path):
     """Cloning an error retains its original source, even when that source cannot be cloned."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
-    monkeypatch.setenv("CARNELIAN_FORM", "1")
     source = tmp_path / "low.crn"
     source.write_text("class Low(Exception):\n    level: int\n", encoding="utf-8")
     host = """
@@ -145,6 +140,6 @@ def main():
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1", "RUSTFLAGS": "-Dwarnings"},
+        env={**os.environ, "RUSTFLAGS": "-Dwarnings"},
     )
     assert (ran.returncode, ran.stdout, ran.stderr) == (0, "3 4\n", "")

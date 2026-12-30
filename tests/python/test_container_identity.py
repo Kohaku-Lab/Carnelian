@@ -91,16 +91,11 @@ def containers(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     """Build a binding and its real Rust application code together."""
     path = tmp_path_factory.mktemp("identity") / "main.crn"
     path.write_text(MODULE, encoding="utf-8")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("CARNELIAN_STEPS", "1")
-        patch.setenv("CARNELIAN_FORM", "1")
-        return build_extension("container_identity", to_rust(path))
+    return build_extension("container_identity", to_rust(path))
 
 
-def test_detached_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_detached_results(tmp_path: Path):
     """The detached path and its attached fallback preserve the same repeated containers."""
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
-    monkeypatch.setenv("CARNELIAN_FORM", "1")
     path = tmp_path / "main.crn"
     path.write_text(PROGRAM, encoding="utf-8")
     rust = to_rust(path)

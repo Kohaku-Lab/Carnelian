@@ -1,6 +1,5 @@
 """An extension passes views to Rust and moves owned data over the Python boundary."""
 
-import os
 from types import ModuleType
 
 import pytest
@@ -94,9 +93,7 @@ def views(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     """Compile the wrappers and the Rust functions that they call."""
     path = tmp_path_factory.mktemp("views") / "main.crn"
     path.write_text(MODULE, encoding="utf-8")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("CARNELIAN_STEPS", "1")
-        return build_extension("views", to_rust(path))
+    return build_extension("views", to_rust(path))
 
 
 def test_defaults_get_their_own_containers(views: ModuleType):
@@ -126,10 +123,7 @@ def test_detached_collections_are_written_back_even_on_error(views: ModuleType):
     with pytest.raises(ValueError):
         views.fail(xs, "bad")
     assert xs == [1, 2, 3]
-    if os.getenv("CARNELIAN_FORM"):
-        assert result is xs
-    else:
-        assert result == [1, 2]
+    assert result is xs
     with pytest.raises(RuntimeError, match="not empty"):
         views.halt(xs)
     assert xs == [1, 2, 3, 4]

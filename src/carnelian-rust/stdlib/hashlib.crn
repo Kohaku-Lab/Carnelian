@@ -47,7 +47,7 @@ def _start(name: str, data: bytes, size: int | None, key: bytes | None) -> any _
 
         let mut state = carnelian_std::hashlib::State::new(name, size, key.as_deref());
         state.update(data);
-        Box::new(Running(std::cell::RefCell::new(state)))
+        std::rc::Rc::new(Running(std::cell::RefCell::new(state)))
 
 
 def _update(state: view list[any _State], data: bytes):
