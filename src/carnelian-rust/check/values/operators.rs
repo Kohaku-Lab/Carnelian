@@ -45,13 +45,15 @@ impl Checker {
         left: &tree::Expr,
         right: &tree::Expr,
         span: Span,
+        wanted: Option<&Type>,
     ) -> (ExprKind, Type) {
-        let left = self.value(left);
+        let list = wanted.filter(|ty| op == tree::Op::Multiply && matches!(ty, Type::List(_)));
+        let left = self.value_as(left, list);
 
         // An empty collection beside another holds the same.
         let is_many = matches!(left.ty, Type::List(_) | Type::Set(_) | Type::Dict(..));
         let wanted = (is_many && !self.awaits_type(&left)).then_some(&left.ty);
-        let right = self.value_as(right, wanted);
+        let right = self.value_as(right, wanted.or(list));
         if op == tree::Op::Add && matches!(left.ty, Type::List(_)) {
             self.infer_collection(&left, &right.ty, span);
             self.infer_collection(&right, &left.ty, span);
@@ -229,7 +231,8 @@ impl Checker {
     fn repeats(&mut self, of: Expr, times: Expr) -> (ExprKind, Type) {
         let ty = of.ty.clone();
 
-        if matches!(&ty, Type::List(item) if item.can_change()) {
+        let missing = matches!(&of.kind, ExprKind::List(items) if items.iter().all(|one| matches!(one.kind, ExprKind::Nothing)));
+        if !missing && matches!(&ty, Type::List(item) if item.can_change()) {
             let message = "every item would be one and the same".to_owned();
             let write = "[... for _ in range(n)]".to_owned();
             self.wrong_type(of.span, message, "make each of them anew", write);

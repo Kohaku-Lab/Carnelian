@@ -86,8 +86,10 @@ orders = []
 orders.append("tea")  # orders is a list[str]
 ```
 
-A dictionary can get its key and value types from different lines. If the function never says
-what a collection holds, write the type yourself: `orders: list[str] = []`.
+A dictionary can get its key and value types from different lines. `None` beside an `int` makes
+`int | None`, in a list, a set or either part of a dictionary. `[None, 3]` and `[3, None]` both
+give `list[int | None]`. `slots = [None] * n` gets the same type from `slots[0] = 3` later.
+If nothing fills in the type, write it yourself: `slots: list[int | None] = [None] * n`.
 
 | Type | Example |
 |---|---|

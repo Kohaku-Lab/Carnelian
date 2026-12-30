@@ -90,11 +90,15 @@ impl Checker {
     /// A value as one of a set that holds `wanted`.
     fn in_set(&mut self, value: Expr, wanted: &Type) -> Expr {
         let value = fitted(value, wanted);
-        if wanted.takes(&value.ty) && value.ty != Type::None {
+        if *wanted == Type::Broken || wanted.takes(&value.ty) && value.ty != Type::None {
             return value;
         }
 
-        let message = format!("the set holds {wanted}, and this is {}", value.ty);
+        let message = if *wanted == Type::None {
+            "a set needs a value here".to_owned()
+        } else {
+            format!("the set holds {wanted}, and this is {}", value.ty)
+        };
         self.wrong(Kind::Type, value.span, message);
         self.broken_at(value.span)
     }

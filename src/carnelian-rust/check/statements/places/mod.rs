@@ -30,19 +30,20 @@ impl Checker {
             Expr { kind: ExprKind::Known(inner), .. } => *inner,
             target => target,
         };
-        if target.ty == Type::Broken {
-            let value = self.value(value);
-            if let ExprKind::Entry { of, key } = &target.kind {
-                self.infer_entry(of, key, &value.ty);
-            }
-            return vec![];
-        }
-
-        let ty = target.ty.clone();
-        let value = self.expected(value, &ty, |given| {
+        let ty = &target.ty;
+        let value = self.expected(value, ty, |given| {
             format!("`{}` is {ty}, and this is {given}", write_value(place))
         });
-        if let ExprKind::Entry { of, .. } = &target.kind {
+
+        match &target.kind {
+            ExprKind::Entry { of, key } => self.infer_entry(of, key, &value.ty),
+            ExprKind::Index { of, .. } => self.infer_member(of, &value),
+            _ => {}
+        }
+        if *ty == Type::Broken {
+            return vec![];
+        }
+        if let ExprKind::Entry { of, .. } | ExprKind::Index { of, .. } = &target.kind {
             self.collection_origin(of, before, place.span.start);
         }
         self.put_into(target, value, place, false)

@@ -51,11 +51,15 @@ impl Checker {
     /// A key or a value of a dict, where `wanted` belongs. `what` begins the message.
     fn entry(&mut self, value: Expr, wanted: &Type, what: &str) -> Expr {
         let value = fitted(value, wanted);
-        if wanted.takes(&value.ty) && value.ty != Type::None {
+        if *wanted == Type::Broken || wanted.takes(&value.ty) && value.ty != Type::None {
             return value;
         }
 
-        let message = format!("{what} {wanted}, and this is {}", value.ty);
+        let message = if *wanted == Type::None {
+            "a dict needs a value here".to_owned()
+        } else {
+            format!("{what} {wanted}, and this is {}", value.ty)
+        };
         self.wrong(Kind::Type, value.span, message);
         self.broken_at(value.span)
     }

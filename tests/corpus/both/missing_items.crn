@@ -1,0 +1,31 @@
+"""A missing item takes its type from the other items or a later use."""
+
+
+def fill(n: int):
+    slots = [None] * n
+    for at in range(1, n):
+        slots[at] = at * 2
+    print(slots)
+    rows = [None, None]
+    rows[0] = [3, 4]
+    print(rows)
+
+
+def main():
+    print([None, 3], [3, None])
+    print({"x": 1, "y": None}, {None: 1, "k": 2})
+    choices = {3, None}
+    print(3 in choices, None in choices)
+    first = []
+    first.append(None)
+    first.append(3)
+    last = []
+    last.append(3)
+    last.append(None)
+    print(first, last)
+    scores = {"a": None}
+    scores["b"] = 8
+    keys = {None}
+    keys.add("a")
+    print(scores, "a" in keys, None in keys)
+    fill(4)

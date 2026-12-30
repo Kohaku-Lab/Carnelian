@@ -8,8 +8,7 @@ use crate::diagnostics::{Diagnostic, Kind};
 use crate::program::{Expr, ExprKind};
 use crate::syntax::tree;
 use crate::types::builtins::Function;
-use crate::types::short;
-use crate::types::{Size, Type};
+use crate::types::{short, Size, Type};
 
 impl Checker {
     /// A value with its type.
@@ -164,7 +163,9 @@ impl Checker {
             tree::ExprKind::IsNone { of, is_not } => self.is_none(of, *is_not),
 
             tree::ExprKind::Negate(inner) => self.negated(inner, span, inside),
-            tree::ExprKind::Binary { op, left, right } => self.binary(*op, left, right, span),
+            tree::ExprKind::Binary { op, left, right } => {
+                self.binary(*op, left, right, span, inside)
+            }
             tree::ExprKind::Logic { op, left, right } => self.logic(*op, left, right, wanted),
             tree::ExprKind::Compare { first, rest } => self.compared(first, rest, span),
             tree::ExprKind::Choice { condition, yes, no } => {

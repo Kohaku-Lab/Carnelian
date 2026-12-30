@@ -37,7 +37,7 @@ impl Checker {
             self.infer_collection(of, &value.ty, name.span);
             self.collection_origin(of, found, value.span.start);
         }
-        let ty = wanted.unwrap_or_else(|| value.ty.clone());
+        let ty = wanted.unwrap_or_else(|| self.initial_type(name, &value));
 
         self.let_name(name, before, ty, value)
     }

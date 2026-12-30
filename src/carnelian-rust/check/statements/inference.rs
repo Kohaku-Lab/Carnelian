@@ -1,11 +1,11 @@
-//! The first use that determines each type in an empty local collection.
+//! The types of local collections that start empty or with missing items.
 
 use crate::check::checker::Checker;
-use crate::diagnostics::{Kind, Repair};
+use crate::diagnostics::Kind;
 use crate::program::{Expr, ExprKind};
 use crate::source::Span;
 use crate::syntax::tree;
-use crate::types::builtins::{Function, Method};
+use crate::types::builtins::Method;
 use crate::types::Type;
 
 /// The collection's shape and where its keys and items got their types.
@@ -17,6 +17,14 @@ pub struct Empty {
 
 /// Keeps one inner collection's shape until its item type is known.
 fn learn(ty: &mut Type, first: &mut Option<Span>, given: &Type, span: Span) -> bool {
+    if *given == Type::None {
+        if *ty == Type::None || matches!(ty, Type::Maybe(_)) {
+            return false;
+        }
+        *ty = if *ty == Type::Broken { Type::None } else { ty.clone().or_none() };
+        return true;
+    }
+
     if first.is_some() || given.has(&|t| *t == Type::None) {
         return false;
     }
@@ -28,7 +36,7 @@ fn learn(ty: &mut Type, first: &mut Option<Span>, given: &Type, span: Span) -> b
         *first = Some(span);
     }
 
-    *ty = given.clone();
+    *ty = if *ty == Type::None { given.clone().or_none() } else { given.clone() };
     true
 }
 
@@ -39,6 +47,7 @@ fn example_item(item: &Type) -> String {
         Type::List(_) => "list[int]".to_owned(),
         Type::Dict(..) => "dict[str, int]".to_owned(),
         Type::Broken => "int".to_owned(),
+        Type::None => "int | None".to_owned(),
         other => other.to_string(),
     }
 }
@@ -48,51 +57,80 @@ impl Empty {
     fn example(&self) -> String {
         match &self.ty {
             Type::Dict(key, item) => {
-                let key = self.key.map_or(&Type::Str, |_| key.as_ref());
-                format!("dict[{key}, {}] = {{}}", example_item(item))
+                let key = match **key {
+                    Type::Broken => "str".to_owned(),
+                    Type::None => "str | None".to_owned(),
+                    _ => key.to_string(),
+                };
+                format!("dict[{key}, {}]", example_item(item))
             }
-            Type::List(item) => format!("list[{}] = []", example_item(item)),
-            _ => "set[int] = set()".to_owned(),
+
+            Type::List(item) => format!("list[{}]", example_item(item)),
+            Type::Set(item) => format!("set[{}]", example_item(item)),
+            _ => unreachable!(),
         }
     }
 }
 
 impl Checker {
-    /// Supplies the type of a local empty literal on each pass through the function.
-    pub fn empty_local(&mut self, name: &tree::Name, value: &tree::Expr) -> Option<Type> {
-        if name.text.contains('.') {
-            return None;
-        }
-
-        let (ty, kind) = match &value.kind {
-            tree::ExprKind::List(items) if items.is_empty() => {
-                (Type::List(Box::new(Type::Broken)), "list")
+    /// Records the slots of a literal that need a later use to determine their type.
+    pub fn initial_type(&mut self, name: &tree::Name, value: &Expr) -> Type {
+        let ty = value.ty.clone();
+        let known = |part: &Type| !matches!(part, Type::None | Type::Broken);
+        let (key, item) = match &ty {
+            Type::List(item) | Type::Set(item) if !known(item) => (None, None),
+            Type::Dict(k, v) if !known(k) || !known(v) => {
+                (known(k).then_some(value.span), known(v).then_some(value.span))
             }
-            tree::ExprKind::Dict(items) if items.is_empty() => {
-                (Type::Dict(Box::new(Type::Broken), Box::new(Type::Broken)), "dict")
-            }
-
-            tree::ExprKind::Call { callee, args }
-                if args.is_empty()
-                    && callee.name().and_then(|n| self.builtin_named(n)) == Some(Function::Set) =>
-            {
-                (Type::Set(Box::new(Type::Broken)), "set")
-            }
-            _ => return None,
+            _ => return ty,
         };
 
-        let entry =
-            self.empty.entry(name.span.start).or_insert(Empty { ty, key: None, item: None });
+        let literal = matches!(
+            value.kind,
+            ExprKind::Broken
+                | ExprKind::List(_)
+                | ExprKind::Set(_)
+                | ExprKind::Dict(_)
+                | ExprKind::Repeat { .. }
+        );
+        if !literal || name.text.contains('.') {
+            return ty;
+        }
+
+        self.empty.insert(name.span.start, Empty { ty: ty.clone(), key, item });
+        self.again = true;
+        ty
+    }
+
+    /// Supplies a local literal's inferred type on the next pass through the function.
+    pub fn empty_local(&mut self, name: &tree::Name, value: &tree::Expr) -> Option<Type> {
+        let entry = self.empty.get(&name.span.start)?;
         let mut ty = entry.ty.clone();
-        if entry.item.is_none() {
-            if let Type::List(item) | Type::Dict(_, item) = &mut ty {
-                **item = Type::Broken;
+
+        let (kind, item) = match &mut ty {
+            Type::List(item) => ("list", item),
+            Type::Set(item) => ("set", item),
+            Type::Dict(key, item) => {
+                if entry.key.is_none() {
+                    **key = Type::Broken;
+                }
+                ("dict", item)
             }
+            _ => unreachable!(),
+        };
+
+        if entry.item.is_none() {
+            **item = Type::Broken;
         }
 
         if ty.has(&|part| *part == Type::Broken) {
             let message = format!("nothing says what this {kind} holds");
-            let write = format!("{}: {}", name.text, entry.example());
+            let write = format!(
+                "{}: {} = {}",
+                name.text,
+                entry.example(),
+                crate::syntax::write_value(value)
+            );
             self.wrong_type(value.span, message, "say it with the name", write);
         }
         Some(ty)
@@ -152,7 +190,9 @@ impl Checker {
         let Some(site) = self.local_site(of) else { return };
         let Some(entry) = self.empty.get(&site) else { return };
         if let Type::List(item) | Type::Dict(_, item) = &entry.ty {
-            value.ty = (**item).clone();
+            if **item != Type::None {
+                value.ty = (**item).clone();
+            }
         }
     }
 
@@ -196,9 +236,6 @@ impl Checker {
     ) {
         let Some(item) = args.last() else { return };
         self.collection_origin(of, before, item.span.start);
-        if self.found.len() > before && matches!(method, Method::Append | Method::Insert) {
-            self.optional_item(of, item, before);
-        }
 
         match method {
             Method::Append | Method::Insert | Method::Add => {
@@ -221,27 +258,6 @@ impl Checker {
                 }
             }
             _ => {}
-        }
-    }
-
-    /// A missing item alongside values needs an explicit optional item type.
-    fn optional_item(&mut self, of: &Expr, item: &Expr, before: usize) {
-        let (ExprKind::Local(var), Type::List(ty), ExprKind::Nothing) =
-            (&of.kind, &of.ty, &item.kind)
-        else {
-            return;
-        };
-        if !self.empty.contains_key(&self.vars[*var].site) {
-            return;
-        }
-
-        let name = &self.vars[*var].name;
-        if let Some(error) = self.found[before..].iter_mut().find(|e| e.span == item.span) {
-            error.repairs.push(Repair {
-                means: "allow missing items".to_owned(),
-                write: format!("{name}: list[{ty} | None] = []"),
-                edit: None,
-            });
         }
     }
 

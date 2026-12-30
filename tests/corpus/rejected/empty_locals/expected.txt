@@ -13,32 +13,56 @@ main.crn:10:14: type: `add` takes str here, and this is int (set[str] inferred o
 10 |     used.add(2)
    |              ^
 
-main.crn:15:20: type: `append` takes int here, and this is None
+main.crn:14:15: type: nothing says what this list holds
    |
-15 |     pending.append(None)
-   |                    ^^^^
-   = allow missing items: pending: list[int | None] = []
+14 |     pending = [None, None]
+   |               ^^^^^^^^^^^^
+   = say it with the name: pending: list[int | None] = [None, None]
 
-main.crn:20:14: type: nothing says what this list holds
+main.crn:15:13: type: nothing says what this list holds
    |
-20 |     result = []
+15 |     slots = [None] * n
+   |             ^^^^^^^^^^
+   = say it with the name: slots: list[int | None] = [None] * n
+
+main.crn:16:13: type: nothing says what this set holds
+   |
+16 |     group = {None}
+   |             ^^^^^^
+   = say it with the name: group: set[int | None] = {None}
+
+main.crn:17:14: type: nothing says what this dict holds
+   |
+17 |     counts = {"a": None}
+   |              ^^^^^^^^^^^
+   = say it with the name: counts: dict[str, int | None] = {"a": None}
+
+main.crn:18:12: type: nothing says what this dict holds
+   |
+18 |     keys = {None: 1}
+   |            ^^^^^^^^^
+   = say it with the name: keys: dict[str | None, int] = {None: 1}
+
+main.crn:23:14: type: nothing says what this list holds
+   |
+23 |     result = []
    |              ^^
    = say it with the name: result: list[int] = []
 
-main.crn:22:14: type: nothing says what this dict holds
+main.crn:25:14: type: nothing says what this dict holds
    |
-22 |     counts = {}
+25 |     counts = {}
    |              ^^
    = say it with the name: counts: dict[int, int] = {}
 
-main.crn:24:14: type: nothing says what this dict holds
+main.crn:27:14: type: nothing says what this dict holds
    |
-24 |     groups = {}
+27 |     groups = {}
    |              ^^
    = say it with the name: groups: dict[str, set[int]] = {}
 
-main.crn:25:28: type: nothing says what this set holds
+main.crn:28:28: type: nothing says what this set holds
    |
-25 |     groups.setdefault("a", set())
+28 |     groups.setdefault("a", set())
    |                            ^^^^^
    = say it with the name: s: set[int] = set()

@@ -67,7 +67,7 @@ impl Checker {
     pub fn item(&mut self, value: Expr, wanted: &Type) -> Expr {
         let value = fitted(self.as_any(value, wanted), wanted);
 
-        let message = if value.ty == Type::None {
+        let message = if value.ty == Type::None && *wanted != Type::Broken {
             "this gives nothing, and a list holds values".to_owned()
         } else if !wanted.takes(&value.ty) {
             self.differs(&value, wanted, |given| {
@@ -128,21 +128,21 @@ pub fn item_of(list: Option<&Type>) -> Option<&Type> {
 
 /// The common type, including numeric promotion and optional items.
 pub fn common(items: &[Expr]) -> Option<Type> {
-    let numbers = items.iter().all(|one| one.ty.is_number());
-    if numbers && items.iter().any(|one| one.ty == Type::Float) {
-        return Some(Type::Float);
-    }
-
-    if numbers && items.iter().any(|one| one.ty == Type::BigInt) {
-        return Some(Type::BigInt);
-    }
-    if let Some(maybe) = items.iter().find(|one| matches!(one.ty, Type::Maybe(_))) {
-        if items
-            .iter()
-            .all(|one| one.ty.bare() == maybe.ty.bare() || matches!(one.kind, ExprKind::Nothing))
-        {
-            return Some(maybe.ty.clone());
+    let present = || items.iter().filter(|one| !matches!(one.kind, ExprKind::Nothing));
+    let Some(first) = present().next() else { return items.first().map(|one| one.ty.clone()) };
+    let mut ty = first.ty.clone();
+    if present().all(|one| one.ty.is_number()) {
+        if present().any(|one| one.ty == Type::Float) {
+            ty = Type::Float;
+        } else if present().any(|one| one.ty == Type::BigInt) {
+            ty = Type::BigInt;
         }
     }
-    items.first().map(|one| one.ty.clone())
+
+    let optional =
+        |one: &Expr| matches!(one.kind, ExprKind::Nothing) || matches!(one.ty, Type::Maybe(_));
+    if ty != Type::None && items.iter().any(optional) {
+        ty = ty.or_none();
+    }
+    Some(ty)
 }

@@ -10,10 +10,13 @@ def wrong():
     used.add(2)
 
 
-def mixed():
-    pending = []
-    pending.append(None)
-    pending.append(2)
+def missing_items(n: int):
+    pending = [None, None]
+    slots = [None] * n
+    group = {None}
+    counts = {"a": None}
+    keys = {None: 1}
+    print(pending, slots, group, counts, keys)
 
 
 def missing():
