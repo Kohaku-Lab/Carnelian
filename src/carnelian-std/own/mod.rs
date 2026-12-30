@@ -7,7 +7,7 @@
 //! - `lent`: what a caller only lends, as a place
 //! - `moving`: what is asked before something moves
 //! - `given`: a thing that leaves its pointer
-//! - `plain`, `python`: a pointer to something with parts, for one thread and for those of Python
+//! - `pointers`: a pointer to something with parts, for one thread and for those of Python
 
 mod at;
 mod given;
@@ -15,9 +15,7 @@ mod guards;
 mod lent;
 pub mod moving;
 mod parts;
-pub mod plain;
-#[cfg(feature = "python")]
-pub mod python;
+mod pointers;
 mod root;
 #[cfg(test)]
 mod tests;
@@ -27,4 +25,7 @@ pub use given::Given;
 pub use guards::{Changing, Looking};
 pub use lent::{Lent, LentMut};
 pub use parts::{Entry, Field, Item, Names, Trail};
+pub use pointers::plain;
+#[cfg(feature = "python")]
+pub use pointers::python;
 pub use root::Root;
