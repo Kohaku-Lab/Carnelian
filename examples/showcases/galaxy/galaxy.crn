@@ -2,7 +2,7 @@
 
 from std.math import PI, cos, exp, log, sin, sqrt
 
-export Galaxy, Star to python(release_gil=True)
+export Galaxy, Star to python
 
 # How fast the stars go around, how far that holds, and how strongly the black hole pulls.
 TURN = 0.55
