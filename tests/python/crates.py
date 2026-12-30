@@ -132,7 +132,7 @@ name = "{name}"
 crate-type = ["cdylib"]
 
 [features]
-python = ["dep:pyo3"]
+python = ["dep:pyo3", "carnelian-std/python"]
 
 [dependencies.pyo3]
 version = "0.30"

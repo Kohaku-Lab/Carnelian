@@ -3,7 +3,7 @@
 use crate::backend::python::classes::class;
 use crate::backend::python::enums::{class_of, enumeration};
 use crate::backend::python::errors::errors;
-use crate::backend::python::functions::function;
+use crate::backend::python::functions::{function, needed};
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::form::rust::{Binding, PyNear};
@@ -15,6 +15,13 @@ const OWNER: &str = include_str!("sources/classes/owner.rs");
 
 /// Conversions for containers behind a shared handle.
 const COLLECTIONS: &str = include_str!("sources/classes/collections.rs");
+
+/// The table and the paths to each potentially repeated container.
+const OBJECTS: [&str; 3] = [
+    include_str!("sources/classes/objects.rs"),
+    include_str!("sources/classes/routes.rs"),
+    include_str!("sources/classes/parts.rs"),
+];
 
 /// How a type of another file goes over.
 const NEAR: &str = include_str!("sources/near.rs");
@@ -54,7 +61,7 @@ pub mod python {
     out.line(0, "", None);
     add_to(out, one);
 
-    if by_steps() && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
+    if by_steps() && !one.shared && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
         out.line(0, "", None);
         out.line(1, body(OWNER), None);
     }
@@ -88,7 +95,8 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(COPIES), None);
 
     let more = [
-        (COLLECTIONS, by_steps()),
+        (COLLECTIONS, by_steps() && !one.shared),
+        (include_str!("sources/classes/python.rs"), one.shared),
         (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
         (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
@@ -99,6 +107,12 @@ fn support(out: &mut Rust, one: &Binding) {
         out.line(2, body(source), None);
     }
 
+    if needed(one) {
+        for source in OBJECTS {
+            out.line(0, "", None);
+            out.line(2, body(source), None);
+        }
+    }
     out.line(1, "}", None);
 }
 
@@ -108,6 +122,9 @@ fn add_to(out: &mut Rust, one: &Binding) {
     let head =
         "pub fn add_to(module: &pyo3::Bound<'_, pyo3::types::PyModule>) -> pyo3::PyResult<()> {";
     out.line(1, head, None);
+    if one.shared {
+        out.line(2, "carnelian_std::shared::python::own(module.py())?;", None);
+    }
     if let Some(capture) = &one.traceback {
         out.line(2, &format!("crn::set_traceback({capture});"), None);
     }

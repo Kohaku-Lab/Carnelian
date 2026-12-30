@@ -9,6 +9,8 @@ use crate::types::Type;
 /// The classes, errors and functions that Python sees.
 #[derive(Clone, Debug)]
 pub struct Binding {
+    /// Whether the handles in this module work on every Python thread.
+    pub shared: bool,
     pub classes: Vec<PyClass>,
     pub enums: Vec<PyEnum>,
     pub errors: Vec<PyClass>,
@@ -117,6 +119,8 @@ pub struct PyFunction {
     pub changes: bool,
     /// Whether others of Python run meanwhile.
     pub releases: bool,
+    /// A private entry for a detached call, and whether it returns container identities.
+    pub detached: Option<bool>,
     /// Whether what a method gives is its object.
     pub gives_itself: bool,
     /// Whether that object could be in one of the arguments.

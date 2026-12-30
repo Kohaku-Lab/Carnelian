@@ -8,7 +8,7 @@ fn get_{PYTHON}(
     py: pyo3::Python<'_>,
 ) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
     match {READ} {
-        super::{ENUM}::{VARIANT} { {FIELD}, .. } => {FIELD}.to_python(py, crn::Owns::Nothing),
+        super::{ENUM}::{VARIANT} { {FIELD}, .. } => {GET},
         _ => unreachable!("a class has only values of its own variant"),
     }
 }

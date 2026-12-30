@@ -6,9 +6,9 @@ impl {CLASS} {
     #[new]
     {SIGNATURE}
     /// A value of this variant.
-    fn new({PARAMS}) -> pyo3::PyClassInitializer<Self> {
-        let value = super::{ENUM}::{VARIANT} { {VALUES} };
-        pyo3::PyClassInitializer::from({BASE}).add_subclass(Self)
+    fn new({PARAMS}) -> {RESULT} {
+        {PREPARE}let value = super::{ENUM}::{VARIANT} { {VALUES} };
+        {MAKE}
     }
 
     /// The parts, in the order in which a `case` names them.

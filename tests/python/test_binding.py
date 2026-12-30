@@ -232,9 +232,18 @@ def test_a_copy_is_not_given_to_be_changed(team: ModuleType):
 def test_what_changes_is_not_there_twice(team: ModuleType):
     numbers, ann = [1, 2], team.User("ann", 3)
 
-    refused(lambda: team.move_all(numbers, numbers), ValueError)
-    refused(lambda: team.move_all(numbers, [], numbers), ValueError)
-    refused(lambda: team.move_all([], numbers, more=numbers), ValueError)
+    if STEPS and os.getenv("CARNELIAN_FORM"):
+        shared = [1, 2]
+        assert team.move_all(shared, shared) == 1
+        assert shared == []
+        assert team.move_all(numbers, [], numbers) == 2
+        rest = [1, 2]
+        assert team.move_all([], rest, more=rest) == 0
+        assert rest == []
+    else:
+        refused(lambda: team.move_all(numbers, numbers), ValueError)
+        refused(lambda: team.move_all(numbers, [], numbers), ValueError)
+        refused(lambda: team.move_all([], numbers, more=numbers), ValueError)
     if STEPS:
         assert team.raise_all(ann, [ann]) == 1
         assert team.raise_all(ann, [], {"a": [ann]}) == 1

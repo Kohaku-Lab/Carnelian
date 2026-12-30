@@ -46,6 +46,7 @@ impl Lowerer<'_> {
         });
 
         let mut binding = Binding {
+            shared: false,
             classes,
             enums,
             errors,
@@ -190,6 +191,7 @@ impl Lowerer<'_> {
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
             releases,
+            detached: None,
             gives_itself: one.gives_itself,
             params,
 

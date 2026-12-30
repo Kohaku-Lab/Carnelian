@@ -13,7 +13,7 @@ path = "src/leaderboard-rust/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-python = ["dep:pyo3"]
+python = ["dep:pyo3", "carnelian-std/python"]
 
 [dependencies]
 carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }

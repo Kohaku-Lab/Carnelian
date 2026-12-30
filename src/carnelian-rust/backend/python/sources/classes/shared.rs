@@ -1,14 +1,14 @@
 //! A Python wrapper around one of a class's handles.
 
 impl {TYPE} {
-    /// The handle after the thread check.
+    /// The object that this Python instance refers to.
     fn handle(&self) -> pyo3::PyResult<&super::{TYPE}> {
-        self.value.get("{PYTHON}")
+        {GET}
     }
 
-    /// A new Python wrapper for a handle on the current thread.
+    /// A Python instance holding this object.
     fn wrap(value: super::{TYPE}) -> Self {
-        Self { value: owner::Local::new(value) }
+        Self { {VALUE} }
     }
 }
 

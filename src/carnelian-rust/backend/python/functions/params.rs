@@ -1,18 +1,24 @@
 //! Parameters, as Python sees them and as they come over.
 
+use crate::backend::python::functions::identity::{later, many};
 use crate::backend::rust::values::value;
 use crate::form::rust::{PyParam, Way};
 use crate::program::Passing;
 
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.
 pub fn signature(params: &[PyParam], me: Option<&str>) -> String {
+    let delayed = many(params);
     let taken = params.iter().map(|param| match &param.default {
+        Some(default) if delayed && later(param) => {
+            format!("{} = crn::Later::Default({})", param.name, value(&default.value, 0))
+        }
         Some(default) if param.is_given() => {
             format!("{} = crn::Given::new({})", param.name, value(&default.value, 0))
         }
         Some(default) => format!("{} = {}", param.name, value(&default.value, 0)),
         None => format!("{}{}", param.passing.prefix(), param.name),
     });
+
     let shown = params.iter().map(|param| match &param.default {
         Some(default) => format!("{}={}", param.python(), default.written),
         None => format!("{}{}", param.passing.prefix(), param.python()),
@@ -46,7 +52,7 @@ fn holder(rust: &str) -> String {
 }
 
 /// `name: type`, as the function takes it from Python.
-pub fn taken(param: &PyParam) -> String {
+pub fn taken(param: &PyParam, delayed: bool) -> String {
     let (name, rust) = (&param.name, &param.rust);
     match param.passing {
         Passing::Args => return format!("{name}: &pyo3::Bound<'_, pyo3::types::PyTuple>"),
@@ -54,6 +60,9 @@ pub fn taken(param: &PyParam) -> String {
             return format!("{name}: Option<&pyo3::Bound<'_, pyo3::types::PyDict>>")
         }
         _ => {}
+    }
+    if delayed && later(param) {
+        return format!("{name}: crn::Later<{rust}>");
     }
     let class = holder(rust);
 

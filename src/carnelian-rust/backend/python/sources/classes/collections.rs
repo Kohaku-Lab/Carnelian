@@ -1,5 +1,13 @@
 //! Python collections own their contents but can hold shared objects.
 
+/// A collection shared by the names that refer to it.
+pub type Shared<T> = std::rc::Rc<RefCell<T>>;
+
+/// The address of a collection retained by this call.
+fn place<T>(value: &Shared<T>) -> usize {
+    std::rc::Rc::as_ptr(value) as usize
+}
+
 /// A collection that lives behind a handle only during a call without the GIL.
 pub fn held<T>(value: T) -> std::rc::Rc<RefCell<T>> {
     std::rc::Rc::new(RefCell::new(value))

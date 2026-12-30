@@ -1,5 +1,6 @@
 //! Functions and methods: arguments come over, and the result goes back.
 
+use crate::backend::python::functions::identity;
 use crate::backend::python::functions::params::{given, signature, taken};
 use crate::backend::python::functions::special::{
     as_asked, entered, is_special, more_params, other_result,
@@ -35,10 +36,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     before.iter().for_each(|text| line(deep + 1, text));
 
     let call = kept(one, call(one, class));
-    let call = match one.releases {
-        true => detached(one, call),
-        false => call,
-    };
+    let call = if one.releases { detached(one, call) } else { call };
     let mut ran = format!("crn::run(|| {call})");
     if !after.is_empty() {
         let given = free(one, "given");
@@ -52,7 +50,10 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     if !one.raises.is_empty() {
         ran = format!("{ran}?.map_err(|error| raised({py}, &error))");
     }
-    if !goes_as_it_is(one) {
+
+    if identity::tracks(one) && identity::count(&one.gives) > 0 {
+        ran = identity::result(one, &ran, &py);
+    } else if !goes_as_it_is(one) {
         ran = format!("{ran}?.to_python({py}, crn::Owns::{:?})", one.owns);
     }
     ran = as_asked(&one.name, ran, &py);
@@ -147,10 +148,15 @@ fn head(one: &PyFunction, is_method: bool) -> String {
     };
 
     // The interpreter, where an error or an object is made.
-    let needs_py = !goes_as_it_is(one) || !one.raises.is_empty() || one.releases;
+    let delayed = identity::many(&one.params);
+    let needs_py = !goes_as_it_is(one)
+        || !one.raises.is_empty()
+        || one.releases
+        || delayed && one.params.iter().any(identity::later);
     let interpreter = needs_py.then(|| format!("{}: pyo3::Python<'_>", free(one, "py")));
 
-    let params = receiver.into_iter().chain(interpreter).chain(one.params.iter().map(taken));
+    let params =
+        receiver.into_iter().chain(interpreter).chain(one.params.iter().map(|p| taken(p, delayed)));
     let more = more_params(&one.name).iter().map(|param| (*param).to_owned());
     let params: Vec<String> = params.chain(more).collect();
 
@@ -168,7 +174,11 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     let (mut before, mut after) = (Vec::new(), Vec::new());
     let (me, itself) = (free(one, "me"), free(one, "self_"));
 
-    check_arguments(&mut before, &one.params, &itself);
+    if identity::tracks(one) {
+        identity::prepare(one, &mut before, &mut after);
+    } else {
+        identity::check_arguments(&mut before, &one.params, &itself);
+    }
 
     // What can be changed.
     match (one.changes, one.meets_itself) {
@@ -179,48 +189,44 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     }
 
     for param in &one.params {
-        let (name, now) = (&param.name, now(one, param));
-        let ty = &param.rust;
-        match param.passing {
+        argument(one, param, &mut before, &mut after);
+    }
+    (before, after)
+}
+
+/// Preparation and writeback for a parameter not read by the identity table.
+fn argument(one: &PyFunction, param: &PyParam, before: &mut Vec<String>, after: &mut Vec<String>) {
+    if (identity::many(&one.params) || identity::tracks(one) && param.way.is_changed())
+        && identity::count(&param.ty) != 0
+    {
+        return;
+    }
+
+    let (name, now) = (&param.name, now(one, param));
+    let ty = &param.rust;
+    match param.passing {
             Passing::Args => before.push(format!("let {name}: {ty} = crn::FromPython::from_python({name}.as_any())?;")),
             Passing::Options => before.push(format!("let {name}: {ty} = match {name} {{ Some(d) => crn::FromPython::from_python(d.as_any())?, None => carnelian_std::Dict::new() }};")),
             _ => {}
         }
 
-        match param.way {
-            Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
-            Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
-            Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-                let shared = by_steps() && !one.releases;
-                let change = if shared { "" } else { "mut " };
-                before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
+    match param.way {
+        Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
+        Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
+        Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
+            let shared = by_steps() && !one.releases;
+            let change = if shared { "" } else { "mut " };
+            before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
 
-                let kind = match param.way {
-                    Way::ChangedList => "list",
-                    Way::ChangedDict => "dict",
-                    _ => "set",
-                };
-                let read = if shared { ".borrow()" } else { "" };
-                after.push(format!("crn::{kind}_changed({name}, &{now}{read})?;"));
-            }
-            _ => {}
-        }
-    }
-    (before, after)
-}
-
-/// Checks that nothing that changes is given twice.
-fn check_arguments(before: &mut Vec<String>, params: &[PyParam], itself: &str) {
-    for param in params {
-        for other in &param.meets {
-            let other = if other == "self" { itself } else { other };
-            let object = match param.passing {
-                Passing::Options => format!("{}.map(|d| d.as_any().as_unbound())", param.name),
-                _ if param.is_given() => format!("{}.object()", param.name),
-                _ => format!("Some({}.as_any().as_unbound())", param.name),
+            let kind = match param.way {
+                Way::ChangedList => "list",
+                Way::ChangedDict => "dict",
+                _ => "set",
             };
-            before.push(format!("crn::apart({object}, {other}.as_ptr())?;"));
+            let read = if shared { ".borrow()" } else { "" };
+            after.push(format!("crn::{kind}_changed({name}, &{now}{read})?;"));
         }
+        _ => {}
     }
 }
 
@@ -272,7 +278,7 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
 }
 
 /// A name that no parameter has.
-fn free(one: &PyFunction, name: &str) -> String {
+pub fn free(one: &PyFunction, name: &str) -> String {
     let mut name = name.to_owned();
     while one.params.iter().any(|param| param.python() == name) {
         name.push('_');
@@ -281,6 +287,6 @@ fn free(one: &PyFunction, name: &str) -> String {
 }
 
 /// The name for the value that a list or dict has during the call.
-fn now(one: &PyFunction, param: &PyParam) -> String {
+pub(super) fn now(one: &PyFunction, param: &PyParam) -> String {
     free(one, &format!("{}_now", param.python()))
 }

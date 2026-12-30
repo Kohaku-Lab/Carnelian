@@ -1,0 +1,166 @@
+//! Python classes, variants and functions visible from a checked file.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::backend::python::exports::names::{constants, imported, scalars, traits};
+use crate::form::declarations::Errors;
+use crate::form::rust::{
+    Binding, Expr, Helper, Module, Pointers, PyClass, PyEnum, PyFunction, PyVariant, Way,
+};
+use crate::homes::Home;
+use crate::layout;
+use crate::program::{is_public, Class, Enum, Function, MethodKind, Program};
+use crate::source::SourceFile;
+use crate::stdlib::python_exception;
+
+/// A Rust module with its Python exports, if any.
+pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
+    let (mut made, defaults) = crate::form::module_with_defaults(program, file, stands_alone);
+    made.python = exports(program, &made, &defaults, &BTreeMap::new());
+    made
+}
+
+/// The bindings and stubs for the exports of a checked module.
+pub fn exports(
+    program: &Program,
+    module: &Module,
+    defaults: &BTreeMap<usize, Expr>,
+    detached: &BTreeMap<String, bool>,
+) -> Option<Binding> {
+    let classes = program.classes.iter().filter(|c| c.is_python);
+    let enums = program.enums.iter().filter(|e| e.is_python);
+    let functions = program.functions.iter().filter(|f| f.is_python);
+    if classes.clone().next().is_none()
+        && enums.clone().next().is_none()
+        && functions.clone().next().is_none()
+    {
+        return None;
+    }
+
+    let shared = module.pointers == Pointers::Python;
+    let file = Interface { program, errors: Errors::new(program), defaults, detached, shared };
+    let library_errors = program
+        .others
+        .iter()
+        .filter(|e| e.is_error)
+        .filter_map(|e| python_exception(&e.name).map(|kind| (file.class(e), kind)));
+    let errors = classes.clone().filter(|c| c.is_error).map(|c| file.class(c));
+    let classes = classes.filter(|c| !c.is_error).map(|c| file.class(c));
+
+    let mut binding = Binding {
+        shared,
+        classes: classes.collect(),
+        errors: errors.collect(),
+        library_errors: library_errors.collect(),
+        enums: enums.map(|e| file.enumeration(e)).collect(),
+        functions: functions.map(|f| file.function(f, None)).collect(),
+
+        near: imported(program),
+        uses: traits(program),
+        distinct: Vec::new(),
+        reads_numbers: module.helpers.contains(&Helper::ParseError),
+        traceback: None,
+    };
+
+    binding.distinct = scalars(&binding);
+    Some(binding)
+}
+
+/// The declarations needed by all the exports of a module.
+pub(super) struct Interface<'a> {
+    program: &'a Program,
+    shared: bool,
+    pub errors: Errors,
+    pub defaults: &'a BTreeMap<usize, Expr>,
+    pub detached: &'a BTreeMap<String, bool>,
+}
+
+impl Interface<'_> {
+    /// Public methods, including the defaults supplied by the declared traits.
+    fn methods(
+        &self,
+        owner: &str,
+        own: &[Function],
+        kept: &BTreeSet<String>,
+        handles: bool,
+    ) -> Vec<PyFunction> {
+        let visible = |f: &&Function| {
+            is_public(&f.name) || f.name.starts_with("__") && f.name.ends_with("__")
+        };
+        let mut methods: Vec<_> =
+            own.iter().filter(visible).map(|f| self.function(f, Some(owner))).collect();
+
+        for contract in self.program.traits.iter().filter(|t| kept.contains(&t.name)) {
+            let given = contract
+                .methods
+                .iter()
+                .filter(|f| is_public(&f.name) && !own.iter().any(|method| method.name == f.name));
+            methods.extend(given.map(|f| self.function(f, Some(&contract.name))));
+        }
+        for method in &mut methods {
+            method.local = handles && method.method_kind == MethodKind::Instance;
+        }
+        methods
+    }
+
+    /// A Python class or exception, with a constructor when the source defines one.
+    fn class(&self, one: &Class) -> PyClass {
+        let name = layout::handle_name(&one.name);
+        let maker = one.maker.as_ref().map(|f| PyFunction {
+            rust: format!("{name}::new"),
+            ..self.function(f, Some(&one.name))
+        });
+
+        let fields = one.fields.iter().map(|f| {
+            let mut field = self.parameter(f, Way::Value);
+            field.name = layout::field_name(&f.name);
+            field.is_public = is_public(&f.name);
+            field.is_hidden = !one.is_error && f.is_hidden();
+            field
+        });
+
+        let (methods, consts) = if one.is_error {
+            (Vec::new(), Vec::new())
+        } else {
+            (self.methods(&one.name, &one.methods, &one.kept, true), constants(&name, &one.consts))
+        };
+
+        PyClass {
+            name,
+            data: layout::data_name(&one.name),
+            python: one.name.path.clone(),
+            doc: one.doc.clone(),
+            consts,
+            fields: fields.collect(),
+            maker,
+            is_equal: one.is_equal,
+            methods,
+            span: one.span,
+        }
+    }
+
+    /// An enum and the Python subclasses for its variants.
+    fn enumeration(&self, one: &Enum) -> PyEnum {
+        let name = layout::type_name(&one.name);
+        let local = !self.shared && !layout::abilities(self.program, &one.ty, Home::Shared).send;
+        let variants = one.variants.iter().map(|v| PyVariant {
+            name: layout::variant_name(&v.name),
+            python: v.name.clone(),
+            fields: v.parts.iter().map(|part| self.parameter(part, Way::Value)).collect(),
+            is_inside: v.parts.iter().map(|part| part.ty == one.ty).collect(),
+            span: v.span,
+        });
+
+        PyEnum {
+            local,
+            consts: constants(&name, &one.consts),
+            name,
+            python: one.name.clone(),
+            doc: one.doc.clone(),
+            is_key: one.ty.is_key(),
+            variants: variants.collect(),
+            methods: self.methods(&one.name, &one.methods, &one.kept, local),
+            span: one.span,
+        }
+    }
+}

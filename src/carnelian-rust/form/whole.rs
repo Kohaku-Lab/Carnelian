@@ -1,7 +1,7 @@
 //! A whole file: its declarations, with the lines of every function and the value of every constant.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::{self, Errors};
 use crate::form::nicer::Nicer;
@@ -26,6 +26,15 @@ struct Whole<'a> {
 
 /// The Rust of a program that is one file, or one of several.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust::Module {
+    module_with_defaults(program, file, stands_alone).0
+}
+
+/// The Rust module and the default expressions needed by its Python binding.
+pub fn module_with_defaults(
+    program: &Program,
+    file: &SourceFile,
+    stands_alone: bool,
+) -> (rust::Module, BTreeMap<usize, Expr>) {
     let reach = Reach::new(program);
     let bodies: Vec<(String, Body)> = program
         .all_functions()
@@ -55,8 +64,12 @@ pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust:
         |value, vars, helpers| whole.value(value, vars, helpers),
         |standard, source| module(standard, source, stands_alone),
     );
+
+    let defaults = declarations::defaults(program, &mut module.helpers, |value, vars, helpers| {
+        whole.value(value, vars, helpers)
+    });
     module.parses = whole.parses.take().into_iter().collect();
-    module
+    (module, defaults)
 }
 
 impl Whole<'_> {
@@ -125,6 +138,7 @@ impl Whole<'_> {
 
         let mut made = rust::Function::default();
         self.body(&function, None, &mut made, helpers);
+
         match made.body.as_slice() {
             [rust::Stmt { kind: StmtKind::Last(one) | StmtKind::Return(Some(one)), .. }] => {
                 one.clone()

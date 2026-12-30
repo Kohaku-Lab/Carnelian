@@ -6,9 +6,11 @@ mod binding;
 mod classes;
 mod enums;
 mod errors;
+mod exports;
 mod functions;
 mod stubs;
 mod template;
 
 pub use binding::binding;
+pub use exports::{exports, module};
 pub use stubs::{stubs, HEAD};

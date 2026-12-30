@@ -1,9 +1,9 @@
 //! Classes: the object of Rust in one of Python.
 
-use crate::backend::python::functions::{around, call, function, given, signature, taken};
+use crate::backend::python::functions::{self, function, given, many, signature};
 use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
-use crate::form::rust::{PyClass, PyConst, PyFunction, PyParam};
+use crate::form::rust::{Pointers, PyClass, PyConst, PyParam};
 use crate::layout::is_lower_type;
 use crate::program::by_steps;
 
@@ -19,13 +19,17 @@ pub fn class(out: &mut Rust, one: &PyClass) {
 
     // The object. `is_part` says that somebody else holds what it is a copy of.
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
-    let fields = if by_steps() {
+    let frozen = if out.pointers == Pointers::Python { ", frozen" } else { "" };
+    let fields = if out.pointers == Pointers::Python {
+        format!("value: super::{name},")
+    } else if by_steps() {
         format!("value: owner::Local<super::{name}>,")
     } else {
         format!("pub(crate) value: super::{name},\n    pub(crate) is_part: bool,")
     };
+
     let holder = format!(
-        "#[pyo3::pyclass(name = {:?})]\n{allow}pub struct {name} {{\n    {fields}\n}}",
+        "#[pyo3::pyclass(name = {:?}{frozen})]\n{allow}pub struct {name} {{\n    {fields}\n}}",
         one.python
     );
 
@@ -75,16 +79,18 @@ fn __crn_const_{at}(py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny
 fn make(out: &mut Rust, one: &PyClass) {
     let origin = Some(one.span);
     if let Some(maker) = &one.maker {
-        return made(out, maker);
+        return functions::made(out, maker);
     }
 
     let fields = one.taken();
-    let params: Vec<String> = fields.iter().map(taken).collect();
+    let (params, prepare) = functions::fields(&fields);
     let names: Vec<String> = fields.iter().map(given).collect();
 
     out.line(2, "#[new]", origin);
     out.line(2, &signature(&fields, None), origin);
-    out.line(2, &format!("fn new({}) -> Self {{", params.join(", ")), origin);
+    let result = if prepare.is_empty() { "Self" } else { "pyo3::PyResult<Self>" };
+    out.line(2, &format!("fn new({params}) -> {result} {{"), origin);
+    prepare.iter().for_each(|line| out.line(3, line, origin));
 
     let value = format!("super::{}::new({})", one.name, names.join(", "));
     let made = if by_steps() {
@@ -92,41 +98,24 @@ fn make(out: &mut Rust, one: &PyClass) {
     } else {
         format!("Self {{ value: {value}, is_part: false }}")
     };
+    let made = if prepare.is_empty() { made } else { format!("Ok({made})") };
     out.line(3, &made, origin);
-    out.line(2, "}", origin);
-}
-
-/// Writes how Python makes an object where the class has an `__init__`.
-fn made(out: &mut Rust, one: &PyFunction) {
-    let origin = Some(one.span);
-    let params = one.params.iter().map(taken);
-    let py = (!one.raises.is_empty()).then(|| "py: pyo3::Python<'_>".to_owned());
-    let params: Vec<String> = py.into_iter().chain(params).collect();
-
-    out.line(2, "#[new]", origin);
-    out.line(2, &signature(&one.params, None), origin);
-    out.line(2, &format!("fn new({}) -> pyo3::PyResult<Self> {{", params.join(", ")), origin);
-
-    let (before, after) = around(one);
-    before.iter().for_each(|text| out.line(3, text, origin));
-    let ran = format!("let value = crn::run(|| {})?;", call(one, None));
-    out.line(3, &ran, origin);
-    if !one.raises.is_empty() {
-        out.line(3, "let value = value.map_err(|error| raised(py, &error))?;", origin);
-    }
-    after.iter().for_each(|text| out.line(3, text, origin));
-    let made =
-        if by_steps() { "Ok(Self::wrap(value))" } else { "Ok(Self { value, is_part: false })" };
-    out.line(3, made, origin);
     out.line(2, "}", origin);
 }
 
 /// Writes how Python reads and sets a field.
 fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
     let (python, name) = (field.python(), &field.name);
-    let (ty, value) = match field.is_given() {
-        true => (format!("crn::Given<{}>", field.rust), "value.value"),
-        false => (field.rust.clone(), "value"),
+
+    let (ty, value) = if many(std::slice::from_ref(field)) {
+        let path = functions::route(&field.ty);
+        let convert =
+            format!("crn::Route::read(&{path}, value, &mut crn::Objects::default(), false)?");
+        ("&pyo3::Bound<'_, pyo3::PyAny>".to_owned(), convert)
+    } else if field.is_given() {
+        (format!("crn::Given<{}>", field.rust), "value.value".to_owned())
+    } else {
+        (field.rust.clone(), "value".to_owned())
     };
 
     let allow = if python.bytes().any(|b| b.is_ascii_uppercase()) {
@@ -140,15 +129,18 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
     } else {
         ("self.value", "self.changed()?")
     };
+
+    let receiver = if out.pointers == Pointers::Python { "&self" } else { "&mut self" };
+    let get = functions::property(field, &format!("{read}.{name}"));
     let text = format!(
         "\
 #[getter]
 {allow}fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
-    {read}.{name}.to_python(py, crn::Owns::Nothing)
+    {get}
 }}
 
 #[setter]
-{allow}fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
+{allow}fn set_{python}({receiver}, value: {ty}) -> pyo3::PyResult<()> {{
     {change}.{name} = {value};
     Ok(())
 }}"
@@ -220,13 +212,24 @@ fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
 
 /// How a class or enum with a handle goes over on its creating thread.
 pub fn shared(name: &str, python: &str, make: &str) -> String {
-    filled(SHARED, &[("MAKE", &deeper(make, 2)), ("TYPE", name), ("PYTHON", python)])
+    let get = format!("self.value.get({python:?})");
+    let wrap = "value: owner::Local::new(value)";
+    filled(SHARED, &[("MAKE", &deeper(make, 2)), ("TYPE", name), ("GET", &get), ("VALUE", wrap)])
 }
 
 /// Writes conversions for the shared handle and its data.
 fn handles(out: &mut Rust, one: &PyClass) {
     let make = "Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())";
-    let text = shared(&one.name, &one.python, make);
+    let text = if out.pointers == Pointers::Python {
+        let make = deeper(make, 2);
+        let places: &[(&str, &str)] =
+            &[("MAKE", &make), ("TYPE", &one.name), ("GET", "Ok(&self.value)"), ("VALUE", "value")];
+
+        filled(SHARED, places)
+    } else {
+        shared(&one.name, &one.python, make)
+    };
+
     let data = filled(DATA, &[("HANDLE", &one.name), ("DATA", &one.data)]);
     out.line(0, "", None);
     out.line(1, &text, Some(one.span));

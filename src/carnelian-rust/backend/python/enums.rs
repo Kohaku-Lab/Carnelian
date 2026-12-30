@@ -1,7 +1,7 @@
 //! Enums: a class for all of its values, and one below it for each variant.
 
 use crate::backend::python::classes::{class_attrs, shared};
-use crate::backend::python::functions::{function, given, signature, taken};
+use crate::backend::python::functions::{self, function, given, signature};
 use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyEnum, PyVariant};
@@ -117,45 +117,77 @@ fn below(out: &mut Rust, one: &PyEnum, variant: &PyVariant) {
         return;
     }
 
-    // What Python gives, and what it finds.
+    out.line(0, "", None);
+    out.line(1, &initializer(one, variant, &class), origin);
+}
+
+/// The initializer and field getters of a nonempty variant.
+fn initializer(one: &PyEnum, variant: &PyVariant, class: &str) -> String {
     let values = variant.fields.iter().zip(&variant.is_inside).map(|(field, is_inside)| {
         let value = given(field);
         let value = if *is_inside { format!("Box::new({value})") } else { value };
         format!("{}: {value}", field.name)
     });
 
-    let params: Vec<String> = variant.fields.iter().map(taken).collect();
+    let (params, prepare) = functions::fields(&variant.fields);
+    let result = "pyo3::PyClassInitializer<Self>";
+    let make = "pyo3::PyClassInitializer::from({BASE}).add_subclass(Self)";
+    let maybe = |value: &str, wrap: &str| {
+        if prepare.is_empty() {
+            value.to_owned()
+        } else {
+            wrap.replace("{}", value)
+        }
+    };
+
     let names = variant.fields.iter().map(|field| format!("{:?}, ", field.python()));
     let names: String = names.collect();
     let types = "&'static str, ".repeat(variant.fields.len());
 
+    let lines: String = prepare.iter().map(|line| format!("{line}\n        ")).collect();
+    let constructor = [
+        ("RESULT", maybe(result, "pyo3::PyResult<{}>")),
+        ("PREPARE", lines),
+        ("MAKE", maybe(make, "Ok({})")),
+    ];
+    let mut template = BELOW.to_owned();
+    for (key, replacement) in constructor {
+        template = template.replace(&format!("{{{key}}}"), &replacement);
+    }
+
+    let places: &[(&str, &str)] = &[
+        ("BASE", if one.local { "{ENUM}::wrap(value)" } else { "{ENUM} { value }" }),
+        ("CLASS", class),
+        ("ENUM", one.name.as_str()),
+        ("VARIANT", variant.name.as_str()),
+        ("SIGNATURE", &signature(&variant.fields, None)),
+        ("PARAMS", &params),
+        ("VALUES", &values.collect::<Vec<String>>().join(", ")),
+        ("TYPES", types.trim_end()),
+        ("NAMES", names.trim_end()),
+        ("FIELDS", &getters(one, variant)),
+    ];
+
+    filled(&template, places)
+}
+
+/// The getters supplied by a variant's Python class.
+fn getters(one: &PyEnum, variant: &PyVariant) -> String {
     let read = if one.local { "itself.as_super().handle()?" } else { "&itself.as_super().value" };
     let fields = variant.fields.iter().map(|field| {
+        let get = functions::property(field, &format!("(*{})", field.name));
         let places = [
+            ("GET", get.as_str()),
             ("READ", read),
             ("PYTHON", field.python()),
             ("FIELD", field.name.as_str()),
             ("ENUM", one.name.as_str()),
             ("VARIANT", variant.name.as_str()),
         ];
+
         format!("\n{}", deeper(&filled(FIELD, &places), 1))
     });
-
-    let places = [
-        ("BASE", if one.local { "{ENUM}::wrap(value)" } else { "{ENUM} { value }" }),
-        ("CLASS", class.as_str()),
-        ("ENUM", one.name.as_str()),
-        ("VARIANT", variant.name.as_str()),
-        ("SIGNATURE", &signature(&variant.fields, None)),
-        ("PARAMS", &params.join(", ")),
-        ("VALUES", &values.collect::<Vec<String>>().join(", ")),
-        ("TYPES", types.trim_end()),
-        ("NAMES", names.trim_end()),
-        ("FIELDS", &fields.collect::<Vec<String>>().join("\n")),
-    ];
-
-    out.line(0, "", None);
-    out.line(1, &filled(BELOW, &places), origin);
+    fields.collect::<Vec<String>>().join("\n")
 }
 
 /// How each variant goes over to Python, as parts of a `match`.

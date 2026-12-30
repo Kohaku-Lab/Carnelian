@@ -12,4 +12,4 @@ pub mod rust;
 mod whole;
 pub mod words;
 
-pub use whole::module;
+pub use whole::{module, module_with_defaults};

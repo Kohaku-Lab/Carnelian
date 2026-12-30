@@ -9,7 +9,7 @@ path = "src/{{PACKAGE}}-rust/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-python = ["dep:pyo3"]
+python = ["dep:pyo3", "carnelian-std/python"]
 
 [dependencies]
 # Dict and Set that keep insertion order, plus optional stdlib crates.
