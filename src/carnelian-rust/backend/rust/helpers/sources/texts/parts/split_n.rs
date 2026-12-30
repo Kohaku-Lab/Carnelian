@@ -11,9 +11,11 @@ pub fn split_n(
     let Some(sep) = between else {
         return split_space_n(text, max, from_right);
     };
+
     if sep.is_empty() {
         panic!("{FILE}:{line}: there is nothing to split at");
     }
+
     let limit = usize::try_from(max).map_or(usize::MAX, |max| max.saturating_add(1));
     if !from_right {
         return text.splitn(limit, sep).map(String::from).collect();
