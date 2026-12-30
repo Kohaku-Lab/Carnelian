@@ -30,7 +30,11 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &[String]) -> Vec<St
         return Vec::new();
     }
 
-    let is_in_helper = |name: &str| helpers.iter().any(|one| uses(one, "", name));
+    // A helper has local variables, too, so only a call or a type counts there.
+    let is_in_helper = |name: &str| {
+        let is_it = |end| helpers.iter().any(|one| uses(one, "", &format!("{name}{end}")));
+        is_it("(") || is_it("<")
+    };
     let of_things = needed(|name| uses(text, "crn::", name) || is_in_helper(name));
     let of_wholes = needed(|name| uses(text, "crn::own::", name));
 
@@ -83,7 +87,7 @@ fn uses(text: &str, before: &str, name: &str) -> bool {
     let whole = format!("{before}{name}");
     text.match_indices(&whole).any(|(at, _)| {
         !text[..at].ends_with(|c| is_word(c) || c == ':')
-            && !text[at + whole.len()..].starts_with(is_word)
+            && !(name.ends_with(is_word) && text[at + whole.len()..].starts_with(is_word))
     })
 }
 

@@ -122,7 +122,7 @@ impl Plain<'_> {
         let pointer = match ty {
             Type::Class(..) => {
                 let inside = layout::rust(ty, Home::Own);
-                Expr::call(&format!("std::rc::Rc::<std::cell::RefCell<{inside}>>::from"), name)
+                Expr::call(&format!("crn::Shared::<{inside}>::from"), name)
             }
             _ => name,
         };
@@ -194,7 +194,7 @@ impl Plain<'_> {
         }
 
         if ty.has_own_parts() {
-            return Expr::call("carnelian_std::own::Root::new", value);
+            return Expr::call("crn::own::shared", value);
         }
         if let Type::Class(..) = ty {
             let head = layout::rust(ty, Home::Shared);
