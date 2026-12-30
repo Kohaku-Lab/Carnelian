@@ -5,7 +5,7 @@ use super::conversions::{has_handle, mapped};
 use crate::contracts::{from_rust, Conversion};
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
-use crate::homes::From;
+use crate::homes::{From, Home};
 use crate::imports::Shape;
 use crate::steps::{Line, Slot};
 use crate::types::Type;
@@ -43,6 +43,10 @@ impl Plain<'_> {
         fails: bool,
     ) -> Expr {
         let ty = &self.body.slots[slot].ty;
+        if matches!(value, Expr::Field { .. }) && matches!(ty, Type::Str | Type::Bytes) {
+            return value.borrow();
+        }
+
         if matches!(ty, Type::Str | Type::Bytes)
             && borrowed(shape, ty)
             && !matches!(self.comes, From::Inside(_))
@@ -54,9 +58,23 @@ impl Plain<'_> {
             };
         }
 
-        if matches!(self.comes, From::Inside(_)) && !borrowed(shape, ty) {
+        let lent = matches!(self.comes, From::Inside(_)) && !borrowed(shape, ty);
+        if lent {
             self.comes = From::New;
         }
+
+        if lent && matches!(self.homes.kinds[slot], Home::View(_)) {
+            if fails {
+                return self.no_rust("a fallible Rust value containing a loan");
+            }
+            if let (Shape::Maybe(item), Type::Maybe(element)) = (shape, ty) {
+                if borrowed(item, element) && element.foreign().is_some_and(|one| !one.is_clone) {
+                    return value.borrow();
+                }
+            }
+            return self.incoming(shape, ty, value).borrow();
+        }
+
         if fails {
             let converted = self.incoming(shape, ty, Expr::name("one"));
             mapped(value, converted)

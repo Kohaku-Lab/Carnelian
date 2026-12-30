@@ -21,6 +21,7 @@ impl Checker {
             ExprKind::Rust(of) => of.gives_part(),
             _ => false,
         });
+
         if let (true, Some(whole)) = (is_of_part, whole(call)) {
             let looks = |one: &&Expr| one.places().into_iter().any(|place| place.overlaps(whole));
             if let Some(arg) = call.args.iter().find(looks) {
@@ -72,6 +73,7 @@ impl Checker {
         let lost = match &value.kind {
             ExprKind::Hold { body, .. } => return self.part_alone(body),
             ExprKind::Handled { call, .. } => return self.part_alone(call),
+
             ExprKind::CallMethod { of, changes: true, .. } => {
                 value.ty != crate::types::Type::None && of.is_temporary()
             }

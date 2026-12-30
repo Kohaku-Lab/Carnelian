@@ -9,7 +9,6 @@ use crate::homes::choosing::touches::{touches, AllEffects};
 use crate::homes::choosing::uses::{From, Uses, Want};
 use crate::homes::held::{Held, Homes, Kind, Layer};
 use crate::homes::reach::{is_object, Reach};
-use crate::program::Mode;
 use crate::steps::{Body, Kind as Holds, Make, Slot, Step};
 use crate::types::Type;
 
@@ -25,10 +24,10 @@ pub struct Deciding<'a> {
     /// For each slot, where it gets a value, and what that is.
     pub fills: Vec<Vec<(usize, From)>>,
     /// Whether each slot is used behind each line, and before it.
-    behind: Vec<Vec<bool>>,
+    pub behind: Vec<Vec<bool>>,
     pub before: Vec<Vec<bool>>,
     /// The slots that a function in this one keeps.
-    captured: Vec<bool>,
+    pub captured: Vec<bool>,
     pub kinds: Vec<Kind>,
     /// The slots that are another name for something without a pointer.
     lent: Vec<Slot>,
@@ -125,80 +124,13 @@ impl<'a> Deciding<'a> {
         Borrowing::new(self)
     }
 
-    /// What a slot is by the words of the program, or what would cost least where there are none.
-    fn begins(&self, slot: Slot) -> Kind {
-        let kept = &self.body.slots[slot];
-        let is_object = is_object(&kept.ty);
-
-        match kept.given {
-            Some(mode) if kept.is_view => match mode {
-                Mode::Mutable => Kind::Change(Layer::Data),
-                _ => Kind::View(Layer::Data),
-            },
-            Some(_) if kept.is_own => Kind::Own,
-            Some(_) if is_object => Kind::View(Layer::Pointer),
-            Some(_) if kept.ty.is_plain() => Kind::Value,
-            Some(_) => Kind::View(Layer::Data),
-            None => self.guess(slot, is_object),
-        }
-    }
-
-    /// What costs least for a slot that nothing is said about.
-    fn guess(&self, slot: Slot, is_object: bool) -> Kind {
-        let kept = &self.body.slots[slot];
-        let plain = if is_object { Kind::Shared } else { Kind::Value };
-        if kept.kind != Holds::Value || kept.is_own {
-            return Kind::Own;
-        }
-
-        if kept.is_lent {
-            return Kind::Item;
-        }
-        if kept.ty.is_plain() || self.captured[slot] {
-            return plain;
-        }
-
-        let mut all = Vec::new();
-        self.roughly(slot, &mut vec![slot], &mut all);
-        if !all.is_empty() && all.iter().all(|from| matches!(from, From::Inside(_) | From::Same(_)))
-        {
-            let is_data = kept.is_part || kept.is_view || !is_object;
-            return Kind::View(if is_data { Layer::Data } else { Layer::Pointer });
-        }
-
-        let is_new = !all.is_empty() && all.iter().all(|from| *from == From::New);
-        if is_new && is_object {
-            Kind::Own
-        } else {
-            plain
-        }
-    }
-
-    /// Where the values of a slot come from, through all that only pass them on.
-    fn roughly(&self, slot: Slot, seen: &mut Vec<Slot>, all: &mut Vec<From>) {
-        for (line, from) in &self.fills[slot] {
-            match from {
-                From::Same(other) if seen.contains(other) => {}
-
-                From::Same(other) if !self.behind[*line][*other] => {
-                    seen.push(*other);
-                    match self.body.slots[*other].given {
-                        Some(_) => all.push(from.clone()),
-                        None => self.roughly(*other, seen, all),
-                    }
-                }
-                _ => all.push(from.clone()),
-            }
-        }
-    }
-
     /// Whether the kind of a slot was a guess, so that it can still be another one.
     pub fn is_guess(&self, slot: Slot) -> bool {
         let kept = &self.body.slots[slot];
         let is_said = kept.given.is_some() || kept.is_own || kept.is_view;
         !is_said
             && kept.kind == Holds::Value
-            && matches!(self.kinds[slot], Kind::View(_) | Kind::Change(_) | Kind::Own)
+            && matches!(self.kinds[slot], Kind::View(_) | Kind::Own)
     }
 
     /// Where the values of a slot come from, by the kinds of now.

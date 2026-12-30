@@ -41,6 +41,8 @@ pub struct Uses {
     pub wants: Vec<(Slot, Want)>,
     /// The slots that get a value here.
     pub fills: Vec<(Slot, From)>,
+    /// A mutable reference returned by Rust, used directly by the next call.
+    pub changed_part: Option<Slot>,
     /// The methods of the program that may run meanwhile.
     pub runs: Vec<Runs>,
 }
@@ -205,7 +207,12 @@ impl Uses {
                 From::Anyone
             }
 
-            Does::Crate(call) => self.of_crate(body, call, args),
+            Does::Crate(call) => {
+                if matches!(call.gives, crate::imports::Shape::TypeMut(..)) {
+                    self.changed_part = into;
+                }
+                self.of_crate(body, call, args)
+            }
             Does::Contains if matches!(body.slots[args[1]].ty, crate::types::Type::Class(..)) => {
                 self.look(args[0]);
                 self.wants.push((args[1], Want::Pointer));

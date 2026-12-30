@@ -52,6 +52,12 @@ impl<T: ?Sized + ApartRc> Apart for Rc<T> {
     }
 }
 
+impl<K: Apart + std::hash::Hash + Eq, V: Apart> Apart for std::collections::HashMap<K, V> {
+    fn apart(&self) -> Self {
+        self.iter().map(|(key, value)| (key.apart(), value.apart())).collect()
+    }
+}
+
 impl<K: Apart + std::hash::Hash + Eq, V: Apart> Apart for crate::Dict<K, V> {
     fn apart(&self) -> Self {
         self.iter().map(|(key, value)| (key.apart(), value.apart())).collect()

@@ -159,7 +159,7 @@ impl Plain<'_> {
         let ty = &self.body.slots[into].ty;
 
         match self.homes.kinds[into] {
-            Home::View(_) => found,
+            Home::View(_) | Home::Change(_) => found,
             _ if ty.is_plain() => found.deref(),
             _ => match ty {
                 Type::Str => found.method("to_owned", vec![]),
