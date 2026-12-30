@@ -45,7 +45,11 @@ impl Plain<'_> {
                 let of = self.looked_at(root);
                 let at = self.name(*at);
                 let found = self.help(Helper::Item, vec![of, at, line]);
-                self.part(into, found)
+                // A byte is a small number in Rust, and an int here.
+                match self.body.slots[root].ty.bare() {
+                    Type::Bytes => Expr::call("i64::from", found.deref()),
+                    _ => self.part(into, found),
+                }
             }
             Link::Key(key) => {
                 let of = self.looked_at(root);

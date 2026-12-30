@@ -64,7 +64,9 @@ impl Borrowing {
 
         self.leads[slot].iter().all(|(root, is_inside)| {
             let gets_another = of.fills[*root].iter().any(|(line, _)| range.has(*line));
-            let is_watched = *is_inside && is_object(&of.body.slots[*root].ty);
+            // A reference to the data itself is to all that can change of it.
+            let is_data = of.kinds[slot] == Kind::View(Layer::Data);
+            let is_watched = (*is_inside || is_data) && is_object(&of.body.slots[*root].ty);
             !gets_another && !(is_watched && touched(of, *root, range, alone))
         })
     }
