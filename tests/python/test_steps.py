@@ -241,28 +241,15 @@ def main():
     ],
     ids=["class", "generic", "trait"],
 )
-def test_clone_across_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, library, program, output
-):
+def test_clone_across_files(tmp_path: Path, library, program, output):
     """A copy made from another file is independent of its source."""
+    assert across_files(tmp_path, library, program) == output
+
+
+def across_files(tmp_path: Path, library: str, program: str) -> str:
+    """Runs a program that imports a second file."""
     (tmp_path / "model.crn").write_text(library, encoding="utf-8")
     (tmp_path / "main.crn").write_text(program, encoding="utf-8")
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
-    ran = subprocess.run(
-        [sys.executable, "-m", "carnelian", "run", "main.crn"],
-        cwd=tmp_path,
-        capture_output=True,
-        encoding="utf-8",
-    )
-    assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
-
-
-def test_private_generic_field_is_shown_across_files(tmp_path: Path):
-    """The reader lends the field until its value has been written."""
-    model = "class Item[T]:\n    value: T\n    _tag: bytes = b'hi'\n"
-    main = "from .model import Item\n\n\ndef main():\n    print(Item(1))\n"
-    (tmp_path / "model.crn").write_text(model, encoding="utf-8")
-    (tmp_path / "main.crn").write_text(main, encoding="utf-8")
     ran = subprocess.run(
         [sys.executable, "-m", "carnelian", "run", "main.crn"],
         cwd=tmp_path,
@@ -270,7 +257,54 @@ def test_private_generic_field_is_shown_across_files(tmp_path: Path):
         encoding="utf-8",
         env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
-    assert (ran.returncode, ran.stdout) == (0, "Item(value=1, _tag=b'hi')\n"), ran.stderr
+    assert ran.returncode == 0, ran.stderr
+    return ran.stdout
+
+
+def test_private_generic_field_is_shown_across_files(tmp_path: Path):
+    """The reader lends the field until its value has been written."""
+    model = "class Item[T]:\n    value: T\n    _tag: bytes = b'hi'\n"
+    main = "from .model import Item\n\n\ndef main():\n    print(Item(1))\n"
+    assert across_files(tmp_path, model, main) == "Item(value=1, _tag=b'hi')\n"
+
+
+def test_parse_error_across_files(tmp_path: Path):
+    """Both a lone parse error and one of several reach a handler in another file."""
+    model = """class Item:
+    value: int
+
+    @staticmethod
+    def parse(text: str) -> int raise ParseError:
+        return int(text) or raise
+
+    @staticmethod
+    def read(text: str) -> int raise ParseError, IoError:
+        return Item.parse(text) or raise
+"""
+    main = """from .model import Item
+
+
+class Other(Exception):
+    pass
+
+
+def relay(text: str) -> int raise ParseError, Other:
+    try:
+        return Item.read(text) or raise
+    except IoError:
+        return -1
+    except ParseError:
+        return Item.parse("4") or raise
+
+
+def main():
+    print(relay("hello") or stop)
+    try:
+        print(Item.parse("bad") or raise)
+    except ParseError as error:
+        print(error)
+"""
+    assert across_files(tmp_path, model, main) == '4\n"bad" is no int\n'
 
 
 def test_pointer_constants_need_no_thread_destructor(tmp_path: Path):

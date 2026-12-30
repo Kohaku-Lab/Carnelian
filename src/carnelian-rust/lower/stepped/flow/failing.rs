@@ -33,7 +33,7 @@ impl<'s> Stepped<'s, '_> {
                 return self.takes(into, keeps(stopped));
             }
         }
-        self.notes_set(does, error);
+        let made = self.with_errors(does, error, made, lines);
 
         let result = self.low.plan.fresh("result");
         let (name, value) = (result.clone(), Some(made));
@@ -57,25 +57,36 @@ impl<'s> Stepped<'s, '_> {
         vec![held, StmtKind::Match { takes, subject, arms, at: None }]
     }
 
-    /// Notes the type of the errors of a call that may give several, and that they may go to the caller.
-    fn notes_set(&mut self, does: &Does, error: Slot) {
+    /// Notes the error set of a call and converts a lone foreign parse error at the boundary.
+    fn with_errors(&mut self, does: &Does, error: Slot, made: Expr, lines: &[Line]) -> Expr {
         let Kind::Error(raises) = &self.body.slots[error].kind else {
-            return;
+            return made;
         };
         let name = match does.itself() {
             Does::Function { name, .. } => self.low.errors_of(name),
             Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
                 format!("{class}.{name}")
             }
-            _ => return,
+            _ => return made,
         };
 
+        if self.low.parse_from(&name, raises) && raises.len() == 1 {
+            return made.method("map_err", vec![Expr::name("crn::ParseError::from")]);
+        }
         if let Some(set) = self.low.sets.get(&name).cloned().filter(|_| raises.len() > 1) {
             self.sets.insert(error, set);
-            if self.low.raises_several {
-                self.low.converts(&name, raises);
+
+            if let [Line {
+                step: crate::steps::Step::Leave { to: Way::Failed(Exit::Caller), with },
+                ..
+            }] = lines
+            {
+                if *with == Some(error) && self.low.raises_several {
+                    self.low.converts(&name, raises);
+                }
             }
         }
+        made
     }
 
     /// The name of an error in a pattern.
@@ -179,7 +190,12 @@ impl<'s> Stepped<'s, '_> {
             (several, Some(set)) => {
                 let arms = several.iter().map(|one| {
                     let case = case_name(one);
-                    let kind = goes(&case, Expr::name("error"));
+                    let value = Expr::name("error");
+                    let kind = match one == PARSE && set.contains("::") {
+                        true => goes(&case, value.method("into", vec![])),
+                        false => goes(&case, value),
+                    };
+
                     let body = vec![Stmt { kind, span: self.span }];
                     Arm { pattern: format!("{set}::{case}(error)"), guard: None, body }
                 });

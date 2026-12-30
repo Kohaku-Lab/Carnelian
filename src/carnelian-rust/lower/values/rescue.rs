@@ -41,9 +41,12 @@ impl Lowerer<'_> {
             Rescue::Stop => self.stop_call(made, call, raises, span),
 
             Rescue::Pass => {
-                if exit == Exit::Caller {
-                    self.passes(call, raises);
+                if exit == Exit::Caller && raises.len() > 1 {
+                    if let Some(name) = self.error_source(call) {
+                        self.converts(&name, raises);
+                    }
                 }
+
                 match is_simple {
                     true => Expr::Try(Box::new(made)),
                     false => {
@@ -95,8 +98,14 @@ impl Lowerer<'_> {
         let of = match &call.kind {
             ExprKind::Call { function, .. } => self.made_by(function).unwrap_or(function),
             ExprKind::CallMethod { class, .. } => class,
+            ExprKind::CallStatic(one) => &one.class,
             _ => return false,
         };
+        self.parse_from(of, raises)
+    }
+
+    /// Notes the conversion from a foreign file's `ParseError` to this file's type.
+    pub fn parse_from(&mut self, of: &str, raises: &[String]) -> bool {
         let Some((path, _)) =
             of.rsplit_once("::").filter(|_| raises.iter().any(|one| one == PARSE))
         else {
@@ -121,14 +130,13 @@ impl Lowerer<'_> {
         }
     }
 
-    /// Notes that the errors of a call become errors of the function at hand.
-    fn passes(&mut self, call: &program::Expr, raises: &[String]) {
+    /// The function that supplies the error set of a call.
+    fn error_source(&self, call: &program::Expr) -> Option<String> {
         match &call.kind {
-            ExprKind::Call { function, .. } => self.converts(&self.errors_of(function), raises),
-            ExprKind::CallMethod { class, name, .. } => {
-                self.converts(&full_name(name, Some(class)), raises);
-            }
-            _ => {}
+            ExprKind::Call { function, .. } => Some(self.errors_of(function)),
+            ExprKind::CallMethod { class, name, .. } => Some(full_name(name, Some(class))),
+            ExprKind::CallStatic(one) => Some(full_name(&one.name, Some(&one.class))),
+            _ => None,
         }
     }
 
@@ -143,13 +151,9 @@ impl Lowerer<'_> {
         let name = self.plan.free("error");
         let error = Expr::Name(name.clone());
 
-        let set = match &call.kind {
-            _ if raises.len() < 2 => None,
-            ExprKind::Call { function, .. } => self.sets.get(&self.errors_of(function)).cloned(),
-            ExprKind::CallMethod { class, name, .. } => {
-                self.sets.get(&full_name(name, Some(class))).cloned()
-            }
-            _ => None,
+        let set = match raises.len() {
+            0 | 1 => None,
+            _ => self.error_source(call).and_then(|name| self.sets.get(&name).cloned()),
         };
 
         let is_together = match exit {
