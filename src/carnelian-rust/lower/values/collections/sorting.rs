@@ -32,7 +32,7 @@ impl Lowerer<'_> {
         refs: bool,
         span: Span,
     ) -> Expr {
-        let name = self.plan.fresh("own");
+        let name = self.plan.free("own");
         let kind =
             StmtKind::Let { mutable: true, name: name.clone(), ty: None, value: Some(source) };
 

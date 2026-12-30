@@ -156,9 +156,9 @@ pub fn main() {
         own
     })));
     println!("{}", crn::repr(&({
-        let mut own_ = vec![Reading(7.0), Reading(4.0)];
-        own_.sort_by(|&a, &b| crn::order_any(&a, &b, 49));
-        own_
+        let mut own = vec![Reading(7.0), Reading(4.0)];
+        own.sort_by(|&a, &b| crn::order_any(&a, &b, 49));
+        own
     })));
 }
 
