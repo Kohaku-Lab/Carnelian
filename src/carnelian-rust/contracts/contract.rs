@@ -64,6 +64,8 @@ pub struct Contract {
     pub uses: Vec<Use>,
     pub moves: Moves,
     pub gives: Gives,
+    /// All arguments the result borrows until its last use, including a receiver at zero.
+    pub borrows: Vec<usize>,
     pub runs: &'static [Runs],
     /// Whether it may give an error of the language instead.
     pub fails: bool,
@@ -78,7 +80,8 @@ impl Contract {
     /// An operation that looks at everything and gives a value.
     pub fn of(rust: &'static str) -> Self {
         let (moves, gives) = (Moves::Nothing, Gives::Value);
-        Self { uses: vec![Use::Look], moves, gives, runs: &[], fails: false, rust }
+        let borrows = Vec::new();
+        Self { uses: vec![Use::Look], moves, gives, borrows, runs: &[], fails: false, rust }
     }
 
     /// The same for one that changes the first argument and gives nothing.
