@@ -17,10 +17,13 @@ class Uuid:
 
     _bytes: bytes
 
-    def __init__(self, data: bytes):
-        """Creates a UUID from 16 raw bytes in big-endian order."""
-        assert len(data) == 16, "a UUID has 16 bytes"
-        self._bytes = clone(data)
+    def __init__(self, data: bytes | str):
+        """A UUID from 16 big-endian bytes or text. Invalid input stops the program."""
+        if isinstance(data, str):
+            self._bytes = _uuid_bytes(data) or stop
+        else:
+            assert len(data) == 16, "a UUID has 16 bytes"
+            self._bytes = clone(data)
 
     def as_bytes(self) -> bytes:
         """The 16 bytes of the UUID in big-endian order."""
@@ -94,6 +97,11 @@ def namespace_x500() -> Uuid:
 
 def parse_uuid(text: str) -> Uuid raises UuidError:
     """Parses a UUID from hyphenated, compact hex, `{...}` braced, or `urn:uuid:` form."""
+    return Uuid(_uuid_bytes(text) or raise)
+
+
+def _uuid_bytes(text: str) -> bytes raises UuidError:
+    """The 16 bytes of a UUID written as text."""
     raw = text.encode()
     if len(raw) >= 9 and text.lower().startswith("urn:uuid:"):
         raw = raw[9:]
@@ -108,7 +116,7 @@ def parse_uuid(text: str) -> Uuid raises UuidError:
         if high is None or low is None:
             raise UuidError("UUID contains a non-hexadecimal character")
         out.append(high * 16 + low)
-    return Uuid(bytes(out))
+    return bytes(out)
 
 
 def _strip_canonical_hyphens(raw: bytes) -> bytes raises UuidError:

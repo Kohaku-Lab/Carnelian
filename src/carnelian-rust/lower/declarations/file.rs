@@ -140,8 +140,17 @@ fn library(program: &Program, stands_alone: bool) -> BTreeMap<String, Standard> 
         .library
         .iter()
         .map(|(path, one)| {
-            let (program, file) = one.as_ref();
-            let module = lower(program, file, stands_alone);
+            let (standard, file) = one.as_ref();
+            let mut module = lower(standard, file, stands_alone);
+
+            // A union in a public signature is the same type on both sides of the call.
+            for (item, made) in standard.enums.iter().zip(&mut module.enums) {
+                let Some(union) = &mut made.union else { continue };
+                if program.enums.iter().any(|other| other.ty == item.ty) {
+                    let depth = path.split('/').count() + 1;
+                    union.from = Some(vec!["super"; depth].join("::"));
+                }
+            }
             (path.clone(), Standard::Defined(Box::new((module, file.clone()))))
         })
         .collect()

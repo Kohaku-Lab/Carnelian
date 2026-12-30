@@ -211,11 +211,13 @@ A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependenc
 
 ### `std.uuid`
 
-`identifier = uuid4() or raise` makes a random ID. `str(identifier)` includes hyphens; `identifier.hex()` omits them.
+`identifier = uuid4() or raise` makes a random ID. Write a known ID as `Uuid("550e8400-e29b-41d4-a716-446655440000")`.
+Invalid input stops the program. For input from outside, use `parse_uuid(text) or raise`.
+`str(identifier)` includes hyphens; `identifier.hex()` omits them.
 
 | Name | What it does |
 |---|---|
-| `Uuid(data)` | a 128-bit UUID: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, `<=`, dict key |
+| `Uuid(data)` | a UUID from text or 16 big-endian bytes: `as_bytes()`, `hex()`, `version()`, `str`, `==`, `<`, `<=`, dict key |
 | `parse_uuid(text)` | parses canonical, compact hex, `{...}` braced, or `urn:uuid:` form, or raises `UuidError` |
 | `uuid4()` | random version 4 UUID from the operating system's secure random source, or raises `IoError` |
 | `uuid5(namespace, name)` | deterministic version 5 UUID from SHA-1 of `namespace` and UTF-8 `name` |
@@ -339,11 +341,13 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 
 ### `std.decimal`
 
+`price = Decimal("2.50")` keeps both decimal places. Invalid text stops the program.
+For input from outside, use `price = parse_decimal(text) or raise`.
 `price.round_to(2)` rounds to cents. `price.round_to(2, rounding=ROUND_UP)` rounds away from zero.
 
 | Name | What it does |
 |---|---|
-| `Decimal(value=0)` | an exact decimal from an `int` |
+| `Decimal(value=0)` | an exact decimal from an `int` or `str` |
 | `parse_decimal(text)` | an exact decimal from ASCII digits, with an optional sign, point and exponent |
 | `DecimalError` | a bad decimal, with `column` counting from one and `message` |
 | `int(x)`, `float(x)` | the whole part or the nearest float; also `x.as_int()` and `x.as_float()` |
@@ -356,9 +360,9 @@ Where Python raises `ValueError` or `OverflowError`, the program stops. What is 
 
 `+`, `-`, `*` and `/` take two decimals. Arithmetic rounds to 28 significant digits, with ties going to even.
 `str` keeps trailing zeros: `1.10` plus `2.20` gives `3.30`. Comparison and dict keys ignore those zeros.
-Only finite values are supported. Places run from `1E+999999` down to `1E-1000026`. Text outside that range raises
-`DecimalError`. Arithmetic rounds at the smallest place and keeps zero within range. A zero divisor, overflow, or a
-`quantize` that would need more than 28 digits stops the program.
+Only finite values are supported. Places run from `1E+999999` down to `1E-1000026`. `parse_decimal` raises
+`DecimalError` for text outside that range. Arithmetic rounds at the smallest place and keeps zero within range.
+A zero divisor, overflow, or a `quantize` that would need more than 28 digits stops the program.
 
 ### `std.statistics`
 

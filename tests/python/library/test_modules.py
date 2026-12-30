@@ -78,11 +78,15 @@ def main():
     print(first.year)
     pair = values(Decimal(3), Duration(1000), Uuid(b"1234567890123456"))
     print(pair[0][0], pair[1][1].whole_microseconds(), pair[0][2].hex())
+    print(Decimal(), [Decimal("2.50")], [Uuid("550e8400e29b41d4a716446655440000")])
 """
     program.write_text(text, encoding="utf-8")
     code, said, why = run(program)
     assert code == 0, why
-    assert said == "1 2\n2 3\n2025\n2024\n3 1 31323334353637383930313233343536\n"
+    assert said == (
+        "1 2\n2 3\n2025\n2024\n3 1 31323334353637383930313233343536\n"
+        "0 [Decimal('2.50')] [Uuid('550e8400-e29b-41d4-a716-446655440000')]\n"
+    )
 
 
 def test_variable_or_keeps_an_empty_value(folder: Path):

@@ -28,7 +28,8 @@ impl Expr {
                 ExprKind::ClassConst { of: name(of), name: which.clone(), lazy: *lazy }
             }
             ExprKind::Variant { of, name: which, args } => {
-                ExprKind::Variant { of: name(of), name: which.clone(), args: all(args) }
+                let of = if self.ty.union().is_some() { of.clone() } else { name(of) };
+                ExprKind::Variant { of, name: which.clone(), args: all(args) }
             }
 
             ExprKind::Make { class, left_out, args } => {

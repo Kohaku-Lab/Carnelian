@@ -32,11 +32,17 @@ class Decimal:
     _digits: list[int]
     _place: int
 
-    def __init__(self, value: int = 0):
-        """A decimal from a whole number."""
-        self._negative = value < 0
-        self._digits = [byte - 48 for byte in str(value).encode() if byte != 45]
-        self._place = 0
+    def __init__(self, value: int | str = 0):
+        """A decimal from an integer or text. Invalid text stops the program."""
+        if isinstance(value, str):
+            negative, digits, place = _parts(value) or stop
+            self._negative = negative
+            self._digits = digits
+            self._place = place
+        else:
+            self._negative = value < 0
+            self._digits = [byte - 48 for byte in str(value).encode() if byte != 45]
+            self._place = 0
 
     def __str__(self) -> str:
         """The number with its sign and all its digits."""
@@ -164,6 +170,12 @@ class Decimal:
 
 def parse_decimal(text: str) -> Decimal raises DecimalError:
     """An exact finite decimal from text, with an optional sign, point and exponent."""
+    negative, digits, place = _parts(text) or raise
+    return _make(negative, digits, place)
+
+
+def _parts(text: str) -> tuple[bool, list[int], int] raises DecimalError:
+    """The sign, significant digits and last place of a finite decimal."""
     letters = text.chars()
     at = 0
     end = len(letters)
@@ -212,7 +224,7 @@ def parse_decimal(text: str) -> Decimal raises DecimalError:
     significant = _trim(digits)
     if not _fits(significant, place):
         raise DecimalError(parts[-1][0] + 1, "decimal exponent out of range")
-    return _make(negative, significant, place)
+    return negative, significant, place
 
 
 def _text(digits: list[int]) -> str:
