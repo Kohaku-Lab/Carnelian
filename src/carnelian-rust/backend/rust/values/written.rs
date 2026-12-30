@@ -1,0 +1,54 @@
+//! Rust that stands written out, with values in it.
+
+use crate::backend::rust::values::value::value;
+use crate::form::rust::Expr;
+
+/// How tightly a value has to bind beside a sign or before a dot.
+const TIGHT: u8 = 40;
+
+/// The parts one behind the other. A value gets brackets unless those of a call are around it already.
+pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
+    let mut text = String::new();
+    for (at, part) in parts.iter().enumerate() {
+        match part {
+            Ok(rust) => text.push_str(rust),
+            Err(Expr::Line(None)) => {
+                // Nobody asked where this is, so that the comma goes, too.
+                text.truncate(text.trim_end().trim_end_matches(',').len());
+            }
+
+            Err(one) => {
+                let is_first =
+                    text.is_empty() || text.ends_with(['(', '[', '{']) || text.ends_with(", ");
+                let behind = parts.get(at + 1).and_then(|next| next.as_ref().ok());
+                let is_last = behind.is_none_or(|next| next.starts_with([',', ')', ']', '}']));
+                text.push_str(&value(one, if is_first && is_last { 0 } else { TIGHT }));
+            }
+        }
+    }
+
+    match around > 0 && is_loose(&text) {
+        true => format!("({text})"),
+        false => text,
+    }
+}
+
+/// Whether something in the text binds less than a call does: a sign with a space beside it, or one in front.
+fn is_loose(text: &str) -> bool {
+    let mut depth = 0;
+    let mut in_text = false;
+    let mut last = ' ';
+
+    for one in text.chars() {
+        match one {
+            '"' if last != '\\' => in_text = !in_text,
+            _ if in_text => {}
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            ' ' if depth == 0 => return true,
+            _ => {}
+        }
+        last = one;
+    }
+    text.starts_with(['-', '&', '*', '!'])
+}

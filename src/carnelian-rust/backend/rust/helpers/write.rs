@@ -2,14 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::backend::rust::helpers::table::row;
+use crate::backend::rust::helpers::table::source;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::Helper;
 
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> String {
-    let (_, name, _) = row(helper);
-    format!("crn::{name}")
+    format!("crn::{}", helper.name())
 }
 
 /// File and line passed to helpers when a module holds code copied from another file.
@@ -44,8 +43,7 @@ pub fn write(
     let mut sources: Vec<String> = needed
         .iter()
         .map(|helper| {
-            let (_, _, source) = row(*helper);
-            let source = without_head(source);
+            let source = without_head(source(*helper));
             match &name {
                 Some(_) if has_copied => with_at(&source),
                 Some(name) => source.replace("{FILE}", name),

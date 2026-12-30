@@ -5,6 +5,7 @@ use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::heads::head;
 use crate::backend::rust::values::holding::of_items;
+use crate::backend::rust::values::written::written;
 use crate::form::rust::{Expr, LineAt, Sign, Stmt, StmtKind};
 use crate::source::Span;
 
@@ -62,6 +63,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::Return(inner) => bracketed(format!("return {}", value(inner, 0)), 0, around),
         Expr::Call { function, args } => format!("{function}({})", list(args)),
         Expr::Help { helper, args } => format!("{}({})", path(*helper), list(args)),
+        Expr::Written(parts) => written(parts, around),
         Expr::Method { on, name, args } => format!("{}.{name}({})", receiver(on), list(args)),
         Expr::Field { of, name } => format!("{}.{name}", value(of, DOT)),
         _ => longer(one, around),

@@ -163,6 +163,8 @@ pub enum Expr {
         ty: String,
         args: Vec<Expr>,
     },
+    /// Rust that is written out, with values between its parts.
+    Written(Vec<Result<String, Expr>>),
     /// `on.name(args)`
     Method {
         on: Box<Expr>,

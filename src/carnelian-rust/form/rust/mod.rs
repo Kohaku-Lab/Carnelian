@@ -3,6 +3,7 @@
 mod declarations;
 mod helpers;
 mod module;
+mod names;
 mod python;
 mod signs;
 mod statements;

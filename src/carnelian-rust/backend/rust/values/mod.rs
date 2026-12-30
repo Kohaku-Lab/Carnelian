@@ -3,6 +3,7 @@
 mod heads;
 mod holding;
 mod value;
+mod written;
 
 pub use heads::head;
 pub use holding::of_nothing;
