@@ -29,6 +29,7 @@ pub mod own;
 pub mod random;
 #[cfg(feature = "serde")]
 pub use serde;
+pub mod shared;
 #[cfg(feature = "signal")]
 pub mod signal;
 #[cfg(feature = "term")]
@@ -43,3 +44,4 @@ pub use hashbrown::Equivalent;
 pub use once::Once;
 pub use records::{FieldError, FromJson, JsonReader, JsonToken, JsonWriter, ToJson};
 pub use set::{IntoMembers, Members, Set};
+pub use shared::plain::{List, Shared};

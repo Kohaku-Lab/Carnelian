@@ -38,6 +38,13 @@ impl JsonWriter {
         out.text
     }
 
+    /// Writes what stands at `address` and has several names. It cannot be inside itself.
+    pub(crate) fn shared(&mut self, address: usize, value: &impl ToJson) {
+        assert!(self.active.insert(address), "JSON cannot contain a value inside itself");
+        value.to_json(self);
+        self.active.remove(&address);
+    }
+
     /// Appends a null value.
     pub fn null(&mut self) {
         self.text.push_str("null");
@@ -199,10 +206,7 @@ impl<T: ToJson> ToJson for Rc<RefCell<T>> {
             return self.borrow().to_json(out);
         }
 
-        let address = Rc::as_ptr(self).addr();
-        assert!(out.active.insert(address), "JSON cannot contain a value inside itself");
-        self.borrow().to_json(out);
-        out.active.remove(&address);
+        out.shared(Rc::as_ptr(self).addr(), &*self.borrow());
     }
 }
 

@@ -114,11 +114,13 @@ dependencies = [
  "hashbrown",
  "hmac",
  "indexmap",
+ "libc",
  "log",
  "md-5",
  "num-bigint",
  "num-integer",
  "num-traits",
+ "pyo3",
  "serde",
  "sha1",
  "sha2",
@@ -127,6 +129,7 @@ dependencies = [
  "similar",
  "tempfile",
  "ureq",
+ "windows-sys",
 ]
 
 [[package]]
