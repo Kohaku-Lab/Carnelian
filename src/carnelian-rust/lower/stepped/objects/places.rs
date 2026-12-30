@@ -60,6 +60,7 @@ impl<'s> Stepped<'s, '_> {
             Make::Float(number) => ExprKind::Float(*number),
             Make::Bool(value) => ExprKind::Bool(*value),
             Make::Text(text) => ExprKind::Text(text.clone()),
+            Make::Written(span) => ExprKind::Text(self.low.written_span(*span)),
             Make::Bytes(all) => ExprKind::Bytes(all.clone()),
             Make::Nothing => ExprKind::Nothing,
 

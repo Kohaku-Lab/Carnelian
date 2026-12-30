@@ -171,13 +171,10 @@ impl<'s> Stepped<'s, '_> {
 
             Way::Stop => match with {
                 Some(slot) if self.body.slots[slot].kind == Kind::Value => {
-                    let (value, line) = (self.local(slot), self.low.line(self.span));
-                    let said = self.low.read(&value);
-                    let template = "{}, line {}".to_owned();
-                    StmtKind::Value(Expr::Call {
-                        function: "panic!".to_owned(),
-                        args: vec![Expr::Text(template), said, line],
-                    })
+                    let args = vec![self.low.plain(&self.local(slot))];
+                    let template = format!("{}{{}}", self.low.stop_at(self.span));
+                    let condition = Box::new(Expr::Bool(false));
+                    StmtKind::Value(Expr::Assert { condition, template, args })
                 }
 
                 _ => {

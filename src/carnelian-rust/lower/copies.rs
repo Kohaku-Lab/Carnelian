@@ -193,7 +193,7 @@ impl Lowerer<'_> {
     }
 
     /// How the program writes the text at `span`.
-    fn written_span(&self, span: Span) -> String {
+    pub fn written_span(&self, span: Span) -> String {
         let (file, span) = self.resolve_span(span);
         file.text[span.start..span.end].to_owned()
     }

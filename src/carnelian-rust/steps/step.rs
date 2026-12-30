@@ -111,6 +111,8 @@ pub enum Make {
     Float(f64),
     Bool(bool),
     Text(String),
+    /// What stands in this part of the program, as a text.
+    Written(Span),
     Bytes(Vec<u8>),
     Nothing,
     /// A value that the file, a class or an enum gives a name.

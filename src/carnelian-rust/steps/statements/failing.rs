@@ -1,8 +1,8 @@
 //! Errors: where they go, and what happens on the way.
 
-use crate::program::{Exit, Expr, ExprKind, Handler, Rescue, Try};
+use crate::program::{Exit, Expr, ExprKind, Handler, Rescue, Spec, Try};
 use crate::steps::writer::Writer;
-use crate::steps::{Caught, Does, Kind, Slot, Step, Way};
+use crate::steps::{Caught, Does, Kind, Make, Slot, Step, Way};
 use crate::types::Type;
 
 impl Writer {
@@ -114,17 +114,66 @@ impl Writer {
         Caught { errors: handler.errors.clone(), into, body }
     }
 
-    /// `assert condition, message`.
-    pub fn asserts(&mut self, condition: &Expr, message: Option<&Expr>, show_values: bool) {
-        if show_values {
-            self.misses("an `assert` that shows its values");
-        }
+    /// `assert condition, message`. Without a message it says what the program does, and the two values that were
+    /// compared if it `shows_values`.
+    pub fn asserts(&mut self, condition: &Expr, message: Option<&Expr>, shows_values: bool) {
+        let (on, pair) = match shows_values {
+            true => self.asks(condition),
+            false => (self.value(condition), None),
+        };
 
-        let on = self.value(condition);
         let no = self.block(|writer| {
-            let said = message.map(|message| writer.value(message));
-            writer.leave(Way::Stop, said);
+            let said = match message {
+                Some(message) => writer.value(message),
+                None => writer.says(condition, pair),
+            };
+            writer.leave(Way::Stop, Some(said));
         });
         self.push(Step::Choose { on, yes: Vec::new(), no });
+    }
+
+    /// Whether a condition holds, and the two values that it compares, if it does nothing else.
+    fn asks(&mut self, condition: &Expr) -> (Slot, Option<[Slot; 2]>) {
+        let (test, is_not) = match &condition.kind {
+            ExprKind::Not(inner) => (&**inner, true),
+            _ => (condition, false),
+        };
+        let compares = match &test.kind {
+            ExprKind::Compare { .. } | ExprKind::Contains { .. } => true,
+            ExprKind::CallMethod { name, .. } => name == "__eq__",
+            _ => false,
+        };
+
+        let Some((does, args)) = compares.then(|| self.does(test)).flatten() else {
+            return (self.value(condition), None);
+        };
+        let pair = match (&does, args.as_slice()) {
+            // The program says the item first.
+            (Does::Contains, [of, item]) => Some([*item, *of]),
+            (_, [left, right]) => Some([*left, *right]),
+            _ => None,
+        };
+
+        let mut on = self.call(does, args, Type::Bool);
+        if is_not {
+            on = self.call(Does::Not, vec![on], Type::Bool);
+        }
+        (on, pair)
+    }
+
+    /// What an `assert` without a message says.
+    fn says(&mut self, condition: &Expr, pair: Option<[Slot; 2]>) -> Slot {
+        let written = self.make(Make::Written(condition.span), Type::Str);
+        let (mut pieces, mut args) =
+            (vec![Ok("assert ".to_owned()), Err(Spec::default())], vec![written]);
+
+        for (name, value) in
+            ["\n  left = ", ", right = "].into_iter().zip(pair.into_iter().flatten())
+        {
+            pieces.push(Ok(name.to_owned()));
+            pieces.push(Err(Spec { repr: true, ..Spec::default() }));
+            args.push(value);
+        }
+        self.call(Does::Format(pieces), args, Type::Str)
     }
 }
