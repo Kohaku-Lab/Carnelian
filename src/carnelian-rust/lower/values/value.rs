@@ -74,24 +74,24 @@ impl Lowerer<'_> {
     /// Arithmetic, negation, or set/dict union operators.
     fn combined(&mut self, value: &program::Expr) -> (Expr, Rep) {
         if let ExprKind::Arithmetic { op, left, right } = &value.kind {
-            if left.ty == Type::BigInt {
-                return (self.big_operation(*op, left, right, value.span), Rep::New);
-            }
-
-            if matches!(left.ty, Type::Rust(_)) {
-                let (left, right) = (self.owned(left), self.owned(right));
-                return (Expr::binary(left, Sign::Op(*op), right), Rep::New);
-            }
-            if matches!(value.ty, Type::Set(_) | Type::Dict(..)) {
-                let (left, right) = (self.read(left), self.read(right));
-                return (Expr::binary(left, Sign::Op(*op), right), Rep::New);
-            }
+            let (a, b) = match (&left.ty, &right.ty) {
+                (Type::BigInt, _) => {
+                    return (self.big_operation(*op, left, right, value.span), Rep::New)
+                }
+                (Type::Rust(_), _) | (_, Type::Rust(_)) => (self.owned(left), self.owned(right)),
+                (Type::Set(_) | Type::Dict(..), _) => (self.read(left), self.read(right)),
+                _ => return (self.arithmetic(value), Rep::Plain),
+            };
+            return (Expr::binary(a, Sign::Op(*op), b), Rep::New);
         }
 
         if let ExprKind::Negate(inner) = &value.kind {
-            if inner.ty == Type::BigInt {
-                return (Expr::Negate(Box::new(self.read(inner))), Rep::New);
-            }
+            let arg = match inner.ty {
+                Type::BigInt => self.read(inner),
+                Type::Rust(_) => self.owned(inner),
+                _ => return (self.arithmetic(value), Rep::Plain),
+            };
+            return (Expr::Negate(Box::new(arg)), Rep::New);
         }
         (self.arithmetic(value), Rep::Plain)
     }

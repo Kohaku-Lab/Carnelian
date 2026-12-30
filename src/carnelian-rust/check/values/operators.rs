@@ -33,6 +33,13 @@ impl Checker {
         if let Some(one) = self.special(&inner, "__neg__", Vec::new(), span) {
             return (one.kind, one.ty);
         }
+
+        if matches!(inner.ty, Type::Rust(_)) {
+            if let Some(ty) = self.rust_negative(&inner.ty) {
+                self.hands_on(&inner, span.end);
+                return (ExprKind::Negate(Box::new(inner)), ty);
+            }
+        }
         let inner = self.number(inner, "-");
         let ty = inner.ty.clone();
         (ExprKind::Negate(Box::new(inner)), ty)
@@ -78,7 +85,7 @@ impl Checker {
 
         let ty = match (op, &left.ty, &right.ty) {
             (_, Type::Broken, _) | (_, _, Type::Broken) => return self.broken(),
-            (_, Type::Rust(_), Type::Rust(_)) => {
+            (_, Type::Rust(_), _) | (_, _, Type::Rust(_)) => {
                 return self.crate_operation(op, left, right, span)
             }
 
@@ -131,25 +138,6 @@ impl Checker {
         let write = format!("{}(...)", base.widened());
         self.wrong_type(span, message, "take the value first", write);
         self.broken()
-    }
-
-    /// The two operands consumed by a Rust operation.
-    fn crate_operation(
-        &mut self,
-        op: tree::Op,
-        left: Expr,
-        right: Expr,
-        span: Span,
-    ) -> (ExprKind, Type) {
-        let Some(ty) = self.rust_sum(op, &left.ty, &right.ty) else {
-            let message = format!("`{}` cannot combine {} and {}", op.mark(), left.ty, right.ty);
-            self.wrong(Kind::Type, span, message);
-            return self.broken();
-        };
-        self.hands_on(&left, left.span.end);
-        self.hands_on(&right, right.span.end);
-        let (left, right) = (Box::new(left), Box::new(right));
-        (ExprKind::Arithmetic { op, left, right }, ty)
     }
 
     /// Promotes integers before arithmetic, keeping counts as machine integers.

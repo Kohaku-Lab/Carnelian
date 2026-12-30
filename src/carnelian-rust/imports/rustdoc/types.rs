@@ -225,7 +225,7 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
 
     // `PartialEq<Other>` says nothing about two of the same.
     let path = doc.path(of.get("id"))?;
-    let binary = matches!(path.as_str(), "std::ops::Add" | "std::ops::Sub");
+    let binary = Impl::binary(&path);
     let is_itself = |ty: &&Json| **ty == *one.get("for") || ty.get("generic").text() == "Self";
     if !binary && path != FROM && !types_of(of).iter().all(is_itself) {
         return None;

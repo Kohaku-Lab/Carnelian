@@ -4982,6 +4982,30 @@ impl std::ops::Add type std::num::Wrapping 1 int usize 0 + ref std::num::Wrappin
 impl std::ops::Add type std::time::Duration 0 0 + type std::time::Duration 0 Output type std::time::Duration 0
 impl std::ops::Add type std::time::Instant 0 0 + type std::time::Duration 0 Output type std::time::Instant 0
 impl std::ops::Add type std::time::SystemTime 0 0 + type std::time::Duration 0 Output type std::time::SystemTime 0
+impl std::ops::Add ref std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128
+impl std::ops::Add ref std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16
+impl std::ops::Add ref std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32
+impl std::ops::Add ref std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64
+impl std::ops::Add ref std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8
+impl std::ops::Add ref std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize
+impl std::ops::Add ref std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128
+impl std::ops::Add ref std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16
+impl std::ops::Add ref std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32
+impl std::ops::Add ref std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64
+impl std::ops::Add ref std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8
+impl std::ops::Add ref std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize
+impl std::ops::Add ref std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128
+impl std::ops::Add ref std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16
+impl std::ops::Add ref std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32
+impl std::ops::Add ref std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64
+impl std::ops::Add ref std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8
+impl std::ops::Add ref std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize
+impl std::ops::Add ref std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128
+impl std::ops::Add ref std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16
+impl std::ops::Add ref std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32
+impl std::ops::Add ref std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64
+impl std::ops::Add ref std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8
+impl std::ops::Add ref std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize
 impl std::ops::AddAssign type std::num::Saturating 1 int i128 0 -
 impl std::ops::AddAssign type std::num::Saturating 1 int i16 0 -
 impl std::ops::AddAssign type std::num::Saturating 1 int i32 0 -
@@ -5170,30 +5194,133 @@ impl std::ops::DerefMut type std::collections::binary_heap::PeekMut 1 open T 1 T
 impl std::ops::DerefMut type std::ffi::OsString 0 0 -
 impl std::ops::DerefMut type std::io::IoSliceMut 0 0 -
 impl std::ops::DerefMut type std::path::PathBuf 0 0 -
-impl std::ops::Div type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
-impl std::ops::Div type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
-impl std::ops::Div type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
-impl std::ops::Div type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
-impl std::ops::Div type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
-impl std::ops::Div type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
-impl std::ops::Div type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
-impl std::ops::Div type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
-impl std::ops::Div type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
-impl std::ops::Div type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
-impl std::ops::Div type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
-impl std::ops::Div type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
-impl std::ops::Div type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
-impl std::ops::Div type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
-impl std::ops::Div type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
-impl std::ops::Div type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
-impl std::ops::Div type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
-impl std::ops::Div type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
-impl std::ops::Div type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
-impl std::ops::Div type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
-impl std::ops::Div type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
-impl std::ops::Div type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
-impl std::ops::Div type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
-impl std::ops::Div type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::Div int u128 0 + type std::num::NonZero 1 int u128 Output int u128
+impl std::ops::Div int u16 0 + type std::num::NonZero 1 int u16 Output int u16
+impl std::ops::Div int u32 0 + type std::num::NonZero 1 int u32 Output int u32
+impl std::ops::Div int u64 0 + type std::num::NonZero 1 int u64 Output int u64
+impl std::ops::Div int u8 0 + type std::num::NonZero 1 int u8 Output int u8
+impl std::ops::Div int usize 0 + type std::num::NonZero 1 int usize Output int usize
+impl std::ops::Div type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Div type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Div type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Div type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Div type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Div type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Div type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Div type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Div type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Div type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Div type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Div type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Div type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Div type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Div type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Div type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Div type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Div type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Div type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Div type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Div type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Div type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Div type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Div type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Div type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Div type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Div type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Div type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Div type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Div type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Div type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Div type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Div type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Div type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Div type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Div type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Div type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Div type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Div type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Div type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Div type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Div type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Div type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Div type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Div type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Div type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Div type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Div type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Div type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Div type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Div type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Div type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Div type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Div type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Div type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Div type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Div type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Div type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Div type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Div type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Div type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Div type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Div type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Div type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Div type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Div type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Div type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Div type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Div type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Div type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Div type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Div type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Div type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Div type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Div type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Div type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Div type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Div type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Div type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Div type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Div type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Div type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Div type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Div type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Div type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Div type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Div type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Div type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Div type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Div type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Div type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Div type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Div type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Div type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Div type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Div type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Div type std::time::Duration 0 0 + int u32 Output type std::time::Duration 0
+impl std::ops::Div ref std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128
+impl std::ops::Div ref std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16
+impl std::ops::Div ref std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32
+impl std::ops::Div ref std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64
+impl std::ops::Div ref std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8
+impl std::ops::Div ref std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize
+impl std::ops::Div ref std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128
+impl std::ops::Div ref std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16
+impl std::ops::Div ref std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32
+impl std::ops::Div ref std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64
+impl std::ops::Div ref std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8
+impl std::ops::Div ref std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize
+impl std::ops::Div ref std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128
+impl std::ops::Div ref std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16
+impl std::ops::Div ref std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32
+impl std::ops::Div ref std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64
+impl std::ops::Div ref std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8
+impl std::ops::Div ref std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize
+impl std::ops::Div ref std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128
+impl std::ops::Div ref std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16
+impl std::ops::Div ref std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32
+impl std::ops::Div ref std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64
+impl std::ops::Div ref std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8
+impl std::ops::Div ref std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize
 impl std::ops::DivAssign type std::num::Saturating 1 int i128 0 -
 impl std::ops::DivAssign type std::num::Saturating 1 int i16 0 -
 impl std::ops::DivAssign type std::num::Saturating 1 int i32 0 -
@@ -5227,30 +5354,128 @@ impl std::ops::Drop type std::collections::vec_deque::Drain 1 open T 1 T 0 -
 impl std::ops::Drop type std::ffi::CString 0 0 -
 impl std::ops::Drop type std::io::BufWriter 1 open W 1 W 2 ?Sized std::io::Write -
 impl std::ops::Drop type std::string::Drain 0 0 -
-impl std::ops::Mul type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
-impl std::ops::Mul type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
-impl std::ops::Mul type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
-impl std::ops::Mul type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
-impl std::ops::Mul type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
-impl std::ops::Mul type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
-impl std::ops::Mul type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
-impl std::ops::Mul type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
-impl std::ops::Mul type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
-impl std::ops::Mul type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
-impl std::ops::Mul type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
-impl std::ops::Mul type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
-impl std::ops::Mul type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
-impl std::ops::Mul type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
-impl std::ops::Mul type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
-impl std::ops::Mul type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
-impl std::ops::Mul type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
-impl std::ops::Mul type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
-impl std::ops::Mul type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
-impl std::ops::Mul type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
-impl std::ops::Mul type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
-impl std::ops::Mul type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
-impl std::ops::Mul type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
-impl std::ops::Mul type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::Mul int u32 0 + type std::time::Duration 0 Output type std::time::Duration 0
+impl std::ops::Mul type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Mul type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Mul type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Mul type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Mul type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Mul type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Mul type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Mul type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Mul type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Mul type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Mul type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Mul type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Mul type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Mul type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Mul type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Mul type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Mul type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Mul type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Mul type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Mul type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Mul type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Mul type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Mul type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Mul type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Mul type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Mul type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Mul type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Mul type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Mul type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Mul type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Mul type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Mul type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Mul type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Mul type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Mul type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Mul type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Mul type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Mul type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Mul type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Mul type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Mul type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Mul type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Mul type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Mul type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Mul type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Mul type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Mul type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Mul type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Mul type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Mul type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Mul type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Mul type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Mul type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Mul type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Mul type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Mul type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Mul type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Mul type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Mul type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Mul type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Mul type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Mul type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Mul type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Mul type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Mul type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Mul type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Mul type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Mul type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Mul type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Mul type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Mul type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Mul type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Mul type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Mul type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Mul type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Mul type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Mul type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Mul type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Mul type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Mul type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Mul type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Mul type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Mul type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Mul type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Mul type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Mul type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Mul type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Mul type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Mul type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Mul type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Mul type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Mul type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Mul type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Mul type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Mul type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Mul type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Mul type std::time::Duration 0 0 + int u32 Output type std::time::Duration 0
+impl std::ops::Mul ref std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128
+impl std::ops::Mul ref std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16
+impl std::ops::Mul ref std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32
+impl std::ops::Mul ref std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64
+impl std::ops::Mul ref std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8
+impl std::ops::Mul ref std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize
+impl std::ops::Mul ref std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128
+impl std::ops::Mul ref std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16
+impl std::ops::Mul ref std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32
+impl std::ops::Mul ref std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64
+impl std::ops::Mul ref std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8
+impl std::ops::Mul ref std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize
+impl std::ops::Mul ref std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128
+impl std::ops::Mul ref std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16
+impl std::ops::Mul ref std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32
+impl std::ops::Mul ref std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64
+impl std::ops::Mul ref std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8
+impl std::ops::Mul ref std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize
+impl std::ops::Mul ref std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128
+impl std::ops::Mul ref std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16
+impl std::ops::Mul ref std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32
+impl std::ops::Mul ref std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64
+impl std::ops::Mul ref std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8
+impl std::ops::Mul ref std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize
 impl std::ops::MulAssign type std::num::Saturating 1 int i128 0 -
 impl std::ops::MulAssign type std::num::Saturating 1 int i16 0 -
 impl std::ops::MulAssign type std::num::Saturating 1 int i32 0 -
@@ -5325,30 +5550,132 @@ impl std::ops::Not type std::num::Wrapping 1 int u32 0 - Output type std::num::W
 impl std::ops::Not type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
 impl std::ops::Not type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
 impl std::ops::Not type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
-impl std::ops::Rem type std::num::Saturating 1 int i128 0 - Output type std::num::Saturating 1 int i128
-impl std::ops::Rem type std::num::Saturating 1 int i16 0 - Output type std::num::Saturating 1 int i16
-impl std::ops::Rem type std::num::Saturating 1 int i32 0 - Output type std::num::Saturating 1 int i32
-impl std::ops::Rem type std::num::Saturating 1 int i64 0 - Output type std::num::Saturating 1 int i64
-impl std::ops::Rem type std::num::Saturating 1 int i8 0 - Output type std::num::Saturating 1 int i8
-impl std::ops::Rem type std::num::Saturating 1 int isize 0 - Output type std::num::Saturating 1 int isize
-impl std::ops::Rem type std::num::Saturating 1 int u128 0 - Output type std::num::Saturating 1 int u128
-impl std::ops::Rem type std::num::Saturating 1 int u16 0 - Output type std::num::Saturating 1 int u16
-impl std::ops::Rem type std::num::Saturating 1 int u32 0 - Output type std::num::Saturating 1 int u32
-impl std::ops::Rem type std::num::Saturating 1 int u64 0 - Output type std::num::Saturating 1 int u64
-impl std::ops::Rem type std::num::Saturating 1 int u8 0 - Output type std::num::Saturating 1 int u8
-impl std::ops::Rem type std::num::Saturating 1 int usize 0 - Output type std::num::Saturating 1 int usize
-impl std::ops::Rem type std::num::Wrapping 1 int i128 0 - Output type std::num::Wrapping 1 int i128
-impl std::ops::Rem type std::num::Wrapping 1 int i16 0 - Output type std::num::Wrapping 1 int i16
-impl std::ops::Rem type std::num::Wrapping 1 int i32 0 - Output type std::num::Wrapping 1 int i32
-impl std::ops::Rem type std::num::Wrapping 1 int i64 0 - Output type std::num::Wrapping 1 int i64
-impl std::ops::Rem type std::num::Wrapping 1 int i8 0 - Output type std::num::Wrapping 1 int i8
-impl std::ops::Rem type std::num::Wrapping 1 int isize 0 - Output type std::num::Wrapping 1 int isize
-impl std::ops::Rem type std::num::Wrapping 1 int u128 0 - Output type std::num::Wrapping 1 int u128
-impl std::ops::Rem type std::num::Wrapping 1 int u16 0 - Output type std::num::Wrapping 1 int u16
-impl std::ops::Rem type std::num::Wrapping 1 int u32 0 - Output type std::num::Wrapping 1 int u32
-impl std::ops::Rem type std::num::Wrapping 1 int u64 0 - Output type std::num::Wrapping 1 int u64
-impl std::ops::Rem type std::num::Wrapping 1 int u8 0 - Output type std::num::Wrapping 1 int u8
-impl std::ops::Rem type std::num::Wrapping 1 int usize 0 - Output type std::num::Wrapping 1 int usize
+impl std::ops::Rem int u128 0 + type std::num::NonZero 1 int u128 Output int u128
+impl std::ops::Rem int u16 0 + type std::num::NonZero 1 int u16 Output int u16
+impl std::ops::Rem int u32 0 + type std::num::NonZero 1 int u32 Output int u32
+impl std::ops::Rem int u64 0 + type std::num::NonZero 1 int u64 Output int u64
+impl std::ops::Rem int u8 0 + type std::num::NonZero 1 int u8 Output int u8
+impl std::ops::Rem int usize 0 + type std::num::NonZero 1 int usize Output int usize
+impl std::ops::Rem type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Rem type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Rem type std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128 Output type std::num::Saturating 1 int i128
+impl std::ops::Rem type std::num::Saturating 1 int i128 0 + ref std::num::Saturating 1 int i128
+impl std::ops::Rem type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Rem type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Rem type std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16 Output type std::num::Saturating 1 int i16
+impl std::ops::Rem type std::num::Saturating 1 int i16 0 + ref std::num::Saturating 1 int i16
+impl std::ops::Rem type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Rem type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Rem type std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32 Output type std::num::Saturating 1 int i32
+impl std::ops::Rem type std::num::Saturating 1 int i32 0 + ref std::num::Saturating 1 int i32
+impl std::ops::Rem type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Rem type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Rem type std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64 Output type std::num::Saturating 1 int i64
+impl std::ops::Rem type std::num::Saturating 1 int i64 0 + ref std::num::Saturating 1 int i64
+impl std::ops::Rem type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Rem type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Rem type std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8 Output type std::num::Saturating 1 int i8
+impl std::ops::Rem type std::num::Saturating 1 int i8 0 + ref std::num::Saturating 1 int i8
+impl std::ops::Rem type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Rem type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Rem type std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize Output type std::num::Saturating 1 int isize
+impl std::ops::Rem type std::num::Saturating 1 int isize 0 + ref std::num::Saturating 1 int isize
+impl std::ops::Rem type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Rem type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Rem type std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128 Output type std::num::Saturating 1 int u128
+impl std::ops::Rem type std::num::Saturating 1 int u128 0 + ref std::num::Saturating 1 int u128
+impl std::ops::Rem type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Rem type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Rem type std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16 Output type std::num::Saturating 1 int u16
+impl std::ops::Rem type std::num::Saturating 1 int u16 0 + ref std::num::Saturating 1 int u16
+impl std::ops::Rem type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Rem type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Rem type std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32 Output type std::num::Saturating 1 int u32
+impl std::ops::Rem type std::num::Saturating 1 int u32 0 + ref std::num::Saturating 1 int u32
+impl std::ops::Rem type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Rem type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Rem type std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64 Output type std::num::Saturating 1 int u64
+impl std::ops::Rem type std::num::Saturating 1 int u64 0 + ref std::num::Saturating 1 int u64
+impl std::ops::Rem type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Rem type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Rem type std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8 Output type std::num::Saturating 1 int u8
+impl std::ops::Rem type std::num::Saturating 1 int u8 0 + ref std::num::Saturating 1 int u8
+impl std::ops::Rem type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Rem type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Rem type std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize Output type std::num::Saturating 1 int usize
+impl std::ops::Rem type std::num::Saturating 1 int usize 0 + ref std::num::Saturating 1 int usize
+impl std::ops::Rem type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Rem type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Rem type std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128 Output type std::num::Wrapping 1 int i128
+impl std::ops::Rem type std::num::Wrapping 1 int i128 0 + ref std::num::Wrapping 1 int i128
+impl std::ops::Rem type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Rem type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Rem type std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16 Output type std::num::Wrapping 1 int i16
+impl std::ops::Rem type std::num::Wrapping 1 int i16 0 + ref std::num::Wrapping 1 int i16
+impl std::ops::Rem type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Rem type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Rem type std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32 Output type std::num::Wrapping 1 int i32
+impl std::ops::Rem type std::num::Wrapping 1 int i32 0 + ref std::num::Wrapping 1 int i32
+impl std::ops::Rem type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Rem type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Rem type std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64 Output type std::num::Wrapping 1 int i64
+impl std::ops::Rem type std::num::Wrapping 1 int i64 0 + ref std::num::Wrapping 1 int i64
+impl std::ops::Rem type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Rem type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Rem type std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8 Output type std::num::Wrapping 1 int i8
+impl std::ops::Rem type std::num::Wrapping 1 int i8 0 + ref std::num::Wrapping 1 int i8
+impl std::ops::Rem type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Rem type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Rem type std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize Output type std::num::Wrapping 1 int isize
+impl std::ops::Rem type std::num::Wrapping 1 int isize 0 + ref std::num::Wrapping 1 int isize
+impl std::ops::Rem type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Rem type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Rem type std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128 Output type std::num::Wrapping 1 int u128
+impl std::ops::Rem type std::num::Wrapping 1 int u128 0 + ref std::num::Wrapping 1 int u128
+impl std::ops::Rem type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Rem type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Rem type std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16 Output type std::num::Wrapping 1 int u16
+impl std::ops::Rem type std::num::Wrapping 1 int u16 0 + ref std::num::Wrapping 1 int u16
+impl std::ops::Rem type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Rem type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Rem type std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32 Output type std::num::Wrapping 1 int u32
+impl std::ops::Rem type std::num::Wrapping 1 int u32 0 + ref std::num::Wrapping 1 int u32
+impl std::ops::Rem type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Rem type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Rem type std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64 Output type std::num::Wrapping 1 int u64
+impl std::ops::Rem type std::num::Wrapping 1 int u64 0 + ref std::num::Wrapping 1 int u64
+impl std::ops::Rem type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Rem type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Rem type std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8 Output type std::num::Wrapping 1 int u8
+impl std::ops::Rem type std::num::Wrapping 1 int u8 0 + ref std::num::Wrapping 1 int u8
+impl std::ops::Rem type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Rem type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Rem type std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize Output type std::num::Wrapping 1 int usize
+impl std::ops::Rem type std::num::Wrapping 1 int usize 0 + ref std::num::Wrapping 1 int usize
+impl std::ops::Rem ref std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128
+impl std::ops::Rem ref std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16
+impl std::ops::Rem ref std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32
+impl std::ops::Rem ref std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64
+impl std::ops::Rem ref std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8
+impl std::ops::Rem ref std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize
+impl std::ops::Rem ref std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128
+impl std::ops::Rem ref std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16
+impl std::ops::Rem ref std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32
+impl std::ops::Rem ref std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64
+impl std::ops::Rem ref std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8
+impl std::ops::Rem ref std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize
+impl std::ops::Rem ref std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128
+impl std::ops::Rem ref std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16
+impl std::ops::Rem ref std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32
+impl std::ops::Rem ref std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64
+impl std::ops::Rem ref std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8
+impl std::ops::Rem ref std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize
+impl std::ops::Rem ref std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128
+impl std::ops::Rem ref std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16
+impl std::ops::Rem ref std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32
+impl std::ops::Rem ref std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64
+impl std::ops::Rem ref std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8
+impl std::ops::Rem ref std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize
 impl std::ops::RemAssign type std::num::Saturating 1 int i128 0 -
 impl std::ops::RemAssign type std::num::Saturating 1 int i16 0 -
 impl std::ops::RemAssign type std::num::Saturating 1 int i32 0 -
@@ -5473,6 +5800,30 @@ impl std::ops::Sub type std::time::Duration 0 0 + type std::time::Duration 0 Out
 impl std::ops::Sub type std::time::Instant 0 0 + type std::time::Duration 0 Output type std::time::Instant 0
 impl std::ops::Sub type std::time::Instant 0 0 + type std::time::Instant 0 Output type std::time::Duration 0
 impl std::ops::Sub type std::time::SystemTime 0 0 + type std::time::Duration 0 Output type std::time::SystemTime 0
+impl std::ops::Sub ref std::num::Saturating 1 int i128 0 + type std::num::Saturating 1 int i128
+impl std::ops::Sub ref std::num::Saturating 1 int i16 0 + type std::num::Saturating 1 int i16
+impl std::ops::Sub ref std::num::Saturating 1 int i32 0 + type std::num::Saturating 1 int i32
+impl std::ops::Sub ref std::num::Saturating 1 int i64 0 + type std::num::Saturating 1 int i64
+impl std::ops::Sub ref std::num::Saturating 1 int i8 0 + type std::num::Saturating 1 int i8
+impl std::ops::Sub ref std::num::Saturating 1 int isize 0 + type std::num::Saturating 1 int isize
+impl std::ops::Sub ref std::num::Saturating 1 int u128 0 + type std::num::Saturating 1 int u128
+impl std::ops::Sub ref std::num::Saturating 1 int u16 0 + type std::num::Saturating 1 int u16
+impl std::ops::Sub ref std::num::Saturating 1 int u32 0 + type std::num::Saturating 1 int u32
+impl std::ops::Sub ref std::num::Saturating 1 int u64 0 + type std::num::Saturating 1 int u64
+impl std::ops::Sub ref std::num::Saturating 1 int u8 0 + type std::num::Saturating 1 int u8
+impl std::ops::Sub ref std::num::Saturating 1 int usize 0 + type std::num::Saturating 1 int usize
+impl std::ops::Sub ref std::num::Wrapping 1 int i128 0 + type std::num::Wrapping 1 int i128
+impl std::ops::Sub ref std::num::Wrapping 1 int i16 0 + type std::num::Wrapping 1 int i16
+impl std::ops::Sub ref std::num::Wrapping 1 int i32 0 + type std::num::Wrapping 1 int i32
+impl std::ops::Sub ref std::num::Wrapping 1 int i64 0 + type std::num::Wrapping 1 int i64
+impl std::ops::Sub ref std::num::Wrapping 1 int i8 0 + type std::num::Wrapping 1 int i8
+impl std::ops::Sub ref std::num::Wrapping 1 int isize 0 + type std::num::Wrapping 1 int isize
+impl std::ops::Sub ref std::num::Wrapping 1 int u128 0 + type std::num::Wrapping 1 int u128
+impl std::ops::Sub ref std::num::Wrapping 1 int u16 0 + type std::num::Wrapping 1 int u16
+impl std::ops::Sub ref std::num::Wrapping 1 int u32 0 + type std::num::Wrapping 1 int u32
+impl std::ops::Sub ref std::num::Wrapping 1 int u64 0 + type std::num::Wrapping 1 int u64
+impl std::ops::Sub ref std::num::Wrapping 1 int u8 0 + type std::num::Wrapping 1 int u8
+impl std::ops::Sub ref std::num::Wrapping 1 int usize 0 + type std::num::Wrapping 1 int usize
 impl std::ops::SubAssign type std::num::Saturating 1 int i128 0 -
 impl std::ops::SubAssign type std::num::Saturating 1 int i16 0 -
 impl std::ops::SubAssign type std::num::Saturating 1 int i32 0 -

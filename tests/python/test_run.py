@@ -457,6 +457,55 @@ def main():
     assert run(folder, program) == (0, "3 9 9\n", "")
 
 
+def test_crate_arithmetic_uses_both_operand_types(folder: Path):
+    """The operator's Rust output and integer width apply in either direction."""
+    program = """from rust.std.time import Duration as Span
+from rust.std.num import Wrapping
+from rust.chrono import Duration
+
+
+def times(n: int) -> int:
+    return (n * Span.from_secs(3)).as_secs()
+
+
+def main():
+    a = Wrapping(13)
+    b = Wrapping(4)
+    print((a / b)[0], (a % b)[0], (-a)[0], (a * b)[0], 13 / 4)
+    x = Span.from_secs(3)
+    x *= 5
+    print((x / 3).as_secs(), times(3), (2 * x).as_secs())
+    y = Duration.days(2)
+    y += Duration.days(1)
+    print((y * 2).num_days(), (-y).num_days())
+"""
+    assert run(folder, program) == (0, "3 1 -13 52 3.25\n5 9 30\n6 -3\n", "")
+    code, _, error = run(folder, program.replace("a / b", "a // b"))
+    assert code != 0 and "use Rust division: /" in error, error
+    code, _, error = run(folder, program.replace("times(3)", "times(-1)"))
+    assert code != 0 and "-1 does not fit here" in error, error
+
+
+def test_crate_unwrap_hints(folder: Path):
+    """Rust extraction methods get one repair each, without hiding real methods."""
+    program = """from rust.chrono import NaiveDate
+from rust.regex import Regex
+
+
+def main():
+    print(NaiveDate.from_ymd_opt(2026, 2, 30).unwrap())
+    print(NaiveDate.from_ymd_opt(2026, 3, 1).expect("day"))
+    print(NaiveDate.from_ymd_opt(2026, 4, 1).unwrap_or(None))
+    print(Regex("x").unwrap())
+    print(Regex("y").expect("match"))
+    print(Regex("z").unwrap_or(None))
+"""
+    code, _, error = run(folder, program)
+    assert code != 0 and error.count(" or stop") == 4, error
+    assert error.count("main.crn:") == 6, error
+    assert "if one is not None else None" in error and "except:" in error, error
+
+
 def test_crate_aliases_arithmetic_and_projected_bounds(folder: Path):
     """Read an alias and use the offset's Display implementation across a year boundary."""
     program = """from rust.chrono import DateTime, Datelike, Duration, TimeZone, Utc

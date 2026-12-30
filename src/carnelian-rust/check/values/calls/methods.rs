@@ -15,10 +15,13 @@ use crate::types::Type;
 impl Checker {
     /// `of.name(args)`, which is `call`.
     pub fn method(&mut self, of: &tree::Expr, name: &tree::Name, how: Written) -> (ExprKind, Type) {
-        let (args, call) = (how.args, how.call);
         let written = write_value(of);
         let mut of = self.value(of);
         self.inner_shape(&mut of);
+        if self.unwrap_hint(&of, &written, &name.text, how) {
+            return self.broken();
+        }
+
         if let Some(head) = self.method_of(&of.ty, &name.text) {
             if head.method_kind != crate::program::MethodKind::Instance {
                 return self.call_instance_associated(of, name, &head, how);
@@ -36,6 +39,18 @@ impl Checker {
         if let Some(call) = self.rust_default(&of, &name.text, how) {
             return call;
         }
+        self.language_method(of, &written, name, how)
+    }
+
+    /// Methods from a crate or the language after looking up the program's own definitions.
+    fn language_method(
+        &mut self,
+        of: Expr,
+        written: &str,
+        name: &tree::Name,
+        how: Written,
+    ) -> (ExprKind, Type) {
+        let (args, call) = (how.args, how.call);
         if let Some(what) = self.file_call(&of.ty, &name.text) {
             return self.call_on_file(of, what, how);
         }
@@ -54,11 +69,11 @@ impl Checker {
         }
 
         match Method::named(&of.ty, &name.text) {
-            Some(Method::Sort) => self.sort(of, &written, args, name.span),
+            Some(Method::Sort) => self.sort(of, written, args, name.span),
             Some(method) if method.is_source() => {
                 self.only_a_source(call, &format!("{written}.{}", name.text))
             }
-            Some(method) => self.of_the_language(method, (of, &written), name, args, call.span),
+            Some(method) => self.of_the_language(method, (of, written), name, args, call.span),
             None => {
                 self.no_attribute(&of, name);
                 self.not_called(args)
@@ -162,6 +177,44 @@ impl Checker {
             (Method::PopItem, _) if gives.can_change() => self.take_entry(of, gives, span),
             _ => {}
         }
+    }
+
+    /// A repair for Rust extraction methods on optional or fallible calls.
+    fn unwrap_hint(&mut self, of: &Expr, text: &str, method: &str, how: Written) -> bool {
+        if !matches!(method, "unwrap" | "expect" | "unwrap_or") {
+            return false;
+        }
+        let failed = matches!(of.kind, ExprKind::Broken)
+            && self.found.last().is_some_and(|d| d.kind == Kind::Error && d.span == of.span);
+        if failed {
+            self.found.pop();
+        } else if !matches!(of.ty, Type::Maybe(_)) {
+            return false;
+        }
+
+        let why = if failed { "this call may fail" } else { "this may be None" };
+        let message = format!("{why}; there is no `{method}` here");
+
+        let (hint, write) = match (method, how.args) {
+            ("unwrap_or", [arg]) if failed => {
+                let default = write_value(&arg.value);
+                (
+                    "handle the error",
+                    format!("try:\n    one = {text}\nexcept:\n    one = {default}"),
+                )
+            }
+
+            ("unwrap_or", [arg]) => {
+                let default = write_value(&arg.value);
+                (
+                    "check for None",
+                    format!("one = {text}\nvalue = one if one is not None else {default}"),
+                )
+            }
+            _ => ("stop there", format!("{text} or stop")),
+        };
+        self.wrong_type(how.call.span, message, hint, write);
+        true
     }
 
     /// `target += value`, where the target is a list.

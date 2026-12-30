@@ -66,7 +66,7 @@ impl Checker {
         let mut rules = self.all_apis().flat_map(|api| &api.impls).filter(|one| one.of == of);
         rules.find_map(|one| {
             let mut chosen = Chosen::new();
-            let binary = matches!(of, "std::ops::Add" | "std::ops::Sub");
+            let binary = Impl::binary(of);
             let has_all = fits(&one.target, ty, &mut chosen)
                 && (!binary || fits(one.item.as_ref()?, ty, &mut chosen))
                 && self.resolve_bounds(&one.open, &mut chosen, deep - 1).is_ok()

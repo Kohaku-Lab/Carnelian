@@ -204,8 +204,9 @@ pub fn root_of<'a>(doc: Doc<'a>) -> Option<&'a Json> {
 
 /// Whether a program can ask for a rule of the standard library: it knows the type and the trait.
 fn is_needed(one: &Impl, items: &BTreeMap<String, Item>) -> bool {
-    let is_known = matches!(&one.target, Shape::Type(path, _) if items.contains_key(path));
-    is_known && items.contains_key(&one.of)
+    let known = |ty: &Shape| matches!(ty, Shape::Type(path, _) if items.contains_key(path));
+    let right = Impl::binary(&one.of) && one.item.as_ref().is_some_and(known);
+    (known(&one.target) || right) && items.contains_key(&one.of)
 }
 
 /// The reason given by `#[must_use]`, or an empty string for the bare attribute.

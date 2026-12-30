@@ -77,7 +77,7 @@ pub(super) fn borrowed_item(
     Ok(())
 }
 
-/// The right operand of Add or Sub, defaulting to the left type.
+/// The right operand of a binary operator, defaulting to the left type.
 pub(super) fn operand(doc: Doc, of: &Json, scope: &Scope) -> Option<Shape> {
     match types_of(of).as_slice() {
         [] => scope.me.clone(),

@@ -125,6 +125,16 @@ pub struct Open {
     pub equalities: Vec<Equality>,
 }
 
+impl Impl {
+    /// Whether the implementation records the operator's right operand.
+    pub fn binary(path: &str) -> bool {
+        matches!(
+            path,
+            "std::ops::Add" | "std::ops::Sub" | "std::ops::Mul" | "std::ops::Div" | "std::ops::Rem"
+        )
+    }
+}
+
 /// An associated type and the shape it must have.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Equality {
