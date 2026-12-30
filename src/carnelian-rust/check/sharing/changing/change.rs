@@ -4,7 +4,7 @@ use crate::check::checker::Checker;
 use crate::check::sharing::objects::CONST;
 use crate::check::sharing::{Node, Nodes, Site};
 use crate::diagnostics::{Diagnostic, Kind};
-use crate::program::{Const, Expr, Role, VarId};
+use crate::program::{Const, Expr, Mode, Role, VarId};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -65,6 +65,14 @@ impl Checker {
         let mut changed = self.state.heap.reach(&lent);
         let types = self.changed_types(key);
         changed.retain(|node| self.may_be_changed(&types, node.ty()));
+
+        if changed.is_empty() {
+            let top = *self.above(root).last().unwrap();
+            if matches!(self.vars[top].role, Role::Param(Mode::Read) | Role::Me(Mode::Read)) {
+                self.read_only_argument(top, place, written, span);
+                return;
+            }
+        }
 
         if changed.iter().any(|node| node.param().is_some_and(|var| self.is_lent(var))) {
             self.changing.extend(types.into_iter().map(|ty| (self.at.clone(), ty)));

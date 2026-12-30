@@ -136,6 +136,27 @@ impl Checker {
         wrong
     }
 
+    /// A call needs mutable access even when its body makes no visible change.
+    pub(super) fn read_only_argument(
+        &mut self,
+        top: VarId,
+        place: &Expr,
+        written: &str,
+        span: Span,
+    ) {
+        let name = &self.vars[top].name;
+        let message = format!("`{name}` is read-only, and this call needs mutable access");
+        let mut wrong = Diagnostic::new(Kind::Type, span, message);
+        if let Some((means, word, at, insert)) = self.caller_repair(top, top) {
+            wrong = wrong.or(means, word).edit(Span::new(at, at), insert);
+        }
+
+        if self.never_copied(&place.ty).is_none() {
+            wrong = wrong.or("or pass `own` instead", format!("own = clone({written})"));
+        }
+        self.found.push(wrong);
+    }
+
     /// Suggests `mutable` or `take` on the signature when mutating a caller-owned value.
     fn caller_repair(
         &self,

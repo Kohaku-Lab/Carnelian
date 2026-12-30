@@ -1,0 +1,32 @@
+from std.datetime import DateTime
+
+
+class Label:
+    name: str
+
+
+class Desk:
+    label: Label
+
+    def reset(self):
+        rename(self.label)
+
+
+def rename(mutable label: Label):
+    label = Label("new")
+    print(label.name)
+
+
+def change(mutable day: DateTime):
+    day = day.replace(year=2025)
+    print(day.year)
+
+
+def show(mutable words: list[str]):
+    print(len(words))
+
+
+def outer(day: DateTime, label: Label, words: list[str]):
+    change(day)
+    rename(label)
+    show(words)
