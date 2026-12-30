@@ -21,6 +21,8 @@ pub enum How {
     /// It gets another one.
     Again,
     Used,
+    /// An assignment takes this slot as its value.
+    Assigned,
 }
 
 /// One time that a slot is named, with the blocks around it, and whether each repeats.
@@ -48,29 +50,30 @@ pub struct Slots {
     put_at_once: HashSet<Slot>,
     changes: HashSet<Slot>,
     used: HashSet<Slot>,
-    /// Unnamed pointers read just once in the block that made them.
+    /// Unnamed pointers assigned once, at their last use in the block that made them.
     pub movable: HashSet<Slot>,
 }
 
 impl Slots {
     /// Looks through the steps of a function.
     pub fn new(body: &Body) -> Self {
-        let mut all: Vec<Vec<Seen>> = vec![Vec::new(); body.slots.len()];
-        look(&body.lines, &mut Vec::new(), false, &mut |slot, seen| all[slot].push(seen));
+        let mut all = Vec::new();
+        look(&body.lines, &mut Vec::new(), false, &mut |slot, seen| all.push((slot, seen)));
 
         let mut slots = Slots { same: same(body, &all), ..Slots::default() };
         let mut joined: Vec<Vec<Seen>> = vec![Vec::new(); body.slots.len()];
-        for (slot, seen) in all.into_iter().enumerate() {
-            let is_line =
-                |one: &Seen| one.other.is_none_or(|other| slots.same[other] != slots.same[slot]);
-            joined[slots.same[slot]].extend(seen.into_iter().filter(is_line));
+        for (slot, seen) in all {
+            if seen.other.is_none_or(|other| slots.of(other) != slots.of(slot)) {
+                joined[slots.of(slot)].push(seen);
+            }
         }
 
         for (slot, seen) in joined.into_iter().enumerate() {
             let kept = &body.slots[slot];
-            let once = matches!(seen.as_slice(), [first, last] if first.how == How::First
-                && last.how == How::Used && first.around == last.around);
-            if once && kept.name.is_none() && crate::lower::stepped::is_pointer(kept) {
+            let moves = matches!(seen.as_slice(), [first, reads @ .., last]
+                if first.how == How::First && last.how == How::Assigned
+                && first.around == last.around && reads.iter().all(|one| one.how == How::Used));
+            if moves && kept.name.is_none() && crate::lower::stepped::is_pointer(kept) {
                 slots.movable.insert(slot);
             }
             slots.settle(slot, &seen, kept.given.is_some());
@@ -83,7 +86,8 @@ impl Slots {
     fn settle(&mut self, slot: Slot, seen: &[Seen], is_given: bool) {
         let overwritten = matches!(seen, [first, next, ..] if first.how == How::First
             && next.how == How::Again && first.around == next.around && first.at < next.at);
-        if !overwritten && seen.iter().any(|one| one.how == How::Used) {
+        let read = |one: &Seen| matches!(one.how, How::Used | How::Assigned);
+        if !overwritten && seen.iter().any(read) {
             self.used.insert(slot);
         }
         let gets = |how: How| seen.iter().filter(move |one| one.how == how).collect::<Vec<_>>();
@@ -113,7 +117,7 @@ impl Slots {
             let common = home.iter().zip(&one.around).take_while(|(a, b)| a == b).count();
             home.truncate(common);
         }
-        let first_line = |one: &Seen| one.lines_in(home.len());
+        let first_line = |one: &Seen| if one.around.len() == home.len() { one.at } else { 0 };
         let line = seen.iter().map(first_line).min().unwrap_or(0);
         let block = home.last().map_or(0, |(block, _)| *block);
         self.begins.entry((block, line)).or_default().push((slot, false));
@@ -151,26 +155,23 @@ impl Slots {
     }
 }
 
-impl Seen {
-    /// The line of the block at this depth in which it stands. Deeper ones do not say theirs.
-    fn lines_in(&self, depth: usize) -> usize {
-        match self.around.len() == depth {
-            true => self.at,
-            false => 0,
-        }
-    }
-}
-
 /// The slot that each one is the same variable as: one that only names all of another, where neither ever
 /// gets another value.
-fn same(body: &Body, all: &[Vec<Seen>]) -> Vec<Slot> {
-    let count = |slot: Slot, how: How| all[slot].iter().filter(|one| one.how == how).count();
-    let is_steady = |slot: Slot| count(slot, How::Again) == 0 && count(slot, How::First) <= 1;
+fn same(body: &Body, all: &[(Slot, Seen)]) -> Vec<Slot> {
+    let mut written = vec![false; body.slots.len()];
+    let mut changing = vec![false; body.slots.len()];
+    for (slot, seen) in all {
+        match seen.how {
+            How::First if !written[*slot] => written[*slot] = true,
+            How::First | How::Again => changing[*slot] = true,
+            How::Assigned | How::Used => {}
+        }
+    }
 
     let mut same: Vec<Slot> = (0..body.slots.len()).collect();
     names(&body.lines, &mut |into, from| {
         let from = same[from];
-        if !is_steady(into) || !is_steady(from) || body.slots[into].given.is_some() {
+        if changing[into] || changing[from] || body.slots[into].given.is_some() {
             return;
         }
 
@@ -248,8 +249,9 @@ fn in_step(step: &Step, found: &mut dyn FnMut(Slot, How)) {
             in_place(place, found);
             found(*into, How::First);
         }
+
         Step::Put { place, from } => {
-            found(*from, How::Used);
+            found(*from, How::Assigned);
             match place.path.is_empty() {
                 true => found(place.root, How::Again),
                 false => in_place(place, found),
@@ -281,7 +283,8 @@ fn in_step(step: &Step, found: &mut dyn FnMut(Slot, How)) {
 
 /// The slots on the way to a place.
 fn in_place(place: &Place, found: &mut dyn FnMut(Slot, How)) {
-    found(place.root, How::Used);
+    let how = if place.path.is_empty() { How::Assigned } else { How::Used };
+    found(place.root, how);
     for link in &place.path {
         if let Link::Item(at) | Link::Key(at) = link {
             found(*at, How::Used);

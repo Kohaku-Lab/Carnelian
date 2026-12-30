@@ -1,0 +1,14 @@
+"""A comprehension leaves no extra owner when the first name gets a new value."""
+
+
+def separate(numbers: view list[int]) -> own list[own list[int]]:
+    a = [n for n in numbers]
+    b = a
+    a = [9, 8]
+    b.sort()
+    return [a, b]
+
+
+def main():
+    print(separate([5, 2, 7]))
+    print(separate([]))
