@@ -394,6 +394,15 @@ def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder:
     """An `own` parameter is the thing itself in lines of Rust."""
     program = tmp_path / "raw.crn"
     program.write_text(RAW, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+        cwd=fixed_folder,
+        check=False,
+    )
+    assert (ran.returncode, ran.stdout) == (0, "[97, 98]\n"), ran.stderr
 
 
 GOING = """
@@ -444,7 +453,6 @@ def test_a_loop_stops_when_entries_come_or_go(loop: str, tmp_path: Path, fixed_f
         cwd=fixed_folder,
         check=False,
     )
-    assert (ran.returncode, ran.stdout) == (0, "[97, 98]\n"), ran.stderr
 
     said = io.StringIO()
     with contextlib.redirect_stdout(said), pytest.raises(RuntimeError, match="during iteration"):
