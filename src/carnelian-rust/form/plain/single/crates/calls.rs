@@ -2,7 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper};
-use crate::homes::Home;
+use crate::homes::{Home, Uses};
 use crate::layout;
 use crate::program::{FileCall, RustCall, RustName};
 use crate::steps::{Line, Slot, Step};
@@ -21,13 +21,14 @@ impl Plain<'_> {
             return self.no_rust("a crate call with missing inputs");
         }
 
+        let uses = Uses::of(self.body, &line.step);
         let mut inputs = Vec::with_capacity(args.len());
         if offset == 1 {
-            inputs.push(self.given(line, 0));
+            inputs.push(self.given_as(line, 0, uses.wants[0].1));
         }
         let arguments = call.args.iter().zip(&call.takes);
         for (at, (source, shape)) in (offset..).zip(arguments) {
-            let value = self.given(line, at);
+            let value = self.given_as(line, at, uses.wants[at].1);
             inputs.push(self.crate_arg(source, shape, args[at], value));
         }
 
