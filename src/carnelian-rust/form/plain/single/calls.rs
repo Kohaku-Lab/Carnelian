@@ -73,8 +73,10 @@ impl Plain<'_> {
             Does::Looks(false) => self.looked_at(args[0]),
 
             does => match crate::homes::operation(self.body, does, args, into) {
-                Some(contract) => self.filled(&contract, line, (does, args), into),
-                None => self.no_rust(&format!("{does:?}")),
+                Some(contract) if !contract.rust.is_empty() => {
+                    self.filled(&contract, line, (does, args), into)
+                }
+                _ => self.no_rust(&format!("{does:?}")),
             },
         }
     }

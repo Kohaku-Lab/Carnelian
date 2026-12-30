@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::form::declarations::{self, Errors};
-use crate::form::plain::{Places, Plain};
+use crate::form::plain::{todo, Places, Plain};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::homes::{effects, homes, AllEffects, Reach};
 use crate::program::{self, Function, Program, Variable};
@@ -59,7 +59,7 @@ impl Whole<'_> {
             Ok(body) => body,
             Err(missing) => {
                 let what = missing.first().map_or("this", |one| one.what);
-                let todo = Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")));
+                let todo = todo(what);
                 made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span: function.span }];
                 return;
             }
@@ -77,7 +77,7 @@ impl Whole<'_> {
 
         // Half of a function helps nobody.
         if let Some((what, span)) = plain.missing.take() {
-            let todo = Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")));
+            let todo = todo(&what);
             made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span }];
         }
     }

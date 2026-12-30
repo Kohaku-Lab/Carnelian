@@ -184,6 +184,12 @@ impl<'a> Plain<'a> {
     /// Stands for something that nothing here can write yet, and says so.
     pub fn no_rust(&mut self, what: &str) -> Expr {
         self.missing.get_or_insert_with(|| (what.to_owned(), self.span));
-        Expr::Name(format!("todo!({:?})", format!("no Rust yet for {what}")))
+        todo(what)
     }
+}
+
+/// What stands for something that nothing can write yet.
+pub fn todo(what: &str) -> Expr {
+    let said = format!("no Rust yet for {what}").replace('{', "{{").replace('}', "}}");
+    Expr::Name(format!("todo!({said:?})"))
 }

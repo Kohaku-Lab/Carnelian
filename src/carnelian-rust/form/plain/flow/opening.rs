@@ -2,6 +2,7 @@
 
 use crate::form::plain::Plain;
 use crate::form::rust::{Arm, Expr, StmtKind};
+use crate::homes::Home;
 use crate::layout::{name, type_name, variant_name};
 use crate::program::Variant;
 use crate::steps::{Line, Shape, Slot};
@@ -15,7 +16,7 @@ impl<'a> Plain<'a> {
         parts: &[Option<Slot>],
         no: &'a [Line],
     ) -> Vec<StmtKind> {
-        let subject = self.given(line, 0);
+        let subject = self.subject(line);
         let is_only = self.is_only(shape);
         let given: Vec<Slot> = parts.iter().flatten().copied().collect();
 
@@ -50,6 +51,19 @@ impl<'a> Plain<'a> {
             arms.push(Arm { pattern: "_".to_owned(), guard: None, body: self.lines(no) });
         }
         vec![StmtKind::Match { takes, subject, arms, at: None }]
+    }
+
+    /// A reference to the value, so that its parts are references too.
+    fn subject(&mut self, line: &Line) -> Expr {
+        let (slot, _) = self.homes.held[line.number][0];
+        let is_itself =
+            self.body.slots[slot].ty.is_plain() && self.homes.kinds[slot] == Home::Value;
+        let given = self.given(line, 0);
+        if is_itself {
+            given.borrow()
+        } else {
+            given
+        }
     }
 
     /// Whether a part of one of an enum is of the same enum, and stands in a box there.
