@@ -7,7 +7,14 @@ use crate::backend::python::functions::function;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
 use crate::lower::forms::{Binding, PyNear};
+use crate::program::by_steps;
 use crate::types::Type;
+
+/// A Python class's thread-local handle.
+const OWNER: &str = include_str!("sources/classes/owner.rs");
+
+/// Conversions for containers behind a shared handle.
+const COLLECTIONS: &str = include_str!("sources/classes/collections.rs");
 
 /// How a type of another file goes over.
 const NEAR: &str = include_str!("sources/near.rs");
@@ -47,6 +54,11 @@ pub mod python {
     out.line(0, "", None);
     add_to(out, one);
 
+    if by_steps() && (!one.classes.is_empty() || one.enums.iter().any(|e| e.local)) {
+        out.line(0, "", None);
+        out.line(1, body(OWNER), None);
+    }
+
     // What it adds.
     for one in &one.classes {
         class(out, one);
@@ -76,6 +88,7 @@ fn support(out: &mut Rust, one: &Binding) {
     out.line(2, body(COPIES), None);
 
     let more = [
+        (COLLECTIONS, by_steps()),
         (BIGINT, one.has(&|ty| *ty == Type::BigInt)),
         (DICTS, one.has(&|ty| matches!(ty, Type::Dict(..)))),
         (SETS, one.has(&|ty| matches!(ty, Type::Set(_)))),
@@ -144,6 +157,12 @@ fn add_to(out: &mut Rust, one: &Binding) {
 fn near(out: &mut Rust, one: &PyNear) {
     if !one.is_error {
         out.line(0, "", None);
-        out.line(1, &filled(NEAR, &[("TYPE", &one.rust), ("BINDING", &one.binding)]), None);
+        let get = if by_steps() {
+            "{BINDING}::crn::FromPython::from_python(given)"
+        } else {
+            "given.extract()"
+        };
+        let text = filled(NEAR, &[("GET", get), ("TYPE", &one.rust), ("BINDING", &one.binding)]);
+        out.line(1, &text, None);
     }
 }

@@ -17,7 +17,7 @@ fn class_accessor(owner: &str, which: &str) -> Expr {
 
 impl Lowerer<'_> {
     /// Whether this constant contains a pointer tied to the thread that made it.
-    fn local_constant(&self, ty: &Type) -> bool {
+    pub(super) fn thread_local(&self, ty: &Type) -> bool {
         by_steps() && self.has_pointer(ty, &[])
     }
 
@@ -39,7 +39,7 @@ impl Lowerer<'_> {
     pub fn constant(&mut self, one: &program::Const) -> Const {
         let ty = &one.value.ty;
         let is_made = !one.value.is_static_value();
-        let thread_local = is_made && self.local_constant(ty);
+        let thread_local = is_made && self.thread_local(ty);
         let (ty, value) = match ty {
             Type::Str if !is_made => ("&str".to_owned(), self.plain(&one.value)),
             Type::Bytes if !is_made => ("&[u8]".to_owned(), self.plain(&one.value)),
@@ -110,7 +110,7 @@ impl Lowerer<'_> {
             rust.insert_str(0, "self::");
         }
         let made = Expr::Name(rust);
-        if one.lazy && self.local_constant(ty) {
+        if one.lazy && self.thread_local(ty) {
             let read = Expr::name("|value| (**value).clone()");
             return (made.method("with", vec![read]), Rep::New);
         }
@@ -128,7 +128,7 @@ impl Lowerer<'_> {
         let owner = type_name(of);
         if lazy {
             let call = class_accessor(&owner, which);
-            if self.local_constant(ty) {
+            if self.thread_local(ty) {
                 return (call, Rep::New);
             }
             return if ty.is_plain() { (call.deref(), Rep::Plain) } else { (call, Rep::Ref) };

@@ -91,6 +91,25 @@ The call then stands in `py.detach(...)`, inside of `crn::run`, so that a stop i
 closure needs of an object is borrowed before it, because `PyRef` belongs to the lock. While it is borrowed, another thread that
 wants to change the object gets the error of PyO3.
 
+### Object handles in the step generator
+
+A class or an enum that can hold an object has just one field in its Python wrapper: `owner::Local<T>`.
+Plain enums need no thread check. The private fields of `Local` are the creating
+thread's `ThreadId` and a `ManuallyDrop<T>` holding the Rust handle. `Local::get` checks the thread
+before returning a reference. The generated accessors, methods, comparisons and conversions, including
+conversions inside collections, use that check. A fresh Python wrapper can hold the same Rust object.
+Neither `Local` nor the wrapper derives traits that read its contents. There are no Python references
+to traverse inside the handle.
+
+The GIL is not a condition of memory safety. Only the owner drops the handle. On another thread even
+changing the `Rc` count would be unsafe, so the handle and everything reachable from it can leak for the
+life of the process. Very late in thread shutdown, `std::thread::current()` can panic if Rust's thread
+state is already gone. A panic during destruction can abort the process.
+
+The checker propagates two facts from callees to callers. A known object access rules out releasing the
+GIL, including an explicit request. A `rust:` block or a call without a visible body rules out automatic
+release, but not an explicit request on a function that takes and returns plain data.
+
 ## Errors and stops
 
 `raised` finds out which error it has and makes its exception, with its fields, and does the same for the

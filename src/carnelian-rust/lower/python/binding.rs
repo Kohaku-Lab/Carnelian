@@ -9,9 +9,9 @@ use crate::lower::forms::{
 };
 use crate::lower::names::{field_name, method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shown, with_default};
-use crate::lower::python::enums::{from_near, outside, python_consts};
+use crate::lower::python::enums::{from_near, outside, python_consts, scalars};
 use crate::lower::values::kept;
-use crate::program::{is_public, Class, Function, Keeps, Mode, Param, Program};
+use crate::program::{by_steps, is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::stdlib::python_exception;
 use crate::types::Type;
 
@@ -92,6 +92,12 @@ impl Lowerer<'_> {
             methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
         }
 
+        if by_steps() {
+            for method in &mut methods {
+                method.local = method.method_kind == crate::program::MethodKind::Instance;
+                method.releases = false;
+            }
+        }
         let consts = if one.is_error { Vec::new() } else { python_consts(&one.name, &one.consts) };
 
         PyClass {
@@ -111,7 +117,7 @@ impl Lowerer<'_> {
     fn python_field(&mut self, field: &Param, is_error: bool) -> PyParam {
         let mut param = self.python_param(field, Way::Value);
         param.name = field_name(&field.name, is_error);
-        if field.boxed {
+        if field.boxed && !by_steps() {
             if let Some(inner) =
                 param.rust.strip_prefix("Option<").and_then(|s| s.strip_suffix('>'))
             {
@@ -153,7 +159,7 @@ impl Lowerer<'_> {
     pub fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
         let params = one.params.iter().map(|param| self.python_param(param, way(param)));
         let mut params: Vec<PyParam> = params.collect();
-        let itself = class.filter(|_| one.receiver == Some(Mode::Mutable));
+        let itself = class.filter(|_| !by_steps() && one.receiver == Some(Mode::Mutable));
         meet(&mut params, itself);
 
         let is_several = one.raises.len() > 1;
@@ -173,6 +179,7 @@ impl Lowerer<'_> {
             doc: one.doc.clone(),
             rust: if class.is_some() { method_name(&one.name) } else { name(&one.name) },
             method_kind: one.method_kind,
+            local: false,
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
             releases: one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one)),
@@ -266,22 +273,14 @@ fn may_hold(ty: &Type, changed: &Type) -> bool {
     ty == changed || **inside == *changed || may_hold(inside, changed)
 }
 
-/// Distinct types in the interface, including other files and nested collections.
-fn scalars(binding: &Binding) -> Vec<String> {
-    let mut seen = BTreeSet::new();
-    for ty in binding.types() {
-        ty.mapped(&mut |one| {
-            if matches!(one, Type::Distinct(..)) {
-                seen.insert(outside(&one));
-            }
-            one
-        });
-    }
-    seen.into_iter().collect()
-}
-
 /// How Python gives an argument.
 pub fn way(param: &Param) -> Way {
+    if by_steps()
+        && matches!(param.ty, Type::Class(..) | Type::Maybe(_) | Type::Enum(_))
+        && !param.ty.is_plain()
+    {
+        return Way::Look;
+    }
     match (param.mode, &param.ty) {
         (Mode::Read, Type::Str) => Way::Text,
         (Mode::Read, Type::Maybe(inner)) if !inner.is_plain() => Way::Maybe,

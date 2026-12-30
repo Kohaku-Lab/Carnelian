@@ -1,9 +1,14 @@
 //! Classes: the object of Rust in one of Python.
 
 use crate::backend::python::functions::{around, call, function, given, signature, taken};
+use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{PyClass, PyConst, PyFunction, PyParam};
 use crate::lower::is_lower_type;
+use crate::program::by_steps;
+
+/// How an object is carried between Python and Rust on one thread.
+const SHARED: &str = include_str!("sources/classes/shared.rs");
 
 /// Writes a class with its fields and methods, and how its objects go over.
 pub fn class(out: &mut Rust, one: &PyClass) {
@@ -12,13 +17,13 @@ pub fn class(out: &mut Rust, one: &PyClass) {
 
     // The object. `is_part` says that somebody else holds what it is a copy of.
     let allow = if is_lower_type(name) { "#[allow(non_camel_case_types)]\n" } else { "" };
+    let fields = if by_steps() {
+        format!("value: owner::Local<super::{name}>,")
+    } else {
+        format!("pub(crate) value: super::{name},\n    pub(crate) is_part: bool,")
+    };
     let holder = format!(
-        "\
-#[pyo3::pyclass(name = {:?})]
-{allow}pub struct {name} {{
-    pub(crate) value: super::{name},
-    pub(crate) is_part: bool,
-}}",
+        "#[pyo3::pyclass(name = {:?})]\n{allow}pub struct {name} {{\n    {fields}\n}}",
         one.python
     );
 
@@ -80,7 +85,12 @@ fn make(out: &mut Rust, one: &PyClass) {
     out.line(2, &format!("fn new({}) -> Self {{", params.join(", ")), origin);
 
     let value = format!("super::{}::new({})", one.name, names.join(", "));
-    out.line(3, &format!("Self {{ value: {value}, is_part: false }}"), origin);
+    let made = if by_steps() {
+        format!("Self::wrap({value})")
+    } else {
+        format!("Self {{ value: {value}, is_part: false }}")
+    };
+    out.line(3, &made, origin);
     out.line(2, "}", origin);
 }
 
@@ -103,7 +113,9 @@ fn made(out: &mut Rust, one: &PyFunction) {
         out.line(3, "let value = value.map_err(|error| raised(py, &error))?;", origin);
     }
     after.iter().for_each(|text| out.line(3, text, origin));
-    out.line(3, "Ok(Self { value, is_part: false })", origin);
+    let made =
+        if by_steps() { "Ok(Self::wrap(value))" } else { "Ok(Self { value, is_part: false })" };
+    out.line(3, made, origin);
     out.line(2, "}", origin);
 }
 
@@ -121,16 +133,21 @@ fn property(out: &mut Rust, field: &PyParam, class: &PyClass) {
         ""
     };
 
+    let (read, change) = if by_steps() {
+        ("self.handle()?.borrow()", "self.handle()?.borrow_mut()")
+    } else {
+        ("self.value", "self.changed()?")
+    };
     let text = format!(
         "\
 #[getter]
 {allow}fn get_{python}(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {{
-    self.value.{name}.to_python(py, crn::Owns::Nothing)
+    {read}.{name}.to_python(py, crn::Owns::Nothing)
 }}
 
 #[setter]
 {allow}fn set_{python}(&mut self, value: {ty}) -> pyo3::PyResult<()> {{
-    self.changed()?.{name} = {value};
+    {change}.{name} = {value};
     Ok(())
 }}"
     );
@@ -143,7 +160,11 @@ fn every_class(out: &mut Rust, one: &PyClass) {
     let says = |name: &str| one.methods.iter().any(|method| method.name == name);
 
     if one.is_equal && !says("__eq__") {
-        let text = "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n";
+        let text = if by_steps() {
+            "fn __eq__(&self, other: &Self) -> pyo3::PyResult<bool> {\n    Ok(self.handle()? == other.handle()?)\n}\n"
+        } else {
+            "fn __eq__(&self, other: &Self) -> bool {\n    self.value == other.value\n}\n"
+        };
         out.line(2, text, origin);
     }
 
@@ -154,11 +175,12 @@ fn every_class(out: &mut Rust, one: &PyClass) {
             format!("({name:?}, self.get_{name}(py)?)")
         });
         let shown: Vec<String> = shown.collect();
+        let check = if by_steps() { "self.handle()?;\n    " } else { "" };
 
         let text = format!(
             "\
 fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
-    crn::shown(py, {:?}, [{}])
+    {check}crn::shown(py, {:?}, [{}])
 }}
 ",
             one.python,
@@ -167,20 +189,47 @@ fn __repr__(&self, py: pyo3::Python<'_>) -> pyo3::PyResult<String> {{
         out.line(2, &text, origin);
     }
 
-    let text = "\
+    copies(out, one);
+}
+
+/// How an explicit Python copy becomes independent of its source.
+fn copies(out: &mut Rust, one: &PyClass) {
+    let text = if by_steps() {
+        "\
+fn __copy__(&self) -> pyo3::PyResult<Self> {
+    Ok(Self::wrap(carnelian_std::Apart::apart(self.handle()?)))
+}
+
+fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
+    self.__copy__()
+}"
+    } else {
+        "\
 fn __copy__(&self) -> Self {
     Self { value: Clone::clone(&self.value), is_part: false }
 }
 
 fn __deepcopy__(&self, _known: &pyo3::Bound<'_, pyo3::PyAny>) -> Self {
     self.__copy__()
-}";
-    out.line(2, text, origin);
+}"
+    };
+    out.line(2, text, Some(one.span));
+}
+
+/// How a class or enum with a handle goes over on its creating thread.
+pub fn shared(name: &str, python: &str, make: &str) -> String {
+    filled(SHARED, &[("MAKE", &deeper(make, 2)), ("TYPE", name), ("PYTHON", python)])
 }
 
 /// Writes how an object comes from Python and goes there.
 fn goes_over(out: &mut Rust, one: &PyClass) {
     let (name, python) = (&one.name, &one.python);
+    if by_steps() {
+        let make = "Ok(pyo3::Py::new(py, {TYPE}::wrap(self.clone()))?.into_any())";
+        let text = shared(name, python, make);
+        out.line(0, "", None);
+        return out.line(1, &text, Some(one.span));
+    }
 
     let text = format!(
         "\

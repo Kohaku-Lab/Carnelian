@@ -7,7 +7,7 @@ use crate::backend::python::functions::special::{
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
-use crate::program::{MethodKind, Passing};
+use crate::program::{by_steps, MethodKind, Passing};
 use crate::types::Type;
 
 /// Writes a function, or a method of `class`.
@@ -104,7 +104,9 @@ fn mark_of(one: &PyFunction, class: Option<&str>) -> Option<String> {
 /// Whether PyO3 can give the result to Python without more.
 fn goes_as_it_is(one: &PyFunction) -> bool {
     let is_ours = |ty: &Type| {
-        ty.key().is_some() || matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_))
+        ty.key().is_some()
+            || matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_))
+            || by_steps() && matches!(ty, Type::List(_))
     };
     one.owns == Owns::All && !one.gives.has(&is_ours) && one.name != "__iter__"
 }
@@ -117,6 +119,7 @@ fn head(one: &PyFunction, is_method: bool) -> String {
             Some(format!("_{}: &pyo3::Bound<'_, pyo3::types::PyType>", free(one, "cls")))
         }
 
+        (true, MethodKind::Instance) if one.local => Some("&self".to_owned()),
         (true, MethodKind::Instance) => Some(match (one.changes, one.meets_itself) {
             (_, true) => format!("mut {}: pyo3::PyRefMut<'_, Self>", free(one, "self_")),
             (true, _) => "&mut self".to_owned(),
@@ -146,21 +149,11 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     let (mut before, mut after) = (Vec::new(), Vec::new());
     let (me, itself) = (free(one, "me"), free(one, "self_"));
 
-    // Nothing that changes is there twice.
-    for param in &one.params {
-        for other in &param.meets {
-            let other = if other == "self" { &itself } else { other };
-            let object = match param.passing {
-                Passing::Options => format!("{}.map(|d| d.as_any().as_unbound())", param.name),
-                _ if param.is_given() => format!("{}.object()", param.name),
-                _ => format!("Some({}.as_any().as_unbound())", param.name),
-            };
-            before.push(format!("crn::apart({object}, {other}.as_ptr())?;"));
-        }
-    }
+    check_arguments(&mut before, &one.params, &itself);
 
     // What can be changed.
     match (one.changes, one.meets_itself) {
+        _ if one.local => before.push(format!("let {me} = self.handle()?;")),
         (_, true) => before.push(format!("let {me} = {itself}.changed()?;")),
         (true, _) => before.push(format!("let {me} = self.changed()?;")),
         _ => {}
@@ -195,6 +188,21 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
     (before, after)
 }
 
+/// Checks that nothing that changes is given twice.
+fn check_arguments(before: &mut Vec<String>, params: &[PyParam], itself: &str) {
+    for param in params {
+        for other in &param.meets {
+            let other = if other == "self" { itself } else { other };
+            let object = match param.passing {
+                Passing::Options => format!("{}.map(|d| d.as_any().as_unbound())", param.name),
+                _ if param.is_given() => format!("{}.object()", param.name),
+                _ => format!("Some({}.as_any().as_unbound())", param.name),
+            };
+            before.push(format!("crn::apart({object}, {other}.as_ptr())?;"));
+        }
+    }
+}
+
 /// The call of the function in Rust.
 pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
@@ -217,8 +225,10 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let of = match (class, one.method_kind, one.changes) {
         (None, _, _) => "super::".to_owned(),
         (Some(class), MethodKind::Static | MethodKind::Class, _) => format!("super::{class}::"),
-        (Some(_), MethodKind::Instance, true) => format!("{}.", free(one, "me")),
-        (Some(_), MethodKind::Instance, false) => "self.value.".to_owned(),
+        (Some(_), MethodKind::Instance, _) if one.local || one.changes => {
+            format!("{}.", free(one, "me"))
+        }
+        (Some(_), MethodKind::Instance, _) => "self.value.".to_owned(),
     };
     format!("{of}{}({args})", one.rust)
 }

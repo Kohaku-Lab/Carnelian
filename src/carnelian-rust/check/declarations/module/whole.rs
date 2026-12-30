@@ -51,21 +51,14 @@ pub fn check(
 
     checker.check_initializers(&program);
     checker.async_functions(&program);
+    checker.python_threads(&mut program);
     checker.decorators(module);
     checker.keeps_word(&program);
     checker.synthetic_names_in_rust(module, &program);
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
 
-    for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {
-        let single_message = class.fields.len() == 1 && class.fields[0].name == "message";
-        if !class.fields.is_empty()
-            && !single_message
-            && class.fields.iter().all(|f| checker.can_show(&f.ty))
-        {
-            class.fields.iter().for_each(|f| checker.note_shown(&f.ty));
-        }
-    }
+    checker.shown_errors(&program);
 
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
@@ -75,6 +68,19 @@ pub fn check(
 }
 
 impl Checker {
+    /// The fields needed to display an error without a message of its own.
+    fn shown_errors(&mut self, program: &Program) {
+        for class in program.classes.iter().filter(|c| c.is_error && !c.says.text) {
+            let single_message = class.fields.len() == 1 && class.fields[0].name == "message";
+            if !class.fields.is_empty()
+                && !single_message
+                && class.fields.iter().all(|f| self.can_show(&f.ty))
+            {
+                class.fields.iter().for_each(|f| self.note_shown(&f.ty));
+            }
+        }
+    }
+
     /// The declarations, each with what `implement` and the classes above add to it.
     fn whole_items(&mut self, module: &tree::Module) -> Vec<Item> {
         let mut items = self.separate_constants(&module.items);

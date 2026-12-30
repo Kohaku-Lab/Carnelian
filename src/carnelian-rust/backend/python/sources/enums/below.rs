@@ -8,7 +8,7 @@ impl {CLASS} {
     /// A value of this variant.
     fn new({PARAMS}) -> pyo3::PyClassInitializer<Self> {
         let value = super::{ENUM}::{VARIANT} { {VALUES} };
-        pyo3::PyClassInitializer::from({ENUM} { value }).add_subclass(Self)
+        pyo3::PyClassInitializer::from({BASE}).add_subclass(Self)
     }
 
     /// The parts, in the order in which a `case` names them.

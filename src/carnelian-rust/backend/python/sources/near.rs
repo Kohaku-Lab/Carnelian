@@ -2,7 +2,7 @@
 
 impl crn::FromPython for {TYPE} {
     fn from_python(given: &pyo3::Bound<'_, pyo3::PyAny>) -> pyo3::PyResult<Self> {
-        given.extract()
+        {GET}
     }
 }
 

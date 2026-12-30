@@ -1,10 +1,12 @@
 //! Enums as Python sees them, and what it knows from the bindings of other files.
 
+use std::collections::BTreeSet;
+
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
+use crate::lower::forms::{Binding, PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
 use crate::lower::names::{const_name, name, type_name, variant_name};
 use crate::lower::types::owned;
-use crate::program::{is_public, Const, Enum, Program};
+use crate::program::{by_steps, is_public, Const, Enum, Program};
 use crate::types::Type;
 
 impl Lowerer<'_> {
@@ -27,7 +29,16 @@ impl Lowerer<'_> {
             methods.map(|method| self.python_function(method, Some(&one.name))).collect();
         methods.extend(self.python_given(&one.name, &one.kept, &one.methods, program));
 
+        let local = self.thread_local(&one.ty);
+        if local {
+            for method in &mut methods {
+                method.local = method.method_kind == crate::program::MethodKind::Instance;
+                method.releases = false;
+            }
+        }
+
         PyEnum {
+            local,
             name: type_name(&one.name),
             python: one.name.clone(),
             doc: one.doc.clone(),
@@ -79,9 +90,23 @@ pub fn from_near(program: &Program) -> Vec<PyNear> {
     made.collect()
 }
 
+/// Distinct types in the interface, including other files and nested collections.
+pub fn scalars(binding: &Binding) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    for ty in binding.types() {
+        ty.mapped(&mut |one| {
+            if matches!(one, Type::Distinct(..)) {
+                seen.insert(outside(&one));
+            }
+            one
+        });
+    }
+    seen.into_iter().collect()
+}
+
 /// The Rust type of a value, seen from a module inside of the file.
 pub fn outside(ty: &Type) -> String {
-    match ty {
+    let inside = match ty {
         Type::List(item) => format!("Vec<{}>", outside(item)),
         Type::Set(item) => format!("carnelian_std::Set<{}>", outside(item)),
         Type::Dict(key, value) => {
@@ -97,5 +122,9 @@ pub fn outside(ty: &Type) -> String {
             Some(name) => format!("super::{}", type_name(name)),
             None => owned(ty),
         },
+    };
+    if by_steps() && matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) {
+        return format!("std::rc::Rc<std::cell::RefCell<{inside}>>");
     }
+    inside
 }

@@ -1,8 +1,8 @@
 //! What Python may use of a file.
 
 use crate::lower::forms::Expr;
-use crate::program::MethodKind;
 use crate::program::Passing;
+use crate::program::{by_steps, MethodKind};
 use crate::source::Span;
 use crate::types::Type;
 
@@ -60,6 +60,8 @@ pub struct PyClass {
 /// An enum with what Python sees of it.
 #[derive(Clone, Debug)]
 pub struct PyEnum {
+    /// Whether a variant can hold a handle that belongs to the creating thread.
+    pub local: bool,
     /// Its name in Rust.
     pub name: String,
     /// Its name in Python.
@@ -107,6 +109,8 @@ pub struct PyFunction {
     pub doc: Option<String>,
     /// Whether this method is an instance method, `@staticmethod`, or `@classmethod`.
     pub method_kind: MethodKind,
+    /// Whether the receiver is a handle kept on a Python thread.
+    pub local: bool,
     /// Whether a method changes its object.
     pub changes: bool,
     /// Whether others of Python run meanwhile.
@@ -225,6 +229,7 @@ impl PyParam {
         }
         let has_own = self.ty.has(&|ty| {
             matches!(ty, Type::BigInt | Type::Dict(..) | Type::Set(_) | Type::Distinct(..))
+                || by_steps() && matches!(ty, Type::Class(..) | Type::List(_) | Type::Enum(_))
         });
         self.is_kept() || self.rust.starts_with("Option<Box<") || has_own && !self.way.is_changed()
     }

@@ -1,13 +1,15 @@
 //! Enums: a class for all of its values, and one below it for each variant.
 
-use crate::backend::python::classes::class_attrs;
+use crate::backend::python::classes::{class_attrs, shared};
 use crate::backend::python::functions::{function, given, signature, taken};
-use crate::backend::python::template::{body, deeper, filled};
+use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::lower::forms::{PyEnum, PyVariant};
 
 /// What the class of every enum has.
 const EVERY: &str = include_str!("sources/enums/every.rs");
+/// Common methods of an enum with thread-local handles.
+const LOCAL: &str = include_str!("sources/enums/local.rs");
 /// The hash of one that can be a key.
 const HASH: &str = include_str!("sources/enums/hash.rs");
 /// The class for a variant that holds something.
@@ -28,7 +30,12 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum) {
     doc(out, 1, "///", &one.doc, origin);
     let mark = format!("#[pyo3::pyclass(name = {:?}, subclass, frozen)]", one.python);
     out.line(1, &mark, origin);
-    let holder = format!("pub struct {name} {{\n    pub(crate) value: super::{name},\n}}\n");
+    let field = if one.local {
+        format!("value: owner::Local<super::{name}>")
+    } else {
+        format!("pub(crate) value: super::{name}")
+    };
+    let holder = format!("pub struct {name} {{\n    {field},\n}}\n");
     out.line(1, &holder, origin);
 
     // Its methods in Python.
@@ -42,18 +49,36 @@ pub fn enumeration(out: &mut Rust, one: &PyEnum) {
         function(out, method, Some(name));
         out.line(0, "", None);
     }
-    out.line(2, &filled(EVERY, &[("SHOWN", &deeper(&shown(one), 2))]), origin);
+    let methods = if one.local { LOCAL } else { EVERY };
+    out.line(2, &filled(methods, &[("SHOWN", &deeper(&shown(one), 2))]), origin);
     if one.is_key {
         out.line(0, "", None);
-        out.line(2, body(HASH), origin);
+        out.line(2, &hash(one), origin);
     }
     out.line(1, "}", origin);
 
     // The classes below it, and how all of them go over.
     one.variants.iter().for_each(|variant| below(out, one, variant));
     out.line(0, "", None);
-    let ways = deeper(&ways(one), 3);
-    out.line(1, &filled(OVER, &[("ENUM", name), ("WAYS", &ways)]), origin);
+    let text = if one.local {
+        let arms = deeper(&ways(one), 1);
+        let make = format!("let base = pyo3::PyClassInitializer::from({name}::wrap(self.clone()));\nmatch self {{\n{arms}\n}}");
+        shared(name, &one.python, &make)
+    } else {
+        filled(OVER, &[("ENUM", name), ("WAYS", &deeper(&ways(one), 3))])
+    };
+    out.line(1, &text, origin);
+}
+
+/// How Python gets a hash when the value might belong to another thread.
+fn hash(one: &PyEnum) -> String {
+    let finish = "std::hash::Hasher::finish(&hasher)";
+    let (ty, value, result) = if one.local {
+        ("pyo3::PyResult<u64>", "self.handle()?", format!("Ok({finish})"))
+    } else {
+        ("u64", "&self.value", finish.to_owned())
+    };
+    filled(HASH, &[("RETURN", ty), ("VALUE", value), ("RESULT", &result)])
 }
 
 /// The Rust name of the class for a variant.
@@ -104,8 +129,10 @@ fn below(out: &mut Rust, one: &PyEnum, variant: &PyVariant) {
     let names: String = names.collect();
     let types = "&'static str, ".repeat(variant.fields.len());
 
+    let read = if one.local { "itself.as_super().handle()?" } else { "&itself.as_super().value" };
     let fields = variant.fields.iter().map(|field| {
         let places = [
+            ("READ", read),
             ("PYTHON", field.python()),
             ("FIELD", field.name.as_str()),
             ("ENUM", one.name.as_str()),
@@ -115,6 +142,7 @@ fn below(out: &mut Rust, one: &PyEnum, variant: &PyVariant) {
     });
 
     let places = [
+        ("BASE", if one.local { "{ENUM}::wrap(value)" } else { "{ENUM} { value }" }),
         ("CLASS", class.as_str()),
         ("ENUM", one.name.as_str()),
         ("VARIANT", variant.name.as_str()),

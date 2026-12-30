@@ -132,4 +132,18 @@ def total(numbers: list[int]) -> int:
 If another thread accesses an object while a method is changing it, the conflicting access raises `RuntimeError`.
 It never sees a half-written object.
 
+### With the step generator (`CARNELIAN_STEPS=1`)
+
+An exported object belongs to the thread that made it. On that thread, changing `team.lead.hp` changes
+`ann.hp` if `ann` is the lead. The same holds when `best([ann])` returns `ann`. Python may get another
+wrapper, so use `==`, not `is`. Use `copy.deepcopy` for a separate object.
+
+For a worker, pass values such as the name and score, then make the object in that worker. Using the
+original object in another thread raises `RuntimeError`, even if it is inside a list or dict. Release all
+references on the creating thread: if another thread discards the last Python reference, the object and
+what it holds can stay in memory for the rest of the process. This can accumulate in a long-running service.
+
+A function on plain values can still release the GIL. Omit `release_gil=True` on classes and on functions
+that use their objects, even through another function.
+
 [The language](README.md) · [Functions and types](abstractions.md) · [For Rust](rust.md)
