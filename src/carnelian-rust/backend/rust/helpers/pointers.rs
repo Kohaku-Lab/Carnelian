@@ -3,6 +3,8 @@
 //! A file for one thread has it written out. One for Python takes it from `carnelian-std`, which has it
 //! for all threads when the crate is built with the feature `python`.
 
+use std::collections::BTreeSet;
+
 use crate::form::rust::{Helper, Pointers};
 
 /// Each name with its Rust for one thread, and the names that this uses.
@@ -25,12 +27,14 @@ pub fn source(helper: Helper) -> Option<&'static str> {
 }
 
 /// The definitions of the names that a file uses, or its helpers. `text` is the file up to them.
-pub fn definitions(pointers: Pointers, text: &str, helpers: &[String]) -> Vec<String> {
+pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -> Vec<String> {
     if pointers == Pointers::Spelled {
         return Vec::new();
     }
 
-    // A helper has local variables, too, so only a call or a type counts there.
+    // Others have functions of their own with such names. A local variable may have one, too, so only a
+    // call or a type counts.
+    let helpers: Vec<&str> = helpers.iter().filter_map(|one| source(*one)).collect();
     let is_in_helper = |name: &str| {
         let is_it = |end| helpers.iter().any(|one| uses(one, "", &format!("{name}{end}")));
         is_it("(") || is_it("<")

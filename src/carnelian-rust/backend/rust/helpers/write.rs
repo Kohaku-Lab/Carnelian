@@ -56,7 +56,7 @@ pub fn write(
         sources.insert(0, AT_PLACE.to_owned());
     }
 
-    let mut all = pointers::definitions(out.pointers, &out.text, &sources);
+    let mut all = pointers::definitions(out.pointers, &out.text, needed);
     all.append(&mut sources);
     if all.is_empty() {
         return;
