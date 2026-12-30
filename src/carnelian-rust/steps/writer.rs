@@ -52,7 +52,7 @@ pub struct Writer {
     /// The fields that have their things themselves, by the class and the name.
     own_fields: Arc<BTreeSet<(String, String)>>,
     /// The lines of the innermost block.
-    lines: Vec<Line>,
+    pub(super) lines: Vec<Line>,
     ways: usize,
 
     /// How many blocks around this line do something on every way out.

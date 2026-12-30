@@ -1,57 +1,57 @@
 sizes
 name items#1 = items#0
-make t4 = lambda items#1:
-  call t3 = Builtin(Len)(items#1)
+make t4 = lambda items#5:
+  call t3 = Builtin(Len)(items#5)
   leave to the caller with t3
 name size = t4
-call t5 = Value(size, items#1)
-call Builtin(Print)(t5)
-make t6 = []
-put items#1 = t6
-call t7 = Value(size, items#1)
-call Builtin(Print)(t7)
+call t6 = Value(size, items#1)
+call Builtin(Print)(t6)
+make t7 = []
+put items#1 = t7
+call t8 = Value(size, items#1)
+call Builtin(Print)(t8)
 
 main
 make t5 = Int(1)
 make t6 = [t5]
-name seen = t6
+name seen#0 = t6
 make t7 = Int(4)
-name score = t7
-make t10 = lambda seen, score:
-  call t8 = Builtin(Len)(seen)
-  call t9 = Compute(Add)(t8, score)
+name score#1 = t7
+make t10 = lambda seen#11, score#12:
+  call t8 = Builtin(Len)(seen#11)
+  call t9 = Compute(Add)(t8, score#12)
   leave to the caller with t9
 name total = t10
-call t11 = Value(total, seen, score)
-call Builtin(Print)(t11)
-make t12 = []
-put seen = t12
-make t13 = Int(1)
-call t14 = Compare(Greater)(score, t13)
-if t14:
-  make t15 = Int(2)
-  put score = t15
-call t16 = Value(total, seen, score)
-call Builtin(Print)(t16)
-make t17 = Int(3)
-make t18 = Int(4)
-make t19 = [t17, t18]
-call sizes(t19)
-make t20 = []
-name runs = t20
-make t21 = Int(1)
-make t22 = [t21]
-name row = t22
-make t24 = lambda keeping row:
-  call t23 = Builtin(Len)(row)
-  leave to the caller with t23
-call Part(Append)(runs, t24)
-make t25 = Int(0)
-name t26 = runs[t25]
-call t27 = Value(t26)
-call Builtin(Print)(t27)
+call t13 = Value(total, seen#0, score#1)
+call Builtin(Print)(t13)
+make t14 = []
+put seen#0 = t14
+make t15 = Int(1)
+call t16 = Compare(Greater)(score#1, t15)
+if t16:
+  make t17 = Int(2)
+  put score#1 = t17
+call t18 = Value(total, seen#0, score#1)
+call Builtin(Print)(t18)
+make t19 = Int(3)
+make t20 = Int(4)
+make t21 = [t19, t20]
+call sizes(t21)
+make t22 = []
+name runs = t22
+make t23 = Int(1)
+make t24 = [t23]
+name row = t24
+make t26 = lambda keeping row:
+  call t25 = Builtin(Len)(row)
+  leave to the caller with t25
+call Part(Append)(runs, t26)
+make t27 = Int(0)
+name t28 = runs[t27]
+call t29 = Value(t28)
+call Builtin(Print)(t29)
 call Part(Clear)(row)
-make t28 = Int(0)
-name t29 = runs[t28]
-call t30 = Value(t29)
-call Builtin(Print)(t30)
+make t30 = Int(0)
+name t31 = runs[t30]
+call t32 = Value(t31)
+call Builtin(Print)(t32)

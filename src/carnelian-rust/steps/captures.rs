@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 
 use crate::program::{Expr, ExprKind, Function, Stmt, StmtKind};
+use crate::steps::renaming::rename;
 use crate::steps::writer::Writer;
-use crate::steps::Slot;
+use crate::steps::{Kept, Make, Slot, Step};
 use crate::types::{Taken, Type};
 
 /// The captures that are inputs of each call, rather than part of the function value.
@@ -68,7 +69,27 @@ impl Writer {
             one.params.push(slot);
         }
         self.slots[var].ty = lifted.ty.clone();
-        self.value(&lifted)
+        let inputs = inputs.clone();
+        let made = self.value(&lifted);
+        inputs.into_iter().for_each(|slot| self.inner_slot(made, slot));
+        made
+    }
+
+    /// Lets a function have a slot of its own for an input that is called like a name around it.
+    fn inner_slot(&mut self, function: Slot, input: Slot) {
+        let inner = self.slots.len();
+        self.slots.push(Kept { given: None, changes: false, ..self.slots[input].clone() });
+
+        let made = self.lines.iter_mut().rev().find_map(|line| match &mut line.step {
+            Step::Make { into, what: Make::Closure { params, body, .. } } if *into == function => {
+                Some((params, body))
+            }
+            _ => None,
+        });
+        if let Some((params, body)) = made {
+            params.iter_mut().filter(|one| **one == input).for_each(|one| *one = inner);
+            rename(body, input, inner);
+        }
     }
 
     /// The function, its arguments and the current values of its late-bound names.
