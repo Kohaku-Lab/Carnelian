@@ -36,6 +36,7 @@ impl Names {
         };
         let (given, others): (Vec<Slot>, Vec<Slot>) =
             (0..body.slots.len()).partition(|slot| body.slots[*slot].given.is_some());
+
         for slot in given {
             let is_me = matches!(function.vars.get(slot).map(|var| var.role), Some(Role::Me(_)));
             names.slots[slot] = match is_me {
