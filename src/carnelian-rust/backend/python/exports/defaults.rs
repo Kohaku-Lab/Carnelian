@@ -55,8 +55,12 @@ fn named(value: &program::Expr) -> bool {
     ) || value.children().into_iter().any(named)
 }
 
-/// A declaration path as seen from the inner binding module.
+/// A declaration path as seen from the inner binding module. A number with its type is none.
 fn path(name: String) -> String {
+    if !name.starts_with(|first: char| first.is_alphabetic() || first == '_') {
+        return name;
+    }
+
     let first = name.split("::").next().unwrap_or_default();
     if is_of_project(&name)
         || matches!(

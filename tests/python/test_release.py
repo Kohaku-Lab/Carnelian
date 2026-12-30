@@ -58,7 +58,7 @@ def unknown(n: int) -> int:
 """
 
 PACKAGES = """
-from rust.std.iter import once
+from rust.std.iter import once, repeat_with
 
 export plain, with_object, with_callback to python
 
@@ -67,8 +67,8 @@ class Item:
     n: int
 
 
-def increment(n: int) -> int:
-    return n + 1
+def one() -> int:
+    return 1
 
 
 def plain(n: int) -> int:
@@ -84,8 +84,8 @@ def with_object(n: int) -> int:
 
 
 def with_callback(n: int) -> int:
-    for _a in once(increment):
-        pass
+    for _a in repeat_with(one):
+        break
     return n
 """
 

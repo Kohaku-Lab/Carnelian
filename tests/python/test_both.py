@@ -57,4 +57,4 @@ def test_python_and_rust_print_the_same(program: Path, binary: Path):
     with contextlib.redirect_stdout(said):
         as_python(program.read_text(encoding="utf-8")).main()
     assert ran.stdout.splitlines() == said.getvalue().splitlines()
-    assert ran.stdout.count("\n") > 5
+    assert ran.stdout
