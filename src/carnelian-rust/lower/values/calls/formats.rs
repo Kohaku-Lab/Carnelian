@@ -224,23 +224,23 @@ impl Lowerer<'_> {
                 if spec.is_percent {
                     number = Expr::binary(number, Sign::Op(Op::Multiply), Expr::Float(100.0));
                 }
-                let args = vec![number, Expr::Int(digits as i64)];
-                self.help(Helper::Fixed, args)
+                self.help(Helper::Fixed, vec![number, Expr::Int(digits as i64)])
             }
         };
 
+        let mut is_fixed = spec.digits.is_some();
         if spec.is_grouped {
-            if is_plain_int {
+            if is_plain_int || is_fixed {
                 text = text.method("to_string", vec![]);
             }
             text = self.help(Helper::Grouped, vec![text.borrow()]);
-        }
-        if spec.is_percent {
-            let args = vec![text];
-            text = Expr::Format { prints: false, template: "{}%".to_owned(), args };
+            is_fixed = false;
         }
 
-        // The width around it.
+        if spec.is_percent {
+            text = Expr::Format { prints: false, template: "{}%".to_owned(), args: vec![text] };
+            is_fixed = false;
+        }
         if spec.width == 0 {
             return (text, String::new());
         }
@@ -249,6 +249,7 @@ impl Lowerer<'_> {
             if is_plain_int {
                 return (text, format!("0{}", spec.width));
             }
+            let text = if is_fixed { text.method("to_string", vec![]) } else { text };
             let args = vec![text.borrow(), Expr::Int(spec.width as i64)];
             return (self.help(Helper::Zeros, args), String::new());
         }
