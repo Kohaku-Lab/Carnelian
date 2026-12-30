@@ -80,6 +80,7 @@ impl Checker {
             self.can_leave(&ty, span);
             self.can_all(name, head, imported, one, &ty, span);
             self.record_call(key, &ty, span);
+            self.copy_bound(key, &one.name, &ty);
         }
 
         // What a type of a crate can do depends on what it is made for.
@@ -87,6 +88,35 @@ impl Checker {
         let params = head.params.iter();
         let params = params.map(|one| Param { ty: self.renewed(&one.ty), ..one.clone() });
         Head { params: params.collect(), gives: self.renewed(&head.gives), ..head.clone() }
+    }
+
+    /// The open types inside a value that `clone` copies, directly or through a call.
+    pub fn copies_deeply(&mut self, ty: &Type) {
+        let copied = self.copied_types.entry(self.at.clone()).or_default();
+        for name in self.open.keys() {
+            if ty.has(&|part| matches!(part, Type::Param(one) if &one.name == name)) {
+                copied.insert(name.clone());
+            }
+        }
+    }
+
+    /// What the caller must copy for this type parameter of the callee.
+    fn copy_bound(&mut self, key: &(Option<String>, String), name: &str, ty: &Type) {
+        if self.copied_types.get(key).is_some_and(|all| all.contains(name)) {
+            self.copies_deeply(ty);
+        }
+    }
+
+    /// Class parameters chosen on the receiver rather than by the method arguments.
+    pub fn copies_receiver(&mut self, key: &(Option<String>, String), args: &[Type]) {
+        let Some(class) = &key.0 else { return };
+        let Some(copied) = self.copied_types.get(key) else { return };
+        let params = self.open_classes.get(class).into_iter().flatten();
+        let actual: Vec<_> =
+            params.zip(args).filter_map(|(p, ty)| copied.contains(&p.name).then_some(ty)).collect();
+        for ty in actual {
+            self.copies_deeply(ty);
+        }
     }
 
     /// Checks that a type can do all that an open one has to.

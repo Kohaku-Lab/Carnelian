@@ -1,0 +1,22 @@
+"""A copy of a generic collection keeps neither the list nor its cells."""
+
+
+class Cell:
+    n: int
+
+
+def copy_one[T](item: T) -> T:
+    return clone(item)
+
+
+def copy_all[T](cells: list[T]) -> list[T]:
+    return copy_one(cells)
+
+
+def main():
+    cells = [Cell(2)]
+    copied = copy_all(cells)
+    copied[0].n = 9
+    copied.append(Cell(4))
+    print(cells)
+    print(copied)

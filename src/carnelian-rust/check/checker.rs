@@ -153,8 +153,7 @@ pub struct Checker {
     /// Whether the function being checked can wait and which call is being awaited.
     pub in_async: bool,
     pub awaiting: Option<Span>,
-    /// The functions and methods whose result may hold what they were given, by the class and the
-    /// name of each.
+    /// Functions whose result may hold what they were given, keyed by class and name.
     pub keeping: HashSet<(Option<String>, String)>,
     /// Those of them where the result itself may be what was given.
     pub returning: HashSet<(Option<String>, String)>,
@@ -164,6 +163,7 @@ pub struct Checker {
     pub storing: HashSet<(Option<String>, String)>,
     /// Each function that changes what it was lent, with a type of object that it changes there.
     pub changing: HashSet<((Option<String>, String), Type)>,
+    pub copied_types: HashMap<(Option<String>, String), BTreeSet<String>>,
     /// The class and the name of the function that is being checked.
     pub at: (Option<String>, String),
 

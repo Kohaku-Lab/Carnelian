@@ -39,6 +39,7 @@ pub struct Program {
     pub shown_args: BTreeSet<Type>,
     /// Whether runtime type tests or Serde collections are needed in this project.
     pub tests_types: bool,
+    pub copies_deeply: bool,
     pub serde_collections: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,
@@ -210,8 +211,8 @@ pub struct Function {
     pub releases: Option<bool>,
     /// How much of what it gives may be something that it was given.
     pub keeps: Keeps,
-    /// The types that it leaves open.
     pub generics: Vec<TypeParam>,
+    pub copied_types: BTreeSet<String>,
     /// Whether it is an `__enter__` that gives the object itself.
     pub gives_itself: bool,
     /// Whether it is that of another class, and may be there without anybody calling it.

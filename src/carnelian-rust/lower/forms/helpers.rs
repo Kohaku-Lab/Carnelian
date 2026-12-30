@@ -5,8 +5,6 @@
 pub enum Helper {
     /// Gives an int without its sign.
     Abs,
-    /// Copies a value with everything in it.
-    Apart,
     BlockOn,
     /// Checks the result of bigint arithmetic.
     BigResult,
@@ -260,10 +258,7 @@ pub enum Helper {
 impl Helper {
     /// Whether it takes a value of any type, where others take a slice.
     pub fn takes_any(self) -> bool {
-        matches!(
-            self,
-            Helper::Apart | Helper::Repr | Helper::Hash | Helper::HashOwn | Helper::Check
-        )
+        matches!(self, Helper::Repr | Helper::Hash | Helper::HashOwn | Helper::Check)
     }
 
     /// The helpers that this one needs.

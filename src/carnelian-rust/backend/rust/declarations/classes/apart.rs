@@ -9,16 +9,17 @@ use crate::source::Span;
 pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     let (name, args) = (&one.name, &one.abilities.args);
-    let generics = one.abilities.generics.replace(": Clone", ": Clone + crn::Apart");
+    let generics = one.abilities.generics.replace(": Clone", ": Clone + carnelian_std::Apart");
 
-    line(0, &format!("\nimpl{generics} crn::Apart for {name}{args} {{"));
+    line(0, &format!("\nimpl{generics} carnelian_std::Apart for {name}{args} {{"));
     line(1, "fn apart(&self) -> Self {");
 
     let of = if one.is_shared { "one" } else { "self" };
     if one.is_shared {
         line(2, "let one = self.borrow();");
     }
-    let fields = fields.iter().map(|field| format!("{field}: crn::apart(&{of}.{field})"));
+    let fields =
+        fields.iter().map(|field| format!("{field}: carnelian_std::Apart::apart(&{of}.{field})"));
     let fields = fields.collect::<Vec<_>>().join(", ");
     line(2, &super::made(one, &fields));
     line(1, "}");
@@ -28,14 +29,16 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
 /// Writes how one of an enum is copied with everything in it.
 pub fn of_enum(out: &mut Rust, one: &Enum) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
-    line(0, &format!("\nimpl crn::Apart for {} {{", one.name));
+    line(0, &format!("\nimpl carnelian_std::Apart for {} {{", one.name));
     line(1, "fn apart(&self) -> Self {");
     line(2, "match self {");
 
     for variant in &one.variants {
         let names: Vec<&str> = variant.fields.iter().map(|field| field.name.as_str()).collect();
-        let copies: Vec<String> =
-            names.iter().map(|name| format!("{name}: crn::apart({name})")).collect();
+        let copies: Vec<String> = names
+            .iter()
+            .map(|name| format!("{name}: carnelian_std::Apart::apart({name})"))
+            .collect();
         let name = &variant.name;
 
         match names.is_empty() {
@@ -64,13 +67,13 @@ pub fn of_any(out: &mut Rust, name: &str, word: &str, span: Span) {
     fn {method}(&self) -> Box<dyn {name}>;
 }}
 
-impl<T: {name} + crn::Apart> {name}Apart for T {{
+impl<T: {name} + carnelian_std::Apart> {name}Apart for T {{
     fn {method}(&self) -> Box<dyn {name}> {{
-        Box::new(crn::apart(self))
+        Box::new(carnelian_std::Apart::apart(self))
     }}
 }}
 
-impl crn::Apart for Box<dyn {name}> {{
+impl carnelian_std::Apart for Box<dyn {name}> {{
     fn apart(&self) -> Self {{
         self.as_ref().{method}()
     }}

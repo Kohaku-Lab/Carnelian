@@ -96,15 +96,15 @@ impl Checker {
     }
 
     /// How much is known about what functions do with what they are given.
-    fn known(&self) -> [usize; 3] {
+    fn known(&self) -> [usize; 4] {
         let given = self.keeping.len() + self.returning.len() + self.doubling.len();
-        [given, self.storing.len(), self.changing.len()]
+        let copied = self.copied_types.values().map(|types| types.len()).sum();
+        [given, self.storing.len(), self.changing.len(), copied]
     }
 
     /// The classes and functions with what is in them.
     fn bodies(&mut self, module: &tree::Module, heads: &[Option<Head>]) -> Program {
         let types = self.taken.keys().filter_map(|name| Some((name, self.taken_type(name)?)));
-
         let mut program = Program {
             doc: module.doc.clone(),
             imports: types.map(|(name, path)| (name.clone(), path.to_owned())).collect(),
@@ -152,6 +152,7 @@ impl Checker {
 
         program.enums.extend(self.union_enums());
         program.tests_types = self.tests_types;
+        program.copies_deeply = !self.copied_types.is_empty();
         program
     }
 }

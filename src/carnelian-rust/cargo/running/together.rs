@@ -27,6 +27,7 @@ pub struct Shared {
     records: super::owners::Records,
     shown: super::owners::ClassRequests,
     tests_types: bool,
+    copies_deeply: bool,
     pub library: Library,
 }
 
@@ -47,6 +48,9 @@ impl Shared {
     pub fn note_traits(&mut self, program: &Program, here: &Path) {
         self.tests_types |=
             program.tests_types || program.library.values().any(|p| p.0.tests_types);
+
+        self.copies_deeply |=
+            program.copies_deeply || program.library.values().any(|p| p.0.copies_deeply);
 
         self.records.note(program, here);
         self.shown.note_all(here, &program.shown);
@@ -78,13 +82,16 @@ impl Shared {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.tests_types = self.tests_types;
+        program.copies_deeply = self.copies_deeply;
         self.any.share(&mut program.any_classes, here);
         self.shown.share(&mut program.shown, here);
 
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
-            if self.tests_types {
-                Arc::make_mut(entry).0.tests_types = true;
+            if self.tests_types || self.copies_deeply {
+                let program = &mut Arc::make_mut(entry).0;
+                program.tests_types = self.tests_types;
+                program.copies_deeply = self.copies_deeply;
             }
             self.any.share_std(key, entry, |p| &mut p.any_classes);
             self.shown.share_std(key, entry, |p| &mut p.shown);

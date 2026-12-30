@@ -38,6 +38,8 @@ pub struct Module {
     pub kinds: Vec<Kinds>,
     /// Every class with its immediate parent, by Rust path.
     pub parents: Option<BTreeMap<String, String>>,
+    /// Whether this project needs implementations of `Apart`.
+    pub copies_deeply: bool,
     pub structs: Vec<Struct>,
     pub enums: Vec<Enum>,
     /// Types of other files that this one writes as text.

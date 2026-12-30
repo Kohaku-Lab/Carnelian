@@ -246,6 +246,8 @@ pub struct Function {
     pub written: String,
     /// `<T: Clone>`, or nothing.
     pub generics: String,
+    /// Open types whose contents this function copies.
+    pub apart: Vec<String>,
     /// Whether it may be there without anybody calling it.
     pub is_spare: bool,
     pub doc: Option<String>,

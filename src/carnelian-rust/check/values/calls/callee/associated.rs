@@ -155,6 +155,10 @@ impl Checker {
             (Vec::new(), types)
         };
 
+        if has_explicit {
+            self.copies_receiver(&key, &class_types);
+        }
+
         let all: Vec<&Expr> = args.iter().collect();
         self.call_effects(&key, &all, &head.gives, call.span);
         let kind = ExprKind::CallStatic(Box::new(StaticCall {

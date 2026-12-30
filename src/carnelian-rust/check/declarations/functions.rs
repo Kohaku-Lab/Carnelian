@@ -132,6 +132,7 @@ impl Checker {
             releases: function.releases,
 
             keeps: self.keeps(),
+            copied_types: self.copied_types.get(&self.at).cloned().unwrap_or_default(),
             generics: head.generics,
             contract: None,
             method_kind: function.method_kind,
@@ -154,8 +155,7 @@ impl Checker {
 
     /// Resolves cursor sites and relink specs into variable IDs for lowering.
     fn resolved_cursors(&self) -> (HashSet<VarId>, Vec<Relink>) {
-        let var_at =
-            |site: usize| self.vars.iter().position(|v| v.role == Role::Local && v.site == site);
+        let var_at = |site| self.vars.iter().position(|v| v.role == Role::Local && v.site == site);
 
         let cursors = self
             .vars

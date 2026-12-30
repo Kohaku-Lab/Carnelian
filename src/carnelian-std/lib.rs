@@ -3,6 +3,7 @@
 //! [`Dict`] and [`Set`] keep the order in which things came, as those of Python do, and take something out in
 //! the same short time wherever it stands.
 
+mod apart;
 mod csv;
 mod dict;
 mod records;
@@ -29,6 +30,7 @@ pub mod signal;
 #[cfg(feature = "term")]
 pub mod term;
 
+pub use apart::Apart;
 pub use csv::{CsvError, CsvReader, CsvRow, CsvWriter, FromCell, FromCsv, ToCell, ToCsv};
 pub use dict::{Dict, IntoIter, IntoKeys, IntoValues, Iter, IterMut, Keys, Values, ValuesMut};
 pub use hashbrown::Equivalent;

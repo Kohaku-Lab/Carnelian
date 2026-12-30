@@ -132,9 +132,13 @@ pub fn head(one: &Function) -> String {
         None => String::new(),
     };
 
+    let bounds =
+        one.apart.iter().map(|name| format!("{name}: carnelian_std::Apart")).collect::<Vec<_>>();
+    let extra =
+        if bounds.is_empty() { String::new() } else { format!(" where {}", bounds.join(", ")) };
     let prefix = if one.is_async && !is_entry(one) { "async " } else { "" };
     format!(
-        "{}{prefix}fn {}{}({}){gives}",
+        "{}{prefix}fn {}{}({}){gives}{extra}",
         public(one.public),
         one.name,
         one.generics,

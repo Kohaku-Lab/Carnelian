@@ -94,3 +94,81 @@ def test_an_assert_shows_what_it_compared(tmp_path: Path, fixed_folder: Path):
         ["20: assert n > 9 and n > 0"],
         ["22: assert not xs"],
     ]
+
+
+@pytest.mark.parametrize(
+    ("library", "program", "output"),
+    [
+        (
+            "class Player:\n    hits: list[int]\n",
+            """from .model import Player
+
+
+def main():
+    a = Player([1])
+    b = clone(a)
+    b.hits.append(2)
+    print(a.hits, b.hits)
+""",
+            "[1] [1, 2]\n",
+        ),
+        (
+            "def copied[T](x: T) -> T:\n    return clone(x)\n",
+            """from .model import copied
+
+
+def via[U](x: U) -> U:
+    return copied(x)
+
+
+def main():
+    a = [[1]]
+    b = via(a)
+    b[0].append(2)
+    print(a, b)
+""",
+            "[[1]] [[1, 2]]\n",
+        ),
+        (
+            "trait Count:\n    def value(self) -> int\n    def increase(mutable self)\n",
+            """from .model import Count
+
+
+class Score(Count):
+    n: int
+
+    def value(self) -> int:
+        return self.n
+
+    def increase(mutable self):
+        self.n += 1
+
+
+def show(a: any Count):
+    b = clone(a)
+    b.increase()
+    print(a.value(), b.value())
+
+
+def main():
+    show(Score(1))
+""",
+            "1 2\n",
+        ),
+    ],
+    ids=["class", "generic", "trait"],
+)
+def test_clone_across_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, library, program, output
+):
+    """A copy made from another file is independent of its source."""
+    (tmp_path / "model.crn").write_text(library, encoding="utf-8")
+    (tmp_path / "main.crn").write_text(program, encoding="utf-8")
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "main.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert (ran.returncode, ran.stdout) == (0, output), ran.stderr

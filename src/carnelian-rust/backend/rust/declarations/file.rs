@@ -136,7 +136,7 @@ fn types(out: &mut Rust, module: &Module) {
     let has_open_text = module.helpers.contains(&Helper::Shown);
     for one in &module.contracts {
         out.line(0, "", None);
-        contract(out, one, module.parents.is_some(), module.helpers.contains(&Helper::Apart));
+        contract(out, one, module.parents.is_some(), module.copies_deeply);
     }
 
     for one in &module.enums {
@@ -147,7 +147,7 @@ fn types(out: &mut Rust, module: &Module) {
             enumeration(out, one);
 
             enum_fields(out, one);
-            if module.helpers.contains(&Helper::Apart) {
+            if module.copies_deeply {
                 super::classes::apart::of_enum(out, one);
             }
             abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
@@ -197,16 +197,17 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
         cross_shown(out, one);
         records(out, one);
-        // An error has its cause for itself, so there is only one of it.
-        if module.helpers.contains(&Helper::Apart) && !one.is_error {
+        if module.copies_deeply && !one.is_error {
             let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
             super::classes::apart::of_class(out, one, &fields);
         }
         abilities(out, &one.abilities, has_open_text && one.is_shown, module.parents.as_ref());
     }
 
-    let is_apart = module.helpers.contains(&Helper::Apart);
-    module.kinds.iter().for_each(|one| kinds(out, one, module.parents.as_ref(), is_apart));
+    module
+        .kinds
+        .iter()
+        .for_each(|one| kinds(out, one, module.parents.as_ref(), module.copies_deeply));
     module.added.iter().for_each(|one| added(out, one));
 }
 

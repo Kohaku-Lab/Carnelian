@@ -1,0 +1,24 @@
+copy_one
+call t1 = Builtin(Clone)(item)
+leave to the caller with t1
+
+copy_all
+call t1 = copy_one(cells)
+leave to the caller with t1
+
+main
+make t2 = Int(2)
+call t3 = new Cell(t2)
+make t4 = [t3]
+name cells = t4
+call t5 = copy_all(cells)
+name copied = t5
+make t6 = Int(9)
+make t7 = Int(0)
+name t8 = copied[t7]
+put t8.n = t6
+make t9 = Int(4)
+call t10 = new Cell(t9)
+call Part(Append)(copied, t10)
+call Builtin(Print)(cells)
+call Builtin(Print)(copied)

@@ -109,6 +109,7 @@ impl Checker {
         self.doubling.extend(one.doubling);
         self.storing.extend(one.storing);
         self.changing.extend(one.changing);
+        self.copied_types.extend(one.copied_types);
     }
 
     /// Lets a name of this file mean what another file has under its own.

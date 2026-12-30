@@ -56,6 +56,11 @@ impl Checker {
                 releases: None,
 
                 keeps: Keeps::Nothing,
+                copied_types: self
+                    .copied_types
+                    .get(&(Some(class.to_owned()), name.to_owned()))
+                    .cloned()
+                    .unwrap_or_default(),
                 generics: head.generics.clone(),
                 gives_itself: false,
                 is_spare: false,

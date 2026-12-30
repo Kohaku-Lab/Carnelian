@@ -6,10 +6,11 @@ mod items;
 mod kinds;
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{method_name, name, path, type_name};
+use crate::lower::names::{copy_name, method_name, name, path, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{flow, is_shared, no_rust, shared, Stepped};
+use crate::lower::types::any_name;
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
@@ -102,8 +103,7 @@ impl Stepped<'_, '_> {
             }
 
             Does::Builtin(Function::Clone) => {
-                let copy = self.low.help(Helper::Apart, vec![self.looked_at(args[0])]);
-                return Some((copy, as_it_is));
+                return Some((self.copy_value(args[0]), as_it_is));
             }
             Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
 
@@ -139,6 +139,20 @@ impl Stepped<'_, '_> {
         }
 
         self.operation(does, args, ty, into.is_some())
+    }
+
+    /// A trait object asks the concrete value for a new box.
+    fn copy_value(&self, slot: Slot) -> Expr {
+        let value = Expr::Name(self.name(slot));
+        match &self.body.slots[slot].ty {
+            Type::Any(owner, class) => {
+                let method = copy_name(&any_name(owner, *class));
+                value.method(&format!("{method}_apart"), vec![])
+            }
+            Type::Str => value.method("to_owned", vec![]),
+            Type::Bytes => value.method("to_vec", vec![]),
+            _ => Expr::call("carnelian_std::Apart::apart", self.looked_at(slot)),
+        }
     }
 
     /// A language operation and the representation of its result.

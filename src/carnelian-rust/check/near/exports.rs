@@ -48,6 +48,7 @@ pub struct Exports {
     pub doubling: HashSet<Key>,
     pub storing: HashSet<Key>,
     pub changing: HashSet<(Key, Type)>,
+    pub copied_types: HashMap<Key, BTreeSet<String>>,
 }
 
 impl Checker {
@@ -67,12 +68,9 @@ impl Checker {
 
     /// What others can use, now that everything was checked.
     pub fn exports(&mut self) -> Exports {
-        let mut types: HashMap<String, Type> = self
-            .near_types
-            .iter()
-            .filter(|(name, _)| name.contains("::"))
-            .map(|(name, ty)| (name.clone(), ty.clone()))
-            .collect();
+        let foreign = self.near_types.iter().filter(|(name, _)| name.contains("::"));
+        let mut types: HashMap<_, _> =
+            foreign.map(|(name, ty)| (name.clone(), ty.clone())).collect();
 
         let names: Vec<String> = self.written_types.keys().cloned().collect();
         let found = self.found.len();
@@ -116,6 +114,7 @@ impl Checker {
             doubling: self.doubling.clone(),
             storing: self.storing.clone(),
             changing: self.changing.clone(),
+            copied_types: self.copied_types.clone(),
         }
     }
 }
@@ -163,6 +162,12 @@ impl Exports {
             returning: keys(&self.returning),
             doubling: keys(&self.doubling),
             storing: keys(&self.storing),
+            copied_types: self
+                .copied_types
+                .iter()
+                .map(|(key, types)| (moved_key(path, key), types.clone()))
+                .collect(),
+
             changing: self
                 .changing
                 .iter()

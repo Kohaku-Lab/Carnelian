@@ -82,6 +82,9 @@ impl Checker {
 
         let class = self.owner_of(&of.ty, name);
         let key = (Some(class.clone()), name.to_owned());
+        if let Type::Class(_, types) = &of.ty {
+            self.copies_receiver(&key, types);
+        }
         let choice = match how.brackets {
             Some(at) => self.written_choice(name, head, at),
             None => Choice::new(head, how.wanted),

@@ -26,7 +26,6 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
     let all: Vec<(&program::Function, Option<&str>)> = program.all_functions().collect();
     let error_sets = all.iter().filter_map(|(one, class)| lowerer.error_set(one, *class)).collect();
 
-    // Every line is known now, and so is what is written as text.
     mark_shown(&mut structs, &mut enums, program, &mut lowerer);
     let (shown_structs, shown_enums) = lowerer.shown_of_others(program);
     let (distinct, python) = (scalars(&mut lowerer, program), lowerer.python(program));
@@ -47,6 +46,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         added,
         kinds,
         parents: program.tests_types.then(|| parents(program)),
+        copies_deeply: program.copies_deeply,
         structs,
         enums,
         shown_structs,

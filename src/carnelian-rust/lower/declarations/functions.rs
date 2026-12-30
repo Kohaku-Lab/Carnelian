@@ -94,6 +94,7 @@ impl Lowerer<'_> {
 
             receiver,
             params,
+            apart: function.copied_types.iter().map(|ty| type_name(ty)).collect(),
 
             gives,
             raises: self.raises.is_some(),

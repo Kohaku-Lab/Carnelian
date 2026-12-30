@@ -162,6 +162,10 @@ impl Checker {
         let first = args.first().map_or(Type::None, |arg| arg.ty.clone());
 
         let gives = self.what_it_gives(function, &first);
+        if function == Function::Clone && crate::program::by_steps() {
+            self.copies_deeply(&gives);
+        }
+
         if args.iter().any(|arg| arg.ty == Type::Broken) {
             return (ExprKind::Broken, gives);
         }

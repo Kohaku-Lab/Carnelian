@@ -6,15 +6,13 @@ pub trait Apart {
     fn apart(&self) -> Self;
 }
 
-/// Gives a copy of a value in which nothing is anywhere else.
-pub fn apart<T: Apart>(value: &T) -> T {
-    value.apart()
-}
-
 macro_rules! as_they_are {
     ($($ty:ty)*) => { $(impl Apart for $ty { fn apart(&self) -> Self { self.clone() } })* };
 }
 as_they_are! { () bool i8 i16 i32 i64 u8 u16 u32 u64 usize f32 f64 String }
+
+#[cfg(feature = "bigint")]
+as_they_are! { crate::bigint::BigInt }
 
 impl<T: Apart> Apart for Vec<T> {
     fn apart(&self) -> Self {
@@ -40,13 +38,13 @@ impl<T: Apart> Apart for std::rc::Rc<std::cell::RefCell<T>> {
     }
 }
 
-impl<K: Apart + std::hash::Hash + Eq, V: Apart> Apart for carnelian_std::Dict<K, V> {
+impl<K: Apart + std::hash::Hash + Eq, V: Apart> Apart for crate::Dict<K, V> {
     fn apart(&self) -> Self {
         self.iter().map(|(key, value)| (key.apart(), value.apart())).collect()
     }
 }
 
-impl<T: Apart + std::hash::Hash + Eq> Apart for carnelian_std::Set<T> {
+impl<T: Apart + std::hash::Hash + Eq> Apart for crate::Set<T> {
     fn apart(&self) -> Self {
         self.iter().map(Apart::apart).collect()
     }
