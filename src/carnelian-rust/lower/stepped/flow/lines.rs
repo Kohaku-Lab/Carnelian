@@ -2,7 +2,7 @@
 
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::stepped::flow::slots::block_of;
-use crate::lower::stepped::{no_rust, Stepped};
+use crate::lower::stepped::Stepped;
 use crate::lower::types::owned;
 use crate::program::Exit;
 use crate::steps::{Kind, Line, Slot, Step, Way};
@@ -166,7 +166,7 @@ impl<'s> Stepped<'s, '_> {
 
             Way::Failed(exit) => {
                 let Some(error) = with else {
-                    return StmtKind::Value(no_rust("an error that is not there"));
+                    return StmtKind::Value(self.no_rust("an error that is not there"));
                 };
                 self.fails(error, exit)
             }

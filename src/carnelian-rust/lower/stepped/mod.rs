@@ -38,17 +38,53 @@ pub struct Stepped<'s, 'l> {
     files: HashMap<Slot, Slot>,
     /// The type of each error that may be one of several.
     sets: HashMap<Slot, String>,
+    missing: Option<(String, Span)>,
     span: Span,
 }
 
 impl Lowerer<'_> {
     /// The lines of a function, made from its steps.
     pub fn stepped(&mut self, function: &Function) -> Vec<Stmt> {
+        let mut helpers = std::mem::take(&mut self.helpers);
+        let mut uses = std::mem::take(&mut self.uses);
+        let mut shown = std::mem::take(&mut self.shown.types);
+        let mut distinct = std::mem::take(&mut self.shown.distinct);
+        let result = self.try_steps(function);
+
+        std::mem::swap(&mut helpers, &mut self.helpers);
+        std::mem::swap(&mut uses, &mut self.uses);
+        std::mem::swap(&mut shown, &mut self.shown.types);
+        std::mem::swap(&mut distinct, &mut self.shown.distinct);
+        if result.is_ok() {
+            helpers.into_iter().for_each(|one| self.needs(one));
+            self.uses.extend(uses);
+            self.shown.types.extend(shown);
+            self.shown.distinct.extend(distinct);
+        }
+
+        result.unwrap_or_else(|(what, span)| {
+            self.plan = Plan::new(function, &self.consts);
+            let mut lines = Vec::new();
+            for (at, var) in function.vars.iter().enumerate() {
+                if matches!(var.role, Role::Param(_)) && self.plan.is_used(at) {
+                    let name = self.plan.rust(at);
+                    let kind = StmtKind::Rust(format!("let _ = &{name};"));
+                    lines.push(Stmt { kind, span });
+                }
+            }
+
+            lines.push(Stmt { kind: StmtKind::Last(no_rust(&what)), span });
+            lines
+        })
+    }
+
+    /// The Rust body, or the first step that prevents making one.
+    fn try_steps(&mut self, function: &Function) -> Result<Vec<Stmt>, (String, Span)> {
         let body = match crate::steps::steps(function) {
             Ok(body) => body,
             Err(missing) => {
-                let what = missing.iter().map(|one| one.what).collect::<Vec<_>>().join(", ");
-                return vec![Stmt { kind: StmtKind::Last(no_rust(&what)), span: function.span }];
+                let first = missing.first().expect("a missing step has a reason");
+                return Err((first.what.to_owned(), first.span));
             }
         };
 
@@ -58,19 +94,24 @@ impl Lowerer<'_> {
             low: self,
             body: &body,
             slots,
+
             frames: Vec::new(),
             labels: BTreeSet::new(),
             files: HashMap::new(),
             sets: HashMap::new(),
+            missing: None,
             span: function.span,
         };
 
         let mut lines = stepped.lines(&body.lines);
+        if let Some(missing) = stepped.missing {
+            return Err(missing);
+        }
         if !flow::ends(&body.lines) && self.raises.is_some() {
             let kind = StmtKind::Return(Some(self.well(Expr::Unit)));
             lines.push(Stmt { kind, span: function.span });
         }
-        lines
+        Ok(lines)
     }
 
     /// Lets every slot be a variable with a name that no other one has.
@@ -141,6 +182,12 @@ fn no_rust(what: &str) -> Expr {
 }
 
 impl Stepped<'_, '_> {
+    /// The first step without Rust replaces the whole function body.
+    fn no_rust(&mut self, what: &str) -> Expr {
+        self.missing.get_or_insert_with(|| (what.to_owned(), self.span));
+        Expr::Unit
+    }
+
     /// A slot as a value of the program.
     fn local(&self, slot: Slot) -> program::Expr {
         let ty = self.body.slots[slot].ty.clone();

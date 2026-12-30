@@ -1,7 +1,7 @@
 //! A callable value with its own parameters, body and captured slots.
 
 use crate::lower::forms::{Expr, Stmt, StmtKind};
-use crate::lower::stepped::{no_rust, Stepped};
+use crate::lower::stepped::Stepped;
 use crate::lower::types::{owned, read};
 use crate::steps::{Line, Slot};
 use crate::types::Type;
@@ -17,10 +17,10 @@ impl<'s> Stepped<'s, '_> {
         lines: &'s [Line],
     ) -> StmtKind {
         let Type::Function(signature) = &self.body.slots[into].ty else {
-            return StmtKind::Value(no_rust("a closure without a signature"));
+            return StmtKind::Value(self.no_rust("a closure without a signature"));
         };
         if signature.raises.is_some() {
-            return StmtKind::Value(no_rust("a fallible callback"));
+            return StmtKind::Value(self.no_rust("a fallible callback"));
         }
 
         let mut bindings = Vec::new();

@@ -1,7 +1,7 @@
 //! What takes something out of a list or a dict, or puts a stretch into one.
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
-use crate::lower::stepped::{no_rust, Stepped};
+use crate::lower::stepped::Stepped;
 use crate::steps::Slot;
 use crate::types::Type;
 
@@ -57,7 +57,7 @@ impl Stepped<'_, '_> {
                 let at = Expr::Name(self.name(at));
                 StmtKind::Value(self.low.help(Helper::Pop, vec![inside, at, line]))
             }
-            _ => StmtKind::Value(no_rust("this del")),
+            _ => StmtKind::Value(self.no_rust("this del")),
         }
     }
 

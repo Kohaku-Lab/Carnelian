@@ -22,7 +22,7 @@ impl<'s> Stepped<'s, '_> {
         lines: &'s [Line],
     ) -> Vec<StmtKind> {
         let Some((made, keeps)) = self.result(into, does, args) else {
-            return vec![StmtKind::Value(crate::lower::stepped::no_rust(&format!("{does:?}")))];
+            return vec![StmtKind::Value(self.no_rust(&format!("{does:?}")))];
         };
 
         // Rust has a word for the program that stops with the error.
@@ -187,7 +187,7 @@ impl<'s> Stepped<'s, '_> {
                 StmtKind::Match { takes: None, subject: value, arms, at: None }
             }
 
-            _ => StmtKind::Value(crate::lower::stepped::no_rust("one of several errors")),
+            _ => StmtKind::Value(self.no_rust("one of several errors")),
         }
     }
 }

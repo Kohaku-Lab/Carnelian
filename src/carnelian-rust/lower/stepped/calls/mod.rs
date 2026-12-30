@@ -9,7 +9,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{copy_name, function_name, method_name, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{flow, is_shared, no_rust, shared, Stepped};
+use crate::lower::stepped::{flow, is_shared, shared, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
@@ -61,7 +61,7 @@ impl Stepped<'_, '_> {
 
         match self.result(into, does, args) {
             Some((made, keeps)) => self.takes(into, keeps(made)),
-            None => vec![StmtKind::Value(no_rust(&format!("{does:?}")))],
+            None => vec![StmtKind::Value(self.no_rust(&format!("{does:?}")))],
         }
     }
 
@@ -70,7 +70,7 @@ impl Stepped<'_, '_> {
         let [from, to] = [args[0], args[1]].map(|slot| Expr::Name(self.name(slot)));
         if let Some(step) = args.get(2) {
             if is_back {
-                return no_rust("reversing a range with an explicit step");
+                return self.no_rust("reversing a range with an explicit step");
             }
             let ends = vec![from, to, Expr::Name(self.name(*step)), self.low.line(self.span)];
             return self.low.help(Helper::Range, ends);

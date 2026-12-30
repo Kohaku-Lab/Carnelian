@@ -1,7 +1,7 @@
 //! What is in something, one item after the other or in order.
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
-use crate::lower::stepped::{no_rust, Stepped};
+use crate::lower::stepped::Stepped;
 use crate::steps::{Seen, Slot};
 use crate::types::Type;
 
@@ -62,7 +62,7 @@ impl Stepped<'_, '_> {
         let list = self.changed(args[0]);
         let of = if by_keys { args[1] } else { args[0] };
         let Type::List(item) = self.body.slots[of].ty.clone() else {
-            return StmtKind::Value(no_rust("this order"));
+            return StmtKind::Value(self.no_rust("this order"));
         };
 
         let line = self.low.line(self.span);

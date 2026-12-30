@@ -2,7 +2,7 @@
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::names::{field_name, type_name};
-use crate::lower::stepped::{is_shared, no_rust, shared, Stepped};
+use crate::lower::stepped::{is_shared, shared, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
 use crate::steps::{Link, Make, Place, Slot};
 use crate::types::Type;
@@ -19,7 +19,7 @@ impl<'s> Stepped<'s, '_> {
             return self.first(into, made, false);
         }
         let Some(kind) = self.kind_of(what) else {
-            return StmtKind::Value(no_rust(&format!("{what:?}")));
+            return StmtKind::Value(self.no_rust(&format!("{what:?}")));
         };
         let ty = self.body.slots[into].ty.clone();
         let value = program::Expr { kind, ty: ty.clone(), span: self.span };
@@ -144,7 +144,7 @@ impl<'s> Stepped<'s, '_> {
             return StmtKind::Assign { place: Expr::Name(self.name(place.root)), value };
         };
         if place.path.len() > 1 {
-            return StmtKind::Value(no_rust("a new value further in"));
+            return StmtKind::Value(self.no_rust("a new value further in"));
         }
 
         let of = self.changed(place.root);
@@ -165,7 +165,7 @@ impl<'s> Stepped<'s, '_> {
                 let place = Expr::Field { of: Box::new(of), name };
                 StmtKind::Assign { place, value }
             }
-            _ => StmtKind::Value(no_rust("a new value for a part")),
+            _ => StmtKind::Value(self.no_rust("a new value for a part")),
         }
     }
 
