@@ -1,0 +1,15 @@
+"""Each new instance starts with its own collections."""
+
+
+class Cart:
+    items: list[int] = []
+    tags: set[str] = set()
+
+
+def main():
+    first = Cart()
+    second = Cart()
+    first.items.append(3)
+    first.tags.add("tea")
+    print(first.items, len(first.tags))
+    print(second.items, len(second.tags))

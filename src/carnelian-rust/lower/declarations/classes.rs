@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{field_name, type_name};
+use crate::lower::stepped::{is_shared, shared};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_bytes};
 use crate::program::{self, by_steps, is_public, Class, Param, Program, VarId};
@@ -210,7 +211,18 @@ impl Lowerer<'_> {
         let defaults = defaults.filter(|all| !all.is_empty())?;
 
         let before = self.copies.len();
-        let args = defaults.into_iter().map(|(v, boxed)| self.box_arg(v, boxed)).collect();
+        let args = defaults
+            .into_iter()
+            .map(|(v, boxed)| {
+                let made = self.box_arg(v, boxed);
+                if by_steps() && is_shared(&v.ty) {
+                    shared(made)
+                } else {
+                    made
+                }
+            })
+            .collect();
+
         for copy in &mut self.copies[before..] {
             copy.span = one.span;
         }

@@ -1,0 +1,23 @@
+main
+make t2 = []
+make t3 = set()
+call t4 = new Cart(t2, t3)
+name first = t4
+make t5 = []
+make t6 = set()
+call t7 = new Cart(t5, t6)
+name second = t7
+name t8 = first.items
+make t9 = Int(3)
+call Part(Append)(t8, t9)
+name t10 = first.tags
+make t11 = Text("tea")
+call Part(Add)(t10, t11)
+name t12 = first.items
+name t13 = first.tags
+call t14 = Builtin(Len)(t13)
+call Builtin(Print)(t12, t14)
+name t15 = second.items
+name t16 = second.tags
+call t17 = Builtin(Len)(t16)
+call Builtin(Print)(t15, t17)

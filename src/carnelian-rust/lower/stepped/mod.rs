@@ -31,8 +31,7 @@ use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
 
-pub use pointers::is_shared;
-use pointers::shared;
+pub use pointers::{is_shared, shared};
 
 /// The steps of a function while they become Rust.
 pub struct Stepped<'s, 'l> {
