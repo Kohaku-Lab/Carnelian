@@ -89,9 +89,9 @@ pub fn main() {
     println!("{} {} {} {}", first.at.x, second.at.x, second.twice, moved(&moved_default_by()));
     println!("{}", {
         let c = seen(9);
-        let a = total_default_a();
-        let b = total_default_b();
-        total(a, b, c)
+        let a_ = total_default_a();
+        let b_ = total_default_b();
+        total(a_, b_, c)
     });
     println!("{}", total(7, 8, total_default_c()));
     println!("{} {}", choose::<i64>(&7, &choose_default_rows()), choose(&"x".to_owned(), &choose_default_rows()));
@@ -102,6 +102,14 @@ pub fn main() {
     crn::item_mut(&mut bag.more, 1, 51).push(5);
     println!("{} {} {}", crn::repr(&bag.items), crn::repr(&bag.deep), crn::repr(&bag.more));
     println!("{} {} {}", crn::repr(&other.items), crn::repr(&other.deep), crn::repr(&other.more));
+    let mut a = same(&Vec::<i64>::new());
+    let b = same(&Vec::<i64>::new());
+    a.push(1);
+    println!("{} {} {}", crn::repr(&a), crn::repr(&b), crn::repr(&same(&Vec::<i64>::new())));
+}
+
+pub fn same(xs: &[i64]) -> Vec<i64> {
+    xs.to_vec()
 }
 
 pub fn shape_default_at() -> Point {

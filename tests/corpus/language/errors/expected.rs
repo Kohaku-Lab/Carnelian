@@ -77,6 +77,80 @@ impl crn::Repr for NotFound {
 }
 
 #[derive(Debug)]
+pub struct BadCode {
+    pub code: i64,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl BadCode {
+    pub fn new(code: i64) -> Self {
+        Self { code, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for BadCode {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "BadCode(code={:?})", self.code)
+    }
+}
+
+impl std::error::Error for BadCode {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+#[derive(Debug)]
+pub struct BadFlag {
+    pub code: i64,
+    pub ok: bool,
+    cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+}
+
+impl BadFlag {
+    pub fn new(code: i64, ok: bool) -> Self {
+        Self { code, ok, cause: None }
+    }
+
+    /// The same error with what caused it.
+    #[allow(dead_code)]
+    pub fn because(mut self, cause: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        self.cause = Some(cause.into());
+        self
+    }
+}
+
+impl std::fmt::Display for BadFlag {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(&crn::repr(self))
+    }
+}
+
+impl std::error::Error for BadFlag {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.cause.as_ref().map(|cause| cause.as_ref() as _)
+    }
+}
+
+impl crn::Repr for BadFlag {
+    fn write(&self, out: &mut String) {
+        *out += "BadFlag(";
+        *out += "code=";
+        crn::Repr::write(&self.code, out);
+        *out += ", ok=";
+        crn::Repr::write(&self.ok, out);
+        *out += ")";
+    }
+}
+
+#[derive(Debug)]
 pub enum LoadPortError {
     ConfigError(ConfigError),
     ParseError(ParseError),
@@ -172,7 +246,7 @@ pub fn load_port(path: &str) -> Result<i64, LoadPortError> {
 }
 
 pub fn port_or_stop(path: &str) -> i64 {
-    crn::stop(load_port(path), 16)
+    crn::stop(load_port(path), 25)
 }
 
 pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
@@ -183,7 +257,7 @@ pub fn save(path: &str, text: &str) -> Result<(), std::io::Error> {
 pub fn numbers(texts: &[String]) -> Result<Vec<i64>, ParseError> {
     let mut out = Vec::new();
     for text in texts {
-        out.push((crn::int(crn::parse_int(text)?) * 2).at(24));
+        out.push((crn::int(crn::parse_int(text)?) * 2).at(33));
     }
     Ok(out)
 }
@@ -214,10 +288,15 @@ pub fn never() -> Result<(), ConfigError> {
 }
 
 pub fn whole(number: f64) -> i64 {
-    (crn::int(crn::whole(number, 47)) + true as i64).at(47)
+    (crn::int(crn::whole(number, 56)) + true as i64).at(56)
 }
 
 mod crn {
+    /// A bool as it is written in a program.
+    pub fn bool_text(value: bool) -> &'static str {
+        if value { "True" } else { "False" }
+    }
+
     /// A number while it is being calculated, or why there is none.
     pub struct Int(Result<i64, &'static str>);
 
@@ -359,6 +438,12 @@ mod crn {
     impl<T: Repr + ?Sized> Repr for &T {
         fn write(&self, out: &mut String) {
             (**self).write(out);
+        }
+    }
+
+    impl Repr for bool {
+        fn write(&self, out: &mut String) {
+            *out += bool_text(*self);
         }
     }
 

@@ -93,12 +93,18 @@ fn wrap_tuple(expr: Expr, parts: &[Type]) -> Expr {
 
 impl Lowerer<'_> {
     /// Marks a custom-field error class for `crn::Repr` so `Display` matches regular classes.
+    /// Errors holding only integer fields keep a single `write!` line since `{:?}` matches `Repr`.
     pub fn note_shown_error(&mut self, one: &program::Class) {
         let single_message = one.fields.len() == 1 && one.fields[0].name == "message";
+        let all_ints = one.fields.iter().all(|f| {
+            matches!(f.ty, Type::Int) || matches!(f.ty, Type::Sized(size) if size != Size::F32)
+        });
+
         if one.is_error
             && !one.says.text
             && !one.fields.is_empty()
             && !single_message
+            && !all_ints
             && one.fields.iter().all(|f| self.can_repr(&f.ty, &HashSet::new()))
         {
             self.is_shown(&Type::Class(one.name.clone(), Vec::new()));

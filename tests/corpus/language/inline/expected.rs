@@ -35,22 +35,13 @@ impl OutOfRange {
 
 impl std::fmt::Display for OutOfRange {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str(&crn::repr(self))
+        write!(out, "OutOfRange(at={:?})", self.at)
     }
 }
 
 impl std::error::Error for OutOfRange {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.cause.as_ref().map(|cause| cause.as_ref() as _)
-    }
-}
-
-impl crn::Repr for OutOfRange {
-    fn write(&self, out: &mut String) {
-        *out += "OutOfRange(";
-        *out += "at=";
-        crn::Repr::write(&self.at, out);
-        *out += ")";
     }
 }
 
@@ -156,29 +147,4 @@ mod crn {
     }
 
     impl std::error::Error for ParseError {}
-
-    /// A value as it is written in a program.
-    pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
-        let mut out = String::new();
-        value.write(&mut out);
-        out
-    }
-
-    /// What can be written as in a program.
-    pub trait Repr {
-        /// Adds the value to a text.
-        fn write(&self, out: &mut String);
-    }
-
-    impl<T: Repr + ?Sized> Repr for &T {
-        fn write(&self, out: &mut String) {
-            (**self).write(out);
-        }
-    }
-
-    impl Repr for i64 {
-        fn write(&self, out: &mut String) {
-            *out += &self.to_string();
-        }
-    }
 }

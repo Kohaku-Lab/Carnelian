@@ -52,6 +52,15 @@ def main():
     print(bag.items, bag.deep, bag.more)
     print(other.items, other.deep, other.more)
 
+    a = same()
+    b = same()
+    a.append(1)
+    print(a, b, same())
+
+
+def same(xs: list[int] = []) -> list[int]:
+    return xs
+
 
 class Bag:
     items: list[int] = []
