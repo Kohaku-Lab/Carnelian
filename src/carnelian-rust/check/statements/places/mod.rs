@@ -221,13 +221,13 @@ impl Checker {
 
         let (step, how) = match &target.kind {
             ExprKind::Field { name, .. } => (Step::Field(name.clone()), Change::Itself),
-            ExprKind::Entry { .. } if is_there => (Step::Item, Change::Entry),
-            ExprKind::Entry { key, .. } => match key.kind {
-                ExprKind::Local(var) if !self.vars[var].changes => {
-                    (Step::Item, Change::EntryOf(var))
-                }
-                _ => (Step::Item, Change::Itself),
-            },
+            ExprKind::Entry { key, .. } => {
+                let key = match key.kind {
+                    ExprKind::Local(var) if !self.vars[var].changes => Some(var),
+                    _ => None,
+                };
+                (Step::Item, Change::Entry { key, exists: is_there })
+            }
             _ => (Step::Item, Change::Itself),
         };
 

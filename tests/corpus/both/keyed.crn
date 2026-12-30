@@ -35,6 +35,16 @@ def text() -> dict[str, int]:
 
 
 def main():
+    prices = {"tea": 3, "coffee": 5}
+    for key, price in prices.items():
+        prices[key] = price * 2
+    print(prices)
+    for key, price in prices.items():
+        prices[key] = price - 1
+        print(key, price, prices[key])
+    for key, price in prices.items():
+        prices[key] += 1
+    print(prices)
     print(kept({1: 2, 3: 4}))
     print(spots())
     print(text())

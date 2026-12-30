@@ -1,0 +1,17 @@
+main.crn:3:9: type: this changes `prices` while a loop goes through it
+  |
+3 |         prices[key + "!"] = price
+  |         ^^^^^^^^^^^^^^^^^
+  = go through a list of the keys: in list(d):
+
+main.crn:9:9: type: this changes `prices` while a loop goes through it
+  |
+9 |         prices[key] = price
+  |         ^^^^^^^^^^^
+  = go through a list of the keys: in list(d):
+
+main.crn:14:13: type: this changes `prices` while a loop goes through it
+   |
+14 |         del prices[key]
+   |             ^^^^^^^^^^^
+   = go through a list of the keys: in list(d):

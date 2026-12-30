@@ -48,12 +48,14 @@ impl Checker {
 
         for (at, gone) in around.places.iter().enumerate() {
             let source = &self.state.heap.sources[around.base + at];
-            let is_kept = gone.is_keys
-                && match how {
-                    Change::Itself => false,
-                    Change::Entry => true,
-                    Change::EntryOf(key) => around.from.contains(&(key, around.base + at)),
-                };
+            let is_kept = match how {
+                Change::Entry { exists: true, .. } if gone.is_keys => true,
+                Change::Entry { key: Some(key), .. } => around.from.iter().any(|&(item, index)| {
+                    let keys = &around.places[index - around.base];
+                    item == key && keys.is_keys && keys.place.span == gone.place.span
+                }),
+                _ => false,
+            };
 
             if !is_kept && !source.is_disjoint(changed) {
                 return Some(match gone.place.ty {

@@ -13,11 +13,8 @@ use crate::types::Type;
 pub enum Change {
     /// Something is added, taken out or put in another order, or a part gets another value.
     Itself,
-    /// An entry of a dict gets another value.
-    Entry,
-    /// The entry for the key in this variable gets a value. It may be a new one, unless a loop through the keys
-    /// is at it.
-    EntryOf(VarId),
+    /// The key of a dict entry being written, and whether it must already exist.
+    Entry { key: Option<VarId>, exists: bool },
 }
 
 impl Checker {

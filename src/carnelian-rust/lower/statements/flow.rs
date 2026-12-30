@@ -184,6 +184,9 @@ impl Lowerer<'_> {
 
     /// `for pattern in source { body }`.
     pub fn for_loop(&mut self, each: &Each, body: &[program::Stmt]) -> StmtKind {
+        if let Some(update) = self.entry_update(each, body) {
+            return update;
+        }
         let mut used = HashSet::new();
         every_value(body, &mut |value| used.extend(value.vars()));
         let changed = self.changed_in(body);
@@ -193,6 +196,34 @@ impl Lowerer<'_> {
         let (label, body) = self.in_loop(body);
         let body = Self::with_first(first, body, each.source_span());
         StmtKind::For { label, pattern, source, body }
+    }
+
+    /// `for k, v in d.items(): d[k] = f(v)` updates the current value directly.
+    fn entry_update(&mut self, each: &Each, body: &[program::Stmt]) -> Option<StmtKind> {
+        let program::Source::Items(dict) = &each.source else { return None };
+        let [key, item] = each.items.as_slice() else { return None };
+        let [line] = body else { return None };
+        let program::StmtKind::Put { place, value } = &line.kind else { return None };
+        let ExprKind::Entry { of, key: index } = &place.kind else { return None };
+        let ExprKind::Local(owner) = dict.kind else { return None };
+        if !matches!(of.kind, ExprKind::Local(var) if var == owner)
+            || !matches!(index.kind, ExprKind::Local(var) if var == *key)
+        {
+            return None;
+        }
+
+        let used = value.vars();
+        if self.reps[*item] != Rep::Plain || used.len() != 1 || !used.contains(item) {
+            return None;
+        }
+
+        self.derefs.insert(*item);
+        let pattern = self.plan.rust(*item);
+        let place = Expr::Name(pattern.clone()).deref();
+        let kind = StmtKind::Assign { place, value: self.owned(value) };
+        let body = vec![Stmt { kind, span: line.span }];
+        let source = self.place(dict).expr.method("values_mut", vec![]);
+        Some(StmtKind::For { label: None, pattern, source, body })
     }
 
     /// Lines inside of these conditions.
