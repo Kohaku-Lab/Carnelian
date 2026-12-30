@@ -14,12 +14,13 @@ cannot read the config | true | true
 ["10", "9", "8"]
 "x" is no int
 a | NotFound(name='', tried=2)
+BadCode(code=7) | BadFlag(code=7, ok=True)
 8084.5
 "\"\" is no float"
 "\"many\" is no int"
 "cannot read the config"
 ConfigError -1
-main.crn:16: "many" is no int
+main.crn:25: "many" is no int
 true
-main.crn:47: 10000000000000000000 does not fit into int
+main.crn:56: 10000000000000000000 does not fit into int
 true

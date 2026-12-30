@@ -25,6 +25,7 @@ fn main() {
     println!("{}", made::by_number(&texts(&["9", "x"])).unwrap_err());
 
     println!("{} | {}", made::named("a").unwrap(), made::named("").unwrap_err());
+    println!("{} | {}", made::BadCode::new(7), made::BadFlag::new(7, true));
     println!("{}", made::everything(&path("port"), "1.5").unwrap());
     for (first, second) in [("port", ""), ("words", "1"), ("missing", "1")] {
         println!("{:?}", made::everything(&path(first), second).unwrap_err().to_string());

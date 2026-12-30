@@ -7,6 +7,15 @@ class NotFound(Exception):
     tried: int = 1
 
 
+class BadCode(Exception):
+    code: int
+
+
+class BadFlag(Exception):
+    code: int
+    ok: bool
+
+
 def load_port(path: str) -> int raises ConfigError, ParseError:
     text = read_text(path) or raise ConfigError("cannot read the config")
     return int(text.strip()) or raise
