@@ -41,6 +41,8 @@ impl Pointers {
 #[derive(Clone, Debug, Default)]
 pub struct Module {
     pub pointers: Pointers,
+    /// How many modules lie between this one and that of the file, whose paths it has.
+    pub depth: usize,
     /// Whether nobody keeps the `.crn` file, so that no message may name it.
     pub stands_alone: bool,
     pub library: BTreeMap<String, Standard>,

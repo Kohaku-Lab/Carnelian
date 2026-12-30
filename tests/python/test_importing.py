@@ -429,3 +429,46 @@ except ImportError as err:
         "ERR:FieldErr(crate=9, note='none')\n"
         "BAD:True"
     )
+
+
+def test_what_lets_go_of_the_gil_uses_other_files(folder: Path):
+    """A copy inside of a module of its own finds the constants and types of other files."""
+    write(
+        folder,
+        limits="""export Code to python
+
+type Code = distinct int
+
+MOST = 3
+
+
+class Wrong(Exception):
+    text: str
+""",
+        inner__sums="""from ..limits import Code, MOST, Wrong
+
+export sums, checked, first to python
+
+
+def sums(rows: list[tuple[str, int]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for name, n in rows:
+        out[name] = min(out.get(name, 0) + n, MOST)
+    return out
+
+
+def first(codes: list[Code]) -> list[Code]:
+    return [code for code in codes if int(code) < MOST]
+
+
+def checked(text: str) -> int raise ParseError, Wrong:
+    if text == "":
+        raise Wrong("super::nothing")
+    return int(text) or raise
+""",
+    )
+    program = """
+from inner import sums
+print(sums.sums([("a", 1), ("a", 9), ("b", 2)]), sums.first([1, 5, 2]), sums.checked("4"))
+"""
+    assert said(folder, program)[0] == "{'a': 3, 'b': 2} [1, 2] 4"

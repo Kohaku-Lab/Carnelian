@@ -63,16 +63,25 @@ fn copies(whole: &Module, copied: &HashSet<String>) -> Module {
         one.public = true;
         one
     });
+    let functions: Vec<_> = functions.collect();
+
+    // A set of errors stands in the signature of each function that may raise it.
+    let sets = whole.error_sets.iter().filter(|set| {
+        let error = format!(", {}>", set.name);
+        functions.iter().any(|one| one.gives.as_ref().is_some_and(|gives| gives.ends_with(&error)))
+    });
 
     Module {
         pointers: whole.pointers,
+        // They stand in `detached::inside`.
+        depth: 2,
         stands_alone: whole.stands_alone,
         uses: whole.uses.clone(),
         shown_distinct: whole.shown_distinct.clone(),
         needs: whole.needs.clone(),
 
-        error_sets: whole.error_sets.clone(),
-        functions: functions.collect(),
+        error_sets: sets.cloned().collect(),
+        functions,
         parses: whole.parses.clone(),
         helpers: whole.helpers.clone(),
         copied: whole.copied.clone(),

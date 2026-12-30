@@ -4,8 +4,12 @@
 //! - around it: a function for each one that Python may call, which takes data and gives data
 
 mod data;
+pub(super) mod paths;
+#[cfg(test)]
+mod tests;
 
 use crate::backend::rust::declarations::detached::data::{given, gone};
+use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::print;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Detached, Entry, EntryParam, Failure};
@@ -44,6 +48,7 @@ fn entry(out: &mut Rust, one: &Entry) {
 
     let params: Vec<String> = one.params.iter().map(taken).collect();
     let head = format!("\npub fn {}({}){} {{", one.name, params.join(", "), result(one));
+    let head = deeper(&head, 1);
     out.line(1, &head, origin);
     arguments(one, &seen).iter().for_each(|line| out.line(2, line, origin));
 

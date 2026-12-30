@@ -3,6 +3,7 @@
 use crate::backend::rust::declarations::classes::{
     class, cross_shown, enum_fields, error_methods, records, shown,
 };
+use crate::backend::rust::declarations::detached::paths::deeper;
 use crate::backend::rust::declarations::enums::{enumeration, variants_shown};
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::kinds::kinds;
@@ -57,6 +58,7 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     }
 
     shown_others(&mut out, module);
+    out.text = deeper(&out.text, module.depth);
 
     let has_foreign = module.has_foreign_copied(&file.name);
     helpers::write(&mut out, module, name, has_foreign);
