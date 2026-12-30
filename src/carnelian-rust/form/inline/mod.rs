@@ -3,13 +3,15 @@
 //!
 //! - `moving`: which values go where
 //! - `finding`: where a name stands in a value, and what comes before it
+//! - `keeping`: what a line may keep open until it is over
 //! - `leftover`: names and copies that nobody needs any more
 //! - `naming`: loops that call their items what the program calls them
 //! - `does`: what a value does while it is worked out
 //! - `said`: how often each name is said
 
 mod does;
-mod finding;
+pub mod finding;
+mod keeping;
 mod leftover;
 mod moving;
 mod naming;

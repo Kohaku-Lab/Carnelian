@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use crate::form::inline::holds;
 use crate::form::rust::{Expr, Stmt, StmtKind};
-use crate::form::tidy::chains::{looks_there, once};
 use crate::form::tidy::going::{each_block, each_value};
+use crate::form::tidy::values::chains::{looks_there, once};
 
 /// Methods that a value gives by itself where a reference to it would.
 const BY_ITSELF: [&str; 20] = [

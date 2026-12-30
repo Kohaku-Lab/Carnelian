@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::form::inline::holds;
-use crate::form::rust::{Expr, Helper, Stmt};
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::tidy::going::{times, values_in};
 
 /// The end of a chain, if it can be shorter. `lists` are the names of lists.
@@ -18,6 +18,11 @@ pub fn once(value: &Expr, lists: &HashSet<String>) -> Option<Expr> {
 
         // A list that was made right here is nobody else's.
         ("to_vec", []) => is_new(on).then(|| (**on).clone()),
+        ("join", [Expr::Text(between)]) => {
+            let part = asked(on, &["to_vec"]).filter(|part| is_slice(part))?;
+            Some(part.clone().method("join", vec![Expr::Text(between.clone())]))
+        }
+
         ("map", [each]) => cloned(on, each),
         ("collect", []) => {
             let all = asked(asked(on, &["cloned", "copied"])?, &["iter"])?;
@@ -31,6 +36,7 @@ pub fn once(value: &Expr, lists: &HashSet<String>) -> Option<Expr> {
 fn is_new(value: &Expr) -> bool {
     match value {
         Expr::Items(_) => true,
+        Expr::Method { name, .. } => matches!(name.as_str(), "collect" | "to_vec"),
         Expr::Written(parts) => {
             matches!(parts.last(), Some(Ok(text)) if text.ends_with(".collect::<Vec<_>>()"))
         }
@@ -83,6 +89,13 @@ fn is_slice(value: &Expr) -> bool {
     matches!(value, Expr::Help { helper: Helper::Slice, .. })
 }
 
+/// Whether a line gives another value to this name, which it does once all else is over.
+fn is_set(line: &Stmt, name: &str) -> usize {
+    usize::from(
+        matches!(&line.kind, StmtKind::Assign { place: Expr::Name(place), .. } if place == name),
+    )
+}
+
 /// A line that goes through a copy of a part of a list goes through the part itself, unless it says the name
 /// of the list once more.
 pub fn looks_there(line: &mut Stmt) {
@@ -100,7 +113,8 @@ pub fn looks_there(line: &mut Stmt) {
             });
 
             let is_only = |(name, count): (&String, &usize)| {
-                name.contains("::") || times(std::slice::from_ref(&whole), name) == *count
+                name.contains("::")
+                    || times(std::slice::from_ref(&whole), name) == *count + is_set(&whole, name)
             };
             if is_slice(part) && !holds(part) && names.iter().all(is_only) {
                 *one = part.clone().method("iter", vec![]);

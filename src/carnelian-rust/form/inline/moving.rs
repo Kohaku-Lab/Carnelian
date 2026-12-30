@@ -2,13 +2,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::form::inline::does::{
-    changes, changes_any, does, gives_away, holds, itself, may_stop, Does,
-};
+use crate::form::inline::does::{changes_any, does, gives_away, holds, may_stop, Does};
 use crate::form::inline::finding::{find, finds};
+use crate::form::inline::keeping::lets_hold;
 use crate::form::inline::said::{count_value, said_once};
 use crate::form::plain::Places;
-use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Puts values where they are used, in the lines of a function. `temporary` are the names that no program says.
 pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
@@ -137,57 +136,6 @@ fn is_lent(value: &Expr, name: &str) -> bool {
         Expr::Written(_) => is_it(value),
         _ => value.parts().into_iter().flatten().any(|part| is_lent(part, name)),
     }
-}
-
-/// Whether a line may keep open what a value looks into until the line is over.
-fn lets_hold(line: &StmtKind, whole: &Expr, name: &str, value: &Expr) -> bool {
-    // A name cannot get another value while its old one is open.
-    if let StmtKind::Assign { place: Expr::Name(place), .. } = line {
-        let mut names = HashMap::new();
-        count_value(value, &mut names);
-        if names.contains_key(place) {
-            return false;
-        }
-    }
-
-    // What is open could lead into the very variable that gets something else here.
-    if matches!(line, StmtKind::Assign { place: Expr::Name(_), .. }) {
-        return false;
-    }
-
-    // A pattern in a head keeps open what it looks into for as long as the block runs.
-    let is_pattern = |one: &Expr| matches!(one, Expr::IsLet { .. } | Expr::IsSome { .. });
-    if line.values().into_iter().any(is_pattern) {
-        return false;
-    }
-
-    let is_short = matches!(
-        line,
-        StmtKind::Let { .. }
-            | StmtKind::Return(_)
-            | StmtKind::Value(_)
-            | StmtKind::Assign { .. }
-            | StmtKind::If { .. }
-            | StmtKind::While { .. }
-    );
-
-    // A name for what is looked into needs the thing to stay open.
-    let is_reference =
-        matches!(value, Expr::Borrow(_) | Expr::Help { helper: Helper::Item | Helper::Entry, .. });
-    let limit = if changes(value) { Does::Names } else { Does::Looks };
-    let others = line.values();
-    let quiet = others.iter().all(|one| without(one, name) <= limit);
-    is_short && !(is_reference && matches!(whole, Expr::Name(_))) && quiet
-}
-
-/// What a value does besides the part with this name.
-fn without(value: &Expr, name: &str) -> Does {
-    if matches!(value, Expr::Name(one) if one == name) {
-        return Does::Nothing;
-    }
-    let Some(parts) = value.parts() else { return Does::Acts };
-    let parts = parts.into_iter().map(|part| without(part, name)).max();
-    parts.unwrap_or(Does::Nothing).max(itself(value))
 }
 
 /// Whether the type of what a line gets is known without that.

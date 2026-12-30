@@ -10,7 +10,7 @@ use crate::form::loops::{gathering, heads, walking, Sources};
 use crate::form::plain::Places;
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
-use crate::form::tidy::{names, same_names, sorting, texts, values};
+use crate::form::tidy::{names, owned, same_names, sorting, texts, values};
 use crate::homes::Homes;
 use crate::steps::Body;
 
@@ -92,6 +92,9 @@ impl Nicer {
             inline(lines, temporary, places);
         }
 
+        if self.values {
+            owned(lines, temporary);
+        }
         self.in_cases(lines, temporary, places);
         self.through(lines, temporary, places);
         if self.inline {

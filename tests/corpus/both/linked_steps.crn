@@ -1,0 +1,51 @@
+"""Goes from one object to the next, where each step takes a copy of the way on."""
+
+
+class Node:
+    """A value and what comes behind it."""
+
+    value: int
+    next: Node | None = None
+
+
+def last(first: Node) -> int:
+    """The value at the end."""
+    cur = first
+    while cur.next is not None:
+        cur = cur.next
+    return cur.value
+
+
+def turned(mutable first: Node) -> Node:
+    """The same nodes from the last to the first."""
+    before: Node | None = None
+    at: Node | None = first
+    while at is not None:
+        after = at.next
+        at.next = before
+        before = at
+        at = after
+    return before if before is not None else first
+
+
+def doubled(numbers: list[int]) -> list[int]:
+    """All but the first number, twice as much, under the same name."""
+    numbers = [n * 2 for n in numbers[1:]]
+    return numbers
+
+
+def ends(names: list[str]) -> str:
+    """The last names, and the others behind them."""
+    end = names[-2:]
+    end.sort(reverse=True)
+    return "=".join(end) + "/" + "=".join(names[:-2])
+
+
+def main():
+    """Walks through a chain in both directions."""
+    chain = Node(1, Node(2, Node(3)))
+    print(last(chain))
+    back = turned(chain)
+    print(back.value, last(back), last(chain))
+    print(doubled([1, 2, 3]), doubled([]))
+    print(ends(["a", "b", "c", "d"]))
