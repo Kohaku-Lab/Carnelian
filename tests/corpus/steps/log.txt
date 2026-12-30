@@ -1,86 +1,85 @@
 read_log
-make t10 = Text("^\\d{2}:\\d{2} ")
-call t11 = crate new(t10)
-failed error12:
-  leave stop with error12
-name time = t11
-make t13 = []
-name events = t13
-call t14 = crate Open(path)
-failed error15:
-  leave failed to the caller with error15
-name with.held = t14
-make t16 = Nothing
-name file = with.held
+make t9 = Text("^\\d{2}:\\d{2} ")
+call t10 = crate new(t9)
+failed error11:
+  leave stop with error11
+name time = t10
+make t12 = []
+name events = t12
+call t13 = crate Open(path)
+failed error14:
+  leave failed to the caller with error14
+name with.held = t13
+make t15 = Nothing
 scope 1:
-  call walk17 = crate Lines(file)
-  make t18 = Int(1)
-  name t19 = t18
+  call walk16 = crate Lines(with.held)
+  make t17 = Int(1)
+  name t18 = t17
   loop 2:
-    call t20 = Next(walk17)
-    failed error21:
-      leave failed to the caller with error21
-    open t20 as Some(t22), or
+    call t19 = Next(walk16)
+    failed error20:
+      leave failed to the caller with error20
+    open t19 as Some(t21), or
       leave behind 2
-    name t23 = t19
-    make t24 = Int(1)
-    call t25 = Compute(Add)(t19, t24)
-    put t19 = t25
-    name number = t23
-    name line = t22
-    call t26 = crate is_match(time, line)
-    call t27 = Not(t26)
-    if t27:
+    name t22 = t18
+    make t23 = Int(1)
+    call t24 = Compute(Add)(t18, t23)
+    put t18 = t24
+    name number = t22
+    name line = t21
+    call t25 = crate is_match(time, line)
+    call t26 = Not(t25)
+    if t26:
       leave again 2
-    call t28 = Part(Split)(line)
+    call t27 = Part(Split)(line)
     scope 3:
       scope 4:
-        call t29 = Count(t28)
-        make t30 = Int(3)
-        call t31 = Compare(Equal)(t29, t30)
-        if not t31:
+        call t28 = Count(t27)
+        make t29 = Int(3)
+        call t30 = Compare(Equal)(t28, t29)
+        if not t30:
           leave behind 4
-        make t32 = Int(1)
-        name t33 = t28[t32]
-        make t34 = Text("login")
-        call t35 = Compare(Equal)(t33, t34)
-        if not t35:
+        make t31 = Int(1)
+        name t32 = t27[t31]
+        make t33 = Text("login")
+        call t34 = Compare(Equal)(t32, t33)
+        if not t34:
           leave behind 4
-        make t36 = Int(2)
-        name t37 = t28[t36]
-        name user#7 = t37
-        make t38 = Event.Login(user#7)
-        call Part(Append)(events, t38)
+        make t35 = Int(2)
+        name t36 = t27[t35]
+        name user#6 = t36
+        make t37 = Event.Login(user#6)
+        call Part(Append)(events, t37)
         leave behind 3
       scope 5:
-        call t39 = Count(t28)
-        make t40 = Int(4)
-        call t41 = Compare(Equal)(t39, t40)
-        if not t41:
+        call t38 = Count(t27)
+        make t39 = Int(4)
+        call t40 = Compare(Equal)(t38, t39)
+        if not t40:
           leave behind 5
-        make t42 = Int(1)
-        name t43 = t28[t42]
-        make t44 = Text("paid")
-        call t45 = Compare(Equal)(t43, t44)
-        if not t45:
+        make t41 = Int(1)
+        name t42 = t27[t41]
+        make t43 = Text("paid")
+        call t44 = Compare(Equal)(t42, t43)
+        if not t44:
           leave behind 5
-        make t46 = Int(2)
-        name t47 = t28[t46]
-        name user#8 = t47
-        make t48 = Int(3)
-        name t49 = t28[t48]
-        name amount = t49
-        call t50 = Builtin(Float)(amount)
-        failed error51:
-          call t52 = new BadLine(number)
-          call t53 = Because(t52, error51)
-          leave failed to the caller with t53
-        make t54 = Event.Paid(user#8, t50)
-        call Part(Append)(events, t54)
+        make t45 = Int(2)
+        name t46 = t27[t45]
+        name user#7 = t46
+        make t47 = Int(3)
+        name t48 = t27[t47]
+        name amount = t48
+        call t49 = Builtin(Float)(amount)
+        failed error50:
+          call t51 = new BadLine(number)
+          call t52 = Because(t51, error50)
+          leave failed to the caller with t52
+        make t53 = Event.Paid(user#7, t49)
+        call Part(Append)(events, t53)
         leave behind 3
       scope 6:
-        call t55 = new BadLine(number)
-        leave failed to the caller with t55
+        call t54 = new BadLine(number)
+        leave failed to the caller with t54
       leave never
 at last:
   call crate Drop(with.held)
