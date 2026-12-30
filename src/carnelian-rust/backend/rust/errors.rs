@@ -2,6 +2,7 @@
 
 use crate::backend::rust::declarations::public;
 use crate::backend::rust::text::Rust;
+use crate::backend::rust::values::value;
 use crate::form::rust::{ErrorSet, Struct};
 use crate::layout::{has_upper, is_lower_type};
 
@@ -87,13 +88,22 @@ fn shown(one: &Struct) -> String {
             "out.write_str(if self.message.is_empty() {{ \"{name}\" }} else {{ &self.message }})"
         );
     }
-    if one.is_shown {
-        return "out.write_str(&crn::repr(self))".to_owned();
+
+    let mut holds = Vec::new();
+    let mut values = String::new();
+
+    for field in &one.fields {
+        let item = format!("self.{}", field.name);
+        if field.is_number {
+            holds.push(format!("{}={{:?}}", field.written));
+            values.push_str(&format!(", {item}"));
+        } else {
+            let item = field.repr_expr.as_ref().map(|expr| value(expr, 0)).unwrap_or(item);
+            holds.push(format!("{}={{}}", field.written));
+            values.push_str(&format!(", crn::repr(&{item})"));
+        }
     }
 
-    let holds: Vec<String> =
-        one.fields.iter().map(|field| format!("{}={{:?}}", field.written)).collect();
-    let values: String = one.fields.iter().map(|field| format!(", self.{}", field.name)).collect();
     format!("write!(out, \"{name}({})\"{values})", holds.join(", "))
 }
 

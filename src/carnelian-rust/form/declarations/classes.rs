@@ -169,7 +169,7 @@ impl File<'_> {
     /// A class's display wrappers, after all the functions have said what they show.
     pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
         made.is_shown = self.shown.contains(&class.name.path);
-        if made.is_shown {
+        if made.is_shown || class.is_error {
             let foreign = crate::types::in_file(&class.name);
             let prefix = if made.is_shared && foreign { "self.borrow()." } else { "self." };
             self.show_fields(&class.fields, &mut made.fields, prefix, foreign);
@@ -229,6 +229,7 @@ impl File<'_> {
                         layout::field(part)
                     },
                     is_plain: part.ty.is_plain(),
+                    is_number: part.ty.widened().is_number(),
 
                     repr_expr: None,
                     value: None,
