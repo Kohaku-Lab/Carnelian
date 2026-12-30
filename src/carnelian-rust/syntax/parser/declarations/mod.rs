@@ -8,4 +8,4 @@ mod imports;
 mod module;
 mod types;
 
-pub use module::parse;
+pub use module::{imports, parse};

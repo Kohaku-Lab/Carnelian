@@ -164,11 +164,16 @@ fn in_circle(name: &str) -> String {
 
 /// The path of the file that an import is about.
 pub fn path_of(file: &SourceFile, import: &Import) -> Result<PathBuf, String> {
+    path_from(Path::new(&file.name), import)
+}
+
+/// Resolve a relative import against its containing file.
+pub fn path_from(file: &Path, import: &Import) -> Result<PathBuf, String> {
     let Origin::Near(above) = import.origin else {
         return Err("this is no file of the program".to_owned());
     };
 
-    let mut folder = Path::new(&file.name).parent().unwrap_or(Path::new("")).to_owned();
+    let mut folder = file.parent().unwrap_or(Path::new("")).to_owned();
     for _ in 0..above {
         if !folder.pop() {
             let message = "leads out of the folder that the program is in";

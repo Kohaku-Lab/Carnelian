@@ -11,6 +11,7 @@ mod writer;
 pub use layout::{format, NoLayout};
 pub use lexer::comments;
 pub(crate) use lexer::{lex, Texts};
+pub(crate) use parser::imports;
 pub use parser::parse;
 pub(crate) use token::{Kind, Token};
 pub use token::{KEYWORDS, MARKS};

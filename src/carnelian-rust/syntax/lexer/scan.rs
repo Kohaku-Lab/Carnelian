@@ -21,22 +21,35 @@ pub struct Lexer<'a> {
 
 /// The tokens of `text`, which end with `End`, and what could not be read.
 pub fn lex(text: &str) -> (Vec<Token>, Vec<Diagnostic>) {
-    let lexer = read(text);
+    let lexer = read(text, false);
     (lexer.tokens, lexer.found)
 }
 
 /// Where the comments of `text` stand.
 pub fn comments(text: &str) -> Vec<Span> {
-    read(text).comments
+    read(text, false).comments
 }
 
-/// Goes through `text` up to its end.
-fn read(text: &str) -> Lexer<'_> {
+/// Tokens through the imports and exports at the beginning of a file.
+pub fn header(text: &str) -> Vec<Token> {
+    read(text, true).tokens
+}
+
+/// Read the file or just its header.
+fn read(text: &str, header_only: bool) -> Lexer<'_> {
     let (tokens, comments, found) = (Vec::new(), Vec::new(), Vec::new());
     let mut lexer = Lexer { text, at: 0, open: 0, depths: vec![0], tokens, comments, found };
 
     while lexer.at < text.len() {
+        let start = lexer.tokens.len();
         lexer.line();
+        if header_only {
+            match lexer.tokens.get(start).map(|t| &t.kind) {
+                None | Some(Kind::Text(_)) => {}
+                Some(Kind::Word(word)) if word == "from" || word == "export" => {}
+                _ => break,
+            }
+        }
     }
 
     lexer.close_blocks(0, lexer.at);

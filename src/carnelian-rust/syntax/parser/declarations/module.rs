@@ -2,10 +2,27 @@
 
 use crate::diagnostics::{Diagnostic, Kind as Wrong};
 use crate::source::SourceFile;
-use crate::syntax::lexer::lex;
+use crate::syntax::lexer::{header, lex};
 use crate::syntax::parser::cursor::{Parsed, Parser};
 use crate::syntax::token::Kind;
-use crate::syntax::tree::{Item, Module, Name};
+use crate::syntax::tree::{Import, Item, Module, Name};
+
+/// Read imports without parsing any declarations or function bodies.
+pub fn imports(text: &str) -> Vec<Import> {
+    let mut parser = Parser { tokens: header(text), at: 0, found: Vec::new() };
+    let mut imports = Vec::new();
+    let _ = parser.doc();
+
+    while parser.is_import() || parser.is_export() {
+        if parser.is_import() {
+            let Ok(import) = parser.import(false) else { break };
+            imports.push(import);
+        } else if parser.export(false).is_err() {
+            break;
+        }
+    }
+    imports
+}
 
 /// The tree of a file, and everything that is wrong with its form.
 pub fn parse(file: &SourceFile) -> (Module, Vec<Diagnostic>) {

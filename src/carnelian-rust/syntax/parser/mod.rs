@@ -5,4 +5,4 @@ mod declarations;
 mod statements;
 mod values;
 
-pub use declarations::parse;
+pub use declarations::{imports, parse};

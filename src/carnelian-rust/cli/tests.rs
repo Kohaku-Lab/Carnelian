@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use super::nearby::importers;
 use super::run;
 
 /// The exit code, and what went to stdout and to stderr.
@@ -19,6 +20,32 @@ fn temp_dir(label: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+#[test]
+fn only_imports_of_the_right_file_count() {
+    let root = temp_dir("importers");
+    let target = root.join("one.crn");
+    let child = root.join("pkg");
+    fs::create_dir(&child).unwrap();
+    fs::write(&target, "class Item:\n    id: int\n").unwrap();
+    fs::write(root.join("text.crn"), "\"\"\"\nfrom .one import Item\n\"\"\"\n").unwrap();
+    fs::write(root.join("other.crn"), "from .pkg.one import Item\n").unwrap();
+    fs::write(child.join("one.crn"), "class Item:\n    code: int\n").unwrap();
+
+    let factory = root.join("factory.crn");
+    let reader = child.join("reader.crn");
+    let report = child.join("report.crn");
+    fs::write(&factory, "\u{feff}from .one import (\n    Item as Product,\n)\n").unwrap();
+    fs::write(&reader, "from ..one import Item\r\n").unwrap();
+    fs::write(&report, "from ..factory import make\nfrom std.csv import to_csv\n").unwrap();
+    assert_eq!(importers(&target), [factory.clone()].into());
+
+    let download = "from ..factory import make\nfrom std.http import download\n";
+    fs::write(child.join("download.crn"), download).unwrap();
+    fs::write(root.join("pyproject.toml"), "").unwrap();
+    assert_eq!(importers(&target), [factory, reader, report].into());
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

@@ -7,5 +7,5 @@ mod scan;
 mod texts;
 mod verbatim;
 
-pub use scan::{comments, lex};
+pub use scan::{comments, header, lex};
 pub use verbatim::Texts;
