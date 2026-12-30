@@ -8,6 +8,7 @@ use crate::types::Type;
 
 /// Argument positions whose parameters are open types.
 fn open(args: &[Expr]) -> Vec<usize> {
+    /// Whether the parameter of an argument has an open type, also where it is only lent.
     fn is_open(arg: &Expr) -> bool {
         match &arg.kind {
             ExprKind::Lend(inner) | ExprKind::View(inner) => is_open(inner),
