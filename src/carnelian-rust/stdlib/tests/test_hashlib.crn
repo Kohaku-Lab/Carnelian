@@ -122,15 +122,17 @@ def check_streaming():
         hasher = sha256()
         for start in range(0, len(payload), step):
             hasher.update(payload[start : start + step])
-        assert hasher.digest() == sha256(payload).digest()
+        assert hasher == sha256(payload)
 
     for running in [sha3_256(), blake2b(digest_size=17), blake2s(digest_size=7), blake3()]:
         running.update(payload)
         mid = running.digest()
         branch = running.copy()
+        assert running == branch
+        assert running.digest() == mid and branch.digest() == mid
         running.update(b"alpha")
         branch.update(b"beta")
-        assert running.digest() != branch.digest()
+        assert running != branch
         assert running.digest() != mid and branch.digest() != mid
         assert len(mid) == running.digest_size
 

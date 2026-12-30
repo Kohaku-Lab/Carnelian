@@ -59,6 +59,10 @@ class Duration:
         """Whether both are as long."""
         return self._nanos == other._nanos
 
+    def __hash__(self) -> int:
+        """The hash of the duration in nanoseconds."""
+        return hash(self._nanos)
+
     def __str__(self) -> str:
         """The time in the largest unit that fits, as in `1.5ms`."""
         if self._nanos >= 1_000_000_000:
@@ -141,6 +145,10 @@ class Instant:
     def __eq__(self, other: Instant) -> bool:
         """Whether both are the same moment."""
         return self._nanos == other._nanos
+
+    def __hash__(self) -> int:
+        """The hash of the instant's clock reading."""
+        return hash(self._nanos)
 
 
 def sleep(value: float):

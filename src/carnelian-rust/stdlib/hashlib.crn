@@ -91,6 +91,10 @@ class Hash:
         """The digest so far as lowercase hexadecimal text."""
         return self.digest().hex()
 
+    def __eq__(self, other: Hash) -> bool:
+        """Whether the algorithm and current digest match."""
+        return self.name == other.name and self.digest() == other.digest()
+
     def copy(self) -> Hash:
         """An independent copy that starts with the same message."""
         return clone(self)

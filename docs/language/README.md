@@ -267,8 +267,8 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 | Class | By fields or `__eq__` | With `__lt__` | With [`__hash__`](abstractions.md#objects-as-keys) |
 | Enum | By variant and contents | With `__lt__` | If all fields can be keys |
 | `T \| None` | If `T` can | No | If `T` can be a key |
-| `Date`, `DateTime`, `TimeDelta`, `Decimal`, `Uuid` | Yes | Yes | Yes |
-| `Duration`, `Instant` | Yes | Yes | No |
+| `Date`, `DateTime`, `TimeDelta`, `Duration`, `Instant`, `Decimal`, `Uuid` | Yes | Yes | Yes |
+| `Hash` | Algorithm and current digest | No | No |
 
 Unlike Python, Carnelian rules out floating-point keys because NaN does not equal itself.
 Sorting, `min` and `max` stop if a comparison reaches NaN. Two sets need not contain one another,

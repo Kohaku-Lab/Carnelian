@@ -202,8 +202,10 @@ def joined(first: bytes, second: bytes) -> str:
 
 `sha256()` starts empty and `sha256(data)` starts with `data`. Every hash has `name`, `digest_size` (zero for
 SHAKE), `update(data)` and `copy()`. `digest()` gives bytes and `hexdigest()` lowercase hexadecimal text. Neither
-changes the hash. An unknown name stops the program and lists the choices. For authentication, compare the bytes
-in constant time with `std.secrets.compare_digest`.
+changes the hash. An unknown name stops the program and lists the choices.
+
+Two `Hash` values compare equal when their algorithm and current digest match. For authentication,
+compare the bytes in constant time with `std.secrets.compare_digest`.
 
 A Cargo project needs `features = ["hashlib"]` on [its `carnelian-std` dependency](../language/rust.md#in-a-cargo-project).
 

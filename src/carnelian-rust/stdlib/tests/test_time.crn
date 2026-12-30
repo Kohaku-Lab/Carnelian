@@ -39,6 +39,7 @@ def check_duration_operations():
     assert one < two
     assert one <= two and two >= one and one <= milliseconds(1) and one >= milliseconds(1)
     assert one == milliseconds(1)
+    assert len({one, microseconds(1000), two}) == 2
     assert str(one) == "1ms" and str(one - one) == "0ns" and str(microseconds(1500)) == "1.5ms"
     assert str(seconds(3.1023785)) == "3.102s" and str(milliseconds(600_000)) == "600s"
     assert str(nanoseconds(1_250)) == "1.25us" and str(nanoseconds(999)) == "999ns"
@@ -51,6 +52,8 @@ def check_monotonic_clock():
     after = Instant()
     elapsed = after.duration_since(before)
     assert before < after
+    events = {before: "start", after: "end"}
+    assert events[clone(before)] == "start"
     assert before <= after and after >= before and before <= before
     assert elapsed.whole_milliseconds() >= 5
     assert before.duration_since(after).is_zero()
