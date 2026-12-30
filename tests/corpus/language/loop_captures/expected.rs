@@ -70,13 +70,7 @@ pub fn nested() {
             }) as std::sync::Arc<dyn Fn() -> i64 + Send + Sync>);
         }
     }
-    println!("{}", crn::repr(&({
-        let mut out = Vec::new();
-        for f in &fs {
-            out.push(f());
-        }
-        out
-    })));
+    println!("{}", crn::repr(&fs.iter().map(|f| f()).collect::<Vec<_>>()));
 }
 
 pub fn main() {
@@ -85,13 +79,7 @@ pub fn main() {
     loop_def();
     loop_pair();
     nested();
-    println!("{}", crn::repr(&({
-        let mut out = Vec::new();
-        for f in late() {
-            out.push(f(1));
-        }
-        out
-    })));
+    println!("{}", crn::repr(&late().into_iter().map(|f| f(1)).collect::<Vec<_>>()));
     let mut fs = Vec::<std::sync::Arc<dyn Fn() -> i64 + Send + Sync>>::new();
     for i in 0..3_i64 {
         fs.push(std::sync::Arc::new(move || -> i64 {

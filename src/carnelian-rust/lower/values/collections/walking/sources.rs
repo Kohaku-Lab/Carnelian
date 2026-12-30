@@ -22,6 +22,7 @@ impl Lowerer<'_> {
         changed: &[program::Expr],
     ) -> (String, Expr) {
         let mut walk = Walk { items: each.slots.iter(), used, changed };
+        self.chain = None;
         self.source(&each.source, &mut walk, false)
     }
 
@@ -185,20 +186,7 @@ impl Lowerer<'_> {
     fn list(&mut self, of: &program::Expr, walk: &mut Walk, chained: bool) -> (String, Expr) {
         // Items that change need the list to be lent.
         if walk.next_changes(self) {
-            let list = match &of.kind {
-                ExprKind::Slice { of, from, to, step: None } => {
-                    let (from, to) = self.ends(from.as_deref(), to.as_deref());
-                    let args = vec![self.lend(of), from, to];
-                    self.help(Helper::SliceMut, args)
-                }
-                _ => self.lend(of),
-            };
-
-            let list = match list {
-                Expr::BorrowMut(list) if chained => list.method("iter_mut", vec![]),
-                list @ Expr::BorrowMut(_) => list,
-                list => list.method("iter_mut", vec![]),
-            };
+            let list = self.list_to_change(of, chained);
             return (self.item(walk, By::Change), list);
         }
 
@@ -217,7 +205,7 @@ impl Lowerer<'_> {
         let has_name = of.cut_text().is_none();
         let is_cut_apart = !has_name && of.places().iter().any(|place| walk.disturbs(place));
         if let Some(pieces) = (!is_cut_apart).then(|| self.lent_pieces(of)).flatten() {
-            let pieces = if chained { pieces.method("iter", vec![]) } else { pieces };
+            let pieces = self.chained_by("iter", pieces, chained);
             return (self.item(walk, By::Piece), pieces);
         }
 
@@ -227,12 +215,31 @@ impl Lowerer<'_> {
 
         let by = if self.holds_references(of) { By::Twice } else { By::Reference };
         let made = self.value(of);
-        let list = match (made.rep, chained) {
-            (Rep::New | Rep::Place, false) => made.expr.borrow().as_slice(),
-            (Rep::Ref | Rep::Slice, false) => made.expr,
-            _ => made.expr.method("iter", vec![]),
+        let list = match made.rep {
+            Rep::New | Rep::Place if !chained => made.expr.borrow().as_slice(),
+            _ => made.expr,
         };
+        let is_list = matches!(made.rep, Rep::New | Rep::Place | Rep::Ref | Rep::Slice);
+        let list = self.chained_by("iter", list, chained || !is_list);
         (self.item(walk, by), list)
+    }
+
+    /// A list whose items change, lent for that.
+    fn list_to_change(&mut self, of: &program::Expr, chained: bool) -> Expr {
+        let list = match &of.kind {
+            ExprKind::Slice { of, from, to, step: None } => {
+                let (from, to) = self.ends(from.as_deref(), to.as_deref());
+                let args = vec![self.lend(of), from, to];
+                self.help(Helper::SliceMut, args)
+            }
+            _ => self.lend(of),
+        };
+
+        match list {
+            Expr::BorrowMut(list) if chained => list.method("iter_mut", vec![]),
+            list @ Expr::BorrowMut(_) => list,
+            list => list.method("iter_mut", vec![]),
+        }
     }
 
     /// The keys or the values of a dict. `methods` gives them to look at, to change, and apart.

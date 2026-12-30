@@ -58,6 +58,8 @@ pub struct Lowerer<'a> {
     pub long: BTreeSet<String>,
     /// The lines that the loop at hand has to begin with.
     pub first: Vec<StmtKind>,
+    /// The method that makes an iterator of what the loop at hand goes through, if it is none yet.
+    pub chain: Option<&'static str>,
     /// The type of what the function raises, if it raises something.
     pub raises: Option<String>,
     /// The type of what the function gives, with its errors.
@@ -193,8 +195,9 @@ impl<'a> Lowerer<'a> {
             asked: HashMap::new(),
             raises: None,
             result: None,
-
             first: Vec::new(),
+
+            chain: None,
             long: long_ones(program),
             raises_several: false,
             lends: None,
@@ -213,7 +216,6 @@ impl<'a> Lowerer<'a> {
             errors: classes(program).filter(|c| c.is_error).map(|c| c.name.clone()).collect(),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
             shown: shown_info(program),
-
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
             parses: BTreeSet::new(),

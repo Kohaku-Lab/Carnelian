@@ -54,11 +54,7 @@ pub fn first_number(text: &str) -> Result<i64, NoNumber> {
 
 pub fn words(text: &str) -> Vec<String> {
     let word = crn::stop(regex::Regex::new("[a-z]+"), 18);
-    let mut out = Vec::new();
-    for found in word.find_iter(text) {
-        out.push(found.as_str().to_owned());
-    }
-    out
+    word.find_iter(text).map(|found| found.as_str().to_owned()).collect()
 }
 
 /// The year of a date such as `2026-12-29`.
@@ -78,10 +74,7 @@ pub fn year(text: &str) -> Option<String> {
 
 /// Matches any of these words.
 pub fn pattern(words: &[String]) -> Result<regex::Regex, regex::Error> {
-    let mut escaped = Vec::new();
-    for word in words {
-        escaped.push(regex::escape(word));
-    }
+    let escaped = words.iter().map(|word| regex::escape(word)).collect::<Vec<_>>();
     regex::Regex::new(&escaped.join("|"))
 }
 
@@ -117,11 +110,7 @@ pub fn later(pattern: &regex::Regex, text: &str, at: i64) -> String {
 
 pub fn pieces(text: &str) -> Vec<String> {
     let comma = crn::stop(regex::Regex::new(" *, *"), 70);
-    let mut out = Vec::new();
-    for one in comma.split(text) {
-        out.push(one.to_owned());
-    }
-    out
+    comma.split(text).map(|one| one.to_owned()).collect()
 }
 
 pub fn any_of(patterns: &[regex::Regex], text: &str) -> bool {

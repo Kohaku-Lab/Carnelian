@@ -8,13 +8,7 @@ pub trait Rule: std::fmt::Debug + RuleCopy + 'static {
 
     /// The numbers that pass.
     fn passing(&self, values: &[i64]) -> Vec<i64> {
-        let mut out = Vec::new();
-        for &value in values {
-            if self.allows(value) {
-                out.push(value);
-            }
-        }
-        out
+        values.iter().copied().filter(|&value| self.allows(value)).collect()
     }
 }
 
@@ -195,11 +189,7 @@ pub fn largest<T: Clone + PartialOrd>(items: &[T]) -> Option<T> {
 
 /// Every item, changed.
 pub fn changed<T: Clone, U: Clone>(items: &[T], change: impl Fn(&T) -> U) -> Vec<U> {
-    let mut out = Vec::new();
-    for item in items {
-        out.push(change(item));
-    }
-    out
+    items.iter().map(|item| change(item)).collect()
 }
 
 /// How many rules let a number pass.
@@ -215,11 +205,7 @@ pub fn count(rules: &[Box<dyn Rule>], value: i64) -> i64 {
 
 /// The bound of every kind of limit.
 pub fn bounds(limits: &[Box<dyn AnyLimit>]) -> Vec<i64> {
-    let mut out = Vec::new();
-    for limit in limits {
-        out.push(limit.bound());
-    }
-    out
+    limits.iter().map(|limit| limit.bound()).collect()
 }
 
 mod crn {

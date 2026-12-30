@@ -88,11 +88,8 @@ pub fn sum_of(items: &[Item]) -> f64 {
 
 pub fn written(names: &[String], at: i64) -> String {
     let text = "# this is no comment";
-    let mut names_of = Vec::new();
-    for name in names {
-        // as it is
-        names_of.push(name);
-    }
+    // as it is
+    let names_of = names.iter().collect::<Vec<_>>();
     // The last word.
     format!("{}{text}", *crn::item(&names_of, at))
 }

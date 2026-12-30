@@ -263,10 +263,7 @@ pub fn numbers(texts: &[String]) -> Result<Vec<i64>, ParseError> {
 }
 
 pub fn by_number(texts: &[String]) -> Result<Vec<String>, ParseError> {
-    let mut own = Vec::new();
-    for text in texts {
-        own.push(text.clone());
-    }
+    let mut own = texts.to_vec();
     let mut keys = Vec::new();
     for text in own.iter() {
         keys.push(crn::parse_int(text)?);

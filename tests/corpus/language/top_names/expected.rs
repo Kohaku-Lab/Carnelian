@@ -14,18 +14,9 @@ impl User {
 }
 
 pub fn top_names(users: &[User], limit: i64) -> Vec<String> {
-    let mut active = Vec::new();
-    for u in users {
-        if u.active {
-            active.push(u);
-        }
-    }
+    let mut active = users.iter().filter(|&u| u.active).collect::<Vec<_>>();
     active.sort_by(|&a, &b| crn::order(b.score, a.score, 9));
-    let mut out = Vec::new();
-    for &u in crn::slice(&active, 0, limit) {
-        out.push(u.name.clone());
-    }
-    out
+    crn::slice(&active, 0, limit).iter().map(|&u| u.name.clone()).collect()
 }
 
 mod crn {

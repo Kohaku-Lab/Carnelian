@@ -1,4 +1,4 @@
-//! What is made by going through something.
+//! Loops that make something of each item.
 
 use std::collections::HashSet;
 
@@ -6,7 +6,9 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
 use crate::lower::values::collections::lists::is_owned_temp;
 use crate::lower::values::{Hold, Rep};
-use crate::program::{self, Comprehension, DictComprehension, Each, ExprKind, Logic, Source, Test};
+use crate::program::{
+    self, Comprehension, DictComprehension, Each, ExprKind, Logic, Source, Test, VarId,
+};
 use crate::source::Span;
 
 impl Lowerer<'_> {
@@ -21,12 +23,28 @@ impl Lowerer<'_> {
         in_a_block(lines, Expr::Name(out), made.element.span)
     }
 
+    /// The lines that build the list `name`, which holds its items as the variable does.
+    pub fn new_list(&mut self, var: VarId, made: &Comprehension, name: &str) -> Vec<StmtKind> {
+        let hold = match self.plan.is_view(var) {
+            true if self.lends == Some(true) => Hold::Lent,
+            true => Hold::Seen,
+            false => Hold::Own,
+        };
+
+        let mut lines = self.build(made, name, hold);
+        if let [StmtKind::Collect { mutable, .. }] = &mut lines[..] {
+            *mutable = self.plan.changes(var);
+        }
+        lines
+    }
+
     /// The lines that build the list under the name `out`.
     pub fn build(&mut self, made: &Comprehension, out: &str, hold: Hold) -> Vec<StmtKind> {
         let taken = (hold == Hold::Own && made.each.next.is_none())
             .then(|| self.taken_items(made))
             .flatten();
         let by_value = taken.is_some();
+        self.chain = by_value.then_some("into_iter");
 
         let turns = self.turns(&made.each, &[&made.element], made.element.span, taken, |this| {
             let element = match hold {
@@ -38,7 +56,17 @@ impl Lowerer<'_> {
             vec![StmtKind::Value(Expr::name(out).method("push", vec![element]))]
         });
 
-        vec![new(out, Expr::NoItems), turns]
+        let items = self.collected(made, &turns);
+        let span = made.element.span;
+        let lines = vec![new(out, Expr::NoItems), turns];
+        match items {
+            Some(items) => {
+                let name = out.to_owned();
+                let lines = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
+                vec![StmtKind::Collect { mutable: false, name, items, is_known: false, lines }]
+            }
+            None => lines,
+        }
     }
 
     /// Moves items through a filter on a list or set that is temporary or no longer needed.
@@ -54,17 +82,22 @@ impl Lowerer<'_> {
             return None;
         }
 
-        let is_dead_local = matches!(of.kind, ExprKind::Local(v) if self.reps[v] == Rep::Place)
-            && !self.holds_references(of)
-            && self.plan.is_last(of)
-            && !self.is_drop_field(of);
-        if !is_owned_temp(of) && !is_dead_local {
+        if !self.can_take(of) {
             return None;
         }
 
         let list = self.plain(of);
         self.reps[item] = Rep::Place;
         Some((self.plan.rust(item), list))
+    }
+
+    /// Whether a list is new, or in a variable that nothing needs after this.
+    pub(super) fn can_take(&self, of: &program::Expr) -> bool {
+        is_owned_temp(of)
+            || matches!(of.kind, ExprKind::Local(v) if self.reps[v] == Rep::Place)
+                && !self.holds_references(of)
+                && self.plan.is_last(of)
+                && !self.is_drop_field(of)
     }
 
     /// The dict as one value.
@@ -146,7 +179,7 @@ impl Lowerer<'_> {
     }
 
     /// The loops and filters around a comprehension's result, from the outermost inwards.
-    pub(super) fn turns(
+    pub fn turns(
         &mut self,
         each: &Each,
         values: &[&program::Expr],
@@ -172,12 +205,12 @@ impl Lowerer<'_> {
 }
 
 /// `let mut name = value;`
-pub(super) fn new(name: &str, value: Expr) -> StmtKind {
+pub fn new(name: &str, value: Expr) -> StmtKind {
     StmtKind::Let { mutable: true, name: name.to_owned(), ty: None, value: Some(value) }
 }
 
 /// `{ lines value }`
-pub(super) fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr {
+pub fn in_a_block(lines: Vec<StmtKind>, value: Expr, span: Span) -> Expr {
     let body = lines.into_iter().map(|kind| Stmt { kind, span }).collect();
     Expr::Block { body, value: Box::new(value) }
 }

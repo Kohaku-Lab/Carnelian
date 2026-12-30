@@ -31,6 +31,9 @@ pub enum StmtKind {
     Unused(Expr),
     /// `let mut name: ty = value;`, or without a value that comes later
     Let { mutable: bool, name: String, ty: Option<String>, value: Option<Expr> },
+    /// `let name = items;` with an iterator that is collected, or the `lines` with a loop that build the same
+    /// list. The type `is_known` where the function gives it at once.
+    Collect { mutable: bool, name: String, items: Expr, is_known: bool, lines: Vec<Stmt> },
     /// `let Some(name) = value else { otherwise };`
     LetSome { name: String, value: Expr, otherwise: Vec<Stmt> },
     /// A checked list pattern over a named slice.

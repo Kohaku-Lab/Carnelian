@@ -112,11 +112,7 @@ impl FloatMethods for f64 {
 }
 
 pub fn areas(shapes: &[Box<dyn Shape>]) -> Vec<f64> {
-    let mut out = Vec::new();
-    for shape in shapes {
-        out.push(shape.area());
-    }
-    out
+    shapes.iter().map(|shape| shape.area()).collect()
 }
 
 pub fn largest<T: Clone + Shape>(items: &[T]) -> f64 {

@@ -4,7 +4,7 @@ use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::named::needs_size;
 use crate::lower::types::owned;
-use crate::lower::values::{Hold, Rep};
+use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, VarId};
 use crate::source::Span;
 use crate::types::Type;
@@ -41,12 +41,7 @@ impl Lowerer<'_> {
         // A new list is built under its own name.
         if let ExprKind::Comprehension(made) = &value.kind {
             if is_first && !self.plan.says(value, &name) {
-                let hold = match self.plan.is_view(var) {
-                    true if self.lends == Some(true) => Hold::Lent,
-                    true => Hold::Seen,
-                    false => Hold::Own,
-                };
-                return self.build(made, &name, hold);
+                return self.new_list(var, made, &name);
             }
         }
 

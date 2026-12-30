@@ -174,13 +174,7 @@ pub fn two_parts(path: &str) -> Result<String, std::io::Error> {
             Ok(value) => value,
             Err(error) => break 'left1 Err(error),
         };
-        break 'left1 Ok(format!("{} {}", crn::repr(&first), crn::repr(&({
-            let mut out = Vec::new();
-            for &line in &crn::words(&rest) {
-                out.push(line.to_owned());
-            }
-            out
-        }))));
+        break 'left1 Ok(format!("{} {}", crn::repr(&first), crn::repr(&crn::words(&rest).iter().map(|&line| line.to_owned()).collect::<Vec<_>>())));
     };
     std::mem::drop(held);
     left

@@ -73,8 +73,7 @@ impl Lowerer<'_> {
             self.reps[next] = Rep::Slice;
         }
 
-        let list = if chained { list.method("into_iter", vec![]) } else { list };
-        Some((pattern, list))
+        Some((pattern, self.chained_by("into_iter", list, chained)))
     }
 
     /// Borrows `sorted(...)` as `Vec<&T>` or moves items out of an owned temporary list/set.
@@ -87,7 +86,7 @@ impl Lowerer<'_> {
         if let ExprKind::Sorted(sort) = &of.kind {
             if !walk.disturbs(&sort.list) {
                 if let Some(refs) = self.sorted_refs(sort, of.span, false) {
-                    let list = if chained { refs.method("into_iter", vec![]) } else { refs };
+                    let list = self.chained_by("into_iter", refs, chained);
                     return Some((self.item(walk, By::Reference), list));
                 }
             }
@@ -99,10 +98,19 @@ impl Lowerer<'_> {
             && !matches!(&of.ty, Type::List(item) | Type::Set(item) if item.is_plain())
         {
             let expr = self.plain(of);
-            let list = if chained { expr.method("into_iter", vec![]) } else { expr };
+            let list = self.chained_by("into_iter", expr, chained);
             return Some((self.item(walk, By::Value), list));
         }
         None
+    }
+
+    /// A list with the method that makes an iterator of it, which a `for` does by itself.
+    pub fn chained_by(&mut self, method: &'static str, list: Expr, chained: bool) -> Expr {
+        if chained {
+            return list.method(method, vec![]);
+        }
+        self.chain = Some(method);
+        list
     }
 
     /// `from..to`, or a count with steps.

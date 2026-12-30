@@ -25,10 +25,7 @@ impl Team {
 
 pub fn source_changes() -> Vec<i64> {
     let mut rows = vec![vec![2], vec![1]];
-    let mut before = Vec::new();
-    for row in &rows {
-        before.push(row.clone());
-    }
+    let before = rows.to_vec();
     let mut keys = Vec::new();
     for row in rows.iter() {
         keys.push(*crn::item(row, 0, 13));
@@ -39,10 +36,7 @@ pub fn source_changes() -> Vec<i64> {
 
 pub fn source_is_replaced() -> Vec<i64> {
     let mut rows = vec![vec![2], vec![1]];
-    let mut before = Vec::new();
-    for row in rows {
-        before.push(row);
-    }
+    let before = rows;
     rows = vec![vec![3]];
     vec![*crn::item(crn::item(&before, 0, 21), 0, 21), *crn::item(crn::item(&rows, 0, 21), 0, 21)]
 }
@@ -52,66 +46,30 @@ pub fn size(members: &[Member]) -> i64 {
 }
 
 pub fn passed(team: &Team) -> i64 {
-    let mut members = Vec::new();
-    for m in &team.members {
-        members.push(m.clone());
-    }
-    (crn::int(size(&members)) + size(&({
-        let mut out = Vec::new();
-        for m in members {
-            out.push(m);
-        }
-        out
-    }))).at(30)
+    let members = team.members.to_vec();
+    (crn::int(size(&members)) + size(&members)).at(30)
 }
 
 pub fn nested(teams: &[Team]) -> Vec<Vec<String>> {
-    let mut out = Vec::new();
-    for t in teams {
-        out.push({
-            let mut out = Vec::new();
-            for m in &t.members {
-                out.push(m.name.clone());
-            }
-            out
-        });
-    }
-    out
+    teams.iter().map(|t| t.members.iter().map(|m| m.name.clone()).collect::<Vec<_>>()).collect()
 }
 
 pub fn part_of_a_view(team: &Team) -> Vec<String> {
-    let mut members = Vec::new();
-    for m in &team.members {
-        members.push(m);
-    }
-    let mut names = Vec::new();
-    for &m in crn::slice(&members, 1, i64::MAX) {
-        names.push(&m.name);
-    }
+    let mut members = team.members.iter().collect::<Vec<_>>();
+    let names = crn::slice(&members, 1, i64::MAX).iter().map(|&m| &m.name).collect::<Vec<_>>();
     members.sort_by_key(|&m| m.age);
-    let mut out = Vec::new();
-    for &name in &names {
-        out.push(name.clone());
-    }
-    out
+    names.iter().map(|&name| name.clone()).collect()
 }
 
 pub fn taken_names(out: &[i64], b: i64) -> Vec<i64> {
     let a = 2;
-    let mut own = Vec::new();
-    for &out in out {
-        own.push(out);
-    }
+    let mut own = out.to_vec();
     let mut keys = Vec::new();
     for &out in own.iter() {
         keys.push((crn::int(out) * a - b).at(47));
     }
     crn::sort_by_keys(&mut own, keys, |&a_, &b_| a_.cmp(&b_));
-    let mut out_ = Vec::new();
-    for &x in &own {
-        out_.push((crn::int(x) + a).at(48));
-    }
-    out_
+    own.iter().map(|&x| (crn::int(x) + a).at(48)).collect()
 }
 
 pub fn used_twice(name: &str) -> Vec<Member> {

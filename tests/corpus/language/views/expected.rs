@@ -62,22 +62,12 @@ impl Queue {
 
     /// Those with a tag.
     pub fn waiting(&self, tag: &str) -> Vec<&Event> {
-        let mut out = Vec::new();
-        for one in &self.events {
-            if one.tags.iter().any(|one_| one_ == tag) {
-                out.push(one);
-            }
-        }
-        out
+        self.events.iter().filter(|&one| one.tags.iter().any(|one_| one_ == tag)).collect()
     }
 
     /// What they are called.
     pub fn titles(&self) -> Vec<&str> {
-        let mut out = Vec::new();
-        for one in &self.events {
-            out.push(one.name.as_str());
-        }
-        out
+        self.events.iter().map(|one| one.name.as_str()).collect()
     }
 
     /// The one whose turn it is.
@@ -176,11 +166,7 @@ pub fn pick<T: Clone>(items: &[T], at: i64) -> &T {
 
 /// The first of each row.
 pub fn firsts<T: Clone>(rows: &[Vec<T>]) -> Vec<&T> {
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(crn::item(row, 0, 106));
-    }
-    out
+    rows.iter().map(|row| crn::item(row, 0, 106)).collect()
 }
 
 /// A queue with three events.

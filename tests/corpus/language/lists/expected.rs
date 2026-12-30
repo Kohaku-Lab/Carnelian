@@ -26,39 +26,23 @@ impl Member {
 }
 
 pub fn ages(team: &Team) -> Vec<i64> {
-    let mut ages = Vec::new();
-    for m in &team.members {
-        ages.push(m.age);
-    }
+    let mut ages = team.members.iter().map(|m| m.age).collect::<Vec<_>>();
     ages.sort();
     ages
 }
 
 pub fn by_name(teams: &[Team], reverse: bool) -> Vec<Member> {
-    let mut first = Vec::new();
-    for m in &crn::item(teams, 0, 20).members {
-        first.push(m.clone());
-    }
+    let mut first = crn::item(teams, 0, 20).members.to_vec();
     first.sort_by(|a, b| if reverse { b.name.cmp(&a.name) } else { a.name.cmp(&b.name) });
     first
 }
 
 pub fn names(team: &Team) -> Vec<String> {
-    let mut all = Vec::new();
-    for m in &team.members {
-        all.push(&m.name);
-    }
+    let mut all = team.members.iter().map(|m| &m.name).collect::<Vec<_>>();
     all.sort();
-    let mut last = Vec::new();
-    for &name in crn::slice(&all, -2, i64::MAX) {
-        last.push(name);
-    }
+    let mut last = crn::slice(&all, -2, i64::MAX).to_vec();
     last.sort_by(|&a, &b| b.cmp(a));
-    let mut out = Vec::new();
-    for &name in &last {
-        out.push(name.clone());
-    }
-    out
+    last.iter().map(|&name| name.clone()).collect()
 }
 
 pub fn pairs(numbers: &[i64]) -> Vec<Vec<i64>> {
@@ -72,10 +56,7 @@ pub fn pairs(numbers: &[i64]) -> Vec<Vec<i64>> {
 }
 
 pub fn flat(rows: &[Vec<i64>]) -> Vec<i64> {
-    let mut own = Vec::new();
-    for row in rows {
-        own.push(row);
-    }
+    let mut own = rows.iter().collect::<Vec<_>>();
     let mut keys = Vec::new();
     for &row in own.iter() {
         keys.push((crn::int(*crn::item(row, 0, 39)) - *crn::item(row, -1, 39)).at(39));
@@ -85,32 +66,13 @@ pub fn flat(rows: &[Vec<i64>]) -> Vec<i64> {
 }
 
 pub fn again(numbers: &[i64]) -> Vec<i64> {
-    let mut numbers = {
-        let mut out = Vec::new();
-        for &n in numbers {
-            out.push((crn::int(n) + 1).at(44));
-        }
-        out
-    };
-    numbers = {
-        let mut out = Vec::new();
-        for &n in crn::slice(&numbers, 1, i64::MAX) {
-            out.push((crn::int(n) * 2).at(45));
-        }
-        out
-    };
-    let mut zeros = Vec::new();
-    for _ in &numbers {
-        zeros.push(0);
-    }
+    let mut numbers = numbers.iter().map(|&n| (crn::int(n) + 1).at(44)).collect::<Vec<_>>();
+    numbers = crn::slice(&numbers, 1, i64::MAX).iter().map(|&n| (crn::int(n) * 2).at(45)).collect::<Vec<_>>();
+    let zeros = numbers.iter().map(|_| 0).collect::<Vec<_>>();
     let mut count = zeros.len() as i64;
     count = (crn::int(count) + "名字".chars().count() as i64).at(48);
     numbers.sort_by_key(|_| 1);
-    let mut out = Vec::new();
-    for &n in &numbers {
-        out.push((crn::int(n) + count).at(50));
-    }
-    out
+    numbers.iter().map(|&n| (crn::int(n) + count).at(50)).collect()
 }
 
 pub fn team() -> Team {

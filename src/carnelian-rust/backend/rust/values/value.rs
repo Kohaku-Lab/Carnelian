@@ -5,7 +5,8 @@ use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::heads::head;
 use crate::backend::rust::values::holding::of_items;
-use crate::lower::forms::{Expr, LineAt, Sign, Stmt};
+use crate::lower::forms::{Expr, LineAt, Sign, Stmt, StmtKind};
+use crate::source::Span;
 
 /// How tightly `as` binds, on the scale of `Op::binds`.
 const CAST: u8 = 25;
@@ -138,7 +139,7 @@ fn longer(one: &Expr, around: u8) -> String {
             let (condition, yes) = (head(condition), value(yes, 0));
             bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
         }
-        Expr::Block { body, value: last } => bracketed(lines(body, last), 0, around),
+        Expr::Block { body, value: last } => braced(body, last, around),
         _ => of_items(one),
     }
 }
@@ -213,13 +214,17 @@ fn receiver(on: &Expr) -> String {
     }
 }
 
-/// Lines and the value behind them, in braces.
-fn lines(body: &[Stmt], last: &Expr) -> String {
-    let mut inside = Rust::default();
-    block(&mut inside, 1, body);
-    inside.line(1, &value(last, 0), None);
+/// Lines and the value behind them, in braces. A list that is collected in one line needs none.
+fn braced(body: &[Stmt], last: &Expr, around: u8) -> String {
+    let span = body.last().map_or_else(Span::default, |line| line.span);
+    let last = Stmt { kind: StmtKind::Last(last.clone()), span };
+    let inside = indented(&[body, &[last]].concat());
 
-    format!("{{\n{}}}", inside.text)
+    let is_list = matches!(body, [Stmt { kind: StmtKind::Collect { .. }, .. }]);
+    match is_list && inside.lines().count() == 1 {
+        true => inside.trim().to_owned(),
+        false => bracketed(format!("{{\n{inside}}}"), 0, around),
+    }
 }
 
 /// Values with commas between them. The line of a file that nobody keeps is none of them.

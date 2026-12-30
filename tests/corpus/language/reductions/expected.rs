@@ -9,13 +9,7 @@ pub fn wide(a: u64, b: u64, c: u64, numbers: &[u64]) -> bool {
 }
 
 pub fn some(values: &[i64]) -> Vec<i64> {
-    let mut out = Vec::new();
-    for &n in values {
-        if [1, 2, 4].contains(&n) {
-            out.push(n);
-        }
-    }
-    out
+    values.iter().copied().filter(|&n| [1, 2, 4].contains(&n)).collect()
 }
 
 pub fn joined(words: &[String], separator: &str) -> String {

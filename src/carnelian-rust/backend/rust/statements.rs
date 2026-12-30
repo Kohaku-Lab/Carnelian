@@ -5,10 +5,66 @@ use crate::backend::rust::values::{closure_head, head, value};
 use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
+/// The most characters in a line with an iterator that is collected.
+const WIDTH: usize = 100;
+
 /// Writes lines that stand `deep` steps from the left edge.
 pub fn block(out: &mut Rust, deep: usize, lines: &[Stmt]) {
-    for line in lines {
-        statement(out, deep, line);
+    let mut lines = lines.iter().peekable();
+    while let Some(line) = lines.next() {
+        let StmtKind::Collect { mutable, name, items, is_known, lines: turns } = &line.kind else {
+            statement(out, deep, line);
+            continue;
+        };
+
+        // A list that the next line gives needs no name.
+        let given = lines.peek().and_then(|next| {
+            let items = if *is_known { items.clone() } else { with_type(items) };
+            given_at_once(&next.kind, name, items)
+        });
+        let is_given = given.is_some();
+        let text = simple(&given.unwrap_or_else(|| StmtKind::Let {
+            mutable: *mutable,
+            name: name.clone(),
+            ty: None,
+            value: Some(with_type(items)),
+        }));
+
+        if 4 * deep + text.chars().count() <= WIDTH && !text.contains('\n') {
+            out.line(deep, &text, turns.first().map(|turn| turn.span));
+            lines.next_if(|_| is_given);
+        } else {
+            let turns = turns.iter().map(|turn| Stmt { kind: turn.kind.clone(), span: line.span });
+            turns.for_each(|turn| statement(out, deep, &turn));
+        }
+    }
+}
+
+/// The line that gives the list `name`, with the list itself in the place of its name.
+fn given_at_once(line: &StmtKind, name: &str, items: Expr) -> Option<StmtKind> {
+    let is_list = |one: &Expr| matches!(one, Expr::Name(one) if one == name);
+    let of_value = |given: &Expr| match given {
+        one if is_list(one) => Some(items),
+        Expr::Call { function, args } if function == "Ok" && args.iter().all(is_list) => {
+            Some(Expr::call("Ok", items))
+        }
+        _ => None,
+    };
+
+    match line {
+        StmtKind::Return(Some(given)) => of_value(given).map(Some).map(StmtKind::Return),
+        StmtKind::Last(given) => of_value(given).map(StmtKind::Last),
+        _ => None,
+    }
+}
+
+/// `items.collect::<Vec<_>>()`, where nothing else says that it is a list.
+fn with_type(items: &Expr) -> Expr {
+    match items {
+        Expr::Method { on, name, args } if name == "collect" => {
+            on.clone().method("collect::<Vec<_>>", args.clone())
+        }
+        items => items.clone(),
     }
 }
 
@@ -188,6 +244,8 @@ fn simple(line: &StmtKind) -> String {
             format!("{} {}= {};", value(place, 0), sign.text(), value(given, 0))
         }
         StmtKind::If { .. } | StmtKind::For { .. } | StmtKind::While { .. } => String::new(),
-        StmtKind::LetSome { .. } | StmtKind::Match { .. } => String::new(),
+        StmtKind::LetSome { .. } | StmtKind::Match { .. } | StmtKind::Collect { .. } => {
+            String::new()
+        }
     }
 }
