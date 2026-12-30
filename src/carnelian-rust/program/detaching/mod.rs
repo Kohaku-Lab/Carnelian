@@ -61,10 +61,6 @@ impl Detaching {
 
     /// Why a function that Python calls has to keep the GIL, if it has to.
     pub fn kept(&self, one: &Function) -> Option<Reason> {
-        if let Some(reason) = boundary::refused(one) {
-            return Some(reason);
-        }
-
         for (key, from) in self.uses(&one.name) {
             let Some(found) = self.all.get(&key) else {
                 let what = format!("uses `{}` of another file", key.name());
@@ -80,7 +76,7 @@ impl Detaching {
                 return Some(Reason::new(what, from));
             }
         }
-        None
+        boundary::refused(one)
     }
 
     /// Whether a function takes long, by itself or by what it calls.

@@ -147,7 +147,15 @@ original object in another thread raises `RuntimeError`, even if it is inside a 
 references on the creating thread: if another thread discards the last Python reference, the object and
 what it holds can stay in memory for the rest of the process. This can accumulate in a long-running service.
 
-A function on plain values can still release the GIL. Omit `release_gil=True` on classes and on functions
-that use their objects, even through another function.
+A function on plain values can still release the GIL, also where it works with lists, dicts and sets of
+plain values. It keeps the lock where it, or a function that it calls:
+
+- uses an object, a function as a value, or a method
+- has lines of `rust:`
+- reads a constant with a list, a dict or a set in it, or one that is made with one
+- may raise an error of the program; `ParseError` and `IoError` are fine
+- calls a Carnelian function from another file
+
+`release_gil=True` on such a function is a compile error that names the line.
 
 [The language](README.md) · [Functions and types](abstractions.md) · [For Rust](rust.md)

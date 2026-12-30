@@ -13,8 +13,8 @@ from crates import build_extension, to_rust
 
 PLAYERS = """
 export Player, Team, best, lookup, heal, first_hp to python
-export Pick, Ticket, Kind, Choice, score, opaque to python
-export add, explicit to python(release_gil=True)
+export Pick, Ticket, Kind, Choice, score, opaque, explicit to python
+export add to python(release_gil=True)
 
 
 class Player:
@@ -123,7 +123,7 @@ def players(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
     assert "pub(crate) value: super::Kind," in rust
     for name in ("opaque", "score", "explicit"):
         body = rust.split(f"fn call_{name}(")[1].split("\n    }")[0]
-        assert (".detach(" in body) == (name == "explicit")
+        assert ".detach(" not in body
     for name in ("PlayerRef", "TeamRef", "Pick", "Ticket"):
         fields = rust.split(f"pub struct {name} {{")[1].split("}")[0].strip()
         assert fields == f"value: owner::Local<super::{name}>,"
