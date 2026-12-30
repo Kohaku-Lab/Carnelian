@@ -86,7 +86,10 @@ impl Flow<'_> {
                 }
                 self.any_of(args).fresh()
             }
-            Does::Value => self.any_of(args),
+            Does::Value => {
+                self.forget_last(None);
+                self.any_of(args)
+            }
             Does::Part(method) => self.of_method(*method, args),
             Does::Builtin(Function::Clone) => Owned::default(),
             Does::Builtin(Function::Min | Function::Max) => self.any_of(args).part(),

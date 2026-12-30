@@ -106,6 +106,9 @@ impl Flow<'_> {
             let mut next = self.parents.get(&slot);
             while let Some(parent) = next.filter(|one| !seen.contains(one)) {
                 all[*parent].takes_in(owned);
+                if let Some(last) = &mut all[*parent].last {
+                    last.takes_in(owned);
+                }
                 seen.push(*parent);
                 next = self.parents.get(parent);
             }
@@ -115,7 +118,18 @@ impl Flow<'_> {
     /// Notes that this is the last item of a list.
     pub fn ends_with(&mut self, list: Slot, owned: Owned) {
         if let Some(all) = &mut self.state {
-            all[list].last = Some(Box::new(owned));
+            all[list].last = Some(Box::new(Owned { last: None, ..owned }));
+        }
+    }
+
+    /// Any list of this type may have another last item now, whatever name was used. Without a type it is any
+    /// list at all.
+    pub fn forget_last(&mut self, ty: Option<&Type>) {
+        let all = self.state.iter_mut().flatten().zip(&self.body.slots);
+        for (owned, kept) in all {
+            if ty.is_none_or(|ty| kept.ty.bare() == ty) {
+                owned.last = None;
+            }
         }
     }
 
@@ -144,6 +158,8 @@ impl Flow<'_> {
     /// The same for an object of a type, which may be the one in the slot or something in it.
     pub fn changes_of(&mut self, slot: Slot, ty: &Type) {
         self.check_walk(slot);
+        self.forget_last(Some(ty));
+
         let owned = self.of(slot);
         let is_itself = self.body.slots[slot].ty.bare() == ty;
         let shares = if is_itself { owned.itself } else { owned.inside };

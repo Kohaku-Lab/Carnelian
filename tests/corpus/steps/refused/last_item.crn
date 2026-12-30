@@ -1,0 +1,118 @@
+"""Who may have the last item of a list, which is only known until the list changes."""
+
+
+class Box:
+    rows: list[list[int]]
+
+    def drop(mutable self):
+        self.rows.pop()
+
+
+def drops(mutable rows: list[list[int]]):
+    rows.pop()
+
+
+def new_one(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    rows[-1].append(8)
+
+
+def popped(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    rows.pop()
+    rows[-1].append(8)  # wrong
+
+
+def turned(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    rows.reverse()
+    rows[-1].append(8)  # wrong
+
+
+def sorted_again(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    rows.sort()
+    rows[-1].append(8)  # wrong
+
+
+def cut(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    del rows[-1:]
+    rows[-1].append(8)  # wrong
+
+
+def by_another_name(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    other = rows
+    other.pop()
+    rows[-1].append(8)  # wrong
+
+
+def by_a_call(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    drops(rows)
+    rows[-1].append(8)  # wrong
+
+
+def on_one_path(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    if len(base) > 1:
+        rows.pop()
+    rows[-1].append(8)  # wrong
+
+
+def by_a_value(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    drop = lambda: rows.pop()
+    drop()
+    rows[-1].append(8)  # wrong
+
+
+def longer(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    rows.extend(base)
+    rows[-1].append(8)  # wrong
+
+
+def each_round(base: list[list[int]]):
+    rows = base[:]
+    rows.append([])
+    for _ in range(2):
+        rows[-1].append(8)  # wrong
+        rows.pop()
+
+
+def by_a_method(base: list[list[int]]):
+    box = Box(base[:])
+    rows = box.rows
+    rows.append([])
+    box.drop()
+    rows[-1].append(8)  # wrong
+
+
+def further_in(base: list[list[int]]):
+    grid: list[list[list[int]]] = []
+    grid.append([])
+    grid[-1].append([1])
+    grid[-1][0].append(8)
+    grid[-1].append(base[0])
+    grid[-1][1].append(8)  # wrong
+
+
+def a_grid(base: list[int]) -> list[list[int]]:
+    rows: list[list[int]] = []
+    for n in base:
+        rows.append([])
+        for m in range(n):
+            rows[-1].append(m)
+    return rows
