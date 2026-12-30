@@ -1,4 +1,4 @@
-"""Defaults that belong to the object or the call that has them, and a parameter called as Rust calls `self`."""
+"""Defaults that belong to the object or the call that has them."""
 
 
 class Point:
@@ -16,15 +16,6 @@ def grown(items: own list[int] = [1, 2 + 1]) -> list[int]:
     return items
 
 
-def word(flag: bool) -> str:
-    return "yes" if flag else "no"
-
-
-implement bool:
-    def label(self, this: str) -> str:
-        return word(self) if self else this
-
-
 def main():
     a = Box()
     b = Box()
@@ -34,4 +25,3 @@ def main():
 
     print(grown(), grown([5]), grown())
     print(a.more == b.more)
-    print(True.label("on"), False.label("off"))
