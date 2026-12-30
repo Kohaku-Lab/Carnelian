@@ -7,10 +7,25 @@ from crates import build_extension, to_rust
 
 MODULE = """
 export sizes, change, items, words, seen, upper, raw, lengths to python
-export total, add to python(release_gil=True)
+export total, add, extend, fail, halt to python(release_gil=True)
 export Book, limit, initial to python
 
 LIMIT = 11
+
+
+def extend(mutable xs: list[int], more: list[int]) -> list[int]:
+    xs.extend(more)
+    return xs
+
+
+def fail(mutable xs: list[int], n: str) -> int raise ParseError:
+    xs.append(3)
+    return int(n) or raise
+
+
+def halt(mutable xs: list[int]):
+    xs.append(4)
+    assert len(xs) == 0, "not empty"
 
 
 class Book:
@@ -101,6 +116,18 @@ def test_views_change_the_original_containers(views: ModuleType):
     assert views.sizes(xs, ds, ss) == 6
     views.add(xs)
     assert xs == [3, 10, 11] and views.total(xs) == 24
+
+
+def test_detached_collections_are_written_back_even_on_error(views: ModuleType):
+    xs = [1]
+    result = views.extend(xs, [2])
+    assert xs == result == [1, 2]
+    with pytest.raises(ValueError):
+        views.fail(xs, "bad")
+    assert xs == [1, 2, 3] and result == [1, 2]
+    with pytest.raises(RuntimeError, match="not empty"):
+        views.halt(xs)
+    assert xs == [1, 2, 3, 4]
 
 
 def test_owned_results_are_independent(views: ModuleType):

@@ -192,9 +192,13 @@ impl Lowerer<'_> {
                 Some(class) => Type::Class(class.to_owned(), Vec::new()),
                 None => one.gives.clone(),
             },
+            returns_handle: by_steps()
+                && !one.gives_own
+                && matches!(one.gives, Type::List(_) | Type::Dict(..) | Type::Set(_)),
             gives_rust: if one.gives_own { in_python(&one.gives) } else { outside(&one.gives) },
-            kept: one.lent.as_ref().map(|lent| kept(&one.gives, lent)),
+            kept: one.lent.as_ref().filter(|_| !by_steps()).map(|lent| kept(&one.gives, lent)),
             owns,
+
             raises,
             raises_as: raised.filter(|_| is_several),
             span: one.span,
@@ -204,7 +208,7 @@ impl Lowerer<'_> {
     /// A parameter that is given in this way.
     pub fn python_param(&mut self, one: &Param, way: Way, releases: bool) -> PyParam {
         let way = with_default(one, way);
-        let shared = by_steps() && one.mode != Mode::Take && !(one.is_view && releases);
+        let shared = by_steps() && one.mode != Mode::Take && !releases;
 
         let default = one.default.as_ref().map(|default| PyDefault {
             value: match way {

@@ -50,7 +50,12 @@ impl Checker {
         let (locked, opaque) = protected(program);
         for function in program.functions.iter_mut().filter(|one| one.is_python) {
             let key = Key::Call(None, function.name.clone());
-            if locked.contains(&key) || function.releases.is_none() && opaque.contains(&key) {
+            let nested = nested_handle(&function.gives)
+                || function.params.iter().any(|p| nested_handle(&p.ty));
+            if nested
+                || locked.contains(&key)
+                || function.releases.is_none() && opaque.contains(&key)
+            {
                 if function.releases == Some(true) {
                     self.needs_gil(&function.name, function.span);
                 }
@@ -197,6 +202,15 @@ fn uses_handle(value: &Expr, calls: &mut Vec<Key>) -> bool {
         }
     });
     protected
+}
+
+/// Whether taking the outer collection out of its handle still leaves handles inside.
+fn nested_handle(ty: &Type) -> bool {
+    match ty {
+        Type::List(item) | Type::Set(item) => item.has(&has_pointer),
+        Type::Dict(key, value) => key.has(&has_pointer) || value.has(&has_pointer),
+        _ => ty.has(&has_pointer),
+    }
 }
 
 /// Types whose constants can keep a handle alive between calls.

@@ -36,7 +36,7 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
 
     let call = kept(one, call(one, class));
     let call = match one.releases {
-        true => format!("{}.detach(|| {call})", free(one, "py")),
+        true => detached(one, call),
         false => call,
     };
     let mut ran = format!("crn::run(|| {call})");
@@ -58,6 +58,25 @@ pub fn function(out: &mut Rust, one: &PyFunction, class: Option<&str>) {
     ran = as_asked(&one.name, ran, &py);
     line(deep + 1, &ran);
     line(deep, "}");
+}
+
+/// A call whose collection handles cannot cross the boundary of the detached closure.
+fn detached(one: &PyFunction, mut call: String) -> String {
+    if one.returns_handle {
+        call = if one.raises.is_empty() {
+            format!("crn::contents({call})")
+        } else {
+            format!("{call}.map(crn::contents)")
+        };
+    }
+
+    if by_steps() {
+        for param in one.params.iter().rev().filter(|p| p.way.is_changed() && !p.is_view) {
+            let local = now(one, param);
+            call = format!("crn::editing(&mut {local}, |{local}| {call})");
+        }
+    }
+    format!("{}.detach(|| {call})", free(one, "py"))
 }
 
 /// A call whose result Python can keep, also where the function only lends it.
@@ -172,7 +191,7 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
             Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
             Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
             Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-                let shared = by_steps() && !(one.releases && param.is_view);
+                let shared = by_steps() && !one.releases;
                 let change = if shared { "" } else { "mut " };
                 before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
 
@@ -210,7 +229,16 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
         Way::Value => given(param),
         Way::Look if param.is_view && !one.releases => format!("&{}.borrow()", given(param)),
+        Way::Look
+            if by_steps()
+                && one.releases
+                && !param.is_view
+                && matches!(param.ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) =>
+        {
+            format!("&crn::held({})", given(param))
+        }
         Way::Look => format!("&{}", given(param)),
+
         Way::Maybe => {
             let method = if param.ty.bare().is_slice() { "as_deref" } else { "as_ref" };
             format!("{}.{method}()", given(param))
@@ -222,10 +250,11 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
 
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
             let temp = now(one, param);
-            match (by_steps() && !(one.releases && param.is_view), param.is_view) {
-                (false, _) => format!("&mut {temp}"),
-                (true, true) => format!("&mut {temp}.borrow_mut()"),
-                (true, false) => format!("&{temp}"),
+            match (by_steps(), one.releases, param.is_view) {
+                (true, true, false) => temp,
+                (true, false, true) => format!("&mut {temp}.borrow_mut()"),
+                (true, false, false) => format!("&{temp}"),
+                _ => format!("&mut {temp}"),
             }
         }
     });

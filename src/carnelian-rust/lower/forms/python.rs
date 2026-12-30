@@ -123,6 +123,8 @@ pub struct PyFunction {
     pub gives: Type,
     /// The Rust type of what it gives.
     pub gives_rust: String,
+    /// A returned collection that must shed its handle before reattaching.
+    pub returns_handle: bool,
     /// What makes `one`, which the function only lends, a value of its own.
     pub kept: Option<Expr>,
     pub owns: Owns,

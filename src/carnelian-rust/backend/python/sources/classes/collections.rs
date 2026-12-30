@@ -1,8 +1,32 @@
 //! Python collections own their contents but can hold shared objects.
 
+/// A collection that lives behind a handle only during a call without the GIL.
+pub fn held<T>(value: T) -> std::rc::Rc<RefCell<T>> {
+    std::rc::Rc::new(RefCell::new(value))
+}
+
+/// The contents of a returned collection, independent of any other handles.
+pub fn contents<T: Clone>(value: std::rc::Rc<RefCell<T>>) -> T {
+    std::rc::Rc::unwrap_or_clone(value).into_inner()
+}
+
+/// Keeps the changes to a collection even when the call raises an error.
+pub fn editing<T: Default + Clone, R>(
+    value: &mut T,
+    run: impl FnOnce(&std::rc::Rc<RefCell<T>>) -> R,
+) -> R {
+    let handle = held(std::mem::take(value));
+    let result = catch_unwind(AssertUnwindSafe(|| run(&handle)));
+    *value = contents(handle);
+    match result {
+        Ok(result) => result,
+        Err(why) => std::panic::resume_unwind(why),
+    }
+}
+
 impl<T: FromPython> FromPython for std::rc::Rc<RefCell<T>> {
     fn from_python(given: &Bound<'_, PyAny>) -> PyResult<Self> {
-        Ok(std::rc::Rc::new(RefCell::new(T::from_python(given)?)))
+        Ok(held(T::from_python(given)?))
     }
 }
 
