@@ -45,6 +45,7 @@ impl Names {
                     || is_kept(&body.lines, slot)
                     || body.slots[slot].ty.is_plain() =>
                 {
+                    names.taken.insert(THIS.to_owned());
                     THIS.to_owned()
                 }
 

@@ -14,7 +14,7 @@ use crate::homes::{effects, homes, AllEffects, Reach};
 use crate::layout;
 use crate::program::{self, Function, Program, Variable};
 use crate::source::SourceFile;
-use crate::steps::{steps, Body};
+use crate::steps::{gives_own, steps, Body};
 
 /// What everything in a file needs to know about the program.
 struct Whole<'a> {
@@ -182,6 +182,7 @@ impl<'a> Whole<'a> {
         let function = Function {
             vars: vars.to_vec(),
             gives: value.ty.clone(),
+            gives_own: gives_own(value).map(Box::new),
             body: vec![gives],
             span: value.span,
             ..Function::default()
@@ -196,7 +197,7 @@ impl<'a> Whole<'a> {
             }
 
             _ => {
-                let gives = Some(crate::layout::stored(&value.ty));
+                let gives = Some(declarations::given(&function));
                 let function = Expr::Function { params: Vec::new(), gives, body: made.body };
                 Expr::Invoke { function: Box::new(function), args: Vec::new() }
             }

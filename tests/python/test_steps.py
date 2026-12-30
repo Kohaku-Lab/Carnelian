@@ -84,7 +84,7 @@ def main():
 
 
 def test_an_owner_cannot_take_a_shared_list(tmp_path: Path, fixed_folder: Path):
-    """The two names stay separate even when neither is reassigned."""
+    """A list that another name still looks at later is not given away."""
     program = tmp_path / "aliases.crn"
     program.write_text(
         """def show(items: own list[int]):
@@ -96,6 +96,7 @@ def main():
     second = xs
     print(second)
     show(xs)
+    print(second)
 """,
         encoding="utf-8",
     )

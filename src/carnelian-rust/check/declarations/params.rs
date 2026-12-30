@@ -57,7 +57,7 @@ impl Checker {
         let lends = matches!(&ty, Type::Param(one) if one.can.stays);
         let is_view = is_view || is_whole && !is_own && lends;
         let default = param.default.as_ref().map(|value| Default {
-            value: self.default(&name, ty.held(), value),
+            value: self.default(&name, (ty.held(), param.ty.is_own), value),
             written: write_value(value),
         });
 
@@ -181,8 +181,8 @@ impl Checker {
         }
     }
 
-    /// The value a parameter has when none is given.
-    fn default(&mut self, name: &str, ty: &Type, value: &tree::Expr) -> Expr {
+    /// The value a parameter has when none is given, which is the parameter's own where it says so.
+    fn default(&mut self, name: &str, (ty, is_own): (&Type, bool), value: &tree::Expr) -> Expr {
         if self.is_said(value.span) {
             return self.broken_at(value.span);
         }
@@ -195,7 +195,7 @@ impl Checker {
                 is_told: false,
                 args: Vec::new(),
                 lent: None,
-                gives_own: None,
+                gives_own: is_own.then(|| Box::new(ty.clone())),
             };
             return Expr { kind, ty: ty.clone(), span: value.span };
         }

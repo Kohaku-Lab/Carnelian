@@ -125,15 +125,17 @@ fn anywhere(
     is_it.then(|| layout::anywhere(&me.ty))
 }
 
+/// The type of what a function gives.
+pub fn given(one: &program::Function) -> String {
+    match &one.gives_own {
+        Some(own) => layout::rust(own, Home::Own),
+        None => layout::stored(&one.gives),
+    }
+}
+
 /// The result, with the error type of this particular function.
 fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
-    let value = if one.name == INIT {
-        "Self".to_owned()
-    } else if let Some(own) = &one.gives_own {
-        layout::rust(own, Home::Own)
-    } else {
-        layout::stored(&one.gives)
-    };
+    let value = if one.name == INIT { "Self".to_owned() } else { given(one) };
 
     match error {
         Some(error) => Some(format!("Result<{value}, {error}>")),

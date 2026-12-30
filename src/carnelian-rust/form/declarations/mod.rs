@@ -9,6 +9,7 @@ mod traits;
 
 pub use errors::{imported_errors, Errors};
 pub use file::{defaults, module};
+pub use functions::given;
 
 #[cfg(test)]
 mod tests;
