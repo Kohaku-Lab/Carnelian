@@ -22,31 +22,15 @@ impl Expr {
             Expr::Invoke { function, args } => std::iter::once(&**function).chain(args).collect(),
             Expr::Binary { sign, left, right } if !sign.may_stop_early() => vec![left, right],
 
-            Expr::Borrow(one)
-            | Expr::BorrowMut(one)
-            | Expr::Deref(one)
-            | Expr::Not(one)
-            | Expr::Negate(one)
-            | Expr::Await(one)
-            | Expr::Try(one)
-            | Expr::Return(one) => vec![one],
-
-            Expr::Cast { value: one, .. }
-            | Expr::As { value: one, .. }
-            | Expr::Field { of: one, .. }
-            | Expr::Filled { item: one, .. }
-            | Expr::IsSome { value: one, .. }
-            | Expr::IsLet { value: one, .. }
-            | Expr::Matches { value: one, .. } => vec![one],
-
             Expr::Int(_)
             | Expr::Float(_)
             | Expr::Bool(_)
             | Expr::Text(_)
             | Expr::Bytes(_)
             | Expr::Name(_)
-            | Expr::Line(_)
-            | Expr::Unit
+            | Expr::Line(_) => Vec::new(),
+
+            Expr::Unit
             | Expr::NoItems
             | Expr::NoItemsOf(_)
             | Expr::NoEntries
@@ -54,8 +38,31 @@ impl Expr {
             | Expr::NoMembers
             | Expr::NoMembersOf(_) => Vec::new(),
 
-            _ => return None,
+            one => vec![one.only_part()?],
         })
+    }
+
+    /// The value around which this one is, if there is just one and it is always worked out.
+    fn only_part(&self) -> Option<&Expr> {
+        match self {
+            Expr::Borrow(one)
+            | Expr::BorrowMut(one)
+            | Expr::Deref(one)
+            | Expr::Not(one)
+            | Expr::Negate(one)
+            | Expr::Await(one)
+            | Expr::Try(one)
+            | Expr::Return(one) => Some(one),
+
+            Expr::Cast { value: one, .. }
+            | Expr::As { value: one, .. }
+            | Expr::Field { of: one, .. }
+            | Expr::Filled { item: one, .. }
+            | Expr::IsSome { value: one, .. }
+            | Expr::IsLet { value: one, .. }
+            | Expr::Matches { value: one, .. } => Some(one),
+            _ => None,
+        }
     }
 
     /// Everything right inside of this one, to change it, also what may be left out.
