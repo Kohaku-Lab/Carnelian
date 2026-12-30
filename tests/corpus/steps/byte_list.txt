@@ -1,0 +1,19 @@
+snapshot
+call t1 = Builtin(Bytes)(data)
+leave to the caller with t1
+
+main
+make t3 = Int(65)
+call t4 = As(t3)
+make t5 = Int(66)
+call t6 = As(t5)
+make t7 = [t4, t6]
+name data = t7
+call t8 = Builtin(Bytes)(data)
+name before = t8
+call t9 = snapshot(data)
+name seen = t9
+call Part(Clear)(data)
+call Builtin(Print)(before, seen)
+call t10 = Builtin(Bytes)(data)
+call Builtin(Print)(t10)

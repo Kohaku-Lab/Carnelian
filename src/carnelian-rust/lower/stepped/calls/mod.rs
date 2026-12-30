@@ -15,7 +15,7 @@ use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
 use crate::steps::{Does, Line, Slot, Step};
 use crate::types::builtins::Function;
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 /// What makes the value that is kept from what a call gives.
 pub type Keeps = Box<dyn FnOnce(Expr) -> Expr>;
@@ -121,6 +121,13 @@ impl Stepped<'_, '_> {
             Does::HashOwn => {
                 let number = self.low.help(Helper::HashOwn, vec![Expr::Name(self.name(args[0]))]);
                 return Some((number, as_it_is));
+            }
+
+            Does::Builtin(Function::Bytes) => {
+                let source = &self.body.slots[args[0]].ty;
+                if matches!(source, Type::List(item) if **item == Type::Sized(Size::U8)) {
+                    return Some((self.copied(args[0]), as_it_is));
+                }
             }
 
             Does::Builtin(Function::Clone) => {

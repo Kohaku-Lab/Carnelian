@@ -1,0 +1,11 @@
+def snapshot(data: view list[u8]) -> bytes:
+    return bytes(data)
+
+
+def main():
+    data: list[u8] = [65, 66]
+    before = bytes(data)
+    seen = snapshot(data)
+    data.clear()
+    print(before, seen)
+    print(bytes(data))
