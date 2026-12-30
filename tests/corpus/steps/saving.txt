@@ -1,0 +1,17 @@
+save
+call t3 = crate Create(path)
+failed error4:
+  leave failed to the caller with error4
+name with.held = t3
+make t5 = Nothing
+name file = with.held
+scope 1:
+  make t6 = Text("tea\ncoffee\n")
+  call t7 = crate Write(file, t6)
+  failed error8:
+    leave failed to the caller with error8
+at last:
+  call t9 = HandsOver(with.held)
+  call t10 = crate Close(t9)
+  failed error11:
+    leave failed to the caller with error11

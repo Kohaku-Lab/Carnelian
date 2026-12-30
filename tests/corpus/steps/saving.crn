@@ -1,0 +1,6 @@
+"""A writer is flushed and closed before the same file is opened again."""
+
+
+def save(path: str) raise IoError:
+    with (open(path, "w") or raise) as file:
+        file.write("tea\ncoffee\n") or raise

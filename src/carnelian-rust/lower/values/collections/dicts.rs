@@ -26,7 +26,7 @@ impl Lowerer<'_> {
         Expr::Entries(entries.collect())
     }
 
-    /// A collection's contents, preserving the identity of any objects inside it.
+    /// A value for Rust itself, copying the contents rather than the pointer if shared.
     pub fn contents(&mut self, value: &program::Expr) -> Expr {
         if matches!(value.kind, ExprKind::Local(var) if self.plan.shared.contains(&var)) {
             self.plain(value).method("clone", vec![])

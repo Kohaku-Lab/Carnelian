@@ -1,6 +1,6 @@
 //! Calls: what one does, and the slots that it does it with.
 
-use crate::program::{Expr, ExprKind, Piece};
+use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Slot, Step};
 use crate::types::builtins::{Function, Method};
@@ -97,10 +97,7 @@ impl Writer {
                 (does, self.values(args))
             }
             ExprKind::CallValue { of, args } => (Does::Value, self.invoke(of, args)),
-            ExprKind::Rust(one) => {
-                let args = one.values().into_iter().map(|value| self.value(value)).collect();
-                (Does::Crate(one.clone()), args)
-            }
+            ExprKind::Rust(one) => (Does::Crate(one.clone()), self.crate_inputs(one)),
 
             ExprKind::Builtin { function: Function::Hash, args } if matches!(&args[0].kind, ExprKind::CallMethod { name, .. } if name == "__hash__") => {
                 (Does::HashOwn, self.values(args))
@@ -109,6 +106,24 @@ impl Writer {
             ExprKind::Method { method, of, args } => self.method_call(*method, of, args),
             _ => return None,
         })
+    }
+
+    /// All arguments are ready before Rust takes ownership of the ones it cannot copy.
+    fn crate_inputs(&mut self, call: &RustCall) -> Vec<Slot> {
+        let values = call.values();
+        let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
+        if matches!(call.name, RustName::OfFile(FileCall::Drop)) {
+            return args;
+        }
+
+        for (slot, value) in args.iter_mut().zip(values) {
+            if matches!(value.kind, ExprKind::Give(_) | ExprKind::Own(_))
+                && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
+            {
+                *slot = self.hands_over(*slot);
+            }
+        }
+        args
     }
 
     /// An update reads the other collection before changing what may be the same one.

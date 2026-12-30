@@ -19,7 +19,7 @@ impl Stepped<'_, '_> {
             let local = Box::new(self.local(*slot));
             let kind = match &value.kind {
                 ExprKind::Lend(_) => ExprKind::Lend(local),
-                ExprKind::Give(_) => ExprKind::Give(local),
+                ExprKind::Give(_) | ExprKind::Own(_) => ExprKind::Give(local),
                 // Rust wants the character itself.
                 ExprKind::Text(_) if matches!(shape, Some(Shape::Char)) => value.kind.clone(),
                 _ => return *local,
@@ -29,13 +29,6 @@ impl Stepped<'_, '_> {
         });
         let of = call.of.as_ref().and_then(|_| given.next());
         let args: Vec<program::Expr> = given.collect();
-
-        // A crate that takes something for good needs more than a pointer to it.
-        let takes_shared =
-            |one: &&program::Expr| matches!(one.kind, ExprKind::Give(_)) && is_shared(&one.ty);
-        if args.iter().chain(&of).any(|one| takes_shared(&one)) {
-            return None;
-        }
 
         let lent = args.iter().chain(&of).filter(|one| matches!(one.kind, ExprKind::Lend(_)));
         let lent = lent.filter_map(|one| one.children()[0].root());

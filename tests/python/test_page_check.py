@@ -45,6 +45,47 @@ def check(folder: Path, rows: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def test_request_ownership(folder: Path):
+    """A fresh request per iteration works. A spent name and a live alias do not."""
+    source = folder / "requests.crn"
+
+    def run(program: str):
+        source.write_text(program, encoding="utf-8")
+        return subprocess.run(
+            [sys.executable, "-m", "carnelian", "run", source],
+            cwd=folder,
+            env={**os.environ, "CARNELIAN_STEPS": "1", "NO_PROXY": "127.0.0.1"},
+            capture_output=True,
+            encoding="utf-8",
+        )
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Pages) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        program = f"""from rust.reqwest import Client
+
+
+async def main():
+    client = Client()
+    for i in range(2):
+        request = client.get("http://127.0.0.1:{server.server_port}/home")
+        reply = await request.send() or stop
+        checked = reply.error_for_status() or stop
+        print(i, await checked.text() or stop)
+"""
+        try:
+            fresh = run(program)
+            assert fresh.returncode == 0, fresh.stderr
+            assert fresh.stdout.splitlines() == ["0 Tea, coffee and 茶", "1 Tea, coffee and 茶"]
+            reused = run(program + "        print(reply.status())\n")
+            assert reused.returncode == 1 and "`reply`" in reused.stderr, reused.stderr
+            assert "E0382" not in reused.stderr
+            alias = run(program.replace("reply =", "other = request\n        reply ="))
+            assert alias.returncode != 0 and "requests.crn:9:" in alias.stderr, alias.stderr
+            assert "something else still has it" in alias.stderr, alias.stderr
+        finally:
+            server.shutdown()
+
+
 def test_page_check(folder: Path):
     """A page that is down and one without its text are both reported, by team."""
     with ThreadingHTTPServer(("127.0.0.1", 0), Pages) as server:

@@ -174,7 +174,8 @@ fn same(body: &Body, all: &[Vec<Seen>]) -> Vec<Slot> {
         }
 
         // Two distinct names for a shared object keep two pointers.
-        let has_name = |slot: Slot| body.slots[slot].name.is_some();
+        let has_name =
+            |slot: Slot| body.slots[slot].name.as_ref().is_some_and(|name| !name.contains('.'));
         if has_name(from) && has_name(into) && crate::lower::stepped::is_pointer(&body.slots[from])
         {
             return;
