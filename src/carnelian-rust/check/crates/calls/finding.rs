@@ -181,9 +181,12 @@ impl Checker {
                         Self::borrow_receiver(&mut of);
                         (RustName::Method(name.text.clone()), signature, known)
                     }
+
                     None => {
-                        self.no_function_of(&ty.path, name, &self.traits_of(&ty));
-                        return self.not_called(written.args);
+                        if !self.suggest_trait(&of.ty, name) {
+                            self.no_function_of(&ty.path, name, &self.traits_of(&ty));
+                        }
+                        return self.broken();
                     }
                 },
             },

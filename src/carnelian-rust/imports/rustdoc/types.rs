@@ -225,7 +225,7 @@ pub fn impls_of_trait(doc: Doc, inner: &Json, impls: &mut Vec<Impl>) {
 /// The rule that a block with a trait is, if the language can say it.
 pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
     let of = one.get("trait");
-    if *one.get("blanket_impl") != Json::Null || one.get("is_negative").is_true() {
+    if one.get("is_negative").is_true() {
         return None;
     }
 
@@ -236,6 +236,9 @@ pub(super) fn rule(doc: Doc, one: &Json) -> Option<Impl> {
         return None;
     }
 
+    if *one.get("blanket_impl") != Json::Null {
+        return super::associated::blanket(doc, one, path);
+    }
     let mut scope = Scope::default();
     scope.read(doc, one.get("generics")).ok()?;
     let target = shape(doc, one.get("for"), &scope).ok()?;

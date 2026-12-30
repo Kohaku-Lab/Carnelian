@@ -1,7 +1,8 @@
 """Read three inventory summaries, one request at a time."""
 
-from rust.reqwest import Client, Error as HttpError, StatusCode
+from rust.reqwest import Client, Error as HttpError, Response, StatusCode
 from rust.serde import Deserialize
+from rust.serde_json import Value
 from rust.std.time import Duration
 from rust.tokio.time import sleep
 from std.env import args
@@ -13,14 +14,24 @@ class Stock:
     available: int
 
 
-async def fetch(client: Client, url: str) -> Stock raises HttpError:
+async def request(client: Client, url: str) -> Response raises HttpError:
     reply = await client.get(url).send() or raise
     assert reply.headers().get("content-type") is not None
     assert reply.headers().get("x") is None
     status: StatusCode = reply.status()
     if status != StatusCode.OK:
         print("HTTP", status.as_u16())
-    checked = reply.error_for_status() or raise
+    return reply.error_for_status() or raise
+
+
+async def fetch(client: Client, url: str) -> Stock raises HttpError:
+    if url.endswith("/milk"):
+        reply = await request(client, url) or raise
+        data = await reply.json[Value]() or raise
+        item = data.get("item") or stop
+        count = data.get("available") or stop
+        return Stock(item.as_str() or stop, count.as_i64() or stop)
+    checked = await request(client, url) or raise
     return await checked.json[Stock]() or raise
 
 

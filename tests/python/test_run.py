@@ -59,10 +59,26 @@ async def main():
         with client, client.makefile("rb") as reply:
             assert reply.read() == b"hello"
 
-    code, _, error = run(folder, program.replace("range(1, 7)", "range(1, 7, 2)"))
-    assert code != 0 and "without a step" in error, error
-    code, _, error = run(folder, program.replace("RngExt, rng", "rng"))
-    assert code != 0 and "has no `random_range`" in error, error
+    one = "from rust.rand import RngExt, rng\n\n"
+    one += "def main():\n    print(rng().random_range(range(1, 7)))\n"
+    code, _, error = run(folder, one.replace("range(1, 7)", "range(1, 7, 2)"))
+    assert code != 0 and "without a step" in error and error.count("main.crn:") == 1, error
+    code, _, error = run(folder, one.replace("RngExt, rng", "rng"))
+    assert code != 0 and "`random_range` comes from the trait `RngExt`" in error, error
+    assert "from rust.rand import RngExt" in error and error.count("main.crn:") == 1, error
+
+
+def test_blanket_traits_use_the_actual_type(folder: Path):
+    """String satisfies Any and the type of the reference comes from the caller."""
+    program = """from rust.clap import Arg, Command
+
+
+def main():
+    name = Arg("name").long("name").required(True)
+    values = Command("greet").arg(name).get_matches_from(["greet", "--name", "tea"])
+    print(values.get_one[str]("name") or stop)
+"""
+    assert run(folder, program) == (0, "tea\n", "")
 
 
 def test_crate_values_and_opaque_iterators_feed_loops(folder: Path):

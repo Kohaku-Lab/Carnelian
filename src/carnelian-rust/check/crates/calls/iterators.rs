@@ -41,13 +41,14 @@ impl Checker {
         }
 
         let span = written.span;
+        let [element] = of.args.as_slice() else { return None };
+        element.learn(&Type::Int, &choice.names, &mut choice.chosen);
         if !(1..=2).contains(&args.len()) || args.iter().any(|a| a.name.is_some()) {
             let why = "this function takes a range without a step";
             self.wrong_type(span, why.to_owned(), "use", "range(start, end)".to_owned());
             return Some(self.broken_at(span));
         }
 
-        let [element] = of.args.as_slice() else { return None };
         let is_int = matches!(element, Type::Int | Type::Param(_))
             || matches!(element, Type::Sized(size) if !size.is_float());
         if !is_int {
@@ -55,7 +56,6 @@ impl Checker {
             return Some(self.broken_at(span));
         }
 
-        element.learn(&Type::Int, &choice.names, &mut choice.chosen);
         let ty = wanted.with(&choice.chosen);
         let mut ends = Vec::new();
         if args.len() == 1 {

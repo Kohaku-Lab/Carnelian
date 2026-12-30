@@ -39,6 +39,9 @@ impl Checker {
         if of == UNSIZED || of == "std::marker::Sized" || *ty == Type::Broken {
             return true;
         }
+        if of == "'static" {
+            return ty.foreign_in(|one| one.borrows).is_none() && !matches!(ty, Type::Param(_));
+        }
         if let Type::Param(one) = ty {
             let own = one.traits.iter().any(|own| own.strip_prefix("::") == Some(of));
             return own || of == CLONE || is_of_open(&one.can, of);
@@ -182,8 +185,7 @@ impl Checker {
     pub fn traits_of(&self, one: &Foreign) -> Vec<String> {
         let ty = Type::Rust(Box::new(one.clone()));
         let rules = self.all_apis().flat_map(|api| &api.impls);
-        let own =
-            rules.filter(|rule| matches!(&rule.target, Shape::Type(path, _) if *path == one.path));
+        let own = rules.filter(|r| matches!(&r.target, Shape::Type(p, _) if *p == one.path));
 
         let imported = self.taken.keys().filter_map(|name| self.taken_trait(name));
         let direct = own.map(|rule| rule.of.as_str());

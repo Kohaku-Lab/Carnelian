@@ -160,6 +160,38 @@ impl Checker {
         }
     }
 
+    /// Suggests imports for matching methods implemented by the receiver's crate.
+    pub(super) fn suggest_trait(&mut self, ty: &Type, name: &tree::Name) -> bool {
+        let Some(one) = ty.foreign() else { return false };
+        let Some((root, _)) = one.path.split_once("::") else { return false };
+        let Some(api) = self.api(root) else { return false };
+        let mut paths = Vec::new();
+        for (path, item) in &api.items {
+            let Item::Trait(contract) = item else { continue };
+            let Some(Ok(method)) = contract.functions.get(&name.text) else { continue };
+            if method.is_method() && self.has_rust_trait(ty, path) {
+                paths.push(path.as_str());
+            }
+        }
+
+        let label = match paths.len() {
+            0 => return false,
+            1 => "the trait",
+            _ => "these traits",
+        };
+        let traits = paths.iter().filter_map(|p| p.rsplit_once("::"));
+        let names = traits.clone().map(|(_, name)| format!("`{name}`")).collect::<Vec<_>>();
+        let message = format!("`{}` comes from {label} {}", name.text, names.join(", "));
+        let mut wrong = Diagnostic::new(Kind::Name, name.span, message);
+        for (module, name) in traits {
+            let write = format!("from rust.{} import {name}", module.replace("::", "."));
+            wrong = wrong.or("import the trait", write);
+        }
+
+        self.found.push(wrong);
+        true
+    }
+
     /// Whether `name` is an error of a crate.
     pub fn is_taken_error(&self, name: &str) -> bool {
         let ty = self.taken_type(name).and_then(|path| self.rust_type(path, Vec::new()));

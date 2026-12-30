@@ -272,7 +272,7 @@ fn is_told(signature: &Signature, name: &str) -> bool {
 /// What stands in the brackets of a function in Rust, when it gives a type that it leaves open.
 fn said_types(signature: &Signature, known: &Chosen) -> Vec<Option<Type>> {
     let is_given = |name: &String| {
-        let is_it = |one: &Shape| matches!(one, Shape::Open(of) if of == name);
+        let is_it = |one: &Shape| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name);
         signature.gives.has(&is_it)
     };
     if !signature.generics.iter().any(is_given) {

@@ -5,7 +5,33 @@ use std::collections::BTreeMap;
 use crate::imports::rustdoc::docs::Doc;
 use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
-use crate::imports::{Equality, Json, Shape};
+use crate::imports::{Equality, Impl, Json, Shape};
+
+/// An implementation for every `T` satisfying its bounds, rather than the example Rust lists it on.
+pub(super) fn blanket(doc: Doc, one: &Json, of: String) -> Option<Impl> {
+    let Json::Text(name) = one.get("blanket_impl").get("generic") else { return None };
+    let generics = one.get("generics");
+    let [formal] = generics.get("params").items() else { return None };
+    if formal.get("name").text() != name || *one.get("trait").get("args") != Json::Null {
+        return None;
+    }
+
+    let target = Shape::Open(name.clone());
+    let mut scope = Scope::default();
+    scope.name(name, target.clone());
+    scope.me = Some(target.clone());
+    scope.read(doc, generics).ok()?;
+    let [bound] = scope.open.as_mut_slice() else { return None };
+    let predicates = generics.get("where_predicates").items();
+    let inline = formal.get("kind").get("type").get("bounds").items();
+    let other = predicates.iter().flat_map(|p| p.get("bound_predicate").get("bounds").items());
+    if other.chain(inline).any(|b| b.get("outlives").text() == "'static") {
+        bound.traits.push("'static".to_owned());
+    }
+
+    let associated = definitions(doc, one, &scope, &of);
+    Some(Impl { of, target, open: scope.open, item: None, associated })
+}
 
 /// The half-open Rust range accepted by a range bound.
 pub(super) fn range(

@@ -367,6 +367,10 @@ The [inventory client](../../tests/projects/fetched/src/fetched.crn) uses
 `reply = await client.get(url).send() or raise`, checks the HTTP status, then reads
 `await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`
 and `tokio` with `rt,time,net`. The loop waits for each shop before contacting the next one.
+For an unknown shape, import `Value` from `rust.serde_json` and use
+`data = await reply.json[Value]() or stop`. A Carnelian `dict` does not implement `DeserializeOwned`.
+To use `std.json` instead, read `body = await reply.text() or stop`, then `parse_json(body) or stop`.
+
 Import `StatusCode` directly from `rust.reqwest`. `reply.status().as_u16()` gives the numeric code.
 Compare it by name with `reply.status() == StatusCode.NOT_FOUND`. A public associated constant
 such as `Duration.ZERO` or `Ipv4Addr.LOCALHOST` is a value you can pass to a function. In a
