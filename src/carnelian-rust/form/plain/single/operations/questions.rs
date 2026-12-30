@@ -71,13 +71,12 @@ impl Plain<'_> {
     pub(super) fn written(&mut self, slot: Slot) -> Expr {
         let ty = &self.body.slots[slot].ty;
         let is_shared = matches!(self.homes.kinds[slot], Home::Shared | Home::View(Layer::Pointer));
+        let is_round = matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..));
 
-        match ty {
-            Type::List(_) | Type::Set(_) | Type::Dict(..) if is_shared && !contains_bytes(ty) => {
-                self.lent(slot)
-            }
-            _ => self.examined(slot),
+        if is_round && is_shared && !contains_bytes(ty) && !ty.has_own_parts() {
+            return self.lent(slot);
         }
+        self.examined(slot)
     }
 
     /// Membership compares the stored key, not the data behind its pointer.
