@@ -34,8 +34,12 @@ pub struct Views {
 impl Views {
     /// Finds them in a function.
     pub fn new(function: &Function, uses: &Uses) -> Self {
-        let mut copies =
-            Copies { vars: &function.vars, found: HashSet::new(), sorted: HashSet::new() };
+        let mut copies = Copies {
+            vars: &function.vars,
+            found: HashSet::new(),
+            sorted: HashSet::new(),
+            joined: HashSet::new(),
+        };
         copies.block(&function.body);
 
         let kept = Kept::new(&function.vars, &function.body);
@@ -64,8 +68,13 @@ impl Views {
     /// Notes the list `var`, which is made as `value`. Pieces are put in order as texts of their own.
     fn add(&mut self, var: VarId, value: &Expr, copies: &Copies) {
         if let Some((lent, _)) = value.lends() {
-            let is_text = matches!(&value.ty, Type::List(item) if **item == Type::Str);
-            if is_text && !lent.is_open {
+            let is_pieces =
+                matches!(&value.ty, Type::List(item) if **item == Type::Str) && !lent.is_open;
+            if !is_pieces && copies.joined.contains(&var) {
+                return;
+            }
+
+            if is_pieces {
                 self.pieces.insert(var);
             }
             self.all.insert(var);
@@ -74,10 +83,7 @@ impl Views {
         }
 
         if let ExprKind::Sorted(sort) = &value.kind {
-            self.all.insert(var);
-            if let Some(root) = sort_source(&sort.list, copies).and_then(Expr::root) {
-                self.seen.insert(root);
-            }
+            self.add_sorted(var, sort, copies);
             return;
         }
 
@@ -88,7 +94,9 @@ impl Views {
             }
             _ => true,
         };
-        if holds_pieces && copies.sorted.contains(&var) {
+        if holds_pieces && copies.sorted.contains(&var)
+            || !holds_pieces && copies.joined.contains(&var)
+        {
             return;
         }
 
@@ -96,6 +104,26 @@ impl Views {
         if holds_pieces {
             self.pieces.insert(var);
             self.texts.extend(value.cut_text().and_then(Expr::root));
+        }
+    }
+
+    /// Notes a read-only `sorted(...)` list as borrowed references (`Vec<&str>` when joined).
+    fn add_sorted(&mut self, var: VarId, sort: &crate::program::Sort, copies: &Copies) {
+        let is_joined = copies.joined.contains(&var);
+        let as_str = is_joined
+            && sort.ty == Type::Str
+            && sort.key.is_none()
+            && !copies.sorted.contains(&var);
+        if is_joined && !as_str {
+            return;
+        }
+        if as_str {
+            self.pieces.insert(var);
+        }
+
+        self.all.insert(var);
+        if let Some(root) = sort_source(&sort.list, copies).and_then(Expr::root) {
+            self.seen.insert(root);
         }
     }
 }

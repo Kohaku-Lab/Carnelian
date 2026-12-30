@@ -17,6 +17,8 @@ pub struct Copies<'a> {
     pub found: HashSet<VarId>,
     /// The lists that are put in order.
     pub sorted: HashSet<VarId>,
+    /// The lists whose items are joined into a text (`sep.join(list)`), requiring `&str` or `String`.
+    pub joined: HashSet<VarId>,
 }
 
 impl Copies<'_> {
@@ -83,7 +85,9 @@ impl Copies<'_> {
             ExprKind::Builtin { function: Builtin::Len, args } => self.value(&args[0], true),
             ExprKind::Method { method: Method::Join, of, args } if of.ty == Type::Str => {
                 self.value(of, false);
-                self.value(&args[0], true);
+                let root = args[0].root();
+                self.joined.extend(root);
+                self.value(&args[0], root.is_some());
             }
 
             ExprKind::Index { of, at } => {
@@ -91,7 +95,7 @@ impl Copies<'_> {
                 self.value(at, false);
             }
             ExprKind::Slice { of, from, to, step } => {
-                self.value(of, is_read);
+                self.value(of, is_read && step.is_none());
                 from.iter().chain(to).chain(step).for_each(|end| self.value(end, false));
             }
 

@@ -1,0 +1,110 @@
+"""Borrowed views for sorted lists, dict.get, text choices, slices and char indexing."""
+
+
+class Item:
+    name: str
+    score: int
+
+
+def join_sorted_plain(tags: list[str]) -> str:
+    own = sorted(tags, reverse=True)
+    return ",".join(own)
+
+
+def join_sorted_keyed(tags: list[str]) -> str:
+    own = sorted(tags, key=lambda tag: len(tag))
+    return ",".join(own)
+
+
+def join_sorted_slice(tags: list[str]) -> str:
+    own = sorted(tags, reverse=True)
+    return ",".join(own[0:2]) + "|" + ",".join(own[::-1])
+
+
+def join_filtered(words: list[str]) -> str:
+    picked = [word for word in words if len(word) > 1]
+    return ",".join(picked)
+
+
+def read_sorted_views(words: list[str], items: list[Item]) -> str:
+    by_name = sorted(words)
+    pairs = [f"{i}:{w}" for i, w in enumerate(by_name)]
+    zipped = [f"{a}/{b}" for a, b in zip(by_name, words)]
+    unique = set(by_name)
+    by_score = sorted(items, key=lambda item: item.score)
+    top = by_score[0].name if by_score else ""
+    return f"{len(by_name)} {top} {len(unique)} {pairs} {zipped}"
+
+
+def use_sorted_all_ways(words: list[str]) -> str:
+    ordered = sorted(words)
+    first, second = ordered
+    more = ordered
+    return (
+        f"{first} {second} {'a' in ordered} {ordered == ['a', 'b']}"
+        f" {ordered[-1] + '!'} {ordered.count('a')} {ordered.index('b')}"
+        f" {ordered + ['c']} {ordered * 2} {ordered[::-1]} {more}"
+    )
+
+
+def check_borrowed_locals(
+    names: dict[str, str],
+    groups: dict[str, list[int]],
+    blobs: dict[str, bytes],
+    items: dict[str, Item],
+    fallback: Item,
+    text: str,
+    raw: bytes,
+    flag: bool,
+) -> str:
+    found = names.get("a")
+    shown = found if found is not None else "none"
+    chosen = names.get("missing", "def")
+    nums = groups.get("missing", [])
+    hit_nums = groups.get("k", [])
+    blob = blobs.get("missing", b"xy")
+    picked = items.get("missing", fallback)
+    alt = chosen if flag else text[1:4]
+    ch = text[2]
+    bpart = raw[1:3]
+    trimmed = text.strip()
+    cut = raw.removeprefix(b"a")
+    return (
+        f"{shown} {chosen} {len(nums)} {hit_nums == [1, 2]} {hit_nums + [3]}"
+        f" {blob == b'xy'} {picked.name} {alt} {ch} {len(bpart)} {trimmed} {len(cut)}"
+    )
+
+
+def main():
+    tags = ["bb", "a", "ccc"]
+    print(join_sorted_plain(tags))
+    print(join_sorted_keyed(tags))
+    print(join_sorted_slice(tags))
+    print(join_filtered(tags))
+    items = [Item("lo", 1), Item("hi", 9)]
+    print(read_sorted_views(["b", "a"], items))
+    print(use_sorted_all_ways(["b", "a"]))
+    print(
+        check_borrowed_locals(
+            {"a": "val"},
+            {"k": [1, 2]},
+            {},
+            {},
+            Item("fb", 0),
+            " abcde ",
+            b"abcd",
+            False,
+        )
+    )
+    print(
+        check_borrowed_locals(
+            {},
+            {},
+            {"missing": b"zz"},
+            {"missing": Item("ok", 5)},
+            Item("fb", 0),
+            " abcde ",
+            b"abcd",
+            True,
+        )
+    )
