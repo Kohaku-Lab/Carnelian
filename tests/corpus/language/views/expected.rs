@@ -250,7 +250,7 @@ pub fn keeps() -> Vec<String> {
         Some(event) => {
             out.push({
                 let value = event.after.clone();
-                if value.as_deref().is_some_and(|one| !one.is_empty()) { value.unwrap() } else { "at once".to_owned() }
+                value.filter(|one| !one.is_empty()).unwrap_or_else(|| "at once".to_owned())
             });
         }
     }

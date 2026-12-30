@@ -129,6 +129,60 @@ impl Lowerer<'_> {
     }
 }
 
+/// `x.unwrap_or(other)` for `if x.is_some() { x.unwrap() } else { other }`, also the other way round. Each
+/// side comes with whether it may be worked out for nothing. `is_direct` says that `other` costs nothing.
+pub fn or_other(
+    condition: &Expr,
+    yes: (&Expr, bool),
+    no: (&Expr, bool),
+    is_direct: bool,
+) -> Option<Expr> {
+    let Expr::Method { on, name, args } = condition else {
+        return None;
+    };
+
+    // The side that takes the value out, and the one that stands in for it.
+    let (there, (other, is_safe)) = if name == "is_none" { (no.0, yes) } else { (yes.0, no) };
+    let Expr::Method { on: of, name: unwrap, .. } = there else {
+        return None;
+    };
+    let Expr::Name(of) = &**of else {
+        return None;
+    };
+    if !is_safe || unwrap != "unwrap" || named(on) != Some(of) {
+        return None;
+    }
+
+    let of = Expr::Name(of.clone());
+    let of = match (name.as_str(), args.as_slice()) {
+        ("is_some" | "is_none", []) => of,
+        ("is_some_and", [Expr::Closure { params, value }]) => {
+            let is_compared = is_direct && !matches!(**value, Expr::Not(_));
+            let params =
+                params.iter().map(|one| if is_compared { format!("&{one}") } else { one.clone() });
+            let closure = Expr::Closure { params: params.collect(), value: value.clone() };
+            of.method("filter", vec![closure])
+        }
+        _ => return None,
+    };
+
+    Some(if is_direct {
+        of.method("unwrap_or", vec![other.clone()])
+    } else {
+        let closure = Expr::Closure { params: Vec::new(), value: Box::new(other.clone()) };
+        of.method("unwrap_or_else", vec![closure])
+    })
+}
+
+/// The name of an `Option`, also when only a reference to what is in it is taken.
+fn named(value: &Expr) -> Option<&String> {
+    match value {
+        Expr::Name(name) => Some(name),
+        Expr::Method { on, name, .. } if name == "as_deref" || name == "as_ref" => named(on),
+        _ => None,
+    }
+}
+
 /// How a reference to a value of this type is held.
 fn reference(ty: &Type) -> Rep {
     match ty {

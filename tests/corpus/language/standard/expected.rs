@@ -16,7 +16,7 @@ impl Tally {
     pub fn add(&mut self, word: &str) {
         let _ = self.counts.insert(word.to_owned(), (crn::int({
             let value = self.counts.get(word).copied();
-            if value.is_some_and(|one| one != 0) { value.unwrap() } else { 0 }
+            value.filter(|&one| one != 0).unwrap_or(0)
         }) + 1).at(52));
     }
 }

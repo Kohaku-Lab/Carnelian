@@ -1,0 +1,59 @@
+"""What stands in for a value that is missing or empty, and lists in the order of Rust."""
+
+
+class Talk:
+    name: str
+    start: int
+    score: float
+
+
+def told(mutable log: list[str], n: int) -> int:
+    log.append(f"told {n}")
+    return n
+
+
+def numbers(a: int | None, b: float | None, c: bool | None) -> str:
+    whole = 7 if a is None else a
+    return f"{a or 1} {b or 2.5} {c or True} {whole} {a if a is not None else -1}"
+
+
+def texts(a: str | None, other: str) -> str:
+    shown = a if a is not None else "none"
+    return f"{a or 'nobody'} {a or other} {shown}"
+
+
+def owned(a: str | None, other: list[int] | None) -> list[str]:
+    name = a or "empty"
+    items = other or [0]
+    return [name, str(items)]
+
+
+def lazy(mutable log: list[str], a: int | None) -> int:
+    return a or told(log, 5)
+
+
+def checked(a: int | None, xs: list[int]) -> int:
+    return a if a is not None else xs[0]
+
+
+def main():
+    print(numbers(None, None, None))
+    print(numbers(0, 0.0, False))
+    print(numbers(4, 1.5, True))
+    for text in [None, "", "tea"]:
+        print(texts(text, "milk"), owned(text, None), owned(text, [1, 2]), owned(text, []))
+
+    log: list[str] = []
+    print(lazy(log, 3), lazy(log, 0), lazy(log, None))
+    print(log)
+    print(checked(2, []), checked(None, [8]))
+
+    talks = [Talk("b", 9, 1.5), Talk("a", 9, 0.5), Talk("dd", 3, 1.0)]
+    print([talk.name for talk in sorted(talks, key=lambda talk: talk.start)])
+    print([talk.name for talk in sorted(talks, key=lambda talk: talk.start, reverse=True)])
+    print([talk.name for talk in sorted(talks, key=lambda talk: talk.score)])
+    print([talk.name for talk in sorted(talks, key=lambda talk: talk.name)])
+    words = ["pear", "fig", "apple", "kiwi"]
+    print(sorted(words), sorted(words, reverse=True), sorted(words, key=lambda word: len(word)))
+    words.sort()
+    print(words, sorted([(2, "b"), (1, "z"), (2, "a")]), sorted([2.5, -1.0]), sorted([True, False]))

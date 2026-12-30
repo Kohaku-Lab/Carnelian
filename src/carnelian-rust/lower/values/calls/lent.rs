@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Stmt, StmtKind, Why};
 use crate::lower::types::owned;
-use crate::lower::values::{Lowered, Rep};
+use crate::lower::values::{or_other, Lowered, Rep};
 use crate::program::{self, ExprKind, Lent};
 use crate::source::Span;
 use crate::types::Type;
@@ -24,10 +24,20 @@ impl Lowerer<'_> {
     pub fn lent(&mut self, value: &program::Expr) -> Expr {
         match &value.kind {
             ExprKind::Choice { condition, yes, no } => {
-                let condition = Box::new(self.plain(condition));
-                let (yes, no) = (Box::new(self.lent(yes)), Box::new(self.lent(no)));
-                Expr::Choose { condition, yes, no }
+                let is_safe = [yes, no].map(|side| !side.may_act_or_stop());
+                let condition = self.plain(condition);
+                let (yes, no) = (self.lent(yes), self.lent(no));
+
+                // A list of references is made, and anything else is there already.
+                let is_direct = self.lends != Some(true);
+                let sides = ((&yes, is_safe[0]), (&no, is_safe[1]));
+                or_other(&condition, sides.0, sides.1, is_direct).unwrap_or_else(|| Expr::Choose {
+                    condition: Box::new(condition),
+                    yes: Box::new(yes),
+                    no: Box::new(no),
+                })
             }
+
             ExprKind::Handled { call, raises, how, exit } => {
                 let made = self.lent(call);
                 self.settled(made, call, raises, (how, *exit), value.span)

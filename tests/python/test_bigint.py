@@ -23,6 +23,10 @@ def same(a: int | bigint, b: int | bigint) -> bool:
     return a == b and labels[b] == "x"
 
 
+def given(n: bigint | None) -> bigint:
+    return n or bigint(5)
+
+
 def main():
     n = bigint(2) ** 200
     print(n, n + 1, 1 - n, twice(7), twice(n), LIMIT)
@@ -33,6 +37,7 @@ def main():
     print(shown(n), f"{n:,}", same(2, bigint(2)))
     print(bigint(-1.5), int(bigint(7)), bigint(0x10000000000000000))
     print(bigint("  -12_345  ") or stop)
+    print(given(None), given(bigint(0)), given(n))
 
     huge = n ** 10
     print(huge / huge, huge / (huge * -3), huge / 1 if False else 0.0)
@@ -67,6 +72,7 @@ def test_bigint_matches_unbounded_integers(tmp_path: Path):
         (str(n), f"{n:,}", True),
         (-1, 7, 2**64),
         (-12345,),
+        (5, 5, n),
         (huge / huge, huge / (huge * -3), 0.0),
         (precise + 0.5, 0.5 + precise, precise == rounded, rounded < precise),
         ("bad text",),
