@@ -30,7 +30,7 @@ pub enum Pointers {
 
 impl Pointers {
     /// Those of a project that has these needs.
-    pub fn of(needs: Needs) -> Self {
+    pub fn of(needs: &Needs) -> Self {
         if needs.goes_to_python {
             Self::Python
         } else {

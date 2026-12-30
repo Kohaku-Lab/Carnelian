@@ -49,10 +49,11 @@ fn keeps<'a>(
 pub fn doubles(
     body: &Body,
     guests: &[bool],
+    takes: &dyn Fn(&str, usize) -> bool,
     (into, does, args): (Option<Slot>, &Does, &[Slot]),
 ) -> bool {
     let does = does.itself();
-    // A function of the program gets a pointer so far, and a method has one as its `self`.
+    // A function of the program that may keep it needs a pointer.
     let calls = matches!(
         does,
         Does::Function { .. } | Does::Method { .. } | Does::Static { .. } | Does::Value
@@ -62,7 +63,12 @@ pub fn doubles(
         let kept = &body.slots[*slot];
         kept.is_part || guests[*slot] && matches!(kept.ty, Type::Class(..))
     };
-    if calls && args.iter().any(is_place) {
+    let name = does.name();
+    let is_kept = |(at, slot): (usize, &Slot)| {
+        let is_taken = name.as_ref().is_some_and(|name| takes(name, at));
+        is_place(slot) && !does.views().contains(&at) && !is_taken
+    };
+    if calls && args.iter().enumerate().any(is_kept) {
         return true;
     }
 

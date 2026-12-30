@@ -22,7 +22,12 @@ pub struct Names {
 impl Names {
     /// Names for all slots. Those that somebody never looks at begin with `_`. The parameters have the names
     /// that the head of the function says.
-    pub fn new(program: &Program, function: &Function, body: &Body, unread: &[bool]) -> Self {
+    pub fn new(
+        program: &Program,
+        (function, is_anywhere): (&Function, bool),
+        body: &Body,
+        unread: &[bool],
+    ) -> Self {
         let taken = program.consts.iter().map(|one| const_name(&one.name)).collect();
 
         let mut names =
@@ -34,9 +39,13 @@ impl Names {
             let is_me = matches!(function.vars.get(slot).map(|var| var.role), Some(Role::Me(_)));
             names.slots[slot] = match is_me {
                 // A small value is there itself, and no reference to it.
-                true if is_kept(&body.lines, slot) || body.slots[slot].ty.is_plain() => {
+                true if is_anywhere
+                    || is_kept(&body.lines, slot)
+                    || body.slots[slot].ty.is_plain() =>
+                {
                     THIS.to_owned()
                 }
+
                 true => "self".to_owned(),
                 false => names.choose(&written(body, slot), unread[slot]),
             };

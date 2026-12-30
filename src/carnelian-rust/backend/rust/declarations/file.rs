@@ -216,7 +216,7 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         if module.needs.owns_objects && one.is_shared {
             super::classes::alone(out, one);
         }
-        if one.owns_parts {
+        if one.is_shared && (one.owns_parts || module.needs.places(&one.written)) {
             super::classes::place(out, one);
         }
 

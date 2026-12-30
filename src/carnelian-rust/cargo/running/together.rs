@@ -68,7 +68,7 @@ impl Shared {
     ) -> Module {
         let here = Path::new(&file.name);
         self.note_program(program, here);
-        program.needs = self.needs;
+        program.needs = self.needs.clone();
         self.any.share(&mut program.any_classes, here);
         for class in program.classes.iter().chain(&program.others) {
             if let Some(name) =
@@ -83,7 +83,7 @@ impl Shared {
         let mut shared = BTreeMap::new();
         for (key, entry) in &mut program.library {
             if self.needs != Needs::default() {
-                Arc::make_mut(entry).0.needs = self.needs;
+                Arc::make_mut(entry).0.needs = self.needs.clone();
             }
             self.any.share_std(key, entry, |p| &mut p.any_classes);
             self.shown.share_std(key, entry, |p| &mut p.shown);

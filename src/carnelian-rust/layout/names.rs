@@ -3,9 +3,10 @@
 use crate::check;
 use crate::homes::Home;
 use crate::layout::types::class_name;
+use crate::layout::PARTS;
 use crate::program::Program;
 use crate::types::rust::{rust_ident, RustKind};
-use crate::types::{short, ClassName};
+use crate::types::{short, ClassName, Type};
 
 /// A function or local variable.
 pub fn name(text: &str) -> String {
@@ -50,9 +51,21 @@ pub fn const_name(text: &str) -> String {
     }
 }
 
+/// The type of something that may stand anywhere, for a function which only uses it while it runs.
+pub fn anywhere(ty: &Type) -> String {
+    format!("&dyn {PARTS}<{}>", super::rust(ty, Home::Own))
+}
+
 /// The data of a class, by its name in the defining file.
 pub fn data_name(class: &ClassName) -> String {
     class_name(class, Home::Own)
+}
+
+/// The data of a class, by the name that a program has for it.
+pub fn data_of(program: &Program, owner: &str) -> String {
+    let mut all = program.classes.iter().chain(&program.others);
+    let class = all.find(|one| one.name.path == owner);
+    class.map_or_else(|| super::type_name(owner), |one| data_name(&one.name))
 }
 
 /// A handle to a class instance, or the error itself.

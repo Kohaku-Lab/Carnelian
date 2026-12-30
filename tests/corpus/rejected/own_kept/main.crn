@@ -1,0 +1,30 @@
+"""What stands right in a list cannot go to somebody who keeps it."""
+
+
+class Player:
+    name: str
+
+
+class Club:
+    first: Player
+
+
+def found(one: Player) -> Club:
+    return Club(one)
+
+
+def passes(one: Player) -> Club:
+    return found(one)
+
+
+def join(mutable all: list[Player], one: Player):
+    all.append(one)
+
+
+def main():
+    team: list[own Player] = [Player("ann")]
+    print(found(team[0]).first.name)
+    print(passes(team[0]).first.name)
+
+    others: list[Player] = []
+    join(others, team[0])

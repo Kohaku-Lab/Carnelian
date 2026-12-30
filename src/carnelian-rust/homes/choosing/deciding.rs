@@ -139,7 +139,8 @@ impl<'a> Deciding<'a> {
     /// Whether the kind of a slot was a guess, so that it can still be another one.
     pub fn is_guess(&self, slot: Slot) -> bool {
         let kept = &self.body.slots[slot];
-        let is_said = kept.given.is_some() || kept.is_own || kept.is_view;
+        // What stands in something lent is that of somebody else, and how it is had is still open.
+        let is_said = kept.given.is_some() || kept.is_own || kept.is_view && !kept.is_part;
         !is_said
             && kept.kind == Holds::Value
             && matches!(self.kinds[slot], Kind::View(_) | Kind::Own)

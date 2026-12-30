@@ -21,10 +21,18 @@ mod template;
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, StmtKind};
 use crate::homes::doubles;
-use crate::steps::{Does, Line, Step};
+use crate::steps::{Does, Line, Slot, Step};
 use crate::types::Type;
 
 impl Plain<'_> {
+    /// Whether a call would have something in two places that stands in one alone.
+    fn doubles(&self, into: Option<Slot>, does: &Does, args: &[Slot]) -> bool {
+        let takes = |name: &str, at: usize| {
+            self.program.takes_anywhere(name, at, &self.body.slots[args[at]].ty)
+        };
+        doubles(self.body, &self.homes.guests, &takes, (into, does, args))
+    }
+
     /// The Rust of such a step.
     pub fn single(&mut self, line: &Line) -> Vec<StmtKind> {
         if let Some(update) = self.updates.at(line.number) {
@@ -46,9 +54,7 @@ impl Plain<'_> {
                 drops.map(StmtKind::Value).into_iter().collect()
             }
 
-            Step::Call { into, does, args }
-                if doubles(self.body, &self.homes.guests, (*into, does, args)) =>
-            {
+            Step::Call { into, does, args } if self.doubles(*into, does, args) => {
                 vec![StmtKind::Value(self.no_rust("this with things that stand right in a list"))]
             }
 

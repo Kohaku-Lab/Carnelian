@@ -1,0 +1,20 @@
+main.crn:26:17: type: `team[0]` stands right in a list or a dict, and `found` would keep it elsewhere, too
+   |
+26 |     print(found(team[0]).first.name)
+   |                 ^^^^^^^
+   = put a copy there:           clone(team[0])
+   = let the list have pointers: list[Player]
+
+main.crn:27:18: type: `team[0]` stands right in a list or a dict, and `passes` would keep it elsewhere, too
+   |
+27 |     print(passes(team[0]).first.name)
+   |                  ^^^^^^^
+   = put a copy there:           clone(team[0])
+   = let the list have pointers: list[Player]
+
+main.crn:30:18: type: `team[0]` stands right in a list or a dict, and `join` would keep it elsewhere, too
+   |
+30 |     join(others, team[0])
+   |                  ^^^^^^^
+   = put a copy there:           clone(team[0])
+   = let the list have pointers: list[Player]

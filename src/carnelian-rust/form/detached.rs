@@ -69,7 +69,7 @@ fn copies(whole: &Module, copied: &HashSet<String>) -> Module {
         stands_alone: whole.stands_alone,
         uses: whole.uses.clone(),
         shown_distinct: whole.shown_distinct.clone(),
-        needs: whole.needs,
+        needs: whole.needs.clone(),
 
         error_sets: whole.error_sets.clone(),
         functions: functions.collect(),

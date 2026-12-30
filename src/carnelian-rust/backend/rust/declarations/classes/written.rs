@@ -57,7 +57,10 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
 
     for method in &one.methods {
         out.line(0, "", None);
-        function(out, 1, method);
+        match method.anywhere {
+            Some(_) => super::handles::passes_on(out, one, method),
+            None => function(out, 1, method),
+        }
     }
     out.line(0, "}", origin);
 }

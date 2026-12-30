@@ -9,11 +9,11 @@ use crate::form::plain::variables::{changing, unread, Begins, How, Names};
 use crate::form::plain::Places;
 use crate::form::rust::{self, Expr, Helper, Stmt, StmtKind};
 use crate::form::updates::Updates;
-use crate::homes::{From, Home, Homes, Layer};
+use crate::homes::{name_of, From, Home, Homes, Layer};
 use crate::layout;
 use crate::program::{Function, Program};
 use crate::source::Span;
-use crate::steps::{ends, Body, Kind, Slot};
+use crate::steps::{ends, Body, Kept, Kind, Slot};
 use crate::types::Type;
 
 /// The lines of one function, with all that is known about its slots.
@@ -25,6 +25,8 @@ pub struct Plain<'a> {
     pub places: Places<'a>,
     pub helpers: &'a mut BTreeSet<Helper>,
     pub names: Names,
+    /// For each slot, whether it is a parameter for a thing that may stand anywhere.
+    pub anywhere: Vec<bool>,
     /// The errors of other files that this one makes its own `ParseError` of.
     pub parses: BTreeSet<String>,
     pub shown_types: BTreeSet<String>,
@@ -63,6 +65,21 @@ pub struct Plain<'a> {
     pub missing: Option<(String, Span)>,
 }
 
+/// For each slot, whether it is a parameter for a thing that may stand anywhere.
+fn anywhere(
+    program: &Program,
+    (function, class): (&Function, Option<&str>),
+    body: &Body,
+) -> Vec<bool> {
+    let called = name_of(&function.name, class);
+    let slots = body.slots.iter().enumerate();
+    let is_it = |(slot, kept): (Slot, &Kept)| {
+        let is_given = kept.given.is_some() && !kept.is_view && !kept.is_own;
+        is_given && program.takes_anywhere(&called, slot, &kept.ty)
+    };
+    slots.map(is_it).collect()
+}
+
 impl<'a> Plain<'a> {
     /// A function of a program, or a method of `class`, with what was decided about it.
     pub fn new(
@@ -74,7 +91,9 @@ impl<'a> Plain<'a> {
     ) -> Self {
         let begins = Begins::new(body);
         let unread = unread(body);
-        let names = Names::new(program, function, body, &unread);
+        let anywhere = anywhere(program, (function, class), body);
+        let is_me = function.receiver.is_some() && anywhere.first() == Some(&true);
+        let names = Names::new(program, (function, is_me), body, &unread);
 
         Self {
             program,
@@ -84,6 +103,7 @@ impl<'a> Plain<'a> {
             places,
             helpers,
             names,
+            anywhere,
             parses: BTreeSet::new(),
             shown_types: BTreeSet::new(),
             temporary: HashSet::new(),
@@ -133,7 +153,7 @@ impl<'a> Plain<'a> {
     fn me(&mut self, slot: Slot) -> Option<Stmt> {
         let itself = Expr::name("self");
         let value = match self.homes.kinds[slot] {
-            _ if self.unread[slot] => return None,
+            _ if self.unread[slot] || self.anywhere[slot] => return None,
             Home::Value => itself.deref(),
             _ if self.names.is_this(slot) => itself,
             _ => return None,

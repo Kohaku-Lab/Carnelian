@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::homes::calls::Above;
 use crate::homes::lent::holding::held;
+use crate::homes::name_of;
 use crate::program::{ExprKind, Function, Program};
 use crate::steps::{Body, Does, Kept, Line, Slot, Step};
 use crate::types::Type;
@@ -17,6 +18,18 @@ pub fn lends(program: &Program, bodies: &[(String, Body)], above: &Above) -> Len
     let mut lends = program.lends.clone();
     for (name, body) in bodies {
         lends.insert(name.clone(), given(body).filter(|_| !is_open(program, name)).collect());
+    }
+
+    for (one, class) in program.all_functions() {
+        let Some(all) = lends.get_mut(&name_of(&one.name, class)) else { continue };
+        // Others may run while it waits, and what a mark makes of it takes pointers.
+        if one.is_async || !one.decorators.is_empty() {
+            all.clear();
+        }
+        // Rust calls the methods behind its operators with a pointer.
+        if class.is_some() && one.name.starts_with("__") {
+            all.remove(&0);
+        }
     }
 
     // One that hands it on keeps it if the other one does, until nothing new is found.
@@ -102,6 +115,7 @@ fn find(body: &Body, lines: &[Line], lends: &Lends, kept: &mut BTreeSet<Slot>) {
             let known = does.name().and_then(|name| lends.get(&name));
             is_known && known.is_some_and(|all| all.contains(&at)) || does.views().contains(&at)
         };
+
         kept.extend(held(body, &line.step, &stays));
         line.step.below().into_iter().for_each(|below| find(body, below, lends, kept));
     }

@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::classes::written::{
 };
 use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Function, Pointers, Struct};
+use crate::form::rust::{Function, Param, Pointers, Struct};
 use crate::layout::has_upper;
 
 /// The default value of a class or a shared handle.
@@ -46,7 +46,32 @@ pub fn data(out: &mut Rust, one: &Struct) {
         out.line(2, &format!("Self {{ {fields} }}"), origin);
         out.line(1, "}", origin);
     }
+
+    // What a method does is with the data, for an object that stands anywhere.
+    for method in &one.methods {
+        let Some(ty) = &method.anywhere else { continue };
+        let this = Param { mutable: false, name: "this".to_owned(), ty: ty.clone() };
+        let params = std::iter::once(this).chain(method.params.iter().cloned()).collect();
+        out.line(0, "", None);
+        function(out, 1, &Function { receiver: None, params, ..method.clone() });
+    }
     out.line(0, "}\n", origin);
+}
+
+/// The method of a pointer, which only hands that on.
+pub fn passes_on(out: &mut Rust, one: &Struct, method: &Function) {
+    let origin = Some(method.span);
+    let names = method.params.iter().map(|param| param.name.as_str());
+    let args = std::iter::once("self").chain(names).collect::<Vec<_>>().join(", ");
+    let mut head_of = method.clone();
+    head_of.params.iter_mut().for_each(|param| param.mutable = false);
+
+    if method.has_upper {
+        out.line(1, "#[allow(non_snake_case)]", origin);
+    }
+    out.line(1, &format!("{} {{", head(&head_of)), origin);
+    out.line(2, &format!("{}::{}({args})", one.data, method.name), origin);
+    out.line(1, "}", origin);
 }
 
 /// A handle built from the data that a custom initializer returns.

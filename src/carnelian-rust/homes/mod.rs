@@ -103,10 +103,11 @@ pub fn check(
     }
 
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
-    let views = bodies.iter().flat_map(|(_, body)| kept(body));
+    let lends = lent::lends(program, &bodies, &above);
+    let views = bodies.iter().flat_map(|(_, body)| kept(body, &lends));
     let found = found.chain(views).chain(callbacks);
     let found = found.chain(unknown(program, &summaries, far)).collect();
-    (found, lent::lends(program, &bodies, &above), summaries)
+    (found, lends, summaries)
 }
 
 /// Whether a place is in a function.
@@ -132,7 +133,7 @@ pub fn all(program: &Program) -> Vec<(String, Body, Homes)> {
 }
 
 /// A function by its name and that of the class it belongs to.
-fn name_of(function: &str, class: Option<&str>) -> String {
+pub fn name_of(function: &str, class: Option<&str>) -> String {
     match class {
         Some(class) => format!("{class}.{function}"),
         None => function.to_owned(),

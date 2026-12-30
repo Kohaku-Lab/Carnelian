@@ -6,7 +6,7 @@ use crate::check::INIT;
 use crate::form::declarations::file::File;
 use crate::form::rust::{self, Helper};
 use crate::form::words;
-use crate::homes::Home;
+use crate::homes::{name_of, Home};
 use crate::layout;
 use crate::program::{self, is_public, Mode};
 use crate::types::rust::{choose, has_upper, is_lower_type, RustKind};
@@ -53,10 +53,12 @@ impl File<'_> {
             doc: one.doc.clone(),
 
             receiver,
-            params: parameters(self.program, one),
+            params: parameters(self.program, one, class),
+            anywhere: anywhere(self.program, one, class),
             gives,
             raises: !one.raises.is_empty(),
             is_replaced: false,
+
             is_test: one.is_test,
             has_upper: has_upper(&one.name) || one.vars.iter().any(|v| has_upper(&v.name)),
             has_lower_type: one.generics.iter().any(|t| is_lower_type(&t.name)),
@@ -85,17 +87,38 @@ impl File<'_> {
 }
 
 /// Fresh Rust names in the same order as the public parameters.
-fn parameters(program: &program::Program, one: &program::Function) -> Vec<rust::Param> {
+fn parameters(
+    program: &program::Program,
+    one: &program::Function,
+    class: Option<&str>,
+) -> Vec<rust::Param> {
     let mut taken: HashSet<_> =
         program.consts.iter().map(|one| layout::const_name(&one.name)).collect();
+    let called = name_of(&one.name, class);
+    let first = usize::from(one.receiver.is_some());
+
     one.params
         .iter()
-        .map(|arg| {
+        .enumerate()
+        .map(|(at, arg)| {
             let name = choose(&arg.name, RustKind::Local, &taken);
             taken.insert(name.clone());
-            rust::Param { mutable: false, name, ty: layout::parameter(arg) }
+            let is_anywhere = !arg.is_view && program.takes_anywhere(&called, at + first, &arg.ty);
+            let ty = if is_anywhere { layout::anywhere(&arg.ty) } else { layout::parameter(arg) };
+            rust::Param { mutable: false, name, ty }
         })
         .collect()
+}
+
+/// The type of the object of a method that takes it wherever it stands.
+fn anywhere(
+    program: &program::Program,
+    one: &program::Function,
+    class: Option<&str>,
+) -> Option<String> {
+    let me = one.receiver.and(one.vars.first()).filter(|me| !me.is_view && one.name != INIT)?;
+    let is_it = program.takes_anywhere(&name_of(&one.name, class), 0, &me.ty);
+    is_it.then(|| layout::anywhere(&me.ty))
 }
 
 /// The result, with the error type of this particular function.
@@ -107,6 +130,7 @@ fn result(one: &program::Function, error: Option<&str>) -> Option<String> {
     } else {
         layout::stored(&one.gives)
     };
+
     match error {
         Some(error) => Some(format!("Result<{value}, {error}>")),
         None if one.gives == Type::None && one.name != INIT => None,
@@ -131,6 +155,7 @@ pub(super) fn bound(arg: &TypeParam, copied: bool) -> String {
     if !can.stays {
         bounds.push("Clone");
     }
+
     if copied {
         bounds.push("carnelian_std::Apart");
     }
@@ -147,6 +172,7 @@ pub(super) fn bound(arg: &TypeParam, copied: bool) -> String {
         bounds.push("crn::Shown");
     }
     let traits = arg.traits.iter().map(|s| layout::type_name(s));
+
     let all = bounds.into_iter().map(str::to_owned).chain(traits).collect::<Vec<_>>();
     let name = layout::type_name(&arg.name);
     if all.is_empty() {

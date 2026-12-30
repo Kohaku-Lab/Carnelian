@@ -63,7 +63,10 @@ impl File<'_> {
             }
         }
 
-        if result.structs.iter().any(|one| one.owns_parts) || program.needs.owns_objects {
+        if result.structs.iter().any(|one| one.owns_parts)
+            || program.needs.owns_objects
+            || !program.needs.placed.is_empty()
+        {
             traits.insert(layout::PARTS.to_owned());
         }
         if program.serde_collections {

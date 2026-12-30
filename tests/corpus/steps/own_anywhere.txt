@@ -1,0 +1,220 @@
+heal
+name old = one.hp
+call t3 = Compute(Add)(old, by)
+put one.hp = t3
+
+said
+name t1 = one.name
+name t2 = one.hp
+call t3 = format _ " has " _(t1, t2)
+leave to the caller with t3
+
+total
+call t1 = Builtin(Sum)(row)
+leave to the caller with t1
+
+fill
+call t3 = Builtin(Len)(row)
+make t4 = Int(0)
+call walk5 = Range { is_back: false }(t4, t3)
+loop 1:
+  call t6 = Next(walk5)
+  open t6 as Some(t7), or
+    leave behind 1
+  name at = t7
+  put row[at] = value
+
+lent
+call t2 = Holds(one#0)
+name one#1 = t2
+make t3 = Int(1)
+call Player.hurt(one#1, t3)
+make t4 = Int(5)
+call heal(one#1, t4)
+call t5 = said(one#1)
+leave to the caller with t5
+
+both
+name old#2 = one.hp
+make t4 = Int(1)
+call t5 = Compute(Add)(old#2, t4)
+put one.hp = t5
+name old#3 = other.hp
+make t6 = Int(1)
+call t7 = Compute(Add)(old#3, t6)
+put other.hp = t7
+call t8 = Player.beats(one, other)
+leave to the caller with t8
+
+main
+make t6 = Text("ann")
+make t7 = Int(3)
+call t8 = new Player(t6, t7)
+call t9 = HandsOver(t8)
+make t10 = Text("bo")
+make t11 = Int(1)
+call t12 = new Player(t10, t11)
+call t13 = HandsOver(t12)
+make t14 = [t9, t13]
+name team = t14
+make t15 = Int(1)
+name t16 = team[t15]
+make t17 = Int(2)
+call Player.hurt(t16, t17)
+call LetGo(t16)
+make t18 = Int(0)
+name t19 = team[t18]
+make t20 = Int(4)
+call heal(t19, t20)
+call LetGo(t19)
+make t21 = Int(0)
+name t22 = team[t21]
+call t23 = said(t22)
+call LetGo(t22)
+make t24 = Int(1)
+name t25 = team[t24]
+call t26 = said(t25)
+call LetGo(t25)
+make t27 = Int(0)
+name t28 = team[t27]
+make t29 = Int(1)
+name t30 = team[t29]
+call t31 = Player.beats(t28, t30)
+call LetGo(t30)
+call LetGo(t28)
+call Builtin(Print)(t23, t26, t31)
+make t32 = Int(0)
+name t33 = team[t32]
+name best = t33
+make t34 = Int(1)
+call Player.hurt(best, t34)
+call t35 = said(best)
+call LetGo(best)
+make t36 = Int(0)
+name t37 = team[t36]
+call t38 = said(t37)
+call LetGo(t37)
+make t39 = Int(1)
+name t40 = team[t39]
+call t41 = lent(t40)
+call LetGo(t40)
+call Builtin(Print)(t35, t38, t41)
+make t42 = Int(0)
+name t43 = team[t42]
+make t44 = Int(0)
+name t45 = team[t44]
+call t46 = both(t43, t45)
+call LetGo(t45)
+call LetGo(t43)
+make t47 = Int(0)
+name t48 = team[t47]
+name t49 = t48.hp
+call LetGo(t48)
+call Builtin(Print)(t46, t49)
+name t50 = team
+make t51 = Int(0)
+name t52 = t51
+loop 1:
+  call t53 = Count(t50)
+  call t54 = Compare(Less)(t52, t53)
+  if not t54:
+    leave behind 1
+  name t55 = t50[t52]
+  make t56 = Int(1)
+  call t57 = Compute(Add)(t52, t56)
+  put t52 = t57
+  name one = t55
+  make t58 = Int(3)
+  call Player.hurt(one, t58)
+  call t59 = said(one)
+  call LetGo(one)
+  call Builtin(Print)(t59)
+make t60 = Text("cy")
+make t61 = Int(9)
+call t62 = new Player(t60, t61)
+name alone = t62
+make t63 = Int(1)
+call Player.hurt(alone, t63)
+make t64 = Int(1)
+call heal(alone, t64)
+call t65 = said(alone)
+make t66 = Int(0)
+name t67 = team[t66]
+call t68 = Player.beats(alone, t67)
+call LetGo(t67)
+make t69 = Int(0)
+name t70 = team[t69]
+call t71 = Player.beats(t70, alone)
+call LetGo(t70)
+call Builtin(Print)(t65, t68, t71)
+make t72 = Int(1)
+make t73 = Int(2)
+make t74 = [t72, t73]
+call t75 = HandsOver(t74)
+make t76 = Int(3)
+make t77 = [t76]
+call t78 = HandsOver(t77)
+make t79 = [t75, t78]
+name grid = t79
+make t80 = Int(0)
+name t81 = grid[t80]
+make t82 = Int(7)
+call fill(t81, t82)
+call LetGo(t81)
+make t83 = Int(0)
+name t84 = grid[t83]
+call t85 = total(t84)
+call LetGo(t84)
+make t86 = Int(1)
+name t87 = grid[t86]
+call t88 = total(t87)
+call LetGo(t87)
+call Builtin(Print)(t85, t88, grid)
+make t89 = {}
+name by_name = t89
+make t90 = Text("di")
+make t91 = Int(2)
+call t92 = new Player(t90, t91)
+make t93 = Text("di")
+call t94 = HandsOver(t92)
+put by_name[t93] = t94
+make t95 = Text("di")
+name t96 = by_name[t95]
+make t97 = Int(1)
+call Player.hurt(t96, t97)
+call LetGo(t96)
+make t98 = Text("di")
+name t99 = by_name[t98]
+make t100 = Int(3)
+call heal(t99, t100)
+call LetGo(t99)
+make t101 = Text("di")
+name t102 = by_name[t101]
+call t103 = said(t102)
+call LetGo(t102)
+call Builtin(Print)(t103)
+
+Player.hurt
+name old = self.hp
+call t3 = Compute(Subtract)(old, by)
+put self.hp = t3
+call t4 = Player.is_down(self)
+if t4:
+  call Player.rest(self, by)
+
+Player.is_down
+name t1 = self.hp
+make t2 = Int(0)
+call t3 = Compare(LessOrEqual)(t1, t2)
+leave to the caller with t3
+
+Player.rest
+make t2 = Int(2)
+call t3 = Compute(Multiply)(by, t2)
+call heal(self, t3)
+
+Player.beats
+name t2 = self.hp
+name t3 = other.hp
+call t4 = Compare(Greater)(t2, t3)
+leave to the caller with t4

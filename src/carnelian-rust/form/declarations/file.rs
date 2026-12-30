@@ -72,8 +72,8 @@ pub fn module(
         stands_alone,
         doc: program.doc.clone(),
         copied: program.copied.clone(),
-        needs: program.needs,
-        pointers: rust::Pointers::of(program.needs),
+        needs: program.needs.clone(),
+        pointers: rust::Pointers::of(&program.needs),
         ..rust::Module::default()
     };
 

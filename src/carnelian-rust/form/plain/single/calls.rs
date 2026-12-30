@@ -37,11 +37,7 @@ impl Plain<'_> {
                 Expr::Call { function, args }
             }
 
-            Does::Method { name, types, open, .. } => {
-                let of = self.receiver(line, args[0]);
-                let args = self.arguments(line, args, open, 1);
-                of.method(&(layout::method_name(name) + &in_brackets(types)), args)
-            }
+            Does::Method { .. } => self.method(line, does.itself(), args),
 
             Does::Static { class, class_types, name, types, open, .. } => {
                 let args = self.arguments(line, args, open, 0);
@@ -73,6 +69,32 @@ impl Plain<'_> {
                 _ => self.no_rust(&format!("{does:?}")),
             },
         }
+    }
+
+    /// A method of an object. What stands right in something else has no pointer that could have methods, so
+    /// that the function with the data is called.
+    fn method(&mut self, line: &Line, does: &Does, args: &[Slot]) -> Expr {
+        let Does::Method { class, name, types, open, .. } = does else {
+            return self.no_rust("this method");
+        };
+
+        let name = layout::method_name(name);
+        if self.stands(args[0]) {
+            let me = self.lent(args[0]);
+            let args = self.arguments(line, args, open, 1);
+            let function = format!("{}::{name}", layout::data_of(self.program, class));
+            return Expr::Call { function, args: std::iter::once(me).chain(args).collect() };
+        }
+
+        let of = self.receiver(line, args[0]);
+        let args = self.arguments(line, args, open, 1);
+        of.method(&(name + &in_brackets(types)), args)
+    }
+
+    /// Whether a slot has a class's object that may stand right in something else.
+    fn stands(&self, slot: Slot) -> bool {
+        let is_part = self.homes.kinds[slot] == Home::Item || self.homes.guests[slot];
+        (is_part || self.anywhere[slot]) && matches!(self.body.slots[slot].ty, Type::Class(..))
     }
 
     /// A thing that goes from one who has it to another, or that is lent.

@@ -1,0 +1,79 @@
+"""Things that stand right in a list, for functions and methods that only use them while they run."""
+
+
+class Player:
+    name: str
+    hp: int
+
+    def hurt(mutable self, by: int):
+        self.hp -= by
+        if self.is_down():
+            self.rest(by)
+
+    def is_down(self) -> bool:
+        return self.hp <= 0
+
+    def rest(mutable self, by: int):
+        heal(self, by * 2)
+
+    def beats(self, other: Player) -> bool:
+        return self.hp > other.hp
+
+
+def heal(mutable one: Player, by: int):
+    one.hp += by
+
+
+def said(one: Player) -> str:
+    return f"{one.name} has {one.hp}"
+
+
+def total(row: list[int]) -> int:
+    return sum(row)
+
+
+def fill(mutable row: list[int], value: int):
+    for at in range(len(row)):
+        row[at] = value
+
+
+def lent(mutable one: view Player) -> str:
+    one.hurt(1)
+    heal(one, 5)
+    return said(one)
+
+
+def both(mutable one: Player, mutable other: Player) -> bool:
+    one.hp += 1
+    other.hp += 1
+    return one.beats(other)
+
+
+def main():
+    team: list[own Player] = [Player("ann", 3), Player("bo", 1)]
+    team[1].hurt(2)
+    heal(team[0], 4)
+    print(said(team[0]), said(team[1]), team[0].beats(team[1]))
+
+    best = team[0]
+    best.hurt(1)
+    print(said(best), said(team[0]), lent(team[1]))
+    print(both(team[0], team[0]), team[0].hp)
+    for one in team:
+        one.hurt(3)
+        print(said(one))
+
+    alone = Player("cy", 9)
+    alone.hurt(1)
+    heal(alone, 1)
+    print(said(alone), alone.beats(team[0]), team[0].beats(alone))
+
+    grid: list[own list[int]] = [[1, 2], [3]]
+    fill(grid[0], 7)
+    print(total(grid[0]), total(grid[1]), grid)
+
+    by_name: dict[str, own Player] = {}
+    by_name["di"] = Player("di", 2)
+    by_name["di"].hurt(1)
+    heal(by_name["di"], 3)
+    print(said(by_name["di"]))

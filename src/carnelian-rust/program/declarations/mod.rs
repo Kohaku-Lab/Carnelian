@@ -11,7 +11,7 @@ use crate::program::{CopiedSpan, Expr, Lent, MethodKind, Mode, Passing, Stmt, Va
 use crate::source::{SourceFile, Span};
 use crate::types::{Type, TypeParam};
 
-pub use needs::Needs;
+pub use needs::{placed, Needs};
 
 /// The standard library modules reachable from a file, each with its source.
 pub type Library = BTreeMap<String, Arc<(Program, SourceFile)>>;
@@ -64,6 +64,13 @@ pub struct Program {
 }
 
 impl Program {
+    /// Whether a function takes the argument at a place wherever that stands: it only uses the thing while it
+    /// runs, and somewhere in the project one stands right in something else.
+    pub fn takes_anywhere(&self, function: &str, at: usize, ty: &Type) -> bool {
+        self.needs.placed.contains(&ty.to_string())
+            && self.lends.get(function).is_some_and(|all| all.contains(&at))
+    }
+
     /// Every function and method, each with the class it belongs to.
     pub fn all_functions(&self) -> impl Iterator<Item = (&Function, Option<&str>)> {
         let methods = self.classes.iter().flat_map(|class| {

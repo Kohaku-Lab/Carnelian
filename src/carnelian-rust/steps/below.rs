@@ -3,6 +3,14 @@
 use crate::steps::{Does, Line, Link, Make, Place, Slot, Step, Way};
 
 impl Step {
+    /// The argument of a call at a place.
+    pub fn arg(&self, at: usize) -> Option<Slot> {
+        match self {
+            Step::Call { args, .. } | Step::Try { args, .. } => args.get(at).copied(),
+            _ => None,
+        }
+    }
+
     /// The blocks right below this step.
     pub fn below(&self) -> Vec<&[Line]> {
         match self {

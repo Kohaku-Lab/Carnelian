@@ -1,9 +1,13 @@
 //! What a whole project needs as soon as one of its files does.
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+
 use crate::program::Program;
+use crate::types::Type;
 
 /// What every file of a project has to bring along, because one of them uses it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Needs {
     /// It asks at runtime which class an object has.
     pub tests_types: bool,
@@ -14,6 +18,8 @@ pub struct Needs {
     pub owns_objects: bool,
     /// Python has objects of it, on any of its threads.
     pub goes_to_python: bool,
+    /// The types of things that stand right in something else, or are lent from there, as a program writes them.
+    pub placed: BTreeSet<String>,
 }
 
 impl Needs {
@@ -24,6 +30,44 @@ impl Needs {
         self.goes_round |= program.needs.goes_round;
         self.owns_objects |= program.needs.owns_objects;
         self.goes_to_python |= program.needs.goes_to_python;
+        self.placed.extend(program.needs.placed.iter().cloned());
         program.library.values().for_each(|one| self.note(&one.0));
     }
+}
+
+impl Needs {
+    /// Whether an object of a class stands right in something else somewhere, whatever its type arguments are.
+    pub fn places(&self, class: &str) -> bool {
+        self.placed.iter().any(|one| one.split('[').next() == Some(class))
+    }
+}
+
+/// The types of the things that a program puts right into something else, or lends from there.
+pub fn placed(program: &Program) -> BTreeSet<String> {
+    let found = RefCell::new(BTreeSet::new());
+    let look = |ty: &Type| {
+        ty.has(&|one| {
+            if let Type::Own(inner) = one {
+                found.borrow_mut().insert(inner.to_string());
+            }
+            false
+        });
+    };
+
+    for (function, _) in program.all_functions() {
+        function.vars.iter().for_each(|var| look(&var.ty));
+        look(&function.gives);
+    }
+    for class in program.classes.iter().chain(&program.others) {
+        class.fields.iter().for_each(|field| look(&field.ty));
+    }
+    program.consts.iter().for_each(|one| look(&one.value.ty));
+
+    let vars = program.all_functions().flat_map(|(function, _)| &function.vars);
+    let lent = vars.filter(|var| var.is_view && matches!(var.ty, Type::Class(..)));
+    let lent: Vec<_> = lent.map(|var| var.ty.to_string()).collect();
+
+    let mut placed = found.into_inner();
+    placed.extend(lent);
+    placed
 }
