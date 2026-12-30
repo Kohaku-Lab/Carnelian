@@ -1,8 +1,8 @@
 //! The entries in their order, and the table that finds them.
 
-use std::hash::{BuildHasher, Hash, RandomState};
+use std::hash::{BuildHasher, Hash};
 
-use hashbrown::{Equivalent, HashTable};
+use hashbrown::{DefaultHashBuilder, Equivalent, HashTable};
 
 /// How many empty slots are no reason to move the others.
 const FEW: usize = 8;
@@ -12,7 +12,7 @@ const FEW: usize = 8;
 /// Taking out an entry leaves an empty slot, so the others stay where they are. When more slots are empty than
 /// not, all entries move together, which costs no more than what was done to get there.
 #[derive(Clone)]
-pub struct Dict<K, V, S = RandomState> {
+pub struct Dict<K, V, S = DefaultHashBuilder> {
     /// The entries in their order, with an empty slot for each that was taken out.
     pub(super) slots: Vec<Option<Slot<K, V>>>,
     /// No entry stands before this one.
@@ -38,7 +38,7 @@ impl<K, V> Dict<K, V> {
 
     /// A dict without entries that has room for so many.
     pub fn with_capacity(count: usize) -> Self {
-        Self::with_capacity_and_hasher(count, RandomState::new())
+        Self::with_capacity_and_hasher(count, DefaultHashBuilder::default())
     }
 }
 

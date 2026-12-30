@@ -37,7 +37,11 @@ impl<T: Hash + Eq + Clone, S: BuildHasher + Default> BitOr for &Set<T, S> {
     type Output = Set<T, S>;
 
     fn bitor(self, other: Self) -> Set<T, S> {
-        self.iter().chain(other.iter()).cloned().collect()
+        let mut made = Set::with_capacity_and_hasher(self.len().max(other.len()), S::default());
+        for one in self.iter().chain(other.iter()) {
+            made.insert(one.clone());
+        }
+        made
     }
 }
 
@@ -46,7 +50,13 @@ impl<T: Hash + Eq + Clone, S: BuildHasher + Default> BitAnd for &Set<T, S> {
     type Output = Set<T, S>;
 
     fn bitand(self, other: Self) -> Set<T, S> {
-        self.iter().filter(|one| other.contains(*one)).cloned().collect()
+        let mut made = Set::with_capacity_and_hasher(self.len().min(other.len()), S::default());
+        for one in self.iter() {
+            if other.contains(one) {
+                made.insert(one.clone());
+            }
+        }
+        made
     }
 }
 
@@ -55,7 +65,13 @@ impl<T: Hash + Eq + Clone, S: BuildHasher + Default> Sub for &Set<T, S> {
     type Output = Set<T, S>;
 
     fn sub(self, other: Self) -> Set<T, S> {
-        self.iter().filter(|one| !other.contains(*one)).cloned().collect()
+        let mut made = Set::with_capacity_and_hasher(self.len(), S::default());
+        for one in self.iter() {
+            if !other.contains(one) {
+                made.insert(one.clone());
+            }
+        }
+        made
     }
 }
 
@@ -64,7 +80,13 @@ impl<T: Hash + Eq + Clone, S: BuildHasher + Default> BitXor for &Set<T, S> {
     type Output = Set<T, S>;
 
     fn bitxor(self, other: Self) -> Set<T, S> {
-        let mine = self.iter().filter(|one| !other.contains(*one));
-        mine.chain(other.iter().filter(|one| !self.contains(*one))).cloned().collect()
+        let mut made = Set::with_capacity_and_hasher(self.len().max(other.len()), S::default());
+        for one in self.iter().filter(|one| !other.contains(*one)) {
+            made.insert(one.clone());
+        }
+        for one in other.iter().filter(|one| !self.contains(*one)) {
+            made.insert(one.clone());
+        }
+        made
     }
 }

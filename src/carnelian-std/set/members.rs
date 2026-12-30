@@ -1,14 +1,14 @@
 //! What is in a set.
 
-use std::hash::{BuildHasher, Hash, RandomState};
+use std::hash::{BuildHasher, Hash};
 
-use hashbrown::Equivalent;
+use hashbrown::{DefaultHashBuilder, Equivalent};
 
 use crate::dict::{Dict, IntoKeys, Keys};
 
 /// Things that are there or not, in the order in which they came.
 #[derive(Clone)]
-pub struct Set<T, S = RandomState> {
+pub struct Set<T, S = DefaultHashBuilder> {
     pub(super) all: Dict<T, (), S>,
 }
 
@@ -30,6 +30,10 @@ impl<T> Set<T> {
 }
 
 impl<T, S> Set<T, S> {
+    /// A set without members that has room for so many, using a given hasher.
+    pub fn with_capacity_and_hasher(count: usize, hasher: S) -> Self {
+        Self { all: Dict::with_capacity_and_hasher(count, hasher) }
+    }
     /// How many members there are.
     pub fn len(&self) -> usize {
         self.all.len()

@@ -76,6 +76,7 @@ fn compare<S: std::hash::BuildHasher + Default>(seed: u64, steps: usize, keys: u
 #[test]
 fn it_does_what_a_list_of_entries_does() {
     for seed in 1..=40 {
+        compare::<hashbrown::DefaultHashBuilder>(seed, 400, 12 + seed * 5);
         compare::<std::hash::RandomState>(seed, 400, 12 + seed * 5);
         compare::<BuildHasherDefault<Same>>(seed, 200, 20);
     }
