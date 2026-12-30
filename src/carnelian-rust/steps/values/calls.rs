@@ -64,7 +64,7 @@ impl Writer {
                 let does = Does::New { class: class.clone(), left_out: left_out.clone() };
                 (does, self.values(args))
             }
-            ExprKind::CallValue { of, args } => (Does::Value, self.with(of, args)),
+            ExprKind::CallValue { of, args } => (Does::Value, self.invoke(of, args)),
             ExprKind::Rust(one) => {
                 let args = one.values().into_iter().map(|value| self.value(value)).collect();
                 (Does::Crate(one.clone()), args)

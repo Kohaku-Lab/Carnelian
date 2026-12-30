@@ -172,3 +172,26 @@ def test_clone_across_files(
         encoding="utf-8",
     )
     assert (ran.returncode, ran.stdout) == (0, output), ran.stderr
+
+
+@pytest.mark.parametrize("replacement", ["seen = []", "if seen:\n        seen = []"])
+def test_rebinding_a_stored_capture_is_refused(tmp_path: Path, replacement: str):
+    """Replacing the captured list would leave the stored function with a stale object."""
+    program = f"""def main():
+    runs: list[() -> int] = []
+    seen = [1]
+    runs.append(lambda: len(seen))
+    {replacement}
+    print(runs[0]())
+"""
+    file = tmp_path / "replaced.crn"
+    file.write_text(program, encoding="utf-8")
+    checked = subprocess.run(
+        [sys.executable, "-m", "carnelian", "check", file],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert checked.returncode == 1
+    assert "a stored function" in checked.stderr and "`seen`" in checked.stderr
+    assert "def make(seen: list[int])" in checked.stderr

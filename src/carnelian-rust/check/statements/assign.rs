@@ -167,12 +167,8 @@ impl Checker {
 
     /// What a name means. Without `even_unset` it needs a value by now.
     pub fn place_of(&self, name: &str, even_unset: bool) -> Option<Expr> {
-        let binding = match even_unset {
-            true => self.names.get(name),
-            false => self.meaning(name),
-        };
-
-        let mut place = binding?.place.clone();
+        let binding = if even_unset { self.names.get(name) } else { self.meaning(name) }?;
+        let mut place = binding.place.clone();
         if let ExprKind::Local(var) = place.kind {
             place.ty = self.vars[var].ty.clone();
         }
@@ -240,6 +236,11 @@ impl Checker {
         if let Some(Expr { kind: ExprKind::Local(var), .. }) = before.map(|before| before.place) {
             let variable = &self.vars[var];
             let looks = ty.foreign().is_some_and(|one| one.borrows) || entry;
+
+            if self.by_steps && variable.is_lent && matches!(variable.role, Role::Param(_)) {
+                self.again |= self.apart.insert(variable.site);
+                return StmtKind::Pass;
+            }
 
             if variable.role == Role::Local && !variable.has_alias && !looks {
                 match self.state.unset.remove(&var) {

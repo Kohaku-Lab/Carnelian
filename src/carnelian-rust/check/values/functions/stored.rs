@@ -16,6 +16,8 @@ struct Stored<'a> {
     captures: Vec<(&'a Closure, Span)>,
     vars: BTreeSet<VarId>,
     loops: Vec<Span>,
+    /// Writes to a name itself, not to the object it names.
+    assignments: Vec<(VarId, usize)>,
 }
 
 impl Checker {
@@ -47,10 +49,8 @@ impl Checker {
         for (var, variable) in self.vars.iter().enumerate() {
             if matches!(variable.ty, Type::Function(_))
                 && (variable.changes
-                    || matches!(
-                        variable.role,
-                        Role::Param(Mode::Take) | Role::Item | Role::Waiting
-                    ))
+                    || variable.role == Role::Param(Mode::Take)
+                    || matches!(variable.role, Role::Item | Role::Waiting))
             {
                 stored.vars.insert(var);
             }
@@ -77,7 +77,7 @@ impl Checker {
             }
         }
 
-        for var in stored.vars {
+        for &var in &stored.vars {
             let variable = &mut self.vars[var];
             variable.stored = true;
             if variable.role == Role::Param(Mode::Read) {
@@ -88,48 +88,44 @@ impl Checker {
             }
         }
 
-        for (closure, span) in stored.captures {
-            self.check_captures(closure, span, &stored.loops);
+        for &(closure, span) in &stored.captures {
+            self.check_captures(closure, span, &stored);
         }
     }
 
     /// Rejects captured places whose later values a stored function would miss.
-    fn check_captures(&mut self, closure: &Closure, span: Span, loops: &[Span]) {
+    fn check_captures(&mut self, closure: &Closure, span: Span, stored: &Stored) {
         for seen in &closure.looks {
             let Some(var) = seen.root() else { continue };
             let variable = &self.vars[var];
             let name = variable.name.clone();
 
-            let scope = loops.iter().filter(|around| {
+            let scope = stored.loops.iter().filter(|around| {
                 let inside = |site| around.start <= site && site < around.end;
                 inside(variable.site) && inside(span.start)
             });
-            let end = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
+            let last = scope.map(|around| around.end).min().unwrap_or(usize::MAX);
             let later = self.vars.iter().any(|other| {
                 other.name == name
                     && other.site > span.end
-                    && other.site < end
+                    && other.site < last
                     && other.role != Role::Item
             });
 
-            let safe = matches!(
-                seen.ty,
-                Type::Int
-                    | Type::Float
-                    | Type::Bool
-                    | Type::Sized(_)
-                    | Type::Str
-                    | Type::Bytes
-                    | Type::Function(_)
-            );
+            let safe = matches!(seen.ty, Type::Int | Type::Float | Type::Bool | Type::Sized(_))
+                || matches!(seen.ty, Type::Str | Type::Bytes | Type::Function(_));
 
-            let shared = crate::program::by_steps()
+            let shared = self.by_steps
                 && matches!(
                     seen.ty,
                     Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Class(..)
                 );
-            if !(safe || shared) || variable.changes || later {
-                self.capture_error(closure, span, var, safe);
+
+            let rebound =
+                stored.assignments.iter().any(|&(id, at)| id == var && span.end < at && at < last);
+            let changed = if shared { rebound } else { variable.changes };
+            if changed || later || !(safe || shared) {
+                self.capture_error(closure, span, var, safe || shared);
             }
         }
     }
@@ -185,7 +181,11 @@ impl<'a> Stored<'a> {
                 self.loops.push(line.span);
             }
 
-            if let StmtKind::Set { var, value, .. } = &line.kind {
+            if let StmtKind::Set { var, value, is_first } = &line.kind {
+                if !is_first {
+                    self.assignments.push((*var, line.span.start));
+                }
+
                 if let ExprKind::Closure(one) = &value.kind {
                     self.definitions.push((*var, one, value.span));
                     self.lines(&one.body);

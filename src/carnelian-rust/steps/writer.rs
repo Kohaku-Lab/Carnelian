@@ -1,5 +1,7 @@
 //! Writes steps in order, and numbers what they keep.
 
+use std::collections::BTreeMap;
+
 use crate::program::{Function, Role, Variable};
 use crate::source::Span;
 use crate::steps::{Body, Does, Kept, Kind, Line, Make, Place, Slot, Step, Way};
@@ -15,6 +17,7 @@ pub struct Missing {
 /// What a function does. Its variables are the first slots, with the same numbers.
 pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
     let mut writer = Writer::new(&function.vars, function.span);
+    writer.late = super::captures::late(function);
     let lines = writer.block(|writer| writer.lines(&function.body));
 
     match writer.missing.is_empty() {
@@ -26,6 +29,8 @@ pub fn steps(function: &Function) -> Result<Body, Vec<Missing>> {
 /// The steps of one function, while they are written.
 pub struct Writer {
     pub slots: Vec<Kept>,
+    /// Extra arguments read when a local function is called.
+    pub late: BTreeMap<Slot, Vec<Slot>>,
     /// The lines of the innermost block.
     lines: Vec<Line>,
     ways: usize,
@@ -55,6 +60,7 @@ impl Writer {
 
         Self {
             slots: slots.collect(),
+            late: BTreeMap::new(),
             lines: Vec::new(),
             ways: 0,
             loops: Vec::new(),

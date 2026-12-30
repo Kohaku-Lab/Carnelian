@@ -11,7 +11,7 @@ impl Writer {
     pub fn assigns(&mut self, line: &StmtKind) {
         match line {
             StmtKind::Set { var, value, is_first } => {
-                let from = self.value(value);
+                let from = self.definition(*var, value);
                 match is_first {
                     true => self.name(*var, from),
                     false => self.put(*var, from),

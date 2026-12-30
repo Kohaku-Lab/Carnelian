@@ -139,8 +139,12 @@ impl Text<'_> {
                     format!(" keeping {}", self.slots(captures))
                 };
 
-                let head =
-                    format!("make {} = lambda {}{kept}:", self.slot(into), self.slots(params));
+                let args = if params.is_empty() {
+                    String::new()
+                } else {
+                    format!(" {}", self.slots(params))
+                };
+                let head = format!("make {} = lambda{args}{kept}:", self.slot(into));
                 return self.below(&head, body);
             }
             other => format!("{other:?}"),

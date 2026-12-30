@@ -1,0 +1,29 @@
+"""Direct calls see the current binding. Stored callbacks keep their object."""
+
+
+def sizes(items: list[int]):
+    def size() -> int:
+        return len(items)
+
+    print(size())
+    items = []
+    print(size())
+
+
+def main():
+    seen = [1]
+    score = 4
+    total = lambda: len(seen) + score
+    print(total())
+    seen = []
+    if score > 1:
+        score = 2
+    print(total())
+    sizes([3, 4])
+
+    runs: list[() -> int] = []
+    row = [1]
+    runs.append(lambda: len(row))
+    print(runs[0]())
+    row.clear()
+    print(runs[0]())

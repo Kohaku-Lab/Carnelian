@@ -7,6 +7,7 @@
 //! - `statements`: lines, and the ways out of them
 //! - `text`: steps as text, to read and to compare
 
+mod captures;
 mod statements;
 mod step;
 mod text;

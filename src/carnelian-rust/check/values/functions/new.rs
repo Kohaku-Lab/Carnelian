@@ -171,7 +171,7 @@ impl Checker {
 
         for var in looks {
             self.vars[*var].is_lent = true;
-            self.vars[*var].has_alias = true;
+            self.vars[*var].has_alias |= !self.by_steps;
         }
     }
 
