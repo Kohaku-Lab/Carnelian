@@ -9,7 +9,7 @@ use std::{process, thread};
 use pyo3::Python;
 
 use super::{attached, child, is_child, stops};
-use crate::shared::python::{new, Constant, Handle, List};
+use crate::shared::python::{new, Constant, HandleExt, List};
 
 #[test]
 fn every_thread_has_the_same_one() {
@@ -97,10 +97,20 @@ fn a_detached_thread_does_not_make_it() {
 
     attached(|py| {
         let ask = || drop(HITS.get().clone());
-        py.detach(|| assert!(stops("not attached", ask)));
+        py.detach(|| assert!(stops("cannot be made here: Detached", ask)));
         assert_eq!(MADE.load(SeqCst), 0);
 
         ask();
         py.detach(|| assert!(stops("not attached", ask)));
+    });
+}
+
+#[test]
+fn one_that_needs_itself_stops() {
+    static HITS: Constant<List<i64>> = Constant::new(|| HITS.get().clone());
+
+    attached(|_| {
+        assert!(stops("cannot be made here: Borrowed", || drop(HITS.get().clone())));
+        assert!(stops("cannot be made here: Borrowed", || drop(HITS.get().clone())));
     });
 }

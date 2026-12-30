@@ -7,7 +7,7 @@ mod smuggling;
 use crate::shared::python::attachment::{checks, is_attached};
 use crate::shared::python::tests::player::{self, team};
 use crate::shared::python::tests::{attached, enter, stops};
-use crate::shared::python::{new, Handle};
+use crate::shared::python::{new, HandleExt};
 
 #[test]
 fn a_function_checks_once_however_long_it_runs() {

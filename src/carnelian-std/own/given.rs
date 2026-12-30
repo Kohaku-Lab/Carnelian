@@ -23,19 +23,12 @@ impl<T> Given<T> for Rc<Root<T>> {
     }
 }
 
-#[cfg(feature = "python")]
-impl<T> Given<T> for crate::shared::python::Shared<T> {
-    fn given(self, line: &str) -> T {
-        crate::shared::python::Handle::try_into_inside(self).unwrap_or_else(|_| still(line))
-    }
-}
-
 /// What a pointer points to, if it is the only one.
 fn alone<P>(pointer: Rc<P>, line: &str) -> P {
     Rc::try_unwrap(pointer).unwrap_or_else(|_| still(line))
 }
 
 /// Stops because the thing has another name.
-fn still(line: &str) -> ! {
+pub(super) fn still(line: &str) -> ! {
     panic!("{line}: somebody else still has this, so it cannot stay here alone")
 }

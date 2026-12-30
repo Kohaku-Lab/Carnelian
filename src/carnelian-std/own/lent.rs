@@ -3,6 +3,7 @@
 use std::cell::{Ref, RefCell, RefMut};
 
 use crate::own::at::At;
+use crate::own::guards::{changing, looking, Changing, Looking};
 use crate::own::parts::{Names, Trail};
 
 /// A thing that is lent to be looked at.
@@ -44,12 +45,12 @@ impl<'a, T: ?Sized> LentMut<'a, T> {
 
 impl<T: ?Sized> At<T> for Lent<'_, T> {
     #[inline]
-    fn borrow(&self) -> Ref<'_, T> {
-        Ref::map(self.inside.borrow(), |inside| *inside)
+    fn borrow(&self) -> Looking<'_, T> {
+        looking(Ref::map(self.inside.borrow(), |inside| *inside))
     }
 
     #[inline]
-    fn borrow_mut(&self) -> RefMut<'_, T> {
+    fn borrow_mut(&self) -> Changing<'_, T> {
         unreachable!("the compiler lets nobody change what is lent to be looked at")
     }
 
@@ -61,13 +62,13 @@ impl<T: ?Sized> At<T> for Lent<'_, T> {
 
 impl<T: ?Sized> At<T> for LentMut<'_, T> {
     #[inline]
-    fn borrow(&self) -> Ref<'_, T> {
-        Ref::map(self.inside.borrow(), |inside| &**inside)
+    fn borrow(&self) -> Looking<'_, T> {
+        looking(Ref::map(self.inside.borrow(), |inside| &**inside))
     }
 
     #[inline]
-    fn borrow_mut(&self) -> RefMut<'_, T> {
-        RefMut::map(self.inside.borrow_mut(), |inside| &mut **inside)
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        changing(RefMut::map(self.inside.borrow_mut(), |inside| &mut **inside))
     }
 
     #[inline]

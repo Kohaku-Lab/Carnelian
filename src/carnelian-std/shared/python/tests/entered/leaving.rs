@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, enter, stops};
-use crate::shared::python::{new, new_in, Attached, Handle, Shared};
+use crate::shared::python::{new, new_in, Attached, HandleExt, Shared};
 
 thread_local! {
     static SEEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };

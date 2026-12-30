@@ -10,6 +10,10 @@ pub type Shared<T> = Rc<RefCell<T>>;
 /// A list that several names hold.
 pub type List<T> = Shared<Vec<T>>;
 
+/// One object with parts that stand right inside of it and can have names, for `own`.
+#[cfg(feature = "own")]
+pub type Whole<T> = Rc<crate::own::Root<T>>;
+
 /// Stands where the pointers for Python have a proof.
 #[doc(hidden)]
 pub struct Attached<'a>(PhantomData<(&'a (), *mut ())>);
@@ -29,6 +33,13 @@ impl Attached<'_> {
 #[inline(always)]
 pub fn new<T>(value: T) -> Shared<T> {
     Rc::new(RefCell::new(value))
+}
+
+/// A new object whose parts can have names.
+#[cfg(feature = "own")]
+#[inline(always)]
+pub fn whole<T>(value: T) -> Whole<T> {
+    crate::own::Root::new(value)
 }
 
 /// A new object with a name inside of a function.
@@ -51,7 +62,10 @@ pub trait Handle: Sized {
 
     /// The pointer alone.
     fn into_pointer(self) -> Shared<Self::Inside>;
+}
 
+/// What every pointer of a program can do. No class can do it in another way.
+pub trait HandleExt: Handle {
     /// How many names hold the object.
     fn count(&self) -> usize {
         Rc::strong_count(self.pointer())
@@ -111,6 +125,8 @@ pub trait Handle: Sized {
         self.pointer().borrow_mut()
     }
 }
+
+impl<H: Handle> HandleExt for H {}
 
 impl<T> Handle for Shared<T> {
     type Inside = T;

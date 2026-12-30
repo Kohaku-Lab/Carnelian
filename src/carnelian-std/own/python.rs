@@ -1,0 +1,95 @@
+//! The pointers that Python has, too, as places.
+
+use std::fmt::{Debug, Formatter, Result};
+use std::rc::Rc;
+
+use crate::own::at::At;
+use crate::own::given::{still as has_another, Given};
+use crate::own::guards::{Changing, Looking};
+use crate::own::parts::Trail;
+use crate::shared::python::{is_attached, require, still, whole, HandleExt, Shared, Whole};
+
+/// A thing without parts of its own that a name can stand for.
+impl<T> At<T> for Shared<T> {
+    #[inline]
+    fn borrow(&self) -> Looking<'_, T> {
+        require();
+        Looking::shared(self.read())
+    }
+
+    #[inline]
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        require();
+        Changing::shared(self.write())
+    }
+
+    #[inline]
+    fn trail(&self) -> Option<Trail<'_>> {
+        None
+    }
+}
+
+impl<T> At<T> for Whole<T> {
+    #[inline]
+    fn borrow(&self) -> Looking<'_, T> {
+        require();
+        let value = self.rc().cell().try_borrow();
+        Looking::shared(value.unwrap_or_else(|_| still("being changed")))
+    }
+
+    #[inline]
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        require();
+        let value = self.rc().cell().try_borrow_mut();
+        Changing::shared(value.unwrap_or_else(|_| still("borrowed")))
+    }
+
+    #[inline]
+    fn trail(&self) -> Option<Trail<'_>> {
+        if is_attached() {
+            self.rc().trail()
+        } else {
+            None
+        }
+    }
+}
+
+impl<T> Given<T> for Shared<T> {
+    fn given(self, line: &str) -> T {
+        self.try_into_inside().unwrap_or_else(|_| has_another(line))
+    }
+}
+
+impl<T> Given<T> for Whole<T> {
+    fn given(self, line: &str) -> T {
+        require();
+        Rc::<crate::own::Root<T>>::given(self.into_rc(), line)
+    }
+}
+
+impl<T: Default> Default for Whole<T> {
+    fn default() -> Self {
+        whole(T::default())
+    }
+}
+
+/// Two things that look the same are equal, whichever names stand for their parts.
+impl<T: PartialEq> PartialEq for Whole<T> {
+    fn eq(&self, other: &Self) -> bool {
+        *At::borrow(self) == *At::borrow(other)
+    }
+}
+
+impl<T: Eq> Eq for Whole<T> {}
+
+impl<T: Debug> Debug for Whole<T> {
+    /// Shows the thing. It never stops.
+    fn fmt(&self, out: &mut Formatter<'_>) -> Result {
+        let mut out = out.debug_struct("Root");
+        let value = is_attached().then(|| self.rc().cell().try_borrow());
+        match value {
+            Some(Ok(value)) => out.field("inside", &*value).finish_non_exhaustive(),
+            _ => out.field("inside", &format_args!("<borrowed>")).finish_non_exhaustive(),
+        }
+    }
+}

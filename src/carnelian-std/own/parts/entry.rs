@@ -1,11 +1,11 @@
 //! Names for the values of a dict.
 
-use std::cell::{Ref, RefMut};
 use std::fmt::Debug;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::marker::PhantomData;
 
 use crate::own::at::At;
+use crate::own::guards::{Changing, Looking};
 use crate::own::parts::item::named;
 use crate::own::parts::names::{Number, Step, Trail};
 use crate::Dict;
@@ -58,22 +58,22 @@ pub(in crate::own) fn step_to(key: &(impl Hash + ?Sized)) -> Step {
 
 impl<O: At<Dict<K, V>>, K: Hash + Eq, V> At<V> for Entry<O, K, V> {
     #[inline]
-    fn borrow(&self) -> Ref<'_, V> {
-        Ref::map(self.dict.borrow(), |all| {
+    fn borrow(&self) -> Looking<'_, V> {
+        Looking::map(self.dict.borrow(), |all| {
             all.get(&self.key).expect("an entry with a name stays in its dict")
         })
     }
 
     #[inline]
-    fn borrow_mut(&self) -> RefMut<'_, V> {
-        RefMut::map(self.dict.borrow_mut(), |all| {
+    fn borrow_mut(&self) -> Changing<'_, V> {
+        Changing::map(self.dict.borrow_mut(), |all| {
             all.get_mut(&self.key).expect("an entry with a name stays in its dict")
         })
     }
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        Some(named(self.dict.trail()).at(self.number))
+        self.dict.trail().map(|trail| trail.at(self.number))
     }
 }
 
@@ -89,6 +89,9 @@ impl<O: At<Dict<K, V>> + Clone, K: Hash + Eq + Clone, V> Clone for Entry<O, K, V
 impl<O: At<Dict<K, V>>, K: Hash + Eq, V> Drop for Entry<O, K, V> {
     #[inline]
     fn drop(&mut self) {
-        named(self.dict.trail()).done(self.number);
+        // Who is elsewhere leaves the name there, and what it stands for never moves.
+        if let Some(trail) = self.dict.trail() {
+            trail.done(self.number);
+        }
     }
 }

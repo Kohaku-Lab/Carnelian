@@ -1,9 +1,9 @@
 //! Names for the items of a list.
 
-use std::cell::{Ref, RefMut};
 use std::marker::PhantomData;
 
 use crate::own::at::At;
+use crate::own::guards::{Changing, Looking};
 use crate::own::parts::names::{Number, Step, Trail};
 
 /// A name for an item that stands right in a list, which is at `list`.
@@ -44,18 +44,18 @@ pub(in crate::own) fn named(trail: Option<Trail<'_>>) -> Trail<'_> {
 
 impl<O: At<Vec<T>>, T> At<T> for Item<O, T> {
     #[inline]
-    fn borrow(&self) -> Ref<'_, T> {
-        Ref::map(self.list.borrow(), |all| &all[self.at])
+    fn borrow(&self) -> Looking<'_, T> {
+        Looking::map(self.list.borrow(), |all| &all[self.at])
     }
 
     #[inline]
-    fn borrow_mut(&self) -> RefMut<'_, T> {
-        RefMut::map(self.list.borrow_mut(), |all| &mut all[self.at])
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        Changing::map(self.list.borrow_mut(), |all| &mut all[self.at])
     }
 
     #[inline]
     fn trail(&self) -> Option<Trail<'_>> {
-        Some(named(self.list.trail()).at(self.number))
+        self.list.trail().map(|trail| trail.at(self.number))
     }
 }
 
@@ -71,6 +71,9 @@ impl<O: At<Vec<T>> + Clone, T> Clone for Item<O, T> {
 impl<O: At<Vec<T>>, T> Drop for Item<O, T> {
     #[inline]
     fn drop(&mut self) {
-        named(self.list.trail()).done(self.number);
+        // Who is elsewhere leaves the name there, and what it stands for never moves.
+        if let Some(trail) = self.list.trail() {
+            trail.done(self.number);
+        }
     }
 }

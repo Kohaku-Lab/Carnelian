@@ -21,8 +21,14 @@ mod refused;
 mod tests;
 mod values;
 
+#[cfg(feature = "own")]
+pub(crate) use attachment::{is_attached, require};
 pub use attachment::{own, Attached};
 pub use constant::Constant;
-pub use entered::{new_in, Handle, Held, ReadingIn, WritingIn};
+pub use entered::{new_in, Handle, HandleExt, Held, ReadingIn, WritingIn};
 pub use guards::{Reading, Writing};
-pub use pointer::{new, List, Shared, Unusable};
+#[cfg(feature = "own")]
+pub(crate) use pointer::still;
+pub use pointer::{new, List, Pointer, Shared, Unusable};
+#[cfg(feature = "own")]
+pub use pointer::{whole, Whole};

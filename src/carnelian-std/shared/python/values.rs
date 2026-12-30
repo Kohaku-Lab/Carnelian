@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::fmt::{Debug, Formatter, Result};
 
-use super::entered::Handle;
+use super::entered::HandleExt;
 #[cfg(feature = "serde")]
 use super::pointer::Unusable;
 use super::pointer::{new, Shared};

@@ -6,6 +6,8 @@ mod checked;
 mod constant;
 mod entered;
 mod interpreters;
+#[cfg(feature = "own")]
+mod parts;
 mod player;
 mod values;
 

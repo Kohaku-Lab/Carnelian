@@ -7,7 +7,7 @@ mod threads;
 use crate::shared::python::attachment::checks;
 use crate::shared::python::tests::player::team;
 use crate::shared::python::tests::{attached, stops};
-use crate::shared::python::{new, Handle, Unusable};
+use crate::shared::python::{new, HandleExt, Unusable};
 
 #[test]
 fn the_public_operations_check_every_time() {

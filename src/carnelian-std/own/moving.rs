@@ -3,17 +3,17 @@
 //! Each of these gives the thing to change it, or stops at `line`. Adding an item at the end of a list, or a
 //! key to a dict, moves nothing and needs none of them.
 
-use std::cell::RefMut;
 use std::hash::Hash;
 use std::ops::Range;
 
 use crate::own::at::At;
+use crate::own::guards::Changing;
 use crate::own::parts::{place, step_to, Step};
 use crate::{Dict, Equivalent};
 
 /// To move or replace anything in it: `sort`, `reverse`, `clear`, and lending it as `&mut` to a function that may
 /// do so.
-pub fn anything<'a, T: ?Sized>(of: &'a (impl At<T> + ?Sized), line: &str) -> RefMut<'a, T> {
+pub fn anything<'a, T: ?Sized>(of: &'a (impl At<T> + ?Sized), line: &str) -> Changing<'a, T> {
     unless(of, line, |_| true)
 }
 
@@ -22,7 +22,7 @@ pub fn field<'a, T>(
     of: &'a (impl At<T> + ?Sized),
     name: &'static str,
     line: &str,
-) -> RefMut<'a, T> {
+) -> Changing<'a, T> {
     unless(of, line, |step| step == Step::Field(name))
 }
 
@@ -31,7 +31,7 @@ pub fn from_item<'a, T>(
     list: &'a (impl At<Vec<T>> + ?Sized),
     at: i64,
     line: &str,
-) -> RefMut<'a, Vec<T>> {
+) -> Changing<'a, Vec<T>> {
     let len = list.borrow().len() as i64;
     let first = (if at < 0 { at + len } else { at }).max(0) as usize;
     unless(list, line, |step| matches!(step, Step::Item(item) if item >= first))
@@ -42,7 +42,7 @@ pub fn items<'a, T>(
     list: &'a (impl At<Vec<T>> + ?Sized),
     all: &[i64],
     line: &str,
-) -> RefMut<'a, Vec<T>> {
+) -> Changing<'a, Vec<T>> {
     let len = list.borrow().len();
     let is_one = |item| all.iter().any(|at| place(*at, len) == Some(item));
     unless(list, line, |step| matches!(step, Step::Item(item) if is_one(item)))
@@ -54,7 +54,7 @@ pub fn swapped<'a, T>(
     first: i64,
     second: i64,
     line: &str,
-) -> RefMut<'a, Vec<T>> {
+) -> Changing<'a, Vec<T>> {
     let len = list.borrow().len();
     match place(first, len) == place(second, len) {
         true => list.borrow_mut(),
@@ -68,7 +68,7 @@ pub fn stretch<'a, T>(
     of: Range<usize>,
     count: usize,
     line: &str,
-) -> RefMut<'a, Vec<T>> {
+) -> Changing<'a, Vec<T>> {
     let end = if count == of.len() { of.end } else { usize::MAX };
     unless(list, line, |step| matches!(step, Step::Item(at) if (of.start..end).contains(&at)))
 }
@@ -78,7 +78,7 @@ pub fn key<'a, K: Hash + Eq, V, Q: Hash + Equivalent<K> + ?Sized>(
     dict: &'a (impl At<Dict<K, V>> + ?Sized),
     key: &Q,
     line: &str,
-) -> RefMut<'a, Dict<K, V>> {
+) -> Changing<'a, Dict<K, V>> {
     let moved = step_to(key);
     unless(dict, line, |step| step == moved)
 }
@@ -88,7 +88,7 @@ pub fn keys<'a, 'k, K: Hash + Eq + 'k, V>(
     dict: &'a (impl At<Dict<K, V>> + ?Sized),
     all: impl IntoIterator<Item = &'k K>,
     line: &str,
-) -> RefMut<'a, Dict<K, V>> {
+) -> Changing<'a, Dict<K, V>> {
     let moved: Vec<Step> = all.into_iter().map(|key| step_to(key)).collect();
     unless(dict, line, |step| moved.contains(&step))
 }
@@ -97,7 +97,7 @@ pub fn keys<'a, 'k, K: Hash + Eq + 'k, V>(
 pub fn last_entry<'a, K: Hash + Eq, V>(
     dict: &'a (impl At<Dict<K, V>> + ?Sized),
     line: &str,
-) -> RefMut<'a, Dict<K, V>> {
+) -> Changing<'a, Dict<K, V>> {
     let last = dict.borrow().keys().next_back().map(|key| step_to(key));
     unless(dict, line, |step| Some(step) == last)
 }
@@ -107,7 +107,7 @@ fn unless<'a, T: ?Sized>(
     of: &'a (impl At<T> + ?Sized),
     line: &str,
     moves: impl Fn(Step) -> bool,
-) -> RefMut<'a, T> {
+) -> Changing<'a, T> {
     if of.trail().is_some_and(|trail| trail.has(moves)) {
         panic!("{line}: this would move what a name still stands for");
     }

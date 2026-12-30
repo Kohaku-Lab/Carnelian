@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{attached, stops};
-use crate::shared::plain::{self, Handle as _};
-use crate::shared::python::{new, Handle, Shared};
+use crate::shared::plain::{self, HandleExt as _};
+use crate::shared::python::{new, HandleExt, Shared};
 use crate::{Apart, JsonWriter, ToJson};
 
 /// The JSON of a value.
@@ -47,7 +47,7 @@ fn a_value_that_somebody_else_has_is_copied_out() {
 
         let one = plain::new(vec![1]);
         let second = one.clone();
-        assert_eq!((one.into_inside(), plain::Handle::count(&second)), (vec![1], 1));
+        assert_eq!((one.into_inside(), plain::HandleExt::count(&second)), (vec![1], 1));
     });
 }
 

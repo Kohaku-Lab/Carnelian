@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use crate::shared::python::tests::player::{self, Player, Team};
 use crate::shared::python::tests::{attached, enter};
-use crate::shared::python::{new, Handle, Shared};
+use crate::shared::python::{new, HandleExt, Shared};
 
 use pyo3::prelude::*;
 

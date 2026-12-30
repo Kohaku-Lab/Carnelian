@@ -1,7 +1,7 @@
 //! Functions over a class as the compiler would write them: a public one that enters, and its body.
 
 use super::enter;
-use crate::shared::python::{new, Attached, Handle, Held, Shared};
+use crate::shared::python::{new, Attached, HandleExt, Held, Shared};
 
 /// The fields of the class.
 pub(super) struct Player {

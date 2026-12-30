@@ -14,6 +14,12 @@ use pyo3::{ffi, PyResult, Python};
 
 use symbols::Library;
 
+/// A Python without a GIL has more than the count and the type at the head of an object.
+const _: () = assert!(
+    size_of::<ffi::PyObject>() == 2 * size_of::<usize>(),
+    "a shared object needs a Python with a GIL"
+);
+
 static MAIN: AtomicUsize = AtomicUsize::new(0);
 static IS_OLD: AtomicBool = AtomicBool::new(false);
 static CURRENT: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
@@ -81,7 +87,7 @@ fn ask() -> bool {
 
 /// The check of the public operations and of `enter`.
 #[inline(always)]
-pub(super) fn is_attached() -> bool {
+pub(crate) fn is_attached() -> bool {
     #[cfg(test)]
     CHECKS.set(CHECKS.get() + 1);
     ask()
@@ -89,7 +95,7 @@ pub(super) fn is_attached() -> bool {
 
 /// Stops when the thread is not attached.
 #[inline(always)]
-pub(super) fn require() {
+pub(crate) fn require() {
     assert!(
         is_attached(),
         "a shared object was used on a thread that is not attached to its Python"

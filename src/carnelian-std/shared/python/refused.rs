@@ -1,19 +1,19 @@
 //! Programs that `rustc` refuses, each below its neighbour that compiles.
 //!
 //! ```no_run
-//! use carnelian_std::shared::python::{new, Attached, Handle};
+//! use carnelian_std::shared::python::{new, Attached, HandleExt};
 //! let object = new(1);
 //! let kept = unsafe { Attached::enter(|at| object.clone_in(at).into_handle()) };
 //! ```
 //! A name does not leave the function:
 //! ```compile_fail
-//! use carnelian_std::shared::python::{new, Attached, Handle};
+//! use carnelian_std::shared::python::{new, Attached, HandleExt};
 //! let object = new(1);
 //! let kept = unsafe { Attached::enter(|at| object.clone_in(at)) };
 //! ```
 //!
 //! ```no_run
-//! use carnelian_std::shared::python::{new, Attached, Handle};
+//! use carnelian_std::shared::python::{new, Attached, HandleExt};
 //! let object = new(1);
 //! pyo3::Python::attach(|py| unsafe {
 //!     Attached::enter(|at| py.detach(|| drop(object.clone())))
@@ -21,7 +21,7 @@
 //! ```
 //! Nor does the proof come along when the GIL is let go:
 //! ```compile_fail
-//! use carnelian_std::shared::python::{new, Attached, Handle};
+//! use carnelian_std::shared::python::{new, Attached, HandleExt};
 //! let object = new(1);
 //! pyo3::Python::attach(|py| unsafe {
 //!     Attached::enter(|at| py.detach(|| drop(object.clone_in(at))))

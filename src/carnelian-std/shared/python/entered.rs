@@ -21,11 +21,15 @@ pub trait Handle: Sized {
 
     /// The pointer alone.
     fn into_pointer(self) -> Shared<Self::Inside>;
+}
 
+/// What every pointer of a program can do. No class can do it in another way.
+pub trait HandleExt: Handle {
     /// How many names hold the object.
     fn count(&self) -> usize {
+        let pointer = self.pointer();
         require();
-        Rc::strong_count(self.pointer().rc())
+        Rc::strong_count(pointer.rc())
     }
 
     /// Where the object is. It is that of no other one while a name for it is there.
@@ -35,8 +39,9 @@ pub trait Handle: Sized {
 
     /// What the object holds, if this is its only name. Otherwise the name comes back.
     fn try_into_inside(self) -> Result<Self::Inside, Self> {
+        let pointer = self.into_pointer();
         require();
-        let inside = Rc::try_unwrap(self.into_pointer().into_rc());
+        let inside = Rc::try_unwrap(pointer.into_rc());
         inside.map(|one| one.into_inner()).map_err(|rc| Self::from_pointer(Shared::from_rc(rc)))
     }
 
@@ -52,8 +57,9 @@ pub trait Handle: Sized {
     #[doc(hidden)]
     #[inline(always)]
     fn clone_in<'a>(&self, at: &'a Attached<'_>) -> Held<'a, Self> {
+        let pointer = self.pointer();
         at.confirm();
-        Self::from_pointer(Shared::from_rc(self.pointer().rc().clone())).hold_in(at)
+        Self::from_pointer(Shared::from_rc(pointer.rc().clone())).hold_in(at)
     }
 
     /// Makes this a name inside of a function.
@@ -67,18 +73,22 @@ pub trait Handle: Sized {
     #[doc(hidden)]
     #[inline(always)]
     fn borrow_in<'a>(&'a self, at: &'a Attached<'_>) -> ReadingIn<'a, Self::Inside> {
+        let pointer = self.pointer();
         at.confirm();
-        ReadingIn { value: ManuallyDrop::new(self.pointer().read()), at }
+        ReadingIn { value: ManuallyDrop::new(pointer.read()), at }
     }
 
     /// Borrows what the object holds to change it.
     #[doc(hidden)]
     #[inline(always)]
     fn borrow_mut_in<'a>(&'a self, at: &'a Attached<'_>) -> WritingIn<'a, Self::Inside> {
+        let pointer = self.pointer();
         at.confirm();
-        WritingIn { value: ManuallyDrop::new(self.pointer().write()), at }
+        WritingIn { value: ManuallyDrop::new(pointer.write()), at }
     }
 }
+
+impl<H: Handle> HandleExt for H {}
 
 impl<T> Handle for Shared<T> {
     type Inside = T;
@@ -135,9 +145,10 @@ impl<H: Handle> Deref for Held<'_, H> {
 impl<H: Handle> Drop for Held<'_, H> {
     #[inline(always)]
     fn drop(&mut self) {
-        self.at.confirm();
         // SAFETY: a value is dropped once.
-        drop(unsafe { ManuallyDrop::take(&mut self.handle) }.into_pointer().into_rc());
+        let pointer = unsafe { ManuallyDrop::take(&mut self.handle) }.into_pointer();
+        self.at.confirm();
+        drop(pointer.into_rc());
     }
 }
 

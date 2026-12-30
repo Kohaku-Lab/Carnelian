@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll, Waker};
 
 use crate::shared::python::tests::{attached, hand_over, stops, while_detached};
-use crate::shared::python::{new, Handle, Shared};
+use crate::shared::python::{new, HandleExt, Shared};
 
 /// Waits for one step.
 struct Once(bool);

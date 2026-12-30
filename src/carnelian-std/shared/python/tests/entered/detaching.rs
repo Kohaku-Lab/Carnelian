@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, enter, hand_over, stops};
-use crate::shared::python::{new, new_in, Handle, Shared};
+use crate::shared::python::{new, new_in, HandleExt, Shared};
 
 use pyo3::prelude::*;
 

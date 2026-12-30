@@ -4,7 +4,7 @@ use pyo3::ffi;
 
 use crate::shared::python::attachment::is_attached;
 use crate::shared::python::tests::{attached, child, is_child, stops};
-use crate::shared::python::{new, own, Handle};
+use crate::shared::python::{new, own, HandleExt};
 
 /// Runs `test` on a new thread, attached to this interpreter.
 unsafe fn in_interpreter<R>(interpreter: usize, test: impl FnOnce() -> R) -> R {

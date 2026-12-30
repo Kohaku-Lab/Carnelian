@@ -1,11 +1,10 @@
 //! Names that come and go.
 
-use std::cell::{Ref, RefMut};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 
 use crate::own::tests::{moves, stop, LINE};
-use crate::own::{moving, At, Entry, Field, Item, Root, Trail};
+use crate::own::{moving, At, Changing, Entry, Field, Item, Looking, Root, Trail};
 use crate::Dict;
 
 /// A pointer or a key that cannot be copied.
@@ -19,11 +18,11 @@ impl<P> Clone for Uncopied<P> {
 }
 
 impl<T, P: At<T>> At<T> for Uncopied<P> {
-    fn borrow(&self) -> Ref<'_, T> {
+    fn borrow(&self) -> Looking<'_, T> {
         self.0.borrow()
     }
 
-    fn borrow_mut(&self) -> RefMut<'_, T> {
+    fn borrow_mut(&self) -> Changing<'_, T> {
         self.0.borrow_mut()
     }
 

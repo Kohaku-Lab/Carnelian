@@ -1,9 +1,10 @@
 //! Pointers to things with parts that stand right inside of them.
 
-use std::cell::{Ref, RefCell, RefMut};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::own::at::At;
+use crate::own::guards::{changing, looking, Changing, Looking};
 use crate::own::parts::{Names, Trail};
 
 /// What a pointer to a thing with owned parts points to: the thing, and the names for its parts.
@@ -19,6 +20,13 @@ impl<T> Root<T> {
     #[inline]
     pub fn new(inside: T) -> Rc<Self> {
         Rc::new(Self { names: Names::default(), inside: RefCell::new(inside) })
+    }
+
+    /// Where the thing is.
+    #[cfg(feature = "python")]
+    #[inline]
+    pub(super) fn cell(&self) -> &RefCell<T> {
+        &self.inside
     }
 
     /// The thing, once nobody points to it any more.
@@ -39,13 +47,13 @@ impl<T: Eq> Eq for Root<T> {}
 
 impl<T> At<T> for Root<T> {
     #[inline]
-    fn borrow(&self) -> Ref<'_, T> {
-        self.inside.borrow()
+    fn borrow(&self) -> Looking<'_, T> {
+        looking(self.inside.borrow())
     }
 
     #[inline]
-    fn borrow_mut(&self) -> RefMut<'_, T> {
-        self.inside.borrow_mut()
+    fn borrow_mut(&self) -> Changing<'_, T> {
+        changing(self.inside.borrow_mut())
     }
 
     #[inline]
