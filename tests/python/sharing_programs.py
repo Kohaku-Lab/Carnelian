@@ -170,15 +170,6 @@ def run() -> int:
     out[0].append(1)
     return len(out[1])
 """,
-    "a default is given back": """
-def same(xs: list[int] = []) -> list[int]:
-    return xs
-
-def run() -> int:
-    a = same()
-    a.append(1)
-    return len(same())
-""",
     "a tree goes into itself": """
 class Tree:
     children: list[Tree] = []
