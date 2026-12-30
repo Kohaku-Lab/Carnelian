@@ -16,7 +16,7 @@ well done
 > done 9
 There is no task 9.
 > remove the last one
-Sorry: what does remove mean here?
+Sorry: remove needs a number: remove 2
 > remove one
 Sorry: one is not the number of a task
 > remove 1

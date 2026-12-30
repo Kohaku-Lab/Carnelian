@@ -102,7 +102,8 @@ it covers the whole request, including redirects and reading the body.
 GET drops `Authorization` when the host changes. A status outside 200–299
 raises `HttpError`. Pass `check=False` to `get` or `post_json` to read the response instead.
 
-`text()` raises `ParseError` for invalid UTF-8. JSON errors include the URL, line, column and field path.
+`text()` raises `ParseError` for invalid UTF-8. Use `reply.json[T]()` to include the URL in JSON errors
+alongside the line, column and field path.
 `download` raises `IoError` for local file errors. HTTPS uses the system certificates. On Linux, building
 programs that use `std.http` needs the OpenSSL development files and `pkg-config` (`libssl-dev` and
 `pkg-config` on Ubuntu).

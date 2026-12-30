@@ -31,13 +31,17 @@ def understood(line: str) -> Command raises Misunderstood:
         case ["show", tag]:
             return Command.Show(tag.replace("#", ""))
         case [word, *_]:
+            if word == "remove" or word == "done":
+                raise Misunderstood(f"{word} needs a number: {word} 2")
+            if word == "show":
+                raise Misunderstood("show takes at most one tag: show #home")
             raise Misunderstood(f"what does {word} mean here?")
 
 
 def _task(words: list[str]) -> Task raises Misunderstood:
     title = [word for word in words if word != "!" and not word.startswith("#")]
     if len(title) == 0:
-        raise Misunderstood("a task needs a title")
+        raise Misunderstood("add needs a title: add buy tea")
 
     urgency = 1 + len([word for word in words if word == "!"])
     tags = {word.replace("#", "") for word in words if word.startswith("#")}
