@@ -2,7 +2,7 @@
 
 use crate::program::{Expr, ExprKind, FileCall, Piece, RustCall, RustName, Spec};
 use crate::steps::writer::{own_result, Writer};
-use crate::steps::{Does, Slot, Step};
+use crate::steps::{Does, Slot, Step, Way};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
@@ -264,6 +264,14 @@ impl Writer {
 
         match call {
             Some((does, args)) => self.push(Step::Call { into: None, does, args }),
+            None if value.ty.foreign_in(|_| true).is_some() => {
+                let way = self.way();
+                let body = self.block(|writer| {
+                    writer.value(value);
+                    writer.leave(Way::Behind(way), None);
+                });
+                self.push(Step::Scope { way, body, closes: Vec::new() });
+            }
             None => {
                 self.value(value);
             }
