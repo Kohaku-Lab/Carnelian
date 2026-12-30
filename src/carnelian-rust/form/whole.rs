@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::form::declarations::{self, Errors};
 use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
-use crate::form::plain::{still_there, todo, Places, Plain};
+use crate::form::plain::{still_there, Places, Plain};
 use crate::form::questions::Known;
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::form::updates::Updates;
@@ -19,6 +19,7 @@ use crate::steps::{steps, Body};
 /// What everything in a file needs to know about the program.
 struct Whole<'a> {
     program: &'a Program,
+    missing: RefCell<Vec<crate::diagnostics::Diagnostic>>,
     places: Places<'a>,
     reach: Reach,
     effects: AllEffects,
@@ -64,6 +65,7 @@ pub fn module_with_defaults(
         module.asked.insert(Helper::ParseError);
     }
 
+    module.missing = whole.missing.take();
     module.parses = whole.parses.take().into_iter().collect();
     (module.copies, module.scans) = (whole.copies.take(), whole.scans.take());
     module.copies.sort_by_key(|one| one.span.start);
@@ -96,6 +98,7 @@ impl<'a> Whole<'a> {
             reach,
             effects,
             errors: Errors::new(program),
+            missing: RefCell::default(),
 
             parses: RefCell::default(),
             copies: RefCell::default(),
@@ -118,9 +121,9 @@ impl<'a> Whole<'a> {
         let body = match steps(function) {
             Ok(body) => body,
             Err(missing) => {
-                let what = missing.first().map_or("this", |one| one.what);
-                let todo = todo(what);
-                made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span: function.span }];
+                let issues =
+                    missing.into_iter().map(|one| crate::diagnostics::missing(one.what, one.span));
+                self.missing.borrow_mut().extend(issues);
                 return BTreeSet::new();
             }
         };
@@ -141,6 +144,11 @@ impl<'a> Whole<'a> {
             plain.updates = Updates::new(&body, &homes);
         }
         plain.write(made);
+        if let Some(problem) = plain.missing.take() {
+            self.missing.borrow_mut().push(problem);
+            return BTreeSet::new();
+        }
+
         self.parses.borrow_mut().append(&mut plain.parses);
         if body.slots.iter().any(|kept| kept.ty.has_own_parts()) {
             self.names_parts.set(true);
@@ -156,11 +164,6 @@ impl<'a> Whole<'a> {
         self.scans.borrow_mut().append(&mut plain.scans);
         self.clones.set(self.clones.get() + plain.clones);
 
-        // Half of a function helps nobody.
-        if let Some((what, span)) = plain.missing.take() {
-            let todo = todo(&what);
-            made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span }];
-        }
         plain.shown_types
     }
 

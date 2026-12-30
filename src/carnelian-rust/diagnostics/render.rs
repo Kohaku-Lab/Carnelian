@@ -5,6 +5,7 @@ use crate::source::SourceFile;
 
 /// The position, what is wrong, the line with the place marked, and the repairs.
 pub fn render(diagnostic: &Diagnostic, file: &SourceFile) -> String {
+    let file = diagnostic.origin.as_deref().unwrap_or(file);
     let place = file.place(diagnostic.span.start);
     let number = place.line.to_string();
     let margin = " ".repeat(number.len());

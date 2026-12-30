@@ -1,0 +1,4 @@
+main.crn:3:5: error: Carnelian cannot yet return an existing tuple with `own` items; return the items directly, for example `return first, second`
+  |
+3 |     return pair
+  |     ^^^^^^^^^^^

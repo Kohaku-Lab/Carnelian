@@ -69,7 +69,7 @@ pub struct Plain<'a> {
     pub clones: usize,
     pub scans: Vec<Scan>,
     /// The first part of the function that nothing here can write yet.
-    pub missing: Option<(String, Span)>,
+    pub missing: Option<crate::diagnostics::Diagnostic>,
 }
 
 /// For each slot, whether it is a parameter for a thing that may stand anywhere.
@@ -243,13 +243,7 @@ impl<'a> Plain<'a> {
 
     /// Stands for something that nothing here can write yet, and says so.
     pub fn no_rust(&mut self, what: &str) -> Expr {
-        self.missing.get_or_insert_with(|| (what.to_owned(), self.span));
-        todo(what)
+        self.missing.get_or_insert_with(|| crate::diagnostics::missing(what, self.span));
+        Expr::Unit
     }
-}
-
-/// What stands for something that nothing can write yet.
-pub fn todo(what: &str) -> Expr {
-    let said = format!("no Rust yet for {what}").replace('{', "{{").replace('}', "}}");
-    Expr::Name(format!("todo!({said:?})"))
 }

@@ -15,6 +15,25 @@ fn render(program: &Program) -> crate::form::rust::Module {
     module(program, &source, false, |_, _, _, _, _| {}, |_, _, _| Expr::Unit, |p, _| render(p))
 }
 
+/// An invalid formatting instruction never reaches the source printer, even in an unused function.
+#[test]
+fn a_missing_argument_marks_the_call() {
+    let file = SourceFile::new("team.crn", "def unused():\n    print()\n");
+    let span = Span::new(18, 25);
+    let function = crate::types::builtins::Function::PrintWith(false);
+    let kind = program::ExprKind::Builtin { function, args: Vec::new() };
+    let call = program::Expr { kind, ty: Type::None, span };
+    let line = program::Stmt { kind: program::StmtKind::Value(call), span };
+    let unused = Function { name: "unused".into(), body: vec![line], ..Function::default() };
+    let program = Program { functions: vec![unused], ..Program::default() };
+
+    let module = crate::form::module(&program, &file, false);
+    let wrong = module.complete().unwrap_err();
+    assert_eq!(wrong.len(), 1);
+    assert_eq!(wrong[0].span, span);
+    assert!(wrong[0].message.contains("bug in Carnelian"));
+}
+
 /// Each standard source gets its own declarations while preserving its errors and locations.
 #[test]
 fn declared_in_a_standard_module() {

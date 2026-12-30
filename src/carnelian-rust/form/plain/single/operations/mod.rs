@@ -60,10 +60,12 @@ impl Plain<'_> {
             ("print", Does::Builtin(function)) => {
                 let values = all(self);
                 self.written_by(|w| w.print(*function, values))
+                    .unwrap_or_else(|| self.no_rust("missing print arguments"))
             }
             ("format", Does::Format(parts)) => {
                 let values = all(self);
                 self.written_by(|w| w.format(parts, values))
+                    .unwrap_or_else(|| self.no_rust("mismatched format arguments"))
             }
             _ => self.no_rust(word),
         }
@@ -138,7 +140,7 @@ impl Plain<'_> {
     }
 
     /// A display also asks for the representations of all the types that it reaches.
-    fn written_by(&mut self, make: impl FnOnce(&mut Words<'_>) -> Expr) -> Expr {
+    fn written_by<T>(&mut self, make: impl FnOnce(&mut Words<'_>) -> T) -> T {
         let mut words = self.words();
         let value = make(&mut words);
         let shown = words.shown_types;

@@ -111,7 +111,14 @@ pub fn build(file: &str, made: Option<&str>, to: &mut Streams) -> io::Result<i32
         note_nearby_subclasses(Path::new(&source.name), &mut crates, &mut shared);
     }
 
-    let rust = shared.lower_compile(&mut program, &source, false).text;
+    let rust = match shared.lower_compile(&mut program, &source, false) {
+        Ok(rust) => rust.text,
+        Err(found) => {
+            say(&found, &source, to)?;
+            return Ok(WRONG);
+        }
+    };
+
     let rust = match made.map(|made| Path::new(made).parent()) {
         Some(Some(near)) if near != Path::new("") => cargo::formatted(rust, near),
         Some(_) => cargo::formatted(rust, Path::new(".")),
@@ -193,11 +200,24 @@ fn compile_with_used(
         }
     }
 
-    let module = shared.lower_module(&mut main_program, file, false);
-    let others: Vec<_> = checked
-        .into_iter()
-        .map(|(path, other, mut program)| (path, shared.lower_compile(&mut program, &other, false)))
-        .collect();
+    let module = match shared.lower_module(&mut main_program, file, false) {
+        Ok(module) => module,
+        Err(found) => {
+            say(&found, file, to)?;
+            return Ok(None);
+        }
+    };
+
+    let mut others = Vec::new();
+    for (path, other, mut program) in checked {
+        match shared.lower_compile(&mut program, &other, false) {
+            Ok(rust) => others.push((path, rust)),
+            Err(found) => {
+                say(&found, &other, to)?;
+                return Ok(None);
+            }
+        }
+    }
     Ok(Some((module, others)))
 }
 

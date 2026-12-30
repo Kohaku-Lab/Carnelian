@@ -123,7 +123,14 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
     }
 
     for (path, file, mut program) in checked {
-        let mut rust = formatted(shared.lower_compile(&mut program, &file, true).text, project);
+        let mut rust = match shared.lower_compile(&mut program, &file, true) {
+            Ok(made) => formatted(made.text, project),
+            Err(found) => {
+                wrong.extend(found.iter().map(|one| render(one, &file)));
+                continue;
+            }
+        };
+
         let folder = project.join(path.with_extension(""));
         if folder.is_dir() {
             for child in below(&folder, "crn")? {

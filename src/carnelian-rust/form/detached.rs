@@ -72,6 +72,7 @@ fn copies(whole: &Module, copied: &HashSet<String>) -> Module {
     });
 
     Module {
+        missing: whole.missing.clone(),
         pointers: whole.pointers,
         // They stand in `detached::inside`.
         depth: 2,

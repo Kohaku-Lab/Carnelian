@@ -60,7 +60,7 @@ pub fn check(
     far: &Summaries,
 ) -> (Vec<Diagnostic>, Lends, Summaries) {
     let reach = Reach::new(program);
-    let mut callbacks = Vec::new();
+    let mut unsupported = Vec::new();
     let mut bodies = Vec::new();
     for (one, class) in program.all_functions() {
         if wrong.iter().any(|at| is_in(*at, one)) {
@@ -69,11 +69,11 @@ pub fn check(
 
         match steps(one) {
             Ok(body) => bodies.push((name_of(&one.name, class), body)),
-            Err(missing) => callbacks.extend(missing.into_iter().filter_map(|part| {
-                let (function, input) = part.passed?;
-                let name = &one.vars[function].name;
-                let input = &one.vars[input].name;
-                Some(cannot_pass(name, input, part.span))
+            Err(missing) => unsupported.extend(missing.into_iter().map(|part| match part.passed {
+                Some((function, input)) => {
+                    cannot_pass(&one.vars[function].name, &one.vars[input].name, part.span)
+                }
+                None => crate::diagnostics::missing(part.what, part.span),
             })),
         }
     }
@@ -105,7 +105,7 @@ pub fn check(
     let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
     let lends = lent::lends(program, &bodies, &above);
     let views = bodies.iter().flat_map(|(_, body)| kept(body, &lends));
-    let found = found.chain(views).chain(callbacks);
+    let found = found.chain(views).chain(unsupported);
     let found = found.chain(unknown(program, &summaries, far)).collect();
     (found, lends, summaries)
 }

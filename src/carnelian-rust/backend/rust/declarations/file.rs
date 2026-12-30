@@ -280,7 +280,7 @@ fn thread_static(one: &Const, vis: &str, name: &str) -> String {
 
             let here = std::thread::current().id();
             if *OWNER.get_or_init(|| here) != here {{
-                todo!("no Rust yet for sharing a constant with pointers between threads");
+                panic!("this constant belongs to another thread; use a function that makes a fresh value instead");
             }}
         }}
         std::mem::ManuallyDrop::new({init})

@@ -9,7 +9,7 @@ use crate::cargo::library::is_listed;
 use crate::cargo::messages::Map;
 use crate::cargo::stand_ins::{has_trait, stand_in};
 use crate::cargo::Shared;
-use crate::diagnostics::render;
+use crate::diagnostics::{render, Diagnostic};
 use crate::source::SourceFile;
 
 /// The name of the file that a folder with `.crn` files gets.
@@ -172,6 +172,12 @@ fn load_stand_in_group(
     Ok(entries)
 }
 
+/// The errors that stop a build before its Rust is written.
+fn incomplete(found: Vec<Diagnostic>, file: &SourceFile) -> io::Error {
+    let text = found.iter().map(|one| render(one, file)).collect::<String>();
+    io::Error::other(text)
+}
+
 /// Writes full Rust for checked stand-in entries and lightweight stand-ins for the rest.
 fn write_stand_in_group(
     made: &Path,
@@ -182,9 +188,15 @@ fn write_stand_in_group(
     let mut text = String::new();
     for (path, file, checked) in entries {
         let rust = match checked {
-            Some(mut program) => shared.lower_compile(&mut program, &file, false).text,
+            Some(mut program) => {
+                shared
+                    .lower_compile(&mut program, &file, false)
+                    .map_err(|e| incomplete(e, &file))?
+                    .text
+            }
             None => stand_in(&file),
         };
+
         text += &format!("pub mod {} {{\n{rust}{}}}\n", module_name(&path)?, nested(&path));
     }
 
@@ -218,7 +230,8 @@ fn write_modules(
     let tb_mod = if is_root { "carnelian_tracebacks" } else { "__carnelian_tb" };
 
     for (path, file, mut program) in ready {
-        let mut module = shared.lower_module(&mut program, &file, false);
+        let mut module =
+            shared.lower_module(&mut program, &file, false).map_err(|e| incomplete(e, &file))?;
         if let Some(py) = &mut module.python {
             py.traceback = Some(["super", "super", tb_mod, "capture"].join("::"));
             has_python = true;

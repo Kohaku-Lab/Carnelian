@@ -19,4 +19,4 @@ mod writer;
 
 pub use copies::{count, still_there};
 pub use places::Places;
-pub use writer::{todo, Plain};
+pub use writer::Plain;

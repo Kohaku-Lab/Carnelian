@@ -65,7 +65,7 @@ impl Shared {
         program: &mut Program,
         file: &SourceFile,
         stands_alone: bool,
-    ) -> Module {
+    ) -> Result<Module, Vec<Diagnostic>> {
         let here = Path::new(&file.name);
         self.note_program(program, here);
         program.needs = self.needs.clone();
@@ -96,7 +96,6 @@ impl Shared {
                 return false;
             }
 
-            self.owners.insert(key.clone(), here.to_owned());
             true
         });
 
@@ -105,7 +104,9 @@ impl Shared {
 
         self.unions.share(program, &mut module, here);
         module.library.extend(shared);
-        module
+        let module = module.complete()?;
+        self.owners.extend(program.library.keys().map(|key| (key.clone(), here.to_owned())));
+        Ok(module)
     }
 
     /// Lowers and prints a checked program to Rust.
@@ -114,15 +115,15 @@ impl Shared {
         program: &mut Program,
         file: &SourceFile,
         stands_alone: bool,
-    ) -> Rust {
-        let module = self.lower_module(program, file, stands_alone);
+    ) -> Result<Rust, Vec<Diagnostic>> {
+        let module = self.lower_module(program, file, stands_alone)?;
         let rust = crate::rust(&module, file);
         self.library.add(&rust.text);
 
-        match stands_alone {
+        Ok(match stands_alone {
             true => crate::backend::rust::with_comments(rust, file),
             false => rust,
-        }
+        })
     }
 
     /// Lowers a file, referring to standard modules already written by their Rust paths.
@@ -133,7 +134,7 @@ impl Shared {
         stands_alone: bool,
     ) -> Result<Module, Vec<Diagnostic>> {
         let mut program = crate::program(file, crates)?;
-        Ok(self.lower_module(&mut program, file, stands_alone))
+        self.lower_module(&mut program, file, stands_alone)
     }
 
     /// The Rust of one file among the files of a project.
@@ -144,7 +145,7 @@ impl Shared {
         stands_alone: bool,
     ) -> Result<Rust, Vec<Diagnostic>> {
         let mut program = crate::program(file, crates)?;
-        Ok(self.lower_compile(&mut program, file, stands_alone))
+        self.lower_compile(&mut program, file, stands_alone)
     }
 }
 

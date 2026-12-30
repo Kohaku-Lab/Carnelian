@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::diagnostics::Diagnostic;
 use crate::form::rust::{
     Added, Binding, Const, Contract, Copy, Detached, Enum, ErrorSet, Function, Helper, Kinds, Scan,
     Struct,
@@ -37,9 +38,47 @@ impl Pointers {
     }
 }
 
+impl Module {
+    /// A complete module, or the translations missing from this file and its standard library.
+    pub fn complete(mut self) -> Result<Self, Vec<Diagnostic>> {
+        self.collect_missing();
+        if self.missing.is_empty() {
+            Ok(self)
+        } else {
+            Err(self.missing)
+        }
+    }
+
+    /// Detached copies come from this source; library files have their own line numbers.
+    fn collect_missing(&mut self) {
+        if let Some(detached) = &mut self.detached {
+            for error in std::mem::take(&mut detached.module.missing) {
+                if !self.missing.contains(&error) {
+                    self.missing.push(error);
+                }
+            }
+        }
+
+        for entry in self.library.values_mut() {
+            let Standard::Defined(pair) = entry else { continue };
+            let (module, file) = &mut **pair;
+            module.collect_missing();
+            if !module.missing.is_empty() {
+                let source = std::sync::Arc::new(file.clone());
+                for mut error in module.missing.drain(..) {
+                    error.origin.get_or_insert_with(|| source.clone());
+                    self.missing.push(error);
+                }
+            }
+        }
+    }
+}
+
 /// A Rust file.
 #[derive(Clone, Debug, Default)]
 pub struct Module {
+    /// Parts of this file that the compiler could not translate.
+    pub missing: Vec<Diagnostic>,
     pub pointers: Pointers,
     /// How many modules lie between this one and that of the file, whose paths it has.
     pub depth: usize,

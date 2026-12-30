@@ -82,15 +82,8 @@ fn push(text: &str) -> Stmt {
 
 /// Writes structural values with byte leaves to the same buffer, without copying their containers.
 fn write(out: &mut Vec<Stmt>, ty: &Type, value: Expr, nested: bool) {
-    if !contains_bytes(ty) || *ty == Type::Bytes {
-        let value = match ty {
-            Type::Bytes => Expr::call("crn::Bytes", value).borrow(),
-            _ => value,
-        };
-        let args = vec![value, Expr::BorrowMut(Box::new(Expr::name("__out")))];
-        let call = Expr::Call { function: "crn::Repr::write".into(), args };
-        out.push(statement(StmtKind::Value(call)));
-        return;
+    if !contains_bytes(ty) {
+        return leaf(out, value);
     }
 
     let value = if nested { inside(ty, value) } else { value };
@@ -119,10 +112,16 @@ fn write(out: &mut Vec<Stmt>, ty: &Type, value: Expr, nested: bool) {
             out.push(push(if parts.len() == 1 { ",)" } else { ")" }));
         }
 
-        _ => out.push(statement(StmtKind::Value(Expr::name(
-            "todo!(\"no Rust yet for this byte representation\")",
-        )))),
+        Type::Bytes => leaf(out, Expr::call("crn::Bytes", value).borrow()),
+        _ => leaf(out, value),
     }
+}
+
+/// A value that has its own representation.
+fn leaf(out: &mut Vec<Stmt>, value: Expr) {
+    let args = vec![value, Expr::BorrowMut(Box::new(Expr::name("__out")))];
+    let call = Expr::Call { function: "crn::Repr::write".into(), args };
+    out.push(statement(StmtKind::Value(call)));
 }
 
 /// Lists, sets and dictionaries in iteration order.

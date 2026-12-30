@@ -1,0 +1,3 @@
+def choose() -> tuple[own list[int], str]:
+    pair = ([1], "tea")
+    return pair

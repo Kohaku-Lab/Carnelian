@@ -88,10 +88,19 @@ fn rust_of(path: &Path, root: Option<&Path>, crates: &mut Crates) -> Result<Vec<
 
     let made = checked
         .into_iter()
-        .map(|(one, mut program)| {
-            let module = shared.lower_module(&mut program, &one.file, false);
+        .filter_map(|(one, mut program)| {
+            let module = match shared.lower_module(&mut program, &one.file, false) {
+                Ok(module) => module,
+                Err(found) => {
+                    if one.is_needed {
+                        found.iter().for_each(|error| wrong += &render(error, &one.file));
+                    }
+                    return None;
+                }
+            };
+
             let rust = crate::rust(&module, &one.file);
-            Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc }
+            Some(Made { path: one.path, rust, is_open: module.python.is_some(), doc: module.doc })
         })
         .collect();
 

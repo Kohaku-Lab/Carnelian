@@ -1,6 +1,8 @@
 //! What a stage says about a program that is wrong.
 
-use crate::source::Span;
+use std::sync::Arc;
+
+use crate::source::{SourceFile, Span};
 
 /// The sort of mistake.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +49,8 @@ pub struct Repair {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub kind: Kind,
+    /// The defining source when a diagnostic belongs to an embedded module.
+    pub origin: Option<Arc<SourceFile>>,
     pub span: Span,
     pub message: String,
     /// The first one is the one to take in most cases.
@@ -56,7 +60,7 @@ pub struct Diagnostic {
 impl Diagnostic {
     /// A mistake without a repair.
     pub fn new(kind: Kind, span: Span, message: impl Into<String>) -> Self {
-        Self { kind, span, message: message.into(), repairs: Vec::new() }
+        Self { kind, origin: None, span, message: message.into(), repairs: Vec::new() }
     }
 
     /// The same mistake with one more repair to choose.
