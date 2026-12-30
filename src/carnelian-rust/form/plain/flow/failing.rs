@@ -63,7 +63,7 @@ impl<'a> Plain<'a> {
     /// Whether a function is of another file. Its `ParseError` is one of this file from here on.
     fn parses_there(&mut self, function: &str) -> bool {
         let Some((path, _)) = function.rsplit_once("::") else { return false };
-        self.parses.insert(format!("{path}::crn::{PARSE}"));
+        self.parses.insert(format!("{path}::{PARSE}"));
         self.needs(Helper::ParseError);
         true
     }
