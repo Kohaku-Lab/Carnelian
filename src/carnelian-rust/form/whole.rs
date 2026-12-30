@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::form::declarations::{self, Errors};
+use crate::form::nicer::Nicer;
 use crate::form::plain::{todo, Places, Plain};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::homes::{effects, homes, AllEffects, Reach};
@@ -17,6 +18,7 @@ struct Whole<'a> {
     reach: Reach,
     effects: AllEffects,
     errors: Errors,
+    nicer: Nicer,
 }
 
 /// The Rust of a program that is one file, or one of several.
@@ -32,7 +34,14 @@ pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust:
 
     let effects = effects(&bodies, &reach);
     let places = Places { file, copied: &program.copied, stands_alone };
-    let whole = Whole { program, places, reach, effects, errors: Errors::new(program) };
+    let whole = Whole {
+        program,
+        places,
+        reach,
+        effects,
+        errors: Errors::new(program),
+        nicer: Nicer::chosen(),
+    };
 
     let mut module = declarations::module(
         program,
@@ -74,6 +83,10 @@ impl Whole<'_> {
             helpers,
         );
         plain.write(made);
+
+        let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
+        let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned()).collect();
+        self.nicer.lines(&mut made.body, &temporary);
 
         // Half of a function helps nobody.
         if let Some((what, span)) = plain.missing.take() {

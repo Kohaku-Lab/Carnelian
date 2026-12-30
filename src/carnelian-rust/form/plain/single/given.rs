@@ -10,8 +10,13 @@ use crate::types::Type;
 impl Plain<'_> {
     /// What a step gets for the slot that it uses at the place `at`.
     pub fn given(&mut self, line: &Line, at: usize) -> Expr {
-        let (slot, held) = self.homes.held[line.number][at];
         let want = Uses::of(self.body, &line.step).wants[at].1;
+        self.given_as(line, at, want)
+    }
+
+    /// The same for somebody who already knows what the step wants there.
+    pub fn given_as(&mut self, line: &Line, at: usize, want: Want) -> Expr {
+        let (slot, held) = self.homes.held[line.number][at];
 
         match want {
             Want::Name(into) => self.named(into, slot, held),

@@ -2,6 +2,8 @@
 //! its place where the steps show that nothing else comes of it.
 
 pub mod declarations;
+mod inline;
+mod nicer;
 pub mod plain;
 pub mod rust;
 mod whole;

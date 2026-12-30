@@ -22,6 +22,11 @@ impl Sign {
         }
     }
 
+    /// Whether the value on the right is left out where the left one decides.
+    pub fn may_stop_early(self) -> bool {
+        matches!(self, Sign::Logic(_))
+    }
+
     /// How tightly it binds, on the scale of `Op::binds`.
     pub fn binds(self) -> u8 {
         match self {

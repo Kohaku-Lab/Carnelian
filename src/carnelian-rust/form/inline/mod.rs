@@ -1,0 +1,12 @@
+//! A value that is used once stands right where it is used, if everything still happens in the same order
+//! and nothing is borrowed for longer than that allows.
+//!
+//! - `moving`: which values go where
+//! - `does`: what a value does while it is worked out
+//! - `said`: how often each name is said
+
+mod does;
+mod moving;
+mod said;
+
+pub use moving::inline;
