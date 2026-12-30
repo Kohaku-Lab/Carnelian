@@ -1,0 +1,64 @@
+twice
+call t1 = Value(run)
+call t2 = Value(run)
+call t3 = Compute(Add)(t1, t2)
+leave to the caller with t3
+
+last
+name names#1 = names#0
+if skip:
+  make t3 = Int(1)
+  call t4 = Slice { has: [true, false, false] }(names#1, t3)
+  put names#1 = t4
+make t5 = Text("end")
+call Part(Append)(names#1, t5)
+leave to the caller with names#1
+
+main
+make t7 = Int(0)
+call t8 = new Count(t7)
+name count = t8
+make t9 = []
+name seen = t9
+make t15 = lambda  keeping count, seen:
+  name t10 = count.n
+  make t11 = Int(1)
+  call t12 = Compute(Add)(t10, t11)
+  put count.n = t12
+  name t13 = count.n
+  call Part(Append)(seen, t13)
+  name t14 = count.n
+  leave to the caller with t14
+name step = t15
+call t16 = twice(step)
+name t17 = count.n
+call Builtin(Print)(t16, t17, seen)
+name t18 = count.n
+make t19 = Int(1)
+call t20 = Compare(Greater)(t18, t19)
+if t20:
+  put held = seen
+if not t20:
+  make t21 = Int(0)
+  make t22 = [t21]
+  put held = t22
+make t25 = lambda n keeping held:
+  call t23 = Builtin(Len)(held)
+  call t24 = Compute(Add)(t23, n)
+  leave to the caller with t24
+name add = t25
+make t26 = Int(7)
+call Part(Append)(held, t26)
+make t27 = Int(1)
+call t28 = Value(add, t27)
+call Builtin(Print)(t28, seen)
+make t29 = Text("a")
+make t30 = Text("b")
+make t31 = [t29, t30]
+name given = t31
+make t32 = Bool(true)
+call t33 = last(given, t32)
+call Builtin(Print)(t33, given)
+make t34 = Bool(false)
+call t35 = last(given, t34)
+call Builtin(Print)(t35, given)

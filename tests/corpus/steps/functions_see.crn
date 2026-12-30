@@ -1,0 +1,40 @@
+"""Functions that are values see the same objects, also where names get other values."""
+
+
+class Count:
+    n: int = 0
+
+
+def twice(run: () -> int) -> int:
+    return run() + run()
+
+
+def last(names: list[str], skip: bool) -> list[str]:
+    if skip:
+        names = names[1:]
+    names.append("end")
+    return names
+
+
+def main():
+    count = Count()
+    seen: list[int] = []
+
+    def step() -> int:
+        count.n += 1
+        seen.append(count.n)
+        return count.n
+
+    print(twice(step), count.n, seen)
+
+    if count.n > 1:
+        held = seen
+    else:
+        held = [0]
+    add = lambda n: len(held) + n
+    held.append(7)
+    print(add(1), seen)
+
+    given = ["a", "b"]
+    print(last(given, True), given)
+    print(last(given, False), given)
