@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The modules from the bottom to the top. One may use those before it.
-const LAYERS: [&str; 18] = [
+const LAYERS: [&str; 17] = [
     "source",
     "diagnostics",
     "syntax",
@@ -18,7 +18,6 @@ const LAYERS: [&str; 18] = [
     "homes",
     "layout",
     "form",
-    "lower",
     "backend",
     "cargo",
     "serve",
@@ -92,11 +91,11 @@ fn broken(layer: &str, text: &str) -> Vec<String> {
 
 #[test]
 fn the_rule_finds_what_breaks_it() {
-    assert_eq!(broken("syntax", "use crate::lower::Form;"), ["syntax uses lower"]);
-    assert_eq!(broken("syntax", "use crate::{lower, source};").len(), 1);
-    assert_eq!(broken("syntax", "use super::super::lower;").len(), 1);
+    assert_eq!(broken("syntax", "use crate::form::Form;"), ["syntax uses form"]);
+    assert_eq!(broken("syntax", "use crate::{form, source};").len(), 1);
+    assert_eq!(broken("syntax", "use super::super::form;").len(), 1);
 
-    assert!(broken("lower", "use crate::syntax::Tree; use crate::VERSION;").is_empty());
+    assert!(broken("form", "use crate::syntax::Tree; use crate::VERSION;").is_empty());
 }
 
 #[test]

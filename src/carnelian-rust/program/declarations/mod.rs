@@ -36,8 +36,6 @@ pub struct Program {
     /// Classes and enums of other files, named with their module paths.
     pub others: Vec<Class>,
     pub other_enums: Vec<Enum>,
-    /// The types for the errors of the functions of other files that raise several, by the names of these.
-    pub sets: BTreeMap<String, String>,
     /// Errors of imported functions, including the variant names chosen in their own file.
     pub raised: BTreeMap<String, Raised>,
     /// The places of the parameters that stay with the caller, by the names of the functions.

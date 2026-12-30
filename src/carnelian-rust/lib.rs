@@ -15,7 +15,6 @@
 //! - homes: whether what a program says about its objects holds, by its steps
 //! - layout: how a type and its home are represented in Rust
 //! - form: the few forms of Rust that a program becomes
-//! - lower: program to the few forms the backends know
 //! - backend: Rust source, and its Python binding
 //! - cargo: runs cargo and maturin, and brings their errors back to the `.crn` file
 //! - serve: a language server for editors
@@ -31,7 +30,6 @@ pub mod form;
 pub mod homes;
 pub mod imports;
 pub mod layout;
-pub mod lower;
 pub mod program;
 pub mod serve;
 pub mod source;
@@ -193,7 +191,7 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
     }
 
     let mut library = Library::new();
-    let (mut near, mut sets, mut lends) = (Near::new(), BTreeMap::new(), Lends::new());
+    let (mut near, mut lends) = (Near::new(), Lends::new());
     let mut summaries = Summaries::new();
     let mut raised = BTreeMap::new();
 
@@ -209,8 +207,6 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
         }
 
         let offered = offered(file, import, crates).map(|offered| {
-            let own = offered.sets.iter().map(|(one, set)| (moved(&path, one), moved(&path, set)));
-            sets.extend(own);
             raised.extend(form::declarations::imported_errors(&path, offered.raised));
 
             let far = offered.lends.into_iter();
@@ -225,7 +221,6 @@ fn analyze(file: &SourceFile, module: &syntax::tree::Module, crates: &mut Crates
     }
 
     let (mut program, mut found, exports) = check::check(module, file, crates.apis(), &near);
-    program.sets = sets;
     program.raised = raised;
     program.lends = lends;
     program.library = library;
@@ -252,15 +247,13 @@ fn offered(file: &SourceFile, import: &Import, crates: &mut Crates) -> Result<Of
     let offered = match checked(&other, crates) {
         Ok(Read { mut program, exports, summaries, .. }) => {
             let mut library = std::mem::take(&mut program.library);
-            let mut sets: BTreeMap<_, _> = lower::set_names(&program).into_iter().collect();
-            sets.extend(program.sets.clone());
             let lends = program.lends.clone();
             let raised = form::declarations::Errors::new(&program).entries;
 
             if let Some(key) = crates.files.standard() {
                 library.insert(key.to_owned(), Arc::new((program, other.clone())));
             }
-            Ok(Offered { exports, sets, raised, lends, summaries, library })
+            Ok(Offered { exports, raised, lends, summaries, library })
         }
 
         Err(found) if crates.files.standard().is_some() => {

@@ -21,6 +21,11 @@ pub fn method_name(text: &str) -> String {
     }
 }
 
+/// The Rust name for a file or folder module segment.
+pub fn module_name(text: &str) -> String {
+    rust_ident(text, RustKind::Module)
+}
+
 /// The member used to access a field.
 pub fn field_name(text: &str) -> String {
     rust_ident(text, RustKind::Field)

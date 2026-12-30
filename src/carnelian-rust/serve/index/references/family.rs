@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::lower::{method_name, name, type_name};
+use crate::layout::{method_name, name, type_name};
 use crate::program::Role;
 use crate::serve::index::declarations::Symbol;
 use crate::serve::index::files::{Index, Page};

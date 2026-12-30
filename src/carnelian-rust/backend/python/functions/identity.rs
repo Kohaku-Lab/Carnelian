@@ -18,7 +18,7 @@ pub fn count(ty: &Type) -> usize {
 
 /// Whether calls use the new module's shared container layout.
 fn shared() -> bool {
-    by_steps() && std::env::var_os("CARNELIAN_FORM").is_some()
+    by_steps()
 }
 
 /// Whether more than one container can cross the boundary in these values.

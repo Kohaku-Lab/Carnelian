@@ -4,7 +4,7 @@ use std::path::Path;
 use std::{fs, io};
 
 use crate::cli::run::{Streams, DONE, FAILED};
-use crate::lower::name;
+use crate::layout::name;
 use crate::source::SourceFile;
 use crate::syntax::KEYWORDS;
 

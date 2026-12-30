@@ -103,5 +103,5 @@ pub fn module_name(path: &Path) -> io::Result<String> {
         let message = format!("{} cannot be the name of a module", path.display());
         return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
     }
-    Ok(crate::lower::module_name(&name))
+    Ok(crate::layout::module_name(&name))
 }

@@ -4,7 +4,7 @@
 //! what is in a function, so names are enough.
 
 use crate::imports::STAND_IN;
-use crate::lower::{name, type_name, variant_name};
+use crate::layout::{name, type_name, variant_name};
 use crate::source::SourceFile;
 use crate::syntax;
 use crate::syntax::tree::{Class, Enum, Function, Item, Trait, TypeName};

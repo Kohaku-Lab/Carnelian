@@ -17,8 +17,6 @@ use crate::syntax::tree::{Import, Origin};
 pub struct Offered {
     pub exports: Exports,
     pub library: Library,
-    /// The types for the errors of its functions that raise several, by the names of these.
-    pub sets: BTreeMap<String, String>,
     /// Single errors and alternatives with their exported variant names.
     pub raised: BTreeMap<String, Raised>,
     /// The parameters that stay with whoever calls its functions, by the names of these.

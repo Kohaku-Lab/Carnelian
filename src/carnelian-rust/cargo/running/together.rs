@@ -12,7 +12,7 @@ use crate::cargo::messages::Map;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
 use crate::form::rust::{Module, Standard};
-use crate::lower::{lower, module_name as rust_module};
+use crate::layout::module_name as rust_module;
 use crate::program::{is_public, Needs, Program};
 use crate::source::SourceFile;
 use crate::stdlib::ROOT;
@@ -102,11 +102,7 @@ impl Shared {
         });
 
         self.records.share(program, here);
-        let mut module = if std::env::var_os("CARNELIAN_FORM").is_some() {
-            crate::backend::python::module(program, file, stands_alone)
-        } else {
-            lower(program, file, stands_alone)
-        };
+        let mut module = crate::backend::python::module(program, file, stands_alone);
 
         self.unions.share(program, &mut module, here);
         module.library.extend(shared);

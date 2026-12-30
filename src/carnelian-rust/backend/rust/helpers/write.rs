@@ -103,5 +103,5 @@ fn without_line(source: &str) -> String {
 
     let gone = ["    line: u32,\n", ", line: u32", "line: u32", "{FILE}:{line}: "];
     let out = gone.iter().fold(out, |out, gone| out.replace(gone, ""));
-    out.replace(", line)", ")").replace("fn at(self)", "fn value(self)")
+    out.replace(", line)", ")")
 }
