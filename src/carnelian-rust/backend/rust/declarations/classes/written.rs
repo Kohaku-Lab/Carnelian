@@ -1,6 +1,7 @@
 //! Classes and errors.
 
 use crate::backend::rust::declarations::classes::recursive;
+use crate::backend::rust::declarations::file::lazy_static;
 use crate::backend::rust::declarations::functions::{function, public};
 use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
@@ -180,23 +181,22 @@ pub fn cross_shown(out: &mut Rust, one: &Struct) {
 /// Writes associated constants and lazy container accessors inside an `impl` block.
 pub fn class_consts(out: &mut Rust, owner: &str, consts: &[Const]) {
     for one in consts {
-        let (vis, name, ty, given) = (public(one.public), &one.name, &one.ty, value(&one.value, 0));
+        let (vis, name, ty) = (public(one.public), &one.name, &one.ty);
         let origin = Some(one.span);
 
         if !one.is_made {
+            let given = value(&one.value, 0);
             out.line(1, &format!("{vis}const {name}: {ty} = {given};"), origin);
         } else if one.is_forward {
             out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
-            out.line(2, &given, origin);
+            out.line(2, &value(&one.value, 0), origin);
             out.line(1, "}", origin);
         } else {
-            let lock = "std::sync::LazyLock";
             let scope = format!("{owner}.{}", name.trim_start_matches("r#"));
 
             out.in_scope(&scope, |out| {
                 out.line(1, &format!("{vis}fn {name}() -> &'static {ty} {{"), origin);
-                let init = format!("static VALUE: {lock}<{ty}> = {lock}::new(|| {given});");
-                out.line(2, &init, origin);
+                out.line(2, &lazy_static(one, "VALUE"), origin);
                 out.line(2, "&VALUE", origin);
                 out.line(1, "}", origin);
             });

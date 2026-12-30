@@ -22,3 +22,8 @@ main.crn:13:5: type: constant cycle: Example.LEFT -> Example.RIGHT -> Example.LE
    |
 13 |     LEFT = RIGHT
    |     ^^^^
+
+main.crn:22:5: name: `LIMIT` and `limit` in `Bag` would both be `limit` in Rust
+   |
+22 |     LIMIT = read_limit()
+   |     ^^^^^

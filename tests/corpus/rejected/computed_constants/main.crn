@@ -16,3 +16,14 @@ class Example:
 
 def limit() -> int:
     return Example.LIMIT
+
+
+class Bag:
+    LIMIT = read_limit()
+
+    def limit(self) -> int:
+        return 1
+
+
+def read_limit() -> int:
+    return 2

@@ -6,9 +6,9 @@ pub const LIMIT: i64 = 3;
 
 pub const TWICE: i64 = 6;
 
-pub static NUMBER: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| once());
+pub static NUMBER: std::sync::LazyLock<i64> = std::sync::LazyLock::new(once);
 
-pub static TEXT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| text());
+pub static TEXT: std::sync::LazyLock<String> = std::sync::LazyLock::new(text);
 
 pub static MORE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| (crn::int(*NUMBER) + TWICE).at(7));
 
@@ -19,7 +19,7 @@ pub struct Base {
 
 impl Base {
     pub fn value() -> &'static i64 {
-        static VALUE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(|| once());
+        static VALUE: std::sync::LazyLock<i64> = std::sync::LazyLock::new(once);
         &VALUE
     }
 
@@ -37,7 +37,7 @@ impl Default for Base {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Child {
     pub amount: i64,
-    pub description: String,
+    pub label: String,
 }
 
 impl Child {
@@ -46,12 +46,12 @@ impl Child {
     }
 
     pub fn label() -> &'static String {
-        static VALUE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| text());
+        static VALUE: std::sync::LazyLock<String> = std::sync::LazyLock::new(text);
         &VALUE
     }
 
-    pub fn new(amount: i64, description: String) -> Self {
-        Self { amount, description }
+    pub fn new(amount: i64, label: String) -> Self {
+        Self { amount, label }
     }
 }
 
@@ -109,7 +109,7 @@ pub fn main() {
     println!("first");
     println!("{} {} {} {}", *TEXT, *MORE, *TEXT, *NUMBER);
     let child = Child::new(*Base::value(), Child::label().clone());
-    println!("{} {} {} {} {}", child.amount, child.description, *Base::value(), *Child::value(), Child::label());
+    println!("{} {} {} {} {}", child.amount, child.label, *Base::value(), *Child::value(), Child::label());
 }
 
 mod crn {

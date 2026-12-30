@@ -11,7 +11,7 @@ use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::{Const, Helper, Module};
+use crate::lower::forms::{Const, Expr, Helper, Module};
 use crate::lower::is_lower_type;
 use crate::source::SourceFile;
 
@@ -199,15 +199,22 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
 
 /// Writes a value that has a name in the whole file.
 fn constant(out: &mut Rust, one: &Const) {
-    let (public, name, ty) = (public(one.public), &one.name, &one.ty);
-    let given = value(&one.value, 0);
-
-    match one.is_made {
-        false => out.line(0, &format!("{public}const {name}: {ty} = {given};"), Some(one.span)),
-        true => {
-            let lock = "std::sync::LazyLock";
-            let line = format!("{public}static {name}: {lock}<{ty}> = {lock}::new(|| {given});");
-            out.in_scope(name.trim_start_matches("r#"), |out| out.line(0, &line, Some(one.span)));
-        }
+    let (vis, name, ty) = (public(one.public), &one.name, &one.ty);
+    if one.is_made {
+        let line = format!("{vis}{}", lazy_static(one, name));
+        out.in_scope(name.trim_start_matches("r#"), |out| out.line(0, &line, Some(one.span)));
+    } else {
+        let given = value(&one.value, 0);
+        out.line(0, &format!("{vis}const {name}: {ty} = {given};"), Some(one.span));
     }
+}
+
+/// A shared initializer, using the function directly for a call with no arguments.
+pub(super) fn lazy_static(one: &Const, name: &str) -> String {
+    let init = match &one.value {
+        Expr::Call { function, args } if args.is_empty() => function.clone(),
+        other => format!("|| {}", value(other, 0)),
+    };
+    let lock = "std::sync::LazyLock";
+    format!("static {name}: {lock}<{}> = {lock}::new({init});", one.ty)
 }

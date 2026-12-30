@@ -16,7 +16,7 @@ impl Checker {
                 Item::Enum(one) => {
                     let variants = one.variants.iter().map(|variant| &variant.name);
                     let others = variants.chain(one.methods.iter().map(|method| &method.name));
-                    self.class_constants(&one.name.text, false, &one.consts, others);
+                    self.class_constants(&one.name.text, None, &one.consts, others);
                 }
                 Item::Class(one) => classes.push(one),
                 _ => {}
@@ -25,9 +25,8 @@ impl Checker {
 
         classes.sort_by_key(|one| self.classes_above(&one.name.text).count());
         for one in classes {
-            let fields = one.fields.iter().map(|field| &field.name);
-            let others = fields.chain(one.methods.iter().map(|method| &method.name));
-            self.class_constants(&one.name.text, true, &one.consts, others);
+            let methods = one.methods.iter().map(|method| &method.name);
+            self.class_constants(&one.name.text, Some(&one.fields), &one.consts, methods);
         }
     }
 
@@ -78,18 +77,19 @@ impl Checker {
         true
     }
 
-    /// Checks the constants of one class or enum. `others` are the names of what else it has.
+    /// Fields share the source namespace, but not the Rust namespace of associated items.
     fn class_constants<'a>(
         &mut self,
         owner: &str,
-        is_class: bool,
+        fields: Option<&'a [tree::Param]>,
         written: &'a [tree::Const],
         others: impl Iterator<Item = &'a tree::Name>,
     ) {
         let mut names: Vec<&str> = others.map(|name| name.text.as_str()).collect();
         let mut in_rust: std::collections::HashMap<String, &str> =
             names.iter().map(|name| ((*name).to_owned(), *name)).collect();
-        if is_class {
+        if let Some(fields) = fields {
+            names.extend(fields.iter().map(|field| field.name.text.as_str()));
             in_rust.entry("new".to_owned()).or_insert("<rust>");
         }
         if self.errors.contains(owner) {
