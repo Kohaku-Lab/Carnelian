@@ -4,6 +4,7 @@ import ast
 import copy
 import inspect
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from types import ModuleType
 import pytest
 from crates import build_extension, build_without_python, to_rust
 
+STEPS = os.getenv("CARNELIAN_STEPS") == "1"
 TEAM = Path(__file__).resolve().parents[1] / "corpus" / "python" / "team"
 
 
@@ -35,8 +37,12 @@ def test_positional_and_named_collections():
     assert item.plus(1, 2, scale=2) == 12
     module.add(item, module.Item(4), module.Item(5))
     assert item.value == 12
-    with pytest.raises(ValueError):
+    if STEPS:
         module.add(item, item)
+        assert item.value == 24
+    else:
+        with pytest.raises(ValueError):
+            module.add(item, item)
     for invalid in [
         lambda: module.only(1, 2),
         lambda: module.only(),
@@ -187,12 +193,26 @@ def test_a_change_that_would_be_lost_is_refused(team: ModuleType):
     ann, bob = team.User("ann", 3, tags=["x"]), team.User("bob", 5)
     group = team.Team(ann, [bob], {"a": 1})
 
-    # What an object holds comes as a copy.
+    # Collections in fields are read-only copies.
     assert "`list(...)`" in str(refused(lambda: ann.tags.append("y"), TypeError))
     assert "`dict(...)`" in str(refused(lambda: group.points.update(b=2), TypeError))
+    refused(lambda: team.promote(3), TypeError)
+    if STEPS:
+        group.lead.rename("x")
+        group.members[0].score = 7
+        assert (ann.name, bob.score) == ("x", 7)
+        team.best([ann, bob]).score = 8
+        assert bob.score == 8
+        team.by_name([ann])["x"].score = 4
+        assert ann.score == 4
+        strong = team.strong([ann, bob])
+        strong[0].score = 6
+        strong.append(ann)
+        assert ann.score == 6 and len(strong) == 3
+        return
+
     assert "`copy.copy(...)`" in str(refused(lambda: group.lead.rename("x"), TypeError))
     refused(lambda: setattr(group.members[0], "score", 1), TypeError)
-    refused(lambda: team.promote(3), TypeError)
 
     # So does what a function gives back of its arguments.
     refused(lambda: setattr(team.best([ann, bob]), "score", 1), TypeError)
@@ -215,9 +235,14 @@ def test_what_changes_is_not_there_twice(team: ModuleType):
     refused(lambda: team.move_all(numbers, numbers), ValueError)
     refused(lambda: team.move_all(numbers, [], numbers), ValueError)
     refused(lambda: team.move_all([], numbers, more=numbers), ValueError)
-    refused(lambda: team.raise_all(ann, [ann]), ValueError)
-    refused(lambda: team.raise_all(ann, [], {"a": [ann]}), ValueError)
-    assert (numbers, ann.score) == ([1, 2], 3.0)
+    if STEPS:
+        assert team.raise_all(ann, [ann]) == 1
+        assert team.raise_all(ann, [], {"a": [ann]}) == 1
+        assert (numbers, ann.score) == ([1, 2], 5.0)
+    else:
+        refused(lambda: team.raise_all(ann, [ann]), ValueError)
+        refused(lambda: team.raise_all(ann, [], {"a": [ann]}), ValueError)
+        assert (numbers, ann.score) == ([1, 2], 3.0)
 
     into = [0]
     assert team.move_all(into, numbers) == 1
@@ -225,9 +250,13 @@ def test_what_changes_is_not_there_twice(team: ModuleType):
     assert team.raise_all(ann, [copy.copy(ann)], {"a": []}) == 2
 
     box = team.Box(2)
-    refused(lambda: box.take_in(1, [box]), ValueError)
+    if STEPS:
+        box.take_in(1, [box])
+        assert box.size == 4
+    else:
+        refused(lambda: box.take_in(1, [box]), ValueError)
     box.take_in(2, [team.Box(5)], given=3)
-    assert box.size == 32
+    assert box.size == (34 if STEPS else 32)
 
     xs = []
     team.put_now(xs, xs_now=4, me=1)
@@ -312,11 +341,17 @@ def test_none_goes_both_ways(team: ModuleType):
     assert seat == empty
     refused(lambda: team.total(numbers=3), TypeError)
 
-    # What comes out is a copy here too, and nothing that changes is there twice.
+    # An optional object follows the same rule as any other object.
     seat.user, seat.notes = ann, []
     refused(lambda: seat.notes.append("y"), TypeError)
-    refused(lambda: setattr(seat.user, "score", 1), TypeError)
-    refused(lambda: team.raise_one(ann, ann), ValueError)
+    if STEPS:
+        seat.user.score = 1.5
+        assert ann.score == 1.5
+        team.raise_one(ann, ann)
+        assert ann.score == 3
+    else:
+        refused(lambda: setattr(seat.user, "score", 1), TypeError)
+        refused(lambda: team.raise_one(ann, ann), ValueError)
     team.raise_one(ann, None)
     team.raise_one(ann, copy.copy(ann))
     assert ann.score == 8.0
@@ -350,9 +385,14 @@ def test_wrong_arguments_are_type_errors(team: ModuleType):
 
 
 def test_the_stub_knows_which_part_is_new(team: ModuleType):
-    rows = team.wrapped([1], team.Sequence(cls=2))
+    numbers = [1]
+    rows = team.wrapped(numbers, team.Sequence(cls=2))
     rows.append([3])
-    refused(lambda: rows[0].append(4), TypeError)
+    if STEPS:
+        rows[0].append(4)
+        assert rows == [[1, 4], [2], [3]] and numbers == [1]
+    else:
+        refused(lambda: rows[0].append(4), TypeError)
     assert "-> list[_Sequence[int]]:" in (TEAM / "expected.pyi").read_text(encoding="utf-8")
 
 

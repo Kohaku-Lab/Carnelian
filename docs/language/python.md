@@ -138,6 +138,10 @@ An exported object belongs to the thread that made it. On that thread, changing 
 `ann.hp` if `ann` is the lead. The same holds when `best([ann])` returns `ann`. Python may get another
 wrapper, so use `==`, not `is`. Use `copy.deepcopy` for a separate object.
 
+A list or dict read from a field is a read-only copy. To add a player, assign the whole list:
+`team.players = [*team.players, ann]`. The players in the list still share their data with the original
+objects. A list returned from a function can be changed independently of the list passed to it.
+
 For a worker, pass values such as the name and score, then make the object in that worker. Using the
 original object in another thread raises `RuntimeError`, even if it is inside a list or dict. Release all
 references on the creating thread: if another thread discards the last Python reference, the object and
