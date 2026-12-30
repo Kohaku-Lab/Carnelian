@@ -79,6 +79,33 @@ def test_a_program_and_an_extension_get_the_features_they_need(folder: Path):
     assert ran.returncode == 0 and ran.stdout == "51\n", ran.stderr
 
 
+def test_cargo_rebuilds_when_the_generator_changes(folder: Path, monkeypatch: pytest.MonkeyPatch):
+    """Switch generators in one Cargo project without touching any source file."""
+    manifest = f"""[package]
+name = "switch_generator"
+version = "0.0.0"
+edition = "2021"
+
+[build-dependencies]
+carnelian = {{ path = "{ROOT.as_posix()}" }}
+"""
+    (folder / "Cargo.toml").write_text(manifest, encoding="utf-8")
+    (folder / "build.rs").write_text('fn main() { carnelian::build("src"); }')
+    src = folder / "src"
+    src.mkdir()
+    (src / "items.crn").write_text("def values() -> list[int]:\n    return [1]\n")
+    (src / "main.rs").write_text(
+        'include!(concat!(env!("OUT_DIR"), "/carnelian.rs"));\n'
+        'fn main() { println!("{}", std::any::type_name_of_val(&items::values())); }\n'
+    )
+
+    monkeypatch.delenv("CARNELIAN_STEPS", raising=False)
+    for extra, expected in [({}, "Vec"), ({"CARNELIAN_STEPS": "1"}, "Rc"), ({}, "Vec")]:
+        ran = run("cargo", "run", "--quiet", at=folder, **extra)
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout.partition("<")[0].split("::")[-1] == expected
+
+
 def test_async_entry_point_runs_from_a_synchronous_rust_host(folder: Path):
     """Only the async entry point requires a Tokio runtime."""
     project = copy("rust_only", folder)

@@ -25,6 +25,7 @@ pub fn build(folder: impl AsRef<Path>) {
     let folder = folder.as_ref();
     println!("cargo::rerun-if-changed={}", folder.display());
     println!("cargo::rerun-if-env-changed={LOOKS}");
+    println!("cargo::rerun-if-env-changed=CARNELIAN_STEPS");
 
     let Some(out) = env::var_os("OUT_DIR") else {
         eprintln!("carnelian: `carnelian::build` is for a build.rs, which cargo runs");
