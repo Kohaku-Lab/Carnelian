@@ -7,7 +7,8 @@ use crate::own::at::At;
 use crate::own::given::{still as has_another, Given};
 use crate::own::guards::{Changing, Looking};
 use crate::own::parts::Trail;
-use crate::shared::python::{is_attached, require, still, whole, HandleExt, Shared, Whole};
+use crate::shared::python::{is_attached, require, still, HandleExt, Shared};
+pub use crate::shared::python::{whole, Whole};
 
 /// A thing without parts of its own that a name can stand for.
 impl<T> At<T> for Shared<T> {

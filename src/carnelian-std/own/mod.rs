@@ -16,7 +16,7 @@ mod lent;
 pub mod moving;
 mod parts;
 #[cfg(feature = "python")]
-mod python;
+pub mod python;
 mod root;
 #[cfg(test)]
 mod tests;

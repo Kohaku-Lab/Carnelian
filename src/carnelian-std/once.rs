@@ -22,7 +22,16 @@ pub struct Once;
 impl Once {
     /// Lets `write` add the text of an object, or adds `again` if that is what is written right now.
     pub fn write<T>(one: &T, again: &str, out: &mut String, write: impl FnOnce(&mut String)) {
-        let place = std::ptr::from_ref(one).cast();
+        Self::write_at(std::ptr::from_ref(one).cast(), again, out, write);
+    }
+
+    /// The same for what stands at `place`.
+    pub fn write_at(
+        place: *const (),
+        again: &str,
+        out: &mut String,
+        write: impl FnOnce(&mut String),
+    ) {
         if WRITTEN.with_borrow(|all| all.contains(&place)) {
             return out.push_str(again);
         }
