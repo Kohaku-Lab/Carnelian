@@ -38,16 +38,31 @@ impl Writer {
         })
     }
 
-    /// An expansion reads each collection before evaluating the following part.
+    /// An expansion reads each collection before evaluating the following part. What is written out goes in one
+    /// by one, and what stands first is what the new list begins with.
     fn expanded(&mut self, parts: &[Expr], ty: &Type) -> Slot {
-        let (empty, add) = match ty {
-            Type::List(_) => (Make::List(Vec::new()), Method::Extend),
+        let written = |part: &&Expr| matches!(part.kind, ExprKind::List(_));
+        let first = parts.iter().take_while(written).count();
+        let (first, others) = parts.split_at(first);
+        let (begins, add) = match ty {
+            Type::List(_) => {
+                let items = first.iter().flat_map(items_of);
+                (Make::List(items.map(|item| self.value(item)).collect()), Method::Extend)
+            }
             Type::Dict(..) => (Make::Dict(Vec::new()), Method::Update),
             _ => return self.misses("this expansion"),
         };
 
-        let into = self.make(empty, ty.clone());
-        for part in parts {
+        let into = self.make(begins, ty.clone());
+        for part in others {
+            if written(&part) {
+                for item in items_of(part) {
+                    let args = vec![into, self.value(item)];
+                    self.push(Step::Call { into: None, does: Does::Part(Method::Append), args });
+                }
+                continue;
+            }
+
             let from = self.value(part);
             self.push(Step::Call { into: None, does: Does::Part(add), args: vec![into, from] });
         }
@@ -101,5 +116,13 @@ impl Writer {
         });
         self.push(Step::Scope { way: end, body, closes: Vec::new() });
         into
+    }
+}
+
+/// The items of a list that is written out.
+fn items_of(list: &Expr) -> &[Expr] {
+    match &list.kind {
+        ExprKind::List(items) => items,
+        _ => &[],
     }
 }
