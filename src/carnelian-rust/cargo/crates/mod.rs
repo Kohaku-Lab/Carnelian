@@ -115,12 +115,14 @@ impl Crates {
     fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
         if let Some(folder) = &self.project {
             let error = |why: String| failed(name, &why);
+
             match metadata::declared_as(folder, name) {
                 Ok(Some(key)) if key == name => {
                     let package = package(folder, name).map_err(error)?;
                     let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
                     return Ok((package, folder.clone()));
                 }
+
                 Ok(key) if self.is_strict => return Err(not_listed(name, key)),
                 Err(why) if self.is_strict => return Err(error(why)),
                 _ => {}
