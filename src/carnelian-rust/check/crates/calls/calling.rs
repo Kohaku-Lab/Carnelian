@@ -188,7 +188,10 @@ impl Checker {
     /// Checks that nothing keeps hold of a value that the call changes. A part of it does not get so far.
     fn keeps_no_hold(&mut self, signature: &Signature, gives: &Type, name: &str, span: Span) {
         let is_held = signature.receiver == Some(Receiver::Changes) && signature.lends_itself;
+        let snapshot = matches!(signature.gives, Shape::TypeRef(..))
+            && gives.foreign().is_some_and(|ty| ty.is_clone && !ty.borrows);
         if !is_held
+            || snapshot
             || signature.gives.is_part()
             || matches!(signature.gives, Shape::Iterator(_))
             || self.item_shape(gives).is_some()

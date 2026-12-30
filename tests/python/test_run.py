@@ -32,6 +32,30 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_csv_totals_by_header(folder: Path):
+    """The stored header stays available after reading records in either column order."""
+    program = """from rust.csv import Reader
+from rust.std.io import stdin
+
+
+def main():
+    reader = Reader.from_reader(stdin())
+    header = reader.headers() or stop
+    column = 0
+    while column < header.len() and header.get(column) != "qty":
+        column += 1
+    assert column < header.len()
+    total = 0
+    for row in reader.records() or stop:
+        total += int(row.get(column) or stop) or stop
+    print(header.get(column) or stop, total)
+"""
+    for data in ["name,qty\ntea,3\nmilk,2\n", "qty,name\n3,tea\n2,milk\n"]:
+        assert run(folder, program, data) == (0, "qty 5\n", "")
+    code, _, error = run(folder, program.replace("column = 0", "header.clear()\n    column = 0"))
+    assert code != 0 and "only lent" in error, error
+
+
 def test_async_log_lines(folder: Path):
     """Read a log one line at a time, including empty lines and a final unterminated line."""
     program = """from rust.tokio.fs import File
