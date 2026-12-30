@@ -727,3 +727,12 @@ def test_only_shared_optional_values_need_handles():
     assert "Option<Row>" in functions
     assert "RowRef" not in functions
     assert "crn::shared" not in functions and "crn::take_shared" not in functions
+
+
+def test_optional_values_go_straight_to_their_destination():
+    """An optional list item, field or default needs no pointer conversion after construction."""
+    rust = to_rust(STEPS / "optional_destinations.crn")
+    functions = rust.split("pub fn plain()", 1)[1].split("mod crn", 1)[0]
+    assert "Vec<SpotRef>" in functions and "Vec<Option<SpotRef>>" in functions
+    assert "Option<Spot>" not in functions
+    assert ".map(" not in functions

@@ -1,0 +1,65 @@
+score
+call t2 = IsNone { is_not: true }(spot)
+if t2:
+  name t3 = spot!
+  name t4 = t3.score
+  name t1 = t4
+if not t2:
+  make t5 = Int(0)
+  name t1 = t5
+leave to the caller with t1
+
+plain
+make t0 = Int(1)
+call t1 = new Spot(t0)
+make t2 = Int(2)
+call t3 = new Spot(t2)
+make t4 = [t1, t3]
+leave to the caller with t4
+
+mixed
+make t0 = Int(1)
+call t1 = new Spot(t0)
+make t2 = Some(t1)
+make t3 = Nothing
+make t4 = [t2, t3]
+leave to the caller with t4
+
+missing
+make t0 = Nothing
+leave to the caller with t0
+
+main
+make t1 = Int(7)
+call t2 = new Spot(t1)
+make t3 = Some(t2)
+make t4 = Nothing
+call t5 = new Pair(t3, t4)
+name pair = t5
+make t6 = Nothing
+call t7 = score(t6)
+make t8 = Int(3)
+call t9 = new Spot(t8)
+make t10 = Some(t9)
+call t11 = score(t10)
+name t12 = pair.first
+call t13 = score(t12)
+name t14 = pair.second
+call t15 = score(t14)
+call Builtin(Print)(t7, t11, t13, t15)
+call t16 = missing()
+call t17 = score(t16)
+call t18 = plain()
+make t19 = Int(1)
+name t20 = t18[t19]
+make t21 = Some(t20)
+call t22 = score(t21)
+call t23 = mixed()
+make t24 = Int(0)
+name t25 = t23[t24]
+call t26 = score(t25)
+call t27 = mixed()
+make t28 = Int(1)
+name t29 = t27[t28]
+call t30 = score(t29)
+call Builtin(Print)(t17, t22, t26, t30)

@@ -5,7 +5,8 @@ use crate::homes::choosing::uses::From;
 use crate::homes::held::{Kind, Layer};
 use crate::homes::reach::is_object;
 use crate::program::Mode;
-use crate::steps::{Kind as Holds, Slot};
+use crate::steps::{Kind as Holds, Make, Slot, Step};
+use crate::types::Type;
 
 impl Deciding<'_> {
     /// What a slot is by the words of the program, or what would cost least where there are none.
@@ -50,7 +51,12 @@ impl Deciding<'_> {
             return Kind::View(if is_data { Layer::Data } else { Layer::Pointer });
         }
 
-        let is_new = !all.is_empty() && all.iter().all(|from| *from == From::New);
+        // A literal None takes the representation of its destination.
+        let destination = all.is_empty()
+            && kept.name.is_none()
+            && matches!(kept.ty, Type::Maybe(_))
+            && self.fills[slot].len() == 1;
+        let is_new = (!all.is_empty() || destination) && all.iter().all(|from| *from == From::New);
         if is_new && is_object {
             Kind::Own
         } else {
@@ -61,6 +67,10 @@ impl Deciding<'_> {
     /// Where the values of a slot come from, through all that only pass them on.
     fn roughly(&self, slot: Slot, seen: &mut Vec<Slot>, all: &mut Vec<From>) {
         for (line, from) in &self.fills[slot] {
+            if matches!(self.lines[*line].step, Step::Make { what: Make::Nothing, .. }) {
+                continue;
+            }
+
             match from {
                 From::Same(other) if seen.contains(other) => {}
 

@@ -24,6 +24,8 @@ pub struct Deciding<'a> {
     pub effects: Vec<Effects>,
     /// For each slot, where it gets a value, and what that is.
     pub fills: Vec<Vec<(usize, From)>>,
+    /// Whether any path hands over the data itself.
+    taken: Vec<bool>,
     /// Whether each slot is used behind each line, and before it.
     pub behind: Vec<Vec<bool>>,
     pub before: Vec<Vec<bool>>,
@@ -47,6 +49,15 @@ fn captured(body: &Body, lines: &[&Line]) -> Vec<bool> {
         }
     }
     captured
+}
+
+/// Slots whose data goes to an owner on at least one path.
+fn taken(body: &Body, uses: &[Uses]) -> Vec<bool> {
+    let mut taken = vec![false; body.slots.len()];
+    for &(slot, want) in uses.iter().flat_map(|line| &line.wants) {
+        taken[slot] |= want == Want::Use(crate::contracts::Use::Take);
+    }
+    taken
 }
 
 impl<'a> Deciding<'a> {
@@ -84,6 +95,7 @@ impl<'a> Deciding<'a> {
             reach,
             blocks,
             lines: graph.lines,
+            taken: taken(body, &uses),
             uses,
             effects,
 
@@ -222,6 +234,18 @@ impl<'a> Deciding<'a> {
             }
             _ => want,
         };
+
+        // An option that goes straight to a shared position has the pointer inside it.
+        let shared = want == Want::Use(crate::contracts::Use::Keep)
+            || matches!(want, Want::Name(into) if self.kinds[into] == Kind::Shared);
+        if shared
+            && !self.taken[slot]
+            && kind == Kind::Own
+            && self.is_guess(slot)
+            && matches!(self.body.slots[slot].ty, Type::Maybe(_))
+        {
+            return None;
+        }
 
         match want {
             Want::Pointer if is_fixed => Some(Held::Borrow),

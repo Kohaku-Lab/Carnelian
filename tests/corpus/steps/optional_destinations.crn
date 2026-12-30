@@ -1,0 +1,29 @@
+class Spot:
+    score: int
+
+
+class Pair:
+    first: Spot | None = None
+    second: Spot | None = None
+
+
+def score(spot: Spot | None = None) -> int:
+    return spot.score if spot is not None else 0
+
+
+def plain() -> list[Spot]:
+    return [Spot(1), Spot(2)]
+
+
+def mixed() -> list[Spot | None]:
+    return [Spot(1), None]
+
+
+def missing() -> Spot | None:
+    return None
+
+
+def main():
+    pair = Pair(Spot(7))
+    print(score(), score(Spot(3)), score(pair.first), score(pair.second))
+    print(score(missing()), score(plain()[1]), score(mixed()[0]), score(mixed()[1]))
