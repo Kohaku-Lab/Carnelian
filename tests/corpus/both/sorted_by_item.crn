@@ -1,0 +1,45 @@
+"""Lists that are sorted by keys, some of which look at the list itself."""
+
+
+class Player:
+    """Somebody in a list, who may know that list."""
+
+    name: str
+    rank: int
+    peers: list[Player]
+    marks: list[int]
+
+
+def in_order(players: list[Player]) -> str:
+    """All names in their order."""
+    return " ".join(p.name for p in players)
+
+
+def three() -> list[Player]:
+    """Three players, two of whom know the list that they are in."""
+    peers: list[Player] = []
+    other: list[Player] = []
+    peers.append(Player("a", 3, peers, [3]))
+    peers.append(Player("b", 2, other, [1, 5]))
+    peers.append(Player("c", 1, peers, [2]))
+    other.append(peers[0])
+    return peers
+
+
+def main():
+    """Sorts by what a player knows and by what it is."""
+    by_length = three()
+    by_length.sort(key=lambda p: len(p.peers))
+    print(in_order(by_length))
+
+    by_marks = three()
+    by_marks.sort(key=lambda p: p.marks)
+    print(in_order(by_marks))
+
+    by_rank = three()
+    by_rank.sort(key=lambda p: p.rank)
+    print(in_order(by_rank))
+
+    by_both = three()
+    by_both.sort(key=lambda p: (p.name, p.rank), reverse=True)
+    print(in_order(by_both))

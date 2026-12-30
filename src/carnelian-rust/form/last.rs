@@ -1,15 +1,25 @@
 //! What a function gives at its end stands there by itself, without the word `return`.
 
-use crate::form::rust::{Expr, Stmt, StmtKind};
+use std::collections::HashSet;
 
-/// Leaves the word out where nothing comes behind it.
+use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::form::tidy::{each_value, given, opens_own};
+
+/// Leaves the word out where nothing comes behind it, also in the functions inside of this one.
 pub fn last(lines: &mut Vec<Stmt>) {
-    closures(lines);
-    tail(lines);
+    each_value(lines, &mut |value| {
+        if let Expr::Function { body, .. } = value {
+            let own = given(body);
+            at_end(body, &own);
+        }
+    });
+
+    let own = given(lines);
+    at_end(lines, &own);
 }
 
-/// The return at the end of a function, including either side of a final choice.
-fn tail(lines: &mut Vec<Stmt>) {
+/// The same for one function, with the names that its lines give.
+fn at_end(lines: &mut Vec<Stmt>, own: &HashSet<String>) {
     let Some(end) = lines.last_mut() else { return };
     match &mut end.kind {
         StmtKind::Return(None | Some(Expr::Unit)) => {
@@ -17,46 +27,24 @@ fn tail(lines: &mut Vec<Stmt>) {
         }
 
         // What it keeps open would last longer than the variables here.
-        StmtKind::Return(Some(value)) if !keeps_guard(value) => {
+        StmtKind::Return(Some(value)) if !opens_own(value, own) => {
             end.kind = StmtKind::Last(value.clone());
+            at_end(lines, own);
         }
+
+        // A block at the end of another one is the same as its lines.
+        StmtKind::Last(Expr::Block { body, value }) => {
+            let mut inner = std::mem::take(body);
+            inner.push(Stmt { kind: StmtKind::Last((**value).clone()), span: end.span });
+            lines.pop();
+            lines.append(&mut inner);
+            at_end(lines, own);
+        }
+
         StmtKind::If { body, otherwise, .. } if !otherwise.is_empty() => {
-            tail(body);
-            tail(otherwise);
+            at_end(body, own);
+            at_end(otherwise, own);
         }
         _ => {}
     }
-}
-
-/// A borrow guard in a final expression would outlive the locals it refers to.
-fn keeps_guard(value: &Expr) -> bool {
-    match value {
-        Expr::Closure { .. } | Expr::Function { .. } => false,
-        Expr::Method { name, .. } if matches!(name.as_str(), "borrow" | "borrow_mut") => true,
-        Expr::Choose { condition, yes, no } => {
-            keeps_guard(condition) || keeps_guard(yes) || keeps_guard(no)
-        }
-        Expr::Block { value, .. } => keeps_guard(value),
-        _ => value.parts().is_none_or(|parts| parts.into_iter().any(keeps_guard)),
-    }
-}
-
-/// Each nested function has a final expression of its own.
-fn closures(lines: &mut [Stmt]) {
-    for line in lines {
-        for below in line.kind.blocks_mut() {
-            closures(below);
-        }
-        line.kind.values_mut().into_iter().for_each(inside);
-    }
-}
-
-/// The functions inside an expression.
-fn inside(value: &mut Expr) {
-    if let Expr::Function { body, .. } = value {
-        last(body);
-    } else if let Some(lines) = value.lines_mut() {
-        closures(lines);
-    }
-    value.all_parts_mut().into_iter().for_each(inside);
 }

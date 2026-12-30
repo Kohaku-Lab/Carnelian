@@ -108,7 +108,6 @@ fn reach(file: &SourceFile, line: &str, span: Span) -> BTreeSet<usize> {
     }
 
     let first = file.place(span.start).line;
-    let depth = |line: &str| line.len() - line.trim_start().len();
     let head = file.line(first);
     if head.trim_start().starts_with("def ") && depth(head) > 0 {
         let below = (first + 1..=file.text.lines().count()).take_while(|at| {
@@ -127,6 +126,46 @@ fn text_name(line: &str) -> Option<&str> {
     (is_chosen || is_written).then_some(name)
 }
 
+/// The same for a name that gets one of several such texts in the lines below it.
+fn text_later<'a>(line: &'a str, below: &[&str]) -> Option<&'a str> {
+    let name = line.trim().strip_prefix("let ")?.strip_suffix(": &str;")?;
+    let start = format!("{name} = ");
+    let mut puts = below.iter().filter_map(|line| line.trim().strip_prefix(&start));
+    puts.all(|value| value.starts_with('"')).then_some(name)
+}
+
+/// A line without something that it says as a word of its own.
+fn without(line: &str, said: &str) -> String {
+    let is_word = |one: char| one.is_alphanumeric() || matches!(one, '_' | '.');
+
+    let mut parts = line.split(said);
+    let mut made = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        if made.ends_with(is_word) {
+            made.push_str(said);
+        }
+        made.push_str(part);
+    }
+    made
+}
+
+/// How far a line is moved in. An empty one is in every block.
+fn depth(line: &str) -> usize {
+    match line.trim().is_empty() {
+        true => usize::MAX,
+        false => line.len() - line.trim_start().len(),
+    }
+}
+
+/// Whether a line of the program asks for a list of its own: `[one for one in all]`.
+fn asks_for_list(line: &str) -> bool {
+    line.split('[').skip(1).any(|part| {
+        let mut words = part.split_whitespace();
+        let item = words.next();
+        words.next() == Some("for") && words.next() == item && words.next() == Some("in")
+    })
+}
+
 /// The lines of Rust that copy something, or may do so, each with the lines of the program that it stands for.
 fn made(module: &Module, file: &SourceFile) -> Vec<(String, BTreeSet<usize>)> {
     let made = rust(module, file);
@@ -134,22 +173,23 @@ fn made(module: &Module, file: &SourceFile) -> Vec<(String, BTreeSet<usize>)> {
     // What the lines of the program became, without helpers and the standard library.
     let is_of_us = |line: &&str| !line.starts_with("mod crn") && !line.contains("mod __crn_std");
     let own: Vec<&str> = made.text.lines().take_while(is_of_us).collect();
-    let mut texts: Vec<&str> = own.iter().filter_map(|line| text_name(line)).collect();
-    let later =
-        own.iter().filter_map(|line| line.trim().strip_prefix("let ")?.strip_suffix(": &str;"));
-    texts.extend(later.filter(|name| {
-        let puts = own.iter().filter_map(|line| line.trim().strip_prefix(&format!("{name} = ")));
-        puts.into_iter().all(|value| value.starts_with('"'))
-    }));
 
-    // A name for a text that stands in the program is that text.
-    let without = |line: &str| {
-        let less = |line: String, name: &&str| {
-            line.replace(&format!("{name}.to_owned()"), "").replace(&format!("{name}.to_vec()"), "")
+    // A name for a text that stands in the program is that text, up to the end of its block.
+    let mut less: Vec<String> = own.iter().map(|line| (*line).to_owned()).collect();
+    for (at, line) in own.iter().enumerate() {
+        let below = own[at + 1..].iter().take_while(|one| depth(one) >= depth(line));
+        let below = at + 1..at + 1 + below.count();
+        let Some(name) = text_name(line).or_else(|| text_later(line, &own[below.clone()])) else {
+            continue;
         };
-        texts.iter().fold(line.to_owned(), less)
-    };
-    let own = own.iter().zip(&made.origins).map(|(line, at)| (without(line), at));
+
+        for line in &mut less[below] {
+            *line = without(line, &format!("{name}.to_owned()"));
+            *line = without(line, &format!("{name}.to_vec()"));
+        }
+    }
+
+    let own = less.into_iter().zip(&made.origins);
     let rows = own.filter(|(line, _)| copies(line) || may_copy(line));
     let rows: Vec<_> = rows.collect();
     let rows = rows.iter().map(|(line, at)| (line.as_str(), at));
@@ -176,7 +216,8 @@ fn differences(module: &Module, file: &SourceFile) -> Vec<String> {
     for (line, at) in &made {
         let is_asked = at
             .iter()
-            .any(|at| file.line(*at).contains("clone(") || file.line(*at).contains(".copy()"));
+            .map(|at| file.line(*at))
+            .any(|line| line.contains("clone(") || line.contains(".copy()") || asks_for_list(line));
         let is_new = line.contains("crn::bool_text(");
         if !is_asked && !is_new && is_whole(line) && said.iter().all(|one| one.is_disjoint(at)) {
             wrong.push(format!("{name}:{at:?} not told of: {}", line.trim()));

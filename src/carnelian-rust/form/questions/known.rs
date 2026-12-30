@@ -15,6 +15,8 @@ pub struct Known {
     pub cases: HashSet<String>,
     /// The names whose end nobody can notice.
     pub quiet: HashSet<String>,
+    /// The names of lists.
+    pub lists: HashSet<String>,
     /// The names that stay when their value is used, because it is copied.
     pub copied: HashSet<String>,
 }
@@ -28,6 +30,10 @@ impl Known {
             let name = plain.names.of(slot).to_owned();
             let home = plain.homes.kinds[slot];
             let is_lent = matches!(home, Home::View(_) | Home::Change(_));
+
+            if matches!(kept.ty.bare(), Type::List(_)) {
+                known.lists.insert(name.clone());
+            }
 
             let is_value = kept.kind == Kind::Value;
             if is_value && (matches!(home, Home::View(_)) || kept.ty.is_plain()) {

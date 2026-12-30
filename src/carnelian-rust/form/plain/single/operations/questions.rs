@@ -159,6 +159,11 @@ impl Plain<'_> {
 
         let key = if ty.is_plain() { self.name(item).borrow() } else { self.lent(item) };
         if let Type::List(inner) = wanted {
+            // A number is what it says. A float may be none at all, and still be the one that is there.
+            if matches!(inner.as_ref(), Type::Int | Type::Bool) && inner.as_ref() == ty {
+                return list.method("contains", vec![key]);
+            }
+
             let name = self.names.fresh("entry");
             let entry = Expr::name(&name);
             let (entry, key) = match inner.as_ref() {

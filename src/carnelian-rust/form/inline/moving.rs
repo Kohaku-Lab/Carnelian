@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::form::inline::does::{
     changes, changes_any, does, gives_away, holds, itself, may_stop, Does,
 };
+use crate::form::inline::finding::{find, finds};
 use crate::form::inline::said::{count_value, said_once};
 use crate::form::plain::Places;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
@@ -61,32 +62,6 @@ fn inside(value: &mut Expr, once: &HashSet<String>, places: Places) {
     value.all_parts_mut().into_iter().for_each(|part| inside(part, once, places));
 }
 
-/// Whether a line uses a name in one of its values, on every way through them.
-fn finds(line: &StmtKind, name: &str) -> bool {
-    line.values().into_iter().any(|value| find(value, name, &mut Vec::new()))
-}
-
-/// Goes to a name in a value, and notes what is worked out before it.
-fn find<'a>(value: &'a Expr, name: &str, before: &mut Vec<&'a Expr>) -> bool {
-    if matches!(value, Expr::Name(one) if one == name) {
-        return true;
-    }
-    let Some(parts) = value.parts() else {
-        before.push(value);
-        return false;
-    };
-
-    let count = before.len();
-    for part in parts {
-        if find(part, name, before) {
-            return true;
-        }
-    }
-    before.truncate(count);
-    before.push(value);
-    false
-}
-
 /// Whether a value can stand where a line uses its name.
 fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     let mut before = Vec::new();
@@ -101,10 +76,7 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     }
 
     // A value that nobody says the type of has to get it from the line.
-    let is_whole = matches!(all[at], Expr::Name(_));
-    let is_typed =
-        is_whole && matches!(line, StmtKind::Let { ty: Some(_), .. } | StmtKind::Return(_));
-    if !is_typed && asks_for_type(value) {
+    if asks_for_type(value) && !(matches!(all[at], Expr::Name(_)) && says_type(line)) {
         return false;
     }
 
@@ -119,12 +91,15 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
         _ if is_heard && may_stop(one) => false,
         // What went away there is not here any more.
         _ if gives_away(one, value) => false,
+
         Does::Nothing => true,
         Does::Names => !changes_any(value, one),
         Does::Looks => does <= Does::Names,
         Does::Acts => false,
     });
-    is_ready && !outlives(line, name) && (!holds(value) || lets_hold(line, all[at], name, value))
+    is_ready
+        && (is_borrowed_place(value) || !outlives(line, name))
+        && (!holds(value) || lets_hold(line, all[at], name, value))
 }
 
 /// Whether one of these lines gives another value to a variable that is named in `value`.
@@ -146,6 +121,11 @@ fn outlives(line: &StmtKind, name: &str) -> bool {
         _ => false,
     };
     is_kept && line.values().into_iter().any(|value| is_lent(value, name))
+}
+
+/// Whether a value is a reference to a variable or to a field of one, which stay where they are.
+fn is_borrowed_place(value: &Expr) -> bool {
+    matches!(value, Expr::Borrow(place) if place.is_simple())
 }
 
 /// Whether a value only borrows what has this name.
@@ -208,6 +188,14 @@ fn without(value: &Expr, name: &str) -> Does {
     let Some(parts) = value.parts() else { return Does::Acts };
     let parts = parts.into_iter().map(|part| without(part, name)).max();
     parts.unwrap_or(Does::Nothing).max(itself(value))
+}
+
+/// Whether the type of what a line gets is known without that.
+fn says_type(line: &StmtKind) -> bool {
+    matches!(
+        line,
+        StmtKind::Let { ty: Some(_), .. } | StmtKind::Return(_) | StmtKind::Assign { .. }
+    )
 }
 
 /// Whether a value says no type: it is empty, or could be collected into anything.

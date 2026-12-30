@@ -144,7 +144,8 @@ impl Expr {
         let Some(end) = end else { return change(body) };
 
         let value = std::mem::replace(&mut **end, Expr::Unit);
-        body.push(Stmt { kind: StmtKind::Last(value), span: Default::default() });
+        let span = body.last().map(|line| line.span).unwrap_or_default();
+        body.push(Stmt { kind: StmtKind::Last(value), span });
         change(body);
         if let Some(Stmt { kind: StmtKind::Last(value), .. }) = body.pop() {
             **end = value;

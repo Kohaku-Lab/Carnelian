@@ -13,6 +13,7 @@ mod nicer;
 pub mod plain;
 mod questions;
 pub mod rust;
+mod tidy;
 mod updates;
 mod whole;
 pub mod words;

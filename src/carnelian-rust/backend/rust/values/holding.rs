@@ -6,7 +6,12 @@ use crate::form::rust::Expr;
 /// The text of a value that holds others.
 pub fn of_items(one: &Expr) -> String {
     match one {
-        Expr::Invoke { function, args } => format!("({})({})", value(function, 0), list(args)),
+        Expr::Invoke { function, args } => match &**function {
+            // Only a field needs brackets, since it could be a method.
+            Expr::Name(name) if !name.contains('.') => format!("{name}({})", list(args)),
+            Expr::Help { .. } => format!("{}({})", value(function, 0), list(args)),
+            function => format!("({})({})", value(function, 0), list(args)),
+        },
         Expr::Stored { function, ty } => {
             let mut text = value(function, 0);
             if matches!(**function, Expr::Closure { .. } | Expr::Function { .. }) {

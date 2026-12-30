@@ -55,7 +55,7 @@ impl Plain<'_> {
             return self.help(helper, vec![of, optional(start), optional(end), step, line]);
         }
 
-        let args = vec![of, start.unwrap_or(Expr::Int(0)), end.unwrap_or(Expr::Int(i64::MAX))];
+        let args = vec![of, start.unwrap_or(Expr::Int(0)), end.unwrap_or(Expr::name("i64::MAX"))];
         self.note_whole(self.span, Type::None, Why::Together);
         if text {
             self.help(Helper::TextSlice, args).to_text()

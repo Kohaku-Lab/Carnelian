@@ -132,7 +132,7 @@ fn of_clone(first: &Type) -> Contract {
     match first {
         Type::Any(..) => Contract::of("carnelian_std::Apart::apart({&0})").gives(Gives::Pointer),
         Type::List(_) => {
-            Contract::of("({0}).iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
+            Contract::of("{0}.iter().map(carnelian_std::Apart::apart).collect::<Vec<_>>()")
                 .gives(Gives::New)
         }
 

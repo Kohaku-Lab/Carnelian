@@ -133,22 +133,39 @@ fn longer(one: &Expr, around: u8) -> String {
         Expr::Choose { condition, yes, no } => {
             let no = match &**no {
                 Expr::Choose { .. } => value(no, 0),
-                _ => format!("{{ {} }}", value(no, 0)),
+                _ => branch(no),
             };
-            let (condition, yes) = (head(condition), value(yes, 0));
-            bracketed(format!("if {condition} {{ {yes} }} else {no}"), 0, around)
+            let (condition, yes) = (head(condition), branch(yes));
+            bracketed(format!("if {condition} {yes} else {no}"), 0, around)
         }
         Expr::Block { body, value: last } => braced(body, last, around),
         _ => of_items(one),
     }
 }
 
+/// What one side of a choice gives. Lines have their braces already.
+fn branch(one: &Expr) -> String {
+    let text = value(one, 0);
+    match one {
+        Expr::Block { .. } if text.starts_with('{') => text,
+        _ => format!("{{ {text} }}"),
+    }
+}
+
 /// An assertion or an unconditional stop, with the same message in either case.
 fn assertion(condition: &Expr, template: &str, args: &[Expr]) -> String {
-    match condition {
-        Expr::Bool(false) => format!("panic!({template:?}{})", more(args)),
-        _ => format!("assert!({}, {template:?}{})", value(condition, 0), more(args)),
+    if let Expr::Bool(false) = condition {
+        return format!("panic!({template:?}{})", more(args));
     }
+    let asked = value(condition, 0);
+    let text = format!("assert!({asked}, {template:?}{})", more(args));
+
+    // Nobody else breaks a line that has a long text in it.
+    if text.len() < 90 {
+        return text;
+    }
+    let args = args.iter().map(|arg| format!("    {},\n", value(arg, 0)));
+    format!("assert!(\n    {asked},\n    {template:?},\n{})", args.collect::<String>())
 }
 
 /// Lines one step further in.

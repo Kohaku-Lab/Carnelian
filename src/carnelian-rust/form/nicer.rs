@@ -10,6 +10,7 @@ use crate::form::loops::{gathering, heads, walking, Sources};
 use crate::form::plain::Places;
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
+use crate::form::tidy::{names, same_names, sorting, texts, values};
 use crate::homes::Homes;
 use crate::steps::Body;
 
@@ -24,6 +25,12 @@ pub struct Nicer {
     pub inline: bool,
     /// A list is sorted where it is, unless lines of the program run meanwhile.
     pub sorts: bool,
+    /// Nothing has a name that is there for a while only.
+    pub names: bool,
+    /// No value says something twice.
+    pub values: bool,
+    /// Texts stand in the templates that say them.
+    pub texts: bool,
     /// A call that may fail has a `?` where the caller gets its error.
     pub questions: bool,
     /// Cases that are tried one after the other are an `if` or a `match`.
@@ -44,14 +51,18 @@ impl Nicer {
 
         Self {
             loops: has("loops"),
+            updates: has("updates"),
             inline: has("inline"),
             sorts: has("sorts"),
+            names: has("names"),
+            values: has("values"),
+            texts: has("texts"),
+
             questions: has("questions"),
             cases: has("cases"),
             last: has("last"),
             labels: has("labels"),
             constructors: has("constructors"),
-            updates: has("updates"),
         }
     }
 
@@ -76,40 +87,19 @@ impl Nicer {
             closing(lines, known);
             asking(lines, known);
         }
-        if self.loops {
-            heads(lines);
-        }
+        self.in_heads(lines);
         if self.inline {
             inline(lines, temporary, places);
         }
 
-        // What a case asks stands in one line now, and what it does may still become shorter.
-        if self.cases {
-            choices(lines);
-            cases(lines);
-            if self.inline {
-                naming(lines, temporary);
-                inline(lines, temporary, places);
-            }
-        }
-
-        // What a loop asks may stand in one line only now.
-        if self.loops {
-            heads(lines);
-        }
-
-        if self.inline {
-            naming(lines, temporary);
-        }
-        if self.loops {
-            walking(lines);
-            gathering(lines);
-        }
+        self.in_cases(lines, temporary, places);
+        self.through(lines, temporary, places);
         if self.inline {
             leftover(lines, temporary);
             inline(lines, temporary, places);
             naming(lines, temporary);
         }
+        self.shorter(lines, temporary, known, places);
 
         if self.questions {
             handing(lines, known);
@@ -119,6 +109,81 @@ impl Nicer {
         }
         if self.labels {
             labels(lines);
+        }
+        if self.names {
+            same_names(lines);
+        }
+    }
+
+    /// What a loop asks first stands in its head, if that is in one line by now.
+    fn in_heads(self, lines: &mut Vec<Stmt>) {
+        if self.loops {
+            heads(lines);
+        }
+    }
+
+    /// What a case asks stands in one line now, and what it does may still become shorter.
+    fn in_cases(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
+        if !self.cases {
+            return;
+        }
+
+        choices(lines);
+        cases(lines);
+        if self.inline {
+            naming(lines, temporary);
+            inline(lines, temporary, places);
+        }
+    }
+
+    /// The loops, and the lists that they make or bring into order.
+    fn through(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
+        self.in_heads(lines);
+        if self.inline {
+            naming(lines, temporary);
+        }
+        if self.loops {
+            walking(lines);
+            gathering(lines);
+        }
+
+        if self.names {
+            names(lines, temporary, places);
+            self.in_heads(lines);
+        }
+        if self.sorts {
+            sorting(lines);
+        }
+        if self.loops {
+            gathering(lines);
+        }
+    }
+
+    /// Leaves out what says nothing, now that everything has its place.
+    fn shorter(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        known: &Known,
+        places: Places,
+    ) {
+        if self.names {
+            names(lines, temporary, places);
+        }
+        if self.names && self.inline {
+            inline(lines, temporary, places);
+            names(lines, temporary, places);
+        }
+
+        if self.values {
+            values(lines, &known.lists);
+        }
+        self.in_heads(lines);
+        if self.values {
+            values(lines, &known.lists);
+        }
+        if self.texts {
+            texts(lines);
         }
     }
 }
