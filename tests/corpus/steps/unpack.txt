@@ -1,0 +1,55 @@
+main
+make t8 = Int(1)
+make t9 = [t8]
+name row = t9
+make t10 = Int(2)
+make t11 = [t10]
+make t12 = [row, t11]
+make t13 = Int(3)
+make t14 = [t13]
+make t15 = Int(4)
+make t16 = [t15]
+make t17 = [t14, t16]
+make t18 = [t12, t17]
+name pairs = t18
+call HasCount(2)(pairs)
+make t19 = Int(0)
+name t20 = pairs[t19]
+call HasCount(2)(t20)
+make t21 = Int(0)
+name t22 = t20[t21]
+name first = t22
+make t23 = Int(1)
+name t24 = t20[t23]
+name second = t24
+make t25 = Int(1)
+name t26 = pairs[t25]
+name tail = t26
+make t27 = Int(6)
+make t28 = [t27]
+make t29 = Int(7)
+make t30 = [t29]
+make t31 = [t28, t30]
+call Part(Append)(pairs, t31)
+make t32 = Int(5)
+call Part(Append)(first, t32)
+call Builtin(Print)(row, second, tail)
+make t33 = Int(0)
+name t34 = t33
+loop 1:
+  call t35 = Count(pairs)
+  call t36 = Compare(Less)(t34, t35)
+  if not t36:
+    leave behind 1
+  name t37 = pairs[t34]
+  make t38 = Int(1)
+  call t39 = Compute(Add)(t34, t38)
+  put t34 = t39
+  call HasCount(2)(t37)
+  make t40 = Int(0)
+  name t41 = t37[t40]
+  name left = t41
+  make t42 = Int(1)
+  name t43 = t37[t42]
+  name right = t43
+  call Builtin(Print)(left, right)

@@ -5,7 +5,7 @@ mod edits;
 mod items;
 mod kinds;
 
-use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
@@ -40,6 +40,15 @@ impl Stepped<'_, '_> {
                 let value = Some(self.low.help(Helper::Range, ends));
                 let name = self.name(into);
                 return vec![StmtKind::Let { mutable: true, name, ty: None, value }];
+            }
+
+            (Does::HasCount(count), None) => {
+                let list = format!("{}.borrow()", self.name(args[0]));
+                let parts = vec!["_".to_owned(); *count];
+                let location = self.low.stop_at(self.span);
+                let kind = StmtKind::LetList { parts, list, mutable: false, location };
+                let body = vec![Stmt { kind, span: self.span }];
+                return vec![StmtKind::Value(Expr::Block { body, value: Box::new(Expr::Unit) })];
             }
 
             (Does::PutSlice { has }, _) => return self.put_slice(args, *has),

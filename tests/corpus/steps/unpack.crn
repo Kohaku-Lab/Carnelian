@@ -1,0 +1,13 @@
+"""Unpack nested lists without losing the identity of the items."""
+
+
+def main():
+    """Read the same pair through assignment and iteration."""
+    row = [1]
+    pairs = [[row, [2]], [[3], [4]]]
+    (first, second), tail = pairs
+    pairs.append([[6], [7]])
+    first.append(5)
+    print(row, second, tail)
+    for left, right in pairs:
+        print(left, right)
