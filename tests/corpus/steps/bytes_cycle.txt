@@ -1,0 +1,21 @@
+main
+make t1 = Text("a")
+make t2 = {}
+make t3 = []
+call t4 = new Node(t1, t2, t3)
+name node = t4
+name t5 = node.by_key
+make t6 = Bytes([107])
+put t5[t6] = node
+name t7 = node.all
+make t8 = Bytes([116])
+make t9 = (t8, node)
+call Part(Append)(t7, t9)
+call Builtin(Print)(node)
+name t10 = node.by_key
+call Builtin(Print)(t10)
+name t11 = node.all
+call t12 = format _(t11)
+name t13 = node.by_key
+call t14 = Builtin(Str)(t13)
+call Builtin(Print)(t12, t14)

@@ -7,10 +7,10 @@ use crate::form::rust::Struct;
 
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool, open_text: bool) {
-    let delegate = one.is_shared && !is_foreign && !one.abilities.says_repr;
+    let delegate = one.is_shared && !one.abilities.says_repr;
     if delegate {
         let data = Struct { name: one.data.clone(), is_shared: false, ..one.clone() };
-        write_repr(out, &data, false, false, false);
+        write_repr(out, &data, is_foreign, false, false);
         if open_text && !one.abilities.says_text && one.abilities.generics.is_empty() {
             out.line(0, &format!("\nimpl crn::Shown for {} {{}}", one.data), Some(one.span));
         }
@@ -96,7 +96,15 @@ pub fn cross_shown(out: &mut Rust, one: &Struct) {
     if !one.is_cross_shown || one.abilities.says_repr {
         return;
     }
+    if one.is_shared {
+        let data = Struct { name: one.data.clone(), is_shared: false, ..one.clone() };
+        readers(out, &data);
+    }
+    readers(out, one);
+}
 
+/// A record can be used in another module either as data or behind a handle.
+fn readers(out: &mut Rust, one: &Struct) {
     let mut line = |deep: usize, text: &str| out.line(deep, text, Some(one.span));
     let (holds, args) = (&one.abilities.holds, &one.abilities.args);
     if args.is_empty() {

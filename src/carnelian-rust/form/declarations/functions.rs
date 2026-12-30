@@ -82,7 +82,7 @@ impl File<'_> {
 
         let params = one.generics.iter().map(|arg| {
             if arg.can.text {
-                self.helpers.insert(Helper::Shown);
+                words::Words::new(self.program, &mut self.helpers).need(Helper::ShownShared);
             }
             bound(arg, one.copied_types.contains(&arg.name))
         });

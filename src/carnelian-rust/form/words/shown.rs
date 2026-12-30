@@ -8,7 +8,7 @@ use crate::types::{Size, Type};
 
 /// The values passed here are already evaluated, and held as for a look at each one.
 pub struct Words<'a> {
-    program: &'a Program,
+    pub(super) program: &'a Program,
     helpers: &'a mut BTreeSet<Helper>,
     /// Where a conversion or a comparison can stop.
     pub line: Expr,
@@ -29,7 +29,7 @@ impl<'a> Words<'a> {
     }
 
     /// The helper and those that it calls, each once.
-    pub(super) fn need(&mut self, helper: Helper) {
+    pub(in crate::form) fn need(&mut self, helper: Helper) {
         if helper == Helper::ReprShared && self.helpers.contains(&Helper::ReprRound) {
             return;
         }
@@ -95,7 +95,8 @@ impl<'a> Words<'a> {
             }
         }
 
-        for name in &program.shown {
+        // Other files call the defining module's reader. Local uses ask for their own adapters.
+        for name in program.shown.iter().filter(|name| !crate::types::in_file(name)) {
             self.named(name, false);
         }
     }
@@ -167,13 +168,14 @@ impl<'a> Words<'a> {
     /// Follows fields unless the type itself supplies the text, stopping at a recursive edge.
     fn named(&mut self, name: &str, open: bool) {
         self.need(Helper::Repr);
-        let external = !open && name.contains("::") && !crate::types::is_of_project(name);
-        if !self.shown_types.insert(name.to_owned()) || external {
+        if !self.shown_types.insert(name.to_owned()) {
             return;
         }
 
         let p = self.program;
-        let classes = p.classes.iter().chain(&p.others);
+        // A closed imported class writes its own fields. Enum payloads are written in this file.
+        let others = p.others.iter().filter(|_| open || crate::types::is_of_project(name));
+        let classes = p.classes.iter().chain(others);
         if let Some(class) = classes.filter(|c| !c.says.repr).find(|c| c.name.path == name) {
             for field in &class.fields {
                 self.describe(&field.ty);

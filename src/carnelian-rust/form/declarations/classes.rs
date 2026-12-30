@@ -171,8 +171,7 @@ impl File<'_> {
         made.is_shown = self.shown.contains(&class.name.path);
         if made.is_shown || class.is_error {
             let foreign = crate::types::in_file(&class.name);
-            let prefix = if made.is_shared && foreign { "self.borrow()." } else { "self." };
-            self.show_fields(&class.fields, &mut made.fields, prefix, foreign);
+            self.show_fields(&class.fields, &mut made.fields, "self.", foreign);
         }
     }
 

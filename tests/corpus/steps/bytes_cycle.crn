@@ -1,0 +1,16 @@
+"""An open collection is abbreviated even when its keys or items contain bytes."""
+
+
+class Node:
+    name: str
+    by_key: dict[bytes, Node]
+    all: list[tuple[bytes, Node]]
+
+
+def main():
+    node = Node("a", {}, [])
+    node.by_key[b"k"] = node
+    node.all.append((b"t", node))
+    print(node)
+    print(node.by_key)
+    print(f"{node.all}", str(node.by_key))
