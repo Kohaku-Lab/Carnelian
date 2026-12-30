@@ -69,6 +69,9 @@ pub fn module(
     result.enums = program.enums.iter().map(|one| writer.enumeration(one)).collect();
     result.functions = program.functions.iter().map(|one| writer.function(one, None)).collect();
     result.kinds = writer.kinds();
+    if result.structs.iter().any(|one| one.owns_parts) || program.needs.owns_objects {
+        result.uses.push("carnelian_std::own::At".to_owned());
+    }
     result.parents = program.needs.tests_types.then(|| parents(program));
 
     result.shown_distinct = program
