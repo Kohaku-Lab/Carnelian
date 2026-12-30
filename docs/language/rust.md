@@ -107,6 +107,105 @@ The future can be awaited without naming its type. A `bytes` argument is immutab
 that read into a writable byte slice cannot use it. For synchronous file input, import `BufReader`
 and `BufRead` from `rust.std.io`. Read one line at a time with `for line in BufReader(file).lines() or stop:`.
 
+### Five standalone examples
+
+Save any one block as `demo.crn` in an empty directory and run `carnelian run demo.crn`.
+
+#### Read JSON with serde_json
+
+`Value` lets you inspect a document without declaring a class. This prints `tea` and `milk`.
+
+```python
+from rust.serde_json import Value, from_str
+
+
+def main():
+    document = from_str[Value]('[{"name":"tea"},{"name":"milk"}]') or stop
+    items = document.as_array()
+    if items is not None:
+        for item in items:
+            name = item.get("name") or stop
+            print(name.as_str() or stop)
+```
+
+#### Fetch JSON with reqwest
+
+Check the HTTP status before decoding the body. The default endpoint returns your public IP
+address. To use another endpoint returning `{"origin":"..."}`, pass its URL after `demo.crn`.
+
+```python
+from rust.reqwest import Client
+from std.env import args
+
+
+async def main():
+    urls = args()
+    url = urls[0] if urls else "https://httpbin.org/ip"
+    client = Client()
+    reply = await client.get(url).header("Accept", "application/json").send() or stop
+    checked = reply.error_for_status() or stop
+    data = await checked.json[dict[str, str]]() or stop
+    print(data["origin"])
+```
+
+#### Read a file line by line with Tokio
+
+This prints the two import lines of `demo.crn` itself. `None` means the end of the file;
+an empty line is still a string.
+
+```python
+from rust.tokio.fs import File
+from rust.tokio.io import AsyncBufReadExt, BufReader
+
+
+async def main():
+    file = await File.open("demo.crn") or stop
+    reader = BufReader(file)
+    lines = reader.lines()
+    while True:
+        line = await lines.next_line() or stop
+        if line is None:
+            break
+        if line.startswith("from "):
+            print(line)
+```
+
+#### Add days with chrono
+
+```python
+from rust.chrono import Duration, NaiveDate
+
+
+def main():
+    start = NaiveDate.from_ymd_opt(2026, 12, 28) or stop
+    due = start + Duration.days(7)
+    print(due.format("%Y-%m-%d").to_string())  # 2027-01-04
+```
+
+#### Read a CSV column by name
+
+`Cursor` lets the CSV reader use bytes in memory. For a file, start with
+`reader = Reader.from_path("orders.csv") or stop` instead.
+
+```python
+from rust.csv import Reader
+from rust.std.io import Cursor
+
+
+def main():
+    data = b"item,qty\ntea,3\nmilk,2\n"
+    reader = Reader.from_reader(Cursor(data))
+    header = reader.headers() or stop
+    column = 0
+    while column < header.len() and header.get(column) != "qty":
+        column += 1
+    assert column < header.len()
+    total = 0
+    for row in reader.records() or stop:
+        total += int(row.get(column) or stop) or stop
+    print(total)  # 5
+```
+
 ### The same result for lists
 
 For finite lists of integers, these give the same values without a Rust import. Take `flatten`
@@ -427,8 +526,8 @@ Use `await` for an `async fn`, a function returning `impl Future<Output = T>`, o
 future such as the one returned by `tokio::time::sleep`. The value of `await` is the result of
 the call. If that result is a `Result`, handle the error as usual.
 
-The [inventory client](../../tests/projects/fetched/src/fetched.crn) uses
-`reply = await client.get(url).send() or raise`, checks the HTTP status, then reads
+The [inventory client](../../tests/projects/fetched/src/fetched.crn) sets request headers,
+awaits `send()`, checks the HTTP status, then reads
 `await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`
 and `tokio` with `rt,time,net`. The loop waits for each shop before contacting the next one.
 For a mapping of names to strings, use `data = await reply.json[dict[str, str]]() or stop`.
