@@ -268,6 +268,8 @@ pub enum Does {
     PutSlice {
         has: [bool; 3],
     },
+    /// Keep a shared or exclusive borrow for the life of the result.
+    Looks(bool),
     /// The thing itself, for somebody who has it alone from now on.
     HandsOver,
     /// A thing that came by itself, for everybody here to share.

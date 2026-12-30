@@ -7,7 +7,11 @@ use crate::types::Type;
 
 /// Whether a value of this type is a pointer that Rust does not hide behind a name.
 pub fn is_shared(ty: &Type) -> bool {
-    matches!(ty, Type::List(_) | Type::Set(_) | Type::Dict(..) | Type::Rust(_))
+    match ty {
+        Type::Rust(one) => !one.borrows,
+        Type::List(_) | Type::Set(_) | Type::Dict(..) => true,
+        _ => false,
+    }
 }
 
 /// A new object behind a pointer.

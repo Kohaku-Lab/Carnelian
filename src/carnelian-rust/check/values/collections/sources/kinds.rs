@@ -37,12 +37,12 @@ impl Checker {
 
         let (made, part) = self.gone_through_as(of, needs);
         match made {
-            Source::Rust { of, item: Shape::Fallible(item, error), .. } => {
+            Source::Rust { of, item: Shape::Fallible(item, error), ty, .. } => {
                 let fails = match is_wrong {
                     true => None,
                     false => self.each_may_fail(source, &error),
                 };
-                (Source::Rust { of, item: *item, fails }, part)
+                (Source::Rust { of, item: *item, ty, fails }, part)
             }
             made => (made, part),
         }
@@ -142,8 +142,8 @@ impl Checker {
             } else {
                 of
             };
-            let part = Part::of(ty, &of);
-            return (Source::Rust { of, item, fails: None }, part);
+            let part = Part::of(ty.clone(), &of);
+            return (Source::Rust { of, item, ty, fails: None }, part);
         }
 
         if let Some(items) = self.special(&of, "__iter__", Vec::new(), of.span) {

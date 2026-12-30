@@ -13,11 +13,11 @@ name with.held = t14
 make t16 = Nothing
 name file = with.held
 scope 1:
-  call t17 = crate Lines(file)
+  call walk17 = crate Lines(file)
   make t18 = Int(1)
   name t19 = t18
   loop 2:
-    call t20 = Next(t17)
+    call t20 = Next(walk17)
     failed error21:
       leave failed to the caller with error21
     open t20 as Some(t22), or

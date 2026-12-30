@@ -39,9 +39,10 @@ impl Writer {
                 let of = Box::new(self.start(&made.each.source));
                 Walk::Applied { each: &made.each, of, element: &made.element }
             }
-            Source::Rust { of, fails, .. } => {
+            Source::Rust { of, ty, fails, .. } => {
                 let walk = self.value(of);
-                Walk::Next { walk, item: Type::Str, fails: fails.as_ref() }
+                self.slots[walk].kind = crate::steps::Kind::Walk;
+                Walk::Next { walk, item: ty.clone(), fails: fails.as_ref() }
             }
         }
     }

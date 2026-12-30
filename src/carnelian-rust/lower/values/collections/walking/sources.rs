@@ -86,8 +86,8 @@ impl Lowerer<'_> {
 
             Source::Chars(text) => self.chars(text, walk),
 
-            Source::Rust { of, item, fails: None } => self.iterator(of, item, walk),
-            Source::Rust { of, item, fails: Some(fails) } => self.failing(of, item, fails, walk),
+            Source::Rust { of, item, fails: None, .. } => self.iterator(of, item, walk),
+            Source::Rust { of, item, fails: Some(f), .. } => self.failing(of, item, f, walk),
             Source::Keys(of) => self.part_of_dict(of, walk, ["keys", "keys", "keys"]),
             Source::Values(of) => {
                 self.part_of_dict(of, walk, ["values", "values_mut", "into_values"])

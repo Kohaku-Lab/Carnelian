@@ -1,0 +1,50 @@
+words
+make t3 = Text("[a-z]+")
+call t4 = crate new(t3)
+failed error5:
+  leave stop with error5
+name pattern = t4
+make t6 = []
+scope 2:
+  call t7 = Looks(false)(pattern)
+  call walk8 = crate find_iter(t7, text)
+  loop 1:
+    call t9 = Next(walk8)
+    open t9 as Some(t10), or
+      leave behind 1
+    name part = t10
+    call t11 = crate as_str(part)
+    call Part(Append)(t6, t11)
+  leave behind 2
+leave to the caller with t6
+
+first
+make t5 = Text("[a-z]+")
+call t6 = crate new(t5)
+failed error7:
+  leave stop with error7
+name pattern#1 = t6
+make t8 = Text("")
+name result = t8
+scope 2:
+  call t9 = Looks(false)(pattern#1)
+  call walk10 = crate find_iter(t9, text)
+  loop 1:
+    call t11 = Next(walk10)
+    open t11 as Some(t12), or
+      leave behind 1
+    name part = t12
+    call t13 = crate as_str(part)
+    put result = t13
+    leave behind 1
+  leave behind 2
+make t14 = Text("[0-9]+")
+call t15 = crate new(t14)
+failed error16:
+  leave stop with error16
+name pattern#4 = t15
+call t17 = crate is_match(pattern#4, text)
+if t17:
+  leave to the caller with result
+make t18 = Text("none")
+leave to the caller with t18

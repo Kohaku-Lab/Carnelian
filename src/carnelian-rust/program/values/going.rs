@@ -98,6 +98,7 @@ pub enum Source {
     Rust {
         of: Expr,
         item: Shape,
+        ty: Type,
         fails: Option<Failing>,
     },
 }

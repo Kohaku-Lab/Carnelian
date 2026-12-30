@@ -111,7 +111,13 @@ impl<'s> Stepped<'s, '_> {
         let made = match place.path.as_slice() {
             // Somebody else may have taken it away since the program asked.
             [Link::Known] if is_maybe => {
-                let value = self.kept(place.root);
+                let value = match &ty {
+                    Type::Rust(one) if one.borrows && !one.is_clone => {
+                        Expr::Name(self.name(place.root)).method("as_ref", vec![])
+                    }
+                    _ => self.kept(place.root),
+                };
+
                 let args = vec![self.low.line(self.span)];
                 let nothing = Box::new(self.low.help(Helper::Nothing, args));
                 let otherwise = Expr::Closure { params: Vec::new(), value: nothing };

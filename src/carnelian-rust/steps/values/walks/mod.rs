@@ -81,6 +81,26 @@ impl Got {
 impl Writer {
     /// Does `inner` for each item that the conditions let through. It gets the number of the loop.
     pub fn each(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
+        let mut body = self.block(|writer| writer.go_through(each, inner));
+        let has_loan =
+            body.iter().any(|line| matches!(&line.step, Step::Call { does: Does::Looks(_), .. }));
+        if !has_loan {
+            for line in body {
+                let span = std::mem::replace(&mut self.span, line.span);
+                self.push(line.step);
+                self.span = span;
+            }
+            return;
+        }
+
+        let way = self.way();
+        let step = Step::Leave { to: Way::Behind(way), with: None };
+        body.push(crate::steps::Line { step, span: self.span });
+        self.push(Step::Scope { way, body, closes: Vec::new() });
+    }
+
+    /// The iterator and the loop that asks it for each item.
+    fn go_through(&mut self, each: &Each, inner: &mut dyn FnMut(&mut Writer, usize)) {
         let walk = self.start(&each.source);
         let way = self.way();
 

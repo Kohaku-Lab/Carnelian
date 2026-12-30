@@ -1,0 +1,20 @@
+"""A search borrows its pattern and text only until the last item or break."""
+
+from rust.regex import Regex
+
+
+def words(text: str) -> list[str]:
+    pattern = Regex("[a-z]+") or stop
+    return [part.as_str() for part in pattern.find_iter(text)]
+
+
+def first(text: str) -> str:
+    pattern = Regex("[a-z]+") or stop
+    result = ""
+    for part in pattern.find_iter(text):
+        result = part.as_str()
+        break
+    pattern = Regex("[0-9]+") or stop
+    if pattern.is_match(text):
+        return result
+    return "none"

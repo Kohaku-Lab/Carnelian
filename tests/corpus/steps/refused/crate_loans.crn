@@ -1,0 +1,12 @@
+"""Both inputs are needed while going through the matches."""
+
+from rust.regex import Regex
+
+
+def wrong():
+    pattern = Regex("[a-z]+") or stop
+    text = "one two"
+    for part in pattern.find_iter(text):
+        print(part.as_str())
+        text = "three"  # wrong
+        pattern = Regex("x") or stop  # wrong

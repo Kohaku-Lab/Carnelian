@@ -24,6 +24,9 @@ pub struct Flow<'a> {
     pub parents: HashMap<Slot, Slot>,
     /// The slots that hold a number which the program writes.
     pub numbers: HashMap<Slot, i64>,
+    /// Which names an iterator still borrows while its loop runs.
+    pub sources: HashMap<Slot, Vec<Slot>>,
+    pub walking: Vec<Slot>,
     /// What is known behind each loop or scope, before its next round, and in each `except`.
     behind: HashMap<usize, State>,
     again: HashMap<usize, State>,
@@ -53,6 +56,8 @@ impl<'a> Flow<'a> {
             state: Some(owned.collect()),
             parents: HashMap::new(),
             numbers: HashMap::new(),
+            sources: HashMap::new(),
+            walking: Vec::new(),
 
             behind: HashMap::new(),
             again: HashMap::new(),
@@ -94,12 +99,12 @@ impl<'a> Flow<'a> {
 
             Step::Put { place, from } => {
                 let owned = self.of(*from);
-                match place.path.is_empty() {
-                    true => self.gets(place.root, owned),
-                    false => {
-                        self.changes(place.root);
-                        self.takes_in(place.root, &owned);
-                    }
+                if place.path.is_empty() {
+                    self.check_walk(place.root);
+                    self.gets(place.root, owned);
+                } else {
+                    self.changes(place.root);
+                    self.takes_in(place.root, &owned);
                 }
             }
 
@@ -139,6 +144,8 @@ impl<'a> Flow<'a> {
         match step {
             Step::Loop { way, body } => {
                 self.around.push((Way::Behind(*way), &[]));
+                let outside = self.walking.len();
+
                 // Once more until a round brings nothing new.
                 loop {
                     let before = self.state.clone();
@@ -152,6 +159,7 @@ impl<'a> Flow<'a> {
                         break;
                     }
                 }
+                self.walking.truncate(outside);
                 self.around.pop();
                 self.state = self.behind.remove(way).flatten();
             }

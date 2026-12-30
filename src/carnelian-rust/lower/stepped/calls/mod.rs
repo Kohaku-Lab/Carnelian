@@ -35,6 +35,13 @@ impl Stepped<'_, '_> {
                 return vec![StmtKind::Value(Expr::call("std::mem::drop", value))];
             }
 
+            (Does::Looks(changes), Some(into)) => {
+                let method = if *changes { "borrow_mut" } else { "borrow" };
+                let value = Some(Expr::Name(self.name(args[0])).method(method, Vec::new()));
+                let name = self.name(into);
+                return vec![StmtKind::Let { mutable: *changes, name, ty: None, value }];
+            }
+
             (Does::Range { .. } | Does::Walk, Some(into)) => {
                 let value = Some(match does {
                     Does::Range { is_back } => self.range(args, *is_back),
@@ -90,6 +97,9 @@ impl Stepped<'_, '_> {
     /// The line that keeps what a call gives.
     pub fn takes(&mut self, into: Option<Slot>, value: Expr) -> Vec<StmtKind> {
         vec![match into {
+            Some(slot) if matches!(self.body.slots[slot].kind, crate::steps::Kind::Walk) => {
+                StmtKind::Let { mutable: true, name: self.name(slot), ty: None, value: Some(value) }
+            }
             Some(into) => self.first(into, value, false),
             None => StmtKind::Value(value),
         }]

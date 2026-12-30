@@ -5,6 +5,13 @@ use crate::homes::owners::Owner;
 use crate::source::Span;
 use crate::steps::{Body, Slot};
 
+/// The source of a Rust iterator cannot change while borrowed.
+pub fn walking(name: &str, span: Span) -> Diagnostic {
+    let message = format!("the loop still looks into `{name}`");
+    Diagnostic::new(Kind::Type, span, message)
+        .or("change it after the loop", format!("{name} = ..."))
+}
+
 /// Another use of a name after it has handed over its value.
 pub fn gone(name: &str, span: Span) -> Diagnostic {
     let message = format!("`{name}` may already have been given away");

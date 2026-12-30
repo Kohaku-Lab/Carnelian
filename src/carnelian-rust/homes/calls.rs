@@ -48,6 +48,27 @@ impl Summary {
 }
 
 impl Flow<'_> {
+    /// The inputs a crate changes, and those its iterator borrows.
+    fn of_crate(
+        &mut self,
+        into: Option<Slot>,
+        call: &crate::program::RustCall,
+        args: &[Slot],
+    ) -> Owned {
+        if let Some(slot) =
+            into.filter(|slot| matches!(self.body.slots[*slot].kind, crate::steps::Kind::Walk))
+        {
+            self.sources.insert(slot, call.looks_into.clone());
+        }
+
+        for (value, arg) in call.values().into_iter().zip(args) {
+            if matches!(value.kind, ExprKind::Lend(_)) {
+                self.changes(*arg);
+            }
+        }
+        self.any_of(args)
+    }
+
     /// A call: first what it changes, then what it keeps, and then what it gives.
     pub fn call(&mut self, into: Option<Slot>, does: &Does, args: &[Slot]) {
         let gives = match does.itself() {
@@ -57,13 +78,13 @@ impl Flow<'_> {
                 self.of_program(&format!("{class}.{name}"), changes, args)
             }
 
-            Does::Crate(call) => {
-                for (value, arg) in call.values().into_iter().zip(args) {
-                    if matches!(value.kind, ExprKind::Lend(_)) {
-                        self.changes(*arg);
-                    }
+            Does::Crate(call) => self.of_crate(into, call, args),
+
+            Does::Next => {
+                if let Some(sources) = self.sources.get(&args[0]) {
+                    self.walking.extend(sources);
                 }
-                self.any_of(args)
+                self.any_of(args).fresh()
             }
             Does::Value => self.any_of(args),
             Does::Part(method) => self.of_method(*method, args),

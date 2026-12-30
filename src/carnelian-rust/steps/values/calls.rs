@@ -112,7 +112,7 @@ impl Writer {
     fn crate_inputs(&mut self, call: &RustCall) -> Vec<Slot> {
         let values = call.values();
         let mut args: Vec<_> = values.iter().map(|value| self.value(value)).collect();
-        if matches!(call.name, RustName::OfFile(FileCall::Drop)) {
+        if matches!(call.name, RustName::OfFile(FileCall::Drop | FileCall::Lines)) {
             return args;
         }
 
@@ -121,9 +121,22 @@ impl Writer {
                 && matches!(&value.ty, Type::Rust(ty) if !ty.is_clone)
             {
                 *slot = self.hands_over(*slot);
+            } else if value.root().is_some_and(|root| call.looks_into.contains(&root)) {
+                *slot = self.loan(*slot, matches!(value.kind, ExprKind::Lend(_)));
             }
         }
         args
+    }
+
+    /// A guard for a shared source. Values such as text can be borrowed directly.
+    fn loan(&mut self, slot: Slot, changes: bool) -> Slot {
+        let kept = &self.slots[slot];
+        if kept.is_view || !matches!(&kept.ty, Type::Rust(one) if !one.borrows) {
+            return slot;
+        }
+        let loan = self.call(Does::Looks(changes), vec![slot], kept.ty.clone());
+        self.slots[loan].is_view = true;
+        loan
     }
 
     /// An update reads the other collection before changing what may be the same one.

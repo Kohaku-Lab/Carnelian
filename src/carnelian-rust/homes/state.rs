@@ -44,6 +44,7 @@ impl Flow<'_> {
 
     /// Only the name being handed over loses its value, not a different name for the object.
     pub fn gives_away(&mut self, slot: Slot) -> Owned {
+        self.check_walk(slot);
         let kept = &self.body.slots[slot];
         if let Some(name) = &kept.name {
             if kept.given.is_some() && !kept.is_own && !matches!(kept.ty, Type::Str | Type::Bytes) {
@@ -125,6 +126,15 @@ impl Flow<'_> {
         }
     }
 
+    /// A loop still needs its source on the next round.
+    pub fn check_walk(&mut self, slot: Slot) {
+        if self.walking.contains(&slot) {
+            if let Some(name) = &self.body.slots[slot].name {
+                self.found.push(refused::walking(name, self.span));
+            }
+        }
+    }
+
     /// Notes that the object in a slot changes.
     pub fn changes(&mut self, slot: Slot) {
         let ty = self.body.slots[slot].ty.bare().clone();
@@ -133,6 +143,7 @@ impl Flow<'_> {
 
     /// The same for an object of a type, which may be the one in the slot or something in it.
     pub fn changes_of(&mut self, slot: Slot, ty: &Type) {
+        self.check_walk(slot);
         let owned = self.of(slot);
         let is_itself = self.body.slots[slot].ty.bare() == ty;
         let shares = if is_itself { owned.itself } else { owned.inside };

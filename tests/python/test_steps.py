@@ -96,6 +96,34 @@ def main():
     assert "overflow.crn:2: the result does not fit into int" in ran.stderr
 
 
+def test_a_crate_iterator_releases_its_source_after_break(tmp_path: Path):
+    """A list of matches borrows text, and a path can be changed after its first part."""
+    source = (STEPS / "crate_loans.crn").read_text(encoding="utf-8")
+    source = source.replace("from rust.regex", "from rust.std.path import PathBuf\nfrom rust.regex")
+    source += """
+
+def main():
+    print(words("a b"), first("milk 2"))
+    path = PathBuf()
+    path.push("tea")
+    for part in path.iter():
+        print(part.len())
+        break
+    path.push("cup")
+    print(path.into_os_string().len())
+"""
+    (tmp_path / "loan.crn").write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "loan.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["['a', 'b'] milk", "3", "7"]
+
+
 def test_extension_receiver_is_a_value(tmp_path: Path):
     """A bool receiver can select a branch and be passed to another function."""
     source = """def word(flag: bool) -> str:
