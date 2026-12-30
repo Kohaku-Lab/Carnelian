@@ -1,6 +1,5 @@
 """`carnelian run` for a program of several files, which take names from each other."""
 
-import os
 import subprocess
 import sys
 import tempfile
@@ -9,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-
-STEPS = os.getenv("CARNELIAN_STEPS") == "1"
 
 SHOP = """
 from .kv.store import Store, Missing, LIMIT
@@ -416,14 +413,9 @@ def test_what_another_file_changes_and_keeps_is_known(folder: Path):
     lines = ["a = [0]", "b = {1: a}", "add(a)", "print(b)"]
     main = "from .more import add\n\ndef main():\n    " + "\n    ".join(lines) + "\n"
     code, out, said = run(folder, more=more, main=main)
-    if STEPS:
-        assert (code, out, said) == (0, "{1: [0, 1]}\n", "")
-        return
-    assert code == 1
-    assert "`a` is also in `b`, and both would change" in said
+    assert (code, out, said) == (0, "{1: [0, 1]}\n", "")
 
 
-@pytest.mark.skipif(not STEPS, reason="only by the steps")
 def test_what_another_file_gives_back_and_keeps_is_known(folder: Path):
     """An object of the caller is one also when a function of another file hands it around."""
     more = """def same(xs: list[int]) -> list[int]:
@@ -1168,12 +1160,7 @@ def main():
     print(Sub().size)
 """
     code, out, said = run(folder, base=base_bad, main=main_bad)
-    if STEPS:
-        assert (code, out, said) == (0, "2\n", "")
-    else:
-        assert code == 1
-        assert "both would change" in said
-        assert "main.crn:9:" in said
+    assert (code, out, said) == (0, "2\n", "")
 
     base_mut = """
 class Base:
@@ -1198,12 +1185,7 @@ def main():
     print(Sub().size)
 """
     code_b, out_b, said_b = run(folder, base=base_mut, main=main_mut)
-    if STEPS:
-        assert (code_b, out_b, said_b) == (0, "2\n", "")
-    else:
-        assert code_b == 1
-        assert "both would change" in said_b
-        assert "(from base.crn:5)" in said_b
+    assert (code_b, out_b, said_b) == (0, "2\n", "")
 
     base_ok = """
 class Base:

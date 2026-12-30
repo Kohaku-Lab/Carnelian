@@ -19,7 +19,7 @@ def binary() -> Path:
     programs = {}
     for case in FOLDERS:
         use = (case / "use.rs").read_text(encoding="utf-8")
-        programs[case.name] = f"mod made {{\n{standalone(case / 'main.crn')}}}\n{use}"
+        programs[case.name] = f"pub mod made {{\n{standalone(case / 'main.crn')}}}\n{use}"
     return build_group("parity", programs)
 
 

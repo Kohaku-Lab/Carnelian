@@ -8,7 +8,6 @@ from http.client import HTTPConnection
 from pathlib import Path
 from threading import Timer
 
-import pytest
 from crates import cargo_build
 
 PROJECT = Path(__file__).resolve().parents[1] / "projects" / "items"
@@ -70,7 +69,7 @@ def test_items(tmp_path: Path):
         assert request(client, "/items/2", 200) == cup
 
 
-def test_borrowed_callbacks_and_copied_results(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_borrowed_callbacks_and_copied_results(tmp_path: Path):
     """Rust can call a callback and consume an object after a snapshot of its field."""
     compiler = Path(__file__).resolve().parents[2].as_posix()
     (tmp_path / "Cargo.toml").write_text(
@@ -94,7 +93,6 @@ carnelian = {{ path = "{compiler}" }}
     )
     (src / "raw.rs").write_text(RAW, encoding="utf-8")
     (src / "demo.crn").write_text(DEMO, encoding="utf-8")
-    monkeypatch.setenv("CARNELIAN_STEPS", "1")
     target = cargo_build(tmp_path)
     binary = target / ("borrowed_calls.exe" if os.name == "nt" else "borrowed_calls")
     ran = subprocess.run([binary], capture_output=True, text=True, check=False)

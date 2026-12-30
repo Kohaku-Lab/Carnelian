@@ -3,7 +3,6 @@
 import asyncio
 import contextlib
 import io
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +23,6 @@ def test_it_prints_what_python_prints(program: Path, fixed_folder: Path):
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -78,7 +76,6 @@ def main():
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -106,7 +103,6 @@ def main():
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -135,7 +131,6 @@ def main():
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -164,7 +159,6 @@ def main() raise IoError:
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.splitlines() == ["['tea', '', 'coffee']", "read failed"]
@@ -194,7 +188,6 @@ def main() raise IoError:
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert ran.returncode == 0, ran.stderr
     assert (tmp_path / "result.txt").read_bytes() == b"tea\ntea\ntea\n"
@@ -220,7 +213,6 @@ def main() raise IoError:
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.splitlines() == ["1", "4", "10"]
@@ -248,7 +240,6 @@ def main():
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.splitlines() == ["['a', 'b'] milk", "3", "7"]
@@ -274,7 +265,6 @@ def main():
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert (ran.returncode, ran.stdout) == (0, "yes off\n"), ran.stderr
 
@@ -318,7 +308,6 @@ def test_an_assert_shows_what_it_compared(tmp_path: Path, fixed_folder: Path):
             [sys.executable, "-m", "carnelian", "run", program],
             capture_output=True,
             encoding="utf-8",
-            env={**os.environ, "CARNELIAN_STEPS": "1"},
             cwd=fixed_folder,
             check=False,
         )
@@ -413,7 +402,6 @@ def across_files(tmp_path: Path, library: str, program: str) -> str:
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert ran.returncode == 0, ran.stderr
     return ran.stdout
@@ -482,7 +470,6 @@ def main():
     subprocess.run(
         [sys.executable, "-m", "carnelian", "run", source],
         cwd=tmp_path,
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         check=True,
     )
 
@@ -503,7 +490,6 @@ def test_rebinding_a_stored_capture_is_refused(tmp_path: Path, replacement: str)
         [sys.executable, "-m", "carnelian", "check", file],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
     )
     assert checked.returncode == 1
     assert "a stored function" in checked.stderr and "`seen`" in checked.stderr
@@ -528,7 +514,6 @@ def test_rust_gets_what_is_handed_over_as_it_comes(tmp_path: Path, fixed_folder:
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -579,7 +564,6 @@ def test_a_loop_stops_when_entries_come_or_go(loop: str, tmp_path: Path, fixed_f
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -625,7 +609,6 @@ def test_an_object_of_another_file_is_written_once(tmp_path: Path, fixed_folder:
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )
@@ -656,7 +639,6 @@ def test_a_name_for_what_would_move_stops(tmp_path: Path, fixed_folder: Path):
         [sys.executable, "-m", "carnelian", "run", program],
         capture_output=True,
         encoding="utf-8",
-        env={**os.environ, "CARNELIAN_STEPS": "1"},
         cwd=fixed_folder,
         check=False,
     )

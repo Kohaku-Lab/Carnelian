@@ -65,8 +65,8 @@ fn is_other(step: &Step, to: usize) -> bool {
     }
 }
 
-/// For each slot, whether it gets a value that nobody looks at, or has one from the start.
-pub fn unread(body: &Body) -> Vec<bool> {
+/// Unread values by slot, and writes to owned fields that nobody looks at afterwards.
+pub fn unread(body: &Body, homes: &Homes) -> (Vec<bool>, bool) {
     let graph = Graph::new(body);
     let at = |line: usize| &graph.lines[line].step;
     let comes_to = |line: usize, holds: &mut Vec<bool>| {
@@ -75,9 +75,13 @@ pub fn unread(body: &Body) -> Vec<bool> {
     };
     let behind = backwards(&graph, body.slots.len(), comes_to);
 
+    let mut replaced = false;
     let mut unread = vec![false; body.slots.len()];
     for (line, behind) in behind.iter().enumerate() {
         fills(at(line)).iter().for_each(|(slot, _)| unread[*slot] |= !behind[*slot]);
+        if let Step::Put { place, .. } = at(line) {
+            replaced |= homes.kinds[place.root] == Home::Own && !behind[place.root];
+        }
     }
 
     let mut first = behind.first().cloned().unwrap_or_else(|| vec![false; body.slots.len()]);
@@ -86,5 +90,5 @@ pub fn unread(body: &Body) -> Vec<bool> {
     }
     let given = body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
     given.for_each(|(slot, _): (Slot, _)| unread[slot] |= !first[slot]);
-    unread
+    (unread, replaced)
 }

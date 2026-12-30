@@ -34,6 +34,11 @@ impl Errors {
                 }
             }
 
+            if let Some(parent) = inherited(program, function, class) {
+                implementations.push((full(function, class), parent));
+                continue;
+            }
+
             let info = match function.raises.as_slice() {
                 [] => continue,
                 [error] => Raised { ty: error_type(program, error), cases: Vec::new() },
@@ -83,6 +88,29 @@ impl Errors {
     pub fn cases(&self, full: &str) -> &[(String, String)] {
         self.entries.get(full).map_or(&[], |one| &one.cases)
     }
+}
+
+/// An override has the same error set as the first method of that name in the family.
+fn inherited(program: &Program, method: &Function, class: Option<&str>) -> Option<String> {
+    if method.raises.len() < 2 || method.receiver.is_none() || method.name == crate::check::INIT {
+        return None;
+    }
+    let find =
+        |path: &str| program.classes.iter().chain(&program.others).find(|c| c.name.path == path);
+    let mut parent = find(class?)?.parent.as_deref();
+    let mut raised = None;
+
+    while let Some(name) = parent {
+        let class = find(name)?;
+        if let Some(base) = class.methods.iter().find(|one| one.name == method.name) {
+            if base.raises != method.raises {
+                break;
+            }
+            raised = Some(full(base, Some(name)));
+        }
+        parent = class.parent.as_deref();
+    }
+    raised
 }
 
 /// The names exported by another module as seen along the path to it.

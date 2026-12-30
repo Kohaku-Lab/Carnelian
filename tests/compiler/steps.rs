@@ -23,7 +23,6 @@ fn programs() -> Vec<PathBuf> {
 /// Each program does what its text says, in that order.
 #[test]
 fn steps() {
-    std::env::set_var("CARNELIAN_STEPS", "1");
     let is_new = std::env::var_os("CARNELIAN_BLESS").is_some();
     let mut wrong = Vec::new();
 
@@ -56,7 +55,6 @@ fn steps() {
 /// Every line that says `# wrong` is refused, and no other one is.
 #[test]
 fn refused() {
-    std::env::set_var("CARNELIAN_STEPS", "1");
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/steps/refused");
     let mut count = 0;
 
@@ -82,7 +80,6 @@ fn refused() {
 /// Behind each function stand the parameters that stay with the caller, as in `# lends xs, other`.
 #[test]
 fn lent_parameters() {
-    std::env::set_var("CARNELIAN_STEPS", "1");
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/steps/lent");
     let mut count = 0;
 

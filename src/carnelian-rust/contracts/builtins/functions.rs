@@ -138,6 +138,7 @@ fn of_clone(first: &Type) -> Contract {
 
         Type::Str => Contract::of("{0}.to_owned()"),
         Type::Bytes => Contract::of("{0}.to_vec()"),
+        Type::Rust(_) => Contract::of("{0}.clone()").gives(Gives::New),
         first if first.is_plain() => Contract::of("{0}"),
         _ => Contract::of("carnelian_std::Apart::apart({0})").gives(Gives::New),
     }

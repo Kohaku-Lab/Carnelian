@@ -6,19 +6,20 @@ use crate::form::inline::does::{
     changes, changes_any, does, gives_away, holds, itself, may_stop, Does,
 };
 use crate::form::inline::said::{count_value, said_once};
+use crate::form::plain::Places;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
 /// Puts values where they are used, in the lines of a function. `temporary` are the names that no program says.
-pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
+pub fn inline(lines: &mut Vec<Stmt>, temporary: &HashSet<String>, places: Places) {
     let once = said_once(lines, temporary);
-    block(lines, &once);
+    block(lines, &once, places);
 }
 
 /// The lines of one block, from the last to the first, so that what is put into a line can go on with it.
-fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
+fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>, places: Places) {
     for line in lines.iter_mut() {
-        line.kind.blocks_mut().into_iter().for_each(|below| block(below, once));
-        line.kind.values_mut().into_iter().for_each(|value| inside(value, once));
+        line.kind.blocks_mut().into_iter().for_each(|below| block(below, once, places));
+        line.kind.values_mut().into_iter().for_each(|value| inside(value, once, places));
     }
 
     let mut at = lines.len();
@@ -42,6 +43,11 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
             continue;
         };
 
+        if !places.same_line(lines[at].span, lines[user].span)
+            && (does(value) == Does::Acts || may_stop(value))
+        {
+            continue;
+        }
         let taken = lines.remove(at);
         if let StmtKind::Let { name, value: Some(value), .. } = taken.kind {
             put(&mut lines[user - 1].kind, &name, value);
@@ -50,9 +56,9 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
 }
 
 /// The blocks that stand in a value.
-fn inside(value: &mut Expr, once: &HashSet<String>) {
-    value.change_lines(|lines| block(lines, once));
-    value.all_parts_mut().into_iter().for_each(|part| inside(part, once));
+fn inside(value: &mut Expr, once: &HashSet<String>, places: Places) {
+    value.change_lines(|lines| block(lines, once, places));
+    value.all_parts_mut().into_iter().for_each(|part| inside(part, once, places));
 }
 
 /// Whether a line uses a name in one of its values, on every way through them.
@@ -270,6 +276,7 @@ fn replace(of: &mut Expr, name: &str, value: &mut Option<Expr>, at: At) {
                 Expr::Borrow(_) | Expr::Format { .. } | Expr::Cast { .. } | Expr::As { .. } => {
                     At::Open
                 }
+                Expr::Call { .. } => At::Open,
                 Expr::Help { helper, .. } if helper.takes_any() => At::Open,
                 _ => At::Known,
             };

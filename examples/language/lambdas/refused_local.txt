@@ -3,7 +3,8 @@ refused.crn:16:28: type: cannot yet pass `more` to another function because `ste
 16 |     return applied([1, 2], more)
    |                            ^^^^
 
-refused.crn:27:21: type: cannot yet pass `counted` to another function because `calls` gets a new value
+refused.crn:24:9: type: a function in another one gives `calls` no new value
    |
-27 |     applied([1, 2], counted)
-   |                     ^^^^^^^
+24 |         calls += 1
+   |         ^^^^^^^^^^
+   = give it back: return calls + 1

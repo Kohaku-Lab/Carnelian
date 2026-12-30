@@ -3,7 +3,6 @@
 import contextlib
 import hashlib
 import io
-import os
 import re
 import runpy
 import subprocess
@@ -32,10 +31,6 @@ from crates import (
     to_rust,
 )
 
-BY_STEPS = "CARNELIAN_STEPS" in os.environ
-READABLE_RUST = pytest.mark.xfail(
-    BY_STEPS, strict=True, reason="Step 3: readable Rust (271 lines, limit 150)"
-)
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 PYTHON = EXAMPLES / "language" / "python"
@@ -142,19 +137,14 @@ def binary() -> Path:
     """Each example as a program: a topic with its own `main`, the others with their `main.rs`."""
     programs = {}
     for topic in TOPICS:
-        module = f"mod made {{\n{standalone(source(topic))}}}\n"
+        module = f"pub mod made {{\n{standalone(source(topic))}}}\n"
         programs[topic.name] = module + "fn main() {\n    made::main()\n}\n"
 
     for program in PROGRAMS:
         line = f"mod {program.name};\n"
         main = (program / "main.rs").read_text(encoding="utf-8")
-        if not BY_STEPS and program.name == "inventory":
-            main = main.replace("InventoryRef", "Inventory").replace("let shop", "let mut shop")
-            main = main.replace("shop.borrow_mut()", "shop").replace(
-                "use carnelian_std::own::At;", ""
-            )
         assert line in main
-        module = f"mod {program.name} {{\n{standalone(source(program))}}}\n"
+        module = f"pub mod {program.name} {{\n{standalone(source(program))}}}\n"
         programs[program.name] = main.replace(line, module)
     return build_group("examples", programs)
 
@@ -231,13 +221,13 @@ def test_what_is_refused_gets_its_message():
 
     for topic in refused:
         program = "refused.crn"
-        if BY_STEPS and (topic / "refused_steps.crn").exists():
+        if (topic / "refused_steps.crn").exists():
             local = carnelian("check", program, folder=topic)
             assert local.returncode == 1
             assert local.stderr == (topic / "refused_local.txt").read_text(encoding="utf-8") + "\n"
             program = "refused_steps.crn"
         expected = topic / "refused.txt"
-        if BY_STEPS and (topic / "refused_steps.txt").exists():
+        if (topic / "refused_steps.txt").exists():
             expected = topic / "refused_steps.txt"
         ran = carnelian("check", program, folder=topic)
         assert ran.returncode == 1, topic.name
@@ -302,7 +292,9 @@ def folder() -> Iterator[Path]:
         yield Path(made)
 
 
-@READABLE_RUST
+@pytest.mark.xfail(
+    strict=True, reason="README:174 uses a slice, but list[User] shares UserRef values"
+)
 def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     file = folder / "users.crn"
     program = next(block for block in readme_blocks("python") if "def top_names" in block)
@@ -313,7 +305,9 @@ def test_the_readme_shows_the_rust_it_becomes(folder: Path):
     assert shown in to_rust(file)
 
 
-@READABLE_RUST
+@pytest.mark.xfail(
+    strict=True, reason="README:347–348 uses slices and Box instead of shared lists and Rc"
+)
 def test_the_readme_shows_what_traits_and_open_types_become(folder: Path):
     file = folder / "prices.crn"
     program = next(block for block in readme_blocks("python") if "trait Discount" in block)
@@ -411,7 +405,7 @@ fn main() {
     db.execute_batch("CREATE TABLE users(n); CREATE TABLE people(n);").unwrap();
     db.execute_batch("INSERT INTO people VALUES(1);").unwrap();
     assert_eq!(database::people(&db).unwrap(), 1);
-    assert!(empty::is_empty(&db).unwrap());
+    assert!(empty::is_empty(&std::rc::Rc::new(db.into())).unwrap());
     assert_eq!(clock::elapsed_sum(&[3, 4]).0, 7);
     assert_eq!(numbers::numbers("3a5").unwrap(), [3, 5]);
     copying::copied("port", "copy").unwrap();
@@ -555,10 +549,7 @@ def test_the_documentation_runs(folder: Path):
     heads = [
         f"pub mod {name};" for name in programs if "/" not in name and name not in {"shop", "index"}
     ]
-    host = GUIDE_MAIN
-    if BY_STEPS:
-        host = host.replace("empty::is_empty(&db)", "empty::is_empty(&std::rc::Rc::new(db.into()))")
-    renew(src / "main.rs", "\n".join(heads) + host)
+    renew(src / "main.rs", "\n".join(heads) + GUIDE_MAIN)
     binary = cargo_build(project, "--bin", "guide") / "guide"
     subprocess.run(
         ["cargo", "test", "--quiet", "--lib"], cwd=project, env=environment(), check=True
@@ -581,24 +572,28 @@ def test_the_documentation_runs(folder: Path):
     assert ran.stdout == "HELLO ANN\nHELLO ANN\n", ran.stderr
 
 
-def test_the_readme_shows_real_messages(folder: Path):
+def refused_programs():
+    """Each rejected example and its diagnostic as printed in the README."""
     refused = [block for block in readme_blocks("python") if block.startswith("# Refused")]
-    messages = readme_blocks("text")
     assert refused
+    for program, message in zip(refused, readme_blocks("text"), strict=True):
+        name = program.splitlines()[0].removeprefix("# Refused: ")
+        if name.startswith("the list of the caller"):
+            mark = pytest.mark.xfail(
+                strict=True,
+                reason="README:231–233 shows a list comprehension instead of clone(scores)",
+            )
+            yield pytest.param(program, message, id=name, marks=mark)
+        else:
+            yield pytest.param(program, message, id=name)
 
-    for program, message in zip(refused, messages, strict=True):
-        (folder / "refused.crn").write_text(program, encoding="utf-8")
-        ran = carnelian("check", "refused.crn", folder=folder)
-        assert ran.returncode == 1
-        if BY_STEPS and program.startswith("# Refused: the list of the caller"):
-            message = """
-refused.crn:3:5: type: `scores` belongs to the caller, who would see the change
-  |
-3 |     scores.sort(reverse=True)
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
-  = say so in the first line: mutable scores: list[float]
-  = change one of your own:   own = clone(scores)"""
-        assert (ran.stdout + ran.stderr).strip() == message.strip()
+
+@pytest.mark.parametrize("program, message", list(refused_programs()))
+def test_the_readme_shows_real_messages(folder: Path, program: str, message: str):
+    (folder / "refused.crn").write_text(program, encoding="utf-8")
+    ran = carnelian("check", "refused.crn", folder=folder)
+    assert ran.returncode == 1
+    assert (ran.stdout + ran.stderr).strip() == message.strip()
 
 
 def test_the_readme_shows_what_a_run_prints():
@@ -631,21 +626,20 @@ def shop_rust(folder: Path) -> str:
     (folder / "shop.crn").write_text(program, encoding="utf-8")
     (folder / "shop.log").write_text(readme_blocks("log")[0], encoding="utf-8")
 
-    return to_rust(folder / "shop.crn")
+    built = carnelian("build", "shop.crn", "-o", "shop.rs", folder=folder)
+    assert built.returncode == 0, built.stderr
+    return (folder / "shop.rs").read_text(encoding="utf-8")
 
 
-@READABLE_RUST
 def test_rust_uses_the_first_program_of_the_readme(shop_rust: str):
     """The Rust of the shop fits the size advertised in the README."""
     assert 130 <= len(shop_rust.partition("\nmod crn")[0].splitlines()) <= 150
 
 
+@pytest.mark.xfail(strict=True, reason="README:76–77 reads shared lists without borrowing them")
 def test_the_shop_runs_from_rust(folder: Path, shop_rust: str):
-    """Both generators expose the shop's Rust API, with different forms of the lists."""
+    """Rust uses the shop exactly as shown in the README."""
     use = next(block for block in readme_blocks("rust") if "use shop" in block)
-    if BY_STEPS:
-        use = use.replace("events.iter()", "events.borrow().iter()")
-        use = use.replace("best_customers(&events, 2)", "*best_customers(&events, 2).borrow()")
     built = build("readme", {"shop_user": f"pub mod shop {{\n{shop_rust}}}\n{use}"})
     ran = subprocess.run([built["shop_user"]], cwd=folder, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, ran.stderr

@@ -11,8 +11,6 @@ from pathlib import Path
 
 import pytest
 
-STEPS = os.getenv("CARNELIAN_STEPS") == "1"
-
 
 @pytest.fixture
 def folder() -> Iterator[Path]:
@@ -198,11 +196,7 @@ def main():
         code, _, error = run(folder, source)
         assert code != 0 and "belongs to the caller, who would see the change" in error, error
     conflict = program.replace("row.append(2)", "box[0].append(2)\n            print(row)")
-    if os.getenv("CARNELIAN_STEPS"):
-        assert run(folder, conflict) == (0, "[1, 2]\n[1, 2]\n[5, 2, 3, 4]\n", "")
-    else:
-        code, _, error = run(folder, conflict)
-        assert code != 0 and "also `row`, and both would change" in error, error
+    assert run(folder, conflict) == (0, "[1, 2]\n[1, 2]\n[5, 2, 3, 4]\n", "")
 
 
 def test_serde_collections_keep_their_order_and_check_their_items(folder: Path):
@@ -981,12 +975,8 @@ def main():
 """
     code, _, said = run(folder, program)
     assert code == 1
-    if STEPS:
-        # Somebody else may have what a function gives, and sees the change.
-        assert said.count("this has no name, so nobody would see the change") == 3, said
-        return
-    assert said.count("this has no name, so nobody would see the change") == 5, said
-    assert "this temporary may share what the method changes" in said
+    # Somebody else may have what a function gives, and sees the change.
+    assert said.count("this has no name, so nobody would see the change") == 3, said
 
 
 def test_list_order_only_checks_floats_up_to_the_first_difference(folder: Path):
@@ -1166,7 +1156,6 @@ def main():
     )
 
 
-@pytest.mark.xfail(STEPS, strict=True, reason="step 3: the last use of a text moves it")
 def test_membership_copies_nothing(folder: Path):
     """`in` and comparisons only look at items of a list."""
     borrowing = """
@@ -1287,7 +1276,7 @@ def main():
     )
 """
     code, _, err = run(folder, program)
-    line = 9 if STEPS else 8  # Python says 9, where the call stands.
+    line = 9  # The line of the call.
     assert code == 101
     assert err == (
         "Traceback (most recent call last):\n"
@@ -1493,9 +1482,6 @@ def main():
     )
     assert built.returncode == 0, built.stderr
     rust = out.read_text(encoding="utf-8")
-    if not STEPS:
-        assert "talks.sort_by_key(begins);" in rust
-        assert "talks.sort_by_key(Talk::size);" in rust
     assert "Arc<" not in rust
 
     program = """
@@ -1645,14 +1631,12 @@ async def main() raise ParseError:
         "a `key` takes one item",
         "`two` also needs `b`",
         "a `key` is a function for one item, and this is int",
-        *([] if STEPS else ["this looks at `xs` while it is being sorted"]),
         "`int` may fail, and cannot be used as a callback",
         "`Talk.bump` changes what it is given, and such a function cannot",
     ):
         assert expected in err, (expected, err)
 
 
-@pytest.mark.skipif(not STEPS, reason="only by the steps")
 def test_a_list_is_empty_while_its_keys_are_worked_out(folder: Path):
     """As in Python, whatever name the key sees the list by, and nobody may add to it."""
     program = """class Row:
@@ -1692,7 +1676,6 @@ def main():
     assert "main.crn:31: the list changed while it was being sorted" in error
 
 
-@pytest.mark.skipif(not STEPS, reason="only by the steps")
 def test_a_name_of_rust_that_nobody_uses(folder: Path):
     program = """def used(fn: int, n: int) -> int:
     n = 5
@@ -1708,7 +1691,6 @@ def main():
     assert run(folder, program) == (0, "5 3\n", "")
 
 
-@pytest.mark.skipif(not STEPS, reason="only by the steps")
 def test_things_right_inside_of_a_list_are_sorted_by_a_key(folder: Path):
     program = """class Player:
     hp: int

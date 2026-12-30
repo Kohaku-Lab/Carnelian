@@ -1,6 +1,5 @@
 """What was at a place is let go when the place can be used again, as in Python."""
 
-import os
 import shutil
 from pathlib import Path
 
@@ -12,10 +11,10 @@ WAYS = {
     "bells.pop(0)": True,
     "bells.pop()": True,
     'bells.pop("a")': True,
-    "door.bell = bell": False,
-    "door.spare = None": False,
-    "bells[0] = bell": False,
-    'bells["a"] = bell': False,
+    "door.bell = bell": True,
+    "door.spare = None": True,
+    "bells[0] = bell": True,
+    'bells["a"] = bell': True,
     "bells[0:1] = other": False,
     "bells[:] = [bells[1]]": False,
     'del bells["a"]': False,
@@ -25,10 +24,6 @@ WAYS = {
     "bells.update(other)": False,
 }
 BUG = pytest.mark.xfail(strict=True, reason="BUG: a step has to name the old value before it")
-
-pytestmark = pytest.mark.skipif(
-    os.getenv("CARNELIAN_STEPS") != "1", reason="objects are pointers only when made from steps"
-)
 
 
 @pytest.fixture(scope="module")

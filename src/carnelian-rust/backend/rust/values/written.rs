@@ -30,11 +30,17 @@ pub fn written(parts: &[Result<String, Expr>], around: u8) -> String {
         }
     }
 
-    match around > 0 && is_loose(&text) {
-        true => format!("({text})"),
-        false if around == 0 => unwrapped(&text).to_owned(),
-        false => text,
+    if around > 0 {
+        return if is_loose(&text) { format!("({text})") } else { text };
     }
+    // Only brackets in the template can enclose it. A hole may contain arbitrary Rust literals.
+    if text.starts_with('(') && text.ends_with(')') {
+        let shape = parts.iter().map(|part| part.as_deref().unwrap_or("_")).collect::<String>();
+        if unwrapped(&shape) != shape {
+            return text[1..text.len() - 1].to_owned();
+        }
+    }
+    text
 }
 
 /// A text without brackets that are around all of it. A tuple keeps its own.

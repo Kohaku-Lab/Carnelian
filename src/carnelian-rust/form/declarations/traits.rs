@@ -50,6 +50,7 @@ impl File<'_> {
 
         for name in &program.any_classes {
             let Some(&base) = by_name.get(name.as_str()) else { continue };
+
             let kinds = program
                 .classes
                 .iter()
@@ -60,19 +61,13 @@ impl File<'_> {
             let fields = base
                 .fields
                 .iter()
-                .filter(|p| is_public(&p.name))
                 .map(|p| (layout::field_name(&p.name), layout::field(p), p.ty.is_plain()))
                 .collect();
 
             let methods = base
                 .methods
                 .iter()
-                .filter(|m| {
-                    m.contract.is_none()
-                        && m.receiver.is_some()
-                        && m.generics.is_empty()
-                        && is_public(&m.name)
-                })
+                .filter(|m| in_family(m))
                 .map(|m| self.head(m, Some(name)))
                 .collect();
 
@@ -167,6 +162,16 @@ fn forward(contract: &str, method: &rust::Function) -> rust::Function {
     let value = rust::Expr::Call { function, args };
     result.body = vec![rust::Stmt { span: method.span, kind: rust::StmtKind::Return(Some(value)) }];
     result
+}
+
+/// Instance methods available on a family, excluding the copies made for `super()`.
+fn in_family(method: &program::Function) -> bool {
+    method.contract.is_none()
+        && method.above_of.is_none()
+        && method.receiver.is_some()
+        && method.generics.is_empty()
+        && method.name != crate::check::INIT
+        && !method.name.starts_with("__")
 }
 
 /// Whether a class belongs to this family.

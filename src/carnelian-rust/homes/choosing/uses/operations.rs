@@ -18,6 +18,25 @@ pub fn operation(body: &Body, does: &Does, args: &[Slot], into: Option<Slot>) ->
     row(does, first, args.get(1).map(ty), gives, args.len())
 }
 
+/// The arithmetic traits of Rust take both operands by value.
+fn arithmetic(op: Op, first: &Type, second: Option<&Type>, gives: &Type) -> Option<Contract> {
+    if !matches!(first.bare(), Type::Rust(_))
+        && !matches!(second.map(Type::bare), Some(Type::Rust(_)))
+    {
+        return of_operator(op, first.bare(), gives.bare());
+    }
+
+    let rust = match op {
+        Op::Add => "{0} + {1}",
+        Op::Subtract => "{0} - {1}",
+        Op::Multiply => "{0} * {1}",
+        Op::Divide => "{0} / {1}",
+        Op::Remainder => "{0} % {1}",
+        _ => return None,
+    };
+    Some(Contract::of(rust).uses(&[Use::Take]))
+}
+
 /// An operation on the types at this call site.
 fn row(
     does: &Does,
@@ -34,7 +53,8 @@ fn row(
         Await(inner) => return row(inner, first, second, gives, arity),
         Builtin(function) => of_function(*function, first, arity),
         Part(method) => of_method(*method, first.bare(), arity.checked_sub(1)?)?,
-        Compute(op) => of_operator(*op, first.bare(), gives.bare())?,
+
+        Compute(op) => arithmetic(*op, first, second, gives)?,
         Join => of_operator(Op::Add, first, gives)?,
         Repeat => of_operator(Op::Multiply, first, gives)?,
 

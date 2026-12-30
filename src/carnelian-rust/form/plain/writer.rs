@@ -37,6 +37,7 @@ pub struct Plain<'a> {
     /// By the number of the slot.
     pub(super) changing: Vec<bool>,
     pub(super) unread: Vec<bool>,
+    replaced: bool,
     /// The loops, scopes and `try` around the line at hand, from the outside in.
     pub(super) frames: Vec<Frame<'a>>,
     /// The labels that something goes to.
@@ -99,7 +100,7 @@ impl<'a> Plain<'a> {
         helpers: &'a mut BTreeSet<Helper>,
     ) -> Self {
         let begins = Begins::new(body);
-        let unread = unread(body);
+        let (unread, replaced) = unread(body, homes);
         let anywhere = anywhere(program, (function, class), body);
         let is_me = function.receiver.is_some() && anywhere.first() == Some(&true);
         let names = Names::new(program, (function, is_me), body, &unread);
@@ -119,6 +120,7 @@ impl<'a> Plain<'a> {
             temporary: HashSet::new(),
             changing: changing(body, homes, &begins),
             unread,
+            replaced,
             begins,
 
             frames: Vec::new(),
@@ -147,6 +149,7 @@ impl<'a> Plain<'a> {
 
     /// Writes the lines of the function, and what its head says about the parameters.
     pub fn write(&mut self, made: &mut rust::Function) {
+        made.is_replaced = self.replaced;
         let given = self.body.slots.iter().enumerate().filter(|(_, kept)| kept.given.is_some());
         let given: Vec<Slot> = given.map(|(slot, _)| slot).collect();
         let is_me = usize::from(made.receiver.is_some());

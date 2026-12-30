@@ -4,6 +4,12 @@ refused.crn:6:12: type: a file is opened by `with`, which closes it again
   |            ^^^^
   = how it is written: with open(path) as file:
 
+refused.crn:13:5: type: `file` was closed at the end of its `with`
+   |
+13 |     file.write("two") or raise
+   |     ^^^^
+   = use it in the lines below: with ... as file:
+
 refused.crn:18:14: type: this file is open to be read
    |
 18 |         file.write("one") or raise

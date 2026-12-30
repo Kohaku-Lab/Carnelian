@@ -85,7 +85,8 @@ fn holds(out: &mut Rust, one: &Struct) {
     }
 
     let holds = &one.abilities.holds;
-    out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.data), origin);
+    let word = if one.public { "pub " } else { "pub(crate) " };
+    out.line(0, &format!("{word}struct {}{holds} {{", one.data), origin);
     for field in &one.fields {
         let text = format!("{}{}: {},", public(field.public), field.name, field.ty);
         out.line(1, &text, Some(field.span));
@@ -100,7 +101,8 @@ fn holds(out: &mut Rust, one: &Struct) {
 fn handle(out: &mut Rust, one: &Struct) {
     let traits = one.can.iter().filter(|one| matches!(one.as_str(), "Clone" | "PartialEq" | "Eq"));
     let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
-    let (word, name) = (public(one.public), &one.name);
+    let word = if one.public { "pub " } else { "pub(crate) " };
+    let name = &one.name;
     let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     let holds = &one.abilities.holds;
     let pointer = pointer(one);

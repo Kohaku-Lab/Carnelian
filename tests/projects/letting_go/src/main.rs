@@ -6,8 +6,6 @@ use carnelian_std::Dict;
 use letting_go::bell::Bell;
 use letting_go::shelf::{self, DoorRef};
 
-type One = Rc<RefCell<Bell>>;
-
 /// How often a bell has rung, and whether what it was in could be read each time.
 #[derive(Clone, Default)]
 struct Seen(Rc<Cell<(u32, u32)>>);
@@ -19,15 +17,15 @@ impl Seen {
     }
 }
 
-fn quiet() -> One {
-    Rc::new(RefCell::new(Bell::new(|| ())))
+fn quiet() -> Bell {
+    Bell::new(|| ())
 }
 
 fn in_door(run: impl Fn(&DoorRef)) -> (u32, u32) {
     let (door, seen) = (DoorRef::new(quiet(), None), Seen::default());
     let loud = |door: &DoorRef, seen: &Seen| {
         let (door, seen) = (door.clone(), seen.clone());
-        Rc::new(RefCell::new(Bell::new(move || seen.look(&*door))))
+        Bell::new(move || seen.look(&*door))
     };
     door.borrow_mut().bell = loud(&door, &seen);
     door.borrow_mut().spare = Some(loud(&door, &seen));
@@ -37,11 +35,11 @@ fn in_door(run: impl Fn(&DoorRef)) -> (u32, u32) {
     result
 }
 
-fn in_list(run: impl Fn(&Rc<RefCell<Vec<One>>>)) -> (u32, u32) {
+fn in_list(run: impl Fn(&Rc<RefCell<Vec<Bell>>>)) -> (u32, u32) {
     let (list, seen) = (Rc::new(RefCell::new(Vec::new())), Seen::default());
     for _ in 0..2 {
         let (inner, seen) = (list.clone(), seen.clone());
-        list.borrow_mut().push(Rc::new(RefCell::new(Bell::new(move || seen.look(&*inner)))));
+        list.borrow_mut().push(Bell::new(move || seen.look(&*inner)));
     }
     run(&list);
     let result = seen.0.get();
@@ -49,10 +47,10 @@ fn in_list(run: impl Fn(&Rc<RefCell<Vec<One>>>)) -> (u32, u32) {
     result
 }
 
-fn in_dict(run: impl Fn(&Rc<RefCell<Dict<String, One>>>)) -> (u32, u32) {
+fn in_dict(run: impl Fn(&Rc<RefCell<Dict<String, Bell>>>)) -> (u32, u32) {
     let (dict, seen) = (Rc::new(RefCell::new(Dict::default())), Seen::default());
     let (inner, look) = (dict.clone(), seen.clone());
-    let bell = Rc::new(RefCell::new(Bell::new(move || look.look(&*inner))));
+    let bell = Bell::new(move || look.look(&*inner));
     dict.borrow_mut().insert("a".to_owned(), bell);
     run(&dict);
     let result = seen.0.get();

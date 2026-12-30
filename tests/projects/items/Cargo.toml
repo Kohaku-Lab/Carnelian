@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-carnelian-std = { path = "../../../src/carnelian-std" }
+carnelian-std = { path = "../../../src/carnelian-std", features = ["own"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tiny_http = "0.12"

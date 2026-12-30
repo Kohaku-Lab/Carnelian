@@ -54,7 +54,7 @@ def test_request_ownership(folder: Path):
         return subprocess.run(
             [sys.executable, "-m", "carnelian", "run", source],
             cwd=folder,
-            env={**os.environ, "CARNELIAN_STEPS": "1", "NO_PROXY": "127.0.0.1"},
+            env={**os.environ, "NO_PROXY": "127.0.0.1"},
             capture_output=True,
             encoding="utf-8",
         )
@@ -79,7 +79,11 @@ async def main():
             reused = run(program + "        print(reply.status())\n")
             assert reused.returncode == 1 and "`reply`" in reused.stderr, reused.stderr
             assert "E0382" not in reused.stderr
-            alias = run(program.replace("reply =", "other = request\n        reply ="))
+            another = program.replace("reply =", "other = request\n        reply =")
+            unused = run(another)
+            assert unused.returncode == 0, unused.stderr
+            assert unused.stdout == fresh.stdout
+            alias = run(another + "        again = await other.send() or stop\n")
             assert alias.returncode != 0 and "requests.crn:9:" in alias.stderr, alias.stderr
             assert "something else still has it" in alias.stderr, alias.stderr
         finally:

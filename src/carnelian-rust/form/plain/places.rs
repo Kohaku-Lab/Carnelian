@@ -43,6 +43,13 @@ impl<'a> Places<'a> {
         file.text[span.start..span.end].to_owned()
     }
 
+    /// Whether moving a call preserves its location in a traceback.
+    pub fn same_line(&self, one: Span, other: Span) -> bool {
+        let (file, line) = self.find(one);
+        let (other, at) = self.find(other);
+        file.name == other.name && line == at
+    }
+
     /// Whether two parts of the program have a line in common.
     pub fn meet(&self, one: Span, other: Span) -> bool {
         let lines = |span: Span| {

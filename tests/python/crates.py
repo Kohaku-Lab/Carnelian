@@ -85,7 +85,7 @@ def build_group(name: str, programs: dict[str, str]) -> Path:
     for case, rust in programs.items():
         module = f"case_{case}"
         renew(src / f"{module}.rs", rust + "\npub(super) fn run_case() { main() }\n")
-        modules.append(f"mod {module};")
+        modules.append(f"pub mod {module};")
         arms.append(f'        "{case}" => {module}::run_case(),')
 
     main = [

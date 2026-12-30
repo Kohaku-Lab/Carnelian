@@ -7,6 +7,7 @@ use crate::form::inline::{inline, leftover, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{gathering, heads, walking, Sources};
+use crate::form::plain::Places;
 use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::homes::Homes;
@@ -64,7 +65,13 @@ impl Nicer {
     }
 
     /// Writes the lines of a function more nicely. `temporary` are the names that no program says.
-    pub fn lines(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, known: &Known) {
+    pub fn lines(
+        self,
+        lines: &mut Vec<Stmt>,
+        temporary: &HashSet<String>,
+        known: &Known,
+        places: Places,
+    ) {
         if self.questions {
             closing(lines, known);
             asking(lines, known);
@@ -73,7 +80,7 @@ impl Nicer {
             heads(lines);
         }
         if self.inline {
-            inline(lines, temporary);
+            inline(lines, temporary, places);
         }
 
         // What a case asks stands in one line now, and what it does may still become shorter.
@@ -82,7 +89,7 @@ impl Nicer {
             cases(lines);
             if self.inline {
                 naming(lines, temporary);
-                inline(lines, temporary);
+                inline(lines, temporary, places);
             }
         }
 
@@ -100,7 +107,7 @@ impl Nicer {
         }
         if self.inline {
             leftover(lines, temporary);
-            inline(lines, temporary);
+            inline(lines, temporary, places);
             naming(lines, temporary);
         }
 

@@ -1,8 +1,7 @@
-"""Programs in `tests/corpus/due`: known mistakes, which move to `both` when they are repaired."""
+"""The regression programs in `tests/corpus/due` agree with Python."""
 
 import contextlib
 import io
-import os
 import subprocess
 from pathlib import Path
 
@@ -12,10 +11,8 @@ from crates import build, standalone
 
 DUE = Path(__file__).resolve().parents[1] / "corpus" / "due"
 PROGRAMS = sorted(DUE.glob("*.crn"))
-STEPS = os.getenv("CARNELIAN_STEPS") == "1"
 
 
-@pytest.mark.xfail(not STEPS, strict=True, reason="BUG: waits for the steps in place of `lower`")
 @pytest.mark.parametrize("program", PROGRAMS, ids=lambda program: program.stem)
 def test_what_is_due(program: Path):
     rust = (
@@ -24,6 +21,7 @@ def test_what_is_due(program: Path):
     path = build(f"due-{program.stem}", {program.stem: rust})[program.stem]
     ran = subprocess.run([path], capture_output=True, encoding="utf-8", check=False)
 
+    assert ran.returncode == 0, ran.stderr
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         as_python(program.read_text(encoding="utf-8")).main()

@@ -45,10 +45,14 @@ Files that import one another's types use the same Python class. An `export` lin
 ## Values and changes
 
 `mutable` makes changes visible to the caller, as with `tea.count` above. It also works for lists and dicts.
-A call that changes an object cannot take the same object again in another argument.
+Two arguments can refer to the same list. Changes through one are visible through the other.
+A `view` cannot overlap a mutable argument; Python raises `ValueError` before the call.
 
-Python holds a handle to the Rust object. Values you put into fields or read back from them are copies. To update
-a list field, assign the result back to the field:
+Python holds a handle to the Rust object. If `ann` is the team lead, changing `team.lead.hp` also changes
+`ann.hp`. Python may get another wrapper, so use `==`, not `is`. Use `copy.deepcopy` for a separate object.
+
+A list or dict read from a field is a read-only copy. The objects inside it still share their data.
+To update a list field, assign the result back to the field:
 
 ```py
 tea.tags = [*tea.tags, "green"]
@@ -129,26 +133,11 @@ def total(numbers: list[int]) -> int:
     return sum(numbers)
 ```
 
-If another thread accesses an object while a method is changing it, the conflicting access raises `RuntimeError`.
-It never sees a half-written object.
+Python threads can share exported objects. A worker can read or assign `tea.tags`, and the calling
+thread sees the new value when the worker finishes.
 
-### With the step generator (`CARNELIAN_STEPS=1`)
-
-An exported object belongs to the thread that made it. On that thread, changing `team.lead.hp` changes
-`ann.hp` if `ann` is the lead. The same holds when `best([ann])` returns `ann`. Python may get another
-wrapper, so use `==`, not `is`. Use `copy.deepcopy` for a separate object.
-
-A list or dict read from a field is a read-only copy. To add a player, assign the whole list:
-`team.players = [*team.players, ann]`. The players in the list still share their data with the original
-objects. A list returned from a function can be changed independently of the list passed to it.
-
-For a worker, pass values such as the name and score, then make the object in that worker. Using the
-original object in another thread raises `RuntimeError`, even if it is inside a list or dict. Release all
-references on the creating thread: if another thread discards the last Python reference, the object and
-what it holds can stay in memory for the rest of the process. This can accumulate in a long-running service.
-
-A function on plain values can still release the GIL, also where it works with lists, dicts and sets of
-plain values. It keeps the lock where it, or a function that it calls:
+A function can release the GIL while working with lists, dicts and sets of plain values.
+It keeps the lock where it, or a function that it calls:
 
 - uses an object, a function as a value, or a method
 - has lines of `rust:`

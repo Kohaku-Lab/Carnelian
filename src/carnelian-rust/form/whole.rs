@@ -157,7 +157,7 @@ impl<'a> Whole<'a> {
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned());
         let temporary = temporary.chain(plain.temporary.iter().cloned()).collect();
-        self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain));
+        self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain), self.places);
 
         let copies = std::mem::take(&mut plain.copies);
         self.copies.borrow_mut().extend(still_there(copies, &mut made.body, self.places));
