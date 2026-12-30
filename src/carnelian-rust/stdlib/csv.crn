@@ -27,7 +27,7 @@ def _validate(delimiter: str, quote: str) raise CsvError:
 
 def parse_csv[T](
     text: str, delimiter: str = ",", quote: str = '"', allow_extra: bool = True
-) -> list[T] raise CsvError:
+) -> own list[T] raise CsvError:
     """Reads one object per row, matching columns by name from the header."""
     rust:
         _validate(delimiter, quote)?;
@@ -35,7 +35,7 @@ def parse_csv[T](
             .map_err(|(line, column, message)| CsvError::new(line, column, message, String::new()))
 
 
-def to_csv[T](rows: list[T], delimiter: str = ",", quote: str = '"') -> str:
+def to_csv[T](rows: view list[T], delimiter: str = ",", quote: str = '"') -> str:
     """Writes a header and the public fields of each object in declaration order."""
     rust:
         if let Err(error) = _validate(delimiter, quote) {
@@ -66,9 +66,7 @@ def read_dicts(
         raise CsvError(error.line, error.column, error.message, path)
 
 
-def parse_rows(
-    text: str, delimiter: str = ",", quote: str = '"'
-) -> list[list[str]] raise CsvError:
+def parse_rows(text: str, delimiter: str = ",", quote: str = '"') -> list[list[str]] raise CsvError:
     """Reads LF or CRLF records, preserving line breaks inside quoted fields.
     A blank line is a row without fields, as in Python. An empty text holds no rows.
     Delimiter and quote must be distinct characters other than CR or LF.
@@ -76,12 +74,16 @@ def parse_rows(
     An unclosed quote is reported at the end of the input.
     """
     rows, starts = _read(text, delimiter, quote) or raise
-    return rows
+    out: list[list[str]] = []
+    while rows:
+        out.append(rows.pop())
+    out.reverse()
+    return out
 
 
 def _read(
     text: str, delimiter: str, quote: str
-) -> tuple[list[list[str]], list[int]] raise CsvError:
+) -> tuple[own list[own list[str]], own list[int]] raise CsvError:
     """Reads the rows of a text, and the line where each begins."""
     rust:
         _validate(delimiter, quote)?;

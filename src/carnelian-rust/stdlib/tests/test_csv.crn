@@ -15,6 +15,8 @@ def _check_records():
 
     mixed = parse_rows("a\r\nb\nc\r\n") or stop
     assert mixed == [["a"], ["b"], ["c"]]
+    mixed[1].append("more")
+    assert write_rows(mixed) == "a\r\nb,more\r\nc\r\n"
 
 
 def _check_empty_fields():
