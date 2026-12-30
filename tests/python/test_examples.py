@@ -440,9 +440,11 @@ def guide_programs() -> dict[str, str]:
         "discount": discount
         + "\n\ndef main():\n    assert best_price(10.0, [Percent(0.5), Voucher(3.0)]) == 5.0\n",
     }
-    # test_new.py runs the freight example in a new Rust library.
-    *rust, own = pages.pop("rust")
-    assert own.startswith("from rust.crate.")
+    # test_new.py runs these two examples in a new Cargo program and library.
+    *rust, shop, freight = pages.pop("rust")
+    assert shop.startswith("from rust.crate.catalog") and freight.startswith(
+        "from rust.crate.model"
+    )
     names = [
         "clock",
         "numbers",

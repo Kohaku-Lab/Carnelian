@@ -131,6 +131,26 @@ def test_new_projects_build_and_run():
     assert imported.returncode == 0 and imported.stdout == "Hello, python!\n", imported.stderr
 
 
+def test_shop_from_the_rust_guide(fixed_folder: Path):
+    """The guide's Carnelian entry point calls a Rust module beside it."""
+    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
+    section = guide.split("### Your own Rust in a program")[1].split("### ")[0]
+    catalog, declaration, program = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
+    made = run(sys.executable, "-m", "carnelian", "new", "shop", at=fixed_folder)
+    assert made.returncode == 0, made.stderr
+    project = fixed_folder / "shop"
+    use_this_source(project)
+
+    src = project / "src"
+    main = src / "main.rs"
+    text = main.read_text(encoding="utf-8").replace("include!", declaration + "\ninclude!")
+    main.write_text(text, encoding="utf-8")
+    (src / "catalog.rs").write_text(catalog, encoding="utf-8")
+    (src / "shop.crn").write_text(program, encoding="utf-8")
+    ran = run("cargo", "run", "--quiet", at=project)
+    assert ran.returncode == 0 and ran.stdout == "greentea\n", ran.stderr
+
+
 def test_freight_from_the_rust_guide(fixed_folder: Path):
     """The guide's Rust caller passes its own Ticket to a crate-level Carnelian function."""
     guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")

@@ -34,8 +34,8 @@ def numbers(text: str) -> list[int] raises RegexError, ParseError:
     return [int(found.as_str()) or raise for found in number.find_iter(text)]
 ```
 
-The compiler reads signatures from the version Cargo selects for the project. A standalone file uses the latest
-version. To import from a submodule, write `from rust.regex.bytes import Regex as BytesRegex`.
+In a project, run `cargo add regex` first. The compiler reads signatures from the version Cargo selects.
+A standalone file uses the latest version. To import from a submodule, write `from rust.regex.bytes import Regex as BytesRegex`.
 
 Some items require a Cargo feature. For `reqwest::blocking::Client` and `response.json[Order]()`,
 run `cargo add reqwest --features blocking,json`.
@@ -287,6 +287,36 @@ select them automatically.
 
 Run `cargo test` to include the `test_` functions. `carnelian cargo check` maps errors in generated Rust back to the
 `.crn` lines. Other Cargo commands work after `carnelian cargo` too.
+
+### Your own Rust in a program
+
+Run `carnelian new shop` and `cd shop`. Keep `main()` in `src/shop.crn` and put a Rust function in
+`src/catalog.rs`:
+
+```rust
+pub fn normalize(name: &str) -> String {
+    name.split_whitespace().collect::<String>().to_lowercase()
+}
+```
+
+In `src/main.rs`, add this line above `include!`:
+
+```rust
+pub mod catalog;
+```
+
+Replace `src/shop.crn` with:
+
+```python
+from rust.crate.catalog import normalize
+
+
+def main():
+    print(normalize("Green Tea"))
+```
+
+`cargo run` prints `greentea`. `rust.crate` names the Rust of this project, so run the project rather
+than the `.crn` file alone. To check the whole project, use `carnelian cargo check`.
 
 ### Types from the Rust beside it
 
