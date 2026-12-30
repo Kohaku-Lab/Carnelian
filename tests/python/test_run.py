@@ -32,6 +32,40 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_serde_collections_keep_their_order_and_check_their_items(folder: Path):
+    """A single file enables Serde for ordered collections, including fields of a record."""
+    program = """from rust.serde import Deserialize, Serialize
+from rust.serde_json import from_str, to_string
+
+
+@derive(Deserialize, Serialize)
+class User:
+    name: str
+
+
+@derive(Deserialize, Serialize)
+class Group:
+    names: set[str]
+
+
+def main():
+    users = from_str[list[User]]('[{"name":"tea"}]') or stop
+    print(users[0].name)
+    prices = from_str[dict[str, int]]('{"z":3,"a":1,"z":2}') or stop
+    print(to_string(prices) or stop)
+    items = from_str[set[str]]('["z","a","z"]') or stop
+    print(to_string(items) or stop)
+    group = from_str[Group]('{"names":["z","z","a"]}') or stop
+    print(to_string(group) or stop)
+"""
+    expected = 'tea\n{"z":2,"a":1}\n["z","a"]\n{"names":["z","a"]}\n'
+    code, output, error = run(folder, program)
+    assert (code, output, error) == (0, expected, ""), error
+    invalid = program.replace("@derive(Deserialize, Serialize)", "@derive(Serialize)", 1)
+    code, _, error = run(folder, invalid)
+    assert code != 0 and "Deserialize" in error and "list[User]" in error, error
+
+
 def test_imported_extension_traits_and_range_arguments(folder: Path):
     """Use imported methods on a generator and await an unnamed write future on loopback."""
     program = """from rust.rand import RngExt, rng

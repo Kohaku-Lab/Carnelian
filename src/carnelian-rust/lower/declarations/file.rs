@@ -36,7 +36,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         library: library(program, stands_alone),
         doc: program.doc.clone(),
         shows: lowerer.shows(program),
-        uses: lowerer.uses.iter().cloned().collect(),
+        uses: imports(&lowerer, program),
         distinct,
         callbacks: super::callbacks::aliases(&mut functions, &mut structs, &file.text),
         python,
@@ -61,6 +61,12 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         scans,
         copied: lowerer.copied,
     }
+}
+
+/// Imported traits and optional collection support needed by this module.
+fn imports(lowerer: &Lowerer<'_>, program: &Program) -> Vec<String> {
+    let serde = program.serde_collections.then(|| "carnelian_std::serde".to_owned());
+    lowerer.uses.iter().cloned().chain(serde).collect()
 }
 
 /// Names the nearest visible parent of each local and imported class from this file.

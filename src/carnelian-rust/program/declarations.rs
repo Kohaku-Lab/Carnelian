@@ -38,6 +38,8 @@ pub struct Program {
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     /// Whether runtime type tests need dynamic dispatch in this project.
     pub tests_types: bool,
+    /// Whether Rust reads or writes an ordered collection through Serde.
+    pub serde_collections: bool,
     /// Shifted span ranges for code copied from ancestor classes in other files.
     pub copied: Vec<CopiedSpan>,
     pub consts: Vec<Const>,

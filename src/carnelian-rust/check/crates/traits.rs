@@ -89,6 +89,7 @@ impl Checker {
         let is_general = of == CLONE || of == "std::fmt::Debug" || THREADS.contains(&of);
 
         Some(match (of, ty) {
+            _ if Self::serde_trait(of) => return self.serde_type(ty, of, &all),
             (PATH_LIKE, Type::Rust(one)) => one.path.starts_with("std::path::Path"),
             (PATH_LIKE, ty) => *ty == Type::Str,
             (BYTE_LIKE, ty) => matches!(ty, Type::Str | Type::Bytes),
@@ -174,9 +175,7 @@ impl Checker {
 
     /// What a value of a type gives when it is gone through, if it is an iterator of a crate.
     pub fn item_shape(&self, ty: &Type) -> Option<Shape> {
-        let Type::Rust(_) = ty else {
-            return None;
-        };
+        let Type::Rust(_) = ty else { return None };
         let (rule, chosen) = self.rule_for(ty, "std::iter::Iterator", DEEP)?;
         Some(with_types(rule.item.as_ref()?, &chosen))
     }

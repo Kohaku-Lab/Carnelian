@@ -100,6 +100,34 @@ def test_async_entry_point_runs_from_a_synchronous_rust_host(folder: Path):
     assert ran.returncode == 0 and ran.stdout == "42\n", ran.stderr
 
 
+def test_serde_feature_is_needed_only_for_serde_collections(folder: Path):
+    """A Serde call and a separate dictionary do not by themselves require the feature."""
+    project = copy("rust_only", folder)
+    manifest = project / "Cargo.toml"
+    change(manifest, "[dependencies]", '[dependencies]\nserde_json = "1"')
+    module = project / "src/read.crn"
+    source = """from rust.serde_json import from_str
+
+
+def read(text: str) -> list[str]:
+    return from_str[list[str]](text) or stop
+
+
+def prices() -> dict[str, int]:
+    return {"tea": 1}
+"""
+    module.write_text(source, encoding="utf-8")
+    built = run("cargo", "check", "--quiet", at=project)
+    assert built.returncode == 0, built.stderr
+    module.write_text(source.replace("list[str]", "dict[str, str]"), encoding="utf-8")
+    built = run("cargo", "check", "--quiet", at=project)
+    assert built.returncode != 0 and 'features = ["serde"]' in built.stderr, built.stderr
+    line = f'carnelian-std = {{ path = "{ROOT.as_posix()}/src/carnelian-std" }}'
+    change(manifest, line, line[:-2] + ', features = ["serde"] }')
+    built = run("cargo", "check", "--quiet", at=project)
+    assert built.returncode == 0, built.stderr
+
+
 def test_the_dependency_and_its_features_in_a_project(folder: Path):
     project = copy("rust_only", folder)
     manifest = project / "Cargo.toml"

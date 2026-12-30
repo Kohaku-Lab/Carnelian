@@ -27,6 +27,7 @@ impl Checker {
                 continue;
             };
 
+            self.serde_collections |= Self::uses_serde(ty, &one.traits);
             let choice = match one.traits.as_slice() {
                 [bound] if bound.starts_with("Into<") => {
                     let is_it =

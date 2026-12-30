@@ -58,6 +58,7 @@ pub fn check(
     plainly(&mut checker.found, &checker.copied_spans, &file.name);
     let exports = checker.exports();
     program.records = checker.records;
+    program.serde_collections = checker.serde_collections;
     (program, checker.found, exports)
 }
 

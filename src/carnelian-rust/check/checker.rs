@@ -100,6 +100,7 @@ pub struct Checker {
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     pub tests_types: bool,
+    pub serde_collections: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
     pub above_methods: HashSet<(String, String)>,
     /// Source file currently being checked.

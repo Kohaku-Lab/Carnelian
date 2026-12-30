@@ -373,8 +373,14 @@ The [inventory client](../../tests/projects/fetched/src/fetched.crn) uses
 `reply = await client.get(url).send() or raise`, checks the HTTP status, then reads
 `await checked.json[Stock]() or raise`. It uses `reqwest` with `json`, `serde` with `derive`
 and `tokio` with `rt,time,net`. The loop waits for each shop before contacting the next one.
+For a mapping of names to strings, use `data = await reply.json[dict[str, str]]() or stop`.
+Use `reply.json[list[User]]()` with `@derive(Deserialize)` on `User`. Serde maps `dict` to a map
+and `set` to a sequence, preserving insertion order. A repeated key updates its value in place.
+Single files enable the `serde` feature of `carnelian-std` when needed. In a Cargo project, add
+`"serde"` to that dependency's `features` list when reading or writing dictionaries or sets.
+
 For an unknown shape, import `Value` from `rust.serde_json` and use
-`data = await reply.json[Value]() or stop`. A Carnelian `dict` does not implement `DeserializeOwned`.
+`data = await reply.json[Value]() or stop`.
 To use `std.json` instead, read `body = await reply.text() or stop`, then `parse_json(body) or stop`.
 
 Import `StatusCode` directly from `rust.reqwest`. `reply.status().as_u16()` gives the numeric code.

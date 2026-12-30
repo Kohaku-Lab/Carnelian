@@ -6,6 +6,50 @@ use crate::syntax::tree::{Item, Name};
 use crate::types::{is_of_project, Type};
 
 impl Checker {
+    /// The Serde contracts understood by Rust and by its derive macros.
+    pub fn serde_trait(path: &str) -> bool {
+        let Some((root, part)) = path.split_once("::") else { return false };
+        matches!(root, "serde" | "serde_core")
+            && matches!(
+                part,
+                "ser::Serialize"
+                    | "de::Deserialize"
+                    | "de::DeserializeOwned"
+                    | "Serialize"
+                    | "Deserialize"
+            )
+    }
+
+    /// Whether the built-in type and its contents implement a Serde contract.
+    pub fn serde_type(&self, ty: &Type, of: &str, all: &dyn Fn(&[&Type]) -> bool) -> Option<bool> {
+        let writing = of.ends_with("::Serialize");
+        Some(match ty {
+            Type::Int
+            | Type::Float
+            | Type::Sized(_)
+            | Type::Str
+            | Type::Bool
+            | Type::Bytes
+            | Type::None => true,
+
+            Type::Maybe(part) | Type::List(part) => all(&[part]),
+            Type::Dict(key, value) => (writing || self.has_key(key)) && all(&[key, value]),
+            Type::Set(part) => (writing || self.has_key(part)) && all(&[part]),
+            Type::Tuple(parts) if parts.len() <= 16 => all(&parts.iter().collect::<Vec<_>>()),
+            _ => return None,
+        })
+    }
+
+    /// Whether an open Rust argument needs the Serde collection implementations.
+    pub fn uses_serde(ty: &Type, bounds: &[String]) -> bool {
+        bounds.iter().any(|of| Self::serde_trait(of)) && Self::has_collection(ty)
+    }
+
+    /// Whether a Serde operation needs an implementation from carnelian-std.
+    fn has_collection(ty: &Type) -> bool {
+        ty.has(&|part| matches!(part, Type::Dict(..) | Type::Set(_)))
+    }
+
     /// Notes requests for Copy and Eq before looking at any fields.
     pub(super) fn notes_derives(&mut self, item: &Item) {
         let derives = match item {
@@ -50,6 +94,14 @@ impl Checker {
     pub fn data_derives(&mut self, name: &Name, written: &[Name]) -> Vec<String> {
         let mut derives = self.derived(written);
         let of = &name.text;
+        let serde = self
+            .derived_traits
+            .get(of)
+            .is_some_and(|all| all.iter().any(|path| Self::serde_trait(path)));
+        if serde && self.parts_of_type(of).iter().any(|field| Self::has_collection(&field.ty)) {
+            self.serde_collections = true;
+        }
+
         let callback = self
             .parts_of_type(of)
             .iter()

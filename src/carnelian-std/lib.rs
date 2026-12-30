@@ -6,6 +6,8 @@
 mod csv;
 mod dict;
 mod records;
+#[cfg(feature = "serde")]
+mod serialization;
 mod set;
 
 #[cfg(feature = "bigint")]
@@ -20,6 +22,8 @@ pub mod http;
 pub mod log;
 #[cfg(feature = "random")]
 pub mod random;
+#[cfg(feature = "serde")]
+pub use serde;
 #[cfg(feature = "signal")]
 pub mod signal;
 #[cfg(feature = "term")]
