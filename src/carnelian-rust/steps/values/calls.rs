@@ -8,9 +8,13 @@ use crate::types::Type;
 
 /// Argument positions whose parameters are open types.
 fn open(args: &[Expr]) -> Vec<usize> {
-    let marked =
-        |(at, arg): (usize, &Expr)| matches!(arg.kind, ExprKind::Open { .. }).then_some(at);
-    args.iter().enumerate().filter_map(marked).collect()
+    fn is_open(arg: &Expr) -> bool {
+        match &arg.kind {
+            ExprKind::Lend(inner) | ExprKind::View(inner) => is_open(inner),
+            kind => matches!(kind, ExprKind::Open { .. }),
+        }
+    }
+    args.iter().enumerate().filter(|(_, arg)| is_open(arg)).map(|(at, _)| at).collect()
 }
 
 /// The places of the arguments that a function only borrows. The first is at `from`.

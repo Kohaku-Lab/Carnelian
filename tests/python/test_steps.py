@@ -135,9 +135,10 @@ def main() raise IoError:
     relay(out) or raise
     one(out) or raise
     counter = Counter()
+    same = counter
     relay(counter) or raise
     relay(counter) or raise
-    print(counter.count)
+    print(counter.count, same.count)
 """
     (tmp_path / "writers.crn").write_text(source, encoding="utf-8")
     ran = subprocess.run(
@@ -149,7 +150,7 @@ def main() raise IoError:
     )
     assert ran.returncode == 0, ran.stderr
     assert (tmp_path / "result.txt").read_bytes() == b"tea\ntea\ntea\n"
-    assert ran.stdout.splitlines() == ["16"]
+    assert ran.stdout.splitlines() == ["16 16"]
 
 
 def test_rust_writes_through_the_same_counter(tmp_path: Path):

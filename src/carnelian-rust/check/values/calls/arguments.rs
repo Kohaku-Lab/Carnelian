@@ -183,8 +183,13 @@ impl Checker {
         };
 
         let (ty, span) = (value.ty.clone(), value.span);
+        let looked_at = |value| {
+            let value = opened(value, param.is_open, matches!(param.ty, Type::Maybe(_)));
+            ExprKind::View(Box::new(value))
+        };
+
         let kind = match param.mode {
-            Mode::Read if param.is_view && self.by_steps => ExprKind::View(Box::new(value)),
+            Mode::Read if param.is_view && self.by_steps => looked_at(value),
             Mode::Read => return opened(value, param.is_open, matches!(param.ty, Type::Maybe(_))),
             Mode::Take => {
                 self.hands_on(&value, span.end);
@@ -201,7 +206,7 @@ impl Checker {
                 self.change_by_call(key, &value, &write_value(arg), span);
 
                 let value = match param.is_view && self.by_steps {
-                    true => Expr { kind: ExprKind::View(Box::new(value)), ty: ty.clone(), span },
+                    true => Expr { kind: looked_at(value), ty: ty.clone(), span },
                     false => value,
                 };
                 ExprKind::Lend(Box::new(value))

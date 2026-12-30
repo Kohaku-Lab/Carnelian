@@ -9,7 +9,7 @@ use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::{copy_name, method_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
-use crate::lower::stepped::{flow, is_pointed, is_shared, shared, shared_as, Stepped};
+use crate::lower::stepped::{flow, is_place, is_pointed, is_shared, shared, shared_as, Stepped};
 use crate::lower::types::any_name;
 use crate::lower::values::calls::in_brackets;
 use crate::program::{self, FileCall};
@@ -254,7 +254,25 @@ impl Stepped<'_, '_> {
     fn arguments(&mut self, args: &[Slot], open: &[usize], how: (&[usize], &[usize])) -> Vec<Expr> {
         let (views, changes) = how;
 
+        // An open type is the pointer to an object, which is what has the traits.
+        let is_object = |slot: Slot| {
+            let ty = &self.body.slots[slot].ty;
+            is_pointed(ty) && matches!(ty, Type::Class(..))
+        };
+        let lent = args.iter().enumerate().any(|(at, &slot)| {
+            let is_place = is_place(&self.body.slots[self.slots.of(slot)]);
+            let is_lent = self.is_view(slot) || is_place;
+            views.contains(&at) && open.contains(&at) && is_object(slot) && is_lent
+        });
+        if lent {
+            return vec![self.no_rust("an object that is lent, for a type that is open")];
+        }
+
         let arg = |(at, &slot): (usize, &Slot)| match views.contains(&at) {
+            true if open.contains(&at) && is_object(slot) => match changes.contains(&at) {
+                true => self.low.lend_receiver(&self.local(slot)),
+                false => self.looked_at(slot),
+            },
             true if self.is_view(slot) => Expr::Name(self.name(slot)),
             true if changes.contains(&at) && is_pointed(&self.body.slots[slot].ty) => {
                 Expr::BorrowMut(Box::new(self.changed(slot).deref()))
