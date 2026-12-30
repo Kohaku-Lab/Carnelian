@@ -77,6 +77,7 @@ def check_trim_split_and_partition():
 
     print("a/b/c".split("/", 1), "a/b/c".rsplit("/", 1), "a/b/c".rsplit("/", 0))
     print("a/b/c".rsplit("/", -1), "a/b/c".rsplit("/"), "  a  b  c  ".rsplit())
+    print("aaa".split("aa"), "aaa".rsplit("aa"), "aaaa".rsplit("aaa", 1))
     print("  a  b  c  ".split(None, 1), "  a  b  c  ".rsplit(None, 1))
     print("  a  b  c  ".rsplit(maxsplit=1), "   ".rsplit(None, 1), "".rsplit(None, 1))
     print("漢/字/串".rsplit("/", 1), "a/b/c".split("/", maxsplit=1))

@@ -143,13 +143,15 @@ impl Lowerer<'_> {
         span: Span,
     ) -> Expr {
         match &arg.kind {
-            ExprKind::Some(inner) => {
-                let sep = text(self.value(inner));
+            ExprKind::Some(inner) => self.text_split_one(of_ref, inner, from_right, span),
+            _ if arg.ty == Type::Str && !from_right => {
+                let sep = text(self.value(arg));
                 self.help(Helper::Split, vec![of_ref, sep, self.line(span)])
             }
             _ if arg.ty == Type::Str => {
-                let sep = text(self.value(arg));
-                self.help(Helper::Split, vec![of_ref, sep, self.line(span)])
+                let sep = Expr::call("Some", text(self.value(arg)));
+                let given = vec![of_ref, sep, Expr::Int(-1), Expr::Bool(true), self.line(span)];
+                self.help(Helper::SplitN, given)
             }
 
             _ => {
