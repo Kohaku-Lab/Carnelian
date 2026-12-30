@@ -2,7 +2,7 @@
 
 use crate::program::{Exit, RustCall, Spec};
 use crate::source::Span;
-use crate::steps::place::{Place, Seen, Shape};
+use crate::steps::place::{LentBy, Place, Seen, Shape};
 use crate::syntax::tree::{Comparison, Mode, Op, RustLine};
 use crate::types::builtins::{Function, Method};
 use crate::types::Type;
@@ -40,14 +40,6 @@ pub struct Kept {
     pub is_lent: bool,
     /// The function that gave it as a `view`.
     pub lent_by: Option<LentBy>,
-}
-
-/// A function that only lends what it gives.
-#[derive(Clone, Debug)]
-pub struct LentBy {
-    pub name: String,
-    /// Whether the list is new, and only the things in it are lent.
-    pub is_list: bool,
 }
 
 /// What a slot can hold.

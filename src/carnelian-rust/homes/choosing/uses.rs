@@ -63,7 +63,10 @@ impl Uses {
                 } else {
                     uses.wants.push((*from, Want::Use(Use::Keep)));
                     uses.wants.push((place.root, Want::Use(Use::Change)));
-                    uses.links(&place.path);
+                    match place.path.as_slice() {
+                        [Link::Key(key)] => uses.wants.push((*key, Want::Use(Use::Keep))),
+                        path => uses.links(path),
+                    }
                 }
             }
 
@@ -131,7 +134,12 @@ impl Uses {
         let parts = what.parts().into_iter();
         self.wants.extend(parts.map(|part| (part, Want::Use(Use::Keep))));
 
-        let from = if matches!(what, Make::Const { .. }) { From::Anyone } else { From::New };
+        let from = match what {
+            Make::Const { .. } => From::Anyone,
+            // It stands in the program for good, and everybody only looks at it there.
+            Make::Text(_) | Make::Written(_) | Make::Bytes(_) => From::Inside(Vec::new()),
+            _ => From::New,
+        };
         self.fills.push((into, from));
         if let Make::Closure { params, .. } = what {
             self.fills.extend(params.iter().map(|param| (*param, From::Anyone)));
@@ -152,7 +160,7 @@ impl Uses {
             }
 
             Does::New { .. } => {
-                self.wants.extend(args.iter().map(|arg| (*arg, given(body, *arg, false, &[], 0))));
+                self.wants.extend(args.iter().map(|arg| (*arg, Want::Use(Use::Keep))));
                 From::New
             }
             Does::Value => {
@@ -213,7 +221,7 @@ impl Uses {
         match contract.gives {
             Gives::Nothing | Gives::Value | Gives::Shared => From::New,
             // What comes out of something may still be somewhere else.
-            Gives::New if contract.use_of(0) == Use::Change => From::Anyone,
+            Gives::Pointer => From::Anyone,
             Gives::New => From::New,
 
             Gives::Part(at) | Gives::Piece(at) => From::Inside(there(&[at])),
@@ -275,7 +283,7 @@ fn contract<'a>(
             list(Method::Sort).unwrap_or_else(|| changes(&[Use::Change, Use::Look]))
         }
         // What comes next is in what it goes through, too.
-        Does::Next { .. } | Does::Entry(_) => only(&[Use::Change, Use::Look], Gives::New),
+        Does::Next { .. } | Does::Entry(_) => only(&[Use::Change, Use::Look], Gives::Pointer),
         Does::Walk => only(&[Use::Look], Gives::New),
         _ => return None,
     })

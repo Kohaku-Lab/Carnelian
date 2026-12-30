@@ -16,7 +16,7 @@ pub use operators::of_operator;
 pub fn of_method(method: Method, of: &Type, count: usize) -> Option<Contract> {
     match of {
         Type::List(_) => collections::of_list(method),
-        Type::Dict(..) => collections::of_dict(method),
+        Type::Dict(..) => collections::of_dict(method, count),
         Type::Set(_) => collections::of_set(method),
         Type::Str => texts::of_text(method, count),
         Type::Bytes => texts::of_bytes(method),

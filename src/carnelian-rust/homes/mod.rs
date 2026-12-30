@@ -22,7 +22,7 @@ mod reach;
 mod refused;
 mod state;
 
-pub use choosing::{effects, homes, text, AllEffects};
+pub use choosing::{effects, homes, text, AllEffects, From, Uses, Want};
 pub use held::{Held, Homes, Kind as Home, Layer, Opened};
 
 use std::collections::BTreeMap;

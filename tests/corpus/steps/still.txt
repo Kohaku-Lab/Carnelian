@@ -1,0 +1,82 @@
+before_the_end
+make t1 = Int(1)
+name number = t1
+scope 1:
+  name t2 = number
+  leave to the caller with t2
+at last:
+  make t3 = Int(2)
+  put number = t3
+
+same_list
+make t1 = Int(1)
+make t2 = [t1]
+name numbers = t2
+scope 1:
+  name t3 = numbers
+  leave to the caller with t3
+at last:
+  make t4 = Int(2)
+  call Part(Append)(numbers, t4)
+
+take
+call t1 = Part(Pop)(numbers)
+leave to the caller with t1
+
+main
+call t4 = before_the_end()
+call t5 = same_list()
+call Builtin(Print)(t4, t5)
+make t6 = Int(1)
+make t7 = Int(2)
+make t8 = [t6, t7]
+name numbers = t8
+call t9 = format _(numbers)
+call t10 = take(numbers)
+call t11 = format _ " " _ " " _(t9, t10, numbers)
+call Builtin(Print)(t11)
+call t12 = take(numbers)
+call Builtin(Print)(numbers, t12)
+make t13 = Int(1)
+make t14 = Int(2)
+make t15 = Int(3)
+make t16 = [t13, t14, t15]
+put numbers = t16
+name t17 = numbers
+make t18 = Int(0)
+name t19 = t18
+loop 1:
+  call t20 = Count(t17)
+  call t21 = Compare(Less)(t19, t20)
+  if not t21:
+    leave behind 1
+  name t22 = t17[t19]
+  make t23 = Int(1)
+  call t24 = Compute(Add)(t19, t23)
+  put t19 = t24
+  name number = t22
+  call Builtin(Print)(number)
+  make t25 = Int(9)
+  make t26 = Int(9)
+  make t27 = [t25, t26]
+  put numbers = t27
+call Builtin(Print)(numbers)
+make t28 = Text("tea")
+make t29 = Int(3)
+make t30 = Text("milk")
+make t31 = Int(2)
+make t32 = {t28: t29, t30: t31}
+name prices = t32
+name t33 = prices
+call walk34 = Walk(t33)
+loop 2:
+  call t35 = Entry(Keys)(walk34, t33)
+  open t35 as Some(t36), or
+    leave behind 2
+  name name = t36
+  make t37 = Text("cup")
+  make t38 = Int(1)
+  make t39 = {t37: t38}
+  put prices = t39
+  call t40 = Builtin(Len)(prices)
+  call Builtin(Print)(name, t40)

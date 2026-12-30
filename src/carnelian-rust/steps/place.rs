@@ -35,6 +35,14 @@ pub enum Seen {
     Pairs,
 }
 
+/// A function that only lends what it gives.
+#[derive(Clone, Debug)]
+pub struct LentBy {
+    pub name: String,
+    /// Whether the list is new, and only the things in it are lent.
+    pub is_list: bool,
+}
+
 impl Place {
     /// All that is in a slot.
     pub fn of(root: Slot) -> Self {

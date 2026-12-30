@@ -95,6 +95,7 @@ impl Writer {
             Made::InPlace(call) => !call.children().into_iter().any(Expr::does_something),
             Made::Repeated(count) => !count.does_something(),
         };
+
         if !is_there && !at.path.is_empty() {
             self.push(Step::Put { place: at, from: there });
         }

@@ -18,7 +18,7 @@ pub fn of_list(method: Method) -> Option<Contract> {
             .uses(&[Use::Change, Use::Look, Use::Keep])
             .moves(Moves::Behind(1)),
         Method::Pop => Contract::change("crn::pop({0}, {1|-1}, {line})")
-            .gives(Gives::New)
+            .gives(Gives::Pointer)
             .moves(Moves::Behind(1)),
 
         Method::Remove => Contract::change("crn::list_remove({0}, {&1}, {line})")
@@ -39,24 +39,33 @@ pub fn of_list(method: Method) -> Option<Contract> {
 }
 
 /// A method of a dict.
-pub fn of_dict(method: Method) -> Option<Contract> {
+pub fn of_dict(method: Method, count: usize) -> Option<Contract> {
     Some(match method {
-        Method::Get => Contract::of("{0}.get({&1})")
+        // What stands behind the key, or the last argument, which is worked out in any case.
+        Method::Get if count == 1 => {
+            Contract::of("{0}.get({&1}).cloned()").gives(Gives::Pointer).runs(FINDS)
+        }
+
+        Method::Get => Contract::of("{0}.get({&1}).cloned().unwrap_or({2})")
             .uses(&[Use::Look, Use::Look, Use::Keep])
-            .gives(Gives::PartOr(2))
+            .gives(Gives::Pointer)
             .runs(FINDS),
-        Method::SetDefault => Contract::change("{0}.entry_or({1}, {2|None})")
-            .uses(PUT)
-            .gives(Gives::Part(0))
+        Method::SetDefault => Contract::change("crn::setdefault({0}, {&1}, {2|None})")
+            .uses(&[Use::Change, Use::Look, Use::Keep])
+            .gives(Gives::Pointer)
             .runs(FINDS),
 
-        Method::Pop => Contract::change("crn::remove({0}, {&1}, {line})")
+        Method::Pop if count == 1 => Contract::change("crn::remove({0}, {&1}, {line})")
+            .gives(Gives::Pointer)
+            .moves(Moves::Key(1))
+            .runs(FINDS),
+        Method::Pop => Contract::change("{0}.remove({&1}).unwrap_or({2})")
             .uses(&[Use::Change, Use::Look, Use::Keep])
-            .gives(Gives::New)
+            .gives(Gives::Pointer)
             .moves(Moves::Key(1))
             .runs(FINDS),
         Method::PopItem => {
-            Contract::change("crn::popitem({0}, {line})").gives(Gives::New).moves(Moves::Last)
+            Contract::change("crn::popitem({0}, {line})").gives(Gives::Pointer).moves(Moves::Last)
         }
 
         Method::Update => {
@@ -90,9 +99,9 @@ pub fn of_set(method: Method) -> Option<Contract> {
         Method::Add => Contract::change("{0}.insert({1})").uses(PUT).runs(FINDS),
         Method::Discard => edits("{0}.remove({&1})"),
         Method::Remove => edits("crn::remove_member({0}, {&1}, {line})"),
-        Method::Pop => {
-            Contract::change("crn::pop_member({0}, {line})").gives(Gives::New).moves(Moves::Last)
-        }
+        Method::Pop => Contract::change("crn::pop_member({0}, {line})")
+            .gives(Gives::Pointer)
+            .moves(Moves::Last),
         Method::Clear => Contract::change("{0}.clear()").moves(Moves::All),
         Method::Copy => Contract::of("{0}.clone()").gives(Gives::Shared),
 

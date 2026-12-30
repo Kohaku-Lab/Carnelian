@@ -51,6 +51,8 @@ pub fn itself(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects,
             let is_open = |slot: &Slot| matches!(ty(*slot), Type::Any(..) | Type::Param(_));
             let is_method = matches!(does.itself(), Does::Method { .. });
             effects.unseen |= is_method && args.first().is_some_and(is_open);
+            // Fields that are left out get what their class says, which may be the value of any call.
+            effects.unseen |= matches!(does, Does::New { left_out, .. } if !left_out.is_empty());
             effects.unseen |= matches!(does, Does::Await(_));
             calls = name(does);
         }
@@ -66,10 +68,11 @@ pub fn itself(body: &Body, step: &Step, uses: &Uses, reach: &Reach) -> (Effects,
 
 /// The function of the program that runs here. One that makes an object is `__init__`.
 fn name(does: &Does) -> Option<String> {
-    match does.itself() {
-        Does::New { class, .. } => Some(format!("{class}.__init__")),
-        does => does.name(),
-    }
+    let name = does.name()?;
+    Some(match name.strip_suffix("::new") {
+        Some(class) => format!("{class}.__init__"),
+        None => name,
+    })
 }
 
 /// Whether such effects reach something of one of these types, which is borrowed. `alone` says that nobody

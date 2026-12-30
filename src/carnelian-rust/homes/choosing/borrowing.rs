@@ -58,7 +58,7 @@ impl Borrowing {
 
     /// Whether nothing touches what a slot borrows from for as long as it is needed.
     pub fn stays(&self, of: &Deciding, slot: Slot) -> bool {
-        let Some(range) = self.ranges[slot] else { return false };
+        let Some(range) = self.ranges[slot] else { return true };
         let alone = matches!(of.kinds[slot], Kind::Change(_));
 
         self.leads[slot].iter().all(|(root, is_inside)| {

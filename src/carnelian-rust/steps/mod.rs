@@ -18,7 +18,7 @@ mod values;
 mod writer;
 
 pub use below::ends;
-pub use place::{Link, Place, Seen, Shape};
-pub use step::{Body, Caught, Does, Kept, Kind, LentBy, Line, Make, Slot, Step, Way};
+pub use place::{LentBy, Link, Place, Seen, Shape};
+pub use step::{Body, Caught, Does, Kept, Kind, Line, Make, Slot, Step, Way};
 pub use text::{text, text_with};
 pub use writer::{steps, Missing};

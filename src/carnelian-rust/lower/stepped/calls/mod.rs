@@ -234,6 +234,7 @@ impl Stepped<'_, '_> {
         does: &Does,
         args: &[Slot],
         ty: Type,
+
         keeps: bool,
     ) -> Option<(Expr, Keeps)> {
         let kind = self.kind(does, args, &ty)?;

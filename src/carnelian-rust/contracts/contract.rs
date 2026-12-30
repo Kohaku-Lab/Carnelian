@@ -34,6 +34,8 @@ pub enum Gives {
     Value,
     /// Something new that nobody else has.
     New,
+    /// Something as it is kept, which others may have, too.
+    Pointer,
     /// Something new with the same things in it that are in the arguments.
     Shared,
     /// What stands in this argument.

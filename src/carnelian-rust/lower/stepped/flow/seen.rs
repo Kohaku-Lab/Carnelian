@@ -17,6 +17,7 @@ pub enum How {
     First,
     /// It gets another one.
     Again,
+
     Used,
     /// An assignment takes this slot as its value.
     Assigned,
@@ -64,6 +65,7 @@ pub fn look(
             Step::Make { what: Make::Closure { params, .. }, .. } => params.as_slice(),
             _ => &[],
         };
+
         for (lines, repeats) in below(&line.step) {
             look(lines, around, repeats, &mut |slot, seen| match params.contains(&slot) {
                 true => found(slot, Seen { how: How::Within, ..seen }),
