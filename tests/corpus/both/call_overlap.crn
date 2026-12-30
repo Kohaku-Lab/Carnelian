@@ -39,7 +39,32 @@ def borrowed():
     print([one.count for one in bins])
 
 
+def move_last(mutable source: list[Bin], mutable target: list[Bin]):
+    target.append(source.pop())
+    source[0].count += 10
+
+
+def same_list():
+    bins = [Bin(1), Bin(2), Bin(3)]
+    move_last(bins, bins)
+    print([one.count for one in bins])
+
+
+def add_all(mutable bins: list[Bin], more: list[Bin]):
+    bins.append(more[0])
+    more[0].count += 1
+    print(len(more), more[-1].count)
+
+
+def twice():
+    bins = [Bin(7), Bin(8)]
+    add_all(bins, bins)
+    print([one.count for one in bins])
+
+
 def main():
     sold()
     shared()
     borrowed()
+    same_list()
+    twice()

@@ -28,3 +28,6 @@ def main():
     board.finish(0)
     print([card.done for card in board.finished])
     print(board.cards[0].name)
+
+    board.cards[0].done = False
+    print([card.done for card in board.finished], board.cards[0] == board.finished[1])
