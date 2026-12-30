@@ -64,7 +64,13 @@ impl Checker {
             functions.any(|all| all.values().flatten().any(is_changed))
         };
 
-        let can_change = !is_iterator && (own || by_trait());
+        let fields_change = one.tuple.as_deref().is_some_and(|sig| {
+            let mutable = |s: &Shape| matches!(s, Shape::List(_) | Shape::Type(..));
+            made.args.iter().any(Type::can_change)
+                || sig.params.iter().any(|(_, s)| s.has(&mutable))
+        });
+
+        let can_change = !is_iterator && (fields_change || own || by_trait());
         let is_found = ["std::cmp::Eq", "std::hash::Hash", CLONE];
         Some(Type::Rust(Box::new(Foreign {
             is_key: !can_change && is_found.iter().all(|of| self.has_rust_trait(&ty, of)),

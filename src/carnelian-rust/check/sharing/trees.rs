@@ -6,6 +6,11 @@ use crate::program::{is_public, Mode, VarId};
 use crate::stdlib::ROOT;
 use crate::types::{Type, TypeParam};
 
+/// The steps to the positional fields of a tuple or a Rust tuple struct.
+fn numbered(parts: &[Type]) -> Vec<(Step, Type)> {
+    parts.iter().enumerate().map(|(i, ty)| (Step::Field(i.to_string()), ty.clone())).collect()
+}
+
 impl Checker {
     /// Whether two names for this value could observe a shared change.
     pub fn has_identity(&self, ty: &Type) -> bool {
@@ -38,9 +43,9 @@ impl Checker {
                 let inside = |of: &Type| self.inside(ty.bare(), of);
                 fields.map(|one| (Step::Field(one.name.clone()), inside(&one.ty))).collect()
             }
-            Type::Tuple(parts) => {
-                let parts = parts.iter().enumerate();
-                parts.map(|(at, ty)| (Step::Field(at.to_string()), ty.clone())).collect()
+            Type::Tuple(parts) => numbered(parts),
+            Type::Rust(_) => {
+                self.tuple_fields(ty.bare()).map_or_else(Vec::new, |parts| numbered(&parts))
             }
 
             Type::Enum(of) => {

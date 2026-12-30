@@ -173,7 +173,7 @@ impl Checker {
         let target = as_it_is(self.value(place));
 
         let is_fixed = match &target.kind {
-            ExprKind::Part { .. } => true,
+            ExprKind::Part { of, .. } => !matches!(&of.ty, Type::Rust(one) if one.can_change),
             ExprKind::Index { of, .. } => matches!(of.ty, Type::Bytes | Type::Str),
             _ => false,
         };
@@ -215,6 +215,7 @@ impl Checker {
         }
         let of = match &target.kind {
             ExprKind::Field { of, .. }
+            | ExprKind::Part { of, .. }
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. } => (**of).clone(),
             _ => return vec![],
@@ -222,6 +223,7 @@ impl Checker {
 
         let (step, how) = match &target.kind {
             ExprKind::Field { name, .. } => (Step::Field(name.clone()), Change::Itself),
+            ExprKind::Part { at, .. } => (Step::Field(at.to_string()), Change::Itself),
             ExprKind::Entry { key, .. } => {
                 let key = match key.kind {
                     ExprKind::Local(var) if !self.vars[var].changes => Some(var),
@@ -248,8 +250,7 @@ impl Checker {
         vec![StmtKind::Put { place: target, value }]
     }
 
-    /// The same place, where numbers and keys that take work have a variable. The lines before it
-    /// give them their values.
+    /// The same place with each computed index or key evaluated once.
     pub fn found_once(&mut self, mut place: Expr, lines: &mut Vec<StmtKind>) -> Expr {
         if place.inserts_entry() {
             let var = self.variable("entry", place.ty.clone(), Role::Waiting, place.span);

@@ -53,6 +53,42 @@ def main():
     assert code != 0 and "Reverse[float] has no order" in error, error
 
 
+def test_rust_tuple_fields_share_their_owner_and_pattern_binding(folder: Path):
+    """Only a mutable argument can change a list reached through a Rust tuple struct."""
+    program = """from rust.std.cmp import Reverse
+
+
+def add(mutable row: list[int]):
+    row.append(3)
+
+
+def change(mutable item: Reverse[list[int]]):
+    item[0] = [5, 8]
+    item[0][1] = 2
+    add(item[0])
+    item[0].append(4)
+
+
+def main():
+    box = Reverse([1])
+    match box:
+        case Reverse(row):
+            row.append(2)
+    print(box[0])
+    change(box)
+    print(box[0])
+"""
+    assert run(folder, program) == (0, "[1, 2]\n[5, 2, 3, 4]\n", "")
+    before, body = program.split("def change(mutable item: Reverse[list[int]]):\n")
+    for mutation in body.split("\n\n")[0].splitlines():
+        source = before + f"def change(item: Reverse[list[int]]):\n{mutation}\n"
+        code, _, error = run(folder, source)
+        assert code != 0 and "belongs to the caller, who would see the change" in error, error
+    conflict = program.replace("row.append(2)", "box[0].append(2)\n            print(row)")
+    code, _, error = run(folder, conflict)
+    assert code != 0 and "also `row`, and both would change" in error, error
+
+
 def test_serde_collections_keep_their_order_and_check_their_items(folder: Path):
     """A single file enables Serde for ordered collections, including fields of a record."""
     program = """from rust.serde import Deserialize, Serialize
