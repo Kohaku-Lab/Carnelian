@@ -145,6 +145,8 @@ pub struct PyParam {
     /// The Rust type of a value that somebody owns.
     pub rust: String,
     pub way: Way,
+    /// Whether Rust borrows just the contents of this collection.
+    pub is_view: bool,
     pub default: Option<PyDefault>,
     /// The parameters before the call that change what could also be in this one. `self` is the object of a
     /// method.

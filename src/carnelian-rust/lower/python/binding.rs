@@ -9,7 +9,7 @@ use crate::lower::forms::{
 };
 use crate::lower::names::{field_name, method_name, name, type_name};
 use crate::lower::python::defaults::{inside, shown, with_default};
-use crate::lower::python::enums::{from_near, outside, python_consts, scalars};
+use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};
 use crate::lower::values::kept;
 use crate::program::{by_steps, is_public, Class, Function, Keeps, Mode, Param, Program};
 use crate::stdlib::python_exception;
@@ -157,8 +157,15 @@ impl Lowerer<'_> {
 
     /// A function, or a method of `class`.
     pub fn python_function(&mut self, one: &Function, class: Option<&str>) -> PyFunction {
+        let releases = one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one));
         let params = one.params.iter().map(|param| self.python_param(param, way(param)));
         let mut params: Vec<PyParam> = params.collect();
+        if releases {
+            for param in params.iter_mut().filter(|p| p.is_view) {
+                param.rust = in_python(&param.ty);
+            }
+        }
+
         let itself = class.filter(|_| !by_steps() && one.receiver == Some(Mode::Mutable));
         meet(&mut params, itself);
 
@@ -182,7 +189,7 @@ impl Lowerer<'_> {
             local: false,
             changes: one.receiver == Some(Mode::Mutable),
             meets_itself,
-            releases: one.releases.unwrap_or_else(|| class.is_none() && self.may_release(one)),
+            releases,
             gives_itself: one.gives_itself,
             params,
 
@@ -190,7 +197,7 @@ impl Lowerer<'_> {
                 Some(class) => Type::Class(class.to_owned(), Vec::new()),
                 None => one.gives.clone(),
             },
-            gives_rust: outside(&one.gives),
+            gives_rust: if one.gives_own { in_python(&one.gives) } else { outside(&one.gives) },
             kept: one.lent.as_ref().map(|lent| kept(&one.gives, lent)),
             owns,
             raises,
@@ -216,7 +223,9 @@ impl Lowerer<'_> {
             name: name(&one.name),
             written: one.name.clone(),
             ty: one.ty.clone(),
-            rust: outside(&one.ty),
+            rust: if one.mode == Mode::Take { in_python(&one.ty) } else { outside(&one.ty) },
+            is_view: by_steps() && one.is_view,
+
             way,
             default,
             meets: Vec::new(),
@@ -224,14 +233,6 @@ impl Lowerer<'_> {
             is_hidden: false,
         }
     }
-}
-
-/// The traits of the types that Python sees, from inside of the binding.
-fn uses(program: &Program) -> Vec<String> {
-    let classes = program.classes.iter().filter(|one| one.is_python).map(|one| &one.kept);
-    let enums = program.enums.iter().filter(|one| one.is_python).map(|one| &one.kept);
-    let all: BTreeSet<String> = classes.chain(enums).flatten().map(|of| type_name(of)).collect();
-    all.into_iter().map(|of| format!("super::{of}")).collect()
 }
 
 /// Notes which arguments could be the same as one that changes, or have it in them. `itself` is the

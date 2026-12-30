@@ -90,6 +90,14 @@ pub fn from_near(program: &Program) -> Vec<PyNear> {
     made.collect()
 }
 
+/// The traits of the types that Python sees, from inside of the binding.
+pub fn uses(program: &Program) -> Vec<String> {
+    let classes = program.classes.iter().filter(|one| one.is_python).map(|one| &one.kept);
+    let enums = program.enums.iter().filter(|one| one.is_python).map(|one| &one.kept);
+    let all: BTreeSet<String> = classes.chain(enums).flatten().map(|of| type_name(of)).collect();
+    all.into_iter().map(|of| format!("super::{of}")).collect()
+}
+
 /// Distinct types in the interface, including other files and nested collections.
 pub fn scalars(binding: &Binding) -> Vec<String> {
     let mut seen = BTreeSet::new();
@@ -106,7 +114,16 @@ pub fn scalars(binding: &Binding) -> Vec<String> {
 
 /// The Rust type of a value, seen from a module inside of the file.
 pub fn outside(ty: &Type) -> String {
-    let inside = match ty {
+    let ty_name = in_python(ty);
+    if by_steps() && matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) {
+        return format!("std::rc::Rc<std::cell::RefCell<{ty_name}>>");
+    }
+    ty_name
+}
+
+/// The value inside the outer handle, keeping the representation of its contents.
+pub fn in_python(ty: &Type) -> String {
+    match ty {
         Type::List(item) => format!("Vec<{}>", outside(item)),
         Type::Set(item) => format!("carnelian_std::Set<{}>", outside(item)),
         Type::Dict(key, value) => {
@@ -122,9 +139,5 @@ pub fn outside(ty: &Type) -> String {
             Some(name) => format!("super::{}", type_name(name)),
             None => owned(ty),
         },
-    };
-    if by_steps() && matches!(ty, Type::List(_) | Type::Dict(..) | Type::Set(_)) {
-        return format!("std::rc::Rc<std::cell::RefCell<{inside}>>");
     }
-    inside
 }

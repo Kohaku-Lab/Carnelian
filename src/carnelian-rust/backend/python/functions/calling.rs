@@ -172,15 +172,17 @@ pub fn around(one: &PyFunction) -> (Vec<String>, Vec<String>) {
             Way::Object if one.releases => before.push(format!("let {name} = &{name}.value;")),
             Way::ChangedObject => before.push(format!("let {name} = {name}.changed()?;")),
             Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-                let ty = &param.rust;
-                before.push(format!("let mut {now} = crn::changing::<{ty}>({name})?;"));
+                let shared = by_steps() && !(one.releases && param.is_view);
+                let change = if shared { "" } else { "mut " };
+                before.push(format!("let {change}{now} = crn::changing::<{ty}>({name})?;"));
 
                 let kind = match param.way {
                     Way::ChangedList => "list",
                     Way::ChangedDict => "dict",
                     _ => "set",
                 };
-                after.push(format!("crn::{kind}_changed({name}, &{now})?;"));
+                let read = if shared { ".borrow()" } else { "" };
+                after.push(format!("crn::{kind}_changed({name}, &{now}{read})?;"));
             }
             _ => {}
         }
@@ -207,6 +209,7 @@ fn check_arguments(before: &mut Vec<String>, params: &[PyParam], itself: &str) {
 pub fn call(one: &PyFunction, class: Option<&str>) -> String {
     let args = one.params.iter().map(|param| match param.way {
         Way::Value => given(param),
+        Way::Look if param.is_view && !one.releases => format!("&{}.borrow()", given(param)),
         Way::Look => format!("&{}", given(param)),
         Way::Maybe => {
             let method = if param.ty.bare().is_slice() { "as_deref" } else { "as_ref" };
@@ -216,8 +219,14 @@ pub fn call(one: &PyFunction, class: Option<&str>) -> String {
         Way::Text | Way::ChangedObject => param.name.clone(),
         Way::Object if one.releases => param.name.clone(),
         Way::Object => format!("&{}.value", param.name),
+
         Way::ChangedList | Way::ChangedDict | Way::ChangedSet => {
-            format!("&mut {}", now(one, param))
+            let temp = now(one, param);
+            match (by_steps() && !(one.releases && param.is_view), param.is_view) {
+                (false, _) => format!("&mut {temp}"),
+                (true, true) => format!("&mut {temp}.borrow_mut()"),
+                (true, false) => format!("&{temp}"),
+            }
         }
     });
     let args = args.collect::<Vec<String>>().join(", ");
