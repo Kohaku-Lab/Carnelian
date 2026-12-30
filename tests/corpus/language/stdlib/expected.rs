@@ -625,6 +625,11 @@ impl Duration {
         }
         format!("{}ns", self._nanos)
     }
+
+    /// The time as it appears in a list.
+    pub fn repr(&self) -> String {
+        self.text()
+    }
 }
 
 impl PartialEq for Duration {
@@ -684,7 +689,7 @@ impl Instant {
 
     /// The time from an earlier moment to this one, or a zero duration when that is the later one.
     pub fn duration_since(&self, earlier: &Instant) -> Duration {
-        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(127), 0))
+        Duration::new(i64::max((crn::int(self._nanos) - earlier._nanos).at(131), 0))
     }
 
     /// Whether it is the earlier one.
@@ -746,20 +751,20 @@ fn _written(value: f64, unit: &str) -> String {
 
 /// A non-negative number of seconds, rounded to the nearest nanosecond.
 pub fn seconds(value: f64) -> Duration {
-    assert!(value >= 0.0, "std/time.crn:83: a duration is never negative");
-    let whole = crn::whole(value, 84);
-    let fraction = crn::round((value - whole as f64) * 1000000000.0, 85);
-    Duration::new((crn::int(whole) * 1000000000 + fraction).at(86))
+    assert!(value >= 0.0, "std/time.crn:87: a duration is never negative");
+    let whole = crn::whole(value, 88);
+    let fraction = crn::round((value - whole as f64) * 1000000000.0, 89);
+    Duration::new((crn::int(whole) * 1000000000 + fraction).at(90))
 }
 
 /// A span of whole milliseconds.
 pub fn milliseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000000).at(91))
+    Duration::new((crn::int(value) * 1000000).at(95))
 }
 
 /// A span of whole microseconds.
 pub fn microseconds(value: i64) -> Duration {
-    Duration::new((crn::int(value) * 1000).at(96))
+    Duration::new((crn::int(value) * 1000).at(100))
 }
 
 /// A span of nanoseconds.
@@ -795,17 +800,17 @@ fn _unix_nanos() -> i64 {
 
 /// The whole seconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000000).at(165)
+    (crn::int(_unix_nanos()) / 1000000000).at(169)
 }
 
 /// The whole milliseconds since the beginning of 1970 in UTC.
 pub fn unix_timestamp_millis() -> i64 {
-    (crn::int(_unix_nanos()) / 1000000).at(170)
+    (crn::int(_unix_nanos()) / 1000000).at(174)
 }
 
 /// The seconds since the beginning of 1970 in UTC with their fraction, as `time.time()` of Python.
 pub fn unix_timestamp_float() -> f64 {
-    crn::divide_ints(_unix_nanos(), 1000000000, 175)
+    crn::divide_ints(_unix_nanos(), 1000000000, 179)
 }
 
 mod crn {

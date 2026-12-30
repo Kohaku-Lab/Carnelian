@@ -50,7 +50,7 @@ impl Checker {
             let message = format!("{} is not written as text", value.ty);
             let wrong = Diagnostic::new(Kind::Type, value.span, message);
             self.found.push(match &value.ty {
-                Type::Class(..) => wrong.or("write a field of it", "x.message"),
+                Type::Class(..) => wrong.or("say how in its class", "def __repr__(self) -> str:"),
                 _ => wrong,
             });
         }

@@ -69,6 +69,10 @@ class Duration:
             return _written(self._nanos / 1_000, "us")
         return f"{self._nanos}ns"
 
+    def __repr__(self) -> str:
+        """The time as it appears in a list."""
+        return str(self)
+
 
 def _written(value: float, unit: str) -> str:
     """A number with at most three decimals, and its unit."""

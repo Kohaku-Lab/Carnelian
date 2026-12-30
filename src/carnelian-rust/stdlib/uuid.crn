@@ -41,6 +41,10 @@ class Uuid:
         b = self._bytes
         return f"{b[0:4].hex()}-{b[4:6].hex()}-{b[6:8].hex()}-{b[8:10].hex()}-{b[10:16].hex()}"
 
+    def __repr__(self) -> str:
+        """The UUID as it appears in a list."""
+        return f"Uuid('{str(self)}')"
+
     def __eq__(self, other: Uuid) -> bool:
         """Whether both UUIDs hold the same 16 bytes."""
         return self._bytes == other._bytes

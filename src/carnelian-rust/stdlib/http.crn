@@ -23,6 +23,10 @@ class Response:
     _headers: dict[str, str]
     _source: str
 
+    def __repr__(self) -> str:
+        """The status and the size, since a body can be long."""
+        return f"Response(status={self.status}, {len(self.body)} bytes)"
+
     def header(self, name: str) -> str | None:
         """Looks up a header without regard to case."""
         return self._headers.get(name.lower())
