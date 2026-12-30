@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::program::{Each, Expr, ExprKind, Stmt, StmtKind, VarId, Variable};
-use crate::types::builtins::Function as Builtin;
+use crate::types::builtins::{Function as Builtin, Method};
 use crate::types::Type;
 
 /// Whether a value is an object of the program, which holds no references.
@@ -81,6 +81,11 @@ impl Copies<'_> {
             ExprKind::Call { function, .. } if !function.ends_with("::new") => self.call(value),
 
             ExprKind::Builtin { function: Builtin::Len, args } => self.value(&args[0], true),
+            ExprKind::Method { method: Method::Join, of, args } if of.ty == Type::Str => {
+                self.value(of, false);
+                self.value(&args[0], true);
+            }
+
             ExprKind::Index { of, at } => {
                 self.value(of, true);
                 self.value(at, false);
