@@ -1,0 +1,128 @@
+//! Success values, including the items between the start and end of an iterator.
+
+use super::calls::target;
+use super::conversions::{has_handle, mapped};
+use crate::contracts::{from_rust, Conversion};
+use crate::form::plain::Plain;
+use crate::form::rust::Expr;
+use crate::homes::From;
+use crate::imports::Shape;
+use crate::steps::{Line, Slot};
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// The next item, keeping an exhausted iterator distinct from one that yielded an error.
+    pub(in crate::form::plain::single) fn next(
+        &mut self,
+        line: &Line,
+        args: &[Slot],
+        item: Option<&Shape>,
+        fails: bool,
+    ) -> Expr {
+        let [_] = args else { return self.no_rust("an iterator without its source") };
+        let mut value = self.given(line, 0).method("next", vec![]);
+        if fails {
+            value = value.method("transpose", vec![]);
+        }
+
+        let (Some(slot), Some(item)) = (target(line), item) else { return value };
+        let ty = &self.body.slots[slot].ty;
+        if fails {
+            mapped(value, self.some_item(ty, item, Expr::name("one")))
+        } else {
+            self.some_item(ty, item, value)
+        }
+    }
+
+    /// A successful call, immediately or as the `Ok` in a `Result`.
+    pub(super) fn crate_result(
+        &mut self,
+        slot: Slot,
+        value: Expr,
+        shape: &Shape,
+        fails: bool,
+    ) -> Expr {
+        let ty = &self.body.slots[slot].ty;
+        if matches!(self.comes, From::Inside(_)) && !borrowed(shape, ty) {
+            self.comes = From::New;
+        }
+        if fails {
+            let converted = self.incoming(shape, ty, Expr::name("one"));
+            mapped(value, converted)
+        } else {
+            self.incoming(shape, ty, value)
+        }
+    }
+
+    /// The outer value, before the slot or containing collection chooses its representation.
+    fn incoming(&mut self, shape: &Shape, ty: &Type, value: Expr) -> Expr {
+        match from_rust(shape) {
+            Conversion::Rust(rust) | Conversion::Slice { rust, .. } => self.converted(rust, value),
+            Conversion::Reference(inner) if ty.is_plain() => {
+                self.incoming(inner, ty, value.deref())
+            }
+            Conversion::Reference(_) | Conversion::Iterator(_) => value,
+            Conversion::Optional(item) => self.some_item(ty, item, value),
+
+            Conversion::Vector(item) => {
+                let Type::List(element) = ty else { return self.no_rust("a Rust vector result") };
+                let body = self.in_storage(item, element, Expr::name("one"));
+                if matches!(&body, Expr::Name(name) if name == "one") {
+                    return value;
+                }
+                let iter = value.method("into_iter", vec![]);
+                mapped(iter, body).method("collect::<Vec<_>>", vec![])
+            }
+
+            Conversion::Tuple(parts) => self.converted_tuple(value, ty, parts, Self::in_storage),
+            Conversion::Fallible(item, _) => {
+                let success = self.incoming(item, ty, Expr::name("one"));
+                mapped(value, success)
+            }
+            Conversion::Callback(_) => self.no_rust("a callback returned by a Rust crate"),
+            Conversion::Fit(_) | Conversion::Array { .. } | Conversion::Character => {
+                self.no_rust("an input conversion on a Rust result")
+            }
+        }
+    }
+
+    /// The payload of an option, in its ordinary stored form.
+    fn some_item(&mut self, ty: &Type, item: &Shape, value: Expr) -> Expr {
+        let Type::Maybe(element) = ty else { return self.no_rust("an optional Rust result") };
+        let body = self.in_storage(item, element, Expr::name("one"));
+        mapped(value, body)
+    }
+
+    /// Data behind a pointer where the language stores an object, not a reference to a temporary.
+    fn in_storage(&mut self, shape: &Shape, ty: &Type, value: Expr) -> Expr {
+        let data = self.incoming(shape, ty, value);
+        let data = if borrowed(shape, ty) {
+            if ty.foreign().is_some_and(|one| !one.is_clone) {
+                return self.no_rust("keeping a non-Clone borrowed Rust result");
+            }
+            data.method("to_owned", vec![])
+        } else {
+            data
+        };
+
+        if has_handle(ty) {
+            self.behind(ty, data)
+        } else {
+            data
+        }
+    }
+}
+
+/// Whether the converted value is still a reference rather than data containing references.
+fn borrowed(shape: &Shape, ty: &Type) -> bool {
+    match shape {
+        Shape::Seen(_) => !ty.is_plain(),
+        Shape::Text
+        | Shape::Bytes
+        | Shape::TypeRef(..)
+        | Shape::TypeMut(..)
+        | Shape::OpenRef(_)
+        | Shape::Items(_) => true,
+        _ => false,
+    }
+}

@@ -1,0 +1,123 @@
+//! The Rust name of a callable and the call with its arguments in their original order.
+
+use crate::form::plain::Plain;
+use crate::form::rust::{Expr, Helper};
+use crate::homes::Home;
+use crate::layout;
+use crate::program::{FileCall, RustCall, RustName};
+use crate::steps::{Line, Slot, Step};
+use crate::types::Type;
+
+impl Plain<'_> {
+    /// A crate call and the conversion of its successful result.
+    pub(in crate::form::plain::single) fn of_crate(
+        &mut self,
+        line: &Line,
+        call: &RustCall,
+        args: &[Slot],
+    ) -> Expr {
+        let offset = usize::from(call.receiver.is_some());
+        if args.len() != call.takes.len() + offset || call.args.len() != call.takes.len() {
+            return self.no_rust("a crate call with missing inputs");
+        }
+
+        let mut inputs = Vec::with_capacity(args.len());
+        if offset == 1 {
+            inputs.push(self.given(line, 0));
+        }
+        let arguments = call.args.iter().zip(&call.takes);
+        for (at, (source, shape)) in (offset..).zip(arguments) {
+            let value = self.given(line, at);
+            inputs.push(self.crate_arg(source, shape, args[at], value));
+        }
+
+        let made = self.rust_call(call, inputs);
+        let made = if call.is_async { made.awaited() } else { made };
+        let Some(into) = target(line) else { return made };
+        self.crate_result(into, made, &call.gives, call.raises)
+    }
+
+    /// A function, method, associated item or field.
+    fn rust_call(&mut self, call: &RustCall, mut args: Vec<Expr>) -> Expr {
+        let types = generic_args(&call.types);
+        let path = match &call.name {
+            RustName::Path(path) | RustName::Tuple(path) => path.clone(),
+            RustName::Constant(path) => return Expr::name(path),
+            RustName::OfTrait(path, name) => format!("{path}::{}", layout::name(name)),
+            RustName::Associated(ty, path, name) => {
+                let ty = layout::rust(ty, Home::Own);
+                format!("<{ty} as {path}>::{}", layout::name(name))
+            }
+
+            RustName::OfType(path, types, name) => {
+                let ty = match types.as_deref() {
+                    None => path.clone(),
+                    Some([]) => format!("<{path}>"),
+                    Some(types) => {
+                        let types = types.iter().map(|ty| layout::rust(ty, Home::Own));
+                        format!("{path}::<{}>", types.collect::<Vec<_>>().join(", "))
+                    }
+                };
+                format!("{ty}::{}", layout::name(name))
+            }
+
+            RustName::Method(name) => {
+                if args.is_empty() {
+                    return self.no_rust("a missing Rust receiver");
+                }
+                let method = format!("{}{types}", layout::name(name));
+                return args.remove(0).method(&method, args);
+            }
+            RustName::Field(name) => {
+                let Some(of) = args.pop() else { return self.no_rust("a missing Rust field") };
+                return Expr::Field { of: Box::new(of), name: layout::field_name(name) };
+            }
+
+            RustName::OfFile(what) => return self.file_call(*what, args),
+            RustName::Range => {
+                let Ok([from, to]) = <[Expr; 2]>::try_from(args) else {
+                    return self.no_rust("a Rust range");
+                };
+                return Expr::Range { from: Box::new(from), to: Some(Box::new(to)) };
+            }
+        };
+        Expr::Call { function: format!("{path}{types}"), args }
+    }
+
+    /// A file operation, including the end of a `with` block.
+    fn file_call(&mut self, what: FileCall, mut args: Vec<Expr>) -> Expr {
+        let helper = match what {
+            FileCall::Open => Helper::Open,
+            FileCall::Read => Helper::Read,
+            FileCall::Write => Helper::Write,
+            FileCall::Lines => Helper::Lines,
+            FileCall::Close => Helper::Close,
+            FileCall::Drop => return Expr::Call { function: "std::mem::drop".to_owned(), args },
+
+            FileCall::Create | FileCall::Append => {
+                args.push(Expr::Bool(what == FileCall::Append));
+                Helper::OpenTo
+            }
+        };
+        self.help(helper, args)
+    }
+}
+
+/// The slot for a successful result.
+pub(super) fn target(line: &Line) -> Option<Slot> {
+    match line.step {
+        Step::Call { into, .. } | Step::Try { into, .. } => into,
+        _ => None,
+    }
+}
+
+/// Explicit type arguments. Underscores leave individual types for Rust to infer.
+fn generic_args(types: &[Option<Type>]) -> String {
+    if types.is_empty() {
+        return String::new();
+    }
+    let one = |ty: &Option<Type>| {
+        ty.as_ref().map_or_else(|| "_".to_owned(), |ty| layout::rust(ty, Home::Own))
+    };
+    format!("::<{}>", types.iter().map(one).collect::<Vec<_>>().join(", "))
+}

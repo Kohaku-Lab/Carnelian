@@ -177,6 +177,8 @@ fn paths_take_text_and_give_path_buffers() {
 #[test]
 fn a_pair_can_keep_the_same_argument_twice() {
     let field = Shape::Open("T".to_owned());
+    let read = of_crate(Some(Receiver::Looks), &[], &field, false, &[]);
+    assert_eq!(read.gives, Gives::Pointer);
     let pair = Shape::Type("shop::Pair".into(), vec![field.clone()]);
     let call = of_crate(None, &[field.clone(), field], &pair, false, &[]);
     assert_eq!(call.uses, [Use::Keep, Use::Keep]);

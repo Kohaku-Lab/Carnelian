@@ -72,8 +72,19 @@ fn a_signature_is_in_the_words_of_the_language() {
 
     let find = finder.functions["find"].clone().unwrap();
     let found = Shape::Maybe(Box::new(of("small::Found")));
+    assert_eq!(find.borrowed_inputs(), [1]);
     assert_eq!((find.receiver, find.gives), (Some(Receiver::Looks), found));
     assert_eq!((find.lends, find.lends_itself), (vec![0], false));
+}
+
+#[test]
+fn loans_count_the_receiver_only_for_methods() {
+    let mut signature = type_of(&api(), "small::Finder").functions["find"].clone().unwrap();
+    signature.lends_itself = true;
+    assert_eq!(signature.borrowed_inputs(), [0, 1]);
+    signature.receiver = None;
+    signature.lends_itself = false;
+    assert_eq!(signature.borrowed_inputs(), [0]);
 }
 
 #[test]

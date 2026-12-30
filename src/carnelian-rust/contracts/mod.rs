@@ -11,5 +11,5 @@ mod tests;
 
 pub use builtins::{of_function, of_method, of_operator};
 pub use contract::{Contract, Gives, Moves, Runs, Use};
-pub use crates::{from_rust, of_crate, to_rust, Conversion};
+pub use crates::{crate_use, from_rust, of_crate, to_rust, Conversion};
 pub use inferred::{settle, Effects};

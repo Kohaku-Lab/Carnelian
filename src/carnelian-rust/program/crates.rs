@@ -1,6 +1,7 @@
 //! What a program does with Rust crates.
 
-use crate::imports::Shape;
+use crate::contracts::{of_crate, Contract};
+use crate::imports::{Receiver, Shape};
 use crate::program::{Expr, VarId};
 use crate::source::Span;
 use crate::types::Type;
@@ -13,6 +14,8 @@ pub struct RustCall {
     pub name: RustName,
     /// What a method is called on.
     pub of: Option<Expr>,
+    /// What the signature asks of the receiver, before any conversions.
+    pub receiver: Option<Receiver>,
     pub args: Vec<Expr>,
     /// What Rust wants for each argument.
     pub takes: Vec<Shape>,
@@ -21,6 +24,8 @@ pub struct RustCall {
     pub raises: bool,
     /// The types that nothing but the program says. `None` is for one that Rust finds out.
     pub types: Vec<Option<Type>>,
+    /// The inputs borrowed by the result, counting the receiver first.
+    pub borrows: Vec<usize>,
     /// The variables that the result looks into.
     pub looks_into: Vec<VarId>,
     /// The expression that would have to outlive this statement if the result were kept.
@@ -28,6 +33,11 @@ pub struct RustCall {
 }
 
 impl RustCall {
+    /// What the operation needs from each slot, including any loans that survive the call.
+    pub fn contract(&self) -> Contract {
+        of_crate(self.receiver, &self.takes, &self.gives, self.raises, &self.borrows)
+    }
+
     /// Whether the result is itself a reference rather than an object containing references.
     pub fn lends_reference(&self) -> bool {
         matches!(

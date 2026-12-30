@@ -110,6 +110,7 @@ fn range(ty: Type, args: Vec<Expr>, span: Span) -> Expr {
 
     let call = RustCall {
         name: RustName::Range,
+        receiver: None,
         of: None,
         args,
         takes,
@@ -117,6 +118,7 @@ fn range(ty: Type, args: Vec<Expr>, span: Span) -> Expr {
         raises: false,
         types: Vec::new(),
 
+        borrows: Vec::new(),
         looks_into: Vec::new(),
         temporary: None,
         is_async: false,

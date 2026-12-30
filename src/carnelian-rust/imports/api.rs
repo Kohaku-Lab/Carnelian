@@ -177,6 +177,13 @@ pub struct Signature {
 }
 
 impl Signature {
+    /// The inputs borrowed by the result in call order, with the receiver first.
+    pub fn borrowed_inputs(&self) -> Vec<usize> {
+        let first = usize::from(self.receiver.is_some());
+        let receiver = (self.receiver.is_some() && self.lends_itself).then_some(0);
+        receiver.into_iter().chain(self.lends.iter().map(|at| at + first)).collect()
+    }
+
     /// Whether it is called on a value of its type.
     pub fn is_method(&self) -> bool {
         self.receiver.is_some()

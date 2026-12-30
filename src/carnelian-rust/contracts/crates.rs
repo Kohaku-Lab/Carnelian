@@ -17,7 +17,7 @@ pub fn of_crate(
         Receiver::Changes => Use::Change,
         Receiver::UsesUp => Use::Take,
     });
-    let uses: Vec<_> = first.into_iter().chain(takes.iter().map(use_of)).collect();
+    let uses: Vec<_> = first.into_iter().chain(takes.iter().map(crate_use)).collect();
     let moves = match uses.first() {
         Some(Use::Change | Use::Take) => Moves::All,
         _ => Moves::Nothing,
@@ -59,14 +59,14 @@ fn runs_code(shape: &Shape) -> bool {
 }
 
 /// A tuple is given at once. A part that must move requires the whole tuple to move.
-fn use_of(shape: &Shape) -> Use {
+pub fn crate_use(shape: &Shape) -> Use {
     match shape {
         Shape::TypeMut(..) => Use::Change,
         Shape::Type(..) | Shape::Iterator(_) => Use::Take,
         Shape::Open(_) => Use::Keep,
         Shape::Function(one) if one.bounds.is_static => Use::Keep,
-        Shape::Maybe(one) | Shape::Fallible(one, _) => use_of(one),
-        Shape::Tuple(parts) => parts.iter().map(use_of).fold(Use::Look, together),
+        Shape::Maybe(one) | Shape::Fallible(one, _) => crate_use(one),
+        Shape::Tuple(parts) => parts.iter().map(crate_use).fold(Use::Look, together),
         _ => Use::Look,
     }
 }
@@ -102,7 +102,8 @@ fn result(shape: &Shape, lends: &[usize]) -> Gives {
         },
 
         Shape::Type(..) | Shape::List(_) | Shape::Iterator(_) | Shape::Path => Gives::New,
-        Shape::Open(_) | Shape::Function(_) => Gives::Shared,
+        Shape::Open(_) => Gives::Pointer,
+        Shape::Function(_) => Gives::Shared,
         _ => Gives::Value,
     }
 }
@@ -163,7 +164,7 @@ fn conversions(shape: &Shape) -> (Conversion<'_>, Conversion<'_>) {
     let both = |one| (one, one);
     match shape {
         Shape::Nothing | Shape::Bool | Shape::Float | Shape::Text | Shape::Bytes => both(same),
-        Shape::SmallFloat => (Rust("({0} as f32)"), Rust("f64::from({0})")),
+        Shape::SmallFloat => (Rust("{0} as f32"), Rust("f64::from({0})")),
         Shape::Int(size) => integers(size),
         Shape::Char => (Conversion::Character, Rust("String::from({0})")),
         Shape::Array { len, borrowed } => {

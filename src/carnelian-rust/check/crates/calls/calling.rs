@@ -52,18 +52,17 @@ impl Checker {
         let (looks_into, temporary) = self.call_loans(&signature, &chosen.gives, &called, &args);
         let of = called.of.map(|of| self.receives(of, &signature, written.call));
 
-        let types = said_types(&signature, &known);
-        let name = self.qualified(called.path, &signature, &known);
-
         let mut kind = RustCall {
-            name,
+            name: self.qualified(called.path, &signature, &known),
+            receiver: signature.receiver,
             of,
             args,
             takes,
             gives,
             raises: signature.raises.is_some(),
-            types,
+            types: said_types(&signature, &known),
 
+            borrows: signature.borrowed_inputs(),
             looks_into,
             temporary,
             is_async: signature.is_async,

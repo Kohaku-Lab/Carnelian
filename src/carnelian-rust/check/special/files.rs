@@ -139,20 +139,16 @@ impl Checker {
 
     /// The lines of a file, which changes with each of them. `source` is how the program writes it.
     pub fn lines_of(&mut self, of: Expr, source: &tree::Expr) -> Expr {
-        let (root, span) = (of.root(), of.span);
+        let span = of.span;
         let gives = Shape::Type("std::io::Lines".to_owned(), vec![of_a_file(READER)]);
-        let signature = signature(Some(Receiver::Changes), gives);
+        let signature =
+            Signature { lends_itself: true, ..signature(Some(Receiver::Changes), gives) };
 
         let (path, known) = (RustName::OfFile(FileCall::Lines), Chosen::new());
         let called = Called { path, name: "for", of: Some(of), known };
         let call = lines_call(source);
         let written = Written { args: &[], brackets: None, wanted: None, call: &call };
-        let (mut kind, ty) = self.call_rust(called, &Ok(signature), written);
-
-        // Nobody else reads from it as long as the loop does.
-        if let ExprKind::Rust(call) = &mut kind {
-            call.looks_into.extend(root);
-        }
+        let (kind, ty) = self.call_rust(called, &Ok(signature), written);
         Expr { kind, ty, span }
     }
 
@@ -172,6 +168,7 @@ impl Checker {
             is_async: false,
             must_use: None,
             name: RustName::OfFile(what),
+            receiver: Some(Receiver::UsesUp),
             of: Some(of),
             args: Vec::new(),
             takes: Vec::new(),
@@ -179,6 +176,7 @@ impl Checker {
             raises,
             types: Vec::new(),
 
+            borrows: Vec::new(),
             looks_into: Vec::new(),
             temporary: None,
         }));
