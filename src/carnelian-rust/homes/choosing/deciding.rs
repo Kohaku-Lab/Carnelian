@@ -39,7 +39,8 @@ impl<'a> Deciding<'a> {
     pub fn new(body: &'a Body, reach: &'a Reach, all: &AllEffects) -> Self {
         let graph = Graph::new(body);
         let lines = &graph.lines;
-        let uses: Vec<Uses> = lines.iter().map(|line| Uses::of(body, &line.step)).collect();
+        let uses: Vec<Uses> =
+            lines.iter().map(|line| Uses::within(body, &line.step, reach)).collect();
         let effects = lines.iter().zip(&uses);
         let effects = effects.map(|(line, uses)| touches(body, &line.step, uses, all, reach));
 

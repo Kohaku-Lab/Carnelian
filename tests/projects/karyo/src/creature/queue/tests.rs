@@ -1,18 +1,12 @@
 //! The queue alone.
 
-#[cfg(steps)]
-use super::waiting::{QueueRef as Queue, QueuedEventRef as QueuedEvent};
-use super::JoinLimits;
-#[cfg(not(steps))]
-use super::{Queue, QueuedEvent};
+use super::waiting::{QueueRef as Queue, QueuedEventRef};
+use super::{JoinLimits, QueuedEvent};
 use crate::creature::vocab::{EventKind, When};
 
 /// A queue with one event for each word: `who.when`, numbered from 1.
 fn queue(events: &str) -> Queue {
-    #[cfg(steps)]
     let queue = Queue::default();
-    #[cfg(not(steps))]
-    let mut queue = Queue::default();
     for (at, one) in events.split_whitespace().enumerate() {
         let (sender, when) = one.split_once('.').unwrap_or((one, "soon"));
         let when = match when {
@@ -27,26 +21,17 @@ fn queue(events: &str) -> Queue {
             "timer" => EventKind::Other,
             _ => EventKind::Person,
         };
-        #[cfg(steps)]
-        queue.put(super::QueuedEvent::new(at as u64 + 1, kind, &Some(sender.into()), when));
-        #[cfg(not(steps))]
         queue.put(QueuedEvent::new(at as u64 + 1, kind, Some(sender.into()), when));
     }
     queue
 }
 
-fn nos(events: Vec<QueuedEvent>) -> Vec<u64> {
-    #[cfg(steps)]
-    let numbers = events.iter().map(|one| one.borrow().no);
-    #[cfg(not(steps))]
-    let numbers = events.iter().map(|one| one.no);
-    numbers.collect()
+fn nos(events: Vec<QueuedEventRef>) -> Vec<u64> {
+    events.iter().map(|one| one.borrow().no).collect()
 }
 
 /// The turns that open one after the other, each with what it takes.
 fn turns(queue: Queue) -> Vec<Vec<u64>> {
-    #[cfg(not(steps))]
-    let mut queue = queue;
     std::iter::from_fn(|| Some(nos(queue.claim())).filter(|turn| !turn.is_empty())).collect()
 }
 
@@ -88,28 +73,18 @@ fn a_running_turn_takes_only_what_the_limits_allow() {
 #[test]
 fn the_order_can_be_changed_while_events_wait() {
     let line = queue("ann ben timer.later cid");
-    #[cfg(not(steps))]
-    let mut line = line;
     assert!(line.open_next_with(4));
     assert!(!line.open_next_with(3), "what waits for company is not in the line");
     line.wake_for(&[3]);
-    #[cfg(steps)]
     let copy = carnelian_std::Apart::apart(&line);
-    #[cfg(not(steps))]
-    let copy = line.clone();
     assert_eq!(turns(copy), [vec![4], vec![1, 2, 3]]);
     line.dont_wake_for(&[1, 2, 3]);
     let first = line.claim();
     assert_eq!(nos(first.clone()), [4]);
     assert!(line.is_empty() && line.claim().is_empty());
     line.put_back(first);
-    #[cfg(steps)]
-    let gone = {
-        let person: std::rc::Rc<dyn Fn(&QueuedEvent) -> bool> =
-            std::rc::Rc::new(|one| one.borrow().kind == EventKind::Person);
-        line.remove(&person)
-    };
-    #[cfg(not(steps))]
-    let gone = line.remove(|one| one.kind == EventKind::Person);
+    let person: std::rc::Rc<dyn Fn(&QueuedEventRef) -> bool> =
+        std::rc::Rc::new(|one| one.borrow().kind == EventKind::Person);
+    let gone = line.remove(&person);
     assert_eq!(nos(gone), [1, 2, 4]);
 }

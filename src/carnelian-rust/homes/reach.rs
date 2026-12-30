@@ -25,6 +25,8 @@ pub struct Reach {
     parts: HashMap<String, Vec<Type>>,
     /// The classes and enums that say themselves how to compare, show or count their objects.
     own_ways: HashSet<String>,
+    /// Constructors that give a fresh object with no other names.
+    pub(super) makers: HashSet<String>,
 }
 
 /// Methods that run where nobody writes their names.
@@ -54,7 +56,15 @@ impl Reach {
             .iter()
             .filter(|class| class.methods.iter().any(|one| OWN_WAYS.contains(&one.name.as_str())));
         let own_ways = own_ways.chain(others.map(|class| class.name.path.clone())).collect();
-        Self { parts: classes.chain(enums).collect(), own_ways }
+
+        let makers = program
+            .classes
+            .iter()
+            .chain(&program.others)
+            .filter(|one| one.made_directly().is_some())
+            .map(|one| format!("{}::new", one.name.path))
+            .collect();
+        Self { parts: classes.chain(enums).collect(), own_ways, makers }
     }
 
     /// Whether something of the type `wanted` can be a value of the type `from`, or be in one.

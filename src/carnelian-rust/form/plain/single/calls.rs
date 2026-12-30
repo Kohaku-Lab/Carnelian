@@ -33,7 +33,7 @@ impl Plain<'_> {
         match does.itself() {
             Does::Function { name, types, open, .. } => {
                 let args = self.arguments(line, args, open, 0);
-                let function = self.function(name, types);
+                let function = self.function(name, types, into);
                 Expr::Call { function, args }
             }
 
@@ -148,11 +148,17 @@ impl Plain<'_> {
     }
 
     /// The name of a function or a constructor.
-    fn function(&self, name: &str, types: &[Type]) -> String {
+    fn function(&self, name: &str, types: &[Type], into: Option<Slot>) -> String {
         let types = in_brackets(types);
         if let Some(class) = name.strip_suffix("::new") {
+            if let Some(slot) = into.filter(|&slot| self.homes.kinds[slot] == Home::Own) {
+                if let Type::Class(name, _) = &self.body.slots[slot].ty {
+                    return format!("{}{types}::new", layout::data_name(name));
+                }
+            }
             return format!("{}{types}::new", self.owner(class));
         }
+
         match name.rsplit_once("::") {
             Some((file, name)) => format!("{}::{}{types}", module_path(file), layout::name(name)),
             None => format!("{}{types}", layout::name(name)),

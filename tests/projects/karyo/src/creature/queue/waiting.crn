@@ -23,7 +23,7 @@ class QueuedEvent:
 
     def own_turn(self) -> bool:
         """Whether it shares its turn with nobody at the beginning."""
-        return self.when in [When.OwnTurn, When.First] or self.kind == EventKind.Startup
+        return self.when == When.OwnTurn or self.when == When.First or self.kind == EventKind.Startup
 
 
 @derive(Copy)
@@ -41,15 +41,14 @@ class Queue:
     next_age: u64 = 0
 
     def put(mutable self, event: own QueuedEvent):
-        one = clone(event)
         self.next_age += 1
-        one.age = self.next_age
-        if one.when == When.NoWake:
-            self.aside.append(one)
-        elif one.when == When.First:
-            self.line.insert(0, one)
+        event.age = self.next_age
+        if event.when == When.NoWake:
+            self.aside.append(event)
+        elif event.when == When.First:
+            self.line.insert(0, event)
         else:
-            self.line.append(one)
+            self.line.append(event)
 
     def put_back(mutable self, events: own list[QueuedEvent]):
         """Put taken events back before all others, but behind older ones that were put back before."""
@@ -121,7 +120,7 @@ class Queue:
 
     def remove(mutable self, gone: (QueuedEvent) -> bool) -> own list[QueuedEvent]:
         """Take out everything that `gone` names, oldest first."""
-        return self.take_out([one.age for one in self.waiting() if gone(one)])
+        return self.take_out({one.age for one in self.waiting() if gone(one)})
 
     def has_first(self) -> bool:
         """Whether the next turn is for one event that was put before all others."""
@@ -166,13 +165,13 @@ class Queue:
         ages = self.joining(limits)
         return any(one.kind == EventKind.Person and one.age in ages for one in self.line)
 
-    def joining(self, limits: own JoinLimits) -> list[u64]:
+    def joining(self, limits: own JoinLimits) -> set[u64]:
         """The ages of what may join."""
         nothing = not self.line and (not self.aside or limits.not_only_aside)
         if nothing or self.line and self.line[0].alone:
-            return []
-        ages: list[u64] = []
-        held: list[str] = []
+            return set()
+        ages: set[u64] = set()
+        held: set[str] = set()
         before = limits.before
         for one in self.waiting():
             if one.when == When.First or before is not None and one.age > before:
@@ -180,18 +179,21 @@ class Queue:
             sender = one.sender
             if one.own_turn() or one.age < limits.after:
                 if sender is not None:
-                    held.append(sender)
+                    held.add(sender)
             elif sender is None or sender not in held:
-                ages.append(one.age)
+                ages.add(one.age)
         if limits.not_only_aside and not any(one.age in ages for one in self.line):
-            return []
+            return set()
         return ages
 
     def opens_own_turn(self) -> bool:
         return len(self.line) > 0 and (self.line[0].alone or self.line[0].own_turn())
 
-    def take_out(mutable self, ages: list[u64]) -> list[QueuedEvent]:
-        taken = [clone(one) for one in self.waiting() if one.age in ages]
+    def take_out(mutable self, ages: set[u64]) -> list[QueuedEvent]:
+        """Move the chosen events out in waiting order."""
+        if not ages:
+            return []
+        taken = [one for one in self.waiting() if one.age in ages]
         self.line = [one for one in self.line if one.age not in ages]
         self.aside = [one for one in self.aside if one.age not in ages]
         return taken

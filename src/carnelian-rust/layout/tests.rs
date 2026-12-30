@@ -39,6 +39,10 @@ fn public_arguments_follow_their_words() {
     assert_eq!(parameter(&Param::new("x", Type::Str, Mode::Read)), "&str");
     assert_eq!(parameter(&Param::new("x", Type::Int, Mode::Read)), "i64");
     assert_eq!(parameter(&Param::new("x", Type::Bytes, Mode::Take)), "Vec<u8>");
+
+    let maybe = Type::Str.or_none();
+    assert_eq!(parameter(&Param::new("s", maybe.clone(), Mode::Read)), "&Option<String>");
+    assert_eq!(parameter(&Param::new("s", maybe, Mode::Take)), "Option<String>");
 }
 
 /// A recursive optional has its box inside the option.

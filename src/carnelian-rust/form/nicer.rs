@@ -26,6 +26,8 @@ pub struct Nicer {
     pub last: bool,
     /// A way out of the innermost loop has no label.
     pub labels: bool,
+    /// A constructor that only fills the fields builds the data directly.
+    pub constructors: bool,
 }
 
 impl Nicer {
@@ -40,6 +42,7 @@ impl Nicer {
             cases: has("cases"),
             last: has("last"),
             labels: has("labels"),
+            constructors: has("constructors"),
             updates: has("updates"),
         }
     }

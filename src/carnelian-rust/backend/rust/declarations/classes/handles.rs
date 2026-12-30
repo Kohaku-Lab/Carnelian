@@ -4,7 +4,7 @@ use crate::backend::rust::declarations::classes::shown::shown;
 use crate::backend::rust::declarations::classes::written::{
     default_new, has_lower_type_param, pointer,
 };
-use crate::backend::rust::declarations::functions::head;
+use crate::backend::rust::declarations::functions::{function, head};
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Function, Pointers, Struct};
 use crate::layout::has_upper;
@@ -33,6 +33,7 @@ pub fn data(out: &mut Rust, one: &Struct) {
     out.line(0, &format!("impl{generics} {}{args} {{", one.data), origin);
 
     match &one.maker {
+        Some(maker) if one.makes_data => function(out, 1, maker),
         Some(maker) => maker_of_data(out, one, maker),
         None => default_new(out, one),
     }
@@ -46,6 +47,21 @@ pub fn data(out: &mut Rust, one: &Struct) {
         out.line(1, "}", origin);
     }
     out.line(0, "}\n", origin);
+}
+
+/// A handle built from the data that a custom initializer returns.
+pub fn from_data(out: &mut Rust, one: &Struct, maker: &Function) {
+    let origin = Some(one.span);
+    let names = maker.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>();
+    let call = format!("{}::new({})", one.data, names.join(", "));
+    let body =
+        if maker.raises { format!("{call}.map(Self::from)") } else { format!("{call}.into()") };
+    if maker.has_upper {
+        out.line(1, "#[allow(non_snake_case)]", origin);
+    }
+    out.line(1, &format!("{} {{", head(maker)), origin);
+    out.line(2, &body, origin);
+    out.line(1, "}", origin);
 }
 
 /// Makes the data by the initializer of the handle, which it then leaves.

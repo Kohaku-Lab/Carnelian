@@ -1,9 +1,6 @@
 //! The calls alone.
 
-#[cfg(steps)]
 use super::order::CallsRef as Calls;
-#[cfg(not(steps))]
-use super::Calls;
 use super::Started;
 use crate::creature::vocab::{CallEnd, CallNo};
 
@@ -53,8 +50,6 @@ fn a_call_beside_the_turn_keeps_its_place_unless_it_is_passed() {
 #[test]
 fn every_call_is_answered_once() {
     let calls = ordered(2);
-    #[cfg(not(steps))]
-    let mut calls = calls;
     let refused = calls.add(1, false, true, true, vec![]);
     assert_eq!(calls.take_ended(), [(refused, CallEnd::Refused)]);
     calls.end(1, CallEnd::IgnoredStop);
@@ -69,9 +64,6 @@ fn every_call_is_answered_once() {
 
 #[test]
 fn the_next_answer_waits_for_an_ordered_call_of_a_line_that_was_left() {
-    #[cfg(not(steps))]
-    let mut calls = ordered(1);
-    #[cfg(steps)]
     let calls = ordered(1);
     assert!(calls.abandon(1));
     calls.add(2, true, true, false, vec![]);
@@ -89,10 +81,7 @@ fn a_call_waits_for_those_that_it_names() {
     let last = calls.add(1, false, true, false, vec![write]);
     assert_eq!(
         calls.start_ready(1),
-        [
-            Started::Waits { call: write, behind: 1 },
-            Started::Waits { call: last, behind: write },
-        ]
+        [Started::Waits { call: write, behind: 1 }, Started::Waits { call: last, behind: write },]
     );
     calls.end(2, CallEnd::Ok);
     assert!(calls.start_ready(1).is_empty(), "the other one still runs");

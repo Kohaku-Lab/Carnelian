@@ -24,6 +24,10 @@ impl File<'_> {
         let mut record = words::record(self.program, &one.name);
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
 
+        let direct =
+            one.made_directly().filter(|_| crate::form::nicer::Nicer::chosen().constructors);
+        let maker = self.maker(one, direct);
+
         rust::Struct {
             public: is_public(&one.name),
             name,
@@ -33,7 +37,9 @@ impl File<'_> {
             consts: self.constants(&one.consts),
             fields,
             record,
-            maker: one.maker.as_ref().map(|maker| self.function(maker, Some(&one.name))),
+
+            maker,
+            makes_data: direct.is_some(),
             ordered_fields: one.ordered_fields(),
             defaults,
 
@@ -50,6 +56,17 @@ impl File<'_> {
             methods,
             span: one.span,
         }
+    }
+
+    /// The constructor, giving either data or a handle to the initialized object.
+    fn maker(&mut self, one: &program::Class, direct: Option<&Type>) -> Option<rust::Function> {
+        let maker = one.maker.as_ref()?;
+        if let Some(ty) = direct {
+            let mut owned = maker.clone();
+            owned.gives_own = Some(Box::new(ty.clone()));
+            return Some(self.function(&owned, Some(&one.name)));
+        }
+        Some(self.function(maker, Some(&one.name)))
     }
 
     /// Private fields initialized inside `new`, and the arguments of `Default::default`.

@@ -18,6 +18,8 @@ pub struct Struct {
     pub record: Record,
     /// What makes one, if that does more than to take its fields.
     pub maker: Option<Function>,
+    /// Whether this constructor gives the data before anybody asks for a handle.
+    pub makes_data: bool,
     pub ordered_fields: bool,
     /// What `new` takes for one that nothing is said about, if there is a value for each.
     pub defaults: Option<Vec<Expr>>,

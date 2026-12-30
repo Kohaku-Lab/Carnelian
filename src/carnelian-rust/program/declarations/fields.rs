@@ -1,6 +1,6 @@
 //! What a parameter or a field says by itself.
 
-use crate::program::{is_public, Class, Mode, Param};
+use crate::program::{is_public, Class, ExprKind, Mode, Param, StmtKind};
 use crate::types::Type;
 
 impl Param {
@@ -27,6 +27,13 @@ impl Param {
 }
 
 impl Class {
+    /// The record returned by a constructor that needs no handle for `self`.
+    pub fn made_directly(&self) -> Option<&Type> {
+        let last = self.maker.as_ref()?.body.last()?;
+        let StmtKind::Return(Some(value)) = &last.kind else { return None };
+        (!self.is_error && matches!(value.kind, ExprKind::Fields { .. })).then_some(&value.ty)
+    }
+
     /// Whether the caller must fill private fields in sequence with the public ones.
     pub fn ordered_fields(&self) -> bool {
         !self.is_error

@@ -46,6 +46,21 @@ pub struct Uses {
 }
 
 impl Uses {
+    /// The source of a constructor result when the class definition is available.
+    pub(super) fn within(body: &Body, step: &Step, reach: &crate::homes::Reach) -> Self {
+        let mut usage = Self::of(body, step);
+        let does = match step {
+            Step::Call { does, into: Some(_), .. } | Step::Try { does, into: Some(_), .. } => does,
+            _ => return usage,
+        };
+        if let Does::Function { name, .. } = does.itself() {
+            if reach.makers.contains(name) {
+                usage.fills[0].1 = From::New;
+            }
+        }
+        usage
+    }
+
     /// What a step does with the slots of a function.
     pub fn of(body: &Body, step: &Step) -> Self {
         let mut uses = Self::default();

@@ -48,7 +48,11 @@ fn implementation(out: &mut Rust, one: &Struct, has_constructor: bool) {
     }
 
     if let Some(maker) = &one.maker {
-        function(out, 1, maker);
+        if one.makes_data {
+            super::handles::from_data(out, one, maker);
+        } else {
+            function(out, 1, maker);
+        }
     }
 
     for method in &one.methods {
