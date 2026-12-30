@@ -23,15 +23,15 @@ def _aligned(cell: str, width: int) -> str:
     return space + cell if _is_number(cell) else cell + space
 
 
-def _line(row: list[str], widths: list[int]) -> str:
+def _line(row: view list[str], widths: list[int]) -> str:
     filled = row + [""] * (len(widths) - len(row))
     cells = [_aligned(cell, width) for cell, width in zip(filled, widths)]
     return f"| {' | '.join(cells)} |"
 
 
-def table(header: list[str], rows: list[list[str]]) -> str:
+def table(header: view list[str], rows: list[list[str]]) -> str:
     """The rows below their header, with every column as wide as its widest cell."""
-    widths = _column_widths([header] + rows)
+    widths = _column_widths([list(header)] + rows)
     rule = "-|-".join(["-" * width for width in widths])
 
     lines = [_line(header, widths), f"|-{rule}-|"]

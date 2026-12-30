@@ -8,7 +8,7 @@ def words_in(text: str) -> list[str]:
     return plain.split()
 
 
-def count_words(text: str, ignored: list[str] = []) -> dict[str, int]:
+def count_words(text: str, ignored: view list[str] = []) -> own dict[str, int]:
     counts: dict[str, int] = {}
     for word in words_in(text):
         if word not in ignored:
@@ -23,7 +23,7 @@ def most_common(counts: dict[str, int], limit: int = 10) -> list[str]:
     return words[:limit]
 
 
-def report(text: str, ignored: list[str] = [], limit: int = 5) -> str:
+def report(text: str, ignored: view list[str] = [], limit: int = 5) -> str:
     counts = count_words(text, ignored)
     if not counts:
         return "no words"

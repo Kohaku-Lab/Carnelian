@@ -105,8 +105,8 @@ def tokens_in(formula: str) -> list[Token]:
     return tokens
 
 
-def calculate(formula: str, names: dict[str, float]) -> float raise CalculationError:
-    reader = Reader(tokens_in(formula), names)
+def calculate(formula: str, names: view dict[str, float]) -> float raise CalculationError:
+    reader = Reader(tokens_in(formula), clone(names))
     result = reader.sum() or raise
     if not reader.is_done():
         raise CalculationError(f"{reader.tokens[reader.at].shown()} is one too many")
