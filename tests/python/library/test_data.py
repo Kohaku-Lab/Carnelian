@@ -325,7 +325,7 @@ def test_collections_give_what_those_of_python_give(folder: Path):
     assert lines(folder, COLLECTIONS, steps=steps) == wanted
 
 
-def test_hashes_match_hashlib(folder: Path):
+def test_hashes_match_hashlib(fixed_folder: Path):
     """Compares raw digests for empty input, UTF-8 and binary data spanning multiple blocks."""
     names = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512"]
     names += ["sha3_224", "sha3_256", "sha3_384", "sha3_512", "blake2b", "blake2s"]
@@ -336,7 +336,7 @@ def test_hashes_match_hashlib(folder: Path):
     )
     program += "".join(f"        print({name}(item).digest().hex())\n" for name in names)
     wanted = [hashlib.new(name, item).hexdigest() for item in data for name in names]
-    assert lines(folder, program, data=data) == wanted
+    assert lines(fixed_folder, program, data=data) == wanted
 
 
 def test_streaming_hashes_and_hmac_match_python(folder: Path):

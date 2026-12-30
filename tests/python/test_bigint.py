@@ -108,10 +108,10 @@ def test_bigint_repairs(tmp_path: Path, statement: str, repair: str):
     assert code == 1 and repair in why, why
 
 
-def test_bigint_in_python(tmp_path: Path):
+def test_bigint_in_python(fixed_folder: Path):
     """Checks signed integer boundaries, collections and a class through the Python extension."""
     write(
-        tmp_path,
+        fixed_folder,
         large="""
 export twice, copies, Count, optional to python
 
@@ -149,9 +149,9 @@ try:
 except TypeError:
     print("rejected")
 """
-    assert said(tmp_path, code)[0] == "rejected"
+    assert said(fixed_folder, code)[0] == "rejected"
 
     command = [sys.executable, "-m", "carnelian", "stubs", "large.crn"]
-    stub = subprocess.check_output(command, cwd=tmp_path, text=True)
+    stub = subprocess.check_output(command, cwd=fixed_folder, text=True)
     assert "bigint" not in stub and "def twice(n: int) -> int:" in stub
     assert "def optional(n: int | None) -> int | None:" in stub

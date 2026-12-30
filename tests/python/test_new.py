@@ -131,14 +131,14 @@ def test_new_projects_build_and_run():
     assert imported.returncode == 0 and imported.stdout == "Hello, python!\n", imported.stderr
 
 
-def test_freight_from_the_rust_guide(tmp_path: Path):
+def test_freight_from_the_rust_guide(fixed_folder: Path):
     """The guide's Rust caller passes its own Ticket to a crate-level Carnelian function."""
     guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
     section = guide.split("### Types from the Rust beside it")[1].split("### ")[0]
     model, declaration, program, main = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
-    made = run(sys.executable, "-m", "carnelian", "new", "freight", "--lib", at=tmp_path)
+    made = run(sys.executable, "-m", "carnelian", "new", "freight", "--lib", at=fixed_folder)
     assert made.returncode == 0, made.stderr
-    project = tmp_path / "freight"
+    project = fixed_folder / "freight"
     use_this_source(project)
 
     src = project / "src"

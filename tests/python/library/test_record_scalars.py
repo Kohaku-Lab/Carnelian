@@ -26,9 +26,9 @@ class Order:
 """
 
 
-def test_scalar_fields(folder: Path):
+def test_scalar_fields(fixed_folder: Path):
     """Both formats use canonical text and keep every digit, including trailing zeros."""
-    (folder / "model.crn").write_text(MODEL, encoding="utf-8")
+    (fixed_folder / "model.crn").write_text(MODEL, encoding="utf-8")
     program = """
 from .model import Order
 from std.csv import parse_csv, to_csv
@@ -50,7 +50,7 @@ def main():
         f'"price":{price},"receipt":{receipt},'
         '"status":"sent","id":"550E8400E29B41D4A716446655440000"}]'
     )
-    result, text, again = [json.loads(s) for s in lines(folder, program, data=data)]
+    result, text, again = [json.loads(s) for s in lines(fixed_folder, program, data=data)]
     stamp = "2024-02-29T12:00:00+00:00"
     uid = "550e8400-e29b-41d4-a716-446655440000"
     assert result == again == [dict(json.loads(data)[0], created=stamp, price=price, id=uid)]
