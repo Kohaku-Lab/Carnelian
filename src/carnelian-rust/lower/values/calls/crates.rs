@@ -12,8 +12,7 @@ use crate::source::Span;
 use crate::types::Type;
 
 impl Lowerer<'_> {
-    /// A call, and how its result is held. One that may fail gives what Rust has, until somebody said what
-    /// happens then.
+    /// A call and how its result is held before error handling.
     pub fn rust_call(&mut self, call: &RustCall, span: Span) -> (Expr, Rep) {
         let args = call.args.iter().zip(&call.takes);
         let args: Vec<Expr> = args.map(|(arg, shape)| self.rust_arg(arg, shape, span)).collect();
@@ -62,9 +61,8 @@ impl Lowerer<'_> {
                 Expr::Call { function, args }
             }
             (RustName::OfType(path, types, function), _) => {
-                let types: Vec<Option<Type>> = types.iter().cloned().map(Some).collect();
-                let function =
-                    format!("{path}{}::{}{brackets}", in_brackets(&types), name(function));
+                let owner = crate::lower::types::owner(path, types.as_deref());
+                let function = format!("{owner}::{}{brackets}", name(function));
                 Expr::Call { function, args }
             }
 

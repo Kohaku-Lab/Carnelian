@@ -111,7 +111,7 @@ impl Checker {
         signature: &Callable,
         written: Written,
     ) -> (ExprKind, Type) {
-        let path = RustName::OfType(path.to_owned(), Vec::new(), own.to_owned());
+        let path = RustName::OfType(path.to_owned(), None, own.to_owned());
         self.call_rust(Called { path, name, of: None, known: Chosen::new() }, signature, written)
     }
 

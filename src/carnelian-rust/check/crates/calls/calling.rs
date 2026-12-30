@@ -210,13 +210,13 @@ impl Checker {
         }
     }
 
-    /// The types in the brackets of a type whose function is called, where no argument tells one of them.
-    fn args_said(&self, path: &str, signature: &Signature, known: &Chosen) -> Vec<Type> {
-        let open = self.type_at(path).map(|one| one.open.as_slice()).unwrap_or_default();
-        if open.iter().all(|name| is_told(signature, name)) {
-            return Vec::new();
+    /// Type arguments for an associated call that needs a default or an explicit type.
+    fn args_said(&self, path: &str, signature: &Signature, known: &Chosen) -> Option<Vec<Type>> {
+        let owner = self.type_at(path)?;
+        if !owner.has_defaults && owner.open.iter().all(|name| is_told(signature, name)) {
+            return None;
         }
-        open.iter().map(|name| known.get(name).cloned().unwrap_or(Type::Broken)).collect()
+        owner.open.iter().map(|name| known.get(name).cloned()).collect()
     }
 }
 

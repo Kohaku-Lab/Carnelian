@@ -3,7 +3,7 @@
 use std::fmt;
 
 mod packs;
-pub use packs::{covers, label, span, Boxed, Pack};
+pub use packs::{covers, label, span, Boxed, Pack, Shipment, Sizes};
 
 /// A quoted price or a reason to ask for one.
 #[derive(Clone, Debug, PartialEq)]

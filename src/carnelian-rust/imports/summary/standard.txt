@@ -461,7 +461,7 @@ fn std::cmp::min none 1 T 1 T 1 std::cmp::Ord 2 v1 open T v2 open T open T - 0 -
 fn std::cmp::min_by none 2 T F 1 T 0 3 v1 open T v2 open T compare fnonce 2 openref T openref T type std::cmp::Ordering 0 - open T - 0 -
 fn std::cmp::min_by_key none 3 T F K 2 T 0 K 1 std::cmp::Ord 3 v1 open T v2 open T f fnmut 1 openref T open K - open T - 0 -
 other std::collections a module
-type std::collections::BTreeMap owns 2 K V
+type std::collections::BTreeMap owns 2 K V defaults
 fn append changes 0 2 K 1 std::cmp::Ord V 0 1 other mut std::collections::BTreeMap 2 open K open V () - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
 fn contains_key looks 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K bool - 0 -
@@ -493,7 +493,7 @@ no retain something that it changes
 fn split_off changes 1 Q 2 K 2 ?Sized std::cmp::Ord V 0 1 key openref K type std::collections::BTreeMap 2 open K open V - 0 -
 fn values looks 0 2 K 0 V 0 0 type std::collections::btree_map::Values 2 open K open V - 0 lends
 fn values_mut changes 0 2 K 0 V 0 0 type std::collections::btree_map::ValuesMut 2 open K open V - 0 lends
-type std::collections::BTreeSet owns 1 T
+type std::collections::BTreeSet owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::BTreeSet 1 open T () - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
@@ -521,7 +521,7 @@ fn split_off changes 1 Q 1 T 2 ?Sized std::cmp::Ord 1 value openref T type std::
 fn symmetric_difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::SymmetricDifference 1 open T - 1 0 lends
 fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 0 -
 fn union looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Union 1 open T - 1 0 lends
-type std::collections::BinaryHeap owns 1 T
+type std::collections::BinaryHeap owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::BinaryHeap 1 open T () - 0 -
 fn as_slice looks 0 1 T 0 0 items open T - 0 lends
 fn capacity looks 0 1 T 0 0 int usize - 0 -
@@ -545,7 +545,7 @@ fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 -
-type std::collections::HashMap owns 2 K V
+type std::collections::HashMap owns 2 K V defaults
 fn capacity looks 0 2 K 0 V 0 0 int usize - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
 fn contains_key looks 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K bool - 0 -
@@ -579,7 +579,7 @@ fn values_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::ValuesMut 2
 fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 -
 fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
 fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
-type std::collections::HashSet owns 1 T
+type std::collections::HashSet owns 1 T defaults
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
@@ -610,7 +610,7 @@ fn union looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 -
 fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
 fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
-type std::collections::LinkedList owns 1 T
+type std::collections::LinkedList owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::LinkedList 1 open T () - 0 -
 fn back looks 0 1 T 0 0 maybe openref T - 0 lends
 no back_mut it gives something that it changes
@@ -632,7 +632,7 @@ fn push_front changes 0 1 T 0 1 elt open T () - 0 -
 no push_front_mut it gives something that it changes
 fn split_off changes 0 1 T 0 1 at int usize type std::collections::LinkedList 1 open T - 0 -
 type std::collections::TryReserveError owns 0
-type std::collections::VecDeque owns 1 T
+type std::collections::VecDeque owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::VecDeque 1 open T () - 0 -
 no as_mut_slices it gives something that it changes
 fn as_slices looks 0 1 T 0 0 tuple 2 items open T items open T - 0 lends
@@ -688,7 +688,7 @@ fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryRe
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::VecDeque 1 open T - 0 -
 other std::collections::binary_heap a module
-type std::collections::binary_heap::BinaryHeap owns 1 T
+type std::collections::binary_heap::BinaryHeap owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::binary_heap::BinaryHeap 1 open T () - 0 -
 fn as_slice looks 0 1 T 0 0 items open T - 0 lends
 fn capacity looks 0 1 T 0 0 int usize - 0 -
@@ -712,13 +712,13 @@ fn shrink_to_fit changes 0 1 T 0 0 () - 0 -
 fn try_reserve changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn try_reserve_exact changes 0 1 T 0 1 additional int usize () std::collections::TryReserveError 0 -
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::BinaryHeap 1 open T - 0 -
-type std::collections::binary_heap::Drain borrows 1 T
-type std::collections::binary_heap::IntoIter owns 1 T
+type std::collections::binary_heap::Drain borrows 1 T defaults
+type std::collections::binary_heap::IntoIter owns 1 T defaults
 type std::collections::binary_heap::Iter borrows 1 T
-type std::collections::binary_heap::PeekMut borrows 1 T
+type std::collections::binary_heap::PeekMut borrows 1 T defaults
 fn pop none 0 1 T 1 std::cmp::Ord 1 this type std::collections::binary_heap::PeekMut 1 open T open T - 0 -
 other std::collections::btree_map a module
-type std::collections::btree_map::BTreeMap owns 2 K V
+type std::collections::btree_map::BTreeMap owns 2 K V defaults
 fn append changes 0 2 K 1 std::cmp::Ord V 0 1 other mut std::collections::btree_map::BTreeMap 2 open K open V () - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
 fn contains_key looks 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K bool - 0 -
@@ -750,7 +750,7 @@ no retain something that it changes
 fn split_off changes 1 Q 2 K 2 ?Sized std::cmp::Ord V 0 1 key openref K type std::collections::btree_map::BTreeMap 2 open K open V - 0 -
 fn values looks 0 2 K 0 V 0 0 type std::collections::btree_map::Values 2 open K open V - 0 lends
 fn values_mut changes 0 2 K 0 V 0 0 type std::collections::btree_map::ValuesMut 2 open K open V - 0 lends
-type std::collections::btree_map::Entry borrows 2 K V
+type std::collections::btree_map::Entry borrows 2 K V defaults
 no and_modify something that it changes
 fn insert_entry uses 0 2 K 1 std::cmp::Ord V 0 1 value open V type std::collections::btree_map::OccupiedEntry 2 open K open V - 0 -
 fn key looks 0 2 K 1 std::cmp::Ord V 0 0 openref K - 0 lends
@@ -758,14 +758,14 @@ no or_default it gives something that it changes
 no or_insert it gives something that it changes
 no or_insert_with it gives something that it changes
 no or_insert_with_key it gives something that it changes
-type std::collections::btree_map::ExtractIf borrows 4 K V R F
-type std::collections::btree_map::IntoIter owns 2 K V
-type std::collections::btree_map::IntoKeys owns 2 K V
-type std::collections::btree_map::IntoValues owns 2 K V
+type std::collections::btree_map::ExtractIf borrows 4 K V R F defaults
+type std::collections::btree_map::IntoIter owns 2 K V defaults
+type std::collections::btree_map::IntoKeys owns 2 K V defaults
+type std::collections::btree_map::IntoValues owns 2 K V defaults
 type std::collections::btree_map::Iter borrows 2 K V
 type std::collections::btree_map::IterMut borrows 2 K V
 type std::collections::btree_map::Keys borrows 2 K V
-type std::collections::btree_map::OccupiedEntry borrows 2 K V
+type std::collections::btree_map::OccupiedEntry borrows 2 K V defaults
 fn get looks 0 2 K 1 std::cmp::Ord V 0 0 openref V - 0 lends
 no get_mut it gives something that it changes
 fn insert changes 0 2 K 1 std::cmp::Ord V 0 1 value open V open V - 0 -
@@ -775,7 +775,7 @@ fn remove uses 0 2 K 1 std::cmp::Ord V 0 0 open V - 0 -
 fn remove_entry uses 0 2 K 1 std::cmp::Ord V 0 0 tuple 2 open K open V - 0 -
 type std::collections::btree_map::Range borrows 2 K V
 type std::collections::btree_map::RangeMut borrows 2 K V
-type std::collections::btree_map::VacantEntry borrows 2 K V
+type std::collections::btree_map::VacantEntry borrows 2 K V defaults
 no insert it gives something that it changes
 fn insert_entry uses 0 2 K 1 std::cmp::Ord V 0 1 value open V type std::collections::btree_map::OccupiedEntry 2 open K open V - 0 -
 fn into_key uses 0 2 K 1 std::cmp::Ord V 0 0 open K - 0 -
@@ -783,7 +783,7 @@ fn key looks 0 2 K 1 std::cmp::Ord V 0 0 openref K - 0 lends
 type std::collections::btree_map::Values borrows 2 K V
 type std::collections::btree_map::ValuesMut borrows 2 K V
 other std::collections::btree_set a module
-type std::collections::btree_set::BTreeSet owns 1 T
+type std::collections::btree_set::BTreeSet owns 1 T defaults
 fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::btree_set::BTreeSet 1 open T () - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
@@ -811,10 +811,10 @@ fn split_off changes 1 Q 1 T 2 ?Sized std::cmp::Ord 1 value openref T type std::
 fn symmetric_difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::SymmetricDifference 1 open T - 1 0 lends
 fn take changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe open T - 0 -
 fn union looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Union 1 open T - 1 0 lends
-type std::collections::btree_set::Difference borrows 1 T
-type std::collections::btree_set::ExtractIf borrows 3 T R F
-type std::collections::btree_set::Intersection borrows 1 T
-type std::collections::btree_set::IntoIter owns 1 T
+type std::collections::btree_set::Difference borrows 1 T defaults
+type std::collections::btree_set::ExtractIf borrows 3 T R F defaults
+type std::collections::btree_set::Intersection borrows 1 T defaults
+type std::collections::btree_set::IntoIter owns 1 T defaults
 type std::collections::btree_set::Iter borrows 1 T
 type std::collections::btree_set::Range borrows 1 T
 type std::collections::btree_set::SymmetricDifference borrows 1 T
@@ -822,8 +822,8 @@ type std::collections::btree_set::Union borrows 1 T
 other std::collections::hash_map a module
 type std::collections::hash_map::DefaultHasher owns 0
 fn new none 0 0 0 type std::hash::DefaultHasher 0 - 0 -
-type std::collections::hash_map::Drain borrows 2 K V
-type std::collections::hash_map::Entry borrows 2 K V
+type std::collections::hash_map::Drain borrows 2 K V defaults
+type std::collections::hash_map::Entry borrows 2 K V defaults
 no and_modify something that it changes
 fn insert_entry uses 0 2 K 0 V 0 1 value open V type std::collections::hash_map::OccupiedEntry 2 open K open V - 0 -
 fn key looks 0 2 K 0 V 0 0 openref K - 0 lends
@@ -831,8 +831,8 @@ no or_default it gives something that it changes
 no or_insert it gives something that it changes
 no or_insert_with it gives something that it changes
 no or_insert_with_key it gives something that it changes
-type std::collections::hash_map::ExtractIf borrows 3 K V F
-type std::collections::hash_map::HashMap owns 2 K V
+type std::collections::hash_map::ExtractIf borrows 3 K V F defaults
+type std::collections::hash_map::HashMap owns 2 K V defaults
 fn capacity looks 0 2 K 0 V 0 0 int usize - 0 -
 fn clear changes 0 2 K 0 V 0 0 () - 0 -
 fn contains_key looks 1 Q 2 K 3 std::cmp::Eq std::hash::Hash ?Sized V 0 1 k openref K bool - 0 -
@@ -866,13 +866,13 @@ fn values_mut changes 0 2 K 0 V 0 0 type std::collections::hash_map::ValuesMut 2
 fn with_capacity none 0 2 K 0 V 0 1 capacity int usize type std::collections::HashMap 2 open K open V - 0 -
 fn with_capacity_and_hasher none 0 2 K 0 V 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
 fn with_hasher none 0 2 K 0 V 0 1 hash_builder type std::hash::RandomState 0 type std::collections::HashMap 2 open K open V - 0 -
-type std::collections::hash_map::IntoIter owns 2 K V
-type std::collections::hash_map::IntoKeys owns 2 K V
-type std::collections::hash_map::IntoValues owns 2 K V
+type std::collections::hash_map::IntoIter owns 2 K V defaults
+type std::collections::hash_map::IntoKeys owns 2 K V defaults
+type std::collections::hash_map::IntoValues owns 2 K V defaults
 type std::collections::hash_map::Iter borrows 2 K V
 type std::collections::hash_map::IterMut borrows 2 K V
 type std::collections::hash_map::Keys borrows 2 K V
-type std::collections::hash_map::OccupiedEntry borrows 2 K V
+type std::collections::hash_map::OccupiedEntry borrows 2 K V defaults
 fn get looks 0 2 K 0 V 0 0 openref V - 0 lends
 no get_mut it gives something that it changes
 fn insert changes 0 2 K 0 V 0 1 value open V open V - 0 -
@@ -882,7 +882,7 @@ fn remove uses 0 2 K 0 V 0 0 open V - 0 -
 fn remove_entry uses 0 2 K 0 V 0 0 tuple 2 open K open V - 0 -
 type std::collections::hash_map::RandomState owns 0
 fn new none 0 0 0 type std::hash::RandomState 0 - 0 -
-type std::collections::hash_map::VacantEntry borrows 2 K V
+type std::collections::hash_map::VacantEntry borrows 2 K V defaults
 no insert it asks how long a type lasts
 no insert_entry it asks how long a type lasts
 no into_key it asks how long a type lasts
@@ -890,10 +890,10 @@ no key it asks how long a type lasts
 type std::collections::hash_map::Values borrows 2 K V
 type std::collections::hash_map::ValuesMut borrows 2 K V
 other std::collections::hash_set a module
-type std::collections::hash_set::Difference borrows 2 T S
-type std::collections::hash_set::Drain borrows 1 K
-type std::collections::hash_set::ExtractIf borrows 2 K F
-type std::collections::hash_set::HashSet owns 1 T
+type std::collections::hash_set::Difference borrows 2 T S defaults
+type std::collections::hash_set::Drain borrows 1 K defaults
+type std::collections::hash_set::ExtractIf borrows 2 K F defaults
+type std::collections::hash_set::HashSet owns 1 T defaults
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 3 std::cmp::Eq std::hash::Hash ?Sized 1 value openref T bool - 0 -
@@ -924,17 +924,17 @@ fn union looks 0 1 T 2 std::cmp::Eq std::hash::Hash 1 other ref std::collections
 fn with_capacity none 0 1 T 0 1 capacity int usize type std::collections::HashSet 1 open T - 0 -
 fn with_capacity_and_hasher none 0 1 T 0 2 capacity int usize hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
 fn with_hasher none 0 1 T 0 1 hasher type std::hash::RandomState 0 type std::collections::HashSet 1 open T - 0 -
-type std::collections::hash_set::Intersection borrows 2 T S
-type std::collections::hash_set::IntoIter owns 1 K
+type std::collections::hash_set::Intersection borrows 2 T S defaults
+type std::collections::hash_set::IntoIter owns 1 K defaults
 type std::collections::hash_set::Iter borrows 1 K
-type std::collections::hash_set::SymmetricDifference borrows 2 T S
-type std::collections::hash_set::Union borrows 2 T S
+type std::collections::hash_set::SymmetricDifference borrows 2 T S defaults
+type std::collections::hash_set::Union borrows 2 T S defaults
 other std::collections::linked_list a module
-type std::collections::linked_list::ExtractIf borrows 2 T F
-type std::collections::linked_list::IntoIter owns 1 T
+type std::collections::linked_list::ExtractIf borrows 2 T F defaults
+type std::collections::linked_list::IntoIter owns 1 T defaults
 type std::collections::linked_list::Iter borrows 1 T
 type std::collections::linked_list::IterMut borrows 1 T
-type std::collections::linked_list::LinkedList owns 1 T
+type std::collections::linked_list::LinkedList owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::linked_list::LinkedList 1 open T () - 0 -
 fn back looks 0 1 T 0 0 maybe openref T - 0 lends
 no back_mut it gives something that it changes
@@ -956,11 +956,11 @@ fn push_front changes 0 1 T 0 1 elt open T () - 0 -
 no push_front_mut it gives something that it changes
 fn split_off changes 0 1 T 0 1 at int usize type std::collections::LinkedList 1 open T - 0 -
 other std::collections::vec_deque a module
-type std::collections::vec_deque::Drain borrows 1 T
-type std::collections::vec_deque::IntoIter owns 1 T
+type std::collections::vec_deque::Drain borrows 1 T defaults
+type std::collections::vec_deque::IntoIter owns 1 T defaults
 type std::collections::vec_deque::Iter borrows 1 T
 type std::collections::vec_deque::IterMut borrows 1 T
-type std::collections::vec_deque::VecDeque owns 1 T
+type std::collections::vec_deque::VecDeque owns 1 T defaults
 fn append changes 0 1 T 0 1 other mut std::collections::vec_deque::VecDeque 1 open T () - 0 -
 no as_mut_slices it gives something that it changes
 fn as_slices looks 0 1 T 0 0 tuple 2 items open T items open T - 0 lends
@@ -2200,7 +2200,7 @@ type std::ops::Bound owns 1 T
 fn as_ref looks 0 1 T 0 0 type std::ops::Bound 1 openref T - 0 lends
 no cloned it belongs to one form of a type that has several
 fn map uses 2 U F 2 T 0 U 0 1 f fnonce 1 open T open U - type std::ops::Bound 1 open U - 0 -
-type std::ops::ControlFlow owns 1 B
+type std::ops::ControlFlow owns 1 B defaults
 no break_ok it fails with an error that is no type of a crate
 fn break_value uses 0 2 B 0 Self 0 0 maybe open B - 0 -
 no continue_ok it fails with an error that is no type of a crate

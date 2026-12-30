@@ -1,4 +1,4 @@
-from rust.shop import Boxed, Item, Offer, Pack, Shop, Trouble, covers, label, render, span
+from rust.shop import Boxed, Item, Offer, Pack, Shipment, Shop, Sizes, Trouble, covers, label, render, span
 from rust.shop.prices import named, total
 from rust.std.cmp import Reverse
 from rust.std.num import Wrapping
@@ -10,6 +10,11 @@ class Empty(Exception):
 
 def stock(count: int) -> list[Item]:
     return [Item("tea", 2.5, count), Item("cup", 4, 1)]
+
+
+def defaults() -> tuple[int, str, int]:
+    shipment = Shipment()
+    return shipment.size(), Sizes("tea").second(), Sizes(3).second()
 
 
 def boxed() -> tuple[str, int, int, int]:

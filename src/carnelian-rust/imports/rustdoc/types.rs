@@ -24,6 +24,7 @@ pub fn rust_type(doc: Doc, path: &str, inner: &Json, impls: &mut Vec<Impl>) -> R
     let mut found = RustType {
         path: path.to_owned(),
         open: open.map(|one| one.get("name").text().to_owned()).collect(),
+        has_defaults: params.iter().any(|one| has_default(&one)),
         lifetimes: params.iter().filter(|one| is_kind(one, "lifetime")).count(),
         ..RustType::default()
     };
@@ -98,20 +99,16 @@ fn fields(doc: Doc, of: &RustType, inner: &Json) -> BTreeMap<String, Shape> {
     known.collect()
 }
 
-/// The type that stands for a parameter of a type when nobody says one. That another parameter does so, as in
-/// `Pair<A, B = A>`, is for the program to say.
+/// The type used for an omitted trailing parameter.
 fn default_of(param: &Json) -> &Json {
-    let default = param.get("kind").get("type").get("default");
-    match default.get("generic").text() {
-        "" => default,
-        _ => &Json::Null,
-    }
+    param.get("kind").get("type").get("default")
 }
 
 /// What the names in a block of functions mean, which is for a type with these `params`.
 fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<Block<'a>, String> {
     let args = one.get("for").get("resolved_path").get("args").get("angle_bracketed");
-    let (mut scope, mut defaults) = (Scope::default(), Vec::new());
+    let mut scope = Scope::default();
+    of.open.iter().for_each(|name| scope.name(name, Shape::Open(name.clone())));
     let mut fixed = BTreeMap::new();
 
     for (param, arg) in params.iter().zip(args.get("args").items()) {
@@ -125,8 +122,7 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
             own if *default != Json::Null && !own.is_empty() => {
                 // One that has no words here is a type that nobody can name.
                 let unknown = Shape::Type(own.to_owned(), Vec::new());
-                scope.name(own, shape(doc, default, &Scope::default()).unwrap_or(unknown));
-                defaults.push(own.to_owned());
+                scope.name(own, shape(doc, default, &scope).unwrap_or(unknown));
             }
 
             "" if *default != Json::Null => {
@@ -154,7 +150,7 @@ fn block<'a>(doc: Doc, of: &RustType, params: &[Json], one: &'a Json) -> Result<
         .collect();
     scope.me = Some(Shape::Type(of.path.clone(), args));
     scope.read(doc, one.get("generics"))?;
-    Ok(Block { scope, generics: one.get("generics"), defaults })
+    Ok(Block { scope, generics: one.get("generics") })
 }
 
 /// A trait with its functions, of which `Self` is open.
@@ -162,7 +158,7 @@ pub fn rust_trait(doc: Doc, inner: &Json) -> RustTrait {
     let mut scope = Scope::default();
     scope.me = Some(Shape::Open("Self".to_owned()));
     let is_simple = scope.read(doc, inner.get("generics"));
-    let block = Block { scope, generics: inner.get("generics"), defaults: Vec::new() };
+    let block = Block { scope, generics: inner.get("generics") };
 
     let mut found = RustTrait { blocked: blocked(inner), ..RustTrait::default() };
     for id in inner.get("items").items() {

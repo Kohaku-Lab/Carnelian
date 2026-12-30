@@ -10,8 +10,6 @@ use crate::imports::{Json, Receiver, Shape, Signature};
 pub struct Block<'a> {
     pub scope: Scope,
     pub generics: &'a Json,
-    /// The names of the types that the type has a default for.
-    pub defaults: Vec<String>,
 }
 
 /// Why nobody can call a function whose result changes something that the call does not name.
@@ -36,13 +34,6 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
     let params =
         inputs.iter().map(|one| Ok((one[0].text().to_owned(), taken(doc, &one[1], &mut scope)?)));
     let params = params.collect::<Result<Vec<(String, Shape)>, String>>()?;
-
-    // Rust takes no default where nothing says the type.
-    let defaults = block.map(|block| block.defaults.as_slice()).unwrap_or_default();
-    let is_told = |name: &String| inputs.iter().any(|one| says(&one[1], name));
-    if receiver.is_none() && !defaults.iter().all(is_told) {
-        return Err("nothing says which form of its type is meant".to_owned());
-    }
 
     let (is_async, output) = awaited(doc, inner, &mut scope);
     let (value, gives, raises) = given(doc, &output, &scope)?;
@@ -147,17 +138,6 @@ fn needed(
 /// Whether an open type is in this one.
 fn names(shape: &Shape, name: &str) -> bool {
     shape.has(&|one| matches!(one, Shape::Open(of) | Shape::OpenRef(of) if of == name))
-}
-
-/// Whether the open type `name` stands in one that rustdoc wrote.
-fn says(ty: &Json, name: &str) -> bool {
-    match ty {
-        Json::Object(entries) => {
-            ty.get("generic").text() == name || entries.iter().any(|(_, one)| says(one, name))
-        }
-        Json::List(items) => items.iter().any(|one| says(one, name)),
-        _ => false,
-    }
 }
 
 /// What a method does with its value.

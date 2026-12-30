@@ -60,7 +60,8 @@ pub fn write(api: &Api) -> String {
 fn type_head(lines: &mut Vec<String>, path: &str, one: &crate::imports::RustType) {
     let borrows = lifetimes(one.lifetimes);
     let more = if one.non_exhaustive { " more" } else { "" };
-    lines.push(format!("type {path} {borrows} {}{more}", counted(&one.open)));
+    let defaults = if one.has_defaults { " defaults" } else { "" };
+    lines.push(format!("type {path} {borrows} {}{more}{defaults}", counted(&one.open)));
 
     for (name, why) in &one.unavailable {
         lines.push(format!("unavailable {name} {why}"));

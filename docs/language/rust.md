@@ -59,6 +59,9 @@ A Rust tuple struct with all fields public uses positional arguments: `reply = J
 Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
 `rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.
 
+An omitted trailing type parameter takes its Rust default. For example, `Router()` from `rust.axum`
+uses `Router`'s default state type `()`. A default can also refer to an earlier type parameter.
+
 Use a crate's enum variants as values, arguments or patterns. For example, `SeekFrom.End(-4)`
 constructs a variant and `case SeekFrom.End(offset):` reads its field. For a Rust enum marked
 `#[non_exhaustive]`, add `case _:` even if you listed every variant you know. Comparison requires

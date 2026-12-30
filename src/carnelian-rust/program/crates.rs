@@ -63,8 +63,8 @@ pub enum RustName {
     Path(String),
     /// The path of an associated constant.
     Constant(String),
-    /// A function of a type, which has these types in its brackets.
-    OfType(String, Vec<Type>, String),
+    /// A function of a type. An explicit empty list selects the type's defaults.
+    OfType(String, Option<Vec<Type>>, String),
     /// An associated function called through its trait.
     Associated(Type, String, String),
     /// A method of the value itself.

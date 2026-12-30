@@ -4,6 +4,17 @@ use crate::lower::names::{path, type_name};
 use crate::program::Mode;
 use crate::types::Type;
 
+/// The owner of an associated call, including any defaulted type arguments.
+pub fn owner(path: &str, args: Option<&[Type]>) -> String {
+    match args {
+        None => path.to_owned(),
+        Some([]) => format!("<{path}>"),
+        Some(args) => {
+            format!("{path}::<{}>", args.iter().map(owned).collect::<Vec<_>>().join(", "))
+        }
+    }
+}
+
 /// The Rust type of a value somebody owns.
 pub fn owned(ty: &Type) -> String {
     match ty {

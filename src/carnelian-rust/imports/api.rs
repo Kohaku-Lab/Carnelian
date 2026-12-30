@@ -68,6 +68,8 @@ pub struct RustType {
     pub path: String,
     /// The names of the types that it leaves open, such as the `W` of `BufWriter<W>`.
     pub open: Vec<String>,
+    /// Whether omitting trailing type arguments selects Rust defaults.
+    pub has_defaults: bool,
     /// The lifetime parameters before its type parameters.
     pub lifetimes: usize,
     /// Its functions and methods, or why the language cannot call them.

@@ -1,5 +1,35 @@
 //! A package with different operations for different contents.
 
+/// A shipment that starts without tracking data.
+pub struct Shipment<S = ()>(S);
+
+impl<S: Default> Shipment<S> {
+    /// A shipment with the default tracking data.
+    pub fn new() -> Self {
+        Self(S::default())
+    }
+
+    /// The number of bytes reserved for tracking.
+    pub fn size(&self) -> usize {
+        std::mem::size_of::<S>()
+    }
+}
+
+/// Two measurements, by default of the same type.
+pub struct Sizes<T, U = T>(T, U);
+
+impl<T, U: Default> Sizes<T, U> {
+    /// A pair whose second measurement is the default of its type.
+    pub fn new(first: T) -> Self {
+        Self(first, U::default())
+    }
+
+    /// The second measurement.
+    pub fn second(self) -> U {
+        self.1
+    }
+}
+
 /// A product name and the number in a box.
 pub struct Boxed<T>(pub T, pub i64);
 
