@@ -66,7 +66,7 @@ pub fn exports(
 
 /// The declarations needed by all the exports of a module.
 pub(super) struct Interface<'a> {
-    program: &'a Program,
+    pub(super) program: &'a Program,
     pub errors: Errors,
     pub defaults: &'a BTreeMap<usize, Expr>,
     pub detached: &'a BTreeMap<String, bool>,

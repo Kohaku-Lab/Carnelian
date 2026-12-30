@@ -1,6 +1,6 @@
 """Class and enum constants exported to Python."""
 
-export Shop, Color, capped to python
+export Shop, Color, capped, within to python
 
 
 class Shop:
@@ -30,3 +30,7 @@ enum Color:
 
 def capped(n: int, limit: int = Shop.LIMIT) -> int:
     return limit if n > limit else n
+
+
+def within(n: int, limits: list[int] = [0, Shop.LIMIT]) -> bool:
+    return n in limits

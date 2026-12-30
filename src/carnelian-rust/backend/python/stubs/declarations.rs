@@ -20,7 +20,7 @@ pub fn stubs(all: &[Binding]) -> String {
         parts.extend(one.errors.iter().map(error));
         parts.extend(one.enums.iter().map(enumeration));
         parts.extend(one.classes.iter().map(class));
-        parts.extend(one.functions.iter().map(|one| function(one, 0, None)));
+        parts.extend(one.functions.iter().map(|one| function(one, 0, None, None)));
     }
     imports(all, declarations(parts))
 }
@@ -82,7 +82,7 @@ fn class(one: &PyClass) -> String {
     let same = has_equal.then(|| "    def __eq__(self, other: object) -> bool: ...\n".to_owned());
     let methods = one.methods.iter().filter(|method| method.name != "__eq__");
     let parts: String = consts.chain(fields).chain([make]).chain(same).collect();
-    let rest = method_lines(methods);
+    let rest = method_lines(methods, &one.python);
     format!("class {}:\n{}{parts}{rest}", one.python, header(&one.doc))
 }
 
@@ -120,7 +120,7 @@ fn enumeration(one: &PyEnum) -> String {
     if one.is_key {
         lines += "    def __hash__(self) -> int: ...\n";
     }
-    lines += &method_lines(one.methods.iter());
+    lines += &method_lines(one.methods.iter(), &one.python);
     format!("class {}:\n{lines}", one.python)
 }
 
@@ -141,18 +141,18 @@ fn field(one: &PyParam) -> String {
     }
 }
 
-/// Methods separated by a blank line after each documented method.
-fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>) -> String {
+/// Methods of the class `of`, separated by a blank line after each documented one.
+fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>, of: &str) -> String {
     let mut lines = String::new();
     for method in methods {
         if lines.ends_with("\"\"\"\n") {
             lines.push('\n');
         }
         match method.method_kind {
-            MethodKind::Instance => lines += &function(method, 1, Some("self")),
+            MethodKind::Instance => lines += &function(method, 1, Some("self"), Some(of)),
             MethodKind::Static => {
                 lines += "    @staticmethod\n";
-                lines += &function(method, 1, None);
+                lines += &function(method, 1, None, Some(of));
             }
 
             MethodKind::Class => {
@@ -161,15 +161,15 @@ fn method_lines<'a>(methods: impl Iterator<Item = &'a PyFunction>) -> String {
                     cls.insert(0, '_');
                 }
                 lines += "    @classmethod\n";
-                lines += &function(method, 1, Some(&cls));
+                lines += &function(method, 1, Some(&cls), Some(of));
             }
         }
     }
     lines
 }
 
-/// A function, or a method at indentation `deep` that begins with `me`.
-fn function(one: &PyFunction, deep: usize, me: Option<&str>) -> String {
+/// A function, or a method of the class `of` at indentation `deep` that begins with `me`.
+fn function(one: &PyFunction, deep: usize, me: Option<&str>, of: Option<&str>) -> String {
     let gives = match one.owns {
         Owns::Nothing => read(&one.gives),
         Owns::Outside => outside(&one.gives),
@@ -182,7 +182,7 @@ fn function(one: &PyFunction, deep: usize, me: Option<&str>) -> String {
     }
     let result = match (one.name.as_str(), &one.gives) {
         ("__iter__", Type::List(item)) => format!("{IMPORTED}Iterator[{}]", read(item)),
-        _ => gives,
+        _ => of.filter(|_| one.gives_itself).map_or(gives, str::to_owned),
     };
     signature(deep, &one.name, args, &result, &doc(&one.doc, deep + 1))
 }

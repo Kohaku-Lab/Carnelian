@@ -2,7 +2,7 @@
 
 use crate::backend::python::exports::declarations::Interface;
 use crate::form::rust::{Expr, PyDefault, Way};
-use crate::program::{self, ExprKind, Mode, Param};
+use crate::program::{self, ExprKind, Mode, Param, StmtKind};
 use crate::types::{is_of_project, Type};
 
 impl Interface<'_> {
@@ -28,8 +28,35 @@ impl Interface<'_> {
             value = value.to_text();
         }
 
-        let written = if named(&d.value) { "...".to_owned() } else { d.written.clone() };
+        let written = if self.named(&d.value) { "...".to_owned() } else { d.written.clone() };
         Some(PyDefault { value, written })
+    }
+
+    /// Whether the spelling of a default refers to something not defined in Python.
+    fn named(&self, value: &program::Expr) -> bool {
+        if let Some(written) = self.made_for(value) {
+            return self.named(written);
+        }
+
+        matches!(
+            value.kind,
+            ExprKind::Call { .. }
+                | ExprKind::Const(_)
+                | ExprKind::ClassConst { .. }
+                | ExprKind::Variant { .. }
+        ) || value.children().into_iter().any(|one| self.named(one))
+    }
+
+    /// What the program writes for a default, when the compiler made a function for it at that place.
+    fn made_for(&self, value: &program::Expr) -> Option<&program::Expr> {
+        let ExprKind::Call { function, .. } = &value.kind else { return None };
+        let is_it = |one: &&program::Function| one.name == *function && one.span == value.span;
+
+        let made = self.program.functions.iter().find(is_it)?;
+        match &made.body.last()?.kind {
+            StmtKind::Return(written) => written.as_ref(),
+            _ => None,
+        }
     }
 }
 
@@ -42,17 +69,6 @@ fn empty(value: &program::Expr) -> Option<Expr> {
         ExprKind::Set(items) if items.is_empty() => Some(Expr::NoMembers),
         _ => None,
     }
-}
-
-/// Whether the spelling of a default refers to something not defined in Python.
-fn named(value: &program::Expr) -> bool {
-    matches!(
-        value.kind,
-        ExprKind::Call { .. }
-            | ExprKind::Const(_)
-            | ExprKind::ClassConst { .. }
-            | ExprKind::Variant { .. }
-    ) || value.children().into_iter().any(named)
 }
 
 /// A declaration path as seen from the inner binding module. A number with its type is none.
