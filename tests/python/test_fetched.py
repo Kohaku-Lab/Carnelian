@@ -1,12 +1,13 @@
 """A synchronous Rust host calls the async Carnelian HTTP client on loopback only."""
 
 import json
+import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from crates import environment
+from crates import cargo_build, environment
 
 PROJECT = Path(__file__).resolve().parents[1] / "projects" / "fetched"
 
@@ -40,6 +41,8 @@ class Inventory(BaseHTTPRequestHandler):
 
 def test_fetched():
     """Verify both the client's response and the exact order of requests."""
+    target = cargo_build(PROJECT, "--bin", "fetched")
+    binary = target / ("fetched.exe" if os.name == "nt" else "fetched")
     env = environment() | {"NO_PROXY": "*", "no_proxy": "*"}
     cases = {"ok": "", "status": "503", "type": "invalid type", "syntax": "EOF"}
     with ThreadingHTTPServer(("127.0.0.1", 0), Inventory) as http:
@@ -50,7 +53,7 @@ def test_fetched():
                 http.seen = []
                 base = f"http://127.0.0.1:{http.server_port}/{case}"
                 ran = subprocess.run(
-                    ["cargo", "run", "--quiet", "--", base],
+                    [binary, base],
                     cwd=PROJECT,
                     env=env,
                     encoding="utf-8",
