@@ -102,11 +102,11 @@ impl Writer {
         let from = from.as_ref().map(|from| self.value(from));
         let to = self.value(to);
         let from = from.unwrap_or_else(|| self.int(0));
-        let step = match step {
-            Some(step) => self.value(step),
-            None => self.int(1),
-        };
-        Walk::Next { walk: self.numbers([from, to, step], is_back), item: Type::Int, fails: None }
+        let mut ends = vec![from, to];
+        if let Some(step) = step {
+            ends.push(self.value(step));
+        }
+        Walk::Next { walk: self.numbers(ends, is_back), item: Type::Int, fails: None }
     }
 }
 

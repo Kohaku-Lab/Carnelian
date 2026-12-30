@@ -96,17 +96,17 @@ impl Writer {
     }
 
     /// The numbers from one to another.
-    fn numbers(&mut self, ends: [Slot; 3], is_back: bool) -> Slot {
+    fn numbers(&mut self, args: Vec<Slot>, is_back: bool) -> Slot {
         let walk = self.slot_of(Type::Int, Kind::Walk, true);
         let (into, does) = (Some(walk), Does::Range { is_back });
-        self.push(Step::Call { into, does, args: ends.to_vec() });
+        self.push(Step::Call { into, does, args });
         walk
     }
 
     /// Does `inner` for the number of each item that a list has now.
     pub fn each_number(&mut self, list: Slot, inner: impl FnOnce(&mut Writer, Slot)) {
         let to = self.call(Does::Count, vec![list], Type::Int);
-        let ends = [self.int(0), to, self.int(1)];
+        let ends = vec![self.int(0), to, self.int(1)];
         let walk = self.numbers(ends, false);
 
         let way = self.way();

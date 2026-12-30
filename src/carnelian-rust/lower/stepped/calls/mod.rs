@@ -34,11 +34,8 @@ impl Stepped<'_, '_> {
                 return vec![StmtKind::Value(Expr::call("std::mem::drop", value))];
             }
 
-            (Does::Range { is_back: false }, Some(into)) => {
-                let mut ends: Vec<Expr> =
-                    args.iter().map(|arg| Expr::Name(self.name(*arg))).collect();
-                ends.push(self.low.line(self.span));
-                let value = Some(self.low.help(Helper::Range, ends));
+            (Does::Range { is_back }, Some(into)) => {
+                let value = Some(self.range(args, *is_back));
                 let name = self.name(into);
                 return vec![StmtKind::Let { mutable: true, name, ty: None, value }];
             }
@@ -64,6 +61,25 @@ impl Stepped<'_, '_> {
         match self.result(into, does, args) {
             Some((made, keeps)) => self.takes(into, keeps(made)),
             None => vec![StmtKind::Value(no_rust(&format!("{does:?}")))],
+        }
+    }
+
+    /// A range counted by ones in either direction, or by an explicit step.
+    fn range(&mut self, args: &[Slot], is_back: bool) -> Expr {
+        let [from, to] = [args[0], args[1]].map(|slot| Expr::Name(self.name(slot)));
+        if let Some(step) = args.get(2) {
+            if is_back {
+                return no_rust("reversing a range with an explicit step");
+            }
+            let ends = vec![from, to, Expr::Name(self.name(*step)), self.low.line(self.span)];
+            return self.low.help(Helper::Range, ends);
+        }
+
+        let range = Expr::Range { from: Box::new(from), to: Some(Box::new(to)) };
+        if is_back {
+            range.method("rev", vec![])
+        } else {
+            range
         }
     }
 

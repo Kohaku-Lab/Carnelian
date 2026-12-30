@@ -1,0 +1,13 @@
+"""Reverse a range after evaluating its bounds."""
+
+
+def bound(n: int) -> int:
+    """Show the order of the bounds."""
+    print(n)
+    return n
+
+
+def main():
+    """Count down to the lower bound, or not at all."""
+    print([n for n in reversed(range(bound(-1), bound(2)))])
+    print(list(reversed(range(0))))

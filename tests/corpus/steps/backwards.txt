@@ -1,0 +1,29 @@
+bound
+call Builtin(Print)(n)
+leave to the caller with n
+
+main
+make t2 = []
+make t3 = Int(-1)
+call t4 = bound(t3)
+make t5 = Int(2)
+call t6 = bound(t5)
+call walk7 = Range { is_back: true }(t4, t6)
+loop 1:
+  call t8 = Next(walk7)
+  open t8 as Some(t9), or
+    leave behind 1
+  name n = t9
+  call Part(Append)(t2, n)
+call Builtin(Print)(t2)
+make t10 = []
+make t11 = Int(0)
+make t12 = Int(0)
+call walk13 = Range { is_back: true }(t12, t11)
+loop 2:
+  call t14 = Next(walk13)
+  open t14 as Some(t15), or
+    leave behind 2
+  name one = t15
+  call Part(Append)(t10, one)
+call Builtin(Print)(t10)
