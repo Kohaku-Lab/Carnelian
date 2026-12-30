@@ -20,9 +20,12 @@ impl Plain<'_> {
         }
 
         let name = self.name(place.root);
-        let of = match self.homes.guests[place.root] && !self.homes.guests[into] {
-            true => name.borrow(),
-            false => name.method("clone", vec![]),
+        let is_guest = self.homes.guests[place.root] && !self.homes.guests[into];
+        let of = match (self.anywhere[place.root], is_guest) {
+            // It is a reference already.
+            (true, _) => name,
+            (_, true) => name.borrow(),
+            _ => name.method("clone", vec![]),
         };
         let line = self.stop_text();
 
