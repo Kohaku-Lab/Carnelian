@@ -19,7 +19,8 @@ impl Lowerer<'_> {
                 ty: None,
                 value: Some(self.owned(value)),
             },
-            false => StmtKind::Value(self.owned(value)),
+            false if value.ty == Type::None => StmtKind::Value(self.plain(value)),
+            false => StmtKind::Unused(self.plain(value)),
         };
         let mut lines = vec![Stmt { kind, span }];
 

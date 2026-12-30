@@ -1,0 +1,6 @@
+main.crn:14: division by zero
+main.crn:18: there is no item 1 in a list of 1
+main.crn:22: there is no key "milk"
+main.crn:26: the result does not fit into int
+main.crn:34: there is no item 1 in a list of 1
+main.crn:38: there is no item 1 in a list of 1

@@ -21,7 +21,7 @@ impl Lowerer<'_> {
                 }
             }
 
-            ExprKind::List(items) if items.iter().all(|one| !one.does_something()) => {
+            ExprKind::List(items) if items.iter().all(|one| !one.may_act_or_stop()) => {
                 if items.iter().all(|one| matches!(one.kind, ExprKind::Nothing)) {
                     return Expr::Int(items.len() as i64);
                 }
@@ -51,15 +51,21 @@ impl Lowerer<'_> {
     fn count(&mut self, made: &Comprehension, span: Span) -> Expr {
         let count = self.plan.free("count");
         let start = new(&count, Expr::Name("0_i64".to_owned()));
-        let needs_element = made.element.does_something();
+        let needs_element = made.element.may_act_or_stop();
         let used: Vec<&program::Expr> =
             needs_element.then_some(&made.element).into_iter().collect();
 
         let turns = self.turns(&made.each, &used, span, None, |this| {
             let mut body = Vec::new();
             if needs_element {
-                body.push(StmtKind::Value(this.plain(&made.element)));
+                let element = this.plain(&made.element);
+                let step = match made.element.ty {
+                    Type::None => StmtKind::Value(element),
+                    _ => StmtKind::Unused(element),
+                };
+                body.push(step);
             }
+
             let next = Expr::binary(Expr::name(&count), Sign::Op(Op::Add), Expr::Int(1));
             body.push(StmtKind::Assign { place: Expr::name(&count), value: next });
             body

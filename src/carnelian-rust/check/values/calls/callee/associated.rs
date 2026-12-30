@@ -90,7 +90,7 @@ impl Checker {
         self.is_of_this_file(&of.ty, name);
         let span = how.call.span;
         let (kind, ty) = self.call_associated(&owner, None, class_types, name, head, how);
-        if !of.does_something() {
+        if !of.may_act_or_stop() {
             return (kind, ty);
         }
         self.once("owner", of, |_, _| Expr { kind, ty, span })

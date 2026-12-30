@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use crate::program::{Each, Expr, ExprKind, Lent, Piece, Rescue, Slot, Source, VarId};
 use crate::source::Span;
-use crate::types::builtins::Function;
 
 impl Expr {
     /// The values right inside this one.
@@ -155,28 +154,6 @@ impl Expr {
         });
 
         functions
-    }
-
-    /// Whether working it out may do more than give a value, or take long.
-    pub fn does_something(&self) -> bool {
-        let mut found = false;
-        self.walk(&mut |one| {
-            let is_call = match one.kind {
-                ExprKind::Call { .. } | ExprKind::CallStatic(_) | ExprKind::CallMethod { .. } => {
-                    true
-                }
-                ExprKind::CallValue { .. } | ExprKind::Rust(_) => true,
-
-                ExprKind::Handled { .. } | ExprKind::Leave(..) | ExprKind::Sort(_) => true,
-                ExprKind::Builtin { function, .. } => {
-                    matches!(function, Function::Print | Function::PrintWith(_) | Function::Input)
-                }
-                _ => false,
-            };
-
-            found |= is_call || one.changed().is_some();
-        });
-        found
     }
 
     /// The place that this very value changes when it is worked out, without what is inside of it.

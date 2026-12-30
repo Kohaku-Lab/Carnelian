@@ -162,7 +162,7 @@ impl Checker {
         };
 
         let (kind, ty) = self.class_const(&owner, name)?;
-        if !of.does_something() {
+        if !of.may_act_or_stop() {
             return Some((kind, ty));
         }
 

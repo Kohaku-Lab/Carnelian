@@ -1,0 +1,38 @@
+"""Comprehensions counted with len() still evaluate elements that may stop."""
+
+
+class Boxed:
+    TAG = 7
+    value: int
+
+    @staticmethod
+    def make() -> int:
+        return 9
+
+
+def count_div(xs: list[int]) -> int:
+    return len([10 // i for i in xs])
+
+
+def count_index(words: list[str], n: int) -> int:
+    return len([words[i] for i in range(n)])
+
+
+def count_key(prices: dict[str, int], keys: list[str]) -> int:
+    return len([prices[k] for k in keys])
+
+
+def count_overflow(xs: list[int]) -> int:
+    return len([x + 1 for x in xs])
+
+
+def count_quiet(xs: list[int]) -> int:
+    return len([x for x in xs if x > 0])
+
+
+def read_const(items: list[Boxed], at: int) -> int:
+    return items[at].TAG
+
+
+def call_static(items: list[Boxed], at: int) -> int:
+    return items[at].make()

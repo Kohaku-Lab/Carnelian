@@ -1,5 +1,6 @@
 //! Values with their types.
 
+mod effects;
 mod expr;
 mod going;
 mod parts;
