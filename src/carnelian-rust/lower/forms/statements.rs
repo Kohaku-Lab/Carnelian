@@ -57,8 +57,9 @@ pub enum StmtKind {
     Rust(String),
     /// Such a line that begins inside of a text, with all of its space.
     RustInText(String),
-    /// `match subject { arms }`, behind what `takes` its value, such as `let name = `
-    Match { takes: Option<String>, subject: Expr, arms: Vec<Arm> },
+    /// `match subject { arms }`, behind what `takes` its value, such as `let name = `. The subject comes from the
+    /// line `at`, if that is another one.
+    Match { takes: Option<String>, subject: Expr, arms: Vec<Arm>, at: Option<Span> },
     /// `if condition { body } else { otherwise }`
     If { condition: Expr, body: Vec<Stmt>, otherwise: Vec<Stmt> },
 }

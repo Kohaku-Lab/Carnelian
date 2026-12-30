@@ -1,0 +1,75 @@
+"""A `try` around one call, and what happens to its error."""
+
+
+class Tired(Exception):
+    how: int
+
+
+class Worker:
+    done: list[str]
+    left: int
+
+    def work(mutable self, name: str) -> int raises Tired:
+        if self.left == 0:
+            raise Tired(len(self.done))
+        self.left -= 1
+        self.done.append(name)
+        return self.left
+
+
+def number(text: str, other: int) -> int:
+    try:
+        return int(text)
+    except ParseError:
+        return other
+
+
+def said(text: str) -> str:
+    try:
+        return f"{int(text) + 1}"
+    except ParseError as error:
+        return f"no: {len(str(error)) > 0}"
+
+
+def rest(mutable worker: Worker, name: str) -> int:
+    try:
+        return worker.work(name)
+    except Tired as error:
+        worker.left = 2
+        worker.done.append(f"rest after {error.how}")
+    print("rested")
+    return worker.left
+
+
+def counted(words: list[str]) -> list[int]:
+    good, last = 0, 0
+    for word in words:
+        try:
+            last = int(word)
+        except ParseError:
+            good -= 10
+            continue
+        good += 1
+    return [good, last]
+
+
+def all_of(mutable worker: Worker, names: list[str]) -> str:
+    for name in names:
+        try:
+            worker.work(name)
+        except Tired as error:
+            return f"stopped at {name}: {error.how}"
+    return "all"
+
+
+def main():
+    print(number("4", 1), number("x", 1), said("4"), said("x"))
+    worker = Worker([], 1)
+    print(rest(worker, "a"))
+    print(rest(worker, "b"))
+    print(rest(worker, "c"))
+    print(worker.done)
+    print(counted(["1", "x", "7", "y"]))
+    print(all_of(worker, ["d", "e"]))
+    other = Worker([], 3)
+    print(all_of(other, ["f", "g"]), worker.done)

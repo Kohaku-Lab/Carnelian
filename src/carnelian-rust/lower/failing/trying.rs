@@ -1,6 +1,7 @@
 //! `try`: a block that an error leaves with itself, and what happens with it then.
 
 use crate::lower::declarations::Lowerer;
+use crate::lower::failing::at_once::{keeps_nothing, OneCall};
 use crate::lower::failing::exits::case_name;
 use crate::lower::failing::{AtLast, Trying};
 use crate::lower::forms::{Arm, Expr, Helper, Stmt, StmtKind};
@@ -147,6 +148,14 @@ impl Lowerer<'_> {
     ) -> Vec<StmtKind> {
         let mut lines: Vec<StmtKind> = types.into_iter().collect();
         let is_left = matches!(tried, Expr::Labelled { end: None, .. });
+        if let ([only], false) = (one.handlers.as_slice(), self.gives_first(&one.body)) {
+            let is_simple = only.is_one && keeps_nothing(&one.body);
+            if let Some(call) = is_simple.then(|| OneCall::of(&tried)).flatten() {
+                let (error, body) = self.handler(only, span);
+                return vec![call.matched(&error, body)];
+            }
+        }
+
         let name = self.plan.fresh("failed");
         let value = Some(tried);
         if is_left && one.handlers.len() == 1 {
@@ -217,7 +226,7 @@ impl Lowerer<'_> {
                     let pattern = "None".to_owned();
                     arms.insert(0, Arm { pattern, guard: None, body: Vec::new() });
                 }
-                StmtKind::Match { takes: None, subject, arms }
+                StmtKind::Match { takes: None, subject, arms, at: None }
             }
         }
     }

@@ -1,5 +1,6 @@
 //! `try`, and every way out of it.
 
+mod at_once;
 mod exits;
 mod trying;
 

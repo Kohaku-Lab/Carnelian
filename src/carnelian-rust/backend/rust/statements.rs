@@ -122,7 +122,8 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return ending(out, deep, (&head, otherwise, None), line.span);
         }
 
-        StmtKind::Match { takes, subject, arms } => {
+        StmtKind::Match { takes, subject, arms, at } => {
+            let subject = (subject, at.unwrap_or(line.span));
             return matched(out, deep, takes.as_deref(), subject, arms, line.span);
         }
         StmtKind::RustInText(text) => return out.line(0, text, origin),
@@ -183,13 +184,13 @@ fn matched(
     out: &mut Rust,
     deep: usize,
     takes: Option<&str>,
-    subject: &Expr,
+    (subject, at): (&Expr, Span),
     arms: &[Arm],
     span: Span,
 ) {
     let origin = Some(span);
     let subject = head(subject);
-    out.line(deep, &format!("{}match {subject} {{", takes.unwrap_or("")), origin);
+    out.line(deep, &format!("{}match {subject} {{", takes.unwrap_or("")), Some(at));
 
     arms.iter().for_each(|one| arm(out, deep + 1, one, span));
     out.line(deep, if takes.is_some() { "};" } else { "}" }, origin);

@@ -60,7 +60,7 @@ impl Lowerer<'_> {
 
         let mut lines = Vec::new();
         let arms = arms.iter().flat_map(|arm| self.arms(arm, &subjects, &mut lines)).collect();
-        lines.push(StmtKind::Match { takes: None, subject, arms });
+        lines.push(StmtKind::Match { takes: None, subject, arms, at: None });
         lines
     }
 
