@@ -89,7 +89,7 @@ impl Lowerer<'_> {
         };
 
         let of = match &of.kind {
-            ExprKind::Lend(of) => self.lend(of),
+            ExprKind::Lend(of) => self.lend_receiver(of),
             ExprKind::Give(_) => self.plain(of),
             _ => self.read(of),
         };

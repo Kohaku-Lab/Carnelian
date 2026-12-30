@@ -1,0 +1,24 @@
+count_into
+make t1 = Bytes([116, 101, 97])
+call t2 = crate write_all(sink, t1)
+failed error3:
+  leave failed to the caller with error3
+make t4 = Bytes([33])
+call t5 = crate write(sink, t4)
+failed error6:
+  leave failed to the caller with error6
+call Builtin(Print)(t5)
+call t7 = crate flush(sink)
+failed error8:
+  leave failed to the caller with error8
+
+Counter.write
+name t2 = self.count
+call t3 = Builtin(Len)(data)
+call t4 = Compute(Add)(t2, t3)
+put self.count = t4
+call t5 = Builtin(Len)(data)
+call t6 = As(t5)
+leave to the caller with t6
+
+Counter.flush

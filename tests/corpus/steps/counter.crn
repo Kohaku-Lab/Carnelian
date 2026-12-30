@@ -1,0 +1,20 @@
+"""Rust calls a writer through its mutable receiver; every handle sees the change."""
+
+from rust.std.io import Write
+
+
+class Counter(Write):
+    count: int = 0
+
+    def write(mutable self, data: bytes) -> usize raise IoError:
+        self.count += len(data)
+        return usize(len(data))
+
+    def flush(mutable self) raise IoError:
+        pass
+
+
+def count_into(mutable sink: Counter) raise IoError:
+    sink.write_all(b"tea") or raise
+    print(sink.write(b"!") or raise)
+    sink.flush() or raise

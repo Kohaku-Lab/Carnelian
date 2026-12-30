@@ -122,9 +122,10 @@ impl Lowerer<'_> {
             (_, Some(error)) => Some(format!("Result<{ty}, {error}>")),
         };
 
+        let external = function.contract.as_deref().is_some_and(|path| path.starts_with("::"));
         let mut made = Head {
             receiver: function.receiver.map(|mode| match mode {
-                Mode::Mutable if !program::by_steps() => "&mut self",
+                Mode::Mutable if external || !program::by_steps() => "&mut self",
                 _ => "&self",
             }),
             generics: self.function_generics(function, class),

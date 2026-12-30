@@ -88,6 +88,14 @@ impl Lowerer<'_> {
         self.place(of).expr.method(method, vec![key, value])
     }
 
+    /// A mutable receiver for a Rust trait, through another handle to the same object.
+    pub fn lend_receiver(&mut self, place: &program::Expr) -> Expr {
+        if self.is_handle(&place.ty) {
+            return Expr::BorrowMut(Box::new(self.owned(place)));
+        }
+        self.lend(place)
+    }
+
     /// `&mut place`.
     pub fn lend(&mut self, place: &program::Expr) -> Expr {
         let is_any = matches!(place.ty, Type::Any(..));

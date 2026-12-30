@@ -96,6 +96,31 @@ def main():
     assert "overflow.crn:2: the result does not fit into int" in ran.stderr
 
 
+def test_rust_writes_through_the_same_counter(tmp_path: Path):
+    """The mutable Write receiver changes the object held by its caller."""
+    source = (STEPS / "counter.crn").read_text(encoding="utf-8")
+    source += """
+
+def main() raise IoError:
+    counter = Counter()
+    count_into(counter) or raise
+    print(counter.count)
+    counter.write_all(b"coffee") or raise
+    print(counter.count)
+"""
+    program = tmp_path / "count.crn"
+    program.write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["1", "4", "10"]
+
+
 def test_a_crate_iterator_releases_its_source_after_break(tmp_path: Path):
     """A list of matches borrows text, and a path can be changed after its first part."""
     source = (STEPS / "crate_loans.crn").read_text(encoding="utf-8")

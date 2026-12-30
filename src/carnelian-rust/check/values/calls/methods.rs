@@ -27,6 +27,11 @@ impl Checker {
                 return self.call_instance_associated(of, name, &head, how);
             }
             self.is_of_this_file(&of.ty, name);
+            if self.by_steps && head.rust_contract.is_some() {
+                if let Some(call) = self.rust_default(&of, &name.text, how) {
+                    return call;
+                }
+            }
             return self.call_method((of, &written), &name.text, &head, how);
         }
 
