@@ -31,6 +31,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
 
     Module {
         pointers: Pointers::Spelled,
+        detached: None,
         stands_alone,
         library: library(program, stands_alone),
         doc: program.doc.clone(),

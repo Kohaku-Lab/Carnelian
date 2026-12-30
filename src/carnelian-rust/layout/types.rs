@@ -45,6 +45,20 @@ pub fn stored(ty: &Type) -> String {
     rust(ty, Home::Shared)
 }
 
+/// The type of plain data: containers through and through, without a pointer.
+pub fn data(ty: &Type) -> String {
+    match ty {
+        Type::List(item) => format!("Vec<{}>", data(item)),
+        Type::Dict(key, item) => format!("carnelian_std::Dict<{}, {}>", stored(key), data(item)),
+        Type::Set(item) => format!("carnelian_std::Set<{}>", stored(item)),
+        Type::Maybe(inner) => format!("Option<{}>", data(inner)),
+        Type::Tuple(parts) => {
+            format!("({})", parts.iter().map(|one| data(one) + ",").collect::<String>())
+        }
+        _ => stored(ty),
+    }
+}
+
 /// The public type of an argument, fixed by its declaration.
 pub fn parameter(one: &Param) -> String {
     let home = match one.mode {

@@ -54,6 +54,7 @@ impl Checker {
                 is_test: false,
                 is_python: false,
                 releases: None,
+                detaches: false,
 
                 keeps: Keeps::Nothing,
                 copied_types: self

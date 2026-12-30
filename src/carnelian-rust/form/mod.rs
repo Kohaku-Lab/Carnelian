@@ -3,6 +3,7 @@
 
 mod cases;
 pub mod declarations;
+mod detached;
 mod fixed;
 mod inline;
 mod labels;

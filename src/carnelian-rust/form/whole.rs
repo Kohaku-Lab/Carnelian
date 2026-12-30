@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::declarations::{self, Errors};
+use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
 use crate::form::plain::{todo, Places, Plain};
 use crate::form::rust::{self, Expr, Helper, StmtKind};
@@ -77,6 +78,7 @@ pub fn module_with_defaults(
     if whole.names_parts.get() && !module.uses.iter().any(|one| one == layout::PARTS) {
         module.uses.push(layout::PARTS.to_owned());
     }
+    module.detached = detached(program, file, stands_alone);
     (module, defaults)
 }
 

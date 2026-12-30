@@ -225,6 +225,8 @@ pub struct Function {
     pub is_python: bool,
     /// Whether others of Python run meanwhile, if the program says that.
     pub releases: Option<bool>,
+    /// Whether they do, which the check works out for a function that Python may call.
+    pub detaches: bool,
     /// How much of what it gives may be something that it was given.
     pub keeps: Keeps,
     pub generics: Vec<TypeParam>,

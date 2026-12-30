@@ -16,7 +16,8 @@ use crate::stdlib::python_exception;
 /// A Rust module with its Python exports, if any.
 pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> Module {
     let (mut made, defaults) = crate::form::module_with_defaults(program, file, stands_alone);
-    made.python = exports(program, &made, &defaults, &BTreeMap::new());
+    let detached = made.detached.as_ref().map(|one| one.names()).unwrap_or_default();
+    made.python = exports(program, &made, &defaults, &detached);
     made
 }
 

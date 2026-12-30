@@ -3,6 +3,7 @@
 mod cases;
 mod crates;
 mod declarations;
+mod detaching;
 mod kept;
 mod places;
 mod statements;
@@ -22,6 +23,7 @@ pub use declarations::{
     is_public, Added, Class, Const, Default, Enum, Function, Library, Needs, Param, Program,
     Raised, Says, Trait, Variant,
 };
+pub use detaching::{containers, is_container, Detaching, Reason};
 pub use kept::{Keeps, Kept, Lent};
 pub use statements::{Handler, Made, Stmt, StmtKind, Try};
 pub use values::{

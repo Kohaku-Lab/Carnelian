@@ -132,6 +132,7 @@ impl Checker {
             is_test: self.is_in_test,
             is_python: class.is_none() && function.exported.is_some(),
             releases: function.releases,
+            detaches: false,
 
             keeps: self.keeps(),
             copied_types: self.copied_types.get(&self.at).cloned().unwrap_or_default(),

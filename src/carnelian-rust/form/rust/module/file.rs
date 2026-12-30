@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::form::rust::{
-    Added, Binding, Const, Contract, Copy, Enum, ErrorSet, Function, Helper, Kinds, Scan, Struct,
+    Added, Binding, Const, Contract, Copy, Detached, Enum, ErrorSet, Function, Helper, Kinds, Scan,
+    Struct,
 };
 use crate::program::{CopiedSpan, Needs};
 use crate::source::{SourceFile, Span};
@@ -74,6 +75,8 @@ pub struct Module {
     pub parses: Vec<String>,
     /// The helpers the functions call.
     pub helpers: BTreeSet<Helper>,
+    /// What runs without the GIL when Python calls it.
+    pub detached: Option<Box<Detached>>,
     /// What Python may use, if it may use something.
     pub python: Option<Binding>,
     /// What its lines copy, in their order, and how often they ask for a copy with `clone`.

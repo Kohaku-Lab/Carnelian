@@ -63,6 +63,9 @@ pub fn print(module: &Module, file: &SourceFile) -> Rust {
     let has_foreign = module.has_foreign_copied(&file.name);
     helpers::write(&mut out, &module.helpers, name, has_foreign, has_tests);
     super::library::write(&mut out, &module.library);
+    if let Some(one) = &module.detached {
+        super::detached::write(&mut out, one, file);
+    }
     remap_origins(&mut out, module, file);
     out
 }
