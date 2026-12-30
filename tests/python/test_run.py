@@ -1,5 +1,6 @@
 """`carnelian run`, which builds a file and runs its `main`."""
 
+import socket
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,39 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
         check=False,
     )
     return ran.returncode, ran.stdout, ran.stderr
+
+
+def test_imported_extension_traits_and_range_arguments(folder: Path):
+    """Use imported methods on a generator and await an unnamed write future on loopback."""
+    program = """from rust.rand import RngExt, rng
+from rust.chrono import Datelike, Utc
+from rust.tokio.io import AsyncWriteExt
+from rust.tokio.net import TcpStream
+
+
+async def main():
+    generator = rng()
+    for _ in range(20):
+        die = generator.random_range(range(1, 7))
+        assert 1 <= die <= 6
+    print(generator.random_range(range(1)), generator.random_bool(0.5) in [True, False])
+    print(Utc.now().year() > 2000)
+    stream = await TcpStream.connect("127.0.0.1:PORT") or stop
+    await stream.write_all(b"hello") or stop
+"""
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        listener.settimeout(5)
+        source = program.replace("PORT", str(listener.getsockname()[1]))
+        code, output, error = run(folder, source)
+        assert (code, output, error) == (0, "0 True\nTrue\n", ""), error
+        client, _ = listener.accept()
+        with client, client.makefile("rb") as reply:
+            assert reply.read() == b"hello"
+
+    code, _, error = run(folder, program.replace("range(1, 7)", "range(1, 7, 2)"))
+    assert code != 0 and "without a step" in error, error
+    code, _, error = run(folder, program.replace("RngExt, rng", "rng"))
+    assert code != 0 and "has no `random_range`" in error, error
 
 
 def test_crate_values_and_opaque_iterators_feed_loops(folder: Path):

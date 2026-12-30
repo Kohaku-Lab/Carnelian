@@ -45,7 +45,7 @@ run `cargo add reqwest --features blocking,json`.
 | `Regex::new(text)` | `Regex(text)` |
 | `Type::function(x)` | `Type.function(x)` |
 | `Shutdown::Both` | `Shutdown.Both` |
-| `value.method(x)` | `value.method(x)`; trait methods work without importing the trait |
+| `value.method(x)` | `value.method(x)`; import extension traits for methods supplied by a blanket implementation |
 | `Result<T, E>` | a `T` or an error to handle with `or raise`, `or stop` or `try` |
 | `Option<T>` | `T \| None` |
 | iterator | `for`, a comprehension or `list(...)` |
@@ -66,6 +66,17 @@ Use `for id in group.get_args():` for an `impl Iterator` result. A value impleme
 `IntoIterator` also works directly in a loop. For fallible items, `for entry in WalkDir(".") or stop:`
 checks each result before the loop body. `for row in reader.records() or raise:` reads one CSV
 record at a time and passes the first error to the caller.
+
+Use `from rust.rand import RngExt, rng` (`Rng` instead of `RngExt` in rand 0.9). Set `generator = rng()`
+and roll a die with `generator.random_range(range(1, 7))`.
+For a Rust range parameter, `range(end)` starts at zero and `range(start, end)`
+excludes `end`. A third argument would set a step, which Rust ranges do not take. A range does not
+become a general-purpose value.
+
+Import `AsyncWriteExt` from `rust.tokio.io` to use `await stream.write_all(data) or raise`.
+The future can be awaited without naming its type. A `bytes` argument is immutable, so methods
+that read into a writable byte slice cannot use it. For synchronous file input, import `BufReader`
+and `BufRead` from `rust.std.io`. Read one line at a time with `for line in BufReader(file).lines() or stop:`.
 
 ### The same result for lists
 

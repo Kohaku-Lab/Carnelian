@@ -217,14 +217,13 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
         !is_borrowed && !EVERY.contains(&tail(one)) && one.only().0 == "trait_bound"
     };
     let asked: Vec<&&Json> = bounds.iter().filter(is_known).collect();
-    let [bound] = asked.as_slice() else {
-        return Ok(None);
-    };
+    let [bound] = asked.as_slice() else { return Ok(None) };
 
     let of = bound.get("trait_bound").get("trait");
     let first = types_of(of).first().copied().unwrap_or(&Json::Null);
     match tail(bound) {
         "AsRef" => Ok(as_ref(doc, first)),
+        "RangeBounds" | "SampleRange" => super::associated::range(doc, of, first, scope),
         "Into" => match shape(doc, first, scope)? {
             Shape::Type(path, _) if path == "std::path::PathBuf" => Ok(Some(Shape::OwnText)),
             Shape::Type(path, _) if path == "std::ffi::OsString" => Ok(Some(Shape::OwnText)),

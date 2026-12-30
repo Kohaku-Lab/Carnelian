@@ -464,8 +464,8 @@ fn len looks 0 2 K 0 V 0 0 int usize - 0 -
 fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 -
 fn pop_first changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn pop_last changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
-no range it asks more of its types than the language can say
-no range_mut it asks more of its types than the language can say
+fn range looks 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::Range 2 open K open V - 0 lends
+fn range_mut changes 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::RangeMut 2 open K open V - 0 lends
 fn remove changes 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K maybe open V - 0 -
 fn remove_entry changes 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K maybe tuple 2 open K open V - 0 -
 no retain something that it changes
@@ -477,7 +477,7 @@ fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::BTreeSet 1
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Difference 1 open T - 1 0 lends
-no extract_if it asks more of its types than the language can say
+fn extract_if changes 2 F R 1 T 1 std::cmp::Ord 2 range type std::ops::Range 1 open T pred fnmut 1 openref T bool - type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - - 0 lends
 fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
 fn get looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe openref T - 0 lends
 fn insert changes 0 1 T 1 std::cmp::Ord 1 value open T bool - 0 -
@@ -492,7 +492,7 @@ fn len looks 0 1 T 0 0 int usize - 0 -
 fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 -
 fn pop_first changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
-no range it asks more of its types than the language can say
+fn range looks 2 K R 1 T 2 std::cmp::Ord ?Sized 1 range type std::ops::Range 1 open T type std::collections::btree_set::Range 1 open T - 0 lends
 fn remove changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 1 std::cmp::Ord 1 value open T maybe open T - 0 -
 fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
@@ -623,7 +623,7 @@ no binary_search_by_key it fails with an error that is no type of a crate
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 no contains it asks more of its types than the language can say
-no drain it asks more of its types than the language can say
+fn drain changes 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::Drain 1 open T - 0 lends
 fn front looks 0 1 T 0 0 maybe openref T - 0 lends
 no front_mut it gives something that it changes
 fn get looks 0 1 T 0 1 index int usize maybe openref T - 0 lends
@@ -645,8 +645,8 @@ fn push_back changes 0 1 T 0 1 value open T () - 0 -
 no push_back_mut it gives something that it changes
 fn push_front changes 0 1 T 0 1 value open T () - 0 -
 no push_front_mut it gives something that it changes
-no range it asks more of its types than the language can say
-no range_mut it asks more of its types than the language can say
+fn range looks 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::Iter 1 open T - 0 lends
+fn range_mut changes 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::IterMut 1 open T - 0 lends
 fn remove changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
@@ -721,8 +721,8 @@ fn len looks 0 2 K 0 V 0 0 int usize - 0 -
 fn new none 0 2 K 0 V 0 0 type std::collections::BTreeMap 2 open K open V - 0 -
 fn pop_first changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
 fn pop_last changes 0 2 K 1 std::cmp::Ord V 0 0 maybe tuple 2 open K open V - 0 -
-no range it asks more of its types than the language can say
-no range_mut it asks more of its types than the language can say
+fn range looks 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::Range 2 open K open V - 0 lends
+fn range_mut changes 2 T R 2 K 2 std::cmp::Ord ?Sized V 0 1 range type std::ops::Range 1 open K type std::collections::btree_map::RangeMut 2 open K open V - 0 lends
 fn remove changes 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K maybe open V - 0 -
 fn remove_entry changes 1 Q 2 K 2 std::cmp::Ord ?Sized V 0 1 key openref K maybe tuple 2 open K open V - 0 -
 no retain something that it changes
@@ -767,7 +767,7 @@ fn append changes 0 1 T 1 std::cmp::Ord 1 other mut std::collections::btree_set:
 fn clear changes 0 1 T 0 0 () - 0 -
 fn contains looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn difference looks 0 1 T 1 std::cmp::Ord 1 other ref std::collections::BTreeSet 1 open T type std::collections::btree_set::Difference 1 open T - 1 0 lends
-no extract_if it asks more of its types than the language can say
+fn extract_if changes 2 F R 1 T 1 std::cmp::Ord 2 range type std::ops::Range 1 open T pred fnmut 1 openref T bool - type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - - 0 lends
 fn first looks 0 1 T 1 std::cmp::Ord 0 maybe openref T - 0 lends
 fn get looks 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T maybe openref T - 0 lends
 fn insert changes 0 1 T 1 std::cmp::Ord 1 value open T bool - 0 -
@@ -782,7 +782,7 @@ fn len looks 0 1 T 0 0 int usize - 0 -
 fn new none 0 1 T 0 0 type std::collections::BTreeSet 1 open T - 0 -
 fn pop_first changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
 fn pop_last changes 0 1 T 1 std::cmp::Ord 0 maybe open T - 0 -
-no range it asks more of its types than the language can say
+fn range looks 2 K R 1 T 2 std::cmp::Ord ?Sized 1 range type std::ops::Range 1 open T type std::collections::btree_set::Range 1 open T - 0 lends
 fn remove changes 1 Q 1 T 2 std::cmp::Ord ?Sized 1 value openref T bool - 0 -
 fn replace changes 0 1 T 1 std::cmp::Ord 1 value open T maybe open T - 0 -
 fn retain changes 1 F 1 T 1 std::cmp::Ord 1 f fnmut 1 openref T bool - () - 0 -
@@ -951,7 +951,7 @@ no binary_search_by_key it fails with an error that is no type of a crate
 fn capacity looks 0 1 T 0 0 int usize - 0 -
 fn clear changes 0 1 T 0 0 () - 0 -
 no contains it asks more of its types than the language can say
-no drain it asks more of its types than the language can say
+fn drain changes 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::Drain 1 open T - 0 lends
 fn front looks 0 1 T 0 0 maybe openref T - 0 lends
 no front_mut it gives something that it changes
 fn get looks 0 1 T 0 1 index int usize maybe openref T - 0 lends
@@ -973,8 +973,8 @@ fn push_back changes 0 1 T 0 1 value open T () - 0 -
 no push_back_mut it gives something that it changes
 fn push_front changes 0 1 T 0 1 value open T () - 0 -
 no push_front_mut it gives something that it changes
-no range it asks more of its types than the language can say
-no range_mut it asks more of its types than the language can say
+fn range looks 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::Iter 1 open T - 0 lends
+fn range_mut changes 1 R 1 T 0 1 range type std::ops::Range 1 int usize type std::collections::vec_deque::IterMut 1 open T - 0 lends
 fn remove changes 0 1 T 0 1 index int usize maybe open T - 0 -
 fn reserve changes 0 1 T 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 1 T 0 1 additional int usize () - 0 -
@@ -2175,8 +2175,8 @@ no as_mut_vec it is `unsafe`
 fn as_str looks 0 0 0 &str - 0 lends
 fn capacity looks 0 0 0 int usize - 0 -
 fn clear changes 0 0 0 () - 0 -
-no drain it asks more of its types than the language can say
-no extend_from_within it asks more of its types than the language can say
+fn drain changes 1 R 0 1 range type std::ops::Range 1 int usize type std::string::Drain 0 - 0 lends
+fn extend_from_within changes 1 R 0 1 src type std::ops::Range 1 int usize () - 0 -
 no from_raw_parts it is `unsafe`
 no from_utf16 it takes a list of something that the language keeps in another way
 no from_utf16_lossy it takes a list of something that the language keeps in another way
@@ -2196,7 +2196,7 @@ fn pop changes 0 0 0 maybe char - 0 -
 fn push changes 0 0 1 ch char () - 0 -
 fn push_str changes 0 0 1 string &str () - 0 -
 fn remove changes 0 0 1 idx int usize char - 0 -
-no replace_range it asks more of its types than the language can say
+fn replace_range changes 1 R 0 2 range type std::ops::Range 1 int usize replace_with &str () - 0 -
 fn reserve changes 0 0 1 additional int usize () - 0 -
 fn reserve_exact changes 0 0 1 additional int usize () - 0 -
 no retain it takes something that the language keeps in another way
@@ -3364,6 +3364,7 @@ impl std::iter::FusedIterator type std::collections::btree_map::RangeMut 2 open 
 impl std::iter::FusedIterator type std::collections::btree_map::Values 2 open K open V 2 K 0 V 0 -
 impl std::iter::FusedIterator type std::collections::btree_map::ValuesMut 2 open K open V 2 K 0 V 0 -
 impl std::iter::FusedIterator type std::collections::btree_set::Difference 1 open T 1 T 1 std::cmp::Ord -
+impl std::iter::FusedIterator type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - 1 T 1 std::cmp::PartialOrd -
 impl std::iter::FusedIterator type std::collections::btree_set::Intersection 1 open T 1 T 1 std::cmp::Ord -
 impl std::iter::FusedIterator type std::collections::btree_set::IntoIter 1 open T 1 T 0 -
 impl std::iter::FusedIterator type std::collections::btree_set::Iter 1 open T 1 T 0 -
@@ -3461,6 +3462,7 @@ impl std::iter::Iterator type std::collections::btree_map::RangeMut 2 open K ope
 impl std::iter::Iterator type std::collections::btree_map::Values 2 open K open V 2 K 0 V 0 + openref V
 impl std::iter::Iterator type std::collections::btree_map::ValuesMut 2 open K open V 2 K 0 V 0 -
 impl std::iter::Iterator type std::collections::btree_set::Difference 1 open T 1 T 1 std::cmp::Ord + openref T
+impl std::iter::Iterator type std::collections::btree_set::ExtractIf 3 open T type std::ops::Range 1 open T fnmut 1 openref T bool - 1 T 1 std::cmp::PartialOrd + open T
 impl std::iter::Iterator type std::collections::btree_set::Intersection 1 open T 1 T 1 std::cmp::Ord + openref T
 impl std::iter::Iterator type std::collections::btree_set::IntoIter 1 open T 1 T 0 + open T
 impl std::iter::Iterator type std::collections::btree_set::Iter 1 open T 1 T 0 + openref T

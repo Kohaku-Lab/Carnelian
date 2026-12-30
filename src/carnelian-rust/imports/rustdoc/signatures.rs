@@ -44,7 +44,7 @@ pub fn signature(doc: Doc, item: &Json, block: Option<&Block>) -> Result<Signatu
         return Err("nothing says which form of its type is meant".to_owned());
     }
 
-    let (is_async, output) = awaited(doc, inner);
+    let (is_async, output) = awaited(doc, inner, &mut scope);
     let (value, gives, raises) = given(doc, &output, &scope)?;
     is_of_receiver(&gives, receiver)?;
     let around = [block.map(|one| one.generics), Some(inner.get("generics"))];
@@ -188,9 +188,9 @@ fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     if lifetimes.iter().any(|one| one == "'static") {
         return Err("it takes something that is there as long as the program".to_owned());
     }
-    match made != Shape::Char
-        && (made.has(&|one| matches!(one, Shape::Char | Shape::EitherText)) || !is_simple(&made))
-    {
+    let range = matches!(&made, Shape::Type(path, _) if path == "std::ops::Range");
+    let other = made.has(&|one| matches!(one, Shape::Char | Shape::EitherText));
+    match made != Shape::Char && !range && (other || !is_simple(&made)) {
         true => Err("it takes something that the language keeps in another way".to_owned()),
         false => Ok(made),
     }
@@ -209,8 +209,7 @@ fn is_simple(shape: &Shape) -> bool {
     }
 }
 
-/// Which parameters the result looks into, and whether it does so into the value of the method. A lifetime
-/// without a name is that of `self`, or of all the others.
+/// The parameters that a result may borrow and whether it also borrows the receiver.
 fn lent(
     doc: Doc,
     output: &Json,

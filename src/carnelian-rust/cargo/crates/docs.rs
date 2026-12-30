@@ -37,7 +37,8 @@ fn written(package: &Package, project: &Path) -> Result<String, Missing> {
     let name = &package.library;
     let mut hasher = DefaultHasher::new();
     let hidden = name == "clap" && package.features.iter().any(|feature| feature == "derive");
-    (&package.id, &package.features, crate::VERSION).hash(&mut hasher);
+    let private = "--document-private-items";
+    (&package.id, &package.features, crate::VERSION, private).hash(&mut hasher);
     if hidden {
         "--document-hidden-items".hash(&mut hasher);
     }
@@ -61,7 +62,7 @@ fn written(package: &Package, project: &Path) -> Result<String, Missing> {
         .args(["rustdoc", "--quiet", "--lib", "-p", &package.id, "--target-dir"])
         .arg(&folder)
         .args(chosen)
-        .args(["--", "-Zunstable-options", "--output-format", "json"])
+        .args(["--", private, "-Zunstable-options", "--output-format", "json"])
         .args(hidden.then_some("--document-hidden-items"))
         .env("RUSTC_BOOTSTRAP", "1")
         .current_dir(project)

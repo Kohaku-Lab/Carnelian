@@ -16,6 +16,7 @@ fn a_crate_with_another_name_is_used() {
     let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
     assert_eq!(buying::prices(), [0, 12, 4]);
     assert_eq!(buying::packed(), (7, true, 0, false));
+    assert_eq!(buying::selection(1, 7), (6, true, false));
     assert_eq!(buying::bill(&names(&["tea", "cup"])).unwrap(), 6.5);
     assert_eq!(buying::bill(&names(&["pot"])).unwrap_err().to_string(), "there is no pot");
     assert_eq!(buying::bill(&[]).unwrap_err().to_string(), "nothing to buy");

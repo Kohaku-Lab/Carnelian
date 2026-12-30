@@ -19,7 +19,22 @@ impl Lowerer<'_> {
         let args: Vec<Expr> = args.map(|(arg, shape)| self.rust_arg(arg, shape, span)).collect();
         let brackets = in_brackets(&call.types);
 
-        let made = match (&call.name, &call.of) {
+        let made = self.rust_expression(call, args, &brackets);
+        let made = if call.is_async { made.awaited() } else { made };
+        match call.raises {
+            true => (made, Rep::New),
+            false => self.given(made, &call.gives, span),
+        }
+    }
+
+    /// The Rust expression before waiting for it or converting its result.
+    fn rust_expression(&mut self, call: &RustCall, args: Vec<Expr>, brackets: &str) -> Expr {
+        match (&call.name, &call.of) {
+            (RustName::Range, _) => {
+                let [from, to] = args.try_into().expect("a checked range has two ends");
+                Expr::Range { from: Box::new(from), to: Some(Box::new(to)) }
+            }
+
             (RustName::OfTrait(path, method), Some(of)) => {
                 let function = format!("{path}::{}{brackets}", name(method));
                 let (lines, args) = self.with_value(of, call, args);
@@ -57,12 +72,6 @@ impl Lowerer<'_> {
             | (RustName::OfTrait(_, path) | RustName::Field(path), _) => {
                 Expr::Call { function: format!("{path}{brackets}"), args }
             }
-        };
-
-        let made = if call.is_async { made.awaited() } else { made };
-        match call.raises {
-            true => (made, Rep::New),
-            false => self.given(made, &call.gives, span),
         }
     }
 

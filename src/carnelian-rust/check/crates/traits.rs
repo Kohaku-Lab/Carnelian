@@ -185,10 +185,12 @@ impl Checker {
         let own =
             rules.filter(|rule| matches!(&rule.target, Shape::Type(path, _) if *path == one.path));
 
+        let imported = self.taken.keys().filter_map(|name| self.taken_trait(name));
+        let direct = own.map(|rule| rule.of.as_str());
         let mut found: Vec<String> = Vec::new();
-        for rule in own {
-            if !found.contains(&rule.of) && self.has_rust_trait(&ty, &rule.of) {
-                found.push(rule.of.clone());
+        for path in imported.chain(direct) {
+            if !found.iter().any(|seen| seen == path) && self.has_rust_trait(&ty, path) {
+                found.push(path.to_owned());
             }
         }
 

@@ -68,7 +68,7 @@ pub fn types_of(path: &Json) -> Vec<&Json> {
 }
 
 /// A type with others in place of its open ones.
-fn replaced(ty: &Json, chosen: &HashMap<String, Json>) -> Json {
+pub(super) fn replaced(ty: &Json, chosen: &HashMap<String, Json>) -> Json {
     match ty {
         Json::Object(entries) => {
             if let Some(one) = chosen.get(ty.get("generic").text()) {

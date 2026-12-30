@@ -196,9 +196,11 @@ impl Checker {
             can_be_written(one)?;
         }
         let ty = match shape {
-            Shape::Path => Type::Str,
-            shape => self.type_of_shape(shape, known).ok_or(NO_NAME)?,
-        };
+            Shape::Path => Some(Type::Str),
+            Shape::Type(path, args) if path == "std::ops::Range" => self.range_type(args, known),
+            shape => self.type_of_shape(shape, known),
+        }
+        .ok_or(NO_NAME)?;
 
         let changes = signature.receiver == Some(Receiver::Changes);
         if changes && ty.foreign_in(|one| one.borrows).is_some() {

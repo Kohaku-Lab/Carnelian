@@ -49,6 +49,7 @@ impl RustCall {
             | RustName::Associated(_, _, name) => name,
             RustName::Method(name) | RustName::OfTrait(_, name) | RustName::Field(name) => name,
             RustName::OfFile(_) => "",
+            RustName::Range => "range",
         }
     }
 }
@@ -56,6 +57,8 @@ impl RustCall {
 /// How Rust names what is called.
 #[derive(Clone, Debug)]
 pub enum RustName {
+    /// A half-open range supplied to a Rust parameter.
+    Range,
     /// The path of a function.
     Path(String),
     /// The path of an associated constant.

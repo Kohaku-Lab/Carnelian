@@ -7,6 +7,24 @@ use crate::imports::rustdoc::open::Scope;
 use crate::imports::rustdoc::shapes::shape;
 use crate::imports::{Equality, Json, Shape};
 
+/// The half-open Rust range accepted by a range bound.
+pub(super) fn range(
+    doc: Doc,
+    of: &Json,
+    item: &Json,
+    scope: &Scope,
+) -> Result<Option<Shape>, String> {
+    let path = doc.path(of.get("id"));
+    if !matches!(
+        path.as_deref(),
+        Some("std::ops::RangeBounds" | "rand::distr::uniform::SampleRange")
+    ) {
+        return Ok(None);
+    }
+    let item = shape(doc, item, scope)?;
+    Ok(Some(Shape::Type("std::ops::Range".to_owned(), vec![item])))
+}
+
 /// The type equalities on one bound, as in `Data<Elem = A>`.
 pub fn constraints(doc: Doc, of: &Json, scope: &Scope) -> Result<Vec<Equality>, String> {
     let args = of.get("args").get("angle_bracketed");

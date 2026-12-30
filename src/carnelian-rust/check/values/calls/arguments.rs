@@ -107,6 +107,10 @@ impl Checker {
 
         // What it is tells the open types that nothing before it told.
         let wanted = param.ty.with(&choice.chosen);
+        if let Some(value) = self.range_argument(arg, &wanted, choice) {
+            return self.passed(key, param, value, arg);
+        }
+
         if let Type::Function(one) = &wanted {
             let takes = one.takes.iter().map(|one| match choice.knows(&one.ty) {
                 true => one.ty.clone(),

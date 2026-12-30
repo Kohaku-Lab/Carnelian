@@ -1,4 +1,4 @@
-from rust.shop import Item, Offer, Pack, Shop, Trouble, render
+from rust.shop import Item, Offer, Pack, Shop, Trouble, covers, render, span
 from rust.shop.prices import named, total
 from .tags import Tag
 
@@ -8,6 +8,10 @@ class Empty(Exception):
 
 def stock(count: int) -> list[Item]:
     return [Item("tea", 2.5, count), Item("cup", 4, 1)]
+
+
+def selection(start: int, end: int) -> tuple[int, bool, bool]:
+    return span(range(start, end)), covers(range(end), start), covers(range(start, end), end)
 
 
 def packed() -> tuple[int, bool, int, bool]:

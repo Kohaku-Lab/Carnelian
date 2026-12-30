@@ -1,5 +1,15 @@
 //! A package with different operations for different contents.
 
+/// The number of packages in the selected span.
+pub fn span(bounds: std::ops::Range<usize>) -> usize {
+    bounds.len()
+}
+
+/// Whether a package number falls in the selected bounds.
+pub fn covers(bounds: impl std::ops::RangeBounds<i64>, number: i64) -> bool {
+    bounds.contains(&number)
+}
+
 /// A single item in a package.
 pub struct Pack<T>(T);
 
