@@ -58,6 +58,9 @@ run `cargo add reqwest --features blocking,json`.
 A Rust tuple struct with all fields public uses positional arguments: `reply = Json("tea")`.
 Read `reply[0]` or match it with `case Json(value):`. The same rule applies to `State` from
 `rust.axum.extract`, `Wrapping` from `rust.std.num`, and `Reverse` from `rust.std.cmp`.
+A crate type implementing `Ord` works in `min`, `max`, `sort`, `sorted` and as a key.
+For example, `sorted([3, 9], key=lambda n: Reverse(n))` gives `[9, 3]`. `PartialOrd` alone
+allows comparison but not sorting.
 
 An omitted trailing type parameter takes its Rust default. For example, `Router()` from `rust.axum`
 uses `Router`'s default state type `()`. A default can also refer to an earlier type parameter.

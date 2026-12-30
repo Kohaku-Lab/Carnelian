@@ -72,6 +72,7 @@ impl Checker {
                 open.is_empty() && self.says(name).less && self.has_equal(ty)
             }
             Type::Enum(one) => self.says(&one.name).less && self.has_equal(ty),
+            Type::Rust(_) => self.has_rust_trait(ty, "std::cmp::Ord"),
             Type::List(item) => self.has_order(item),
             Type::Tuple(parts) => parts.iter().all(|part| self.has_order(part)),
             ty => ty.has_order(),

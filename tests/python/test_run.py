@@ -32,6 +32,27 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_crate_ordering_requires_ord_for_sorting_and_keys(folder: Path):
+    """Use Ord for reduction and sorting, including a computed key and non-Copy contents."""
+    program = """from rust.std.cmp import Reverse
+
+
+def main():
+    many = [Reverse(2), Reverse(9)]
+    print(Reverse(1) > Reverse(2), max(many)[0], sorted(many)[0][0])
+    print(sorted([3, 9], key=lambda n: Reverse(n)))
+    many.sort()
+    print(many[0][0], min(many)[0])
+    words = [Reverse("tea"), Reverse("zoo")]
+    print(sorted(words)[0][0], max(words)[0])
+    print(Reverse(1.0) > Reverse(2.0))
+"""
+    assert run(folder, program) == (0, "True 2 9\n[9, 3]\n9 9\nzoo tea\nTrue\n", "")
+    partial = "    print(sorted([1.0, 2.0], key=lambda n: Reverse(n)))\n"
+    code, _, error = run(folder, program + partial)
+    assert code != 0 and "Reverse[float] has no order" in error, error
+
+
 def test_serde_collections_keep_their_order_and_check_their_items(folder: Path):
     """A single file enables Serde for ordered collections, including fields of a record."""
     program = """from rust.serde import Deserialize, Serialize
