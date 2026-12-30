@@ -23,6 +23,8 @@ pub struct Plain<'a> {
     pub places: Places<'a>,
     pub helpers: &'a mut BTreeSet<Helper>,
     pub names: Names,
+    /// The errors of other files that this one makes its own `ParseError` of.
+    pub parses: BTreeSet<String>,
 
     pub(super) begins: Begins,
     /// By the number of the slot.
@@ -70,6 +72,7 @@ impl<'a> Plain<'a> {
             places,
             helpers,
             names,
+            parses: BTreeSet::new(),
 
             changing: changing(body, homes, &begins),
             begins,

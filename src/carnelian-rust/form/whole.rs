@@ -1,5 +1,6 @@
 //! A whole file: its declarations, with the lines of every function and the value of every constant.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use crate::form::declarations::{self, Errors};
@@ -19,6 +20,8 @@ struct Whole<'a> {
     effects: AllEffects,
     errors: Errors,
     nicer: Nicer,
+    /// The errors of other files that become a `ParseError` of this one.
+    parses: RefCell<BTreeSet<String>>,
 }
 
 /// The Rust of a program that is one file, or one of several.
@@ -40,6 +43,7 @@ pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust:
         reach,
         effects,
         errors: Errors::new(program),
+        parses: RefCell::default(),
         nicer: Nicer::chosen(),
     };
 
@@ -51,6 +55,7 @@ pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust:
         |value, vars, helpers| whole.value(value, vars, helpers),
     );
     module.stands_alone = stands_alone;
+    module.parses = whole.parses.take().into_iter().collect();
     module
 }
 
@@ -83,6 +88,7 @@ impl Whole<'_> {
             helpers,
         );
         plain.write(made);
+        self.parses.borrow_mut().append(&mut plain.parses);
 
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned()).collect();

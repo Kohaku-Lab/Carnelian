@@ -1,6 +1,6 @@
 //! Calls that may fail, and the lines of a `try` with those of each `except`.
 
-use crate::form::plain::flow::errors::tried;
+use crate::form::plain::flow::errors::{tried, PARSE};
 use crate::form::plain::flow::lines::labelled;
 use crate::form::plain::flow::Frame;
 use crate::form::plain::variables::How;
@@ -32,10 +32,12 @@ impl<'a> Plain<'a> {
         }
 
         if let Some(function) = raised(does) {
-            // The error of another file is one of this file from here on.
-            let is_parse = self.errors_in(error).as_slice() == ["ParseError"];
-            if is_parse && function.contains("::") {
-                made = made.method("map_err", vec![Expr::name("crn::ParseError::from")]);
+            let errors = self.errors_in(error);
+            if errors.iter().any(|one| one == PARSE) && self.parses_there(&function) {
+                // Several of them are taken apart first.
+                if errors.len() == 1 {
+                    made = made.method("map_err", vec![Expr::name("crn::ParseError::from")]);
+                }
             }
             self.raised_by.insert(error, function);
         }
@@ -56,6 +58,14 @@ impl<'a> Plain<'a> {
         let bad = Arm { pattern, guard: None, body: self.lines(failed) };
         let subject = Expr::Name(result);
         vec![held, StmtKind::Match { takes, subject, arms: vec![good, bad], at: None }]
+    }
+
+    /// Whether a function is of another file. Its `ParseError` is one of this file from here on.
+    fn parses_there(&mut self, function: &str) -> bool {
+        let Some((path, _)) = function.rsplit_once("::") else { return false };
+        self.parses.insert(format!("{path}::crn::{PARSE}"));
+        self.needs(Helper::ParseError);
+        true
     }
 
     /// The value of a call, or a stop that says the error.

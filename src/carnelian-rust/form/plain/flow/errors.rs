@@ -7,7 +7,7 @@ use crate::program::{Exit, Function};
 use crate::steps::{Kind, Slot};
 
 /// The error of the language that each file has a type of its own for.
-const PARSE: &str = "ParseError";
+pub const PARSE: &str = "ParseError";
 
 /// What a function or a closure gives where it fails.
 #[derive(Clone, Debug, Default)]
