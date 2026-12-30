@@ -241,7 +241,8 @@ def positions(words: list[str]) -> dict[str, list[int]]:
 - `d[key] = value`, `d[key] += 1`, `d.update(other)` and `d |= other` change entries. `d.pop(key, default)`,
   `d.popitem()`, `del d[key]` and `d.clear()` remove entries.
 - `d.copy()`, `{**d, "tea": 3}` and `d | other` make new dicts. The last value for a key wins without moving it.
-- Iterate over keys, `d.items()` or `d.values()`. To add or remove keys, iterate over `list(d)` instead.
+- Iterate over keys, `d.items()` or `d.values()`. In `for key, n in d.items():`, `d[key] = n + 1` updates
+  the current entry. To remove a key and keep iterating, loop over `list(d)` instead.
 
 ### Sets
 
@@ -403,10 +404,12 @@ def destination(delivery: Delivery) -> str:
 | `0`, `True`, `None`, `"tea"`, `b"x"` | a literal value |
 | `name`, `_` | bind a value or ignore it; a bare name is not a constant |
 | `"north" \| "south" as direction` | either alternative, named `direction` |
+| `("q", _) \| (_, 7)` | the first item is `"q"` or the second is `7` |
 | `[first, *rest]` | a nonempty list |
 | `(x, 0)` | a tuple; `match x, y:` checks two values together |
 | `Delivery.Ship(address=place)` | bind a field by name; `Delivery.Ship()` ignores it |
 
+Alternatives bind the same names with the same types. `case (b"a" | b"b", n):` binds `n` for either tag.
 A bound name refers to the matched value. Changing a list through that name changes the original list.
 A `match` can also return a value: write `return match delivery:` or `place = match delivery:` and put an
 expression after each case, such as `case Delivery.Pickup: "counter"`.

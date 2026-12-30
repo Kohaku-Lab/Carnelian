@@ -135,8 +135,9 @@ A mistake in one case would make others wrong too. Then nothing is said about wh
 
 ## Values of the whole file
 
-`check/declarations/named/consts.rs` works out what is written: `60 * 60` is `3600` in the Rust. What it cannot
-work out is not allowed there, so a constant cannot fail while the program runs.
+`check/declarations/named/consts/` folds expressions such as `60 * 60` into `3600`. A call such as
+`LIMIT = read_limit()` runs on first use through a Rust `LazyLock`. A stop in the call stops the program
+at that use. The checker rejects cycles, including those through functions.
 
 ## Numbers with less room
 

@@ -140,7 +140,7 @@ turn, `break` behind the loop.
 
 ## What a caller can count on
 
-A function is checked alone, so both sides keep to a contract. The repair is always `clone(...)`.
+A function is checked alone, so both sides keep to a contract.
 
 - What is lent as `mutable` has nothing in common with any other argument, and nothing doubled.
 - What a function gives, and each thing it was lent, has nothing doubled.
@@ -149,6 +149,6 @@ A function is checked alone, so both sides keep to a contract. The repair is alw
 
 ## What Rust asks for besides
 
-These are not about Python, and they look at places instead of nodes (`statements/loops.rs`,
-`sharing/line.rs`): a loop that goes through a list itself cannot make it longer or shorter; a loop that
-changes its items cannot look at the list; one line cannot change something and look at it at once.
+These checks look at places instead of nodes (`statements/loops.rs`, `sharing/line.rs`). Changing a list's
+length during traversal is safe when the body leaves the loop immediately. A loop that changes an item
+cannot look at the list through a second name. In `xs.append(len(xs))` the read ends before the write.

@@ -374,7 +374,7 @@ pub fn top<T: Clone>(items: &[T], count: i64, score: impl Fn(&T) -> f64) -> Vec<
 
 | | Today | Not yet |
 |---|---|---|
-| Functions | defaults, named and starred arguments, `mutable`, `take`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields | `async def`, `yield` |
+| Functions | defaults, named and starred arguments, `mutable`, `take`, `view`, generics, decorators, lambdas, functions in lists, dicts and fields, [`async def` and `await`](docs/language/README.md#waiting-for-a-result) | `yield` |
 | Types | numbers including `bigint`, text, bytes, lists, dicts, sets, tuples, `T \| None`, `int \| str`, aliases and distinct types | |
 | Classes | fields, constants, `__init__`, `@staticmethod`, `@classmethod`, operators, `Node \| None`, inheritance across files with `super()` | |
 | Traits | `trait`, `implement`, `any`, adding methods to existing types, `@derive` | a generic class implementing a trait |
