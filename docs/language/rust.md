@@ -247,19 +247,43 @@ Run `cargo test` to include the `test_` functions. `carnelian cargo check` maps 
 
 ### Types from the Rust beside it
 
-`rust.crate` means the current Cargo project. Use the same module path as in Rust:
+Run `carnelian new freight --lib` and `cd freight`. Define a ticket in `src/model.rs`:
+
+```rust
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ticket {
+    pub number: i64,
+}
+```
+
+Add this line to `src/lib.rs` above `include!`:
+
+```rust
+pub mod model;
+```
+
+Replace `src/freight.crn` with the function that reads it. `rust.crate` means this crate:
 
 ```python
-from rust.crate.log import Log
-from rust.crate.model import Order, Payment, Stage
+from rust.crate.model import Ticket
 
 
-def pay(mutable order: Order, payment: Payment, mutable log: Log):
-    assert order.stage == Stage.Open, "this order is paid"
-    order.payment = payment
-    order.go_to(Stage.Paid)
-    log.add(f"{order.no} is paid")
+def summary(ticket: Ticket) -> str:
+    return f"Shipment {ticket.number}"
 ```
+
+Call the function from `src/main.rs`:
+
+```rust
+use freight::model::Ticket;
+
+fn main() {
+    let ticket = Ticket { number: 42 };
+    println!("{}", freight::summary(&ticket));
+}
+```
+
+`cargo run` prints `Shipment 42`.
 
 A Rust struct or enum with accessible fields of known types and `Clone`, `Debug` and `PartialEq` works like a
 Carnelian type: construct it from fields, update fields and match variants. `pub(crate)` is visible within the

@@ -1,6 +1,7 @@
 """End-to-end checks for `carnelian new` across all three project templates."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -128,6 +129,34 @@ def test_new_projects_build_and_run():
         at=base,
     )
     assert imported.returncode == 0 and imported.stdout == "Hello, python!\n", imported.stderr
+
+
+def test_freight_from_the_rust_guide(tmp_path: Path):
+    """The guide's Rust caller passes its own Ticket to a crate-level Carnelian function."""
+    guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")
+    section = guide.split("### Types from the Rust beside it")[1].split("### ")[0]
+    model, declaration, program, main = re.findall(r"```(?:rust|python)\n(.*?)```", section, re.S)
+    made = run(sys.executable, "-m", "carnelian", "new", "freight", "--lib", at=tmp_path)
+    assert made.returncode == 0, made.stderr
+    project = tmp_path / "freight"
+    use_this_source(project)
+
+    src = project / "src"
+    lib = src / "lib.rs"
+    text = lib.read_text(encoding="utf-8").replace("include!", declaration + "\ninclude!")
+    lib.write_text(text, encoding="utf-8")
+    (src / "model.rs").write_text(model, encoding="utf-8")
+    (src / "freight.crn").write_text(program, encoding="utf-8")
+    (src / "main.rs").write_text(main, encoding="utf-8")
+    ran = run("cargo", "run", "--quiet", at=project)
+    assert ran.returncode == 0 and ran.stdout == "Shipment 42\n", ran.stderr
+
+    # An explicit Rust export wins over a Carnelian type of the same name.
+    lib.write_text(text + "\npub use model::Ticket;\n", encoding="utf-8")
+    for source in ["", "class Ticket:\n    number: int\n"]:
+        (src / "freight.crn").write_text(source, encoding="utf-8")
+        checked = run("cargo", "check", "--lib", "--quiet", at=project)
+        assert checked.returncode == 0, checked.stderr
 
 
 def test_new_program_tracebacks_and_eject():
