@@ -246,7 +246,7 @@ impl Checker {
 
     /// Checks that a function can fail with the type at this path.
     fn is_an_error(&self, path: &str) -> Result<(), String> {
-        if path == IO_ERROR {
+        if path == IO_ERROR || path == crate::imports::UNIT_ERROR {
             return Ok(());
         }
 

@@ -32,6 +32,36 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_url_edits_with_unit_errors(folder: Path):
+    """Normalize a link in place and stop at the call that rejects an edit."""
+    program = """from rust.url import Url
+
+
+def normalize(raw: str) -> str:
+    url = Url.parse(raw) or stop
+    url.set_scheme("https") or stop
+    url.set_username("") or stop
+    url.set_password(None) or stop
+    url.set_port(8443) or stop
+    url.set_fragment(None)
+    return str(url)
+
+
+def main():
+    print(normalize("http://guest:public@shop.test:8000/list?q=tea#offers"))
+"""
+    assert run(folder, program) == (0, "https://shop.test:8443/list?q=tea\n", "")
+    assert run(folder, program.replace("8443", "None")) == (0, "https://shop.test/list?q=tea\n", "")
+    code, _, error = run(folder, program.replace('"https"', '"bad scheme"'))
+    assert code != 0 and "main.crn:6: set_scheme failed" in error, error
+    code, _, error = run(folder, program.replace("8443", "65536"))
+    assert code != 0 and "main.crn:9: 65536 does not fit here" in error, error
+    for suffix in ["", " or raise"]:
+        code, _, error = run(folder, program.replace("8443) or stop", "8443)" + suffix))
+        assert code != 0 and "url.set_port(8443) or stop" in error, error
+        assert error.count("main.crn:") == 1, error
+
+
 def test_csv_totals_by_header(folder: Path):
     """The stored header stays available after reading records in either column order."""
     program = """from rust.csv import Reader

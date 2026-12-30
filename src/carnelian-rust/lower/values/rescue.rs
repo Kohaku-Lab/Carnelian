@@ -38,10 +38,7 @@ impl Lowerer<'_> {
         let gives = call.ty != Type::None;
 
         match how {
-            Rescue::Stop => {
-                let line = self.line(span);
-                self.help(Helper::Stop, vec![made, line])
-            }
+            Rescue::Stop => self.stop_call(made, call, raises, span),
 
             Rescue::Pass => {
                 if exit == Exit::Caller {
@@ -71,6 +68,24 @@ impl Lowerer<'_> {
                 let leaves = self.thrown_inside(other, class_of(error), exit, span);
                 Expr::OrLeave { value: Box::new(made), gives, ways: vec![(cause, leaves)] }
             }
+        }
+    }
+
+    /// A stop reports the Rust error, or the call name when the error carries no information.
+    fn stop_call(
+        &mut self,
+        made: Expr,
+        call: &program::Expr,
+        raises: &[String],
+        span: Span,
+    ) -> Expr {
+        let line = self.line(span);
+        match &call.kind {
+            ExprKind::Rust(one) if raises == [crate::imports::UNIT_ERROR] => {
+                let name = Expr::Text(one.written().to_owned());
+                self.help(Helper::StopUnit, vec![made, name, line])
+            }
+            _ => self.help(Helper::Stop, vec![made, line]),
         }
     }
 

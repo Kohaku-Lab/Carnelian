@@ -122,6 +122,13 @@ impl Checker {
     /// A call that may raise `raises`, with what the program says about that. `written` is how the
     /// program says the call.
     pub fn handled(&mut self, call: Expr, raises: &[String], written: &str) -> (ExprKind, Type) {
+        if raises == [crate::imports::UNIT_ERROR] && !self.stops_here() {
+            self.mark_rescue_used();
+            let message = "this Rust call can fail but gives no error to pass on".to_owned();
+            self.wrong_type(call.span, message, "stop there", format!("{written} or stop"));
+            return self.broken();
+        }
+
         let ty = call.ty.clone();
         let is_caught = self.is_caught(raises);
         let (how, mut exit) = match self.rescues.last_mut() {

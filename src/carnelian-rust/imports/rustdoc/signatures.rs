@@ -92,6 +92,9 @@ fn given(doc: Doc, output: &Json, scope: &Scope) -> Result<(Json, Shape, Option<
         Some(Parts::Named(value, error)) => (value, Some(error)),
         Some(Parts::Written(value, error)) => match shape(doc, &error, scope) {
             Ok(Shape::Type(path, _)) => (value, Some(path)),
+            Ok(Shape::Nothing) if error.only().0 == "tuple" => {
+                (value, Some(crate::imports::UNIT_ERROR.to_owned()))
+            }
             _ => return Err("it fails with an error that is no type of a crate".to_owned()),
         },
         None => (output.clone(), None),

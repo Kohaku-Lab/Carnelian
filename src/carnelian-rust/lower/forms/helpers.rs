@@ -214,6 +214,8 @@ pub enum Helper {
     SplitSpace,
     /// Gives a value, or stops with the error that is there instead.
     Stop,
+    /// Stops with the name of a Rust call that supplies no error message.
+    StopUnit,
     /// Takes the space off both ends of a text.
     Strip,
     /// Removes every member of one set from another.

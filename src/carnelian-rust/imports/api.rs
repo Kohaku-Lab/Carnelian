@@ -14,6 +14,9 @@ pub type Apis = BTreeMap<String, Result<Api, Missing>>;
 /// The name of what Rust brings along.
 pub const STANDARD: &str = "std";
 
+/// A Rust failure with no error object, as in `Result<T, ()>`.
+pub const UNIT_ERROR: &str = "()";
+
 /// Why nobody knows what a crate offers.
 #[derive(Clone, Debug)]
 pub struct Missing {
