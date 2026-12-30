@@ -181,7 +181,9 @@ fn taken(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     if lifetimes.iter().any(|one| one == "'static") {
         return Err("it takes something that is there as long as the program".to_owned());
     }
-    match made.has(&|one| matches!(one, Shape::Char | Shape::EitherText)) || !is_simple(&made) {
+    match made != Shape::Char
+        && (made.has(&|one| matches!(one, Shape::Char | Shape::EitherText)) || !is_simple(&made))
+    {
         true => Err("it takes something that the language keeps in another way".to_owned()),
         false => Ok(made),
     }

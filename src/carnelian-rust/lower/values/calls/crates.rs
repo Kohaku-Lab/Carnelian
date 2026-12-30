@@ -121,6 +121,11 @@ impl Lowerer<'_> {
             Shape::SmallFloat => self.plain(inner).cast("f32"),
             Shape::Path => Expr::call("std::path::Path::new", self.read(inner)),
             Shape::Text => self.read(inner),
+
+            Shape::Char => match &inner.kind {
+                ExprKind::Text(text) => Expr::Name(format!("{:?}", text.chars().next().unwrap())),
+                _ => unreachable!("Rust char arguments are single-character literals"),
+            },
             Shape::Bytes => without_a_copy(match inner.kind {
                 ExprKind::Bytes(_) => self.plain(inner),
                 _ => self.read_exactly(inner),

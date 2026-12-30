@@ -31,6 +31,30 @@ def run(folder: Path, program: str, given: str = "", *flags: str) -> tuple[int, 
     return ran.returncode, ran.stdout, ran.stderr
 
 
+def test_a_command_accepts_flags_and_text_arguments(folder: Path):
+    """Pass an Arg itself, a character, a Rust enum and a list of strings to clap."""
+    program = """from rust.clap import Arg, ArgAction, Command
+
+
+def greet(args: list[str]):
+    name = Arg("name").help("who to greet").required(True)
+    loud = Arg("loud").long("loud").short('l').action(ArgAction.SetTrue)
+    command = Command("greet").about("Says hello").arg(name).arg(loud)
+    found = command.get_matches_from(args)
+    print(found.get_flag("loud"), found.contains_id("name"))
+
+
+def main():
+    greet(["greet", "Ann", "--loud"])
+    greet(["greet", "Ann", "-l"])
+    greet(["greet", "Ann"])
+"""
+    assert run(folder, program) == (0, "True True\nTrue True\nFalse True\n", "")
+    for invalid in ("''", "'ll'", "args[0]"):
+        code, _, error = run(folder, program.replace("'l'", invalid))
+        assert code != 0 and "one-character literal" in error, error
+
+
 def test_a_recursive_crate_enum_can_have_an_unavailable_variant(folder: Path):
     """Each supported variant stands alone; unavailable variants need a fallback."""
     program = """from rust.serde_json import Value

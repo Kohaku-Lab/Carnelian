@@ -1288,7 +1288,7 @@ fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 trait std::fmt::UpperHex needs fmt
 fn fmt looks 0 0 1 f mut std::fmt::Formatter 0 () std::fmt::Error 0 -
 trait std::fmt::Write needs write_str
-no write_char it takes something that the language keeps in another way
+fn write_char changes 0 0 1 c char () std::fmt::Error 0 -
 fn write_fmt changes 0 0 1 args type std::fmt::Arguments 0 () std::fmt::Error 0 -
 fn write_str changes 0 0 1 s &str () std::fmt::Error 0 -
 fn std::fmt::format none 0 0 1 args type std::fmt::Arguments 0 String - 0 -
@@ -2067,7 +2067,7 @@ fn as_os_str looks 0 0 0 ref std::ffi::OsStr 0 - 0 -
 fn kind looks 0 0 0 type std::path::Prefix 0 - 0 -
 type std::path::StripPrefixError owns 0
 fn std::path::absolute none 1 P 1 P 1 AsRef<Path> 1 path open P type std::path::PathBuf 0 std::io::Error 0 -
-no std::path::is_separator it takes something that the language keeps in another way
+fn std::path::is_separator none 0 0 1 c char bool - 0 -
 other std::process a module
 type std::process::Child owns 0
 fn id looks 0 0 0 int u32 - 0 -
@@ -2183,7 +2183,7 @@ no from_utf16_lossy it takes a list of something that the language keeps in anot
 fn from_utf8 none 0 0 1 vec bytes String std::string::FromUtf8Error 0 -
 fn from_utf8_lossy none 0 0 1 v &bytes text - 1 0 -
 no from_utf8_unchecked it is `unsafe`
-no insert it takes something that the language keeps in another way
+fn insert changes 0 0 2 idx int usize ch char () - 0 -
 fn insert_str changes 0 0 2 idx int usize string &str () - 0 -
 no into_boxed_str it gives `Box`
 fn into_bytes uses 0 0 0 bytes - 0 -
@@ -2193,7 +2193,7 @@ no leak it gives something that it changes
 fn len looks 0 0 0 int usize - 0 -
 fn new none 0 0 0 String - 0 -
 fn pop changes 0 0 0 maybe char - 0 -
-no push it takes something that the language keeps in another way
+fn push changes 0 0 1 ch char () - 0 -
 fn push_str changes 0 0 1 string &str () - 0 -
 fn remove changes 0 0 1 idx int usize char - 0 -
 no replace_range it asks more of its types than the language can say

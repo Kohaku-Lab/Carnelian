@@ -227,6 +227,7 @@ fn converted_of(doc: Doc, bounds: &[&Json], scope: &Scope) -> Result<Option<Shap
         "AsRef" => Ok(as_ref(doc, first)),
         "Into" => match shape(doc, first, scope)? {
             Shape::Type(path, _) if path == "std::path::PathBuf" => Ok(Some(Shape::OwnText)),
+            Shape::Type(path, _) if path == "std::ffi::OsString" => Ok(Some(Shape::OwnText)),
             one => Ok(Some(one)),
         },
 

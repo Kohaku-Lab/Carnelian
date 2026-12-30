@@ -19,6 +19,8 @@ impl Checker {
         name: &str,
         span: Span,
     ) -> Vec<Shape> {
+        self.character_arguments(args, signature);
+
         let mut given: Vec<(&str, Shape)> = Vec::new();
         for one in &signature.open {
             let Some(ty) = chosen.get(&one.name).filter(|ty| **ty != Type::Broken) else {
@@ -64,6 +66,22 @@ impl Checker {
             shape => with_types(shape, chosen),
         });
         shapes.collect()
+    }
+
+    /// Checks arguments that must represent one Unicode scalar value.
+    fn character_arguments(&mut self, args: &[Expr], signature: &Signature) {
+        for (arg, (_, shape)) in args.iter().zip(&signature.params) {
+            if *shape == Shape::Char
+                && !matches!(&arg.kind, ExprKind::Text(t) if t.chars().count() == 1)
+            {
+                self.wrong_type(
+                    arg.span,
+                    "Rust needs one character here".to_owned(),
+                    "use a one-character literal",
+                    "'x'".to_owned(),
+                );
+            }
+        }
     }
 
     /// An argument that the target type can be made from, including a literal static string.

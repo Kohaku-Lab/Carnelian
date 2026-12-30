@@ -13,10 +13,16 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
         return shape(doc, ty, scope);
     }
 
-    let into = match bounds {
-        [one] => conversion(doc, one.get("trait_bound").get("trait"), scope),
-        _ => None,
+    let into = if let [one] = bounds {
+        let of = one.get("trait_bound").get("trait");
+        if let Some(ty) = direct(doc, of, scope) {
+            return Ok(ty);
+        }
+        conversion(doc, of, scope)
+    } else {
+        None
     };
+
     let bytes = bounds.iter().any(|one| view_bound(doc, one) == Some(BYTE_LIKE));
     if !bytes && into.is_none() {
         if let Some(known) = converted(doc, bounds, scope)? {
@@ -31,6 +37,34 @@ pub fn input(doc: Doc, ty: &Json, scope: &mut Scope) -> Result<Shape, String> {
     let name = format!("#{}", scope.open.len());
     scope.open.push(Open { name: name.clone(), traits, equalities });
     Ok(Shape::Open(name))
+}
+
+/// A concrete implementation of `Trait<T> for T`, such as a flag's action or short name.
+fn direct(doc: Doc, of: &Json, scope: &Scope) -> Option<Shape> {
+    let types = types_of(of);
+    let [target] = types.as_slice() else { return None };
+    let target = shape(doc, target, scope).ok()?;
+    if !matches!(target, Shape::Char | Shape::Type(_, _)) {
+        return None;
+    }
+
+    let (doc, item) = doc.item(of.get("id"))?;
+    let ids = item.get("inner").get("trait").get("implementations").items();
+    for (doc, item) in ids.iter().filter_map(|id| doc.item(id)) {
+        let rule = item.get("inner").get("impl");
+        let params = rule.get("generics").get("params").items();
+        if !params.is_empty() || rule.get("is_negative").is_true() {
+            continue;
+        }
+
+        let types = types_of(rule.get("trait"));
+        let [arg] = types.as_slice() else { continue };
+        let same = |ty| shape(doc, ty, &Scope::default()).as_ref() == Ok(&target);
+        if same(arg) && same(rule.get("for")) {
+            return Some(target);
+        }
+    }
+    None
 }
 
 /// A named conversion target with an `Into` bound or an equivalent blanket implementation.
