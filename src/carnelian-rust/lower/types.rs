@@ -138,7 +138,7 @@ pub fn lent(ty: &Type, is_list: bool) -> String {
 /// The Rust type of a parameter.
 pub fn param(ty: &Type, mode: Mode) -> String {
     match (mode, ty) {
-        (Mode::Mutable, _) if by_steps() => read(ty),
+        _ if by_steps() => read(ty),
         (Mode::Read, _) => read(ty),
         (Mode::Mutable, Type::Any(name, is_class)) => {
             format!("&mut dyn {}", any_name(name, *is_class))

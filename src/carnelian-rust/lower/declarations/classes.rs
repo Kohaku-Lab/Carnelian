@@ -7,7 +7,7 @@ use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{field_name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_bytes};
-use crate::program::{self, is_public, Class, Param, Program, VarId};
+use crate::program::{self, by_steps, is_public, Class, Param, Program, VarId};
 use crate::types::{short, Type};
 
 /// Boxed-field and custom-`Drop` lookup tables built once per module.
@@ -18,7 +18,8 @@ pub struct BoxedInfo {
 
 /// Collects boxed fields and classes that emit iterative `Drop`, across own and imported classes.
 pub fn boxed_info(program: &Program) -> BoxedInfo {
-    let all = || program.classes.iter().chain(&program.others);
+    // A pointer needs no box to be a part of what it points to.
+    let all = || program.classes.iter().chain(&program.others).filter(|_| !by_steps());
     let fields = all()
         .filter(|class| class.fields.iter().any(|field| field.boxed))
         .map(|class| {
@@ -43,6 +44,7 @@ pub fn hidden_fields(program: &Program) -> HashMap<String, Option<Vec<usize>>> {
 /// Whether `field` holds `Option<Box<Self>>` for `class`.
 pub fn is_self_boxed(class: &Class, field: &Param) -> bool {
     field.boxed
+        && !by_steps()
         && matches!(
             field.ty.bare(),
             Type::Class(name, args)
@@ -98,6 +100,7 @@ impl Lowerer<'_> {
             abilities,
 
             is_error: one.is_error,
+            is_shared: by_steps() && !one.is_error,
             is_shown: false,
             is_cross_shown: false,
             methods: methods.into_iter().map(|(_, method)| method).collect(),
@@ -141,7 +144,7 @@ impl Lowerer<'_> {
             .iter()
             .enumerate()
             .map(|(at, field)| {
-                let ty = match field.boxed {
+                let ty = match field.boxed && !by_steps() {
                     true => format!("Option<Box<{}>>", owned(field.ty.bare())),
                     false => owned(&field.ty),
                 };

@@ -15,24 +15,10 @@ pub fn class(out: &mut Rust, one: &Struct) {
     let params: Vec<String> =
         one.fields.iter().map(|field| format!("{}: {}", field.name, field.ty)).collect();
 
-    // What it holds.
-    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
-    out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
-    if one.fields.iter().any(|field| has_upper(&field.name)) {
-        out.line(0, "#[allow(non_snake_case)]", origin);
-    }
-    if is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
-        out.line(0, "#[allow(non_camel_case_types)]", origin);
-    }
-
-    let holds = &one.abilities.holds;
-    out.line(0, &format!("{}struct {}{holds} {{", public(one.public), one.name), origin);
-    for (field, param) in one.fields.iter().zip(&params) {
-        out.line(1, &format!("{}{param},", public(field.public)), Some(field.span));
-    }
-    out.line(0, "}\n", origin);
+    holds(out, one);
 
     // How it is made.
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
     if has_lower_type_param(&one.abilities.args) {
         out.line(0, "#[allow(non_camel_case_types)]", origin);
     }
@@ -46,7 +32,7 @@ pub fn class(out: &mut Rust, one: &Struct) {
         let args = params.join(", ");
         let fields: Vec<_> = one.fields.iter().map(|field| field.name.as_str()).collect();
         out.line(1, &format!("pub(crate) fn __from_fields({args}) -> Self {{"), origin);
-        out.line(2, &format!("Self {{ {} }}", fields.join(", ")), origin);
+        out.line(2, &made(one, &fields.join(", ")), origin);
         out.line(1, "}", origin);
     }
 
@@ -60,6 +46,69 @@ pub fn class(out: &mut Rust, one: &Struct) {
     out.line(0, "}", origin);
     default_impl(out, one);
     recursive::impls(out, one);
+}
+
+/// Writes what an object holds, behind the type that everybody who has it shares, if they do.
+fn holds(out: &mut Rust, one: &Struct) {
+    let origin = Some(one.span);
+    if one.is_shared {
+        handle(out, one);
+    }
+
+    out.line(0, &format!("#[derive({})]", one.can.join(", ")), origin);
+    if one.fields.iter().any(|field| has_upper(&field.name)) {
+        out.line(0, "#[allow(non_snake_case)]", origin);
+    }
+    if is_lower_type(&one.name) || has_lower_type_param(&one.abilities.args) {
+        out.line(0, "#[allow(non_camel_case_types)]", origin);
+    }
+
+    let holds = &one.abilities.holds;
+    let data = if one.is_shared { "Data" } else { "" };
+    out.line(0, &format!("{}struct {}{data}{holds} {{", public(one.public), one.name), origin);
+    for field in &one.fields {
+        let text = format!("{}{}: {},", public(field.public), field.name, field.ty);
+        out.line(1, &text, Some(field.span));
+    }
+    out.line(0, "}\n", origin);
+}
+
+/// Writes the type that everybody who has an object holds: a pointer to what is in it.
+fn handle(out: &mut Rust, one: &Struct) {
+    let traits =
+        one.can.iter().filter(|one| matches!(one.as_str(), "Clone" | "Debug" | "PartialEq" | "Eq"));
+    let traits = traits.map(String::as_str).collect::<Vec<_>>().join(", ");
+    let (word, name) = (public(one.public), &one.name);
+    let (generics, args) = (&one.abilities.generics, &one.abilities.args);
+    let (holds, inside) = (&one.abilities.holds, format!("std::cell::RefCell<{name}Data{args}>"));
+
+    let text = format!(
+        "\
+#[derive({traits})]
+{word}struct {name}{holds}(std::rc::Rc<{inside}>);
+
+impl{generics} std::ops::Deref for {name}{args} {{
+    type Target = {inside};
+
+    fn deref(&self) -> &Self::Target {{
+        &self.0
+    }}
+}}
+"
+    );
+    out.line(0, &text, Some(one.span));
+}
+
+/// An object with these fields.
+fn made(one: &Struct, fields: &str) -> String {
+    let fields = format!("{{ {fields} }}").replace("{  }", "{}");
+    match one.is_shared {
+        true => {
+            let name = &one.name;
+            format!("Self(std::rc::Rc::new(std::cell::RefCell::new({name}Data {fields})))")
+        }
+        false => format!("Self {fields}"),
+    }
 }
 
 /// Writes `impl Default` when every public field of `one` has a default value.
@@ -93,7 +142,7 @@ fn default_new(out: &mut Rust, one: &Struct) {
             out.line(1, "#[allow(non_snake_case)]", origin);
         }
         out.line(1, &format!("pub fn new({}) -> Self {{", params.join(", ")), origin);
-        out.line(2, &format!("Self {{ {} }}", names.join(", ")).replace("{  }", "{}"), origin);
+        out.line(2, &made(one, &names.join(", ")), origin);
         out.line(1, "}", origin);
     });
 }
@@ -131,10 +180,14 @@ pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool) {
     for (at, field) in one.fields.iter().enumerate() {
         let before = if at > 0 { ", " } else { "" };
         line(2, &format!("*out += \"{before}{}=\";", field.written));
+
         match &field.repr_expr {
             Some(expr) => line(2, &format!("crn::Repr::write(&{}, out);", value(expr, 0))),
             None if is_foreign && !field.public => {
                 line(2, &format!("crn::Repr::write(self.__crn_field_{}(), out);", field.written));
+            }
+            None if one.is_shared => {
+                line(2, &format!("crn::Repr::write(&self.borrow().{}, out);", field.name));
             }
             None => line(2, &format!("crn::Repr::write(&self.{}, out);", field.name)),
         }

@@ -121,8 +121,8 @@ impl Lowerer<'_> {
 
         let mut made = Head {
             receiver: function.receiver.map(|mode| match mode {
-                Mode::Mutable => "&mut self",
-                Mode::Read | Mode::Take => "&self",
+                Mode::Mutable if !program::by_steps() => "&mut self",
+                _ => "&self",
             }),
             generics: self.function_generics(function, class),
             params: self.params(function, class),

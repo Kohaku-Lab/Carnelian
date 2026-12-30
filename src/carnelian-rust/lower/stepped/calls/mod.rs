@@ -5,7 +5,7 @@ mod items;
 mod kinds;
 
 use crate::lower::forms::{Expr, Helper, StmtKind};
-use crate::lower::names::{name, path};
+use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
 use crate::lower::stepped::{is_shared, no_rust, shared, slots, Stepped};
@@ -81,6 +81,17 @@ impl Stepped<'_, '_> {
             Does::Function { name: function, types } if types.is_empty() => {
                 let args = args.iter().map(|arg| self.passed(*arg)).collect();
                 let function = path(function, name);
+                return Some((Expr::Call { function, args }, as_it_is));
+            }
+            Does::Method { name: method, types, .. } if types.is_empty() => {
+                let of = Expr::Name(self.name(args[0]));
+                let args = args[1..].iter().map(|arg| self.passed(*arg)).collect();
+                return Some((of.method(&method_name(method), args), as_it_is));
+            }
+
+            Does::Static { class, name: method, types } if types.is_empty() => {
+                let args = args.iter().map(|arg| self.passed(*arg)).collect();
+                let function = format!("{}::{}", type_name(class), method_name(method));
                 return Some((Expr::Call { function, args }, as_it_is));
             }
             Does::Crate(call) => return self.of_crate(call, args, &ty),

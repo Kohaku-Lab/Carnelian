@@ -1,7 +1,7 @@
 //! New things, names for what is there, and new values for a place.
 
 use crate::lower::forms::{Arm, Expr, Helper, Stmt, StmtKind};
-use crate::lower::names::{name, type_name, variant_name};
+use crate::lower::names::{field_name, name, type_name, variant_name};
 use crate::lower::stepped::{is_shared, no_rust, shared, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
 use crate::steps::{Line, Link, Make, Place, Shape, Slot};
@@ -10,6 +10,10 @@ use crate::types::Type;
 impl<'s> Stepped<'s, '_> {
     /// Something new in a slot. Nothing happens when nobody looks at it.
     pub fn make(&mut self, into: Slot, what: &Make) -> StmtKind {
+        if let Make::Object { class, fields } = what {
+            let made = self.object(class, fields);
+            return self.first(into, made, false);
+        }
         let Some(kind) = self.kind_of(what) else {
             return StmtKind::Value(no_rust(&format!("{what:?}")));
         };
@@ -22,6 +26,25 @@ impl<'s> Stepped<'s, '_> {
         };
         let made = if is_shared(&ty) { shared(made) } else { made };
         self.first(into, made, true)
+    }
+
+    /// An object of a class in its `__init__`.
+    fn object(&mut self, class: &str, fields: &[Slot]) -> Expr {
+        let names = self.low.field_names.get(class).cloned().unwrap_or_default();
+        let is_error = self.low.errors.contains(class);
+        let fields: Vec<(String, Expr)> = names
+            .iter()
+            .zip(fields)
+            .map(|(name, slot)| (field_name(name, is_error), self.kept(*slot)))
+            .collect();
+
+        match is_error {
+            true => Expr::Record { name: "Self".to_owned(), fields },
+            false => {
+                let name = format!("{}Data", type_name(class));
+                Expr::call("Self", shared(Expr::Record { name, fields }))
+            }
+        }
     }
 
     /// The value of the program that something new stands for.
@@ -69,8 +92,29 @@ impl<'s> Stepped<'s, '_> {
         }
 
         let ty = self.body.slots[into].ty.clone();
-        let value = self.at(place, &ty);
-        let made = self.low.owned(&value);
+        let made = match place.path.split_last() {
+            // Somebody else may have taken it away since the program asked.
+            Some((Link::Known, before)) => {
+                let before = Place { root: place.root, path: before.to_vec() };
+                let maybe = Type::Maybe(Box::new(ty.clone()));
+                let value = if before.path.is_empty() {
+                    self.local(place.root)
+                } else {
+                    self.at(&before, &maybe)
+                };
+
+                let args = vec![self.low.line(self.span)];
+                let value_there = self.low.owned(&value);
+                let nothing = Box::new(self.low.help(Helper::Nothing, args));
+                let otherwise = Expr::Closure { params: Vec::new(), value: nothing };
+                value_there.method("unwrap_or_else", vec![otherwise])
+            }
+
+            _ => {
+                let value = self.at(place, &ty);
+                self.low.owned(&value)
+            }
+        };
         vec![self.first(into, made, false)]
     }
 
@@ -117,7 +161,12 @@ impl<'s> Stepped<'s, '_> {
                 let key = self.kept(*key);
                 StmtKind::Value(of.method("insert", vec![key, value]))
             }
-            _ => StmtKind::Value(no_rust("a new value for a field")),
+            Link::Field(field) => {
+                let name = self.low.field_of(&self.local(place.root), field);
+                let place = Expr::Field { of: Box::new(of), name };
+                StmtKind::Assign { place, value }
+            }
+            _ => StmtKind::Value(no_rust("a new value for a part")),
         }
     }
 

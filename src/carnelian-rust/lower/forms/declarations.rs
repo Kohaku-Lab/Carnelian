@@ -29,6 +29,8 @@ pub struct Struct {
     pub abilities: Abilities,
     /// Whether it is an error, which has a cause and can be shown.
     pub is_error: bool,
+    /// Whether everybody who has one shares it. What it holds is a struct of its own then.
+    pub is_shared: bool,
     /// Whether the program writes one as text.
     pub is_shown: bool,
     /// Whether another file formats this class via `crn::Repr`.

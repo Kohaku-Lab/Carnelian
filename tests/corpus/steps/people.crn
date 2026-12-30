@@ -1,0 +1,68 @@
+class Player:
+    name: str
+    hp: int
+    attack: int
+
+
+class Node:
+    value: int
+    next: Node | None
+
+
+class Team:
+    players: list[Player]
+    best: Player | None
+
+    def __init__(self):
+        self.players = []
+        self.best = None
+
+    def add(mutable self, player: Player):
+        self.players.append(player)
+        if self.best is None or player.hp > self.best.hp:
+            self.best = player
+
+    def heal(mutable self, by: int = 1) -> int:
+        for player in self.players:
+            player.hp += by
+        return len(self.players)
+
+
+def weakest(players: list[Player]) -> Player:
+    found = players[0]
+    for player in players:
+        if player.hp < found.hp:
+            found = player
+    return found
+
+
+def main():
+    ann = Player("ann", 10, 3)
+    bo = Player("bo", 7, 2)
+    team = Team()
+    team.add(ann)
+    team.add(bo)
+    injured = [ann]
+    ann.hp -= 5
+    print(team.players[0].hp, injured[0].hp, ann.hp)
+
+    low = weakest(team.players)
+    low.hp += 50
+    print(low.name, ann.hp, team.players)
+
+    a = team.players[1]
+    a.attack = 9
+    print(bo.attack, team.heal(), team.heal(by=2), bo.hp, ann == injured[0], ann == bo)
+    if team.best is not None:
+        team.best.name = "ANN"
+    print(ann.name)
+
+    last = Node(3, None)
+    first = Node(1, Node(2, last))
+    last.value = 30
+    here: Node | None = first
+    total = 0
+    while here is not None:
+        total += here.value
+        here = here.next
+    print(total)

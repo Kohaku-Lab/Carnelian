@@ -1,0 +1,164 @@
+weakest
+make t3 = Int(0)
+name t4 = players[t3]
+name found = t4
+make t5 = Int(0)
+name t6 = t5
+loop 1:
+  call t7 = Count(players)
+  call t8 = Compare(Less)(t6, t7)
+  if not t8:
+    leave behind 1
+  name t9 = players[t6]
+  make t10 = Int(1)
+  call t11 = Compute(Add)(t6, t10)
+  put t6 = t11
+  name player = t9
+  name t12 = player.hp
+  name t13 = found.hp
+  call t14 = Compare(Less)(t12, t13)
+  if t14:
+    put found = player
+leave to the caller with found
+
+main
+make t10 = Text("ann")
+make t11 = Int(10)
+make t12 = Int(3)
+call t13 = new Player(t10, t11, t12)
+name ann = t13
+make t14 = Text("bo")
+make t15 = Int(7)
+make t16 = Int(2)
+call t17 = new Player(t14, t15, t16)
+name bo = t17
+call t18 = Team::new()
+name team = t18
+call Team.add(team, ann)
+call Team.add(team, bo)
+make t19 = [ann]
+name injured = t19
+name t20 = ann.hp
+make t21 = Int(5)
+call t22 = Compute(Subtract)(t20, t21)
+put ann.hp = t22
+name t23 = team.players
+make t24 = Int(0)
+name t25 = t23[t24]
+name t26 = t25.hp
+make t27 = Int(0)
+name t28 = injured[t27]
+name t29 = t28.hp
+name t30 = ann.hp
+call Builtin(Print)(t26, t29, t30)
+name t31 = team.players
+call t32 = weakest(t31)
+name low = t32
+name t33 = low.hp
+make t34 = Int(50)
+call t35 = Compute(Add)(t33, t34)
+put low.hp = t35
+name t36 = low.name
+name t37 = ann.hp
+name t38 = team.players
+call Builtin(Print)(t36, t37, t38)
+name t39 = team.players
+make t40 = Int(1)
+name t41 = t39[t40]
+name a = t41
+make t42 = Int(9)
+put a.attack = t42
+name t43 = bo.attack
+make t44 = Int(1)
+call t45 = Team.heal(team, t44)
+make t46 = Int(2)
+call t47 = Team.heal(team, t46)
+name t48 = bo.hp
+make t49 = Int(0)
+name t50 = injured[t49]
+call t51 = Compare(Equal)(ann, t50)
+call t52 = Compare(Equal)(ann, bo)
+call Builtin(Print)(t43, t45, t47, t48, t51, t52)
+name t53 = team.best
+call t54 = IsNone { is_not: true }(t53)
+if t54:
+  make t55 = Text("ANN")
+  name t56 = team.best!
+  put t56.name = t55
+name t57 = ann.name
+call Builtin(Print)(t57)
+make t58 = Int(3)
+make t59 = Nothing
+call t60 = new Node(t58, t59)
+name last = t60
+make t61 = Int(1)
+make t62 = Int(2)
+make t63 = Some(last)
+call t64 = new Node(t62, t63)
+make t65 = Some(t64)
+call t66 = new Node(t61, t65)
+name first = t66
+make t67 = Int(30)
+put last.value = t67
+make t68 = Some(first)
+name here = t68
+make t69 = Int(0)
+name total = t69
+loop 1:
+  call t70 = IsNone { is_not: true }(here)
+  if not t70:
+    leave behind 1
+  name t71 = here!
+  name t72 = t71.value
+  call t73 = Compute(Add)(total, t72)
+  put total = t73
+  name t74 = here!
+  name t75 = t74.next
+  put here = t75
+call Builtin(Print)(total)
+
+Team.__init__
+make t2 = []
+name self.players = t2
+make t3 = Nothing
+name self.best = t3
+make t4 = Team(self.players, self.best)
+leave to the caller with t4
+
+Team.add
+name t2 = self.players
+call Part(Append)(t2, player)
+name t4 = self.best
+call t5 = IsNone { is_not: false }(t4)
+if t5:
+  name t3 = t5
+if not t5:
+  name t6 = player.hp
+  name t7 = self.best!
+  name t8 = t7.hp
+  call t9 = Compare(Greater)(t6, t8)
+  name t3 = t9
+if t3:
+  make t10 = Some(player)
+  put self.best = t10
+
+Team.heal
+name t3 = self.players
+make t4 = Int(0)
+name t5 = t4
+loop 1:
+  call t6 = Count(t3)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
+    leave behind 1
+  name t8 = t3[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name player = t8
+  name t11 = player.hp
+  call t12 = Compute(Add)(t11, by)
+  put player.hp = t12
+name t13 = self.players
+call t14 = Builtin(Len)(t13)
+leave to the caller with t14

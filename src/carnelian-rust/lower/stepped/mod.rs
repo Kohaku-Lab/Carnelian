@@ -24,7 +24,7 @@ use crate::lower::stepped::lines::Frame;
 use crate::lower::stepped::slots::Slots;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
-use crate::program::{self, ExprKind, Function, Mode, Role, Variable};
+use crate::program::{self, ExprKind, Function, Role, Variable};
 use crate::source::Span;
 use crate::steps::{Body, Kind, Slot};
 use crate::types::Type;
@@ -94,12 +94,16 @@ impl Lowerer<'_> {
             });
         let vars: Vec<Variable> = vars.collect();
 
-        self.reps = body.slots.iter().map(rep).collect();
+        self.reps = body
+            .slots
+            .iter()
+            .map(|kept| if self.is_pointer(&kept.ty) { Rep::Place } else { rep(kept) })
+            .collect();
         self.types = vars.iter().map(|var| var.ty.clone()).collect();
         let empty = Function { vars, body: Vec::new(), ..function.clone() };
         self.plan = Plan::new(&empty, &self.consts);
         self.plan.shared =
-            (0..body.slots.len()).filter(|slot| is_shared(&body.slots[*slot].ty)).collect();
+            (0..body.slots.len()).filter(|slot| self.is_pointer(&body.slots[*slot].ty)).collect();
 
         let mut taken: HashSet<String> = self.consts.iter().cloned().collect();
         taken.extend(given.iter().flatten().cloned());
@@ -126,8 +130,7 @@ impl Lowerer<'_> {
 fn rep(kept: &crate::steps::Kept) -> Rep {
     match (kept.given, &kept.ty) {
         (_, ty) if ty.is_plain() => Rep::Plain,
-        (_, ty) if is_shared(ty) => Rep::Place,
-        (Some(Mode::Take) | None, _) => Rep::Place,
+        (None, _) => Rep::Place,
         (Some(_), Type::Str | Type::Bytes) => Rep::Slice,
         (Some(_), _) => Rep::Ref,
     }
