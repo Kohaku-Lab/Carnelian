@@ -17,9 +17,24 @@ pub fn bytes_find(data: &[u8], needle: &[u8], start: i64, end: i64, from_right: 
         return -1;
     }
 
-    let found = match from_right {
-        true => slice.windows(needle.len()).rposition(|one| one == needle),
-        false => slice.windows(needle.len()).position(|one| one == needle),
-    };
-    found.map_or(-1, |at| start + at as i64)
+    let (first, tail, mut bound) = (needle[0], &needle[1..], slice.len() - needle.len() + 1);
+    if from_right {
+        while let Some(pos) = slice[..bound].iter().rposition(|&byte| byte == first) {
+            if &slice[pos + 1..pos + needle.len()] == tail {
+                return start + pos as i64;
+            }
+            bound = pos;
+        }
+        return -1;
+    }
+
+    let mut at = 0;
+    while let Some(step) = slice[at..bound].iter().position(|&byte| byte == first) {
+        let pos = at + step;
+        if &slice[pos + 1..pos + needle.len()] == tail {
+            return start + pos as i64;
+        }
+        at = pos + 1;
+    }
+    -1
 }

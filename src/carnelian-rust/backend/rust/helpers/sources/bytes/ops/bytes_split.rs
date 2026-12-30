@@ -9,14 +9,22 @@ pub fn bytes_split(data: &[u8], between: Option<&[u8]>, max: i64, line: u32) -> 
         panic!("{FILE}:{line}: there is nothing to split at");
     }
 
-    let (mut out, mut at, mut cuts) = (Vec::new(), 0, 0_i64);
-    while (max < 0 || cuts < max) && at + sep.len() <= data.len() {
-        let Some(offset) = data[at..].windows(sep.len()).position(|one| one == sep) else {
+    let (mut out, mut at, mut cuts, mut scan) = (Vec::new(), 0, 0_i64, 0);
+    let (first, tail, limit) = (sep[0], &sep[1..], data.len().saturating_sub(sep.len()) + 1);
+    while sep.len() <= data.len() && (max < 0 || cuts < max) && scan < limit {
+        let Some(step) = data[scan..limit].iter().position(|&byte| byte == first) else {
             break;
         };
-        out.push(data[at..at + offset].to_vec());
-        at += offset + sep.len();
-        cuts += 1;
+
+        let hit = scan + step;
+        if &data[hit + 1..hit + sep.len()] == tail {
+            out.push(data[at..hit].to_vec());
+            at = hit + sep.len();
+            scan = at;
+            cuts += 1;
+        } else {
+            scan = hit + 1;
+        }
     }
 
     out.push(data[at..].to_vec());
