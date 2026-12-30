@@ -1,11 +1,10 @@
 //! Writing the helpers a file needs.
 
-use std::collections::BTreeSet;
-
 use crate::backend::rust::helpers::pointers;
 use crate::backend::rust::helpers::table::source;
+use crate::backend::rust::helpers::used::used;
 use crate::backend::rust::text::Rust;
-use crate::form::rust::{Helper, Pointers};
+use crate::form::rust::{Helper, Module, Pointers};
 
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> String {
@@ -24,15 +23,16 @@ impl std::fmt::Display for At {
 }
 ";
 
-/// Writes the helpers a file needs. `name` is the `.crn` file that a stop names. Without one it names the
+/// Writes the helpers that a file calls, and those that others have `asked` for. `name` is the `.crn` file that a stop names. Without one it names the
 /// line of the Rust that called the helper.
-pub fn write(
-    out: &mut Rust,
-    needed: &BTreeSet<Helper>,
-    name: Option<&str>,
-    has_copied: bool,
-    for_tests: bool,
-) {
+pub fn write(out: &mut Rust, module: &Module, name: Option<&str>, has_copied: bool) {
+    let pointers = out.pointers;
+    let source = |helper: Helper| {
+        let of_pointers = pointers::source(helper).filter(|_| pointers != Pointers::Spelled);
+        of_pointers.unwrap_or_else(|| source(helper))
+    };
+    let needed = &used(&module.helpers, &module.asked, &out.text, source);
+
     // The name stands inside a text that has braces of its own.
     let name =
         name.map(|name| name.escape_debug().to_string().replace('{', "{{").replace('}', "}}"));
@@ -40,10 +40,7 @@ pub fn write(
     let mut sources: Vec<String> = needed
         .iter()
         .map(|helper| {
-            let of_pointers =
-                pointers::source(*helper).filter(|_| out.pointers != Pointers::Spelled);
-            let source = without_head(of_pointers.unwrap_or_else(|| source(*helper)));
-
+            let source = without_head(source(*helper));
             match &name {
                 Some(_) if has_copied => with_at(&source),
                 Some(name) => source.replace("{FILE}", name),
@@ -63,7 +60,8 @@ pub fn write(
     }
 
     // What only a test calls is not there otherwise.
-    let mark = if for_tests { "#[allow(dead_code)]\n" } else { "" };
+    let has_tests = module.functions.iter().any(|one| one.is_test);
+    let mark = if has_tests { "#[allow(dead_code)]\n" } else { "" };
     out.line(0, &format!("\n{mark}mod crn {{"), None);
     out.line(1, all.join("\n").trim_end(), None);
     out.line(0, "}", None);

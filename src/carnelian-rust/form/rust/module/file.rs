@@ -75,6 +75,8 @@ pub struct Module {
     pub parses: Vec<String>,
     /// The helpers the functions call.
     pub helpers: BTreeSet<Helper>,
+    /// Those that the part for Python calls.
+    pub asked: BTreeSet<Helper>,
     /// What runs without the GIL when Python calls it.
     pub detached: Option<Box<Detached>>,
     /// What Python may use, if it may use something.

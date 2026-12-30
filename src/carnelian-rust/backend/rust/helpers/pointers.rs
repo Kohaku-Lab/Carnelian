@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::backend::rust::helpers::used::says;
 use crate::form::rust::{Helper, Pointers};
 
 /// Each name with its Rust for one thread, and the names that this uses.
@@ -47,11 +48,11 @@ pub fn definitions(pointers: Pointers, text: &str, helpers: &BTreeSet<Helper>) -
     let for_wholes = helpers.iter().filter_map(|one| own_source(*one)).map(without_head);
     let helpers: Vec<&str> = helpers.iter().filter_map(|one| source(*one)).collect();
     let is_in_helper = |name: &str| {
-        let is_it = |end| helpers.iter().any(|one| uses(one, "", &format!("{name}{end}")));
+        let is_it = |end| helpers.iter().any(|one| says(one, "", &format!("{name}{end}")));
         is_it("(") || is_it("<")
     };
-    let of_things = needed(|name| uses(text, "crn::", name) || is_in_helper(name));
-    let of_wholes = needed(|name| uses(text, "crn::own::", name));
+    let of_things = needed(|name| says(text, "crn::", name) || is_in_helper(name));
+    let of_wholes = needed(|name| says(text, "crn::own::", name));
 
     if pointers == Pointers::Plain {
         let mut all: Vec<_> = of_things.iter().map(|(_, source)| without_head(source)).collect();
@@ -94,16 +95,6 @@ fn needed(is_used: impl Fn(&str) -> bool) -> Vec<(&'static str, &'static str)> {
         .filter(|(name, ..)| is_there(*name))
         .map(|(name, source, _)| (*name, *source))
         .collect()
-}
-
-/// Whether a name stands in a text after `before`, and not as a part of another one.
-fn uses(text: &str, before: &str, name: &str) -> bool {
-    let is_word = |c: char| c.is_alphanumeric() || c == '_';
-    let whole = format!("{before}{name}");
-    text.match_indices(&whole).any(|(at, _)| {
-        !text[..at].ends_with(|c| is_word(c) || c == ':')
-            && !(name.ends_with(is_word) && text[at + whole.len()..].starts_with(is_word))
-    })
 }
 
 /// The Rust without the line that says what the file is for.

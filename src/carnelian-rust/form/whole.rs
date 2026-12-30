@@ -73,9 +73,14 @@ pub fn module_with_defaults(
         |standard, source| module(standard, source, stands_alone),
     );
 
-    let defaults = declarations::defaults(program, &mut module.helpers, |value, vars, helpers| {
+    let defaults = declarations::defaults(program, &mut module.asked, |value, vars, helpers| {
         whole.value(value, vars, helpers)
     });
+    module.helpers.extend(&module.asked);
+    if program.needs.goes_to_python && module.helpers.contains(&Helper::ParseError) {
+        module.asked.insert(Helper::ParseError);
+    }
+
     module.parses = whole.parses.take().into_iter().collect();
     if whole.names_parts.get() && !module.uses.iter().any(|one| one == layout::PARTS) {
         module.uses.push(layout::PARTS.to_owned());

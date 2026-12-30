@@ -4,6 +4,7 @@
 
 mod pointers;
 mod table;
+mod used;
 mod write;
 
 pub use write::{path, write};
