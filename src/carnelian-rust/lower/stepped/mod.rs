@@ -90,6 +90,16 @@ impl Lowerer<'_> {
 
         let slots = Slots::new(&body);
         self.knows_slots(function, &body, &slots);
+        let mut lines = Vec::new();
+        for slot in self.derefs.drain() {
+            if slots.is_used(slot) {
+                let name = self.plan.rust(slot);
+                let value = Some(Expr::name("self").deref());
+                let kind = StmtKind::Let { mutable: false, name, ty: None, value };
+                lines.push(Stmt { kind, span: function.span });
+            }
+        }
+
         let mut stepped = Stepped {
             low: self,
             body: &body,
@@ -103,7 +113,7 @@ impl Lowerer<'_> {
             span: function.span,
         };
 
-        let mut lines = stepped.lines(&body.lines);
+        lines.extend(stepped.lines(&body.lines));
         if let Some(missing) = stepped.missing {
             return Err(missing);
         }
@@ -139,8 +149,10 @@ impl Lowerer<'_> {
         taken.extend(calls::functions(&body.lines).into_iter().map(name));
 
         for (slot, given) in given.into_iter().enumerate() {
-            let rust = given.unwrap_or_else(|| {
-                let own = own_name(&empty.vars[slot].name);
+            let receiver = self.derefs.contains(&slot);
+            let rust = given.filter(|_| !receiver).unwrap_or_else(|| {
+                let own =
+                    if receiver { "this".to_owned() } else { own_name(&empty.vars[slot].name) };
                 let own = if slots.is_used(slots.of(slot)) { own } else { format!("_{own}") };
                 let mut names = std::iter::once(own.clone())
                     .chain((2..).map(|number| format!("{own}_{number}")));

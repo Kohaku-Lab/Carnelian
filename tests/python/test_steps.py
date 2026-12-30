@@ -67,6 +67,31 @@ def main():
     assert "overflow.crn:2: the result does not fit into int" in ran.stderr
 
 
+def test_extension_receiver_is_a_value(tmp_path: Path):
+    """A bool receiver can select a branch and be passed to another function."""
+    source = """def word(flag: bool) -> str:
+    return "yes" if flag else "no"
+
+
+implement bool:
+    def label(self, this: str) -> str:
+        return word(self) if self else this
+
+
+def main():
+    print(True.label("off"), False.label("off"))
+"""
+    (tmp_path / "switch.crn").write_text(source, encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", "switch.crn"],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "CARNELIAN_STEPS": "1"},
+    )
+    assert (ran.returncode, ran.stdout) == (0, "yes off\n"), ran.stderr
+
+
 ASSERTS = """
 class Point:
     x: int
