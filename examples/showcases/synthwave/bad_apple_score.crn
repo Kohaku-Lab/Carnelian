@@ -1,0 +1,797 @@
+"""Full-length 126-bar score for Bad Apple!! (138 BPM, D# minor to E minor)."""
+
+TOTAL_BARS = 126
+STEPS_PER_BAR = 16
+DEFAULT_BPM = 138
+
+# MIDI note numbers for the D# minor home key (bars 0..103).
+# The final chorus (bars 104..125) transposes every voice up +1 semitone to E minor.
+B1 = 35
+CS2 = 37
+D2 = 38
+DS2 = 39
+F2 = 41
+FS2 = 42
+GS2 = 44
+AS2 = 46
+B2 = 47
+CS3 = 49
+D3 = 50
+DS3 = 51
+F3 = 53
+FS3 = 54
+GS3 = 56
+AS3 = 58
+B3 = 59
+CS4 = 61
+D4 = 62
+DS4 = 63
+F4 = 65
+FS4 = 66
+GS4 = 68
+AS4 = 70
+B4 = 71
+CS5 = 73
+D5 = 74
+DS5 = 75
+F5 = 77
+FS5 = 78
+GS5 = 80
+
+
+enum Voice:
+    """Which synth patch plays a melodic note."""
+
+    Lead
+    DreamLead
+    Riff
+    Bass
+    SubBass
+    Arp
+    GlassArp
+
+
+enum DrumKind:
+    """Percussion and transition voices."""
+
+    Kick
+    Snare
+    Clap
+    HatClosed
+    HatOpen
+    Shaker
+    BongoLow
+    BongoHigh
+    Conga
+    TomHigh
+    TomMid
+    TomLow
+    Crash
+    Riser
+
+
+class Note:
+    """A single pitched event measured in 16th-note steps."""
+
+    start: int
+    length: int
+    midi: int
+    gain: float
+    voice: Voice
+
+
+class PadChord:
+    """A sustained three-note synthwave chord bed."""
+
+    start: int
+    length: int
+    root: int
+    third: int
+    fifth: int
+    gain: float
+    ducked: bool
+
+
+class DrumHit:
+    """A single drum or transition event measured in 16th-note steps."""
+
+    start: int
+    length: int
+    gain: float
+    kind: DrumKind
+
+
+class Score:
+    """All notes, pads and percussion for the complete arrangement."""
+
+    melodic: list[Note]
+    bass: list[Note]
+    pads: list[PadChord]
+    drums: list[DrumHit]
+    duck_bars: list[bool]
+
+
+def add_events(
+    mutable target: list[Note],
+    bar: int,
+    events: list[tuple[int, int, int]],
+    transpose: int,
+    gain: float,
+    voice: Voice,
+):
+    """Append a phrase of (offset, length, midi) tuples starting at `bar`."""
+    base = bar * STEPS_PER_BAR
+    for offset, length, midi in events:
+        target.append(Note(base + offset, length, midi + transpose, gain, voice))
+
+
+def add_verse_phrase(
+    mutable target: list[Note], bar: int, ascending_end: bool, gain: float, voice: Voice
+):
+    """Add a 4-bar verse melody phrase in D# minor."""
+    head: list[tuple[int, int, int]] = [
+        # Bar 0: D#4 F4 F#4 G#4 | A#4 - D#5 C#5
+        (0, 2, DS4),
+        (2, 2, F4),
+        (4, 2, FS4),
+        (6, 2, GS4),
+        (8, 4, AS4),
+        (12, 2, DS5),
+        (14, 2, CS5),
+        # Bar 1: A#4 - D#4 - | A#4 G#4 F#4 F4
+        (16, 4, AS4),
+        (20, 4, DS4),
+        (24, 2, AS4),
+        (26, 2, GS4),
+        (28, 2, FS4),
+        (30, 2, F4),
+        # Bar 2: D#4 F4 F#4 G#4 | A#4 - G#4 F#4
+        (32, 2, DS4),
+        (34, 2, F4),
+        (36, 2, FS4),
+        (38, 2, GS4),
+        (40, 4, AS4),
+        (44, 2, GS4),
+        (46, 2, FS4),
+    ]
+    add_events(target, bar, head, 0, gain, voice)
+
+    if ascending_end:
+        tail: list[tuple[int, int, int]] = [
+            (48, 4, F4),
+            (52, 4, FS4),
+            (56, 4, GS4),
+            (60, 4, AS4),
+        ]
+    else:
+        tail = [
+            (48, 2, F4),
+            (50, 2, DS4),
+            (52, 2, F4),
+            (54, 2, FS4),
+            (56, 2, F4),
+            (58, 2, DS4),
+            (60, 2, D4),
+            (62, 2, F4),
+        ]
+    add_events(target, bar, tail, 0, gain, voice)
+
+
+def add_chorus_main(
+    mutable target: list[Note], bar: int, transpose: int, gain: float, voice: Voice
+):
+    """Add the 4-bar main chorus melody."""
+    phrase: list[tuple[int, int, int]] = [
+        # Bar 0 (B): C#5 D#5 A#4 G#4 | A#4 - G#4 A#4
+        (0, 2, CS5),
+        (2, 2, DS5),
+        (4, 2, AS4),
+        (6, 2, GS4),
+        (8, 4, AS4),
+        (12, 2, GS4),
+        (14, 2, AS4),
+        # Bar 1 (C#): C#5 D#5 A#4 G#4 | A#4 - G#4 A#4
+        (16, 2, CS5),
+        (18, 2, DS5),
+        (20, 2, AS4),
+        (22, 2, GS4),
+        (24, 4, AS4),
+        (28, 2, GS4),
+        (30, 2, AS4),
+        # Bar 2 (D#m): G#4 F#4 F4 C#4 | D#4 - C#4 D#4
+        (32, 2, GS4),
+        (34, 2, FS4),
+        (36, 2, F4),
+        (38, 2, CS4),
+        (40, 4, DS4),
+        (44, 2, CS4),
+        (46, 2, DS4),
+        # Bar 3 (D#m): F4 F#4 G#4 A#4 | D#4 - A#4 C#5
+        (48, 2, F4),
+        (50, 2, FS4),
+        (52, 2, GS4),
+        (54, 2, AS4),
+        (56, 4, DS4),
+        (60, 2, AS4),
+        (62, 2, CS5),
+    ]
+    add_events(target, bar, phrase, transpose, gain, voice)
+
+
+def add_chorus_climax(
+    mutable target: list[Note],
+    bar: int,
+    transpose: int,
+    ending: int,
+    gain: float,
+    voice: Voice,
+):
+    """Add the soaring 4-bar chorus climax; ending 0=loop, 1=break, 2=modulate, 3=final."""
+    head: list[tuple[int, int, int]] = [
+        # Bar 0 (B): C#5 D#5 A#4 G#4 | A#4 - G#4 A#4
+        (0, 2, CS5),
+        (2, 2, DS5),
+        (4, 2, AS4),
+        (6, 2, GS4),
+        (8, 4, AS4),
+        (12, 2, GS4),
+        (14, 2, AS4),
+        # Bar 1 (C#): C#5 D#5 A#4 G#4 | A#4 - D#5 F5
+        (16, 2, CS5),
+        (18, 2, DS5),
+        (20, 2, AS4),
+        (22, 2, GS4),
+        (24, 4, AS4),
+        (28, 2, DS5),
+        (30, 2, F5),
+        # Bar 2 (D#m): F#5 F5 D#5 C#5 | A#4 - G#4 A#4
+        (32, 2, FS5),
+        (34, 2, F5),
+        (36, 2, DS5),
+        (38, 2, CS5),
+        (40, 4, AS4),
+        (44, 2, GS4),
+        (46, 2, AS4),
+        # Bar 3 (D#m): G#4 F#4 F4 C#4
+        (48, 2, GS4),
+        (50, 2, FS4),
+        (52, 2, F4),
+        (54, 2, CS4),
+    ]
+    add_events(target, bar, head, transpose, gain, voice)
+
+    if ending == 0:
+        tail: list[tuple[int, int, int]] = [(56, 4, DS4), (60, 2, AS4), (62, 2, CS5)]
+    elif ending == 1:
+        tail = [(56, 6, DS4)]
+    elif ending == 2:
+        # Modulate up into E minor: B4 -> D5 pickup lands on D5 E5 B4 A4.
+        tail = [(56, 4, DS4), (60, 2, B4), (62, 2, D5)]
+    else:
+        tail = [(56, 16, DS4)]
+    add_events(target, bar, tail, transpose, gain, voice)
+
+
+def add_iconic_riff(mutable target: list[Note], bar: int, transpose: int, gain: float):
+    """Add the 2-bar high octave synth hook."""
+    riff: list[tuple[int, int, int]] = [
+        # Bar 0
+        (0, 2, DS4),
+        (3, 2, DS5),
+        (5, 1, DS5),
+        (6, 1, CS5),
+        (7, 1, DS5),
+        (8, 2, DS4),
+        (11, 2, DS5),
+        (13, 1, DS5),
+        (14, 1, CS5),
+        (15, 1, DS5),
+        # Bar 1
+        (16, 2, DS4),
+        (19, 2, DS5),
+        (21, 1, DS5),
+        (22, 1, CS5),
+        (23, 1, DS5),
+        (24, 2, DS4),
+        (26, 1, FS5),
+        (27, 2, GS5),
+        (29, 1, GS5),
+        (30, 2, FS5),
+    ]
+    add_events(target, bar, riff, transpose, gain, Voice.Riff)
+
+
+def add_bass_bar(mutable target: list[Note], bar: int, root: int, turn: int, gain: float):
+    """Add one bar of syncopated octave synthwave bass; turn 0=straight, 1=b3/4, 2=intro walk."""
+    base = bar * STEPS_PER_BAR
+    first_half: list[tuple[int, int, int]] = [
+        (0, 2, root),
+        (3, 2, root + 12),
+        (5, 1, root + 12),
+        (6, 1, root + 10),
+        (7, 1, root + 12),
+    ]
+    for offset, length, midi in first_half:
+        target.append(Note(base + offset, length, midi, gain, Voice.Bass))
+
+    if turn == 1:
+        second: list[tuple[int, int, int]] = [
+            (8, 2, root),
+            (10, 1, root + 3),
+            (11, 2, root + 5),
+            (13, 1, root + 5),
+            (14, 2, root + 3),
+        ]
+    elif turn == 2:
+        second = [
+            (8, 2, root + 5),
+            (10, 1, root + 3),
+            (11, 1, root + 5),
+            (12, 2, root + 2),
+            (14, 1, root),
+            (15, 1, root + 2),
+        ]
+    else:
+        second = [
+            (8, 2, root),
+            (11, 2, root + 12),
+            (13, 1, root + 12),
+            (14, 1, root + 10),
+            (15, 1, root + 12),
+        ]
+    for offset, length, midi in second:
+        target.append(Note(base + offset, length, midi, gain, Voice.Bass))
+
+
+def add_split_bass_bar(
+    mutable target: list[Note], bar: int, first_root: int, second_root: int, gain: float
+):
+    """Add a bar where beats 1-2 use `first_root` and beats 3-4 use `second_root`."""
+    base = bar * STEPS_PER_BAR
+    parts: list[tuple[int, int, int]] = [
+        (0, 2, first_root),
+        (3, 2, first_root + 12),
+        (5, 1, first_root + 12),
+        (6, 1, first_root + 10),
+        (7, 1, first_root + 12),
+        (8, 2, second_root),
+        (11, 2, second_root + 12),
+        (13, 1, second_root + 12),
+        (14, 1, second_root + 10),
+        (15, 1, second_root + 12),
+    ]
+    for offset, length, midi in parts:
+        target.append(Note(base + offset, length, midi, gain, Voice.Bass))
+
+
+def add_arp_bar(
+    mutable target: list[Note],
+    bar: int,
+    root: int,
+    third: int,
+    fifth: int,
+    gain: float,
+    voice: Voice,
+):
+    """Add a shimmering 16-step synthwave arpeggio across a triad."""
+    base = bar * STEPS_PER_BAR
+    cycle = [root, fifth, root + 12, third + 12, fifth + 12, third + 12, root + 12, fifth]
+    for step in range(STEPS_PER_BAR):
+        target.append(Note(base + step, 1, cycle[step % 8], gain, voice))
+
+
+def add_pad(
+    mutable target: list[PadChord],
+    bar: int,
+    length_bars: int,
+    root: int,
+    third: int,
+    fifth: int,
+    gain: float,
+    ducked: bool,
+):
+    """Add a sustained three-note pad chord."""
+    target.append(
+        PadChord(
+            bar * STEPS_PER_BAR,
+            length_bars * STEPS_PER_BAR,
+            root,
+            third,
+            fifth,
+            gain,
+            ducked,
+        )
+    )
+
+
+def add_chord_cycle(
+    mutable pads: list[PadChord],
+    mutable bass: list[Note],
+    mutable melodic: list[Note],
+    bar: int,
+    is_chorus: bool,
+    transpose: int,
+    arp_gain: float,
+    pad_gain: float,
+    bass_gain: float,
+    sustained_bass: bool,
+    ducked: bool,
+    arp_voice: Voice,
+):
+    """Populate 4 bars of harmony, bassline and arpeggio for verse or chorus."""
+    t = transpose
+    if is_chorus:
+        # B -> C# -> D#m -> D#m (becomes C -> D -> Em -> Em when t = 1).
+        add_pad(pads, bar, 1, B2 + t, DS3 + t, FS3 + t, pad_gain, ducked)
+        add_pad(pads, bar + 1, 1, CS3 + t, F3 + t, GS3 + t, pad_gain, ducked)
+        add_pad(pads, bar + 2, 2, DS3 + t, FS3 + t, AS3 + t, pad_gain, ducked)
+
+        if sustained_bass:
+            bass.append(Note(bar * 16, 16, B1 + t, bass_gain, Voice.SubBass))
+            bass.append(Note((bar + 1) * 16, 16, CS2 + t, bass_gain, Voice.SubBass))
+            bass.append(Note((bar + 2) * 16, 32, DS2 + t, bass_gain, Voice.SubBass))
+        else:
+            add_bass_bar(bass, bar, B1 + t, 0, bass_gain)
+            add_bass_bar(bass, bar + 1, CS2 + t, 0, bass_gain)
+            add_bass_bar(bass, bar + 2, DS2 + t, 0, bass_gain)
+            add_bass_bar(bass, bar + 3, DS2 + t, 1, bass_gain)
+
+        if arp_gain > 0.0:
+            add_arp_bar(melodic, bar, B3 + t, DS4 + t, FS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 1, CS4 + t, F4 + t, GS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 2, DS4 + t, FS4 + t, AS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 3, DS4 + t, FS4 + t, AS4 + t, arp_gain, arp_voice)
+    else:
+        # D#m -> D#m -> B -> C# / Ddim(A#7)
+        add_pad(pads, bar, 2, DS3 + t, FS3 + t, AS3 + t, pad_gain, ducked)
+        add_pad(pads, bar + 2, 1, B2 + t, DS3 + t, FS3 + t, pad_gain, ducked)
+        add_pad(pads, bar + 3, 1, CS3 + t, F3 + t, GS3 + t, pad_gain, ducked)
+
+        add_bass_bar(bass, bar, DS2 + t, 0, bass_gain)
+        add_bass_bar(bass, bar + 1, DS2 + t, 1, bass_gain)
+        add_bass_bar(bass, bar + 2, B1 + t, 0, bass_gain)
+        add_split_bass_bar(bass, bar + 3, CS2 + t, D2 + t, bass_gain)
+
+        if arp_gain > 0.0:
+            add_arp_bar(melodic, bar, DS4 + t, FS4 + t, AS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 1, DS4 + t, FS4 + t, AS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 2, B3 + t, DS4 + t, FS4 + t, arp_gain, arp_voice)
+            add_arp_bar(melodic, bar + 3, CS4 + t, F4 + t, GS4 + t, arp_gain, arp_voice)
+
+
+def add_intro_percussion_bar(mutable drums: list[DrumHit], bar: int, double_end: bool, gain: float):
+    """Add the iconic Bad Apple!! syncopated intro percussion loop (bongo, conga, shaker, clap)."""
+    base = bar * STEPS_PER_BAR
+
+    # Continuous 16th-note cabasa/shaker groove with subtle dynamic accents.
+    for step in range(STEPS_PER_BAR):
+        accent = 0.56 if step % 4 == 0 else (0.44 if step % 4 == 2 else 0.30)
+        drums.append(DrumHit(base + step, 1, accent * gain, DrumKind.Shaker))
+
+    # Signature bongo & conga syncopation: steps 2, 3, 6, 7, 10, 14, 15.
+    drums.append(DrumHit(base + 2, 1, 0.84 * gain, DrumKind.BongoLow))
+    drums.append(DrumHit(base + 3, 1, 0.88 * gain, DrumKind.BongoHigh))
+    for step in [6, 7, 10, 14, 15]:
+        drums.append(DrumHit(base + step, 1, 0.82 * gain, DrumKind.Conga))
+
+    # Four-on-the-floor kick + clap backbeat with the iconic beat-4 stutter on even bars.
+    for beat in [0, 4, 8, 12]:
+        drums.append(DrumHit(base + beat, 4, 0.86 * gain, DrumKind.Kick))
+    drums.append(DrumHit(base + 4, 2, 0.82 * gain, DrumKind.Clap))
+    drums.append(DrumHit(base + 12, 2, 0.84 * gain, DrumKind.Clap))
+
+    if double_end:
+        for step in [13, 14, 15]:
+            drums.append(DrumHit(base + step, 1, 0.78 * gain, DrumKind.Kick))
+            drums.append(DrumHit(base + step, 1, 0.76 * gain, DrumKind.Clap))
+    else:
+        drums.append(DrumHit(base + 14, 2, 0.80 * gain, DrumKind.Kick))
+        drums.append(DrumHit(base + 14, 2, 0.78 * gain, DrumKind.Clap))
+
+
+def add_percussion_overlay(mutable drums: list[DrumHit], bar: int, gain: float):
+    """Layer the bongo, conga and shaker groove over full drum sections."""
+    base = bar * STEPS_PER_BAR
+    for step in range(STEPS_PER_BAR):
+        accent = 0.44 if step % 4 == 0 else (0.34 if step % 4 == 2 else 0.22)
+        drums.append(DrumHit(base + step, 1, accent * gain, DrumKind.Shaker))
+    drums.append(DrumHit(base + 2, 1, 0.72 * gain, DrumKind.BongoLow))
+    drums.append(DrumHit(base + 3, 1, 0.76 * gain, DrumKind.BongoHigh))
+    for step in [6, 7, 10, 14, 15]:
+        drums.append(DrumHit(base + step, 1, 0.70 * gain, DrumKind.Conga))
+
+
+def add_drum_bar(mutable drums: list[DrumHit], bar: int, energy: int, fill: int):
+    """Add one bar of 80s synthwave drums; energy 0=pulse, 1=verse, 2=chorus, 3=breakdown."""
+    base = bar * STEPS_PER_BAR
+    if energy == 0:
+        # Intro minimal four-on-the-floor kick and offbeat closed hat.
+        for beat in [0, 4, 8, 12]:
+            drums.append(DrumHit(base + beat, 4, 0.72, DrumKind.Kick))
+        for step in [2, 6, 10, 14]:
+            drums.append(DrumHit(base + step, 1, 0.42, DrumKind.HatClosed))
+    elif energy == 3:
+        # Breakdown soft pulse with gentle hats.
+        for beat in [0, 8]:
+            drums.append(DrumHit(base + beat, 4, 0.45, DrumKind.Kick))
+        for step in [2, 6, 10, 14]:
+            drums.append(DrumHit(base + step, 1, 0.30, DrumKind.HatClosed))
+    else:
+        kick_gain = 0.92 if energy == 2 else 0.84
+        snare_gain = 0.95 if energy == 2 else 0.82
+        for beat in [0, 4, 8, 12]:
+            drums.append(DrumHit(base + beat, 4, kick_gain, DrumKind.Kick))
+        drums.append(DrumHit(base + 4, 4, snare_gain, DrumKind.Snare))
+        drums.append(DrumHit(base + 12, 4, snare_gain, DrumKind.Snare))
+
+        for step in range(STEPS_PER_BAR):
+            if step in [2, 6, 10, 14]:
+                kind = DrumKind.HatOpen if energy == 2 and step in [6, 14] else DrumKind.HatClosed
+                drums.append(DrumHit(base + step, 2, 0.62, kind))
+            elif step % 2 == 1:
+                drums.append(DrumHit(base + step, 1, 0.28, DrumKind.HatClosed))
+
+    if fill == 1:
+        # Classic 80s descending tom fill on beats 3-4.
+        drums.append(DrumHit(base + 10, 2, 0.85, DrumKind.TomHigh))
+        drums.append(DrumHit(base + 12, 2, 0.88, DrumKind.TomMid))
+        drums.append(DrumHit(base + 14, 2, 0.92, DrumKind.TomLow))
+        drums.append(DrumHit(base + 15, 1, 0.90, DrumKind.Snare))
+    elif fill == 2:
+        # Accelerating snare build into a big drop or key change.
+        for step in [8, 10, 12, 13, 14, 15]:
+            drums.append(DrumHit(base + step, 1, 0.55 + (step - 8) * 0.06, DrumKind.Snare))
+
+
+def add_staccato_hits(mutable melodic: list[Note], mutable bass: list[Note], bar: int):
+    """Add the iconic staccato D#m buildup stabs on beats 3-4 before Verse 1 and Verse 2."""
+    base = bar * STEPS_PER_BAR
+    for step in [8, 9, 11, 12, 13, 15]:
+        melodic.append(Note(base + step, 1, DS5, 0.55, Voice.Riff))
+        melodic.append(Note(base + step, 1, AS4, 0.48, Voice.Riff))
+        bass.append(Note(base + step, 1, DS2, 0.90, Voice.Bass))
+
+
+def build_score() -> Score:
+    """Assemble the complete 126-bar full-length synthwave Bad Apple!! arrangement."""
+    melodic: list[Note] = []
+    bass: list[Note] = []
+    pads: list[PadChord] = []
+    drums: list[DrumHit] = []
+    duck_bars = [False] * TOTAL_BARS
+
+    # 1. Intro A (bars 0..7, 0:00 - 0:13.9): iconic percussion groove from bar 0 + synthwave pad swell.
+    drums.append(DrumHit(0, 16, 0.82, DrumKind.Crash))
+    add_pad(pads, 0, 4, DS3, FS3, AS3, 0.42, True)
+    add_pad(pads, 4, 4, DS3, FS3, AS3, 0.56, True)
+    bass.append(Note(4 * 16, 64, DS2, 0.46, Voice.SubBass))
+    for bar in range(0, 8):
+        duck_bars[bar] = True
+        add_intro_percussion_bar(drums, bar, bar % 2 == 0, 1.00)
+        if bar >= 4:
+            add_arp_bar(melodic, bar, DS4, FS4, AS4, 0.28 + (bar - 4) * 0.05, Voice.GlassArp)
+    drums.append(DrumHit(7 * 16 + 12, 16, 0.78, DrumKind.Crash))
+    drums.append(DrumHit(6 * 16, 32, 0.65, DrumKind.Riser))
+
+    # 2. Intro B (bars 8..15, 0:13.9 - 0:27.8): iconic syncopated bass, synth hook & percussion.
+    drums.append(DrumHit(8 * 16, 16, 0.90, DrumKind.Crash))
+    for bar in range(8, 16):
+        duck_bars[bar] = True
+        turn = 2 if bar == 11 else (1 if bar % 2 == 1 else 0)
+        if bar == 15:
+            add_staccato_hits(melodic, bass, bar)
+            add_bass_bar(bass, bar, DS2, 0, 0.40)
+        else:
+            add_bass_bar(bass, bar, DS2, turn, 0.92)
+        add_drum_bar(drums, bar, 1, 2 if bar == 15 else 0)
+        if bar < 15:
+            add_percussion_overlay(drums, bar, 0.75)
+    for bar in [8, 10, 12, 14]:
+        add_pad(pads, bar, 2, DS3, FS3, AS3, 0.65, True)
+        add_iconic_riff(melodic, bar, 0, 0.88)
+    drums.append(DrumHit(14 * 16, 32, 0.68, DrumKind.Riser))
+
+    # 3. Verse 1A & 1B (bars 16..31, 0:27.8 - 0:55.7).
+    drums.append(DrumHit(16 * 16, 16, 0.90, DrumKind.Crash))
+    for bar, asc in [(16, False), (20, True), (24, False), (28, True)]:
+        fuller = bar >= 24
+        add_verse_phrase(melodic, bar, asc, 1.04 if fuller else 0.98, Voice.Lead)
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            False,
+            0,
+            0.46 if fuller else 0.36,
+            0.54 if fuller else 0.46,
+            0.86,
+            False,
+            True,
+            Voice.Arp,
+        )
+        if fuller:
+            add_iconic_riff(melodic, bar, 0, 0.34)
+            add_iconic_riff(melodic, bar + 2, 0, 0.34)
+    for bar in range(16, 32):
+        duck_bars[bar] = True
+        fill = 2 if bar == 31 else (1 if bar == 23 else 0)
+        add_drum_bar(drums, bar, 1, fill)
+    drums.append(DrumHit(30 * 16, 32, 0.72, DrumKind.Riser))
+
+    # 4. Chorus 1A & 1B (bars 32..47, 0:55.7 - 1:23.5).
+    drums.append(DrumHit(32 * 16, 16, 0.95, DrumKind.Crash))
+    drums.append(DrumHit(40 * 16, 16, 0.90, DrumKind.Crash))
+    for bar in [32, 36, 40]:
+        add_chorus_main(melodic, bar, 0, 1.08, Voice.Lead)
+    add_chorus_climax(melodic, 44, 0, 0, 1.14, Voice.Lead)
+    for bar in [32, 36, 40, 44]:
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            True,
+            0,
+            0.52,
+            0.62,
+            0.92,
+            False,
+            True,
+            Voice.Arp,
+        )
+        add_iconic_riff(melodic, bar, 0, 0.36)
+        add_iconic_riff(melodic, bar + 2, 0, 0.36)
+    for bar in range(32, 48):
+        duck_bars[bar] = True
+        fill = 1 if bar in [39, 47] else 0
+        add_drum_bar(drums, bar, 2, fill)
+
+    # 5. Breakdown / Dreamy Chorus (bars 48..63, 1:23.5 - 1:51.3).
+    drums.append(DrumHit(48 * 16, 16, 0.72, DrumKind.Crash))
+    for bar in [48, 52, 56]:
+        add_chorus_main(melodic, bar, 0, 0.86, Voice.DreamLead)
+    add_chorus_climax(melodic, 60, 0, 1, 0.92, Voice.DreamLead)
+    for bar in [48, 52, 56, 60]:
+        arp_level = 0.0 if bar == 48 else 0.34
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            True,
+            0,
+            arp_level,
+            0.58,
+            0.54,
+            True,
+            False,
+            Voice.GlassArp,
+        )
+    for bar in range(56, 64):
+        add_drum_bar(drums, bar, 3, 2 if bar == 63 else 0)
+    drums.append(DrumHit(61 * 16, 48, 0.82, DrumKind.Riser))
+
+    # 6. Instrumental Drop / Interlude (bars 64..71, 1:51.3 - 2:05.2).
+    drums.append(DrumHit(64 * 16, 16, 1.00, DrumKind.Crash))
+    for bar in range(64, 72):
+        duck_bars[bar] = True
+        turn = 2 if bar == 67 else (1 if bar % 2 == 1 else 0)
+        if bar == 71:
+            add_staccato_hits(melodic, bass, bar)
+            add_bass_bar(bass, bar, DS2, 0, 0.42)
+        else:
+            add_bass_bar(bass, bar, DS2, turn, 0.96)
+        add_arp_bar(melodic, bar, DS4, FS4, AS4, 0.50, Voice.Arp)
+        add_drum_bar(drums, bar, 2, 2 if bar == 71 else (1 if bar == 67 else 0))
+        if bar < 71:
+            add_percussion_overlay(drums, bar, 0.65)
+    for bar in [64, 66, 68, 70]:
+        add_pad(pads, bar, 2, DS3, FS3, AS3, 0.72, True)
+        add_iconic_riff(melodic, bar, 0, 0.96)
+    drums.append(DrumHit(70 * 16, 32, 0.72, DrumKind.Riser))
+
+    # 7. Verse 2A & 2B (bars 72..87, 2:05.2 - 2:33.0).
+    drums.append(DrumHit(72 * 16, 16, 0.92, DrumKind.Crash))
+    for bar, asc in [(72, False), (76, True), (80, False), (84, True)]:
+        fuller = bar >= 80
+        add_verse_phrase(melodic, bar, asc, 1.06, Voice.Lead)
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            False,
+            0,
+            0.50 if fuller else 0.42,
+            0.56,
+            0.90,
+            False,
+            True,
+            Voice.Arp,
+        )
+        add_iconic_riff(melodic, bar, 0, 0.36 if fuller else 0.24)
+        add_iconic_riff(melodic, bar + 2, 0, 0.36 if fuller else 0.24)
+    for bar in range(72, 88):
+        duck_bars[bar] = True
+        fill = 2 if bar == 87 else (1 if bar == 79 else 0)
+        add_drum_bar(drums, bar, 2 if bar >= 80 else 1, fill)
+    drums.append(DrumHit(86 * 16, 32, 0.76, DrumKind.Riser))
+
+    # 8. Chorus 2A & 2B with Modulation Lift (bars 88..103, 2:33.0 - 3:00.9).
+    drums.append(DrumHit(88 * 16, 16, 0.98, DrumKind.Crash))
+    drums.append(DrumHit(96 * 16, 16, 0.95, DrumKind.Crash))
+    for bar in [88, 92, 96]:
+        add_chorus_main(melodic, bar, 0, 1.10, Voice.Lead)
+    add_chorus_climax(melodic, 100, 0, 2, 1.16, Voice.Lead)
+    for bar in [88, 92, 96, 100]:
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            True,
+            0,
+            0.54,
+            0.66,
+            0.94,
+            False,
+            True,
+            Voice.Arp,
+        )
+        add_iconic_riff(melodic, bar, 0, 0.40)
+        add_iconic_riff(melodic, bar + 2, 0, 0.40)
+    for bar in range(88, 104):
+        duck_bars[bar] = True
+        fill = 2 if bar == 103 else (1 if bar == 95 else 0)
+        add_drum_bar(drums, bar, 2, fill)
+    drums.append(DrumHit(102 * 16, 32, 0.88, DrumKind.Riser))
+
+    # 9. Final Chorus A & B in E Minor (+1 semitone modulation, bars 104..119, 3:00.9 - 3:28.7).
+    drums.append(DrumHit(104 * 16, 16, 1.05, DrumKind.Crash))
+    drums.append(DrumHit(112 * 16, 16, 1.05, DrumKind.Crash))
+    for bar in [104, 108, 112]:
+        add_chorus_main(melodic, bar, 1, 1.16, Voice.Lead)
+        add_chorus_main(melodic, bar, 13, 0.32, Voice.DreamLead)
+    add_chorus_climax(melodic, 116, 1, 3, 1.20, Voice.Lead)
+    add_chorus_climax(melodic, 116, 13, 3, 0.38, Voice.DreamLead)
+    for bar in [104, 108, 112, 116]:
+        add_chord_cycle(
+            pads,
+            bass,
+            melodic,
+            bar,
+            True,
+            1,
+            0.58,
+            0.74,
+            0.98,
+            False,
+            True,
+            Voice.Arp,
+        )
+        add_iconic_riff(melodic, bar, 1, 0.46)
+        add_iconic_riff(melodic, bar + 2, 1, 0.46)
+    for bar in range(104, 120):
+        duck_bars[bar] = True
+        fill = 1 if bar == 111 else 0
+        add_drum_bar(drums, bar, 2, fill)
+
+    # 10. Outro in E Minor (bars 120..125, 3:28.7 - 3:39.1): resolving pad, arp and fadeout.
+    drums.append(DrumHit(120 * 16, 16, 0.95, DrumKind.Crash))
+    add_pad(pads, 120, 2, DS3 + 1, FS3 + 1, AS3 + 1, 0.85, False)
+    add_pad(pads, 122, 1, B2 + 1, DS3 + 1, FS3 + 1, 0.72, False)
+    add_pad(pads, 123, 1, CS3 + 1, F3 + 1, GS3 + 1, 0.68, False)
+    add_pad(pads, 124, 2, DS3 + 1, FS3 + 1, AS3 + 1, 0.78, False)
+    bass.append(Note(120 * 16, 32, DS2 + 1, 0.82, Voice.SubBass))
+    bass.append(Note(122 * 16, 16, B1 + 1, 0.70, Voice.SubBass))
+    bass.append(Note(123 * 16, 16, CS2 + 1, 0.68, Voice.SubBass))
+    bass.append(Note(124 * 16, 32, DS2 + 1, 0.75, Voice.SubBass))
+    add_iconic_riff(melodic, 120, 1, 0.56)
+    add_arp_bar(melodic, 120, DS4 + 1, FS4 + 1, AS4 + 1, 0.44, Voice.GlassArp)
+    add_arp_bar(melodic, 121, DS4 + 1, FS4 + 1, AS4 + 1, 0.36, Voice.GlassArp)
+    add_arp_bar(melodic, 122, B3 + 1, DS4 + 1, FS4 + 1, 0.30, Voice.GlassArp)
+    add_arp_bar(melodic, 123, CS4 + 1, F4 + 1, GS4 + 1, 0.24, Voice.GlassArp)
+    add_arp_bar(melodic, 124, DS4 + 1, FS4 + 1, AS4 + 1, 0.18, Voice.GlassArp)
+
+    return Score(melodic, bass, pads, drums, duck_bars)
