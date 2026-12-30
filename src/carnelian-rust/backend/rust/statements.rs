@@ -2,6 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::{closure_head, head, of_nothing, value};
+use crate::form::rust::Expr::{Block, Unit};
 use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
@@ -106,16 +107,16 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
             return ending(out, deep, (&head, body, end.as_deref()), line.span);
         }
 
+        StmtKind::Value(Block { body, value }) if matches!(**value, Unit) => ("{".into(), body),
         StmtKind::Value(Expr::Labelled { label, body, end: None }) => {
             (format!("'{label}: {{"), body)
         }
 
         StmtKind::Let { name, value: Some(Expr::Function { params, gives, body }), .. } => {
             let head = format!("let {name} = {} {{", closure_head(params, gives.as_deref()));
-            out.in_scope(name.trim_start_matches("r#"), |out| {
+            return out.in_scope(name.trim_start_matches("r#"), |out| {
                 ending(out, deep, (&head, body, None), line.span);
             });
-            return;
         }
         StmtKind::LetSome { name, value: given, otherwise } => {
             let head = format!("let Some({name}) = {} else {{", head(given));

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::form::rust::Expr;
 use crate::homes::{Home, Homes};
 use crate::program::Op;
 use crate::source::Span;
@@ -13,12 +14,12 @@ use crate::types::Type;
 pub(crate) enum Update {
     Absorbed,
     Read(Slot),
-    Change(Place, Span),
+    Change(Place, Span, Option<Expr>),
     Pieces(Slot, super::pieces::Pieces),
     Letters { text: Slot, at: usize },
     Letter(String),
     Group(Slot, Slot, Slot),
-    Count(Place, Slot),
+    Count(Place, i64, i64),
 }
 
 /// The steps that have another spelling when an update has exclusive access.
@@ -46,6 +47,22 @@ impl Updates {
     /// A read that no longer needs a separate borrow.
     pub(crate) fn opens(&self, first: usize, root: Slot) -> bool {
         !matches!(self.0.get(&first), Some(Update::Read(of)) if *of == root)
+    }
+
+    /// A literal made just for the right side of this operation.
+    fn number(&mut self, line: &Line, right: Slot, body: &Body, reads: &[usize]) -> Option<Expr> {
+        let Step::Make { into, ref what } = line.step else { return None };
+        if into != right || reads[right] != 1 || body.slots[right].name.is_some() {
+            return None;
+        }
+
+        let value = match what {
+            Make::Int(n) => Expr::Int(*n),
+            Make::Float(n) => Expr::Float(*n),
+            _ => return None,
+        };
+        self.0.insert(line.number, Update::Absorbed);
+        Some(value)
     }
 
     /// The operations of a block, never combining lines from different blocks.
@@ -92,7 +109,8 @@ impl Updates {
                 span
             };
 
-            self.0.insert(call.number, Update::Change(place.clone(), span));
+            let by = before.last().and_then(|line| self.number(line, right, body, reads));
+            self.0.insert(call.number, Update::Change(place.clone(), span, by));
             self.0.insert(line.number, Update::Absorbed);
         }
     }

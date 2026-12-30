@@ -63,9 +63,14 @@ impl Updates {
             return None;
         }
 
+        if [first, delta].iter().any(|&i| reads[i] != 1 || body.slots[i].name.is_some()) {
+            return None;
+        }
         a.checked_add(b)?;
-        self.0.insert(get.number, Update::Absorbed);
-        self.0.insert(add.number, Update::Count(place.clone(), first));
+        for line in [start, get, step] {
+            self.0.insert(line.number, Update::Absorbed);
+        }
+        self.0.insert(add.number, Update::Count(place.clone(), a, b));
         self.0.insert(put.number, Update::Absorbed);
         Some(())
     }
