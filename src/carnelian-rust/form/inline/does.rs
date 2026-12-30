@@ -234,7 +234,7 @@ pub fn gives_away(value: &Expr, other: &Expr) -> bool {
 }
 
 /// Whether one of these names stands in a value by itself, and not only to be looked at.
-fn takes_any(value: &Expr, names: &HashMap<String, usize>) -> bool {
+pub fn takes_any(value: &Expr, names: &HashMap<String, usize>) -> bool {
     let takes = |one: &Expr| takes_any(one, names);
     match value {
         Expr::Name(name) => names.contains_key(name),

@@ -215,7 +215,12 @@ fn is_empty(value: &Expr) -> bool {
     }
 }
 
-/// Puts a value where its name stands.
+/// Puts a value where its name stands in another one.
+pub fn put_in(of: &mut Expr, name: &str, value: Expr) {
+    replace(of, name, &mut Some(value), At::Known);
+}
+
+/// The same in a line.
 fn put(line: &mut StmtKind, name: &str, value: Expr) {
     let mut value = Some(value);
     for one in line.values_mut() {

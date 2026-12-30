@@ -11,6 +11,7 @@ mod moving;
 mod naming;
 mod said;
 
-pub use does::holds;
-pub use moving::inline;
+pub use does::{holds, takes_any};
+pub use moving::{inline, put_in};
 pub use naming::naming;
+pub use said::count_value;

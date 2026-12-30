@@ -7,6 +7,7 @@ use crate::form::inline::{inline, naming};
 use crate::form::labels::labels;
 use crate::form::last::last;
 use crate::form::loops::{heads, Sources};
+use crate::form::questions::{asking, closing, handing, Known};
 use crate::form::rust::Stmt;
 use crate::homes::Homes;
 use crate::steps::Body;
@@ -20,6 +21,8 @@ pub struct Nicer {
     pub updates: bool,
     /// A value that is used once stands where it is used.
     pub inline: bool,
+    /// A call that may fail has a `?` where the caller gets its error.
+    pub questions: bool,
     /// Cases that are tried one after the other are an `if` or a `match`.
     pub cases: bool,
     /// What a function gives at its end stands there without `return`.
@@ -39,6 +42,7 @@ impl Nicer {
         Self {
             loops: has("loops"),
             inline: has("inline"),
+            questions: has("questions"),
             cases: has("cases"),
             last: has("last"),
             labels: has("labels"),
@@ -57,7 +61,11 @@ impl Nicer {
     }
 
     /// Writes the lines of a function more nicely. `temporary` are the names that no program says.
-    pub fn lines(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>) {
+    pub fn lines(self, lines: &mut Vec<Stmt>, temporary: &HashSet<String>, known: &Known) {
+        if self.questions {
+            closing(lines, known);
+            asking(lines, known);
+        }
         if self.loops {
             heads(lines);
         }
@@ -82,6 +90,9 @@ impl Nicer {
 
         if self.inline {
             naming(lines, temporary);
+        }
+        if self.questions {
+            handing(lines, known);
         }
         if self.last {
             last(lines);

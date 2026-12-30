@@ -104,6 +104,12 @@ impl Plain<'_> {
         }
     }
 
+    /// The cases of the error type of this function, if it raises several.
+    pub fn cases(&self) -> Vec<String> {
+        let cases = self.raises.several.as_ref().map(|function| self.cases_of(function));
+        cases.into_iter().flatten().map(|(_, case)| case).collect()
+    }
+
     /// The errors of a function that raises several, each with the path to its case.
     fn cases_of(&self, function: &str) -> Vec<(String, String)> {
         let ty = self.errors.lookup(function).unwrap_or_default();

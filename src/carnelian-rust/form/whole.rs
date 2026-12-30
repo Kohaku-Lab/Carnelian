@@ -7,6 +7,7 @@ use crate::form::declarations::{self, Errors};
 use crate::form::detached::detached;
 use crate::form::nicer::Nicer;
 use crate::form::plain::{todo, Places, Plain};
+use crate::form::questions::Known;
 use crate::form::rust::{self, Expr, Helper, StmtKind};
 use crate::form::updates::Updates;
 use crate::homes::{effects, homes, AllEffects, Reach};
@@ -125,7 +126,7 @@ impl Whole<'_> {
 
         let slots = body.slots.iter().enumerate().filter(|(_, kept)| kept.name.is_none());
         let temporary = slots.map(|(slot, _)| plain.names.of(slot).to_owned()).collect();
-        self.nicer.lines(&mut made.body, &temporary);
+        self.nicer.lines(&mut made.body, &temporary, &Known::new(&plain));
 
         // Half of a function helps nobody.
         if let Some((what, span)) = plain.missing.take() {
