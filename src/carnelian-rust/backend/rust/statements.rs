@@ -196,13 +196,18 @@ fn matched(
     out.line(deep, if takes.is_some() { "};" } else { "}" }, origin);
 }
 
-/// Writes `pattern if guard => { body }`.
+/// Writes `pattern if guard => { body }`. One short line needs no braces.
 fn arm(out: &mut Rust, deep: usize, one: &Arm, span: Span) {
     let guard = one.guard.as_ref().map(|guard| format!(" if {}", value(guard, 0)));
     let head = format!("{}{} =>", one.pattern, guard.unwrap_or_default());
 
-    if let [Stmt { kind: StmtKind::Last(last), span }] = &one.body[..] {
-        return out.line(deep, &format!("{head} {},", value(last, 0)), Some(*span));
+    if let [Stmt { kind, span }] = &one.body[..] {
+        if let Some(text) = alone(kind).map(|text| format!("{head} {text},")) {
+            let fits = 4 * deep + text.chars().count() <= WIDTH && !text.contains('\n');
+            if fits || matches!(kind, StmtKind::Last(_)) {
+                return out.line(deep, &text, Some(*span));
+            }
+        }
     }
     if one.body.is_empty() {
         return out.line(deep, &format!("{head} {{}}"), Some(span));
@@ -269,5 +274,19 @@ fn declared(mutable: bool, name: &str, ty: Option<&str>, given: Option<&Expr>) -
     match given {
         Some(given) => format!("{word} {name}{ty} = {};", value(given, 0)),
         None => format!("{word} {name}{ty};"),
+    }
+}
+
+/// The text of a line that needs no braces as the only one of an arm.
+fn alone(line: &StmtKind) -> Option<String> {
+    match line {
+        StmtKind::Last(last) => Some(value(last, 0)),
+        StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue | StmtKind::ContinueAt(_) => {
+            Some(simple(line).trim_end_matches(';').to_owned())
+        }
+        StmtKind::Assign { .. } | StmtKind::Compute { .. } => {
+            Some(simple(line).trim_end_matches(';').to_owned())
+        }
+        _ => None,
     }
 }
