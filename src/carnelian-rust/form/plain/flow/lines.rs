@@ -101,7 +101,10 @@ impl<'a> Plain<'a> {
     fn repeats(&mut self, number: usize, way: usize, body: &'a [Line]) -> Vec<Stmt> {
         let span = self.span;
         let source = self.sources.loops.get(&number).cloned();
-        let source = source.map(|(source, gives)| (self.source(&source, &gives), gives));
+        let source = source.map(|(source, gives)| {
+            let is_slice = matches!(source, crate::form::loops::Source::Items(_));
+            (self.source(&source, &gives), gives, is_slice)
+        });
         let is_once = ends(body) && !goes_to(body, Way::Again(way));
 
         self.frames.push(Frame::Way(way));
@@ -111,13 +114,13 @@ impl<'a> Plain<'a> {
         self.frames.pop();
         let label = self.label(way);
 
-        if let Some((source, gives)) = source {
+        if let Some((source, gives, is_slice)) = source {
             let names: Vec<&str> = gives.iter().map(|slot| self.names.of(*slot)).collect();
             let pattern = match names.as_slice() {
                 [one] => (*one).to_owned(),
                 all => format!("({})", all.join(", ")),
             };
-            let kind = StmtKind::For { label, pattern, source, body: lines };
+            let kind = StmtKind::For { label, pattern, source, is_slice, body: lines };
             return vec![Stmt { kind, span }];
         }
 

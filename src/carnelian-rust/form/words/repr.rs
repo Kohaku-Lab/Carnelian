@@ -149,7 +149,13 @@ fn sequence(
 
     write(&mut body, item, Expr::name("__item"), true, round);
     let source = value.clone().method("iter", vec![]).method("enumerate", vec![]);
-    let parts = statement(StmtKind::For { label: None, pattern: pattern.into(), source, body });
+    let parts = statement(StmtKind::For {
+        label: None,
+        pattern: pattern.into(),
+        source,
+        is_slice: false,
+        body,
+    });
     let (left, right) = if set || key.is_some() { ("{", "}") } else { ("[", "]") };
     let parts = vec![push(left), parts, push(right)];
 

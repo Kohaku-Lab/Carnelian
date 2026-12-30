@@ -49,6 +49,7 @@ impl Plain<'_> {
             (Type::Any(..), Home::View(Layer::Pointer)) => name.deref().deref().borrow(),
             (Type::Any(..), Home::Shared) => name.deref().borrow(),
             _ if !self.is_behind(slot) => match kind {
+                Home::Change(_) if matches!(ty, Type::List(_)) => name.deref().borrow(),
                 Home::View(_) | Home::Change(_) => name,
                 _ => name.borrow(),
             },

@@ -89,7 +89,7 @@ fn statement(out: &mut Rust, deep: usize, line: &Stmt) {
         StmtKind::If { condition, body, otherwise } => {
             return branches(out, deep, condition, body, otherwise, line.span);
         }
-        StmtKind::For { label, pattern, source, body } => {
+        StmtKind::For { label, pattern, source, body, .. } => {
             (format!("{}for {pattern} in {} {{", named(label), head(source)), body)
         }
 

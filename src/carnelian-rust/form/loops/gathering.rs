@@ -1,6 +1,8 @@
 //! Loops that only fill a new list, as one value.
 
-use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
+use crate::form::loops::consuming::{consume, testing};
+use crate::form::loops::heads::by_number;
+use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// Writes such loops in these lines with `map` and `collect`.
 pub fn gathering(lines: &mut Vec<Stmt>) {
@@ -11,7 +13,7 @@ pub fn gathering(lines: &mut Vec<Stmt>) {
 
     let mut at = 1;
     while at < lines.len() {
-        if by_number(lines, at) || collects(lines, at) {
+        if by_number(lines, at) || testing(lines, at) || collects(lines, at) {
             at = 1;
         } else {
             at += 1;
@@ -25,59 +27,6 @@ fn inside(value: &mut Expr) {
     value.all_parts_mut().into_iter().for_each(inside);
 }
 
-/// `let count = all.len(); for at in 0..count { let one = &all[at]; ... }` with a loop through the items.
-fn by_number(lines: &mut Vec<Stmt>, at: usize) -> bool {
-    let StmtKind::Let { mutable: false, name: count, value: Some(Expr::Written(len)), .. } =
-        &lines[at - 1].kind
-    else {
-        return false;
-    };
-    let [Ok(before), Err(Expr::Name(all)), Ok(behind)] = len.as_slice() else { return false };
-    let StmtKind::For { label, pattern, source, body } = &lines[at].kind else { return false };
-    let Some((first, rest)) = body.split_first() else { return false };
-
-    let StmtKind::Let { mutable: false, name: one, value: Some(found), .. } = &first.kind else {
-        return false;
-    };
-    let is_item = matches!(found, Expr::Help { helper: Helper::Item, args }
-        if matches!(args.as_slice(), [Expr::Borrow(of), Expr::Name(number), _]
-            if number == pattern && matches!(&**of, Expr::Name(of) if of == all)));
-    let is_whole = before == "(" && behind == ".len() as i64)" && is_each(source, count);
-
-    // The list stays as it is, and nobody asks for the number.
-    let is_free = |line: &Stmt| !line.says(all) && !line.says(pattern) && !line.says(count);
-    let is_over = lines[at + 1..].iter().all(|line| !line.says(count));
-    let is_known = !format!("{body:?}").contains("Rust");
-    if !is_known || !is_item || !is_whole || !rest.iter().all(is_free) || !is_over {
-        return false;
-    }
-
-    let kind = StmtKind::For {
-        label: label.clone(),
-        pattern: one.clone(),
-        source: Expr::name(all).method("iter", vec![]),
-        body: rest.to_vec(),
-    };
-    lines[at].kind = kind;
-    lines.remove(at - 1);
-    true
-}
-
-/// Whether something gives every number from 0 up to this one.
-fn is_each(source: &Expr, count: &str) -> bool {
-    let Expr::Written(parts) = source else { return false };
-    let is_it = |part: &Expr, text: &str| matches!(part, Expr::Name(name) if name == text);
-    match parts.as_slice() {
-        [Ok(range), Err(from), Ok(_), Err(to), Ok(_), Err(step), Ok(_), Err(Expr::Line(_)), Ok(_)] => {
-            range == "crn::range("
-                && is_it(from, "0_i64")
-                && is_it(to, count)
-                && is_it(step, "1_i64")
-        }
-        _ => false,
-    }
-}
-
 /// `let mut list = Vec::new(); for one in all { list.push(value) }` as `all.map(|one| value).collect()`.
 fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let StmtKind::Let { mutable: true, name: list, ty: Some(ty), value: Some(Expr::NoItems) } =
@@ -85,27 +34,39 @@ fn collects(lines: &mut Vec<Stmt>, at: usize) -> bool {
     else {
         return false;
     };
-    let StmtKind::For { pattern, source, body, .. } = &lines[at].kind else { return false };
+    let StmtKind::For { label, pattern, source, body, is_slice } = &lines[at].kind else {
+        return false;
+    };
     let Some((last, before)) = body.split_last() else { return false };
     let Some(value) = pushed(&last.kind, list) else { return false };
 
-    let is_let = |line: &Stmt| matches!(line.kind, StmtKind::Let { .. });
-    let is_free = !body[..before.len()].iter().any(|line| line.says(list)) && stays(body);
-    let is_said = format!("{source:?}{value:?}").contains(&format!("Name({list:?})"));
-    if !before.iter().all(is_let) || !is_free || is_said || !gives_items(source) {
+    if !gives_items(source)
+        || before.iter().any(|line| line.says(list))
+        || mentions(source, list)
+        || mentions(value, list)
+    {
         return false;
     }
-    let Some(changes) = changes(&lines[at + 1..], list) else { return false };
 
-    let value = match before {
-        [] => value.clone(),
-        before => Expr::Block { body: before.to_vec(), value: Box::new(value.clone()) },
+    let (source, before) = filtered(source, pattern, label.as_deref(), before, value);
+    let Some((items, asks)) = mapped(source, pattern, before, value) else { return false };
+    let Some(mutable) = changes(&lines[at + 1..], list) else { return false };
+    let slice = if *is_slice { copied_slice(&items, ty) } else { None };
+    let (list, ty) = (list.clone(), ty.clone());
+    if !mutable && !asks && consume(&mut lines[at + 1..], &list, &ty, &items, slice.as_ref()) {
+        lines.drain(at - 1..=at);
+        return true;
+    }
+
+    let all = if asks {
+        Expr::Try(Box::new(items.method("collect::<Result<_, _>>", vec![])))
+    } else if let Some(slice) = slice {
+        slice.method("to_vec", vec![])
+    } else {
+        items.method("collect", vec![])
     };
-    let each = Expr::Closure { params: vec![pattern.clone()], value: Box::new(value) };
-    let all = source.clone().method("map", vec![each]).method("collect", vec![]);
-
-    let (name, ty, span) = (list.clone(), Some(ty.clone()), lines[at].span);
-    let kind = StmtKind::Let { mutable: changes, name, ty, value: Some(all) };
+    let (name, ty, span) = (list, Some(ty), lines[at].span);
+    let kind = StmtKind::Let { mutable, name, ty, value: Some(all) };
     lines.splice(at - 1..=at, [Stmt { kind, span }]);
     true
 }
@@ -121,26 +82,186 @@ fn pushed<'a>(line: &'a StmtKind, list: &str) -> Option<&'a Expr> {
     }
 }
 
-/// Whether these lines leave for nowhere, and wait for nothing.
-fn stays(lines: &[Stmt]) -> bool {
+/// The condition for keeping an item, if a loop skips some items at the start.
+fn filtered<'a>(
+    source: &Expr,
+    pattern: &str,
+    label: Option<&str>,
+    before: &'a [Stmt],
+    pushed: &Expr,
+) -> (Expr, &'a [Stmt]) {
+    let unchanged = (source.clone(), before);
+    let pos = before.iter().take_while(|x| matches!(x.kind, StmtKind::Let { .. })).count();
+    let (locals, test) = before.split_at(pos);
+    let Some((first, rest)) = test.split_first() else { return unchanged };
+    let StmtKind::If { condition, body, otherwise } = &first.kind else { return unchanged };
+
+    let [skip] = body.as_slice() else { return unchanged };
+    let skips = match &skip.kind {
+        StmtKind::Continue => true,
+        StmtKind::ContinueAt(to) => label == Some(to),
+        _ => false,
+    };
+
+    if !otherwise.is_empty() || !skips || !stays(condition) || !can_filter(source) {
+        return unchanged;
+    }
+
+    let mut keep = opposite(condition);
+    if !locals.is_empty() {
+        for line in locals {
+            let StmtKind::Let { name, value: Some(expr), ty: Some(ty), .. } = &line.kind else {
+                return unchanged;
+            };
+
+            if !matches!(ty.as_str(), "bool" | "i64" | "f64")
+                || !stays(expr)
+                || mentions(pushed, name)
+                || rest.iter().any(|s| s.says(name))
+            {
+                return unchanged;
+            }
+        }
+        keep = Expr::Block { body: locals.to_vec(), value: Box::new(keep) };
+    }
+
+    if matches!(keep, Expr::Bool(true)) {
+        return (source.clone(), rest);
+    }
+    let param = if mentions(&keep, pattern) { format!("&{pattern}") } else { "_".into() };
+    let params = vec![param];
+    let check = Expr::Closure { params, value: Box::new(keep) };
+    (source.clone().method("filter", vec![check]), rest)
+}
+
+/// Whether the predicate can take a copy of what it sees behind a reference.
+fn can_filter(source: &Expr) -> bool {
+    match source {
+        Expr::Method { name, args, .. } if name == "map" => {
+            matches!(args.as_slice(), [Expr::Name(get)] if get == "String::as_str" || get == "Vec::as_slice")
+        }
+        Expr::Method { name, .. } => matches!(name.as_str(), "iter" | "keys" | "copied" | "chars"),
+        Expr::Written(_) | Expr::Range { .. } => true,
+        _ => false,
+    }
+}
+
+/// A map and whether its final operation can return an error to the caller.
+fn mapped(source: Expr, pattern: &str, before: &[Stmt], value: &Expr) -> Option<(Expr, bool)> {
+    let local =
+        |line: &Stmt| matches!(&line.kind, StmtKind::Let { value: Some(expr), .. } if stays(expr));
+    let asks = matches!(value, Expr::Try(_));
+    let item = if let Expr::Try(inner) = value { inner } else { value };
+    if !before.iter().all(local) || !stays(item) {
+        return None;
+    }
+
+    if before.is_empty() && !asks {
+        if matches!(item, Expr::Name(x) if x == pattern) {
+            return Some((source, false));
+        }
+
+        if let Expr::Method { on, name, args } = item {
+            if name == "clone"
+                && args.is_empty()
+                && named(on, pattern)
+                && method(&source, "iter").is_some()
+            {
+                return Some((source.method("cloned", vec![]), false));
+            }
+        }
+    }
+
+    let value = match before {
+        [] => item.clone(),
+        _ => Expr::Block { body: before.to_vec(), value: Box::new(item.clone()) },
+    };
+    let used = mentions(&value, pattern) || pattern.contains(',');
+    let param = if used { pattern } else { "_" };
+    let each = Expr::Closure { params: vec![param.to_owned()], value: Box::new(value) };
+    Some((source.method("map", vec![each]), asks))
+}
+
+/// The underlying slice when the loop just takes a copy of every item.
+pub(super) fn copied_slice(items: &Expr, ty: &str) -> Option<Expr> {
+    let mut source = method(items, "copied").or_else(|| method(items, "cloned"));
+    if ty == "Vec<String>" {
+        if let Expr::Method { name, on, args } = items {
+            if let [Expr::Closure { params, value }] = args.as_slice() {
+                let [x] = params.as_slice() else { return None };
+                if name == "map" && named(method(value, "to_owned")?, x) {
+                    source = string_items(on);
+                }
+            }
+        }
+    }
+    let base = method(source?, "iter")?;
+    Some(match base {
+        Expr::Borrow(x) => *x.clone(),
+        one => one.clone(),
+    })
+}
+
+/// The iterator before the conversion of each `String` to `&str`.
+fn string_items(items: &Expr) -> Option<&Expr> {
+    let Expr::Method { name, on, args } = items else { return None };
+    let [part] = args.as_slice() else { return None };
+    (name == "map" && named(part, "String::as_str")).then_some(on)
+}
+
+/// What a method without arguments is called on.
+fn method<'a>(expr: &'a Expr, wanted: &str) -> Option<&'a Expr> {
+    match expr {
+        Expr::Method { name, on, args } if name == wanted && args.is_empty() => Some(on),
+        _ => None,
+    }
+}
+
+/// Whether a value is just this name.
+pub(super) fn named(expr: &Expr, wanted: &str) -> bool {
+    matches!(expr, Expr::Name(x) if x == wanted)
+}
+
+/// Negates a test once.
+pub(super) fn opposite(value: &Expr) -> Expr {
+    match value {
+        Expr::Not(inner) => *inner.clone(),
+        other => Expr::Not(Box::new(other.clone())),
+    }
+}
+
+/// Whether this value or any conditional part of it reads this name.
+pub(super) fn mentions(value: &Expr, name: &str) -> bool {
+    let text = format!("{value:?}");
+    text.contains(&format!("Name({name:?})"))
+        || text.contains(&format!("{{{name}}}"))
+        || text.contains(&format!("{{{name}:"))
+}
+
+/// Whether the value leaves for nowhere and waits for nothing.
+pub(super) fn stays(value: &Expr) -> bool {
     let ways = ["Return(", "Break", "Continue", "Leave {", "OrLeave", "Try(", "Await(", "Rust"];
-    let text = format!("{lines:?}");
+    let text = format!("{value:?}");
     !ways.iter().any(|way| text.contains(way))
 }
 
 /// Whether a value gives one item after the other by itself.
-fn gives_items(source: &Expr) -> bool {
+pub(super) fn gives_items(source: &Expr) -> bool {
     match source {
-        Expr::Method { name, .. } => matches!(name.as_str(), "iter" | "map" | "chars" | "zip"),
+        Expr::Method { name, .. } => {
+            matches!(name.as_str(), "iter" | "keys" | "copied" | "cloned" | "map" | "chars" | "zip")
+        }
+        Expr::Range { to, .. } => to.is_some(),
         Expr::Written(parts) => {
             matches!(parts.first(), Some(Ok(text)) if text.starts_with("crn::range("))
+                || matches!(parts.as_slice(), [Err(_), Ok(dots), Err(_)] if dots == "..")
         }
         _ => false,
     }
 }
 
 /// Whether lines change a list that they name, or `None` where that is not clear.
-fn changes(lines: &[Stmt], list: &str) -> Option<bool> {
+pub(super) fn changes(lines: &[Stmt], list: &str) -> Option<bool> {
     let text = format!("{lines:?}");
     if text.contains("Rust(") || text.contains("RustInText(") {
         return None;

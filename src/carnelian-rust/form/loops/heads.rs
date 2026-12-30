@@ -1,7 +1,7 @@
 //! What a loop asks first, in its head.
 
 use crate::form::inline::{holds, only_names, put_in, said_in};
-use crate::form::rust::{Expr, Stmt, StmtKind};
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 
 /// Writes the loops in these lines with what they ask in their heads.
 pub fn heads(lines: &mut Vec<Stmt>) {
@@ -12,6 +12,78 @@ pub fn heads(lines: &mut Vec<Stmt>) {
     }
     (1..lines.len()).rev().for_each(|at| gives(lines, at));
     (1..lines.len()).rev().for_each(|at| opens(lines, at));
+}
+
+/// A walk from zero up to the length, where the only use of the number is to take the item.
+pub(super) fn by_number(lines: &mut Vec<Stmt>, at: usize) -> bool {
+    let StmtKind::For { label, pattern, source, body, .. } = &lines[at].kind else { return false };
+    let Some(end) = end_of_range(source) else { return false };
+    let (count, end) = match (&lines[at - 1].kind, end) {
+        (StmtKind::Let { name, mutable: false, value: Some(len), .. }, Expr::Name(to))
+            if name == to =>
+        {
+            (Some(name), len)
+        }
+        _ => (None, end),
+    };
+    let Expr::Written(len) = end else { return false };
+    let [Ok(before), Err(Expr::Name(all)), Ok(behind)] = len.as_slice() else { return false };
+
+    let Some((first, rest)) = body.split_first() else { return false };
+    let StmtKind::Let { mutable: false, name: one, value: Some(found), .. } = &first.kind else {
+        return false;
+    };
+    let (read, copied) = match found {
+        Expr::Deref(value) => (&**value, true),
+        expr => (expr, false),
+    };
+    let is_item = matches!(read, Expr::Help { helper: Helper::Item, args }
+        if matches!(args.as_slice(), [Expr::Borrow(of), Expr::Name(number), _]
+            if number == pattern && matches!(&**of, Expr::Name(of) if of == all)));
+
+    let free = |line: &Stmt| !line.says(all) && !line.says(pattern);
+    let uses_count = |line: &Stmt| count.is_some_and(|n| line.says(n));
+    let used = rest.iter().chain(&lines[at + 1..]).any(uses_count);
+    let known = !format!("{body:?}").contains("Rust");
+    if !is_item
+        || !known
+        || used
+        || !rest.iter().all(free)
+        || before != "("
+        || behind != ".len() as i64)"
+    {
+        return false;
+    }
+
+    let remove = count.is_some();
+    let source = Expr::name(all).method("iter", vec![]);
+    lines[at].kind = StmtKind::For {
+        label: label.clone(),
+        pattern: one.clone(),
+        source: if copied { source.method("copied", vec![]) } else { source },
+        is_slice: true,
+        body: rest.to_vec(),
+    };
+    if remove {
+        lines.remove(at - 1);
+    }
+    true
+}
+
+/// The exclusive end of a range that counts upwards from zero by ones.
+fn end_of_range(source: &Expr) -> Option<&Expr> {
+    let zero =
+        |expr: &Expr| matches!(expr, Expr::Int(0)) || matches!(expr, Expr::Name(x) if x == "0_i64");
+    let Expr::Written(parts) = source else { return None };
+    match parts.as_slice() {
+        [Ok(range), Err(from), Ok(_), Err(to), Ok(_), Err(Expr::Name(step)), Ok(_), Err(Expr::Line(_)), Ok(_)]
+            if range == "crn::range(" && zero(from) && step == "1_i64" =>
+        {
+            Some(to)
+        }
+        [Err(from), Ok(dots), Err(to)] if zero(from) && dots == ".." => Some(to),
+        _ => None,
+    }
 }
 
 /// The loops in the lines of a value.
@@ -101,6 +173,7 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         label: label.clone(),
         pattern: one.clone(),
         source: all.clone(),
+        is_slice: false,
         body: body.clone(),
     };
     lines[at].kind = kind;

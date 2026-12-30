@@ -72,7 +72,7 @@ fn fallible(lines: &mut Vec<Stmt>, at: usize) -> bool {
 
     let body = std::iter::once(inner).chain(rest.iter().cloned()).collect();
     let (label, pattern, source) = (label.clone(), next.clone(), all.clone());
-    lines[at].kind = StmtKind::For { label, pattern, source, body };
+    lines[at].kind = StmtKind::For { label, pattern, source, is_slice: false, body };
     lines.remove(begins);
     true
 }
@@ -107,7 +107,7 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     else {
         return false;
     };
-    let StmtKind::For { label, pattern, source, body } = &lines[at].kind else { return false };
+    let StmtKind::For { label, pattern, source, body, .. } = &lines[at].kind else { return false };
 
     // Before the number only names are given, so every round counts.
     let is_let = |line: &&Stmt| matches!(line.kind, StmtKind::Let { .. });
@@ -126,7 +126,6 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     let mut rest = body.clone();
     rest.drain(takes..(takes + 2).min(body.len()));
 
-    // The program may have a name for it right behind that.
     let mut number = number.clone();
     if let Some(StmtKind::Let { mutable: false, name, value: Some(Expr::Name(from)), .. }) =
         rest.get(takes).map(|line| &line.kind)
@@ -143,13 +142,13 @@ fn numbered(lines: &mut Vec<Stmt>, at: usize) -> bool {
     }
 
     let numbers = Expr::Name(format!("({from}_i64..)"));
-    let kind = StmtKind::For {
+    lines[at].kind = StmtKind::For {
         label: label.clone(),
         pattern: format!("({number}, {pattern})"),
         source: numbers.method("zip", vec![source.clone()]),
+        is_slice: false,
         body: rest,
     };
-    lines[at].kind = kind;
     lines.remove(at - 1);
     true
 }

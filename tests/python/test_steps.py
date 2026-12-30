@@ -50,6 +50,42 @@ def test_only_exclusive_items_can_share_a_mutable_list_borrow(plain, monkeypatch
     assert ".iter_mut()" not in catch_up
 
 
+@pytest.mark.parametrize("plain", ["", "all"])
+def test_reductions_keep_their_loans_and_stops(plain, monkeypatch, tmp_path: Path):
+    """A reduction reads a mutable view, and each checked arithmetic step keeps its line."""
+    monkeypatch.setenv("CARNELIAN_PLAIN", plain)
+    program = tmp_path / "walk.crn"
+    program.write_text(
+        """def take(mutable values: view list[int]):
+    print(min(values), sum(values), max(values))
+    values.append(3)
+
+
+def main():
+    xs = [1, 2]
+    take(xs)
+    print(xs)
+    out: list[int] = []
+    for x in xs:
+        out.append(len(out) if x > 1 else 0)
+    print(out)
+    print(any(x == 1 or xs[100] > 0 for x in xs))
+    ys = [1, 9223372036854775807]
+    print(sum([x + 1 for x in ys if x > 0]))
+""",
+        encoding="utf-8",
+    )
+    ran = subprocess.run(
+        [sys.executable, "-m", "carnelian", "run", program.name],
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+    )
+    assert ran.stdout.splitlines() == ["1 3 2", "[1, 2, 3]", "[0, 1, 2]", "True"]
+    assert ran.returncode != 0
+    assert "walk.crn:16" in ran.stderr and "does not fit" in ran.stderr
+
+
 def test_owned_defaults_are_fresh(tmp_path: Path, fixed_folder: Path):
     """Each default value belongs to one object, including its nested lists."""
     program = tmp_path / "owned.crn"

@@ -50,7 +50,14 @@ pub enum StmtKind {
     /// `place += value;`, or the same with another sign
     Compute { place: Expr, sign: Sign, value: Expr },
     /// `'label: for pattern in source { body }`
-    For { label: Option<String>, pattern: String, source: Expr, body: Vec<Stmt> },
+    For {
+        label: Option<String>,
+        pattern: String,
+        source: Expr,
+        /// Whether the items come from a slice rather than a set or dictionary.
+        is_slice: bool,
+        body: Vec<Stmt>,
+    },
     /// `'label: while condition { body }`, or `loop { body }`
     While { label: Option<String>, condition: Option<Expr>, body: Vec<Stmt> },
     /// A line that the user wrote in Rust.
