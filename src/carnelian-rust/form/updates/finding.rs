@@ -14,11 +14,16 @@ pub(crate) enum Update {
     Absorbed,
     Read(Slot),
     Change(Place, Span),
+    Pieces(Slot, super::pieces::Pieces),
+    Letters { text: Slot, at: usize },
+    Letter(String),
+    Group(Slot, Slot, Slot),
+    Count(Place, Slot),
 }
 
 /// The steps that have another spelling when an update has exclusive access.
 #[derive(Default)]
-pub struct Updates(BTreeMap<usize, Update>);
+pub struct Updates(pub(super) BTreeMap<usize, Update>);
 
 impl Updates {
     /// The old value and the result must both be used only by this update.
@@ -49,6 +54,18 @@ impl Updates {
             for block in line.step.below() {
                 self.collect(block, body, homes, reads);
             }
+
+            match &line.step {
+                Step::Make { what: Make::Text(_) | Make::Bytes(_), .. } => {
+                    self.pieces(&lines[at..], body, reads)
+                }
+                Step::Make { what: Make::List(_), .. } => self.group(&lines[at..], body, reads),
+                Step::Make { what: Make::Int(_), .. } => self
+                    .letters(&lines[at..], body, homes)
+                    .or_else(|| self.count(&lines[at..], body, homes, reads)),
+                _ => None,
+            };
+
             let Step::Put { place, from } = &line.step else { continue };
             let Some(first) = homes.edits[line.number] else { continue };
             let Some((call, before)) = lines[..at].split_last() else { continue };

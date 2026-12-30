@@ -1,0 +1,138 @@
+pieces
+make t6 = Text("::")
+make t7 = Some(t6)
+call t8 = Part(Split)(text, t7)
+name words = t8
+make t9 = Text("茶")
+call t10 = Part(Join)(t9, words)
+name joined = t10
+make t11 = Bytes([44])
+make t12 = Some(t11)
+call t13 = Part(Split)(data, t12)
+name fields = t13
+call t14 = Builtin(Len)(fields)
+call Builtin(Print)(joined, t14)
+make t15 = Text("::")
+make t16 = Some(t15)
+call t17 = Part(Split)(text, t16)
+name both = t17
+make t18 = Text("/")
+call t19 = Part(Join)(t18, both)
+call Builtin(Print)(t19, both)
+
+read
+make t4 = Int(0)
+name total = t4
+call t5 = Builtin(Len)(text)
+name n = t5
+make t6 = Int(0)
+call walk7 = Range { is_back: false }(t6, n)
+loop 1:
+  call t8 = Next(walk7)
+  open t8 as Some(t9), or
+    leave behind 1
+  name i = t9
+  name t10 = text[i]
+  make t11 = Text("茶")
+  call t12 = Compare(Equal)(t10, t11)
+  if t12:
+    make t13 = Int(1)
+    call t14 = Compute(Add)(total, t13)
+    put total = t14
+call Builtin(Print)(total)
+
+early
+make t2 = Int(20)
+make t3 = Int(0)
+call walk4 = Range { is_back: false }(t3, t2)
+loop 1:
+  call t5 = Next(walk4)
+  open t5 as Some(t6), or
+    leave behind 1
+  name i = t6
+  name t7 = s[i]
+  make t8 = Text("茶")
+  call t9 = Compare(Equal)(t7, t8)
+  if t9:
+    leave behind 1
+  call Builtin(Print)(i)
+
+group
+make t5 = {}
+name groups = t5
+make t6 = {}
+name counts = t6
+make t7 = Int(0)
+name t8 = t7
+loop 1:
+  call t9 = Count(words)
+  call t10 = Compare(Less)(t8, t9)
+  if not t10:
+    leave behind 1
+  name t11 = words[t8]
+  make t12 = Int(1)
+  call t13 = Compute(Add)(t8, t12)
+  put t8 = t13
+  name word = t11
+  make t14 = []
+  call t15 = Part(SetDefault)(groups, word, t14)
+  call Part(Append)(t15, word)
+  make t16 = Int(0)
+  call t17 = Part(Get)(counts, word, t16)
+  make t18 = Int(1)
+  call t19 = Compute(Add)(t17, t18)
+  put counts[word] = t19
+make t20 = Text("tea")
+make t21 = []
+call t22 = Part(SetDefault)(groups, t20, t21)
+name same = t22
+make t23 = Text("hot")
+call Part(Append)(same, t23)
+make t24 = Text("tea")
+make t25 = Int(2)
+call t26 = Part(Get)(counts, t24, t25)
+make t27 = Int(3)
+call t28 = Compute(Add)(t26, t27)
+make t29 = Text("tea")
+put counts[t29] = t28
+call Builtin(Print)(groups, counts)
+
+main
+make t0 = Text("::a::::b::")
+make t1 = Bytes([44, 97, 44, 44, 98, 44])
+call pieces(t0, t1)
+make t2 = Text("")
+make t3 = Bytes([])
+call pieces(t2, t3)
+make t4 = Text("🍵茶茶a茶")
+call read(t4)
+make t5 = Text("")
+call read(t5)
+make t6 = Text("雪茶")
+call early(t6)
+make t7 = Text("a,b")
+make t8 = Bytes([97, 44, 44, 98])
+call t9 = new Row(t7, t8)
+call Row.show(t9)
+make t10 = Text("tea")
+make t11 = Text("coffee")
+make t12 = Text("tea")
+make t13 = [t10, t11, t12]
+call group(t13)
+
+Row.show
+name t3 = self.text
+make t4 = Text(",")
+make t5 = Some(t4)
+call t6 = Part(Split)(t3, t5)
+name words = t6
+make t7 = Text(" ")
+call t8 = Part(Join)(t7, words)
+call Builtin(Print)(t8)
+name t9 = self.data
+make t10 = Bytes([44])
+make t11 = Some(t10)
+call t12 = Part(Split)(t9, t11)
+name fields = t12
+call t13 = Builtin(Len)(fields)
+call Builtin(Print)(t13)

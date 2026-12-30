@@ -3,15 +3,46 @@
 use crate::form::plain::Plain;
 use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::form::updates::finding::Update;
-use crate::steps::{Does, Line, Link, Place, Step};
+use crate::steps::{Does, Line, Link, Place, Slot, Step};
 
 impl Plain<'_> {
     /// The one line that replaces the read, operation and write, or a line already included in it.
     pub(crate) fn update(&mut self, line: &Line, update: Update) -> Vec<StmtKind> {
-        let Update::Change(place, span) = update else { return Vec::new() };
+        match (update, &line.step) {
+            (Update::Pieces(slot, action), _) => {
+                let value = self.pieces_value(action);
+                vec![self.fill(slot, value)]
+            }
+            (Update::Letters { text, at }, Step::Call { into: Some(walk), .. }) => {
+                self.letters(line, *walk, text, at)
+            }
+
+            (Update::Letter(name), Step::Name { into, place }) => {
+                let [Link::Item(i)] = place.path.as_slice() else { return Vec::new() };
+                vec![self.letter(name, place.root, *i, *into)]
+            }
+
+            (Update::Group(table, key, list), Step::Call { into: Some(into), .. }) => {
+                let group = self.group(table, key, list);
+                vec![self.fill(*into, group)]
+            }
+            (Update::Count(place, first), _) => self.change_at(line, place, line.span, Some(first)),
+            (Update::Change(place, span), _) => self.change_at(line, place, span, None),
+            _ => Vec::new(),
+        }
+    }
+
+    /// A single access to the place being changed.
+    fn change_at(
+        &mut self,
+        line: &Line,
+        place: Place,
+        span: crate::source::Span,
+        initial: Option<Slot>,
+    ) -> Vec<StmtKind> {
         let Step::Call { does, args, .. } = &line.step else { return Vec::new() };
         let mut body = Vec::new();
-        let target = self.update_target(&place, span, &mut body);
+        let target = self.update_target(&place, span, initial, &mut body);
 
         let result = if matches!(does, Does::Join) {
             let suffix = self.looked_at(args[1]);
@@ -39,6 +70,7 @@ impl Plain<'_> {
         &mut self,
         place: &Place,
         span: crate::source::Span,
+        initial: Option<Slot>,
         body: &mut Vec<StmtKind>,
     ) -> Expr {
         let root = place.root;
@@ -52,6 +84,11 @@ impl Plain<'_> {
             [link @ (Link::Item(key) | Link::Key(key))] => {
                 let table = self.names.fresh("table");
                 body.push(binding(&table, self.changed(root)));
+                if let Some(first) = initial {
+                    let args = vec![self.key(*key), self.name(first)];
+                    return Expr::Name(table).method("get_or_insert_ref", args).deref();
+                }
+
                 let (helper, key) = if matches!(link, Link::Item(_)) {
                     (Helper::ItemMut, self.name(*key))
                 } else {

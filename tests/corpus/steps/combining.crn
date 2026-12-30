@@ -1,0 +1,59 @@
+"""Where a temporary collection has no other use, and where a later use still needs it."""
+
+
+class Row:
+    text: str
+    data: bytes
+
+    def show(self):
+        words = self.text.split(",")
+        print(" ".join(words))
+        fields = self.data.split(b",")
+        print(len(fields))
+
+
+def pieces(text: str, data: bytes):
+    words = text.split("::")
+    joined = "茶".join(words)
+    fields = data.split(b",")
+    print(joined, len(fields))
+    both = text.split("::")
+    print("/".join(both), both)
+
+
+def read(text: str):
+    total = 0
+    n = len(text)
+    for i in range(n):
+        if text[i] == "茶":
+            total += 1
+    print(total)
+
+
+def early(s: str):
+    for i in range(20):
+        if s[i] == "茶":
+            break
+        print(i)
+
+
+def group(words: list[str]):
+    groups: dict[str, list[str]] = {}
+    counts: dict[str, int] = {}
+    for word in words:
+        groups.setdefault(word, []).append(word)
+        counts[word] = counts.get(word, 0) + 1
+    same = groups.setdefault("tea", [])
+    same.append("hot")
+    counts["tea"] = counts.get("tea", 2) + 3
+    print(groups, counts)
+
+
+def main():
+    pieces("::a::::b::", b",a,,b,")
+    pieces("", b"")
+    read("🍵茶茶a茶")
+    read("")
+    early("雪茶")
+    Row("a,b", b"a,,b").show()
+    group(["tea", "coffee", "tea"])
