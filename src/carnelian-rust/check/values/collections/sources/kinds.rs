@@ -115,11 +115,11 @@ impl Checker {
 
     /// A value whose items are gone through.
     fn gone_through_as(&mut self, of: Expr) -> (Source, Part) {
-        if let Some((item, convert)) = self.iteration(&of) {
+        if let Some((item, convert, ty)) = self.iteration(&of) {
             let owners = self.owners(&of);
             self.pin(&owners);
 
-            let ty = self.item_type(&item).unwrap_or_else(|| {
+            let ty = ty.unwrap_or_else(|| {
                 self.wrong(Kind::Type, of.span, "this iterator gives items of an unknown type");
                 Type::Broken
             });

@@ -52,7 +52,7 @@ impl Checker {
 
         // Something else may fail later: an item, or the end of what a `with` holds.
         let has_failing_items = is_source
-            && (matches!(self.iteration(&value), Some((Shape::Fallible(..), _)))
+            && (matches!(self.iteration(&value), Some((Shape::Fallible(..), ..)))
                 || self.is_reader(&value.ty));
         let ends_later = is_given && self.ends_with_writing(&value.ty);
         if is_left {

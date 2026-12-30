@@ -5,33 +5,40 @@ use crate::check::crates::calls::only_lent;
 use crate::check::crates::traits::{with_types, DEEP};
 use crate::imports::Shape;
 use crate::program::{Expr, ExprKind};
-use crate::types::{Chosen, Type};
+use crate::types::Type;
 
 impl Checker {
     /// The item of an iterator, or the item and conversion needed by `IntoIterator`.
-    pub fn iteration(&self, value: &Expr) -> Option<(Shape, bool)> {
-        if let Some(item) = opaque_item(value).or_else(|| self.item_shape(&value.ty)) {
-            return Some((item, false));
+    pub fn iteration(&self, value: &Expr) -> Option<(Shape, bool, Option<Type>)> {
+        let of = value.ty.foreign()?;
+        if let Some(item) = opaque_item(value) {
+            let ty = of.args.first().cloned();
+            return Some(iteration(item, false, ty));
         }
-        value.ty.foreign()?;
-        let (rule, known) = self.rule_for(&value.ty, "std::iter::IntoIterator", DEEP)?;
-        Some((with_types(rule.item.as_ref()?, &known), true))
-    }
 
-    /// The item as the loop sees it, respecting any loan made by the iterator.
-    pub fn item_type(&self, item: &Shape) -> Option<Type> {
-        let item = match item {
-            Shape::Fallible(item, _) => item.as_ref(),
-            item => item,
-        };
-        let ty = self.type_of_shape(item, &Chosen::new())?;
-        Some(only_lent(item, &ty))
+        for (path, convert) in [("std::iter::Iterator", false), ("std::iter::IntoIterator", true)] {
+            let Some((rule, known)) = self.rule_for(&value.ty, path, DEEP) else { continue };
+            let Some(item) = &rule.item else { continue };
+            let ty = self.type_of_shape(item, &known);
+            return Some(iteration(with_types(item, &known), convert, ty));
+        }
+        None
     }
 
     /// Whether this Rust result must be consumed directly by a loop.
     pub fn must_iterate(&self, value: &Expr) -> bool {
         opaque_item(value).is_some() || self.item_shape(&value.ty).is_some()
     }
+}
+
+/// The concrete language type of an item and its Rust representation, including any loan.
+fn iteration(item: Shape, convert: bool, ty: Option<Type>) -> (Shape, bool, Option<Type>) {
+    let gives = match &item {
+        Shape::Fallible(inner, _) => inner.as_ref(),
+        other => other,
+    };
+    let ty = ty.map(|ty| only_lent(gives, &ty));
+    (item, convert, ty)
 }
 
 /// The item type of a call returning an unnamed iterator.
