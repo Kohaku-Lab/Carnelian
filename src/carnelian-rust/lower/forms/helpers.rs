@@ -167,12 +167,20 @@ pub enum Helper {
     RemoveSuffix,
     /// Makes a list of one that comes several times.
     Repeat,
-    /// Writes a value, dict, set, bytes, sized number, or tuple as text.
+    /// Writes a value or specific type as text.
     Repr,
+    ReprBool,
+    ReprBox,
     ReprBytes,
     ReprDict,
+    ReprFloat,
+    ReprFloat32,
+    ReprInt,
+    ReprList,
+    ReprOption,
     ReprSet,
     ReprSized,
+    ReprStr,
     ReprTuple,
     /// Gives one of several pieces of a text.
     Piece,
@@ -250,29 +258,24 @@ impl Helper {
 
     /// The helpers that this one needs.
     pub fn needs(self) -> &'static [Helper] {
+        use Helper::*;
         match self {
-            Helper::SplitSpace | Helper::SplitN => &[Helper::Words],
-            Helper::TextIndex => &[Helper::TextFind],
-            Helper::TextRindex => &[Helper::TextRfind],
-            Helper::BytesIndex => &[Helper::BytesFind],
-            Helper::SliceStep | Helper::SliceSet | Helper::SliceDel | Helper::TextSliceStep => {
-                &[Helper::SliceIndices]
-            }
+            SplitSpace | SplitN => &[Words],
+            TextIndex => &[TextFind],
+            TextRindex => &[TextRfind],
+            BytesIndex => &[BytesFind],
+            SliceStep | SliceSet | SliceDel | TextSliceStep => &[SliceIndices],
 
-            Helper::ShownBigInt => &[Helper::Shown, Helper::ReprBigInt],
-            Helper::ReprBigInt => &[Helper::Repr],
-            Helper::ParseBigInt | Helper::ParseFloat | Helper::ParseInt => {
-                &[Helper::ParseError, Helper::Strip]
-            }
+            ShownBigInt => &[Shown, ReprBigInt],
+            ReprBigInt | Check => &[Repr],
+            ParseBigInt | ParseFloat | ParseInt => &[ParseError, Strip],
+            Decode => &[ParseError],
 
-            Helper::Repr => &[Helper::BoolText, Helper::FloatText],
-            Helper::ReprBytes
-            | Helper::ReprDict
-            | Helper::ReprSet
-            | Helper::ReprSized
-            | Helper::ReprTuple => &[Helper::Repr],
-            Helper::Check | Helper::Shown => &[Helper::Repr],
-            Helper::Decode => &[Helper::ParseError],
+            ReprBool => &[Repr, BoolText],
+            ReprFloat | ReprFloat32 => &[Repr, FloatText],
+            ReprBox | ReprBytes | ReprDict | ReprInt | ReprList | ReprOption | ReprSet
+            | ReprSized | ReprStr | ReprTuple => &[Repr],
+            Shown => &[Repr, ReprInt, ReprFloat, ReprBool, ReprStr, ReprList, ReprOption],
             _ => &[],
         }
     }

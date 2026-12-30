@@ -127,52 +127,6 @@ impl Lowerer<'_> {
         }
     }
 
-    /// Notes what a value of this type needs to be written.
-    pub fn is_shown(&mut self, ty: &Type) {
-        match ty {
-            Type::List(item) | Type::Maybe(item) => self.is_shown(item),
-            Type::Dict(key, value) => {
-                self.needs(Helper::ReprDict);
-                self.is_shown(key);
-                self.is_shown(value);
-            }
-
-            Type::Set(item) => {
-                self.needs(Helper::ReprSet);
-                self.is_shown(item);
-            }
-            Type::Tuple(parts) => {
-                self.needs(Helper::ReprTuple);
-                parts.iter().for_each(|part| self.is_shown(part));
-            }
-
-            Type::BigInt => self.needs(Helper::ReprBigInt),
-            Type::Bytes => self.needs(Helper::ReprBytes),
-            Type::Sized(_) => self.needs(Helper::ReprSized),
-            Type::Distinct(name, base) => {
-                self.needs(Helper::Repr);
-                self.shown_distinct.insert(crate::lower::names::type_name(name));
-                self.is_shown(base);
-            }
-
-            Type::Enum(one) if self.shown.insert(one.name.clone()) => {
-                self.needs(Helper::Repr);
-                let all = self.variants.iter().filter(|((of, _), _)| *of == one.name);
-                let parts: Vec<Type> =
-                    all.flat_map(|(_, parts)| parts).map(|part| part.ty.clone()).collect();
-                parts.iter().for_each(|part| self.is_shown(part));
-            }
-
-            Type::Class(name, args) if self.shown.insert(name.clone()) => {
-                args.iter().for_each(|arg| self.is_shown(arg));
-                self.needs(Helper::Repr);
-                let fields = self.fields.get(name).cloned().unwrap_or_default();
-                fields.iter().for_each(|field| self.is_shown(field));
-            }
-            _ => {}
-        }
-    }
-
     /// The representation requested by `!r` or `=`.
     fn represented(&mut self, value: &program::Expr) -> Expr {
         if value.ty == Type::None {

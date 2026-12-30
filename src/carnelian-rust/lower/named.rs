@@ -219,6 +219,26 @@ pub fn variants_of(program: &program::Program) -> Vec<((String, String), Vec<Par
     all.collect()
 }
 
+/// Types that the file writes via `crn::Repr`, and those that define a custom `__repr__`.
+pub struct ShownInfo {
+    pub types: std::collections::BTreeSet<String>,
+    pub distinct: std::collections::BTreeSet<String>,
+    pub custom: std::collections::HashSet<String>,
+}
+
+/// Initializes `ShownInfo` with all classes and enums that define a custom `__repr__`.
+pub fn shown_info(program: &program::Program) -> ShownInfo {
+    let classes = program.classes.iter().chain(&program.others).filter(|c| c.says.repr);
+    let enums = program.enums.iter().chain(&program.other_enums).filter(|e| e.says.repr);
+    let custom = classes.map(|c| c.name.clone()).chain(enums.map(|e| e.name.clone())).collect();
+    ShownInfo { types: Default::default(), distinct: Default::default(), custom }
+}
+
+/// Whether any generic function in `program` writes values of a type parameter as text.
+pub fn writes_open_text(program: &program::Program) -> bool {
+    program.all_functions().any(|(one, _)| one.generics.iter().any(|one| one.can.text))
+}
+
 /// Whether a value is written out, so that Rust does not know the size of its numbers.
 pub fn needs_size(value: &program::Expr) -> bool {
     match &value.kind {

@@ -40,7 +40,7 @@ pub fn lower(program: &Program, file: &SourceFile, stands_alone: bool) -> Module
         distinct,
         callbacks: super::callbacks::aliases(&mut functions, &mut structs, &file.text),
         python,
-        shown_distinct: lowerer.shown_distinct,
+        shown_distinct: lowerer.shown.distinct,
 
         consts,
         contracts,
@@ -99,10 +99,10 @@ fn mark_shown(
     lowerer: &Lowerer<'_>,
 ) {
     for (one, class) in structs.iter_mut().zip(&program.classes) {
-        one.is_shown = lowerer.shown.contains(&class.name);
+        one.is_shown = lowerer.shown.types.contains(&class.name);
     }
     for (one, written) in enums.iter_mut().zip(&program.enums) {
-        one.is_shown = lowerer.shown.contains(&written.name);
+        one.is_shown = lowerer.shown.types.contains(&written.name);
         one.record = Record::for_type(program, &written.name);
         if let Some(union) = &mut one.union {
             if let Some(names) = program.union_names.get(&written.name) {
@@ -153,13 +153,13 @@ impl Lowerer<'_> {
     /// What another file declares and this one writes as text, by a rule of its own.
     fn shown_of_others(&mut self, program: &Program) -> (Vec<Struct>, Vec<Enum>) {
         let structs = program.others.iter().filter_map(|one| {
-            let is_shown = self.shown.contains(&one.name);
+            let is_shown = self.shown.types.contains(&one.name);
             is_shown.then(|| self.class(one))
         });
         let structs = structs.collect();
 
         let enums = program.other_enums.iter().filter_map(|one| {
-            let is_shown = self.shown.contains(&one.name);
+            let is_shown = self.shown.types.contains(&one.name);
             is_shown.then(|| self.enumeration(one))
         });
         (structs, enums.collect())

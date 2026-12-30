@@ -3,7 +3,7 @@
 use crate::lower::declarations::Lowerer;
 use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::program::{self, ExprKind};
-use crate::types::Type;
+use crate::types::{Size, Type};
 
 impl Lowerer<'_> {
     /// A borrowed or copied fixed-size byte array for a Rust call.
@@ -90,6 +90,88 @@ fn wrap_tuple(expr: Expr, parts: &[Type]) -> Expr {
 }
 
 impl Lowerer<'_> {
+    /// Notes which `crn::Repr` helpers and type `Repr` impls a value of `ty` needs.
+    pub fn is_shown(&mut self, ty: &Type) {
+        match ty {
+            Type::Int => self.needs(Helper::ReprInt),
+            Type::Float => self.needs(Helper::ReprFloat),
+            Type::Bool => self.needs(Helper::ReprBool),
+            Type::Str => self.needs(Helper::ReprStr),
+
+            Type::BigInt => self.needs(Helper::ReprBigInt),
+            Type::Bytes => self.needs(Helper::ReprBytes),
+            Type::Sized(Size::F32) => self.needs(Helper::ReprFloat32),
+            Type::Sized(_) => self.needs(Helper::ReprSized),
+
+            Type::List(item) => {
+                self.needs(Helper::ReprList);
+                self.is_shown(item);
+            }
+            Type::Maybe(item) => {
+                self.needs(Helper::ReprOption);
+                self.is_shown(item);
+            }
+
+            Type::Dict(key, value) => {
+                self.needs(Helper::ReprDict);
+                self.is_shown(key);
+                self.is_shown(value);
+            }
+
+            Type::Set(item) => {
+                self.needs(Helper::ReprSet);
+                self.is_shown(item);
+            }
+            Type::Tuple(parts) => {
+                self.needs(Helper::ReprTuple);
+                parts.iter().for_each(|part| self.is_shown(part));
+            }
+
+            Type::Distinct(..) | Type::Enum(_) | Type::Class(..) => self.is_shown_named(ty),
+            _ => {}
+        }
+    }
+
+    /// Notes `crn::Repr` helpers for a named distinct, enum, or class type.
+    fn is_shown_named(&mut self, ty: &Type) {
+        match ty {
+            Type::Distinct(name, base) => {
+                self.needs(Helper::Repr);
+                self.shown.distinct.insert(crate::lower::names::type_name(name));
+                self.is_shown(base);
+            }
+
+            Type::Enum(one) if self.shown.types.insert(one.name.clone()) => {
+                self.needs(Helper::Repr);
+                if self.shown.custom.contains(&one.name) {
+                    return;
+                }
+                let all = self.variants.iter().filter(|((of, _), _)| *of == one.name);
+                let parts: Vec<Type> =
+                    all.flat_map(|(_, parts)| parts).map(|part| part.ty.clone()).collect();
+                parts.iter().for_each(|part| self.is_shown(part));
+            }
+
+            Type::Class(name, args) => {
+                args.iter().for_each(|arg| self.is_shown(arg));
+                if !self.shown.types.insert(name.clone()) {
+                    return;
+                }
+                self.needs(Helper::Repr);
+                if self.shown.custom.contains(name) {
+                    return;
+                }
+
+                if self.boxed.fields.contains_key(name) {
+                    self.needs(Helper::ReprBox);
+                }
+                let fields = self.fields.get(name).cloned().unwrap_or_default();
+                fields.iter().for_each(|field| self.is_shown(field));
+            }
+            _ => {}
+        }
+    }
+
     /// Formats a value whose type directly contains `bytes` as Python `b'...'` text.
     pub(super) fn shown_bytes(&mut self, value: &program::Expr) -> Expr {
         self.is_shown(&value.ty);

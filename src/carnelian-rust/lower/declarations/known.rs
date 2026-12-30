@@ -7,7 +7,7 @@ use crate::lower::declarations::classes::{boxed_info, BoxedInfo};
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
 use crate::lower::forms::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
-use crate::lower::named::variants_of;
+use crate::lower::named::{shown_info, variants_of, writes_open_text, ShownInfo};
 use crate::lower::names::{choose, const_name, type_name, RustKind};
 use crate::lower::plan::Plan;
 use crate::lower::python::long_ones;
@@ -89,10 +89,8 @@ pub struct Lowerer<'a> {
     pub errors: HashSet<String>,
     /// The methods of the classes above each class that belong to no trait of the program.
     pub above: HashMap<String, BTreeSet<String>>,
-    /// The classes and enums that the program writes as text.
-    pub shown: BTreeSet<String>,
-    /// The new types that it writes as text.
-    pub shown_distinct: BTreeSet<String>,
+    /// The types that the program writes via `crn::Repr`, and those with custom `__repr__`.
+    pub shown: ShownInfo,
     /// The types for the errors of the functions that raise several, by the names of these.
     pub sets: HashMap<String, String>,
     /// The functions with several errors that are passed on, with these errors, and the types they
@@ -214,8 +212,8 @@ impl<'a> Lowerer<'a> {
             variants: variants_of(program).into_iter().collect(),
             errors: classes(program).filter(|c| c.is_error).map(|c| c.name.clone()).collect(),
             above: classes(program).map(|one| (one.name.clone(), above(program, one))).collect(),
-            shown: BTreeSet::new(),
-            shown_distinct: BTreeSet::new(),
+            shown: shown_info(program),
+
             sets: set_names(program).into_iter().chain(program.sets.clone()).collect(),
             conversions: BTreeSet::new(),
             parses: BTreeSet::new(),
@@ -235,11 +233,6 @@ impl<'a> Lowerer<'a> {
             copied: program.copied.clone(),
         }
     }
-}
-
-/// Whether any generic function in `program` writes values of a type parameter as text.
-fn writes_open_text(program: &Program) -> bool {
-    program.all_functions().any(|(one, _)| one.generics.iter().any(|one| one.can.text))
 }
 
 /// The classes of a file, and those that it knows from others.

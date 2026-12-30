@@ -20,37 +20,6 @@ pub fn main() {
 }
 
 mod crn {
-    /// A bool as it is written in a program.
-    pub fn bool_text(value: bool) -> &'static str {
-        if value { "True" } else { "False" }
-    }
-
-    /// The shortest text that is read as the same float again.
-    pub fn float_text(number: f64) -> String {
-        if !number.is_finite() {
-            return number.to_string().to_lowercase();
-        }
-
-        // As few digits as are needed. Of two texts that are as near, the last digit is even.
-        let mut text = format!("{number:e}");
-        let count = text.bytes().filter(u8::is_ascii_digit).count();
-        let end = text.find('e').map_or(0, |at| text[at..].bytes().filter(u8::is_ascii_digit).count());
-        let even = format!("{number:.*e}", count - end - 1);
-        if even.parse() == Ok(number) {
-            text = even;
-        }
-
-        let (digits, power) = text.split_once('e').unwrap_or((&text, "0"));
-        let power: i32 = power.parse().unwrap_or(0);
-
-        if !(-4..16).contains(&power) {
-            let sign = if power < 0 { '-' } else { '+' };
-            return format!("{digits}e{sign}{:02}", power.abs());
-        }
-        let behind = (count - end) as i32 - 1 - power;
-        format!("{number:.*}", behind.max(1) as usize)
-    }
-
     /// A value as it is written in a program.
     pub fn repr<T: Repr + ?Sized>(value: &T) -> String {
         let mut out = String::new();
@@ -64,21 +33,49 @@ mod crn {
         fn write(&self, out: &mut String);
     }
 
+    impl<T: Repr + ?Sized> Repr for &T {
+        fn write(&self, out: &mut String) {
+            (**self).write(out);
+        }
+    }
+
+    impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
+        fn write(&self, out: &mut String) {
+            out.push('{');
+            for (at, (key, value)) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                key.write(out);
+                *out += ": ";
+                value.write(out);
+            }
+            out.push('}');
+        }
+    }
+
     impl Repr for i64 {
         fn write(&self, out: &mut String) {
             *out += &self.to_string();
         }
     }
 
-    impl Repr for f64 {
+    impl<T: Repr> Repr for [T] {
         fn write(&self, out: &mut String) {
-            *out += &float_text(*self);
+            out.push('[');
+            for (at, one) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                one.write(out);
+            }
+            out.push(']');
         }
     }
 
-    impl Repr for bool {
+    impl<T: Repr> Repr for Vec<T> {
         fn write(&self, out: &mut String) {
-            *out += bool_text(*self);
+            self.as_slice().write(out);
         }
     }
 
@@ -122,60 +119,5 @@ mod crn {
             | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
             | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
             | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
-    }
-
-    impl<T: Repr> Repr for [T] {
-        fn write(&self, out: &mut String) {
-            out.push('[');
-            for (at, one) in self.iter().enumerate() {
-                if at > 0 {
-                    *out += ", ";
-                }
-                one.write(out);
-            }
-            out.push(']');
-        }
-    }
-
-    impl<T: Repr> Repr for Vec<T> {
-        fn write(&self, out: &mut String) {
-            self.as_slice().write(out);
-        }
-    }
-
-    impl<T: Repr + ?Sized> Repr for &T {
-        fn write(&self, out: &mut String) {
-            (**self).write(out);
-        }
-    }
-
-    impl<T: Repr> Repr for Option<T> {
-        fn write(&self, out: &mut String) {
-            match self {
-                Some(one) => one.write(out),
-                None => *out += "None",
-            }
-        }
-    }
-
-    impl<T: Repr> Repr for Box<T> {
-        fn write(&self, out: &mut String) {
-            (**self).write(out);
-        }
-    }
-
-    impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
-        fn write(&self, out: &mut String) {
-            out.push('{');
-            for (at, (key, value)) in self.iter().enumerate() {
-                if at > 0 {
-                    *out += ", ";
-                }
-                key.write(out);
-                *out += ": ";
-                value.write(out);
-            }
-            out.push('}');
-        }
     }
 }

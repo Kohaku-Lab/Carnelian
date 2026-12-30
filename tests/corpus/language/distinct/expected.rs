@@ -163,11 +163,6 @@ pub fn main() {
 }
 
 mod crn {
-    /// A bool as it is written in a program.
-    pub fn bool_text(value: bool) -> &'static str {
-        if value { "True" } else { "False" }
-    }
-
     /// Check a pair and show both values if the comparison fails.
     #[track_caller]
     pub fn check<A: Repr + ?Sized, B: Repr + ?Sized>(
@@ -348,9 +343,24 @@ mod crn {
         fn write(&self, out: &mut String);
     }
 
-    impl Repr for i64 {
+    impl<T: Repr + ?Sized> Repr for &T {
         fn write(&self, out: &mut String) {
-            *out += &self.to_string();
+            (**self).write(out);
+        }
+    }
+
+    impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
+        fn write(&self, out: &mut String) {
+            out.push('{');
+            for (at, (key, value)) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                key.write(out);
+                *out += ": ";
+                value.write(out);
+            }
+            out.push('}');
         }
     }
 
@@ -360,11 +370,42 @@ mod crn {
         }
     }
 
-    impl Repr for bool {
+    impl Repr for i64 {
         fn write(&self, out: &mut String) {
-            *out += bool_text(*self);
+            *out += &self.to_string();
         }
     }
+
+    impl<T: Repr> Repr for [T] {
+        fn write(&self, out: &mut String) {
+            out.push('[');
+            for (at, one) in self.iter().enumerate() {
+                if at > 0 {
+                    *out += ", ";
+                }
+                one.write(out);
+            }
+            out.push(']');
+        }
+    }
+
+    impl<T: Repr> Repr for Vec<T> {
+        fn write(&self, out: &mut String) {
+            self.as_slice().write(out);
+        }
+    }
+
+    macro_rules! sized {
+        ($($ty:ty)*) => {$(
+            impl Repr for $ty {
+                fn write(&self, out: &mut String) {
+                    *out += &self.to_string();
+                }
+            }
+        )*};
+    }
+
+    sized! { i8 i16 i32 u8 u16 u32 u64 usize }
 
     impl Repr for String {
         fn write(&self, out: &mut String) {
@@ -406,78 +447,5 @@ mod crn {
             | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}'
             | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}'
             | '\u{e0020}'..='\u{e007f}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}')
-    }
-
-    impl<T: Repr> Repr for [T] {
-        fn write(&self, out: &mut String) {
-            out.push('[');
-            for (at, one) in self.iter().enumerate() {
-                if at > 0 {
-                    *out += ", ";
-                }
-                one.write(out);
-            }
-            out.push(']');
-        }
-    }
-
-    impl<T: Repr> Repr for Vec<T> {
-        fn write(&self, out: &mut String) {
-            self.as_slice().write(out);
-        }
-    }
-
-    impl<T: Repr + ?Sized> Repr for &T {
-        fn write(&self, out: &mut String) {
-            (**self).write(out);
-        }
-    }
-
-    impl<T: Repr> Repr for Option<T> {
-        fn write(&self, out: &mut String) {
-            match self {
-                Some(one) => one.write(out),
-                None => *out += "None",
-            }
-        }
-    }
-
-    impl<T: Repr> Repr for Box<T> {
-        fn write(&self, out: &mut String) {
-            (**self).write(out);
-        }
-    }
-
-    impl<K: Repr, V: Repr> Repr for carnelian_std::Dict<K, V> {
-        fn write(&self, out: &mut String) {
-            out.push('{');
-            for (at, (key, value)) in self.iter().enumerate() {
-                if at > 0 {
-                    *out += ", ";
-                }
-                key.write(out);
-                *out += ": ";
-                value.write(out);
-            }
-            out.push('}');
-        }
-    }
-
-    macro_rules! sized {
-        ($($ty:ty)*) => {$(
-            impl Repr for $ty {
-                fn write(&self, out: &mut String) {
-                    *out += &self.to_string();
-                }
-            }
-        )*};
-    }
-
-    sized! { i8 i16 i32 u8 u16 u32 u64 usize }
-
-    impl Repr for f32 {
-        fn write(&self, out: &mut String) {
-            *out += &float_text(f64::from(*self));
-        }
     }
 }
