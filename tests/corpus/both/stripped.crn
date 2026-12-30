@@ -1,6 +1,20 @@
-"""A variable called `one` says what to strip."""
+"""What is taken off the ends of a text has a name, which may be any."""
+
+
+def without(text: str, one: str) -> str:
+    return text.strip(one)
 
 
 def main():
     one = "xy"
     print("xyabyx".strip(one), "xyabyx".lstrip(one), "xyabyx".rstrip(one))
+
+    char = "-"
+    print("--a-b--".strip(char), "--a-b--".lstrip(char))
+    print(without("..end..", "."), without("none", ""))
+
+    for c in ["a", "ab", "é"]:
+        print(c, "aébaé".strip(c))
+
+    text = "  spaced\t"
+    print([text.strip(), text.lstrip(), text.rstrip()])
