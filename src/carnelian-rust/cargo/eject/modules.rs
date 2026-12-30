@@ -27,6 +27,10 @@ pub fn replace_includes(project: &Path, folder: &Path) -> io::Result<Result<Repl
     let mut missing: BTreeSet<PathBuf> =
         programs.iter().filter_map(|path| path.parent()).map(relative).collect();
 
+    for program in &programs {
+        missing.remove(&relative(program).with_extension(""));
+    }
+
     let mut files = Vec::new();
     for path in below(project, "rs")? {
         let (path, mut text) = (relative(&path), fs::read_to_string(&path)?);

@@ -124,14 +124,23 @@ fn programs(project: &Path, folder: &Path) -> io::Result<Result<Vec<Change>, Str
     }
 
     for (path, file, mut program) in checked {
-        let rust = shared.lower_compile(&mut program, &file, true).text;
+        let mut rust = formatted(shared.lower_compile(&mut program, &file, true).text);
+        let folder = project.join(path.with_extension(""));
+        if folder.is_dir() {
+            for child in below(&folder, "crn")? {
+                if child.parent() == Some(&folder) {
+                    rust += &format!("\npub mod {};\n", module_name(&child)?);
+                }
+            }
+        }
+
         let name = module_name(&path)?;
         let to = path.with_file_name(format!("{}.rs", name.trim_start_matches("r#")));
         if project.join(&to).exists() {
             wrong.push(format!("{} is there already\n", shown(&to)));
         }
         let said = format!("takes the place of {}", shown(&path));
-        changes.push(Change { path: to, text: Some(formatted(rust)), said });
+        changes.push(Change { path: to, text: Some(rust), said });
     }
 
     if let Some(why) = shared.library.missing(project) {

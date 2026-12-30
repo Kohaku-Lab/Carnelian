@@ -37,6 +37,37 @@ pub fn below(folder: &Path, ending: &str) -> io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// Points out Rust submodules that omit the Carnelian files beside them.
+pub fn missing_includes(root: &Path, groups: &[(PathBuf, Vec<PathBuf>)]) -> io::Result<()> {
+    let mut missing = Vec::new();
+    for (_, programs) in groups.iter().skip(1) {
+        let Some(folder) = programs.first().and_then(|p| p.parent()) else { continue };
+        if folder.with_extension("crn").is_file() {
+            continue;
+        }
+
+        let modules = [folder.join("mod.rs"), folder.with_extension("rs")];
+        if let Some(parent) = modules.iter().find(|path| path.is_file()) {
+            let inner = folder.strip_prefix(root).unwrap().display().to_string().replace('\\', "/");
+            missing.push((parent.clone(), format!("/{inner}/carnelian.rs")));
+        }
+    }
+
+    if missing.is_empty() {
+        return Ok(());
+    }
+    for file in below(root, "rs")? {
+        let Ok(text) = fs::read_to_string(file) else { continue };
+        missing.retain(|(_, path)| !text.contains(path.as_str()));
+    }
+
+    for (parent, path) in missing {
+        let line = format!("include!(concat!(env!(\"OUT_DIR\"), \"{path}\"));");
+        println!("cargo::warning=add `{line}` to {}", parent.display());
+    }
+    Ok(())
+}
+
 /// The name of the module for a file.
 pub fn module_name(path: &Path) -> io::Result<String> {
     let name = path.file_stem().unwrap_or_default().to_string_lossy();

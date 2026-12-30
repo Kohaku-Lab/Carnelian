@@ -124,6 +124,10 @@ fn analyze(
     module: &syntax::tree::Module,
     crates: &mut Crates,
 ) -> (Program, Vec<Diagnostic>, Exports) {
+    if let Some(wrong) = crates.module_conflict(&file.name) {
+        return (Program::default(), vec![wrong], Exports::default());
+    }
+
     let mut library = Library::new();
     let (mut near, mut sets) = (Near::new(), BTreeMap::new());
     for import in &module.imports {

@@ -151,6 +151,65 @@ def test_shop_from_the_rust_guide(fixed_folder: Path):
     assert ran.returncode == 0 and ran.stdout == "greentea\n", ran.stderr
 
 
+def test_carnelian_and_rust_module_names(fixed_folder: Path):
+    """Rust and Carnelian in one directory share one module namespace."""
+    cli = [sys.executable, "-m", "carnelian"]
+    made = run(*cli, "new", "parts", at=fixed_folder)
+    assert made.returncode == 0, made.stderr
+    project = fixed_folder / "parts"
+    use_this_source(project)
+    src = project / "src"
+    main = src / "main.rs"
+    start = main.read_text(encoding="utf-8").replace("//!", "//", 1)
+    (src / "x.crn").write_text("def root() -> int:\n    return 20\n")
+    (src / "x").mkdir()
+    main.write_text("pub mod x;\n" + start)
+    for rust in ("x.rs", "x/mod.rs"):
+        other = src / rust
+        other.write_text("")
+        wrong = f"src/x.crn:1:1: name: `src/x.crn` and `src/{rust}` both define module `x`"
+        for command in ([*cli, "check", "src/x.crn"], ["cargo", "check"]):
+            failed = run(*command, at=project)
+            assert failed.returncode != 0 and wrong in failed.stderr, failed.stderr
+            assert "rename one file" in failed.stderr and "E0428" not in failed.stderr
+        other.unlink()
+
+    main.write_text('// mod x;\n/* pub mod x; */\nconst _: &str = r#"mod x;"#;\n' + start)
+    unused = src / "x.rs"
+    unused.write_text("")
+    checked = run(*cli, "check", "src/x.crn", at=project)
+    assert checked.returncode == 0, checked.stderr
+    unused.unlink()
+
+    (src / "x/y.crn").write_text("def leaf() -> int:\n    return 22\n")
+    (src / "parts.crn").write_text(
+        "from .x import root\nfrom .x.y import leaf\n\ndef main():\n    print(root() + leaf())\n"
+    )
+    for command in ([*cli, "run", "src/parts.crn"], ["cargo", "run", "--quiet"]):
+        ran = run(*command, at=project)
+        assert ran.returncode == 0 and ran.stdout == "42\n", ran.stderr
+
+    (src / "model").mkdir()
+    (src / "model/x.crn").write_text("def answer() -> int:\n    return 7\n")
+    model = src / "model/mod.rs"
+    model.write_text("")
+    main.write_text(
+        "pub mod model;\n"
+        + start.replace("parts::main();", "parts::main(); assert_eq!(model::x::answer(), 7);")
+    )
+    missing = run("cargo", "check", at=project)
+    include = 'include!(concat!(env!("OUT_DIR"), "/model/carnelian.rs"));'
+    assert missing.returncode != 0 and include in missing.stderr, missing.stderr
+    model.write_text(include + "\n")
+    ran = run("cargo", "run", at=project)
+    assert ran.returncode == 0 and ran.stdout == "42\n", ran.stderr
+    assert include not in ran.stderr
+    ejected = run(*cli, "eject", at=project)
+    assert ejected.returncode == 0, ejected.stderr
+    ran = run("cargo", "run", at=project)
+    assert ran.returncode == 0 and ran.stdout == "42\n", ran.stderr
+
+
 def test_freight_from_the_rust_guide(fixed_folder: Path):
     """The guide's Rust caller passes its own Ticket to a crate-level Carnelian function."""
     guide = (ROOT / "docs/language/rust.md").read_text(encoding="utf-8")

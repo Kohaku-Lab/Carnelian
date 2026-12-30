@@ -264,13 +264,20 @@ fn parts(path: &Path) -> Vec<String> {
 /// Writes a module for each file of a folder, and for each folder in it.
 fn write(folder: &Folder, text: &mut String, map: &mut Map) {
     for (own, (path, rust)) in &folder.files {
-        *text += &format!("pub mod {own} {{\n{}}}\n", rust.text);
+        *text += &format!("pub mod {own} {{\n{}", rust.text);
         map.skip();
         map.add(&shown(path), rust);
+        if let Some(inner) = folder.folders.get(own.trim_start_matches("r#")) {
+            write(inner, text, map);
+        }
+        *text += "}\n";
         map.skip();
     }
 
     for (part, inner) in &folder.folders {
+        if folder.files.contains_key(&rust_module(part)) {
+            continue;
+        }
         *text += &format!("pub mod {} {{\n", rust_module(part));
         map.skip();
         write(inner, text, map);

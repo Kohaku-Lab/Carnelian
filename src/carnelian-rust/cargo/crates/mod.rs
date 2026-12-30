@@ -2,6 +2,7 @@
 
 mod docs;
 mod metadata;
+mod modules;
 mod own;
 mod queries;
 

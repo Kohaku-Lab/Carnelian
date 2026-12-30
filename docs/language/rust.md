@@ -318,6 +318,11 @@ In `src/main.rs`, add this line above `include!`:
 pub mod catalog;
 ```
 
+Use different names for a declared Rust module and a `.crn` file in the same folder. To put
+`src/model/x.crn` beside Rust code, declare `pub mod model;` in `src/main.rs` and put
+`include!(concat!(env!("OUT_DIR"), "/model/carnelian.rs"));` in `src/model/mod.rs`.
+With `src/x.crn` and `src/x/y.crn`, Rust sees `x::y` and Carnelian uses `from .x.y import value`.
+
 Replace `src/shop.crn` with:
 
 ```python

@@ -120,6 +120,23 @@ def test_a_mistake_shows_where_it_is_and_goes_when_it_is_repaired(editor: Editor
     assert editor.wrong("main.crn") == [[]]
 
 
+def test_duplicate_rust_module_points_to_the_first_line(editor: Editor):
+    """A Rust module declaration collides with a generated one, not just with a filename."""
+    (editor.folder / "Cargo.toml").write_text('[package]\nname="shop"\nversion="0.1.0"\n')
+    (editor.folder / "build.rs").write_text('fn main() { carnelian::build("src"); }')
+    src = editor.folder / "src"
+    src.mkdir()
+    (src / "x.rs").write_text("")
+    (src / "main.rs").write_text(
+        'pub(crate) mod x;\ninclude!(concat!(env!("OUT_DIR"), "/carnelian.rs"));'
+    )
+    editor.open("src/x.crn", "def value() -> int:\n    return 2\n")
+    [[error]] = editor.wrong("src/x.crn")
+    assert error["range"]["start"] == {"line": 0, "character": 0}
+    assert "`src/x.crn` and `src/x.rs` both define module `x`" in error["message"]
+    assert "rename one file" in error["message"]
+
+
 def test_project_imports_follow_the_manifest(editor: Editor):
     """An unavailable crate gets one message while unrelated code is still checked."""
     (editor.folder / "build.rs").write_text('fn main() { carnelian::build("app"); }')

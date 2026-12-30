@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, io, process};
 
 use crate::cargo::crates::{Crates, LOOKS};
-use crate::cargo::files::{module_name, renew};
+use crate::cargo::files::{missing_includes, module_name, renew};
 use crate::cargo::messages::Map;
 use crate::cargo::stand_ins::{has_trait, stand_in};
 use crate::cargo::Shared;
@@ -59,6 +59,8 @@ fn folders(folder: &Path, out: &Path, shared: &mut Shared) -> io::Result<usize> 
         write_all_stand_ins(&groups, shared, &mut crates)?;
         return Ok(0);
     }
+
+    missing_includes(folder, &groups)?;
 
     // Check every file first so cross-file `any` traits are known before lowering.
     let mut checked = Vec::new();
@@ -182,7 +184,7 @@ fn write_stand_in_group(
             Some(mut program) => shared.lower_compile(&mut program, &file, false).text,
             None => stand_in(&file),
         };
-        text += &format!("pub mod {} {{\n{rust}}}\n", module_name(&path)?);
+        text += &format!("pub mod {} {{\n{rust}{}}}\n", module_name(&path)?, nested(&path));
     }
 
     if is_root {
@@ -190,6 +192,16 @@ fn write_stand_in_group(
     }
     renew(made, &text)?;
     Map::default().write(made)
+}
+
+/// An adjacent folder adds submodules inside the file's own module.
+fn nested(path: &Path) -> String {
+    let folder = path.with_extension("");
+    if !folder.is_dir() {
+        return String::new();
+    }
+    let name = path.file_stem().unwrap().to_string_lossy();
+    format!("include!(\"{name}/{MADE}\");\n")
 }
 
 /// Lowers and writes a folder's checked modules to `made`.
@@ -213,9 +225,13 @@ fn write_modules(
 
         let rust = crate::rust(&module, &file);
         shared.library.add(&rust.text);
-        text += &format!("pub mod {} {{\n{}}}\n", module_name(&path)?, rust.text);
+        let inner = nested(&path);
+        text += &format!("pub mod {} {{\n{}{inner}}}\n", module_name(&path)?, rust.text);
         map.skip();
         map.add(&fs::canonicalize(&path)?.display().to_string(), &rust);
+        if !inner.is_empty() {
+            map.skip();
+        }
         map.skip();
     }
 
