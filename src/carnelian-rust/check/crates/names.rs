@@ -24,6 +24,8 @@ pub enum Taken {
     Trait(String),
     /// A macro, which only `@derive` can name.
     Derive(String),
+    /// A name whose crate could not be checked.
+    Missing,
 }
 
 impl Checker {
@@ -47,6 +49,13 @@ impl Checker {
             _ if first.text == STANDARD => Api::standard().clone(),
             Some(Ok(api)) => api.clone(),
             Some(Err(missing)) => {
+                for one in &import.names {
+                    self.taken.insert(one.known_as().text.clone(), Taken::Missing);
+                }
+                if self.found.iter().any(|wrong| wrong.message == missing.message) {
+                    return;
+                }
+
                 let wrong = Diagnostic::new(Kind::Name, first.span, missing.message.clone());
                 let wrong = match missing.repair.clone() {
                     Some((means, write)) => wrong.or(means, write),

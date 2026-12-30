@@ -48,6 +48,7 @@ impl Checker {
                 self.wrong(Kind::Type, written.call.span, message);
                 return self.not_called(written.args);
             }
+            Taken::Missing => return self.not_called(written.args),
             Taken::Type(path) => path,
         };
 

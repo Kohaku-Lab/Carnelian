@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
+use crate::cargo::crates::queries::metadata;
 use crate::imports::Json;
 
 /// A crate in the version that a project uses.
@@ -68,14 +69,7 @@ pub fn package_of(
     user: Option<&str>,
     name: &str,
 ) -> Result<Option<Package>, String> {
-    let asked = cargo().args(["metadata", "--format-version", "1"]).current_dir(folder).output();
-    let asked = asked.map_err(|why| why.to_string())?;
-    if !asked.status.success() {
-        return Err(String::from_utf8_lossy(&asked.stderr).into_owned());
-    }
-
-    let said = Json::read(&String::from_utf8_lossy(&asked.stdout));
-    let said = said.ok_or("cargo writes in a form that nobody knows here")?;
+    let said = metadata(folder, true)?;
     Ok(find(&said, user, name))
 }
 
@@ -129,22 +123,31 @@ pub struct OwnPackage {
     pub features: Vec<String>,
 }
 
-/// The package whose `Cargo.toml` is in this folder. Otherwise what cargo says.
-pub fn own_package(folder: &Path) -> Result<OwnPackage, String> {
-    let args = ["metadata", "--no-deps", "--format-version", "1"];
-    let asked = cargo().args(args).current_dir(folder).output();
-    let asked = asked.map_err(|why| why.to_string())?;
-    if !asked.status.success() {
-        return Err(String::from_utf8_lossy(&asked.stderr).into_owned());
-    }
+/// Whether this package declares a runtime dependency under this name.
+pub fn declares(folder: &Path, name: &str) -> Result<bool, String> {
+    let said = metadata(folder, false)?;
+    let package = member(&said, folder)?;
+    let dependencies = package.get("dependencies").items();
+    Ok(dependencies.iter().any(|one| {
+        let alias = one.get("rename").text();
+        let key = if alias.is_empty() { one.get("name").text() } else { alias };
+        *one.get("kind") == Json::Null && key.replace('-', "_") == name
+    }))
+}
 
-    let said = Json::read(&String::from_utf8_lossy(&asked.stdout));
-    let said = said.ok_or("cargo writes in a form that nobody knows here")?;
+/// The package whose manifest is in `folder`, among all workspace members.
+fn member<'a>(said: &'a Json, folder: &Path) -> Result<&'a Json, String> {
     let manifest = |path: &Path| path.canonicalize().ok();
     let own = manifest(&folder.join("Cargo.toml"));
     let mut packages = said.get("packages").items().iter();
     let package = packages.find(|one| manifest(Path::new(one.get("manifest_path").text())) == own);
-    let package = package.ok_or("its Cargo.toml has no package")?;
+    package.ok_or_else(|| "its Cargo.toml has no package".to_owned())
+}
+
+/// The package whose `Cargo.toml` is in this folder. Otherwise what cargo says.
+pub fn own_package(folder: &Path) -> Result<OwnPackage, String> {
+    let said = metadata(folder, false)?;
+    let package = member(&said, folder)?;
 
     // A program that stands beside a library uses that, and its files are in the library.
     let is_kind = |one: &&Json, names: &[&str]| {

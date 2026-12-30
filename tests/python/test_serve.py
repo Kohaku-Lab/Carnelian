@@ -120,6 +120,33 @@ def test_a_mistake_shows_where_it_is_and_goes_when_it_is_repaired(editor: Editor
     assert editor.wrong("main.crn") == [[]]
 
 
+def test_project_imports_follow_the_manifest(editor: Editor):
+    """An unavailable crate gets one message while unrelated code is still checked."""
+    (editor.folder / "build.rs").write_text('fn main() { carnelian::build("app"); }')
+    (editor.folder / "app").mkdir()
+    (editor.folder / "src").mkdir()
+    (editor.folder / "src/main.rs").write_text("fn main() {}")
+    manifest = editor.folder / "Cargo.toml"
+    package = '[package]\nname = "store"\nversion = "0.1.0"\n'
+    manifest.write_text(package)
+    text = "from rust.strsim import levenshtein\n\ndef main():\n"
+    text += '    print(levenshtein("a", "b"), typo)\n'
+    name = "app/shop.crn"
+    editor.open(name, text)
+    [[first, other]] = editor.wrong(name)
+    assert first["range"]["start"] == {"line": 0, "character": 10}
+    assert "cargo add strsim" in first["message"] and "typo" in other["message"]
+
+    manifest.write_text(package + '[dependencies]\nstrsim = "0.11"\n')
+    editor.write(name, text + "\n")
+    [[remaining]] = editor.wrong(name)
+    assert "typo" in remaining["message"]
+    manifest.write_text(package + "[dependencies\n")
+    editor.write(name, text)
+    [[invalid, other]] = editor.wrong(name)
+    assert "Cargo.toml" in invalid["message"] and "typo" in other["message"]
+
+
 def test_the_message_has_the_repairs(editor: Editor):
     editor.open("main.crn", "def first(path: str) -> str:\n    return read_text(path)\n")
     [[one]] = editor.wrong("main.crn")

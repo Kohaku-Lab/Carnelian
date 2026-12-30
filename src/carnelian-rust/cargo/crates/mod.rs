@@ -3,6 +3,7 @@
 mod docs;
 mod metadata;
 mod own;
+mod queries;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -42,7 +43,8 @@ impl Crates {
         let file = env::current_dir().unwrap_or_default().join(file);
         let mut folders = file.ancestors().skip(1);
         let project = folders.find(|folder| folder.join("Cargo.toml").is_file());
-        Self::new(project.map(Path::to_owned), false, PathBuf::new())
+        let strict = project.is_some_and(|folder| builds(folder, &file));
+        Self::new(project.map(Path::to_owned), strict, PathBuf::new())
     }
 
     /// The crates of the project in a folder.
@@ -102,16 +104,16 @@ impl Crates {
 
     /// The crate that a project means by a name, and the folder of the project.
     fn find(&self, name: &str) -> Result<(Package, PathBuf), Missing> {
-        let own = self.project.as_ref().map(|folder| (package(folder, name), folder.clone()));
-        match own {
-            Some((Ok(Some(package)), folder)) => return Ok((package, folder)),
-            Some((Ok(None), _)) if self.is_strict => {
+        if let Some(folder) = self.project.as_ref().filter(|_| self.is_strict) {
+            let error = |why: String| failed(name, &why);
+            if !metadata::declares(folder, name).map_err(error)? {
                 let message = format!("this project does not use the crate `{name}`");
                 let repair = Some(("add it", format!("cargo add {name}")));
                 return Err(Missing { message, repair });
             }
-            Some((Err(why), _)) if self.is_strict => return Err(failed(name, &why)),
-            _ => {}
+            let package = package(folder, name).map_err(error)?;
+            let package = package.ok_or_else(|| failed(name, "cargo did not enable it"))?;
+            return Ok((package, folder.clone()));
         }
 
         // The newest one.
@@ -122,6 +124,21 @@ impl Crates {
             Err(why) => Err(failed(name, &why)),
         }
     }
+}
+
+/// Whether the build script includes this file in the Cargo project.
+fn builds(folder: &Path, file: &Path) -> bool {
+    let Ok(script) = fs::read_to_string(folder.join("build.rs")) else { return false };
+    let code: String = script.lines().map(|s| s.split("//").next().unwrap()).collect();
+    let mut calls = code.split("carnelian::build").skip(1);
+    calls.any(|call| {
+        let Some(arg) = call.trim_start().strip_prefix('(') else { return false };
+        let Some((name, tail)) = arg.trim_start().strip_prefix('"').and_then(|s| s.split_once('"'))
+        else {
+            return true;
+        };
+        !tail.trim_start().starts_with(')') || file.starts_with(folder.join(name))
+    })
 }
 
 /// A project that uses nothing but the newest version of a crate. Gives its folder.
@@ -160,6 +177,6 @@ pub const ONLY_THERE: &str =
 
 /// Why a crate could not be looked into.
 fn failed(name: &str, why: &str) -> Missing {
-    let message = format!("cannot look into the crate `{name}`: {}", why.trim());
+    let message = format!("could not check the crate `{name}`: {}", why.trim());
     Missing { message, repair: None }
 }

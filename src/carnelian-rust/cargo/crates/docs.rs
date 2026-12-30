@@ -23,7 +23,8 @@ pub fn api(package: Package, project: &Path, known_as: &str) -> Result<Api, Miss
 
         let text = written(&one, project)?;
         for part in Api::re_exports(&text) {
-            open.extend(package_of(project, Some(&one.id), &part).ok().flatten());
+            let next = package_of(project, Some(&one.id), &part);
+            open.extend(next.map_err(|why| failed(&part, &why))?);
         }
         texts.push(text);
     }

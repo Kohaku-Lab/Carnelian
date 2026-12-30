@@ -1,0 +1,86 @@
+"""Crate imports in a Cargo source tree and in a standalone script beside it."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+from crates import environment
+
+SOURCE = "from rust.my_tools import size\n\ndef main():\n    print(size())\n"
+PACKAGE = '[package]\nname = "shop"\nversion = "0.1.0"\nedition = "2021"\n'
+
+
+def check(folder: Path, source: str, **extra: str) -> subprocess.CompletedProcess:
+    """Check without going online."""
+    return subprocess.run(
+        [sys.executable, "-m", "carnelian", "check", source],
+        cwd=folder,
+        capture_output=True,
+        encoding="utf-8",
+        env=environment() | {"CARGO_NET_OFFLINE": "true"} | extra,
+    )
+
+
+def shop(folder: Path) -> Path:
+    """A Cargo binary with its Carnelian files in app, not src."""
+    (folder / "app").mkdir(parents=True)
+    (folder / "src").mkdir()
+    (folder / "src/main.rs").write_text("fn main() {}")
+    (folder / "app/shop.crn").write_text(SOURCE)
+    (folder / "build.rs").write_text('fn main() { carnelian::build("app"); }')
+    manifest = folder / "Cargo.toml"
+    manifest.write_text(PACKAGE)
+    return manifest
+
+
+def test_a_missing_dependency_is_not_a_standalone_import(tmp_path: Path):
+    """Only files under the build call use project dependencies."""
+    manifest = shop(tmp_path)
+    manifest.write_text(PACKAGE + '[dependencies]\nother = { path = "missing" }\n')
+    text = 'from rust.regex import Regex\n\ndef main():\n    pattern = Regex("a") or stop\n'
+    (tmp_path / "app/shop.crn").write_text(text)
+    (tmp_path / "script.crn").write_text(text)
+    checked = check(tmp_path, "app/shop.crn")
+    assert checked.returncode == 1, checked.stderr
+    assert checked.stderr.count("this project does not use the crate `regex`") == 1
+    assert "cargo add regex" in checked.stderr and "no function" not in checked.stderr
+    other = check(tmp_path, "script.crn")
+    assert other.returncode == 0, other.stderr
+
+    (tmp_path / "build.rs").write_text('fn main() { let dir = "app"; carnelian::build(dir); }')
+    assert "cargo add regex" in check(tmp_path, "script.crn").stderr
+
+
+def test_workspace_alias_and_target_dependency(tmp_path: Path):
+    """A renamed dependency uses its Rust name and the chosen local version."""
+    manifest = shop(tmp_path / "shop")
+    tools = tmp_path / "tools"
+    (tools / "src").mkdir(parents=True)
+    (tools / "Cargo.toml").write_text(PACKAGE.replace('"shop"', '"products"'))
+    code = tools / "src/lib.rs"
+    code.write_text("pub fn size() -> i64 { 5 }")
+    (tmp_path / "Cargo.toml").write_text(
+        '[workspace]\nmembers = ["shop", "tools"]\nresolver = "2"\n'
+        '[workspace.dependencies]\nmy-tools = { package = "products", path = "tools" }\n'
+    )
+    manifest.write_text(
+        PACKAGE + "[target.'cfg(any(unix, windows))'.dependencies]\nmy-tools.workspace = true\n"
+    )
+    checked = check(manifest.parent, "app/shop.crn")
+    assert checked.returncode == 0, checked.stderr
+    code.write_text("pub fn size() -> UnknownType { todo!() }")
+    broken = check(manifest.parent, "app/shop.crn")
+    assert broken.returncode == 1 and "UnknownType" in broken.stderr, broken.stderr
+    assert "could not check the crate" in broken.stderr and "no function" not in broken.stderr
+
+
+def test_a_failed_manifest_or_resolution_is_not_success(tmp_path: Path):
+    """Cargo's reason survives invalid TOML and an unavailable package offline."""
+    manifest = shop(tmp_path)
+    manifest.write_text(PACKAGE + "[dependencies\n")
+    invalid = check(tmp_path, "app/shop.crn")
+    assert invalid.returncode == 1 and "Cargo.toml" in invalid.stderr, invalid.stderr
+    manifest.write_text(PACKAGE + '[dependencies]\nmy_tools = "0.1"\n')
+    offline = check(tmp_path, "app/shop.crn", CARGO_HOME=str(tmp_path / "empty"))
+    assert offline.returncode == 1 and "offline" in offline.stderr, offline.stderr
+    assert "could not check the crate `my_tools`" in offline.stderr
