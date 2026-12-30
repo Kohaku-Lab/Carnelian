@@ -1,0 +1,29 @@
+# Copies of what may be missing.
+
+
+class Spot:
+    x: int
+
+
+def first(values: list[Spot | None]) -> Spot | None:
+    return clone(values[0])
+
+
+def inner(value: list[int] | None) -> list[int] | None:
+    return clone(value)
+
+
+def main():
+    spots: list[Spot | None] = [Spot(1), None]
+    one = first(spots)
+    if one is not None:
+        one.x = 5
+        print(one.x)
+    for spot in spots:
+        print(spot.x if spot is not None else -1)
+
+    numbers = [1, 2]
+    other = inner(numbers)
+    if other is not None:
+        other.append(3)
+    print(numbers, other, inner(None))
