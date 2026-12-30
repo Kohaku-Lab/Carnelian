@@ -74,6 +74,15 @@ impl Stepped<'_, '_> {
         }]
     }
 
+    /// What is done with an error.
+    fn of_error(&self, does: &Does, args: &[Slot]) -> Expr {
+        let error = Expr::Name(self.name(args[0]));
+        match does {
+            Does::Says => error.method("to_string", vec![]),
+            _ => error.method("because", vec![Expr::Name(self.name(args[1]))]),
+        }
+    }
+
     /// The Rust of a call, and what makes the value that is kept. `None` stands for one without any yet.
     pub fn result(
         &mut self,
@@ -96,10 +105,7 @@ impl Stepped<'_, '_> {
                 let copy = self.low.help(Helper::Apart, vec![self.looked_at(args[0])]);
                 return Some((copy, as_it_is));
             }
-            Does::Because => {
-                let [error, cause] = [args[0], args[1]].map(|slot| Expr::Name(self.name(slot)));
-                return Some((error.method("because", vec![cause]), as_it_is));
-            }
+            Does::Because | Does::Says => return Some((self.of_error(does, args), as_it_is)),
 
             Does::Value => {
                 let function = self.name(args[0]);

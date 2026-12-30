@@ -1,0 +1,223 @@
+reads
+make t2 = Int(0)
+call t3 = Compare(Less)(level, t2)
+if t3:
+  call t4 = new Low(level)
+  leave failed to the caller with t4
+make t5 = Int(9)
+call t6 = Compare(Greater)(level, t5)
+if t6:
+  call t7 = new High(level, log)
+  leave failed to the caller with t7
+leave to the caller with level
+
+by_kind
+try 1:
+  call t4 = reads(level, log)
+  failed error5:
+    leave failed to try 1 with error5
+  call t6 = format "got " _(t4)
+  leave to the caller with t6
+except Low in error7:
+  name error#2 = error7
+  name t8 = error#2.level
+  call t9 = format "low " _(t8)
+  leave to the caller with t9
+except High in error10:
+  name error#3 = error10
+  name t11 = error#3.log
+  make t12 = Text("high")
+  call Part(Append)(t11, t12)
+  name t13 = error#3.level
+  name t14 = error#3.log
+  call t15 = Builtin(Len)(t14)
+  call t16 = format "high " _ " " _(t13, t15)
+  leave to the caller with t16
+
+by_both
+try 1:
+  make t3 = []
+  call t4 = reads(level, t3)
+  failed error5:
+    leave failed to try 1 with error5
+  make t6 = Text("fine")
+  put text = t6
+except Low, High in error7:
+  call t8 = Says(error7)
+  name error = t8
+  make t9 = Text("both: ")
+  call t10 = Builtin(Str)(error)
+  call t11 = Join(t9, t10)
+  put text = t11
+leave to the caller with text
+
+again
+scope 1:
+  try 1:
+    call t4 = reads(level, log)
+    failed error5:
+      leave failed to try 1 with error5
+    leave to the caller with t4
+  except Low in error6:
+    name error#2 = error6
+    name t7 = error#2.level
+    call t8 = format "seen low " _(t7)
+    call Part(Append)(log, t8)
+    leave failed to the caller with error6
+  except High in error9:
+    name error#3 = error9
+    name t10 = error#3.level
+    call t11 = format "seen high " _(t10)
+    call Part(Append)(log, t11)
+    leave failed to the caller with error9
+at last:
+  make t12 = Text("last")
+  call Part(Append)(log, t12)
+
+outer
+try 1:
+  scope 1:
+    try 2:
+      call t2 = again(level, log)
+      failed error3:
+        leave failed to try 2 with error3
+      call t4 = Builtin(Str)(t2)
+      leave to the caller with t4
+    except Low in error5:
+      make t6 = Text("inner low")
+      call Part(Append)(log, t6)
+      leave failed to try 1 with error5
+    except High in error7:
+      make t8 = Text("inner high")
+      call Part(Append)(log, t8)
+      leave failed to try 1 with error7
+  at last:
+    make t9 = Text("inner last")
+    call Part(Append)(log, t9)
+except Low, High in error10:
+  make t11 = Text("outer")
+  call Part(Append)(log, t11)
+  make t12 = Text("outer")
+  leave to the caller with t12
+
+wrapped
+try 1:
+  call t1 = Builtin(Int)(text)
+  failed error2:
+    leave failed to try 1 with error2
+  leave to the caller with t1
+except ParseError in error3:
+  make t4 = Text("no: ")
+  call t5 = Join(t4, text)
+  call t6 = new Wrapped(t5)
+  call t7 = Because(t6, error3)
+  leave failed to the caller with t7
+
+in_rounds
+make t5 = []
+name out = t5
+make t6 = Int(0)
+name t7 = t6
+loop 1:
+  call t8 = Count(levels)
+  call t9 = Compare(Less)(t7, t8)
+  if not t9:
+    leave behind 1
+  name t10 = levels[t7]
+  make t11 = Int(1)
+  call t12 = Compute(Add)(t7, t11)
+  put t7 = t12
+  name level = t10
+  scope 2:
+    try 1:
+      make t13 = []
+      call t14 = reads(level, t13)
+      failed error15:
+        leave failed to try 1 with error15
+      name n = t14
+      make t16 = Int(5)
+      call t17 = Compare(Equal)(n, t16)
+      if t17:
+        leave behind 1
+    except Low in error18:
+      leave again 1
+    except High in error19:
+      name error = error19
+      name t20 = error.level
+      call t21 = Builtin(Str)(t20)
+      call Part(Append)(out, t21)
+  at last:
+    make t22 = Text(".")
+    call Part(Append)(out, t22)
+  call t23 = format "after " _(level)
+  call Part(Append)(out, t23)
+leave to the caller with out
+
+main
+make t3 = []
+name log = t3
+make t4 = Int(3)
+call t5 = by_kind(t4, log)
+make t6 = Int(-1)
+call t7 = by_kind(t6, log)
+make t8 = Int(12)
+call t9 = by_kind(t8, log)
+call Builtin(Print)(t5, t7, t9, log)
+make t10 = Int(1)
+call t11 = by_both(t10)
+make t12 = Int(-3)
+call t13 = by_both(t12)
+make t14 = Int(10)
+call t15 = by_both(t14)
+call Builtin(Print)(t11, t13, t15)
+call Part(Clear)(log)
+make t16 = Int(2)
+call t17 = outer(t16, log)
+make t18 = Int(-2)
+call t19 = outer(t18, log)
+make t20 = Int(11)
+call t21 = outer(t20, log)
+call Builtin(Print)(t17, t19, t21)
+call Builtin(Print)(log)
+make t22 = Text("4")
+make t23 = Text("x")
+make t24 = [t22, t23]
+make t25 = Int(0)
+name t26 = t25
+loop 1:
+  call t27 = Count(t24)
+  call t28 = Compare(Less)(t26, t27)
+  if not t28:
+    leave behind 1
+  name t29 = t24[t26]
+  make t30 = Int(1)
+  call t31 = Compute(Add)(t26, t30)
+  put t26 = t31
+  name text = t29
+  try 2:
+    call t32 = wrapped(text)
+    failed error33:
+      leave failed to try 2 with error33
+    call Builtin(Print)(t32)
+  except Wrapped in error34:
+    name error = error34
+    name t35 = error.message
+    call Builtin(Print)(t35)
+make t36 = Int(1)
+make t37 = Int(-1)
+make t38 = Int(12)
+make t39 = Int(5)
+make t40 = Int(7)
+make t41 = [t36, t37, t38, t39, t40]
+call t42 = in_rounds(t41)
+call Builtin(Print)(t42)
+
+Low.__str__
+name t1 = self.level
+call t2 = format "low at " _(t1)
+leave to the caller with t2
+
+High.__str__
+name t1 = self.level
+call t2 = format "high at " _(t1)
+leave to the caller with t2

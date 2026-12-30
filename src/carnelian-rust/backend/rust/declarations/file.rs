@@ -197,7 +197,8 @@ fn structures(out: &mut Rust, module: &Module, has_open_text: bool) {
         }
         cross_shown(out, one);
         records(out, one);
-        if module.helpers.contains(&Helper::Apart) {
+        // An error has its cause for itself, so there is only one of it.
+        if module.helpers.contains(&Helper::Apart) && !one.is_error {
             let fields = one.fields.iter().map(|field| field.name.as_str()).collect::<Vec<_>>();
             super::classes::apart::of_class(out, one, &fields);
         }

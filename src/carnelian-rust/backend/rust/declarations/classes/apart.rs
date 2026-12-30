@@ -13,11 +13,6 @@ pub fn of_class(out: &mut Rust, one: &Struct, fields: &[&str]) {
 
     line(0, &format!("\nimpl{generics} crn::Apart for {name}{args} {{"));
     line(1, "fn apart(&self) -> Self {");
-    if one.is_error {
-        line(2, "self.clone()");
-        line(1, "}");
-        return line(0, "}");
-    }
 
     let of = if one.is_shared { "one" } else { "self" };
     if one.is_shared {

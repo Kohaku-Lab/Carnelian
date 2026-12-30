@@ -63,7 +63,7 @@ impl<'s> Stepped<'s, '_> {
             return;
         };
         let name = match does.itself() {
-            Does::Function { name, .. } => name.clone(),
+            Does::Function { name, .. } => self.low.errors_of(name),
             Does::Method { class, name, .. } | Does::Static { class, name, .. } => {
                 format!("{class}.{name}")
             }
@@ -96,7 +96,8 @@ impl<'s> Stepped<'s, '_> {
         let all = handlers.iter().flat_map(|one| &one.errors);
         let cases: Vec<(String, String)> =
             all.map(|error| (case_name(error), self.type_of_error(error))).collect();
-        let (name, is_read) = (failed(number), true);
+        let is_unread = |one: &Caught| !self.slots.is_used(self.slots.of(one.into));
+        let (name, is_read) = (failed(number), !handlers.iter().any(is_unread));
         let types = StmtKind::OneOf { name: name.clone(), cases, is_read };
 
         self.frames.push(Frame::Catch(number));

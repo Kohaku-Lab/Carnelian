@@ -1,0 +1,116 @@
+"""Errors: which `except` has one, where it goes on, and what it was caused by."""
+
+
+class Low(Exception):
+    level: int
+
+    def __str__(self) -> str:
+        return f"low at {self.level}"
+
+
+class High(Exception):
+    level: int
+    log: list[str]
+
+    def __str__(self) -> str:
+        return f"high at {self.level}"
+
+
+class Wrapped(Exception):
+    message: str
+
+
+def reads(level: int, log: list[str]) -> int raise Low, High:
+    if level < 0:
+        raise Low(level)
+    if level > 9:
+        raise High(level, log)
+    return level
+
+
+def by_kind(level: int, log: list[str]) -> str:
+    try:
+        return f"got {reads(level, log)}"
+    except Low as error:
+        return f"low {error.level}"
+    except High as error:
+        error.log.append("high")
+        return f"high {error.level} {len(error.log)}"
+
+
+def by_both(level: int) -> str:
+    try:
+        reads(level, [])
+        text = "fine"
+    except (Low, High) as error:
+        text = "both: " + str(error)
+    return text
+
+
+def again(level: int, mutable log: list[str]) -> int raise Low, High:
+    try:
+        return reads(level, log)
+    except Low as error:
+        log.append(f"seen low {error.level}")
+        raise
+    except High as error:
+        log.append(f"seen high {error.level}")
+        raise
+    finally:
+        log.append("last")
+
+
+def outer(level: int, mutable log: list[str]) -> str:
+    try:
+        try:
+            return str(again(level, log))
+        except Low:
+            log.append("inner low")
+            raise
+        except High:
+            log.append("inner high")
+            raise
+        finally:
+            log.append("inner last")
+    except (Low, High):
+        log.append("outer")
+        return "outer"
+
+
+def wrapped(text: str) -> int raise Wrapped:
+    try:
+        return int(text)
+    except ParseError:
+        raise Wrapped("no: " + text)
+
+
+def in_rounds(levels: list[int]) -> list[str]:
+    out: list[str] = []
+    for level in levels:
+        try:
+            n = reads(level, [])
+            if n == 5:
+                break
+        except Low:
+            continue
+        except High as error:
+            out.append(str(error.level))
+        finally:
+            out.append(".")
+        out.append(f"after {level}")
+    return out
+
+
+def main():
+    log: list[str] = []
+    print(by_kind(3, log), by_kind(-1, log), by_kind(12, log), log)
+    print(by_both(1), by_both(-3), by_both(10))
+    log.clear()
+    print(outer(2, log), outer(-2, log), outer(11, log))
+    print(log)
+    for text in ["4", "x"]:
+        try:
+            print(wrapped(text))
+        except Wrapped as error:
+            print(error.message)
+    print(in_rounds([1, -1, 12, 5, 7]))

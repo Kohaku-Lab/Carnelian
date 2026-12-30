@@ -114,7 +114,7 @@ impl Lowerer<'_> {
     }
 
     /// The name under which the errors of a function are known.
-    fn errors_of(&self, function: &str) -> String {
+    pub fn errors_of(&self, function: &str) -> String {
         match self.made_by(function) {
             Some(class) => full_name(INIT, Some(class)),
             None => function.to_owned(),
