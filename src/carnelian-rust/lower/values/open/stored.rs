@@ -1,7 +1,7 @@
 //! Owning a callback and the values it needs after this call.
 
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::types::owned;
 use crate::lower::values::Rep;
 use crate::program::{self, Closure, ExprKind, VarId};

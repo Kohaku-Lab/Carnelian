@@ -159,7 +159,7 @@ pub fn start(path: &str, args: &[&str], makes: Makes, to: &mut Streams) -> io::R
 }
 
 /// The lowered entry module and the compiled Rust of every imported local file.
-type Compiled = (crate::lower::forms::Module, Vec<(std::path::PathBuf, Rust)>);
+type Compiled = (crate::form::rust::Module, Vec<(std::path::PathBuf, Rust)>);
 
 /// Checks and lowers the entry file and every local file it imports.
 fn compile_with_used(

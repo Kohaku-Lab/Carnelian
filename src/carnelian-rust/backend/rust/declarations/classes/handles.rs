@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::classes::written::{
 };
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Struct;
+use crate::form::rust::Struct;
 use crate::lower::has_upper;
 
 /// The default value of a class or a shared handle.

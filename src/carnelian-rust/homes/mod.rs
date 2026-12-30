@@ -7,16 +7,20 @@
 //! - `state`: what is known at one line, and what changes about it
 //! - `calls`: what a call gives, keeps and changes
 //! - `reach`: which types a value of a type can hold
+//! - `held`: how each thing is had, and how it goes to a step that uses it
 //! - `lent`: what a function only borrows from its caller
 //! - `refused`: what is said where a word does not hold
 
 mod calls;
 mod flow;
+mod held;
 mod lent;
 mod owners;
 mod reach;
 mod refused;
 mod state;
+
+pub use held::{Held, Homes, Kind as Home, Layer};
 
 use std::collections::BTreeMap;
 

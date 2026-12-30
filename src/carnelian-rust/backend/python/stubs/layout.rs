@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::backend::python::stubs::declarations::{HEAD, IMPORTED};
-use crate::lower::forms::Binding;
+use crate::form::rust::Binding;
 
 /// The line width of generated stubs.
 const WIDTH: usize = 100;

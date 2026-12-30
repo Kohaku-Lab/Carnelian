@@ -1,7 +1,7 @@
 //! Variables and places that get a value.
 
+use crate::form::rust::{Expr, Helper, StmtKind, Why};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::named::needs_size;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;

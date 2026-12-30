@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::check::methods_name;
+use crate::form::rust::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
 use crate::lower::declarations::classes::{boxed_info, BoxedInfo};
 use crate::lower::errors::set_names;
 use crate::lower::failing::{AtLast, Looping, Trying};
-use crate::lower::forms::{Copy, Expr, Helper, LineAt, Scan, StmtKind};
 use crate::lower::named::{shown_info, variants_of, writes_open_text, ShownInfo};
 use crate::lower::names::{choose, const_name, type_name, RustKind};
 use crate::lower::plan::Plan;

@@ -1,6 +1,6 @@
 //! A `match` that gives a value to one name.
 
-use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 
 /// `let name; match ... { ... => name = value }` as `let name = match ... { ... => value };`.
 pub fn give_from_match(lines: Vec<Stmt>) -> Vec<Stmt> {

@@ -3,7 +3,7 @@
 use crate::backend::rust::declarations::classes::written::has_lower_type_param;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::Struct;
+use crate::form::rust::Struct;
 
 /// Writes how an object is written as text, which is how the program makes it.
 pub fn shown(out: &mut Rust, one: &Struct, is_foreign: bool, goes_round: bool) {

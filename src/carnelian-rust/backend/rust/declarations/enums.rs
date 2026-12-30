@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::{Enum, Field, Variant};
+use crate::form::rust::{Enum, Field, Variant};
 use crate::lower::{has_upper, is_lower_type};
 
 /// Writes an enum with its variants and methods.

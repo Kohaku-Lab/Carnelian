@@ -218,6 +218,7 @@ impl Writer {
             let one = self.value(value);
             let is_changed =
                 at < last && !matches!(value.kind, ExprKind::Text(_) | ExprKind::Int(_));
+
             if is_changed {
                 let does = Does::Format(vec![Err((**spec).clone())]);
                 args.push(self.call(does, vec![one], Type::Str));

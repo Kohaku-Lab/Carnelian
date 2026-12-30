@@ -1,6 +1,6 @@
 //! A `try` around one call, which a `match` says without a label.
 
-use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
+use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 use crate::program;
 use crate::source::Span;
 use crate::types::Type;

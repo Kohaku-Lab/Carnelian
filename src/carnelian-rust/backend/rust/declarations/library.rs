@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Standard;
+use crate::form::rust::Standard;
 use crate::lower::name;
 use crate::stdlib::ROOT;
 

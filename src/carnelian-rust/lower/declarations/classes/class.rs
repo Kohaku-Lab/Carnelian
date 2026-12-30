@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::form::rust::{Expr, Field, Function, Struct};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Field, Function, Struct};
 use crate::lower::names::{data_name, field_name, handle_name};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_held};

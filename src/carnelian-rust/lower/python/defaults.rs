@@ -1,6 +1,6 @@
 //! Defaults of parameters, as the binding of a file sees them.
 
-use crate::lower::forms::{Expr, Way};
+use crate::form::rust::{Expr, Way};
 use crate::lower::stepped::shared;
 use crate::program::{self, ExprKind};
 use crate::types::is_of_project;

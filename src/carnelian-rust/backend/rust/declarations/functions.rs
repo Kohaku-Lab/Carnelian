@@ -3,7 +3,7 @@
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::statements::block;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Function;
+use crate::form::rust::Function;
 use crate::program::by_steps;
 
 /// Writes a function that stands `deep` steps from the left edge.

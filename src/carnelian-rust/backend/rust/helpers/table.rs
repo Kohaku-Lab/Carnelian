@@ -1,6 +1,6 @@
 //! Every helper: what it is called, and its Rust.
 
-use crate::lower::forms::Helper;
+use crate::form::rust::Helper;
 
 /// A helper with its name in the module `crn`, and its Rust, in which `{FILE}` stands where the name
 /// of the `.crn` file belongs.

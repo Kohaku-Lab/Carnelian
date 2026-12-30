@@ -2,11 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use crate::lower::declarations::Lowerer;
-use crate::lower::errors::{case_name, full_name};
-use crate::lower::forms::{
+use crate::form::rust::{
     Binding, Helper, Owns, PyClass, PyDefault, PyEnum, PyFunction, PyParam, Way,
 };
+use crate::lower::declarations::Lowerer;
+use crate::lower::errors::{case_name, full_name};
 use crate::lower::names::{data_name, field_name, handle_name, method_name, name};
 use crate::lower::python::defaults::{inside, shared_literal, shown, with_default};
 use crate::lower::python::enums::{from_near, in_python, outside, python_consts, scalars, uses};

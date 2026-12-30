@@ -1,7 +1,7 @@
 //! Trimming, partitioning, and splitting methods of texts.
 
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind};
 use crate::source::Span;

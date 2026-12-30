@@ -1,7 +1,7 @@
 //! Dicts and sets.
 
+use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::types::owned;
 use crate::lower::values::collections::comprehensions::{in_a_block, new};
 use crate::program::{self, ExprKind};

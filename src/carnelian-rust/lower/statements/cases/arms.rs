@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
+use crate::form::rust::{self, Expr, Sign, Stmt, StmtKind, Why};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{self, Expr, Sign, Stmt, StmtKind, Why};
 use crate::lower::plan::every_value;
 use crate::lower::statements::cases::patterns::{By, Pattern};
 use crate::lower::statements::in_tuple;
@@ -95,7 +95,7 @@ impl Lowerer<'_> {
         arm: &Arm,
         subjects: &Subjects,
         lines: &mut Vec<StmtKind>,
-    ) -> Vec<forms::Arm> {
+    ) -> Vec<rust::Arm> {
         let mut used = HashSet::new();
         every_value(&arm.body, &mut |value| used.extend(value.vars()));
         used.extend(arm.guard.iter().flat_map(program::Expr::vars));
@@ -130,7 +130,7 @@ impl Lowerer<'_> {
             let mut body = self.own_names(arm, subjects, &used, &found.boxed);
             body.extend(self.block(&arm.body));
             self.derefs.retain(|var| !arm.case.vars().contains(var));
-            sides.push(forms::Arm { pattern, guard, body });
+            sides.push(rust::Arm { pattern, guard, body });
             found.boxed.clear();
             if !found.advance() {
                 return sides;

@@ -1,6 +1,6 @@
 //! Short ways to make a value of others.
 
-use crate::lower::forms::{Expr, Sign};
+use crate::form::rust::{Expr, Sign};
 use crate::program::Comparison;
 
 impl Expr {

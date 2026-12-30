@@ -4,7 +4,7 @@ use crate::backend::python::classes::{class_attrs, shared};
 use crate::backend::python::functions::{function, given, signature, taken};
 use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
-use crate::lower::forms::{PyEnum, PyVariant};
+use crate::form::rust::{PyEnum, PyVariant};
 
 /// What the class of every enum has.
 const EVERY: &str = include_str!("sources/enums/every.rs");

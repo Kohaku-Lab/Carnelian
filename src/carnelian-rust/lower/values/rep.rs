@@ -1,6 +1,6 @@
 //! How a value is held.
 
-use crate::lower::forms::Expr;
+use crate::form::rust::Expr;
 use crate::lower::names::copy_name;
 use crate::lower::types::{any_name, is_part};
 use crate::types::Type;

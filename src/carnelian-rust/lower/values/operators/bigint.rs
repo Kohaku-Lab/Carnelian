@@ -1,7 +1,7 @@
 //! Arithmetic on integers of arbitrary size.
 
+use crate::form::rust::{Expr, Helper, Sign};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Sign};
 use crate::program::{self, Op};
 use crate::source::Span;
 use crate::types::Type;

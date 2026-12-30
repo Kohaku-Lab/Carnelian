@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::form::rust::{Binding, PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Binding, PyConst, PyEnum, PyFunction, PyNear, PyVariant, Way};
 use crate::lower::names::{const_name, data_name, handle_name, name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::program::{by_steps, is_public, Const, Enum, Program};

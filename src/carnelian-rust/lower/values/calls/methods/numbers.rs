@@ -1,7 +1,7 @@
 //! Methods of ints, floats, and homogeneous tuples.
 
+use crate::form::rust::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Sign, Stmt, StmtKind};
 use crate::lower::values::{text, Rep};
 use crate::program::{self, Comparison, ExprKind, Op};
 use crate::source::Span;

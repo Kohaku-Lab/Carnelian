@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::backend::rust::helpers::table::row;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Helper;
+use crate::form::rust::Helper;
 
 /// How a file calls a helper.
 pub fn path(helper: Helper) -> String {

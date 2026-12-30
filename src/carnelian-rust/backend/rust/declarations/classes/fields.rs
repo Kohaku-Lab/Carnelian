@@ -1,7 +1,7 @@
 //! Text fields for standard values and enum variants without data.
 
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Enum, Record, Variant};
+use crate::form::rust::{Enum, Record, Variant};
 use crate::source::Span;
 
 /// Reads and writes a variant under its name in the source.

@@ -1,7 +1,7 @@
 //! Which of two values comes first.
 
+use crate::form::rust::{Expr, Helper};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
 use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::{owned, read};
 use crate::lower::values::{Lowered, Rep};

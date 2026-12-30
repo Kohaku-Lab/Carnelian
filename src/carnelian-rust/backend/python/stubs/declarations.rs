@@ -2,7 +2,7 @@
 
 use crate::backend::python::stubs::layout::{declarations, imports, match_args, signature};
 use crate::backend::python::stubs::literals::literal;
-use crate::lower::forms::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
+use crate::form::rust::{Binding, Owns, PyClass, PyEnum, PyFunction, PyParam};
 use crate::program::MethodKind;
 use crate::program::Passing;
 use crate::types::Type;

@@ -1,7 +1,7 @@
 //! Tuple bindings and exact-length slice patterns, checked before assigning to existing places.
 
+use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, StmtKind};
 use crate::lower::named::needs_size;
 use crate::lower::statements::in_tuple;
 use crate::lower::types::owned;

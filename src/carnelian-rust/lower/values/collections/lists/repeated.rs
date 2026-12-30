@@ -1,7 +1,7 @@
 //! Lists and texts that hold the same several times.
 
+use crate::form::rust::{Expr, Helper};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::collections::best::better;
 use crate::program::{self, ExprKind};
 use crate::types::Type;

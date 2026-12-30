@@ -1,7 +1,7 @@
 //! Blocks, and one line of them.
 
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::statements::cases::give_from_match;
 use crate::program::{self, ExprKind};
 use crate::types::Type;

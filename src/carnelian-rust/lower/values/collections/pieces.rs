@@ -1,7 +1,7 @@
 //! Pieces of a text, where nobody needs texts of their own.
 
+use crate::form::rust::{Expr, Helper};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
 use crate::lower::values::collections::lists::is_owned_temp;
 use crate::lower::values::{text, Rep};
 use crate::program::{self, ExprKind, Sort, Source};

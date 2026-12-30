@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::together::{norm_path, relative, resolve_near};
-use crate::lower::forms::Module;
+use crate::form::rust::Module;
 use crate::program::Program;
 use crate::source::SourceFile;
 use crate::stdlib::{Direction, ROOT};

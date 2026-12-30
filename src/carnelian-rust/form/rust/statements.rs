@@ -1,6 +1,6 @@
 //! The lines of a function.
 
-use crate::lower::forms::{Expr, Sign};
+use crate::form::rust::{Expr, Sign};
 use crate::source::Span;
 
 /// A line, and the part of the `.crn` file it comes from.

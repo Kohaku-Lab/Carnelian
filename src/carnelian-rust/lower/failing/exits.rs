@@ -1,7 +1,7 @@
 //! Ways out of a `try`, of a loop and of a function.
 
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::statements::apart;
 use crate::program::{self, Exit, ExprKind, FileCall, RustName};
 use crate::source::Span;

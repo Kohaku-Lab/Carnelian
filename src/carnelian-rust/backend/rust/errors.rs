@@ -2,7 +2,7 @@
 
 use crate::backend::rust::declarations::public;
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{ErrorSet, Struct};
+use crate::form::rust::{ErrorSet, Struct};
 use crate::lower::{has_upper, is_lower_type};
 
 /// The type of what caused an error.
@@ -13,7 +13,7 @@ pub fn error(out: &mut Rust, one: &Struct) {
     let origin = Some(one.span);
     let (public, name) = (public(one.public), &one.name);
 
-    let list = |form: fn(&crate::lower::forms::Field) -> String| -> Vec<String> {
+    let list = |form: fn(&crate::form::rust::Field) -> String| -> Vec<String> {
         one.fields.iter().map(form).collect()
     };
     let params = list(|field| format!("{}: {}", field.local, field.ty)).join(", ");

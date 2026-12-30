@@ -1,7 +1,7 @@
 //! `xs.sort(key=..., reverse=...)`.
 
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::statements::apart;
 use crate::lower::values::collections::orders::needs_partial_order;
 use crate::lower::values::{Lowered, Rep};

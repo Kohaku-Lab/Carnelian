@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::lower::forms::{
+use crate::form::rust::{
     Added, Binding, Const, Contract, Copy, Enum, ErrorSet, Function, Helper, Kinds, Scan, Struct,
 };
 use crate::program::{CopiedSpan, Needs};

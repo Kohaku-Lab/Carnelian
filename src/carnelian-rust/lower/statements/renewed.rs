@@ -1,7 +1,7 @@
 //! Entries of a dict that get a value made of the one before, which looks for the key once.
 
+use crate::form::rust::{Expr, Helper, StmtKind, Why};
 use crate::lower::declarations::{asked_place, AskedPlace, Lowerer};
-use crate::lower::forms::{Expr, Helper, StmtKind, Why};
 use crate::lower::names::name as rust_name;
 use crate::lower::plan::place as in_memory;
 use crate::lower::statements::assign::{computes, has_exit, join_parts};

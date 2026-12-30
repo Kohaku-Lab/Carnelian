@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use crate::check::methods_name;
-use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{
+use crate::form::rust::{
     Abilities, Added, Contract, Expr, Function, Helper, Kinds, Stmt, StmtKind,
 };
+use crate::lower::declarations::Lowerer;
 use crate::lower::names::{method_name, name, path, type_name};
 use crate::lower::types::{any_name, handed_over, is_part, owned, read};
 use crate::program::{self, is_public, Class, Program, Says};

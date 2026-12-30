@@ -1,7 +1,7 @@
 //! Operators for ints whose result always fits.
 
+use crate::form::rust::{Expr, Sign};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Sign};
 use crate::lower::values::sized;
 use crate::program::{self, ExprKind, Op};
 

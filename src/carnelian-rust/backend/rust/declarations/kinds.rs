@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::classes::apart;
 use crate::backend::rust::declarations::functions::{head, public};
 use crate::backend::rust::declarations::open::{copied, test_type};
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::Kinds;
+use crate::form::rust::Kinds;
 use crate::source::Span;
 
 /// Writes the trait of a class of which the program says `any`, and that every kind of it has that.

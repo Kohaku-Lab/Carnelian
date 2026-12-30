@@ -1,7 +1,7 @@
 //! Enums and values written as text.
 
+use crate::form::rust::{Enum, Expr, Field, Helper, Union, Variant};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Enum, Expr, Field, Helper, Union, Variant};
 use crate::lower::names::{name, type_name, variant_name};
 use crate::lower::types::owned;
 use crate::lower::values::calls::{has_bytes, wrap_held};

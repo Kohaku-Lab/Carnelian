@@ -1,7 +1,7 @@
 //! What the fields of an object begin with.
 
+use crate::form::rust::Expr;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
 use crate::lower::stepped::{is_pointed, is_shared, shared};
 use crate::program::{self, by_steps};
 use crate::types::Type;

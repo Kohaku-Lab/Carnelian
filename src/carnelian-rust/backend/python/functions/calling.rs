@@ -6,7 +6,7 @@ use crate::backend::python::functions::special::{
 };
 use crate::backend::rust::values::value;
 use crate::backend::rust::{doc, Rust};
-use crate::lower::forms::{Owns, PyFunction, PyParam, Way};
+use crate::form::rust::{Owns, PyFunction, PyParam, Way};
 use crate::program::{by_steps, MethodKind, Passing};
 use crate::types::Type;
 

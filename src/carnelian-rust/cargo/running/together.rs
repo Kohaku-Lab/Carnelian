@@ -11,7 +11,7 @@ use crate::cargo::library::Library;
 use crate::cargo::messages::Map;
 use crate::cargo::Crates;
 use crate::diagnostics::Diagnostic;
-use crate::lower::forms::{Module, Standard};
+use crate::form::rust::{Module, Standard};
 use crate::lower::{lower, module_name as rust_module};
 use crate::program::{is_public, Needs, Program};
 use crate::source::SourceFile;

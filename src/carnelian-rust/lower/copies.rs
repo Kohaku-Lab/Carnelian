@@ -1,7 +1,7 @@
 //! Copies: where a value has to be made a second time, and the notes about it for `carnelian explain`.
 
+use crate::form::rust::{Copy, Expr, Scan, Why};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Copy, Expr, Scan, Why};
 use crate::lower::plan::Origin;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind, Mode, Role, VarId};

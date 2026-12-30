@@ -1,7 +1,7 @@
 //! Values whose type is chosen later or is any of several, and the object that `__init__` makes.
 
+use crate::form::rust::Expr;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
 use crate::lower::names::field_name;
 use crate::lower::types::owned;
 use crate::lower::values::Rep;

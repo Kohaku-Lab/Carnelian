@@ -1,7 +1,7 @@
 //! `min` and `max`.
 
+use crate::form::rust::{Expr, Helper};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper};
 use crate::lower::stepped::is_shared;
 use crate::lower::values::{Lowered, Rep};
 use crate::program::{self, ExprKind};

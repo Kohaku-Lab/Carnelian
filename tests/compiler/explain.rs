@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use carnelian::cli::run;
-use carnelian::lower::forms::Module;
+use carnelian::form::rust::Module;
 use carnelian::source::{SourceFile, Span};
 use carnelian::{forms, rust, Crates};
 

@@ -1,7 +1,7 @@
 //! Record fields and the bounds of functions that read and write them.
 
+use crate::form::rust::{Helper, Record, RecordField, Struct};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Helper, Record, RecordField, Struct};
 use crate::lower::names::field_name;
 use crate::program::{is_public, Class, Function, Program};
 use crate::stdlib::{field_parser, Direction};

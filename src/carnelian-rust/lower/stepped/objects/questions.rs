@@ -1,6 +1,6 @@
 //! What is asked before something moves that a name may stand for.
 
-use crate::lower::forms::Expr;
+use crate::form::rust::Expr;
 use crate::lower::plan::Question;
 use crate::lower::stepped::Stepped;
 use crate::steps::{Does, Slot};

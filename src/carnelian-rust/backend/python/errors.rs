@@ -1,7 +1,7 @@
 //! Errors: what Rust gives becomes an exception, with what caused it.
 
 use crate::backend::rust::Rust;
-use crate::lower::forms::{Binding, PyClass, PyFunction};
+use crate::form::rust::{Binding, PyClass, PyFunction};
 
 /// Writes the exceptions, and how an error becomes one.
 pub fn errors(out: &mut Rust, one: &Binding) {

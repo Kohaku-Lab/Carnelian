@@ -1,7 +1,7 @@
 //! What a function lends, for whoever calls it and for the function itself.
 
+use crate::form::rust::{Expr, Stmt, StmtKind, Why};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt, StmtKind, Why};
 use crate::lower::types::owned;
 use crate::lower::values::{or_other, Lowered, Rep};
 use crate::program::{self, ExprKind, Lent};

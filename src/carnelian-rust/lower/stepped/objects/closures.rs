@@ -1,6 +1,6 @@
 //! A callable value with its own parameters, body and captured slots.
 
-use crate::lower::forms::{Expr, Stmt, StmtKind};
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::stepped::Stepped;
 use crate::lower::types::{handed_over, owned, read, viewed};
 use crate::program::Mode;
@@ -44,6 +44,7 @@ impl<'s> Stepped<'s, '_> {
                     _ if arg.is_open => format!("&{}", owned(&arg.ty)),
                     _ => read(&arg.ty),
                 };
+
                 let name = self.name(slot);
                 if arg.is_open && arg.ty.is_plain() {
                     body.push(self.binding(slot, Expr::name(&name).deref()));
@@ -60,6 +61,7 @@ impl<'s> Stepped<'s, '_> {
         }
         let function = Box::new(function);
         let stored = Expr::Stored { function, ty: None };
+
         let value = if retained { stored } else { Expr::call("std::rc::Rc::new", stored) };
         let made = if bindings.is_empty() {
             value
@@ -78,6 +80,7 @@ impl<'s> Stepped<'s, '_> {
         raises: Option<String>,
     ) -> Option<String> {
         let frames = std::mem::take(&mut self.frames);
+
         let outside = std::mem::replace(&mut self.low.raises, raises);
         let several = std::mem::take(&mut self.low.raises_several);
         let result =

@@ -6,7 +6,7 @@ use crate::backend::python::errors::errors;
 use crate::backend::python::functions::function;
 use crate::backend::python::template::{body, filled};
 use crate::backend::rust::Rust;
-use crate::lower::forms::{Binding, PyNear};
+use crate::form::rust::{Binding, PyNear};
 use crate::program::by_steps;
 use crate::types::Type;
 

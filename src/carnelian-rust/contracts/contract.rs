@@ -1,0 +1,129 @@
+//! What one operation does with what it gets, and how Rust writes it.
+
+/// What an operation does with one argument.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// It looks at it while it runs.
+    Look,
+    /// It changes it while it runs.
+    Change,
+    /// Somebody has the same object after it.
+    Keep,
+    /// It gets the thing itself, and nobody else has it.
+    Take,
+}
+
+/// Which things in the first argument have another place afterwards, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moves {
+    Nothing,
+    /// The last one.
+    Last,
+    /// The one with the number in this argument, and all behind it.
+    Behind(usize),
+    /// The one for the key in this argument.
+    Key(usize),
+    All,
+}
+
+/// What comes of an operation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gives {
+    Nothing,
+    /// A value that never changes.
+    Value,
+    /// Something new that nobody else has.
+    New,
+    /// Something new with the same things in it that are in the arguments.
+    Shared,
+    /// What stands in this argument.
+    Part(usize),
+    /// This argument, or what stands in the first one.
+    PartOr(usize),
+    /// One of the arguments.
+    OneOf,
+    /// A stretch of the text or the bytes in this argument.
+    Piece(usize),
+}
+
+/// A method of a class of the program that runs meanwhile, where the class has one of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runs {
+    Equals,
+    Hashes,
+    Orders,
+    Shows,
+    /// A function that the program gives.
+    Calls,
+}
+
+/// An operation: a row of the table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Contract {
+    /// For each argument. The last one stands for all behind it.
+    pub uses: Vec<Use>,
+    pub moves: Moves,
+    pub gives: Gives,
+    pub runs: &'static [Runs],
+    /// Whether it may give an error of the language instead.
+    pub fails: bool,
+    /// The Rust, with `{0}` for the first argument, `{*}` for all of them, `{1|-1}` for one that may be
+    /// missing, `{&1}` for one that is only compared, `{?1}` for an `Option` of it, and `{line}` for the
+    /// place that a stop names. A word such as `{0:shown}` or `{order}` stands for what the type decides
+    /// all the way down. It is empty for what `steps` writes as steps of its own.
+    pub rust: &'static str,
+}
+
+impl Contract {
+    /// An operation that looks at everything and gives a value.
+    pub fn of(rust: &'static str) -> Self {
+        let (moves, gives) = (Moves::Nothing, Gives::Value);
+        Self { uses: vec![Use::Look], moves, gives, runs: &[], fails: false, rust }
+    }
+
+    /// The same for one that changes the first argument and gives nothing.
+    pub fn change(rust: &'static str) -> Self {
+        Self::of(rust).uses(&[Use::Change, Use::Look]).gives(Gives::Nothing)
+    }
+
+    /// What it does with each argument.
+    pub fn uses(mut self, uses: &[Use]) -> Self {
+        self.uses = uses.to_vec();
+        self
+    }
+
+    /// What comes of it.
+    pub fn gives(mut self, gives: Gives) -> Self {
+        self.gives = gives;
+        self
+    }
+
+    /// What has another place afterwards.
+    pub fn moves(mut self, moves: Moves) -> Self {
+        self.moves = moves;
+        self
+    }
+
+    /// The methods of the program that it may run.
+    pub fn runs(mut self, runs: &'static [Runs]) -> Self {
+        self.runs = runs;
+        self
+    }
+
+    /// It may give an error.
+    pub fn fails(mut self) -> Self {
+        self.fails = true;
+        self
+    }
+
+    /// What it does with the argument at a place.
+    pub fn use_of(&self, at: usize) -> Use {
+        let last = self.uses.last().copied().unwrap_or(Use::Look);
+        self.uses.get(at).copied().unwrap_or(last)
+    }
+
+    /// Whether it may stop the program, with the line that it stands in.
+    pub fn stops(&self) -> bool {
+        self.rust.contains("{line}")
+    }
+}

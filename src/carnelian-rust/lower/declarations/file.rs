@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::form::rust::{Enum, Helper, Module, Record, Standard, Struct};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Enum, Helper, Module, Record, Standard, Struct};
 use crate::lower::names::{handle_name, type_name};
 use crate::lower::types::owned;
 use crate::program::{self, Program};

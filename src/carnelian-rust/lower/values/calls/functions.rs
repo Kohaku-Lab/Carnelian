@@ -1,7 +1,7 @@
 //! Functions, classes and methods of the program.
 
+use crate::form::rust::{Expr, Stmt};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Stmt};
 use crate::lower::names::{field_name, method_name, type_name};
 use crate::lower::types::owned;
 use crate::lower::values::{sized, Rep};

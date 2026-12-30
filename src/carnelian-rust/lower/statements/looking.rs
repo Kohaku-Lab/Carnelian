@@ -1,7 +1,7 @@
 //! Names that are references to something that stays where it is.
 
+use crate::form::rust::{Expr, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, StmtKind};
 use crate::lower::types::lent;
 use crate::lower::values::Rep;
 use crate::program::{self, ExprKind, VarId};

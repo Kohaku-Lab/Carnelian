@@ -1,7 +1,7 @@
 //! Lazy iterator adapters for map and filter.
 
+use crate::form::rust::Expr;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
 use crate::lower::values::collections::walking::items::{By, Walk};
 use crate::program::Comprehension;
 

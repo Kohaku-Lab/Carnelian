@@ -6,7 +6,7 @@ mod edits;
 mod items;
 mod kinds;
 
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::names::method_name;
 use crate::lower::stepped::calls::crates::is_file;
 use crate::lower::stepped::calls::kinds::{gives_an_item, is_fallible};
@@ -163,6 +163,7 @@ impl Stepped<'_, '_> {
     fn cloned(&mut self, slot: Slot) -> (Expr, Keeps) {
         // What is only lent is no object of its own, and its copy is one.
         let kept = &self.body.slots[self.slots.of(slot)];
+
         let data = if is_place(kept) {
             Expr::Name(self.name(slot)).method("borrow", vec![]).deref().borrow()
         } else if kept.is_view && matches!(kept.ty, Type::List(_)) {

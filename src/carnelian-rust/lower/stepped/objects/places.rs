@@ -1,6 +1,6 @@
 //! New things, names for what is there, and new values for a place.
 
-use crate::lower::forms::{Expr, Helper, StmtKind};
+use crate::form::rust::{Expr, Helper, StmtKind};
 use crate::lower::names::{data_name, field_name};
 use crate::lower::stepped::{is_shared, shared_as, Stepped};
 use crate::program::{self, ConstRef, ExprKind};
@@ -134,6 +134,7 @@ impl<'s> Stepped<'s, '_> {
                 let line = self.low.line(self.span);
                 self.low.help(Helper::Item, vec![of, at, line])
             }
+
             _ => {
                 let value = self.at(place, &ty);
                 self.low.owned(&value)
@@ -244,6 +245,7 @@ impl<'s> Stepped<'s, '_> {
                 let place = Expr::Field { of: Box::new(of), name: at.to_string() };
                 StmtKind::Assign { place, value }
             }
+
             Link::Field(field) => {
                 let name = self.low.field_of(&self.local(place.root), field);
                 let of = match self.low.is_own_field(&self.body.slots[place.root].ty, field) {

@@ -4,17 +4,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The modules from the bottom to the top. One may use those before it.
-const LAYERS: [&str; 15] = [
+const LAYERS: [&str; 17] = [
     "source",
     "diagnostics",
     "syntax",
     "stdlib",
     "types",
     "imports",
+    "contracts",
     "program",
     "check",
     "steps",
     "homes",
+    "form",
     "lower",
     "backend",
     "cargo",

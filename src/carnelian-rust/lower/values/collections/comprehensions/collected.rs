@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
+use crate::form::rust::{Expr, Sign, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Sign, Stmt, StmtKind};
 use crate::lower::values::Rep;
 use crate::program::{self, Comprehension, Each, ExprKind, Logic, Slot, Source};
 

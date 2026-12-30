@@ -1,6 +1,6 @@
 //! Methods such as `__add__`, which Python calls by itself and asks for something of its own.
 
-use crate::lower::forms::PyFunction;
+use crate::form::rust::PyFunction;
 
 /// Whether Python calls a method by itself. PyO3 knows it by its name then.
 pub fn is_special(one: &PyFunction) -> bool {

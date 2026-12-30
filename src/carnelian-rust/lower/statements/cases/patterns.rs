@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
+use crate::form::rust::{Expr, Sign};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Sign};
 use crate::lower::names::{name, type_name, variant_name};
 use crate::lower::statements::in_tuple;
 use crate::lower::values::Rep;

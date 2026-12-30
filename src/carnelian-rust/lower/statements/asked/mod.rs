@@ -5,8 +5,8 @@ mod scan;
 
 use std::collections::HashSet;
 
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::{asked_place, AskedPlace, Lowerer};
-use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::plan::lent_roots;
 use crate::lower::values::{or_other, text, Rep};
 use crate::program::{self, ExprKind};

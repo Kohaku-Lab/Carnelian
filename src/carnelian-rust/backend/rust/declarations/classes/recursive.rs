@@ -1,7 +1,7 @@
 //! Iterative `Drop`, `Clone`, and `PartialEq` for self-recursive structs (`Option<Box<Self>>`).
 
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Field, Struct};
+use crate::form::rust::{Field, Struct};
 
 /// Writes iterative `Drop`, `Clone`, and (when structural equality applies) `PartialEq`.
 pub fn impls(out: &mut Rust, one: &Struct) {

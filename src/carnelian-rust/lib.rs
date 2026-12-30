@@ -8,10 +8,12 @@
 //! - stdlib: the embedded Carnelian modules
 //! - types: types, signatures and the built-in functions
 //! - imports: the public API of Rust crates, as signatures
+//! - contracts: what every operation does with what it gets, and how Rust writes it
 //! - program: a program whose names and types are settled
 //! - check: tree to program, with every rule of the language
 //! - steps: program to what it does, one thing after the other
 //! - homes: whether what a program says about its objects holds, by its steps
+//! - form: the few forms of Rust that a program becomes
 //! - lower: program to the few forms the backends know
 //! - backend: Rust source, and its Python binding
 //! - cargo: runs cargo and maturin, and brings their errors back to the `.crn` file
@@ -22,7 +24,9 @@ pub mod backend;
 pub mod cargo;
 pub mod check;
 pub mod cli;
+pub mod contracts;
 pub mod diagnostics;
+pub mod form;
 pub mod homes;
 pub mod imports;
 pub mod lower;
@@ -42,8 +46,8 @@ pub use cargo::{build, eject, Crates};
 use cargo::{Found, Offered};
 use check::{moved, near_path, Exports, Near};
 use diagnostics::Diagnostic;
+use form::rust::Module;
 use homes::Lends;
-use lower::forms::Module;
 use program::{Library, Program};
 use source::SourceFile;
 use syntax::tree::Import;

@@ -1,7 +1,7 @@
 //! Constants of a file, class or enum and the expressions that read them.
 
+use crate::form::rust::{Const, Expr, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Const, Expr, StmtKind};
 use crate::lower::names::{const_name, name, path};
 use crate::lower::stepped::is_shared;
 use crate::lower::types::owned;

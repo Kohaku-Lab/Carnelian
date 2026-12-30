@@ -1,6 +1,6 @@
 //! How Python gives an argument.
 
-use crate::lower::forms::Way;
+use crate::form::rust::Way;
 use crate::program::{by_steps, Mode, Param};
 use crate::types::Type;
 

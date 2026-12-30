@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::lower::forms::{Function, Struct};
+use crate::form::rust::{Function, Struct};
 
 /// Replaces repeated signature types in function parameters, results and fields.
 pub fn aliases(

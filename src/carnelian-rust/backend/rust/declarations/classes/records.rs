@@ -2,7 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::Struct;
+use crate::form::rust::Struct;
 
 /// Writes just the directions a program uses.
 pub fn records(out: &mut Rust, class: &Struct) {

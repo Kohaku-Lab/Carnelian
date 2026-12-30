@@ -1,7 +1,7 @@
 //! Entries and slices that are taken out, and slices that get other items.
 
+use crate::form::rust::{Expr, Helper, Stmt, StmtKind};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Helper, Stmt, StmtKind};
 use crate::program::{self, ExprKind};
 use crate::source::Span;
 

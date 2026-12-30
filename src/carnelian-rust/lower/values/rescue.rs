@@ -1,9 +1,9 @@
 //! What happens when a value cannot be had.
 
 use crate::check::INIT;
+use crate::form::rust::{Expr, Helper};
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{case_name, full_name, PARSE};
-use crate::lower::forms::{Expr, Helper};
 use crate::program::{self, Exit, ExprKind, Rescue};
 use crate::source::Span;
 use crate::types::Type;

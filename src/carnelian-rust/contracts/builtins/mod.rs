@@ -1,0 +1,25 @@
+//! The operations of the language, a row for each.
+
+mod collections;
+mod functions;
+mod operators;
+mod texts;
+
+use crate::contracts::contract::Contract;
+use crate::types::builtins::Method;
+use crate::types::Type;
+
+pub use functions::of_function;
+pub use operators::of_operator;
+
+/// A method of a type of the language, with so many arguments besides what it belongs to.
+pub fn of_method(method: Method, of: &Type, count: usize) -> Option<Contract> {
+    match of {
+        Type::List(_) => collections::of_list(method),
+        Type::Dict(..) => collections::of_dict(method),
+        Type::Set(_) => collections::of_set(method),
+        Type::Str => texts::of_text(method, count),
+        Type::Bytes => texts::of_bytes(method),
+        _ => texts::of_number(method),
+    }
+}

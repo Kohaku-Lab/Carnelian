@@ -12,7 +12,7 @@ use crate::backend::rust::errors::{error, error_set, parse_error};
 use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
-use crate::lower::forms::{Const, Expr, Helper, Module};
+use crate::form::rust::{Const, Expr, Helper, Module};
 use crate::lower::is_lower_type;
 use crate::source::SourceFile;
 

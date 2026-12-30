@@ -3,7 +3,7 @@
 use crate::backend::python::functions::{around, call, function, given, signature, taken};
 use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
-use crate::lower::forms::{PyClass, PyConst, PyFunction, PyParam};
+use crate::form::rust::{PyClass, PyConst, PyFunction, PyParam};
 use crate::lower::is_lower_type;
 use crate::program::by_steps;
 

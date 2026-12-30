@@ -1,7 +1,7 @@
 //! Variables that are pointers: to look into what they point to, or to have it, too.
 
+use crate::form::rust::Expr;
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::Expr;
 use crate::lower::names::handle_name;
 use crate::program::{self, by_steps, ExprKind, VarId};
 use crate::types::Type;

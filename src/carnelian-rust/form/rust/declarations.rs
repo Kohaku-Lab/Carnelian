@@ -1,6 +1,6 @@
 //! The types and functions of a file.
 
-use crate::lower::forms::{Expr, Stmt};
+use crate::form::rust::{Expr, Stmt};
 use crate::source::Span;
 
 /// `struct name { fields }`, with a function `new` that takes a value for each field.

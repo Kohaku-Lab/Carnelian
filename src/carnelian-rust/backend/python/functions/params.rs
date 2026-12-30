@@ -1,7 +1,7 @@
 //! Parameters, as Python sees them and as they come over.
 
 use crate::backend::rust::values::value;
-use crate::lower::forms::{PyParam, Way};
+use crate::form::rust::{PyParam, Way};
 use crate::program::Passing;
 
 /// `#[pyo3(signature = ..., text_signature = ...)]`, with `me` before the parameters that Python sees.

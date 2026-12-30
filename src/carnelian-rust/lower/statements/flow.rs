@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
+use crate::form::rust::{Expr, Stmt, StmtKind};
 use crate::lower::declarations::{asked_place, Lowerer};
-use crate::lower::forms::{Expr, Stmt, StmtKind};
 use crate::lower::names::name as rust_name;
 use crate::lower::plan::every_value;
 use crate::lower::statements::assign::unbox_option;

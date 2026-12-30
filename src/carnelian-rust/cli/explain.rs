@@ -6,7 +6,7 @@ use crate::cargo::{Crates, Shared};
 use crate::cli::files::{read, say};
 use crate::cli::run::{Streams, DONE, FAILED, WRONG};
 use crate::diagnostics::{render, Diagnostic, Kind};
-use crate::lower::forms::{Copy, Module, Scan, Why};
+use crate::form::rust::{Copy, Module, Scan, Why};
 use crate::source::SourceFile;
 
 /// The longest value that a message repeats.

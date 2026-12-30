@@ -2,7 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::{closure_head, head, of_nothing, value};
-use crate::lower::forms::{Arm, Expr, Stmt, StmtKind};
+use crate::form::rust::{Arm, Expr, Stmt, StmtKind};
 use crate::source::Span;
 
 /// The most characters in a line with an iterator that is collected.

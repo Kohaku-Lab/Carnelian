@@ -1,7 +1,7 @@
 //! A union, conversions from its members and the text of each value.
 
 use crate::backend::rust::text::Rust;
-use crate::lower::forms::{Enum, Union};
+use crate::form::rust::{Enum, Union};
 
 /// Defines the union once and exposes it under each name used here.
 pub fn write(out: &mut Rust, one: &Enum, union: &Union, shown: bool) {

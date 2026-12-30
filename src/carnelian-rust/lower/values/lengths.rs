@@ -1,7 +1,7 @@
 //! Comparing how long things are, which needs no ints.
 
+use crate::form::rust::{Expr, Sign};
 use crate::lower::declarations::Lowerer;
-use crate::lower::forms::{Expr, Sign};
 use crate::program::{self, Comparison, ExprKind};
 use crate::types::builtins::Function;
 

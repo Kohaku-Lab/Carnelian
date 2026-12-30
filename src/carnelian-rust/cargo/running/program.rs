@@ -8,7 +8,7 @@ use crate::backend::rust::Rust;
 use crate::cargo::crates::Crates;
 use crate::cargo::running::project::{Makes, Project};
 use crate::cargo::running::together::together;
-use crate::lower::forms::Module;
+use crate::form::rust::Module;
 
 /// Why a program did not start.
 pub enum NoStart {

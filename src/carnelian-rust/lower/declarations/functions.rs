@@ -1,8 +1,8 @@
 //! Functions and methods.
 
+use crate::form::rust::{Function, Helper, Param};
 use crate::lower::declarations::Lowerer;
 use crate::lower::errors::{full_name, is_special};
-use crate::lower::forms::{Function, Helper, Param};
 use crate::lower::names::{has_upper, is_lower_type, method_name, name, path, type_name};
 use crate::lower::plan::Plan;
 use crate::lower::types::{handed_over, lent, owned, param, viewed};
