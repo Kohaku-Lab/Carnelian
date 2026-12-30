@@ -59,7 +59,11 @@ impl Borrowing {
 
     /// Whether nothing touches what a slot borrows from for as long as it is needed.
     pub fn stays(&self, of: &Deciding, slot: Slot) -> bool {
-        let Some(range) = self.ranges[slot] else { return true };
+        self.ranges[slot].is_none_or(|range| self.keeps(of, slot, range))
+    }
+
+    /// The same for these lines.
+    fn keeps(&self, of: &Deciding, slot: Slot, range: Range) -> bool {
         let alone = matches!(of.kinds[slot], Kind::Change(_));
 
         self.leads[slot].iter().all(|(root, is_inside)| {
@@ -71,6 +75,33 @@ impl Borrowing {
                 && of.blocks.lets_go.iter().any(|(line, one)| one == root && range.has(*line));
             !gets_another && !is_let_go && !(is_watched && touched(of, *root, range, alone))
         })
+    }
+
+    /// For each loop, the slots in it whose things stay as they are until it is over.
+    pub fn quiet(&self, of: &Deciding, held: &[Vec<(Slot, Held)>]) -> Vec<(usize, Slot)> {
+        let mut all = Vec::new();
+        for line in &of.blocks.loops {
+            let Some(range) = of.blocks.around([*line]) else { continue };
+            // What a loop goes through may only be named in the lines right before it.
+            let around = range.first.saturating_sub(3)..range.end;
+            let wants = of.uses[around].iter().flat_map(|uses| &uses.wants);
+            let mut slots: Vec<Slot> = wants.map(|(slot, _)| *slot).collect();
+            slots.sort_unstable();
+            slots.dedup();
+
+            let stays = |slot: &Slot| {
+                let gets_another = of.fills[*slot].iter().any(|(line, _)| range.has(*line));
+                let goes = |(one, held): &(Slot, Held)| {
+                    one == slot && matches!(held, Held::Move | Held::TakeOut)
+                };
+                let goes_away = held[range.first..range.end].iter().flatten().any(goes);
+                let is_object = is_object(&of.body.slots[*slot].ty);
+                let is_touched = is_object && touched(of, *slot, range, false);
+                !gets_another && !goes_away && !is_touched && self.keeps(of, *slot, range)
+            };
+            all.extend(slots.into_iter().filter(stays).map(|slot| (*line, slot)));
+        }
+        all
     }
 
     /// Whether something borrows from a slot at a line.
@@ -135,32 +166,6 @@ fn touched(of: &Deciding, slot: Slot, range: Range, alone: bool) -> bool {
             effects.any(|one| reaches(one, &types, alone, of.reach))
         }
     }
-}
-
-/// For each loop, the slots in it whose things stay as they are until it is over.
-pub fn quiet(of: &Deciding, held: &[Vec<(Slot, Held)>]) -> Vec<(usize, Slot)> {
-    let mut all = Vec::new();
-    for line in &of.blocks.loops {
-        let Some(range) = of.blocks.around([*line]) else { continue };
-        // What a loop goes through may only be named in the lines right before it.
-        let around = range.first.saturating_sub(3)..range.end;
-        let wants = of.uses[around].iter().flat_map(|uses| &uses.wants);
-        let mut slots: Vec<Slot> = wants.map(|(slot, _)| *slot).collect();
-        slots.sort_unstable();
-        slots.dedup();
-
-        let stays = |slot: &Slot| {
-            let gets_another = of.fills[*slot].iter().any(|(line, _)| range.has(*line));
-            let goes = |(one, held): &(Slot, Held)| {
-                one == slot && matches!(held, Held::Move | Held::TakeOut)
-            };
-            let goes_away = held[range.first..range.end].iter().flatten().any(goes);
-            let is_object = is_object(&of.body.slots[*slot].ty);
-            !gets_another && !goes_away && !(is_object && touched(of, *slot, range, false))
-        };
-        all.extend(slots.into_iter().filter(stays).map(|slot| (*line, slot)));
-    }
-    all
 }
 
 /// Adds a range to those of a slot, as one with all that it meets.

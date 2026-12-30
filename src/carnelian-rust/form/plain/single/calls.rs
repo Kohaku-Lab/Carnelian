@@ -89,10 +89,15 @@ impl Plain<'_> {
     fn arguments(&mut self, line: &Line, args: &[Slot], open: &[usize], from: usize) -> Vec<Expr> {
         let args = args.iter().enumerate().skip(from);
         let args = args.map(|(at, slot)| {
-            let is_small = self.body.slots[*slot].ty.is_plain();
-            match open.contains(&(at - from)) && is_small {
-                true => self.name(*slot).borrow(),
-                false => self.given(line, at),
+            let ty = &self.body.slots[*slot].ty;
+            match (open.contains(&(at - from)), ty) {
+                (true, ty) if ty.is_plain() => self.name(*slot).borrow(),
+                // What is open stands for a whole text, and not for its characters.
+                (true, Type::Str | Type::Bytes) => match self.homes.kinds[*slot] {
+                    Home::View(_) => self.another(*slot).borrow(),
+                    _ => self.name(*slot).borrow(),
+                },
+                _ => self.given(line, at),
             }
         });
         args.collect()
@@ -141,9 +146,7 @@ impl Plain<'_> {
 
     /// The type whose name stands before that of a method.
     fn owner(&self, class: &str) -> String {
-        let mut all = self.program.classes.iter().chain(&self.program.others);
-        let class_of = all.find(|one| one.name.path == class);
-        class_of.map_or_else(|| layout::type_name(class), |one| layout::handle_name(&one.name))
+        layout::owner_name(self.program, class)
     }
 }
 

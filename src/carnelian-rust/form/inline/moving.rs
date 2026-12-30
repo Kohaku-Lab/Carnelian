@@ -22,10 +22,12 @@ fn block(lines: &mut Vec<Stmt>, once: &HashSet<String>) {
     let mut at = lines.len();
     while at > 0 {
         at -= 1;
-        let StmtKind::Let { mutable: false, name, value: Some(value), .. } = &lines[at].kind else {
+        let StmtKind::Let { mutable: false, name, value: Some(value), ty } = &lines[at].kind else {
             continue;
         };
-        if !once.contains(name) {
+        // One of several classes becomes `dyn` only by the type that is said here.
+        let is_turned = ty.as_ref().is_some_and(|ty| ty.contains("dyn "));
+        if is_turned || !once.contains(name) {
             continue;
         }
 
@@ -85,6 +87,13 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
     let all = line.values();
     let Some(at) = all.iter().position(|one| find(one, name, &mut before)) else { return false };
 
+    // What a loop goes through stays as it is, also when a name in it gets another value.
+    if let StmtKind::For { body, .. } = line {
+        if gets_another(body, value) {
+            return false;
+        }
+    }
+
     // A value that nobody says the type of has to get it from the line.
     let is_whole = matches!(all[at], Expr::Name(_));
     let is_typed =
@@ -108,6 +117,16 @@ fn fits(line: &StmtKind, name: &str, value: &Expr) -> bool {
         Does::Acts => false,
     });
     is_ready && !outlives(line, name) && (!holds(value) || lets_hold(line, all[at], name, value))
+}
+
+/// Whether one of these lines gives another value to a variable that is named in `value`.
+fn gets_another(lines: &[Stmt], value: &Expr) -> bool {
+    let mut names = HashMap::new();
+    count_value(value, &mut names);
+
+    // What stands in the lines of a value counts, too.
+    let text = format!("{lines:?}");
+    names.keys().any(|name| text.contains(&format!("Assign {{ place: Name({name:?})")))
 }
 
 /// Whether a line leaves a name for something that may be inside of what only this line would have.

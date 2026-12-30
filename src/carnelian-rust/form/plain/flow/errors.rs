@@ -51,8 +51,11 @@ impl Plain<'_> {
         // Each of several goes there as what it is.
         let cases = match self.raised_by.get(&error) {
             Some(function) => self.cases_of(function),
-            None => return StmtKind::Value(self.no_rust("one of several errors")),
+            None => Vec::new(),
         };
+        if cases.is_empty() {
+            return StmtKind::Value(self.no_rust("one of several errors"));
+        }
 
         let arms = cases.into_iter().map(|(one, case)| {
             let is_far = one == PARSE && !case.starts_with(PARSE) && case.matches("::").count() > 1;

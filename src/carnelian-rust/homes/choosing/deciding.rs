@@ -2,7 +2,7 @@
 //! shows that this would not do.
 
 use crate::contracts::Effects;
-use crate::homes::choosing::borrowing::{self, Borrowing};
+use crate::homes::choosing::borrowing::Borrowing;
 use crate::homes::choosing::graph::{backwards, Graph};
 use crate::homes::choosing::ranges::Blocks;
 use crate::homes::choosing::touches::{touches, AllEffects};
@@ -97,7 +97,7 @@ impl<'a> Deciding<'a> {
                 let lines = 0..self.uses.len();
                 let held: Vec<_> = lines.map(|line| self.held(line, &borrowing)).collect();
                 let opened = borrowing.opened(&self);
-                let quiet = borrowing::quiet(&self, &held);
+                let quiet = borrowing.quiet(&self, &held);
                 return Homes { kinds: self.kinds, held, opened, quiet };
             }
             wrong.into_iter().for_each(|slot| self.goes_back(slot));

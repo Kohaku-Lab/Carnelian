@@ -3,6 +3,7 @@
 use crate::check;
 use crate::homes::Home;
 use crate::layout::types::class_name;
+use crate::program::Program;
 use crate::types::rust::{rust_ident, RustKind};
 use crate::types::{short, ClassName};
 
@@ -48,4 +49,11 @@ pub fn data_name(class: &ClassName) -> String {
 /// A handle to a class instance, or the error itself.
 pub fn handle_name(class: &ClassName) -> String {
     class_name(class, Home::Shared)
+}
+
+/// The type whose name stands before a constant or a method of a class or an enum.
+pub fn owner_name(program: &Program, owner: &str) -> String {
+    let mut all = program.classes.iter().chain(&program.others);
+    let class = all.find(|one| one.name.path == owner);
+    class.map_or_else(|| super::type_name(owner), |one| handle_name(&one.name))
 }

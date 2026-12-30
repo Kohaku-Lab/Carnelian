@@ -167,12 +167,13 @@ impl<'a> Plain<'a> {
     /// has a guard around it, and the types of iterators and errors come from what makes them.
     fn type_of(&self, slot: Slot) -> Option<String> {
         let kept = &self.body.slots[slot];
-        let is_said = kept.kind == Kind::Value
-            && !matches!(kept.ty, Type::Rust(_) | Type::None | Type::Broken)
-            && !matches!(
-                self.homes.kinds[slot],
-                Home::View(Layer::Data) | Home::Change(_) | Home::Item
-            );
+        let is_said = match (&kept.ty, self.homes.kinds[slot]) {
+            _ if kept.kind != Kind::Value => false,
+            (Type::Rust(_) | Type::None | Type::Broken, _) => false,
+            // A reference to a whole text becomes one to its characters by that.
+            (Type::Str | Type::Bytes, Home::View(_)) => true,
+            (_, kind) => !matches!(kind, Home::View(Layer::Data) | Home::Change(_) | Home::Item),
+        };
         is_said.then(|| layout::rust(&kept.ty, self.homes.kinds[slot]))
     }
 

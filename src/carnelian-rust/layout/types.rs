@@ -48,7 +48,7 @@ pub fn stored(ty: &Type) -> String {
 /// The public type of an argument, fixed by its declaration.
 pub fn parameter(one: &Param) -> String {
     let home = match one.mode {
-        Mode::Take => Home::Own,
+        Mode::Take if one.ty.can_be_own() => Home::Own,
         Mode::Mutable if one.is_view => Home::Change(Layer::Data),
         _ if one.is_view => Home::View(Layer::Data),
         _ if one.is_open => Home::View(Layer::Pointer),

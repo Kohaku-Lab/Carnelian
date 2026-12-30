@@ -174,7 +174,13 @@ fn stops(lines: &[Line], error: Slot) -> bool {
 fn raised(does: &Does) -> Option<String> {
     match does.itself() {
         Does::New { class, .. } => Some(format!("{class}.{}", crate::check::INIT)),
-        does => does.name(),
+        does => {
+            let name = does.name()?;
+            Some(match name.strip_suffix("::new") {
+                Some(class) => format!("{class}.{}", crate::check::INIT),
+                None => name,
+            })
+        }
     }
 }
 

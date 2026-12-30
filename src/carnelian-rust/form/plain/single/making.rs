@@ -1,5 +1,6 @@
 //! New things.
 
+use crate::form::fixed::variant;
 use crate::form::plain::Plain;
 use crate::form::rust::Expr;
 use crate::homes::{From, Home};
@@ -50,7 +51,7 @@ impl Plain<'_> {
                 Expr::Entries(pair.collect())
             }
             Make::Object { class, .. } => return self.object(class, parts),
-            Make::Variant { of, name, .. } => return self.variant(of, name, parts),
+            Make::Variant { of, name, .. } => return variant(self.program, of, name, parts),
             Make::Closure { .. } => self.no_rust("a function here"),
         };
         self.kept(into, made)
@@ -72,12 +73,16 @@ impl Plain<'_> {
         let ty = &self.body.slots[into].ty;
         let name = layout::const_name(name);
         let name = match of {
-            Some(of) => format!("{}::{name}", layout::type_name(of)),
+            Some(of) => format!("{}::{name}", layout::owner_name(self.program, of)),
             None => name,
         };
 
         let is_text = matches!(ty, Type::Str | Type::Bytes);
-        let place = Expr::Name(name);
+        let for_all = layout::abilities(self.program, ty, Home::Shared).send;
+        let place = match of.is_some() && is_lazy {
+            true => Expr::Call { function: name, args: vec![] },
+            false => Expr::Name(name),
+        };
         match (is_lazy, ty) {
             (false, _) if ty.is_plain() => place,
             (false, _) if is_text => {
@@ -85,8 +90,11 @@ impl Plain<'_> {
             }
             (true, _) if ty.is_plain() => place.deref(),
 
+            // A class has a function for each of its own.
+            (true, _) if of.is_some() && !for_all => place,
+
             // What is not for every thread is reached through a function.
-            (true, _) if !layout::abilities(self.program, ty, Home::Shared).send => {
+            (true, _) if !for_all => {
                 let clone = Expr::name("one").deref().deref().method("clone", vec![]);
                 let params = vec!["one".to_owned()];
                 place.method("with", vec![Expr::Closure { params, value: Box::new(clone) }])
@@ -109,31 +117,5 @@ impl Plain<'_> {
         }
         let name = layout::data_name(&one.name);
         Expr::call("Self::from", Expr::Record { name, fields })
-    }
-
-    /// One of an enum.
-    fn variant(&mut self, of: &str, which: &str, parts: Vec<Expr>) -> Expr {
-        let head = format!("{}::{}", layout::type_name(of), layout::variant_name(which));
-        let mut all = self.program.enums.iter().chain(&self.program.other_enums);
-        let variant = all.find(|one| one.name == of);
-        let variant = variant.and_then(|one| one.variants.iter().find(|one| one.name == which));
-
-        let fields = variant.map_or(&[][..], |one| &one.parts);
-        if fields.is_empty() {
-            return Expr::Name(head);
-        }
-
-        // An enum in itself has no size without a box.
-        let parts =
-            fields.iter().zip(parts).map(|(field, part)| match field.ty.key() == Some(of) {
-                true => (field, Expr::call("Box::new", part)),
-                false => (field, part),
-            });
-        if fields[0].name == "0" {
-            let args = parts.map(|(_, part)| part).collect();
-            return Expr::Call { function: head, args };
-        }
-        let fields = parts.map(|(field, part)| (layout::name(&field.name), part)).collect();
-        Expr::Record { name: head, fields }
     }
 }

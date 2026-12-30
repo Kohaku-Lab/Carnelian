@@ -2,12 +2,14 @@
 
 use crate::form::rust::Expr;
 use crate::layout;
-use crate::program::{self, ExprKind};
+use crate::program::{self, ExprKind, Program};
 use crate::types::Type;
 
 /// The Rust of a value for which `is_static_value` holds. Texts and bytes are borrowed for good.
-pub fn fixed(value: &program::Expr) -> Option<Expr> {
-    let all = |values: &[program::Expr]| values.iter().map(fixed).collect::<Option<Vec<_>>>();
+pub fn fixed(program: &Program, value: &program::Expr) -> Option<Expr> {
+    let all = |values: &[program::Expr]| {
+        values.iter().map(|one| fixed(program, one)).collect::<Option<Vec<_>>>()
+    };
 
     Some(match &value.kind {
         ExprKind::Int(number) => Expr::Int(*number),
@@ -20,21 +22,48 @@ pub fn fixed(value: &program::Expr) -> Option<Expr> {
 
         ExprKind::Const(one) => Expr::Name(layout::const_name(&one.name)),
         ExprKind::ClassConst { of, name, .. } => {
-            Expr::Name(format!("{}::{}", layout::type_name(of), layout::const_name(name)))
+            Expr::Name(format!("{}::{}", layout::owner_name(program, of), layout::const_name(name)))
         }
-        ExprKind::Narrowed(inner) => fixed(inner)?,
-        ExprKind::Some(inner) => Expr::call("Some", fixed(inner)?),
-        ExprKind::Distinct(inner) => Expr::call(&layout::type_name(value.ty.key()?), fixed(inner)?),
+        ExprKind::Narrowed(inner) => fixed(program, inner)?,
+        ExprKind::Some(inner) => Expr::call("Some", fixed(program, inner)?),
+        ExprKind::Distinct(inner) => {
+            Expr::call(&layout::type_name(value.ty.key()?), fixed(program, inner)?)
+        }
 
         ExprKind::Tuple(parts) => Expr::Tuple(all(parts)?),
-        ExprKind::Variant { of, name, args } => {
-            let head = format!("{}::{}", layout::type_name(of), layout::variant_name(name));
-            if args.is_empty() {
-                Expr::Name(head)
-            } else {
-                Expr::Call { function: head, args: all(args)? }
-            }
-        }
+        ExprKind::Variant { of, name, args } => variant(program, of, name, all(args)?),
         _ => return None,
     })
+}
+
+/// What gives a constant of a class that has to be made first, for another one that is the same.
+pub fn passed_on(program: &Program, value: &program::Expr) -> Option<Expr> {
+    let ExprKind::ClassConst { of, name, lazy: true } = &value.kind else { return None };
+    let function = format!("{}::{}", layout::owner_name(program, of), layout::const_name(name));
+    Some(Expr::Call { function, args: Vec::new() })
+}
+
+/// One of an enum, with its parts by their names or their places.
+pub fn variant(program: &Program, of: &str, which: &str, parts: Vec<Expr>) -> Expr {
+    let head = format!("{}::{}", layout::type_name(of), layout::variant_name(which));
+    let mut all = program.enums.iter().chain(&program.other_enums);
+    let variant = all.find(|one| one.name == of);
+    let variant = variant.and_then(|one| one.variants.iter().find(|one| one.name == which));
+
+    let fields = variant.map_or(&[][..], |one| &one.parts);
+    if fields.is_empty() {
+        return Expr::Name(head);
+    }
+
+    // An enum in itself has no size without a box.
+    let parts = fields.iter().zip(parts).map(|(field, part)| match field.ty.key() == Some(of) {
+        true => (field, Expr::call("Box::new", part)),
+        false => (field, part),
+    });
+    if fields[0].name == "0" {
+        let args = parts.map(|(_, part)| part).collect();
+        return Expr::Call { function: head, args };
+    }
+    let fields = parts.map(|(field, part)| (layout::name(&field.name), part)).collect();
+    Expr::Record { name: head, fields }
 }

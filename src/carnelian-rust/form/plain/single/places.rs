@@ -44,15 +44,7 @@ impl Plain<'_> {
             Link::Item(at) => {
                 let of = self.looked_at(root);
                 let at = self.name(*at);
-                if *self.body.slots[root].ty.bare() == Type::Str {
-                    let found = self.help(Helper::CharAt, vec![of, at, line]);
-                    return match self.homes.kinds[into] {
-                        Home::View(_) => found,
-                        _ => found.method("to_owned", vec![]),
-                    };
-                }
-
-                let found = self.help(Helper::Item, vec![of, at, line]);
+                let found = self.help(self.item_of(root), vec![of, at, line]);
                 // A byte is a small number in Rust, and an int here.
                 match self.body.slots[root].ty.bare() {
                     Type::Bytes => Expr::call("i64::from", found.deref()),
@@ -90,7 +82,7 @@ impl Plain<'_> {
         match link {
             Link::Item(at) => {
                 let at = self.name(*at);
-                self.help(Helper::Item, vec![of, at, line])
+                self.help(self.item_of(root), vec![of, at, line])
             }
             Link::Key(key) => {
                 let key = self.key(*key);
@@ -102,6 +94,14 @@ impl Plain<'_> {
                 Expr::Field { of, name }.borrow()
             }
             _ => self.no_rust("a name for such a part"),
+        }
+    }
+
+    /// What finds the item with a number: a text has characters.
+    fn item_of(&self, of: Slot) -> Helper {
+        match self.body.slots[of].ty.bare() {
+            Type::Str => Helper::CharAt,
+            _ => Helper::Item,
         }
     }
 
