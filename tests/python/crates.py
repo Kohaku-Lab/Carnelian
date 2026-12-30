@@ -25,7 +25,7 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-carnelian-std = {{ path = "{LIBRARY}" }}
+carnelian-std = {{ path = "{LIBRARY}", features = ["own"] }}
 regex = "1"
 
 [profile.dev]
