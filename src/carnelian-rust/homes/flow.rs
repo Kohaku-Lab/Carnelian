@@ -1,0 +1,235 @@
+//! How it goes from step to step whose a value is, along every way through a function.
+
+use std::collections::HashMap;
+
+use crate::diagnostics::Diagnostic;
+use crate::homes::calls::Summary;
+use crate::homes::owners::{Owned, Owner};
+use crate::homes::reach::Reach;
+use crate::homes::Summaries;
+use crate::program::Exit;
+use crate::source::Span;
+use crate::steps::{Body, Line, Make, Slot, Step, Way};
+
+/// Whose the value of each slot may be at a line. There is none where nobody comes.
+pub type State = Option<Vec<Owned>>;
+
+/// One walk through a function.
+pub struct Flow<'a> {
+    pub body: &'a Body,
+    pub reach: &'a Reach,
+    pub summaries: &'a Summaries,
+    pub state: State,
+    /// For each slot that is a part of another one, or the same, that other one.
+    pub parents: HashMap<Slot, Slot>,
+    /// The slots that hold a number which the program writes.
+    pub numbers: HashMap<Slot, i64>,
+    /// What is known behind each loop or scope, before its next round, and in each `except`.
+    behind: HashMap<usize, State>,
+    again: HashMap<usize, State>,
+    failed: HashMap<usize, State>,
+    pub summary: Summary,
+    pub found: Vec<Diagnostic>,
+    pub span: Span,
+}
+
+impl<'a> Flow<'a> {
+    /// A walk that begins with what the caller gives.
+    pub fn new(body: &'a Body, reach: &'a Reach, summaries: &'a Summaries) -> Self {
+        let owned = body.slots.iter().enumerate().map(|(slot, kept)| match kept.given {
+            Some(_) if kept.ty.can_change() => Owned::by(Owner::Param(slot)),
+            _ => Owned::default(),
+        });
+
+        Self {
+            body,
+            reach,
+            summaries,
+            state: Some(owned.collect()),
+            parents: HashMap::new(),
+            numbers: HashMap::new(),
+
+            behind: HashMap::new(),
+            again: HashMap::new(),
+            failed: HashMap::new(),
+            summary: Summary::default(),
+            found: Vec::new(),
+            span: Span::new(0, 0),
+        }
+    }
+
+    /// Goes through the function: what it does with what it gets, and what it does not say.
+    pub fn go(mut self) -> (Summary, Vec<Diagnostic>) {
+        self.lines(&self.body.lines);
+        self.found.dedup_by_key(|one| one.span);
+        (self.summary, self.found)
+    }
+
+    /// Line after line.
+    fn lines(&mut self, lines: &[Line]) {
+        for line in lines {
+            self.span = line.span;
+            if self.state.is_some() {
+                self.step(&line.step);
+            }
+        }
+    }
+
+    /// One step.
+    fn step(&mut self, step: &Step) {
+        match step {
+            Step::Make { into, what } => self.make(*into, what),
+            Step::Name { into, place } => {
+                let owned = self.at(place);
+                self.gets(*into, owned);
+                self.parents.insert(*into, place.root);
+            }
+
+            Step::Put { place, from } => {
+                let owned = self.of(*from);
+                match place.path.is_empty() {
+                    true => self.gets(place.root, owned),
+                    false => {
+                        self.changes(place.root);
+                        self.takes_in(place.root, &owned);
+                    }
+                }
+            }
+
+            Step::Call { into, does, args } => self.call(*into, does, args),
+            Step::Try { into, does, args, failed, .. } => {
+                let before = self.state.clone();
+                self.call(*into, does, args);
+                let after = std::mem::replace(&mut self.state, before);
+                self.lines(failed);
+                join(&mut self.state, after);
+            }
+
+            Step::Choose { yes, no, .. } => {
+                let before = self.state.clone();
+                self.lines(yes);
+                let after = std::mem::replace(&mut self.state, before);
+                self.lines(no);
+                join(&mut self.state, after);
+            }
+
+            Step::Open { on, parts, no, .. } => {
+                let before = self.state.clone();
+                self.lines(no);
+                self.state = before;
+                let part = self.of(*on).part();
+                parts.iter().flatten().for_each(|slot| self.gets(*slot, part.clone()));
+            }
+
+            Step::Leave { to, with } => self.leaves(*to, *with),
+            Step::Rust(_) => self.state = None,
+            _ => self.nested(step),
+        }
+    }
+
+    /// A step that others leave.
+    fn nested(&mut self, step: &Step) {
+        match step {
+            Step::Loop { way, body } => {
+                // Once more until a round brings nothing new.
+                loop {
+                    let before = self.state.clone();
+                    self.lines(body);
+                    let mut next = self.state.take();
+                    join(&mut next, self.again.remove(way).flatten());
+                    join(&mut next, before.clone());
+
+                    self.state = next;
+                    if self.state == before {
+                        break;
+                    }
+                }
+                self.state = self.behind.remove(way).flatten();
+            }
+
+            Step::Scope { way, body, closes } => {
+                self.lines(body);
+                join(&mut self.state, self.behind.remove(way).flatten());
+                self.lines(closes);
+            }
+            Step::Catch { number, body, handlers } => {
+                let before = self.state.clone();
+                self.lines(body);
+                let mut after = self.state.take();
+
+                let mut failed = before;
+                join(&mut failed, self.failed.remove(number).flatten());
+                for one in handlers {
+                    self.state = failed.clone();
+                    self.lines(&one.body);
+                    join(&mut after, self.state.take());
+                }
+                self.state = after;
+            }
+            _ => {}
+        }
+    }
+
+    /// Something new, with others in it.
+    fn make(&mut self, into: Slot, what: &Make) {
+        if let Make::Int(number) = what {
+            self.numbers.insert(into, *number);
+        }
+        let parts: Vec<Slot> = match what {
+            Make::Const { of, name, .. } if self.body.slots[into].ty.can_change() => {
+                let name = of.iter().map(String::as_str).chain([name.as_str()]);
+                let owner = Owner::File(name.collect::<Vec<_>>().join("."));
+                return self.gets(into, Owned::by(owner));
+            }
+
+            Make::Some(one) => {
+                let owned = self.of(*one);
+                return self.gets(into, owned);
+            }
+            Make::Tuple(all) | Make::List(all) | Make::Set(all) => all.clone(),
+            Make::Object { fields: all, .. } | Make::Variant { parts: all, .. } => all.clone(),
+            Make::Dict(entries) => entries.iter().flat_map(|(key, one)| [*key, *one]).collect(),
+
+            // It may run whenever somebody calls it, with what is around it now.
+            Make::Closure { body, .. } => {
+                let around = self.state.clone();
+                self.lines(body);
+                self.state = around;
+                Vec::new()
+            }
+            _ => Vec::new(),
+        };
+
+        let mut owned = Owned::default();
+        parts.iter().for_each(|part| owned.joins(&self.of(*part).held()));
+        self.gets(into, owned);
+    }
+
+    /// Goes on somewhere else.
+    fn leaves(&mut self, to: Way, with: Option<Slot>) {
+        if let (Way::Caller, Some(with)) = (to, with) {
+            let owned = self.of(with);
+            self.summary.gives.joins(&owned);
+        }
+
+        let state = self.state.take();
+        let there = match to {
+            Way::Behind(way) => self.behind.entry(way),
+            Way::Again(way) => self.again.entry(way),
+            Way::Failed(Exit::Try(number)) => self.failed.entry(number),
+            _ => return,
+        };
+        join(there.or_default(), state);
+    }
+}
+
+/// Lets a state be this or another one.
+fn join(state: &mut State, other: State) {
+    match (state.as_mut(), other) {
+        (Some(state), Some(other)) => {
+            state.iter_mut().zip(&other).for_each(|(one, other)| one.joins(other));
+        }
+        (None, other) => *state = other,
+        _ => {}
+    }
+}

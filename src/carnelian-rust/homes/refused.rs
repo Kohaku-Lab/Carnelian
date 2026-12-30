@@ -1,0 +1,38 @@
+//! What is said where a word does not hold.
+
+use crate::diagnostics::{Diagnostic, Kind};
+use crate::homes::owners::Owner;
+use crate::source::Span;
+use crate::steps::{Body, Slot};
+
+/// Something changes that somebody else has, and the first line of the function does not say so.
+pub fn changed(body: &Body, owner: &Owner, slot: Slot, span: Span) -> Diagnostic {
+    let own = |name: &str| ("change one of your own", format!("own = clone({name})"));
+
+    let param = match owner {
+        Owner::Param(param) => *param,
+        Owner::File(name) => {
+            let message =
+                format!("this is also `{name}`, a value of the whole file, which never changes");
+            let (means, write) = own(name);
+            return Diagnostic::new(Kind::Type, span, message).or(means, write);
+        }
+    };
+
+    let given = &body.slots[param];
+    let name = given.name.as_deref().unwrap_or_default();
+    let changed = body.slots[slot].name.as_deref().filter(|_| slot != param);
+    let message = match changed {
+        Some(changed) if changed != name => {
+            format!("`{changed}` may be in `{name}`, which belongs to the caller, who would see the change")
+        }
+        _ => format!("`{name}` belongs to the caller, who would see the change"),
+    };
+
+    let says = match name {
+        "self" => "mutable self".to_owned(),
+        _ => format!("mutable {name}: {}", given.ty),
+    };
+    let (means, write) = own(changed.unwrap_or(name));
+    Diagnostic::new(Kind::Type, span, message).or("say so in the first line", says).or(means, write)
+}

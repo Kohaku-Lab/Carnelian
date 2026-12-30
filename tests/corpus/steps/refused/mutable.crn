@@ -1,0 +1,90 @@
+"""A function that changes what it was given says so. Each `wrong` line is refused, and no other."""
+
+
+class Player:
+    hp: int
+    items: list[str]
+
+
+class Team:
+    players: list[Player]
+
+    def heal(self):
+        self.players[0].hp += 1  # wrong
+
+
+TEAM = [1, 2]
+
+
+def itself(player: Player):
+    player.hp += 1  # wrong
+
+
+def by_name(players: list[Player]):
+    one = players[0]
+    one.items.append("x")  # wrong
+
+
+def by_loop(players: list[Player]):
+    for player in players:
+        player.hp = 0  # wrong
+
+
+def weakest(players: list[Player]) -> Player:
+    found = players[0]
+    for player in players:
+        if player.hp < found.hp:
+            found = player
+    return found
+
+
+def by_function(players: list[Player]):
+    weakest(players).hp += 5  # wrong
+
+
+def by_new_list(players: list[Player]):
+    order = sorted(players, key=lambda one: one.hp)
+    order.pop(0)
+    order[0].hp = 1  # wrong
+
+
+def by_holder(player: Player):
+    team = Team([])
+    team.players.append(player)
+    team.players[0].hp = 3  # wrong
+
+
+def by_branch(player: Player, fresh: bool):
+    one = Player(1, [])
+    if not fresh:
+        one = player
+    one.hp = 4  # wrong
+
+
+def by_file():
+    own = TEAM
+    own.append(3)  # wrong
+
+
+def hit(mutable one: Player):
+    one.hp -= 1
+
+
+def by_call(player: Player):
+    hit(player)  # wrong
+
+
+def none_of_it(players: list[Player], names: list[str], mutable kept: list[Player]):
+    own = players[:]
+    own.append(Player(1, []))
+    own[-1].hp = 2
+    copy = clone(players[0])
+    copy.hp = 9
+    texts = [name.upper() for name in names]
+    texts.append("new")
+    texts.sort()
+    kept.append(players[0])
+    counts = {name: 0 for name in names}
+    counts["a"] = 1
+    hit(copy)
+    print(own, texts, counts)

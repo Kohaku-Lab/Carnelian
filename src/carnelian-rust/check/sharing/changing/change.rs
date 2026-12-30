@@ -65,6 +65,7 @@ impl Checker {
 
         if self.by_steps {
             self.is_not_shown_only(place, span);
+            self.invalidate_under(place, &Nodes::new());
             return self.changes(root);
         }
 

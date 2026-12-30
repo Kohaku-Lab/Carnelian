@@ -5,14 +5,16 @@ call t3 = Compute(Add)(t1, t2)
 leave to the caller with t3
 
 last
-name names#1 = names#0
 if skip:
-  make t3 = Int(1)
-  call t4 = Slice { has: [true, false, false] }(names#1, t3)
-  put names#1 = t4
-make t5 = Text("end")
-call Part(Append)(names#1, t5)
-leave to the caller with names#1
+  make t4 = Int(1)
+  call t5 = Slice { has: [true, false, false] }(names, t4)
+  name t3 = t5
+if not skip:
+  name t3 = names
+name own = t3
+make t6 = Text("end")
+call Part(Append)(own, t6)
+leave to the caller with own
 
 main
 make t7 = Int(0)

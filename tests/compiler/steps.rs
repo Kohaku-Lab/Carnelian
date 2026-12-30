@@ -52,3 +52,29 @@ fn steps() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }
+
+/// Every line that says `# wrong` is refused, and no other one is.
+#[test]
+fn refused() {
+    std::env::set_var("CARNELIAN_STEPS", "1");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/steps/refused");
+    let mut count = 0;
+
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        let file = SourceFile::new(path.file_name().unwrap().to_str().unwrap(), &text);
+        let marked = |(at, line): (usize, &str)| line.ends_with("# wrong").then_some(at + 1);
+        let wanted: Vec<usize> = text.lines().enumerate().filter_map(marked).collect();
+
+        let found = steps_text(&file, &mut Crates::near(&file.name)).err().unwrap_or_default();
+        let mut lines: Vec<usize> =
+            found.iter().map(|one| file.place(one.span.start).line).collect();
+        lines.dedup();
+
+        let said: Vec<String> = found.iter().map(|one| render(one, &file)).collect();
+        assert_eq!(lines, wanted, "{}", said.join("\n"));
+        count += wanted.len();
+    }
+    assert!(count > 0, "there is nothing that is refused");
+}

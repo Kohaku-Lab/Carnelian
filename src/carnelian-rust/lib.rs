@@ -11,6 +11,7 @@
 //! - program: a program whose names and types are settled
 //! - check: tree to program, with every rule of the language
 //! - steps: program to what it does, one thing after the other
+//! - homes: whether what a program says about its objects holds, by its steps
 //! - lower: program to the few forms the backends know
 //! - backend: Rust source, and its Python binding
 //! - cargo: runs cargo and maturin, and brings their errors back to the `.crn` file
@@ -22,6 +23,7 @@ pub mod cargo;
 pub mod check;
 pub mod cli;
 pub mod diagnostics;
+pub mod homes;
 pub mod imports;
 pub mod lower;
 pub mod program;
@@ -133,7 +135,12 @@ fn checked(file: &SourceFile, crates: &mut Crates) -> Result<(Program, Exports),
         }
     }
 
-    let (program, found, exports) = analyze(file, &module, crates);
+    let (program, mut found, exports) = analyze(file, &module, crates);
+    if program::by_steps() {
+        let wrong: Vec<_> = found.iter().map(|one| one.span).collect();
+        found.extend(homes::check(&program, &wrong));
+        found.sort_by_key(|one| one.span.start);
+    }
     match found.is_empty() {
         true => Ok((program, exports)),
         false => Err(found),

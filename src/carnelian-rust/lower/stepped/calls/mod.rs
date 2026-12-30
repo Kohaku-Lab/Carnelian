@@ -111,7 +111,7 @@ impl Stepped<'_, '_> {
                 let (made, keeps) = self.result(into, one, args)?;
                 return Some((made.awaited(), keeps));
             }
-            Does::Function { name: function, types, open } if types.is_empty() => {
+            Does::Function { name: function, types, open, .. } if types.is_empty() => {
                 let args = self.arguments(args, open);
                 let function = path(function, name);
                 return Some((Expr::Call { function, args }, as_it_is));
@@ -123,7 +123,7 @@ impl Stepped<'_, '_> {
                 return Some((of.method(&method_name(method), args), as_it_is));
             }
 
-            Does::Static { class, name: method, types, open } if types.is_empty() => {
+            Does::Static { class, name: method, types, open, .. } if types.is_empty() => {
                 let args = self.arguments(args, open);
                 let function = format!("{}::{}", type_name(class), method_name(method));
                 return Some((Expr::Call { function, args }, as_it_is));

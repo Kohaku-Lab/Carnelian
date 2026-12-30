@@ -187,6 +187,8 @@ pub enum Does {
         types: Vec<Type>,
         /// The arguments taken as type parameters even when the caller knows their type.
         open: Vec<usize>,
+        /// The slots, by their places, that it says it changes.
+        changes: Vec<usize>,
     },
     /// A method of a class of the program. The object comes first.
     Method {
@@ -194,6 +196,7 @@ pub enum Does {
         name: String,
         types: Vec<Type>,
         open: Vec<usize>,
+        changes: Vec<usize>,
     },
     /// A `@staticmethod` or `@classmethod`.
     Static {
@@ -201,6 +204,7 @@ pub enum Does {
         name: String,
         types: Vec<Type>,
         open: Vec<usize>,
+        changes: Vec<usize>,
     },
     /// The same for one that has to be waited for. Others may run meanwhile, so nothing is held.
     Await(Box<Does>),

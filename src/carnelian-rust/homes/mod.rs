@@ -1,0 +1,73 @@
+//! Whether each word that a program writes about an object holds, by what its steps do.
+//!
+//! Nothing here guesses what a program means. An object is the same one wherever it goes, and what is
+//! asked is only where one may come from:
+//! - `owners`: whose a value may be, itself or something in it
+//! - `flow`: how that goes from step to step, along every way through a function
+//! - `state`: what is known at one line, and what changes about it
+//! - `calls`: what a call gives, keeps and changes
+//! - `reach`: which types a value of a type can hold
+//! - `refused`: what is said where a word does not hold
+
+mod calls;
+mod flow;
+mod owners;
+mod reach;
+mod refused;
+mod state;
+
+use std::collections::BTreeMap;
+
+use crate::diagnostics::Diagnostic;
+use crate::homes::calls::Summary;
+use crate::homes::flow::Flow;
+use crate::homes::reach::Reach;
+use crate::program::{Function, Program};
+use crate::source::Span;
+use crate::steps::{steps, Body};
+
+/// What functions do with what they get, by their names.
+pub type Summaries = BTreeMap<String, Summary>;
+
+/// Everything that changes something which its first line does not say it changes. A function in which
+/// something is wrong already, at one of the places `wrong`, is not looked at.
+pub fn check(program: &Program, wrong: &[Span]) -> Vec<Diagnostic> {
+    let reach = Reach::new(program);
+    let bodies: Vec<(String, Body)> = program
+        .all_functions()
+        .filter(|(one, _)| !wrong.iter().any(|at| is_in(*at, one)))
+        .filter_map(|(one, class)| Some((name_of(&one.name, class), steps(one).ok()?)))
+        .collect();
+
+    // What a function does depends on those that it calls, until nothing new is found.
+    let mut summaries = Summaries::new();
+    loop {
+        let mut next = summaries.clone();
+        for (name, body) in &bodies {
+            let summary = Flow::new(body, &reach, &summaries).go().0;
+            next.entry(name.clone()).or_default().joins(&summary);
+        }
+
+        if next == summaries {
+            break;
+        }
+        summaries = next;
+    }
+
+    let found = bodies.iter().flat_map(|(_, body)| Flow::new(body, &reach, &summaries).go().1);
+    found.collect()
+}
+
+/// Whether a place is in a function.
+fn is_in(at: Span, function: &Function) -> bool {
+    let end = function.body.last().map_or(function.span.end, |last| last.span.end);
+    function.span.start <= at.start && at.start <= end
+}
+
+/// A function by its name and that of the class it belongs to.
+fn name_of(function: &str, class: Option<&str>) -> String {
+    match class {
+        Some(class) => format!("{class}.{function}"),
+        None => function.to_owned(),
+    }
+}

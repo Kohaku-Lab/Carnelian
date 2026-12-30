@@ -1,0 +1,44 @@
+"""What a function gives is the same object, so it can be changed right there."""
+
+
+class Player:
+    name: str
+    hp: int
+
+
+class Team:
+    players: list[Player]
+
+    def find(self, name: str) -> Player | None:
+        for player in self.players:
+            if player.name == name:
+                return player
+        return None
+
+    def first(self) -> Player:
+        return self.players[0]
+
+
+def weakest(players: list[Player]) -> Player:
+    return min(players, key=lambda one: one.hp)
+
+
+def main():
+    ann = Player("ann", 10)
+    bo = Player("bo", 7)
+    team = Team([ann, bo])
+
+    weakest(team.players).hp += 5
+    print(bo.hp)
+    team.first().name = "ANN"
+    print(ann.name)
+
+    found = team.find("bo")
+    if found is not None:
+        found.hp = 1
+    print(bo.hp, team.players[-1].hp)
+
+    scores = {"a": [1]}
+    scores["a"].append(2)
+    scores.get("a", []).append(3)
+    print(scores)

@@ -9,11 +9,10 @@ def twice(run: () -> int) -> int:
     return run() + run()
 
 
-def last(names: list[str], skip: bool) -> list[str]:
-    if skip:
-        names = names[1:]
-    names.append("end")
-    return names
+def last(mutable names: list[str], skip: bool) -> list[str]:
+    own = names[1:] if skip else names
+    own.append("end")
+    return own
 
 
 def main():

@@ -13,6 +13,12 @@ fn open(args: &[Expr]) -> Vec<usize> {
     args.iter().enumerate().filter_map(marked).collect()
 }
 
+/// The places of the arguments that a function says it changes. The first is at `from`.
+fn lent(args: &[Expr], from: usize) -> Vec<usize> {
+    let args = args.iter().zip(from..);
+    args.filter(|(arg, _)| matches!(arg.kind, ExprKind::Lend(_))).map(|(_, at)| at).collect()
+}
+
 impl Writer {
     /// What a call does, once everything that it needs is in a slot. `None` is for what is no call.
     pub fn does(&mut self, value: &Expr) -> Option<(Does, Vec<Slot>)> {
@@ -33,20 +39,24 @@ impl Writer {
         Some(match &value.kind {
             ExprKind::Call { function, types, is_told, args, .. } => {
                 let types = if *is_told { Vec::new() } else { types.clone() };
-                let does = Does::Function { name: function.clone(), types, open: open(args) };
+                let (open, changes) = (open(args), lent(args, 0));
+                let does = Does::Function { name: function.clone(), types, open, changes };
                 (does, self.values(args))
             }
 
-            ExprKind::CallMethod { class, name, of, types, args, .. } => {
+            ExprKind::CallMethod { class, name, of, types, args, changes, .. } => {
                 let (class, name) = (class.clone(), name.clone());
-                let does = Does::Method { class, name, types: types.clone(), open: open(args) };
+                let (types, open) = (types.clone(), open(args));
+                let changes = changes.then_some(0).into_iter().chain(lent(args, 1)).collect();
+                let does = Does::Method { class, name, types, open, changes };
                 (does, self.with(of, args))
             }
 
             ExprKind::CallStatic(one) => {
                 let (class, name) = (one.class.clone(), one.name.clone());
                 let types = one.types.clone();
-                let does = Does::Static { class, name, types, open: open(&one.args) };
+                let (open, changes) = (open(&one.args), lent(&one.args, 0));
+                let does = Does::Static { class, name, types, open, changes };
                 (does, self.values(&one.args))
             }
 

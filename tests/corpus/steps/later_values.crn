@@ -35,7 +35,7 @@ def by_round(texts: list[str]) -> list[str]:
     return out
 
 
-def by_list(is_new: bool, rows: list[int]) -> list[int]:
+def by_list(is_new: bool, mutable rows: list[int]) -> list[int]:
     if is_new:
         found = [0]
     else:
@@ -48,4 +48,6 @@ def main():
     print(by_if(2), by_if(1), by_if(0))
     print(by_try("12"), by_try("1x"), by_try("x"))
     print(by_round(["ab", "", "c"]))
-    print(by_list(True, [1]), by_list(False, [1]))
+    rows = [1]
+    print(by_list(True, rows), rows)
+    print(by_list(False, rows), rows)

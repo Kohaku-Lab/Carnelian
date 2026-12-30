@@ -1,0 +1,103 @@
+weakest
+call t2 = Items(Items)(players)
+make t3 = []
+call t4 = Count(t2)
+make t5 = Int(0)
+make t6 = Int(1)
+call walk7 = Range { is_back: false }(t5, t4, t6)
+loop 1:
+  call t8 = Next(walk7)
+  open t8 as Some(t9), or
+    leave behind 1
+  name one = t2[t9]
+  name t10 = one.hp
+  call Part(Append)(t3, t10)
+call Order { by_keys: true, has_reverse: false }(t2, t3)
+make t11 = Int(0)
+name t12 = t2[t11]
+leave to the caller with t12
+
+main
+make t5 = Text("ann")
+make t6 = Int(10)
+call t7 = new Player(t5, t6)
+name ann = t7
+make t8 = Text("bo")
+make t9 = Int(7)
+call t10 = new Player(t8, t9)
+name bo = t10
+make t11 = [ann, bo]
+call t12 = new Team(t11)
+name team = t12
+name t13 = team.players
+call t14 = weakest(t13)
+name t15 = t14.hp
+make t16 = Int(5)
+call t17 = Compute(Add)(t15, t16)
+name t18 = team.players
+call t19 = weakest(t18)
+put t19.hp = t17
+name t20 = bo.hp
+call Builtin(Print)(t20)
+make t21 = Text("ANN")
+call t22 = Team.first(team)
+put t22.name = t21
+name t23 = ann.name
+call Builtin(Print)(t23)
+make t24 = Text("bo")
+call t25 = Team.find(team, t24)
+name found = t25
+call t26 = IsNone { is_not: true }(found)
+if t26:
+  make t27 = Int(1)
+  name t28 = found!
+  put t28.hp = t27
+name t29 = bo.hp
+name t30 = team.players
+make t31 = Int(-1)
+name t32 = t30[t31]
+name t33 = t32.hp
+call Builtin(Print)(t29, t33)
+make t34 = Text("a")
+make t35 = Int(1)
+make t36 = [t35]
+make t37 = {t34: t36}
+name scores = t37
+make t38 = Text("a")
+name t39 = scores[t38]
+make t40 = Int(2)
+call Part(Append)(t39, t40)
+make t41 = Text("a")
+make t42 = []
+call t43 = Part(Get)(scores, t41, t42)
+make t44 = Int(3)
+call Part(Append)(t43, t44)
+call Builtin(Print)(scores)
+
+Team.find
+name t3 = self.players
+make t4 = Int(0)
+name t5 = t4
+loop 1:
+  call t6 = Count(t3)
+  call t7 = Compare(Less)(t5, t6)
+  if not t7:
+    leave behind 1
+  name t8 = t3[t5]
+  make t9 = Int(1)
+  call t10 = Compute(Add)(t5, t9)
+  put t5 = t10
+  name player = t8
+  name t11 = player.name
+  call t12 = Compare(Equal)(t11, name)
+  if t12:
+    make t13 = Some(player)
+    leave to the caller with t13
+make t14 = Nothing
+leave to the caller with t14
+
+Team.first
+name t1 = self.players
+make t2 = Int(0)
+name t3 = t1[t2]
+leave to the caller with t3

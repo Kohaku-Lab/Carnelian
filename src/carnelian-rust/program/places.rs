@@ -116,8 +116,22 @@ impl Expr {
             | ExprKind::Index { of, .. }
             | ExprKind::Entry { of, .. }
             | ExprKind::Method { method: Method::SetDefault, of, .. } => of.is_place(),
-            _ => false,
+            _ => crate::program::by_steps() && self.gives_an_object(),
         }
+    }
+
+    /// Whether this is a call whose object somebody else may have, too, and see a change of it.
+    fn gives_an_object(&self) -> bool {
+        let is_call = matches!(
+            self.kind,
+            ExprKind::Call { .. }
+                | ExprKind::CallMethod { .. }
+                | ExprKind::CallStatic(_)
+                | ExprKind::CallValue { .. }
+                | ExprKind::Method { .. }
+                | ExprKind::Handled { .. }
+        );
+        is_call && self.ty.bare().can_change()
     }
 
     /// A call that both ensures an entry exists and lends it to the caller.
