@@ -27,29 +27,22 @@ fn is_borrowed_expr(value: &Expr) -> bool {
             args.len() == 1 || !matches!(value.ty, Type::Maybe(_) | Type::Any(..))
         }
 
-        ExprKind::Method {
-            method:
-                Method::Strip
-                | Method::Lstrip
-                | Method::Rstrip
-                | Method::RemovePrefix
-                | Method::RemoveSuffix,
-            of,
-            ..
-        } => is_borrowable_slice(value, of),
+        ExprKind::Method { method, of, .. } => is_borrowable_slice(*method, of),
         _ => false,
     }
 }
 
-/// Whether trimming or prefix/suffix removal on `of` yields a borrowed slice.
-fn is_borrowable_slice(value: &Expr, of: &Expr) -> bool {
-    let ExprKind::Method { method, .. } = &value.kind else {
-        return false;
-    };
-    of.ty == Type::Str
-        || of.ty == Type::Bytes
-            && (matches!(method, Method::Strip | Method::Lstrip | Method::Rstrip)
-                || matches!(of.kind, ExprKind::Bytes(_) | ExprKind::Local(_)))
+/// Whether `method` trims `of` or takes an end off it, and what is left is a part of it.
+fn is_borrowable_slice(method: Method, of: &Expr) -> bool {
+    match method {
+        Method::Strip | Method::Lstrip | Method::Rstrip => matches!(of.ty, Type::Str | Type::Bytes),
+        Method::RemovePrefix | Method::RemoveSuffix => {
+            of.ty == Type::Str
+                || of.ty == Type::Bytes
+                    && matches!(of.kind, ExprKind::Bytes(_) | ExprKind::Local(_))
+        }
+        _ => false,
+    }
 }
 
 /// Whether everything that `value` looks at stays as it is, for as long as the function runs.
@@ -88,10 +81,7 @@ pub fn lent_roots(value: &Expr) -> Option<Vec<VarId>> {
         ExprKind::Method { method: Method::Get, of, args } if matches!(of.ty, Type::Dict(..)) => {
             get_roots(value, of, args)
         }
-        ExprKind::Method { .. } if is_borrowed_expr(value) => {
-            let ExprKind::Method { of, .. } = &value.kind else { unreachable!() };
-            lent_roots(of)
-        }
+        ExprKind::Method { of, .. } if is_borrowed_expr(value) => lent_roots(of),
 
         _ => match value.lends() {
             Some((_, sources)) => {
