@@ -2,17 +2,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::form::declarations::dependencies::library;
 use crate::form::declarations::errors::Errors;
 use crate::form::rust::{self, Helper};
 use crate::form::words::Words;
 use crate::homes::Home;
 use crate::layout;
 use crate::program::{self, is_public, Program, Variable};
+use crate::source::SourceFile;
 use crate::types::Type;
 
 /// The body of a function in the context of its owner, if any.
-type Body<'a> =
-    dyn FnMut(&program::Function, Option<&str>, &mut rust::Function, &mut BTreeSet<Helper>) + 'a;
+type Body<'a> = dyn FnMut(
+        &program::Function,
+        Option<&str>,
+        &mut rust::Function,
+        &mut BTreeSet<Helper>,
+        &mut BTreeSet<String>,
+    ) + 'a;
 
 /// A value in a declaration, such as a default or a constant.
 type Value<'a> = dyn FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr + 'a;
@@ -31,17 +38,24 @@ pub(super) struct File<'a> {
 /// Builds a Rust module, handing the body writer each function with its parameter and result types.
 pub fn module(
     program: &Program,
-    source: &crate::source::SourceFile,
-    _stands_alone: bool,
-    mut body: impl FnMut(&program::Function, Option<&str>, &mut rust::Function, &mut BTreeSet<Helper>),
+    source: &SourceFile,
+    stands_alone: bool,
+    mut body: impl FnMut(
+        &program::Function,
+        Option<&str>,
+        &mut rust::Function,
+        &mut BTreeSet<Helper>,
+        &mut BTreeSet<String>,
+    ),
     mut value: impl FnMut(&program::Expr, &[Variable], &mut BTreeSet<Helper>) -> rust::Expr,
+    standard: impl FnMut(&Program, &SourceFile) -> rust::Module,
 ) -> rust::Module {
     let mut helpers = BTreeSet::new();
     let mut words = Words::new(program, &mut helpers);
     words.declarations();
     let shown = words.shown_types;
 
-    let mut writer = File {
+    let writer = File {
         program,
         path: source.name.as_str(),
         helpers,
@@ -52,39 +66,36 @@ pub fn module(
     };
 
     let mut result = rust::Module {
+        library: library(program, standard),
+        stands_alone,
         doc: program.doc.clone(),
         copied: program.copied.clone(),
         needs: program.needs,
         pointers: rust::Pointers::of(program.needs),
-        distinct: program
-            .distinct
-            .iter()
-            .map(|(name, ty)| (layout::type_name(name), layout::stored(ty), ty.is_plain()))
-            .collect(),
         ..rust::Module::default()
     };
 
-    result.consts = writer.constants(&program.consts);
-    result.contracts = program.traits.iter().map(|one| writer.contract(one)).collect();
-    result.added = program.added.iter().map(|one| writer.added(one)).collect();
-    result.structs = program.classes.iter().map(|one| writer.class(one)).collect();
-    result.enums = program.enums.iter().map(|one| writer.enumeration(one)).collect();
-    result.functions = program.functions.iter().map(|one| writer.function(one, None)).collect();
-    result.kinds = writer.kinds();
-    if result.structs.iter().any(|one| one.owns_parts) || program.needs.owns_objects {
-        result.uses.push("carnelian_std::own::At".to_owned());
-    }
-    result.parents = program.needs.tests_types.then(|| parents(program));
-
-    result.shown_distinct = program
-        .distinct
-        .iter()
-        .filter(|(name, _)| writer.shown.contains(name))
-        .map(|(name, _)| layout::type_name(name))
-        .collect();
-    result.error_sets = writer.errors.sets;
-    result.helpers = writer.helpers;
+    writer.fill(&mut result, source);
     result
+}
+
+impl File<'_> {
+    /// Adds declarations before collecting what the file needs to use them.
+    fn fill(mut self, result: &mut rust::Module, source: &SourceFile) {
+        let program = self.program;
+        result.consts = self.constants(&program.consts);
+        result.contracts = program.traits.iter().map(|one| self.contract(one)).collect();
+        result.added = program.added.iter().map(|one| self.added(one)).collect();
+        result.structs = program.classes.iter().map(|one| self.class(one)).collect();
+        result.enums = program.enums.iter().map(|one| self.enumeration(one)).collect();
+        result.functions = program.functions.iter().map(|one| self.function(one, None)).collect();
+        result.kinds = self.kinds();
+        result.parents = program.needs.tests_types.then(|| parents(program));
+
+        self.dependencies(result, source);
+        result.error_sets = self.errors.sets;
+        result.helpers = self.helpers;
+    }
 }
 
 /// The parent handle for every class that can be named by a type test.

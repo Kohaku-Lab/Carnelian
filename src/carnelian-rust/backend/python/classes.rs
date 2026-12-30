@@ -4,7 +4,7 @@ use crate::backend::python::functions::{around, call, function, given, signature
 use crate::backend::python::template::{deeper, filled};
 use crate::backend::rust::{doc, Rust};
 use crate::form::rust::{PyClass, PyConst, PyFunction, PyParam};
-use crate::lower::is_lower_type;
+use crate::layout::is_lower_type;
 use crate::program::by_steps;
 
 /// How an object is carried between Python and Rust on one thread.

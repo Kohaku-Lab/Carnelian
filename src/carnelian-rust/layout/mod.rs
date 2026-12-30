@@ -5,6 +5,7 @@ mod names;
 mod types;
 mod wrapping;
 
+pub use crate::types::rust::{copy_name, has_upper, is_lower_type};
 pub use abilities::{abilities, goes_between_threads, Abilities};
 pub use names::{
     case_name, const_name, data_name, field_name, handle_name, method_name, name, variant_name,

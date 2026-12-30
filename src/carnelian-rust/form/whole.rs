@@ -51,10 +51,10 @@ pub fn module(program: &Program, file: &SourceFile, stands_alone: bool) -> rust:
         program,
         file,
         stands_alone,
-        |one, class, made, helpers| whole.body(one, class, made, helpers),
+        |one, class, made, helpers, shown| shown.extend(whole.body(one, class, made, helpers)),
         |value, vars, helpers| whole.value(value, vars, helpers),
+        |standard, source| module(standard, source, stands_alone),
     );
-    module.stands_alone = stands_alone;
     module.parses = whole.parses.take().into_iter().collect();
     module
 }
@@ -68,14 +68,14 @@ impl Whole<'_> {
         made: &mut rust::Function,
 
         helpers: &mut BTreeSet<Helper>,
-    ) {
+    ) -> BTreeSet<String> {
         let body = match steps(function) {
             Ok(body) => body,
             Err(missing) => {
                 let what = missing.first().map_or("this", |one| one.what);
                 let todo = todo(what);
                 made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span: function.span }];
-                return;
+                return BTreeSet::new();
             }
         };
 
@@ -100,6 +100,7 @@ impl Whole<'_> {
             let todo = todo(&what);
             made.body = vec![rust::Stmt { kind: StmtKind::Last(todo), span }];
         }
+        plain.shown_types
     }
 
     /// The value of a constant or of a parameter that is left out: that of a function which only gives it.

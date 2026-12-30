@@ -7,7 +7,7 @@ use crate::backend::rust::declarations::classes::written::{
 use crate::backend::rust::declarations::functions::head;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Function, Pointers, Struct};
-use crate::lower::has_upper;
+use crate::layout::has_upper;
 
 /// The default value of a class or a shared handle.
 pub fn default_for(out: &mut Rust, name: &str, body: &str, span: crate::source::Span) {

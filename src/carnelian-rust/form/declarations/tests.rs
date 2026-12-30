@@ -1,12 +1,53 @@
 //! The declarations passed to a body writer and a Python binding.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::form::declarations::{defaults, imported_errors, module, Errors};
-use crate::form::rust::Expr;
+use crate::form::rust::{Expr, Helper, Standard};
 use crate::program::{self, Function, Mode, Param, Program};
-use crate::source::Span;
-use crate::types::Type;
+use crate::source::{SourceFile, Span};
+use crate::types::{Signature, Type};
+
+/// A file whose declarations have no executable bodies.
+fn render(program: &Program) -> crate::form::rust::Module {
+    let source = SourceFile::new("team.crn", "");
+    module(program, &source, false, |_, _, _, _, _| {}, |_, _, _| Expr::Unit, |p, _| render(p))
+}
+
+/// Each standard source gets its own declarations while preserving its errors and locations.
+#[test]
+fn declared_in_a_standard_module() {
+    let function =
+        Function { name: "read".into(), raises: vec!["ParseError".into()], ..Function::default() };
+    let standard = Program { functions: vec![function], ..Program::default() };
+    let source = SourceFile::new("std/sample.crn", "");
+    let mut program = Program::default();
+    program.library.insert("sample".into(), Arc::new((standard, source)));
+
+    let rust = render(&program);
+    let Standard::Defined(file) = &rust.library["sample"] else { panic!("missing library") };
+    assert_eq!(file.1.name, "std/sample.crn");
+    assert_eq!(file.0.shows, ["ParseError"]);
+    assert!(file.0.helpers.contains(&Helper::ParseError));
+    assert!(!rust.helpers.contains(&Helper::ParseError));
+}
+
+/// A borrowed and an owned callback can share the alias but not the reference.
+#[test]
+fn borrowed_and_owned_callback_signatures() {
+    let signature = Signature { takes: Vec::new(), gives: Type::Int, raises: None };
+    let ty = Type::Function(Box::new(signature));
+    let one = Param::new("first", ty.clone(), Mode::Read);
+    let two = Param::new("second", ty, Mode::Take);
+    let function = Function { name: "run".into(), params: vec![one, two], ..Function::default() };
+    let program = Program { functions: vec![function], ..Program::default() };
+
+    let rust = render(&program);
+    assert_eq!(rust.callbacks[0].1, "std::rc::Rc<dyn Fn() -> i64>");
+    assert_eq!(rust.functions[0].params[0].ty, "&Callback1");
+    assert_eq!(rust.functions[0].params[1].ty, "Callback1");
+}
 
 /// Several errors have a single return type and an alternative for each cause.
 #[test]
@@ -21,7 +62,7 @@ fn function_heads_and_errors() {
         ..Function::default()
     };
     let program = Program { functions: vec![function], ..Program::default() };
-    let rust = module(&program, "test.crn", |_, _, _, _| {}, |_, _, _| Expr::Unit);
+    let rust = render(&program);
 
     assert_eq!(rust.functions[0].params[0].ty, "&[String]");
     assert_eq!(rust.functions[0].gives.as_deref(), Some("Result<i64, ReadLogError>"));
@@ -33,8 +74,6 @@ fn function_heads_and_errors() {
 /// Access to data in an owned place uses the `At` trait only where it is needed.
 #[test]
 fn methods_for_owned_places() {
-    let render =
-        |program: &Program| module(program, "team.crn", |_, _, _, _| {}, |_, _, _| Expr::Unit);
     let mut program = Program::default();
     assert!(render(&program).uses.is_empty());
     program.needs.owns_objects = true;

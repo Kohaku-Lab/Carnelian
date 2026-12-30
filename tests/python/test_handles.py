@@ -66,6 +66,28 @@ def test_rust_constructs_data_and_handles(tmp_path: Path, monkeypatch, model, ho
     subprocess.run([binary], check=True)
 
 
+def test_an_error_copy_keeps_the_same_cause(tmp_path: Path, monkeypatch):
+    """Cloning an error retains its original source, even when that source cannot be cloned."""
+    monkeypatch.setenv("CARNELIAN_STEPS", "1")
+    monkeypatch.setenv("CARNELIAN_FORM", "1")
+    source = tmp_path / "low.crn"
+    source.write_text("class Low(Exception):\n    level: int\n", encoding="utf-8")
+    host = """
+use std::error::Error;
+fn main() {
+    let error = low::Low::new(3).because(std::io::Error::other("short read"));
+    let copied = error.clone();
+    assert!(std::ptr::eq(error.source().unwrap(), copied.source().unwrap()));
+    drop(error);
+    assert_eq!(copied.level, 3);
+    assert_eq!(copied.source().unwrap().to_string(), "short read");
+}
+"""
+    rust = f"pub mod low {{\n{to_rust(source)}\n}}\n{host}"
+    binary = build("causes", {"caller": rust})["caller"]
+    subprocess.run([binary], check=True)
+
+
 def test_an_import_keeps_the_names_from_its_file(tmp_path: Path):
     """A caller imports a class under a new name alongside a local class of the original name."""
     model = "class Player:\n    hp: int\n\n\nclass PlayerRef:\n    hp: int\n"

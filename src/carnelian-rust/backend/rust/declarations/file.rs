@@ -13,7 +13,7 @@ use crate::backend::rust::helpers;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Const, Expr, Helper, Module};
-use crate::lower::is_lower_type;
+use crate::layout::is_lower_type;
 use crate::source::SourceFile;
 
 /// The text of a Rust file that comes from `file`.

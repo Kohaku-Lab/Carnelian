@@ -66,6 +66,7 @@ fn gives(lines: &mut Vec<Stmt>, at: usize) {
         Expr::BorrowMut(one) => matches!(&**one, Expr::Name(walk) if walk == name),
         one => matches!(one, Expr::Name(walk) if walk == name),
     };
+
     let is_next = match &**value {
         Expr::Method { on, name, args } => name == "next" && args.is_empty() && is_walk(on),
         Expr::Written(parts) => {

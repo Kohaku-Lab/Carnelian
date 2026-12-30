@@ -6,7 +6,7 @@ use crate::backend::rust::declarations::functions::{function, head, public};
 use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Abilities, Added, Contract, Function};
-use crate::lower::{copy_name, is_lower_type};
+use crate::layout::{copy_name, is_lower_type};
 use crate::source::Span;
 
 /// Writes a trait.

@@ -17,7 +17,7 @@ impl File<'_> {
     pub fn function(&mut self, one: &program::Function, class: Option<&str>) -> rust::Function {
         let mut made = self.head(one, class);
         if !one.body.is_empty() {
-            (self.body)(one, class, &mut made, &mut self.helpers);
+            (self.body)(one, class, &mut made, &mut self.helpers, &mut self.shown);
         }
         made
     }

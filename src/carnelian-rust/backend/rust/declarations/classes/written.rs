@@ -7,7 +7,7 @@ use crate::backend::rust::declarations::open::methods;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Const, Pointers, Struct};
-use crate::lower::{has_upper, is_lower_type};
+use crate::layout::{has_upper, is_lower_type};
 
 /// Writes a struct and its `new`.
 pub fn class(out: &mut Rust, one: &Struct) {

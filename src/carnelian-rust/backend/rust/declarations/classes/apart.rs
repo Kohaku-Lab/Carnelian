@@ -2,7 +2,7 @@
 
 use crate::backend::rust::text::Rust;
 use crate::form::rust::{Enum, Struct};
-use crate::lower::copy_name;
+use crate::layout::copy_name;
 use crate::source::Span;
 
 /// Writes how an object is copied with everything in it.

@@ -7,7 +7,7 @@ use crate::backend::rust::docs::doc;
 use crate::backend::rust::text::Rust;
 use crate::backend::rust::values::value;
 use crate::form::rust::{Enum, Field, Variant};
-use crate::lower::{has_upper, is_lower_type};
+use crate::layout::{has_upper, is_lower_type};
 
 /// Writes an enum with its variants and methods.
 pub fn enumeration(out: &mut Rust, one: &Enum) {

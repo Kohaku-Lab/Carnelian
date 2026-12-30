@@ -18,13 +18,7 @@ impl File<'_> {
         abilities.is_error = one.is_error;
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
 
-        let shown = self.shown.contains(&one.name.path);
-        let mut fields = self.fields(
-            &one.fields,
-            one.span,
-            shown,
-            if shared { "self.borrow()." } else { "self." },
-        );
+        let mut fields = fields(&one.fields, one.span);
         let defaults = self.initializers(one, &mut fields);
         let mut record = words::record(self.program, &one.name);
         words::fields(&mut record, self.path, one, &fields, |param| self.default_value(param));
@@ -50,12 +44,8 @@ impl File<'_> {
             is_shared: shared,
             owns_parts: one.fields.iter().any(|field| matches!(field.ty, Type::Own(_))),
 
-            is_shown: shown,
-            is_cross_shown: self
-                .program
-                .shown_args
-                .iter()
-                .any(|ty| ty.key() == Some(&one.name.path)),
+            is_shown: false,
+            is_cross_shown: self.program.shown.contains(&one.name.path),
             methods,
             span: one.span,
         }
@@ -91,7 +81,6 @@ impl File<'_> {
         let mut abilities = abilities(name.clone(), one.says, &[], one.span);
         abilities.is_plain = one.ty.is_plain();
         let methods = self.methods(&one.name, &one.kept, &one.methods, &mut abilities);
-        let is_shown = self.shown.contains(&one.name);
 
         let variants = one
             .variants
@@ -99,7 +88,7 @@ impl File<'_> {
             .map(|case| rust::Variant {
                 name: layout::variant_name(&case.name),
                 written: case.name.clone(),
-                fields: self.fields(&case.parts, case.span, is_shown, ""),
+                fields: fields(&case.parts, case.span),
                 span: case.span,
             })
             .collect();
@@ -113,7 +102,7 @@ impl File<'_> {
             abilities,
             variants,
             methods,
-            is_shown,
+            is_shown: false,
             consts: self.constants(&one.consts),
 
             union: self.program.union_names.get(&one.name).map(|names| rust::Union {
@@ -125,44 +114,64 @@ impl File<'_> {
         }
     }
 
-    /// Names for storage and for local bindings, plus a display wrapper where the type needs one.
-    fn fields(
+    /// A class's display wrappers, after all the functions have said what they show.
+    pub fn show_class(&mut self, class: &program::Class, made: &mut rust::Struct) {
+        made.is_shown = self.shown.contains(&class.name.path);
+        if made.is_shown {
+            let prefix = if made.is_shared { "self.borrow()." } else { "self." };
+            let foreign = crate::types::in_file(&class.name);
+            self.show_fields(&class.fields, &mut made.fields, prefix, foreign);
+        }
+    }
+
+    /// An enum's payloads are already borrowed by the match in its representation.
+    pub fn show_enum(&mut self, one: &program::Enum, made: &mut rust::Enum) {
+        made.is_shown = self.shown.contains(&one.name);
+        if made.is_shown {
+            for (case, variant) in one.variants.iter().zip(&mut made.variants) {
+                self.show_fields(&case.parts, &mut variant.fields, "", false);
+            }
+        }
+    }
+
+    /// Bytes need a wrapper because the Rust type alone also means a list of small numbers.
+    fn show_fields(
         &mut self,
         parts: &[Param],
-        span: Span,
-        shown: bool,
+        fields: &mut [rust::Field],
         prefix: &str,
-    ) -> Vec<rust::Field> {
+        foreign: bool,
+    ) {
         let mut words = Words::new(self.program, &mut self.helpers);
-        parts
-            .iter()
-            .map(|part| {
-                let name = layout::field_name(&part.name);
-                let is_plain = part.ty.is_plain();
-
-                let repr_expr = if shown {
-                    let value = Expr::Name(format!("{prefix}{name}"));
-                    let value = if is_plain || prefix.is_empty() { value } else { value.borrow() };
-                    words.field_repr(&part.ty, value)
-                } else {
-                    None
-                };
-
-                rust::Field {
-                    public: is_public(&part.name),
-                    name,
-                    local: layout::name(&part.name),
-                    written: part.name.clone(),
-                    ty: layout::field(part),
-                    is_plain,
-
-                    repr_expr,
-                    value: None,
-                    span: part.span.unwrap_or(span),
-                }
-            })
-            .collect()
+        for (part, field) in parts.iter().zip(fields) {
+            let value = if foreign && !field.public {
+                Expr::Name(format!("*self.__crn_field_{}()", field.written))
+            } else {
+                Expr::Name(format!("{prefix}{}", field.name))
+            };
+            let value = if field.is_plain || prefix.is_empty() { value } else { value.borrow() };
+            field.repr_expr = words.field_repr(&part.ty, value);
+        }
     }
+}
+
+/// Names for storage and bindings, and types in declaration order.
+fn fields(parts: &[Param], span: Span) -> Vec<rust::Field> {
+    parts
+        .iter()
+        .map(|part| rust::Field {
+            public: is_public(&part.name),
+            name: layout::field_name(&part.name),
+            local: layout::name(&part.name),
+            written: part.name.clone(),
+            ty: layout::field(part),
+            is_plain: part.ty.is_plain(),
+
+            repr_expr: None,
+            value: None,
+            span: part.span.unwrap_or(span),
+        })
+        .collect()
 }
 
 /// The traits derived directly on the data.
