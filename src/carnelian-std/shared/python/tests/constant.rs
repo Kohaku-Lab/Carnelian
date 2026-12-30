@@ -2,14 +2,15 @@
 
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
-use std::sync::Barrier;
+use std::sync::{Barrier, Mutex};
 use std::time::Duration;
 use std::{process, thread};
 
-use pyo3::Python;
+use pyo3::prelude::*;
+use pyo3::types::{PyCFunction, PyDict};
 
 use super::{attached, child, is_child, stops};
-use crate::shared::python::{new, Constant, HandleExt, List};
+use crate::shared::python::{new, Constant, HandleExt, List, Unusable};
 
 #[test]
 fn every_thread_has_the_same_one() {
@@ -23,6 +24,14 @@ fn every_thread_has_the_same_one() {
         });
         assert_eq!(*HITS.get().borrow(), [1, 2, 3]);
         assert_eq!(HITS.get().count(), 1);
+    });
+}
+
+/// Ends the process of a test that waits for ever.
+fn end_later() {
+    thread::spawn(|| {
+        thread::sleep(Duration::from_secs(20));
+        process::abort();
     });
 }
 
@@ -53,12 +62,7 @@ fn two_threads_that_need_it_first_do_not_wait_for_each_other() {
         return;
     }
 
-    // A process that waits for ever is ended.
-    thread::spawn(|| {
-        thread::sleep(Duration::from_secs(20));
-        process::abort();
-    });
-
+    end_later();
     attached(|py| {
         py.detach(|| {
             thread::scope(|scope| {
@@ -112,5 +116,35 @@ fn one_that_needs_itself_stops() {
     attached(|_| {
         assert!(stops("cannot be made here: Borrowed", || drop(HITS.get().clone())));
         assert!(stops("cannot be made here: Borrowed", || drop(HITS.get().clone())));
+    });
+}
+
+/// PyO3 lets go of what other threads dropped before it begins the value, and that runs code of Python.
+#[test]
+fn one_that_is_asked_for_before_it_begins_stops() {
+    static SEEN: Mutex<Vec<Option<Unusable>>> = Mutex::new(Vec::new());
+    static HITS: Constant<List<i64>> = Constant::new(|| new(vec![1]));
+
+    if !is_child() {
+        let output =
+            child("shared::python::tests::constant::one_that_is_asked_for_before_it_begins_stops");
+        assert!(output.status.success(), "{output:?}");
+        return;
+    }
+
+    end_later();
+    attached(|py| {
+        let ask = PyCFunction::new_closure(py, None, None, |_, _| {
+            SEEN.lock().unwrap().push(HITS.try_get().err());
+        });
+        let names = PyDict::new(py);
+        names.set_item("ask", ask.unwrap()).unwrap();
+        py.run(c"class Last:\n    __del__ = lambda _, ask=ask: ask()", Some(&names), None).unwrap();
+
+        let last = names.get_item("Last").unwrap().unwrap().call0().unwrap().unbind();
+        thread::scope(|scope| scope.spawn(|| drop(last)).join().unwrap());
+
+        assert_eq!(*HITS.get().borrow(), [1]);
+        assert_eq!(*SEEN.lock().unwrap(), [Some(Unusable::Borrowed)]);
     });
 }
