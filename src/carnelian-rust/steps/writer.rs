@@ -174,10 +174,3 @@ impl Writer {
         self.push(Step::Choose { on, yes: Vec::new(), no });
     }
 }
-
-impl Place {
-    /// All that is in a slot.
-    pub fn of(root: Slot) -> Self {
-        Self { root, path: Vec::new() }
-    }
-}

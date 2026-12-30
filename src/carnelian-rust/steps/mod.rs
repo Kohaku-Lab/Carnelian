@@ -9,6 +9,7 @@
 
 mod below;
 mod captures;
+mod place;
 mod statements;
 mod step;
 mod text;
@@ -16,8 +17,7 @@ mod values;
 mod writer;
 
 pub use below::ends;
-pub use step::{
-    Body, Caught, Does, Kept, Kind, Line, Link, Make, Place, Seen, Shape, Slot, Step, Way,
-};
+pub use place::{Link, Place, Seen, Shape};
+pub use step::{Body, Caught, Does, Kept, Kind, Line, Make, Slot, Step, Way};
 pub use text::text;
 pub use writer::{steps, Missing};
