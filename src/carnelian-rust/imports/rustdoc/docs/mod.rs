@@ -9,6 +9,7 @@ mod unpin;
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::imports::rustdoc::aliases::io_path;
 use crate::imports::rustdoc::data::data;
 use crate::imports::rustdoc::docs::seen::seen_in;
 use crate::imports::rustdoc::open::Scope;
@@ -121,7 +122,7 @@ impl<'a> Doc<'a> {
         let written = self.written_at(id)?;
         let near = self.docs.known_as.get(&written);
         let standard = || self.docs.standard.and_then(|api| api.known_as.get(&written));
-        Some(near.or_else(standard).cloned().unwrap_or(written))
+        Some(near.or_else(standard).cloned().or_else(|| io_path(&written)).unwrap_or(written))
     }
 }
 

@@ -118,6 +118,46 @@ fn the_standard_library_is_known() {
     assert_eq!(get.gives, Shape::Maybe(Box::new(Shape::OpenRef("V".to_owned()))));
 }
 
+/// A crate that takes a writer and returns an I/O result.
+const IO: &str = r#"{"index":{
+    "0":{"id":0,"visibility":"public","name":"out",
+        "inner":{"module":{"is_crate":true,"items":[1]}}},
+    "1":{"id":1,"visibility":"public","name":"save","inner":{"function":{
+        "generics":{"params":[{"name":"W","kind":{"type":{"bounds":[
+            {"trait_bound":{"trait":{"path":"Write","id":2},"modifier":"none"}}]}}}]},
+        "sig":{"inputs":[["writer",{"generic":"W"}]],"output":{"resolved_path":{
+            "path":"io::Result","id":3,"args":{"angle_bracketed":{"args":[{"type":{"tuple":[]}}]}}}}}
+    }}}},"paths":{"0":{"path":["out"]},"1":{"path":["out","save"]},
+        "2":{"path":["std","io","Write"]},"3":{"path":["std","io","error","Result"]}}}"#;
+
+#[test]
+fn io_signatures_use_public_paths_regardless_of_where_rust_defines_them() {
+    let read = |text| Api::read(&[text], "out").unwrap().items.remove("out::save").unwrap();
+    let old = read(IO.to_owned());
+    let Item::Function(Ok(sig)) = &old else { panic!("{old:?}") };
+    assert_eq!(sig.raises.as_deref(), Some("std::io::Error"));
+    assert_eq!(sig.open[0].traits, ["std::io::Write"]);
+
+    let moved = IO
+        .replace(r#""std","io","Write""#, r#""core","io","write","Write""#)
+        .replace(r#""std","io","error""#, r#""core","io","error""#);
+    assert_eq!(read(moved.clone()), old);
+    assert_ne!(read(moved.replace(r#""core","io","error""#, r#""other","io","error""#)), old);
+    assert_ne!(read(moved.replace(r#""core","io","write""#, r#""core","other","write""#)), old);
+
+    let reader = IO.replace("Write", "Read");
+    let moved = reader.replace(r#""std","io","Read""#, r#""alloc","io","read","Read""#);
+    assert_eq!(read(moved), read(reader));
+}
+
+#[test]
+fn never_is_the_type_of_an_impossible_error() {
+    let never = IO.replace(r#"{"tuple":[]}"#, r#"{"primitive":"never"}"#);
+    let api = Api::read(&[never], "out").unwrap();
+    let Item::Function(Ok(sig)) = &api.items["out::save"] else { panic!() };
+    assert_eq!(sig.gives, Shape::Type("std::convert::Infallible".to_owned(), Vec::new()));
+}
+
 /// Two crates, of which the first shows all of the second.
 const FACADE: [&str; 2] = [
     r#"{"index": {"0": {"id": 0, "visibility": "public", "attrs": [], "name": "front",

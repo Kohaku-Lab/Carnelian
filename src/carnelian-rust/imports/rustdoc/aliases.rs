@@ -54,6 +54,26 @@ fn spelling(ty: &Json) -> String {
     }
 }
 
+/// The public `std::io` name for an I/O item defined in `core` or `alloc`.
+pub(super) fn io_path(written: &str) -> Option<String> {
+    let (module, name) = written.rsplit_once("::")?;
+    let public = match module {
+        "core::io::error" => matches!(name, "Error" | "Result"),
+        "core::io::write" => name == "Write",
+        "core::io::seek" => matches!(name, "Seek" | "SeekFrom"),
+        "core::io::io_slice" => matches!(name, "IoSlice" | "IoSliceMut"),
+
+        "alloc::io::read" => name == "Read",
+        "alloc::io::buf_read" => name == "BufRead",
+        "alloc::io::util" => matches!(name, "Bytes" | "Lines" | "Split"),
+        "alloc::io::buffered::bufreader" => name == "BufReader",
+        "alloc::io::buffered::bufwriter" => name == "BufWriter",
+        "alloc::io::buffered::linewriter" => name == "LineWriter",
+        _ => false,
+    };
+    public.then(|| format!("std::io::{name}"))
+}
+
 /// `io::Result`, where it is written. Other crates only name it.
 const IO_RESULT: &str = "std::io::error::Result";
 /// The error in it.

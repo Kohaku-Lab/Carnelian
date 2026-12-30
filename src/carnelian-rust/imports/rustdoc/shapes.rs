@@ -60,6 +60,7 @@ pub fn chosen_by_call() -> String {
 /// A type that Rust has by itself.
 fn primitive(name: &str) -> Result<Shape, String> {
     match name {
+        "never" => Ok(Shape::Type("std::convert::Infallible".to_owned(), Vec::new())),
         "bool" => Ok(Shape::Bool),
         "char" => Ok(Shape::Char),
         "f64" => Ok(Shape::Float),
