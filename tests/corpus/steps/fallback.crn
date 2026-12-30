@@ -1,0 +1,15 @@
+"""Choose a fallback for an absent or empty list."""
+
+
+def choose(items: list[int] | None) -> list[int]:
+    """Keep the same nonempty list."""
+    return items or [0]
+
+
+def main():
+    """See the original list change through the result."""
+    print(choose(None), choose([]))
+    items = [1]
+    chosen = choose(items)
+    chosen.append(2)
+    print(items)

@@ -1,0 +1,27 @@
+choose
+call t2 = Truth(items)
+if t2:
+  name t3 = items!
+  name t1 = t3
+if not t2:
+  make t4 = Int(0)
+  make t5 = [t4]
+  name t1 = t5
+leave to the caller with t1
+
+main
+make t2 = Nothing
+call t3 = choose(t2)
+make t4 = []
+make t5 = Some(t4)
+call t6 = choose(t5)
+call Builtin(Print)(t3, t6)
+make t7 = Int(1)
+make t8 = [t7]
+name items = t8
+make t9 = Some(items)
+call t10 = choose(t9)
+name chosen = t10
+make t11 = Int(2)
+call Part(Append)(chosen, t11)
+call Builtin(Print)(items)

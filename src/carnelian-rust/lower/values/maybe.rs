@@ -3,6 +3,7 @@
 use crate::lower::declarations::{asked_place, Lowerer};
 use crate::lower::forms::{Expr, Sign};
 use crate::lower::plan::place as in_memory;
+use crate::lower::stepped::is_shared;
 use crate::lower::types::owned;
 use crate::lower::values::{text, Rep};
 use crate::program::{self, Comparison, ExprKind};
@@ -121,6 +122,9 @@ impl Lowerer<'_> {
             Type::Sized(size) if !size.is_float() => Expr::binary(one, differs, Expr::Int(0)),
             Type::Sized(_) => Expr::binary(one, differs, Expr::Float(0.0)),
             Type::Float => Expr::binary(one, differs, Expr::Float(0.0)),
+            _ if program::by_steps() && is_shared(inner) => {
+                one.method("borrow", vec![]).method("is_empty", vec![]).turned()
+            }
             _ => one.method("is_empty", vec![]).turned(),
         };
 
