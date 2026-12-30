@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use crate::check::checker::Checker;
 use crate::check::statements::every_value;
 use crate::diagnostics::Kind;
-use crate::program::{ExprKind, Function, Program};
+use crate::program::{Expr, ExprKind, Function, Program};
 use crate::source::Span;
 use crate::syntax::{tree, write_value};
 use crate::types::Type;
@@ -38,9 +38,9 @@ impl Checker {
         }
 
         let before = self.awaiting.replace(inner.span);
-        let result = self.call(inner, wanted);
+        let (kind, ty) = self.call(inner, wanted);
         let unused = std::mem::replace(&mut self.awaiting, before).is_some();
-        if unused && result.1 != Type::Broken {
+        if unused && ty != Type::Broken {
             self.wrong_type(
                 span,
                 "this call is not async".to_owned(),
@@ -48,7 +48,8 @@ impl Checker {
                 write_value(inner),
             );
         }
-        result
+
+        self.passed_on(Expr { kind, ty, span: inner.span }, span)
     }
 
     /// Whether the call that must be awaited has its own `await`.

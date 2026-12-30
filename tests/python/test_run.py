@@ -52,6 +52,35 @@ async def main():
         assert (folder / f"{stem}.bin").read_bytes() == b"\x00\xff7"
 
 
+def test_await_keeps_the_objects_returned_by_a_call(folder: Path):
+    """Fresh results can be stored and the items of a returned list can be changed."""
+    program = """class Result:
+    name: str
+
+    @staticmethod
+    async def pair() -> list[Result]:
+        return [Result("first"), Result("second")]
+
+
+async def check(name: str) -> Result:
+    return Result(name)
+
+
+async def main():
+    groups: dict[str, list[Result]] = {}
+    for name in ["home", "help"]:
+        result = await check(name)
+        groups.setdefault("team", []).append(result)
+    print([item.name for item in groups["team"]])
+    rows = await Result.pair()
+    rows[0].name = "changed"
+    print(rows[0].name, rows[1].name)
+"""
+    expected = "['home', 'help']\nchanged second\n"
+    for source in (program, program.replace("async ", "").replace("await ", "")):
+        assert run(folder, source) == (0, expected, "")
+
+
 def test_waits_outside_iterator_closures(folder: Path):
     """Both tests stop at the second item, and sorting computes its direction only once."""
     program = """async def twice(n: int) -> int:

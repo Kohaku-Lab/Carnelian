@@ -57,3 +57,39 @@ async def nested():
 async def mapping(xs: list[int]):
     for n in map(lambda x: await later(x), xs):
         print(n)
+
+
+class Row:
+    n: int
+
+    async def itself(self) -> Row:
+        return self
+
+    @staticmethod
+    async def identity(row: Row) -> Row:
+        return row
+
+
+async def same(row: Row) -> Row:
+    return row
+
+
+async def alias():
+    row = Row(1)
+    other = await same(row)
+    other.n = 2
+    print(row.n)
+
+
+async def method_alias():
+    row = Row(1)
+    other = await row.itself()
+    other.n = 2
+    print(row.n)
+
+
+async def static_alias():
+    row = Row(1)
+    other = await Row.identity(row)
+    other.n = 2
+    print(row.n)

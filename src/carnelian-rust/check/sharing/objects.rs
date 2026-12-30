@@ -271,7 +271,7 @@ impl Checker {
 fn part_of(kind: &ExprKind) -> usize {
     match kind {
         ExprKind::Call { .. } | ExprKind::CallMethod { .. } | ExprKind::Method { .. } => CALL,
-        ExprKind::CallValue { .. } => CALL,
+        ExprKind::CallValue { .. } | ExprKind::CallStatic(_) => CALL,
         ExprKind::Comprehension(_)
         | ExprKind::SetComprehension(_)
         | ExprKind::DictComprehension(_) => COLLECTED,
