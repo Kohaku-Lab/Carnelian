@@ -176,6 +176,27 @@ CASES
 """
 
 
+def test_json_stops_on_cycles_but_not_repeated_values(folder: Path):
+    """The same list can appear twice, but not inside itself."""
+    program = folder / "circular.crn"
+    program.write_text(
+        """from std.json import Json, stringify
+
+
+def main():
+    items: list[Json] = []
+    value = Json.List(items)
+    print(stringify(Json.List([value, value])))
+    items.append(value)
+    print(stringify(value))
+""",
+        encoding="utf-8",
+    )
+    code, said, why = run(program, CARNELIAN_STEPS="1")
+    assert code != 0 and said == "[[],[]]\n", why
+    assert "JSON cannot contain a value inside itself" in why, why
+
+
 def test_what_has_no_answer_stops_the_program(folder: Path):
     cases = [f"        case {at}:\n            print({call})" for at, call in enumerate(STOPS)]
     program = folder / "stopping.crn"

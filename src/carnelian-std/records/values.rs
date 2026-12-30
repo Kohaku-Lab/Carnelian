@@ -1,5 +1,8 @@
 //! Conversions from JSON tokens to the types of a record.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use super::{FieldError, JsonReader, JsonToken};
 use crate::Dict;
 
@@ -93,6 +96,18 @@ impl<T: FromJson> FromJson for Dict<String, T> {
             JsonToken::Object => reader.fields(),
             _ => Err(token.expected(start, "object")),
         }
+    }
+}
+
+impl<T: FromJson> FromJson for Rc<RefCell<T>> {
+    /// Reads a shared value into a new cell.
+    fn from_json(
+        reader: &mut JsonReader<'_>,
+        start: usize,
+        token: JsonToken<'_>,
+    ) -> Result<Self, FieldError> {
+        let value = T::from_json(reader, start, token)?;
+        Ok(Rc::new(RefCell::new(value)))
     }
 }
 

@@ -1,6 +1,6 @@
 """Runnable checks for the standard JSON module."""
 
-from std.json import Json, JsonError, parse, stringify
+from std.json import Json, JsonError, parse, parse_json, stringify, to_json
 
 
 def must_reject(text: str) -> bool:
@@ -34,6 +34,14 @@ def check_round_trip():
     assert item.as_int() == 1
     assert Json.List([]).at(0) is None
     assert Json.Text("word").get("missing") is None
+
+
+def check_typed_containers():
+    """Nested lists and dictionaries keep separate values in their original order."""
+    text = '[{"z":[1,null],"a":[]},{"z":[1,null]}]'
+    rows = parse_json[list[dict[str, list[int | None]]]](text) or stop
+    rows[0]["z"].append(2)
+    assert to_json(rows) == '[{"z":[1,null,2],"a":[]},{"z":[1,null]}]'
 
 
 def check_unicode_and_escapes():
@@ -163,6 +171,7 @@ def check_error_location():
 def main():
     """Runs all JSON checks from the command line."""
     check_round_trip()
+    check_typed_containers()
     check_unicode_and_escapes()
     check_exponents_and_numbers()
     check_every_digit()

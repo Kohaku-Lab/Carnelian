@@ -12,8 +12,8 @@ impl FromJson for Json {
             JsonToken::Int(_) => Self::Int { value: i64::from_json(reader, at, token)? },
             JsonToken::Float(_) => Self::Float { value: f64::from_json(reader, at, token)? },
             JsonToken::Text(value) => Self::Text { value: value.into_owned() },
-            JsonToken::List => Self::List { items: reader.items()? },
-            JsonToken::Object => Self::Object { fields: reader.fields()? },
+            JsonToken::List => Self::List { items: FromJson::from_json(reader, at, token)? },
+            JsonToken::Object => Self::Object { fields: FromJson::from_json(reader, at, token)? },
         })
     }
 }

@@ -1,6 +1,9 @@
 //! Compact and indented JSON written to a single string.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::fmt::Write;
+use std::rc::Rc;
 
 use crate::Dict;
 
@@ -16,6 +19,8 @@ pub struct JsonWriter {
     indent: Option<usize>,
     float_text: fn(f64) -> String,
     depth: usize,
+    /// Shared values on the path from the root to the current item.
+    active: HashSet<usize>,
 }
 
 impl JsonWriter {
@@ -26,7 +31,8 @@ impl JsonWriter {
         float_text: fn(f64) -> String,
     ) -> String {
         let indent = indent.map(|n| n.max(0) as usize);
-        let mut out = Self { text: String::new(), indent, float_text, depth: 0 };
+        let mut out =
+            Self { text: String::new(), indent, float_text, depth: 0, active: HashSet::new() };
 
         value.to_json(&mut out);
         out.text
@@ -183,6 +189,20 @@ impl<T: ToJson> ToJson for Dict<String, T> {
                 out.field(key, value);
             }
         });
+    }
+}
+
+impl<T: ToJson> ToJson for Rc<RefCell<T>> {
+    /// Writes a shared value without copying its contents.
+    fn to_json(&self, out: &mut JsonWriter) {
+        if Rc::strong_count(self) == 1 {
+            return self.borrow().to_json(out);
+        }
+
+        let address = Rc::as_ptr(self).addr();
+        assert!(out.active.insert(address), "JSON cannot contain a value inside itself");
+        self.borrow().to_json(out);
+        out.active.remove(&address);
     }
 }
 
