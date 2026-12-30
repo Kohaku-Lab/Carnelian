@@ -131,6 +131,11 @@ const TABLE: &[Row] = &[
     (Helper::Rjust, "rjust", include_str!("sources/texts/pad/rjust.rs")),
     (Helper::Round, "round", include_str!("sources/numbers/floats/round.rs")),
     (Helper::Shown, "Shown", include_str!("sources/texts/writing/shown.rs")),
+    (
+        Helper::ShownShared,
+        "ShownShared",
+        include_str!("sources/texts/writing/collections/shown.rs"),
+    ),
     (Helper::Slice, "slice", include_str!("sources/lists/parts/slice.rs")),
     (Helper::SliceDel, "slice_del", include_str!("sources/lists/edit/slice_del.rs")),
     (Helper::SliceIndices, "slice_indices", include_str!("sources/lists/edit/slice_indices.rs")),

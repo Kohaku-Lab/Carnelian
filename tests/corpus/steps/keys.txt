@@ -1,0 +1,38 @@
+shown
+call t1 = Builtin(Str)(value)
+leave to the caller with t1
+
+main
+make t2 = Int(2305843009213693951)
+call t3 = new Key(t2)
+name key = t3
+call t4 = Key.__hash__(key)
+call t5 = HashOwn(t4)
+name t6 = key.number
+call t7 = Builtin(Hash)(t6)
+make t8 = Int(-1)
+call t9 = new Key(t8)
+call t10 = Key.__hash__(t9)
+call t11 = HashOwn(t10)
+call Builtin(Print)(t5, t7, t11)
+make t12 = Int(1)
+make t13 = Int(2)
+make t14 = Int(-1)
+make t15 = (t13, t14)
+make t16 = Bool(true)
+make t17 = (t12, t15, t16)
+call t18 = Builtin(Hash)(t17)
+call Builtin(Print)(t18)
+make t19 = Text("tea")
+make t20 = {key: t19}
+name labels = t20
+name t21 = key.number
+call t22 = new Key(t21)
+name t23 = labels[t22]
+make t24 = [key]
+call t25 = shown(t24)
+call Builtin(Print)(t23, t25)
+
+Key.__hash__
+name t1 = self.number
+leave to the caller with t1

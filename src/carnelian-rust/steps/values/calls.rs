@@ -3,7 +3,7 @@
 use crate::program::{Expr, ExprKind, Piece};
 use crate::steps::writer::Writer;
 use crate::steps::{Does, Slot, Step};
-use crate::types::builtins::Method;
+use crate::types::builtins::{Function, Method};
 use crate::types::Type;
 
 /// Argument positions whose parameters are open types.
@@ -55,6 +55,9 @@ impl Writer {
                 (Does::Crate(one.clone()), args)
             }
 
+            ExprKind::Builtin { function: Function::Hash, args } if matches!(&args[0].kind, ExprKind::CallMethod { name, .. } if name == "__hash__") => {
+                (Does::HashOwn, self.values(args))
+            }
             ExprKind::Builtin { function, args } => (Does::Builtin(*function), self.values(args)),
             ExprKind::Method { method, of, args } => self.method_call(*method, of, args),
             _ => return None,

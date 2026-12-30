@@ -212,6 +212,8 @@ pub enum Does {
     /// Something of a crate. The object comes first, if there is one.
     Crate(Box<RustCall>),
     Builtin(Function),
+    /// The number returned by `__hash__`, with the reserved value -1 replaced.
+    HashOwn,
     /// A method of the language. What it belongs to comes first.
     Part(Method),
     Compute(Op),

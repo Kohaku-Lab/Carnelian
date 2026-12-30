@@ -113,6 +113,7 @@ impl Checker {
         let of_program = one.traits.iter().find(|of| !self.has_trait(ty, of));
         let Some(missing) = missing.or(of_program.map(|of| short(of))) else {
             if one.can.text {
+                self.shown_args.insert(ty.clone());
                 self.note_shown(ty);
             }
             return;

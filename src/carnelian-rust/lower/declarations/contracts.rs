@@ -27,7 +27,7 @@ impl Lowerer<'_> {
                 .extend(known.iter().filter(|(has, _)| *has).map(|(_, bound)| (*bound).to_owned()));
 
             if one.can.text {
-                self.needs(Helper::Shown);
+                self.needs(if program::by_steps() { Helper::ShownShared } else { Helper::Shown });
                 bounds.push("crn::Shown".to_owned());
             }
             bounds.extend(one.traits.iter().map(|one| trait_path(one)));

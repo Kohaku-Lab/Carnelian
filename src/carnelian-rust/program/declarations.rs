@@ -35,6 +35,8 @@ pub struct Program {
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     pub shown: BTreeSet<String>,
+    /// The types used for `T: Shown` at call sites.
+    pub shown_args: BTreeSet<Type>,
     /// Whether runtime type tests or Serde collections are needed in this project.
     pub tests_types: bool,
     pub serde_collections: bool,

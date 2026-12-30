@@ -37,8 +37,7 @@ pub fn check(
     let module = &tree::Module { items: checker.whole_items(module), ..module.clone() };
     let heads = checker.all_heads(module);
 
-    // What is in them. What a result may hold is known only after its function was read, so all of
-    // them are read again until that says nothing new.
+    // Repeat until the result of every function is known.
     let found = checker.found.len();
     let mut program = loop {
         let known = checker.known();
@@ -71,6 +70,7 @@ pub fn check(
     program.records = checker.records;
     program.serde_collections = checker.serde_collections;
     program.shown = checker.repr_classes;
+    program.shown_args = checker.shown_args;
     (program, checker.found, exports)
 }
 

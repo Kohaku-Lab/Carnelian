@@ -174,9 +174,11 @@ impl Lowerer<'_> {
                 self.help(Helper::HashOwn, vec![value])
             }
 
+            _ if matches!(value.ty, Type::Tuple(_)) => self.hash_parts(value),
             _ if value.ty == Type::BigInt => {
                 Expr::call("carnelian_std::bigint::hash", self.read(value))
             }
+
             _ if matches!(value.ty, Type::Distinct(..)) => {
                 let field = Expr::Field { of: Box::new(self.plain(value)), name: "0".to_owned() };
                 let part = if value.ty.is_plain() {
@@ -196,6 +198,20 @@ impl Lowerer<'_> {
                 self.help(Helper::Hash, vec![value])
             }
         }
+    }
+
+    /// The hash of a tuple already evaluated into a slot, including nested tuples.
+    fn hash_parts(&mut self, value: &program::Expr) -> Expr {
+        let Type::Tuple(parts) = &value.ty else { unreachable!() };
+        let hashes = parts
+            .iter()
+            .enumerate()
+            .map(|(at, ty)| {
+                let kind = ExprKind::Part { of: Box::new(value.clone()), at };
+                self.hash(&program::Expr { kind, ty: ty.clone(), span: value.span })
+            })
+            .collect();
+        self.help(Helper::HashAll, vec![Expr::Array(hashes).borrow()])
     }
 
     /// A function that makes one number of another, or of a list.

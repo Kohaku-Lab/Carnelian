@@ -87,6 +87,11 @@ impl Stepped<'_, '_> {
         match does {
             Does::Next => return Some((self.next(args[0]), as_it_is)),
             Does::Items(seen) => return Some((self.items(args[0], *seen)?, Box::new(shared))),
+            Does::HashOwn => {
+                let number = self.low.help(Helper::HashOwn, vec![Expr::Name(self.name(args[0]))]);
+                return Some((number, as_it_is));
+            }
+
             Does::Builtin(Function::Clone) => {
                 let copy = self.low.help(Helper::Apart, vec![self.looked_at(args[0])]);
                 return Some((copy, as_it_is));

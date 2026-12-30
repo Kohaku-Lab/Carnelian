@@ -196,6 +196,7 @@ pub enum Helper {
     IntBits,
     /// Writes values of a type that is chosen later as text.
     Shown,
+    ShownShared,
     /// Gives a stretch of a list, counted from either end.
     Slice,
     /// Deletes a slice of a list in place.
@@ -276,6 +277,7 @@ impl Helper {
             SliceStep | SliceSet | SliceDel | TextSliceStep => &[SliceIndices],
 
             ShownBigInt => &[Shown, ReprBigInt],
+            ShownShared => &[Shown, ReprShared],
             ReprBigInt | Check => &[Repr],
             ParseBigInt | ParseFloat | ParseInt => &[ParseError, Strip],
             Decode => &[ParseError],

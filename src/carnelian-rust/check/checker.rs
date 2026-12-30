@@ -99,6 +99,7 @@ pub struct Checker {
     pub any_classes: BTreeSet<String>,
     pub records: BTreeSet<(String, crate::stdlib::Direction)>,
     pub repr_classes: BTreeSet<String>,
+    pub shown_args: BTreeSet<Type>,
     pub tests_types: bool,
     pub serde_collections: bool,
     /// Internal `super()` helper methods `(class, method)` that stay out of `Any<Class>` and exports.
@@ -282,8 +283,7 @@ impl Checker {
         value: Expr,
         body: impl FnOnce(&mut Self, Expr) -> Expr,
     ) -> (ExprKind, Type) {
-        let is_there = matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_));
-        if is_there {
+        if matches!(value.kind, ExprKind::Local(_) | ExprKind::Int(_)) {
             let body = body(self, value);
             return (body.kind, body.ty);
         }

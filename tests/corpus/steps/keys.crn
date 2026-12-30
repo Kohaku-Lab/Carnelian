@@ -1,0 +1,20 @@
+"""A key supplies its own hash, distinct from the hash of an integer."""
+
+
+class Key:
+    number: int
+
+    def __hash__(self) -> int:
+        return self.number
+
+
+def shown[T: Shown](value: T) -> str:
+    return str(value)
+
+
+def main():
+    key = Key(2305843009213693951)
+    print(hash(key), hash(key.number), hash(Key(-1)))
+    print(hash((1, (2, -1), True)))
+    labels = {key: "tea"}
+    print(labels[Key(key.number)], shown([key]))

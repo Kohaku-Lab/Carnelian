@@ -98,6 +98,9 @@ fn mark_shown(
     program: &Program,
     lowerer: &mut Lowerer<'_>,
 ) {
+    if program::by_steps() {
+        program.shown_args.iter().for_each(|ty| lowerer.is_shown(ty));
+    }
     for class in &program.classes {
         if program.shown.contains(&class.name) && class.generics.is_empty() {
             lowerer.is_shown(&crate::types::Type::Class(class.name.clone(), Vec::new()));
