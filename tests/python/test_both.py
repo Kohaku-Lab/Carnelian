@@ -19,8 +19,7 @@ def binary() -> Path:
     """All programs, each with an entry point that calls its `main`."""
     main = "\nfn main() {\n    made::main()\n}\n"
     programs = {
-        program.stem: f"#[allow(dead_code)]\nmod made {{\n{standalone(program)}}}\n{main}"
-        for program in PROGRAMS
+        program.stem: f"pub mod made {{\n{standalone(program)}}}\n{main}" for program in PROGRAMS
     }
     return build_group("both", programs)
 

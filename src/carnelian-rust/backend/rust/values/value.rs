@@ -36,10 +36,7 @@ pub fn value(one: &Expr, around: u8) -> String {
         Expr::As { value: inner, ty } => cast(inner, ty, around),
 
         Expr::Cast { value: inner, ty } => cast(inner, ty, around),
-        Expr::Binary { sign, left, right } => {
-            let text = format!("{} {} {}", before(left, *sign), sign.text(), after(right, *sign));
-            bracketed(text, sign.binds(), around)
-        }
+        Expr::Binary { sign, left, right } => binary(*sign, left, right, around),
 
         Expr::Await(inner) => format!("{}.await", value(inner, DOT)),
         Expr::Try(inner) => format!("{}?", value(inner, DOT)),
@@ -251,4 +248,15 @@ fn literal(text: &str) -> String {
         true => format!("r\"{text}\""),
         false => format!("{text:?}"),
     }
+}
+
+/// Two values with a sign between them. A comparison looks at both by itself.
+fn binary(sign: Sign, left: &Expr, right: &Expr, around: u8) -> String {
+    let (left, right) = match (sign, left, right) {
+        (Sign::Comparison(_), Expr::Borrow(left), Expr::Borrow(right)) => (&**left, &**right),
+        _ => (left, right),
+    };
+
+    let text = format!("{} {} {}", before(left, sign), sign.text(), after(right, sign));
+    bracketed(text, sign.binds(), around)
 }
